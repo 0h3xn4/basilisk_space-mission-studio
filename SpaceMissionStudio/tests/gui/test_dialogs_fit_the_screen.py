@@ -214,6 +214,7 @@ _FACTORIES = {
         "spacemissionstudio.gui.project_file_dialogs").ProjectExportDialog(p),
     "project_file_dialogs.ProjectImportReport": _project_report,
     "script_export_dialog.ScriptImportDialog": _script_import,
+    "frame_export.ExportFramesDialog": _simple("frame_export", "ExportFramesDialog", 5400.0, 541, str(Path.home())),
 }
 
 

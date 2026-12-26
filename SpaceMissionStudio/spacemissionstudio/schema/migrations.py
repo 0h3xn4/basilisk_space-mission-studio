@@ -245,13 +245,67 @@ def _migrate_16_to_17(data: dict) -> dict:
 
 
 def _migrate_17_to_18(data: dict) -> dict:
-    """v17 -> v18: the scenario can have a ``firmware`` section, the
-    firmware projects of the firmware-in-the-loop bench (schema.firmware,
-    decisions FWS-1 to FWS-9). A version 17 file never holds it, and an
-    empty section is not written: the step only sets the version, as the
-    steps to 6 to 17 did. Version 18 marks the files that the versions
-    before it cannot read."""
+    """v17 -> v18: three more sensor kinds, ``gnss_receiver``,
+    ``fine_sun_sensor`` and ``accelerometer`` (42 review I42-07), and a
+    navigation error's optional ``blinded_drift_deg_h``, the attitude drift
+    while every star tracker is blinded (I42-08; decisions SEN-1 to SEN-8).
+    A version 17 file has neither, and nothing else changes: the step only
+    sets the version. Version 18 marks the files that the versions before
+    it cannot read."""
     data["schema_version"] = 18
+    return data
+
+
+def _migrate_18_to_19(data: dict) -> dict:
+    """v18 -> v19: two attitude modes with SMS's own controllers,
+    ``fsw_mode`` ``spinStabilised`` and ``momentumBias`` (42 review I42-09),
+    and the actuator kind ``control_moment_gyro`` (I42-11; decisions ATM-1
+    to ATM-8). A version 18 file has none of them, and nothing else
+    changes: the step only sets the version. Version 19 marks the files
+    that the versions before it cannot read."""
+    data["schema_version"] = 19
+    return data
+
+
+def _migrate_19_to_20(data: dict) -> dict:
+    """v19 -> v20: a spacecraft's optional ``slosh``, propellant slosh
+    modes as spring-mass or pendulum models (42 review I42-10; decisions
+    SL-1 to SL-6). A version 19 file has none, and nothing else changes:
+    the step only sets the version. Version 20 marks the files that the
+    versions before it cannot read."""
+    data["schema_version"] = 20
+    return data
+
+
+def _migrate_20_to_21(data: dict) -> dict:
+    """v20 -> v21: the ``space_weather.atmosphere_model`` value
+    ``"jacchia_roberts"`` (GMAT's Jacchia-Roberts, ported; 42 review
+    I42-14, decisions JR-1 to JR-7). A version 20
+    file has none of it, and nothing else changes: the step only sets the
+    version. Version 21 marks the files that the versions before it cannot
+    read."""
+    data["schema_version"] = 21
+    return data
+
+
+def _migrate_21_to_22(data: dict) -> dict:
+    """v21 -> v22: a spacecraft's ``facet_shadowing`` (the facets shaded by
+    the 3D model; 42 review I42-16, decisions FS-1 to FS-9). A version 21
+    file has none of it, and nothing else changes: the step only sets the
+    version. Version 22 marks the files that the versions before it cannot
+    read."""
+    data["schema_version"] = 22
+    return data
+
+
+def _migrate_22_to_23(data: dict) -> dict:
+    """v22 -> v23: the scenario can have a ``firmware`` section, the
+    firmware projects of the firmware-in-the-loop bench (schema.firmware,
+    decisions FWS-1 to FWS-9). A version 22 file never holds it, and an
+    empty section is not written: the step only sets the version, as the
+    steps to 6 to 22 did. Version 23 marks the files that the versions
+    before it cannot read."""
+    data["schema_version"] = 23
     return data
 
 
@@ -307,6 +361,11 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     15: _migrate_15_to_16,
     16: _migrate_16_to_17,
     17: _migrate_17_to_18,
+    18: _migrate_18_to_19,
+    19: _migrate_19_to_20,
+    20: _migrate_20_to_21,
+    21: _migrate_21_to_22,
+    22: _migrate_22_to_23,
 }
 
 

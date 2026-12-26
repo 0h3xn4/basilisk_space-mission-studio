@@ -1,29 +1,29 @@
 {
- "date": "2026-12-25",
+ "date": "2026-12-26",
  "size": {
-  "sloc_total": 175403,
+  "sloc_total": 183408,
   "sloc_by_package": {
-   "(top level)": 7410,
+   "(top level)": 7525,
    "analyses": 4684,
-   "commands": 2345,
-   "config": 1505,
-   "engine": 37760,
+   "commands": 2433,
+   "config": 1520,
+   "engine": 43827,
    "fil": 10018,
    "fsw_export": 2064,
-   "gui": 80863,
-   "idm": 1464,
-   "model3d": 4334,
+   "gui": 82192,
+   "idm": 1477,
+   "model3d": 4354,
    "operations": 3699,
    "scenarios": 165,
-   "schema": 10316,
+   "schema": 10674,
    "sil": 2803,
    "thermal": 5973
   },
-  "test_sloc": 116578
+  "test_sloc": 119880
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 10684,
+  "functions": 11122,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -41,20 +41,16 @@
     45
    ],
    [
-    "spacemissionstudio/engine/fsw.py::attach_sensors",
-    42
-   ],
-   [
-    "spacemissionstudio/schema/scenario.py::SpacecraftConfig.validate",
-    40
-   ],
-   [
     "spacemissionstudio/fsw_export/capture.py::read_graph",
     39
    ],
    [
-    "spacemissionstudio/engine/series_names.py::_spacecraft_series",
-    36
+    "spacemissionstudio/schema/scenario.py::SpacecraftConfig.validate",
+    39
+   ],
+   [
+    "spacemissionstudio/engine/fsw.py::attach_sensors",
+    38
    ],
    [
     "spacemissionstudio/commands/planning.py::cmd_plan",
@@ -62,6 +58,10 @@
    ],
    [
     "spacemissionstudio/engine/orbit_maintenance.py::PhasingKeepingController.UpdateState",
+    34
+   ],
+   [
+    "spacemissionstudio/engine/series_names.py::_spacecraft_series",
     34
    ],
    [
@@ -243,12 +243,12 @@
   ]
  },
  "tests": {
-  "test_functions": 5999,
+  "test_functions": 6176,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 46,
-  "per_ksloc": 0.26,
+  "corrective_commits": 58,
+  "per_ksloc": 0.32,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }
 }

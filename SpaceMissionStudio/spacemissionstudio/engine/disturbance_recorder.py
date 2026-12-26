@@ -25,8 +25,9 @@ step and records, about the centre of mass and in the body frame:
   drag and SRP effectors computed (their public ``forceExternal_B`` and
   ``torqueExternalPntB_B``, about the body origin ``B``), moved to the
   centre of mass, ``T_c = T_B - r_CB x F``. They are Basilisk's own values,
-  with no change (no self-shadowing): the effectors' last evaluation of
-  the step, the integrator's final stage;
+  with no change: the effectors' last evaluation of the step, the
+  integrator's final stage. With ``facet_shadowing`` they are the force
+  ``engine.facet_shadowing`` held over the step (same attribute names);
 - **gravity gradient**: ``T = (3 mu / R^5) r_B x (I r_B)``, from the
   spacecraft's position relative to the central body and the hub's
   inertia about its centre of mass (NASA SP-8024's vector form), whether

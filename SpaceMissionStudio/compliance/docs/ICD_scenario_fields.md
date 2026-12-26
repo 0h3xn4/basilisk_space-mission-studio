@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `18` |  |
+| `schema_version` | int | `23` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -852,6 +852,7 @@ Errors on what the flight software is told, by Basilisk's ``simpleNav`` (its Gau
 | `velocity_step_m_s` | float | `0.0` | [m/s] |
 | `velocity_bound_m_s` | float | `0.0` | [m/s] |
 | `seed` | int / None | `None` |  |
+| `blinded_drift_deg_h` | float | `0.0` | [deg/h] the gyros' drift while blinded; 0: off |
 
 ## ObserverSiteConfig
 
@@ -1181,6 +1182,23 @@ What a SIL run of one spacecraft is judged on and the faults it is run with (FSW
 | `record_interval_s` | float | `0.0` |  |
 | `seed` | int | `0` |  |
 
+## SloshConfig
+
+One propellant slosh mode (schema 20, ``engine.slosh``; 42 review I42-10, decisions SL-1 to SL-6): the part of a tank's liquid that moves, as an equivalent mechanical model coupled to the hub. ``"spring_mass"`` (Basilisk's ``linearSpringMassDamper``) moves along ``axis_b`` from ``position_b_m`` with ``frequency_hz`` and ``damping_ratio``; ``"pendulum"`` (``sphericalPendulum``) swings on a rod of ``length_m`` from the tank centre ``position_b_m``, resting along ``axis_b``, with a viscous ``damping_n_s_m``. ``mass_kg`` is part of ``SpacecraftConfig.dry_mass_kg``.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `model` | str | `'spring_mass'` | one of SLOSH_MODELS |
+| `mass_kg` | float | `1.0` | [kg] the liquid that sloshes |
+| `position_b_m` | list | `[0.0, 0.0, 0.0]` | [m] rest point (spring) or tank centre |
+| `axis_b` | list | `[1.0, 0.0, 0.0]` | [-] spring axis, or the pendulum's rest direction |
+| `frequency_hz` | float | `0.1` | [Hz] spring-mass: the frequency with the hub held |
+| `damping_ratio` | float | `0.001` | [-] spring-mass: the damping ratio with the hub held |
+| `initial_displacement_m` | float | `0.0` | [m] spring-mass: the offset at the start |
+| `length_m` | float | `0.1` | [m] pendulum: from the tank centre to the mass |
+| `damping_n_s_m` | float | `0.0` | [N*s/m] pendulum: viscous damping of the mass's motion |
+
 ## SolarArrayConfig
 
 A deployed solar array that flexes: a rigid flat panel on a torsional spring-damper hinge at its root (Basilisk's ``hingedRigidBodyStateEffector``, the Allard, Schaub and Piggott hinged panel model of a structure's first flexing mode). Its mass and inertia move with it and act on the hub, so slews and torques excite it and its oscillation shows in the hub's attitude.
@@ -1238,7 +1256,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `source` | str | `'bundled'` | "bundled" / "local_file" |
 | `local_file_path` | str / None | `None` |  |
 | `cache_dir` | str / None | `None` | defaults to engine.spaceweather's own cache dir when None |
-| `atmosphere_model` | str | `'nrlmsise00'` | "nrlmsise00" / "exponential" / "tabular" |
+| `atmosphere_model` | str | `'nrlmsise00'` | "nrlmsise00" / "exponential" / "tabular" / "jacchia_roberts" (schema 21) |
 | `atmosphere_table` | str | `'us_standard_1976'` |  |
 | `forecast_percentile` | float | `50.0` |  |
 | `msfc_file_path` | str / None | `None` | your own MSFC prediction table; None = the one shipped with the app |
@@ -1263,6 +1281,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `srp_coeff` | float | `1.3` |  |
 | `srp_area_m2` | float | `1.0` |  |
 | `facets` | list | `[]` |  |
+| `facet_shadowing` | bool | `False` |  |
 | `enable_gravity_gradient` | bool | `False` |  |
 | `sensors` | list | `[]` | list[SensorConfig] |
 | `actuators` | list | `[]` | list[ActuatorConfig] |
@@ -1276,6 +1295,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `comms_pointing` | CommsPointingConfig / None | `None` |  |
 | `data_handling` | DataHandlingConfig / None | `None` |  |
 | `solar_arrays` | list | `[]` | SolarArrayConfig: flexible, hinged arrays |
+| `slosh` | list | `[]` | SloshConfig: propellant slosh modes (schema 20); written only when set |
 | `station_keeping` | StationKeepingConfig / None | `None` |  |
 | `geo_station_keeping` | GeoStationKeepingConfig / None | `None` |  |
 | `phasing_keeping` | PhasingKeepingConfig / None | `None` |  |

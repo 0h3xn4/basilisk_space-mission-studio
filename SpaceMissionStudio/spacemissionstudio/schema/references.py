@@ -182,7 +182,7 @@ def find_spacecraft_references(scenario: Scenario, name: str) -> list[Reference]
 
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in links.references(getattr(scenario, "links", None), name))
-    from . import firmware  # a firmware project's spacecraft (schema 18)
+    from . import firmware  # a firmware project's spacecraft (schema 23)
 
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in firmware.references(getattr(scenario, "firmware", None), name))

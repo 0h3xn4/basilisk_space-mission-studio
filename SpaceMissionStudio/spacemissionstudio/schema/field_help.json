@@ -474,6 +474,7 @@
  "NavigationErrorConfig": {
   "attitude_bound_deg": "[deg] per axis",
   "attitude_step_deg": "[deg] 1-sigma change per step, per axis",
+  "blinded_drift_deg_h": "[deg/h] the gyros' drift while blinded; 0: off",
   "position_bound_m": "[m]",
   "position_step_m": "[m]",
   "rate_bound_deg_s": "[deg/s]",
@@ -659,7 +660,7 @@
   "config_file": "The project configuration file this scenario uses (transparency audit, Phase 3b; spacemissionstudio.config.files): YAML naming parameters and the values the project gives them. Absolute, or relative to the scenario file's folder; None: every parameter has its default.",
   "configuration": "That file, read (config.registry.Configuration): set where the scenario is loaded (load_scenario, the GUI's editor), never saved, left out of the scenario's hash and of comparisons; the run's provenance records the file's SHA-256 and each value it changes.",
   "epoch_utc": "ISO 8601, e.g. \"2030-01-01T00:00:00\" -- single source of truth for time; TAI/TT/ET are DERIVED (see engine/time_system.py), never separately stored, so they cannot drift out of sync with epoch_utc.",
-  "firmware": "The firmware projects of the firmware-in-the-loop bench (schema.firmware.FirmwareConfig; schema 18, decision FWS-1): device firmware and the attitude flight software with their sources, plants and test cases. None, as every scenario before it, and then not written.",
+  "firmware": "The firmware projects of the firmware-in-the-loop bench (schema.firmware.FirmwareConfig; schema 23, decision FWS-1): device firmware and the attitude flight software with their sources, plants and test cases. None, as every scenario before it, and then not written.",
   "fsw_exports": "list[FswExportRecord], at most one per spacecraft",
   "ground_stations": "list[GroundStationConfig]",
   "imports": "list[ImportRecord]",
@@ -707,6 +708,17 @@
   "record_interval_s": "[s] How often results are recorded; 0 = every dynamics step. Long runs need this: a 5-year run at a 30 s step is ~5 million samples per series. Controller burn flags record \"fired since the last sample\", so short burns still show; positions, angles and access flags are snapshots, so anything shorter than this (e.g. a ground-station pass) can fall between two samples.",
   "seed": "The run's random seed. Every model with a random generator (sensor noise, navigation error, faults) gets its own seed derived from this one and its name (engine.seeds.assign_rng_seeds), so two sensors never draw the same noise, and the same scenario gives the same run. Change it for another realisation of the noise."
  },
+ "SloshConfig": {
+  "axis_b": "[-] spring axis, or the pendulum's rest direction",
+  "damping_n_s_m": "[N*s/m] pendulum: viscous damping of the mass's motion",
+  "damping_ratio": "[-] spring-mass: the damping ratio with the hub held",
+  "frequency_hz": "[Hz] spring-mass: the frequency with the hub held",
+  "initial_displacement_m": "[m] spring-mass: the offset at the start",
+  "length_m": "[m] pendulum: from the tank centre to the mass",
+  "mass_kg": "[kg] the liquid that sloshes",
+  "model": "one of SLOSH_MODELS",
+  "position_b_m": "[m] rest point (spring) or tank centre"
+ },
  "SolarArrayConfig": {
   "damping_ratio": "[-] of that mode",
   "deploy_direction_b": "body-frame direction from the hinge to the tip",
@@ -737,7 +749,7 @@
   "value": "the number, in the unit of the field that holds it; null for a placeholder"
  },
  "SpaceWeatherConfig": {
-  "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\"",
+  "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\" | \"jacchia_roberts\" (schema 21)",
   "atmosphere_table": "The profile \"tabular\" interpolates (ATMOSPHERE_TABLES); written only with \"tabular\": a scenario without it saves, and hashes, as before.",
   "cache_dir": "defaults to engine.spaceweather's own cache dir when None",
   "forecast_percentile": "[%] which of MSFC's predicted percentiles drives the days past the observations: 95 conservative (ESA AD10 Sec. 5.9, operations), 50 nominal (AD10, end of life), 5 low",
@@ -754,6 +766,7 @@
   "dry_mass_kg": "[kg] The spacecraft's mass WITHOUT station-keeping propellant. With station_keeping unset (the default), this is simply the whole spacecraft's simulated mass, exactly as before StationKeepingConfig existed. With station_keeping set, engine.service initializes the simulated mass to dry_mass_kg + station_keeping.propellant_kg, and the station-keeping controller depletes it back toward dry_mass_kg as propellant burns -- see StationKeepingConfig's docstring.",
   "enable_drag": "Perturbations -- Phase 0's service only ever consumes central-body gravity; these flags are validated/round-tripped now and read starting Phase 1, matching the \"reserve the shape, don't wire it all up yet\" note.",
   "enable_gravity_gradient": "Torque from the central body's (and, if present, any third-body perturber's) gravity gradient across the spacecraft's own mass distribution -- Basilisk's real GravityGradientEffector, not an approximation: it reads the spacecraft's actual simulated inertia/ position/attitude every tick (see engine.service), so it stays correct through inertia changes (e.g. FuelTank depletion, once that exists) rather than being computed once from initial conditions. Negligible in LEO for an actively-controlled spacecraft (the RW/MRP feedback loop simply rejects it as one more disturbance torque), but real for anything coasting without active control (fsw_mode=None) or in a large/elongated inertia configuration -- exactly the case this schema previously had no way to model at all. False by default: every scenario written before this field existed keeps its exact previous dynamics.",
+  "facet_shadowing": "With facets taken from the 3D model: each facet's area is cut to the part that the model's other parts leave open to the Sun or the flow (engine.facet_shadowing; schema 22). Written only when set.",
   "facets": "Optional flat-plate model of the outer surface (list[FacetConfig]). When set, enabled drag and SRP use it (attitude-dependent forces plus their torques) instead of the sphere-like drag_area_m2/drag_coeff and srp_area_m2/srp_coeff above. Needs simulation_mode 'full_attitude'.",
   "fsw_mode": "One of SUPPORTED_FSW_MODES, or None for no attitude control (attitude still integrates -- see engine.service -- it just isn't commanded).",
   "fsw_params": "Mode-specific settings engine.fsw needs to build the guidance chain, e.g. {\"sigma_R0N\": [...]} for \"inertial3D\" or {\"target_ground_station\": \"dsn-goldstone\", \"pHat_B\": [0, 0, 1]} for \"locationPointing\" -- see engine/fsw.py's per-mode builder docstrings for the full set each mode reads.",
@@ -765,6 +778,7 @@
   "propellant_budget": "see engine/propellant_budget.py",
   "roe_formation": "formation in relative orbital elements",
   "sensors": "list[SensorConfig]",
+  "slosh": "SloshConfig: propellant slosh modes (schema 20); written only when set",
   "solar_arrays": "SolarArrayConfig: flexible, hinged arrays",
   "thermal": "the thermal model on the 3D model (schema/thermal.py, SRS-F-29)"
  },

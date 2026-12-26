@@ -63,8 +63,8 @@ import numpy as np
 from ..config import registry
 from ..schema.command import runs_sequence
 from ..schema.epochs import parse_epoch_utc
-from ..schema.scenario import (SMALL_BODY_CENTRAL_BODIES, OrbitIC, Scenario, SimSettings, SpaceWeatherConfig,
-                               import_records, preset_records)
+from ..schema.scenario import (SMALL_BODY_CENTRAL_BODIES, SPACE_WEATHER_ATMOSPHERE_MODELS, OrbitIC, Scenario,
+                               SimSettings, SpaceWeatherConfig, import_records, preset_records)
 from . import libration_series, time_system
 from .findings import Finding
 from .results import ResultSet, TimeSeries
@@ -130,7 +130,7 @@ def _whole_span_space_weather(scenario: Scenario):
     resolution itself, with the real data files it was built from (None
     when nothing was resolved)."""
     sw_config = scenario.space_weather
-    if sw_config.atmosphere_model != "nrlmsise00" or not any(sc.enable_drag for sc in scenario.spacecraft):
+    if sw_config.atmosphere_model not in SPACE_WEATHER_ATMOSPHERE_MODELS or not any(sc.enable_drag for sc in scenario.spacecraft):
         return sw_config, [], None
     from . import spaceweather
 

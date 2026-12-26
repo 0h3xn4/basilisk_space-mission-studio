@@ -135,6 +135,16 @@ def range_note(period: float, is_unwrapped: bool) -> str:
     return f"(0 to {_period_text(period)})"
 
 
+def _believed_display(name: str) -> SeriesDisplay | None:
+    """What the flight software believes, beside the truth (42 review I42-19)."""
+    if name.endswith(".navigation_error.believed_attitude_sigma_BN"):
+        return SeriesDisplay("Believed Attitude (Navigation, MRP)", "MRP component", "-")
+    if name.endswith(".navigation_error.believed_sun_heading_body"):
+        return SeriesDisplay("Believed Sun Heading (Navigation, Body Frame)", "Unit vector component", "-", 1.0,
+                             dict(_XYZ_LABELS))
+    return None
+
+
 def _vector_display(name: str) -> SeriesDisplay | None:
     """State-vector and attitude/actuator vector series -- every one of
     these already has ("x","y","z") or equivalent columns in
@@ -590,7 +600,7 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
     series still renders reasonably -- exactly as it would have before
     this feature existed -- rather than erroring or looking unfinished.
     """
-    for fn in (_vector_display, _frame_view_display, _libration_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
+    for fn in (_believed_display, _vector_display, _frame_view_display, _libration_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
                _access_pair_display, _monte_carlo_display, _data_handling_display, _solar_array_display,
                _optical_navigation_display, _landmark_navigation_display, _link_display):
         result = fn(name)

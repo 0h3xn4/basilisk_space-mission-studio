@@ -405,7 +405,7 @@ def test_the_project_configuration_survives_the_editor_and_is_read_from_the_file
 
 
 def test_the_firmware_section_survives_the_editor(widget, tmp_path):
-    """The editor has no form for the firmware projects (schema 18), yet
+    """The editor has no form for the firmware projects (schema 23), yet
     they survive it: before slice FIL-09 the first edit dropped them, so a
     save lost them. set_firmware replaces the section."""
     import json

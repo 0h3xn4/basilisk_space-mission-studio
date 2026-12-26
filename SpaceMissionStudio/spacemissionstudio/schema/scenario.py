@@ -213,8 +213,13 @@ ANOMALY_TYPES = ("true", "mean")
 # ``drive_initial_angle_deg`` (0 by default: as configured), or "sun_tracking", turned by a solar array drive
 # toward the Sun at no more than ``drive_max_rate_deg_s`` (engine.array_drive, decision SAD-1).
 SOLAR_ARRAY_DRIVES = ("fixed", "sun_tracking")
-SUPPORTED_SENSOR_KINDS = ("star_tracker", "imu", "coarse_sun_sensor", "magnetometer", "thermal")
-SUPPORTED_ACTUATOR_KINDS = ("reaction_wheel", "thruster", "magnetic_torque_rod")
+# "gnss_receiver" and "fine_sun_sensor" are SMS modules (engine.sensor_models), "accelerometer" Basilisk's imuSensor
+# with only its accelerometer read (schema 18; 42 review I42-07, decisions SEN-1 to SEN-8).
+SUPPORTED_SENSOR_KINDS = ("star_tracker", "imu", "coarse_sun_sensor", "magnetometer", "thermal", "gnss_receiver",
+                          "fine_sun_sensor", "accelerometer")
+#: The sensor kinds schema 18 added: a file with one is written as version 18 or later.
+SCHEMA_17_SENSOR_KINDS = ("gnss_receiver", "fine_sun_sensor", "accelerometer")
+SUPPORTED_ACTUATOR_KINDS = ("reaction_wheel", "thruster", "magnetic_torque_rod", "control_moment_gyro")
 
 # The only maxMomentum values [N*m*s] simIncludeRW.rwFactory accepts for
 # these named wheels; any other value, or none, makes rwFactory.create()
@@ -329,7 +334,10 @@ def thruster_param_errors(where: str, params: dict) -> list:
 # losses/friction generate real heat, independent of whether this
 # spacecraft has any "thermal" sensor configured at all.
 SUPPORTED_FSW_MODES = ("inertial3D", "hillPoint", "velocityPoint", "sunSafePoint", "locationPointing",
-                       "attitudeTimeline")
+                       "attitudeTimeline", "spinStabilised", "momentumBias")
+# Schema 19 (42 review I42-09, engine.attitude_modes): the two modes whose
+# controller is SMS's own instead of mrpFeedback.
+SCHEMA_18_FSW_MODES = ("spinStabilised", "momentumBias")
 SUPPORTED_ANTENNA_PATTERNS = ("fixed", "cosine", "table")
 _MIN_COSINE_GAIN_DBI = 10.0 * math.log10(2.0) - 1e-9  # [dBi] cos^0 over a hemisphere, the least a "cosine" pattern can have
 
@@ -400,7 +408,9 @@ PERCENT_ERROR_QUANTITIES = ("burn_magnitude_error", "thruster_force_error")
 ATMOSPHERE_DISPERSION_QUANTITIES = ("density_scale",)
 # The atmosphere models a density scale applies to (decision MC-37): it scales the density each model
 # gives, so it applies to every model a run with drag can use. A model not listed here is refused.
-DENSITY_SCALE_ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular")
+DENSITY_SCALE_ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular", "jacchia_roberts")
+# The models that read real space weather (source, forecast_percentile and the files apply).
+SPACE_WEATHER_ATMOSPHERE_MODELS = ("nrlmsise00", "jacchia_roberts")
 # DispersionConfig.element_spread keys ("orbit_elements"), each a 1-sigma
 # ("normal") or half-width ("uniform") around the nominal element.
 ORBIT_ELEMENT_SPREAD_KEYS = ("semi_major_axis_km", "eccentricity", "inclination_deg", "raan_deg",
@@ -561,6 +571,228 @@ class OrbitIC:
             _require(0.0 < float(self.libration_amplitude_km or 0.0) <= limit,
                      f"libration_point orbit: libration_amplitude_km must be > 0 and <= {limit:,.0f} km for "
                      f"{self.libration_system} {self.libration_point}")
+
+
+def _number_in(params: dict, key: str, low: float, high: float, low_open: bool = False) -> bool:
+    """True when ``params[key]`` is unset or a finite number in ``[low, high]``
+    (``(low, high]`` with ``low_open``)."""
+    value = params.get(key)
+    if value is None:
+        return True
+    if not _is_finite_number(value):
+        return False
+    return (low < value if low_open else low <= value) and value <= high
+
+
+def _validate_thermal_sensor(spacecraft: str, sensor) -> None:
+    """The params of a ``thermal`` sensor (Basilisk's ``sensorThermal``)."""
+    nHat_B = sensor.params.get("nHat_B")
+    _require(nHat_B is not None and _is_direction_vector(nHat_B),
+              f"{spacecraft}: thermal sensor {sensor.name!r} needs params['nHat_B'] "
+              "as a non-zero, finite 3-element body-frame face-normal unit vector")
+    # Confirmed directly against sensorThermal.cpp's own Reset():
+    # a non-positive sensorArea/sensorMass/sensorSpecificHeat, or
+    # an absorptivity/emissivity outside (0, 1], each hard-exits
+    # the whole process via bskLogger.bskError (not a catchable
+    # exception) -- area/absorptivity/emissivity have no sane
+    # Basilisk-side default (constructor sets them to -1)
+    # precisely so a forgotten value is caught here instead of
+    # silently building a sensor that can never radiate/absorb
+    # anything. mass_kg/specific_heat_j_kg_k DO have real,
+    # physically reasonable Basilisk defaults (1 kg, 890 J/kg/K,
+    # aluminum) and so stay optional.
+    area_m2 = sensor.params.get("area_m2")
+    # Generous plausibility ceiling (docs/ux_audit.md, "units
+    # enforced only by naming convention") on top of
+    # sensorThermal's own required-positive check above --
+    # 1000 m^2 is already far larger than any real
+    # externally-mounted component's radiative surface.
+    _require(area_m2 is not None and 0.0 < area_m2 <= 1000.0,
+              f"{spacecraft}: thermal sensor {sensor.name!r} needs params['area_m2'] in "
+              "(0, 1000] -- if your intended value is outside this range, check for a units "
+              "mixup (e.g. cm^2 instead of m^2)")
+    mass_kg = sensor.params.get("mass_kg")
+    if mass_kg is not None:
+        _require(0.0 < mass_kg <= 10000.0,
+                  f"{spacecraft}: thermal sensor {sensor.name!r} params['mass_kg'] must be in "
+                  "(0, 10000] if set -- if your intended value is outside this range, check "
+                  "for a units mixup (e.g. g instead of kg)")
+    absorptivity = sensor.params.get("absorptivity")
+    _require(absorptivity is not None and 0.0 < absorptivity <= 1.0,
+              f"{spacecraft}: thermal sensor {sensor.name!r} needs params['absorptivity'] in (0, 1]")
+    emissivity = sensor.params.get("emissivity")
+    _require(emissivity is not None and 0.0 < emissivity <= 1.0,
+              f"{spacecraft}: thermal sensor {sensor.name!r} needs params['emissivity'] in (0, 1]")
+    measurement_fault_mode = sensor.params.get("measurement_fault_mode", "none")
+    _THERMAL_FAULT_MODES = ("none", "stuck_current", "stuck_value", "spiking")
+    _require(measurement_fault_mode in _THERMAL_FAULT_MODES,
+              f"{spacecraft}: thermal sensor {sensor.name!r} has an unrecognized "
+              f"params['measurement_fault_mode'] {measurement_fault_mode!r} -- must be one of "
+              f"{_THERMAL_FAULT_MODES}")
+
+
+def _validate_schema_17_sensor(spacecraft: str, sensor) -> None:
+    """The params of a ``gnss_receiver``, ``fine_sun_sensor`` or
+    ``accelerometer`` (schema 18, ``engine.sensor_models``)."""
+    params, where = sensor.params, f"{spacecraft}: {sensor.kind} {sensor.name!r}"
+    if sensor.kind == "fine_sun_sensor":
+        _require(_is_direction_vector(params.get("nHat_B")),
+                 f"{where} needs params['nHat_B'] as a non-zero [x, y, z] boresight")
+        _require(params.get("x_axis_B") is None or _is_direction_vector(params["x_axis_B"]),
+                 f"{where}: params['x_axis_B'] must be a non-zero [x, y, z]")
+        _require(_number_in(params, "fov_deg", 0.0, 180.0, low_open=True),
+                 f"{where}: params['fov_deg'] must be in (0, 180] deg (the full cone)")
+        for key in ("noise_arcsec", "lsb_arcsec"):
+            _require(_number_in(params, key, 0.0, 36000.0), f"{where}: params['{key}'] must be in [0, 36000] arcsec")
+    elif sensor.kind == "gnss_receiver":
+        _require(params.get("nHat_B") is None or _is_direction_vector(params["nHat_B"]),
+                 f"{where}: params['nHat_B'] (the antenna's direction) must be a non-zero [x, y, z]")
+        _require(_number_in(params, "position_noise_m", 0.0, 1.0e5), f"{where}: params['position_noise_m'] must be "
+                 "in [0, 1e5] m")
+        _require(_number_in(params, "velocity_noise_m_s", 0.0, 1.0e3), f"{where}: params['velocity_noise_m_s'] must "
+                 "be in [0, 1e3] m/s")
+        _require(_number_in(params, "update_interval_s", 0.0, 86400.0, low_open=True),
+                 f"{where}: params['update_interval_s'] must be in (0, 86400] s")
+        _require(_number_in(params, "max_altitude_km", 0.0, 1.0e6, low_open=True),
+                 f"{where}: params['max_altitude_km'] must be in (0, 1e6] km")
+        _require(_number_in(params, "max_zenith_angle_deg", 0.0, 180.0, low_open=True),
+                 f"{where}: params['max_zenith_angle_deg'] must be in (0, 180] deg")
+    else:  # accelerometer
+        _require(_number_in(params, "noise_m_s2", 0.0, 1.0e3), f"{where}: params['noise_m_s2'] must be in [0, 1e3] "
+                 "m/s^2")
+        _require(params.get("bias_m_s2") is None or _finite_vector(params["bias_m_s2"]),
+                 f"{where}: params['bias_m_s2'] must be a finite [x, y, z] in m/s^2")
+        _require(_number_in(params, "saturation_m_s2", 0.0, 1.0e7, low_open=True),
+                 f"{where}: params['saturation_m_s2'] must be in (0, 1e7] m/s^2")
+        _require(_number_in(params, "lsb_m_s2", 0.0, 1.0e3), f"{where}: params['lsb_m_s2'] must be in [0, 1e3] m/s^2")
+
+
+def _validate_cmg(spacecraft: str, actuator) -> None:
+    """The params of a ``control_moment_gyro`` (schema 19, ``engine.cmg``)."""
+    params, where = actuator.params, f"{spacecraft}: control_moment_gyro {actuator.name!r}"
+    gimbal, spin = params.get("gimbal_axis_b"), params.get("spin_axis_b")
+    _require(_is_direction_vector(gimbal), f"{where} needs params['gimbal_axis_b'] as a non-zero [x, y, z]")
+    _require(_is_direction_vector(spin), f"{where} needs params['spin_axis_b'] as a non-zero [x, y, z] (the wheel's "
+             "spin axis at gimbal angle 0)")
+    g = [float(v) for v in gimbal]
+    w = [float(v) for v in spin]
+    cos = abs(sum(a * b for a, b in zip(g, w))) / (math.sqrt(sum(a * a for a in g)) * math.sqrt(sum(b * b for b in w)))
+    _require(cos < 0.01, f"{where}: params['spin_axis_b'] must be at right angles to params['gimbal_axis_b']")
+    for key, high in (("wheel_inertia_kg_m2", 100.0), ("gimbal_inertia_kg_m2", 100.0)):
+        _require(params.get(key) is not None and _number_in(params, key, 0.0, high, low_open=True),
+                 f"{where} needs params['{key}'] in (0, {high:g}] kg*m^2")
+    speed = params.get("wheel_speed_rpm")
+    _require(_is_finite_number(speed) and speed != 0 and abs(speed) <= 1.0e5,
+             f"{where} needs params['wheel_speed_rpm'], the wheel's nominal speed, non-zero and at most 1e5 rpm")
+    _require(_number_in(params, "mass_kg", 0.0, 1.0e4), f"{where}: params['mass_kg'] must be in [0, 1e4] kg")
+    _require(_number_in(params, "max_gimbal_rate_deg_s", 0.0, 3600.0),
+             f"{where}: params['max_gimbal_rate_deg_s'] must be in [0, 3600] deg/s (0: no limit)")
+    _require(_number_in(params, "initial_gimbal_angle_deg", -360.0, 360.0),
+             f"{where}: params['initial_gimbal_angle_deg'] must be in [-360, 360] deg")
+    _require(params.get("position_b") is None or _finite_vector(params["position_b"]),
+             f"{where}: params['position_b'] must be a finite [x, y, z] in m")
+
+
+def _validate_control_actuators(sc, kinds: set) -> None:
+    """Control moment gyros (schema 19) and torque rods against the other
+    actuators and the flight software mode, and a ``spinStabilised`` or
+    ``momentumBias`` mode's own needs."""
+    if "control_moment_gyro" in kinds:
+        for actuator in sc.actuators:
+            if actuator.kind == "control_moment_gyro":
+                _validate_cmg(sc.name, actuator)
+        cmgs = sum(1 for a in sc.actuators if a.kind == "control_moment_gyro")
+        _require(cmgs >= 2, f"{sc.name}: control moment gyros come at least in pairs (got {cmgs}); the "
+                 "steering law needs two or more")
+        _require(not kinds & {"reaction_wheel", "thruster", "magnetic_torque_rod"},
+                 f"{sc.name}: control moment gyros are the only control-torque actuators simulated on a "
+                 "spacecraft; remove its reaction wheels, thrusters and torque rods")
+        _require(sc.fsw_mode not in SCHEMA_18_FSW_MODES,
+                 f"{sc.name}: fsw_mode {sc.fsw_mode!r} has its own actuators; control moment gyros follow "
+                 "the pointing modes (mrpFeedback)")
+    if sc.fsw_mode in SCHEMA_18_FSW_MODES:
+        _validate_schema_18_mode(sc)
+    if "magnetic_torque_rod" in kinds and sc.fsw_mode != "momentumBias":
+        _require(sc.magnetic_momentum_management is not None,
+                  f"{sc.name}: 'magnetic_torque_rod' actuators need magnetic_momentum_management set "
+                  "(no other role for them is simulated); set it, or remove the magnetic_torque_rod "
+                  "actuator(s)")
+
+
+def _validate_facet_shadowing(sc) -> None:
+    """``facet_shadowing`` (schema 22, decision FS-2): the facets it cuts and
+    the 3D model that shades them."""
+    if not sc.facet_shadowing:
+        return
+    _require(isinstance(sc.facet_shadowing, bool), f"{sc.name}: facet_shadowing must be true or false")
+    _require(bool(sc.facets), f"{sc.name}: facet_shadowing needs facets, the plates it shades")
+    _require(sc.model is not None, f"{sc.name}: facet_shadowing needs a 3D model (model), whose parts cast "
+             "the shadows")
+    _require(sc.enable_drag or sc.enable_srp, f"{sc.name}: facet_shadowing shades the drag and the solar "
+             "radiation pressure: enable at least one of them")
+
+
+def _validate_slosh(sc) -> None:
+    """A spacecraft's slosh modes (schema 20): each mode, unique names, and
+    the arrays and slosh masses lighter than the whole dry spacecraft."""
+    for mode in sc.slosh:
+        mode.validate(sc.name)
+    slosh_names = [mode.name for mode in sc.slosh]
+    _require(len(set(slosh_names)) == len(slosh_names), f"{sc.name}: slosh mode names must be unique")
+    _require(sum(array.mass_kg for array in sc.solar_arrays) + sum(mode.mass_kg for mode in sc.slosh)
+             < sc.dry_mass_kg,
+             f"{sc.name}: the solar arrays and slosh masses weigh as much as dry_mass_kg or more -- "
+             "dry_mass_kg is the whole spacecraft, those included")
+
+
+_TIME_CONSTANT_KEYS = {
+    "spinStabilised": ("precession_time_constant_s", "nutation_time_constant_s", "spin_rate_time_constant_s"),
+    "momentumBias": ("pitch_time_constant_s", "roll_yaw_time_constant_s", "nutation_time_constant_s",
+                     "wheel_speed_time_constant_s"),
+}
+
+
+def _validate_schema_18_mode(sc) -> None:
+    """``fsw_mode`` ``spinStabilised`` or ``momentumBias`` (schema 19,
+    ``engine.attitude_modes``, decisions ATM-1 to ATM-4): its
+    ``fsw_params`` and the actuators it drives."""
+    params, where = sc.fsw_params, f"{sc.name}: fsw_mode {sc.fsw_mode!r}"
+    kinds = [a.kind for a in sc.actuators]
+    for key in _TIME_CONSTANT_KEYS[sc.fsw_mode]:
+        _require(_number_in(params, key, 0.0, 1.0e7, low_open=True), f"{where}: fsw_params['{key}'] must be in "
+                 "(0, 1e7] s")
+    if sc.fsw_mode == "spinStabilised":
+        _require(params.get("spin_axis_b") is None or _is_direction_vector(params["spin_axis_b"]),
+                 f"{where}: fsw_params['spin_axis_b'] must be a non-zero [x, y, z]")
+        _require(params.get("spin_axis_target_n") is None or _is_direction_vector(params["spin_axis_target_n"]),
+                 f"{where}: fsw_params['spin_axis_target_n'] must be a non-zero [x, y, z]")
+        _require(_number_in(params, "spin_rate_rpm", -600.0, 600.0), f"{where}: fsw_params['spin_rate_rpm'] must be "
+                 "in [-600, 600] rpm")
+        _require(_number_in(params, "max_torque_nm", 0.0, 1.0e4), f"{where}: fsw_params['max_torque_nm'] must be in "
+                 "[0, 1e4] N*m (0: no limit)")
+        _require(isinstance(params.get("point_spin_axis_at_sun", False), bool),
+                 f"{where}: fsw_params['point_spin_axis_at_sun'] must be true or false")
+        _require(all(kind == "thruster" for kind in kinds),
+                 f"{where} drives thrusters or, without actuators, an ideal torque; remove its "
+                 f"{', '.join(sorted({k for k in kinds if k != 'thruster'}))} actuators")
+        return
+    wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
+    _require(len(wheels) == 1, f"{where} needs exactly one reaction_wheel, the bias wheel (got {len(wheels)})")
+    _require(all(kind in ("reaction_wheel", "magnetic_torque_rod") for kind in kinds),
+             f"{where} drives one reaction wheel and, optionally, magnetic torque rods; remove the other actuators")
+    _require(sc.momentum_dumping is None and sc.magnetic_momentum_management is None,
+             f"{where} holds its wheel's speed itself (with torque rods); remove momentum_dumping and "
+             "magnetic_momentum_management")
+    speed = wheels[0].params.get("Omega")
+    _require(_is_finite_number(speed) and speed != 0,
+             f"{where}: the bias wheel {wheels[0].name!r} needs params['Omega'], its bias speed in rpm, non-zero")
+    nadir = params.get("nadir_axis_b", [0.0, 0.0, 1.0])
+    _require(_is_direction_vector(nadir), f"{where}: fsw_params['nadir_axis_b'] must be a non-zero [x, y, z]")
+    g = [float(v) for v in wheels[0].params["gsHat_B"]]
+    n = [float(v) for v in nadir]
+    cos = abs(sum(a * b for a, b in zip(g, n))) / (math.sqrt(sum(a * a for a in g)) * math.sqrt(sum(b * b for b in n)))
+    _require(cos < 0.01, f"{where}: fsw_params['nadir_axis_b'] must be at right angles to the bias wheel's axis "
+             "(gsHat_B)")
 
 
 @dataclass
@@ -1291,6 +1523,9 @@ class NavigationErrorConfig:
     velocity_step_m_s: float = 0.0  # [m/s]
     velocity_bound_m_s: float = 0.0  # [m/s]
     seed: int | None = None
+    # While every star tracker is blinded the attitude the flight software reads turns away from the truth at
+    # this rate (engine.blinded_navigation, schema 18, 42 review I42-08). Written only when set.
+    blinded_drift_deg_h: float = 0.0  # [deg/h] the gyros' drift while blinded; 0: off
 
     def channel(self, prefix: str) -> tuple:
         """``(step, bound)`` of one channel, in this config's units."""
@@ -1312,10 +1547,14 @@ class NavigationErrorConfig:
         _require(self.seed is None or (isinstance(self.seed, int) and not isinstance(self.seed, bool)
                                        and 0 <= self.seed < 2 ** 32),
                  f"{spacecraft_name}: navigation_error seed must be an integer from 0 to 2^32 - 1")
+        _require(_is_finite_number(self.blinded_drift_deg_h) and 0.0 <= self.blinded_drift_deg_h <= 3600.0,
+                 f"{spacecraft_name}: navigation_error blinded_drift_deg_h must be in [0, 3600] deg/h")
 
     @property
     def any_error(self) -> bool:
-        return any(self.channel(prefix)[0] > 0.0 for prefix, _, _ in _NAV_CHANNELS)
+        """True when the flight software is told something other than the
+        truth: a channel with a step, or the drift while blinded."""
+        return self.blinded_drift_deg_h > 0.0 or any(self.channel(prefix)[0] > 0.0 for prefix, _, _ in _NAV_CHANNELS)
 
 
 @dataclass
@@ -1648,6 +1887,54 @@ def attitude_timeline_reference_errors(scenario, spacecraft) -> list[str]:
     return errors
 
 
+SLOSH_MODELS = ("spring_mass", "pendulum")
+
+
+@dataclass
+class SloshConfig:
+    """One propellant slosh mode (schema 20, ``engine.slosh``; 42 review
+    I42-10, decisions SL-1 to SL-6): the part of a tank's liquid that moves,
+    as an equivalent mechanical model coupled to the hub. ``"spring_mass"``
+    (Basilisk's ``linearSpringMassDamper``) moves along ``axis_b`` from
+    ``position_b_m`` with ``frequency_hz`` and ``damping_ratio``;
+    ``"pendulum"`` (``sphericalPendulum``) swings on a rod of ``length_m``
+    from the tank centre ``position_b_m``, resting along ``axis_b``, with a
+    viscous ``damping_n_s_m``. ``mass_kg`` is part of
+    ``SpacecraftConfig.dry_mass_kg``."""
+
+    name: str
+    model: str = "spring_mass"  # one of SLOSH_MODELS
+    mass_kg: float = 1.0  # [kg] the liquid that sloshes
+    position_b_m: list = field(default_factory=lambda: [0.0, 0.0, 0.0])  # [m] rest point (spring) or tank centre
+    axis_b: list = field(default_factory=lambda: [1.0, 0.0, 0.0])  # [-] spring axis, or the pendulum's rest direction
+    frequency_hz: float = 0.1  # [Hz] spring-mass: the frequency with the hub held
+    damping_ratio: float = 0.001  # [-] spring-mass: the damping ratio with the hub held
+    initial_displacement_m: float = 0.0  # [m] spring-mass: the offset at the start
+    length_m: float = 0.1  # [m] pendulum: from the tank centre to the mass
+    damping_n_s_m: float = 0.0  # [N*s/m] pendulum: viscous damping of the mass's motion
+
+    def validate(self, spacecraft_name: str) -> None:
+        where = f"{spacecraft_name}: slosh {self.name!r}"
+        bad_name = name_error("slosh mode", self.name)
+        _require(bad_name is None, _prefixed(spacecraft_name, bad_name or ""))
+        _require(self.model in SLOSH_MODELS, f"{where}: model {self.model!r} must be one of {SLOSH_MODELS}")
+        _require(_is_finite_number(self.mass_kg) and self.mass_kg > 0, f"{where}: mass_kg must be > 0")
+        _require(_finite_vector(self.position_b_m), f"{where}: position_b_m must be a finite [x, y, z] in m")
+        _require(_is_direction_vector(self.axis_b), f"{where}: axis_b must be a non-zero [x, y, z]")
+        if self.model == "spring_mass":
+            _require(_is_finite_number(self.frequency_hz) and 0 < self.frequency_hz <= 100,
+                     f"{where}: frequency_hz must be in (0, 100] Hz")
+            _require(_is_finite_number(self.damping_ratio) and 0 <= self.damping_ratio <= 10,
+                     f"{where}: damping_ratio must be in [0, 10]")
+            _require(_is_finite_number(self.initial_displacement_m) and abs(self.initial_displacement_m) <= 10,
+                     f"{where}: initial_displacement_m must be within 10 m")
+        else:
+            _require(_is_finite_number(self.length_m) and 0 < self.length_m <= 50, f"{where}: length_m must be in "
+                     "(0, 50] m")
+            _require(_is_finite_number(self.damping_n_s_m) and 0 <= self.damping_n_s_m <= 1.0e6,
+                     f"{where}: damping_n_s_m must be in [0, 1e6] N*s/m")
+
+
 @dataclass
 class SpacecraftConfig:
     name: str
@@ -1683,6 +1970,10 @@ class SpacecraftConfig:
     # their torques) instead of the sphere-like drag_area_m2/drag_coeff and
     # srp_area_m2/srp_coeff above. Needs simulation_mode 'full_attitude'.
     facets: list = field(default_factory=list)
+    # With facets taken from the 3D model: each facet's area is cut to the
+    # part that the model's other parts leave open to the Sun or the flow
+    # (engine.facet_shadowing; schema 22). Written only when set.
+    facet_shadowing: bool = False
 
     # Torque from the central body's (and, if present, any third-body
     # perturber's) gravity gradient across the spacecraft's own mass
@@ -1727,6 +2018,7 @@ class SpacecraftConfig:
     comms_pointing: CommsPointingConfig | None = None
     data_handling: DataHandlingConfig | None = None
     solar_arrays: list = field(default_factory=list)  # SolarArrayConfig: flexible, hinged arrays
+    slosh: list = field(default_factory=list)  # SloshConfig: propellant slosh modes (schema 20); written only when set
     station_keeping: StationKeepingConfig | None = None
     geo_station_keeping: GeoStationKeepingConfig | None = None
     phasing_keeping: PhasingKeepingConfig | None = None
@@ -1916,49 +2208,9 @@ class SpacecraftConfig:
                           f"{self.name}: coarse_sun_sensor {sensor.name!r} needs params['nHat_B'] "
                           "as a non-zero, finite 3-element body-frame boresight unit vector")
             if sensor.kind == "thermal":
-                nHat_B = sensor.params.get("nHat_B")
-                _require(nHat_B is not None and _is_direction_vector(nHat_B),
-                          f"{self.name}: thermal sensor {sensor.name!r} needs params['nHat_B'] "
-                          "as a non-zero, finite 3-element body-frame face-normal unit vector")
-                # Confirmed directly against sensorThermal.cpp's own Reset():
-                # a non-positive sensorArea/sensorMass/sensorSpecificHeat, or
-                # an absorptivity/emissivity outside (0, 1], each hard-exits
-                # the whole process via bskLogger.bskError (not a catchable
-                # exception) -- area/absorptivity/emissivity have no sane
-                # Basilisk-side default (constructor sets them to -1)
-                # precisely so a forgotten value is caught here instead of
-                # silently building a sensor that can never radiate/absorb
-                # anything. mass_kg/specific_heat_j_kg_k DO have real,
-                # physically reasonable Basilisk defaults (1 kg, 890 J/kg/K,
-                # aluminum) and so stay optional.
-                area_m2 = sensor.params.get("area_m2")
-                # Generous plausibility ceiling (docs/ux_audit.md, "units
-                # enforced only by naming convention") on top of
-                # sensorThermal's own required-positive check above --
-                # 1000 m^2 is already far larger than any real
-                # externally-mounted component's radiative surface.
-                _require(area_m2 is not None and 0.0 < area_m2 <= 1000.0,
-                          f"{self.name}: thermal sensor {sensor.name!r} needs params['area_m2'] in "
-                          "(0, 1000] -- if your intended value is outside this range, check for a units "
-                          "mixup (e.g. cm^2 instead of m^2)")
-                mass_kg = sensor.params.get("mass_kg")
-                if mass_kg is not None:
-                    _require(0.0 < mass_kg <= 10000.0,
-                              f"{self.name}: thermal sensor {sensor.name!r} params['mass_kg'] must be in "
-                              "(0, 10000] if set -- if your intended value is outside this range, check "
-                              "for a units mixup (e.g. g instead of kg)")
-                absorptivity = sensor.params.get("absorptivity")
-                _require(absorptivity is not None and 0.0 < absorptivity <= 1.0,
-                          f"{self.name}: thermal sensor {sensor.name!r} needs params['absorptivity'] in (0, 1]")
-                emissivity = sensor.params.get("emissivity")
-                _require(emissivity is not None and 0.0 < emissivity <= 1.0,
-                          f"{self.name}: thermal sensor {sensor.name!r} needs params['emissivity'] in (0, 1]")
-                measurement_fault_mode = sensor.params.get("measurement_fault_mode", "none")
-                _THERMAL_FAULT_MODES = ("none", "stuck_current", "stuck_value", "spiking")
-                _require(measurement_fault_mode in _THERMAL_FAULT_MODES,
-                          f"{self.name}: thermal sensor {sensor.name!r} has an unrecognized "
-                          f"params['measurement_fault_mode'] {measurement_fault_mode!r} -- must be one of "
-                          f"{_THERMAL_FAULT_MODES}")
+                _validate_thermal_sensor(self.name, sensor)
+            if sensor.kind in SCHEMA_17_SENSOR_KINDS:
+                _validate_schema_17_sensor(self.name, sensor)
 
         if self.geo_station_keeping is not None:
             self.geo_station_keeping.validate(self.name)
@@ -2126,11 +2378,7 @@ class SpacecraftConfig:
         # magnetic_momentum_management's continuous RW desaturation, so a
         # magnetic_torque_rod actuator with that config unset would simply
         # never receive a command.
-        if "magnetic_torque_rod" in actuator_kinds_present:
-            _require(self.magnetic_momentum_management is not None,
-                      f"{self.name}: 'magnetic_torque_rod' actuators need magnetic_momentum_management set "
-                      "(no other role for them is simulated); set it, or remove the magnetic_torque_rod "
-                      "actuator(s)")
+        _validate_control_actuators(self, actuator_kinds_present)
 
         if self.power is not None:
             self.power.validate(self.name)
@@ -2148,6 +2396,8 @@ class SpacecraftConfig:
         _require(sum(array.mass_kg for array in self.solar_arrays) < self.dry_mass_kg,
                   f"{self.name}: the solar arrays weigh as much as dry_mass_kg or more -- dry_mass_kg is the "
                   "whole dry spacecraft, arrays included")
+        _validate_slosh(self)
+        _validate_facet_shadowing(self)
         if self.data_handling is not None:
             self.data_handling.validate(self.name)
             _require(self.power is not None or not self.data_handling.needs_power,
@@ -2297,7 +2547,7 @@ SUPPORTED_FORECAST_PERCENTILES = (95.0, 50.0, 5.0)  # [%] MSFC's published colum
 
 # The atmosphere models a run with drag can use (SpaceWeatherConfig.atmosphere_model), and the published
 # profiles "tabular" interpolates (atmosphere_table; engine.atmosphere_tables has their sources and ranges).
-ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular")
+ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular", "jacchia_roberts")
 ATMOSPHERE_TABLES = ("us_standard_1976", "earthgram_2016_nominal", "nrlmsise00_nominal")
 
 
@@ -2344,8 +2594,10 @@ class SpaceWeatherConfig:
     (``ATMOSPHERE_TABLES``: the US Standard Atmosphere 1976, Earth-GRAM 2016's
     and NRLMSISE-00's nominal profiles; ``engine.atmosphere_tables``), with
     no space-weather dependence and zero density above the table's top.
-    There is no Jacchia-Roberts model in Basilisk at all, so that specific
-    option genuinely cannot be offered here.
+    Basilisk has no Jacchia-Roberts model; ``"jacchia_roberts"`` (schema
+    20) is GMAT's, ported to an SMS module (``engine.jacchia_roberts``,
+    decisions JR-1 to JR-7). It reads the same real space weather as
+    NRLMSISE-00: ``source``, ``forecast_percentile`` and the files apply.
 
     ``forecast_percentile`` sets how active the predicted Sun is: past
     the observations, every day uses NASA MSFC's prediction at its 95th
@@ -2359,7 +2611,7 @@ class SpaceWeatherConfig:
     source: str = "bundled"  # "bundled" | "local_file"
     local_file_path: str | None = None
     cache_dir: str | None = None  # defaults to engine.spaceweather's own cache dir when None
-    atmosphere_model: str = "nrlmsise00"  # "nrlmsise00" | "exponential" | "tabular"
+    atmosphere_model: str = "nrlmsise00"  # "nrlmsise00" | "exponential" | "tabular" | "jacchia_roberts" (schema 21)
     # The profile "tabular" interpolates (ATMOSPHERE_TABLES); written only
     # with "tabular": a scenario without it saves, and hashes, as before.
     atmosphere_table: str = "us_standard_1976"
@@ -2992,7 +3244,7 @@ class Scenario:
     # run (engine.links). Written only when there is one.
     links: list = field(default_factory=list)  # list[LinkConfig]
     # The firmware projects of the firmware-in-the-loop bench
-    # (schema.firmware.FirmwareConfig; schema 18, decision FWS-1): device
+    # (schema.firmware.FirmwareConfig; schema 23, decision FWS-1): device
     # firmware and the attitude flight software with their sources,
     # plants and test cases. None, as every scenario before it, and then
     # not written.
@@ -3100,12 +3352,12 @@ class Scenario:
         _require(len(imported) == len(set(imported)), f"imports records a value more than once: {imported}")
         preset_for = [record.spacecraft for record in self.presets]
         _require(len(preset_for) == len(set(preset_for)), f"presets names a spacecraft more than once: {preset_for}")
-        flexible = [sc.name for sc in self.spacecraft if sc.solar_arrays]
+        flexible = [sc.name for sc in self.spacecraft if sc.solar_arrays or sc.slosh]
         _require(self.simulation_mode == "orbit_only" or self.sim_settings.integrator not in ORBIT_ONLY_INTEGRATORS,
                   f"sim_settings.integrator {self.sim_settings.integrator!r} is for orbit-only runs: its long steps "
                   "would skip the attitude control -- set simulation_mode to orbit_only, or use rkf78")
         _require(not flexible or self.sim_settings.integrator in ("rkf45", "rkf78"),
-                  f"{flexible[0] if flexible else ''}: flexible solar arrays need an adaptive integrator "
+                  f"{flexible[0] if flexible else ''}: flexible solar arrays and slosh need an adaptive integrator "
                   f"(rkf45 or rkf78) -- with {self.sim_settings.integrator!r} a hinge oscillating faster than the "
                   "step diverges")
         if self.simulation_mode == "orbit_only":
@@ -3127,6 +3379,9 @@ class Scenario:
                 _require(not sc.actuators,
                           f"{sc.name}: actuators are set but scenario.simulation_mode is 'orbit_only' -- "
                           "actuators need 'full_attitude' mode, or remove them from this spacecraft")
+                _require(not sc.slosh,
+                         f"{sc.name}: slosh is set but scenario.simulation_mode is 'orbit_only' -- the liquid moves "
+                         "with the attitude 'full_attitude' mode simulates, or remove the slosh modes")
                 _require(not sc.facets,
                           f"{sc.name}: facets are set but scenario.simulation_mode is 'orbit_only' -- their "
                           "drag and SRP depend on the attitude 'full_attitude' mode simulates, or remove them")
@@ -3280,7 +3535,16 @@ class Scenario:
             _require(not thermal or sun_tracked,
                       f"{sc.name}: thermal sensor {thermal[0] if thermal else ''!r} needs the Sun's position -- add "
                       "'sun' to gravity.third_body_perturbers")
+            fine = [sensor.name for sensor in sc.sensors if sensor.kind == "fine_sun_sensor"]
+            _require(not fine or sun_tracked,
+                      f"{sc.name}: fine_sun_sensor {fine[0] if fine else ''!r} needs the Sun's position -- add "
+                      "'sun' to gravity.third_body_perturbers")
+            gnss = [sensor.name for sensor in sc.sensors if sensor.kind == "gnss_receiver"]
+            _require(not gnss or self.gravity.central_body == "earth",
+                      f"{sc.name}: gnss_receiver {gnss[0] if gnss else ''!r} needs the Earth as the central body "
+                      "(the GNSS satellites orbit the Earth)")
         _require_sun_for_tracking(self.spacecraft, sun_tracked)
+        self._validate_schema_18_modes(sun_tracked)
         # Same mirroring reasoning as needs_sun just above:
         # engine.fsw.attach_sensors() raises an FswError for a
         # "magnetometer" sensor the moment gravity.central_body != "earth"
@@ -3455,6 +3719,26 @@ class Scenario:
                  f"mission_sequence: its fixed-duration propagates add up to {total_days:.1f} days; a Mission "
                  f"Sequence runs at most {limit_days:g} days (one Basilisk run)")
 
+    def _validate_schema_18_modes(self, sun_tracked: bool) -> None:
+        """The scenario-wide needs of ``spinStabilised`` and ``momentumBias``
+        (schema 19): no operations plan (its guidance arbitration needs
+        mrpFeedback), the Sun for a spin axis pointed at it, and the Earth's
+        field for momentum-bias torque rods."""
+        operations = getattr(self, "operations", None)
+        for sc in self.spacecraft:
+            if sc.fsw_mode not in SCHEMA_18_FSW_MODES:
+                continue
+            _require(operations is None or operations.planned(sc.name) is None,
+                     f"{sc.name}: fsw_mode {sc.fsw_mode!r} cannot fly an operations plan; plans switch between "
+                     "the pointing modes")
+            if sc.fsw_mode == "spinStabilised" and sc.fsw_params.get("point_spin_axis_at_sun"):
+                _require(sun_tracked, f"{sc.name}: fsw_params['point_spin_axis_at_sun'] needs the Sun's position "
+                         "-- add 'sun' to gravity.third_body_perturbers")
+            if sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators):
+                _require(self.gravity.central_body == "earth",
+                         f"{sc.name}: momentum-bias torque rods need the Earth's magnetic field (WMM): the Earth "
+                         "as the central body")
+
     def _validate_libration_orbits(self) -> None:
         """A libration-point orbit starts on the real Sun's and Moon's geometry around the Earth and needs the
         system's other primary as a gravity body (engine.libration, I42-12)."""
@@ -3498,16 +3782,9 @@ class Scenario:
             del data["operations"]
         else:
             data["operations"] = operations_schema.compact(data["operations"])
-        firmware_schema.compact_into(data)  # the same (schema 18, decision FWS-1)
-        for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
-            _drop_unset_libration_fields(sc["orbit"])
-            _compact_solar_arrays(sc)
-            mass = (sc.get("model") or {}).get("mass_properties")
-            if mass is not None and not mass.get("source_path"):
-                mass.pop("source_path", None)
-            _drop_unset_model_analyses(sc)
-            _drop_unset_timeline(sc)
-            _drop_unset_control_design(sc)
+        firmware_schema.compact_into(data)  # the same (schema 23, decision FWS-1)
+        for sc in data["spacecraft"]:
+            _compact_spacecraft(sc)
         return data
 
     @staticmethod
@@ -3540,7 +3817,7 @@ class Scenario:
                 raise _StructureError(f"{where}: missing field 'orbit'")
             sc["orbit"] = _record(OrbitIC, sc["orbit"], f"{where}.orbit")
             for name, cls in (("sensors", SensorConfig), ("facets", FacetConfig), ("actuators", ActuatorConfig),
-                              ("solar_arrays", SolarArrayConfig)):
+                              ("solar_arrays", SolarArrayConfig), ("slosh", SloshConfig)):
                 sc[name] = _records(cls, sc.pop(name, []), f"{where}.{name}")
             sc["attitude_timeline"] = _attitude_timeline(sc.pop("attitude_timeline", []), f"{where}.attitude_timeline")
             for name in ("sensors", "actuators"):
@@ -3682,6 +3959,26 @@ def _drop_unset_libration_fields(orbit: dict) -> None:
     if orbit.get("type") != "libration_point":
         for name in LIBRATION_FIELDS:
             orbit.pop(name, None)
+
+
+def _compact_spacecraft(sc: dict) -> None:
+    """Drop a saved spacecraft's fields that are written only when set: a
+    mass properties file's path (Phase 8c), the blinded drift (schema 18)
+    and the sections the helpers below name."""
+    _drop_unset_libration_fields(sc["orbit"])
+    _compact_solar_arrays(sc)
+    if not sc.get("slosh"):  # written only when set (schema 20)
+        sc.pop("slosh", None)
+    if not sc.get("facet_shadowing"):  # written only when set (schema 22)
+        sc.pop("facet_shadowing", None)
+    mass = (sc.get("model") or {}).get("mass_properties")
+    if mass is not None and not mass.get("source_path"):
+        mass.pop("source_path", None)
+    _drop_unset_model_analyses(sc)
+    _drop_unset_timeline(sc)
+    _drop_unset_control_design(sc)
+    if sc.get("navigation_error") is not None and not sc["navigation_error"].get("blinded_drift_deg_h"):
+        sc["navigation_error"].pop("blinded_drift_deg_h", None)
 
 
 def _drop_unset_timeline(sc: dict) -> None:

@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 243 |
+| OK | 245 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 262 |
+| All | 264 |
 
 The audit fixed these items:
 
@@ -317,6 +317,7 @@ targets from a CSV or GeoJSON file.
 | The values of a script back into the scenario: the differences first, one undoable edit | File › Import script values... (`file.import_script`) | [Scenario scripts](../user-manual/scripts.md#bring-the-values-back) | `tests/gui/test_script_export_gui.py::test_import_shows_the_differences_and_apply_is_one_undoable_edit` | OK |
 | A round trip through a script changes exactly the values edited in its blocks | File › Export script..., then File › Import script values... | [Scenario scripts](../user-manual/scripts.md#bring-the-values-back) | `tests/gui/test_script_export_gui.py::test_a_round_trip_changes_exactly_the_values_edited_in_the_blocks` | OK |
 | An analysis page's numbers as a Python script | **Copy as script** on the lifetime, propellant budget, link budget, design checks, re-entry, power, mass and pointing budget, Lifetime against altitude, thermal, model analyses, control margins and plan pages | [Scenario scripts](../user-manual/scripts.md#copy-an-analysis-as-a-script) | `tests/gui/test_copy_as_script.py` | OK |
+| Show a CCSDS OEM, and an AEM for its attitude, as a run without simulating | File › Open ephemeris as run... (`file.open_ephemeris`) | [Orbit files](../user-manual/orbit-files.md#show-an-ephemeris-as-a-run) | `tests/gui/test_open_ephemeris_gui.py::test_an_ephemeris_opens_as_a_run_of_an_unsaved_scenario` | OK |
 | Run a reproduction bundle again and compare | File › Reproduce a bundle... (`file.reproduce_bundle`); **Exports** › Reproduce a bundle...; the report and both runs in **Results › Compare** | [§9](../../USER_MANUAL.md#reproduce-a-bundle) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 
 ## Settings
@@ -434,6 +435,7 @@ result in another way. No command is CLI only (FA-15).
 | `generate-phasing-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--radial-km` `--along-track-km` `--cross-track-km` `--reconfiguration-interval-days` `--tolerance-fraction` `--restore-tolerance-fraction` `--correction-window-days` `--max-drift-days` `--max-delta-semi-major-axis-km` `--station-keeping-target-altitude-km` `--station-keeping-deadband-km` `--thrust-n` `--isp-s` `--propellant-kg` `--eclipse-sunlit-threshold` `--min-on-time-s` `--eccentricity-neutral-burns` `--control-law` | Tools › Scenario › Generate phasing formation...: each option in the dialog | `tests/gui/test_phasing_formation_dialog.py` | OK |
 | `generate-roe-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--roe` `--safe` `--control-law` | Tools › Scenario › Generate ROE formation...: each option in the dialog | `tests/gui/test_roe_formation_dialog.py` | OK |
 | `gui` | none | the app itself | `tests/gui/test_app.py` | OK |
+| `snapshot` | `--at` `--out-dir` `--camera` `--size` `--allow-scripts` | Results › 3D View › Show › Export frames... (numbered PNG files over a span) | `tests/gui/test_mission_view.py::test_snapshot_writes_stills_at_the_times_asked` | OK |
 
 Some flags are for scripts only. The rows above name them:
 
@@ -480,7 +482,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `momentum_dumping`, `magnetic_momentum_management` | The tick works, but the validation ties each to the actuators: no template lets the tick alone validate | OK |
 | `kind` of a thermal conductor, `source` of a dissipation, `parts` of a node | The cell offers the values, but each change needs a second cell first | OK |
 | `locked[]` of the operations section (8 fields) | A plan product: Run › Plan locks and unlocks (decision FA-19) | OK |
-| `firmware` and each field of its `projects` (schema 18): among them `plant`, `last_build`, `source` (`defines` and `include_dirs`, which the wizard sets; `extra_flags`, `warnings_as_errors`) and `cases` (`between_runs`, `initial_speed`, `initial_speed_scale`, `profile` with `start_value` and `phase_deg`, `faults` with `unit`, the torque rod or thruster) and `bus` (`kind`, `can_id`, `extended`, `apid`; slice FIL-43) | **Software › Firmware** shows each project, its source settings and its cases (slice FIL-09). **New Firmware Test...** sets what it tests, the folder, the entry functions, include folders, defines and the C standard (slice FIL-10). The rest you edit in the scenario file for now. The `sil` list's requirement criteria (slice SW-11) are judged on every SIL run, and the SIL comparison page shows their verdicts; its boundary faults (slice SW-14) act in every SIL run, and the page's warnings say so | Backlog: the plant, case and criteria editor |
+| `firmware` and each field of its `projects` (schema 23): among them `plant`, `last_build`, `source` (`defines` and `include_dirs`, which the wizard sets; `extra_flags`, `warnings_as_errors`) and `cases` (`between_runs`, `initial_speed`, `initial_speed_scale`, `profile` with `start_value` and `phase_deg`, `faults` with `unit`, the torque rod or thruster) and `bus` (`kind`, `can_id`, `extended`, `apid`; slice FIL-43) | **Software › Firmware** shows each project, its source settings and its cases (slice FIL-09). **New Firmware Test...** sets what it tests, the folder, the entry functions, include folders, defines and the C standard (slice FIL-10). The rest you edit in the scenario file for now. The `sil` list's requirement criteria (slice SW-11) are judged on every SIL run, and the SIL comparison page shows their verdicts; its boundary faults (slice SW-14) act in every SIL run, and the page's warnings say so | Backlog: the plant, case and criteria editor |
 | `navigation_error.*_step_*`, `*_bound_*` | Only for the names check of `tests/test_feature_access.py`: the Navigation error group makes its fields from the channel list, so the names are not in the code. The strict test changes each one | OK |
 
 ## What the tests check

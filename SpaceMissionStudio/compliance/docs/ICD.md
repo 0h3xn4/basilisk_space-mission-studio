@@ -149,7 +149,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 18 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 23 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -188,7 +188,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 18,
+  "schema_version": 23,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -210,7 +210,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 18.
+The scenario file's `schema_version` is currently 23.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -228,7 +228,12 @@ The scenario file's `schema_version` is currently 18.
 | 15 | A spacecraft's optional `control_design`: the bandwidth `natural_frequency_hz` [Hz], the `damping_ratio` [-] and the `inertia_axis` (`largest`, `mean` or `smallest` moment of inertia) that its attitude gains `control_params` `K` and `P` were worked out from (K = 4 I w_n^2, P = 2 zeta I w_n). The run applies `K` and `P`, which a file with a design must hold; written only when set (decision GD-1) | 2.30.0 or earlier |
 | 16 | The `sim_settings.integrator` value `dp87`: the Prince-Dormand 8(7) embedded Runge-Kutta integrator (Basilisk's `svIntegratorAdaptiveRungeKutta` with 13 stages), for `simulation_mode` `orbit_only` only; with it the eclipse model and the atmosphere read the spacecraft state at mid-step (decisions LRI-1 to LRI-6) | 2.30.0 or earlier |
 | 17 | A spacecraft's 3D model's optional `joints`: hinges, each with `name`, the `parts` and `groups` it turns, a hinge line (`origin_b_m` [m], `axis_b` [-]), `angle_deg` [deg] (the deployed model's), `stowed_angle_deg` [deg] (the stowed one's, when set), the limits `min_deg` and `max_deg` [deg] and the `solar_array` it is; written only when set (decisions ART-1 to ART-9) | 2.31.0 or earlier |
-| 18 | The optional `firmware` section (its own `version` 1): the firmware projects of the firmware-in-the-loop bench. Each project has `id`, `name`, `interface` (`kind` and `version`: a device interface such as `reaction_wheel` 1, or `attitude_fsw` 1), `spacecraft`, `devices` (the wheels' actuator names; empty for each wheel), `rate_hz` [Hz], `source` (`folder`, `include`, `exclude`, `entry` with `init`, `reset`, `step` and `parse`, `include_dirs`, `defines`, `c_standard`, `warnings`, `warnings_as_errors`, `extra_flags`), `plant` (the motor drive values that differ from their defaults), `cases` (`id`, `kind` `bench` or `closed_loop`, `duration_s` [s], `initial_speed`, `profile`, `dispersions`, `runs`, `seed`, `between_runs`, `criteria`, and `faults` of the bench: `kind` `encoder_off`, `encoder_stuck`, `current_bias`, `friction`, `seized` or `bit_flip`, `start_s` and `end_s` [s], `value`, `signal`, `bit`; slice FIL-42) and `last_build`. The interfaces `magnetorquer` 1, `thruster_valve` 1, `sun_sensor` 1, `magnetometer` 1, `imu` 1, `star_tracker` 1, `power` 1, `heater` 1 and `data_handling` 1 drive all of a spacecraft's torque rods, thrusters, Sun sensor cells, or its magnetometer, IMU, star tracker, power section, thermal model's heaters or data store and name no `devices`; their faults add `unit` (the rod, thruster, cell, axis, quaternion element, battery cell, heater's thermistor or partition) and the kinds `magnetometer_off`, `magnetometer_stuck`, `coil_open`, `valve_stuck_closed`, `valve_stuck_open`, `sensor_off` and `sensor_stuck` (slices FIL-30 to FIL-35). An optional `bus` (`kind` `can`, `uart` or `space_packet`, `can_id`, `extended`, `apid`) makes the inputs arrive as frames of that bus, over SIL contract version 2 (slice FIL-43). The optional `sil` list holds requirement criteria and boundary faults for SIL runs: per entry `spacecraft`, `requirement`, `criteria` (as a case's, on the signals `pointing_error_deg`, `rate_error_deg_s`, `wheel_speed_rad_s`, `wheel_speed_fraction`, `wheel_momentum_Nms` and `control_torque_Nm`, without `scale`; slice SW-11) and `faults` (`kind` `frozen`, `dropped`, `bias`, `noise`, `delay`, `dropped_step` or `stuck_command`, `signal`, `start_s` and `end_s` [s], `value`, `steps`, `seed`; slice SW-14). Written only when the scenario has a project or SIL criteria (decisions FWS-1 to FWS-9, SC-1) | 2.31.0 or earlier |
+| 18 | The sensor kinds `gnss_receiver` (a fix of the position [m] and velocity [m/s] with noise, held for `update_interval_s`, none above `max_altitude_km` or with the antenna `nHat_B` too far from the zenith), `fine_sun_sensor` (two Sun angles [deg] in its field of view) and `accelerometer` (the acceleration that is not gravity [m/s^2]), and a navigation error's optional `blinded_drift_deg_h` [deg/h], the attitude drift while every star tracker is blinded; written only when set (decisions SEN-1 to SEN-8) | 2.31.0 or earlier |
+| 19 | The `fsw_mode` values `spinStabilised` (spins about `fsw_params['spin_axis_b']` at `spin_rate_rpm` and turns that axis toward an inertial direction or the Sun, with thrusters or an ideal torque) and `momentumBias` (one reaction wheel with a bias speed `Omega` holds pitch on a nadir-pointing spacecraft; magnetic torque rods, if any, steady roll and yaw), and the actuator kind `control_moment_gyro` (Basilisk's VSCMG with velocity steering; at least two, with no other control actuators) (decisions ATM-1 to ATM-8) | 2.31.0 or earlier |
+| 20 | The spacecraft list `slosh` of propellant slosh modes: `spring_mass` (Basilisk's linear spring-mass-damper, from a frequency and damping ratio) or `pendulum` (Basilisk's spherical pendulum); their mass is part of `dry_mass_kg` (decisions SL-1 to SL-6) | 2.31.0 or earlier |
+| 21 | The `space_weather.atmosphere_model` value `jacchia_roberts`: GMAT's Jacchia-Roberts atmosphere, ported, driven by the same space weather as `nrlmsise00` (decisions JR-1 to JR-7) | 2.31.0 or earlier |
+| 22 | A spacecraft's `facet_shadowing`: drag and solar radiation pressure on facets that the spacecraft's own 3D model shades (decisions FS-1 to FS-9) | 2.31.0 or earlier |
+| 23 | The optional `firmware` section (its own `version` 1): the firmware projects of the firmware-in-the-loop bench. Each project has `id`, `name`, `interface` (`kind` and `version`: a device interface such as `reaction_wheel` 1, or `attitude_fsw` 1), `spacecraft`, `devices` (the wheels' actuator names; empty for each wheel), `rate_hz` [Hz], `source` (`folder`, `include`, `exclude`, `entry` with `init`, `reset`, `step` and `parse`, `include_dirs`, `defines`, `c_standard`, `warnings`, `warnings_as_errors`, `extra_flags`), `plant` (the motor drive values that differ from their defaults), `cases` (`id`, `kind` `bench` or `closed_loop`, `duration_s` [s], `initial_speed`, `profile`, `dispersions`, `runs`, `seed`, `between_runs`, `criteria`, and `faults` of the bench: `kind` `encoder_off`, `encoder_stuck`, `current_bias`, `friction`, `seized` or `bit_flip`, `start_s` and `end_s` [s], `value`, `signal`, `bit`; slice FIL-42) and `last_build`. The interfaces `magnetorquer` 1, `thruster_valve` 1, `sun_sensor` 1, `magnetometer` 1, `imu` 1, `star_tracker` 1, `power` 1, `heater` 1 and `data_handling` 1 drive all of a spacecraft's torque rods, thrusters, Sun sensor cells, or its magnetometer, IMU, star tracker, power section, thermal model's heaters or data store and name no `devices`; their faults add `unit` (the rod, thruster, cell, axis, quaternion element, battery cell, heater's thermistor or partition) and the kinds `magnetometer_off`, `magnetometer_stuck`, `coil_open`, `valve_stuck_closed`, `valve_stuck_open`, `sensor_off` and `sensor_stuck` (slices FIL-30 to FIL-35). An optional `bus` (`kind` `can`, `uart` or `space_packet`, `can_id`, `extended`, `apid`) makes the inputs arrive as frames of that bus, over SIL contract version 2 (slice FIL-43). The optional `sil` list holds requirement criteria and boundary faults for SIL runs: per entry `spacecraft`, `requirement`, `criteria` (as a case's, on the signals `pointing_error_deg`, `rate_error_deg_s`, `wheel_speed_rad_s`, `wheel_speed_fraction`, `wheel_momentum_Nms` and `control_torque_Nm`, without `scale`; slice SW-11) and `faults` (`kind` `frozen`, `dropped`, `bias`, `noise`, `delay`, `dropped_step` or `stuck_command`, `signal`, `start_s` and `end_s` [s], `value`, `steps`, `seed`; slice SW-14). Written only when the scenario has a project or SIL criteria (decisions FWS-1 to FWS-9, SC-1) | 2.31.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -328,7 +333,7 @@ CLI's parser. The commands are:
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
 | Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins` |
 | Network and plugins | `network`, `plugins` |
-| GUI | `gui` |
+| GUI | `gui`, `snapshot` |
 
 Results and errors go to standard output and standard error. The exit
 status is one of these:

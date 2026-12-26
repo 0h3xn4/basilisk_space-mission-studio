@@ -402,7 +402,7 @@ class ScenarioEditorWidget(QWidget):
         source of truth for those three dataclasses."""
         self._gravity = GravityConfig()
         self._fsw_exports: list = []  # FswExportRecord list, kept as loaded (see set_fsw_exports)
-        self._firmware = None  # the firmware section (schema 18), kept as loaded (see set_firmware)
+        self._firmware = None  # the firmware section (schema 23), kept as loaded (see set_firmware)
         self._operations = None  # schema.operations.OperationsConfig, kept as loaded (see set_operations)
         # The computed and overridden values (ValueMark list, Phase 5b): set by
         # a form's compute buttons and Give a reason..., kept with every edit.

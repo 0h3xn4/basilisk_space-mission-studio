@@ -26,7 +26,7 @@ from their defaults, the test cases with their criteria, and the last
 build. Its ``sil`` list holds requirement criteria and boundary faults
 for SIL runs (FSW review slices SW-11 and SW-14). The section has its own ``version`` and is written
 only when the scenario has a project or SIL criteria, so a scenario
-without either saves and hashes as before (schema 18, decisions FWS-1 to
+without either saves and hashes as before (schema 23, decisions FWS-1 to
 FWS-9).
 
 The compiler is not here: a path on one computer means nothing on

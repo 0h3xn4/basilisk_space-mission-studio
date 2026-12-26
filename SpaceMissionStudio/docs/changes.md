@@ -17,11 +17,11 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-25: schema version 18, the firmware projects (firmware in the loop slice FIL-11, decisions FWS-1 to FWS-10)
+## 2026-12-25: schema version 23, the firmware projects (firmware in the loop slice FIL-11, decisions FWS-1 to FWS-10)
 
 **No number changes** (the golden files of templates 01 to 50 are byte
 for byte the same: no template has a firmware project). Schema version
-18 adds the optional section `firmware`, written only when the scenario
+23 adds the optional section `firmware`, written only when the scenario
 has a project.
 
 - The templates change only on their `schema_version` line. As at
@@ -48,6 +48,112 @@ at 1e-12. Burki agreed on 2026-12-25.
   against 3.8 m before.
 - **Checked by** `tests/test_prince_dormand.py`: rkf45 at 60 s is within
   1 m of the reference over two days (0.05 m; 13.0 m before).
+
+## 2026-12-25: the on-board attitude and Sun estimates are recorded (42 review I42-19; decisions VW-1 to VW-12)
+
+**No number changes.** A spacecraft with navigation error records two
+more series for the 3D view's on-board estimates:
+`<sc>.navigation_error.believed_attitude_sigma_BN` and
+`<sc>.navigation_error.believed_sun_heading_body`.
+
+- Templates 07, 23, 26, 35, 36 and 41 have navigation error. Their golden
+  files gain these series and nothing else changes.
+- Checked with `tests/test_golden_outputs.py`,
+  `tests/gui/test_mission_view.py` and the full suite.
+
+## 2026-12-25: schema version 22, facets shaded by the 3D model (42 review I42-16; decisions FS-1 to FS-9)
+
+**No number changes for an existing scenario** (the golden files of
+templates 01 to 50 are byte for byte the same). Schema version 22 adds a
+spacecraft's `facet_shadowing`. It is new and opt-in: a scenario without
+it builds Basilisk's facet effectors as before.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- Nothing shades a lone box (template 07 with only its bus). There the
+  pressure equals that of Basilisk's facet effector to 1e-6. The drag
+  equals it to 0.1 % over 600 s.
+- Template 23 with `facet_shadowing`, flown for 3000 s: the bus and
+  wings shade 7.5 % of the area toward the flow (at most 21 %).
+  They shade 0.4 % of the area toward the Sun (at most 12 %). The position
+  at the end moves by 0.05 m.
+- Checked with `tests/test_facet_shadowing.py`,
+  `tests/test_golden_outputs.py` and the full suite.
+
+## 2026-12-20: schema version 21, the Jacchia-Roberts atmosphere (42 review I42-14; decisions JR-1 to JR-7)
+
+**No number changes for an existing scenario** (the golden files of
+templates 01 to 50 are byte for byte the same). Schema version 21 adds
+the `space_weather.atmosphere_model` value `jacchia_roberts`, GMAT's
+model ported. It is new and opt-in: a scenario without it builds the
+same modules as before.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- The density equals that of GMAT's own functions, compiled unchanged,
+  to 1e-12 on 36 cases from 80 to 2600 km
+  (`tests/data/jacchia_roberts_gmat.json`).
+- Template 18 without its station keeping, flown for one day: the
+  semi-major axis falls 3766 m with NRLMSISE-00 and 3786 m with
+  Jacchia-Roberts.
+- Checked with `tests/test_jacchia_roberts.py`,
+  `tests/test_golden_outputs.py` and the full suite.
+
+## 2026-12-20: schema version 20, propellant slosh (42 review I42-10; decisions SL-1 to SL-6)
+
+**No number changes for an existing scenario** (the golden files of
+templates 01 to 50 are byte for byte the same). Schema version 20 adds
+the spacecraft list `slosh`. It is new and opt-in: a scenario without it
+builds the same modules as before, with the same hub mass and inertia.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- Template 32 (300 kg) got a 4 kg spring-mass mode at 0.2 Hz, undamped,
+  started 2 cm off. The mass oscillates at 0.2015 Hz, a little above the
+  held-hub frequency, as the free hub moves too. Its amplitude stays
+  within 20.14 mm over 120 s.
+- Checked with `tests/test_slosh.py`, `tests/gui/test_slosh_editor.py`,
+  `tests/test_golden_outputs.py` and the full suite.
+
+## 2026-12-20: schema version 19, spin-stabilised and momentum-bias modes and control moment gyros (42 review I42-09, I42-11; decisions ATM-1 to ATM-8)
+
+**No number changes for an existing scenario** (the golden files of
+templates 01 to 50 are byte for byte the same). Schema version 19 adds
+the `fsw_mode` values `spinStabilised` and `momentumBias` and the
+actuator kind `control_moment_gyro`. Each is new and opt-in: a scenario
+without them builds the same modules as before.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- Template 32 was flown as a spinner: 5 rpm about x, started at 3.8 rpm
+  with the axis 90 deg from its target. It reaches 4.97 rpm with the axis
+  2.4 deg from the target in 1.7 h. As a momentum-bias spacecraft started 10 deg
+  off in roll, its roll and yaw error falls to 0.03 deg in 3.6 h. With
+  four CMGs it slews 23 deg and holds within 1e-3 of the commanded MRP.
+- Checked with `tests/test_attitude_modes.py`, `tests/test_golden_outputs.py`
+  and the full suite.
+
+## 2026-12-20: schema version 18, three more sensors and star tracker blinding in the loop (42 review I42-07, I42-08; decisions SEN-1 to SEN-8)
+
+**No number changes for an existing scenario** (the golden files of
+templates 01 to 50 are byte for byte the same). Schema version 18 adds
+the sensor kinds `gnss_receiver`, `fine_sun_sensor` and `accelerometer`
+and the optional `navigation_error.blinded_drift_deg_h`. Each is new
+and opt-in: a scenario without them builds the same modules as before.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- A run with `blinded_drift_deg_h` set changes its attitude while every
+  star tracker is blinded: on template 32 with a drift of 10 deg/h, the
+  added navigation error reaches 7.6 deg over a 45.6 min blinded period
+  (`engine.blinded_navigation`).
+- Checked with `tests/test_sensor_models.py`, `tests/test_golden_outputs.py`
+  and the full suite.
 
 ## 2026-12-20: rkf45 takes the eclipse and the air density at mid-step (decision MSE-4)
 

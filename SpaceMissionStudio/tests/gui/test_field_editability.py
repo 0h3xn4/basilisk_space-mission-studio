@@ -532,6 +532,14 @@ def _no_thermal(scenario) -> None:
     scenario.spacecraft[0].thermal = None
 
 
+def _slosh(scenario) -> None:
+    """Template 27's spacecraft with a propellant slosh mode (schema 20, decisions SL-1 to SL-6)."""
+    from spacemissionstudio.schema.scenario import SloshConfig
+
+    scenario.spacecraft[0].slosh = [SloshConfig("tank", mass_kg=2.0, position_b_m=[0.0, 0.0, 0.1],
+                                                axis_b=[1.0, 0.0, 0.0], frequency_hz=0.2, damping_ratio=0.01)]
+
+
 def _no_pointing_budget(scenario) -> None:
     """The budgets section without its pointing budget, so Add pointing budget makes one."""
     scenario.spacecraft[0].budgets.pointing = None
@@ -593,7 +601,7 @@ PAGES: dict[str, tuple] = {
           "ConstantThrustConfig", "MagneticMomentumManagementConfig", "NavigationErrorConfig.attitude_bound_deg",
           "NavigationErrorConfig.rate_bound_deg_s", "NavigationErrorConfig.sun_bound_deg",
           "NavigationErrorConfig.position_bound_m", "NavigationErrorConfig.velocity_bound_m_s",
-          "NavigationErrorConfig.seed", "PropellantBudgetConfig", "ModelAnalysesConfig.sensor_blinding",
+          "NavigationErrorConfig.seed", "NavigationErrorConfig.blinded_drift_deg_h", "PropellantBudgetConfig", "ModelAnalysesConfig.sensor_blinding",
           "ModelAnalysesConfig.disturbance_torques", "ModelAnalysesConfig.residual_dipole_a_m2",
           "ModelAnalysesConfig.samples")),
     "spacecraft_timeline": ("editor", "23", ("spacecraft 0",), _attitude_timeline,
@@ -610,9 +618,9 @@ PAGES: dict[str, tuple] = {
          ("RFLinkConfig.antenna_pattern", "RFLinkConfig.antenna_gain_table", "SpacecraftConfig.comms_pointing",
           "CommsPointingConfig")),
     "spacecraft_26": ("editor", "26", ("spacecraft 0",), _no_thermal,
-         ("DataHandlingConfig.instruments",)),
-    "spacecraft_27": ("editor", "27", ("spacecraft 0",), None,
-         ("SpacecraftConfig.solar_arrays", "SolarArrayConfig")),
+         ("DataHandlingConfig.instruments", "SpacecraftConfig.facet_shadowing")),
+    "spacecraft_27": ("editor", "27", ("spacecraft 0",), _slosh,
+         ("SpacecraftConfig.solar_arrays", "SolarArrayConfig", "SpacecraftConfig.slosh", "SloshConfig")),
     "spacecraft_32": ("editor", "32", ("spacecraft 0",), _observer,
          ("ModelAnalysesConfig.antenna_obstruction", "ModelAnalysesConfig.array_shading",
           "ModelAnalysesConfig.surface_exposure", "ModelAnalysesConfig.brightness",
@@ -790,7 +798,7 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     **{("LockedActivityConfig", f): "Run › Plan's Lock writes it from the plan (decision FA-19; "
                                     "tests/gui/test_plan_page.py::test_lock_unlock_delete_and_move)"
        for f in ("id", "spacecraft", "activity", "start_utc", "end_utc", "target", "station", "request")},
-    # The firmware projects (schema 18): their page comes with the firmware tab and its wizard.
+    # The firmware projects (schema 23): their page comes with the firmware tab and its wizard.
     **{(record, f.name): "the Firmware tab will edit it (backlog item \"FIL-09: The Firmware tab\")"
        for record, cls in _FIRMWARE_RECORDS for f in dataclasses.fields(cls)},
     ("Scenario", "firmware"): "the Firmware tab will edit it (backlog item \"FIL-09: The Firmware tab\")",
