@@ -348,7 +348,7 @@ The user's entry functions; "" is the interface's own name (``fil_rw_init`` and 
 
 ## FacePropertyConfig
 
-Surface properties of one face of a part, in place of the part's: ``face`` is a face group of the part's shape (``MODEL_SHAPE_FACES``: "+x", "sides", ...). Imported meshes take properties per part only (their face names change with the mesh, decision D-02).
+Surface properties of one face of a part, in place of the part's: ``face`` is a face group of the part's shape (``MODEL_SHAPE_FACES``: "+x", "sides", ...). An imported mesh's faces are grouped by the part-frame axis their normal points along most ("+x" to "-z"), which stays when the mesh changes (slice S14, decision OP-1; its plane names do not, decision D-02).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
