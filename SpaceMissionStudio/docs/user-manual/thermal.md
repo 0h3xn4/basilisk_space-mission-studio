@@ -438,27 +438,32 @@ the absorptance of a face in a case.
 
 ### Ray-traced radiation
 
-Two options on the tab **Solver**, under **Ray-traced radiation**, trace
-rays on the 3D model. Both are off by default, because they change the
+The options on the tab **Solver**, under **Ray-traced radiation**, trace
+rays on the 3D model. All are off by default, because they change the
 results and the solve takes longer.
 
 | Option | What it does |
 |---|---|
 | **Shading** | Each face gets only the sunlight that no other part blocks. Rays leave **Shading rays** points on the face toward the Sun, for each Sun direction of the pass (directions within 1° share one cast). The shading warning goes away |
 | **Exchange** | Finds the view factors between the outer faces, with **View-factor rays** rays from each face, and solves the grey exchange between them. A face radiates to space only through what it sees of space. Nodes whose faces see one another get a radiative link `view a-b` |
+| **Planet shading** | Each face gets only the albedo and planetary infrared from the part of the planet that no other part hides. Rays leave the face toward points spread over the planet's disc, for each nadir direction of the pass (directions within 2° share one cast) |
+| **Arrays** | Puts the flexible solar arrays without a drive in the traced scene, as thin panels at their initial deflection. With **Shading**, **Planet shading** or **Exchange** they shade, are shaded and exchange heat. A Sun-tracking array stays out |
+| **Inner ε** | The emissivity of the inner walls of the parts that hold others. Each part inside a bus exchanges heat with its wall, and through the wall with the other parts inside. Nodes get a radiative link `inner a-b`. Empty: none |
 
 On the tab **Notes**, each case says which faces lose sunlight (and how
 much at most), and how many links the exchange added. The record
 `thermal.json` gives, per case, the shaded faces and each node's share
 of its emission that reaches space.
 
-- Only the outer faces of the 3D model are traced. Keep the typed
-  radiative links for what lies inside the bus. A case note names the
-  nodes that have both a typed link and a traced one. Check that the
-  typed link does not count the outer faces twice.
-- Flexible solar arrays are not traced. They do not shade, are not
-  shaded and radiate to space as before.
-- Albedo and planetary infrared are not shaded.
+- Only the outer faces of the 3D model are traced. What lies inside the
+  bus has typed radiative links, or **Inner ε**. A case note names the
+  nodes that have both a typed link and a traced or inner one. Check
+  that the typed link does not count the radiation twice.
+- **Inner ε** takes the parts inside as convex, seeing only the wall.
+  The wall has the holder's area. A part inside takes its 3D-model
+  material's emissivity, else the wall's, and a case note says so.
+- Without **Arrays**, flexible solar arrays are not traced. They do not
+  shade, are not shaded and radiate to space as before.
 - The view factors use a fixed random seed, so a model solves the same
   each time. More rays give less noise and a slower solve: template 33
   takes about 2 s more with the defaults.
@@ -471,6 +476,8 @@ On the JSON page:
 
 A thermal model with radiation turned on saves as version 4 of the
 section. Versions of SpaceMissionStudio before 2.29.0 do not open it.
+**Planet shading**, **Arrays** and **Inner ε** make it version 11, and
+only when they are on.
 
 ## Colour the 3D model by temperature
 
@@ -719,8 +726,8 @@ From Python: `api.thermal(scenario, result)` returns the analysis, and
 - A meshed node's elements are thin shells: no temperature difference
   through a wall's thickness. A lumped node has one temperature.
 - Ray-traced exchange is for lumped models only.
-- No shading between parts unless ray-traced shading is on; the
-  flexible arrays are never traced.
+- No shading between parts unless ray-traced shading is on; a
+  Sun-tracking array is never traced.
 - Diffuse grey optics.
 - No fluid loops, phase-change materials or coolers.
 - The heater power does not come from the battery.

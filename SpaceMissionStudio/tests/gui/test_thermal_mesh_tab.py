@@ -212,3 +212,46 @@ def test_a_mesh_field_opens_the_mesh_tab(qtbot, spacecraft):
     widget = group.field_widget("nodes[radiator].mesh.face_sizes_m")
     assert group.tabs.currentWidget() is group.pages["Mesh"]
     assert widget is group.mesh_workbench.faces_view and group.mesh_workbench.selected == "radiator"
+
+
+def test_a_split_moves_typed_elements_to_a_new_node_and_the_view_numbers_them(qtbot, spacecraft):
+    """Add element move splits the selected meshed node: a new node with
+    its mesh gets bus #1; typing "1-4" moves four, the cut shows them as
+    "bus 2 (bus #k)", the section validates as version 11, and Take the
+    current cut writes the cut's fingerprint (S5, EE-06)."""
+    from spacemissionstudio.schema.thermal import compact
+    import dataclasses
+
+    group = _group(qtbot, spacecraft)
+    workbench = _on_mesh_tab(qtbot, group)
+    moves = group.tables["element_moves"]
+    assert not group.take_cut_button.isVisibleTo(group)  # no move yet
+    workbench.select_node("bus")
+    group.add_row("element_moves")
+    assert group.tables["nodes"].column_texts("name")[-1] == "bus 2" and moves.row_count() == 1
+    moves.set_cell(0, moves.column("elements"), "1-4")
+    assert moves.cell(0, moves.column("elements")) == "1-4"
+    thermal = group.to_config()
+    assert thermal.element_moves[0].elements == [1, 2, 3, 4]
+    assert compact(dataclasses.asdict(thermal))["version"] == 11
+    workbench.refresh()
+    _settled(qtbot, workbench)
+    built = workbench.built
+    assert built.move_problems == []
+    moved = [label for label in built.labels if label.startswith("bus 2 (")]
+    assert moved == [f"bus 2 (bus #{k})" for k in range(1, 5)]
+    moves.set_cell(0, moves.column("cut"), "0" * 12)
+    moves.set_current_row(0)
+    group.take_cut_button.click()
+    assert moves.cell(0, moves.column("cut")) == built.fingerprints["bus"]
+
+
+def test_add_element_move_needs_a_meshed_node(qtbot, spacecraft):
+    """With a lumped node selected, Add element move says why it adds nothing."""
+    group = _group(qtbot, spacecraft)
+    workbench = _on_mesh_tab(qtbot, group)
+    lumped = next(n.name for n in spacecraft.thermal.nodes if n.mesh is None)
+    workbench.select_node(lumped)
+    group.add_row("element_moves")
+    assert group.tables["element_moves"].row_count() == 0
+    assert "Select a meshed node" in group.status_label.text()

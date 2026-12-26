@@ -122,6 +122,8 @@ class Environment:
     warnings: list = field(default_factory=list)
     sun_b: np.ndarray | None = None  # (n, 3) [-] unit direction to the Sun in the body frame
     _shading: dict = field(default_factory=dict)  # samples -> radiation.Shading (ray-traced, R8)
+    nadir_b: np.ndarray | None = None  # (n, 3) [-] unit direction to the planet's centre in the body frame
+    planet_half_angle_rad: np.ndarray | None = None  # (n,) [rad] the planet's angular radius (top of atmosphere)
 
     @property
     def band(self) -> str:
@@ -174,11 +176,16 @@ class Environment:
 
     def fluxes(self, solar_flux_w_m2: float | None = None, albedo: float | None = None,
                planet_ir_w_m2: float | None = None, albedo_model: str = "map",
-               shading: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+               shading: np.ndarray | None = None,
+               planet_shading: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """``(solar, albedo, infrared)`` incident flux [W/m^2], each (n, f),
-        in the environment a case sets (None: the run's)."""
-        return (self.solar(solar_flux_w_m2, shading), self.reflected(solar_flux_w_m2, albedo, albedo_model),
-                self.infrared(planet_ir_w_m2))
+        in the environment a case sets (None: the run's). ``planet_shading``
+        (n, f) is the part of the planet each facet sees past other parts
+        (ray-traced, R8 RT-01); it multiplies the albedo and the infrared."""
+        reflected, infrared = self.reflected(solar_flux_w_m2, albedo, albedo_model), self.infrared(planet_ir_w_m2)
+        if planet_shading is not None:
+            reflected, infrared = reflected * planet_shading, infrared * planet_shading
+        return self.solar(solar_flux_w_m2, shading), reflected, infrared
 
 
 def _orbit(geometry: RunGeometry, velocity: np.ndarray, pole_n: np.ndarray):
@@ -319,4 +326,4 @@ def build(result, sc_name: str, central_body: str, facets, map_path=None, arrays
                   sun_n=geometry.sun_n, planet_n=geometry.central_n, dcm_pn=dcm_pn, map_path=map_path)
     return Environment(sc_name, central_body, t, solar_factor, view, geometry.sunlight, sun_distance, beta,
                        inclination, period, normals, inverse.ravel(), distinct, inputs, warnings=warnings,
-                       sun_b=sun_b)
+                       sun_b=sun_b, nadir_b=nadir_b, planet_half_angle_rad=np.arcsin(1.0 / h))
