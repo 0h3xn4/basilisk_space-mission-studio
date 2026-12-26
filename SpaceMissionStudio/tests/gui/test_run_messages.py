@@ -165,7 +165,7 @@ def test_an_invalid_scenario_opens_problems_at_the_field(window, toasts, monkeyp
     assert window.run_problems[-1].startswith("Cannot run: ")
 
 
-def test_toasts_sit_above_the_status_bar(window):
+def test_toasts_sit_above_the_status_bar(app_look, window):
     """A toast never covers the status bar's run state and reference data."""
     from spacemissionstudio.gui.feedback import show_toast
 

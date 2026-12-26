@@ -374,7 +374,7 @@ def test_the_panel_is_a_table_of_words_with_status_icons(qtbot, restored_theme):
     assert covers not in panel.table.shown_columns()  # no file has dates: no empty column
 
 
-def test_the_reference_data_window_has_no_sideways_scroll_at_1280_by_720(qtbot, monkeypatch):
+def test_the_reference_data_window_has_no_sideways_scroll_at_1280_by_720(app_look, qtbot, monkeypatch):
     """The Reference data window, opened in a 1280 x 720 window, shows
     every column without a horizontal scroll bar; a long name, date range
     or source is elided and whole on hover."""

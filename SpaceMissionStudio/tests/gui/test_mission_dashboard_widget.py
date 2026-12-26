@@ -301,7 +301,7 @@ def test_after_a_run_without_comms_pointing_the_empty_state_offers_only_template
     assert widget._placeholder.text_label.text().startswith("Run a scenario with Comms pointing")
 
 
-def test_cards_fit_their_content_and_stack_when_narrow(qtbot):
+def test_cards_fit_their_content_and_stack_when_narrow(app_look, qtbot):
     """Real user feedback on clutter: every card stretched to the full tab
     height (~85% empty) and badges stretched into full-width bars. Cards
     now keep their own content height, badges their natural width, and

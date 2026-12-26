@@ -153,7 +153,7 @@ def _not_centred(view) -> bool:
 # -- UI-27: Exports › All exports --------------------------------------------------------------------
 
 @pytest.mark.parametrize("inspector", _INSPECTOR)
-def test_the_exports_fit_the_page_with_every_heading_whole(window, qtbot, inspector):
+def test_the_exports_fit_the_page_with_every_heading_whole(app_look, window, qtbot, inspector):
     """At 1280 x 720 the table does not scroll sideways, the last column is
     in view, no heading is cut, and the rows are at least the table-row
     height. No cell is elided: since UI audit B12 the text columns wrap and
