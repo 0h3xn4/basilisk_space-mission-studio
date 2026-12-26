@@ -839,22 +839,20 @@ file without a layout keeps the layout on the screen.
 
 ### Open a view in its own window
 
-Three large views can open in a window of their own: **Results › 3D
-View**, the thermal page (**Thermal › Results**) and the **Budgets** area. Put the window beside
-the main window or on a second screen. The 2D map of the 3D View can also open alone
-([The 2D map](#the-2d-map)).
+Two large views can open in a window of their own: **Results › 3D
+View** and the thermal page (**Thermal › Results**). Put the window
+beside the main window or on a second screen. The 2D map of the 3D View
+can also open alone ([The 2D map](#the-2d-map)).
 
 1. Show the view.
 2. Press `Ctrl+Shift+D`. Or click **Open in own window**, the last
    button of the row above the view.
-   For Budgets, the button is at the right of the tabs.
 
 **View › Own Windows** has the same commands:
 
 - **Open in own window**: the view shown;
 - **Open 3D View in own window**;
 - **Open Thermal in own window**;
-- **Open Budgets in own window**;
 - **Open map in own window**.
 
 The command palette (`Ctrl+K`, type "own window") has them too.
@@ -874,13 +872,9 @@ The command palette (`Ctrl+K`, type "own window") has them too.
   the main window. On Wayland the desktop puts the window in position.
   Only its size stays.
 * The window has the same theme. The main shortcuts work there too:
-  `Ctrl+K`, `Ctrl+S`, `Ctrl+R`, `Esc` (**Cancel run**) and, for Budgets,
-  the Budgets keys.
+  `Ctrl+K`, `Ctrl+S`, `Ctrl+R`, `Esc` (**Cancel run**).
 * Each view starts in the main window. When no scenario is open, and
   when you quit, each view goes back.
-* Budgets in its own window counts as shown. The app computes it after
-  each edit, and **Remove equipment item** and **Copy as CSV** act on
-  it. Its **Spacecraft** list goes with it.
 
 | Keys | Does |
 |---|---|
@@ -1727,7 +1721,7 @@ note says so.
 ### Tables of results
 
 The tables of **Results** (**Output**, the Monte Carlo runs, the summary,
-inputs and events of **Compare**) and the **Budgets** pages work in the
+inputs and events of **Compare**) and of the budgets work in the
 same way:
 
 - `Ctrl+C` copies the selected rows, or each row shown, as tab-separated
@@ -5169,7 +5163,8 @@ The limits:
 - The navigation inputs are what the `simpleNav` of the simulation
   gives. This is the true state, or the true state with the navigation
   error of the spacecraft ([Navigation error](#navigation-error)).
-- There is one rate group, the dynamics step.
+- There is one rate group. Its rate is the dynamics step, or **Flight
+  software every [s]** when you set it ([Environment](#environment)).
 - The payloads are in the byte order of the host.
 
 ### Control margins
@@ -5337,7 +5332,7 @@ document works in this way:
 
 | To do this | Read |
 |---|---|
-| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 48 templates teaches |
+| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 51 templates teaches |
 | Use the app from Python | [The Python API](docs/api.md) (`spacemissionstudio.api`) loads, checks and runs a scenario, and computes lifetimes, budgets and comparisons from a script. [`examples/`](examples/README.md) builds a scenario in code, runs templates, writes a Mission Sequence, sweeps a parameter and reads the summary of a Monte Carlo batch |
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |
