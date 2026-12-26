@@ -19328,3 +19328,20 @@ its own fonts, so its limit is the 740 px window of the geometry test.
 **Consequence.** The result no longer depends on which tests ran first
 in the worker. A row that makes the page too wide fails the test on
 every run.
+
+## PDF editions: contents leaders without a transform (PDF-31, 2026-12-26)
+
+The 2.32.0 release pull request found the SUITP edition at 10,454 KiB
+after compression, over the limit of decision PDF-20 (10,000 KiB). It has
+6414 test cases.
+
+- **Decision PDF-31: the dotted leaders of the contents are moved with
+  `position: relative`, not with `transform`.** Chromium does not leave
+  out a transformed element on the pages where it is not visible. Thus it
+  painted every leader on each of the 546 pages, off the paper, one
+  square for each dot: 8,253 squares a page, 4.5 million in all. Without
+  them the SUITP is 7,529 KiB. The contents pages of the ICD are the
+  same, pixel by pixel, at 100 dpi. **Why:** the largest part of the file
+  was drawing that nobody can see. A split of the SUITP (PDF-30) is not
+  necessary now. `tests/test_pdf_docs.py` checks that no rule of the
+  style sheet uses `transform`.
