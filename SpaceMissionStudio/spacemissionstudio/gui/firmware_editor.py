@@ -24,7 +24,8 @@ app; ``docs/reference/feature-access.md``; decisions FE-1..6).
   selected project's build settings, its bus, its plant values and its own
   test cases with their criteria, faults, profile and dispersions.
 * :class:`SilEditor` is Software › SIL criteria: what each spacecraft's
-  SIL runs are judged on and the faults they run with.
+  SIL runs are judged on, the faults they run with and the commands
+  their programs get.
 
 Both are pages, not dialogs (FE-1). An edit stays in the form until
 Apply, which checks the whole section as Validate does and hands it on
@@ -73,6 +74,7 @@ SIL_CRITERION_COLUMNS = [c for c in CRITERION_COLUMNS if c[0] != "scale"]  # a S
 SIL_FAULT_COLUMNS = [("kind", "Fault", "s"), ("signal", "Signal", "s"), ("start_s", "Start [s]", "f"),
                      ("end_s", "End [s]", "f?"), ("value", "Value", "f"), ("steps", "Delay steps", "i"),
                      ("seed", "Seed", "i")]
+SIL_COMMAND_COLUMNS = [("time_s", "Time [s]", "f"), ("name", "Command", "s"), ("arguments", "Numbers", "A")]
 _NO_BUS = "None (one struct)"
 #: A case's lists, each a table under the cases: (field, heading, record, columns, a new row).
 CASE_LISTS = (
@@ -566,7 +568,7 @@ class ProjectEditor(QWidget):
 
 class SilEditor(QWidget):
     """Software › SIL criteria (module docstring): one spacecraft's
-    requirement, criteria and faults at a time. Each list is its own table
+    requirement, criteria, faults and commands at a time. Each list is its own table
     under the spacecraft, so a further list can go below (FE-5)."""
 
     section_changed = Signal(object)
@@ -575,13 +577,13 @@ class SilEditor(QWidget):
         super().__init__(parent)
         self._scenario = None
         self._loaded = None  # the section's SIL entries as the scenario has them
-        self._kept: dict[str, tuple] = {}  # spacecraft -> (requirement, criteria rows, fault rows) as edited
+        self._kept: dict[str, tuple] = {}  # spacecraft -> (requirement, rows of each table) as edited
         self._shown = ""
         body = QWidget()
         column = QVBoxLayout(body)
         column.setSpacing(SPACE["md"])
-        column.addWidget(_note("What a spacecraft's SIL runs are judged on and the faults they run with. A SIL run "
-                               "reads them from the scenario: Apply puts them there."))
+        column.addWidget(_note("What a spacecraft's SIL runs are judged on, the faults they run with and the commands "
+                               "the program gets. A SIL run reads them from the scenario: Apply puts them there."))
         form = QFormLayout()
         self.spacecraft = ComboBox()
         self.requirement = QLineEdit()
@@ -598,13 +600,18 @@ class SilEditor(QWidget):
         self.faults = RecordList("Faults", fw.SilFault, SIL_FAULT_COLUMNS, lambda: fw.SilFault(kind="dropped_step"),
                                  "fault")
         self.faults.choices("kind", lambda: fw.SIL_FAULT_KINDS)
+        self.commands = RecordList("Commands to the program", fw.SilCommand, SIL_COMMAND_COLUMNS,
+                                   lambda: fw.SilCommand(time_s=0.0, name="command"), "command")
+        self.commands.setToolTip("Each command goes to the program at its time. The program declares the commands "
+                                 "that it takes, and how many numbers each has.")
         column.addWidget(self.criteria)
         column.addWidget(self.faults)
+        column.addWidget(self.commands)
         column.addStretch(1)
         finish_form(body)
         layout = QVBoxLayout(self)
         layout.addWidget(_scrolled(body), 1)
-        self.bar = _ApplyBar("Check the criteria and faults and put them into the scenario (Undo takes them back).")
+        self.bar = _ApplyBar("Check the values and put them into the scenario (Undo takes them back).")
         self.bar.apply_button.clicked.connect(self.apply)
         self.bar.revert_button.clicked.connect(self.revert)
         layout.addWidget(self.bar)
@@ -644,25 +651,27 @@ class SilEditor(QWidget):
     def _keep(self) -> None:
         if self._shown:
             self._kept[self._shown] = (self.requirement.text(), self.criteria.table.rows_texts(),
-                                       self.faults.table.rows_texts())
+                                       self.faults.table.rows_texts(), self.commands.table.rows_texts())
 
     def _show_spacecraft(self, name: str) -> None:
         self._keep()
         self._shown = name
         if name in self._kept:
-            requirement, criteria, faults = self._kept[name]
+            requirement, criteria, faults, commands = self._kept[name]
             self.requirement.setText(requirement)
             self.criteria.table.set_rows_texts(criteria)
             self.faults.table.set_rows_texts(faults)
+            self.commands.table.set_rows_texts(commands)
             return
         entry = next((e for e in self._loaded or [] if e.spacecraft == name), None)
         self.requirement.setText(entry.requirement if entry is not None else "")
         self.criteria.table.set_records(entry.criteria if entry is not None else [])
         self.faults.table.set_records(entry.faults if entry is not None else [])
+        self.commands.table.set_records(entry.commands if entry is not None else [])
 
     def edited_entries(self) -> list:
         """Each spacecraft's entry as edited, in the scenario's order and
-        then the spacecraft's; one with no criterion and no fault is left
+        then the spacecraft's; one with no criterion, fault or command is left
         out (it would do nothing)."""
         self._keep()
         entries = []
@@ -672,14 +681,16 @@ class SilEditor(QWidget):
             if name not in self._kept:
                 entries.append(next(e for e in self._loaded if e.spacecraft == name))
                 continue
-            requirement, criteria, faults = self._kept[name]
+            requirement, criteria, faults, commands = self._kept[name]
             where = f"sil[{len(entries)}]"
             entry = fw.SilSetup(spacecraft=name, requirement=requirement.strip(),
                                 criteria=[self.criteria.table.record_of(t, f"{where}.criteria[{n}]")
                                           for n, t in enumerate(criteria)],
                                 faults=[self.faults.table.record_of(t, f"{where}.faults[{n}]")
-                                        for n, t in enumerate(faults)])
-            if entry.criteria or entry.faults:
+                                        for n, t in enumerate(faults)],
+                                commands=[self.commands.table.record_of(t, f"{where}.commands[{n}]")
+                                          for n, t in enumerate(commands)])
+            if entry.criteria or entry.faults or entry.commands:
                 entries.append(entry)
         return entries
 

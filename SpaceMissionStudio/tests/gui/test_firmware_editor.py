@@ -221,8 +221,15 @@ def test_the_sil_criteria_page_edits_criteria_and_faults(qtbot, tmp_path):
     assert not page.apply() and "faults[0]" in page.bar.message.text()
     _cell(page.faults.table, 0, "signal", "NavAtt.sigma_BN[0]")
     _cell(page.faults.table, 0, "value", "0.01")
+    page.commands.add_button.click()
+    _cell(page.commands.table, 0, "time_s", "5")
+    _cell(page.commands.table, 0, "name", "set_gain")
+    _cell(page.commands.table, 0, "arguments", "0.4, twelve")
+    assert not page.apply() and "commands[0].arguments" in page.bar.message.text()
+    _cell(page.commands.table, 0, "arguments", "0.4, 12")
     assert page.apply(), page.bar.message.text()
     (entry,) = applied[-1].sil
+    assert entry.commands == [fw.SilCommand(5.0, "set_gain", [0.4, 12.0])]
     assert entry.spacecraft == "sat-1" and entry.requirement == "AOCS-REQ-7"
     assert entry.criteria[0] == fw.CriterionConfig(metric="max_abs", signal="pointing_error_deg", comparator="<=",
                                                    limit=0.5, unit="deg")
@@ -234,6 +241,9 @@ def test_the_sil_criteria_page_edits_criteria_and_faults(qtbot, tmp_path):
     page.criteria.table.remove_current()
     page.faults.table.set_current_row(0)
     page.faults.table.remove_current()
+    assert page.apply() and [(e.criteria, e.faults, len(e.commands)) for e in applied[-1].sil] == [([], [], 1)]
+    page.commands.table.set_current_row(0)
+    page.commands.table.remove_current()
     assert page.apply() and applied[-1].sil == []
 
 

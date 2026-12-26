@@ -17,7 +17,7 @@
 """The editable record table of the thermal editor and the material
 library window (decision TE-1): a list of records of one dataclass, a
 row each, each cell text read by its column's kind (a number, an
-optional number, a list of names "a, b", a range "low, high", JSON).
+optional number, a list of names "a, b" or numbers, a range "low, high", JSON).
 
 It is the model/view grid of the GUI (a ``QAbstractTableModel`` with
 ``ItemIsEditable``): no grid lines, numbers right-aligned in tabular
@@ -95,7 +95,7 @@ def _text(value, kind: str) -> str:
         return ""
     if kind == "b":
         return "yes" if value else "no"
-    if kind in ("L", "R", "R?"):
+    if kind in ("L", "A", "R", "R?"):
         return ", ".join(_number(v) for v in value)
     if kind == "N":
         return _ranges(value)
@@ -131,6 +131,8 @@ def _read(text: str, kind: str, where: str, section: str = "thermal"):
             raise ValueError(f"'{text}' is not yes or no")
         if kind == "L":
             return [name.strip() for name in text.split(",") if name.strip()]
+        if kind == "A":
+            return [float(v) for v in text.split(",") if v.strip()]
         if kind == "N":
             return _numbers(text)
         if kind in ("J", "H"):

@@ -5055,7 +5055,9 @@ changed. A run with faults says so in its warnings. The report lists
 each fault with the steps it acted under `faults`.
 
 **Command the program during the run.** The same entry can hold
-`commands`, such as a mode change in the middle of a manoeuvre:
+`commands`, such as a mode change in the middle of a manoeuvre.
+**Software › SIL criteria** edits them, in the table **Commands to the
+program**. In the file:
 
 ```json
 "commands": [{"time_s": 600, "name": "set_mode", "arguments": [2]},
