@@ -247,8 +247,9 @@ class RunWorker(QThread):
                     return
             else:
                 scale = self.service_settings.get("density_scale")
-                service = SimulationService(self.scenario, model_base_dir=self.model_base_dir,
-                                            density_scale=scale is not None)
+                # Only a sweep point of the density scale asks for it: every other run is built as before.
+                extra = {"density_scale": True} if scale is not None else {}
+                service = SimulationService(self.scenario, model_base_dir=self.model_base_dir, **extra)
                 # With the build journal (its public attribute, which build() makes active): the series'
                 # lineage takes configured_by from it (decision TR-99).
                 service.journal = build_journal.BuildJournal()
