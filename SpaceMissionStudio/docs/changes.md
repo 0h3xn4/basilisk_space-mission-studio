@@ -17,6 +17,26 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-26: schema version 28, orbit elements on the central body's equator (audit SIM-07, decision EF-1)
+
+**No number changes for an existing scenario.** Schema version 28 adds
+`orbit.element_frame` ("eme2000", the default and what every older file
+means, or "body_equator"). Only an orbit that sets "body_equator" is
+placed and reported differently: its elements are referred to the
+central body's equator at the epoch.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again (100 values), as
+  at every schema step. The golden files of templates 01 to 50 are byte
+  for byte the same.
+- Example (`tests/test_body_frames.py`): a 500 km Mars orbit with
+  inclination 90° and node 30° on Mars' equator at 2030-01-01. Its orbit
+  normal is square to Mars' pole (to 1e-12). The same numbers as
+  EME2000 elements give an orbit far from polar.
+- Checked with `tests/test_body_frames.py`,
+  `tests/gui/test_orbit_ic_widget.py`, `tests/test_scenario_hashes.py`
+  and the full suite.
+
 ## 2026-12-25: template 03 has a propellant budget for 15 years with a graveyard disposal (follow-up FU-TD)
 
 **Template 03's propellant budget changes; its run does not.** The template

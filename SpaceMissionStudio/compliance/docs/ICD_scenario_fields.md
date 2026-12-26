@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `27` |  |
+| `schema_version` | int | `28` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -940,6 +940,7 @@ One spacecraft's orbit initial condition, in exactly one of four forms. Only the
 | `libration_phase_deg` | float | `0.0` | [deg] |
 | `libration_y_amplitude_km` | float / None | `None` | [km] Lissajous only |
 | `libration_z_phase_deg` | float | `0.0` | [deg] Lissajous only |
+| `element_frame` | str | `'eme2000'` | one of ELEMENT_FRAMES: "eme2000" or "body_equator" (schema 28) |
 
 ## PartPoseConfig
 

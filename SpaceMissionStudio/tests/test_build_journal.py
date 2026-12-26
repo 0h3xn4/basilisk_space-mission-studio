@@ -355,7 +355,7 @@ def test_template_26_records_facet_forces_atmosphere_space_weather_spice_and_mag
     assert diffuse.value == [facet.diffuse_coeff for facet in facets] and diffuse.source == build_journal.FIELD
     assert journal.last(f"{name}Srp", "sunEclipseInMsg").value == "eclipse.eclipseOutMsgs[0]"
     flux = journal.last(f"{name}Srp", "SOLAR_FLUX_EARTH")
-    assert (flux.source, flux.unit) == (build_journal.BASILISK_DEFAULT, "W/m^2") and flux.value > 1300.0
+    assert (flux.source, flux.unit) == (build_journal.BASILISK_DEFAULT, "W/m^2") and flux.value == 1368.0  # SIM-14
 
     weather = journal.last("spaceWeatherData", "loadSpaceWeatherFile")
     assert weather.source == build_journal.FIELD and weather.value.endswith(".csv")

@@ -36,6 +36,8 @@ from pathlib import Path
 from collections.abc import Sequence
 from xml.sax.saxutils import escape
 
+from .engine.results import STALE_LINE
+
 PNG_KEYWORD = "SpaceMissionStudio provenance"
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -87,8 +89,7 @@ def footer_lines(record: dict, scenario_name: str = "", run_name: str = "") -> l
     is left out. A run whose scenario differs from the editor's
     (``"scenario_matches_editor": false``, audit HF-05 (b)) gets a first
     line that says so."""
-    stale = (["STALE: the scenario in the editor was changed after this run"]
-             if record.get("scenario_matches_editor") is False else [])
+    stale = [STALE_LINE] if record.get("scenario_matches_editor") is False else []
     first = []
     scenario_file = str(record.get("scenario_file") or "")
     if scenario_name or scenario_file:

@@ -149,7 +149,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 27 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 28 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -188,7 +188,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 27,
+  "schema_version": 28,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -210,7 +210,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 27.
+The scenario file's `schema_version` is currently 28.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -238,6 +238,7 @@ The scenario file's `schema_version` is currently 27.
 | 25 | A link's optional body-fixed antenna at a spacecraft end, `tx_antenna_boresight_b` [-] (body frame) with `tx_antenna_beamwidth_deg` [deg] and the `rx_` pair, and its optional `forward_from`, the link whose data it stores and forwards; each written only when set (decisions XL-7, XL-8) | 2.31.0 or earlier |
 | 26 | A Sun-tracking solar array's optional end stops `drive_min_angle_deg` and `drive_max_angle_deg` [deg], the drive `sun_tracking_two_axis` with `drive_elevation_limit_deg` [deg] and `drive_initial_elevation_deg` [deg], and `drive_power_w` [W]; each written only when set (decisions SAD-8 to SAD-10) | 2.31.0 or earlier |
 | 27 | The optional `sim_settings.environment_task_rate_s` and `sim_settings.fsw_task_rate_s` [s]: the rates of the environment (eclipse, atmosphere, space weather, wind, magnetic field, albedo) and of the attitude flight software, each a whole number of dynamics steps; empty = every dynamics step, in the dynamics task; and the optional `gravity.central_body_order`, the field's order from 0 to its degree, empty = the degree; the `space_weather.atmosphere_table` value `user` with `space_weather.atmosphere_table_file`, a CSV of altitude [km], density [kg/m^3] and optionally temperature [K]; and the `space_weather.atmosphere_model` value `constant` with `space_weather.constant_density_kg_m3` [kg/m^3]. Written only when set (decisions TRATE-1 to TRATE-7, GO-1, AT-1, AT-2) | 2.31.0 or earlier |
+| 28 | A `classical_elements` orbit's optional `element_frame`: `eme2000` (the default) or `body_equator`, elements measured from the central body's equator at the scenario epoch (its IAU pole from SPICE `pck00010`), around the Sun, Mercury, Venus, the Moon, Mars, Jupiter or Eros; written only when `body_equator` (decisions EF-1 to EF-5) | 2.30.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2

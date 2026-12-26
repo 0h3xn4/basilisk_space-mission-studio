@@ -21,6 +21,7 @@ sandbox, which does not have one.
 """
 
 import math
+import os
 
 import pytest
 
@@ -2345,6 +2346,47 @@ def test_the_scenarios_sampling_is_the_batchs(tmp_path):
     assert sorted(int((m - 90.0) // 5.0) for m in masses) == [0, 1, 2, 3]  # [kg] 5 kg strata
     assert json.loads((tmp_path / "archive.provenance.json").read_text())[
         "monte_carlo_settings"]["sampling"] == "latin_hypercube"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file owners and modes")
+@pytest.mark.parametrize("tampering", ["another_owner", "writable_by_all", "a_link"])
+def test_a_run_file_another_account_could_have_written_is_never_unpickled(tmp_path, monkeypatch, tampering):
+    """Audit 2026-12 BLD-01, decision AR-7 (the deferred second layer): the
+    batch's own run files are the only pickles the tool reads, but in a
+    folder other accounts can write, a file could be swapped in while the
+    batch runs. A run file owned by another account, writable by every
+    account, or a link is not unpickled: its case counts as not finished,
+    and the other case is read as before."""
+    import dataclasses
+    import gzip
+    import pickle
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine.monte_carlo import collect_batch, run_monte_carlo
+
+    scenario = _mass_batch()
+    folder, marker = tmp_path / "batch", tmp_path / "PAYLOAD_RAN"
+    assert run_monte_carlo(scenario, dataclasses.replace(scenario.monte_carlo, num_runs=2), folder) == []
+    poisoned = folder / "run0.data"
+    if tampering == "a_link":
+        target = tmp_path / "elsewhere.data"
+        target.write_bytes(gzip.compress(pickle.dumps(_Payload(marker))))
+        poisoned.unlink()
+        poisoned.symlink_to(target)
+    else:
+        poisoned.write_bytes(gzip.compress(pickle.dumps(_Payload(marker))))
+    if tampering == "another_owner":
+        owner = poisoned.stat().st_uid
+        monkeypatch.setattr(monte_carlo.os, "getuid", lambda: owner + 1)
+        (folder / "run1.data").unlink()  # it is this test's own; with the owner changed it would be refused too
+    if tampering == "writable_by_all":
+        poisoned.chmod(0o666)
+
+    batch = collect_batch(scenario, folder, 2, [])
+    assert not marker.exists()
+    assert 0 in batch.failed
+    if tampering != "another_owner":
+        assert batch.runs == [1]
 
 
 def test_a_batch_with_a_pointing_budget_keeps_each_runs_attitude_error_and_added_cases_join_it(tmp_path):

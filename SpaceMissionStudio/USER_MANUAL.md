@@ -1364,9 +1364,9 @@ of the **Problems** panel, with the run as their object. Examples:
 - a re-entry;
 - no more propellant;
 - the forecast space weather that the run read;
-- an orbit-only run whose energy or angular momentum drifts by more
-  than 1 % (`dynamics.conservation_tolerance`). Try a smaller dynamics
-  step or a higher-order integrator.
+- a two-body run whose energy or angular momentum drifts by more than
+  1e-6 (`dynamics.conservation_tolerance`; 1 % with euler or rk2). Try
+  a smaller dynamics step or a higher-order integrator.
 
 Hold the pointer on a row to see the rule of the warning. The rule tells
 what it found against its limit, why it is important, and the fix. Double-click the
@@ -2988,14 +2988,27 @@ used), and the form tells why.
 
 **The frame of the elements.** The classical elements and the
 Cartesian state are in EME2000 (SPICE J2000): Earth's mean equator and
-equinox of J2000, centred on the central body. This is so for every
-central body, and for the `orbit_elements` result series.
+equinox of J2000, centred on the central body. The Cartesian state is
+always in EME2000.
 
-Around Mars, the Moon or Eros, the inclination is not measured from the
-body's own equator. Mars' pole is 37° from Earth's. Thus an orbit around
-Mars with an inclination of 90° and a RAAN of 0° is 66° from Mars'
-equator, not polar. For an orbit over the poles of the body, turn the
-plane to its pole by hand. Template 31 does this for Eros (RAAN 11.35°).
+Around another body than the Earth, **Element plane** chooses what the
+inclination, the RAAN and the argument of periapsis are measured from:
+
+* **Earth's equator (EME2000)**, the default. Mars' pole is 37° from
+  Earth's. An orbit around Mars with an inclination of 90° and a RAAN
+  of 0° is then 66° from Mars' equator, not polar.
+* **The body's equator at the epoch.** Its pole is the body's IAU
+  rotation pole at the scenario epoch (`pck00010`). The RAAN is counted
+  from where the body's equator crosses Earth's. An inclination of 90°
+  is then polar to the body.
+
+When you switch the plane, the app converts the elements, so the orbit
+stays where it was; the line under the box says so. The run's
+`orbit_elements` series use the same plane as the inputs, and its
+provenance names the frame (E for the body's equator). A Monte Carlo
+spread of the elements and a constellation or formation built from the
+orbit use that plane too. Template 31 keeps EME2000 elements turned to
+Eros' pole by hand (RAAN 11.35°).
 
 Use the form of the data that you have. When you change the form, the
 app asks first:

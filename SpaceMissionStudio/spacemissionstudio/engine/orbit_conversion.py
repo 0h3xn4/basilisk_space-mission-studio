@@ -108,7 +108,25 @@ def state_km(orbit: OrbitIC, central_body: str = "earth", epoch_utc: str | None 
     else:
         oe.f = math.radians(orbit.true_anomaly_deg)
     r_m, v_m_s = orbital_motion.elem2rv(central_body_mu(central_body), oe)
+    dcm = _element_dcm(getattr(orbit, "element_frame", "eme2000"), central_body, epoch_utc)
+    if dcm is not None:  # elements on the body's equator (audit 2026-12 SIM-07): the state is in N
+        r_m, v_m_s = dcm @ np.asarray(r_m, dtype=float), dcm @ np.asarray(v_m_s, dtype=float)
     return [float(v) / 1e3 for v in r_m], [float(v) / 1e3 for v in v_m_s]
+
+
+def _element_dcm(element_frame: str, central_body: str, epoch_utc: str | None):
+    """``dcm_NE`` for elements in ``element_frame`` (None for EME2000 ones), as
+    :class:`OrbitConversionError` when it cannot be had."""
+    if element_frame != "body_equator":
+        return None
+    from . import body_frames
+
+    if not epoch_utc:
+        raise OrbitConversionError("body-equator elements are converted at the scenario epoch, and there is none")
+    try:
+        return body_frames.dcm_NE(central_body, epoch_utc)
+    except body_frames.BodyFrameError as exc:
+        raise OrbitConversionError(str(exc)) from exc
 
 
 def to_cartesian(orbit: OrbitIC, central_body: str = "earth", epoch_utc: str | None = None) -> OrbitIC:
@@ -118,9 +136,11 @@ def to_cartesian(orbit: OrbitIC, central_body: str = "earth", epoch_utc: str | N
 
 
 def to_classical(orbit: OrbitIC, central_body: str = "earth", epoch_utc: str | None = None,
-                 anomaly_type: str = "true") -> OrbitIC:
+                 anomaly_type: str = "true", element_frame: str = "eme2000") -> OrbitIC:
     """``orbit`` as osculating classical elements, its anomaly as
-    ``anomaly_type`` ("true" or "mean"). For a circular orbit Basilisk puts
+    ``anomaly_type`` ("true" or "mean"), referred to ``element_frame``
+    ("eme2000", or "body_equator": the central body's equator at
+    ``epoch_utc``, audit 2026-12 SIM-07). For a circular orbit Basilisk puts
     the argument of latitude in the anomaly and the argument of periapsis at
     0, and for an equatorial one the RAAN at 0."""
     orbital_motion, _ = _basilisk()
@@ -129,6 +149,9 @@ def to_classical(orbit: OrbitIC, central_body: str = "earth", epoch_utc: str | N
     v_m_s = np.array(velocity_km_s, dtype=float) * 1e3
     if not np.linalg.norm(r_m) > 0.0:
         raise OrbitConversionError("the position is zero")
+    dcm = _element_dcm(element_frame, central_body, epoch_utc)
+    if dcm is not None:
+        r_m, v_m_s = dcm.T @ r_m, dcm.T @ v_m_s
     oe = orbital_motion.rv2elem(central_body_mu(central_body), r_m, v_m_s)
     if not 0.0 <= oe.e < 1.0 or oe.a <= 0.0:
         raise OrbitConversionError(f"this state is not an elliptical orbit (e = {oe.e:.4g}): it has no classical "
@@ -138,17 +161,25 @@ def to_classical(orbit: OrbitIC, central_body: str = "earth", epoch_utc: str | N
     return OrbitIC(type="classical_elements", semi_major_axis_km=float(oe.a) / 1e3, eccentricity=float(oe.e),
                    inclination_deg=math.degrees(float(oe.i)), raan_deg=_degrees(oe.Omega),
                    arg_periapsis_deg=_degrees(oe.omega), anomaly_type=anomaly_type,
-                   true_anomaly_deg=None if mean else anomaly_deg, mean_anomaly_deg=anomaly_deg if mean else None)
+                   true_anomaly_deg=None if mean else anomaly_deg, mean_anomaly_deg=anomaly_deg if mean else None,
+                   element_frame=element_frame)
+
+
+def reframe(orbit: OrbitIC, element_frame: str, central_body: str, epoch_utc: str | None) -> OrbitIC:
+    """The same orbit as classical elements referred to ``element_frame``
+    (audit 2026-12 SIM-07): what the Orbit page shows when the frame is
+    switched, so the orbit itself does not move. The anomaly keeps its kind."""
+    return to_classical(orbit, central_body, epoch_utc, orbit.anomaly_type, element_frame)
 
 
 def convert(orbit: OrbitIC, to_type: str, central_body: str = "earth", epoch_utc: str | None = None,
-            anomaly_type: str = "true") -> OrbitIC:
+            anomaly_type: str = "true", element_frame: str = "eme2000") -> OrbitIC:
     """``orbit`` as ``to_type``; :class:`OrbitConversionError` when it cannot
-    be (to a TLE, always)."""
+    be (to a TLE, always). Elements come out in ``element_frame``."""
     if to_type == "cartesian":
         return to_cartesian(orbit, central_body, epoch_utc)
     if to_type == "classical_elements":
-        return to_classical(orbit, central_body, epoch_utc, anomaly_type)
+        return to_classical(orbit, central_body, epoch_utc, anomaly_type, element_frame)
     if to_type == "libration_point":
         raise OrbitConversionError("nothing converts to a libration-point orbit: give its system, point, family "
                                    "and amplitude instead")

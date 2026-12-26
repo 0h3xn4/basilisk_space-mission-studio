@@ -202,6 +202,17 @@ LISSAJOUS_FIELDS = ("libration_y_amplitude_km", "libration_z_phase_deg")
 # to get true anomaly, see engine.service._orbit_ic_to_rv).
 ANOMALY_TYPES = ("true", "mean")
 
+# classical_elements only (schema 28, audit 2026-12 SIM-07, decision EF-1):
+# the plane the elements are referred to. "eme2000": the Earth's mean equator
+# of J2000 (frame N), whatever the central body, as before; "body_equator":
+# the central body's equator at the scenario epoch (IAU pole, node on the
+# EME2000 equator; engine.body_frames). Written only when not "eme2000", so
+# older files and their hashes stay as they were.
+ELEMENT_FRAMES = ("eme2000", "body_equator")
+# The central bodies that offer "body_equator": every one but the Earth, whose
+# IAU pole at J2000 is N's own z axis (engine.body_frames.POLE_FRAMES).
+BODY_EQUATOR_CENTRAL_BODIES = ("sun", "mercury", "venus", "moon", "mars barycenter", "jupiter barycenter", "eros")
+
 # Sensor/actuator/FSW-mode kinds engine.service.SimulationService actually
 # wires up -- see that module's docstring for the exact Basilisk module
 # each one maps to and for engine.fsw's guidance-chain construction.
@@ -551,9 +562,18 @@ class OrbitIC:
     libration_y_amplitude_km: float | None = None  # [km] Lissajous only
     libration_z_phase_deg: float = 0.0  # [deg] Lissajous only
 
+    # type == "classical_elements": the plane of the elements, one of
+    # ELEMENT_FRAMES (schema 28). Written only when not "eme2000".
+    element_frame: str = "eme2000"  # one of ELEMENT_FRAMES: "eme2000" or "body_equator" (schema 28)
+
     def validate(self) -> None:
         _require(self.type in ORBIT_IC_TYPES,
                   f"orbit.type {self.type!r} must be one of {ORBIT_IC_TYPES}")
+        _require(self.element_frame in ELEMENT_FRAMES,
+                 f"orbit.element_frame {self.element_frame!r} must be one of {ELEMENT_FRAMES}")
+        _require(self.element_frame == "eme2000" or self.type == "classical_elements",
+                 f"orbit.element_frame {self.element_frame!r} applies to classical_elements only; "
+                 f"a {self.type} orbit has no elements")
         if self.type == "classical_elements":
             # NaN and Infinity pass the comparisons below unnoticed (NaN) or
             # look valid (Infinity), and Basilisk then misbehaves (audit M16).
@@ -3573,6 +3593,11 @@ class Scenario:
             folded[key] = name
         for sc in self.spacecraft:
             sc.validate()
+            _require(sc.orbit.element_frame != "body_equator"
+                     or self.gravity.central_body in BODY_EQUATOR_CENTRAL_BODIES,
+                     f"spacecraft {sc.name!r}: orbit.element_frame 'body_equator' needs a central body other than "
+                     f"the Earth (the Earth's equator is EME2000's); the central body is "
+                     f"{self.gravity.central_body!r}")
         for record in self.fsw_exports:
             record.validate()
         exported = [record.spacecraft for record in self.fsw_exports]
@@ -4203,6 +4228,14 @@ def _compact(record: dict) -> dict:
     return {key: value for key, value in record.items() if value is not None}
 
 
+def _compact_orbit(orbit: dict) -> None:
+    """Leave out of a saved orbit what it does not set: the ``libration_*``
+    fields of any other orbit, and ``element_frame`` when it is the default
+    "eme2000" (schema 28, audit SIM-07). An orbit without them saves, and
+    hashes, as before."""
+    _drop_unset_libration_fields(orbit)
+    if orbit.get("element_frame") == "eme2000":
+        orbit.pop("element_frame")
 def _require_attitude_for_body_fixed_antennas(links: list, simulation_mode: str) -> None:
     """A body-fixed antenna needs the spacecraft's attitude, which an
     orbit-only run has not (decision XL-7)."""
@@ -4251,7 +4284,7 @@ def _compact_spacecraft(sc: dict) -> None:
     """Drop a saved spacecraft's fields that are written only when set: a
     mass properties file's path (Phase 8c), the blinded drift (schema 18)
     and the sections the helpers below name."""
-    _drop_unset_libration_fields(sc["orbit"])
+    _compact_orbit(sc["orbit"])
     _compact_solar_arrays(sc)
     if not sc.get("slosh"):  # written only when set (schema 20)
         sc.pop("slosh", None)
