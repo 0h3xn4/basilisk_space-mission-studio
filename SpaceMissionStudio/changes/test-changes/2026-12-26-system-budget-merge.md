@@ -20,3 +20,5 @@
 - `tests/data/scenario_hashes.json`: the hashes of templates 03, 23, 26
   and 38, whose `budgets` section saves as version 4. The golden files
   are unchanged.
+- `tests/gui/test_reports_and_settings.py`: the page of the exports has
+  one more row, "Budget report", so the test expects 27 rows, not 26.
