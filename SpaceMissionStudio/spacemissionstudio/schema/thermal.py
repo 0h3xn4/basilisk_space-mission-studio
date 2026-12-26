@@ -48,7 +48,11 @@ contacts) and a heater's ``control`` (thermostat on another node, a backup
 thermostat in series, a failed thermostat, a duty cycle, set points per
 pointing mode; thermal review R7, decision TL-01), and version 9
 ``parameters``, named values that set fields by path, and a face entry's
-``area_scale`` (thermal review R12, decision GS-01), so a model without
+``area_scale`` (thermal review R12, decision GS-01), and version 10 the
+mission age of the optics (R10), and version 11 ``element_moves``, chosen
+elements of a meshed node moved to another meshed node, and a mesh's
+element type ``imported``, an imported mesh's own triangles as elements
+(thermal coherence review S5, decision EE-01), so a model without
 them saves, and
 hashes, as version 1 did, and an older app refuses only a file that uses
 what it cannot read. Without numpy, Basilisk
@@ -61,7 +65,7 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 10
+THERMAL_VERSION = 11
 #: What each section version added (:func:`required_version`).
 VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
                     4: "radiation (ray-traced shading and exchange)", 5: "a node's mesh (meshed thermal model)",
@@ -69,11 +73,14 @@ VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_tar
                     7: "a dissipation from a wheel motor (source wheel:<name>) or a thermal sensor on a node",
                     8: "a dissipation's profile or a heater's control",
                     9: "named parameters or a face's area_scale",
-                    10: "the mission age of the optics (environment.age_years)"}
+                    10: "the mission age of the optics (environment.age_years)",
+                    11: "element moves, a mesh's element type imported, or planet shading, arrays or inner exchange"}
 #: The path of the mission age the optics are taken at (version 10, thermal review R10).
 AGE_PATH = "environment.age_years"
 #: The shapes of a mesh's elements (version 6, decision MW-02): quadrilaterals (version 5's) or triangles.
 ELEMENT_TYPES = ("quad", "triangle")
+#: A node's mesh may also keep an imported mesh's own triangles as elements (version 11, decision EE-03).
+MESH_ELEMENT_TYPES = (*ELEMENT_TYPES, "imported")
 #: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
 CASE_FLIGHT_FIELDS = ("epoch_utc", "beta_extreme", "beta_target_deg", "attitude")
 #: A case's beta angle: the epoch of the year's highest or lowest |beta| (R6).
@@ -167,7 +174,7 @@ class ThermalMeshConfig:
     element_size_m: float = 0.1  # [m] about this along each edge of an element
     thickness_m: float | None = None  # [m] of the conducting shell; None: mass over density and area
     conductivity_w_m_k: float | None = None  # [W/(m*K)] of the shell; None: the material's, else Al 6061-T6
-    element_type: str = "quad"  # "quad" or "triangle" (version 6)
+    element_type: str = "quad"  # "quad" or "triangle" (version 6), "imported" (version 11)
     face_sizes_m: dict = field(default_factory=dict)  # [m] "part:face" or "part" -> its element size (version 6)
 
     def validate(self, where: str) -> None:
@@ -176,7 +183,8 @@ class ThermalMeshConfig:
                  f"{where}: element_size_m must be between 0.001 and 100 m")
         _optional_range(self.thickness_m, where, "thickness_m", 0.0, 1.0, closed_low=False)
         _optional_range(self.conductivity_w_m_k, where, "conductivity_w_m_k", 0.0, 1.0e5, closed_low=False)
-        _require(self.element_type in ELEMENT_TYPES, f"{where}: element_type must be one of {list(ELEMENT_TYPES)}")
+        _require(self.element_type in MESH_ELEMENT_TYPES,
+                 f"{where}: element_type must be one of {list(MESH_ELEMENT_TYPES)}")
         _require(isinstance(self.face_sizes_m, dict), f"{where}: face_sizes_m must map faces to sizes")
         for key, size in self.face_sizes_m.items():
             _require(isinstance(key, str) and bool(key.strip()), f"{where}: face_sizes_m: a key must name a "
@@ -484,6 +492,38 @@ class ThermalParameterConfig:
 
 
 @dataclass
+class ThermalElementMoveConfig:
+    """Chosen elements of a meshed node moved to another meshed node
+    (version 11, thermal coherence review S5, decisions EE-01 and EE-02):
+    ``elements`` are their numbers in ``from_node`` as it is cut, the
+    ``k`` of ``"<from_node> #k"``. ``cut`` is the fingerprint of
+    ``from_node``'s elements when they were picked
+    (``thermal.mesh.fingerprint``): when the node is cut otherwise (another
+    element size or type, another shape), the numbers name other elements,
+    so the solve refuses the move instead of moving them."""
+
+    name: str
+    from_node: str
+    node: str  # where the elements go
+    elements: list = field(default_factory=list)  # [-] their numbers in from_node, from 1
+    cut: str = ""  # thermal.mesh.fingerprint of from_node's elements as picked
+
+    def validate(self, where: str) -> None:
+        _name(self.name, where, "element move")
+        where = f"{where}: element move {self.name!r}"
+        _require(isinstance(self.from_node, str) and bool(self.from_node), f"{where}: from_node must name a node")
+        _require(isinstance(self.node, str) and bool(self.node), f"{where}: node must name a node")
+        _require(self.node != self.from_node, f"{where}: node and from_node are the same node")
+        _require(isinstance(self.elements, list) and bool(self.elements) and all(
+            isinstance(k, int) and not isinstance(k, bool) and k >= 1 for k in self.elements),
+            f"{where}: elements must be element numbers from 1, as in \"{self.from_node} #3\"")
+        _require(len(set(self.elements)) == len(self.elements), f"{where}: an element is given twice")
+        _require(isinstance(self.cut, str) and len(self.cut) == 12 and all(c in "0123456789abcdef" for c in self.cut),
+                 f"{where}: cut must be the 12-character fingerprint of {self.from_node!r}'s elements, which the "
+                 "editor writes when you pick them")
+
+
+@dataclass
 class ThermalSensorConfig:
     """A thermal sensor of the spacecraft (``kind`` "thermal") that reads
     a node (version 7, thermal review R14): the solve reports the node's
@@ -765,27 +805,40 @@ class ThermalRadiationConfig:
     Carlo ray tracing (``view_factor_rays`` per face) and solves the grey
     exchange between them, so a face radiates to space only through what
     it sees of space and the faces that see one another exchange heat.
-    Solar arrays that flex are not in the ray-traced scene: they neither
-    shade nor are shaded and radiate to space as before."""
+    Version 11 (thermal review R8, decisions RT-01 to RT-04):
+    ``planet_shading`` lowers each face's albedo and planetary infrared by
+    the part of the planet's disc other parts hide; ``arrays`` puts the
+    flexible solar arrays without a drive in the traced scene, at their
+    initial deflection; ``inner_emissivity``, the emissivity of the inside
+    of the parts that hold others, links each part inside one to it by
+    the radiation of a small body in an enclosure. Without ``arrays`` the
+    flexible arrays neither shade nor are shaded and radiate to space as
+    before."""
 
     shading: bool = False
     exchange: bool = False
     shading_samples: int = 64  # [-] rays per face toward the Sun
     view_factor_rays: int = 4000  # [-] rays per face for its view factors
+    planet_shading: bool = False  # albedo and planetary infrared shaded too (version 11)
+    arrays: bool = False  # flexible arrays without a drive traced too (version 11)
+    inner_emissivity: float | None = None  # [-] of the holders' inner walls; None: no inner exchange (version 11)
 
     def validate(self, where: str) -> None:
         where = f"{where}: radiation"
-        for name in ("shading", "exchange"):
+        for name in ("shading", "exchange", "planet_shading", "arrays"):
             _require(isinstance(getattr(self, name), bool), f"{where}: {name} must be true or false")
         for name, (low, high) in (("shading_samples", SHADING_SAMPLES_RANGE),
                                   ("view_factor_rays", VIEW_FACTOR_RAYS_RANGE)):
             value = getattr(self, name)
             _require(isinstance(value, int) and not isinstance(value, bool) and low <= value <= high,
                      f"{where}: {name} must be a whole number from {low} to {high}")
+        _optional_range(self.inner_emissivity, where, "inner_emissivity", 0.0, 1.0, closed_low=False)
 
     def is_default(self) -> bool:
-        """True when the options change nothing (neither shading nor exchange)."""
-        return not self.shading and not self.exchange
+        """True when the options change nothing (no shading, planet
+        shading, exchange or inner exchange: ``arrays`` alone traces
+        nothing)."""
+        return not self.shading and not self.exchange and not self.planet_shading and self.inner_emissivity is None
 
 
 @dataclass
@@ -873,6 +926,7 @@ class ThermalConfig:
     generation: ThermalGenerationConfig | None = None  # the Generate dialog's kept choices (version 6, MW-01)
     sensors: list = field(default_factory=list)  # list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14)
     parameters: list = field(default_factory=list)  # list[ThermalParameterConfig]: named values (version 9, R12)
+    element_moves: list = field(default_factory=list)  # list[ThermalElementMoveConfig] (version 11, S5)
 
     def ray_traced(self) -> ThermalRadiationConfig:
         """The radiation options (all off without them)."""
@@ -917,7 +971,7 @@ class ThermalConfig:
                  f"{THERMAL_VERSION}; a newer SpaceMissionStudio wrote it)")
         _require(bool(self.nodes), f"{where}: a thermal model needs at least one node")
         for group in ("nodes", "conductors", "heat_pipes", "radiative_links", "dissipations", "heaters", "cases",
-                      "sensors", "parameters"):
+                      "sensors", "parameters", "element_moves"):
             items = getattr(self, group)
             for item in items:
                 item.validate(where)
@@ -940,17 +994,13 @@ class ThermalConfig:
                 owner[part] = node.name
             _require(not node.material or node.material in context.materials,
                      f"{where}: node {node.name!r}: material {node.material!r} is not in the library or the model")
+            if node.mesh is not None and node.mesh.element_type == "imported":
+                shaped = [part for part in node.parts if context.parts.get(part) is not None]
+                _require(not shaped, f"{where}: node {node.name!r}: element type imported keeps an imported mesh's "
+                                     f"own triangles, but {', '.join(shaped)} is a shape: use quad or triangle")
         self._validate_face_sizes(where, context)
         self._validate_faces(where, context, nodes, owner)
-        for group, what in (("conductors", "conductor"), ("heat_pipes", "heat pipe"),
-                            ("radiative_links", "radiative link")):
-            for item in getattr(self, group):
-                for end in (item.a, item.b):
-                    _require(end in nodes, f"{where}: {what} {item.name!r}: {end!r} is not a node")
-                if group == "conductors" and item.material:
-                    _require(item.material in context.materials,
-                             f"{where}: conductor {item.name!r}: material {item.material!r} is not in the library "
-                             "or the model")
+        self._validate_couplings(where, context, nodes)
         for item in self.dissipations:
             _require(item.node in nodes, f"{where}: dissipation {item.name!r}: {item.node!r} is not a node")
             _require(item.source == "" or item.source in context.power_loads,
@@ -966,6 +1016,7 @@ class ThermalConfig:
             sensor = item.control.sensor_node if item.control is not None else ""
             _require(sensor == "" or sensor in nodes,
                      f"{where}: heater {item.name!r}: control: sensor_node {sensor!r} is not a node")
+        self._validate_element_moves(where, context)
         self.environment.validate(where)
         self.solver.validate(where)
         for key, cls in (("margins", ThermalMarginsConfig), ("radiation", ThermalRadiationConfig),
@@ -974,6 +1025,39 @@ class ThermalConfig:
             if value is not None:
                 _require(isinstance(value, cls), f"{where}: {key} must be an object")
                 value.validate(where)
+
+    def _validate_couplings(self, where: str, context: ThermalContext, nodes: set) -> None:
+        """Each conductor, heat pipe and radiative link joins two nodes; a
+        conductor's material exists."""
+        for group, what in (("conductors", "conductor"), ("heat_pipes", "heat pipe"),
+                            ("radiative_links", "radiative link")):
+            for item in getattr(self, group):
+                for end in (item.a, item.b):
+                    _require(end in nodes, f"{where}: {what} {item.name!r}: {end!r} is not a node")
+                if group == "conductors" and item.material:
+                    _require(item.material in context.materials,
+                             f"{where}: conductor {item.name!r}: material {item.material!r} is not in the library "
+                             "or the model")
+
+    def _validate_element_moves(self, where: str, context: ThermalContext) -> None:
+        """Each move goes from a meshed node to another meshed node, and
+        no element of a node moves twice (version 11, EE-02)."""
+        meshed = {node.name for node in self.nodes if node.mesh is not None}
+        nodes = set(self.node_names())
+        moved: dict[str, dict[int, str]] = {}
+        for move in self.element_moves:
+            for end, what in ((move.from_node, "from_node"), (move.node, "node")):
+                _require(end in nodes, f"{where}: element move {move.name!r}: {what} {end!r} is not a node")
+                _require(end in meshed, f"{where}: element move {move.name!r}: {what} {end!r} is not meshed; "
+                                        "elements move between meshed nodes")
+            taken = moved.setdefault(move.from_node, {})
+            for k in move.elements:
+                _require(k not in taken, f"{where}: element move {move.name!r}: {move.from_node} #{k} is moved "
+                                         f"by {taken.get(k)!r} too")
+                taken[k] = move.name
+            _require(move.from_node not in {m.node for m in self.element_moves},
+                     f"{where}: element move {move.name!r}: {move.from_node!r} gets elements of another move; "
+                     "move elements of a node that is cut, not of one they were moved to")
 
     def _validate_face_sizes(self, where: str, context: ThermalContext) -> None:
         """Each mesh ``face_sizes_m`` key names a face (or a part) of the
@@ -1068,7 +1152,8 @@ def context_for(spacecraft) -> ThermalContext:
 _LISTS = (("nodes", ThermalNodeConfig), ("faces", ThermalFaceConfig), ("conductors", ThermalConductorConfig),
           ("heat_pipes", ThermalHeatPipeConfig), ("radiative_links", ThermalRadiativeLinkConfig),
           ("dissipations", ThermalDissipationConfig), ("heaters", ThermalHeaterConfig),
-          ("cases", ThermalCaseConfig), ("sensors", ThermalSensorConfig), ("parameters", ThermalParameterConfig))
+          ("cases", ThermalCaseConfig), ("sensors", ThermalSensorConfig), ("parameters", ThermalParameterConfig),
+          ("element_moves", ThermalElementMoveConfig))
 
 
 def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
@@ -1132,7 +1217,11 @@ _USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_
                 ThermalHeaterControlConfig() for item in section.get("heaters") or []),
          9: lambda section: bool(section.get("parameters")) or any(
              item.get("area_scale") is not None for item in section.get("faces") or []),
-         10: lambda section: _names_age(section)}
+         10: lambda section: _names_age(section),
+         11: lambda section: bool(section.get("element_moves")) or any(
+             (node.get("mesh") or {}).get("element_type") == "imported" for node in section.get("nodes") or [])
+         or any((section.get("radiation") or {}).get(name) for name in ("planet_shading", "arrays"))
+         or (section.get("radiation") or {}).get("inner_emissivity") is not None}
 
 
 def _names_age(section: dict) -> bool:
