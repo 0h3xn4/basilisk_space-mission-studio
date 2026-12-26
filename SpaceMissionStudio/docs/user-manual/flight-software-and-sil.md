@@ -36,7 +36,10 @@ The folder holds:
 - the configuration that the app makes from your scenario;
 - a scheduler and a host program;
 - unit tests and a replay of a recorded run;
-- `ICD.md`, which lists every message;
+- a starter for flight software of your own in C (`adapter/`), Python
+  (`python/`) and C++ (`cpp/`);
+- `ICD.md`, which lists every message, with `icd.json` for scripts and
+  `icd.xtce.xml` (XTCE 1.2) for ground software;
 - `TRACEABILITY.md`, from each GUI field to its line of C source.
 
 After the export, the card tells whether the export still agrees with
@@ -60,8 +63,8 @@ The export does not include:
 1. Export and build the project (above).
    The program is `fsw_host`: the form finds it after **Build**, or in
    `<folder>/build` after CMake. For flight software of your
-   own, build `fsw_adapter_host` from the folder `adapter/` of the
-   export. Its `ADAPTER_GUIDE.md` tells how.
+   own, start from `python/fsw_starter.py` (no build), `adapter/` (C) or
+   `cpp/` (C++) of the export. Its `ADAPTER_GUIDE.md` tells how.
 2. Set the run mode beside **Run** in the top bar to
    **SIL (flight software in the loop)**.
 3. Click **Run** on the navigation rail, then the tab **Run**.

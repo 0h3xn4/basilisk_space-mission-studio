@@ -30,6 +30,8 @@ Layout of an export::
     generated/        cMsgCInterface/, fsw_config.[ch], fsw_scheduler.c, fsw_ports.c, fsw_layout_check.c, ...
     host/fsw_host.c   info, replay and sil (the SIL harness, SIL_CONTRACT.md)
     adapter/          the SIL adapter template for flight software of your own (ADAPTER_GUIDE.md)
+    python/  cpp/     the same in Python and in C++ (:mod:`.starters`)
+    icd.json  icd.xtce.xml   the interfaces for other tools (:mod:`.machine_icd`)
     tests/            one unit test per module; data/ the recorded replay traces
 """
 
@@ -44,7 +46,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, UTC
 from pathlib import Path
 
-from . import cdecl, sources
+from . import cdecl, sources, starters
 from .catalog import MODULES
 from .digest import EXPORT_FORMAT_VERSION
 from .model import FswCapture, Port, decode
@@ -765,7 +767,7 @@ def _generate_cmake(ctx: _Context, basilisk_sources: list[str], types: list[str]
           "    target_link_libraries(fsw_adapter PUBLIC fsw_support)",
           "    add_executable(fsw_adapter_host host/fsw_host.c generated/fsw_sil.c)",
           "    target_link_libraries(fsw_adapter_host PRIVATE fsw_adapter)",
-          "endif()", "",
+          "endif()", "", *starters.CMAKE_CPP,
           "enable_testing()"]
     for name in tests:
         cm += [f"add_executable(test_{name} tests/test_{name}.c)",
@@ -774,7 +776,8 @@ def _generate_cmake(ctx: _Context, basilisk_sources: list[str], types: list[str]
            "         ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/replay_inputs.trace",
            "         ${CMAKE_CURRENT_BINARY_DIR}/replay_outputs.trace",
            "         --expect ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/replay_expected.trace)",
-           "if(FSW_BUILD_ADAPTER)", "    add_test(NAME adapter_ports COMMAND fsw_adapter_host info)", "endif()", ""]
+           "if(FSW_BUILD_ADAPTER)", "    add_test(NAME adapter_ports COMMAND fsw_adapter_host info)", "endif()",
+           "if(FSW_BUILD_CPP)", "    add_test(NAME cpp_ports COMMAND fsw_cpp_host info)", "endif()", ""]
     ctx.write("CMakeLists.txt", "\n".join(cm))
 
 
@@ -890,6 +893,7 @@ def generate(capture: FswCapture, out_dir, overwrite: bool = False) -> ExportRes
     """Writes the C project into ``out_dir`` (created; an earlier export
     there is replaced only with ``overwrite``)."""
     from .documents import icd_markdown, readme_markdown, traceability_markdown
+    from .machine_icd import icd_json, icd_xtce
 
     out = Path(out_dir)
     # Refused before anything is generated; the earlier export is removed
@@ -918,10 +922,14 @@ def generate(capture: FswCapture, out_dir, overwrite: bool = False) -> ExportRes
     _generate_ports(ctx, types)
     _generate_layout_check(ctx, types)
     _generate_adapter(ctx)
+    for path, text in starters.starter_files(capture, _isc_c()).items():
+        ctx.write(path, text)
     tests = _generate_unit_tests(ctx)
     _generate_traces(ctx)
     _generate_cmake(ctx, basilisk_files, types, tests)
     ctx.write("ICD.md", icd_markdown(capture))
+    ctx.write("icd.json", icd_json(capture))
+    ctx.write("icd.xtce.xml", icd_xtce(capture))
     ctx.write("TRACEABILITY.md", traceability_markdown(capture, ctx.config_lines))
     ctx.write("README.md", readme_markdown(capture))
 

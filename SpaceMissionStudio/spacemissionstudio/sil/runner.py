@@ -66,6 +66,7 @@ from .debug import read_log, without_debug
 from .faults import schedule_for
 from .pacing import Pacer
 from .guidance import GuidanceTap
+from .program import is_python, program_command
 from .trace import NoRecorder, recorder, with_trace_log
 from .transport import Listener, PipeLink
 
@@ -255,7 +256,7 @@ def check_binary(path) -> Path:
     binary = Path(path).expanduser()
     if not binary.is_file():
         raise SilError(f"{binary} is not a file")
-    if sys.platform != "win32" and not os.access(binary, os.X_OK):
+    if sys.platform != "win32" and not is_python(binary) and not os.access(binary, os.X_OK):
         raise SilError(f"{binary} is not executable")
     return binary.resolve()
 
@@ -455,7 +456,7 @@ class _Program:
         env[SESSION_VARIABLE] = token
         output = {} if self.wrapper else {"stdin": subprocess.DEVNULL, "stdout": self._log, "stderr": subprocess.STDOUT}
         # No shell; the path the user confirmed with two fixed arguments, after the wrapper the user typed.
-        self.process = subprocess.Popen(self.wrapper + [str(binary), "sil", address],  # noqa: S603
+        self.process = subprocess.Popen(self.wrapper + [*program_command(binary), "sil", address],  # noqa: S603
                                         cwd=str(binary.parent), env=env, **output, **(popen_options or {}))
 
     @property

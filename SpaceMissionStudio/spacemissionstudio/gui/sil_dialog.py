@@ -61,6 +61,7 @@ from PySide6.QtCore import QFileSystemWatcher, QSettings, QTimer
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
                                QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
+from ..sil.program import is_python
 from .theme import SPACE, set_role
 from .widgets import ComboBox, PreciseDoubleSpinBox
 
@@ -141,6 +142,14 @@ def program_kind(path: Path | None, export_folder: Path | None) -> str:
     if stem == "fsw_adapter_host":
         return ("Your adapter build (fsw_adapter_host) of this export." if inside else
                 "An adapter build (fsw_adapter_host) from another export folder than this spacecraft's.")
+    if path.name == "fsw_starter.py":
+        return ("Your flight software in Python (python/fsw_starter.py) of this export." if inside else
+                "A Python starter (fsw_starter.py) from another export folder than this spacecraft's.")
+    if stem == "fsw_cpp_host":
+        return ("Your C++ build (fsw_cpp_host) of this export." if inside else
+                "A C++ build (fsw_cpp_host) from another export folder than this spacecraft's.")
+    if is_python(path):
+        return "Your own Python program: SpaceMissionStudio runs it with its own Python."
     return "Your own program: not built from this export."
 
 
@@ -188,7 +197,7 @@ class SilRunDialog(QDialog):
         form = QFormLayout()
         path_row = QHBoxLayout()
         self.path_edit = QLineEdit()
-        self.path_edit.setPlaceholderText("fsw_host or fsw_adapter_host from a built export")
+        self.path_edit.setPlaceholderText("fsw_host, fsw_adapter_host or fsw_starter.py")
         self.path_edit.ensurePolished()  # the style sheet's font
         # The whole placeholder in view (UI audit UI-46), with room for the field's padding.
         self.path_edit.setMinimumWidth(self.path_edit.fontMetrics().horizontalAdvance(

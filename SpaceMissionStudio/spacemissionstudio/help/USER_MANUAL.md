@@ -4849,10 +4849,14 @@ steps) and writes these files:
 | `generated/fsw_config.c` | Every module parameter and fixed configuration message, each with the scenario field and GUI control it comes from |
 | `generated/fsw_scheduler.c` | `fsw_init`, `fsw_reset` and `fsw_step`: the modules in the simulation's order, at its step |
 | `host/fsw_host.c` | `fsw_host info` lists the ports; `fsw_host replay` runs a recorded input trace; `fsw_host sil` runs it in the loop |
-| `adapter/` | A template that puts flight software of your own behind the same ports (`ADAPTER_GUIDE.md`) |
+| `adapter/` | A template in C that puts flight software of your own behind the same ports (`ADAPTER_GUIDE.md`) |
+| `python/` | The same in Python: `fsw_starter.py` is the file to edit, and it needs no build |
+| `cpp/` | The same in C++: `fsw_starter.cpp` is the file to edit |
 | `SIL_CONTRACT.md` | How the tool and a flight-software program talk in the loop |
 | `tests/` | One unit test per module and a replay of the recorded run |
 | `ICD.md` | Every input, output, telemetry and configuration message: fields, units, producer, consumers, rate |
+| `icd.json` | The same interfaces as data, for scripts |
+| `icd.xtce.xml` | Each input, output and telemetry message as a CCSDS packet in XTCE 1.2, for ground software such as Yamcs |
 | `TRACEABILITY.md` | GUI parameter, scenario field, symbol and line in `fsw_config.c`, Basilisk source file |
 | `manifest.json` | The configuration hash, the Basilisk revision, a SHA-256 of every file |
 
@@ -4907,8 +4911,7 @@ To run in the loop, do these steps:
 
 1. Export the flight software and build it (above).
    The program is `<folder>/build/fsw_host`. For flight software of your
-   own, build `fsw_adapter_host` from the `adapter/` folder of the export
-   (its `ADAPTER_GUIDE.md`).
+   own, use one of the three starters below.
 2. Choose **SIL** in the run mode beside **Run** in the top bar.
    The **Run** page lists the spacecraft whose flight software the app
    can export. With none, it tells you that **Software › Projects**
@@ -4918,8 +4921,8 @@ To run in the loop, do these steps:
    another program.
    The page shows the SHA-256 of the program. It finds a new build
    when the `build` folder changes, and each time you open the page.
-   **Kind** tells which program it is: the export's own `fsw_host`, your
-   adapter build, or a program of your own.
+   **Kind** tells which program it is: the export's own `fsw_host`, one
+   of its starters, or a program of your own.
 5. Tick that you trust the program. It runs with the rights of your
    user.
 6. Press **Run**.
@@ -4931,6 +4934,21 @@ To run in the loop, do these steps:
    the live plots, **Cancel**. At the end, **Software › SIL runs**
    shows the comparison. A line tells if the program came from the
    export of the spacecraft.
+
+**Flight software of your own.** The export has a starter in three
+languages. Each has the same ports, and each runs as generated, without
+a command. `ADAPTER_GUIDE.md` in the export tells how to use them.
+
+| Language | The file you edit | The program to choose |
+|---|---|---|
+| C | `adapter/fsw_adapter.c` | `fsw_adapter_host`. **Build** on the card builds it. |
+| Python | `python/fsw_starter.py` | The same file. The app runs it with its own Python, which has NumPy. |
+| C++ | `cpp/fsw_starter.cpp` | `fsw_cpp_host`. Build it with CMake and `-DFSW_BUILD_CPP=ON`. |
+
+Copy the file you edit to a folder of your own before you export again:
+a new export replaces it. A Python starter needs `sms_sil.py` and
+`fsw_ports.py` of the export beside it. The SHA-256 on the **Run** page
+is of the file you choose, not of the Python files it imports.
 
 **Remembered choices.** When a SIL run starts, the app keeps its
 program, link, step deadline, step timeout, **Stop above** and

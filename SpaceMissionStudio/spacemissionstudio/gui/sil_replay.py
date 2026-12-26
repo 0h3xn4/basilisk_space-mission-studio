@@ -141,7 +141,7 @@ class SilReplayPanel(QWidget):
         self.output_view.clear()
         self.process = QProcess(self)
         self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
-        self.process.setWorkingDirectory(str(Path(command[0]).parent))
+        self.process.setWorkingDirectory(str(Path(self.report.binary).parent))
         self.process.finished.connect(self._on_finished)
         self.process.errorOccurred.connect(self._on_error)
         self.replay_button.setEnabled(False)

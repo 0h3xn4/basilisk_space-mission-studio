@@ -513,7 +513,7 @@ size and source.
   per face, shared with thermal (S14). glTF export with STK metadata
   (S15). Part labels, section planes, a grid and move handles in the
   view. Default masses of new parts.
-- **Flight software and SIL.** Later ideas: SW-16 to SW-25.
+- **Flight software and SIL.** Later ideas: SW-19 to SW-25.
 - **Ideas from 42.** More sensor types (I42-07). Star tracker blinding
   in the loop (I42-08). Spin and momentum-bias attitude (I42-09).
   Propellant slosh (I42-10). Control moment gyros (I42-11). The

@@ -51,6 +51,8 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .program import program_command
+
 MAGIC = b"SMSFTRC1"
 KIND_INPUTS = 1
 KIND_OUTPUTS = 2
@@ -231,7 +233,7 @@ def replay_command(program: str, folder: Path) -> list[str]:
     """The command that replays the run in ``folder`` with ``program`` and
     compares it with what the program answered in the run."""
     folder = Path(folder)
-    return [str(program), "replay", str(folder / "inputs.trace"), str(folder / "replayed.trace"),
+    return [*program_command(program), "replay", str(folder / "inputs.trace"), str(folder / "replayed.trace"),
             "--expect", str(folder / "outputs.trace")]
 
 

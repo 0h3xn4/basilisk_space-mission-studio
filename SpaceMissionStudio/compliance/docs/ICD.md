@@ -1046,8 +1046,14 @@ basilisk/          the Basilisk 2.12.0 C sources that the modules need,
 generated/         C message interface, fsw_config.[ch], scheduler,
                    port tables, layout checks
 host/fsw_host.c
+adapter/           starter for flight software of the user's own in C
+python/            the same in Python: fsw_starter.py, fsw_ports.py
+                   (the ports), sms_sil.py (the SIL link)
+cpp/               the same in C++: fsw_starter.cpp, fsw_starter.hpp
 tests/             one C unit test per module, replay traces
 ICD.md
+icd.json           the interfaces as data
+icd.xtce.xml       the ports as CCSDS packets, XTCE 1.2
 TRACEABILITY.md
 README.md
 capture.json
@@ -1068,6 +1074,29 @@ manifest.json
 Trace files: magic `SMSFTRC1`, little-endian. They hold one record per
 step: the time in ns, the written flags and the raw payloads
 (`generated/fsw_trace.h`).
+
+`icd.json` (`fsw_export.machine_icd`) is one JSON object:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `format` | string | `sms-fsw-icd/1` |
+| `spacecraft`, `scenario`, `config_digest`, `basilisk_version`, `basilisk_revision`, `rate_ns` | string, integer | As in `manifest.json`. |
+| `byte_order` | string | `little`: the byte order of the C payloads. |
+| `ports` | object | `inputs`, `outputs` and `telemetry`: for each port its `name`, `message_type`, `producer`, `consumers` and `ccsds_apid`. |
+| `message_types` | object | For each type its `size_bytes`, `layout_hash` and `fields`: `name`, `type` (such as `float64`), `offset_bytes`, `count`, `shape`, `unit`, `description`. |
+| `configuration_messages` | list | Each fixed message: `name`, `message_type`, `consumers`, `scenario_path`, `value`. |
+| `modules` | list | Each module and its `parameters` with their values. |
+| `not_exported` | list | The flight software that runs in Python in the tool. |
+
+`icd.xtce.xml` describes one CCSDS space packet (133.0-B) per port, in
+XTCE 1.2 (`fsw_export.packets`). A packet has these parts:
+
+| Part | Size [byte] | Content |
+|---|---|---|
+| Primary header | 6 | Telemetry, unsegmented. The application process identifier is 256 plus the index of the port over the inputs, outputs and telemetry. |
+| Secondary header | 8 | The simulation time [ns], unsigned |
+| Written flag | 1 | 1 after the first write of the port |
+| Data | varies | Each scalar of the payload in the order of its fields, big-endian, without padding |
 
 **Build record** (`build.json`, slices FIL-04, FIL-05 and SW-06). **Build**
 on the export's card builds `fsw_host` and `fsw_adapter_host`. It builds

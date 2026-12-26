@@ -698,3 +698,15 @@ def test_a_recorded_run_replays_offline_from_the_comparison(qtbot, tmp_path):
     program.write_bytes(b"#!/bin/sh\nexit 0\n")
     replay.replay_button.click()
     assert "changed after the run" in replay.status_label.text() and replay.output_view.isHidden()
+
+
+def test_the_form_names_the_python_and_cpp_starters(tmp_path):
+    """**Kind** tells an export's Python or C++ starter from another
+    export's, and says who runs a Python file (slice SW-17)."""
+    from spacemissionstudio.gui.sil_dialog import program_kind
+
+    export, elsewhere = tmp_path / "export", tmp_path / "other"
+    for name, title in (("fsw_starter.py", "Python"), ("fsw_cpp_host", "C++")):
+        assert title in program_kind(export / name, export) and "of this export" in program_kind(export / name, export)
+        assert "from another export folder" in program_kind(elsewhere / name, export)
+    assert "its own Python" in program_kind(elsewhere / "mine.py", export)

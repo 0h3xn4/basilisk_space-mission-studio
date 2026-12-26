@@ -246,7 +246,8 @@ def readme_markdown(cap: FswCapture) -> str:
         "`fsw_host sil <address>` serves the SIL transport contract (`SIL_CONTRACT.md`): SpaceMissionStudio "
         "starts it (Run in SIL mode) and flies the spacecraft with its commands, comparing them "
         "with its own modules. To put flight software of your own behind the same ports, edit "
-        "`adapter/fsw_adapter.c` and build `fsw_adapter_host` (`ADAPTER_GUIDE.md`).", "",
+        "`adapter/fsw_adapter.c` and build `fsw_adapter_host`. `python/fsw_starter.py` does the same in Python, "
+        "without a build, and `cpp/fsw_starter.cpp` in C++ (`ADAPTER_GUIDE.md`).", "",
         "`fsw_debug(\"name\", value)` (`fsw_scheduler.h`) prints a value of your own on each step; "
         "SpaceMissionStudio plots it with the run (`ADAPTER_GUIDE.md`, \"Debug values\").", "",
         "## Contents", "",
@@ -262,6 +263,10 @@ def readme_markdown(cap: FswCapture) -> str:
         "| `generated/fsw_sil.c`, `fsw_transport*` | The SIL harness and its links (socket, pipe) |",
         "| `host/fsw_host.c` | `info`, `replay` and `sil` |",
         "| `adapter/` | The SIL adapter template for flight software of your own |",
+        "| `python/` | The same in Python: `fsw_starter.py` is the file to edit |",
+        "| `cpp/` | The same in C++, built with `-DFSW_BUILD_CPP=ON` |",
+        "| `icd.json` | The interfaces of `ICD.md` as data |",
+        "| `icd.xtce.xml` | The ports as CCSDS packets in XTCE 1.2, for ground software |",
         "| `SIL_CONTRACT.md`, `ADAPTER_GUIDE.md` | The SIL transport contract, and how to use the adapter |",
         "| `tests/` | Unit tests and the recorded replay traces |",
         "| `capture.json` | Everything recorded from the simulation: modules, parameters, ports, layouts and the replay traces (`FswCapture.from_json` reads it) |",
