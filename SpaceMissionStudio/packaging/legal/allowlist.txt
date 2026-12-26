@@ -25,6 +25,11 @@ bzip2-1.0.6
 TCL
 OFL-1.1
 CC0-1.0
+# Read on 2026-12-26 for libjpeg 9f and libpng 1.6.58 inside bsk-opnav
+# (decision LIC-1): both permit redistribution with their notice. IJG also
+# asks for the sentence in the libjpeg component's entry.
+IJG
+libpng-2.0
 
 # Attribution only, for data. Read on 2026-12-25 for the coefficients of
 # IGRF-14: it permits redistribution, changed or not, with the credit, the

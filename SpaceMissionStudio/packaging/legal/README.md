@@ -10,7 +10,7 @@ what is in it, under which licence, and does every licence text travel with it.
 | `components.json` | Components that are not Python distributions (fonts, icons, data, CPython and the libraries linked into it). Each names the files it owns (`match`), where its licence text is, and its evidence. |
 | `overrides.json` | Python distributions whose metadata states no usable licence, with the evidence |
 | `allowlist.txt` | The SPDX ids the project may redistribute |
-| `texts/` | Licence texts the packages themselves lack (the libraries inside the Python build) |
+| `texts/` | Licence texts the packages themselves lack (the libraries inside the Python build, inside Basilisk's wheels and Qt) |
 
 ## How it works
 

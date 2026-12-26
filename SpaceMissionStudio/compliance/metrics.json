@@ -19,7 +19,7 @@
    "sil": 3479,
    "thermal": 7755
   },
-  "test_sloc": 131310
+  "test_sloc": 131352
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
@@ -223,12 +223,12 @@
   ]
  },
  "tests": {
-  "test_functions": 6736,
+  "test_functions": 6739,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 78,
-  "per_ksloc": 0.38,
+  "corrective_commits": 79,
+  "per_ksloc": 0.39,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }
 }

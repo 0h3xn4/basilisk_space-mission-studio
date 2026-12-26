@@ -136,6 +136,9 @@ _LEGAL = _PACKAGING / "legal"
 PBS_LICENCE_TEXTS = _LEGAL / "texts" / "python-build-standalone-20261013"
 #: LGPL-3.0 and a notice for Qt (packaging/legal/texts/qt/README.md).
 QT_LICENCE_TEXTS = _LEGAL / "texts" / "qt"
+#: The libraries inside Basilisk's wheels, which carry no text for them
+#: (packaging/legal/texts/basilisk-2.12.0/README.md, decision LIC-1).
+BSK_LICENCE_TEXTS = _LEGAL / "texts" / "basilisk-2.12.0"
 
 
 def sha256_of(path: Path) -> str:
@@ -627,6 +630,8 @@ def licence_gate(platform: str, dest: Path, mode: str) -> None:
     target = dest / "licenses"
     target.mkdir(exist_ok=True)
     for text in sorted(QT_LICENCE_TEXTS.glob("*.txt")):  # PySide6's wheels carry no licence text
+        shutil.copy2(text, target / text.name)
+    for text in sorted(BSK_LICENCE_TEXTS.glob("*.txt")):
         shutil.copy2(text, target / text.name)
     # The same texts are in the Windows release's full archive (CRLF line ends aside; compared 2026-11-10).
     skip = PRUNED_LIBRARY_TEXTS | (LINUX_ONLY_LIBRARY_TEXTS if platform == "windows" else set())

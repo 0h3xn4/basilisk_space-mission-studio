@@ -572,6 +572,182 @@
       ]
     },
     {
+      "name": "MuJoCo (in bsk)",
+      "version": "3.11.0",
+      "licence": "Apache-2.0",
+      "holder": "DeepMind Technologies Limited",
+      "url": "https://github.com/google-deepmind/mujoco",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); the Windows libraries are byte for byte those of MuJoCo's own 3.11.0 release; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/. NOTICES.mujoco.txt is the release's own file for the libraries inside MuJoCo",
+      "match": [
+        "*bsk.libs/libmujoco*",
+        "*Basilisk/mujoco.dll",
+        "*Basilisk/mujoco_plugin/*.dll"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.mujoco.txt",
+        "licenses/NOTICES.mujoco.txt"
+      ]
+    },
+    {
+      "name": "CSPICE toolkit (in bsk)",
+      "version": "N0067",
+      "licence": "LicenseRef-NAIF-terms",
+      "holder": "NASA/JPL Navigation and Ancillary Information Facility",
+      "url": "https://naif.jpl.nasa.gov/naif/rules.html",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "redistribution_status": "verified",
+      "redistribution": "NAIF rules, \"Toolkit Redistribution\": including the SPICE Toolkit modules in a package that supports a SPICE-based tool is appropriate; the unmodified Toolkit on its own is not redistributed here",
+      "present_if": [
+        "*Basilisk/simulation/_spiceInterface.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.cspice.txt"
+      ]
+    },
+    {
+      "name": "Eigen (in bsk and bsk-opnav)",
+      "version": "3.4.0",
+      "licence": "MPL-2.0",
+      "holder": "The Eigen authors",
+      "url": "https://gitlab.com/libeigen/eigen",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "redistribution": "MPL-2.0: the source of this version is at https://gitlab.com/libeigen/eigen/-/tree/3.4.0",
+      "present_if": [
+        "*Basilisk/libarchitectureLib.so",
+        "*Basilisk/architecturelib.dll"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.eigen.txt"
+      ]
+    },
+    {
+      "name": "Protocol Buffers for C++ (in bsk and bsk-opnav)",
+      "version": "3.21.12",
+      "licence": "BSD-3-Clause",
+      "holder": "Google Inc.",
+      "url": "https://github.com/protocolbuffers/protobuf",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "present_if": [
+        "*Basilisk/simulation/_vizInterface.*",
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.protobuf.txt"
+      ]
+    },
+    {
+      "name": "ZeroMQ libzmq (in bsk)",
+      "version": "4.3.5",
+      "licence": "MPL-2.0",
+      "holder": "The ZeroMQ authors",
+      "url": "https://github.com/zeromq/libzmq",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); the version that Conan's cppzmq 4.11.0 recipe requires; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "redistribution": "MPL-2.0: the source of this version is at https://github.com/zeromq/libzmq/tree/v4.3.5",
+      "present_if": [
+        "*Basilisk/simulation/_vizInterface.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.libzmq.txt"
+      ]
+    },
+    {
+      "name": "cppzmq (in bsk)",
+      "version": "4.11.0",
+      "licence": "MIT",
+      "holder": "ZeroMQ community and others",
+      "url": "https://github.com/zeromq/cppzmq",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "present_if": [
+        "*Basilisk/simulation/_vizInterface.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.cppzmq.txt"
+      ]
+    },
+    {
+      "name": "OpenCV (in bsk-opnav)",
+      "version": "4.13.0",
+      "licence": "Apache-2.0 AND BSD-3-Clause",
+      "holder": "OpenCV Foundation and others (list in the licence text)",
+      "url": "https://github.com/opencv/opencv",
+      "type": "library",
+      "licence_basis": "bsk-opnav 2.12.0 (Linux and Windows wheels opened 2026-12-26; OpenCV's build information is in the modules); licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/. BSD-3-Clause is Berkeley SoftFloat 3c in OpenCV's core module",
+      "present_if": [
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.opencv.txt",
+        "licenses/LICENSE.softfloat.txt"
+      ]
+    },
+    {
+      "name": "FlatBuffers (in bsk-opnav)",
+      "version": "25.9.23",
+      "licence": "Apache-2.0",
+      "holder": "Google Inc.",
+      "url": "https://github.com/google/flatbuffers",
+      "type": "library",
+      "licence_basis": "named in OpenCV's build information in bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "present_if": [
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.flatbuffers.txt"
+      ]
+    },
+    {
+      "name": "libjpeg (in bsk-opnav)",
+      "version": "9f",
+      "licence": "IJG",
+      "holder": "Thomas G. Lane, Guido Vollbeding (Independent JPEG Group)",
+      "url": "https://ijg.org/",
+      "type": "library",
+      "licence_basis": "version text in the modules of bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "redistribution": "This software is based in part on the work of the Independent JPEG Group",
+      "present_if": [
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.libjpeg.txt"
+      ]
+    },
+    {
+      "name": "libpng (in bsk-opnav)",
+      "version": "1.6.58",
+      "licence": "libpng-2.0",
+      "holder": "The PNG Reference Library Authors",
+      "url": "http://www.libpng.org/pub/png/libpng.html",
+      "type": "library",
+      "licence_basis": "version text in the modules of bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "present_if": [
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.libpng.txt"
+      ]
+    },
+    {
+      "name": "zlib (in bsk-opnav)",
+      "version": "1.3.2",
+      "licence": "Zlib",
+      "holder": "Jean-loup Gailly and Mark Adler",
+      "url": "https://zlib.net/",
+      "type": "library",
+      "licence_basis": "version text in the modules of bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "present_if": [
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.zlib-1.3.2.txt"
+      ]
+    },
+    {
       "name": "NASA/JPL NAIF SPICE kernels (leap seconds, planetary ephemeris, constants, Earth orientation)",
       "version": "as fetched at build time",
       "licence": "LicenseRef-NAIF-terms",
