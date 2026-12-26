@@ -397,18 +397,19 @@ def shading_screen(model, geometry: Geometry, directions: int = _SCREEN_DIRECTIO
         return []
     scene = raycast.scene_from_model(model, derived=geometry.derived)
     sky = raycast.shapes._fibonacci_directions(directions)
-    found = []
-    for facet in geometry.facets:
+    lights: dict[str, list] = {}  # by part: the facet's number, and each direction that lights it
+    for number, facet in enumerate(geometry.facets):
         if facet.array:  # not in the ray-cast scene: the arrays shade nothing and nothing shades them (T-37)
             continue
-        worst, by = 0.0, set()
-        for direction in sky:
-            if float(facet.normal_b @ direction) <= 0.05:
-                continue
-            shading = scene.face_shading(facet.part, facet.face, direction, samples)
+        lights.setdefault(facet.part, []).extend(
+            (number, direction) for direction in sky if float(facet.normal_b @ direction) > 0.05)
+    shaded: dict[int, tuple[float, set]] = {}  # by facet number: the worst fraction, and the parts that shade it
+    for part, lit in lights.items():
+        shadings = scene.face_shadings(part, [(geometry.facets[k].face, direction) for k, direction in lit], samples)
+        for (number, _direction), shading in zip(lit, shadings):
             if shading.shaded_fraction > _SHADED_FRACTION:
-                worst = max(worst, shading.shaded_fraction)
+                worst, by = shaded.get(number, (0.0, set()))
                 by.update(name for name, share in shading.by_part.items() if share > 0.0)
-        if worst > 0.0:
-            found.append(ShadedFace(facet.part, facet.face, worst, tuple(sorted(by))))
-    return found
+                shaded[number] = (max(worst, shading.shaded_fraction), by)
+    return [ShadedFace(geometry.facets[number].part, geometry.facets[number].face, worst, tuple(sorted(by)))
+            for number, (worst, by) in sorted(shaded.items())]

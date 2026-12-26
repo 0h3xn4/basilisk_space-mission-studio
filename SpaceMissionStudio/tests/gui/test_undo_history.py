@@ -102,3 +102,86 @@ def test_an_unfinished_scenario_is_recorded_and_loading_starts_a_new_history(win
     window._dirty = False
     window.on_new()
     assert not window.undo_action.isEnabled() and not window.redo_action.isEnabled()
+
+
+def _settle(window) -> None:
+    window._history_timer.stop()
+    window._record_history()  # as the settle timer would
+
+
+def _two_spacecraft(window):
+    """A scenario with two spacecraft, their forms built; returns the editor."""
+    import dataclasses
+
+    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+    from spacemissionstudio.schema.scenario import load_scenario
+
+    editor = window.scenario_editor
+    scenario = load_scenario(sorted(TEMPLATES_DIR.glob("*.json"))[0])
+    second = dataclasses.replace(scenario.spacecraft[0], name="second")
+    editor.from_scenario(dataclasses.replace(scenario, spacecraft=[*scenario.spacecraft, second]))
+    window._history.reset(window._editor_state())
+    for node in editor._spacecraft_nodes:
+        editor._on_page_shown(node.holder)
+        node.form.build_sections()
+    return editor
+
+
+def test_undo_keeps_the_forms_it_does_not_change(window):
+    """RESP-5: undo and redo of the scenario's name keep the live
+    Environment and spacecraft forms (building them again took most of the
+    time of an undo)."""
+    editor = _two_spacecraft(window)
+    environment = editor._environment_form
+    forms = [node.form for node in editor._spacecraft_nodes]
+    before = editor.name_edit.text()
+    editor.name_edit.setText("renamed")
+    _settle(window)
+    window.undo_action.trigger()
+    assert editor.name_edit.text() == before
+    window.redo_action.trigger()
+    assert editor.name_edit.text() == "renamed"
+    assert editor._environment_form is environment
+    assert [node.form for node in editor._spacecraft_nodes] == forms
+
+
+def test_undo_builds_the_form_of_what_it_changes(window):
+    """RESP-5: undo of one spacecraft's mass shows the old mass in its
+    form, and keeps the other spacecraft's form. Undo of a spacecraft's
+    name builds every form again: the others list the names."""
+    editor = _two_spacecraft(window)
+    first, second = editor._spacecraft_nodes
+    kept, mass = second.form, first.form.dry_mass_kg.value()
+    first.form.dry_mass_kg.setValue(mass + 5.0)
+    first.debounce.flush()
+    _settle(window)
+    assert editor.to_scenario().spacecraft[0].dry_mass_kg == mass + 5.0
+    window.undo_action.trigger()
+    editor._on_page_shown(first.holder)
+    assert first.form.dry_mass_kg.value() == mass and editor.to_scenario().spacecraft[0].dry_mass_kg == mass
+    assert second.form is kept
+
+    first.form.name_edit.setText("other")
+    first.debounce.flush()
+    _settle(window)
+    assert editor.spacecraft_list.to_list()[0].name == "other"
+    window.undo_action.trigger()
+    assert editor.spacecraft_list.to_list()[0].name != "other"
+    assert editor._spacecraft_nodes[1].form is not kept
+
+
+def test_undo_builds_a_form_with_a_wrong_entry_again(window):
+    """RESP-5: a form that shows something its config does not hold (here
+    an edit that is not applied yet) is not kept: undo shows the scenario's
+    value, as before."""
+    editor = _two_spacecraft(window)
+    node = editor._spacecraft_nodes[1]
+    kept, mass = node.form, node.form.dry_mass_kg.value()
+    editor.name_edit.setText("renamed")
+    _settle(window)
+    state = window._history.undo()
+    node.form.dry_mass_kg.setValue(mass + 5.0)
+    assert node.debounce.waiting()
+    window._restore_history(state, "Undone.")
+    editor._on_page_shown(node.holder)
+    assert node.form is not kept and node.form.dry_mass_kg.value() == mass

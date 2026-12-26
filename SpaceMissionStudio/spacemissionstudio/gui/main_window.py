@@ -131,6 +131,10 @@ from .main_window_support import (_in_budgets, _is_template, _HISTORY_SETTLE_MS,
 # [ms] the rest of the window is built this long after the first screen at the latest, if it is not painted
 # before (a window started minimised; start-up review 2026-12, START-1).
 _FINISH_BUILD_AFTER_MS = 1000
+# What the user does to the window (its platform window gets it first): the rest is built before it goes on (RESP-6).
+_USER_INPUT = frozenset((QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress, QEvent.Type.ShortcutOverride,
+                         QEvent.Type.TouchBegin, QEvent.Type.DragEnter, QEvent.Type.Close))
+_REST_BUILT = object()  # _build_some_more: no step is left
 
 # Names that scripts and tests read as main_window.X; each is used where its mixin imports it.
 from PySide6.QtWidgets import QMessageBox  # noqa: E402, F401
@@ -152,6 +156,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         # or at once when something asks for a part of it first (__getattr__): the window shows in about
         # half the time, and everything works as when it was built in one step.
         self._build_step = "first screen"  # then "waiting", "building" and "built"
+        self._rest = None  # _build_rest() while it is under way
         self._when_built: list = []  # what waits for the rest of the window (when_built)
         self._start_up_checks = (prompt_startup_fetch, check_autosave_recovery)
         self._build_first_screen()
@@ -379,9 +384,38 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         if self._build_step != "waiting":
             return
         self._build_step = "building"
-        prompt_startup_fetch, check_autosave_recovery = self._start_up_checks
-        self._build_rest(prompt_startup_fetch, check_autosave_recovery)
+        for _step in self._rest_steps():
+            pass
+        self._rest_is_built()
+
+    def _rest_steps(self):
+        """What is left of :meth:`_build_rest`, from its start or from where
+        :meth:`_build_some_more` left it."""
+        if self._rest is None:
+            self._rest = self._build_rest(*self._start_up_checks)
+        return self._rest
+
+    def _build_some_more(self) -> None:
+        """One more step of the rest, then the event loop, then the next
+        (decision RESP-6): the window repaints and follows the mouse while
+        the rest is built. A click or a key builds what is left first
+        (:meth:`_watch_first_paint`), so it always meets a whole window."""
+        if self._build_step != "waiting":
+            return
+        self._build_step = "building"
+        if next(self._rest_steps(), _REST_BUILT) is _REST_BUILT:
+            self._rest_is_built()
+            return
+        self._build_step = "waiting"
+        QTimer.singleShot(0, self, self._build_some_more)
+
+    def _rest_is_built(self) -> None:
         self._build_step = "built"
+        self._rest = None
+        self.removeEventFilter(self)
+        handle = self.windowHandle()
+        if handle is not None:
+            handle.removeEventFilter(self)
         stand_in = self.__dict__.pop("_web_surface_stand_in", None)
         if stand_in is not None:
             stand_in.deleteLater()  # the web views hold the window's kind now
@@ -414,7 +448,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._web_surface_stand_in = QQuickWidget(self)
         self._web_surface_stand_in.hide()
         self.installEventFilter(self)
-        QTimer.singleShot(_FINISH_BUILD_AFTER_MS, self, self.finish_building)
+        QTimer.singleShot(_FINISH_BUILD_AFTER_MS, self, self._build_some_more)
 
     def __getattr__(self, name: str):
         """Only reached for a name the window does not have (yet): while the
@@ -430,14 +464,17 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         views of the other areas do not exist yet, and nothing builds them."""
         return self.__dict__.get("_build_step") == "first screen"
 
-    def _build_rest(self, prompt_startup_fetch: bool, check_autosave_recovery: bool) -> None:
-        """The areas' screens, their commands and the start-up checks (START-1)."""
+    def _build_rest(self, prompt_startup_fetch: bool, check_autosave_recovery: bool):
+        """The areas' screens, their commands and the start-up checks
+        (START-1), in steps: a generator that yields where the event loop
+        can take a turn (RESP-6)."""
         # the runs kept for comparison, saved in ~/.spacemissionstudio/runs (U-33, decision 5)
         # Read and saved in a worker thread (M5a): the end of a run does not wait for the disk.
         self.run_history = RunHistory(store_root=run_store.default_root(), background=True, parent=self)
         self.run_history.loaded.connect(self._on_runs_loaded)
         self.run_history.saved.connect(self._on_run_saved)
         self.run_history.pruned.connect(self._on_runs_pruned)
+        yield
 
         self.scenario_editor = ScenarioEditorWidget()
         # Through a weak reference: a lambda holding the window would make a
@@ -446,9 +483,11 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         # has shut down -- a segfault on exit, seen in CI's GUI tests.
         window = weakref.ref(self)
         self.scenario_editor.set_base_dir_provider(lambda: window()._scenario_dir() if window() else None)
+        yield
         self.scenario_editor.reset_to_default()
         self.scenario_editor.changed.connect(self._mark_dirty)
-        self.scenario_editor.changed.connect(self._refresh_scenario_explainer)
+        self.scenario_editor.changed.connect(self._on_scenario_changed)
+        self.scenario_editor.typing_settled.connect(self._refresh_scenario_explainer)
         # Undo and redo (gui.undo_history): one snapshot per settled edit (the history: _build_first_screen).
         self._history_timer = QTimer(self)
         self._history_timer.setSingleShot(True)
@@ -456,13 +495,16 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._history_timer.timeout.connect(self._record_history)
         self.scenario_editor.changed.connect(self._schedule_history)
         self._history.reset(self._editor_state())
+        yield
 
         self.results_widget = ResultsWidget()
+        yield
         self.mission_dashboard_widget = MissionDashboardWidget()
         self.mission_output_widget = MissionOutputWidget()
         # A reproduction bundle holds the shown run's Mission Sequence summary too (audit 2026-12 CQ-05).
         self.results_widget.command_summary_of = self.mission_output_widget.summary_of
         self.data_panel_widget = DataPanelWidget(load=False)  # read in a worker below (M9)
+        yield
         self.event_timeline_widget = EventTimelineWidget()
         self.event_timeline_widget.set_time_cursor(self.time_cursor)
         self.results_widget.set_time_cursor(self.time_cursor)
@@ -470,15 +512,19 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.mission_output_widget.set_time_cursor(self.time_cursor)
         self.scenario_explainer_widget = ScenarioExplainerWidget()
         self.scenario_explainer_widget.model_requested.connect(self.open_3d_model_of)
+        yield
         self.lifetime_widget = LifetimeWidget()
         self.budget_widget = BudgetWidget()
         self.budget_widget.set_configuration(self.scenario_editor.assumptions_page)  # the margin policy (TR-R4-20)
         self.budget_widget.configuration_edited.connect(self.scenario_editor.reread_configuration)
+        yield
         self.design_checks_widget = DesignChecksWidget()  # the 3D model's design checks (model analyses)
         self.thermal_widget = ThermalWidget()  # the thermal analysis of the last run (SRS-F-29)
+        yield
         self.plan_widget = PlanWidget()  # the operations plan of the scenario (SRS-F-30)
         self.flight_software_widget = FlightSoftwareWidget()
         self.flight_software_widget.exports_changed.connect(self.scenario_editor.set_fsw_exports)
+        yield
         # The Software area (FSW review SW-10): the flight software's projects and this session's SIL runs. It
         # was Exports › Flight Software; Exports › All exports still names where each of its exports is made.
         self.software_workspace = SoftwareWorkspace(self.flight_software_widget)
@@ -488,6 +534,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         owner = weakref.ref(self)
         self.firmware_page.set_path_provider(lambda: owner()._current_path if owner() else None)
         self.firmware_page.new_requested.connect(self.on_new_firmware_test)
+        yield
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor as pages. The spacecraft
         # list still owns the editors; Tools › 3D Model... still opens one in a window of its own.
         self.model_workspace = ModelWorkspace()
@@ -498,12 +545,14 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         # in; their edits go into the scenario as any edit.
         self.model_workspace.budgets_edited.connect(self._on_budgets_edited)
         self.model_workspace.calculation_requested.connect(self.show_calculation)
+        yield
         # Exports (M8; the area was "Reports" until audit 2026-12 UX-12): every export in one table.
         self.exports_page = ExportsPage()
         self.exports_page.open_requested.connect(self._on_export_open_requested)
         self.reports_views = TabWidget()
         self.reports_views.setObjectName("reportsViews")
         self.reports_views.addTab(self.exports_page, "All exports")
+        yield
 
         # The workspace (UI overhaul plan §5.1): a navigation rail of areas
         # (gui.shell), the top bar above them, the inspector on the right, Problems below,
@@ -549,6 +598,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.plan_widget.add_section_requested.connect(self._on_add_operations_section)  # its empty state (FA-18)
         self.plan_widget.set_time_cursor(self.time_cursor)
         self.scenario_editor.navigate_requested.connect(self._on_guide_navigate)
+        yield
 
         # Results: the run's overview, the plots, the dashboard, the mission
         # output and, when there is something to show, the Monte Carlo statistics.
@@ -565,12 +615,14 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.mission_view_widget = MissionViewWidget()
         self.mission_view_widget.set_time_cursor(self.time_cursor)
         self.results_views.addTab(self.mission_view_widget, "3D View")
+        yield
         # Results › Sky View (I42-18): added after the 3D View for a run whose spacecraft has a sensor, camera or
         # antenna and an attitude (_set_sky_view_tab), removed otherwise, as Monte Carlo.
         self.sky_view_widget = SkyViewWidget(self)
         self.sky_view_widget.hide()
         self.sky_view_widget.set_time_cursor(self.time_cursor)
         self.sky_view_widget.run_requested.connect(self.on_run)
+        yield
         # The thermal result of the run shown colours the spacecraft on the 3D View (T-42).
         self.thermal_widget.analysis_changed.connect(self.mission_view_widget.set_thermal)
         self.thermal_widget.show_in_3d_view.connect(self._show_thermal_in_3d_view)
@@ -590,6 +642,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.monte_carlo_results_widget.add_cases_requested.connect(self.on_add_monte_carlo_cases)
         self.monte_carlo_results_widget.case_changed.connect(self._refresh_run_case_command)
         self.monte_carlo_results_widget.problems_changed.connect(self._on_plan_problems_changed)
+        yield
         # Results › Sweep, added and removed as Monte Carlo is (gui.main_window_sweep).
         self.sweep_results_widget = main_window_sweep.build_sweep_results(self)
         # The subject workspaces' parts of the model analyses (workspaces review wave 3: Attitude › Actuator
@@ -604,6 +657,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.libration_view_widget = LibrationViewWidget(self)
         self.libration_view_widget.set_time_cursor(self.time_cursor)
         self.libration_view_widget.hide()
+        yield
 
         # Compare is a view of the results (§5.2), after them.
         self.compare_widget = CompareWidget()
@@ -615,6 +669,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.results_views.addTab(self.compare_widget, "Compare")
         # Weakly, as every view tab's signal here: a tab's page deleted before its tabs sends it (K-44).
         connect_while_alive(self.results_views.currentChanged, self._apply_stale_banner)
+        yield
         self.log_widget = LogViewWidget()
         # Run > History (M5a): every run kept, and this session's failed runs and batches.
         self.history_view = RunHistoryView()
@@ -637,6 +692,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._history_extra: list = []  # HistoryEntry: failed runs and batches, this session only
         self._run_started_at = None  # datetime (UTC) the current run started
         install_log_view(self.log_widget)
+        yield
 
         # The Run area: the analyses that run on the scenario, each on its
         # one page of inputs and results (decision of M2a), and the log.
@@ -656,10 +712,12 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.run_views.addTab(self.pipeline_view, "Pipeline")
         self.run_views.addTab(self.history_view, "History")
         self.run_views.addTab(self.log_widget, "Log")
+        yield
         # Thermal (thermal review TH-02): one page in Run, in Results, before Compare, where every other result
         # is, and in the Thermal area's Solve, Results and Studies (review R2, thermal coherence S2). It moves to
         # the place shown (gui.shared_tab). The area also shows the thermal model editor (Model, Cases).
         self.thermal_workspace = ThermalWorkspace()
+        yield
         self.thermal_tab = SharedTab(self.thermal_widget, "Thermal",
                                      [(self.run_views, self.run_views.indexOf(self.plan_scroll)),
                                       (self.results_views, self.results_views.indexOf(self.compare_widget)),
@@ -670,15 +728,20 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.thermal_workspace.models_page.edit_requested.connect(self.open_thermal_model)
         self.thermal_tab.moved.connect(self.thermal_workspace.refresh_tab_bars)
         self._wire_thermal_workspace()  # its strip, its next step, the kept solves (gui.main_window_thermal)
+        yield
         # The Attitude area (workspaces review 2026-12, slice A-1): its Overview and the pointing budget, which
         # moved from Budgets › Pointing. On the rail once the screens are built (_fill_areas).
         self.attitude_workspace = AttitudeWorkspace()
+        yield
         self.attitude_workspace.budgets_edited.connect(self._on_budgets_edited)
         self.attitude_workspace.calculation_requested.connect(self.show_calculation)
         self.attitude_workspace.attitude_requested.connect(self._open_attitude_control)
+        yield
         # The pointing budget's errors over the Monte Carlo batch shown (PEB-D, decision PE-43).
         self.monte_carlo_results_widget.batch_shown.connect(self.attitude_workspace.pointing_page.set_batch)
+        yield
         self.power_workspace = build_power_area(self)  # its Power budget was Budgets › Power (P-1, X-1)
+        yield
         # Views that can open in a window of their own (gui.breakout; 2.12.0, decision "Breakout windows"):
         # the same widget moves, so nothing is built twice. They open docked ("Calm by default").
         # The 2D map sits in the 3D View, beside the globe, and opens in its own window on its own (Q3).
@@ -700,6 +763,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             layout.insertWidget(0, stale)
             self.window_banners[view_id] = (stale, problems)
         self.breakouts.changed.connect(self._on_breakout_changed)
+        yield
         # No run is listed until a scenario is open; then its own (U-33, landing page).
         self.results_widget.set_runs(self._listed_runs(), None)
         self._refresh_compare_tab()
@@ -733,9 +797,12 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         data_layout = QVBoxLayout(self.data_dialog)
         data_layout.addWidget(self.data_panel_widget)
         self._refresh_scenario_explainer()  # initial paint for the default scenario reset_to_default() just set up
+        yield
 
         self._fill_commands()  # the commands of the views just built
-        self._fill_areas()  # their screens in the areas
+        yield
+        yield from self._fill_areas()  # their screens in the areas
+        yield
         self._set_scenario_open(False)  # the landing page: Home, with nothing open
         self._restore_splitters()
         self.data_panel_widget.refreshed.connect(self._on_reference_data_read)
@@ -1346,17 +1413,20 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         return [*self._SCENARIO_AREAS,
                 *(slot.id for slot in RAIL_AREAS if slot.later and slot.id in self.shell.areas)]
 
-    def _fill_areas(self) -> None:
+    def _fill_areas(self):
         """The areas' screens, their header commands and their signals,
-        once the screens are built (START-1)."""
+        once the screens are built (START-1); in steps, as
+        :meth:`_build_rest`."""
         contents = {"scenario": self.scenario_editor, "run": self.run_views,
                     "results": self.results_views,
                     "timeline": self.event_timeline_widget, "reports": self.reports_views,
                     "thermal": self.thermal_workspace, "software": self.software_workspace}
         for area_id, content in contents.items():
             self.shell.page(area_id).set_content(content)
+            yield
         self.settings_page = SettingsPage(self.commands)
         self.shell.page("settings").set_content(self.settings_page)
+        yield
 
         # Home's own page has New blank scenario and Browse for a file.
         # The Scenario area's Form · JSON toggle (M4b), then its 3D model and change-history commands.
@@ -1401,8 +1471,10 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.breakouts.changed.connect(self.thermal_workspace.refresh_tab_bars)
         self.load_scenario_widget.learn_hidden.connect(self.settings_page.refresh_home_choices)
         self.settings_page.learn_shown_changed.connect(self.load_scenario_widget.show_learn)
+        yield
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor's pages.
         self.add_workspace_area("model", self.model_workspace)
+        yield
         self.shell.area_changed.connect(self.model_workspace.refresh_if_stale)  # its pages filled when shown (M-1)
         # Its Mass and drag section (M-3) and Results (M-4): the exposure and brightness tables.
         self.model_workspace.borrower.set_form_provider(self.scenario_editor.section_form)
@@ -1410,14 +1482,19 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.model_workspace.add_spacecraft_requested.connect(self._add_spacecraft_from_thermal)
         self.model_analyses_views.append(self.model_workspace.results_view)
         self.model_workspace.results_view.calculation_requested.connect(self.show_calculation)
+        yield
         self.add_workspace_area("attitude", self.attitude_workspace)  # slice A-1
+        yield
         install_attitude_wave3(self)  # its borrowed sections, Actuator sizing and Results (A-2 to A-4)
         self.attitude_workspace.tree.currentItemChanged.connect(self._refresh_breadcrumbs)
         self.shell.area_changed.connect(self.attitude_workspace.refresh_if_stale)  # filled when shown
+        yield
         add_power_area(self)  # the Power area on the rail (workspaces review P-1)
         self._refresh_breadcrumbs()
         self._on_run_mode_changed()  # the Run area's mode button has its text too
+        yield
         install_orbit_area(self)  # the Orbit area (workspaces review O-1): Ctrl+Shift+2
+        yield
         from .main_window_comms import add_comms_area  # the Comms area (workspaces review 2026-12, slice C-1)
 
         add_comms_area(self)
@@ -2368,15 +2445,17 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
     def _watch_first_paint(self, watched, event) -> None:
         """While the rest waits (START-1): once the window is shown, its
         platform window is watched; its first expose paints the first screen,
-        and the rest is built from the event loop after it."""
+        and the rest is built from the event loop after it. Every click, key
+        and drop comes to the platform window first."""
         if watched is self and event.type() == QEvent.Type.Show:
             handle = self.windowHandle()
             if handle is not None:
                 handle.installEventFilter(self)
         elif watched is self.windowHandle() and event.type() == QEvent.Type.Expose and watched.isExposed():
-            watched.removeEventFilter(self)
-            self.removeEventFilter(self)
-            QTimer.singleShot(0, self, self.finish_building)
+            if self._rest is None:
+                QTimer.singleShot(0, self, self._build_some_more)
+        elif watched is self.windowHandle() and event.type() in _USER_INPUT:
+            self.finish_building()  # what the user does meets the whole window (RESP-6)
 
     def _on_delete_run(self, record) -> None:
         """Compare's Delete: forget the run and remove it from disk."""
@@ -2638,10 +2717,14 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             self._dirty = True
             self._update_window_title()
 
+    def _on_scenario_changed(self) -> None:
+        if not self.scenario_editor.typing:  # else when the user pauses (typing_settled, RESP-8)
+            self._refresh_scenario_explainer()
+
     def _refresh_scenario_explainer(self) -> None:
         # Same "silently skip a tick where the in-memory scenario doesn't
         # currently validate" tolerance as _on_autosave_tick -- this runs
-        # on every keystroke (via ScenarioEditorWidget.changed), so a
+        # on every edit (via ScenarioEditorWidget.changed), so a
         # momentarily-invalid mid-edit state (e.g. a required field
         # briefly blank) must never raise an error dialog the user didn't
         # directly trigger. ScenarioExplainerWidget.set_scenario(None)

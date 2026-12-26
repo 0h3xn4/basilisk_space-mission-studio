@@ -181,3 +181,44 @@ def test_a_save_or_run_shows_an_error_held_while_typing(window, qtbot):
     window.scenario_editor.flush_forms()
     assert form.problem_banner.isVisible()
     assert any(severity == "error" for severity, _text in window.scenario_editor.problems)
+
+
+def test_the_checks_wait_for_a_pause_in_typing_the_scenario_s_name(qtbot, monkeypatch):
+    """RESP-8: letters typed in the General page's name are kept at once;
+    the checks and the views that show the scenario follow once, when the
+    user pauses or saves. They ran at each letter, which held the window
+    for half of the time."""
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QMessageBox
+
+    from spacemissionstudio.gui.main_window import MainWindow
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Discard))
+    window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
+    qtbot.addWidget(window)
+    window.on_new()
+    window.show()
+    editor, field = window.scenario_editor, window.scenario_editor.name_edit
+    window.show_view(editor)
+    editor.page_tree.show_page(editor.scenario_page)
+    window.activateWindow()
+    field.setFocus()
+    qtbot.waitUntil(field.hasFocus, timeout=5_000)
+    checks, views = [], []
+    editor.problems_changed.connect(lambda _rows: checks.append(field.text()))
+    monkeypatch.setattr(window.lifetime_widget, "set_scenario", lambda _scenario: views.append(field.text()))
+    monkeypatch.setattr(editor, "TYPING_PAUSE_MS", 60_000)  # the pause comes when the test says so
+    field.selectAll()
+    QTest.keyClicks(field, "Moon")
+    assert editor.draft_scenario().name == "Moon" and window._dirty
+    assert checks == [] and views == []
+    editor.flush_forms()  # as a save or a run
+    assert checks == ["Moon"] and views == ["Moon"]
+    assert not editor._typing_timer.isActive()
+
+    monkeypatch.setattr(editor, "TYPING_PAUSE_MS", 10)
+    QTest.keyClicks(field, "s")
+    qtbot.waitUntil(lambda: views[-1] == "Moons", timeout=5_000)
+    field.clearFocus()
+    field.setText("Mars")  # set by the app: at once
+    assert views[-1] == checks[-1] == "Mars"

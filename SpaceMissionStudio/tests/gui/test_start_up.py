@@ -163,6 +163,57 @@ def test_what_waits_for_the_whole_window_runs_after_it_is_built(qtbot, monkeypat
     qtbot.waitUntil(lambda: calls == [True, "again"], timeout=5_000)
 
 
+def test_the_rest_is_built_in_steps_with_the_event_loop_in_between(qtbot, monkeypatch):
+    """RESP-6: after Home is painted, the event loop takes its turn many
+    times while the rest is built, so the window repaints and follows the
+    mouse (in one go, the rest held it for about 2 s). Counted, not timed."""
+    from PySide6.QtCore import QTimer
+
+    window = _window(qtbot, monkeypatch, defer=True)
+    turns = []
+    timer = QTimer(window)
+    timer.timeout.connect(lambda: window._rest is not None and turns.append(window._build_step))
+    timer.start(0)
+    window.show()
+    qtbot.waitUntil(lambda: window.fully_built, timeout=30_000)
+    assert len(turns) >= 20 and set(turns) == {"waiting"}
+    assert window._rest is None  # nothing of the build is kept
+
+
+@pytest.mark.parametrize("what", ["a click", "a key"])
+def test_a_click_or_a_key_during_the_build_meets_the_whole_window(qtbot, monkeypatch, what):
+    """RESP-6: what the user does while the rest is built waits for what is
+    left of it, so no command and no page is met half built."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    window = _window(qtbot, monkeypatch, defer=True)
+    window.show()
+    qtbot.waitUntil(lambda: window._rest is not None, timeout=10_000)
+    assert not window.fully_built
+    if what == "a click":  # on the window header's free space
+        QTest.mousePress(window.windowHandle(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                         QPoint(window.width() // 2, 3))
+    else:
+        QTest.keyPress(window.windowHandle(), Qt.Key.Key_Shift)
+    assert window.fully_built
+    assert window.shell.page("results").content is window.results_views
+
+
+def test_the_saved_runs_read_during_the_build_wait_for_the_results_page(qtbot, monkeypatch):
+    """RESP-6: the saved runs are read in a worker that can end while the
+    rest is built. They are listed once the Results page is there, and do
+    not make the window build the rest at once."""
+    window = _window(qtbot, monkeypatch, defer=True)
+    window._on_runs_loaded()
+    assert not window.fully_built
+    listed = []
+    monkeypatch.setattr(type(window), "_refresh_history", lambda self: listed.append(self.fully_built))
+    window.show()
+    qtbot.waitUntil(lambda: True in listed, timeout=30_000)
+    assert window.fully_built
+
+
 def test_the_app_shows_home_first_unless_it_opens_a_file():
     """gui.app.main builds the window in two steps, and in one step when it
     opens a file given to it (the file opens in the other areas at once)."""

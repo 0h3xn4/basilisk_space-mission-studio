@@ -205,16 +205,16 @@ def test_the_window_s_start_collects_on_the_gui_thread_before_any_worker():
         "MainWindow()")
 
 
-@pytest.mark.parametrize("which", ["space weather", "figures", "run"])
+@pytest.mark.parametrize("which", ["space weather", "figures", "basilisk", "run"])
 def test_the_warm_ups_and_a_run_s_first_import_take_turns(qtbot, monkeypatch, which):
     """CI's access violation came with three threads making heavy first
     imports at once (the space-weather and figure warm-ups, a run's
-    engine). Each holds FIRST_IMPORTS for its imports, so they take turns:
+    engine; Basilisk's warm-up came later, RESP-7). Each holds FIRST_IMPORTS for its imports, so they take turns:
     while it is held, none of them starts its work."""
     import sys
     import types
 
-    from spacemissionstudio.engine import spaceweather
+    from spacemissionstudio.engine import orbit_conversion, spaceweather
     from spacemissionstudio.gui import background_threads, data_panel_widget, results_widget
     from spacemissionstudio.gui.run_worker import RunWorker
 
@@ -230,6 +230,9 @@ def test_the_warm_ups_and_a_run_s_first_import_take_turns(qtbot, monkeypatch, wh
     elif which == "figures":
         monkeypatch.setattr(results_widget, "warm_up_figures", note)
         thread = data_panel_widget._FigureWarmUp()
+    elif which == "basilisk":
+        monkeypatch.setattr(orbit_conversion, "central_body_mu", note)
+        thread = data_panel_widget._BasiliskWarmUp()
     else:
         service = types.ModuleType("spacemissionstudio.engine.service")
         service.SimulationCancelled = type("SimulationCancelled", (Exception,), {})

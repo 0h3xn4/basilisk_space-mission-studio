@@ -234,7 +234,7 @@ class DocumentMixin:
         self._restoring_history = True
         kept_id = self.scenario_editor.scenario_id  # the states leave it out (_editor_state)
         try:
-            self.scenario_editor.from_scenario(Scenario.from_dict(state))
+            self.scenario_editor.from_scenario(Scenario.from_dict(state), keep_forms=True)
             self.scenario_editor.set_scenario_id(kept_id)
         finally:
             self._restoring_history = False

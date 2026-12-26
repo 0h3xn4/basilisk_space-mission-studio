@@ -76,18 +76,20 @@ def kind_text(kind: str) -> str:
 NOT_READ = object()  # DataPanelWidget.basilisk_version before a child process has read it
 
 
-_readers: set = set()  # the reads running (_InventoryWorker, _SpaceWeatherWarmUp, _FigureWarmUp), until each ends
+_readers: set = set()  # the reads running (_InventoryWorker and the warm-ups), until each ends
 _start_up_read: tuple | None = None  # (files, Basilisk version) of this process's first start-up read
 
 
 def _remember_start_up_read(files: list, basilisk_version) -> None:
     """Keep this process's first start-up read, and parse the space-weather
-    file and load plotly's figure classes here now that the window is
-    settled (:class:`_SpaceWeatherWarmUp`, :class:`_FigureWarmUp`)."""
+    file and load plotly's figure classes and Basilisk here now that the
+    window is settled (:class:`_SpaceWeatherWarmUp`, :class:`_FigureWarmUp`,
+    :class:`_BasiliskWarmUp`)."""
     global _start_up_read
     _start_up_read = (files, basilisk_version)
     _start(_SpaceWeatherWarmUp())
     _start(_FigureWarmUp())
+    _start(_BasiliskWarmUp())
 
 
 def _start(thread: QThread) -> None:
@@ -111,7 +113,7 @@ class _SpaceWeatherWarmUp(QThread):
     checking a scenario's dates needs it, and the first scenario opened
     paid 0.5 s for it once start-up no longer read it here. Plain Python
     parsing lets the GUI thread run in between. It holds
-    ``background_threads.FIRST_IMPORTS``, so the two warm-ups and a run's
+    ``background_threads.FIRST_IMPORTS``, so the warm-ups and a run's
     first import of the engine never import at the same time (SRelD K-44)."""
 
     def run(self) -> None:
@@ -144,6 +146,25 @@ class _FigureWarmUp(QThread):
 
     def stop(self) -> None:
         """It ends by itself in about 0.1 s."""
+
+
+class _BasiliskWarmUp(QThread):
+    """Loads the part of Basilisk that converts an orbit (decision RESP-7):
+    the Orbit area, shown first, held the window 0.35 s for it on the GUI
+    thread. In a worker, as a run's own first import of it, and with
+    ``FIRST_IMPORTS`` held, as above."""
+
+    def run(self) -> None:
+        with FIRST_IMPORTS:
+            try:
+                from ..engine.orbit_conversion import central_body_mu
+
+                central_body_mu("earth")
+            except Exception:  # noqa: BLE001 -- without Basilisk: said where an orbit is converted
+                _logger.debug("Basilisk warm-up failed", exc_info=True)
+
+    def stop(self) -> None:
+        """It ends by itself in under a second."""
 
 
 class _InventoryWorker(QThread):

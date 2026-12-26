@@ -152,6 +152,13 @@ def _validate(scenario: Scenario) -> None:
         raise ScenarioValidationError(f"malformed value ({exc})") from exc
 
 
+def _shared_by_forms(spacecraft, stations, *settings) -> tuple:
+    """What a live form reads besides its own config: the names of the
+    spacecraft and the ground stations, the simulation mode and the
+    environment's settings."""
+    return [config.name for config in spacecraft], [config.name for config in stations], *settings
+
+
 class _Debounce(QObject):
     """Tells the editor a live form settled: 300 ms after its last edit,
     so a form is not validated at every keystroke."""
@@ -169,6 +176,10 @@ class _Debounce(QObject):
 
     def poke(self, *_args) -> None:
         self._timer.start()
+
+    def waiting(self) -> bool:
+        """Whether an edit waits to be applied."""
+        return self._timer.isActive()
 
     def flush(self) -> None:
         """Apply now, if an edit is waiting."""
@@ -200,6 +211,8 @@ class ScenarioEditorWidget(QWidget):
     """
 
     changed = Signal()
+    # The user paused in the name, the epoch or the description: what waits while they type follows.
+    typing_settled = Signal()
     # (severity, text, shown text) after every revalidate(): the Problems dock lists them.
     problems_changed = Signal(list)
     # A page the Scenario page's guide points to that MainWindow owns
@@ -230,6 +243,11 @@ class ScenarioEditorWidget(QWidget):
         self.problems: list = []
         self._form_errors: dict = {}  # a live form's problem, by form; the scenario is not valid while there is one
         self._applying = False  # a live form is writing its value: the lists need no rebuild
+        self.typing = False  # changed is about a letter just typed: what is slow waits for typing_settled
+        self._typing_timer = QTimer(self)
+        self._typing_timer.setSingleShot(True)
+        self._typing_timer.timeout.connect(self._settle_typing)
+        self._restoring = False  # from_scenario() is bringing an undone or redone state back: keep_forms
         self._loading = False  # from_scenario() is filling the form: it validates once, at the end
         self.opening = False  # from_scenario() is validating what it filled: the problems are not an edit's
         self._spacecraft_nodes: list = []
@@ -303,7 +321,7 @@ class ScenarioEditorWidget(QWidget):
 
         self.changed.connect(self._sync_operations)  # before revalidate: a renamed station follows on its page
         self.changed.connect(self._refresh_link_choices)  # a link's ends and blocking bodies follow the scenario
-        self.changed.connect(self.revalidate)
+        self.changed.connect(self._revalidate_unless_typing)
         self.changed.connect(self._on_changed_for_json)
         self._rebuild_environment_form()
         self._rebuild_nodes(self._spacecraft_nodes, self.spacecraft_list.to_list(), self.spacecraft_item, "spacecraft")
@@ -320,7 +338,7 @@ class ScenarioEditorWidget(QWidget):
         form = QFormLayout(group)
         form.setContentsMargins(0, 0, 0, 0)
         self.name_edit = QLineEdit("new scenario")
-        self.name_edit.textChanged.connect(self.changed)
+        self.name_edit.textChanged.connect(self._on_text_edited)
         form.addRow("Name", self.name_edit)
 
         # First choice in the form, deliberately -- per the feature
@@ -357,7 +375,7 @@ class ScenarioEditorWidget(QWidget):
             "corresponds to a given local time of day. Must be ISO 8601 (as shown in the "
             "placeholder) – anything else fails validation."
         )
-        self.epoch_edit.textChanged.connect(self.changed)
+        self.epoch_edit.textChanged.connect(self._on_text_edited)
         form.addRow("Epoch (UTC)", self.epoch_edit)
         # An epoch typed with a UTC offset is converted to UTC when the field
         # is left, and this line says from what (audit 2026-12 HF-08, the
@@ -393,7 +411,7 @@ class ScenarioEditorWidget(QWidget):
         # internally for anything longer, same as before, just far less
         # eagerly.
         self.description_edit.setFixedHeight(220)
-        self.description_edit.textChanged.connect(self.changed)
+        self.description_edit.textChanged.connect(self._on_text_edited)
         form.addRow("Description", self.description_edit)
         finish_form(group)  # the choice at its width, one label column (UI audit UI-26)
         return group
@@ -449,7 +467,8 @@ class ScenarioEditorWidget(QWidget):
                                       parent=self.environment_page, embedded=True)
         embed_dialog(form)
         _cap_form(form)  # its scroll bars at the page's edge (UI-56)
-        _Debounce(form, "environment").settled.connect(self._on_form_settled)
+        self._environment_debounce = _Debounce(form, "environment")
+        self._environment_debounce.settled.connect(self._on_form_settled)
         self.environment_page.layout().addWidget(form)
         self._environment_form = form
         form.space_weather_file.set_inputs(self._space_weather_inputs)  # the file the run reads (FA-12)
@@ -679,7 +698,8 @@ class ScenarioEditorWidget(QWidget):
     def _on_station_list_changed(self) -> None:
         self._follow_list(self._station_nodes, self.ground_station_list.to_list(), self.ground_station_item,
                           "station")
-        self._reset_spacecraft_forms()  # their pointing target lists the stations
+        if not self._restoring:  # then every form's shared part is the same (_shared_by_forms)
+            self._reset_spacecraft_forms()  # their pointing target lists the stations
 
     def _follow_list(self, nodes: list, configs: list, parent_item, kind: str) -> None:
         """After a list changed outside its nodes' forms (Add, Remove, a
@@ -692,8 +712,20 @@ class ScenarioEditorWidget(QWidget):
             return
         for node, config in zip(nodes, configs):
             if node.config is not config:
+                same = self._restoring and node.config == config and self._settled(node.form, node.debounce, id(node))
                 node.config = config
-                self._drop_form(node)
+                if not same:
+                    self._drop_form(node)
+
+    def _settled(self, form, debounce, key: int) -> bool:
+        """Whether ``form`` shows its config and nothing else: no edit
+        waits, no error is shown or held, and no field has a value out of
+        its range. An undo keeps such a form when its config is the same
+        (decision RESP-5); ``key`` is its entry in :attr:`_form_errors`."""
+        held = getattr(self, "_held", None)
+        return form is None or not (
+            key in self._form_errors or debounce.waiting() or (held is not None and held[0] is form)
+            or out_of_range_boxes(form) or typed_problem_boxes(form))
 
     def _drop_form(self, node: _FormNode) -> None:
         """Forget ``node``'s form; it is built again from its config, now if
@@ -796,6 +828,8 @@ class ScenarioEditorWidget(QWidget):
         watch_edits(page, node.debounce.poke)
         if out_of_range_boxes(page):
             self.revalidate()
+        elif node.form.all_sections_built():
+            self._update_problem_counts()  # now the tab of each problem's field is known
 
     def _on_form_settled(self) -> None:
         debounce = self.sender()
@@ -963,10 +997,40 @@ class ScenarioEditorWidget(QWidget):
         if node in self._spacecraft_nodes:
             self.spacecraft_list.open_model_editor(self._spacecraft_nodes.index(node))
 
+    # -- typing in the General page (decision RESP-8) ----------------------------------------
+    TYPING_PAUSE_MS = 200  # [ms]
+
+    def _on_text_edited(self) -> None:
+        """The name, the epoch or the description changed. A letter that the
+        user types is kept at once; the checks and the views that show the
+        scenario follow when they pause (:data:`TYPING_PAUSE_MS`), not at
+        each letter. Text that the app sets, in a field without the focus, is
+        followed at once."""
+        self.typing = self.sender().hasFocus() and not self._loading
+        if self.typing:
+            self._typing_timer.start(self.TYPING_PAUSE_MS)
+        try:
+            self.changed.emit()
+        finally:
+            self.typing = False
+
+    def _revalidate_unless_typing(self) -> None:
+        if not self.typing:
+            self.revalidate()
+
+    def _settle_typing(self) -> None:
+        """The checks and the views, now: after a pause, or before a save
+        or a run."""
+        self._typing_timer.stop()
+        self.revalidate()
+        self.typing_settled.emit()
+
     def flush_forms(self) -> None:
         """Apply every live form's waiting edit now (before a save or a run),
         and show an error held while the user typed."""
         self.settle_held()
+        if self._typing_timer.isActive():
+            self._settle_typing()
         if hasattr(self, "json_view") and not self._applying_json:
             self.json_view.flush()
         forms = [getattr(self, "_environment_form", None)]
@@ -1241,7 +1305,8 @@ class ScenarioEditorWidget(QWidget):
             elif location.area == SPACECRAFT and location.name in spacecraft:
                 node = self._spacecraft_nodes[spacecraft.index(location.name)]
                 item = node.item
-                tab = node.form.tab_of(node.form.field_widget(location.path)) if node.form is not None else None
+                # While its sections are still built one by one, the fields of those that are there.
+                tab = node.form.tab_of_field(location.path) if node.form is not None else None
                 if tab is not None:
                     section = next((s for s in self.page_tree.sections(item) if self.page_tree.section_key(s) == tab),
                                    None)
@@ -1453,14 +1518,24 @@ class ScenarioEditorWidget(QWidget):
         except Exception:  # noqa: BLE001 -- a half-edited form must never break the command dialog
             return []
 
-    def from_scenario(self, scenario: Scenario) -> None:
+    def from_scenario(self, scenario: Scenario, keep_forms: bool = False) -> None:
+        """Show ``scenario``. ``keep_forms`` (Undo, Redo): when what the
+        live forms share is the same, a form whose own part of the scenario
+        is the same stays as it is; else every form is built again (decision
+        RESP-5)."""
         # Each field set below is an edit that validated the whole scenario
         # (four times per file opened, 55 ms): once, when every field is in.
         loading, self._loading = self._loading, True
+        now = (self.spacecraft_list.to_list(), self.ground_station_list.to_list(),
+               self.simulation_mode_combo.currentData(), self._gravity, self._sim_settings, self._space_weather,
+               self._config_file)
+        self._restoring = keep_forms and _shared_by_forms(*now) == _shared_by_forms(
+            scenario.spacecraft, scenario.ground_stations, scenario.simulation_mode, scenario.gravity,
+            scenario.sim_settings, scenario.space_weather, scenario.config_file)
         try:
             self._fill_from(scenario)
         finally:
-            self._loading = loading
+            self._loading, self._restoring = loading, False
         opening, self.opening = self.opening, True
         try:
             self.revalidate()
@@ -1511,7 +1586,9 @@ class ScenarioEditorWidget(QWidget):
         self._gravity = scenario.gravity
         self._sim_settings = scenario.sim_settings
         self._space_weather = scenario.space_weather
-        self._rebuild_environment_form()
+        form = self._environment_form
+        if form is None or not (self._restoring and self._settled(form, self._environment_debounce, id(form))):
+            self._rebuild_environment_form()
 
         self.spacecraft_list.from_list(scenario.spacecraft)
         self.ground_station_list.from_list(scenario.ground_stations)
