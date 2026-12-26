@@ -246,7 +246,8 @@ def test_the_generators_use_j2_only_when_the_run_models_it():
     assert simulated_j2("earth", 2) == CENTRAL_BODY_J2["earth"]
     assert simulated_j2("earth", 1) == simulated_j2("earth", 0) == 0.0
     assert simulated_j2("mars barycenter", 4) == pytest.approx(1.96045e-3)
-    assert simulated_j2("moon", 10) == 0.0
+    assert simulated_j2("moon", 10) == CENTRAL_BODY_J2["moon"] == pytest.approx(2.03369e-4)
+    assert simulated_j2("sun", 10) == simulated_j2("moon", 0) == 0.0
 
 
 def test_without_j2_the_pattern_is_written_as_it_is():

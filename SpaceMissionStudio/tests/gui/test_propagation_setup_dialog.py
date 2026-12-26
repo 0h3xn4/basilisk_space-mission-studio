@@ -296,12 +296,12 @@ def test_checking_harmonics_with_zero_degree_bumps_to_a_sane_default(dialog):
 
 
 def test_a_central_body_without_a_field_disables_and_clears_harmonics(dialog):
-    """Choosing the Moon (no gravity field) disables and clears spherical
+    """Choosing the Sun (no gravity field) disables and clears spherical
     harmonics, giving degree 0."""
     dialog.enable_harmonics_check.setChecked(True)
     dialog.central_body_degree_spin.setValue(20)
 
-    dialog.central_body_combo.setCurrentIndex(dialog.central_body_combo.findData("moon"))
+    dialog.central_body_combo.setCurrentIndex(dialog.central_body_combo.findData("sun"))
 
     assert not dialog.enable_harmonics_check.isEnabled()
     assert not dialog.enable_harmonics_check.isChecked()
@@ -325,6 +325,19 @@ def test_mars_offers_harmonics_up_to_the_ggm2b_degree(dialog):
 
     dialog.central_body_combo.setCurrentIndex(dialog.central_body_combo.findData("earth"))
     assert dialog.central_body_degree_spin.maximum() == 180
+
+
+@pytest.mark.parametrize("body, field, degree", [("moon", "GRGM900C", 180), ("venus", "MGNP180U", 70),
+                                                 ("mercury", "HgM008", 100), ("jupiter barycenter", "JUP365", 10)])
+def test_the_moon_and_the_other_planets_offer_harmonics_up_to_their_fields_degree(dialog, body, field, degree):
+    """The Moon, Venus, Mercury and Jupiter keep spherical harmonics on: the
+    degree box stops at their field's degree and the tooltip names it."""
+    dialog.enable_harmonics_check.setChecked(True)
+    dialog.central_body_degree_spin.setValue(180)
+    dialog.central_body_combo.setCurrentIndex(dialog.central_body_combo.findData(body))
+    assert dialog.enable_harmonics_check.isEnabled() and dialog.enable_harmonics_check.isChecked()
+    assert dialog.to_gravity().central_body_degree == dialog.central_body_degree_spin.maximum() == degree
+    assert field in dialog.enable_harmonics_check.toolTip()
 
 
 def test_loading_existing_harmonics_degree_checks_the_box(qtbot):

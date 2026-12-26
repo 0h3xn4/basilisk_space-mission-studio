@@ -78,9 +78,17 @@ See [Exchange orbits with other tools](../user-manual/orbit-files.md).
 ### Orbital dynamics & propagation
 
 - **Gravity of the central body:** a point mass, or spherical
-  harmonics. Earth uses GGM03S to degree 180, and Mars uses GGM2B to
-  degree 80. Each uses the reference radius of its own file
-  (`engine.gravity_field`).
+  harmonics. The fields and their highest degrees:
+  - Earth: GGM03S, 180;
+  - Moon: GRGM900C, 180;
+  - Mars: GGM2B, 80;
+  - Mercury: HgM008, 100;
+  - Venus: MGNP180U, 70;
+  - Jupiter: JUP365, 10.
+
+  Each uses the reference radius of its own file (`engine.gravity_field`).
+- **Magnetic field:** the World Magnetic Model for Earth, and a centred
+  dipole for Mercury and Jupiter (`engine.magnetic_dipole`).
 - **Third bodies:** point-mass perturbers.
 - **Atmospheric drag,** for Earth only. You select NRLMSISE-00, a simple
   exponential model, a published density table, your own table, one

@@ -108,6 +108,9 @@ include = ["spacemissionstudio*"]
 # data/radiation/ ships NASA's proton maps (CC0), IGRF-14 (CC BY 4.0) and
 # NIST's depth-dose tables (a NIST work), with their terms. NASA's electron
 # maps are never here (docs/legal/DATA_TERMS.md 11 to 14).
+# data/gravity/ ships the gravity fields of the Moon and Venus (from GMAT,
+# Apache-2.0), Mercury and Jupiter (published values;
+# docs/legal/DATA_TERMS.md 15).
 [tool.setuptools.package-data]
 spacemissionstudio = ["scenarios/*.json", "scenarios/templates/*.json", "scenarios/templates/README.md",
                       "scenarios/meshes/*.obj",
@@ -116,7 +119,8 @@ spacemissionstudio = ["scenarios/*.json", "scenarios/templates/*.json", "scenari
                       "gui/assets/mission_view/*.html", "gui/assets/mission_view/*.js",
                       "gui/assets/mission_view/*.jpg", "gui/assets/mission_view/*.txt",
                       "data/spaceweather/README.md", "data/radiation/*.txt",
-                      "data/radiation/README.md", "help/USER_MANUAL.md", "help/docs/images/*.png",
+                      "data/radiation/README.md", "data/gravity/*.txt",
+                      "data/gravity/README.md", "help/USER_MANUAL.md", "help/docs/images/*.png",
                       "help/models/*.md", "help/page_map.json",
                       "fsw_export/basilisk_fsw_sources.zip", "fsw_export/basilisk_fsw_sources.json",
                       "fsw_export/templates/*", "config/defaults.yaml", "schema/field_help.json",

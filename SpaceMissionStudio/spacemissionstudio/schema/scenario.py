@@ -1589,7 +1589,7 @@ class MagneticMomentumManagementConfig:
     commanded RW motor torque (sitting between ``rwMotorTorque`` and the
     RW hardware) so each wheel's speed is driven toward its own entry in
     ``wheel_speed_biases_rad_s``, using whatever magnetic torque the
-    real geomagnetic field (Basilisk's WMM model) allows at the
+    central body's magnetic field (:data:`MAGNETIC_FIELDS`) allows at the
     spacecraft's current position -- see ``examples/scenarioMtbMomentumManagement.py``,
     the real, shipped example this is built from.
 
@@ -1600,9 +1600,8 @@ class MagneticMomentumManagementConfig:
     Requires BOTH ``"reaction_wheel"`` actuators AND
     ``"magnetic_torque_rod"`` actuators configured on this same
     spacecraft (mirroring :class:`MomentumDumpingConfig`'s own
-    requirement), and ``gravity.central_body == "earth"`` (Basilisk's
-    WMM magnetic field model is Earth-only, same restriction as a
-    ``"magnetometer"`` sensor -- see ``engine.fsw``'s module docstring).
+    requirement), and a ``gravity.central_body`` of
+    :data:`MAGNETIC_FIELDS`, as a ``"magnetometer"`` sensor does.
     That central-body check is enforced twice: once here for immediate,
     in-dialog feedback, and once more at the engine layer
     (``engine.service.SimulationService.build()``) when the scenario
@@ -2757,8 +2756,15 @@ class GroundStationConfig:
 
 
 #: Central body -> (gravity field, its maximum degree and order); the files are
-#: Basilisk's support data (engine.gravity_field).
-GRAVITY_FIELDS = {"earth": ("GGM03S", 180), "mars barycenter": ("GGM2B", 80)}
+#: Basilisk's support data and the package's data/gravity (engine.gravity_field).
+GRAVITY_FIELDS = {"earth": ("GGM03S", 180), "mars barycenter": ("GGM2B", 80), "moon": ("GRGM900C", 180),
+                  "venus": ("MGNP180U", 70), "mercury": ("HgM008", 100), "jupiter barycenter": ("JUP365", 10)}
+#: Central body -> the highest degree with tesseral terms, where its field has the zonal terms only above it.
+ZONAL_ABOVE_DEGREE = {"jupiter barycenter": 1}
+#: Central body -> its magnetic field model: Basilisk's World Magnetic Model of the Earth, or its centred dipole
+#: (engine.magnetic_dipole). A magnetometer, magnetic momentum management, a residual dipole and momentum-bias torque
+#: rods need one.
+MAGNETIC_FIELDS = {"earth": "WMM", "mercury": "centred dipole", "jupiter barycenter": "centred dipole"}
 MAX_GRAVITY_DEGREE = max(degree for _name, degree in GRAVITY_FIELDS.values())
 SUPPORTED_SPACE_WEATHER_SOURCES = ("bundled", "local_file")
 SUPPORTED_FORECAST_PERCENTILES = (95.0, 50.0, 5.0)  # [%] MSFC's published columns
@@ -3891,28 +3897,23 @@ class Scenario:
                           f"{sc.name}: earth_radiation_pressure is the Earth's albedo and infrared, but "
                           f"gravity.central_body is {self.gravity.central_body!r} -- set it to 'earth', or turn "
                           "earth_radiation_pressure off")
-                _require(not any(sensor.kind == "magnetometer" for sensor in sc.sensors),
+                field = self.gravity.central_body in MAGNETIC_FIELDS
+                bodies = " or ".join(repr(name) for name in MAGNETIC_FIELDS)
+                _require(field or not any(sensor.kind == "magnetometer" for sensor in sc.sensors),
                           f"{sc.name}: has a 'magnetometer' sensor, but gravity.central_body is "
-                          f"{self.gravity.central_body!r}, not 'earth' -- magneticFieldWMM (the only "
-                          "magnetic-field model this app wires up) is Earth-only. Remove the magnetometer "
-                          "sensor, or set gravity.central_body to 'earth'")
-                # Same Earth-only WMM restriction, same mirroring reasoning
-                # -- engine.service.SimulationService.build() raises this
-                # exact condition (central_body != "earth" ->
-                # self._mag_field_model stays None) as a
-                # SimulationServiceError at run time (see that module's
-                # own "needs an Earth central body" message); mirrored
-                # here, same as magnetic_momentum_management's own
-                # docstring already said it SHOULD be (it previously
-                # pointed at this exact gap as deferred-to-engine-layer).
-                _require(sc.model_analyses is None or not sc.model_analyses.disturbance_torques
+                          f"{self.gravity.central_body!r}, which has no magnetic field model. Remove the "
+                          f"magnetometer sensor, or set gravity.central_body to {bodies}")
+                # The same field, the same refusal: engine.service raises it
+                # too when it builds a run without a field model.
+                _require(field or sc.model_analyses is None or not sc.model_analyses.disturbance_torques
                           or not any(sc.model_analyses.residual_dipole_a_m2),
-                          f"{sc.name}: model_analyses.residual_dipole_a_m2 needs the Earth's magnetic field (WMM), "
-                          f"but gravity.central_body is {self.gravity.central_body!r} -- set the dipole to zero")
-                _require(sc.magnetic_momentum_management is None,
+                          f"{sc.name}: model_analyses.residual_dipole_a_m2 needs a magnetic field model, but "
+                          f"gravity.central_body {self.gravity.central_body!r} has none -- set the dipole to zero, or "
+                          f"set gravity.central_body to {bodies}")
+                _require(field or sc.magnetic_momentum_management is None,
                           f"{sc.name}: has magnetic_momentum_management configured, but gravity.central_body "
-                          f"is {self.gravity.central_body!r}, not 'earth' -- magneticFieldWMM is Earth-only. "
-                          "Remove magnetic_momentum_management, or set gravity.central_body to 'earth'")
+                          f"is {self.gravity.central_body!r}, which has no magnetic field model. Remove "
+                          f"magnetic_momentum_management, or set gravity.central_body to {bodies}")
                 _require(sc.geo_station_keeping is None,
                           f"{sc.name}: geo_station_keeping is Earth-only (it plans east-west burns from "
                           f"Earth's J22 term), but gravity.central_body is {self.gravity.central_body!r}")
@@ -4084,7 +4085,7 @@ class Scenario:
     def _validate_schema_18_modes(self, sun_tracked: bool) -> None:
         """The scenario-wide needs of ``spinStabilised`` and ``momentumBias``
         (schema 19): no operations plan (its guidance arbitration needs
-        mrpFeedback), the Sun for a spin axis pointed at it, and the Earth's
+        mrpFeedback), the Sun for a spin axis pointed at it, and a magnetic
         field for momentum-bias torque rods."""
         operations = getattr(self, "operations", None)
         for sc in self.spacecraft:
@@ -4097,9 +4098,9 @@ class Scenario:
                 _require(sun_tracked, f"{sc.name}: fsw_params['point_spin_axis_at_sun'] needs the Sun's position "
                          "-- add 'sun' to gravity.third_body_perturbers")
             if sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators):
-                _require(self.gravity.central_body == "earth",
-                         f"{sc.name}: momentum-bias torque rods need the Earth's magnetic field (WMM): the Earth "
-                         "as the central body")
+                _require(self.gravity.central_body in MAGNETIC_FIELDS,
+                         f"{sc.name}: momentum-bias torque rods need a central body with a magnetic field model: "
+                         + " or ".join(repr(name) for name in MAGNETIC_FIELDS))
 
     def _validate_libration_orbits(self) -> None:
         """A libration-point orbit starts on the real Sun's and Moon's geometry around the Earth and needs the

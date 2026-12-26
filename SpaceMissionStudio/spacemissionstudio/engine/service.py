@@ -27,7 +27,8 @@ other layer between this class and Basilisk.
 What :meth:`SimulationService.build` assembles
 ----------------------------------------------
 * Gravity: the central body as a point mass or spherical harmonics
-  (Earth GGM03S, Mars GGM2B; engine.gravity_field), plus point-mass third
+  (Earth GGM03S, Mars GGM2B, Moon, Venus, Mercury, Jupiter;
+  engine.gravity_field), plus point-mass third
   bodies
   (``gravity.third_body_perturbers``), all attached through
   ``gravBodyFactory.addBodiesTo``. SPICE ephemerides are zero-based on the
@@ -38,8 +39,9 @@ What :meth:`SimulationService.build` assembles
   the chosen integrator (``SUPPORTED_INTEGRATORS``).
 * Environment: NRLMSISE-00 or exponential drag from real space-weather data
   (:mod:`engine.spaceweather`), cannonball or faceted SRP, a shared eclipse
-  model, gravity-gradient torque, and the Earth magnetic field (WMM, read at
-  the scenario epoch).
+  model, gravity-gradient torque, and the magnetic field: the Earth's (WMM,
+  read at the scenario epoch) or Mercury's or Jupiter's dipole
+  (:mod:`engine.magnetic_dipole`).
 * Attitude sensors, actuators and flight-software modes, built by
   :mod:`engine.fsw`; orbit control (:mod:`engine.orbit_maintenance`,
   :mod:`engine.geo_station_keeping`, :mod:`engine.formation_control`);
@@ -87,10 +89,11 @@ from ..schema.epochs import parse_epoch_utc
 from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
 from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
-from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
+from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
 from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, formation_control, frames, fsw,
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
+               magnetic_dipole,
                mid_step,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                ephemerides, shadows, slosh, small_bodies, solar_arrays, solar_degradation, time_system, tle)
@@ -1842,7 +1845,8 @@ class SimulationService:
         # Basilisk's linear extrapolation of it (engine.planet_rotation).
         self._planet_orientation_modules = planet_rotation.attach(
             self.scSim, dyn_task_name, self.spice_object, grav_factory.gravBodies, body_names,
-            sim_settings.dynamics_task_rate_s, exact=sim_settings.integrator == integrators.NAME)
+            sim_settings.dynamics_task_rate_s, exact=sim_settings.integrator == integrators.NAME,
+            turns=gravity_field.frame_turns(gravity.central_body, gravity.central_body_degree))
         if build_journal.enabled():
             for orientation in self._planet_orientation_modules:
                 name = orientation.ModelTag.removeprefix("midStepOrientation_")
@@ -1854,6 +1858,10 @@ class SimulationService:
                 build_journal.record(orientation, "shift_s", orientation.shift_s, build_journal.FIELD,
                                      "sim_settings.dynamics_task_rate_s (minus half the step: the orientation at "
                                      "mid-step)", unit="s")
+                if orientation.frame_turn is not None:
+                    build_journal.record(orientation, "frame_turn", orientation.frame_turn,
+                                         build_journal.ENGINE_DEFAULT, "engine.gravity_field.frame_turns: the axes "
+                                         "of SPICE's IAU frame to those of the body's gravity field")
 
     def _build_ground_stations(self, ctx: _BuildContext) -> None:
         """Keep the SPICE messages of the tracked bodies and build every ground station."""
@@ -1968,7 +1976,8 @@ class SimulationService:
             self.scSim.AddModelToTask(dyn_task_name, self._analysis_recorders[key])
 
     def _build_magnetic_field(self, ctx: _BuildContext) -> None:
-        """Build the shared WMM magnetic field when a spacecraft needs one."""
+        """Build the shared magnetic field when a spacecraft needs one: the Earth's WMM, or the dipole of Mercury
+        or Jupiter (engine.magnetic_dipole)."""
         scenario = ctx.scenario
         gravity = ctx.gravity
         sim_settings = ctx.sim_settings
@@ -1982,7 +1991,13 @@ class SimulationService:
             _residual_dipole(sc) for sc in scenario.spacecraft) or any(  # model analyses' disturbance torques
             sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators)
             for sc in scenario.spacecraft)  # engine.attitude_modes
-        if needs_magnetometer and gravity.central_body == "earth":
+        if needs_magnetometer and gravity.central_body in magnetic_dipole.SOURCES:
+            self._mag_field_model = magnetic_dipole.build(self.scSim, ctx.env_task_name, gravity.central_body,
+                                                          central_body_state_out_msg)
+            if build_journal.enabled():
+                magnetic_dipole.journal(self._mag_field_model, gravity.central_body,
+                                        _spice_link(body_names, gravity.central_body))
+        elif needs_magnetometer and gravity.central_body == "earth":
             self._mag_field_model = fsw.build_magnetic_field_wmm(
                 self.scSim, ctx.env_task_name, central_body_state_out_msg, central_body.radEquator,
                 epoch_in_msg=grav_factory.epochMsg,
@@ -2951,9 +2966,8 @@ class SimulationService:
         fsw_links = craft.fsw_links
         if sc_config.magnetic_momentum_management is not None and self._mag_field_model is None:
             raise SimulationServiceError(
-                f"{sc_config.name}: magnetic_momentum_management needs an Earth central body -- "
-                "magneticFieldWMM (Basilisk's WMM magnetic field model) is only wired up for "
-                "gravity.central_body == 'earth', same restriction as a 'magnetometer' sensor"
+                f"{sc_config.name}: magnetic_momentum_management needs a central body with a magnetic field model "
+                f"({', '.join(MAGNETIC_FIELDS)}), not {ctx.gravity.central_body!r}, as a 'magnetometer' sensor does"
             )
 
         nav = fsw.build_simple_nav(
@@ -3170,7 +3184,7 @@ class SimulationService:
         rw_state_effector.rwMotorCmdInMsg.subscribeTo(module.rwMotorTorqueOutMsg)
         if rods:
             if self._mag_field_model is None:  # unreachable if Scenario.validate() passed
-                raise SimulationServiceError(f"{sc_config.name}: momentum-bias torque rods need the Earth's field")
+                raise SimulationServiceError(f"{sc_config.name}: momentum-bias torque rods need a magnetic field")
             env_index = len(self._mag_field_model.scStateInMsgs)
             self._mag_field_model.addSpacecraftToModel(sc_object.scStateOutMsg)
             module.magInMsg.subscribeTo(self._mag_field_model.envOutMsgs[env_index])

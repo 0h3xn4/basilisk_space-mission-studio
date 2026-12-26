@@ -163,3 +163,14 @@ used.
 * The path of the numbers: NIST does not have the two files online. The IRBEM library (LGPL) has their numbers in its file `prot_and_elbr_bas2.f`, and the source package of SpacePy 0.8.0 on PyPI contains that file. The project takes the numbers only, and no code, comments or text of IRBEM or SpacePy. A number of NIST in a different file stays a number of NIST.
 * **What the project does:** `scripts/build_shielding_data.py` checks the package by SHA-256, reads the numbers and writes them in the order of NIST's files. It changes no number. Two tables of the bremsstrahlung have their places exchanged for ten materials, because NIST's file has them in the wrong order (NASA/TM-20230010640, section 7.1.4).
 * **Open (small):** a comparison with NIST's original files, if somebody has them.
+
+## 15. Gravity fields of the Moon, Venus, Mercury and Jupiter: VERIFIED
+
+Used: the four files of `spacemissionstudio/data/gravity/`, in the
+repository, the wheel and the installers. The README beside them has the
+sources and the changes.
+
+* **Moon (GRGM900C, NASA GSFC) and Venus (MGNP180U, JPL).** Source: `application/data/gravity/luna/grgm900c.cof` and `venus/MGNP180U.cof` of NASA's General Mission Analysis Tool, <https://github.com/0h3xn4/GMAT_forked> at `cecc225`. Terms: GMAT's `License.txt`, the Apache License 2.0, read 2026-12-26. GMAT's repository states no other terms for its data folder, and the two files have no terms of their own. Apache-2.0 permits redistribution with the licence and a note of the changes: the text is `spacemissionstudio/engine/GMAT_LICENSE.txt`, and the changes are in the README.
+* **Mercury (HgM008, NASA GSFC).** Source: `ggmes_100v08_sha.tab` of the MESSENGER radio science archive (data set MESS-H-RSS/MLA-5-SDP-V1.0) at the Geosciences Node of NASA's Planetary Data System, <https://pds-geosciences.wustl.edu/messenger/mess-h-rss_mla-5-sdp-v1/messrs_1001/data/shadr/>. Terms: "Data sets archived in the PDS are in the public domain." (<https://pds-geosciences.wustl.edu/faq.html>, read 2026-12-26). The same page asks for a citation: Genova et al., 2019, Geophys. Res. Lett., doi:10.1029/2018GL081135. The label of the file has no terms of its own, and names NASA Goddard Space Flight Center as the producer.
+* **Jupiter (JUP365, JPL).** Nine terms, the GM and the reference radius, from the comments of NAIF's kernel `jup365.bsp` (`jup365.cmt`, item 1). They are normalised, and the README names the change.
+* **What the project does:** `scripts/build_gravity_data.py` checks the source files by SHA-256 and writes the four files. The **Reference data** window checks them against their SHA-256.

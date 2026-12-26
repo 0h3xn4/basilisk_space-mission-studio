@@ -66,7 +66,13 @@ CENTRAL_BODY_EQUATORIAL_RADIUS_KM = {  # [km] REQ_*
     "mars barycenter": 3396.19,
     "jupiter barycenter": 71492.0,
 }
-CENTRAL_BODY_J2 = {  # [-] J2_* of the bodies a run can give spherical-harmonics gravity
+CENTRAL_BODY_J2 = {  # [-] of the bodies a run can give spherical-harmonics gravity: J2_*
     "earth": EARTH_J2,
     "mars barycenter": 1960.45e-6,
+    # The J2 of the package's own fields (data/gravity), for the radius above. Basilisk's J2_MERCURY, 60e-6, is
+    # older than MESSENGER.
+    "moon": 2.033690e-4,
+    "venus": 4.403271e-6,
+    "mercury": 5.030380e-5,
+    "jupiter barycenter": 1.469651e-2,
 }

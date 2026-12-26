@@ -43,7 +43,9 @@ SIM-13; an earlier "within 1 mm" was not reproduced); degree 10 at 10 s
 within 2 cm of a 0.25 s reference (66 m without the workaround).
 
 Ground stations, the atmosphere and attitude guidance keep reading the
-unmodified SPICE message.
+unmodified SPICE message. So a gravity field that belongs to another
+body-fixed frame than SPICE's gets its rotation here, in ``frame_turn``: the
+Moon's and Mercury's (:func:`engine.gravity_field.frame_turns`).
 """
 
 from __future__ import annotations
@@ -93,15 +95,18 @@ class MidStepPlanetOrientation(sysModel.SysModel):
     ``exact`` turns the orientation by its rate (:func:`rotated`) instead
     of re-orthonormalising its linear extrapolation once; the dp87
     integrator uses it, the others keep the one step, so their results do
-    not change (decision LRI-2)."""
+    not change (decision LRI-2). ``frame_turn``: a constant rotation from
+    SPICE's body-fixed frame to the gravity field's, or None (decision
+    GF-2)."""
 
-    def __init__(self, name: str, step_s: float, exact: bool = False):
+    def __init__(self, name: str, step_s: float, exact: bool = False, frame_turn: list | None = None):
         super().__init__()
         self.ModelTag = name
         self.planetInMsg = messaging.SpicePlanetStateMsgReader()
         self.planetOutMsg = messaging.SpicePlanetStateMsg()
         self.shift_s = -0.5 * step_s  # [s] middle of the step that ends at the message time
         self.exact = exact
+        self.frame_turn = frame_turn
 
     def Reset(self, CurrentSimNanos):
         if self.planetInMsg.isWritten():
@@ -117,6 +122,8 @@ class MidStepPlanetOrientation(sysModel.SysModel):
         dcm_dot = np.array(source.J20002Pfix_dot)
         if dcm_dot.any():
             dcm = rotated(dcm, dcm_dot, self.shift_s) if self.exact else _nearest_rotation(dcm + dcm_dot * self.shift_s)
+        if self.frame_turn is not None:
+            dcm = np.array(self.frame_turn) @ dcm
         payload.J20002Pfix = dcm.tolist()
         payload.J20002Pfix_dot = np.zeros((3, 3)).tolist()
         self.planetOutMsg.write(payload, CurrentSimNanos, self.moduleID)
@@ -145,15 +152,16 @@ class RenamedPlanetState(sysModel.SysModel):
 
 
 def attach(sim, task_name: str, spice_object, grav_bodies: dict, body_names, step_s: float,
-           exact: bool = False) -> list:
+           exact: bool = False, turns: dict | None = None) -> list:
     """Insert one :class:`MidStepPlanetOrientation` per gravity body and
-    subscribe the body to it (``exact``: see the class). Returns the
-    modules (kept alive by the caller)."""
+    subscribe the body to it (``exact``: see the class; ``turns``: the
+    ``frame_turn`` of a body, by name). Returns the modules (kept alive by
+    the caller)."""
     modules = []
     for index, name in enumerate(body_names):
         if name not in grav_bodies:
             continue
-        module = MidStepPlanetOrientation(f"midStepOrientation_{name}", step_s, exact)
+        module = MidStepPlanetOrientation(f"midStepOrientation_{name}", step_s, exact, (turns or {}).get(name))
         module.planetInMsg.subscribeTo(spice_object.planetStateOutMsgs[index])
         sim.AddModelToTask(task_name, module, PRIORITY)
         grav_bodies[name].planetBodyInMsg.subscribeTo(module.planetOutMsg)

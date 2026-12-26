@@ -16,6 +16,19 @@ packaging/legal/licences.py from the package's contents; do not edit it by hand.
   Source: https://github.com/0h3xn4/GMAT_forked/blob/cecc225/src/base/solarsys/JacchiaRobertsAtmosphere.cpp
   Licence text: spacemissionstudio/engine/GMAT_LICENSE.txt
 
+* Gravity field HgM008 of Mercury, from NASA's Planetary Data System ggmes_100v08, 2019
+  Licence: LicenseRef-NASA-public-work
+  Copyright: NASA Goddard Space Flight Center, MESSENGER radio science: Genova et al. 2019, doi:10.1029/2018GL081135. Changed: Basilisk's file format, without the uncertainties (scripts/build_gravity_data.py); no coefficient is changed.
+  Source: https://pds-geosciences.wustl.edu/messenger/mess-h-rss_mla-5-sdp-v1/messrs_1001/data/shadr/
+  Redistribution: Public domain; a citation is asked for
+
+* Gravity fields GRGM900C (Moon) and MGNP180U (Venus), from GMAT GMAT R2026a, 0h3xn4/GMAT_forked cecc225
+  Licence: Apache-2.0
+  Copyright: GMAT: 2002-2026 United States Government as represented by the Administrator of the National Aeronautics and Space Administration. GRGM900C: Lemoine et al. 2014, NASA GSFC, doi:10.1002/2014GL060027. MGNP180U: Konopliv, Banerdt and Sjogren 1999, JPL, doi:10.1006/icar.1999.6086. Changed: Basilisk's file format, cut to degree 180 and 70 (scripts/build_gravity_data.py); no number is changed.
+  Source: https://github.com/0h3xn4/GMAT_forked/tree/cecc225/application/data/gravity
+  Redistribution: Apache-2.0: permitted with the licence and a note of the changes
+  Licence text: spacemissionstudio/engine/GMAT_LICENSE.txt
+
 * Inter 4.1
   Licence: OFL-1.1
   Copyright: 2016 The Inter Project Authors (https://github.com/rsms/inter)
@@ -34,6 +47,12 @@ packaging/legal/licences.py from the package's contents; do not edit it by hand.
   Copyright: 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
   Source: https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304
   Licence text: spacemissionstudio/gui/assets/fonts/jetbrains-mono/OFL.txt
+
+* Jupiter's zonal gravity terms, from the comments of NAIF's kernel jup365.bsp JUP365, 2021
+  Licence: LicenseRef-NAIF-terms
+  Copyright: NASA/JPL Solar System Dynamics, distributed by NAIF. Changed: normalised and written in Basilisk's file format (scripts/build_gravity_data.py).
+  Source: https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.cmt
+  Redistribution: NAIF rules: redistribution is permitted; a changed file names who changed it
 
 * Lucide icons (lucide-static) 1.52.0
   Licence: ISC AND MIT
@@ -97,7 +116,7 @@ ISC License
  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 
---- spacemissionstudio/engine/GMAT_LICENSE.txt (GMAT Jacchia-Roberts atmosphere (ported to Python)) [14906b9901e3] ---
+--- spacemissionstudio/engine/GMAT_LICENSE.txt (GMAT Jacchia-Roberts atmosphere (ported to Python), Gravity fields GRGM900C (Moon) and MGNP180U (Venus), from GMAT) [14906b9901e3] ---
 
 Apache License
                                     Version 2.0, January 2004

@@ -17,6 +17,23 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-26: schema version 35, gravity and magnetic fields beyond the Earth (decisions GF-1 to GF-6)
+
+**No number changes for an existing scenario around the Earth or Mars.**
+Schema version 35 marks the scenarios that use what an older app refuses:
+a gravity degree above 0 around the Moon, Venus, Mercury or Jupiter, and
+magnetic devices around Mercury or Jupiter. The file has no new field.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of the templates are byte for byte the
+  same.
+- The Walker and formation generators use the J2 of the field that the
+  run flies (decision GF-5). For the Moon, Venus, Mercury and Jupiter that is
+  the J2 of the new files.
+- Checked with `tests/test_gravity_field.py`,
+  `tests/test_magnetic_dipole.py` and the full suite.
+
 ## 2026-12-26: schema version 34, Earth albedo and infrared pressure (decisions ERP-1 to ERP-8)
 
 **No number changes for an existing scenario.** Schema version 34 adds a

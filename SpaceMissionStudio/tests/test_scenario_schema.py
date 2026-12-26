@@ -197,13 +197,23 @@ def test_unsupported_central_body_rejected():
 
 
 def test_spherical_harmonics_on_a_body_without_a_field_rejected():
-    """Spherical harmonics around a body without a gravity field (the Moon)
+    """Spherical harmonics around a body without a gravity field (the Sun)
     are refused by the schema, as engine.service would refuse them at run
     time (an audit finding: `validate` and Save passed such a scenario)."""
     sc = _minimal_scenario()
-    sc.gravity = GravityConfig(central_body="moon", central_body_degree=20)
+    sc.gravity = GravityConfig(central_body="sun", central_body_degree=20)
     with pytest.raises(ScenarioValidationError, match="needs a central body with a gravity field"):
         sc.validate()
+
+
+@pytest.mark.parametrize("body, field, degree", [("moon", "GRGM900C", 180), ("venus", "MGNP180U", 70),
+                                                 ("mercury", "HgM008", 100), ("jupiter barycenter", "JUP365", 10)])
+def test_the_moon_and_the_other_planets_take_their_fields_up_to_their_degree(body, field, degree):
+    """The Moon, Venus, Mercury and Jupiter take spherical harmonics up to
+    the degree of their field's file, not beyond."""
+    GravityConfig(central_body=body, central_body_degree=degree).validate()
+    with pytest.raises(ScenarioValidationError, match=f"must be <= {degree} \\(the {field} field's maximum\\)"):
+        GravityConfig(central_body=body, central_body_degree=degree + 1).validate()
 
 
 def test_mars_takes_the_ggm2b_field_up_to_its_degree():
@@ -2377,9 +2387,9 @@ def test_constant_thrust_defaults_to_none():
     sc.validate()  # must not raise -- not required
 
 
-def test_magnetometer_sensor_without_earth_central_body_is_rejected():
-    """Mirrors engine.fsw.attach_sensors()'s own FswError (magneticFieldWMM,
-    the only magnetic-field model this app wires up, is Earth-only) --
+def test_a_magnetometer_around_a_body_without_a_magnetic_field_is_rejected():
+    """Mirrors engine.fsw.attach_sensors()'s own FswError (Mars has no
+    magnetic field model, see schema.scenario.MAGNETIC_FIELDS) --
     a real audit finding: a magnetometer sensor was schema-valid on ANY
     central_body, only failing much later at Run Simulation time, the
     exact "validates cleanly but guaranteed to fail at run time" gap
@@ -2399,10 +2409,10 @@ def test_magnetometer_sensor_with_earth_central_body_validates():
     sc.validate()  # must not raise
 
 
-def test_magnetic_momentum_management_without_earth_central_body_is_rejected():
+def test_magnetic_momentum_management_around_a_body_without_a_magnetic_field_is_rejected():
     """Mirrors engine.service.SimulationService.build()'s own
-    SimulationServiceError for the same Earth-only magneticFieldWMM
-    restriction -- MagneticMomentumManagementConfig's own docstring
+    SimulationServiceError for a central body without a magnetic field
+    model -- MagneticMomentumManagementConfig's own docstring
     already pointed at this exact gap as deferred-to-the-engine-layer;
     this closes it, same as the magnetometer sensor case above.
     """

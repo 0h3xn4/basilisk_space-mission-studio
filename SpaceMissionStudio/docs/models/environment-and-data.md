@@ -212,6 +212,12 @@ does not choose them.
   **Open** beside its source. `run --explain` prints the trace.
 - **The magnetic field model (WMM) is valid for 5 years** from its epoch,
   by its release rule. After that, a run gives a warning.
+- **Mercury and Jupiter have a dipole field** at the centre of the planet
+  (`engine/magnetic_dipole.py`). Mercury's is 200 nT along the spin axis.
+  Jupiter's is the dipole of JRM33: 4.177 gauss, tilted by 10.25 deg.
+  Jupiter's field has the opposite polarity to the Earth's.
+  [Limitations](../reference/limitations.md) says what a dipole leaves
+  out.
 - **Space weather older than 60 days is out of date.** The **Reference
   data** window shows it as **Out of date**. This applies to the whole
   app, not to one scenario.

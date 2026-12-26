@@ -19,9 +19,6 @@ The owner decided on 2026-12-26 that these planned items go into release
 2.34.0. The rebuild of the app's own part in C++ starts after that
 release.
 
-- **Magnetometers and gravity beyond Earth (LIM-1).** In progress.
-  Magnetometers work around Earth only. Spherical-harmonics gravity is
-  for Earth and Mars only.
 - **Flight software and SIL, SW-17 to SW-25.** In progress. Later ideas of
   the December 2026 review. SW-16, a flight software period of its own,
   is done (TR-R4-06 and TR-R4-07).
@@ -95,6 +92,13 @@ release.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **Magnetometers and gravity beyond Earth (LIM-1).** Done in pull
+  request #584 (2026-12-26, for release 2.34.0, scenario schema 35,
+  decisions GF-1 to GF-6). The Moon, Venus, Mercury and Jupiter have a
+  gravity field, and Mercury and Jupiter a magnetic dipole. Tests:
+  `tests/test_gravity_field.py`, `tests/test_magnetic_dipole.py`. Golden
+  files unchanged.
 
 - **Earth albedo and infrared pressure on the orbit.** Done in pull
   request #585 (2026-12-26, for release 2.34.0, scenario schema 34,

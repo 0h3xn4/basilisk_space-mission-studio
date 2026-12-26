@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `34` |  |
+| `schema_version` | int | `35` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -655,7 +655,7 @@ The Eb/N0 and attenuation tables of the spacecraft's downlink, and the entry of 
 
 ## MagneticMomentumManagementConfig
 
-Continuous reaction-wheel momentum management via this spacecraft's ``"magnetic_torque_rod"`` actuators -- Basilisk's ``mtbMomentumManagement``, a materially different strategy from :class:`MomentumDumpingConfig`'s thruster-based threshold-and-burst approach: rather than waiting for total momentum to cross a threshold and firing a discrete pulse, this continuously biases the commanded RW motor torque (sitting between ``rwMotorTorque`` and the RW hardware) so each wheel's speed is driven toward its own entry in ``wheel_speed_biases_rad_s``, using whatever magnetic torque the real geomagnetic field (Basilisk's WMM model) allows at the spacecraft's current position -- see ``examples/scenarioMtbMomentumManagement.py``, the real, shipped example this is built from.
+Continuous reaction-wheel momentum management via this spacecraft's ``"magnetic_torque_rod"`` actuators -- Basilisk's ``mtbMomentumManagement``, a materially different strategy from :class:`MomentumDumpingConfig`'s thruster-based threshold-and-burst approach: rather than waiting for total momentum to cross a threshold and firing a discrete pulse, this continuously biases the commanded RW motor torque (sitting between ``rwMotorTorque`` and the RW hardware) so each wheel's speed is driven toward its own entry in ``wheel_speed_biases_rad_s``, using whatever magnetic torque the central body's magnetic field (:data:`MAGNETIC_FIELDS`) allows at the spacecraft's current position -- see ``examples/scenarioMtbMomentumManagement.py``, the real, shipped example this is built from.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
