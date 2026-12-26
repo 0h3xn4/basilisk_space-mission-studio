@@ -45,6 +45,7 @@ REVIEWED = {
     "network.py": {"urllib.request"},  # open_url: the purposes' https URLs, under a permit
     "_offline.py": {"socket"},  # a closed port on 127.0.0.1 for Basilisk's import-time request
     "engine/kernels.py": {"pooch"},  # pooch.file_hash only; Basilisk's fetch runs under permit("support_data")
+    "fsw_export/templates/sms_sil.py": {"socket"},  # an export's copy of the other end of sil/transport.py
     "sil/transport.py": {"socket"},  # the SIL program's channel: a Unix socket or 127.0.0.1
 }
 _NETWORK_MODULES = ("socket", "urllib.request", "http.client", "http.server", "requests", "urllib3", "pooch",
