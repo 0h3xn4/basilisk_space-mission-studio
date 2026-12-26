@@ -1,6 +1,6 @@
 ## Driven solar arrays in the traced thermal scene (MA-01 to MA-04, 2026-12-26)
 
-Backlog item for 2.33.0. A Sun-tracking array's own faces already took
+Backlog item for 2.34.0. A Sun-tracking array's own faces already took
 their sunlight and infrared at the recorded drive angle (SAD-6). The
 ray-traced scene left driven arrays out (RT-02), so they shaded nothing
 and saw nothing.

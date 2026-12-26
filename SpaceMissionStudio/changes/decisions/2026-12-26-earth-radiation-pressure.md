@@ -1,8 +1,8 @@
 ## Earth albedo and infrared pressure (ERP-1 to ERP-8, 2026-12-26)
 
-Burki asked for it in 2.33.0 (2026-12-26). It was left out before
-because Basilisk has no module that turns the flux into a force
-(`docs/reference/limitations.md`, earlier text).
+The owner asked for it on 2026-12-26, for release 2.34.0. It was left
+out before because Basilisk has no module that turns the flux into a
+force (`docs/reference/limitations.md`, earlier text).
 
 - **ERP-1 Basilisk's `earthRadiationModel` gives the fluxes.** It is the
   Knocke, Ries and Tapley (1988) patch model. It sums the albedo of each
