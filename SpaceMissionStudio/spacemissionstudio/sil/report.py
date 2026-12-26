@@ -160,6 +160,9 @@ class SilReport:
     # Real-time pacing of the run (sil.pacing, idea I42-23): factor, steps, late_steps, max_lag_s [s].
     # Written into the JSON only for a paced run.
     pacing: dict = field(default_factory=dict)
+    # The packets sent to ground software (sil.telemetry_link, slice SW-21): address, interval_s [s], packets,
+    # not_sent. Written into the JSON only when the run had the link.
+    telemetry_link: dict = field(default_factory=dict)
     # The commands sent to the program and what it answered, and the events it reported (sil.commands, slice
     # SW-19): time_s, name, arguments, accepted, text; time_s, severity, name, text. Written into the JSON only
     # when there were some.
@@ -256,6 +259,9 @@ class SilReport:
         if self.pacing:
             lines.append(f"  paced at {self.pacing['factor']:g}x real time: {self.pacing['late_steps']} of "
                          f"{self.pacing['steps']} steps late, at most {self.pacing['max_lag_s']:.3g} s behind")
+        if self.telemetry_link:
+            lines.append("  {packets} telemetry packets sent to {address} (UDP), {not_sent} could not be sent".format(
+                **self.telemetry_link))
         for fault in self.faults:
             until = "the end" if fault["end_s"] is None else f"{fault['end_s']:g} s"
             lines.append(f"  fault {fault['kind']} {fault['signal']} from {fault['start_s']:g} s to {until}: "
@@ -299,8 +305,9 @@ class SilReport:
                 del data[name]
         if not self.debug:
             del data["debug"]
-        if not self.pacing:
-            del data["pacing"]
+        for name in ("pacing", "telemetry_link"):
+            if not getattr(self, name):
+                del data[name]
         if self.failure is not None and self.failure.message:
             data["warnings"] = [f"failed: {self.failure.message}"] + data["warnings"]
         for stats in data["signals"]:  # a signal's unit is written only when it has one: a report is as before

@@ -65,6 +65,7 @@ from .pacing import Pacer
 from .process import Program, attach_command, attach_hint, check_binary, describe_exit_status
 from .report import Comparator, SilFailure, SilReport, payload_values, timing_histogram, timing_summary
 from .session import Expected, SimulationSide, Timeouts
+from .telemetry_link import PacketTap, TelemetryLink
 from .trace import folder_name, recorder, with_trace_log
 from .transport import Listener, PipeLink
 
@@ -108,6 +109,9 @@ class SilOptions:
     # Real-time pacing (idea I42-23, sil.pacing): 1 holds each step to the host's clock, 2 twice as fast.
     # None: as fast as the program answers.
     pace: float | None = None
+    # The run's messages as CCSDS packets to a UDP port of this computer, for ground software (slice SW-21).
+    # None: not sent.
+    telemetry: TelemetryLink | None = None
     # The programs of more spacecraft, flown in the same run (slice SW-25). They take these options too,
     # without the wrapper, the log path, the pacing and the test files, which are the first program's.
     others: tuple[OtherProgram, ...] = ()
@@ -245,6 +249,8 @@ class _Flight:
         self.program = _start(self.binary, self.listener, self.token, self.options, on_started)
         self.record = GuidanceTap(recorder(self.options, self.expected, self.report), self.expected.inputs,
                                   list(self.expected.outputs) + list(self.expected.telemetry), self.layouts)
+        if self.options.telemetry is not None:
+            self.record = PacketTap(self.record, self.options.telemetry, self.graph)
 
     def connect(self, cancel: Callable[[], bool]) -> None:
         """The program's ``HELLO`` checked and the bridge made ready."""
@@ -349,6 +355,7 @@ def _flights(spacecraft_name: str, options: SilOptions) -> list[_Flight]:
         flights.append(_Flight(other.spacecraft, replace(
             options, binary=other.binary, expected_sha256=other.expected_sha256, debug=options.debugging, wrapper=[],
             log_path=None, pace=None, test_files=(), others=(),
+            telemetry=options.telemetry.of_spacecraft(k) if options.telemetry is not None else None,
             trace_dir=str(Path(options.trace_dir) / folders[other.spacecraft]) if options.trace_dir else None)))
     return flights
 

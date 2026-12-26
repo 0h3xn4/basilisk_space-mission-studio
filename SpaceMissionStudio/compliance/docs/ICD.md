@@ -755,6 +755,10 @@ program that reported events adds `events`: per event `time_s` (s),
 most 10,000 events are kept; `events_left_out` counts the rest. Every
 other report has none of the three keys.
 
+A run that sent telemetry packets (`sil --telemetry-port`, slice SW-21)
+adds `telemetry_link`. Its keys are `address`, `interval_s` (s),
+`packets` (sent) and `not_sent`. Section 5.3.10 describes the packets.
+
 A run with the programs of several spacecraft (`sil --also`, slice SW-25)
 adds `others`. It holds the report of each other spacecraft, with the
 same keys and without its own `provenance`. The report itself is that of
@@ -1190,6 +1194,15 @@ Errors: on any of these, `ERROR` carries the reason, and the run stops:
 - no answer within the step timeout (10 s by default);
 - a closed link;
 - an exited program.
+
+**Telemetry packets** (slice SW-21, module
+`spacemissionstudio.sil.telemetry_link`). With `--telemetry-port PORT`,
+the run sends CCSDS space packets (133.0-B) over UDP to
+127.0.0.1:PORT, one datagram per packet. A set has one packet per input,
+output and telemetry port, and goes out at most once per
+`--telemetry-interval` of simulation time. The export's `icd.xtce.xml`
+describes the packets. Each other spacecraft of the run has the next UDP
+port. Nothing is received.
 
 **Run record** (slice SW-08, module `spacemissionstudio.sil.trace`). Each
 SIL run in the app is recorded, also when it fails. `sil --trace-dir DIR`

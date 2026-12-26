@@ -524,6 +524,8 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--wheel-firmware` | also fly this firmware project on the spacecraft's wheels: the app builds it for each wheel, and the run steps at its rate (firmware in the loop, slice FIL-19) |
 | `--trace-dir` | record the run in DIR, also when it fails: inputs.trace, outputs.trace and reference.trace (the export's trace format), report.json and fsw.log; replay it with <binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace |
 | `--pace` | hold each step to the host's clock: 1 is real time, 2 twice as fast; without it the run goes as fast as the program answers |
+| `--telemetry-port` | send the run's messages live as CCSDS space packets to this UDP port of this computer (127.0.0.1), for ground software that reads the export's icd.xtce.xml; each other spacecraft of --also has the next port |
+| `--telemetry-interval` | with --telemetry-port: the simulated time between two sets of packets (default 1; 0: each step) |
 | `--tests` | Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; running them runs their code |
 | `--junit` | write the checks (criteria, --max-error, --tests) as JUnit XML, also when the run fails |
 | `--summary-md` | write the checks as a Markdown table (for a CI job summary) |

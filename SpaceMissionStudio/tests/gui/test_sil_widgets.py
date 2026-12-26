@@ -810,6 +810,30 @@ def test_a_batch_flies_the_confirmed_program_of_the_sil_form(qtbot, tmp_path):
     assert flown is None and "debug mode" in why
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_telemetry_packets_are_off_until_a_port_is_given_and_are_remembered(qtbot, tmp_path):
+    """The form sends nothing by default. A UDP port gives the link, and the
+    next form starts from it (slice SW-21)."""
+    from spacemissionstudio.gui.sil_dialog import SilRunDialog
+    from spacemissionstudio.sil.telemetry_link import TelemetryLink
+
+    program = _program(tmp_path)
+
+    def form():
+        dialog = SilRunDialog("sat-1", None, scenario_key="telemetry")
+        qtbot.addWidget(dialog)
+        dialog.path_edit.setText(str(program))
+        dialog.consent_check.setChecked(True)
+        return dialog
+
+    dialog = form()
+    assert dialog.to_options().telemetry is None and dialog.telemetry_spin.text() == "Off"
+    dialog.telemetry_spin.setValue(10015)
+    dialog.telemetry_interval_spin.setValue(0.5)
+    dialog.remember()
+    assert form().to_options().telemetry == TelemetryLink(10015, 0.5)
+
+
 def test_a_case_of_a_sil_batch_runs_with_the_program_of_the_form(tmp_path):
     """A batch flown with a program names it, so Run this case takes the
     SIL form's program or says what is missing (slice SW-24)."""

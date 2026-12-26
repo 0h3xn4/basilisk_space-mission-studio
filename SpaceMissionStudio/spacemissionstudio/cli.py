@@ -97,7 +97,7 @@ from .commands.sweep import add_sweep_command, cmd_sweep  # noqa: F401 -- cmd_sw
 from .commands.solve import add_solve_command, cmd_solve  # noqa: F401 -- cmd_solve re-exported with the other commands
 from .commands.views import _seconds_arg, _size_arg, cmd_snapshot
 from .commands.support import (EXIT_CHECK_FAILED, EXIT_INTERNAL_ERROR, EXIT_RESULTS_AFFECTED,  # noqa: F401
-                               _copy_own_files, _load_hashed, _output_folder_error, _print_run_warnings, _save,
+                               _bounded_int, _copy_own_files, _load_hashed, _output_folder_error, _print_run_warnings, _save,
                                _saved_runs, _write_run_outputs)
 
 
@@ -633,6 +633,10 @@ def _pace_arg(text: str) -> float:
     if not MIN_FACTOR <= value <= MAX_FACTOR:
         raise argparse.ArgumentTypeError(f"{text!r}: from {MIN_FACTOR:g} to {MAX_FACTOR:g}")
     return value
+
+
+def _udp_port_arg(text: str) -> int:
+    return _bounded_int(text, 1, 65535)
 
 
 def _positive_int_arg(text: str) -> int:
@@ -1230,6 +1234,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
     from .sil.contract import SilError
     from .sil.runner import OtherProgram, SilOptions, SilRunError, run_sil
     from .sil.session import Timeouts
+    from .sil.telemetry_link import TelemetryLink
 
     try:
         scenario = load_scenario(args.scenario)
@@ -1244,8 +1249,10 @@ def cmd_sil(args: argparse.Namespace) -> int:
         return 2  # a usage error (ICD-02), as argparse's own
     timeouts = Timeouts(handshake_s=args.handshake_timeout, step_s=args.step_timeout,
                         deadline_s=args.deadline_ms * 1e-3 if args.deadline_ms else None)
+    telemetry = TelemetryLink(args.telemetry_port, args.telemetry_interval) if args.telemetry_port else None
     options = SilOptions(str(args.binary), timeouts, args.transport, debug=debug, wrapper=wrapper,
                          trace_dir=str(args.trace_dir) if args.trace_dir else None, pace=args.pace,
+                         telemetry=telemetry,
                          others=tuple(OtherProgram(name, program) for name, program in args.also))
 
     def started(pid: int, text: str) -> None:
@@ -2098,6 +2105,13 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--pace", type=_pace_arg, default=None, metavar="FACTOR",
                        help="hold each step to the host's clock: 1 is real time, 2 twice as fast; without it the "
                             "run goes as fast as the program answers")
+    p_sil.add_argument("--telemetry-port", type=_udp_port_arg, default=None, metavar="PORT",
+                       help="send the run's messages live as CCSDS space packets to this UDP port of this computer "
+                            "(127.0.0.1), for ground software that reads the export's icd.xtce.xml; each other "
+                            "spacecraft of --also has the next port")
+    p_sil.add_argument("--telemetry-interval", type=_rtol_arg, default=1.0, metavar="SECONDS",
+                       help="with --telemetry-port: the simulated time between two sets of packets (default 1; 0: "
+                            "each step)")
     p_sil.add_argument("--tests", type=Path, nargs="+", default=None, metavar="FILE",
                        help="Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; "
                             "running them runs their code")

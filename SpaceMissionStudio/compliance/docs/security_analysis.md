@@ -113,7 +113,9 @@ input).
 The architecture (SDD 4.1) has no network service. Code from a file
 executes in exactly one place: `script_block`, behind consent. The tool opens
 a listening socket only during a software-in-the-loop run, for the program
-the user confirmed: a private Unix-domain socket, or TCP on 127.0.0.1 (S-15).
+the user confirmed: a private Unix-domain socket, or TCP on 127.0.0.1 (S-15). When the user
+gives a UDP port, that run also sends telemetry packets to 127.0.0.1
+(SW-21). It receives nothing there.
 
 **Residual vulnerabilities after treatment:**
 - S-08: dependencies are not pinned by hash.

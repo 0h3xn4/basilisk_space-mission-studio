@@ -427,6 +427,8 @@ flight-software program in lock-step (`spacemissionstudio.sil`):
 - The run compares each command with the modules of the simulation:
   residuals for each signal, round-trip and execution time, jitter,
   dropped steps.
+- The run can send its messages live as CCSDS space packets to ground
+  software on the same computer (`sil --telemetry-port`).
 - One run can hold the programs of several spacecraft, each with its own
   comparison (`sil --also`).
 - A Monte Carlo batch can fly each case with the programs, and gives the

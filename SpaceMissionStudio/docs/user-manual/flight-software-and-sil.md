@@ -162,6 +162,14 @@ To fly the programs of several spacecraft in one run, tick them at **Also
 fly** on the form, or add `--also sat-2=<program>`. Each spacecraft gets
 its own comparison in **Software › SIL runs**.
 
+## Watch the run in ground software
+
+Give a UDP port at **Telemetry to UDP port**, or `--telemetry-port
+10015`. The run then sends each message as a CCSDS space packet to that
+port of this computer. Load `icd.xtce.xml` of the export in your
+telemetry tool (Yamcs, COSMOS, Open MCT) to read them. With **Pace** at
+1, you watch the run at its real speed.
+
 ## In a Monte Carlo batch
 
 A batch can fly each case with your program in the loop. In the run mode

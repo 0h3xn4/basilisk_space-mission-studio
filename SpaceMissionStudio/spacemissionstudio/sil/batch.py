@@ -85,7 +85,7 @@ def for_batch(spacecraft: str, options: SilOptions, archive_dir: str | Path) -> 
                    for o in options.others)
     binary = check_binary(options.binary)
     fixed = replace(options, binary=str(binary), expected_sha256=options.expected_sha256 or file_sha256(binary),
-                    others=others, trace_dir=None, log_path=None, test_files=())
+                    others=others, trace_dir=None, log_path=None, test_files=(), telemetry=None)
     return BatchFlightSoftware(spacecraft, fixed, str(archive_dir))
 
 

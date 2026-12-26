@@ -47,7 +47,10 @@ You can also install each file of a download from disk
 ([Reference data](../user-manual/reference-data.md)).
 
 A software-in-the-loop run connects to your program through a Unix
-socket or 127.0.0.1, never through another computer.
+socket or 127.0.0.1, never through another computer. With **Telemetry to
+UDP port** (off by default), it also sends its messages to ground
+software on 127.0.0.1. For ground software on another computer, use a
+relay of your own.
 
 ## Offline mode
 

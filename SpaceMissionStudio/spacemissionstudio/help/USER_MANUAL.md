@@ -5203,6 +5203,31 @@ runs twice as fast. A program that cannot keep up falls behind but
 skips no step. The summary and the report (`pacing`) say how many steps
 were late and by how much.
 
+**Watch the run in ground software.** The run can send its messages live
+to a telemetry tool on this computer, such as Yamcs, COSMOS or Open MCT.
+They go out as CCSDS space packets over UDP, one packet for each input,
+output and telemetry message. `icd.xtce.xml` of the export describes the
+packets, so the tool needs no other definition.
+
+1. Load `icd.xtce.xml` in the telemetry tool, and let it listen on a UDP
+   port, such as 10015.
+2. On **Run › Run**, set **Telemetry to UDP port** to the same port.
+3. Set how often to send: **every 1 s** is one set of packets for each
+   simulated second.
+4. Set **Pace** to 1 to watch the run at its real speed.
+5. Press **Run**.
+
+The packets go to this computer only (127.0.0.1), and nothing comes back.
+Without a tool that listens, the packets are lost and the run stays the
+same. The outputs in the packets are those of your program, not of the
+modules. In a run with several programs, each other spacecraft has the
+next port: 10016 for the second. The summary and the report
+(`telemetry_link`) say how many packets the run sent. On the command
+line: `--telemetry-port 10015 --telemetry-interval 1`.
+
+The packets are tested with a reader that knows the XTCE file only. They
+are not tested with the telemetry tools themselves.
+
 **Debug the program.** `--debug` removes the handshake and step time
 limits and the deadline, so the program can stop at a breakpoint for as
 long as you need. It prints the process ID and a command to attach a
@@ -5240,6 +5265,7 @@ From the command line, `sil --trace-dir DIR` records a run in `DIR`.
 | **Step deadline** (off by default) | A late answer counts as a dropped step, and the previous commands stay |
 | **Step timeout** (10 s) | The run stops when the program does not answer |
 | **Stop above** (never) | The run stops at the first residual larger than this value; the comparison keeps the steps before it |
+| **Telemetry to UDP port** (off) | The run sends its messages as CCSDS packets to ground software on this computer |
 | **Debug mode** (off) | No time limits, so the program can stop at a breakpoint. The progress strip gives its process ID and the command to attach a debugger |
 | **Start through** (debug mode only) | A command to start the program with, such as `xterm -e gdb --args` (a debugger in its own window) or `valgrind` |
 

@@ -26,6 +26,7 @@ recorded payload's values back from its CCSDS packet."""
 import ast
 import json
 import math
+import socket
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -34,13 +35,15 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from spacemissionstudio import cli, network
 from spacemissionstudio.fsw_export.model import FswCapture, decode
 from spacemissionstudio.fsw_export.packets import FIRST_APID, packets
 from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.sil.contract import SilError
 from spacemissionstudio.sil.program import program_command
 from spacemissionstudio.sil.runner import SilOptions, run_sil
-from spacemissionstudio.sil.trace import replay_command
+from spacemissionstudio.sil.telemetry_link import TelemetryLink
+from spacemissionstudio.sil.trace import read_trace, replay_command
 
 pytestmark = pytest.mark.requires_basilisk
 
@@ -258,6 +261,61 @@ def test_the_xtce_file_reads_every_ports_packet(export_07):
         assert all(v == 0 or math.isfinite(v) for k, v in blank.items() if k != "container")
     units = {u.text for u in xtce.iter(f"{_XTCE}Unit")}
     assert {"ns", "Nm", "r/s"} <= units
+
+
+def test_a_runs_packets_reach_ground_software_on_this_computer(export_07, tmp_path, monkeypatch, capsys):
+    """``--telemetry-port`` (slice SW-21): the packets that arrive, read by
+    the XTCE file alone, hold the recorded inputs and commands of their
+    step, one set per 10 s of simulation time, with the guard on. Without a
+    receiver, and without the option, the results are the same."""
+    monkeypatch.setitem(network._guard, "active", True)
+    network._register()
+    program = _starter(export_07, tmp_path / "mine", f'outputs["{_TORQUE}"].motorTorque = [0.002]')
+    scenario_file, report_file, record = tmp_path / "s.json", tmp_path / "sil.json", tmp_path / "run"
+    _template_07(2).save(scenario_file)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+        receiver.bind(("127.0.0.1", 0))
+        receiver.settimeout(5.0)
+        port = receiver.getsockname()[1]
+        assert cli.main(["sil", str(scenario_file), "--spacecraft", "sat-1", "--binary", str(program),
+                         "--telemetry-port", str(port), "--telemetry-interval", "10", "--report", str(report_file),
+                         "--trace-dir", str(record)]) == 0
+        link = json.loads(report_file.read_text())["telemetry_link"]
+        assert (link["address"], link["interval_s"], link["not_sent"]) == (f"127.0.0.1:{port}", 10.0, 0)
+        assert f"{link['packets']} telemetry packets sent" in capsys.readouterr().out
+        received = [receiver.recv(65535) for _ in range(link["packets"])]
+    xtce = ET.parse(export_07 / "icd.xtce.xml").getroot()  # noqa: S314 (written by the export above)
+    capture = FswCapture.from_json((export_07 / "capture.json").read_text())
+    assert len(received) == 13 * len(packets(capture))  # 0, 10, ... 120 s
+    navigation = next(k for k, p in enumerate(capture.inputs) if p.message_type == "NavAtt")
+    _, _, inputs = read_trace(record / "inputs.trace")
+    steps = dict(inputs[1:])  # after the reset
+    layout = capture.message_types["NavAtt"].layout
+    name, times = capture.inputs[navigation].name, []
+    for data in received:
+        values = _read_packet(xtce, data)
+        if values["container"] == name:
+            times.append(values["SIMULATION_TIME"])
+            sigma = decode(layout, steps[times[-1]][navigation])["sigma_BN"]
+            assert [values[f"{name}__sigma_BN_{i}"] for i in range(3)] == sigma
+        elif values["container"] == _TORQUE:
+            assert values[f"{_TORQUE}__written"] == 1 and values[f"{_TORQUE}__motorTorque_0"] == 0.002
+    assert times == [k * 10 * 10**9 for k in range(13)]
+    with_link, _ = run_sil(_template_07(2), "sat-1", SilOptions(str(program), telemetry=TelemetryLink(port, 0.0)))
+    without, report = run_sil(_template_07(2), "sat-1", SilOptions(str(program)))
+    assert "telemetry_link" not in json.loads(report.to_json())
+    for series, data in without.series.items():
+        assert np.array_equal(data.data, with_link.series[series].data, equal_nan=True), series
+
+
+def test_each_program_of_a_run_has_a_port_of_its_own():
+    """Their packets have the same identifiers, so the ports tell them apart."""
+    link = TelemetryLink(65534, 2.0)
+    assert link.of_spacecraft(1) == TelemetryLink(65535, 2.0)
+    with pytest.raises(SilError, match="choose a lower port"):
+        link.of_spacecraft(2)
+    with pytest.raises(ValueError, match="out of range"):
+        TelemetryLink(0)
 
 
 def test_a_python_file_starts_with_the_apps_own_python(tmp_path):

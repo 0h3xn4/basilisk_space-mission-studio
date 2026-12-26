@@ -201,6 +201,11 @@ format ground software such as Yamcs reads. Each packet is:
 | 1 | 1 once the port has been written |
 | the rest | every field in the order of `ICD.md`, big-endian, without padding |
 
+A run in the loop sends these packets live over UDP, to a port of the
+same computer: **Telemetry to UDP port** on the form, or `sil
+--telemetry-port 10015`. A packet per port goes out at most once per
+simulated second (`--telemetry-interval`).
+
 ## Another language or another link
 
 Any program that follows `SIL_CONTRACT.md` can be run in the loop: it
