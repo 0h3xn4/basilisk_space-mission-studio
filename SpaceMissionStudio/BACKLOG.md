@@ -28,6 +28,25 @@ rebuild of the app's own part in C++ starts after that release.
   Runge-Kutta variants of Basilisk, and a choice of the series that a
   batch keeps for each run.
 
+### After the rebuild in C++
+
+- **Multi-body simulation.** The owner asked on 2026-12-26 for all four
+  cases. Today a spacecraft is one rigid body with certain moving parts:
+  flexible and Sun-tracking arrays, wheels, control moment gyros and
+  propellant slosh.
+  - Freely jointed bodies: robotic arms and booms of several stages,
+    with the user's own joints
+  - Deployment during a run: the mass properties change from the stowed
+    to the deployed ones
+  - Separation: one spacecraft becomes two in a run
+  - Docking and contact between bodies
+
+  Check Basilisk's MuJoCo dynamics (`Basilisk.simulation.mujoco`) first.
+  The bsk 2.12.0 package has it, with MuJoCo 3.11.0. A first trial on
+  Linux ran a hub with a hinged arm, and the hub moved in reaction. Not
+  checked yet: Windows, contact, the accuracy, how it works with the
+  app's own effectors, and its licence and notices in the installers.
+
 ### Drop unless a user asks
 
 - Sliding joints in the 3D model. Today a joint is a hinge.
