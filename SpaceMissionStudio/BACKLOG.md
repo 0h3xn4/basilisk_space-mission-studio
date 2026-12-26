@@ -2,21 +2,9 @@
 
 ## Next release
 
-Transparency R1a to R6 are done, and so is Monte Carlo phase C (their
-slices are in "Done"). On 2026-12-26 the owner decided to release
-2.33.0 with what is merged or in test. The planned items that nobody had
-started then are in progress for release 2.34.0; they are in "Later".
-
-- **FIL-09b: The firmware section's form.** About 24 hours. After:
-  FIL-43. **In progress** (branch claude/project-thread-knjwe8, 2026-12-26).
-  Goal: **Software › Firmware** edits what only the scenario file and
-  the JSON page can change today. These are a project's plant values,
-  its own cases (profile, dispersions, criteria and faults) and its
-  `bus`. They are also the requirement criteria and the boundary faults
-  of the `sil` list. Files: `gui/firmware_page.py`. Tests:
-  `tests/gui/test_field_editability.py` claims the fields of the
-  `firmware` section. Done when: `docs/reference/feature-access.md`
-  gives each of them a place in the app.
+Nothing waits here. Transparency R1a to R6, Monte Carlo phase C and the
+firmware section's form are done (in "Done"). Release 2.33.0 was prepared
+on 2026-12-26. The items of release 2.34.0 are in "Later".
 
 ## Later
 
@@ -123,6 +111,14 @@ release.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **FIL-09b: The firmware section's form.** Done in pull request #587
+  (2026-12-26, in release 2.33.0, decisions FE-1 to FE-6). **Software ›
+  Firmware** has the tab **Setup** for a project's source, bus, plant
+  values and own cases, and **Software › SIL criteria** edits the
+  criteria and the boundary faults of the `sil` list. Tests:
+  `tests/gui/test_firmware_editor.py`,
+  `tests/gui/test_field_editability.py`.
 
 - **Transparency R6: override anything.** Done in pull request #576
   (2026-12-26, scenario schema 33, decisions OV-1 to OV-26,

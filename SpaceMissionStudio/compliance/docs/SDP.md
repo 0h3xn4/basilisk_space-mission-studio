@@ -68,11 +68,12 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.32.0, published on 2026-12-26; 2.25.0 was prepared on 2026-12-11 and never published.
+signed (decision 11). The current release is 2.33.0, prepared on 2026-12-26; 2.25.0 was prepared on 2026-12-11 and never published.
 The table gives each release with its date, newest first.
 
 | Release | Date | Contents |
 |---|---|---|
+| 2.33.0 | 2026-12-26 | A quicker window, and values that the app finds or replaces (#570 to #573, #575 to #580, #582, #586 and #587): the window answers during a calculation, right after the start, and when you open, undo or type; parameter sweeps, solving for values and overrides of the built simulation; JPL's DE440 ephemeris; Monte Carlo dispersions of any module attribute; model choices on the page that uses them; Copy as script on Compare and Monte Carlo; the firmware section edited in the app (scenario schema versions 29 to 33). No result changes. Minor release. |
 | 2.32.0 | 2026-12-26 | Firmware in the loop, transparency and the rest of the December reviews (#539, #540, #543 to #546, #548, #549, #551, #552, #554, #555, #557, #558 and #560 to #568): your own firmware built and tested in the app with ten device interfaces, SIL criteria, faults and checks, and a C compiler in the installers; the debug run, the script export with the Basilisk calls and Copy as script; more sensors, attitude modes, control moment gyros, slosh, the Jacchia-Roberts atmosphere, facet shadowing, more libration-point orbits with station keeping, task rates and the trapped radiation page (scenario schema versions 17 to 28); thermal profiles, heater control, parameters, material library, correlation and network files (thermal section versions 7 to 11); joints and glTF for STK; the Budgets area folded into the subject areas; rkf45 with its own tolerance, so results of rkf45 runs change slightly. Minor release. |
 | 2.31.0 | 2026-12-25 | Longer and more accurate orbit runs and two more subject areas (#520, #522, #524, #526 to #538, #541, #542, #547): the Prince-Dormand 8(7) integrator `dp87` for long orbit-only runs; rkf78 and rkf45 with the eclipse and the air density at mid-step, so results of existing runs can change; attitude gains from a bandwidth and a damping ratio (scenario schema versions 15 and 16); the Orbit area with its sections, lifetime, propellant and results; the Power area; the Model area's Overview, equipment list, mass budget and design checks; the spacecraft form cut by subject; section, labels, grid and handles in the 3D model view; plots in the Earth-fixed or orbit frame; read-out and zoom on the thermal plots; Monte Carlo orbit envelopes, Add cases in the window and the convergence plot; full tests on every push to `develop`. Minor release. |
 | 2.30.0 | 2026-12-19 | Thermal you can follow and ideas from NASA's 42 (#500 to #519, #521, #523): the Solve monitor with live progress and Cancel, one Thermal workspace with the workflow strip and kept solves, the 3D views with readouts and one colour scale, the mesh workbench with triangles, face sizes and kept Generate choices (thermal section version 6); Sun-tracking solar arrays, links between two terminals with Doppler and template 49, the attitude timeline, libration-point orbits and template 50 (scenario schema versions 11 to 14); Results › Sky View, Results › Relative Motion, wheel imbalance jitter in the pointing budget, the attitude gains read-out, control margins and actuator sizing; the workspace kit, the rail order and the Model, Comms and Attitude areas; a closed 3D model editor that does not wait for its job; CI shards by measured time. Minor release. |
@@ -193,7 +194,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.32.0, and the code is at 2.32.0.
+  release is 2.33.0, and the code is at 2.33.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;

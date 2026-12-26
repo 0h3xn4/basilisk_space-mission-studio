@@ -1367,6 +1367,13 @@ published the release at 14:00:09. The record of the
 publication sets the front-page `README.md` to 2.32.0 and replaces 15
 pictures of the documentation.
 
+2.33.0 was prepared on 2026-12-26 by this checklist, on the release
+pull request's branch from `develop`: the work since the 2.32.0 tag,
+#570 to #573, #575 to #580, #582, #586 and #587 (the lag fixes, the parameter sweep, solving for values, overrides and the DE440 ephemeris). It is a minor release
+because it adds features. The scenario file goes from schema version 28
+to 33, and no result changes. The space weather is not refreshed: no
+package carries it since #440.
+
 <!-- check-writing: on -->
 
 ---

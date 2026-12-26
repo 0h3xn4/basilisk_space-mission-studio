@@ -462,6 +462,10 @@ of its emission that reaches space.
 - **Inner ε** takes the parts inside as convex, seeing only the wall.
   The wall has the holder's area. A part inside takes its 3D-model
   material's emissivity, else the wall's, and a case note says so.
+- **Known problem:** leave **Arrays** off if the 3D model also draws the
+  fixed solar wings as parts. The panel and the drawn part shade each
+  other. The wings then come out near absolute zero, and the body about
+  20 K too cold.
 - Without **Arrays**, flexible solar arrays are not traced. They do not
   shade, are not shaded and radiate to space as before.
 - The view factors use a fixed random seed, so a model solves the same

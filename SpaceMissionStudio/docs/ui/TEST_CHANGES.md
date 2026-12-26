@@ -5819,3 +5819,205 @@ shown alone moves off the button as the app intends.
 - A forced collection after the second window is built gives the error
   every time with the old test (3 of 3 runs), and never with the new one
   (2 of 2 runs). The app has one main window and keeps it until it ends.
+
+## Planetary ephemeris DE440 (TR-R4-14 to TR-R4-16)
+
+- `tests/test_network.py::test_every_download_is_a_purpose_with_https_hosts`:
+  the set of purposes has `planetary_ephemeris`, and DE440's URL is
+  checked against its hosts. Every earlier purpose is checked as before.
+- `tests/data/scenario_hashes.json`: every template's saved text and
+  scenario hash, for the version 30 they now carry.
+- New: `tests/test_ephemerides.py` (download, refusals, import, the
+  recorded file, the field and its step, the span message, Explain,
+  Reference data, a missing file, a run that reads the installed file in
+  place of DE430 bit for bit with a stand-in, the command line) and an
+  Ephemeris test in `tests/gui/test_dynamics_fields.py`.
+
+## A selectable model in place (TR-R4-20)
+
+- New: `tests/gui/test_model_choice.py` (a choice written and set back to
+  the default, the field without a configuration file, the three pages
+  reading and writing their choice).
+
+## A Monte Carlo draw of any module attribute (transparency R6-19)
+
+- `tests/test_overrides.py::test_a_scenario_without_overrides_writes_none_and_a_version_31_file_opens`
+  checks that a version 31 file migrates to the current version, not to
+  32, since schema 33 follows. Nothing is checked less.
+- `tests/gui/test_field_editability.py`: the Monte Carlo page claims each
+  dispersion field but `target`, and a new page `monte_carlo_attribute`
+  shows an attribute dispersion first and claims `target`. The probe
+  edits the first row's form only. Nothing is checked less.
+
+## Overrides (transparency R6)
+
+- `tests/test_build_journal.py::test_each_source_kind_is_known_and_another_is_refused`
+  records the fifth source kind, `override` (decision OV-8), and still
+  refuses an unknown one. Nothing is checked less.
+- `tests/gui/test_field_editability.py`: the reason why the overrides
+  have no Scenario form now names Run › Pipeline's module inspector and
+  its tests (decisions OV-18, OV-22 and OV-23). Only the reason text
+  changed.
+- `tests/gui/test_dialogs_fit_the_screen.py`: `_FACTORIES` has the four
+  override dialogs, so they are checked on a 1280 x 720 screen like every
+  other dialog. Nothing is checked less.
+
+## Parameter sweeps (PS-1 to PS-8, 2026-12-25)
+
+- New `tests/test_sweep.py` (53 tests). The section: a grid and a
+  paired sweep make their points; 14 malformed sweeps are refused with
+  their reason; the point limit holds; the section saves only what is
+  set and reads back the same; a version 28 file opens and saves as
+  19; a rename takes a variable along. The values: every value has one
+  writer and a row in the User Manual; each value is written into a
+  copy and the scenario keeps its own; an invalid point keeps the
+  reason; requirements are judged per point. The runs (Basilisk): three
+  paired points on two processes, one invalid, then the kept point
+  flown again; a cancelled sweep leaves no child process; the command's
+  exit statuses. They fail on the old code (no `sweep` section).
+- `tests/test_writing_style.py` checks the new
+  `docs/user-manual/sweep.md`.
+- `tests/data/scenario_hashes.json` recorded again: the templates move
+  to `schema_version` 29, nothing else in them changes.
+- `tests/gui/test_field_editability.py` and `tests/test_feature_access.py`:
+  the `sweep` fields join the fields without a form, with their reason.
+  The sweep editor comes with **Results › Sweep** in part 2.
+  `docs/reference/feature-access.md` gives `sweep` a CLI row with the
+  status Backlog until then.
+
+## Solving for values (TG-1 to TG-8, 2026-12-25)
+
+- New `tests/test_solve.py` (38 tests). The method on plain functions:
+  two goals of two variables met with one measurement; a step cut to
+  its max step; a variable held at its limit; a goal no variable moves;
+  a start that does not fly; more goals than variables. The goal
+  quantities of a state made from its elements, a circular equatorial
+  orbit, and angles missed the short way round. The section: it saves
+  only what is set and reads back the same; 15 malformed sections are
+  refused with their reason; a rename takes the variables and goals
+  along; a version 30 file opens as 31. Reading a value gives what
+  writing it wrote, and applying solved values changes a copy only.
+- With Basilisk: a labelled command keeps the exact state it left; one
+  burn raises an apoapsis to its Hohmann value within 0.05 m/s; GMAT's
+  Hohmann transfer sample solves to the two-body burns; a solved
+  inertial burn to a place and time is the `lambert_transfer` burn. The
+  command prints the runs, applies the values and writes the JSON. It
+  exits 5 and writes nothing when a limit holds the goal out of reach.
+- `tests/gui/test_field_editability.py` and `tests/test_feature_access.py`:
+  the solve's fields are on the lists of fields without a form until the
+  Solve page comes (part 2 of targeting). `tests/data/scenario_hashes.json`
+  is recorded again for schema 31, as at every schema step.
+- `tests/test_sweep.py`: the version 17 file's test checks that it saves
+  at the current version, not at 18 (renamed to
+  `test_a_version_17_file_opens_without_a_sweep_and_saves_as_the_current_version`).
+
+## Solving for values in the app (TG-9 to TG-12, 2026-12-25)
+
+- New `tests/gui/test_solve_gui.py` (4 tests): the Solve page edits its
+  variables and goals, an optional limit only when ticked; the editor
+  keeps a loaded solve and Results offers its page; Run in Solve mode
+  lists the runs, and Apply writes the burn as one edit that Undo takes
+  back (Basilisk); without a solve, Apply and Export are off and say
+  why.
+- `tests/gui/test_field_editability.py`: a new page probe "solve"
+  (template 08 with a solve and a second spacecraft) changes every field
+  of the section through its widget. The solve's fields come off the
+  lists of fields without a form, here and in `tests/test_feature_access.py`.
+
+## Parameter sweeps in the app (PS-9 to PS-12, 2026-12-25)
+
+- New `tests/gui/test_sweep_gui.py` (4 tests). The page edits the
+  section and counts the points, and a value that is not a number is
+  not applied. The editor keeps a loaded sweep, and the **Results** area
+  offers its page.
+- Run in Sweep mode flies a 2 × 2 grid, and Results › Sweep shows,
+  draws, exports and flies again a point. Open sweep... on a folder with
+  no sweep says so. The tests fail on the old code (no Sweep page).
+- `tests/gui/test_field_editability.py`: a new page `sweep` proves the
+  `sweep` fields through the page's widgets, so they leave
+  `NOT_IN_A_FORM`. `tests/test_feature_access.py` drops them from its
+  list too. `docs/reference/feature-access.md` gives the run mode,
+  **Results › Sweep** and the `sweep` command their rows, status OK.
+
+## Copy as script on Compare and Monte Carlo (TR-135, 2026-12-26)
+
+- New: `tests/gui/test_copy_as_script.py::test_the_copied_comparison_script_gives_the_compare_pages_figures`.
+  Two runs of template 02 (0.05 day) are compared. The second run has a
+  semi-major axis 50 km larger. The copied script runs in a new process.
+  It must print each summary figure of both runs as the page has it
+  (relative tolerance 1e-9). With one run ticked the button is off.
+- New: `tests/gui/test_copy_as_script.py::test_the_copied_monte_carlo_script_gives_the_batchs_spreads`.
+  The page shows a batch of template 25 (2 runs, 0.01 day). With another
+  scenario open, the button is off. Then the batch's own scenario is
+  given. The copied script must print the runs, the failed runs and the
+  spreads at the end that the page shows (relative tolerance 1e-9).
+- Changed: `test_the_button_makes_no_page_wider_and_goes_below_its_row_when_narrow`
+  also checks the Compare and Monte Carlo pages.
+
+## Start, open, undo and type without a pause (2026-12-26)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_results_widget.py::test_the_figure_warm_up_starts_after_the_start_up_read` | expected two warm-ups, the space weather's and the figures' | expects Basilisk's as the third | decision RESP-7 |
+| `gui/test_background_threads.py::test_the_warm_ups_and_a_run_s_first_import_take_turns` | checked two warm-ups and a run | also checks Basilisk's warm-up | decision RESP-7 |
+
+## Firmware section forms (FE-1 to FE-6, 2026-12-26)
+
+- New: `tests/gui/test_firmware_editor.py` (7 tests). Setup edits the
+  build settings, bus, plant and a case with each of its lists, and
+  Apply hands on a section that validates. A refused value is shown
+  with its place. Cases keep their lists, and a refresh keeps edits not
+  applied.
+- The same file checks that the copied standard cases equal the
+  standard ones and that an unchanged form hands nothing on. The SIL
+  criteria page edits criteria and faults. The window applies Setup,
+  and Undo takes it back.
+- Changed: `tests/test_feature_access.py` keeps only `last_build` of the
+  firmware fields without a form.
+- Changed: `tests/gui/test_field_editability.py` names, for each
+  firmware field, the form that edits it and that form's test, instead
+  of the backlog item FIL-09.
+
+## The rail's width from the first frame (RAIL-1, 2026-12-26)
+
+- New: `tests/gui/test_shell.py::test_the_rail_has_its_width_from_the_first_frame`.
+  At 1440 x 900 the rail must have its final width right after the
+  window shows. Before the fix it was 75 px there and 46 px a moment
+  later.
+
+## The window stays usable during a calculation (2026-12-26)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_home_palette_run.py::test_a_confirmation_shows_the_theme_caution_sign_not_a_question_mark` | read the message icon's size from a bare `AppStyle`, and checked a real question box only when an earlier test had left the app's style | takes `app_look`, reads the size from the question box's own style, and always checks the box's sign and its size in pixels | the size comes from the style sheet now (decision RESP-2); the check is stricter |
+
+## A stored solve held for a moment (STORE-1, 2026-12-26)
+
+- New: `tests/test_run_store_thermal.py::test_a_stored_solve_held_for_a_moment_by_another_process_still_reads`.
+  The JSON file is refused twice, as on Windows while a virus scanner
+  holds it, and the solve still reads. A file refused every time raises
+  as before.
+
+## The backlog has no transparency slice left to do (2026-12-26)
+
+The slices of R6 are in "Done", so "Next release" holds no transparency
+slice. Both tests are in `tests/test_transparency_records.py`.
+
+- `test_every_release_is_in_the_backlog_as_slices_of_at_most_8_hours`
+  took the first release still to do, and failed when there was none. It
+  now accepts an empty list. It is also stricter: each of the 152 slices
+  must be under "Next release" or in "Done".
+- `test_the_transparency_slices_come_after_every_other_item` searched for
+  the first slice still to do. With no slice left, it now checks that
+  the sentence about the slices below is gone.
+
+## Workspace lists are measured from the area's edge (STUDY-2, 2026-12-26)
+
+- `test_orbit_workspace.py::test_the_orbit_list_has_the_scenario_trees_rows_and_edge`
+  and `test_workspace_kit.py::test_every_workspace_list_has_the_scenario_trees_rows_and_edge`
+  measure each list's left edge from the area's edge, not the window's.
+  Both take `app_look` again, and the scan lists them no more.
+- For about 100 ms after a scenario opens, the rail shows a scroll bar
+  and is 39 px wider. The Scenario tree was measured in that moment:
+  85 px from the window's edge against 46 px for the other lists. Once
+  the rail settles, every list is flush with the area's edge.
