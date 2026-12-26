@@ -2,7 +2,7 @@
 
 ## Next release
 
-Transparency R1a to R5 are done, and so is Monte Carlo phase C (their
+Transparency R1a to R6 are done, and so is Monte Carlo phase C (their
 slices are in "Done"). On 2026-12-26 the owner decided to release
 2.33.0 with what is merged or in test. The planned items that nobody had
 started then are in progress for release 2.34.0; they are in "Later".
@@ -23,185 +23,6 @@ started then are in progress for release 2.34.0; they are in "Later".
   and on the Monte Carlo results page (decision TR-133). The script of
   the page runs both scenarios and calls `api.compare`, or runs the
   batch with `api.monte_carlo`. Tests: `tests/gui/test_copy_as_script.py`.
-
-The transparency slices below come after every item above. They
-follow `docs/developer/transparency-design.md`; no slice needs a choice
-of the owner. A slice runs only when each slice in its "After:" is in
-"Done".
-
-### Transparency R6: override anything
-
-About 176 hours. Python overrides only from installed plugins (TR-5).
-
-- **TR-R6-01: Overrides section.** About 8 hours. After: TR-R2-09. Goal:
-  An `overrides` section in the scenario (value, message, module; each
-  with a reason); schema step and migration. Files:
-  `schema/scenario.py`, `schema/migrations.py`. Tests:
-  `tests/test_migrations.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; ICD-01 updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-02: Overrides as value marks.** About 8 hours. After:
-  TR-R6-01. Goal: Each override is a value mark; Explain and provenance
-  list it. Files: `schema/scenario.py`, `engine/scenario_explainer.py`.
-  Tests: `tests/test_value_marks.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-03: Message from a file: reader.** About 8 hours. After:
-  TR-R6-01. Goal: Read a CSV time series for a message's payload type,
-  with units and checks. Files: `engine/overrides.py`. Tests:
-  `tests/test_overrides.py`. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-04: Message playback module.** About 8 hours. After: TR-R6-03.
-  Goal: `MessagePlayback` SysModel writes a stand-alone message of the
-  same payload type. Files: `engine/overrides.py`. Tests:
-  `tests/test_overrides.py`. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-05: Consumers subscribed again.** About 8 hours. After:
-  TR-R6-04, TR-R2-01. Goal: The consumers subscribe to the playback
-  message (public `subscribeTo`); the replaced module leaves the task.
-  Files: `engine/overrides.py`, `engine/service.py`. Tests:
-  `tests/test_overrides.py`. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-06: Payload type check.** About 8 hours. After: TR-R6-05.
-  Goal: Refuse a file whose payload type differs, naming both types;
-  refuse a message read inside a C effector (not through a message),
-  saying so. Files: `engine/overrides.py`. Tests:
-  `tests/test_overrides.py`. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-07: Message overrides: end to end.** About 8 hours. After:
-  TR-R6-06. Goal: A template run with an attitude reference from a file.
-  Files: `tests/test_overrides.py`. Tests: the test. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-08: Plugin API: add_module_override.** About 8 hours. After:
-  TR-R6-01. Goal: `plugins.py`: a plugin declares a module override
-  (TR-5: Python only in installed plugins). Files: `plugins.py`. Tests:
-  `tests/test_plugins.py`. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-09: Adapter module: inputs.** About 8 hours. After: TR-R6-08.
-  Goal: An adapter SysModel reads the replaced module's input messages.
-  Files: `engine/overrides.py`. Tests: `tests/test_overrides.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-10: Adapter module: outputs.** About 8 hours. After: TR-R6-09.
-  Goal: It writes the replaced module's output payload from the plugin
-  function's result. Files: `engine/overrides.py`. Tests:
-  `tests/test_overrides.py`. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-11: Force models through extForceTorque.** About 8 hours.
-  After: TR-R6-10. Goal: A plugin's force or torque model through
-  Basilisk's `extForceTorque`. Files: `engine/overrides.py`,
-  `engine/service.py`. Tests: `tests/test_overrides.py`. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-12: Consent and records.** About 8 hours. After: TR-R6-11.
-  Goal: The script-block consent applies; the plugin and its version go
-  into the provenance. Files: `engine/overrides.py`,
-  `engine/results.py`. Tests: `tests/test_overrides.py`. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-13: Module overrides: end to end.** About 8 hours. After:
-  TR-R6-12. Goal: A template run with a plugin's guidance module. Files:
-  `tests/test_overrides.py`. Tests: the test. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-14: Module overrides: errors.** About 8 hours. After:
-  TR-R6-13. Goal: A plugin function that raises stops the run with the
-  plugin named; type mismatches refused. Files: `engine/overrides.py`.
-  Tests: `tests/test_overrides.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-15: Edit effective defaults in place.** About 8 hours. After:
-  TR-R2-16, TR-R6-02. Goal: In the module inspector, **Override...** on
-  an engine default or Basilisk factory value writes it into `params`
-  with a reason. Files: `gui/pipeline_view.py`,
-  `engine/effective_config.py`. Tests:
-  `tests/gui/test_pipeline_view.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-16: Override from the Trace panel.** About 8 hours. After:
-  TR-R6-15, TR-R1a-12. Goal: **Override...** on an input of a trace.
-  Files: `gui/calculation_panel.py`. Tests:
-  `tests/gui/test_calculation_panel.py`. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-17: Message and module overrides in the app.** About 8 hours.
-  After: TR-R6-07, TR-R6-13, TR-R6-15. Goal: Choose a file or a plugin
-  function for a message or a module in the Pipeline view. Files:
-  `gui/pipeline_view.py`. Tests: `tests/gui/test_pipeline_view.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-18: Marks in views and traces.** About 8 hours. After:
-  TR-R6-17. Goal: Each override is marked in the views, the provenance,
-  the traces ("overridden by") and Explain. Files: `gui/*`,
-  `engine/results.py`. Tests: `tests/`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-19: Monte Carlo: disperse any attribute.** About 8 hours.
-  After: TR-R6-15. Goal: A dispersion of any module attribute shown in
-  the pipeline. Files: `engine/monte_carlo.py`. Tests:
-  `tests/test_monte_carlo.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-20: Monte Carlo: the paths shown.** About 8 hours. After:
-  TR-R6-19. Goal: The Monte Carlo page shows the Basilisk path each
-  dispersion writes (`_QUANTITY_PATHS`). Files: `gui/monte_carlo_*`.
-  Tests: `tests/gui/`. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
-
-- **TR-R6-21: Documents of R6.** About 8 hours. After: TR-R6-18,
-  TR-R6-20. Goal: `docs/user-manual/overrides.md`, the User Manual,
-  feature access, decisions. Files: those documents. Tests:
-  `tests/test_writing_style.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; R6 done.
-  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 ## Later
 
@@ -308,6 +129,35 @@ release.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **Transparency R6: override anything.** Done in pull request #576
+  (2026-12-26, scenario schema 33, decisions OV-1 to OV-26,
+  MCA-1 to MCA-4, MCP-1 and MCP-2). This is the last release of
+  `docs/developer/transparency-design.md`. How-to:
+  `docs/user-manual/overrides.md`. Tests: `tests/test_overrides.py`,
+  `tests/gui/test_override_consent.py`, `tests/test_monte_carlo.py`,
+  `tests/gui/test_pipeline_view.py`. Golden files unchanged:
+  - TR-R6-01: Overrides section
+  - TR-R6-02: Overrides as value marks
+  - TR-R6-03: Message from a file: reader
+  - TR-R6-04: Message playback module
+  - TR-R6-05: Consumers subscribed again
+  - TR-R6-06: Payload type check
+  - TR-R6-07: Message overrides: end to end
+  - TR-R6-08: Plugin API: add_module_override
+  - TR-R6-09: Adapter module: inputs
+  - TR-R6-10: Adapter module: outputs
+  - TR-R6-11: Force models through extForceTorque
+  - TR-R6-12: Consent and records
+  - TR-R6-13: Module overrides: end to end
+  - TR-R6-14: Module overrides: errors
+  - TR-R6-15: Edit effective defaults in place
+  - TR-R6-16: Override from the Trace panel
+  - TR-R6-17: Message and module overrides in the app
+  - TR-R6-18: Marks in views and traces
+  - TR-R6-19: Monte Carlo: disperse any attribute
+  - TR-R6-20: Monte Carlo: the paths shown
+  - TR-R6-21: Documents of R6
 
 - **Transparency R5: step and inspect in a debug run.** Done in pull
   requests #543 (`e958e642`) and #557 (`79e3ffb1`), 2026-12-25, in
@@ -624,7 +474,7 @@ release.
   `docs/records-fil-doc50-tr107` (2026-12-11, decisions FIL-1 to
   FIL-12). The decisions are in `docs/DECISIONS.md`, with the owner's
   answers to Q1 to Q7 ("Yes, as proposed", 2026-12-11). The slices
-  FIL-02 to FIL-43 are under "Next release". The design document is
+  FIL-02 to FIL-43 followed; all are done. The design document is
   accepted and is in the Developer Guide's PDF from the next rebuild
   (`scripts/build_pdf_docs.py`, after the transparency design).
 - **TR-R2-17: Pipeline before the run.** Done on
