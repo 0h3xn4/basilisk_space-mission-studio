@@ -1086,6 +1086,22 @@
  "run": {
   "events": [
    {
+    "detail": "closest 0.0 m",
+    "end_s": 15.000000000000002,
+    "kind": "close approach",
+    "label": "close approach",
+    "note": "",
+    "other": "leo-02-02",
+    "quantities": [
+     [
+      "closest_range",
+      0.0
+     ]
+    ],
+    "spacecraft": "leo-01-01",
+    "start_s": 0.0
+   },
+   {
     "detail": "lowest sunlight 0%",
     "end_s": 690.0,
     "kind": "eclipse",

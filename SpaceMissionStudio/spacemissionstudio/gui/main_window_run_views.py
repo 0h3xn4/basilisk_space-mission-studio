@@ -189,6 +189,10 @@ class RunViewsMixin:
             self.relative_motion_widget.set_run(None, None)
             if self.results_views.currentWidget() is not self.relative_motion_widget:
                 self._set_relative_motion_tab(None, None)
+        if hasattr(self, "libration_view_widget"):  # as Relative Motion: the tab stays while it is shown
+            self.libration_view_widget.set_run(None, None)
+            if self.results_views.currentWidget() is not self.libration_view_widget:
+                self._set_libration_view_tab(None, None)
         self._refresh_compare_tab()
         self.time_cursor.clear()
 

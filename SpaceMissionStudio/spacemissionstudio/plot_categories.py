@@ -283,6 +283,7 @@ def _orbit_element_display(name: str) -> SeriesDisplay | None:
 
 _CONTROLLER_TITLES = {
     "geo_station_keeping": "GEO Station-Keeping",
+    "libration_station_keeping": "Libration Station-Keeping",
     "station_keeping": "Station-Keeping",
     "phasing_keeping": "Phasing-Keeping",
     "constant_thrust": "Constant-Thrust",
@@ -432,6 +433,9 @@ def _solar_array_display(name: str) -> SeriesDisplay | None:
     if field_name == "drive_angle":
         return SeriesDisplay(f"Solar Array Drive Angle: {array}", "Drive angle", "deg", _RAD2DEG,
                               {"drive_angle": "Drive angle"})
+    if field_name == "drive_elevation":
+        return SeriesDisplay(f"Solar Array Drive Elevation: {array}", "Drive elevation", "deg", _RAD2DEG,
+                              {"drive_elevation": "Drive elevation"})
     if field_name == "sun_angle":
         return SeriesDisplay(f"Solar Array Sun Angle: {array}", "Sun angle", "deg", _RAD2DEG,
                               {"sun_angle": "Angle to the Sun"})
@@ -458,6 +462,8 @@ _LINK_DISPLAYS = {
     "margin": ("Link Margin", "Link margin", "dB", 1.0),
     "link_closed": ("Link Closes", "Link closes", "-", 1.0),
     "data_volume": ("Data Sent", "Data sent", "Gbit", 1e-9),
+    "pointing_loss": ("Antenna Pointing Loss", "Pointing loss (both ends)", "dB", 1.0),
+    "stored": ("Data Stored On The Relay", "Data stored, not sent yet", "Gbit", 1e-9),
 }
 
 

@@ -7,7 +7,6 @@
    "iterations": 1,
    "notes": [
     "the last run covered 2 days; its orbit control is scaled x1178.2 to 5 years -- run the whole mission for an AD10 budget",
-    "the last run used MSFC's 50th percentile; AD10 Sec. 5.9 asks for the 95th for operations",
     "no collision avoidances entered -- AD10 Sec. 6.2.4 takes their number from ESA's DRAMA",
     "residual and uncertainty are 1% and 2% of the tank load (AD10 Secs. 5.8, 6.4; its summary table prints 10% and 20%)",
     "disposal: space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap",

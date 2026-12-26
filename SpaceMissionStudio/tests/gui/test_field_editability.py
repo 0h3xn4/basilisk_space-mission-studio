@@ -509,12 +509,15 @@ def _model_groups(scenario) -> None:
 
 
 def _model_groups_and_joint(scenario) -> None:
-    """The two groups of :func:`_model_groups` and a joint on the first part, so the Joints tab has a form."""
+    """The two groups of :func:`_model_groups` and a joint on the first part, so the Joints tab has a form;
+    the first sensor and wheel unmounted, so the Equipment tab can mount them."""
     from spacemissionstudio.schema.scenario import ModelJointConfig
 
     _model_groups(scenario)
     model = scenario.spacecraft[0].model
     model.joints.append(ModelJointConfig("probe hinge", parts=[model.parts[0].name]))
+    sc = scenario.spacecraft[0]  # template 28 mounts its units: the Equipment tab's first sensor and first wheel
+    sc.sensors[0].mount = sc.actuators[0].mount = None  # unmounted, as the tab's Mount button needs
 
 
 def _locks_and_what_ifs(scenario) -> None:
@@ -552,12 +555,30 @@ def _no_thermal(scenario) -> None:
     scenario.spacecraft[0].thermal = None
 
 
+def _tracking_arrays(scenario) -> None:
+    """Template 27's arrays on drives: the first Sun tracking between end
+    stops and drawing power, the second on two axes, so the stops, the
+    elevation fields and the drive power (decisions SAD-8 to SAD-10) are
+    values a cell can change."""
+    first, second = scenario.spacecraft[0].solar_arrays[:2]
+    first.drive, first.drive_min_angle_deg, first.drive_max_angle_deg = "sun_tracking", -170.0, 170.0
+    first.drive_power_w = 5.0
+    second.drive, second.drive_elevation_limit_deg, second.drive_initial_elevation_deg = \
+        "sun_tracking_two_axis", 45.0, 5.0
+
+
 def _slosh(scenario) -> None:
     """Template 27's spacecraft with a propellant slosh mode (schema 20, decisions SL-1 to SL-6)."""
     from spacemissionstudio.schema.scenario import SloshConfig
 
     scenario.spacecraft[0].slosh = [SloshConfig("tank", mass_kg=2.0, position_b_m=[0.0, 0.0, 0.1],
                                                 axis_b=[1.0, 0.0, 0.0], frequency_hz=0.2, damping_ratio=0.01)]
+
+
+def _tracking_arrays_and_slosh(scenario) -> None:
+    """Template 27's spacecraft with both: arrays on drives and a slosh mode."""
+    _tracking_arrays(scenario)
+    _slosh(scenario)
 
 
 def _no_pointing_budget(scenario) -> None:
@@ -642,7 +663,7 @@ PAGES: dict[str, tuple] = {
           "CommsPointingConfig")),
     "spacecraft_26": ("editor", "26", ("spacecraft 0",), _no_thermal,
          ("DataHandlingConfig.instruments", "SpacecraftConfig.facet_shadowing")),
-    "spacecraft_27": ("editor", "27", ("spacecraft 0",), _slosh,
+    "spacecraft_27": ("editor", "27", ("spacecraft 0",), _tracking_arrays_and_slosh,
          ("SpacecraftConfig.solar_arrays", "SolarArrayConfig", "SpacecraftConfig.slosh", "SloshConfig")),
     "spacecraft_32": ("editor", "32", ("spacecraft 0",), _observer,
          ("ModelAnalysesConfig.antenna_obstruction", "ModelAnalysesConfig.array_shading",
@@ -672,7 +693,9 @@ PAGES: dict[str, tuple] = {
          ("OrbitIC.tle_line1", "OrbitIC.tle_line2")),
     "spacecraft_50": ("editor", "50", ("spacecraft 0",), None,
          ("OrbitIC.libration_system", "OrbitIC.libration_point", "OrbitIC.libration_family",
-          "OrbitIC.libration_branch", "OrbitIC.libration_amplitude_km", "OrbitIC.libration_phase_deg")),
+          "OrbitIC.libration_branch", "OrbitIC.libration_amplitude_km", "OrbitIC.libration_phase_deg",
+          "OrbitIC.libration_y_amplitude_km", "OrbitIC.libration_z_phase_deg",
+          "SpacecraftConfig.libration_station_keeping", "LibrationStationKeepingConfig")),
     "spacecraft_41": ("editor", "41", ("spacecraft 0",), _sun_heading_bound,
          ("NavigationErrorConfig.attitude_step_deg", "NavigationErrorConfig.rate_step_deg_s",
           "NavigationErrorConfig.sun_step_deg", "NavigationErrorConfig.position_step_m",

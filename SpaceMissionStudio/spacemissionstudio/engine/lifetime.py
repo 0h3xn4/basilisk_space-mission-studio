@@ -688,14 +688,15 @@ class EndOfLife:
 
 def _propulsion(spacecraft):
     """(Isp [s], propellant [kg]) of the spacecraft's orbit thruster, if any."""
-    for block in (spacecraft.station_keeping, spacecraft.geo_station_keeping, spacecraft.constant_thrust):
+    for block in (spacecraft.station_keeping, spacecraft.geo_station_keeping, spacecraft.libration_station_keeping,
+                  spacecraft.constant_thrust):
         if block is not None:
             return block.isp_s, block.propellant_kg
     return None, 0.0
 
 
 def _remaining_propellant(result, name: str, initial_kg: float) -> float:
-    for key in ("station_keeping", "geo_station_keeping", "constant_thrust"):
+    for key in ("station_keeping", "geo_station_keeping", "libration_station_keeping", "constant_thrust"):
         series = result.series.get(f"{name}.{key}.propellant_remaining")
         if series is not None and len(series.data):
             return float(series.data[-1, 0])
@@ -731,7 +732,8 @@ def start_state(scenario, spacecraft_name: str, result=None) -> StartState:
     _isp_s, propellant_kg = _propulsion(spacecraft)
     r_m = v_m_s = None
     elapsed_s = 0.0  # [s]
-    thruster = next((key for key in ("station_keeping", "geo_station_keeping", "constant_thrust")
+    thruster = next((key for key in ("station_keeping", "geo_station_keeping", "libration_station_keeping",
+                                     "constant_thrust")
                      if getattr(spacecraft, key) is not None), None)
     propellant_source = f"scenario: {thruster}.propellant_kg" if thruster else "scenario: no orbit thruster"
     if result is not None:

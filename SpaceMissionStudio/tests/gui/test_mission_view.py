@@ -298,6 +298,39 @@ def test_an_instrument_view_takes_the_instrument_s_field_of_view(qtbot):
     assert state["crafts"][0]["cones"].count(False) == 1 and "st-1" in view.scale_note.text()
 
 
+def test_a_driven_solar_array_turns_with_its_recorded_drive(qtbot):
+    """Decision SAD-11, template 51: the page turns each wing's triangles
+    to the frame's recorded drive angle (wing-2 also tipped by its
+    elevation), as engine.scene3d.turned_vertices does; the bus stays."""
+    from spacemissionstudio import api
+    from spacemissionstudio.engine import scene3d
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    scenario = api.load(api.template("51_sun_tracking_solar_arrays"))
+    name = scenario.spacecraft[0].name
+    t = np.linspace(0.0, 600.0, 61)
+    result = ResultSet(scenario_name=scenario.name)
+    result.add(TimeSeries(f"{name}.position_N", t, ("x", "y", "z"),
+                          np.column_stack([_RADIUS_M + 0 * t, 7.5e3 * t, 0 * t]), units="m"))
+    for array, rate in (("wing-1", 0.15), ("wing-2", -0.05)):
+        result.add(TimeSeries(f"{name}.solar_array.{array}.drive_angle", t, ("drive_angle",),
+                              np.radians(rate * t), units="rad"))
+    result.add(TimeSeries(f"{name}.solar_array.wing-2.drive_elevation", t, ("drive_elevation",),
+                          np.radians(0.03 * t), units="rad"))
+    view, cursor = _open(qtbot, (scenario, result))
+    cursor.set_time(600.0)
+    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 60, timeout=10000)
+    qtbot.waitUntil(lambda: _state(qtbot, view)["crafts"][0]["turned"] == ["90 0", "-30 18"], timeout=10000)
+    drawn = np.array(json.loads(_js(qtbot, view, "JSON.stringify(Array.from("
+                                                 "MV.crafts[0].mesh.geometry.getAttribute('position').array))")))
+    craft = view.scene.crafts[0]
+    expected, _normals = scene3d.turned_vertices(craft, 60)
+    np.testing.assert_allclose(drawn.reshape(-1, 3), expected, atol=2e-8)  # [km] page rounding, float32
+    built, _ = scene3d.mesh_normals(craft.vertices_km, craft.triangles)
+    wing = np.repeat(craft.part_of_triangle, 3) == craft.part_names.index("wing-1")
+    assert np.abs(expected[wing] - built[wing]).max() > 1e-4  # [km] the wing has turned
+
+
 def test_the_show_menu_switches_what_is_drawn_and_remembers_it(shown, qtbot):
     """Each item of Show hides its part of the scene in the page, and is
     remembered for the next view."""

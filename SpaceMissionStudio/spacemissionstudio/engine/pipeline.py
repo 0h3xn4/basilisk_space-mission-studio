@@ -180,7 +180,7 @@ PREFIXED_DEVICES = {"geodeticProxy_": "geodeticProxy", "midStepState_": "midStep
 #: module is flight software too.
 SMS_FLIGHT_SOFTWARE = frozenset({
     "StationKeepingController", "ConstantFrameThrustController", "PhasingKeepingController",
-    "GeoStationKeepingController", "RoeFormationController", "FormationControlBridge", "_CommsPointingArbitrator"})
+    "GeoStationKeepingController", "LibrationStationKeepingController", "RoeFormationController", "FormationControlBridge", "_CommsPointingArbitrator"})
 
 
 def owner_of(tag: str, spacecraft: list[str] | tuple[str, ...]) -> dict:

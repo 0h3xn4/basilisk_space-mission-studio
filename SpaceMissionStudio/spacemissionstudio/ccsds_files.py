@@ -89,7 +89,8 @@ def orbit_import_record(spacecraft: str, orbit, path, file_format: str, author: 
 def total_mass_kg(spacecraft) -> float:
     """The spacecraft's mass at the epoch [kg] (CCSDS OPM MASS): dry mass plus
     every propellant load aboard."""
-    blocks = (spacecraft.station_keeping, spacecraft.geo_station_keeping, spacecraft.constant_thrust)
+    blocks = (spacecraft.station_keeping, spacecraft.geo_station_keeping, spacecraft.libration_station_keeping,
+              spacecraft.constant_thrust)
     propellant_kg = sum(block.propellant_kg for block in blocks if block is not None)  # [kg]
     if spacecraft.fuel_tank is not None:
         propellant_kg += spacecraft.fuel_tank.propellant_mass_kg

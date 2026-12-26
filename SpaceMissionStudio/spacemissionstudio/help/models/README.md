@@ -22,7 +22,7 @@ Each rule is a named parameter.
 | A run's figures, events, critical marks and dashboard badges | [Reading a run's results](reading-results.md) | `results.*` |
 | The integrator's tolerances, the re-entry checks, the shadows, the conservation check | [Dynamics: integration and run control](dynamics-run-control.md) | `dynamics.*` |
 | The atmosphere models and tables, space weather past the prediction, Earth orientation, TLEs, mean elements | [Environment data](environment-and-data.md) | `space_weather.*`, `tle.*` |
-| Altitude station keeping, the thruster's firing model, phasing keeping, GEO station keeping | [Orbit control](orbit-control.md) | `orbit_control.*`, `geo_station_keeping.*` |
+| Altitude station keeping, the thruster's firing model, phasing keeping, GEO station keeping, libration station keeping | [Orbit control](orbit-control.md) | `orbit_control.*`, `geo_station_keeping.*`, `libration_station_keeping.*` |
 | ROE formation guidance: decisions, drifts, eclipse retries, differential drag | [ROE formation guidance](roe-formation.md) | `roe_formation.*` |
 | The attitude thrusters' Schmitt trigger, optical and landmark navigation's filters | [Flight software and navigation](flight-software-and-navigation.md) | `flight_software.*`, `navigation.*` |
 | The pre-run checks: pass prediction, recording, step, late pass, sun sensor | [Pre-run checks](pre-run-checks.md) | `checks.*` |

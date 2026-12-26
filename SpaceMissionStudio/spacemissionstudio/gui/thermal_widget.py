@@ -1082,12 +1082,17 @@ class ThermalWidget(QWidget):
         self.studies_page = page
         self.tabs.addTab(page, TABS[5])
 
-    def _goal_seek_row(self) -> QHBoxLayout:
+    def _goal_seek_row(self) -> QVBoxLayout:
         """Goal seek (thermal review R12): the value of the parameter
         chosen above, between two values, at which a node's highest,
-        lowest or mean temperature reaches a target (thermal.goal_seek)."""
+        lowest or mean temperature reaches a target (thermal.goal_seek).
+        Two rows, as the correlation's: in one, the page was 742 px at its
+        least, over the Breakouts' least width."""
+        rows = QVBoxLayout()
+        rows.setSpacing(SPACE["sm"])
         row = QHBoxLayout()
         row.setSpacing(SPACE["sm"])
+        rows.addLayout(row)
         goal_label = QLabel("Goal")
         row.addWidget(goal_label)
         self.seek_node = ComboBox()
@@ -1110,7 +1115,13 @@ class ThermalWidget(QWidget):
         self.seek_target.setMaximumWidth(FIELD_WIDTH["number"])
         at_label.setBuddy(self.seek_target)
         row.addWidget(self.seek_target)
-        row.addWidget(set_role(QLabel("°C, parameter from"), tone="secondary"))
+        row.addWidget(set_role(QLabel("°C"), tone="secondary"))
+        row.addStretch(1)
+        row = QHBoxLayout()
+        row.setSpacing(SPACE["sm"])
+        rows.addLayout(row)
+        row.addWidget(QLabel("Seek"))
+        row.addWidget(set_role(QLabel("the parameter from"), tone="secondary"))
         self.seek_low = QLineEdit()
         self.seek_low.setAccessibleName("Lowest value to try")
         self.seek_low.setPlaceholderText("0.2")
@@ -1130,7 +1141,7 @@ class ThermalWidget(QWidget):
         self.seek_button.clicked.connect(self.run_goal_seek)
         row.addWidget(self.seek_button)
         row.addStretch(1)
-        return row
+        return rows
 
     def _correlation_row(self) -> QVBoxLayout:
         """Correlation (thermal review R13): compare the case shown with

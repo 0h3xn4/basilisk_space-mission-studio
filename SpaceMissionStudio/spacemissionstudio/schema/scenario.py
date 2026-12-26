@@ -101,6 +101,7 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
                          RoeTargetConfig)
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
+from .links import compact as compact_link
 from .tle_format import TLEError, check_lines
 from .command import Command, command_dict, report_before_propagate_errors, runs_sequence
 
@@ -168,22 +169,33 @@ def _body_problem(where: str, name: str, small_bodies: bool = False) -> str:
 ORBIT_IC_TYPES = ("classical_elements", "cartesian", "tle", "libration_point")
 
 # libration_point only (engine.libration, idea I42-12): the three-body
-# system, the collinear point, the orbit family and the halo's branch.
+# system, the point, the orbit family and the halo's branch.
 LIBRATION_SYSTEMS = ("sun_earth", "earth_moon")
-LIBRATION_POINTS = ("L1", "L2")
-LIBRATION_FAMILIES = ("halo", "lyapunov")
+LIBRATION_POINTS = ("L1", "L2", "L3", "L4", "L5")
+LIBRATION_COLLINEAR_POINTS = ("L1", "L2", "L3")
+LIBRATION_FAMILIES = ("halo", "lyapunov", "lissajous", "short_period")
+# The points each family exists at (engine.libration.FAMILY_POINTS, LP-15 to LP-17).
+LIBRATION_FAMILY_POINTS = {"halo": ("L1", "L2"), "lyapunov": ("L1", "L2", "L3"), "lissajous": ("L1", "L2"),
+                           "short_period": ("L4", "L5")}
 LIBRATION_BRANCHES = ("north", "south")
 # The bodies each system's run needs as gravity.third_body_perturbers (the
 # Earth is the central body).
 LIBRATION_SYSTEM_BODIES = {"sun_earth": ("sun",), "earth_moon": ("moon",)}
 # The largest amplitude [km]: 0.9 x the distance from the smaller primary to
-# the point at the primaries' mean distance (engine.libration checks the same).
+# the point at the primaries' mean distance (engine.libration checks the same);
+# a quarter of the primaries' distance at L3, and 0.05 of it around L4 and L5
+# (engine.libration.TRIANGULAR_MAX_AMPLITUDE).
 LIBRATION_MAX_AMPLITUDE_KM = {("sun_earth", "L1"): 1_340_000.0, ("sun_earth", "L2"): 1_350_000.0,
-                              ("earth_moon", "L1"): 52_000.0, ("earth_moon", "L2"): 58_000.0}
+                              ("earth_moon", "L1"): 52_000.0, ("earth_moon", "L2"): 58_000.0,
+                              ("sun_earth", "L3"): 37_000_000.0, ("earth_moon", "L3"): 96_000.0,
+                              ("sun_earth", "L4"): 7_400_000.0, ("sun_earth", "L5"): 7_400_000.0,
+                              ("earth_moon", "L4"): 19_000.0, ("earth_moon", "L5"): 19_000.0}
 #: The libration_point fields, written only for that type (older files and
-#: their hashes stay as they were).
+#: their hashes stay as they were); the last two only for a Lissajous orbit.
 LIBRATION_FIELDS = ("libration_system", "libration_point", "libration_family", "libration_branch",
-                    "libration_amplitude_km", "libration_phase_deg")
+                    "libration_amplitude_km", "libration_phase_deg", "libration_y_amplitude_km",
+                    "libration_z_phase_deg")
+LISSAJOUS_FIELDS = ("libration_y_amplitude_km", "libration_z_phase_deg")
 
 # classical_elements only: which anomaly field the user supplied (they're
 # not interchangeable inputs -- mean anomaly needs Kepler's equation solved
@@ -211,8 +223,10 @@ ANOMALY_TYPES = ("true", "mean")
 # on magnetic torque rods that simply never fire).
 # How a solar array is held about its deploy direction (``SolarArrayConfig.drive``): "fixed" at
 # ``drive_initial_angle_deg`` (0 by default: as configured), or "sun_tracking", turned by a solar array drive
-# toward the Sun at no more than ``drive_max_rate_deg_s`` (engine.array_drive, decision SAD-1).
-SOLAR_ARRAY_DRIVES = ("fixed", "sun_tracking")
+# toward the Sun at no more than ``drive_max_rate_deg_s`` (engine.array_drive, decision SAD-1), or
+# "sun_tracking_two_axis", turned about the deploy direction and tipped about the hinge line (decision SAD-9).
+SOLAR_ARRAY_DRIVES = ("fixed", "sun_tracking", "sun_tracking_two_axis")
+SUN_TRACKING_DRIVES = ("sun_tracking", "sun_tracking_two_axis")
 # "gnss_receiver" and "fine_sun_sensor" are SMS modules (engine.sensor_models), "accelerometer" Basilisk's imuSensor
 # with only its accelerometer read (schema 18; 42 review I42-07, decisions SEN-1 to SEN-8).
 SUPPORTED_SENSOR_KINDS = ("star_tracker", "imu", "coarse_sun_sensor", "magnetometer", "thermal", "gnss_receiver",
@@ -269,6 +283,22 @@ def _factory_param_errors(where: str, params: dict, numbers, positive, bools) ->
     return errors
 
 
+def _harmonic_errors(where: str, harmonics) -> list[str]:
+    """What is wrong with a wheel's ``U_harmonics`` (decision WJ-10): a
+    list of ``[ratio to the speed, U_s [kg*m], U_d [kg*m^2]]``, the ratio
+    > 0 and not 1 (the fundamental is ``U_s`` and ``U_d``), the
+    coefficients finite and >= 0."""
+    shape = (f"{where}: params['U_harmonics'] must be a list of [ratio, U_s, U_d] (ratio to the speed > 0 and not "
+             f"1, U_s [kg*m] and U_d [kg*m^2] >= 0)")
+    if not isinstance(harmonics, list):
+        return [f"{shape}, got {harmonics!r}"]
+    for entry in harmonics:
+        if not (isinstance(entry, list) and len(entry) == 3 and all(_is_finite_number(v) for v in entry)
+                and entry[0] > 0 and entry[0] != 1 and entry[1] >= 0 and entry[2] >= 0):
+            return [f"{shape}, got {entry!r}"]
+    return []
+
+
 def reaction_wheel_param_errors(where: str, params: dict) -> list:
     """What would make ``rwFactory.create()`` exit for these params."""
     errors = []
@@ -281,6 +311,8 @@ def reaction_wheel_param_errors(where: str, params: dict) -> list:
     for key, unit in (("U_s", "kg*m"), ("U_d", "kg*m^2")):  # the imbalance, set after create() (WJ-1)
         if key in params and not (_is_finite_number(params[key]) and params[key] >= 0):
             errors.append(f"{where}: params[{key!r}] must be a finite number >= 0 [{unit}], got {params[key]!r}")
+    if "U_harmonics" in params:  # the wheel's harmonics, for the jitter estimate only (WJ-10)
+        errors += _harmonic_errors(where, params["U_harmonics"])
     if _is_finite_number(params.get("betaStatic")) and params["betaStatic"] == 0:
         errors.append(f"{where}: params['betaStatic'] must not be 0 (positive turns Stribeck friction on, "
                       "negative off)")
@@ -503,13 +535,21 @@ class OrbitIC:
     # distance along the Sun-Earth (Earth-Moon) line, at the primaries'
     # mean distance. The phase is where on the orbit the run starts, from
     # the x-z plane crossing farther from the Earth (Moon), in the
-    # direction of motion.
+    # direction of motion. Around L4 and L5 (short-period family) the
+    # amplitude is the largest distance from the point, and phase 0 is
+    # where the orbit is farthest from it. A Lissajous orbit (L1, L2) has
+    # two amplitudes: libration_amplitude_km out of the plane and
+    # libration_y_amplitude_km in it (largest |y|), and two phases of its
+    # linear solution at the start: libration_phase_deg in the plane and
+    # libration_z_phase_deg out of it (LP-17).
     libration_system: str | None = None  # one of LIBRATION_SYSTEMS
     libration_point: str | None = None  # one of LIBRATION_POINTS
     libration_family: str | None = None  # one of LIBRATION_FAMILIES
     libration_branch: str = "north"  # halo only: one of LIBRATION_BRANCHES
     libration_amplitude_km: float | None = None  # [km]
     libration_phase_deg: float = 0.0  # [deg]
+    libration_y_amplitude_km: float | None = None  # [km] Lissajous only
+    libration_z_phase_deg: float = 0.0  # [deg] Lissajous only
 
     def validate(self) -> None:
         _require(self.type in ORBIT_IC_TYPES,
@@ -567,10 +607,20 @@ class OrbitIC:
                 value = getattr(self, name)
                 _require(_is_finite_number(value), f"libration_point orbit: {name} must be a finite number, "
                          f"got {value!r}")
+            _require(self.libration_point in LIBRATION_FAMILY_POINTS[str(self.libration_family)],
+                     f"libration_point orbit: {self.libration_point} has no {self.libration_family} orbits; use "
+                     f"one of {tuple(f for f, p in LIBRATION_FAMILY_POINTS.items() if self.libration_point in p)}")
             limit = LIBRATION_MAX_AMPLITUDE_KM[(str(self.libration_system), str(self.libration_point))]
-            _require(0.0 < float(self.libration_amplitude_km or 0.0) <= limit,
-                     f"libration_point orbit: libration_amplitude_km must be > 0 and <= {limit:,.0f} km for "
-                     f"{self.libration_system} {self.libration_point}")
+            names = ("libration_amplitude_km", "libration_y_amplitude_km") if self.libration_family == "lissajous" \
+                else ("libration_amplitude_km",)
+            for name in names:
+                value = getattr(self, name)
+                _require(_is_finite_number(value) and 0.0 < float(value) <= limit,
+                         f"libration_point orbit: {name} must be > 0 and <= {limit:,.0f} km for "
+                         f"{self.libration_system} {self.libration_point}, got {value!r}")
+            _require(_is_finite_number(self.libration_z_phase_deg),
+                     f"libration_point orbit: libration_z_phase_deg must be a finite number, got "
+                     f"{self.libration_z_phase_deg!r}")
 
 
 def _number_in(params: dict, key: str, low: float, high: float, low_open: bool = False) -> bool:
@@ -1129,6 +1179,7 @@ class DataHandlingConfig:
 
 
 DEFAULT_DRIVE_MAX_RATE_DEG_S = 0.5  # [deg/s] SolarArrayConfig.drive_max_rate_deg_s (decision SAD-3)
+DEFAULT_DRIVE_ELEVATION_LIMIT_DEG = 60.0  # [deg] SolarArrayConfig.drive_elevation_limit_deg (decision SAD-9)
 
 
 @dataclass
@@ -1162,6 +1213,16 @@ class SolarArrayConfig:
     hand): a "fixed" array with a non-zero angle is held turned by it.
     With "fixed" and angle 0 (the defaults) the array is as before, and
     none of the three fields is written to the file.
+
+    A Sun-tracking drive can have end stops (``drive_min_angle_deg`` and
+    ``drive_max_angle_deg``, both or neither, decision SAD-8): it then
+    turns only between them, and goes the way round that stays between
+    them. "sun_tracking_two_axis" (decision SAD-9) also tips the array
+    about its hinge line, within ``drive_elevation_limit_deg`` of the
+    unturned panel, from ``drive_initial_elevation_deg``; the panel still
+    flexes about that line. ``drive_power_w`` is what the drive's motor
+    and electronics draw from the battery while it tracks (decision
+    SAD-10). Each of these is written only when set.
     """
 
     name: str
@@ -1179,6 +1240,11 @@ class SolarArrayConfig:
     drive: str = "fixed"  # one of SOLAR_ARRAY_DRIVES: "fixed", or "sun_tracking" (turned toward the Sun)
     drive_max_rate_deg_s: float = DEFAULT_DRIVE_MAX_RATE_DEG_S  # [deg/s] the drive's fastest turn
     drive_initial_angle_deg: float = 0.0  # [deg] the drive's angle at the start, about deploy_direction_b
+    drive_min_angle_deg: float | None = None  # [deg] end stop, with drive_max_angle_deg; None: none (a slip ring)
+    drive_max_angle_deg: float | None = None  # [deg] end stop, with drive_min_angle_deg
+    drive_elevation_limit_deg: float = DEFAULT_DRIVE_ELEVATION_LIMIT_DEG  # [deg] two-axis: the farthest it tips
+    drive_initial_elevation_deg: float = 0.0  # [deg] two-axis: the tip at the start, about the hinge line
+    drive_power_w: float = 0.0  # [W] drawn from the battery while the drive tracks
 
     def validate(self, spacecraft_name: str) -> None:
         label = f"{spacecraft_name}: solar array {self.name!r}"
@@ -1213,6 +1279,38 @@ class SolarArrayConfig:
                   "slowly; check for a units mixup")
         _require(_is_finite_number(self.drive_initial_angle_deg) and abs(self.drive_initial_angle_deg) <= 360.0,
                   f"{label}: drive_initial_angle_deg must be a finite number within 360 deg")
+        self._validate_drive_options(label)
+
+    def _validate_drive_options(self, label: str) -> None:
+        """End stops, the second axis and the drive's power (SAD-8 to SAD-10)."""
+        tracking = self.drive in SUN_TRACKING_DRIVES
+        low, high = self.drive_min_angle_deg, self.drive_max_angle_deg
+        if low is not None or high is not None:
+            if low is None or high is None:
+                _require(False, f"{label}: set drive_min_angle_deg and drive_max_angle_deg together")
+                return
+            _require(all(_is_finite_number(v) and -180.0 <= v <= 180.0 for v in (low, high)),
+                      f"{label}: drive_min_angle_deg and drive_max_angle_deg must be within 180 deg")
+            _require(low < high, f"{label}: drive_min_angle_deg must be less than drive_max_angle_deg")
+            _require(tracking, f"{label}: end stops need a Sun-tracking drive (a fixed drive does not turn)")
+            _require(low <= self.drive_initial_angle_deg <= high,
+                      f"{label}: drive_initial_angle_deg must be between the end stops")
+        two_axis = self.drive == "sun_tracking_two_axis"
+        limit = self.drive_elevation_limit_deg
+        _require(_is_finite_number(limit) and 0.0 < limit <= 90.0,
+                  f"{label}: drive_elevation_limit_deg must be > 0 and at most 90 deg")
+        _require(_is_finite_number(self.drive_initial_elevation_deg)
+                  and abs(self.drive_initial_elevation_deg) <= limit,
+                  f"{label}: drive_initial_elevation_deg must be within drive_elevation_limit_deg")
+        _require(two_axis or (limit == DEFAULT_DRIVE_ELEVATION_LIMIT_DEG and self.drive_initial_elevation_deg == 0.0),
+                  f"{label}: drive_elevation_limit_deg and drive_initial_elevation_deg need drive "
+                  "sun_tracking_two_axis")
+        _require(abs(self.drive_initial_elevation_deg + self.initial_deflection_deg) < 90.0,
+                  f"{label}: drive_initial_elevation_deg and initial_deflection_deg together must be within 90 deg")
+        _require(_is_finite_number(self.drive_power_w) and 0.0 <= self.drive_power_w <= 1000.0,
+                  f"{label}: drive_power_w must be at least 0 and at most 1000 W")
+        _require(tracking or self.drive_power_w == 0.0,
+                  f"{label}: drive_power_w needs a Sun-tracking drive (a fixed drive draws nothing)")
 
     @property
     def has_drive(self) -> bool:
@@ -1220,6 +1318,11 @@ class SolarArrayConfig:
         it tracks the Sun, or is held turned from its configured
         orientation; False for an array as before schema 11."""
         return self.drive != "fixed" or self.drive_initial_angle_deg != 0.0
+
+    @property
+    def has_end_stops(self) -> bool:
+        """True when the drive turns only between end stops (SAD-8)."""
+        return self.drive_min_angle_deg is not None
 
 
 @dataclass
@@ -1304,6 +1407,45 @@ class GeoStationKeepingConfig:
         _require(self.thrust_n > 0, f"{where}.thrust_n must be > 0")
         _require(self.isp_s > 0, f"{where}.isp_s must be > 0")
         _require(self.propellant_kg >= 0, f"{where}.propellant_kg must be >= 0")
+
+
+#: The attribute a segmented run (engine.long_run) sets on a later segment's spacecraft: the libration-point orbit
+#: its station keeping holds, as the segment starts on the carried Cartesian state (decision LP-21). Never saved.
+LIBRATION_REFERENCE_ATTRIBUTE = "_libration_reference"
+
+
+def libration_reference(sc) -> OrbitIC:
+    """The libration-point orbit a spacecraft's station keeping holds: its own orbit, or in a later segment of a
+    segmented run the first segment's (:data:`LIBRATION_REFERENCE_ATTRIBUTE`)."""
+    return getattr(sc, LIBRATION_REFERENCE_ATTRIBUTE, None) or sc.orbit
+
+
+@dataclass
+class LibrationStationKeepingConfig:
+    """Station keeping on a libration-point orbit (``engine.libration_station_keeping``, decisions LP-19
+    to LP-22): every ``maneuver_interval_days`` the smallest burn that removes the unstable part of the
+    spacecraft's error from the orbit. Needs a ``libration_point`` orbit of a collinear point (L1, L2 or
+    L3); the triangular points' orbits are stable and need none.
+    """
+
+    thrust_n: float  # [N]
+    isp_s: float  # [s]
+    propellant_kg: float  # [kg] initial propellant, on top of dry_mass_kg
+    min_delta_v_m_s: float = 0.0  # [m/s] smaller planned burns are skipped
+    # [day] time between planned burns; None: half the e-folding time of the orbit's unstable mode
+    maneuver_interval_days: float | None = None
+
+    def validate(self, spacecraft_name: str) -> None:
+        where = f"{spacecraft_name}: libration_station_keeping"
+        _require(math.isfinite(self.thrust_n) and self.thrust_n > 0, f"{where}.thrust_n must be > 0")
+        _require(math.isfinite(self.isp_s) and self.isp_s > 0, f"{where}.isp_s must be > 0")
+        _require(math.isfinite(self.propellant_kg) and self.propellant_kg >= 0,
+                  f"{where}.propellant_kg must be >= 0")
+        _require(math.isfinite(self.min_delta_v_m_s) and 0.0 <= self.min_delta_v_m_s <= 100.0,
+                  f"{where}.min_delta_v_m_s must be in [0, 100] m/s")
+        _require(self.maneuver_interval_days is None or (_is_finite_number(self.maneuver_interval_days)
+                                                         and 0.01 <= self.maneuver_interval_days <= 365.0),
+                  f"{where}.maneuver_interval_days must be empty (automatic) or in [0.01, 365] days")
 
 
 SUPPORTED_THRUST_FRAMES = ("VNB", "RTN")
@@ -2021,6 +2163,8 @@ class SpacecraftConfig:
     slosh: list = field(default_factory=list)  # SloshConfig: propellant slosh modes (schema 20); written only when set
     station_keeping: StationKeepingConfig | None = None
     geo_station_keeping: GeoStationKeepingConfig | None = None
+    # Station keeping on a libration-point orbit (LibrationStationKeepingConfig, schema 24); written only when set.
+    libration_station_keeping: LibrationStationKeepingConfig | None = None
     phasing_keeping: PhasingKeepingConfig | None = None
     roe_formation: RoeFormationConfig | None = None  # formation in relative orbital elements
     optical_navigation: OpticalNavigationConfig | None = None  # camera navigation from the central body's disk
@@ -2080,6 +2224,23 @@ class SpacecraftConfig:
                            if getattr(analyses, name)]
             _require(not needs_model or self.model is not None,
                      f"{self.name}: model_analyses: {', '.join(needs_model)} need a 3D model")
+
+    def _validate_libration_station_keeping(self) -> None:
+        """``libration_station_keeping``: its own checks, an orbit around
+        L1, L2 or L3, and no other station keeping (LP-19 to LP-21); nothing
+        without it."""
+        if self.libration_station_keeping is None:
+            return
+        self.libration_station_keeping.validate(self.name)
+        reference = libration_reference(self)
+        _require(reference.type == "libration_point",
+                  f"{self.name}: libration_station_keeping needs a libration_point orbit, not {reference.type!r}")
+        _require(reference.libration_point in LIBRATION_COLLINEAR_POINTS,
+                  f"{self.name}: libration_station_keeping works on orbits around L1, L2 or L3; the orbits "
+                  f"around {reference.libration_point} are stable and need none")
+        _require(self.station_keeping is None and self.geo_station_keeping is None and self.phasing_keeping is None,
+                  f"{self.name}: libration_station_keeping replaces station_keeping, geo_station_keeping and "
+                  "phasing_keeping -- set only one of them")
 
     def validate(self) -> None:
         _require(name_error("spacecraft", self.name) is None, name_error("spacecraft", self.name) or "")
@@ -2217,6 +2378,7 @@ class SpacecraftConfig:
             _require(self.station_keeping is None and self.phasing_keeping is None,
                       f"{self.name}: geo_station_keeping replaces station_keeping and phasing_keeping -- "
                       "set only one of them")
+        self._validate_libration_station_keeping()
         facet_names = [f.name for f in self.facets]
         _require(len(facet_names) == len(set(facet_names)),
                   f"{self.name}: facet names must be unique, got {facet_names}")
@@ -2479,7 +2641,7 @@ class GravityConfig:
     central_body_degree: int = 0  # 0 == point-mass only
     # The highest order of the field's terms, 0 to the degree: 0 keeps the
     # zonal terms only (J2, J3, ...). Empty (the default) = the degree, a
-    # full field. Written only when set (schema 24, decision GO-1).
+    # full field. Written only when set (schema 27, decision GO-1).
     central_body_order: int | None = None
     third_body_perturbers: list = field(default_factory=list)  # e.g. ["sun", "moon"]
     # A small body's gravity from its shape model at constant density
@@ -2639,10 +2801,10 @@ class SpaceWeatherConfig:
     # Your own table of density against altitude for atmosphere_table
     # "user": a CSV file of altitude [km], density [kg/m^3] and optionally
     # temperature [K], absolute or relative to the scenario file. Written
-    # only with that table (schema 24, decision AT-1).
+    # only with that table (schema 27, decision AT-1).
     atmosphere_table_file: str | None = None
     # [kg/m^3] The density everywhere for atmosphere_model "constant".
-    # Written only with that model (schema 24, decision AT-2).
+    # Written only with that model (schema 27, decision AT-2).
     constant_density_kg_m3: float | None = None
 
     def validate(self) -> None:
@@ -3119,7 +3281,7 @@ class SimSettings:
     # albedo; a whole number of dynamics steps. Empty (the default) = every
     # dynamics step, in the dynamics task; longer, they run in a task of
     # their own and hold their values in between (decision TRATE-2).
-    # Written only when set (schema 24).
+    # Written only when set (schema 27).
     environment_task_rate_s: float | None = None
     # [s] How often the attitude flight software runs: guidance, the
     # attitude controller, the wheel and thruster commands, momentum
@@ -3744,6 +3906,7 @@ class Scenario:
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
+        _require_attitude_for_body_fixed_antennas(self.links, self.simulation_mode)
         # local import: schema.references only imports schema.scenario
         # under TYPE_CHECKING (never at runtime), so this has no real
         # import cycle to avoid -- kept local anyway, matching
@@ -3831,6 +3994,11 @@ class Scenario:
                 _require(body in self.gravity.third_body_perturbers,
                          f"{sc.name}: a {sc.orbit.libration_system.replace('_', '-')} libration-point orbit needs "
                          f"{body!r} in gravity.third_body_perturbers")
+            if sc.libration_station_keeping is not None:  # it plans in the frame of the real Sun and Moon (LP-19)
+                for body in ("sun", "moon"):
+                    _require(body in self.gravity.third_body_perturbers,
+                             f"{sc.name}: libration_station_keeping needs {body!r} in "
+                             "gravity.third_body_perturbers (it plans burns in the real Sun's and Moon's frame)")
 
     # -- (de)serialization -------------------------------------------------
     def to_dict(self) -> dict:
@@ -3853,6 +4021,8 @@ class Scenario:
         for key in ("value_marks", "presets", "imports", "links"):  # the same (links: schema 12, decision XL-1)
             if not data[key]:
                 del data[key]
+        for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
+            compact_link(record)
         for record in data.get("imports", []):  # an import record's details: written only when set
             if not record.get("details"):
                 record.pop("details", None)
@@ -4033,18 +4203,33 @@ def _compact(record: dict) -> dict:
     return {key: value for key, value in record.items() if value is not None}
 
 
+def _require_attitude_for_body_fixed_antennas(links: list, simulation_mode: str) -> None:
+    """A body-fixed antenna needs the spacecraft's attitude, which an
+    orbit-only run has not (decision XL-7)."""
+    if simulation_mode != "orbit_only":
+        return
+    for link in links:
+        _require(not link.antenna_ends,
+                 f"links[{link.name}]: a body-fixed antenna needs the spacecraft's attitude; an orbit-only run has "
+                 "none -- set simulation_mode to full_attitude, or clear the antenna's boresight")
+
+
 def _drop_unset_libration_fields(orbit: dict) -> None:
     """An orbit's ``libration_*`` fields are written only for a libration-point orbit (schema 14): every
-    other orbit saves, and hashes, as before."""
+    other orbit saves, and hashes, as before. The Lissajous fields are written only for a Lissajous orbit
+    (LP-17), so every other libration-point orbit saves as before too."""
     if orbit.get("type") != "libration_point":
         for name in LIBRATION_FIELDS:
+            orbit.pop(name, None)
+    elif orbit.get("libration_family") != "lissajous":
+        for name in LISSAJOUS_FIELDS:
             orbit.pop(name, None)
 
 
 def _drop_unset_models(data: dict) -> None:
     """Leave out of a scenario dict the model settings that are not set,
     so a file without them saves, and hashes, as before: the environment
-    and flight-software task rates (schema 24, decision TRATE-1), the
+    and flight-software task rates (schema 27, decision TRATE-1), the
     gravity order (GO-1), the table of a non-tabular atmosphere, the file
     of a table that is not your own (AT-1) and the density of a
     non-constant atmosphere (AT-2)."""
@@ -4080,6 +4265,8 @@ def _compact_spacecraft(sc: dict) -> None:
     _drop_unset_control_design(sc)
     if sc.get("navigation_error") is not None and not sc["navigation_error"].get("blinded_drift_deg_h"):
         sc["navigation_error"].pop("blinded_drift_deg_h", None)
+    if sc.get("libration_station_keeping") is None:  # written only when set (schema 24, decision LP-21)
+        sc.pop("libration_station_keeping", None)
 
 
 def _drop_unset_timeline(sc: dict) -> None:
@@ -4113,7 +4300,7 @@ def _require_sun_for_tracking(spacecraft: list, sun_tracked: bool) -> None:
     """A Sun-tracking array turns toward the Sun's position
     (engine.array_drive, decision SAD-2): refused without a tracked Sun."""
     for sc in spacecraft:
-        tracking = [array.name for array in sc.solar_arrays if array.drive == "sun_tracking"]
+        tracking = [array.name for array in sc.solar_arrays if array.drive in SUN_TRACKING_DRIVES]
         _require(not tracking or sun_tracked,
                   f"{sc.name}: solar array {tracking[0] if tracking else ''!r} tracks the Sun, which needs the "
                   "Sun's position -- add 'sun' to gravity.third_body_perturbers")
@@ -4138,6 +4325,11 @@ def compact_solar_array(array: dict) -> None:
         del array["drive_max_rate_deg_s"]
     if array.get("drive_initial_angle_deg") == 0.0:
         del array["drive_initial_angle_deg"]
+    for key, default in (("drive_min_angle_deg", None), ("drive_max_angle_deg", None),
+                         ("drive_elevation_limit_deg", DEFAULT_DRIVE_ELEVATION_LIMIT_DEG),
+                         ("drive_initial_elevation_deg", 0.0), ("drive_power_w", 0.0)):
+        if key in array and array[key] == default:
+            del array[key]
 
 
 def _drop_unset_model_analyses(sc: dict) -> None:
@@ -4241,6 +4433,7 @@ def _records(cls, data, where: str) -> list:
 _SPACECRAFT_RECORDS: tuple[tuple[str, type], ...] = (
     ("power", PowerConfig), ("rf_link", RFLinkConfig), ("comms_pointing", CommsPointingConfig),
     ("station_keeping", StationKeepingConfig), ("geo_station_keeping", GeoStationKeepingConfig),
+    ("libration_station_keeping", LibrationStationKeepingConfig),
     ("phasing_keeping", PhasingKeepingConfig), ("optical_navigation", OpticalNavigationConfig),
     ("landmark_navigation", LandmarkNavigationConfig), ("constant_thrust", ConstantThrustConfig),
     ("momentum_dumping", MomentumDumpingConfig),

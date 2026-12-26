@@ -223,3 +223,30 @@ def test_libration_branch_is_only_for_halos_and_amplitude_follows_the_system(wid
     widget.libration_system.setCurrentIndex(widget.libration_system.findData("earth_moon"))
     assert widget.libration_amplitude_km.value() == 15000.0
     widget.to_dataclass().validate()
+
+
+def test_a_point_offers_only_its_families_and_a_lissajous_orbit_shows_its_own_fields(widget):
+    """FU-LP (LP-15 to LP-17): L4 offers the short-period family only, L3 the planar Lyapunov one; a
+    Lissajous orbit round trips its in-plane amplitude and out-of-plane phase, whose rows show only for it."""
+    from spacemissionstudio.schema.scenario import OrbitIC
+
+    orbit = OrbitIC(type="libration_point", libration_system="sun_earth", libration_point="L1",
+                    libration_family="lissajous", libration_amplitude_km=150000.0,
+                    libration_y_amplitude_km=400000.0, libration_phase_deg=30.0, libration_z_phase_deg=120.0)
+    widget.from_dataclass(orbit)
+    assert widget.to_dataclass() == orbit
+    form = widget._libration_form
+    assert form.isRowVisible(widget.libration_y_amplitude_km) and form.isRowVisible(widget.libration_z_phase_deg)
+    widget.libration_point.setCurrentIndex(widget.libration_point.findData("L4"))
+    assert widget.libration_family.currentData() == "short_period"
+    model = widget.libration_family.model()
+    enabled = {widget.libration_family.itemData(row): model.item(row).isEnabled()
+               for row in range(widget.libration_family.count())}
+    assert enabled == {"halo": False, "lyapunov": False, "lissajous": False, "short_period": True}
+    assert not form.isRowVisible(widget.libration_y_amplitude_km)
+    short = widget.to_dataclass()
+    assert short.libration_y_amplitude_km is None
+    short.validate()
+    widget.libration_point.setCurrentIndex(widget.libration_point.findData("L3"))
+    assert widget.libration_family.currentData() == "lyapunov"
+    widget.to_dataclass().validate()

@@ -225,6 +225,9 @@ _RW_FLOAT_KWARGS = (
 # static [kg*m] and dynamic [kg*m^2] imbalance act only with RWModel
 # JitterSimple or JitterFullyCoupled; engine.wheel_jitter uses them too.
 _RW_SET_AFTER_CREATE = ("U_s", "U_d")
+# Reaction wheel params for engine.wheel_jitter's estimate only, which no
+# Basilisk wheel takes: the harmonics (decision WJ-10).
+_RW_ESTIMATE_ONLY = ("U_harmonics",)
 
 # thrusterFactory.create() kwargs that must be Python float, same
 # isinstance(..., float)-then-exit(1) hazard as _RW_FLOAT_KWARGS above
@@ -931,7 +934,8 @@ def build_idealized_actuation(scSim, task_name: str, tag: str, sc_object, mrp_fe
 
 
 def _coerce_rw_kwargs(params: dict) -> dict:
-    kwargs = {k: v for k, v in params.items() if k not in ("gsHat_B", "rw_type") + _RW_SET_AFTER_CREATE}
+    kwargs = {k: v for k, v in params.items()
+              if k not in ("gsHat_B", "rw_type") + _RW_SET_AFTER_CREATE + _RW_ESTIMATE_ONLY}
     for key in _RW_FLOAT_KWARGS:
         if key in kwargs:
             kwargs[key] = float(kwargs[key])

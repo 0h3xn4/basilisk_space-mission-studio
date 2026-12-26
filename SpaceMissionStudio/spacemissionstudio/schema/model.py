@@ -47,7 +47,10 @@ MODEL_SHAPE_DIMENSIONS = {
 }
 MODEL_SHAPES = tuple(MODEL_SHAPE_DIMENSIONS)
 # The face names a part can leave out of the surface model; "sides" stands
-# for all side faces of a prism, cylinder or cone.
+# for all side faces of a prism, cylinder or cone. An imported mesh's plane
+# faces are grouped by the part-frame axis their normal points along most
+# (model editor review slice S14, decision OP-1).
+MESH_FACE_GROUPS = ("+x", "-x", "+y", "-y", "+z", "-z")
 MODEL_SHAPE_FACES = {
     "box": ("+x", "-x", "+y", "-y", "+z", "-z"),
     "prism": ("+z", "-z", "sides"),
@@ -55,7 +58,7 @@ MODEL_SHAPE_FACES = {
     "cone": ("-z", "sides"),
     "sphere": (),
     "panel": ("+z", "-z"),
-    "mesh": (),
+    "mesh": MESH_FACE_GROUPS,
 }
 MODEL_DISTRIBUTIONS = ("solid", "shell")
 MASS_PROPERTIES_SOURCES = ("computed", "typed", "imported")
@@ -211,8 +214,9 @@ class ModelJointConfig:
     about ``axis_b`` (right hand) and lie within ``[min_deg, max_deg]``.
 
     ``solar_array`` names the spacecraft's solar array the joint is (its
-    hinge), for the glTF export and the editor's checks; it changes no
-    result. Joints may be nested (a panel hinge on a yoke): the parts one
+    hinge), for the glTF export, the editor's checks and Results › 3D
+    View, which turns the parts with the array's recorded drive (decision
+    SAD-11); it changes no result. Joints may be nested (a panel hinge on a yoke): the parts one
     joint carries are all carried by the other, or none are. The inner
     joint turns first."""
 
@@ -385,8 +389,10 @@ class PartPoseConfig:
 class FacePropertyConfig:
     """Surface properties of one face of a part, in place of the part's:
     ``face`` is a face group of the part's shape (``MODEL_SHAPE_FACES``:
-    "+x", "sides", ...). Imported meshes take properties per part only
-    (their face names change with the mesh, decision D-02)."""
+    "+x", "sides", ...). An imported mesh's faces are grouped by the
+    part-frame axis their normal points along most ("+x" to "-z"), which
+    stays when the mesh changes (slice S14, decision OP-1; its plane names
+    do not, decision D-02)."""
 
     part: str
     face: str

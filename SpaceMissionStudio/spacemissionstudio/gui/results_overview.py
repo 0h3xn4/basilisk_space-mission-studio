@@ -172,8 +172,8 @@ class MetricCard(QFrame):
             set_role(self.value, tone="critical")
         status_layout.addWidget(self.status_icon)
         status_layout.addWidget(self.status_label, 1)
+        layout.addWidget(self.status_row)  # parent it first: shown parentless it would be a window
         self.status_row.setVisible(self.status is not None)
-        layout.addWidget(self.status_row)
         # A card as tall as its row's tallest keeps its label at the top, so
         # the labels of a row start on one line (not centred, each at its own height).
         layout.addStretch(1)

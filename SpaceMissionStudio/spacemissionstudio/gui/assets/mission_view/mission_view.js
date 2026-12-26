@@ -754,12 +754,50 @@ MV.buildCraft = function (c, n) {
                  ghost: ghost, estimatedSun: estimatedSun,
                  trailLength: trailLength, track: track, trackFuture: trackFuture, pathOrigin: null, trackBuilt: 0,
                  trackDirty: false, trackSplit: [0, 0],
-                 painted: null};
+                 painted: null, turned: (c.turns || []).map(function () { return null; }),
+                 base: (c.turns || []).length ? {p: Float32Array.from(c.mesh.p), n: Float32Array.from(c.mesh.n)}
+                   : null};
   MV.addLabel(c.name, function () { return MV.craftColour(n); }, function () {
     const p = c.pos[MV.frame];
     return [p[0] - MV.origin[0], p[1] - MV.origin[1], p[2] - MV.origin[2]];
   }, 'craft', n);
   return craft;
+};
+
+// A driven solar array's triangles turned to frame f's drive angle about
+// its deploy direction through its hinge, a two-axis drive's first tipped
+// about its hinge line (decision SAD-11, engine.scene3d.turned_vertices);
+// from the model as built, and only when the angles change.
+MV.turnArrays = function (c, f) {
+  const turns = c.data.turns || [];
+  if (!turns.length) return;
+  const g = c.mesh.geometry, pos = g.getAttribute('position'), nor = g.getAttribute('normal');
+  const o = new THREE.Vector3(), v = new THREE.Vector3(), f2 = Math.PI / 180;
+  let changed = false;
+  turns.forEach(function (t, k) {
+    const angle = t.angle && f < t.angle.length ? t.angle[f] : t.a0;
+    const tip = t.h ? (t.tip && f < t.tip.length ? t.tip[f] : t.t0) : 0;
+    const key = angle + ' ' + tip;
+    if (c.turned[k] === key) return;
+    c.turned[k] = key;
+    changed = true;
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().fromArray(t.a), angle * f2);
+    if (t.h) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().fromArray(t.h), tip * f2));
+    o.fromArray(t.o);
+    t.runs.forEach(function (run) {
+      for (let i = 9 * run[0]; i < 9 * run[1]; i += 3) {
+        v.set(c.base.p[i] - o.x, c.base.p[i + 1] - o.y, c.base.p[i + 2] - o.z).applyQuaternion(q).add(o);
+        pos.array[i] = v.x; pos.array[i + 1] = v.y; pos.array[i + 2] = v.z;
+        v.set(c.base.n[i], c.base.n[i + 1], c.base.n[i + 2]).applyQuaternion(q);
+        nor.array[i] = v.x; nor.array[i + 1] = v.y; nor.array[i + 2] = v.z;
+      }
+    });
+  });
+  if (changed) {
+    pos.needsUpdate = true;
+    nor.needsUpdate = true;
+    g.computeBoundingSphere();
+  }
 };
 
 // The ground track on the body's surface, subdivided so that no chord
@@ -1167,6 +1205,7 @@ MV.update = function () {
     const m = new THREE.Matrix4().set(dcm[0], dcm[3], dcm[6], 0, dcm[1], dcm[4], dcm[7], 0, dcm[2], dcm[5], dcm[8], 0,
                                       0, 0, 0, 1);
     c.body.quaternion.setFromRotationMatrix(m);
+    MV.turnArrays(c, f);
     const instrument = v.mode === 'instrument' && v.craft === n;  // seen from it: its own arrows are not drawn
     c.axes.forEach(function (a) { a.visible = t.axes && !instrument; });
     c.cones.forEach(function (cone) {
@@ -1492,7 +1531,8 @@ MV.state = function () {
             trackFuture: c.trackFuture ? c.trackFuture.visible : null, trackSplit: c.trackSplit,
             trackDashed: c.trackFuture ? c.trackFuture.material.isLineDashedMaterial === true : null,
             colour: '#' + c.trail.material.color.getHexString(THREE.SRGBColorSpace),
-            meshColour: Array.from(c.mesh.geometry.getAttribute('color').array.slice(0, 3)), painted: c.painted};
+            meshColour: Array.from(c.mesh.geometry.getAttribute('color').array.slice(0, 3)), painted: c.painted,
+            turned: c.turned};
   });
   const earth = MV.body && MV.body.material.map ? MV.body.material.map.image : null;
   return {

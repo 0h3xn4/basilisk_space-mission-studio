@@ -219,3 +219,84 @@ def test_a_real_formation_run_gives_its_relative_states():
     np.testing.assert_allclose(motion.range_m, np.linalg.norm(rd - rc, axis=1), rtol=1e-12)
     assert not motion.resampled
     assert motion.range_m.min() > 1000.0  # [m] template 05's follower trails by tens of km
+
+
+def test_the_approach_ellipsoid_and_the_corridor_count_their_entries():
+    """The straight fly-by (radial 300 m, along-track -500 to +500 m) enters
+    an ellipsoid of 400 m radial by 600 m along-track once; a corridor about
+    -V-bar of 40 deg holds it inside a 500 m keep-out sphere only while it
+    is behind the chief by at least 300 m / tan(40 deg) = 357.5 m, so the
+    samples ahead and the near ones behind are violations (PX-9)."""
+    motion = _straight_pass()
+    ellipsoid = rm.ApproachEllipsoid(400.0, 600.0, 100.0)
+    inside = motion.ellipsoid_passes(ellipsoid)
+    # (30/40)^2 + (y/60)^2 < 1 while |y| < 39.69 (tens of metres): t = 11..89
+    assert [(p.start_s, p.end_s) for p in inside] == [(11.0, 89.0)]
+    corridor = rm.ApproachCorridor("-vbar", 40.0)
+    assert corridor.within(np.array([[0.0, -100.0, 0.0], [0.0, 100.0, 0.0], [83.0, -100.0, 0.0],
+                                     [85.0, -100.0, 0.0], [0.0, 0.0, 0.0]])).tolist() == \
+        [True, False, True, False, True]
+    violations = motion.corridor_violations(500.0, corridor)
+    # inside the sphere from t = 11; inside the cone while y <= -357.5 m (t <= 14)
+    assert [(p.start_s, p.end_s) for p in violations] == [(15.0, 89.0)]
+    rows = {name: value for name, value, _unit in motion.summary(500.0, ellipsoid, corridor)}
+    assert rows["Approach ellipsoid entries"] == 1.0 and rows["Time inside approach ellipsoid"] == 78.0
+    assert rows["Corridor violations"] == 1.0 and rows["Time outside the corridor"] == 74.0
+    assert "Corridor violations" not in {name for name, _v, _u in motion.summary(500.0)}
+    with pytest.raises(rm.RelativeMotionError, match="semi-axis"):
+        rm.ApproachEllipsoid(0.0, 1.0, 1.0)
+    with pytest.raises(rm.RelativeMotionError, match="half-angle"):
+        rm.ApproachCorridor("+rbar", 90.0)
+
+
+def test_the_two_impulse_plan_reaches_its_target_and_stops_there():
+    """Flown on the Clohessy-Wiltshire solution, the first burn takes the
+    deputy to the target after the transfer time and the second burn leaves
+    it at rest there; the textbook case of a deputy 1 km behind on V-bar
+    going to 100 m behind in half an orbit needs no cross-track burn, and
+    the two burns of a transfer from rest to rest are equal in size."""
+    n = math.sqrt(MU / SMA ** 3)  # [rad/s]
+    period = 2 * math.pi / n  # [s]
+    rho0, v0, target = np.array([20.0, -1000.0, 50.0]), np.array([0.1, 0.05, -0.02]), np.array([0.0, -100.0, 0.0])
+    plan = rm.plan_two_impulse(rho0, v0, target, n, 0.3 * period, start_s=500.0)
+    end, v_end = rm.clohessy_wiltshire(rho0, v0 + plan.first_burn_H, n, [plan.transfer_s])
+    assert end[0] == pytest.approx(target, abs=1e-6)
+    assert v_end[0] + plan.second_burn_H == pytest.approx(np.zeros(3), abs=1e-9)
+    assert plan.time_s[0] == 500.0 and plan.time_s[-1] == pytest.approx(500.0 + 0.3 * period)
+    assert plan.position_H[0] == pytest.approx(rho0) and plan.position_H[-1] == pytest.approx(target, abs=1e-6)
+    rest = rm.plan_two_impulse([0.0, -1000.0, 0.0], np.zeros(3), target, n, 0.5 * period)
+    assert rest.first_burn_H[2] == 0.0 and rest.second_burn_H[2] == 0.0
+    # half an orbit from rest on V-bar: a radial burn of n * dy / 4 down (a lower orbit is faster)
+    assert np.linalg.norm(rest.first_burn_H) == pytest.approx(np.linalg.norm(rest.second_burn_H), rel=1e-9)
+    assert rest.first_burn_H[0] == pytest.approx(-n * 900.0 / 4.0, rel=1e-9)
+    assert rest.first_burn_H[1] == pytest.approx(0.0, abs=1e-12)
+    assert rest.total_delta_v == pytest.approx(2 * n * 900.0 / 4.0, rel=1e-9)
+    with pytest.raises(rm.RelativeMotionError, match="whole number of orbits"):
+        rm.plan_two_impulse(rho0, v0, target, n, period)
+    with pytest.raises(rm.RelativeMotionError, match="half orbits"):
+        rm.plan_two_impulse(rho0, v0, [0.0, -100.0, 30.0], n, 1.5 * period)
+    with pytest.raises(rm.RelativeMotionError, match="transfer time"):
+        rm.plan_two_impulse(rho0, v0, target, n, 0.0)
+
+
+def test_a_plan_from_a_run_reaches_its_target_in_two_body_flight():
+    """Planned from a run's states (two independently integrated orbits),
+    the first burn flown on the full two-body equations brings the deputy
+    within 1 % of the transfer's length of the target: the planner's
+    circular, close-deputy assumption holds at a kilometre."""
+    result, n = _pair_result([0.0, -2000.0, 0.0], [0.0, 0.0, 0.0], 600.0)
+    motion = rm.relative_motion(result, "chief", "deputy")
+    assert motion.frame_rate == pytest.approx(np.full(len(motion.time_s), n), rel=1e-9)
+    target = np.array([0.0, -200.0, 0.0])
+    plan = motion.plan_rendezvous(300.0, 2400.0, target)
+    assert plan.start_s == 300.0 and plan.mean_motion == pytest.approx(n, rel=1e-9)
+    # fly it: both orbits from t = 300 s, the deputy with the first burn added
+    at = int(np.searchsorted(motion.time_s, 300.0))
+    rc0 = result.series["chief.position_N"].data[at]
+    vc0 = result.series["chief.velocity_N"].data[at]
+    rd0 = result.series["deputy.position_N"].data[at]
+    vd0 = result.series["deputy.velocity_N"].data[at] + rm.hill_dcm(rc0, vc0)[0].T @ plan.first_burn_H
+    _t, rc, vc = _two_body(rc0, vc0, 2400.0)
+    _t, rd, vd = _two_body(rd0, vd0, 2400.0)
+    arrived, _rate = rm.hill_states(rc[-1], vc[-1], rd[-1], vd[-1])
+    assert np.linalg.norm(arrived[0] - target) < 0.01 * 1800.0

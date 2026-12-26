@@ -82,6 +82,7 @@ from ..schema.scenario import (
     DataHandlingConfig,
     FuelTankConfig,
     GeoStationKeepingConfig,
+    LibrationStationKeepingConfig,
     InstrumentConfig,
     LandmarkNavigationConfig,
     MagneticMomentumManagementConfig,
@@ -323,12 +324,13 @@ _ORBIT_WIDGETS = {"type": "type_combo", "semi_major_axis_km": "sma_km", "eccentr
                   "anomaly_type": "anomaly_type_combo", "true_anomaly_deg": "anomaly_deg",
                   "mean_anomaly_deg": "anomaly_deg", "position_km": "pos_x_km", "velocity_km_s": "vel_x_km_s",
                   "tle_line1": "tle_line1", "tle_line2": "tle_line2"}
-_SECTION_PREFIXES = {"station_keeping": "sk_", "geo_station_keeping": "geo_", "comms_pointing": "cp_",
+_SECTION_PREFIXES = {"station_keeping": "sk_", "geo_station_keeping": "geo_", "libration_station_keeping": "lsk_",
+                     "comms_pointing": "cp_",
                      "constant_thrust": "ct_", "phasing_keeping": "pk_", "roe_formation": "roe_", "momentum_dumping": "md_",
                      "optical_navigation": "on_", "landmark_navigation": "ln_",
                      "magnetic_momentum_management": "mmm_", "fuel_tank": "ft_", "rf_link": "rf_",
                      "data_handling": "dh_", "budgets": "budgets_", "control_design": "gd_"}
-_FIELD_WIDGETS = {"name": "name_edit", "attitude_timeline": "timeline_editor", "propellant_budget": "budget_group", "inertia_kg_m2": "ixx", "center_of_mass_b_m": "com_x", "sigma_bn_init": "sigma1",
+_FIELD_WIDGETS = {"name": "name_edit", "libration_station_keeping.maneuver_interval_days": "lsk_interval_days", "attitude_timeline": "timeline_editor", "propellant_budget": "budget_group", "inertia_kg_m2": "ixx", "center_of_mass_b_m": "com_x", "sigma_bn_init": "sigma1",
                   "omega_bn_b_init_rad_s": "omega1", "enable_gravity_gradient": "gravity_gradient_check",
                   "facets": "facet_table", "solar_arrays": "solar_array_table", "slosh": "slosh_table", "sensors": "sensor_list",
                   "actuators": "actuator_list", "model": "open_model_button", "fsw_params": "fsw_param_form",
@@ -474,6 +476,12 @@ _FIELD_PATHS = {
     "geo_thrust_n": "geo_station_keeping.thrust_n",
     "geo_isp_s": "geo_station_keeping.isp_s",
     "geo_propellant_kg": "geo_station_keeping.propellant_kg",
+    "libration_station_keeping_group": "libration_station_keeping",
+    "lsk_thrust_n": "libration_station_keeping.thrust_n",
+    "lsk_isp_s": "libration_station_keeping.isp_s",
+    "lsk_propellant_kg": "libration_station_keeping.propellant_kg",
+    "lsk_min_delta_v_m_s": "libration_station_keeping.min_delta_v_m_s",
+    "lsk_interval_days": "libration_station_keeping.maneuver_interval_days",
     "phasing_keeping_group": "phasing_keeping",
     "pk_reconfiguration_interval_days": "phasing_keeping.reconfiguration_interval_days",
     "pk_tolerance_fraction": "phasing_keeping.tolerance_fraction",
@@ -1220,8 +1228,8 @@ class SpacecraftEditorDialog(QDialog):
         self.power_needs_attitude.button.setToolTip(
             "Set Scenario › General › Simulation mode to Full attitude (Undo brings Orbit only back).")
         self.power_needs_attitude.button.clicked.connect(self.attitude_mode_requested)
+        layout.addWidget(self.power_needs_attitude)  # parent it first: shown parentless it would be a window
         self.power_needs_attitude.setVisible(self._orbit_only)
-        layout.addWidget(self.power_needs_attitude)
 
         power0 = config.power if config else None
         self.power_group = QGroupBox("Power budget (solar panel + battery)")
@@ -1796,6 +1804,38 @@ class SpacecraftEditorDialog(QDialog):
         geo_form.addRow("Propellant available [kg]", self.geo_propellant_kg)
         layout.addWidget(self.geo_station_keeping_group)
 
+        # Station keeping on a libration-point orbit (follow-up FU-LP, decisions LP-19 to LP-22).
+        lsk0 = config.libration_station_keeping if config else None
+        self.libration_station_keeping_group = QGroupBox("Libration station keeping (orbits around L1, L2, L3)")
+        self.libration_station_keeping_group.setCheckable(True)
+        self.libration_station_keeping_group.setToolTip(
+            "Holds a libration-point orbit: at each planned time the smallest burn after which the orbit's next "
+            "crossing of the rotating x-z plane is square, predicted with the real Earth, Moon and Sun. Needs a "
+            "libration-point orbit around L1, L2 or L3, and the Sun and Moon as gravity bodies."
+        )
+        self.libration_station_keeping_group.setChecked(lsk0 is not None)
+        lsk_form = QFormLayout(self.libration_station_keeping_group)
+        self.lsk_thrust_n = _spin(1.0e-4, 1.0e3, decimals=4, step=0.5, value=lsk0.thrust_n if lsk0 else 1.0)
+        self.lsk_isp_s = _spin(1.0, 1.0e5, decimals=1, step=10.0, value=lsk0.isp_s if lsk0 else 220.0)
+        self.lsk_isp_s.setToolTip("~220 s for hydrazine; electric thrusters are 1500 s and more.")
+        self.lsk_propellant_kg = _spin(0.0, 1.0e5, decimals=3, step=1.0,
+                                       value=lsk0.propellant_kg if lsk0 else 20.0)
+        self.lsk_min_delta_v_m_s = _spin(0.0, 100.0, decimals=4, step=0.01,
+                                         value=lsk0.min_delta_v_m_s if lsk0 else 0.0)
+        self.lsk_min_delta_v_m_s.setToolTip("A planned burn smaller than this is skipped.")
+        self.lsk_interval_days = _spin(0.0, 365.0, decimals=2, step=1.0,
+                                       value=(lsk0.maneuver_interval_days or 0.0) if lsk0 else 0.0)
+        self.lsk_interval_days.setSpecialValueText("Automatic")
+        self.lsk_interval_days.setToolTip(
+            "Time between planned burns. Automatic: half the time in which the orbit's error grows by a factor "
+            "of e (about 12 days on a Sun-Earth L2 halo, about 1 day on an Earth-Moon one).")
+        lsk_form.addRow("Thrust [N]", self.lsk_thrust_n)
+        lsk_form.addRow("Thruster Isp [s]", self.lsk_isp_s)
+        lsk_form.addRow("Propellant available [kg]", self.lsk_propellant_kg)
+        lsk_form.addRow("Smallest burn [m/s]", self.lsk_min_delta_v_m_s)
+        lsk_form.addRow("Burn interval [days]", self.lsk_interval_days)
+        layout.addWidget(self.libration_station_keeping_group)
+
         # Independent of station keeping above -- its own propellant
         # budget/tank (see ConstantThrustConfig's docstring). Available in
         # EITHER simulation mode (not restricted to orbit_only): a
@@ -2159,8 +2199,8 @@ class SpacecraftEditorDialog(QDialog):
         form.addRow("Section version", self.budgets_version)
         form.addRow(set_role(QLabel("Edit the section in the Budgets area (Ctrl+5). The run does not use it."),
                              tone="secondary"))
+        layout.addWidget(self.budgets_group)  # parent it first: shown parentless it would be a window
         self.budgets_group.setVisible(budgets is not None)
-        layout.addWidget(self.budgets_group)
 
     # Groups orbit_only turns off and hides, each once its section is built:
     # (attribute, turn off, hide). momentum_dumping, magnetic_momentum_
@@ -2567,6 +2607,7 @@ class SpacecraftEditorDialog(QDialog):
             data_handling=self._data_handling_to_dataclass(),
             station_keeping=self._station_keeping_to_dataclass(),
             geo_station_keeping=self._geo_station_keeping_to_dataclass(),
+            libration_station_keeping=self._libration_station_keeping_to_dataclass(),
             phasing_keeping=self._phasing_keeping_to_dataclass(),
             roe_formation=self._roe_formation_to_dataclass(),
             optical_navigation=self._optical_navigation_to_dataclass(),
@@ -2701,8 +2742,8 @@ class SpacecraftEditorDialog(QDialog):
         self.thermal_needs_attitude.button.setToolTip(
             "Set Scenario › General › Simulation mode to Full attitude (Undo brings Orbit only back).")
         self.thermal_needs_attitude.button.clicked.connect(self.attitude_mode_requested)
+        layout.addWidget(self.thermal_needs_attitude)  # parent it first: shown parentless it would be a window
         self.thermal_needs_attitude.setVisible(self._orbit_only)
-        layout.addWidget(self.thermal_needs_attitude)
         from .thermal_editor import ThermalGroup
 
         config = self._init_config
@@ -3036,6 +3077,18 @@ class SpacecraftEditorDialog(QDialog):
             thrust_n=self.geo_thrust_n.value(),
             isp_s=self.geo_isp_s.value(),
             propellant_kg=self.geo_propellant_kg.value(),
+        )
+
+    def _libration_station_keeping_to_dataclass(self) -> LibrationStationKeepingConfig | None:
+        if not self.libration_station_keeping_group.isChecked():
+            return None
+        interval = self.lsk_interval_days.value()
+        return LibrationStationKeepingConfig(
+            thrust_n=self.lsk_thrust_n.value(),
+            isp_s=self.lsk_isp_s.value(),
+            propellant_kg=self.lsk_propellant_kg.value(),
+            min_delta_v_m_s=self.lsk_min_delta_v_m_s.value(),
+            maneuver_interval_days=interval if interval > 0.0 else None,
         )
 
     def _constant_thrust_to_dataclass(self) -> ConstantThrustConfig | None:

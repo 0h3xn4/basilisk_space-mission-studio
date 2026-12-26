@@ -72,9 +72,10 @@ from . import orbit_number
 from .results import ResultSet, TimeSeries
 from .trace import Quantity, Trace, helper
 
-_DELTA_V_CONTROLLERS = ("station_keeping", "geo_station_keeping", "phasing_keeping", "constant_thrust",
-                        "roe_formation")  # the ROE controller left out in 1.3.1 and earlier (audit 3.5)
+_DELTA_V_CONTROLLERS = ("station_keeping", "geo_station_keeping", "libration_station_keeping", "phasing_keeping",
+                        "constant_thrust", "roe_formation")  # the ROE controller left out in 1.3.1 and earlier (audit 3.5)
 _PROPELLANT_SUFFIXES = (".station_keeping.propellant_remaining", ".geo_station_keeping.propellant_remaining",
+                        ".libration_station_keeping.propellant_remaining",
                         ".constant_thrust.propellant_remaining", ".fuel_mass_remaining")
 _M_PER_KM = 1000.0  # [m/km]
 _S_PER_MIN = 60.0  # [s/min]
@@ -183,7 +184,9 @@ def summarize(result: ResultSet | None, events: list[event_model.Event] | None =
     if result is None:
         return []
     events = event_model.extract_events(result) if events is None else events
-    spacecraft = sorted({e.spacecraft for e in events} | set(_positioned_spacecraft(result)))
+    # a link contact's "spacecraft" is its link (engine.events, decision XL-9): not a spacecraft
+    spacecraft = sorted({e.spacecraft for e in events if e.kind != event_model.LINK_CONTACT}
+                        | set(_positioned_spacecraft(result)))
     several = len(spacecraft) > 1
     figures: list[Figure] = []
 

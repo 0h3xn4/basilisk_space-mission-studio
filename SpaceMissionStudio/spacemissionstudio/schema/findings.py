@@ -379,7 +379,11 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("libration.departed", "A spacecraft on a libration-point orbit stays within 1.5 times the orbit's "
          "largest distance from the point.", "Libration-point orbits are unstable: without station keeping a "
          "spacecraft leaves the orbit, typically within one revolution, and the results after that are no longer "
-         "the orbit.", "Shorten the run, or plan station-keeping manoeuvres (a later feature)."),
+         "the orbit.", "Shorten the run, or add libration station keeping to the spacecraft (Orbit control)."),
+    Rule("libration.station_keeping_unplanned", "Libration station keeping plans a burn at every planned time.",
+         "With no burn the error that grows on the orbit is not removed; when its prediction finds no crossing of "
+         "the x-z plane the spacecraft is already leaving.", "Plan burns more often (a shorter manoeuvre "
+         "interval), or start closer to the orbit."),
     # A run's own warnings (engine.service, engine.long_run, engine.results).
     Rule("run.small_body_impact", "A spacecraft inside the small body's shape has hit it.",
          "The run integrates on through the body, so its results after the impact are not physical.",

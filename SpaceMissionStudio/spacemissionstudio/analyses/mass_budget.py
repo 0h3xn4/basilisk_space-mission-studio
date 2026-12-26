@@ -194,7 +194,8 @@ def mass_budget(sc) -> MassBudget:
     for array in sc.solar_arrays:
         line(array.name, "solar array", "solar_array", "", array.mass_kg, f"solar_arrays[{array.name}].mass_kg")
     for name, key in (("fuel tank", "fuel_tank"), ("station keeping", "station_keeping"),
-                      ("GEO station keeping", "geo_station_keeping"), ("constant thrust", "constant_thrust")):
+                      ("GEO station keeping", "geo_station_keeping"),
+                      ("libration station keeping", "libration_station_keeping"), ("constant thrust", "constant_thrust")):
         holder = getattr(sc, key)
         attribute = "propellant_mass_kg"
         mass = getattr(holder, attribute, None) if holder is not None else None

@@ -15,7 +15,7 @@
 #
 #
 """The order of the central body's gravity field below its degree
-(``gravity.central_body_order``, schema 24, slices TR-R4-10 and TR-R4-11,
+(``gravity.central_body_order``, schema 27, slices TR-R4-10 and TR-R4-11,
 decision GO-1): the rule, that it is written only when set, the field's
 coefficients above the order at 0, a run at the full order bit for bit
 as before, and Explain's words."""

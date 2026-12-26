@@ -225,6 +225,27 @@ def _watts(value, unit: str = "") -> str:
     return "unknown" if value is None else f"{value:.6g}{unit}"
 
 
+def _pointing_only_error(args: argparse.Namespace, batch_dir) -> str:
+    """What is wrong with ``--run`` or ``--batch`` given without
+    ``--pointing`` (both measure pointing errors), or ""."""
+    if args.run is not None and not args.pointing:
+        return "--run needs --pointing: it measures the pointing errors of a saved run"
+    if batch_dir is not None and not args.pointing:
+        return "--batch needs --pointing: it measures the pointing errors over a Monte Carlo batch"
+    return ""
+
+
+def _print_power_budget_csv(budget) -> None:
+    """The power budget's totals per mode as CSV on standard output."""
+    import csv
+
+    rows = budget.mode_rows()
+    names = list(rows[0]) if rows else ["mode", "duty_cycle"]
+    writer = csv.DictWriter(sys.stdout, fieldnames=names, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows({k: ("" if v is None else v) for k, v in row.items()} for row in rows)
+
+
 def cmd_budgets(args: argparse.Namespace) -> int:
     """The static power budget of a spacecraft's ``budgets`` section per
     system mode (analyses.power_budget): the totals, each bus, the
@@ -244,20 +265,16 @@ def cmd_budgets(args: argparse.Namespace) -> int:
         print(f"ERROR: {sc.name} has no budgets section (idm-import --budgets makes one from an IDM-CIC model)",
               file=sys.stderr)
         return 1
-    if args.run is not None and not args.pointing:
-        print("ERROR: --run needs --pointing: it measures the pointing errors of a saved run", file=sys.stderr)
+    batch_dir = getattr(args, "batch", None)
+    wrong = _pointing_only_error(args, batch_dir)
+    if wrong:
+        print(f"ERROR: {wrong}", file=sys.stderr)
         return 1
     if args.pointing:
-        return _print_pointing_budget(sc, args.csv, args.run, args.store)
+        return _print_pointing_budget(sc, args.csv, args.run, args.store, batch_dir)
     budget = power_budget.power_budget(sc)
     if args.csv:
-        import csv
-
-        rows = budget.mode_rows()
-        names = list(rows[0]) if rows else ["mode", "duty_cycle"]
-        writer = csv.DictWriter(sys.stdout, fieldnames=names, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows({k: ("" if v is None else v) for k, v in row.items()} for row in rows)
+        _print_power_budget_csv(budget)
         return 0
     items = sum(1 for m in budget.modes[:1] for _ in m.rows)
     print(f"{sc.name}: power budget, {len(budget.modes)} system mode(s), {items} item(s) with power modes"
@@ -294,13 +311,15 @@ def cmd_budgets(args: argparse.Namespace) -> int:
     return 0
 
 
-def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None) -> int:
+def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None, batch_dir=None) -> int:
     """The pointing error budget of ``sc``'s ``budgets.pointing`` section
     (engine.pointing_budget): per requirement the value at its probability,
     the margin and its status, then the contributors that enter it; with
     ``as_csv``, the same as CSV. Angles in arcsec. With ``run`` (a saved
     run's number in the run store ``store``), the indices measured from
-    that run follow, beside the budget's values (PE-33)."""
+    that run follow, beside the budget's values (PE-33). With ``batch_dir``
+    (a Monte Carlo batch's folder), the indices over its runs follow
+    (PEB-D, PE-42); a folder without a summary is an input error."""
     from ..engine import pointing_budget
 
     if sc.budgets.pointing is None:
@@ -322,6 +341,15 @@ def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None)
             print(f"ERROR: {exc}", file=sys.stderr)
             return 1
         measured = pointing_budget.measured_indices(sc, result)
+    over_batch = None
+    if batch_dir is not None:
+        from ..engine import monte_carlo_results
+
+        try:
+            over_batch = pointing_budget.batch_measured_indices(sc, monte_carlo_results.load(batch_dir))
+        except monte_carlo_results.MonteCarloResultsError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
     budget = pointing_budget.pointing_budget(sc)
     if as_csv:
         import csv
@@ -329,6 +357,8 @@ def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None)
         rows = pointing_budget.csv_rows(budget)
         if measured is not None:
             rows += [()] + pointing_budget.measured_csv_rows(measured)
+        if over_batch is not None:
+            rows += [()] + pointing_budget.batch_csv_rows(over_batch)
         writer = csv.writer(sys.stdout, lineterminator="\n")
         writer.writerows(["" if value is None else value for value in row] for row in rows)
         return 0
@@ -336,6 +366,9 @@ def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None)
         print(line)
     if measured is not None:
         for line in pointing_budget.measured_lines(measured, f"run {run}"):
+            print(line)
+    if over_batch is not None:
+        for line in pointing_budget.batch_lines(over_batch, str(batch_dir)):
             print(line)
     return 0
 

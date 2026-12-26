@@ -301,6 +301,12 @@ same action. Each download uses
 download runs again, four attempts in all, 60 s apart. Thus a source
 that is away for a few minutes does not stop CI.
 
+The release and Windows installer builds use the same action (decision
+CI-10). They give the restored folders to `packaging/bundle_python.py`
+through `SMS_SUPPORT_DATA_SEED` and `SMS_EARTH_ORIENTATION_SEED`. It
+checks each file again before it bundles it. It uses the restored Earth
+orientation files only when NAIF does not answer.
+
 After the last attempt, the step fails with the command's own exit
 status. A download is never skipped. Each failed attempt is a warning in
 the step's log. The same wrapper runs the downloads of
