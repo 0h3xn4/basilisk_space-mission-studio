@@ -385,12 +385,22 @@ def _migrate_28_to_29(data: dict) -> dict:
 
 
 def _migrate_29_to_30(data: dict) -> dict:
-    """v29 -> v30: a scenario can have a ``solve`` section, values to find
-    so that goals are met right after labelled Mission Sequence commands
-    (UXR-S6, decision TG-1). A version 29 file never holds it, and without
-    it nothing changes. Version 30 marks the files that the versions
-    before it cannot read."""
+    """v29 -> v30: ``sim_settings`` can hold ``ephemeris``, the planetary
+    ephemeris the run reads: "DE430" (the default, as before) or "DE440"
+    (transparency R4-15, decisions EPH-1 to EPH-5). Written only when not
+    DE430, so a version 29 file has none and reads DE430, as it always
+    did. The step only sets the version, as the steps 6 to 29 did."""
     data["schema_version"] = 30
+    return data
+
+
+def _migrate_30_to_31(data: dict) -> dict:
+    """v30 -> v31: a scenario can have a ``solve`` section, values to find
+    so that goals are met right after labelled Mission Sequence commands
+    (UXR-S6, decision TG-1). A version 30 file never holds it, and without
+    it nothing changes. Version 31 marks the files that the versions
+    before it cannot read."""
+    data["schema_version"] = 31
     return data
 
 
@@ -458,6 +468,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     27: _migrate_27_to_28,
     28: _migrate_28_to_29,
     29: _migrate_29_to_30,
+    30: _migrate_30_to_31,
 }
 
 

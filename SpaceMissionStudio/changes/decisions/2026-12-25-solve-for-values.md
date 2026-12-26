@@ -5,7 +5,7 @@ Burki chose "Sweep, then targeting" on 2026-12-20. This is its third
 part of four: the solver and the command. The design is the P14 design
 document of the "Close the remaining audit items" thread.
 
-- **TG-1 A `solve` section in the scenario (schema 30).** It holds the
+- **TG-1 A `solve` section in the scenario (schema 31).** It holds the
   variables, the goals, a step limit and a process count, and is written
   only when set. A variable names a value of the sweep's list that moves
   a spacecraft (`schema.solve.SOLVABLE_VALUES`, 19 values). The power,

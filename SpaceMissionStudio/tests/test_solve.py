@@ -271,11 +271,11 @@ def test_a_renamed_spacecraft_or_command_is_followed_by_the_solve():
     assert (section.goals[0].command, section.goals[0].spacecraft) == ("arrive", "probe")
 
 
-def test_a_version_29_file_reads_as_30_unchanged():
-    """The 29 -> 30 step sets the version and adds no solve section."""
-    data = {"schema_version": 29, "name": "x"}
+def test_a_version_30_file_reads_as_31_unchanged():
+    """The 30 -> 31 step sets the version and adds no solve section."""
+    data = {"schema_version": 30, "name": "x"}
     migrated = migrate(dict(data))
-    assert migrated["schema_version"] >= 30 and "solve" not in migrated
+    assert migrated["schema_version"] >= 31 and "solve" not in migrated
 
 
 def test_reading_a_value_gives_what_writing_it_wrote():

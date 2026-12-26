@@ -138,3 +138,31 @@ def test_the_atmosphere_takes_your_own_table_or_a_constant_density(qtbot):
     kept = PropagationSetupDialog(GravityConfig(), SimSettings(), weather)
     qtbot.addWidget(kept)
     assert kept.constant_density_spin.value() == 2.0e-11 and kept.constant_density_spin.isEnabled()
+
+
+def test_the_ephemeris_choice_offers_de440s_download_while_it_is_missing(qtbot, monkeypatch):
+    """Ephemeris (decisions EPH-1, EPH-3): DE430 by default, written only
+    when not; DE440 shows a note and Download DE440..., which asks the main
+    window's Reference data for the download; the note goes once the file
+    is installed."""
+    from spacemissionstudio.engine import ephemerides
+    from spacemissionstudio.gui.propagation_setup_dialog import PropagationSetupDialog
+    from spacemissionstudio.schema.scenario import GravityConfig, SimSettings, SpaceWeatherConfig
+
+    installed = {"DE440": None}
+    monkeypatch.setattr(ephemerides, "installed", lambda name="DE440", directory=None: installed[name])
+    dialog = PropagationSetupDialog(GravityConfig(), SimSettings(), SpaceWeatherConfig())
+    qtbot.addWidget(dialog)
+    assert dialog.ephemeris_combo.currentData() == "DE430" and dialog._ephemeris_note_row.isHidden()
+    assert dialog.to_sim_settings().ephemeris == "DE430"
+    dialog.ephemeris_combo.setCurrentIndex(dialog.ephemeris_combo.findData("DE440"))
+    assert not dialog._ephemeris_note_row.isHidden()
+    assert "DE440 is not installed on this computer" in dialog.ephemeris_note.text()
+    with qtbot.waitSignal(dialog.download_requested) as asked:
+        dialog.ephemeris_download_button.click()
+    assert asked.args == ["planetary_ephemeris"]
+    installed["DE440"] = object()
+    dialog.refresh_ephemeris_note()
+    assert dialog._ephemeris_note_row.isHidden()
+    assert dialog.to_sim_settings().ephemeris == "DE440"
+    assert dialog.field_widget("sim_settings.ephemeris") is dialog.ephemeris_combo

@@ -324,9 +324,12 @@ def test_the_generator_buttons_open_the_scenarios_generators_and_stay_in_the_are
         assert alone.buttons[key].toolTip().startswith("Off: a formation follows a spacecraft.")
 
 
-def test_the_orbit_list_has_the_scenario_trees_rows_and_edge(window, qtbot):
+def test_the_orbit_list_has_the_scenario_trees_rows_and_edge(app_look, window, qtbot):
     """As every workspace list (WK-14): the Scenario tree's row height,
-    flush with the area's edge."""
+    flush with the area's edge. Measured from the area's edge, in the
+    app's own look: for about 100 ms after a scenario opens the rail
+    shows a scroll bar and is 39 px wider, which moved the whole area
+    (85 px against 46 px from the window's edge, Windows CI, PR #568)."""
     window.resize(1440, 900)  # [px]
     window.show()
     qtbot.waitExposed(window)
@@ -335,11 +338,11 @@ def test_the_orbit_list_has_the_scenario_trees_rows_and_edge(window, qtbot):
     tree = window.scenario_editor.page_tree.tree
     qtbot.waitUntil(lambda: tree.visualItemRect(tree.topLevelItem(0)).height() > 0)
     height = tree.visualItemRect(tree.topLevelItem(0)).height()
-    left = tree.mapTo(window, tree.rect().topLeft())
+    left = tree.mapTo(window.shell.stack, tree.rect().topLeft())
     window.shell.show_area("orbit")
     listed = window.orbit_workspace.tree
     qtbot.waitUntil(lambda: listed.visualItemRect(listed.topLevelItem(0)).height() == height)
-    assert listed.mapTo(window, listed.rect().topLeft()) == left
+    assert listed.mapTo(window.shell.stack, listed.rect().topLeft()) == left
 
 
 # -- the moved pages (O-2) ------------------------------------------------------------------------------------------

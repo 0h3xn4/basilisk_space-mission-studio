@@ -137,6 +137,7 @@ LIST_ITEMS = {
 CHOICES = {
     ("Scenario", "simulation_mode"): "SUPPORTED_SIMULATION_MODES",
     ("SimSettings", "integrator"): "SUPPORTED_INTEGRATORS",
+    ("SimSettings", "ephemeris"): "EPHEMERIDES",
     ("SpaceWeatherConfig", "source"): "SUPPORTED_SPACE_WEATHER_SOURCES",
     ("SpaceWeatherConfig", "atmosphere_model"): "ATMOSPHERE_MODELS",
     ("SpaceWeatherConfig", "atmosphere_table"): "ATMOSPHERE_TABLES",

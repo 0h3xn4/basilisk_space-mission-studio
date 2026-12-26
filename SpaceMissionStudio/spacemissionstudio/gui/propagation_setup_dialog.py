@@ -102,6 +102,7 @@ from ..schema.scenario import (
     ALBEDO_MAPS,
     ATMOSPHERE_MODELS,
     ATMOSPHERE_TABLES,
+    EPHEMERIDES,
     GRAVITY_FIELDS,
     INTEGRATOR_TOLERANCE_PARAMETERS,
     MAX_CONSTANT_DENSITY_KG_M3,
@@ -120,6 +121,7 @@ from .field_text import body_label, field_title, labelled
 from .field_paths import tag
 from .feedback import ProblemBanner, bring_into_view, clear_field_error, clear_on_edit, show_field_error
 from .problem_location import PROPAGATION, locate
+from .model_choice import ModelChoiceField
 from .space_weather_file import SpaceWeatherFileView
 from .theme import PAGE_INSET, ROW_HEIGHT, set_role
 from .value_sheet import NoteList, ValueTable
@@ -160,6 +162,9 @@ class PropagationSetupDialog(QDialog):
     configuration_edited = Signal()
     # A force's Go to: the scenario field that sets it (slice TR-R4-03).
     field_requested = Signal(str)
+    # A reference-data download the page asks for (the key of engine.reference_data.DOWNLOADS): the main
+    # window's Reference data asks first and downloads (decision EPH-3).
+    download_requested = Signal(str)
 
     def __init__(self, gravity: GravityConfig, sim_settings: SimSettings, space_weather: SpaceWeatherConfig,
                  parent=None, embedded: bool = False):
@@ -208,7 +213,7 @@ class PropagationSetupDialog(QDialog):
         intro_label.setMaximumWidth(_CONTENT_WIDTH)
         content_layout.addWidget(intro_label)
 
-        content_layout.addWidget(self._build_gravity_group(gravity))
+        content_layout.addWidget(self._build_gravity_group(gravity, sim_settings.ephemeris))
         content_layout.addWidget(self._build_sim_settings_group(sim_settings))
         content_layout.addWidget(self._build_space_weather_group(space_weather))
         content_layout.addWidget(self._build_force_model_group())
@@ -244,7 +249,7 @@ class PropagationSetupDialog(QDialog):
         self.resize(width, height)
 
     # -- construction ---------------------------------------------------------
-    def _build_gravity_group(self, gravity: GravityConfig) -> QGroupBox:
+    def _build_gravity_group(self, gravity: GravityConfig, ephemeris: str = EPHEMERIDES[0]) -> QGroupBox:
         group = QGroupBox("Gravity")
         form = QFormLayout(group)
 
@@ -342,9 +347,52 @@ class PropagationSetupDialog(QDialog):
         )
         form.addRow("Third-body perturbers", self.third_body_list)
         self._refresh_third_body_choices(gravity.third_body_perturbers)
+        # The bodies that shadow a spacecraft: a model chosen in the project configuration, offered here
+        # where the run uses it (slice TR-R4-20).
+        self.shadowing_field = ModelChoiceField("dynamics.shadowing_bodies")
+        self.shadowing_field.edited.connect(lambda _choice: self.configuration_edited.emit())
+        form.addRow("Shadowing bodies", self.shadowing_field)
+
+        # The planetary ephemeris (sim_settings.ephemeris, decisions EPH-1 and EPH-3): DE440 needs its
+        # download, which the note under the field offers.
+        self.ephemeris_combo = ComboBox()
+        for name, text in (("DE430", "DE430 (JPL 2013, with the app)"), ("DE440", "DE440 (JPL 2020, a download)")):
+            self.ephemeris_combo.addItem(text, name)
+        self.ephemeris_combo.setCurrentIndex(max(self.ephemeris_combo.findData(ephemeris), 0))
+        self.ephemeris_combo.setToolTip(
+            "Where the run reads the Sun, the Moon and the planets: their positions for third-body gravity, "
+            "eclipses, solar pressure and pointing. DE430 comes with the app; DE440, JPL's newer fit, is a "
+            "114 MiB download from NAIF. Both cover 1550 to 2650.")
+        self.ephemeris_combo.currentIndexChanged.connect(self.refresh_ephemeris_note)
+        form.addRow("Ephemeris", self.ephemeris_combo)
+        note_row = QHBoxLayout()
+        self.ephemeris_note = QLabel("")
+        self.ephemeris_note.setWordWrap(True)
+        set_role(self.ephemeris_note, tone="caution")
+        self.ephemeris_download_button = QPushButton("Download DE440...")
+        self.ephemeris_download_button.setToolTip("Opens Reference data, which asks before it downloads de440.bsp.")
+        self.ephemeris_download_button.clicked.connect(lambda: self.download_requested.emit("planetary_ephemeris"))
+        note_row.addWidget(self.ephemeris_note, 1)
+        note_row.addWidget(self.ephemeris_download_button)
+        self._ephemeris_note_row = QWidget()
+        self._ephemeris_note_row.setLayout(note_row)
+        note_row.setContentsMargins(0, 0, 0, 0)
+        form.addRow("", self._ephemeris_note_row)
+        self.refresh_ephemeris_note()
 
         self._on_central_body_changed(gravity.central_body)  # applies the gravity-field gate immediately
         return group
+
+    def refresh_ephemeris_note(self, *_args) -> None:
+        """The note under Ephemeris: shown while DE440 is chosen and not installed."""
+        from ..engine import ephemerides
+
+        name = self.ephemeris_combo.currentData()
+        missing = name != ephemerides.DEFAULT and ephemerides.installed(name) is None
+        self._ephemeris_note_row.setVisible(missing)
+        if missing:
+            self.ephemeris_note.setText(f"{name} is not installed on this computer: a run stops until it is. "
+                                        "Download it here or in Reference data, or import a copy there.")
 
     def central_body(self) -> str:
         """The central body chosen, as the scenario file writes it ("mars barycenter")."""
@@ -574,6 +622,7 @@ class PropagationSetupDialog(QDialog):
         file, or None) and ``overrides()`` (the values it sets)."""
         self._configuration = configuration
         self._show_tolerances()
+        self.shadowing_field.set_source(configuration)
 
     def tolerance_parameters(self) -> tuple[str, str] | None:
         """The registry names of the chosen integrator's (relative, absolute)
@@ -1029,6 +1078,7 @@ class PropagationSetupDialog(QDialog):
             seed=self.seed_spin.value(),
             environment_task_rate_s=self.environment_rate_spin.value() or None,
             fsw_task_rate_s=self.fsw_rate_spin.value() or None,
+            ephemeris=self.ephemeris_combo.currentData() or EPHEMERIDES[0],
         )
 
     def to_space_weather(self) -> SpaceWeatherConfig:
@@ -1068,6 +1118,7 @@ class PropagationSetupDialog(QDialog):
                       "sim_settings.fsw_task_rate_s": "fsw_rate_spin",
                       "sim_settings.integrator": "integrator_combo",
                       "sim_settings.seed": "seed_spin",
+                      "sim_settings.ephemeris": "ephemeris_combo",
                       "space_weather.source": "space_weather_source_combo",
                       "space_weather.local_file_path": "local_file_edit",
                       "space_weather.cache_dir": "cache_dir_edit",

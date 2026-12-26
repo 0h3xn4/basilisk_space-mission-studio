@@ -2920,6 +2920,18 @@ The **Environment** page holds these settings:
 **Gravity.** The gravity model of Earth uses spherical harmonics up to
 degree 180. That of Mars goes up to degree 80.
 
+**Ephemeris** sets where the run reads the Sun, the Moon and the
+planets. **DE430** comes with the app; **DE440** is JPL's newer fit
+(114 MiB). Both cover 1550 to 2650. While DE440 is not installed, a
+note under the field says so and **Download DE440...** opens
+**Reference data**, which asks before it downloads. The run records the
+file and its hash in its provenance.
+
+**Shadowing bodies** chooses the bodies that shadow a spacecraft from
+the Sun: the central body, or each tracked body. The choice goes into
+the project configuration file, as on **Scenario › Assumptions**.
+Without such a file, the field shows the default and stays off.
+
 **Atmosphere model**: NRLMSISE-00 with real space weather, the simple
 exponential model, **Tabular**, **Jacchia-Roberts** (GMAT's model, with
 the same space weather as NRLMSISE-00) or **Constant**. **Tabular** uses one of the
@@ -3073,7 +3085,7 @@ software every 3 s. It took two thirds of the time, and the orbit moved
 less than 1 mm.
 
 **The epoch and the ephemeris.** The positions of the Sun, the Moon and
-the planets come from the planetary ephemeris DE430. A run with any of
+the planets come from the planetary ephemeris, DE430 or DE440. A run with any of
 them as third bodies must stay from 1550-01-01 to 2650-01-24. Outside
 these dates the app does not load the scenario: SPICE would stop the
 whole app. A Mission Sequence that runs past the Duration stops with an
@@ -3876,6 +3888,11 @@ unit, and if the link closes. **Show calculation** opens
 how the app computed each figure. The numbers are the same as those of
 `spacemissionstudio link-budget`.
 
+**Atmospheric gases** chooses the
+model of the loss in the atmosphere (none, or ITU-R P.676). The choice
+goes into the project configuration file, as on **Scenario ›
+Assumptions**.
+
 ### Antenna pattern
 
 **Antenna pattern** (in the same group as the link budget) tells how the
@@ -4625,6 +4642,8 @@ More commands and facts:
   them one by one, or as a margin policy. An example:
   `propellant_budget.margin_policy: ad10_summary_table` gives the 10 %
   residual and the 20 % uncertainty of the summary table of AD10.
+  **Margin policy** on the page chooses it too, and writes it into that
+  file.
 - `spacemissionstudio assumptions` lists them
   ([Change a parameter](docs/user-manual/project-configuration.md)).
   [The propellant budget](docs/models/propellant-budget.md) gives each

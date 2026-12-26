@@ -92,7 +92,7 @@ from . import (atmosphere_tables, attitude_timeline, build_journal, data_handlin
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                mid_step,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
-               shadows, slosh, small_bodies, solar_arrays, solar_degradation, time_system, tle)
+               ephemerides, shadows, slosh, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .attitude_timeline import AttitudeTimelineReference
 from .findings import Finding
 from .initial_orbit import orbit_ic_to_rv as _orbit_ic_to_rv
@@ -433,7 +433,8 @@ def _ephemeris_span(scenario) -> tuple | None:
     ends = []
     gravity = scenario.gravity
     if set(gravity.third_body_perturbers) - {gravity.central_body}:
-        ends.append((datetime.fromisoformat(PLANETARY_EPHEMERIS_SPAN[1]), "planetary ephemeris (DE430)"))
+        ends.append((datetime.fromisoformat(PLANETARY_EPHEMERIS_SPAN[1]),
+                     f"planetary ephemeris ({scenario.sim_settings.ephemeris})"))
     if gravity.central_body in SMALL_BODY_EPHEMERIS_SPAN:
         ends.append((datetime.fromisoformat(SMALL_BODY_EPHEMERIS_SPAN[gravity.central_body][1]),
                      f"ephemeris of {gravity.central_body}"))
@@ -452,16 +453,17 @@ def _spice_link(body_names, name: str) -> str:
     return f"SpiceInterfaceData.planetStateOutMsgs[{list(body_names).index(name)}]"
 
 
-def _journal_spice(spice_object, planet_names, spice_time_string: str) -> None:
+def _journal_spice(spice_object, planet_names, spice_time_string: str, loaded=kernels.DEFAULT_KERNELS) -> None:
     """Record in the build journal what ``kernels.build_spice_interface``
     set on the SPICE module (through Basilisk's ``gravBodyFactory``):
-    ``planet_names`` are the factory's bodies, in its order."""
+    ``planet_names`` are the factory's bodies, in its order; ``loaded`` the
+    kernels it loaded from the cache."""
     record = build_journal.record
     record(spice_object, "UTCCalInit", spice_time_string, build_journal.FIELD,
            "epoch_utc (UTC to a SPICE time string, engine.time_system)")
     record(spice_object, "planetNames", list(planet_names), build_journal.FIELD,
            "gravity.central_body, gravity.third_body_perturbers (gravBodyFactory.createSpiceInterface)")
-    record(spice_object, "loadSpiceKernel", [getattr(kernel, "value", str(kernel)) for kernel in kernels.DEFAULT_KERNELS],
+    record(spice_object, "loadSpiceKernel", [getattr(kernel, "value", str(kernel)) for kernel in loaded],
            build_journal.ENGINE_DEFAULT, "engine.kernels.DEFAULT_KERNELS (from the kernel cache, never downloaded)")
     record(spice_object, "SPICEDataPath", spice_object.SPICEDataPath, build_journal.ENGINE_DEFAULT,
            "engine.kernels.build_spice_interface: the folder of the kernel cache")
@@ -1639,11 +1641,31 @@ class SimulationService:
         """Create the SPICE interface and load a small body's ephemeris."""
         scenario, small_body, grav_factory = ctx.scenario, ctx.small_body, ctx.grav_factory
         spice_time_string = time_system.utc_iso_to_spice_string(scenario.epoch_utc)
-        self.spice_object = kernels.build_spice_interface(grav_factory, spice_time_string, epoch_in_msg=True)
+        # DE440 (decision EPH-2): the cached kernels without de430.bsp, then NAIF's de440.bsp from where the
+        # user installed it, so the planets come from the one ephemeris chosen.
+        planetary = None
+        loaded = kernels.DEFAULT_KERNELS
+        if scenario.sim_settings.ephemeris != ephemerides.DEFAULT:
+            ephemeris = ephemerides.DOWNLOADABLE[scenario.sim_settings.ephemeris]
+            planetary = ephemerides.installed(ephemeris.name)
+            if planetary is None:
+                raise SimulationServiceError(
+                    f"the planetary ephemeris {ephemeris.name} ({ephemeris.file_name}) is not installed -- download "
+                    "it in Reference data, or run 'spacemissionstudio ephemeris --fetch'")
+            loaded = tuple(kernel for kernel in kernels.DEFAULT_KERNELS if kernel != kernels.PLANETARY_KERNEL)
+        self.spice_object = kernels.build_spice_interface(grav_factory, spice_time_string, kernels=loaded,
+                                                          epoch_in_msg=True)
         if build_journal.enabled():
-            _journal_spice(self.spice_object, grav_factory.gravBodies, spice_time_string)
-        for status in kernels.cached_statuses(kernels.DEFAULT_KERNELS):
+            _journal_spice(self.spice_object, grav_factory.gravBodies, spice_time_string, loaded)
+        for status in kernels.cached_statuses(loaded):
             self._data_files[f"spice:{status.filename}"] = dependencies.file_record(status.path)
+        if planetary is not None:
+            planetary_path = Path(planetary.path)
+            self.spice_object.loadSpiceKernel(planetary_path.name, str(planetary_path.parent) + os.sep)
+            build_journal.record(self.spice_object, "loadSpiceKernel", [planetary_path.name], build_journal.FIELD,
+                                 "sim_settings.ephemeris (the SPK of engine.ephemerides)")
+            self._data_files[f"spice:{planetary_path.name}"] = dependencies.installed_file_record(
+                planetary.path, planetary.sha256, source=planetary.source)
         if small_body is not None:
             installed_spk = small_bodies.installed(small_body.name)
             if installed_spk is None:

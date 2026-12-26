@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `30` |  |
+| `schema_version` | int | `31` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -1215,6 +1215,7 @@ What a SIL run of one spacecraft is judged on and the faults it is run with (FSW
 | `seed` | int | `0` |  |
 | `environment_task_rate_s` | float / None | `None` |  |
 | `fsw_task_rate_s` | float / None | `None` |  |
+| `ephemeris` | str | `'DE430'` |  |
 
 ## SloshConfig
 
