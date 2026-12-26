@@ -575,7 +575,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
     expected_steps = int(duration_s * 1e9 // rate_ns) + 1
     comparator = Comparator(expected.outputs, expected.telemetry, layouts, expected_steps)
     reset_tap = ResetTap(graph)
-    service.scSim.AddModelToTask(service.dyn_task_name, reset_tap, -10**6)
+    service.scSim.AddModelToTask(getattr(service, "fsw_task_name", service.dyn_task_name), reset_tap, -10**6)
 
     try:
         listener = PipeLink() if options.transport == "pipe" else Listener(options.transport)

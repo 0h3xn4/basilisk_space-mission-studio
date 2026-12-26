@@ -216,13 +216,36 @@ def capture(scenario, spacecraft_name: str, steps: int = DEFAULT_STEPS) -> FswCa
     run = copy.deepcopy(scenario)
     run.mission_sequence = []
     run.monte_carlo.enabled = False
-    dt_s = float(run.sim_settings.dynamics_task_rate_s)  # [s]
+    dt_s = run.sim_settings.fsw_rate_s()  # [s] one flight-software step (decision TRATE-4)
     run.sim_settings.duration_days = steps * dt_s / 86400.0  # [day]
     run.sim_settings.record_interval_s = 0.0  # [s]
     service = SimulationService(run)
     service.build(initialize=False)
     graph = read_graph(service, spacecraft_name)
     return _record(scenario, spacecraft_name, service, graph, steps, dt_s, sysModel, macros)
+
+
+def _tasks_in_order(service, tasks: dict, fsw_task_name: str) -> list:
+    """The models of the dynamics task, then of the environment's and the
+    flight software's own tasks when they have one: the order they run in
+    on a tick they share (decisions TRATE-1 and TRATE-4)."""
+    ordered: list = []
+    for name in dict.fromkeys((service.dyn_task_name, getattr(service, "env_task_name", service.dyn_task_name),
+                               fsw_task_name)):
+        ordered.extend(_execution_order(tasks[name]))
+    return ordered
+
+
+def _check_fsw_task(service, tasks: dict, fsw_task_name: str, fsw_models: list, spacecraft_name: str) -> None:
+    """With a flight-software task of its own, every flight-software module
+    runs in it; raises :class:`CaptureError` naming the others."""
+    if fsw_task_name == service.dyn_task_name:
+        return
+    in_fsw_task = {id(m) for m in tasks[fsw_task_name].TaskModels}
+    elsewhere = sorted(str(m.ModelTag) for m in fsw_models if id(m) not in in_fsw_task)
+    if elsewhere:
+        raise CaptureError(f"{spacecraft_name}: these flight-software modules run at the dynamics step, not at "
+                           f"the flight software's rate: {', '.join(elsewhere)}")
 
 
 def read_graph(service, spacecraft_name: str) -> FswGraph:
@@ -232,9 +255,10 @@ def read_graph(service, spacecraft_name: str) -> FswGraph:
     from Basilisk.architecture import messaging
 
     prefix = f"{spacecraft_name}_"
-    task = next(t for t in service.scSim.TaskList if t.Name == service.dyn_task_name)
-    rate_ns = int(task.TaskData.TaskPeriod)
-    ordered = _execution_order(task)
+    tasks = {t.Name: t for t in service.scSim.TaskList}
+    fsw_task_name = getattr(service, "fsw_task_name", service.dyn_task_name)
+    rate_ns = int(tasks[fsw_task_name].TaskData.TaskPeriod)
+    ordered = _tasks_in_order(service, tasks, fsw_task_name)
     position = {id(m): i for i, m in enumerate(ordered)}
 
     fsw_models = [m for m in ordered if type(m).__module__.startswith("Basilisk.fswAlgorithms.")
@@ -242,6 +266,7 @@ def read_graph(service, spacecraft_name: str) -> FswGraph:
     sil_models = [m for m in ordered if str(getattr(m, "ModelTag", "")).startswith("silBridge")]
     if not fsw_models:
         raise CaptureError(f"{spacecraft_name}: no Basilisk flight-software modules were built")
+    _check_fsw_task(service, tasks, fsw_task_name, fsw_models, spacecraft_name)
     unknown = sorted({type(m).__module__.rsplit(".", 1)[1] for m in fsw_models} - set(MODULES))
     if unknown:
         raise CaptureError(f"{spacecraft_name}: these modules cannot be exported yet: {', '.join(unknown)}")
@@ -437,7 +462,7 @@ def _record(scenario, spacecraft_name, service, graph: FswGraph, steps, dt_s, sy
 
     recorder = _Recorder()
     recorder.ModelTag = "fswExportRecorder"
-    service.scSim.AddModelToTask(service.dyn_task_name, recorder)
+    service.scSim.AddModelToTask(getattr(service, "fsw_task_name", service.dyn_task_name), recorder)
     service.initialize()
     service.scSim.ConfigureStopTime(macros.sec2nano((steps - 1) * dt_s))
     service.scSim.ExecuteSimulation()

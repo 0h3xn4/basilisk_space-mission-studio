@@ -11,7 +11,7 @@ Top-level scenario object (the JSON file's root).
 | `name` | str | `required` |  |
 | `epoch_utc` | str | `required` | ISO 8601, e.g. "2030-01-01T00:00:00" -- single source of |
 | `simulation_mode` | str | `'full_attitude'` |  |
-| `gravity` | GravityConfig | `GravityConfig(central_body='earth', central_body_degree=0, t` |  |
+| `gravity` | GravityConfig | `GravityConfig(central_body='earth', central_body_degree=0, c` |  |
 | `spacecraft` | list | `[]` | list[SpacecraftConfig], >= 1 required |
 | `ground_stations` | list | `[]` | list[GroundStationConfig] |
 | `space_weather` | SpaceWeatherConfig | `SpaceWeatherConfig(source='bundled', local_file_path=None, c` |  |
@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `23` |  |
+| `schema_version` | int | `27` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -444,6 +444,7 @@ GEO station-keeping (``engine.geo_station_keeping``): east-west control holds th
 |---|---|---|---|
 | `central_body` | str | `'earth'` |  |
 | `central_body_degree` | int | `0` | 0 == point-mass only |
+| `central_body_order` | int / None | `None` |  |
 | `third_body_perturbers` | list | `[]` | e.g. ["sun", "moon"] |
 | `polyhedral_gravity` | bool | `False` |  |
 | `albedo` | bool | `False` |  |
@@ -597,6 +598,18 @@ The launcher's envelope the stowed spacecraft must fit, and its mass and centre-
 | `com_height_limit_m` | float / None | `None` | [m] above the separation plane |
 | `com_lateral_limit_m` | float / None | `None` | [m] from the envelope's axis |
 | `source` | str | `''` | where the limits come from |
+
+## LibrationStationKeepingConfig
+
+Station keeping on a libration-point orbit (``engine.libration_station_keeping``, decisions LP-19 to LP-22): every ``maneuver_interval_days`` the smallest burn that removes the unstable part of the spacecraft's error from the orbit. Needs a ``libration_point`` orbit of a collinear point (L1, L2 or L3); the triangular points' orbits are stable and need none.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `thrust_n` | float | `required` | [N] |
+| `isp_s` | float | `required` | [s] |
+| `propellant_kg` | float | `required` | [kg] initial propellant, on top of dry_mass_kg |
+| `min_delta_v_m_s` | float | `0.0` | [m/s] smaller planned burns are skipped |
+| `maneuver_interval_days` | float / None | `None` |  |
 
 ## MagneticMomentumManagementConfig
 
@@ -925,6 +938,8 @@ One spacecraft's orbit initial condition, in exactly one of four forms. Only the
 | `libration_branch` | str | `'north'` | halo only: one of LIBRATION_BRANCHES |
 | `libration_amplitude_km` | float / None | `None` | [km] |
 | `libration_phase_deg` | float | `0.0` | [deg] |
+| `libration_y_amplitude_km` | float / None | `None` | [km] Lissajous only |
+| `libration_z_phase_deg` | float | `0.0` | [deg] Lissajous only |
 
 ## PartPoseConfig
 
@@ -1195,6 +1210,8 @@ What a SIL run of one spacecraft is judged on and the faults it is run with (FSW
 | `integrator` | str | `'rkf78'` | see SUPPORTED_INTEGRATORS; "dp87" since schema 16 |
 | `record_interval_s` | float | `0.0` |  |
 | `seed` | int | `0` |  |
+| `environment_task_rate_s` | float / None | `None` |  |
+| `fsw_task_rate_s` | float / None | `None` |  |
 
 ## SloshConfig
 
@@ -1234,6 +1251,11 @@ A deployed solar array that flexes: a rigid flat panel on a torsional spring-dam
 | `drive` | str | `'fixed'` | one of SOLAR_ARRAY_DRIVES: "fixed", or "sun_tracking" (turned toward the Sun) |
 | `drive_max_rate_deg_s` | float | `0.5` | [deg/s] the drive's fastest turn |
 | `drive_initial_angle_deg` | float | `0.0` | [deg] the drive's angle at the start, about deploy_direction_b |
+| `drive_min_angle_deg` | float / None | `None` | [deg] end stop, with drive_max_angle_deg; None: none (a slip ring) |
+| `drive_max_angle_deg` | float / None | `None` | [deg] end stop, with drive_min_angle_deg |
+| `drive_elevation_limit_deg` | float | `60.0` | [deg] two-axis: the farthest it tips |
+| `drive_initial_elevation_deg` | float | `0.0` | [deg] two-axis: the tip at the start, about the hinge line |
+| `drive_power_w` | float | `0.0` | [W] drawn from the battery while the drive tracks |
 
 ## SourceConfig
 
@@ -1270,10 +1292,12 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `source` | str | `'bundled'` | "bundled" / "local_file" |
 | `local_file_path` | str / None | `None` |  |
 | `cache_dir` | str / None | `None` | defaults to engine.spaceweather's own cache dir when None |
-| `atmosphere_model` | str | `'nrlmsise00'` | "nrlmsise00" / "exponential" / "tabular" / "jacchia_roberts" (schema 21) |
+| `atmosphere_model` | str | `'nrlmsise00'` |  |
 | `atmosphere_table` | str | `'us_standard_1976'` |  |
 | `forecast_percentile` | float | `50.0` |  |
 | `msfc_file_path` | str / None | `None` | your own MSFC prediction table; None = the one shipped with the app |
+| `atmosphere_table_file` | str / None | `None` |  |
+| `constant_density_kg_m3` | float / None | `None` |  |
 
 ## SpacecraftConfig
 
@@ -1312,6 +1336,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `slosh` | list | `[]` | SloshConfig: propellant slosh modes (schema 20); written only when set |
 | `station_keeping` | StationKeepingConfig / None | `None` |  |
 | `geo_station_keeping` | GeoStationKeepingConfig / None | `None` |  |
+| `libration_station_keeping` | LibrationStationKeepingConfig / None | `None` |  |
 | `phasing_keeping` | PhasingKeepingConfig / None | `None` |  |
 | `roe_formation` | RoeFormationConfig / None | `None` | formation in relative orbital elements |
 | `optical_navigation` | OpticalNavigationConfig / None | `None` | camera navigation from the central body's disk |

@@ -149,7 +149,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 23 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 27 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -188,7 +188,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 23,
+  "schema_version": 27,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -210,7 +210,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 23.
+The scenario file's `schema_version` is currently 27.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -234,6 +234,10 @@ The scenario file's `schema_version` is currently 23.
 | 21 | The `space_weather.atmosphere_model` value `jacchia_roberts`: GMAT's Jacchia-Roberts atmosphere, ported, driven by the same space weather as `nrlmsise00` (decisions JR-1 to JR-7) | 2.31.0 or earlier |
 | 22 | A spacecraft's `facet_shadowing`: drag and solar radiation pressure on facets that the spacecraft's own 3D model shades (decisions FS-1 to FS-9) | 2.31.0 or earlier |
 | 23 | The optional `firmware` section (its own `version` 1): the firmware projects of the firmware-in-the-loop bench. Each project has `id`, `name`, `interface` (`kind` and `version`: a device interface such as `reaction_wheel` 1, or `attitude_fsw` 1), `spacecraft`, `devices` (the wheels' actuator names; empty for each wheel), `rate_hz` [Hz], `source` (`folder`, `include`, `exclude`, `entry` with `init`, `reset`, `step` and `parse`, `include_dirs`, `defines`, `c_standard`, `warnings`, `warnings_as_errors`, `extra_flags`), `plant` (the motor drive values that differ from their defaults), `cases` (`id`, `kind` `bench` or `closed_loop`, `duration_s` [s], `initial_speed`, `profile`, `dispersions`, `runs`, `seed`, `between_runs`, `criteria`, and `faults` of the bench: `kind` `encoder_off`, `encoder_stuck`, `current_bias`, `friction`, `seized` or `bit_flip`, `start_s` and `end_s` [s], `value`, `signal`, `bit`; slice FIL-42) and `last_build`. The interfaces `magnetorquer` 1, `thruster_valve` 1, `sun_sensor` 1, `magnetometer` 1, `imu` 1, `star_tracker` 1, `power` 1, `heater` 1 and `data_handling` 1 drive all of a spacecraft's torque rods, thrusters, Sun sensor cells, or its magnetometer, IMU, star tracker, power section, thermal model's heaters or data store and name no `devices`; their faults add `unit` (the rod, thruster, cell, axis, quaternion element, battery cell, heater's thermistor or partition) and the kinds `magnetometer_off`, `magnetometer_stuck`, `coil_open`, `valve_stuck_closed`, `valve_stuck_open`, `sensor_off` and `sensor_stuck` (slices FIL-30 to FIL-35). An optional `bus` (`kind` `can`, `uart` or `space_packet`, `can_id`, `extended`, `apid`) makes the inputs arrive as frames of that bus, over SIL contract version 2 (slice FIL-43). The optional `sil` list holds requirement criteria and boundary faults for SIL runs: per entry `spacecraft`, `requirement`, `criteria` (as a case's, on the signals `pointing_error_deg`, `rate_error_deg_s`, `wheel_speed_rad_s`, `wheel_speed_fraction`, `wheel_momentum_Nms` and `control_torque_Nm`, without `scale`; slice SW-11) and `faults` (`kind` `frozen`, `dropped`, `bias`, `noise`, `delay`, `dropped_step` or `stuck_command`, `signal`, `start_s` and `end_s` [s], `value`, `steps`, `seed`; slice SW-14). Written only when the scenario has a project or SIL criteria (decisions FWS-1 to FWS-9, SC-1) | 2.31.0 or earlier |
+| 24 | An orbit's `libration_point` `L3`, `L4` or `L5`, the `libration_family` values `lissajous` and `short_period`, and a Lissajous orbit's `libration_y_amplitude_km` [km] and `libration_z_phase_deg` [deg] (follow-up FU-LP, decisions LP-15 to LP-17); a spacecraft's optional `libration_station_keeping` (LP-19 to LP-22), written only when set | 2.31.0 or earlier |
+| 25 | A link's optional body-fixed antenna at a spacecraft end, `tx_antenna_boresight_b` [-] (body frame) with `tx_antenna_beamwidth_deg` [deg] and the `rx_` pair, and its optional `forward_from`, the link whose data it stores and forwards; each written only when set (decisions XL-7, XL-8) | 2.31.0 or earlier |
+| 26 | A Sun-tracking solar array's optional end stops `drive_min_angle_deg` and `drive_max_angle_deg` [deg], the drive `sun_tracking_two_axis` with `drive_elevation_limit_deg` [deg] and `drive_initial_elevation_deg` [deg], and `drive_power_w` [W]; each written only when set (decisions SAD-8 to SAD-10) | 2.31.0 or earlier |
+| 27 | The optional `sim_settings.environment_task_rate_s` and `sim_settings.fsw_task_rate_s` [s]: the rates of the environment (eclipse, atmosphere, space weather, wind, magnetic field, albedo) and of the attitude flight software, each a whole number of dynamics steps; empty = every dynamics step, in the dynamics task; and the optional `gravity.central_body_order`, the field's order from 0 to its degree, empty = the degree; the `space_weather.atmosphere_table` value `user` with `space_weather.atmosphere_table_file`, a CSV of altitude [km], density [kg/m^3] and optionally temperature [K]; and the `space_weather.atmosphere_model` value `constant` with `space_weather.constant_density_kg_m3` [kg/m^3]. Written only when set (decisions TRATE-1 to TRATE-7, GO-1, AT-1, AT-2) | 2.31.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2

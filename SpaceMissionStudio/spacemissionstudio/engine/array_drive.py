@@ -55,6 +55,35 @@ whatever the attitude control does, also in eclipse (decision SAD-2).
 A "fixed" array with a non-zero ``drive_initial_angle_deg`` has its drive
 locked at that angle (``motorLockInMsg``).
 
+**End stops** (``drive_min_angle_deg``, ``drive_max_angle_deg``, decision
+SAD-8). The drive turns only between them, so it cannot always take the
+short way round: of the turns of ``theta*`` (``theta* + 2 pi k``) it heads
+for the one between the stops nearest its angle, and, with none between
+them, for the stop nearer to ``theta*``, where it waits
+(:func:`stopped_target`). It never crosses the gap outside the stops: the
+angle still to go is not wrapped.
+
+**Two axes** (``drive`` "sun_tracking_two_axis", decision SAD-9). A second
+axis at the root tips the array about its hinge line ``h2 = a x n0``
+(body 2's axis); tipping by ``e`` turns the cell normal ``n`` to
+``n cos e - a sin e``. With ``n`` the normal at the first axis's target
+(``s_p`` over its length; the normal at the stop when the target is a
+stop), the tip that turns the normal to the Sun is::
+
+    e* = atan2(-(s . a), s . n)
+
+held within ``drive_elevation_limit_deg`` (:func:`elevation_target`). The
+tip is a reference angle and rate for body 2 (``spinningBodyRefInMsgs
+[1]``): the panel's hinge spring and damper act on its angle less the
+reference, so the panel follows the tip and flexes about it. The
+reference turns at no more than ``drive_max_rate_deg_s``, by the first
+axis's rate command without the target's rate fed forward: the target
+moves with the hub, and fed forward its rate would move the panel at
+every frequency of the hub's motion, its bending mode among them. In
+trials, with the attitude control holding the orbit frame, that loop
+grew without bound; without it the tip lags the Sun by its rate over
+:data:`ANGLE_GAIN_PER_S` (0.3 deg in low Earth orbit).
+
 Everything above :func:`_make_module` is Basilisk-free (tests, the GUI).
 """
 
@@ -126,6 +155,58 @@ def rate_command(angle_rad: float, target_rad: float | None, target_rate_rad_s: 
     return min(max_rate_rad_s, max(-max_rate_rad_s, command))
 
 
+def stopped_target(target_rad: float | None, angle_rad: float, low_rad: float,
+                   high_rad: float) -> tuple[float | None, bool]:
+    """``(goal, reachable)`` for a drive with end stops at ``low_rad`` and
+    ``high_rad`` (SAD-8): the turn of ``target_rad`` between the stops
+    nearest ``angle_rad``, True; with none between them, the stop nearer
+    to ``target_rad`` (wrapped), False. ``(None, False)`` without a
+    target."""
+    if target_rad is None:
+        return None, False
+    first = target_rad + 2.0 * math.pi * math.ceil((low_rad - target_rad) / (2.0 * math.pi))
+    turns = []
+    while first <= high_rad + 1e-12:
+        turns.append(first)
+        first += 2.0 * math.pi
+    if turns:
+        return min(turns, key=lambda turn: abs(turn - angle_rad)), True
+    to_low, to_high = abs(wrap(target_rad - low_rad)), abs(wrap(target_rad - high_rad))
+    return (low_rad if to_low <= to_high else high_rad), False
+
+
+def stopped_rate_command(angle_rad: float, goal_rad: float | None, reachable: bool, target_rate_rad_s: float,
+                         max_rate_rad_s: float, dt_s: float) -> float:
+    """[rad/s] :func:`rate_command` for a drive with end stops: the angle
+    still to go is ``goal_rad - angle_rad``, not wrapped (the drive does
+    not cross the gap between the stops), and the target's rate is fed
+    forward only while the goal is the target itself."""
+    if goal_rad is None:
+        return 0.0
+    gain = ANGLE_GAIN_PER_S if dt_s <= 0.0 else min(ANGLE_GAIN_PER_S, 0.5 / dt_s)
+    command = (target_rate_rad_s if reachable else 0.0) + gain * (goal_rad - angle_rad)
+    return min(max_rate_rad_s, max(-max_rate_rad_s, command))
+
+
+def elevation_target(a: np.ndarray, n0: np.ndarray, sun_b: np.ndarray, drive_rad: float,
+                     limit_rad: float) -> float:
+    """[rad] ``e*``, the tip about the hinge line that best turns the cell
+    side to ``sun_b`` with the first axis at ``drive_rad``, within
+    ``limit_rad`` (SAD-9)."""
+    s = _unit(sun_b)
+    normal = turned_normal(a, n0, drive_rad)
+    tip = math.atan2(-float(s @ a), float(s @ normal))
+    return min(limit_rad, max(-limit_rad, tip))
+
+
+def panel_normal(a: np.ndarray, n0: np.ndarray, drive_rad, tip_rad) -> np.ndarray:
+    """The cell normal turned by ``drive_rad`` about ``a`` and then tipped
+    by ``tip_rad`` about the turned hinge line: ``n cos e - a sin e``."""
+    normal = turned_normal(a, n0, drive_rad)
+    tip = np.asarray(tip_rad, dtype=float)
+    return np.cos(tip)[..., None] * normal - np.sin(tip)[..., None] * a
+
+
 def target_rate(previous_rad: float | None, target_rad: float | None, dt_s: float) -> float:
     """[rad/s] The target's rate from two steps, the short way round; 0
     without both or a step."""
@@ -161,6 +242,14 @@ def _make_module():
             self.ModelTag = name
             self.axisB, self.normalB = drive_axes(array)
             self.maxRateRadS = math.radians(array.drive_max_rate_deg_s)  # [rad/s]
+            self.endStops = ((math.radians(array.drive_min_angle_deg), math.radians(array.drive_max_angle_deg))
+                             if array.has_end_stops else None)  # [rad] (SAD-8)
+            self.twoAxis = array.drive == "sun_tracking_two_axis"  # (SAD-9)
+            self.elevationLimitRad = math.radians(array.drive_elevation_limit_deg)  # [rad]
+            self.elevationInitRad = math.radians(array.drive_initial_elevation_deg)  # [rad]
+            self.elevationRefOutMsg = messaging.HingedRigidBodyMsg()  # the tip's reference (body 2)
+            self.elevation = self.elevationInitRad  # [rad] the tip's reference angle
+            self.elevationRate = 0.0  # [rad/s]
             self.scStateInMsg = messaging.SCStatesMsgReader()
             self.sunInMsg = messaging.SpicePlanetStateMsgReader()
             self.angleInMsg = messaging.HingedRigidBodyMsgReader()  # the drive's angle (body 1)
@@ -176,7 +265,11 @@ def _make_module():
 
         def Reset(self, CurrentSimNanos):
             self.lastT = self.lastTarget = None
+            self.elevation, self.elevationRate = self.elevationInitRad, 0.0
             self.refOutMsg.write(messaging.HingedRigidBodyMsgPayload(), CurrentSimNanos, self.moduleID)
+            payload = messaging.HingedRigidBodyMsgPayload()
+            payload.theta = self.elevation
+            self.elevationRefOutMsg.write(payload, CurrentSimNanos, self.moduleID)
 
         def UpdateState(self, CurrentSimNanos):
             t = CurrentSimNanos * macros.NANO2SEC  # [s]
@@ -186,12 +279,21 @@ def _make_module():
             target = sun_angle_target(self.axisB, self.normalB, sun_b)
             dt = 0.0 if self.lastT is None else t - self.lastT
             angle = float(self.angleInMsg().theta)  # [rad]
-            command = rate_command(angle, target, target_rate(self.lastTarget, target, dt), self.maxRateRadS, dt)
+            if self.endStops is None:
+                command = rate_command(angle, target, target_rate(self.lastTarget, target, dt), self.maxRateRadS,
+                                       dt)
+                goal = target
+            else:
+                goal, reachable = stopped_target(target, angle, *self.endStops)
+                command = stopped_rate_command(angle, goal, reachable, target_rate(self.lastTarget, target, dt),
+                                               self.maxRateRadS, dt)
             self.lastT, self.lastTarget = t, target
             payload = messaging.HingedRigidBodyMsgPayload()
             payload.theta = angle  # k1 = 0: the angle is not held, only the rate
             payload.thetaDot = command
             self.refOutMsg.write(payload, CurrentSimNanos, self.moduleID)
+            if self.twoAxis:
+                self._tip(sun_b, angle if goal is None else goal, dt, CurrentSimNanos)
             if self.logThinner.due(t):
                 panel = self.panelStateInMsg()
                 cells_n = rbk.MRP2C(np.asarray(panel.sigma_BN, dtype=float))[2]  # the panel frame's s3 in N
@@ -200,6 +302,20 @@ def _make_module():
                 self.targetLog.append(math.nan if target is None else target)
                 self.commandLog.append(command)
                 self.sunAngleLog.append(math.acos(min(1.0, max(-1.0, cosine))))
+
+        def _tip(self, sun_b, drive_rad: float, dt: float, CurrentSimNanos) -> None:
+            """The second axis (SAD-9): the tip's reference moves on at its
+            last rate, then takes the new rate command toward ``e*``, with
+            no feed-forward (module docstring)."""
+            self.elevation += self.elevationRate * dt
+            tip_target = elevation_target(self.axisB, self.normalB, sun_b, drive_rad, self.elevationLimitRad)
+            # No feed-forward of the target's rate: it would pass the hub's own motion to the panel at every
+            # frequency, near its bending mode too (decision SAD-9).
+            self.elevationRate = stopped_rate_command(self.elevation, tip_target, False, 0.0, self.maxRateRadS, dt)
+            payload = messaging.HingedRigidBodyMsgPayload()
+            payload.theta = self.elevation
+            payload.thetaDot = self.elevationRate
+            self.elevationRefOutMsg.write(payload, CurrentSimNanos, self.moduleID)
 
     return SolarArrayDriveModule
 

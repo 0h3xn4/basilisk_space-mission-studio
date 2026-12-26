@@ -238,6 +238,7 @@
  "GravityConfig": {
   "albedo": "Sunlight the central body reflects onto the coarse sun sensors (Basilisk's albedo module with the body's measured albedo map).",
   "central_body_degree": "0 == point-mass only",
+  "central_body_order": "The highest order of the field's terms, 0 to the degree: 0 keeps the zonal terms only (J2, J3, ...). Empty (the default) = the degree, a full field. Written only when set (schema 27, decision GO-1).",
   "polyhedral_gravity": "A small body's gravity from its shape model at constant density (Basilisk's polyhedralGravityModel) instead of a point mass.",
   "third_body_perturbers": "e.g. [\"sun\", \"moon\"]"
  },
@@ -321,8 +322,16 @@
   "width_axis_b": "[-] box only",
   "width_m": "[m]"
  },
+ "LibrationStationKeepingConfig": {
+  "isp_s": "[s]",
+  "maneuver_interval_days": "[day] time between planned burns; None: half the e-folding time of the orbit's unstable mode",
+  "min_delta_v_m_s": "[m/s] smaller planned burns are skipped",
+  "propellant_kg": "[kg] initial propellant, on top of dry_mass_kg",
+  "thrust_n": "[N]"
+ },
  "LinkConfig": {
   "data_rate_bps": "[bit/s] data rate while the link closes",
+  "forward_from": "Store-and-forward (schema 25, decision XL-8): the name of another link whose receiver is this link's transmitter, a spacecraft. This link then sends only the data that came in over that link and has not been sent yet; None: it sends at data_rate_bps whenever it closes.",
   "frequency_hz": "[Hz] carrier frequency, as transmitted",
   "grazing_altitude_km": "[km] the central body blocks a line of sight that passes lower than this above its equatorial radius (an allowance for the atmosphere).",
   "implementation_loss_db": "[dB] combined polarization, cable and implementation loss",
@@ -333,6 +342,7 @@
   "rx_antenna_gain_dbi": "[dBi] receive antenna gain toward the transmitter",
   "system_noise_temp_k": "[K] receiver system noise temperature",
   "transmitter": "the spacecraft or ground station that sends",
+  "tx_antenna_boresight_b": "A body-fixed antenna at a spacecraft end (schema 25, decision XL-7): its boresight in the body frame and its half-power beamwidth [deg], both or neither. The gain toward the other end then falls by link.pointing_loss_coeff_db * (angle / beamwidth)^2 dB, at most link.max_pointing_loss_db, the angle read from the run's attitude. None: the antenna points at the other end (no loss), as before.",
   "tx_antenna_gain_dbi": "[dBi] transmit antenna gain toward the receiver",
   "tx_power_w": "[W] transmitter RF output power"
  },
@@ -530,6 +540,8 @@
   "libration_phase_deg": "[deg]",
   "libration_point": "one of LIBRATION_POINTS",
   "libration_system": "one of LIBRATION_SYSTEMS",
+  "libration_y_amplitude_km": "[km] Lissajous only",
+  "libration_z_phase_deg": "[deg] Lissajous only",
   "position_km": "[x, y, z]",
   "semi_major_axis_km": "type == \"classical_elements\" (angles in degrees, matching the rest of this codebase's convention -- see mission_config.py in ../missionAnalysis). Exactly one of true_anomaly_deg/mean_anomaly_deg is used, chosen by anomaly_type -- mean anomaly is the natural input for a mission design spec (e.g. \"M0 at epoch\"), true anomaly for a specific geometric snapshot; engine.service converts mean -> true via Kepler's equation before calling elem2rv (which only accepts true anomaly).",
   "tle_line1": "type == \"tle\"",
@@ -713,6 +725,8 @@
   "requirement": "the user's own requirement ID or text"
  },
  "SimSettings": {
+  "environment_task_rate_s": "[s] How often the environment is refreshed: the eclipse, the atmosphere, the space weather, the wind, the magnetic field and the albedo; a whole number of dynamics steps. Empty (the default) = every dynamics step, in the dynamics task; longer, they run in a task of their own and hold their values in between (decision TRATE-2). Written only when set (schema 27).",
+  "fsw_task_rate_s": "[s] How often the attitude flight software runs: guidance, the attitude controller, the wheel and thruster commands, momentum management and the Sun estimator; a whole number of dynamics steps. Empty (the default) = every dynamics step; longer, its commands are held between its runs (decision TRATE-3). Written only when set.",
   "integrator": "see SUPPORTED_INTEGRATORS; \"dp87\" since schema 16",
   "record_interval_s": "[s] How often results are recorded; 0 = every dynamics step. Long runs need this: a 5-year run at a 30 s step is ~5 million samples per series. Controller burn flags record \"fired since the last sample\", so short burns still show; positions, angles and access flags are snapshots, so anything shorter than this (e.g. a ground-station pass) can fall between two samples.",
   "seed": "The run's random seed. Every model with a random generator (sensor noise, navigation error, faults) gets its own seed derived from this one and its name (engine.seeds.assign_rng_seeds), so two sensors never draw the same noise, and the same scenario gives the same run. Change it for another realisation of the noise."
@@ -732,8 +746,13 @@
   "damping_ratio": "[-] of that mode",
   "deploy_direction_b": "body-frame direction from the hinge to the tip",
   "drive": "one of SOLAR_ARRAY_DRIVES: \"fixed\", or \"sun_tracking\" (turned toward the Sun)",
+  "drive_elevation_limit_deg": "[deg] two-axis: the farthest it tips",
   "drive_initial_angle_deg": "[deg] the drive's angle at the start, about deploy_direction_b",
+  "drive_initial_elevation_deg": "[deg] two-axis: the tip at the start, about the hinge line",
+  "drive_max_angle_deg": "[deg] end stop, with drive_min_angle_deg",
   "drive_max_rate_deg_s": "[deg/s] the drive's fastest turn",
+  "drive_min_angle_deg": "[deg] end stop, with drive_max_angle_deg; None: none (a slip ring)",
+  "drive_power_w": "[W] drawn from the battery while the drive tracks",
   "first_mode_hz": "[Hz] first bending frequency, hub held fixed",
   "hinge_position_b": "[m] body frame",
   "initial_deflection_deg": "[deg] about the hinge, positive toward normal_b",
@@ -758,9 +777,11 @@
   "value": "the number, in the unit of the field that holds it; null for a placeholder"
  },
  "SpaceWeatherConfig": {
-  "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\" | \"jacchia_roberts\" (schema 21)",
+  "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\" | \"jacchia_roberts\" (schema 21) | \"constant\" (decision AT-2)",
   "atmosphere_table": "The profile \"tabular\" interpolates (ATMOSPHERE_TABLES); written only with \"tabular\": a scenario without it saves, and hashes, as before.",
+  "atmosphere_table_file": "Your own table of density against altitude for atmosphere_table \"user\": a CSV file of altitude [km], density [kg/m^3] and optionally temperature [K], absolute or relative to the scenario file. Written only with that table (schema 27, decision AT-1).",
   "cache_dir": "defaults to engine.spaceweather's own cache dir when None",
+  "constant_density_kg_m3": "[kg/m^3] The density everywhere for atmosphere_model \"constant\". Written only with that model (schema 27, decision AT-2).",
   "forecast_percentile": "[%] which of MSFC's predicted percentiles drives the days past the observations: 95 conservative (ESA AD10 Sec. 5.9, operations), 50 nominal (AD10, end of life), 5 low",
   "msfc_file_path": "your own MSFC prediction table; None = the one shipped with the app",
   "source": "\"bundled\" | \"local_file\""
@@ -780,6 +801,7 @@
   "fsw_mode": "One of SUPPORTED_FSW_MODES, or None for no attitude control (attitude still integrates -- see engine.service -- it just isn't commanded).",
   "fsw_params": "Mode-specific settings engine.fsw needs to build the guidance chain, e.g. {\"sigma_R0N\": [...]} for \"inertial3D\" or {\"target_ground_station\": \"dsn-goldstone\", \"pHat_B\": [0, 0, 1]} for \"locationPointing\" -- see engine/fsw.py's per-mode builder docstrings for the full set each mode reads.",
   "landmark_navigation": "camera navigation from a small body's landmarks",
+  "libration_station_keeping": "Station keeping on a libration-point orbit (LibrationStationKeepingConfig, schema 24); written only when set.",
   "model": "The spacecraft's 3D model, if one was built or imported in the model editor; see SpacecraftModelConfig.",
   "model_analyses": "The run analyses built on the model and the mounted equipment (ModelAnalysesConfig); None, as every scenario before them: none.",
   "navigation_error": "What simpleNav tells the flight software; None: the true state.",

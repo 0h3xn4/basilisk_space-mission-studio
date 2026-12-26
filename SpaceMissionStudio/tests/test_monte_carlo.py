@@ -2345,3 +2345,50 @@ def test_the_scenarios_sampling_is_the_batchs(tmp_path):
     assert sorted(int((m - 90.0) // 5.0) for m in masses) == [0, 1, 2, 3]  # [kg] 5 kg strata
     assert json.loads((tmp_path / "archive.provenance.json").read_text())[
         "monte_carlo_settings"]["sampling"] == "latin_hypercube"
+
+
+def test_a_batch_with_a_pointing_budget_keeps_each_runs_attitude_error_and_added_cases_join_it(tmp_path):
+    """PEB-D (decision PE-38): a batch of a scenario with a pointing budget
+    keeps each run's attitude error angle in its summary, on the strided
+    times of the run's own series; added cases join it on the same times;
+    the budget measures the indices over the runs (PE-39)."""
+    import json
+    from pathlib import Path
+
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine import pointing_budget
+    from spacemissionstudio.engine.monte_carlo import add_cases, run_monte_carlo
+    from spacemissionstudio.schema import load_scenario
+
+    template = (Path(__file__).resolve().parent.parent / "spacemissionstudio" / "scenarios" / "templates"
+                / "19_sun_pointing_comms_link.json")
+    data = json.loads(template.read_text(encoding="utf-8"))
+    data["sim_settings"]["duration_days"] = 300.0 / 86400.0  # [day] 300 s
+    data["monte_carlo"] = {"enabled": True, "num_runs": 2}
+    sourced = {"value": 3600.0, "source": "test"}  # [arcsec]
+    data["spacecraft"][0].setdefault("budgets", {})["pointing"] = {"requirements": [
+        {"name": "APE", "limit_arcsec": sourced, "probability": {"value": 0.95, "source": "test"}}],
+        "contributors": []}
+    path = tmp_path / "pointing.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    scenario = load_scenario(path)
+    name = scenario.spacecraft[0].name
+
+    assert run_monte_carlo(scenario, scenario.monte_carlo, tmp_path / "batch") == []
+    batch = mcr.load(tmp_path / "batch")
+    assert batch.pointing_series == {name: f"{name}.comms_pointing.pointing_error_deg"}
+    errors, times = batch.pointing_errors_rad[name], batch.pointing_time_s[name]
+    assert errors.shape == (2, times.size) and 0 < times.size <= mcr.MAX_SAMPLES
+    assert np.isfinite(errors).all()
+
+    assert add_cases(scenario, tmp_path / "batch", 1) == []
+    grown = mcr.load(tmp_path / "batch")
+    assert np.array_equal(grown.pointing_time_s[name], times)
+    assert grown.pointing_errors_rad[name].shape == (3, times.size)
+    assert np.array_equal(grown.pointing_errors_rad[name][:2], errors)
+    assert np.array_equal(grown.pointing_errors_rad[name][2], errors[0])  # nothing is dispersed: the same run
+
+    (measured,) = pointing_budget.batch_measured_indices(scenario.spacecraft[0], grown)
+    assert measured.runs == 3 and measured.interpretation == "temporal" and measured.value_rad is not None

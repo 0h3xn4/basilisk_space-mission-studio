@@ -225,6 +225,9 @@ _RW_FLOAT_KWARGS = (
 # static [kg*m] and dynamic [kg*m^2] imbalance act only with RWModel
 # JitterSimple or JitterFullyCoupled; engine.wheel_jitter uses them too.
 _RW_SET_AFTER_CREATE = ("U_s", "U_d")
+# Reaction wheel params for engine.wheel_jitter's estimate only, which no
+# Basilisk wheel takes: the harmonics (decision WJ-10).
+_RW_ESTIMATE_ONLY = ("U_harmonics",)
 
 # thrusterFactory.create() kwargs that must be Python float, same
 # isinstance(..., float)-then-exit(1) hazard as _RW_FLOAT_KWARGS above
@@ -458,7 +461,8 @@ def _set_magnetometer_fault(mod, params: dict, tag: str, name: str) -> None:
 def build_css_sun_estimation(scSim, task_name: str, tag: str, sc_object, css_sensor_configs: list,
                               sun_state_out_msg, sun_eclipse_in_msg=None, albedo_msgs=None,
                               sensor_models: dict | None = None, seed_links: list | None = None,
-                              sc_index: int = 0, indices: list[int] | None = None, links: dict | None = None):
+                              sc_index: int = 0, indices: list[int] | None = None, links: dict | None = None,
+                              fsw_task_name: str | None = None):
     """Real sun-heading ESTIMATION (not truth) from a spacecraft's own
     ``coarse_sun_sensor`` hardware: a dedicated ``CSSConstellation`` (one
     ``CoarseSunSensor`` device per entry in ``css_sensor_configs``, same
@@ -564,7 +568,9 @@ def build_css_sun_estimation(scSim, task_name: str, tag: str, sc_object, css_sen
         _journal_css_estimation(css_devices, constellation, estimator, css_config_payload, css_sensor_configs,
                                 sc_object, f"spacecraft[{sc_index}]", indices, links or {}, tag,
                                 sun_eclipse_in_msg is not None, bool(albedo_msgs))
-    scSim.AddModelToTask(task_name, estimator)
+    # The sensors are in ``task_name``; the estimator is flight software, in
+    # ``fsw_task_name`` when the flight software has a task of its own (decision TRATE-3).
+    scSim.AddModelToTask(fsw_task_name or task_name, estimator)
 
     return estimator.navStateOutMsg, css_devices
 
@@ -928,7 +934,8 @@ def build_idealized_actuation(scSim, task_name: str, tag: str, sc_object, mrp_fe
 
 
 def _coerce_rw_kwargs(params: dict) -> dict:
-    kwargs = {k: v for k, v in params.items() if k not in ("gsHat_B", "rw_type") + _RW_SET_AFTER_CREATE}
+    kwargs = {k: v for k, v in params.items()
+              if k not in ("gsHat_B", "rw_type") + _RW_SET_AFTER_CREATE + _RW_ESTIMATE_ONLY}
     for key in _RW_FLOAT_KWARGS:
         if key in kwargs:
             kwargs[key] = float(kwargs[key])
@@ -1270,7 +1277,7 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
                             rw_motor_torque_module, rw_config_msg, rw_state_effector, mag_field_model, config,
                             sensor_configs: list = (), sensor_models: dict | None = None,
                             seed_links: list | None = None, sc_index: int = 0,
-                            indices: list[int] | None = None):
+                            indices: list[int] | None = None, fsw_task_name: str | None = None):
     """Continuous reaction-wheel momentum management via magnetic torque
     bars: a dedicated magnetometer ("TAM") + ``tamComm`` (raw sensor-frame
     -> body-frame conversion) feed Basilisk's ``mtbMomentumManagement``,
@@ -1361,7 +1368,9 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
                              "engine.fsw: identity, the TAM's frame is the body frame")
         build_journal.record(tam_comm_mod, "tamInMsg", f"{tam.ModelTag}.tamDataOutMsg", build_journal.ENGINE_DEFAULT,
                              "engine.fsw: the TAM of momentum management")
-    scSim.AddModelToTask(task_name, tam_comm_mod)
+    # The effector and the TAM are in ``task_name``; tamComm and momentum management are flight
+    # software, in ``fsw_task_name`` when it has a task of its own (decision TRATE-3).
+    scSim.AddModelToTask(fsw_task_name or task_name, tam_comm_mod)
 
     mtb_management = mtbMomentumManagement.mtbMomentumManagement()
     mtb_management.ModelTag = f"{tag}_mtbMomentumManagement"
@@ -1375,7 +1384,7 @@ def build_mtb_desaturation(scSim, task_name: str, tag: str, sc_object, actuator_
     if build_journal.enabled():
         _journal_mtb_management(mtb_management, config, f"spacecraft[{sc_index}].magnetic_momentum_management",
                                 tam_comm_mod, rw_motor_torque_module, rw_state_effector)
-    scSim.AddModelToTask(task_name, mtb_management)
+    scSim.AddModelToTask(fsw_task_name or task_name, mtb_management)
 
     rw_state_effector.rwMotorCmdInMsg.subscribeTo(mtb_management.rwMotorTorqueOutMsg)
     if build_journal.enabled():

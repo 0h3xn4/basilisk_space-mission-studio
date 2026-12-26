@@ -63,8 +63,9 @@ import numpy as np
 from ..config import registry
 from ..schema.command import runs_sequence
 from ..schema.epochs import parse_epoch_utc
-from ..schema.scenario import (SMALL_BODY_CENTRAL_BODIES, SPACE_WEATHER_ATMOSPHERE_MODELS, OrbitIC, Scenario,
-                               SimSettings, SpaceWeatherConfig, import_records, preset_records)
+from ..schema.scenario import (LIBRATION_REFERENCE_ATTRIBUTE, SMALL_BODY_CENTRAL_BODIES, SPACE_WEATHER_ATMOSPHERE_MODELS,
+                               OrbitIC, Scenario, SimSettings, SpaceWeatherConfig, import_records, libration_reference,
+                               preset_records)
 from . import libration_series, time_system
 from .findings import Finding
 from .results import ResultSet, TimeSeries
@@ -149,6 +150,8 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
     for sc in segment.spacecraft:
         handle = service.spacecraft_handles[sc.name]
         state = handle.sc_object.scStateOutMsg.read()
+        if sc.libration_station_keeping is not None:  # it holds the first segment's orbit (decision LP-21)
+            setattr(sc, LIBRATION_REFERENCE_ATTRIBUTE, libration_reference(sc))
         sc.orbit = OrbitIC(type="cartesian", position_km=[v / 1e3 for v in state.r_BN_N],
                            velocity_km_s=[v / 1e3 for v in state.v_BN_N])
         sc.sigma_bn_init = [float(v) for v in state.sigma_BN]
@@ -158,14 +161,7 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
             wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
             for index, wheel in enumerate(wheels):
                 wheel.params["Omega"] = float(speeds[index]) * _RAD_S_TO_RPM  # [RPM]
-        if handle.station_keeping_controller is not None:
-            sc.station_keeping.propellant_kg = float(handle.station_keeping_controller.propellant)
-        if handle.geo_station_keeping_controller is not None:
-            sc.geo_station_keeping.propellant_kg = float(handle.geo_station_keeping_controller.propellant)
-        if handle.constant_thrust_controller is not None:
-            sc.constant_thrust.propellant_kg = float(handle.constant_thrust_controller.propellant)
-        if handle.fuel_tank_effector is not None:
-            sc.fuel_tank.propellant_mass_kg = float(handle.fuel_tank_effector.fuelTankOutMsg.read().fuelMass)
+        _carry_propellant(sc, handle)
         if handle.battery_module is not None and sc.power is not None:
             stored_j = float(handle.battery_module.batPowerOutMsg.read().storageLevel)  # [J]
             sc.power.battery_initial_soc = min(1.0, max(0.0, stored_j / (sc.power.battery_capacity_wh * 3600.0)))
@@ -190,18 +186,38 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
             if _is_cumulative(name) and len(ts.data)}
 
 
+def _carry_propellant(sc, handle) -> None:
+    """The propellant each controller and the fuel tank of ``sc`` hold at
+    the end of a segment, as the next segment's."""
+    if handle.station_keeping_controller is not None:
+        sc.station_keeping.propellant_kg = float(handle.station_keeping_controller.propellant)
+    if handle.geo_station_keeping_controller is not None:
+        sc.geo_station_keeping.propellant_kg = float(handle.geo_station_keeping_controller.propellant)
+    if handle.libration_station_keeping_controller is not None:
+        sc.libration_station_keeping.propellant_kg = float(handle.libration_station_keeping_controller.propellant)
+    if handle.constant_thrust_controller is not None:
+        sc.constant_thrust.propellant_kg = float(handle.constant_thrust_controller.propellant)
+    if handle.fuel_tank_effector is not None:
+        sc.fuel_tank.propellant_mass_kg = float(handle.fuel_tank_effector.fuelTankOutMsg.read().fuelMass)
+
+
 def _carry_array_state(array, effector) -> None:
     """One solar array's hinge deflection and rate, and its drive angle
     when it has a drive (engine.array_drive), at the end of a segment as
     the next segment's initial values."""
+    tip = tip_rate = 0.0  # [rad], [rad/s] a two-axis drive's tip (SAD-9): the flexing is counted from it
     if hasattr(effector, "spinningBodyOutMsgs"):  # an array with a drive: a spinning body
         state = effector.spinningBodyOutMsgs[1].read()
         drive = float(effector.spinningBodyOutMsgs[0].read().theta)  # [rad]
         array.drive_initial_angle_deg = math.degrees(math.remainder(drive, 2.0 * math.pi))  # [deg]
+        if array.drive == "sun_tracking_two_axis" and effector.spinningBodyRefInMsgs[1].isLinked():
+            reference = effector.spinningBodyRefInMsgs[1]()
+            tip, tip_rate = float(reference.theta), float(reference.thetaDot)
+            array.drive_initial_elevation_deg = math.degrees(tip)  # [deg]
     else:
         state = effector.hingedRigidBodyOutMsg.read()
-    array.initial_deflection_deg = math.degrees(float(state.theta))  # [deg]
-    array.initial_rate_deg_s = math.degrees(float(state.thetaDot))  # [deg/s]
+    array.initial_deflection_deg = math.degrees(float(state.theta) - tip)  # [deg]
+    array.initial_rate_deg_s = math.degrees(float(state.thetaDot) - tip_rate)  # [deg/s]
 
 
 _CUMULATIVE_SUFFIXES = (".delta_v", ".data_generated", ".data_downlinked", ".data_lost", ".data_volume")
@@ -334,6 +350,10 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], 
     # state): the rotating-frame series are made again over the whole run (engine.libration_series).
     if merged is not None:
         libration_series.add_series(merged, scenario)
+        if any(link.forward_from for link in scenario.links):  # a relay's store carries over (decision XL-8)
+            from . import links
+
+            links.forward_again(merged, scenario)
     return merged
 
 

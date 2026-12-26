@@ -61,6 +61,7 @@ _MODEL_PAGES = {"propellant_budget": "propellant-budget.md", "lifetime": "lifeti
                 "results": "reading-results.md", "dynamics": "dynamics-run-control.md",
                 "space_weather": "environment-and-data.md", "tle": "environment-and-data.md",
                 "orbit_control": "orbit-control.md", "geo_station_keeping": "orbit-control.md",
+                "libration_station_keeping": "orbit-control.md",
                 "roe_formation": "roe-formation.md", "flight_software": "flight-software-and-navigation.md",
                 "navigation": "flight-software-and-navigation.md", "checks": "pre-run-checks.md",
                 "explain": "explain.md", "monte_carlo": "monte-carlo-statistics.md",
@@ -539,10 +540,30 @@ def _eclipse_labels(configuration):
     return [e.label for e in events.extract_events(result) if e.kind == events.ECLIPSE]
 
 
+def _close_approaches(configuration):
+    """Two spacecraft passing 300 m apart at 10 m/s: the spans of their close approaches."""
+    import numpy as np
+
+    from spacemissionstudio.engine import events
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    t = np.arange(0.0, 601.0, 10.0)  # [s]
+    result = ResultSet("proximity")
+    for name, offset in (("lead", np.zeros((t.size, 3))),
+                         ("wing", np.stack([np.full(t.size, 300.0), 10.0 * (t - 300.0), np.zeros(t.size)], axis=1))):
+        result.add(TimeSeries(f"{name}.position_N", t, ("x", "y", "z"), np.array([7e6, 0.0, 0.0]) + offset, "m"))
+        result.add(TimeSeries(f"{name}.velocity_N", t, ("x", "y", "z"), np.tile([0.0, 7500.0, 0.0], (t.size, 1)),
+                              "m/s"))
+    result.provenance = SimpleNamespace(configuration=registry.record(SimpleNamespace(configuration=configuration)),
+                                        central_body_mu_m3_s2=0.0, frames={})
+    return [(e.start_s, e.end_s) for e in events.extract_events(result) if e.kind == events.PROXIMITY]
+
+
 # name: (value to set, what to measure: called with the run's configuration, None for the defaults)
 _RESULTS_CASES = {
     "results.sma_window_orbits": (0.5, _sma_change),
     "results.umbra_sunlight_fraction": (0.5, _eclipse_labels),
+    "results.proximity_event_range_m": (500.0, _close_approaches),
 }
 
 
@@ -911,6 +932,23 @@ def _geo_controller(configuration, **config):
                                        scenario=SimpleNamespace(configuration=configuration))
 
 
+def _libration_plan(configuration):
+    """Libration station keeping on a 300,000 km Sun-Earth L2 halo (e-folding
+    about 25 days, period about 180): the burn interval [s], the prediction
+    horizon [s] and the prediction's step [s] the controller plans with."""
+    from types import SimpleNamespace
+
+    from spacemissionstudio.engine import libration
+    from spacemissionstudio.engine.libration_station_keeping import LibrationStationKeepingController
+    from spacemissionstudio.schema.scenario import LibrationStationKeepingConfig
+
+    orbit = libration.periodic_orbit("sun_earth", "L2", "halo", 300000.0)
+    controller = LibrationStationKeepingController(
+        "lsk", "sun_earth", orbit, LibrationStationKeepingConfig(thrust_n=1.0, isp_s=220.0, propellant_kg=10.0),
+        500.0, "2030-01-01T00:00:00", scenario=SimpleNamespace(configuration=configuration))
+    return round(controller.intervalS, 6), round(controller.horizonS, 6), round(controller.predictor.step_s, 6)
+
+
 def _geo_north_south_burn(configuration):
     """A north-south burn planned at the node of a 0.1 deg orbit (limit
     0.05 deg): its half arc and the delta-V it needs."""
@@ -1002,6 +1040,9 @@ _CONTROL_CASES = {
     "geo_station_keeping.fit_interval_s": (300.0, _geo_fits_in_half_an_hour),
     "geo_station_keeping.drift_stop_fraction": (0.5, _geo_east_west_plan),
     "geo_station_keeping.ns_completion_fraction": (0.8, _geo_maneuver_ends),
+    "libration_station_keeping.interval_fraction": (0.3, lambda c: _libration_plan(c)[0]),
+    "libration_station_keeping.horizon_efolds": (2.0, lambda c: _libration_plan(c)[1]),
+    "libration_station_keeping.prediction_steps_per_period": (200, lambda c: _libration_plan(c)[2]),
 }
 
 
@@ -1517,3 +1558,24 @@ def test_setting_an_explain_parameter_changes_what_it_says(name):
     before = measure(None)
     assert measure(Configuration({name: registry.parameter(name).check(value)})) != before, name
     assert measure(Configuration({name: registry.default(name)})) == before, name
+
+
+def test_every_default_line_reads_back_as_its_value_once_uncommented(tmp_path):
+    """A small float is written with its point ("1.0e-10"): PyYAML reads
+    "1e-10" as text, so uncommenting the defaults file's tolerance lines, or
+    setting 1e-11 from the app, made the file unreadable (found with slice
+    TR-R4-01, decision DM-4)."""
+    import re
+
+    text = files.defaults_yaml()
+    uncommented = re.sub(r"^  # ([a-z_]+\.[a-z0-9_]+: )", r"  \1", text, flags=re.MULTILINE)
+    path = tmp_path / "all.yaml"
+    path.write_text(uncommented, encoding="utf-8")
+    overrides = files.read(path).overrides
+    assert overrides["dynamics.integrator_relative_tolerance"] == 1e-10
+    assert overrides["dynamics.prince_dormand_absolute_tolerance"] == 1e-8
+    assert files.format_value(1e-11) == "1.0e-11" and files.format_value(2.5e-12) == "2.5e-12"
+    assert files.format_value(0.25) == "0.25"
+    project = files.new_file(tmp_path / "project.yaml")
+    files.set_value(project, "dynamics.integrator_relative_tolerance", 1e-11)
+    assert files.read(project).overrides["dynamics.integrator_relative_tolerance"] == 1e-11

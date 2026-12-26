@@ -379,7 +379,11 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("libration.departed", "A spacecraft on a libration-point orbit stays within 1.5 times the orbit's "
          "largest distance from the point.", "Libration-point orbits are unstable: without station keeping a "
          "spacecraft leaves the orbit, typically within one revolution, and the results after that are no longer "
-         "the orbit.", "Shorten the run, or plan station-keeping manoeuvres (a later feature)."),
+         "the orbit.", "Shorten the run, or add libration station keeping to the spacecraft (Orbit control)."),
+    Rule("libration.station_keeping_unplanned", "Libration station keeping plans a burn at every planned time.",
+         "With no burn the error that grows on the orbit is not removed; when its prediction finds no crossing of "
+         "the x-z plane the spacecraft is already leaving.", "Plan burns more often (a shorter manoeuvre "
+         "interval), or start closer to the orbit."),
     # A run's own warnings (engine.service, engine.long_run, engine.results).
     Rule("run.small_body_impact", "A spacecraft inside the small body's shape has hit it.",
          "The run integrates on through the body, so its results after the impact are not physical.",
@@ -445,6 +449,9 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("lifetime.tabular_atmosphere", "A lifetime with the tabular atmosphere decays the orbit through one "
          "profile with no solar activity.", "The solar cycle is not in it, and above its top the density is 0: "
          "an orbit above it never decays.", "Use NRLMSISE-00 for a lifetime.", override=_RESULT),
+    Rule("lifetime.constant_atmosphere", "A lifetime with the constant atmosphere decays the orbit through one "
+         "density at every altitude.", "Neither altitude nor solar activity changes it, so the lifetime only "
+         "shows the scale.", "Use NRLMSISE-00 for a lifetime.", override=_RESULT),
     Rule("lifetime.space_weather_ends", "A lifetime estimate looks ahead only as far as the real space-weather "
          "data goes.", "Past it there is no density to decay the orbit with: nothing is made up.",
          "Install space-weather data that reaches further, or read the estimate as covering the shorter span.",
@@ -460,6 +467,23 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("schema.step_min", "The dynamics step is at least 0.001 s, the editor's least.",
          "A smaller step was accepted and asked for 86 400 billion steps a day (audit R9).",
          "Use a step of 0.001 s or more.", override=_REFUSED),
+    Rule("schema.atmosphere_table_file", "The atmosphere table 'user' needs its file.",
+         "Without a file there is no density for the drag (decision AT-1).",
+         "Set space_weather.atmosphere_table_file, or choose a published table.", override=_REFUSED),
+    Rule("schema.constant_density", "The constant atmosphere needs a density above 0 and at most 10 kg/m^3.",
+         "Sea level is about 1.2 kg/m^3: a larger value is a mistyped one (decision AT-2).",
+         "Set space_weather.constant_density_kg_m3.", override=_REFUSED),
+    Rule("schema.gravity_order", "The order of the gravity field is from 0 to its degree, or empty for the "
+         "degree.", "A field has no term of an order above its degree (decision GO-1).",
+         "Clear the order, or set it from 0 (zonal terms only) to the degree.", override=_REFUSED),
+    Rule("schema.task_rate_range", "The environment and flight software rates are from the dynamics step to "
+         "86 400 s, or empty for every dynamics step.",
+         "A model cannot run more often than the dynamics task that moves the spacecraft (decision TRATE-1).",
+         "Clear the rate, or set it to the dynamics step or longer.", override=_REFUSED),
+    Rule("schema.task_rate_multiple", "The environment and flight software rates are whole numbers of "
+         "dynamics steps.",
+         "The tasks then run on the same ticks as the dynamics, so a held value always covers whole steps "
+         "(decision TRATE-1).", "Set the rate to a multiple of the dynamics step.", override=_REFUSED),
     Rule("schema.ephemeris_span", "A run with bodies other than the central one stays inside the planetary "
          "ephemeris (DE430): 1550-01-01 to 2650-01-24.",
          "Outside it SPICE stops the whole process, the window with it, and unsaved work is lost (audit SIM-02).",

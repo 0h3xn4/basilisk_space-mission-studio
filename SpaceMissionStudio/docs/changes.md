@@ -17,6 +17,109 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-25: template 03 has a propellant budget for 15 years with a graveyard disposal (follow-up FU-TD)
+
+**Template 03's propellant budget changes; its run does not.** The template
+had no budget settings, so the budget took the defaults: 5 years and an
+uncontrolled re-entry, which from GEO is a 1480.9 m/s burn and 585.1 kg of
+propellant. It now asks for 15 years and the GEO graveyard orbit (AD10
+Sec. 6.3.1.3): 253 km up, 9.19 m/s and 2.45 kg. With the 45-day run the
+budget is 546 m/s and 143 kg, 499 m/s of it north-south (552 m/s and 145 kg
+without Earth orientation data, as in the tests). The template also
+gets an equipment list of 17 items in three modes, held by its 3D model.
+
+A budget from a run without drag no longer notes that the run's MSFC
+percentile is not AD10's 95th: the percentile only sets the density. Before,
+the budgets of templates 03 and 46 had that note.
+
+Outputs affected: `budget/geo-sat-1` in template 03's golden file (the
+disposal row, the residual and uncertainty rows, the iterations, the
+notes) and `budget/raise-sat/notes` in template 46's (the note). Checked with `tests/test_template_claims.py` (template 03's budget)
+and `tests/test_propellant_budget.py`.
+
+## 2026-12-25: wheel jitter with flexible solar arrays (follow-up FU-WJ, decision WJ-9)
+
+**The wheel jitter estimate changes for a spacecraft with flexible solar
+arrays and a known wheel speed.** It was the rigid hub's swing; now it is
+the hub's swing with the arrays' first modes at the wheel's frequency
+(`engine.wheel_jitter.flexible_amplitude_rad`). It reaches **Add Wheel
+Jitter** in the pointing budget and `spacemissionstudio wheel-jitter`.
+A run's results do not change.
+
+- No template has both a wheel speed and flexible arrays, so no
+  template's estimate changes (template 27's wheels start at rest).
+- Template 27 with rw-1 at 15.6 rpm (0.26 Hz) and `U_d` 1e-6 kg·m²: the
+  largest swing was the rigid hub's; it is now 21.8 times that. At
+  6000 rpm the swing is within 0.1 % of that at 60000 rpm.
+- Checked with `tests/test_wheel_jitter.py` (the low-frequency limit
+  equals the rigid spacecraft's swing to 1e-4).
+
+## 2026-12-25: schema version 26, end stops, two-axis drives and drive power for solar arrays (follow-up FU-SAD, decisions SAD-8 to SAD-10)
+
+**No number changes for an existing scenario.** Schema version 26 adds
+five optional fields to a solar array, each written only when set:
+`drive_min_angle_deg`, `drive_max_angle_deg`,
+`drive_elevation_limit_deg`, `drive_initial_elevation_deg` and
+`drive_power_w`, and the drive `sun_tracking_two_axis`. No template sets
+them; an array without them is built as before.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- For a two-axis array, `deflection` is the flexing about the drive's
+  tip (`drive_elevation`), not the panel's whole angle about its hinge.
+- Checked with `tests/test_array_drive.py` (end stops hold a drive at
+  +-20 deg where the best angle is 156 deg; two axes take the Sun angle
+  from 64 deg to under 0.05 deg; a 6 W drive takes 1.44 Wh from the
+  battery in 864 s), `tests/test_scenario_hashes.py` and the golden
+  outputs (unchanged).
+
+## 2026-12-25: schema version 25, body-fixed antennas and store-and-forward on links (follow-up FU-XL, decisions XL-7, XL-8)
+
+**No number changes for an existing scenario.** Schema version 25 adds
+five optional fields to a link, each written only when set:
+`tx_antenna_boresight_b`, `tx_antenna_beamwidth_deg`, the `rx_` pair
+and `forward_from`. No template sets them.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- Checked with `tests/test_links.py`, `tests/test_scenario_hashes.py`
+  and the full suite.
+
+## 2026-12-25: a link's contacts are events (decision XL-9)
+
+**Template 49 lists nine more events; no number moves.** Each span a
+scenario link closes is now a link contact on the Timeline, with the
+data sent in it. In the baseline's 6 hours: leo-to-relay 5 contacts
+(0 to 1665 s, 84.0 Gbit; then 160.5, 162.0, 169.5 and, cut by the end,
+39.0 Gbit), the formation crosslink and relay-to-ground one each over
+the whole span (21.6 and 2160.0 Gbit), the uplink 2 (0.031 and
+0.019 Gbit). Events: 13 before, 22 after. The headline figures don't
+count a link as a spacecraft. Checked with
+`tests/test_golden_outputs.py`; the baseline of 49 was rewritten.
+
+## 2026-12-25: close approaches between two spacecraft are events (decisions PX-11, PX-12)
+
+**Four templates list one more event; no other number moves.** A run
+with two spacecraft or more now lists a close approach while two of
+them are nearer than `results.proximity_event_range_m` (1 km), once
+for each pair.
+
+- Template 04: leo-01-01 and leo-02-02 start at the same point, where
+  their planes cross, and are within 1 km from 0 to 15 s (closest
+  0.0 m). Events: 26 before, 27 after.
+- Templates 21 (rods-off and rods-on), 40 (ep-sat and twin-sat) and 47
+  (healthy-sat and faulty-sat) compare two copies of one spacecraft that
+  start together: one close approach each, from the start (closest
+  0.0 m). Events: 8 to 9, 8 to 9 and 2 to 3.
+- Templates 05, 24, 29, 36, 39 and 49 keep their events: their pairs
+  stay more than 1 km apart in the baseline's 6 hours.
+
+Checked with `tests/test_golden_outputs.py` on the ten templates with
+two spacecraft or more; the baselines of 04, 21, 40 and 47 were
+rewritten.
+
 ## 2026-12-25: schema version 23, the firmware projects (firmware in the loop slice FIL-11, decisions FWS-1 to FWS-10)
 
 **No number changes** (the golden files of templates 01 to 50 are byte
@@ -209,6 +312,28 @@ decision LRI-2). Burki agreed on 2026-12-20 that rkf78 results may move.
 Checked with `tests/test_prince_dormand.py`, `tests/test_state_timing.py`,
 `tests/test_golden_outputs.py` (every rkf78 template recorded again) and
 the full suite.
+
+## 2026-12-20: schema version 24, more libration-point orbits and their station keeping (follow-up FU-LP, decisions LP-15 to LP-22)
+
+**No number changes for an existing scenario** (the golden files of
+templates 01 to 50 are byte for byte the same: the L1 and L2 halo and
+Lyapunov orbits are found as before). Schema version 24 adds the points
+L3, L4 and L5, the families `lissajous` and `short_period`, and two
+`orbit.libration_*` fields written only for a Lissajous orbit
+(`libration_y_amplitude_km`, `libration_z_phase_deg`). It also adds the
+spacecraft block `libration_station_keeping`, written only when set
+(decision LP-21), so a scenario without it saves as before.
+
+- The templates change only on their `schema_version` line. As at
+  every schema step, that line changes each template's saved text and
+  `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded
+  again, 100 values).
+- `engine.libration.rotating_offset_m` now subtracts the point's y as
+  well as its x. It is 0 for L1, L2 and L3, so no result changes.
+- Checked with `tests/test_libration_points_and_lissajous.py`,
+  `tests/test_libration_station_keeping.py`,
+  `tests/test_libration.py`, `tests/test_libration_scenario.py`,
+  `tests/test_scenario_hashes.py` and the full suite.
 
 ## 2026-12-20: schema version 16, the Prince-Dormand 8(7) integrator (decisions LRI-1 to LRI-6)
 

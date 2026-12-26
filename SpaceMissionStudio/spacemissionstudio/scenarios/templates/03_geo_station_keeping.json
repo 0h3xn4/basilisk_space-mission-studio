@@ -93,7 +93,34 @@
       "magnetic_momentum_management": null,
       "navigation_error": null,
       "fuel_tank": null,
-      "propellant_budget": null,
+      "propellant_budget": {
+        "mission_years": 15.0,
+        "dry_mass_includes_margin": false,
+        "system_margin_fraction": 0.15,
+        "tank_capacity_kg": 0.0,
+        "isp_s": null,
+        "thrust_angle_deg": 0.0,
+        "misalignment_deg": 0.0,
+        "plume_efficiency": 1.0,
+        "modulation_efficiency": 1.0,
+        "injection_sma_error_km": 0.0,
+        "injection_eccentricity_error": 0.0,
+        "injection_inclination_error_deg": 0.0,
+        "injection_raan_delta_v_m_s": 0.0,
+        "orbit_acquisition_delta_v_m_s": 0.0,
+        "transfer_delta_v_m_s": 0.0,
+        "in_plane_control_delta_v_m_s": null,
+        "out_of_plane_control_delta_v_m_s": null,
+        "formation_delta_v_m_s": null,
+        "collision_avoidance_count": 0.0,
+        "attitude_thruster_propellant_kg": 0.0,
+        "disposal": "graveyard",
+        "clearance_sma_drop_km": 0.0,
+        "disposal_lifetime_years": 5.0,
+        "controlled_reentry_delta_v_m_s": 0.0,
+        "controlled_reentry_last_burn_m_s": 0.0,
+        "hall_thruster_ignition_kg": 0.0
+      },
       "model": {
         "parts": [
           {
@@ -1222,6 +1249,496 @@
             "specular_coeff": 0.0
           }
         ]
+      },
+      "budgets": {
+        "version": 3,
+        "buses": [
+          {
+            "name": "platform",
+            "converter_efficiency": {
+              "value": 0.92,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          }
+        ],
+        "distribution_loss": {
+          "value": 0.02,
+          "source": "Synthetic example value; not from a data sheet or a standard."
+        },
+        "power_margins": [
+          {
+            "maturity": "estimated",
+            "percent": {
+              "value": 25.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "layout",
+            "percent": {
+              "value": 20.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "pre_release",
+            "percent": {
+              "value": 15.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "released",
+            "percent": {
+              "value": 8.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "existing",
+            "percent": {
+              "value": 4.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          },
+          {
+            "maturity": "measured",
+            "percent": {
+              "value": 2.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            }
+          }
+        ],
+        "system_power_margin_percent": {
+          "value": 12.0,
+          "source": "Synthetic example value; not from a data sheet or a standard."
+        },
+        "equipment": [
+          {
+            "name": "structure",
+            "subsystem": "structure",
+            "mass_column": "structure",
+            "maturity": "layout",
+            "mass_kg": {
+              "value": 110.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true
+          },
+          {
+            "name": "solar wings (2)",
+            "subsystem": "power",
+            "mass_column": "solar_array",
+            "maturity": "pre_release",
+            "mass_kg": {
+              "value": 24.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true
+          },
+          {
+            "name": "battery",
+            "subsystem": "power",
+            "mass_column": "battery",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 40.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true
+          },
+          {
+            "name": "PCDU",
+            "subsystem": "power",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "released",
+            "mass_kg": {
+              "value": 14.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 45.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 55.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "OBC",
+            "subsystem": "OBC",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 6.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 20.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 25.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "star trackers (2)",
+            "subsystem": "AOCS",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 3.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 8.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 10.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "Earth sensor",
+            "subsystem": "AOCS",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 2.5,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 6.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "sun sensors (4)",
+            "subsystem": "AOCS",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 0.4,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 0.5,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "IMU",
+            "subsystem": "AOCS",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 3.5,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 12.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 15.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "reaction wheels (4)",
+            "subsystem": "AOCS",
+            "mass_column": "mechanisms",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 26.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 30.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 90.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "propulsion (tank, thrusters, valves)",
+            "subsystem": "propulsion",
+            "mass_column": "propulsion",
+            "bus": "platform",
+            "maturity": "pre_release",
+            "mass_kg": {
+              "value": 45.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "standby",
+                "average_w": {
+                  "value": 5.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              },
+              {
+                "name": "firing",
+                "average_w": {
+                  "value": 45.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 60.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "TT&C transponders (2)",
+            "subsystem": "TT&C",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "existing",
+            "mass_kg": {
+              "value": 8.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 30.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 35.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "Ku-band amplifiers (12)",
+            "subsystem": "payload",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "pre_release",
+            "mass_kg": {
+              "value": 66.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "off",
+                "average_w": {
+                  "value": 0.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              },
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 1350.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 1450.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "Ku-band receivers and multiplexers",
+            "subsystem": "payload",
+            "mass_column": "electronics",
+            "bus": "platform",
+            "maturity": "released",
+            "mass_kg": {
+              "value": 42.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "off",
+                "average_w": {
+                  "value": 0.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              },
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 90.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 100.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          },
+          {
+            "name": "reflectors and feeds",
+            "subsystem": "payload",
+            "mass_column": "structure",
+            "maturity": "pre_release",
+            "mass_kg": {
+              "value": 24.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true
+          },
+          {
+            "name": "harness",
+            "subsystem": "harness",
+            "mass_column": "wire_harness",
+            "maturity": "estimated",
+            "mass_kg": {
+              "value": 40.0,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true
+          },
+          {
+            "name": "thermal hardware (heat pipes, radiators, heaters)",
+            "subsystem": "thermal",
+            "mass_column": "thermal",
+            "bus": "platform",
+            "maturity": "layout",
+            "mass_kg": {
+              "value": 45.6,
+              "source": "Synthetic example value; not from a data sheet or a standard."
+            },
+            "mass_in_model": true,
+            "power_modes": [
+              {
+                "name": "on",
+                "average_w": {
+                  "value": 80.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                },
+                "peak_w": {
+                  "value": 120.0,
+                  "source": "Synthetic example value; not from a data sheet or a standard."
+                }
+              }
+            ]
+          }
+        ],
+        "modes": [
+          {
+            "name": "service",
+            "duty_cycle": 0.95,
+            "units": {
+              "PCDU": "on",
+              "OBC": "on",
+              "star trackers (2)": "on",
+              "Earth sensor": "on",
+              "sun sensors (4)": "on",
+              "IMU": "on",
+              "reaction wheels (4)": "on",
+              "TT&C transponders (2)": "on",
+              "thermal hardware (heat pipes, radiators, heaters)": "on",
+              "propulsion (tank, thrusters, valves)": "standby",
+              "Ku-band amplifiers (12)": "on",
+              "Ku-band receivers and multiplexers": "on"
+            }
+          },
+          {
+            "name": "station keeping",
+            "duty_cycle": 0.04,
+            "units": {
+              "PCDU": "on",
+              "OBC": "on",
+              "star trackers (2)": "on",
+              "Earth sensor": "on",
+              "sun sensors (4)": "on",
+              "IMU": "on",
+              "reaction wheels (4)": "on",
+              "TT&C transponders (2)": "on",
+              "thermal hardware (heat pipes, radiators, heaters)": "on",
+              "propulsion (tank, thrusters, valves)": "firing",
+              "Ku-band amplifiers (12)": "on",
+              "Ku-band receivers and multiplexers": "on"
+            }
+          },
+          {
+            "name": "safe",
+            "duty_cycle": 0.01,
+            "units": {
+              "PCDU": "on",
+              "OBC": "on",
+              "star trackers (2)": "on",
+              "Earth sensor": "on",
+              "sun sensors (4)": "on",
+              "IMU": "on",
+              "reaction wheels (4)": "on",
+              "TT&C transponders (2)": "on",
+              "thermal hardware (heat pipes, radiators, heaters)": "on",
+              "propulsion (tank, thrusters, valves)": "standby",
+              "Ku-band amplifiers (12)": "off",
+              "Ku-band receivers and multiplexers": "off"
+            }
+          }
+        ]
       }
     }
   ],
@@ -1250,6 +1767,6 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "A 500 kg geostationary satellite in the 10 deg E slot, kept there the way real GEO satellites are: east-west burns hold its longitude within +/-0.05 deg, north-south burns keep its inclination under 0.05 deg. Sun and Moon gravity, solar radiation pressure and Earth's gravity field all push it out.\n\nWhat to look at:\n- geo-sat-1.geo_station_keeping.longitude: the one-day fit drifts across the box on a parabola, and a small along-track burn (0.05-0.1 m/s) turns it back at each edge -- 4 in 45 days.\n- geo-sat-1.geo_station_keeping.inclination: Sun and Moon tilt the orbit ~0.0025 deg/day; at 0.05 deg a ~2 m/s burn at a node takes it back to ~0.013 deg -- 2 in 45 days.\n- geo-sat-1.geo_station_keeping.delta_v: north-south dominates, ~35 m/s per year in all.\n\nTry changing:\n- Target longitude: near 75 E or 255 E (the stable points) east-west burns become rare; near 165 E or 345 E they come often.\n- The box sizes: halving the longitude box roughly halves the time between east-west burns.\n\nLimitations:\n- The box holds the day-averaged longitude. The daily wobble from eccentricity (radiation pressure grows it, to ~+/-0.01 deg here and ~+/-0.03 deg after 3 months) is not controlled.",
-  "schema_version": 23
+  "description": "A 500 kg geostationary satellite in the 10 deg E slot, kept there the way real GEO satellites are: east-west burns hold its longitude within +/-0.05 deg, north-south burns keep its inclination under 0.05 deg. Sun and Moon gravity, solar radiation pressure and Earth's gravity field all push it out.\n\nWhat to look at:\n- geo-sat-1.geo_station_keeping.longitude: the one-day fit drifts across the box on a parabola, and a small along-track burn (0.05-0.1 m/s) turns it back at each edge -- 4 in 45 days.\n- geo-sat-1.geo_station_keeping.inclination: Sun and Moon tilt the orbit ~0.0025 deg/day; at 0.05 deg a ~2 m/s burn at a node takes it back to ~0.013 deg -- 2 in 45 days.\n- Orbit > Delta-V and propellant after the run: 15 years take about 550 m/s and 145 kg, 500 m/s of it north-south, and 9 m/s to a graveyard orbit 253 km up.\n- Power > Power budget: 17 items in three modes; in service 1.68 kW, 2.37 kW at the source with margins.\n\nTry changing:\n- Target longitude: near 75 E or 255 E (the stable points) east-west burns become rare; near 165 E or 345 E they come often.\n- The box sizes: halving the longitude box roughly halves the time between east-west burns.\n\nLimitations:\n- The box holds the day-averaged longitude. Its daily wobble from eccentricity (~+/-0.01 deg here, ~+/-0.03 deg after 3 months) is not controlled.",
+  "schema_version": 27
 }

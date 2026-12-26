@@ -545,20 +545,14 @@ def link_margin_series(result: ResultSet, ground_station_name: str, spacecraft_n
     active_mode_series = result.series.get(f"{spacecraft_name}.comms_pointing.active_mode")
     pointing_error_series = result.series.get(f"{spacecraft_name}.comms_pointing.pointing_error_deg")
 
-    # Defensive, not currently reachable: every recorder in this app
-    # shares one time grid today, so these always line up in practice --
-    # but range_series/access_series/active_mode_series/pointing_error_series
-    # are looked up independently here and then indexed by the SAME
-    # integer index i below, with no length check. A future recorder
-    # decimated independently of the others would silently misalign
-    # rather than raise, same failure shape TimeSeries.__post_init__
-    # already guards against for a single series's own time_s/data pair.
-    for other in (active_mode_series, pointing_error_series):
-        if other is not None and len(other.time_s) != len(range_series.time_s):
-            raise ResultsError(
-                f"{prefix}: {other.name!r} has {len(other.time_s)} samples but "
-                f"{range_series.name!r} has {len(range_series.time_s)} -- these must share one time grid"
-            )
+    # The comms pointing arbitrator is flight software: with a flight
+    # software rate of its own (decision TRATE-3) its mode and pointing
+    # error are recorded at that rate, coarser than the slant range. Each
+    # is then held from its last sample, as the actuators hold the command
+    # between flight-software steps (decision TRATE-6). On one grid (every
+    # run without that rate) they are used as they are.
+    active_mode_series = _held_on(active_mode_series, range_series.time_s, prefix)
+    pointing_error_series = _held_on(pointing_error_series, range_series.time_s, prefix)
 
     elevation_series = None
     if atmospheric_model(scenario) != "none":
@@ -578,6 +572,18 @@ def link_margin_series(result: ResultSet, ground_station_name: str, spacecraft_n
 
     return TimeSeries(f"{prefix}.link_margin_db", range_series.time_s, ("link_margin_db",),
                        margin_db.reshape(-1, 1), units="dB")
+
+
+def _held_on(series, time_s, prefix: str):
+    """``series`` on the grid ``time_s``: itself when it has that grid,
+    else each value held from its last sample at or before each time (a
+    time before its first sample takes the first). None stays None."""
+    if series is None or (len(series.time_s) == len(time_s) and np.array_equal(series.time_s, time_s)):
+        return series
+    if len(series.time_s) == 0:
+        raise ResultsError(f"{prefix}: {series.name!r} has no samples to hold on the slant range's time grid")
+    index = np.clip(np.searchsorted(series.time_s, time_s, side="right") - 1, 0, len(series.time_s) - 1)
+    return TimeSeries(series.name, np.asarray(time_s), series.columns, series.data[index], units=series.units)
 
 
 # -- the budget at one chosen geometry (``link-budget``; the app's Link Budget at a Geometry, FA-13) ------------

@@ -1117,6 +1117,10 @@ def _add_lines(writer: _Writer, entry, target: str, match) -> list[str] | None:
     if entry.attribute == "addPlanetToModel":
         return []  # the planetInMsgs entry of the same module gives the messages
     if match:
+        if match.group(1) in _INDEXED_INPUTS:
+            source = _source(writer, entry.value)
+            return None if source is None else [_line(f"{target}.{entry.attribute}.subscribeTo({source})",
+                                                      entry.detail)]
         method = _ADD_METHODS.get(match.group(1))
         if method is None:
             return []
@@ -1283,6 +1287,8 @@ def _payload_fields(writer: _Writer, owner: str | None, link: str, attribute: st
 
 # The methods that add a spacecraft to a shared module, by the input they fill.
 _ADD_METHODS = {"scStateInMsgs": "addSpacecraftToModel", "positionInMsgs": "addSpacecraftToModel"}
+# The inputs in a list of fixed length that a subscription fills, by index (``name[k].subscribeTo``).
+_INDEXED_INPUTS = ("spinningBodyRefInMsgs",)
 
 # The modules that read a spacecraft's environment state (at mid-step with dp87 and rkf78).
 _ENVIRONMENT_READERS = ("Eclipse", "ZeroWindModel")
@@ -1292,6 +1298,29 @@ _EFFECTORS = ("DragDynamicEffector", "FacetDragDynamicEffector", "RadiationPress
 _ENVIRONMENT = ("Eclipse", "ZeroWindModel", "MsisAtmosphere", "ExponentialAtmosphere", "TabularAtmosphere",
                 "SpaceWeatherData")
 _SMS_HELPERS = ("MidStepPlanetOrientation", "MidStepState", "GeodeticProxy")
+
+
+def _array_drive(writer: _Writer, model: Model, task: Task) -> None:
+    """``array_drive.SolarArrayDrive``: a Sun-tracking array's drive, made
+    from the array as ``engine.solar_arrays`` makes it (decisions SAD-1 to
+    SAD-10); its messages come in the messages part."""
+    entries = writer.by_module.get(model.tag, {})
+    found = re.match(r"^spacecraft\[(\d+)\]\.solar_arrays\[(\d+)\]\.",
+                     getattr(entries.get("maxRateRadS"), "detail", "") or "")
+    if found is None or int(found.group(1)) not in writer.spacecraft_by_index:
+        return
+    index, array = int(found.group(1)), int(found.group(2))
+    name = identifier(model.tag, writer.taken)
+    writer.modules[model.tag] = name
+    writer.needs_scenario = True
+    writer.imports.add("from spacemissionstudio.engine import array_drive")
+    writer.body.append("")
+    writer.emit(f"{name} = array_drive.SolarArrayDrive({_text(model.tag)}, "
+                f"scenario.spacecraft[{index}].solar_arrays[{array}],",
+                f"spacecraft[{index}].solar_arrays[{array}]: SpaceMissionStudio's Sun-tracking drive")
+    writer.emit("    scenario.sim_settings.record_interval_s)")
+    writer.show_all(model.tag, skip=tuple(attribute for attribute, entry in entries.items() if _is_link(entry)))
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
 
 # -- TR-R3-09 on: the other compiled Basilisk modules ------------------------
@@ -2214,6 +2243,7 @@ _MODULE_WRITERS = {
     **{name: _effector for name in _EFFECTORS},
     **{name: _environment for name in _ENVIRONMENT},
     **{name: _sms_helper for name in _SMS_HELPERS},
+    "SolarArrayDriveModule": _array_drive,
     "RenamedPlanetState": _shadow_copy,
 }
 

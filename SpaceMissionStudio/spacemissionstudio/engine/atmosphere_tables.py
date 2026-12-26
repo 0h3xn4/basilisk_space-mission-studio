@@ -87,8 +87,82 @@ def load(name: str, path) -> tuple[list, list, list]:
     return list(altitudes), list(densities), list(temperatures)
 
 
-def above_the_table(name: str, perigee_altitudes_km: dict) -> list[str]:
+def above_the_table(name: str, perigee_altitudes_km: dict, top_km: float | None = None) -> list[str]:
     """The spacecraft (``{name: perigee altitude [km]}``) whose perigee is
-    above the table's top: drag on them is 0."""
-    top_km = TABLES[name].top_km
+    above the table's top (``top_km`` [km] for a table of your own): drag
+    on them is 0."""
+    top_km = TABLES[name].top_km if top_km is None else top_km
     return [spacecraft for spacecraft, perigee_km in perigee_altitudes_km.items() if perigee_km > top_km]
+
+
+#: The name of a table of your own (``space_weather.atmosphere_table``, decision AT-1).
+USER = "user"
+#: [km] The altitudes the constant atmosphere covers: below any orbit, beyond the Moon (decision AT-2).
+CONSTANT_SPAN_KM = (-1000.0, 1.0e6)
+
+
+def user_table_path(space_weather, base_dir=None):
+    """The path of ``space_weather.atmosphere_table_file``: as written
+    when absolute, else relative to ``base_dir`` (the scenario file's
+    folder) when there is one."""
+    from pathlib import Path
+
+    path = Path(str(space_weather.atmosphere_table_file)).expanduser()
+    return path if path.is_absolute() or base_dir is None else Path(base_dir) / path
+
+
+class UserTableError(ValueError):
+    """A table of your own that cannot be read; the message names the line."""
+
+
+def load_user(path) -> tuple[list, list, list]:
+    """``(altitudes [m], densities [kg/m^3], temperatures [K])`` of a table
+    of your own (decision AT-1): a CSV or whitespace-separated text file,
+    one row per altitude, with the altitude [km], the density [kg/m^3] and
+    optionally the temperature [K] (0 when left out: drag does not use
+    it). Lines that are empty, start with ``#`` or hold no number (a
+    header) are skipped. At least two rows, altitudes strictly rising,
+    densities finite and not below 0. Raises :class:`UserTableError`."""
+    import math
+    from pathlib import Path
+
+    altitudes: list[float] = []
+    densities: list[float] = []
+    temperatures: list[float] = []
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except OSError as exc:
+        raise UserTableError(f"the atmosphere table {path} cannot be read: {exc.strerror or exc}") from None
+    for number, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        cells = [cell for cell in stripped.replace(";", ",").replace(",", " ").split() if cell]
+        try:
+            values = [float(cell) for cell in cells]
+        except ValueError:
+            if not altitudes:
+                continue  # a header
+            raise UserTableError(f"{path}, line {number}: {stripped!r} is not numbers") from None
+        if len(values) not in (2, 3) or not all(math.isfinite(v) for v in values):
+            raise UserTableError(f"{path}, line {number}: give the altitude [km], the density [kg/m^3] and "
+                                 "optionally the temperature [K]")
+        if values[1] < 0.0:
+            raise UserTableError(f"{path}, line {number}: the density {values[1]:g} kg/m^3 is below 0")
+        if altitudes and values[0] * 1000.0 <= altitudes[-1]:
+            raise UserTableError(f"{path}, line {number}: the altitudes must rise from row to row")
+        altitudes.append(values[0] * 1000.0)  # [m]
+        densities.append(values[1])  # [kg/m^3]
+        temperatures.append(values[2] if len(values) == 3 else 0.0)  # [K]
+    if len(altitudes) < 2:
+        raise UserTableError(f"{path}: the table needs at least two rows")
+    return altitudes, densities, temperatures
+
+
+def constant(density_kg_m3: float) -> tuple[list, list, list]:
+    """``(altitudes [m], densities [kg/m^3], temperatures [K])`` of the
+    constant atmosphere (decision AT-2): two rows of the same density over
+    :data:`CONSTANT_SPAN_KM`, which Basilisk's TabularAtmosphere
+    interpolates to that density at every altitude in it."""
+    low, high = CONSTANT_SPAN_KM
+    return [low * 1000.0, high * 1000.0], [float(density_kg_m3)] * 2, [0.0, 0.0]

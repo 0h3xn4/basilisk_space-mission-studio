@@ -106,13 +106,16 @@ class MidStepState(sysModel.SysModel):
     with what the models read then, and the series recorded then (the
     sunlight, the density) keep the initial state's time (decision MSE-2)."""
 
-    def __init__(self, name: str, step_s: float, mu_m3_s2: float):
+    def __init__(self, name: str, step_s: float, mu_m3_s2: float, shift_at_start: bool = False):
         super().__init__()
         self.ModelTag = name
         self.scStateInMsg = messaging.SCStatesMsgReader()
         self.scStateOutMsg = messaging.SCStatesMsg()
         self.shift_s = 0.5 * step_s  # [s] from the start of the step to its middle
         self.mu_m3_s2 = mu_m3_s2  # [m^3/s^2]
+        # In an environment task of its own (decision TRATE-2) the value read
+        # at t = 0 is held over the first steps, so it is moved too.
+        self.shift_at_start = shift_at_start
 
     @property
     def RNGSeed(self):
@@ -134,18 +137,20 @@ class MidStepState(sysModel.SysModel):
         for name in ("r_CN_N", "v_CN_N", "sigma_BN", "omega_BN_B", "TotalAccumDVBdy", "TotalAccumDV_BN_B",
                      "nonConservativeAccelpntB_B", "omegaDot_BN_B", "MRPSwitchCount"):
             setattr(payload, name, getattr(source, name))
-        shift_s = self.shift_s if CurrentSimNanos > 0 else 0.0  # [s]
+        shift_s = self.shift_s if CurrentSimNanos > 0 or self.shift_at_start else 0.0  # [s]
         r_m, v_m_s = kepler_shift(np.array(source.r_BN_N), np.array(source.v_BN_N), self.mu_m3_s2, shift_s)
         payload.r_BN_N = r_m.tolist()
         payload.v_BN_N = v_m_s.tolist()
         self.scStateOutMsg.write(payload, CurrentSimNanos, self.moduleID)
 
 
-def attach(sim, task_name: str, name: str, sc_state_out_msg, step_s: float, mu_m3_s2: float) -> MidStepState:
+def attach(sim, task_name: str, name: str, sc_state_out_msg, step_s: float, mu_m3_s2: float,
+           shift_at_start: bool = False) -> MidStepState:
     """Insert a :class:`MidStepState` for one spacecraft; returns it (the
     caller keeps it alive and gives its ``scStateOutMsg`` to the models
-    that need the mid-step state)."""
-    module = MidStepState(f"midStepState_{name}", step_s, mu_m3_s2)
+    that need the mid-step state). ``step_s`` is the step of the task the
+    models run in: the dynamics step, or the environment's own rate."""
+    module = MidStepState(f"midStepState_{name}", step_s, mu_m3_s2, shift_at_start)
     module.scStateInMsg.subscribeTo(sc_state_out_msg)
     sim.AddModelToTask(task_name, module, PRIORITY)
     return module
