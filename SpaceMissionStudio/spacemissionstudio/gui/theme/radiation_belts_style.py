@@ -52,3 +52,13 @@ def radiation_belts_style(mode: str, bands: int = 1) -> dict:
         "text": t["text.primary"], "text_secondary": t["text.secondary"], "border_px": BORDER,
         "pad_px": SPACE["xs"], "gap_px": SPACE["sm"],
     }
+
+
+def radiation_dose_style(mode: str) -> dict:
+    """The chart of the dose behind a shield: the chart above, with a line per part of the dose in the categorical
+    colours, and the total, the line that counts, in the text's colour and thicker."""
+    style = radiation_belts_style(mode)
+    colours = categorical(mode)
+    style["parts"] = {"proton": colours[0], "electron": colours[1], "x_ray": colours[2], "total": style["text"]}
+    style["total_px"] = 2.0 * _LINE_PX
+    return style

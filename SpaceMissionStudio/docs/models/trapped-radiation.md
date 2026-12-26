@@ -7,6 +7,9 @@ Radiation belts**. `spacemissionstudio radiation-belts` prints it. Code:
 `engine/radiation_belts.py`, `engine/magnetic_shell.py` and
 `analyses/trapped_radiation.py`. Decisions: RAD-1 to RAD-9.
 
+The dose that these particles leave behind a shield is in
+[Radiation dose behind a shield](radiation-dose.md).
+
 The analysis reads the positions of a finished run. It changes nothing in
 the run and nothing in the scenario. It is for the Earth only.
 
@@ -135,9 +138,6 @@ The tests are `tests/test_radiation_belts.py`,
 
 ## Not covered
 
-- **Dose.** The app gives flux and fluence, not dose. Dose needs the
-  shielding of the spacecraft and a transport model, for example
-  SHIELDOSE-2 in SPENVIS.
 - **An accuracy better than about a factor of 2.** The maps are averages
   of measurements from 1958 to 1978. At the edges of the belts and in
   low orbits, the error can be larger.

@@ -150,6 +150,9 @@ Earth only.
 4. Click in the chart to set the time cursor. The map marks the
    position of the spacecraft at that time.
 5. Click **Save...** to write the record as JSON.
+6. Click the tab **Dose** to see the dose behind an aluminium shield.
+   Set **Aluminium** and **Mission**, or click in the chart to set the
+   thickness. **Save dose...** writes its record.
 
 | Choice | What it does |
 |---|---|
@@ -162,18 +165,24 @@ not let the app contain them. Click **Get electron maps...**: the app
 shows the source and the licence, and asks. Without them, the page works
 for protons.
 
-The maps are averages, good to about a factor of 2. The page gives flux
-and fluence, not dose.
+The maps are averages, good to about a factor of 2.
+
+**The dose is of the trapped particles only.** Solar particle events and
+cosmic rays are not in it. Without the electron maps, the page gives the
+dose of the protons and no total. Behind a thin shield, the electrons are
+most of the dose in many orbits.
 
 On the command line:
 
 ```bash
 spacemissionstudio radiation-maps --fetch
 spacemissionstudio radiation-belts scenario.json --out belts.json
+spacemissionstudio radiation-dose scenario.json --shield 1 2 4 --years 5
 ```
 
 The method and the limits are in
-[Trapped radiation belts](../models/trapped-radiation.md).
+[Trapped radiation belts](../models/trapped-radiation.md) and
+[Radiation dose behind a shield](../models/radiation-dose.md).
 
 **More detail:** User Manual chapter 15,
 [The delta-V and propellant budget](../../USER_MANUAL.md#the-delta-v-and-propellant-budget),

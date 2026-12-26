@@ -55,6 +55,13 @@ packaging/legal/licences.py from the package's contents; do not edit it by hand.
   Redistribution: SPDF: its data are in the public domain, under CC0 unless noted otherwise; an acknowledgement is asked for
   Licence text: spacemissionstudio/data/radiation/CC0-1.0.txt
 
+* NIST depth-dose tables of SHIELDOSE-2 2.10 (1994)
+  Licence: LicenseRef-NIST-public-work
+  Copyright: None claimed in the USA: a work of NIST. Seltzer, S.M., 1994, Updated calculations for routine space-shielding radiation dose estimates: SHIELDOSE-2, NISTIR 5477. Changes: NIST_TABLES.txt
+  Source: https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir5477.pdf
+  Redistribution: NIST: works of its employees are not subject to copyright in the USA, and may be used, copied, changed and distributed elsewhere with an acknowledgement and a note of changes
+  Licence text: spacemissionstudio/data/radiation/NIST_TABLES.txt
+
 * spacemissionstudio
   Licence: EUPL-1.2
   Author: SpaceMissionStudio contributors
@@ -827,6 +834,36 @@ express Statement of Purpose.
  d. Affirmer understands and acknowledges that Creative Commons is not a
     party to this document and has no duty or obligation with respect to
     this CC0 or use of the Work.
+
+
+--- spacemissionstudio/data/radiation/NIST_TABLES.txt (NIST depth-dose tables of SHIELDOSE-2) [6c9f69e7c9b9] ---
+
+Depth-dose tables of SHIELDOSE-2
+================================
+
+Files: protbas2.txt, elbrbas2.txt
+
+Source: National Institute of Standards and Technology (NIST), an agency of
+the United States Government. S. M. Seltzer, "Updated calculations for
+routine space-shielding radiation dose estimates: SHIELDOSE-2", NISTIR 5477,
+December 1994. Prepared for NASA.
+
+Terms: a work of an employee of NIST. It is not subject to copyright
+protection in the United States (17 U.S.C. 105). For other countries, NIST
+gives a royalty-free right to use, copy, change and distribute its works,
+with an acknowledgement of NIST and a note of changes
+(https://www.nist.gov/open/license). The report says: "The software for
+SHIELDOSE-2 should be considered as open".
+
+No warranty: NIST provides its works "as is". It gives no warranty of any
+kind and has no liability for their use. NIST does not endorse
+SpaceMissionStudio.
+
+Changes (2026-12-26): the numbers are those of NIST's data files PROTBAS2.DAT
+and ELBRBAS2.DAT, in the same order, in a new layout. For the ten materials
+that are not aluminium, the two tables of the bremsstrahlung ratio (thick
+slab, finite slab) have their places exchanged. NIST's file has them in the
+wrong order (NASA/TM-20230010640, section 7.1.4).
 
 
 --- spacemissionstudio.dist-info/licenses/LICENSE (spacemissionstudio) [d126070e53a9] ---

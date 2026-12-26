@@ -338,7 +338,7 @@ CLI's parser. The commands are:
 | Group | Commands |
 |---|---|
 | Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `sweep`, `solve`, `history`, `project`, `export-script`, `import-script` |
-| Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `radiation-belts`, `plan`, `spaceweather-resolve` |
+| Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `radiation-belts`, `radiation-dose`, `plan`, `spaceweather-resolve` |
 | 3D model | `model`, `check-design` |
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
 | Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `ephemeris`, `gaseous-attenuation`, `radiation-maps` (status, `--fetch`, `--import`), `spaceweather-download` |

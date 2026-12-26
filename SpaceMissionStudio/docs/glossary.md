@@ -159,6 +159,12 @@ spacecraft that fly together. It comes from a different mass, area or
 drag coefficient. Their orbits decay at different rates, so one
 spacecraft slowly moves along the track away from the other.
 
+**Dose (radiation):** the energy that radiation leaves in a material,
+for each kilogram. The unit is the gray (Gy). One krad is 10 Gy.
+**Orbit › Radiation belts › Dose** gives the dose of the trapped
+particles behind an aluminium shield
+([Radiation dose behind a shield](models/radiation-dose.md)).
+
 **Drag:** the force of the thin upper atmosphere against a spacecraft in
 a low orbit. It slowly makes the orbit lower until the spacecraft
 re-enters.
@@ -702,7 +708,7 @@ Runs and records list the marks. See
 
 **Van Allen belts:** the two regions around the Earth where the magnetic
 field holds protons and electrons. **Orbit › Radiation belts** gives
-their flux along a run
+their flux and their [dose](#d) along a run
 ([Trapped radiation belts](models/trapped-radiation.md)).
 
 **View factor:** the part of the radiation from one surface that gets to

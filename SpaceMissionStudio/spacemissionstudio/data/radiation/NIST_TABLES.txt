@@ -1,0 +1,26 @@
+Depth-dose tables of SHIELDOSE-2
+================================
+
+Files: protbas2.txt, elbrbas2.txt
+
+Source: National Institute of Standards and Technology (NIST), an agency of
+the United States Government. S. M. Seltzer, "Updated calculations for
+routine space-shielding radiation dose estimates: SHIELDOSE-2", NISTIR 5477,
+December 1994. Prepared for NASA.
+
+Terms: a work of an employee of NIST. It is not subject to copyright
+protection in the United States (17 U.S.C. 105). For other countries, NIST
+gives a royalty-free right to use, copy, change and distribute its works,
+with an acknowledgement of NIST and a note of changes
+(https://www.nist.gov/open/license). The report says: "The software for
+SHIELDOSE-2 should be considered as open".
+
+No warranty: NIST provides its works "as is". It gives no warranty of any
+kind and has no liability for their use. NIST does not endorse
+SpaceMissionStudio.
+
+Changes (2026-12-26): the numbers are those of NIST's data files PROTBAS2.DAT
+and ELBRBAS2.DAT, in the same order, in a new layout. For the ten materials
+that are not aluminium, the two tables of the bremsstrahlung ratio (thick
+slab, finite slab) have their places exchanged. NIST's file has them in the
+wrong order (NASA/TM-20230010640, section 7.1.4).

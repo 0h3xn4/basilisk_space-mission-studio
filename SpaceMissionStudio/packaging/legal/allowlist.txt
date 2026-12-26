@@ -65,6 +65,7 @@ LicenseRef-Microsoft-Distributable-Code
 # and in docs/legal/DATA_TERMS.md.
 LicenseRef-CelesTrak-terms
 LicenseRef-NASA-public-work
+LicenseRef-NIST-public-work
 LicenseRef-NAIF-terms
 LicenseRef-ITU-copyright
 LicenseRef-NOAA-WMM-terms

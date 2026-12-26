@@ -186,6 +186,9 @@ kernels.require_kernels()
     } else {
         $KernelStatus = "Could not pre-fetch support data (no internet access right now?) -- run " +
             "'spacemissionstudio kernels-status' once WITH internet access before your first real run."
+        # The installation itself is good: without this line, a caller that reads
+        # $LASTEXITCODE takes the failed download for a failed installation.
+        $global:LASTEXITCODE = 0
     }
 } else {
     $BasiliskStatus = "No Basilisk wheel was provided (-BasiliskWheel) -- 'spacemissionstudio validate' and the " +

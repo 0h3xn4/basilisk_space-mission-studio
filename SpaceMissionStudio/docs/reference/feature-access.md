@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 255 |
+| OK | 257 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 274 |
+| All | 276 |
 
 The audit fixed these items:
 
@@ -255,6 +255,7 @@ targets from a CSV or GeoJSON file.
 | End of life: lifetime and deorbit | Analyses › End of Life (`analyses.end_of_life`); **Orbit › Lifetime and disposal** | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_lifetime_widget.py` | OK |
 | Lifetime against altitude (a sweep) | **Orbit › Lifetime and disposal › Lifetime against altitude**: Altitudes, Keep Sun-synchronous, Sweep altitudes | [Lifetime and budget](../user-manual/lifetime-and-budget.md#lifetime-against-altitude) | `tests/gui/test_lifetime_sweep_section.py` | OK |
 | Trapped radiation belts | **Orbit › Radiation belts**: Spacecraft, Solar activity, Magnetic field, Particle, Above, Get electron maps..., Save... | [Radiation belts](../user-manual/lifetime-and-budget.md#radiation-belts) | `tests/gui/test_radiation_belts_page.py` | OK |
+| Radiation dose behind a shield | **Orbit › Radiation belts › Dose**: Dose in, Shield shape, Aluminium, Mission, the chart, Save dose... | [Radiation belts](../user-manual/lifetime-and-budget.md#radiation-belts) | `tests/gui/test_radiation_dose_view.py` | OK |
 | Re-entry casualty estimate | **Orbit › Lifetime and disposal › Re-entry casualty (preliminary)** | [§15](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_lifetime_widget.py` | OK |
 | Every run, failed ones too | **Run › History** | [§6](../../USER_MANUAL.md#the-run-history) | `tests/gui/test_run_record.py` | OK |
 | The session's log | **Run › Log** | [§6](../../USER_MANUAL.md#the-log) | `tests/gui/test_run_messages.py` | OK |
@@ -414,6 +415,7 @@ result in another way. No command is CLI only (FA-15).
 | `reentry` | `--spacecraft` `--population-density` `--out` | **Orbit › Lifetime and disposal › Re-entry casualty (preliminary)**: Population density, Save... | `tests/test_reentry.py` | OK |
 | `budget` | `--spacecraft` `--run` `--launch-delays` `--altitudes` `--out` `--explain` | **Orbit › Delta-V and propellant**: Compute budget (after a run for orbit control), Launch delays, Altitude trade, Show calculation, Copy as CSV. `--out` (JSON) is for scripts | `tests/test_propellant_budget.py` | OK |
 | `radiation-belts` | `--spacecraft` `--run` `--store` `--solar` `--field` `--out` | **Orbit › Radiation belts**: Spacecraft, Solar activity, Magnetic field, Save... (the last run, or the run opened) | `tests/test_trapped_radiation.py` | OK |
+| `radiation-dose` | `--spacecraft` `--run` `--store` `--solar` `--field` `--material` `--shape` `--shield` `--years` `--out` | **Orbit › Radiation belts › Dose**: Dose in, Shield shape, Aluminium, Mission, Save dose... The choices above the tabs select the belts | `tests/test_radiation_dose.py` | OK |
 | `control-margins` | `--spacecraft` `--gains-only` `--max-gain` `--min-gain` `--out` | **Attitude › Control margins**: Spacecraft, Gains from ... to ..., Run the test, Save...; the read-out shows without a run (`--gains-only`) | `tests/gui/test_attitude_control_tools.py` | OK |
 | `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | Comms › Link budget, also Tools › Link budget at a geometry... (Results › Dashboard › What if...): Spacecraft, Ground station, Range or the orbit's slant range, Elevation, Pointing error; Show calculation (`--explain`). `--out` (JSON) is for scripts | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | `network` | `--offline` | **Settings › Network** › Work offline | `tests/test_network.py` | OK |

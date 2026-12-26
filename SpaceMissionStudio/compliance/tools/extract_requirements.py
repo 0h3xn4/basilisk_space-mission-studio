@@ -493,7 +493,7 @@ _E1004_SCOPE = (
     ("7.2.3", "Review", "planetary atmospheres: only Earth's is modelled"),
     ("7", "Applicable", "neutral atmosphere: NRLMSISE-00 and exponential models"),
     ("8", "Not applicable", "plasma environments are not modelled (no charging analysis)"),
-    ("9", "Not applicable", "energetic particle radiation is not modelled (no dose analysis)"),
+    ("9", "Not applicable", "energetic particle radiation does not act in a run (the flux and the dose of the belts are separate estimates)"),
     ("10", "Not applicable", "no impact-risk analysis (collision-avoidance counts are user inputs)"),
     ("11", "Not applicable", "contamination is not modelled"),
     ("A.", "Applicable", "normative annex: electromagnetic radiation and indices"),

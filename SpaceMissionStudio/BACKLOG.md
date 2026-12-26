@@ -52,11 +52,13 @@ release.
   (`docs/reference/limitations.md`).
 - **Solar arrays that a drive turns, in the thermal model.** In progress.
   Today neither their heat nor their shading follows the drive.
-- **Dose behind a shield** from the trapped radiation belts. In progress.
-  It needs the shielding and a transport model.
 
 ### Not started
 
+- **More of the radiation dose.** Solar protons, and the thickness in each
+  direction from the 3D model. A review of clause 9 of
+  ECSS-E-ST-10-04C, which the tailoring leaves out: it needs the
+  standard's text.
 - **More integrators, and more data of each Monte Carlo run.** The other
   Runge-Kutta variants of Basilisk, and a choice of the series that a
   batch keeps for each run.
@@ -111,6 +113,11 @@ release.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **Dose behind a shield.** Done in pull request #583 (2026-12-26, for
+  release 2.34.0, decisions DOSE-1 to DOSE-10). **Orbit › Radiation
+  belts** gives the dose of the trapped particles behind an aluminium
+  shield (`docs/models/radiation-dose.md`). Golden files unchanged.
 
 - **FIL-09b: The firmware section's form.** Done in pull request #587
   (2026-12-26, in release 2.33.0, decisions FE-1 to FE-6). **Software ›
