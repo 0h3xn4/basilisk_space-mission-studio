@@ -34,6 +34,8 @@
 
 /*! @brief The contract version this harness speaks. */
 #define FSW_SIL_CONTRACT_VERSION 1u
+/*! The version a program with a variable-length port speaks: it adds those ports to version 1. */
+#define FSW_SIL_CONTRACT_VERSION_VARIABLE 2u
 /*! @brief The environment variable the simulation passes its session token in. */
 #define FSW_SIL_TOKEN_ENV "SMS_SIL_TOKEN"
 

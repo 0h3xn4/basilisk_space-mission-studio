@@ -189,6 +189,10 @@ class RunViewsMixin:
             self.relative_motion_widget.set_run(None, None)
             if self.results_views.currentWidget() is not self.relative_motion_widget:
                 self._set_relative_motion_tab(None, None)
+        if hasattr(self, "libration_view_widget"):  # as Relative Motion: the tab stays while it is shown
+            self.libration_view_widget.set_run(None, None)
+            if self.results_views.currentWidget() is not self.libration_view_widget:
+                self._set_libration_view_tab(None, None)
         self._refresh_compare_tab()
         self.time_cursor.clear()
 
@@ -259,6 +263,8 @@ class RunViewsMixin:
             _run_logger.warning("Run %d is not saved: %s", record.number, self.run_history.last_save_error)
         elif record.saved is not None:
             _run_logger.info("Run %d saved to %s", record.number, self.run_history.store_root / record.saved.run_id)
+        if hasattr(self, "_store_waiting_thermal_solves"):  # a thermal solve on the run waited for its save (S6)
+            self._store_waiting_thermal_solves(record)
         self._refresh_compare_tab()
         self._refresh_history()
 

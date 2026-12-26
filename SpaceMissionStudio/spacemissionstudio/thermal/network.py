@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..schema import thermal as thermal_schema
 from . import conductors, library
 from . import geometry as geometry_module
 
@@ -101,6 +102,21 @@ class Heater:
     #: ... and the elements whose capacity-weighted mean the thermostat reads (empty: ``node``).
     sensed: tuple = ()
     sensed_weights: tuple = ()
+    #: Control (R7, ``ThermalHeaterControlConfig``; ``power_w`` already holds the duty cycle): a backup thermostat
+    #: in series ``(on, off)`` [K], the main thermostat's failure, and set points per plan mode ``((mode index
+    #: in schema.thermal.PLAN_MODES, on [K], off [K]), ...)``.
+    backup_k: tuple | None = None
+    failure: str = ""
+    mode_k: tuple = ()
+
+    def set_points(self, mode: float | None = None) -> tuple[float, float]:
+        """``(on, off)`` [K] of the main thermostat in plan mode ``mode``
+        (an index into ``PLAN_MODES``; None or NaN: no plan)."""
+        if mode is not None and mode == mode:
+            for index, on_k, off_k in self.mode_k:
+                if index == int(mode):
+                    return on_k, off_k
+        return self.on_k, self.off_k
 
     def sense(self, temperatures: np.ndarray) -> np.ndarray | float:
         """The thermostat's temperature [K] from node temperatures (m,)
@@ -137,6 +153,14 @@ class Network:
     #: A meshed network's named node of each network node (TM-03; None: each node its own). The periodic start
     #: judges an orbit by the named nodes' capacity-weighted means, as the results report them.
     group_of: np.ndarray | None = None
+    #: Heat that follows the run (R14): ``(source, share (m,))`` per dissipation whose source is a wheel motor
+    #: (``schema.thermal.WHEEL_SOURCE``); its power over time (``thermal.tie_ins``) goes into ``Loads.internal_w``
+    #: by these shares, and its constant ``dissipation_w`` part is 0.
+    profiles: list = field(default_factory=list)
+    #: Dissipations with a ``profile`` (R7): ``(name, power by node (m,) [W], ThermalProfileConfig)``; the power
+    #: times the profile's factor over time (``thermal.schedules``) goes into ``Loads.internal_w``, and their
+    #: constant ``dissipation_w`` part is 0.
+    scheduled: list = field(default_factory=list)
     _arrays: dict = field(default_factory=dict, repr=False, compare=False)
 
     def link_arrays(self, which: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -279,6 +303,10 @@ def _model_material(model, part, face_group: str) -> str:
 
 
 def _load_power(spacecraft, source: str) -> float:
+    """The constant power of a power-budget load; 0 for a wheel motor,
+    whose heat follows the run (``Network.profiles``)."""
+    if source.startswith(thermal_schema.WHEEL_SOURCE):
+        return 0.0
     if source == "bus":
         return float(spacecraft.power.bus_idle_power_w)
     if source == "comms":
@@ -357,18 +385,11 @@ def node_capacitance(node, parts: dict, materials, spacecraft_name: str) -> tupl
     return mass * cp, f"{mass:.4g} kg x {cp:.4g} J/(kg*K) ({where})", None
 
 
-def build(spacecraft, thermal, geometry) -> Network:
-    """The :class:`Network` of ``spacecraft`` with thermal section
-    ``thermal`` (a case's, overrides applied) on ``geometry``
-    (``thermal.geometry.build`` of its model)."""
-    model = spacecraft.model
-    materials = list(model.materials) if model is not None else []
-    parts = {p.name: p for p in model.parts} if model is not None else {}
-    parts.update({p.name: p for p in geometry_module.array_parts(spacecraft)})
-    names = [n.name for n in thermal.nodes]
-    owner = {part: names.index(node.name) for node in thermal.nodes for part in node.parts}
+def _facet_optics(thermal, geometry, names: list, owner: dict, parts: dict, model, materials):
+    """``(facets, unassigned, missing)``: the :class:`FacetOptics` of
+    every facet in a node, the keys of the facets in none, and of those
+    without absorptance or emissivity."""
     entries = {e.name: e for e in thermal.faces}
-
     facets, unassigned, missing = [], [], []
     for index, facet in enumerate(geometry.facets):
         entry = _face_entry(entries, facet.part, facet.face, facet.group)
@@ -383,8 +404,24 @@ def build(spacecraft, thermal, geometry) -> Network:
         area = facet.area_m2 - geometry.covered_m2(index)
         if area <= 1.0e-12:
             continue
+        if entry is not None and entry.area_scale is not None:  # a radiator sized beyond the 3D model (R12)
+            area *= float(entry.area_scale)
         facets.append(FacetOptics(index, node, area, float(alpha), float(eps),
                                   bool(entry.radiator) if entry is not None else False, source))
+    return facets, unassigned, missing
+
+
+def build(spacecraft, thermal, geometry) -> Network:
+    """The :class:`Network` of ``spacecraft`` with thermal section
+    ``thermal`` (a case's, overrides applied) on ``geometry``
+    (``thermal.geometry.build`` of its model)."""
+    model = spacecraft.model
+    materials = library.aged(list(model.materials) if model is not None else [], thermal.environment.age_years)
+    parts = {p.name: p for p in model.parts} if model is not None else {}
+    parts.update({p.name: p for p in geometry_module.array_parts(spacecraft)})
+    names = [n.name for n in thermal.nodes]
+    owner = {part: names.index(node.name) for node in thermal.nodes for part in node.parts}
+    facets, unassigned, missing = _facet_optics(thermal, geometry, names, owner, parts, model, materials)
     if missing:
         shown = ", ".join(missing[:8]) + (", ..." if len(missing) > 8 else "")
         raise ThermalModelError(f"{spacecraft.name}: faces without absorptance and emissivity: {shown} -- give them "
@@ -410,13 +447,27 @@ def build(spacecraft, thermal, geometry) -> Network:
     radiative = [Link(r.name, names.index(r.a), names.index(r.b), float(r.effective_area_m2))
                  for r in thermal.radiative_links]
     dissipation = np.zeros(len(names))
-    dissipations = []
+    dissipations, profiles, scheduled = [], [], []
     for item in thermal.dissipations:
         power = float(item.power_w) if item.power_w is not None else _load_power(spacecraft, item.source)
-        dissipation[names.index(item.node)] += power
-        dissipations.append((item.name, names.index(item.node), power, item.source or "given"))
-    heaters = [Heater(h.name, names.index(h.node), float(h.power_w), h.on_c + ZERO_C_K, h.off_c + ZERO_C_K)
-               for h in thermal.heaters if h.enabled]
+        share = np.zeros(len(names))
+        share[names.index(item.node)] = 1.0
+        if item.profile is not None:  # the power over time (R7), not constant
+            scheduled.append((item.name, power * share, item.profile))
+        else:
+            dissipation[names.index(item.node)] += power
+        dissipations.append((item.name, names.index(item.node), power, dissipation_how(item)))
+        if item.source.startswith(thermal_schema.WHEEL_SOURCE):
+            profiles.append((item.source, share))
+    heaters = []
+    for h in thermal.heaters:
+        if not h.enabled:
+            continue
+        control = heater_control(h)
+        sensor = control.pop("sensor_node")
+        sensed = {"sensed": (names.index(sensor),), "sensed_weights": (1.0,)} if sensor else {}
+        heaters.append(Heater(h.name, names.index(h.node), on_k=h.on_c + ZERO_C_K, off_k=h.off_c + ZERO_C_K,
+                              **control, **sensed))
 
     def limits(value):
         return None if value is None else (value[0] + ZERO_C_K, value[1] + ZERO_C_K)
@@ -424,4 +475,26 @@ def build(spacecraft, thermal, geometry) -> Network:
     initial = np.array([np.nan if n.initial_c is None else n.initial_c + ZERO_C_K for n in thermal.nodes])
     return Network(names, np.array(capacitance), how, facets, links, pipes, radiative, dissipation, dissipations,
                    heaters, [limits(n.operating_c) for n in thermal.nodes],
-                   [limits(n.survival_c) for n in thermal.nodes], initial, unassigned, tables, cp_tables)
+                   [limits(n.survival_c) for n in thermal.nodes], initial, unassigned, tables, cp_tables,
+                   profiles=profiles, scheduled=scheduled)
+
+
+def dissipation_how(item) -> str:
+    """Where a dissipation's power comes from, as the results list it:
+    ``given`` or its source, and its profile's kind (R7)."""
+    how = item.source or "given"
+    return how if item.profile is None else f"{how}, profile {item.profile.kind}"
+
+
+def heater_control(h) -> dict:
+    """The :class:`Heater` fields a heater's ``control`` sets (R7):
+    ``power_w`` (the duty cycle applied), ``backup_k``, ``failure``,
+    ``mode_k``, and ``sensor_node`` ("" for its own node), for the caller
+    to turn into the elements the thermostat reads."""
+    control = h.control or thermal_schema.ThermalHeaterControlConfig()
+    duty = 1.0 if control.duty is None else float(control.duty)
+    backup = None if control.backup_c is None else (control.backup_c[0] + ZERO_C_K, control.backup_c[1] + ZERO_C_K)
+    modes = tuple((thermal_schema.PLAN_MODES.index(mode), pair[0] + ZERO_C_K, pair[1] + ZERO_C_K)
+                  for mode, pair in (control.mode_c or {}).items())
+    return {"power_w": float(h.power_w) * duty, "backup_k": backup, "failure": control.failure, "mode_k": modes,
+            "sensor_node": control.sensor_node}

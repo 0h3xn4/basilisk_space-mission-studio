@@ -36,18 +36,29 @@ typedef struct FswTransport {
     int (*receive)(struct FswTransport *transport, void *data, size_t size);
     /*! Closes the link. */
     void (*close)(struct FswTransport *transport);
-    /*! The implementation's own state (fsw_transport_socket.c: the socket). */
+    /*! The implementation's own state (fsw_transport_socket.c: the socket; fsw_transport_pipe.c: both handles). */
     long long handle;
 } FswTransport;
 
 /*!
  * @brief Connects to the simulation's address.
  * @param transport the transport to fill in
- * @param address "unix:<path>" (Linux, macOS) or "tcp:127.0.0.1:<port>" (every platform)
+ * @param address "unix:<path>" (Linux, macOS), "tcp:127.0.0.1:<port>" (every platform) or
+ *        "pipe:<read>,<write>" (two inherited handles, every platform; fsw_transport_pipe.c)
  * @param error a buffer for the reason when it fails
  * @param errorSize the buffer's size
  * @return 0 when connected, -1 with the reason in error
  */
 int fsw_transport_connect(FswTransport *transport, const char *address, char *error, size_t errorSize);
+
+/*!
+ * @brief Opens the pipe link of an address "pipe:<read>,<write>" (fsw_transport_pipe.c).
+ * @param transport the transport to fill in
+ * @param handles the part after "pipe:": the read and the write handle, in decimal
+ * @param error a buffer for the reason when it fails
+ * @param errorSize the buffer's size
+ * @return 0 when open, -1 with the reason in error
+ */
+int fsw_transport_pipe_connect(FswTransport *transport, const char *handles, char *error, size_t errorSize);
 
 #endif

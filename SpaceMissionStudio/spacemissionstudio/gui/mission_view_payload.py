@@ -1,0 +1,151 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""The 3D View's data: a scene (``engine.scene3d``) as the page's
+``MV.load`` and ``MV.append`` take it, and a live run's scene from its
+samples. Plain data, no widgets: the live scene's worker (``live_scene``)
+and the view (``mission_view_widget``) both use it (audit CQ-04)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+import numpy as np
+
+from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
+from ..engine import live_view, scene3d
+from ..schema.epochs import parse_epoch_utc
+
+_ORBIT_CRAFT_FRACTION = 0.04  # [-] in Whole orbit, a spacecraft is drawn this fraction of the scene's half-width
+
+
+def _linear(rgb: np.ndarray) -> np.ndarray:
+    """sRGB components (0 to 1) to linear light, as WebGL vertex colours take them."""
+    rgb = np.asarray(rgb, dtype=float)
+    return np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+
+
+def _rows(array, decimals: int) -> list:
+    return np.round(np.asarray(array, dtype=float), decimals).tolist()
+
+
+def _triangle_runs(part_of_triangle, parts) -> list:
+    """``[[start, stop], ...]``: the runs of triangles (by index) whose
+    part is one of ``parts`` (a part's triangles are consecutive)."""
+    inside = np.isin(np.asarray(part_of_triangle), parts).astype(np.int8)
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], inside, [0]])))
+    return edges.reshape(-1, 2).tolist()
+
+
+def turns_payload(craft) -> list:
+    """``craft``'s driven solar arrays as the page's ``MV.turnArrays``
+    takes them (decision SAD-11, ``engine.scene3d.array_turns``): the
+    triangle runs it turns, the hinge [km], the drive's axis, a two-axis
+    drive's hinge line, and the angles [deg] per frame (null: the start)."""
+    return [{"array": turn["array"], "runs": _triangle_runs(craft.part_of_triangle, turn["parts"]),
+             "o": _rows(turn["origin_km"], 8), "a": _rows(turn["axis"], 8),
+             "h": None if turn["tip_axis"] is None else _rows(turn["tip_axis"], 8),
+             "a0": turn["initial_deg"], "t0": turn["initial_tip_deg"],
+             "angle": None if turn["angle_deg"] is None else _rows(turn["angle_deg"], 3),
+             "tip": None if turn["tip_deg"] is None else _rows(turn["tip_deg"], 3)}
+            for turn in craft.turns]
+
+
+def scene_payload(scene: scene3d.Scene) -> dict:
+    """``scene`` as the page's ``MV.load`` takes it: kilometres, seconds,
+    plain lists. Colours are not in it (``MV.setStyle``), except each 3D
+    part's own (the model's data, as linear light)."""
+    from ..engine.geodesy import ellipsoid_for
+
+    epoch = parse_epoch_utc(scene.epoch_utc)
+    crafts = []
+    for craft in scene.crafts:
+        positions, normals = scene3d.mesh_normals(craft.vertices_km, craft.triangles)
+        colours = np.repeat(_linear(craft.face_rgb), 3, axis=0)
+        crafts.append({
+            "name": craft.name, "size": craft.size_km, "pos": _rows(craft.position_km, 5),
+            "vel": _rows(craft.velocity_km_s, 6), "alt": None if craft.altitude_km is None
+            else _rows(craft.altitude_km, 3), "dcm": None if craft.dcm_BN is None
+            else _rows(craft.dcm_BN.reshape(-1, 9), 6),
+            "mesh": {"p": _rows(positions.ravel(), 8), "n": _rows(normals.ravel(), 4),
+                     "c": _rows(colours.ravel(), 4)},
+            "path": _rows(craft.path_km, 3),
+            "bdcm": None if craft.believed_dcm_BN is None else _rows(craft.believed_dcm_BN.reshape(-1, 9), 6),
+            "esun": None if craft.estimated_sun_B is None else _rows(craft.estimated_sun_B, 5),
+            "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg, 3),
+            "tt": None if craft.ground_track_deg is None or craft.path_times_s is None
+            else _rows(craft.path_times_s, 3),
+            "equipment": [{"name": item["name"], "kind": item["kind"], "p": _rows(item["position_km"], 8),
+                           "b": _rows(item["boresight"], 6), "fov": item["fov_deg"], "plume": item["plume_half_deg"]}
+                          for item in craft.equipment],
+            "turns": turns_payload(craft)})
+    flattening = ellipsoid_for(scene.body, scene.body_radius_km * 1000.0).flattening if scene.body_radius_km else 0.0
+    return {
+        "epoch_ms": (epoch - datetime(1970, 1, 1)).total_seconds() * 1000.0, "times": _rows(scene.times_s, 3),
+        "body": {"name": scene.body.title(), "radius": scene.body_radius_km, "flattening": flattening,
+                 "earth": scene.body == "earth", "rotation": None if scene.body_rotation_rad is None
+                 else _rows(scene.body_rotation_rad, 7)},
+        "sun": None if scene.sun_direction_N is None else _rows(scene.sun_direction_N, 6),
+        "moon": None if scene.moon_position_km is None else _rows(scene.moon_position_km, 1),
+        "moon_radius": CENTRAL_BODY_EQUATORIAL_RADIUS_KM["moon"], "crafts": crafts,
+        "stations": [{"name": name, "p": _rows(point, 4), "min_el": minimum,
+                      "visible": scene.station_visible[n].astype(int).tolist()}
+                     for n, ((name, point), minimum) in enumerate(zip(scene.stations, scene.station_min_elevation_deg))],
+        "extent": scene.extent_km, "orbit_fraction": _ORBIT_CRAFT_FRACTION,
+        "orrery": None if scene.body_helio_km is None else {
+            "body": _rows(scene.body_helio_km, 0), "extent": scene.orrery_extent_km,
+            "planets": [{"name": name.title(), "pos": _rows(scene.planets_km[name], 0),
+                         "orbit": _rows(scene.planet_orbits_km[name], 0)} for name in scene.planets_km]}}
+
+
+def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
+    """Frames ``start`` to ``stop`` of a live ``scene`` as the page's
+    ``MV.append`` takes them (as :func:`scene_payload`: kilometres,
+    seconds; a live path and ground track are its frames)."""
+    window = slice(start, stop)
+    crafts = [{"pos": _rows(craft.position_km[window], 5), "vel": _rows(craft.velocity_km_s[window], 6),
+               "alt": None if craft.altitude_km is None else _rows(craft.altitude_km[window], 3),
+               "dcm": None if craft.dcm_BN is None else _rows(craft.dcm_BN[window].reshape(-1, 9), 6),
+               "path": _rows(craft.path_km[window], 3),
+               "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg[window], 3),
+               "tt": None if craft.ground_track_deg is None else _rows(scene.times_s[window], 3)}
+              for craft in scene.crafts]
+    return {"times": _rows(scene.times_s[window], 3), "crafts": crafts,
+            "rotation": None if scene.body_rotation_rad is None else _rows(scene.body_rotation_rad[window], 7),
+            "sun": None if scene.sun_direction_N is None else _rows(scene.sun_direction_N[window], 6),
+            "moon": None if scene.moon_position_km is None else _rows(scene.moon_position_km[window], 1),
+            "visible": scene.station_visible[:, :, window].astype(int).tolist(), "extent": scene.extent_km}
+
+
+def live_frames(scene: scene3d.Scene, feed: live_view.LiveFeed, samples: live_view.LiveSamples) -> scene3d.Scene:
+    """``samples`` added to ``scene`` (``scene3d.extend_scene``): kilometres,
+    and each spacecraft's MRP as its DCM where the run records an attitude."""
+    dcms = [scene3d.mrp_to_dcm(samples.sigma_BN[:, k]) if craft.dcm_BN is not None else None
+            for k, craft in enumerate(scene.crafts)]
+    return scene3d.extend_scene(scene, samples.times_s, samples.position_m / 1000.0, samples.velocity_m_s / 1000.0,
+                                dcms)
+
+
+def live_scene(scenario, feed: live_view.LiveFeed, samples: live_view.LiveSamples, base_dir=None) -> scene3d.Scene:
+    """The scene of a live run from its first ``samples``: the scenario's
+    spacecraft in the feed's order, the first frames, and an extent from
+    the orbits at the start (so the Whole orbit camera holds them)."""
+    by_name = {sc.name: sc for sc in scenario.spacecraft}
+    scene = scene3d.empty_scene(scenario, [(by_name[name], has) for name, has in zip(feed.names, feed.attitude)],
+                                base_dir=base_dir)
+    scene.extent_km = max(scene.extent_km, 1.1 * feed.extent_m / 1000.0)
+    return live_frames(scene, feed, samples)

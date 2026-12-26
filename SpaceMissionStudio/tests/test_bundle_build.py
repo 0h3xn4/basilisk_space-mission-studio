@@ -23,6 +23,7 @@ decision Q-02); files the app never reads are removed and duplicate
 shared libraries become links (BLD-12)."""
 
 import importlib.util
+import os
 import re
 import sys
 from pathlib import Path
@@ -179,3 +180,118 @@ def test_the_installed_data_check_wants_exactly_the_left_out_files_missing():
     assert len(missing) == 1 and "de430.bsp is not in the package" in missing[0]
     left_in = check.problems([status("de430.bsp", True), status("GGM03S.txt", True)], left_out)
     assert len(left_in) == 1 and "GGM03S.txt was left out" in left_in[0]
+
+
+def _support_data_root() -> Path:
+    from Basilisk.utilities.supportDataTools import dataFetcher
+
+    return Path(dataFetcher.POOCH.abspath)
+
+
+def test_seeded_support_data_is_used_only_where_it_matches_its_checksum(bundle, tmp_path, monkeypatch):
+    """CI-10: a support-data file of the seed (the Actions cache) that
+    matches its checksum goes into the build's download cache, so it is not
+    downloaded again; one that differs is not used, and is downloaded."""
+    from Basilisk.utilities.supportDataTools import dataFetcher
+
+    from spacemissionstudio.engine import kernels
+
+    root, seed, cache = _support_data_root(), tmp_path / "seed", tmp_path / "cache"
+    good = [kernels.DataFile.EphemerisData.naif0012, kernels.DataFile.MagneticFieldData.WMM]
+    bad = kernels.DataFile.EphemerisData.pck00010
+    for data_file in [*good, bad]:
+        rel = dataFetcher.relpath(data_file)
+        (seed / rel).parent.mkdir(parents=True, exist_ok=True)
+        (seed / rel).write_bytes((root / rel).read_bytes())
+    with (seed / dataFetcher.relpath(bad)).open("ab") as stream:
+        stream.write(b"\n")  # one byte more: not NAIF's file
+    cache.mkdir()
+    monkeypatch.setenv(bundle.SUPPORT_DATA_SEED, str(seed))
+    bundle.seed_support_data(Path(sys.executable), cache)
+    copied = sorted(path.name for path in cache.rglob("*") if path.is_file())
+    assert copied == sorted(data_file.value for data_file in good)
+    for data_file in good:
+        rel = dataFetcher.relpath(data_file)
+        assert (cache / rel).read_bytes() == (root / rel).read_bytes()
+
+
+def test_without_a_seed_the_support_data_cache_stays_empty(bundle, tmp_path, monkeypatch):
+    """No SMS_SUPPORT_DATA_SEED (a local build): nothing is copied, the
+    bundled Python is not even started, and Basilisk downloads everything."""
+    monkeypatch.delenv(bundle.SUPPORT_DATA_SEED, raising=False)
+    monkeypatch.setattr(bundle, "run_python", lambda *a, **k: pytest.fail("no seed: nothing to run"))
+    bundle.seed_support_data(Path("python"), tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_earth_orientation_seed_is_used_only_when_naif_does_not_answer(bundle, tmp_path, monkeypatch):
+    """CI-10: the files come from NAIF when it answers. When every attempt
+    fails and a seed is given, the seed's files are installed with a
+    warning; with no seed the build stops as before."""
+    calls = []
+
+    def run_download(python, code, env=None):
+        calls.append("fetch")
+        raise bundle.StepFailed("could not fetch https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/\n...")
+
+    def run_python(python, code, env=None):
+        calls.append(("seed", env["SMS_SEED_FROM"]))
+        return "/py/share/spacemissionstudio/earth_orientation\n"
+
+    monkeypatch.setattr(bundle, "run_download", run_download)
+    monkeypatch.setattr(bundle, "run_python", run_python)
+    monkeypatch.delenv(bundle.EARTH_ORIENTATION_SEED, raising=False)
+    with pytest.raises(bundle.StepFailed, match="naif"):
+        bundle.add_earth_orientation(Path("python"))
+    monkeypatch.setenv(bundle.EARTH_ORIENTATION_SEED, str(tmp_path))
+    assert bundle.add_earth_orientation(Path("python")) == Path("/py/share/spacemissionstudio/earth_orientation")
+    assert calls == ["fetch", "fetch", ("seed", str(tmp_path))]
+    monkeypatch.setattr(bundle, "run_download", lambda python, code, env=None: "/from/naif\n")
+    assert bundle.add_earth_orientation(Path("python")) == Path("/from/naif")
+
+
+#: The user's own Earth orientation folder (earth_orientation.DEFAULT_DIR before tests/conftest.py moves it
+#: into each test's tmp_path): CI's test jobs install the files there (.github/actions/sms-reference-data).
+_REAL_EARTH_ORIENTATION_DIR = Path(os.path.expanduser("~")) / ".cache" / "SpaceMissionStudio" / "earth_orientation"
+
+
+def _earth_orientation_seed(tmp_path: Path) -> Path:
+    from spacemissionstudio.engine import earth_orientation
+
+    source = _REAL_EARTH_ORIENTATION_DIR
+    if not earth_orientation.installed(source):
+        pytest.skip("no Earth orientation files installed (spacemissionstudio earth-orientation --fetch)")
+    seed = tmp_path / "seed"
+    seed.mkdir()
+    for path in [*source.glob("*.bpc"), *source.glob("*.cmt"), source / "manifest.json"]:
+        (seed / path.name).write_bytes(path.read_bytes())
+    return seed
+
+
+def test_the_earth_orientation_seed_installs_naif_s_files_with_their_source(bundle, tmp_path):
+    """The seed's files are installed byte for byte, each still naming the
+    NAIF address it was downloaded from."""
+    from spacemissionstudio.engine import earth_orientation
+
+    seed, target = _earth_orientation_seed(tmp_path), tmp_path / "system"
+    out = bundle.run_python(Path(sys.executable), bundle._EOP_FROM_SEED,
+                            {"SMS_SEED_FROM": str(seed), "SMS_SEED_TO": str(target)})
+    assert Path(out.strip()) == target
+    seeded = {kernel.sha256: kernel.source for kernel in earth_orientation.installed(seed)}
+    installed = earth_orientation.installed(target)
+    assert installed and {kernel.sha256: kernel.source for kernel in installed} == seeded
+    assert all(kernel.source.startswith("https://naif.jpl.nasa.gov/") for kernel in installed)
+    assert not list(target.glob("*.part"))
+
+
+def test_an_earth_orientation_seed_file_that_differs_stops_the_build(bundle, tmp_path):
+    """A seed file whose SHA-256 is not the one its manifest recorded is
+    never bundled: the step fails and installs nothing."""
+    seed, target = _earth_orientation_seed(tmp_path), tmp_path / "system"
+    bpc = sorted(seed.glob("*.bpc"))[0]
+    with bpc.open("ab") as stream:
+        stream.write(b"\0")
+    with pytest.raises(bundle.StepFailed, match="SHA-256"):
+        bundle.run_python(Path(sys.executable), bundle._EOP_FROM_SEED,
+                          {"SMS_SEED_FROM": str(seed), "SMS_SEED_TO": str(target)})
+    assert not list(target.glob("*.bpc")) and not list(target.glob("*.part"))

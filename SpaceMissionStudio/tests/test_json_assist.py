@@ -75,7 +75,8 @@ def test_a_key_offers_the_record_s_missing_fields_with_their_defaults():
 
 def test_a_value_offers_its_choices_names_or_booleans():
     _s, _e, labels, items = _offer(_SAT + '"sensors": [{"kind": "')
-    assert labels == ["star_tracker", "imu", "coarse_sun_sensor", "magnetometer", "thermal"]
+    assert labels == ["star_tracker", "imu", "coarse_sun_sensor", "magnetometer", "thermal", "gnss_receiver",
+                      "fine_sun_sensor", "accelerometer"]
     assert items[1].insert == '"imu"'
     data = {"ground_stations": [{"name": "Kiruna"}, {"name": "Svalbard"}]}
     text = _SAT + '"comms_pointing": {"target_ground_station": "s'

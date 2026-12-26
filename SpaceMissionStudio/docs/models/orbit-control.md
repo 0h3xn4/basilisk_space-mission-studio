@@ -1,4 +1,4 @@
-# Orbit control: station keeping, phasing and GEO station keeping
+# Orbit control: station keeping, phasing, GEO and libration station keeping
 
 This page tells how the orbit controllers of the run decide when to fire:
 
@@ -8,14 +8,15 @@ This page tells how the orbit controllers of the run decide when to fire:
 - phasing keeping, which holds a follower at its along-track separation
   from a chief;
 - GEO station keeping, which holds a longitude box and an inclination
-  limit.
+  limit;
+- libration station keeping, which holds an orbit around L1, L2 or L3.
 
 **Code:** `spacemissionstudio/engine/orbit_maintenance.py`,
-`engine/geo_station_keeping.py`.
+`engine/geo_station_keeping.py`, `engine/libration_station_keeping.py`.
 
 - The scenario sets the targets, thrust, specific impulse and propellant
   of each controller (`station_keeping`, `phasing_keeping`,
-  `geo_station_keeping`).
+  `geo_station_keeping`, `libration_station_keeping`).
 - The parameters below are the rules inside the controllers.
 - The guidance of the ROE formation controller has its own page:
   [ROE formation guidance](roe-formation.md).
@@ -122,10 +123,46 @@ burn centred on the next node brings it down to
 - The burns are not eclipse-gated: GEO station-keeping thrusters are
   usually chemical.
 
+## Libration station keeping
+
+Orbits around L1, L2 and L3 are unstable. An error grows by a factor of
+e in the e-folding time of the unstable mode. The controller takes that
+time from the orbit's monodromy matrix, or from the point's linear
+equations for a Lissajous orbit. It is about 25 days on a Sun-Earth L2
+halo and about 2 days on an Earth-Moon one.
+
+The method is the x-axis crossing control of Howell and Pernicka
+("Stationkeeping method for libration point trajectories", Journal of
+Guidance, Control, and Dynamics 16, 1993). A bounded orbit crosses the
+x-z plane of the rotating frame nearly at right angles.
+
+- Every burn interval, the controller predicts the spacecraft forward.
+- It finds the first crossing of the x-z plane at least
+  `horizon_efolds` (1) e-folding times ahead.
+- Newton iteration finds the smallest burn that makes the x velocity
+  there zero. Finite differences give the gradient.
+
+The prediction uses the Earth, the Moon and the Sun as point masses,
+with their states from the ephemeris. It does not use the three-body
+model that the orbit was built in. The burns then remove only the
+error that grows, not the real gravity's difference from that model.
+Planned against the three-body model, the same orbit cost about four
+times as much delta-V (decision LP-19).
+
+- The ephemeris is sampled `prediction_steps_per_period` (400) times a
+  period and interpolated with cubic Hermite polynomials.
+- RK4 integrates at half the sample step.
+- With an automatic interval, a burn is planned every
+  `interval_fraction` (0.5) e-folding times, and at most every quarter
+  period.
+- A burn smaller than the scenario's `min_delta_v_m_s` is skipped.
+- A planned time with no crossing in the prediction gives no burn and a
+  warning (`libration.station_keeping_unplanned`).
+
 ## Rules and parameters
 
-Each rule is a named parameter: `orbit_control.<name>` or
-`geo_station_keeping.<name>`.
+Each rule is a named parameter: `orbit_control.<name>`,
+`geo_station_keeping.<name>` or `libration_station_keeping.<name>`.
 
 - `spacemissionstudio assumptions --area orbit_control` (or `--area
   geo_station_keeping`) lists the values in effect.
@@ -143,6 +180,9 @@ Each rule is a named parameter: `orbit_control.<name>` or
 | `geo_station_keeping.fit_interval_s` | 600 | [s] | How often the east-west drift fit is redone | SpaceMissionStudio's own choice |
 | `geo_station_keeping.drift_stop_fraction` | 0.25 | [-] | The overshoot, as a fraction of the deadband, that a drift-stopping burn prevents | SpaceMissionStudio's own choice |
 | `geo_station_keeping.ns_completion_fraction` | 0.9 | [-] | The fraction of its delta-V that ends a north-south maneuver | SpaceMissionStudio's own choice |
+| `libration_station_keeping.interval_fraction` | 0.5 | [-] | The automatic burn interval, in e-folding times | SpaceMissionStudio's measurement (decision LP-20): a year on a 300,000 km Sun-Earth L2 halo cost 3.1, 3.4, 4.4 and 6.2 m/s at 3, 6, 12.3 and 24 days |
+| `libration_station_keeping.horizon_efolds` | 1 | [-] | How far ahead the targeted crossing is, in e-folding times | SpaceMissionStudio's measurement (decision LP-19) |
+| `libration_station_keeping.prediction_steps_per_period` | 400 | [-] | The ephemeris samples per period for the prediction | SpaceMissionStudio's own choice |
 
 **Not parameters:**
 
@@ -161,6 +201,10 @@ Each rule is a named parameter: `orbit_control.<name>` or
 - The drift law of phasing is linear and near-circular.
 - GEO station keeping plans with the triaxiality term only. The Sun and
   the Moon act on the orbit in the run, not in the plan.
+- Libration station keeping plans without solar radiation pressure and
+  the Earth's oblateness; the next burn corrects what they add. Its
+  burns hold the orbit near the three-body orbit it started on, not a
+  reference corrected in the full ephemeris as a real mission's is.
 
 ## Checked against
 
@@ -168,5 +212,8 @@ Each rule is a named parameter: `orbit_control.<name>` or
   the decisions of the controllers, the divergence guard, the drift fit,
   the stable and unstable longitudes.
 - `tests/test_constants.py`: J22 and lambda22 against the GGM03S file.
+- `tests/test_libration_station_keeping.py`: the prediction against the
+  run's own propagation, the planned burn, and runs that stay on their
+  orbit with station keeping and leave it without.
 - `tests/test_config.py`: each parameter changes what it controls, and
   the run gives each controller its scenario.

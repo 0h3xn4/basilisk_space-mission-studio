@@ -85,7 +85,7 @@ def test_paints_for_unusual_formations(qtbot):
             assert not widget.grab().isNull()
 
 
-def test_the_explain_page_shows_it_for_an_roe_formation(qtbot):
+def test_the_explain_page_shows_it_for_an_roe_formation(app_look, qtbot):
     """The Explain page adds one ROE diagram per ROE formation."""
     from pathlib import Path
 

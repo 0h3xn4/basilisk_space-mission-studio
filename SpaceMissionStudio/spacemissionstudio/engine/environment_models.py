@@ -55,6 +55,10 @@ ASTRONOMICAL_UNIT_M = constants.ASTRONOMICAL_UNIT_M  # [m] Basilisk's; IAU 2012'
 # Basilisk 2.12 sensorThermal's built-in constants (sensorThermal.cpp).
 BASILISK_SENSOR_THERMAL_FLUX_W_M2 = 1366.0  # [W/m^2] at any Sun distance
 BASILISK_SENSOR_THERMAL_SIGMA_W_M2_K4 = 5.76051e-8  # [W/m^2/K^4]
+# The solar flux at 1 AU compiled into bsk 2.12.0's facetSRPDynamicEffector: not astroConstants'
+# SOLAR_FLUX_EARTH (1361), which the cannonball radiationPressure uses (audit SIM-14). Measured by
+# tests/test_srp_flux.py: a black 1 m^2 plate facing the Sun at 1 AU feels 1368 / c N.
+BASILISK_FACET_SRP_FLUX_W_M2 = 1368.0  # [W/m^2] at 1 AU, times (1 AU / r)^2
 
 # The one set (spacemissionstudio.constants); GGM03S's GM, reference radius and J2 until 2026-10-30.
 _EARTH_GM_M3_S2 = constants.EARTH_GM_M3_S2  # [m^3/s^2]

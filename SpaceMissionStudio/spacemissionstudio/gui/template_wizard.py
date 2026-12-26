@@ -87,6 +87,7 @@ from .theme import FORM_SPACING, SPACE, set_role
 from .widgets import (PreciseDoubleSpinBox, RowHeightDelegate, layout_item_widgets, read_layout_item,
                       style_number)
 from .wizard_settings import build_all_settings_pages, setting_paths, get_setting
+from .wizard_settings import _MAX_HINT_CHARS, WizardField, WizardPageSpec  # noqa: F401 -- defined there (audit CQ-04)
 
 # SpacecraftConfig.orbit.semi_major_axis_km (OrbitIC, "classical_elements")
 # is measured from the central body's CENTER, while
@@ -110,57 +111,6 @@ _EARTH_RADIUS_KM = constants.EARTH_EQUATORIAL_RADIUS_M / 1000.0  # [km] the one 
 
 
 @dataclass(frozen=True)
-class WizardField:
-    """One spin-box on one wizard page. ``get``/``set`` close over
-    whichever dataclass field(s) this knob actually represents -- some
-    are a single ``SpacecraftConfig`` attribute, others (like '18's
-    altitude, above) touch more than one field together so the Scenario
-    never passes through an inconsistent intermediate state.
-    """
-
-    label: str
-    help_text: str
-    get: Callable[[Scenario], float]
-    set: Callable[[Scenario, float], None]
-    minimum: float
-    maximum: float
-    decimals: int = 3
-    step: float = 1.0
-    suffix: str = ""
-    kind: str = "float"  # "float", "int" (whole number) or "bool" (a checkbox)
-    help_inline: bool = True  # show a one-line hint beside the field (help_text is always the tooltip)
-    group: str = ""  # sub-heading shown above this field when it differs from the previous field's
-    # Consecutive fields with the same vector_key share one row (one box
-    # per component, each prefixed by its ``component`` name).
-    vector_key: str = ""
-    component: str = ""
-    # Short inline hint (at most _MAX_HINT_CHARS). Without one, help_text
-    # itself is shown when it is that short, otherwise only the tooltip.
-    hint: str = ""
-
-    @property
-    def inline_hint(self) -> str:
-        if not self.help_inline:
-            return ""
-        if self.hint:
-            return self.hint
-        return self.help_text if len(self.help_text) <= _MAX_HINT_CHARS else ""
-
-
-# Real user feedback: two- and three-line help paragraphs in small grey
-# type beside each field were "cramped". Inline hints are one short line;
-# the full explanation is the field's tooltip.
-_MAX_HINT_CHARS = 60
-
-
-@dataclass(frozen=True)
-class WizardPageSpec:
-    title: str
-    intro: str
-    fields: list[WizardField]
-
-
-@dataclass(frozen=True)
 class TemplateWizardSpec:
     template_filename: str
     pages: list[WizardPageSpec]
@@ -172,6 +122,11 @@ def _sc(scenario: Scenario):
     spec would only need its own get/set closures, not a change here.
     """
     return scenario.spacecraft[0]
+
+
+def _set_symmetric_stops(array, angle_deg: float) -> None:
+    """End stops at minus and plus ``angle_deg`` (decision SAD-8)."""
+    array.drive_min_angle_deg, array.drive_max_angle_deg = -angle_deg, angle_deg
 
 
 def _set_all_arrays(scenario: Scenario, attribute: str, value: float) -> None:
@@ -2610,6 +2565,37 @@ _SPECS: dict[str, TemplateWizardSpec] = {
             ),
             _duration_page("Without station keeping it leaves the orbit at about day 130.",
                            SimSettings._MAX_DURATION_DAYS),
+        ],
+    ),
+    "51_sun_tracking_solar_arrays.json": TemplateWizardSpec(
+        template_filename="51_sun_tracking_solar_arrays.json",
+        pages=[
+            WizardPageSpec(
+                title="Array drives",
+                intro="wing-1 turns about one axis; wing-2 about two, between its end stops.",
+                fields=[
+                    WizardField(
+                        "wing-1 drive power", "What wing-1's drive draws from the battery while it tracks.",
+                        lambda s: _sc(s).solar_arrays[0].drive_power_w,
+                        lambda s, v: setattr(_sc(s).solar_arrays[0], "drive_power_w", v),
+                        0.0, 100.0, decimals=1, step=1.0, suffix=" W", hint="0 W: 12 Wh more in the battery",
+                    ),
+                    WizardField(
+                        "wing-2 elevation limit", "The farthest wing-2's second axis tips it about its hinge line.",
+                        lambda s: _sc(s).solar_arrays[1].drive_elevation_limit_deg,
+                        lambda s, v: setattr(_sc(s).solar_arrays[1], "drive_elevation_limit_deg", v),
+                        1.0, 90.0, decimals=1, step=5.0, suffix=" deg",
+                        hint="Below 18° it cannot face the Sun fully",
+                    ),
+                    WizardField(
+                        "wing-2 end stops", "wing-2's drive turns only between minus and plus this angle.",
+                        lambda s: _sc(s).solar_arrays[1].drive_max_angle_deg,
+                        lambda s, v: _set_symmetric_stops(_sc(s).solar_arrays[1], v),
+                        10.0, 180.0, decimals=1, step=10.0, suffix=" deg", hint="Narrower: it waits longer at a stop",
+                    ),
+                ],
+            ),
+            _duration_page("wing-2 turns back from its stop about once an orbit.", SimSettings._MAX_SINGLE_RUN_DAYS),
         ],
     ),
 }

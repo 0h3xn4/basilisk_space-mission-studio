@@ -225,6 +225,27 @@ def _watts(value, unit: str = "") -> str:
     return "unknown" if value is None else f"{value:.6g}{unit}"
 
 
+def _pointing_only_error(args: argparse.Namespace, batch_dir) -> str:
+    """What is wrong with ``--run`` or ``--batch`` given without
+    ``--pointing`` (both measure pointing errors), or ""."""
+    if args.run is not None and not args.pointing:
+        return "--run needs --pointing: it measures the pointing errors of a saved run"
+    if batch_dir is not None and not args.pointing:
+        return "--batch needs --pointing: it measures the pointing errors over a Monte Carlo batch"
+    return ""
+
+
+def _print_power_budget_csv(budget) -> None:
+    """The power budget's totals per mode as CSV on standard output."""
+    import csv
+
+    rows = budget.mode_rows()
+    names = list(rows[0]) if rows else ["mode", "duty_cycle"]
+    writer = csv.DictWriter(sys.stdout, fieldnames=names, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows({k: ("" if v is None else v) for k, v in row.items()} for row in rows)
+
+
 def cmd_budgets(args: argparse.Namespace) -> int:
     """The static power budget of a spacecraft's ``budgets`` section per
     system mode (analyses.power_budget): the totals, each bus, the
@@ -244,20 +265,16 @@ def cmd_budgets(args: argparse.Namespace) -> int:
         print(f"ERROR: {sc.name} has no budgets section (idm-import --budgets makes one from an IDM-CIC model)",
               file=sys.stderr)
         return 1
-    if args.run is not None and not args.pointing:
-        print("ERROR: --run needs --pointing: it measures the pointing errors of a saved run", file=sys.stderr)
+    batch_dir = getattr(args, "batch", None)
+    wrong = _pointing_only_error(args, batch_dir)
+    if wrong:
+        print(f"ERROR: {wrong}", file=sys.stderr)
         return 1
     if args.pointing:
-        return _print_pointing_budget(sc, args.csv, args.run, args.store)
+        return _print_pointing_budget(sc, args.csv, args.run, args.store, batch_dir)
     budget = power_budget.power_budget(sc)
     if args.csv:
-        import csv
-
-        rows = budget.mode_rows()
-        names = list(rows[0]) if rows else ["mode", "duty_cycle"]
-        writer = csv.DictWriter(sys.stdout, fieldnames=names, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows({k: ("" if v is None else v) for k, v in row.items()} for row in rows)
+        _print_power_budget_csv(budget)
         return 0
     items = sum(1 for m in budget.modes[:1] for _ in m.rows)
     print(f"{sc.name}: power budget, {len(budget.modes)} system mode(s), {items} item(s) with power modes"
@@ -294,13 +311,15 @@ def cmd_budgets(args: argparse.Namespace) -> int:
     return 0
 
 
-def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None) -> int:
+def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None, batch_dir=None) -> int:
     """The pointing error budget of ``sc``'s ``budgets.pointing`` section
     (engine.pointing_budget): per requirement the value at its probability,
     the margin and its status, then the contributors that enter it; with
     ``as_csv``, the same as CSV. Angles in arcsec. With ``run`` (a saved
     run's number in the run store ``store``), the indices measured from
-    that run follow, beside the budget's values (PE-33)."""
+    that run follow, beside the budget's values (PE-33). With ``batch_dir``
+    (a Monte Carlo batch's folder), the indices over its runs follow
+    (PEB-D, PE-42); a folder without a summary is an input error."""
     from ..engine import pointing_budget
 
     if sc.budgets.pointing is None:
@@ -322,6 +341,15 @@ def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None)
             print(f"ERROR: {exc}", file=sys.stderr)
             return 1
         measured = pointing_budget.measured_indices(sc, result)
+    over_batch = None
+    if batch_dir is not None:
+        from ..engine import monte_carlo_results
+
+        try:
+            over_batch = pointing_budget.batch_measured_indices(sc, monte_carlo_results.load(batch_dir))
+        except monte_carlo_results.MonteCarloResultsError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
     budget = pointing_budget.pointing_budget(sc)
     if as_csv:
         import csv
@@ -329,6 +357,8 @@ def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None)
         rows = pointing_budget.csv_rows(budget)
         if measured is not None:
             rows += [()] + pointing_budget.measured_csv_rows(measured)
+        if over_batch is not None:
+            rows += [()] + pointing_budget.batch_csv_rows(over_batch)
         writer = csv.writer(sys.stdout, lineterminator="\n")
         writer.writerows(["" if value is None else value for value in row] for row in rows)
         return 0
@@ -336,6 +366,9 @@ def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None)
         print(line)
     if measured is not None:
         for line in pointing_budget.measured_lines(measured, f"run {run}"):
+            print(line)
+    if over_batch is not None:
+        for line in pointing_budget.batch_lines(over_batch, str(batch_dir)):
             print(line)
     return 0
 
@@ -594,7 +627,6 @@ def cmd_thermal(args: argparse.Namespace) -> int:
     try:
         from .. import api
         from ..thermal import analysis as thermal_analysis
-        from ..thermal import records
     except ImportError as exc:  # pragma: no cover - depends on the install
         print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
         return 2
@@ -615,32 +647,141 @@ def cmd_thermal(args: argparse.Namespace) -> int:
         _print_thermal(sc.name, done)
         for finding in done.findings():
             print(f"FINDING: {finding}")
-        code = _thermal_studies(args, done, sc.name)
+        code = _thermal_studies(args, done, sc.name) or _thermal_outputs(args, sc.name, len(chosen) > 1, done,
+                                                                         scenario, result, file_record)
         if code:
             return code
-        if args.tables is not None or args.out is not None:
-            record = records.record(scenario, done, result)
-            record["provenance"].update(file_record)
-            if args.tables is not None:
-                folder = args.tables / sc.name if len(chosen) > 1 else args.tables
-                try:
-                    paths = records.write_tables(done, folder, record)
-                    paths += records.write_plots(done, folder, record)
-                except OSError as exc:
-                    print(f"ERROR: could not write {folder}: {exc}", file=sys.stderr)
-                    return 3
-                print(f"wrote {len(paths)} file(s) to {folder}")
-            if args.out is not None:
-                code = _write_record(args, record, {})
-                if code:
-                    return code
     return 0
+
+
+def _thermal_outputs(args: argparse.Namespace, sc_name: str, several: bool, done, scenario, result,
+                     file_record: dict) -> int:
+    """``thermal --network / --tables / --out`` for one spacecraft's
+    analysis ``done``: 0, or the exit code of a failed write."""
+    from ..thermal import records
+
+    if args.network is not None:
+        from ..thermal import exchange
+
+        folder = args.network / sc_name if several else args.network
+        try:
+            paths = [p for case in done.cases for p in exchange.write_network(case, folder, spacecraft=sc_name)]
+        except OSError as exc:
+            print(f"ERROR: could not write {folder}: {exc}", file=sys.stderr)
+            return 3
+        print(f"wrote the thermal network of {len(done.cases)} case(s) as {len(paths)} file(s) to {folder}")
+    if args.tables is None and args.out is None:
+        return 0
+    record = records.record(scenario, done, result)
+    record["provenance"].update(file_record)
+    if args.tables is not None:
+        folder = args.tables / sc_name if several else args.tables
+        try:
+            paths = records.write_tables(done, folder, record)
+            paths += records.write_plots(done, folder, record)
+        except OSError as exc:
+            print(f"ERROR: could not write {folder}: {exc}", file=sys.stderr)
+            return 3
+        print(f"wrote {len(paths)} file(s) to {folder}")
+    return _write_record(args, record, {}) if args.out is not None else 0
+
+
+def _goal_seek(args: argparse.Namespace, prepared, case) -> None:
+    """``thermal --seek PATH=LOW,HIGH --goal NODE:QUANTITY=DEGC``
+    (thermal.goal_seek, R12). Raises ValueError for a flag that does not
+    read, ``sweeps.SweepError`` for a goal that cannot be sought."""
+    from ..thermal import goal_seek
+
+    path, _sep, bracket = args.seek.partition("=")
+    goal, _sep, target = args.goal.partition("=")
+    node, _sep, quantity = goal.rpartition(":")
+    try:
+        low, high = (float(v) for v in bracket.split(","))
+        target_c = float(target)
+    except ValueError as exc:
+        raise ValueError("--seek takes PATH=LOW,HIGH and --goal NODE:max|min|mean=DEGC") from exc
+    found = goal_seek.seek(prepared, case, path.strip(), node.strip(), quantity.strip(), target_c, low, high)
+    state = "found" if found.converged else f"not converged in {len(found.solves)} solves; the closest"
+    print(f"  goal seek in case {case.name}: {found.node} {found.quantity} {found.target_c:g} degC")
+    for value, reached in found.solves:
+        print(f"    {path.strip()} = {value:.6g}: {reached:.2f} degC")
+    print(f"    {state}: {path.strip()} = {found.value:.6g} gives {found.achieved_c:.2f} degC "
+          f"({found.error_k:+.2f} K)")
+
+
+def _print_comparison(found, label: str) -> None:
+    print(f"  {label}: RMS {found.rms_k:.2f} K over {found.count} samples")
+    for row in found.rows:
+        print(f"    {row.name} ({row.node}): mean {row.mean_k:+.2f} K, std {row.std_k:.2f} K, largest "
+              f"{row.max_abs_k:.2f} K, RMS {row.rms_k:.2f} K, {row.count} samples")
+    for note in found.left_out:
+        print(f"    left out: {note}")
+
+
+def _correlate(args: argparse.Namespace, prepared, case) -> None:
+    """``thermal --measured CSV [--fit PATH=LOW,HIGH ...]``
+    (thermal.correlation, R13). Raises ValueError (``CorrelationError``)
+    for a file or flag that does not read."""
+    from ..thermal import correlation, sweeps
+
+    measured = correlation.read_measurements(args.measured)
+    parameters = []
+    for item in args.fit or []:
+        path, _sep, bracket = item.partition("=")
+        try:
+            low, high = (float(v) for v in bracket.split(","))
+        except ValueError as exc:
+            raise ValueError("--fit takes PATH=LOW,HIGH") from exc
+        parameters.append(correlation.FitParameter(path.strip(), low, high))
+    if not parameters:
+        solved = sweeps._solve(prepared, case, {})
+        found = correlation.compare(solved, measured, sweeps._resolved(prepared, case))
+        _print_comparison(found, f"case {case.name} against {measured.source}")
+        return
+    fitted = correlation.fit(prepared, case, measured, parameters)
+    _print_comparison(fitted.before, f"case {case.name} against {measured.source}, before the fit")
+    _print_comparison(fitted.after, "after the fit")
+    state = "converged" if fitted.converged else f"not converged in {len(fitted.solves)} solves; the best"
+    print(f"  fit {state} (proposed values, no file changed):")
+    for parameter, start, value in zip(fitted.parameters, fitted.start, fitted.values):
+        print(f"    {parameter.path}: {start:.6g} -> {value:.6g}")
+
+
+def _sweeps_and_sensitivity(args: argparse.Namespace, prepared, case) -> None:
+    """``thermal --sweep`` and ``--sensitivity``, printed (thermal.sweeps)."""
+    from ..thermal import sweeps
+
+    for item in args.sweep or []:
+        path, _sep, text = item.partition("=")
+        values = [float(v) for v in text.split(",") if v.strip()]
+        print(f"  sweep of {path} in case {case.name}:")
+        for point in sweeps.sweep(prepared, case, path, values):
+            extremes = ", ".join(f"{n.name} {n.min_c:.1f} to {n.max_c:.1f}" for n in point.summary)
+            print(f"    {point.value:g}: {extremes} degC")
+    if args.sensitivity is not None:
+        paths = [p for p in args.sensitivity.split(",") if p.strip()] or None
+        rows, notes = sweeps.sensitivity(prepared, case, paths, args.relative)
+        print(f"  sensitivity in case {case.name} (each parameter +-{args.relative:.0%}), largest first:")
+        for row in rows:
+            worst = max(row.changes, key=lambda n: max(abs(v) for v in row.changes[n]))
+            d_min, d_max, _d_mean = row.changes[worst]
+            print(f"    {row.path} = {row.value:g} +- {row.step:.3g}: up to {row.largest_k:.2f} K "
+                  f"({worst}: min {d_min:+.2f} K, max {d_max:+.2f} K)")
+        for note in notes:
+            print(f"    left out: {note}")
 
 
 def _thermal_studies(args: argparse.Namespace, done, sc_name: str) -> int:
     """``thermal --sweep / --sensitivity / --monte-carlo`` on the prepared
     fluxes of ``done`` (thermal.sweeps): nothing is rerun in Basilisk."""
-    if not (args.sweep or args.sensitivity is not None or args.monte_carlo is not None):
+    if (args.seek is None) != (args.goal is None):
+        print("ERROR: --seek and --goal go together", file=sys.stderr)
+        return 2
+    if args.fit and args.measured is None:
+        print("ERROR: --fit needs --measured", file=sys.stderr)
+        return 2
+    if not (args.sweep or args.sensitivity is not None or args.monte_carlo is not None or args.seek is not None
+            or args.measured is not None):
         return 0
     from ..engine import monte_carlo_results
     from ..thermal import cases as thermal_cases
@@ -653,24 +794,11 @@ def _thermal_studies(args: argparse.Namespace, done, sc_name: str) -> int:
         print(f"ERROR: {sc_name}: no thermal case named {case_name!r}", file=sys.stderr)
         return 1
     try:
-        for item in args.sweep or []:
-            path, _sep, text = item.partition("=")
-            values = [float(v) for v in text.split(",") if v.strip()]
-            print(f"  sweep of {path} in case {case.name}:")
-            for point in sweeps.sweep(prepared, case, path, values):
-                extremes = ", ".join(f"{n.name} {n.min_c:.1f} to {n.max_c:.1f}" for n in point.summary)
-                print(f"    {point.value:g}: {extremes} degC")
-        if args.sensitivity is not None:
-            paths = [p for p in args.sensitivity.split(",") if p.strip()] or None
-            rows, notes = sweeps.sensitivity(prepared, case, paths, args.relative)
-            print(f"  sensitivity in case {case.name} (each parameter +-{args.relative:.0%}), largest first:")
-            for row in rows:
-                worst = max(row.changes, key=lambda n: max(abs(v) for v in row.changes[n]))
-                d_min, d_max, _d_mean = row.changes[worst]
-                print(f"    {row.path} = {row.value:g} +- {row.step:.3g}: up to {row.largest_k:.2f} K "
-                      f"({worst}: min {d_min:+.2f} K, max {d_max:+.2f} K)")
-            for note in notes:
-                print(f"    left out: {note}")
+        _sweeps_and_sensitivity(args, prepared, case)
+        if args.seek is not None:
+            _goal_seek(args, prepared, case)
+        if args.measured is not None:
+            _correlate(args, prepared, case)
         if args.monte_carlo is not None:
             config = prepared.spacecraft.thermal.monte_carlo
             if config is None:

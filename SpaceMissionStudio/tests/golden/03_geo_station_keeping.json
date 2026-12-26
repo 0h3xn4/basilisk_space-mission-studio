@@ -4,14 +4,11 @@
    "dry_mass_kg": 575.0,
    "efficiency": 1.0,
    "isp_s": 220.0,
-   "iterations": 14,
+   "iterations": 2,
    "notes": [
-    "the last run covered 0 days; its orbit control is scaled x7305.0 to 5 years -- run the whole mission for an AD10 budget",
-    "the last run used MSFC's 50th percentile; AD10 Sec. 5.9 asks for the 95th for operations",
+    "the last run covered 0 days; its orbit control is scaled x21915.0 to 15 years -- run the whole mission for an AD10 budget",
     "no collision avoidances entered -- AD10 Sec. 6.2.4 takes their number from ESA's DRAMA",
-    "residual and uncertainty are 1% and 2% of the tank load (AD10 Secs. 5.8, 6.4; its summary table prints 10% and 20%)",
-    "disposal: space weather uses MSFC's prediction (dec2026f10-prd.txt), 50th percentile F10.7 and Ap",
-    "disposal: past 2041-10 MSFC's last 132 months repeat (ESA AD10 Sec. 5.9)"
+    "residual and uncertainty are 1% and 2% of the tank load (AD10 Secs. 5.8, 6.4; its summary table prints 10% and 20%)"
    ],
    "rows": [
     {
@@ -87,11 +84,11 @@
      "source": "input"
     },
     {
-     "contributor": "Uncontrolled re-entry (perigee to 165 km: 4.9 y)",
-     "delta_v_m_s": 1480.8910954977086,
+     "contributor": "Graveyard orbit (+253 km)",
+     "delta_v_m_s": 9.185680235152303,
      "margin": "-",
      "phase": "End of life",
-     "propellant_kg": 585.0529911915637,
+     "propellant_kg": 2.453312280459648,
      "source": "computed"
     },
     {
@@ -99,7 +96,7 @@
      "delta_v_m_s": null,
      "margin": "1% of tank",
      "phase": "Propellant",
-     "propellant_kg": 6.030768873348799,
+     "propellant_kg": 0.024429332838865687,
      "source": "computed"
     },
     {
@@ -107,7 +104,7 @@
      "delta_v_m_s": null,
      "margin": "2% of tank",
      "phase": "Propellant",
-     "propellant_kg": 12.061537746697597,
+     "propellant_kg": 0.048858665677731374,
      "source": "computed"
     }
    ]

@@ -36,11 +36,9 @@ jobs:
         with:
           python-version: "3.14"
       - name: Qt runtime libraries
+        timeout-minutes: 15  # [min] each apt-get command has its own limit and retries (CI-8)
         run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d | sudo xargs -0r rm -f
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 \
-            libdbus-1-3 libfontconfig1 libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64
+          bash scripts/install_qt_runtime.sh
           sudo locale-gen de_DE.UTF-8
       # The app's own dependencies float; the test tools stay at their pins
       # (packaging/constraints-dev.txt, audit R11), so a failure here is the
@@ -67,11 +65,10 @@ jobs:
                      if tested[n] != newest[n]]
           print("\n".join(changed) or "no differences")
           PY
-      - name: Reference data
-        run: |
-          python scripts/retry_download.py -- spacemissionstudio kernels-status
-          python scripts/retry_download.py -- spacemissionstudio earth-orientation --fetch
-          python scripts/retry_download.py -- spacemissionstudio small-bodies --fetch
+      # Restored from this repository's Actions cache first, checked against
+      # their SHA-256, downloaded only when missing (decision CI-9).
+      - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
+        uses: ./.github/actions/sms-reference-data
       # The ITU-R P.676-13 Part 1 file comes from this repository's Actions
       # cache first, as in spacemissionstudio.yml (decision F12-12): itu.int
       # answers some runners with a 246-byte page instead of the file.

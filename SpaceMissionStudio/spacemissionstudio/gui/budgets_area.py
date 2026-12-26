@@ -71,7 +71,7 @@ from .. import output_provenance
 from ..schema.budgets import (MASS_COLUMNS, BudgetBusConfig, BudgetEquipmentConfig, BudgetModeConfig,
                               BudgetPowerModeConfig, BudgetsConfig, PowerMarginConfig, SourcedValue, mass_policy_of,
                               powered)
-from . import trace_affordance
+from . import copy_as_script, trace_affordance
 from .badges import DANGER, SUCCESS, WARNING, set_badge
 from .data_table import DataTable, Row, fit_widths, text_elided
 from .feedback import show_toast
@@ -1225,6 +1225,8 @@ class PowerPage(QWidget):
         self.status_badge = _status_badge()
         self.top_row.addWidget(self.status_badge)
         self.top_row.addStretch(1)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        self.top_row.addWidget(self.copy_script_button)
         layout.addLayout(self.top_row)
         self.findings = NoteList("finding")
         layout.addWidget(self.findings)
@@ -1316,6 +1318,23 @@ class PowerPage(QWidget):
             return [f"{key}average/{_FLOW_KEYS[column - 2]}"]
         return [key + ("peak/source_margined" if column == 7 else "average/source_margined")]
 
+    def script_text(self) -> str | None:
+        """The budget shown as a Python program (Copy as script): the
+        scenario's values with the spacecraft computed and
+        ``api.power_budget``."""
+        from ..engine.analysis_script import Figure, analysis_script, value, with_spacecraft
+
+        if self.budget is None or self._scenario is None:
+            return None
+        sc = self._shown[0]
+        figures = []
+        for index, mode in enumerate(self.budget.modes):
+            figures += [Figure(f"{mode.mode}: average load [W]", f"found.modes[{index}].average.load_w"),
+                        Figure(f"{mode.mode}: peak load [W]", f"found.modes[{index}].peak.load_w")]
+        scenario = with_spacecraft(self._scenario, sc)
+        return analysis_script("the power budget", scenario, getattr(self._scenario, "_base_dir", None),
+                               "api.power_budget", {"spacecraft": value(sc.name)}, figures)
+
     def set_copy_action(self, action: QAction) -> None:
         self.copy_action = action
         self.copy_button = _text_button(action)
@@ -1344,6 +1363,7 @@ class PowerPage(QWidget):
                                                          "Spacecraft model › Equipment list.")
         else:
             self.budget = power_budget(sc)
+        copy_as_script.turn(self.copy_script_button, self.budget is not None and scenario is not None)
         if self.budget is None:
             self.stack.setCurrentWidget(self.empty_state)
             return
@@ -1469,6 +1489,8 @@ class MassPage(QWidget):
         self.status_badge = _status_badge()
         self.top_row.addWidget(self.status_badge)
         self.top_row.addStretch(1)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        self.top_row.addWidget(self.copy_script_button)
         layout.addLayout(self.top_row)
         self.table = _fitted(DataTable("No mass line."))
         self.table.view.setAccessibleName("Mass budget lines")
@@ -1481,6 +1503,25 @@ class MassPage(QWidget):
         self.stack.addWidget(_scroll(body))
         _install_table(self.table, lambda: self.explanation(self._line_keys(*_cell(self.table))),
                        self.calculation_requested.emit)
+
+    def script_text(self) -> str | None:
+        """The budget shown as a Python program (Copy as script): the
+        scenario's values with the spacecraft computed and the mass budget
+        of ``analyses.mass_budget``."""
+        from ..engine.analysis_script import Figure, analysis_script, value, with_spacecraft
+
+        if self.budget is None or self._scenario is None:
+            return None
+        sc = self._shown[0]
+        figures = [Figure("Basic dry mass [kg]", "found.basic_dry_kg"),
+                   Figure("Dry mass with margins [kg]", "found.dry_with_margins_kg"),
+                   Figure("Launch mass [kg]", "found.launch_mass_kg"),
+                   Figure("Headroom [kg]", "found.headroom_kg")]
+        scenario = with_spacecraft(self._scenario, sc)
+        return analysis_script("the mass budget", scenario, getattr(self._scenario, "_base_dir", None),
+                               "mass_budget.mass_budget", {}, figures,
+                               prelude=["from spacemissionstudio.analyses import common, mass_budget"],
+                               subject=f"common.spacecraft(scenario, {value(sc.name)})")
 
     def set_copy_action(self, action: QAction) -> None:
         self.copy_action = action
@@ -1503,6 +1544,7 @@ class MassPage(QWidget):
             self.empty_state.set_text("No spacecraft", "The scenario has no spacecraft.")
         else:
             self.budget = mass_budget(sc)
+        copy_as_script.turn(self.copy_script_button, self.budget is not None and scenario is not None)
         if self.budget is None:
             self.stack.setCurrentWidget(self.empty_state)
             return
@@ -1574,6 +1616,8 @@ _POINTING_MARKS = {
 _AXIS_TEXT = {"": "not stated", "x": "x", "y": "y", "z": "z"}
 _NO_RUN_TEXT = ("No run yet. Run the scenario: a Mission Plan or comms pointing records the attitude error that the "
                 "absolute, mean and relative errors are measured from.")
+_NO_BATCH_TEXT = ("No Monte Carlo batch shown. Run one, or open its results under Results › Monte Carlo: the "
+                  "errors over its runs show here, by each requirement's interpretation.")
 _POINTING_SIZED_ROWS = 8  # [-] rows the requirement and contributor columns are measured from (15 columns each)
 
 
@@ -1623,6 +1667,9 @@ class PointingPage(QWidget):
         self._run_result = None  # engine.results.ResultSet of the last run, None before one
         self._run_label = ""  # the last run's name, for example "Run 3"
         self.measured: list = []  # engine.pointing_budget.Measured of the last run, per requirement
+        self._batch = None  # engine.monte_carlo_results.MonteCarloBatch shown in Results › Monte Carlo
+        self._batch_label = ""  # its name, for example its folder's
+        self.batch_measured: list = []  # engine.pointing_budget.BatchMeasured over it, per requirement
         self._compute_timer = QTimer(self)
         self._compute_timer.setSingleShot(True)
         self._compute_timer.setInterval(0)
@@ -1671,6 +1718,8 @@ class PointingPage(QWidget):
             self.line_of_sight_combo.addItem(text, axis)
         self.line_of_sight_combo.currentIndexChanged.connect(self._on_line_of_sight)
         self.top_row.addWidget(self.line_of_sight_combo)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        self.top_row.addWidget(self.copy_script_button)
         layout.addLayout(self.top_row)
         # The time between attitude fixes (PE-21): a sourced number; empty is TBD.
         self.fix_row = QHBoxLayout()
@@ -1746,6 +1795,13 @@ class PointingPage(QWidget):
         self.measured_table.view.setAccessibleName("Pointing errors measured from the last run")
         self.measured_table.set_fit_width()
         results_layout.addWidget(self.measured_table, 2)
+        # Over the Monte Carlo batch shown (PEB-D, decision PE-43).
+        self.batch_label = set_role(QLabel("Measured over a Monte Carlo batch"), role="heading")
+        results_layout.addWidget(self.batch_label)
+        self.batch_table = DataTable(_NO_BATCH_TEXT)
+        self.batch_table.view.setAccessibleName("Pointing errors measured over a Monte Carlo batch")
+        self.batch_table.set_fit_width()
+        results_layout.addWidget(self.batch_table, 2)
 
         self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.setChildrenCollapsible(False)
@@ -1761,7 +1817,7 @@ class PointingPage(QWidget):
             "|mean| + std max sqrt(-2 ln(1 - P)) from the two axes across it. Angles in arcsec."), role="caption")
         self.rule_label.setWordWrap(True)
         layout.addWidget(self.rule_label)
-        body.setMinimumHeight(1040)  # [px] the tables at a useful height; the page scrolls below it
+        body.setMinimumHeight(1240)  # [px] the five tables at a useful height; the page scrolls below it (PE-43)
         self.stack.addWidget(_scroll(body))
         self.body = body
         self._show_state()
@@ -1771,6 +1827,23 @@ class PointingPage(QWidget):
         action.setToolTip(text)
         action.triggered.connect(handler)
         return action
+
+    def script_text(self) -> str | None:
+        """The budget shown as a Python program (Copy as script): the
+        scenario's values with the section computed and
+        ``api.pointing_budget``."""
+        from ..engine.analysis_script import Figure, analysis_script, value, with_spacecraft
+
+        holder = getattr(self, "_computed_holder", None)
+        if self.budget is None or self._scenario is None or holder is None:
+            return None
+        figures = [Figure(f"{result.requirement}: value [rad]", f"found.results[{index}].value_rad")
+                   for index, result in enumerate(self.budget.results)]
+        figures += [Figure(f"{result.requirement}: status", f"found.results[{index}].status")
+                    for index, result in enumerate(self.budget.results)]
+        scenario = with_spacecraft(self._scenario, holder)
+        return analysis_script("the pointing budget", scenario, getattr(self._scenario, "_base_dir", None),
+                               "api.pointing_budget", {"spacecraft": value(holder.name)}, figures)
 
     def set_copy_action(self, action: QAction) -> None:
         self.copy_action = action
@@ -1787,6 +1860,14 @@ class PointingPage(QWidget):
         it, for example "Run 3"). Computed in the next event, as the
         budget."""
         self._run_result, self._run_label = result, label
+        self._compute_timer.start()
+
+    def set_batch(self, batch, label: str) -> None:
+        """The Monte Carlo batch the indices over the runs come from
+        (``batch``, an ``engine.monte_carlo_results.MonteCarloBatch``, None
+        when none is shown; ``label`` names it). Computed in the next
+        event, as the budget (PE-43)."""
+        self._batch, self._batch_label = batch, label
         self._compute_timer.start()
 
     def set_spacecraft(self, sc, scenario=None, invalid: bool = False) -> None:
@@ -1846,6 +1927,7 @@ class PointingPage(QWidget):
         from ..engine.pointing_budget import pointing_budget
 
         self.budget = None
+        copy_as_script.turn(self.copy_script_button, False)
         if self.pointing is None:
             return
         if self._invalid:
@@ -1855,6 +1937,8 @@ class PointingPage(QWidget):
             self.notes.set_notes([])
             self.measured = []
             self.measured_table.clear("")
+            self.batch_measured = []
+            self.batch_table.clear("")
             self.status_badge.setText("Not computed")
             set_badge(self.status_badge, WARNING)
             return
@@ -1863,6 +1947,8 @@ class PointingPage(QWidget):
         holder = copy.copy(self._sc)
         holder.budgets = self.section
         self.budget = budget = pointing_budget(holder)
+        self._computed_holder = holder
+        copy_as_script.turn(self.copy_script_button, self._scenario is not None)
         self.title_label.setText(f"Pointing budget of {self.spacecraft_name}")
         statuses = [result.status for result in budget.results]
         if "not met" in statuses:
@@ -1890,6 +1976,31 @@ class PointingPage(QWidget):
         else:
             self._show_terms()
         self._show_measured(holder)
+        self._show_batch_measured(holder)
+
+    def _show_batch_measured(self, sc) -> None:
+        """The errors over the Monte Carlo batch shown beside the budget's
+        values (PE-43): one row per requirement, each status an icon and a
+        word, its notes in the tooltip."""
+        from ..engine.pointing_budget import BATCH_HEADER, batch_cells, batch_measured_indices
+
+        batch = self._batch
+        if batch is None or batch.kind != "orbit":
+            self.batch_measured = []
+            self.batch_label.setText("Measured over a Monte Carlo batch")
+            self.batch_table.clear(_NO_BATCH_TEXT)
+            return
+        self.batch_measured = measured = batch_measured_indices(sc, batch)
+        series = next((m.series for m in measured if m.series), "")
+        self.batch_label.setText(f"Measured over the Monte Carlo batch {self._batch_label}"
+                                 + (f" ({series})" if series else ""))
+        self.batch_table.set_empty_text("No requirement: add one above.")
+        status = len(BATCH_HEADER) - 1
+        rows = [Row(batch_cells(m), tooltips={status: "; ".join(m.notes)} if m.notes else {},
+                    plain=frozenset({0, 1, 2, 3, status}), marks={status: _POINTING_MARKS[m.status]})
+                for m in measured]
+        self.batch_table.set_table(tuple(_two_lines(h) for h in BATCH_HEADER), rows, numeric=range(4, 13),
+                                   stretch=0)
 
     def _show_measured(self, sc) -> None:
         """The errors measured from the last run beside the budget's values

@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 232 |
+| OK | 251 |
 | Fixed | 19 |
-| Backlog | 0 |
+| Backlog | 1 |
 | CLI only | 0 |
-| All | 251 |
+| All | 271 |
 
 The audit fixed these items:
 
@@ -85,8 +85,10 @@ their path in the app (decisions FA-11 to FA-14):
 - `link-budget`: **Comms › Link budget** (**Tools › Link budget at a geometry...**);
 - `reproduce`: **Exports › Reproduce a bundle...**.
 
-"Backlog" has no rows. `pipeline` (TR-R2-12) has its page in the app,
-**Run › Pipeline** (TR-R2-13 to TR-R2-17).
+"Backlog" has one row: `solve`, whose page comes with part 2 of
+targeting (UXR-S6). `pipeline` (TR-R2-12) has its page in the app,
+**Run › Pipeline** (TR-R2-13 to TR-R2-17). `fil build`, `fil test` and
+`fil report` (FIL-21) have **Software › Firmware** (FIL-09).
 
 `project export` and
 `project import` (PROJ-03) got **File › Export project...** and **Import project...** with the
@@ -111,6 +113,8 @@ targets from a CSV or GeoJSON file.
 | Customize a template | **Home** › a template › Customize and open... | [§3](../../USER_MANUAL.md#change-a-template-with-the-customize-dialog) | `tests/gui/test_template_wizard.py` | OK |
 | General settings (name, epoch, duration, mode) | **Scenario › General** | [§12](../../USER_MANUAL.md#general) | `tests/gui/test_scenario_editor.py` | OK |
 | Environment (gravity, space weather, atmosphere) | **Scenario › Environment** | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_propagation_setup_dialog.py` | OK |
+| Task rates, gravity order, your own atmosphere table, constant density, ephemeris | **Scenario › Environment** | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_dynamics_fields.py` | OK |
+| A selectable model where it is used: shadowing bodies, atmospheric gases, margin policy | **Scenario › Environment**; **Comms › Link budget**; the propellant budget | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_model_choice.py` | OK |
 | The space-weather file the run reads, before the run | Tools › Space-weather file of the run (`tools.space_weather_file`); **Scenario › Environment** (under the space-weather fields) | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | Mission sequence | **Scenario › Mission sequence** | [Mission sequence](../user-manual/mission-sequence.md) | `tests/gui/test_mission_sequence_editor.py` | OK |
 | Ground stations | **Scenario › Ground stations** | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_ground_station_editor.py` | OK |
@@ -146,7 +150,7 @@ targets from a CSV or GeoJSON file.
 | ROE formation | Tools › Scenario › Generate ROE formation... (`scenario.generate_roe_formation`) | [§13](../../USER_MANUAL.md#formations-in-relative-orbital-elements) | `tests/gui/test_roe_formation_dialog.py` | Fixed (FA-3) |
 | The orbit area: each spacecraft's orbit, period, lifetime and delta-V | Go › Go to Orbit and lifetime (`go.orbit`, `Ctrl+Shift+2`) › Overview: Edit orbit, Open lifetime, Open propellant budget, Open Monte Carlo | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_orbit_workspace.py` | OK |
 | The three generators on one page | **Orbit › Constellations and formations**: Generate Walker constellation..., Generate phasing formation..., Generate ROE formation... | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_orbit_workspace.py` | OK |
-| Orbit (Keplerian, Cartesian, TLE, mean elements, halo or Lyapunov orbit around L1 or L2) | **Scenario › Spacecraft › (name) › Orbit** | [§12](../../USER_MANUAL.md#spacecraft) | `tests/gui/test_orbit_ic_widget.py` | OK |
+| Orbit (Keplerian, Cartesian, TLE, mean elements, halo, Lyapunov, Lissajous or short-period orbit around L1 to L5) | **Scenario › Spacecraft › (name) › Orbit** | [§12](../../USER_MANUAL.md#spacecraft) | `tests/gui/test_orbit_ic_widget.py` | OK |
 | Orbit from a CCSDS OPM or OMM | **Orbit** › Import CCSDS OPM/OMM... | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_an_import_on_a_spacecraft_page_reaches_the_scenario` | OK |
 | Sensors and actuators, faults | **Sensors and actuators** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_sensor_actuator_editor.py` | OK |
 | Attitude control and the flight software mode | **Attitude** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_spacecraft_editor.py` | OK |
@@ -231,6 +235,7 @@ targets from a CSV or GeoJSON file.
 | Single run | Run › Run Mode › Single run (`run.mode.single`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_run_page.py` | OK |
 | Monte Carlo batch | Run › Run Mode › Monte Carlo (`run.mode.monte_carlo`) | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_run_page.py` | OK |
 | Software in the loop | Run › Run Mode › SIL (`run.mode.sil`) | [§16](../../USER_MANUAL.md#running-the-flight-software-in-the-loop) | `tests/gui/test_sil_widgets.py` | OK |
+| Parameter sweep | Run › Run Mode › Sweep (`run.mode.sweep`); the variables on **Scenario › Sweep** | [§11](../../USER_MANUAL.md#parameter-sweeps) | `tests/gui/test_sweep_gui.py::test_the_sweep_page_edits_the_section_and_counts_the_points` | OK |
 | Debug run (step and inspect) | Run › Debug › Debug run (step and inspect) (`run.mode.debug`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
 | Continue a debug run | Run › Debug › Continue (`run.debug.continue`, `F5`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
 | Pause a debug run | Run › Debug › Pause (`run.debug.pause`, `F6`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
@@ -292,6 +297,7 @@ targets from a CSV or GeoJSON file.
 | Open a saved batch | Run › Open Monte Carlo results... (`run.open_monte_carlo`) | [§11](../../USER_MANUAL.md#open-earlier-results) | `tests/gui/test_monte_carlo_results_widget.py::test_a_saved_batch_shows_tiles_plots_and_a_sortable_run_table` | OK |
 | Run one case again | Run › Run this case (`run.monte_carlo_case`, `Ctrl+Shift+R`) | [§11](../../USER_MANUAL.md#run-one-case-again) | `tests/gui/test_monte_carlo_results_widget.py::test_the_main_window_runs_a_case_again_or_says_why_not` | OK |
 | Requirements, statistics, sensitivity | **Results › Monte Carlo** › Requirements, Statistics, Sensitivity | [§11](../../USER_MANUAL.md#the-monte-carlo-view) | `tests/gui/test_monte_carlo_results_widget.py::test_the_sensitivity_tab_sorts_the_correlations_by_size` | OK |
+| A sweep's points: table, chart, Export CSV, Fly this point | **Results › Sweep** (Open sweep... reads a folder) | [§11](../../USER_MANUAL.md#parameter-sweeps) | `tests/gui/test_sweep_gui.py::test_run_in_sweep_mode_shows_the_points_draws_them_exports_and_flies_one_again` | OK |
 | The batch report and the runs table | **Results › Monte Carlo** › Export report..., Export table CSV... | [§11](../../USER_MANUAL.md#the-report-of-a-batch) | `tests/gui/test_monte_carlo_results_widget.py::test_export_report_asks_for_the_file_and_its_format` | OK |
 
 ## Import and export
@@ -308,9 +314,15 @@ targets from a CSV or GeoJSON file.
 | Events, mission output | **Timeline** › Export CSV...; **Results › Output** › Export CSV... | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_export_files.py` | OK |
 | The software area: the projects and the SIL runs | Go › Go to Software (`go.software`, `Ctrl+9`) › Projects, SIL runs | [§16](../../USER_MANUAL.md#16-flight-software-and-software-in-the-loop) | `tests/gui/test_workspaces.py` | OK |
 | Flight software project | Tools › Flight Software (`tools.flight_software`) › Software › Projects › Export... | [§16](../../USER_MANUAL.md#exporting-the-flight-software) | `tests/gui/test_fsw_workbench_widget.py` | OK |
+| Firmware in the loop: your firmware projects, their build and their tests | Tools › Firmware (`tools.firmware`) › **Software › Firmware**; the palette's New firmware test... (`software.new_firmware_test`), Build firmware (`software.build_firmware`) and Run firmware tests (`software.run_firmware_tests`) | [Testing your own firmware](../user-manual/firmware-in-the-loop.md) | `tests/gui/test_firmware_page.py`, `tests/gui/test_firmware_wizard.py` | OK |
 | A run comparison as JSON | File › Export run comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Exports › All exports › Run comparison | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | A project file (.smsproj): the scenarios of a folder, their files and histories, the last runs on request | File › Export project... (`file.export_project`) | [Send or receive a project](../user-manual/project-file.md#export-a-project) | `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
 | Read a project file into a folder, with its report | File › Import project... (`file.import_project`) | [Send or receive a project](../user-manual/project-file.md#import-a-project) | `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
+| A scenario as a Python script: its values in a marked block, the script blocks in theirs | File › Export script... (`file.export_script`) | [Scenario scripts](../user-manual/scripts.md) | `tests/gui/test_script_export_gui.py::test_export_script_writes_what_export_script_writes` | OK |
+| The values of a script back into the scenario: the differences first, one undoable edit | File › Import script values... (`file.import_script`) | [Scenario scripts](../user-manual/scripts.md#bring-the-values-back) | `tests/gui/test_script_export_gui.py::test_import_shows_the_differences_and_apply_is_one_undoable_edit` | OK |
+| A round trip through a script changes exactly the values edited in its blocks | File › Export script..., then File › Import script values... | [Scenario scripts](../user-manual/scripts.md#bring-the-values-back) | `tests/gui/test_script_export_gui.py::test_a_round_trip_changes_exactly_the_values_edited_in_the_blocks` | OK |
+| An analysis page's numbers as a Python script | **Copy as script** on the lifetime, propellant budget, link budget, design checks, re-entry, power, mass and pointing budget, Lifetime against altitude, thermal, model analyses, control margins and plan pages | [Scenario scripts](../user-manual/scripts.md#copy-an-analysis-as-a-script) | `tests/gui/test_copy_as_script.py` | OK |
+| Show a CCSDS OEM, and an AEM for its attitude, as a run without simulating | File › Open ephemeris as run... (`file.open_ephemeris`) | [Orbit files](../user-manual/orbit-files.md#show-an-ephemeris-as-a-run) | `tests/gui/test_open_ephemeris_gui.py::test_an_ephemeris_opens_as_a_run_of_an_unsaved_scenario` | OK |
 | Run a reproduction bundle again and compare | File › Reproduce a bundle... (`file.reproduce_bundle`); **Exports** › Reproduce a bundle...; the report and both runs in **Results › Compare** | [§9](../../USER_MANUAL.md#reproduce-a-bundle) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 
 ## Settings
@@ -374,18 +386,22 @@ result in another way. No command is CLI only (FA-15).
 | `validate` | `--explain` | The Problems panel (`Ctrl+J`); a problem's rule in its tooltip | `tests/test_cli.py` | OK |
 | `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` | Run (`Ctrl+R`); Results › Plots › Export... › Export all (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts | `tests/test_cli.py` | OK |
 | `pipeline` | `--format` | **Run › Pipeline**: the table (`text`), the graph (`dot`), and the module inspector's parameters as built (the journal of `json`). Run › Log shows the build summary of each run | `tests/test_cli.py` | OK |
+| `export-script` | `--out` | File › Export script...: the file that `--out` names | `tests/gui/test_script_export_gui.py::test_export_script_writes_what_export_script_writes` | OK |
+| `import-script` | `--out` `--dry-run` | File › Import script values...: the differences first (`--dry-run`), then Apply into the open scenario, saved with File › Save or Save as (`--out`) | `tests/gui/test_script_export_gui.py::test_import_shows_the_differences_and_apply_is_one_undoable_edit` | OK |
 | `runs` | `--store` | **Run › History** | `tests/test_cli.py` | OK |
 | `compare` | `--store` `--out` | **Results › Compare**; Export JSON... (File › Export run comparison...) writes the `--out` file. `--store` (another run store) is for scripts | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | `assumptions` | `--area` `--changed` `--yaml` | **Scenario › Assumptions** (the areas, the changed ones in bold, New... writes a configuration file) | `tests/test_cli.py` | OK |
 | `reproduce` | `--out-dir` `--rtol` `--allow-scripts` | Exports › Reproduce a bundle... (File menu): the check, the run with progress and Cancel, the report, both runs in Results › Compare; script blocks run only after the dialog (`--allow-scripts`). The new run is kept in Run › History, not in a folder (`--out-dir`); the tolerance is the default 1e-6 (`--rtol` is for scripts) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 | `monte-carlo` | `--archive-dir` `--overwrite` `--allow-scripts` `--case` `--out-dir` `--runs` `--processes` `--add-cases` `--summarize` `--csv` `--report` | Run Mode › Monte Carlo (archive folder on **Run › Run**, runs and processes in **Scenario › Monte Carlo**); Run this case; Open Monte Carlo results...; Export table CSV..., Export report...; `--add-cases` is for the command line only (decision MC-49) | `tests/test_monte_carlo_report.py` | OK |
+| `sweep` | `--out` `--overwrite` `--processes` `--allow-scripts` `--csv` `--summarize` `--point` `--out-dir` | Run Mode › Sweep (the folder on **Run › Run**, the variables on **Scenario › Sweep**); **Results › Sweep**: Open sweep..., Export CSV..., Fly this point | `tests/gui/test_sweep_gui.py::test_run_in_sweep_mode_shows_the_points_draws_them_exports_and_flies_one_again` | OK |
+| `solve` | `--processes` `--allow-scripts` `--apply` `--json` | none yet: the Solve page comes in part 2 of targeting | `tests/test_solve.py` | Backlog: part 2 of targeting (UXR-S6) builds its place in the app |
 | `lifetime` | `--spacecraft` `--deorbit-perigee-km` `--max-years` `--forecast-percentile` `--drag-coeff` `--out` `--explain` | **Orbit › Lifetime and disposal**: its fields, Export JSON..., Show calculation | `tests/test_lifetime.py` | OK |
 | `model` | `--spacecraft` `--apply` `--export-obj` `--export-gltf` `--export-stk-gltf` | Tools › 3D Model...; Apply the model; Export mesh... (glTF for STK) | `tests/test_model3d.py` | OK |
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Spacecraft model › Design checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
-| `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Power › Power budget**; **Spacecraft model › Mass budget**; **Attitude › Pointing budget**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
+| `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` `--batch` | **Power › Power budget**; **Spacecraft model › Mass budget**; **Attitude › Pointing budget**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store); **Measured over the Monte Carlo batch** (the batch shown; `--batch` reads a batch's folder) | `tests/test_budgets_import_and_cli.py` | OK |
 | `wheel-jitter` | `--spacecraft` `--run` `--speed` `--spectrum` | **Attitude › Pointing budget › Add Wheel Jitter** (the estimate per wheel; the check run is for the command line, its result is the same within a few per cent) | `tests/test_wheel_jitter.py` | OK |
 | `model-analyses` | `--spacecraft` `--out` `--tables` `--wheel-margin` | **Spacecraft model › Results** › Save...; Margin on the cyclic momentum (`--wheel-margin`, also on **Attitude › Actuator sizing**) | `tests/test_run_analyses.py` | OK |
-| `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--generate` `--replace` `--element-size` `--sweep` `--sensitivity` `--relative` `--monte-carlo` | **Run › Thermal**: the case, Size the heaters, Save..., Studies; Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
+| `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--network` `--generate` `--replace` `--element-size` `--sweep` `--sensitivity` `--relative` `--monte-carlo` `--seek` `--goal` `--measured` `--fit` | **Run › Thermal**: the case, Size the heaters, Save... (Thermal network for other tools...), Studies, Goal seek, Measured temperatures (Compare, Fit); Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
 | `plan opportunities` | `--geometry` `--from-run` `--csv` | **Run › Plan** › Plan (Geometry from the last run); the windows on the Timeline and in Export... | `tests/test_operations_opportunities.py` | OK |
 | `plan schedule` | `--geometry` `--from-run` `--seed` `--iterations` `--plan-out` `--out` | **Run › Plan** › Plan, Save plan..., Export...; the seed and iterations are on **Scenario › Operations › Scheduler** | `tests/test_operations_scheduler.py` | OK |
 | `plan verify` | `--geometry` `--from-run` `--strict` `--out` | **Run › Plan** › Fly and verify; the flags in Problems | `tests/test_operations_flight.py` | OK |
@@ -406,6 +422,7 @@ result in another way. No command is CLI only (FA-15).
 | `project export` | `--out` `--results` | File › Export project...: Scenarios in, Project file (`--out`), Include the last run of each scenario (`--results`) | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
 | `project import` | none | File › Import project...: the file, the folder, then the report window | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
 | `small-bodies` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/gui/test_data_panel_widget.py` | OK |
+| `ephemeris` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import...; **Scenario › Environment** › Download DE440... | `tests/gui/test_dynamics_fields.py::test_the_ephemeris_choice_offers_de440s_download_while_it_is_missing` | OK |
 | `gaseous-attenuation` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/test_gaseous_attenuation.py` | OK |
 | `radiation-maps` | `--fetch` `--import` `--accept-licence` | Tools › Reference Data... › Download..., Import...; **Orbit › Radiation belts** › Get electron maps... `--accept-licence` answers the question for a script | `tests/test_trapped_radiation.py` | OK |
 | `ccsds-validate` | none | Tools › Check a CCSDS file... | `tests/test_ccsds_files.py` | OK |
@@ -415,13 +432,18 @@ result in another way. No command is CLI only (FA-15).
 | `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC model...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
 | `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Software › Projects** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `fsw-status` | none | **Software › Projects**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
-| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--trace-dir` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`) | `tests/gui/test_sil_widgets.py` | OK |
+| `fil build` | `--project` `--device` `--compiler` `--expect-sources` | **Software › Firmware** › Build (Ctrl+B there; the palette's Build firmware): the project picked in the list (`--project`), on its first wheel (`--device`), with the compiler of Settings › Firmware (`--compiler`); `--expect-sources` is the command line's alone, for scripted checks | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
+| `fil test` | `--project` `--device` `--compiler` `--expect-sources` `--case` `--seed` `--out` `--junit` `--summary-md` `--also-32-bit` | **Software › Firmware** › Tests › Run Tests (Ctrl+Shift+B there; the palette's Run firmware tests): every case of the project with seed 0 (`--case`, `--seed` are the command line's alone); Report › Export Evidence... (`--out`); `--junit` and `--summary-md` are the command line's alone, for CI (slice SW-13); `--also-32-bit` is the command line's alone for now (slice FIL-40) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
+| `fil size` | `--project` `--device` `--target` `--zig` `--max-flash` `--fixed-point` | Command line only for now: the size and the fixed-point checks need zig, which the installers do not carry yet (slice FIL-22) | `tests/test_fil_budget.py`, `tests/test_fil_fixed_point.py` | OK |
+| `fil report` | `--html` | **Software › Firmware** › Report › Open Report... (a saved `fil_report.json`); Export Evidence... writes its HTML page (`--html`) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
+| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--wheel-firmware` `--trace-dir` `--tests` `--junit` `--summary-md` `--pace` | Run Mode › SIL; **Run › Run** (spacecraft, program, options, Pace); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`); `--wheel-firmware` only on the command line for now (slice FIL-19); the test files and their JUnit and Markdown outputs (`--tests`, `--junit`, `--summary-md`, slice SW-13) are for scripted checks in CI; **Run › Run** › Checks runs one test file after its own tick, and the SIL runs page shows the scenario's criteria verdicts and the checks' | `tests/gui/test_sil_widgets.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `generate-constellation` | `--out` `--template-spacecraft` `--total-satellites` `--planes` `--phasing-factor` `--altitude-km` `--inclination-deg` `--pattern` `--eccentricity` `--arg-periapsis-deg` `--raan-offset-deg` `--name-prefix` `--phasing-keeping` `--phasing-control-law` `--append` | Tools › Scenario › Generate Walker constellation...: each option in the dialog | `tests/gui/test_constellation_dialog.py` | OK |
 | `generate-phasing-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--radial-km` `--along-track-km` `--cross-track-km` `--reconfiguration-interval-days` `--tolerance-fraction` `--restore-tolerance-fraction` `--correction-window-days` `--max-drift-days` `--max-delta-semi-major-axis-km` `--station-keeping-target-altitude-km` `--station-keeping-deadband-km` `--thrust-n` `--isp-s` `--propellant-kg` `--eclipse-sunlit-threshold` `--min-on-time-s` `--eccentricity-neutral-burns` `--control-law` | Tools › Scenario › Generate phasing formation...: each option in the dialog | `tests/gui/test_phasing_formation_dialog.py` | OK |
 | `generate-roe-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--roe` `--safe` `--control-law` | Tools › Scenario › Generate ROE formation...: each option in the dialog | `tests/gui/test_roe_formation_dialog.py` | OK |
 | `gui` | none | the app itself | `tests/gui/test_app.py` | OK |
+| `snapshot` | `--at` `--out-dir` `--camera` `--size` `--allow-scripts` | Results › 3D View › Show › Export frames... (numbered PNG files over a span) | `tests/gui/test_mission_view.py::test_snapshot_writes_stills_at_the_times_asked` | OK |
 
 Some flags are for scripts only. The rows above name them:
 
@@ -441,8 +463,8 @@ In the app, the file dialogs do the work of the other `--out` and
 of the scenario file through its widget, as a user does. Then it reads
 the scenario back as Save does.
 
-The file has 680 fields. 577 pass the test. 27 always hold a record and
-pass through that record's fields. 76 are on this list, with their
+The file has 824 fields. 633 pass the test. 30 always hold a record and
+pass through that record's fields. 161 are on this list, with their
 reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 
 | Field | Why the strict test does not change it in a form | Status |
@@ -460,6 +482,8 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `parts[].shape`, `mission_sequence[].kind` | Chosen in Add's menu, which offers each value; an item keeps it | OK |
 | `parts[].color` | The colour button opens the colour dialog, which its own test drives | OK |
 | `mission_sequence[].children` | Add inside and Remove on the step picked; its own test drives them | OK |
+| `element_frame` of an orbit | Element plane converts the elements as it switches, so the other fields change with it; its own test drives it | OK |
+| `solve` (`variables`, `goals`, `max_iterations`, `thread_count`; a variable's `value`, `target`, `perturbation`, `minimum`, `maximum`, `max_step`; a goal's `command`, `spacecraft`, `quantity`, `target`, `tolerance`) | Set in the scenario file or its JSON view; the Solve page comes with part 2 of targeting | Backlog: the Solve page is part 2 of targeting (UXR-S6) |
 | `stowed[].part`, `face_properties[].face`, `power_margins[].maturity` | The row's key: the part picked, the face or the category of the row | OK |
 | `power_margins[]`, `buses[]` of a budgets section | A margin needs two cells to go (its value and its source), a bus the bus row picked; their own tests drive them | OK |
 | `policy` of a mass budget, `envelope` of a launcher | The library has one policy, and no sourced envelope yet (decision D-11 of the model analyses) | OK |
@@ -468,6 +492,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `momentum_dumping`, `magnetic_momentum_management` | The tick works, but the validation ties each to the actuators: no template lets the tick alone validate | OK |
 | `kind` of a thermal conductor, `source` of a dissipation, `parts` of a node | The cell offers the values, but each change needs a second cell first | OK |
 | `locked[]` of the operations section (8 fields) | A plan product: Run › Plan locks and unlocks (decision FA-19) | OK |
+| `firmware` and each field of its `projects` (schema 23): among them `plant`, `last_build`, `source` (`defines` and `include_dirs`, which the wizard sets; `extra_flags`, `warnings_as_errors`) and `cases` (`between_runs`, `initial_speed`, `initial_speed_scale`, `profile` with `start_value` and `phase_deg`, `faults` with `unit`, the torque rod or thruster) and `bus` (`kind`, `can_id`, `extended`, `apid`; slice FIL-43) | **Software › Firmware** shows each project, its source settings and its cases (slice FIL-09). **New Firmware Test...** sets what it tests, the folder, the entry functions, include folders, defines and the C standard (slice FIL-10). The rest you edit in the scenario file for now. The `sil` list's requirement criteria (slice SW-11) are judged on every SIL run, and the SIL comparison page shows their verdicts; its boundary faults (slice SW-14) act in every SIL run, and the page's warnings say so | Backlog: the plant, case and criteria editor |
 | `navigation_error.*_step_*`, `*_bound_*` | Only for the names check of `tests/test_feature_access.py`: the Navigation error group makes its fields from the channel list, so the names are not in the code. The strict test changes each one | OK |
 
 ## What the tests check

@@ -16,7 +16,7 @@
 #
 #
 
-"""The SIL transport contract, version 1: frames and their payloads.
+"""The SIL transport contract, versions 1 and 2: frames and their payloads.
 
 The normative description is ``SIL_CONTRACT.md`` (in
 ``fsw_export/templates/`` and in every export); this module and the C
@@ -33,6 +33,13 @@ Every frame is a 28-byte little-endian header and a payload::
     12      4     payload length in bytes (at most MAX_PAYLOAD)
     16      8     simulation time [ns]
     24      4     CRC-32 of the payload (as zlib.crc32)
+
+Version 2 (slice FIL-43) adds variable-length ports to version 1: in
+``HELLO`` each port has a flags byte after its layout hash (bit 0:
+variable), and in a payload block a written variable port carries a
+uint32 length and that many bytes. A program speaks the version of its
+``HELLO``, and the simulation answers in it, so a version 1 program runs
+as before.
 """
 
 from __future__ import annotations
@@ -43,7 +50,10 @@ from dataclasses import dataclass, field
 from enum import IntEnum
 from collections.abc import Sequence
 
-CONTRACT_VERSION = 1
+CONTRACT_VERSION = 1  # what a program without a variable-length port speaks
+VARIABLE_VERSION = 2  # what a program with one speaks (slice FIL-43)
+CONTRACT_VERSIONS = (CONTRACT_VERSION, VARIABLE_VERSION)
+VARIABLE_FLAG = 1  # bit 0 of a port's flags in a version 2 HELLO
 MAGIC = b"SMSL"
 HEADER = struct.Struct("<4sHHIIQI")
 HEADER_SIZE = HEADER.size  # 28 bytes
@@ -79,24 +89,35 @@ class Frame:
     seq: int
     time_ns: int
     payload: bytes = b""
+    version: int = CONTRACT_VERSION
 
 
 def encode_frame(frame: Frame) -> bytes:
     if len(frame.payload) > MAX_PAYLOAD:
         raise ContractError(f"payload of {len(frame.payload)} bytes is over the {MAX_PAYLOAD}-byte limit")
-    return HEADER.pack(MAGIC, CONTRACT_VERSION, int(frame.type), frame.seq & 0xFFFFFFFF, len(frame.payload),
+    return HEADER.pack(MAGIC, frame.version, int(frame.type), frame.seq & 0xFFFFFFFF, len(frame.payload),
                        frame.time_ns, zlib.crc32(frame.payload)) + frame.payload
 
 
-def decode_header(data: bytes) -> tuple[FrameType, int, int, int, int]:
+def frame_version(header: bytes) -> int:
+    """The contract version a frame's header names."""
+    return struct.unpack_from("<H", header, 4)[0]
+
+
+def _versions_text(versions: Sequence[int]) -> str:
+    return f"version {versions[0]}" if len(versions) == 1 else "versions " + " and ".join(map(str, versions))
+
+
+def decode_header(data: bytes, versions: Sequence[int] = CONTRACT_VERSIONS) -> tuple[FrameType, int, int, int, int]:
     """``(type, seq, length, time_ns, crc)``; raises :class:`ContractError`
-    for a wrong magic, contract version, type or length."""
+    for a wrong magic, a contract version not in ``versions``, a wrong type
+    or length."""
     magic, version, kind, seq, length, time_ns, crc = HEADER.unpack(data)
     if magic != MAGIC:
         raise ContractError(f"not a SIL frame (magic {magic!r}, expected {MAGIC!r})")
-    if version != CONTRACT_VERSION:
+    if version not in versions:
         raise ContractError(f"the flight software speaks SIL contract version {version}; "
-                            f"this SpaceMissionStudio speaks version {CONTRACT_VERSION}")
+                            f"this SpaceMissionStudio speaks {_versions_text(versions)}")
     try:
         frame_type = FrameType(kind)
     except ValueError:
@@ -116,11 +137,13 @@ def check_crc(payload: bytes, crc: int) -> None:
 
 @dataclass(frozen=True)
 class PortSpec:
-    """One port as both sides describe it."""
+    """One port as both sides describe it. A variable-length port (contract
+    version 2) carries at most ``size`` bytes."""
     name: str
     message_type: str
-    size: int  # bytes
+    size: int  # bytes; a variable port's largest payload
     layout_hash: str  # 16 hex digits (fsw_export.model.layout_hash)
+    variable: bool = False
 
 
 @dataclass
@@ -132,6 +155,12 @@ class Hello:
     inputs: list[PortSpec] = field(default_factory=list)
     outputs: list[PortSpec] = field(default_factory=list)
     telemetry: list[PortSpec] = field(default_factory=list)
+    version: int = CONTRACT_VERSION  # the contract version of its frame
+
+
+def needed_version(ports: Sequence[PortSpec]) -> int:
+    """The contract version that ``ports`` need: 2 with a variable port."""
+    return VARIABLE_VERSION if any(p.variable for p in ports) else CONTRACT_VERSION
 
 
 def _short_text(text: str, what: str) -> bytes:
@@ -153,8 +182,12 @@ def encode_hello(hello: Hello) -> bytes:
     for port in hello.inputs + hello.outputs + hello.telemetry:
         if len(port.layout_hash) != 16:
             raise ContractError(f"{port.name}: a layout hash has 16 hex digits")
+        if port.variable and hello.version < VARIABLE_VERSION:
+            raise ContractError(f"{port.name}: a variable-length port needs SIL contract version 2")
         out += _short_text(port.name, "a port name") + _short_text(port.message_type, "a message type")
         out += struct.pack("<I", port.size) + port.layout_hash.encode("ascii")
+        if hello.version >= VARIABLE_VERSION:
+            out += bytes([VARIABLE_FLAG if port.variable else 0])
     return bytes(out)
 
 
@@ -185,7 +218,8 @@ class _Reader:
             raise ContractError("HELLO holds a name that is not UTF-8") from None
 
 
-def decode_hello(data: bytes) -> Hello:
+def decode_hello(data: bytes, version: int = CONTRACT_VERSION) -> Hello:
+    """The ``HELLO`` of a frame of contract ``version``."""
     r = _Reader(data)
     token = r.ascii(TOKEN_LENGTH)
     (name_length,) = r.unpack("<H")
@@ -201,10 +235,15 @@ def decode_hello(data: bytes) -> Hello:
         (length,) = r.unpack("<B")
         message_type = r.text(length)
         (size,) = r.unpack("<I")
-        ports.append(PortSpec(port_name, message_type, size, r.ascii(16)))
+        layout = r.ascii(16)
+        flags = r.unpack("<B")[0] if version >= VARIABLE_VERSION else 0
+        if flags & ~VARIABLE_FLAG:
+            raise ContractError(f"HELLO: port {port_name} has unknown flags {flags}")
+        ports.append(PortSpec(port_name, message_type, size, layout, bool(flags & VARIABLE_FLAG)))
     if r.at != len(data):
         raise ContractError(f"HELLO has {len(data) - r.at} bytes after its last port")
-    return Hello(token, name, digest, rate_ns, ports[:n_in], ports[n_in:n_in + n_out], ports[n_in + n_out:])
+    return Hello(token, name, digest, rate_ns, ports[:n_in], ports[n_in:n_in + n_out], ports[n_in + n_out:],
+                 version)
 
 
 def port_mismatches(expected: Sequence[PortSpec], actual: Sequence[PortSpec], kind: str) -> list[str]:
@@ -221,6 +260,9 @@ def port_mismatches(expected: Sequence[PortSpec], actual: Sequence[PortSpec], ki
         elif got.size != want.size or got.layout_hash != want.layout_hash:
             problems.append(f"{kind} {want.name}: {want.message_type} payload of {got.size} bytes, layout "
                             f"{got.layout_hash}; the simulation's is {want.size} bytes, layout {want.layout_hash}")
+        elif got.variable != want.variable:
+            problems.append(f"{kind} {want.name}: {'a variable' if got.variable else 'a fixed'}-length port; the "
+                            f"simulation's is {'variable' if want.variable else 'fixed'}-length")
     return problems
 
 
@@ -229,10 +271,15 @@ def port_mismatches(expected: Sequence[PortSpec], actual: Sequence[PortSpec], ki
 
 def encode_payloads(ports: Sequence[PortSpec], payloads: Sequence[bytes | None]) -> bytes:
     """Per port, in order: a written flag (0 or 1), then the payload's
-    bytes (zeros when not written)."""
+    bytes (zeros when not written). A variable port (version 2) carries,
+    when written, a uint32 length and that many bytes."""
     out = bytearray()
     for port, payload in zip(ports, payloads):
-        if payload is None:
+        if port.variable:
+            if payload is not None and len(payload) > port.size:
+                raise ContractError(f"{port.name}: payload of {len(payload)} bytes, at most {port.size}")
+            out += b"\x00" if payload is None else b"\x01" + struct.pack("<I", len(payload)) + payload
+        elif payload is None:
             out += b"\x00" + bytes(port.size)
         else:
             if len(payload) != port.size:
@@ -242,16 +289,32 @@ def encode_payloads(ports: Sequence[PortSpec], payloads: Sequence[bytes | None])
 
 
 def decode_payloads(ports: Sequence[PortSpec], data: bytes, what: str) -> list[bytes | None]:
-    expected = sum(1 + p.size for p in ports)
-    if len(data) != expected:
-        raise ContractError(f"{what} carries {len(data)} bytes of payloads, the ports need {expected}")
+    if not any(p.variable for p in ports):
+        expected = sum(1 + p.size for p in ports)
+        if len(data) != expected:
+            raise ContractError(f"{what} carries {len(data)} bytes of payloads, the ports need {expected}")
     out, at = [], 0
     for port in ports:
+        if at >= len(data):
+            raise ContractError(f"{what} ends before its port {port.name}")
         flag = data[at]
         if flag not in (0, 1):
             raise ContractError(f"{what}: {port.name} has written flag {flag}")
-        out.append(data[at + 1:at + 1 + port.size] if flag else None)
-        at += 1 + port.size
+        if not port.variable:
+            out.append(data[at + 1:at + 1 + port.size] if flag else None)
+            at += 1 + port.size
+            continue
+        if not flag:
+            out.append(None)
+            at += 1
+            continue
+        (length,) = struct.unpack_from("<I", data, at + 1) if at + 5 <= len(data) else (port.size + 1,)
+        if length > port.size or at + 5 + length > len(data):
+            raise ContractError(f"{what}: {port.name} carries a length beyond its {port.size} bytes or the frame")
+        out.append(data[at + 5:at + 5 + length])
+        at += 5 + length
+    if at != len(data):
+        raise ContractError(f"{what} has {len(data) - at} bytes after its last port")
     return out
 
 

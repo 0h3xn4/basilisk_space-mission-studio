@@ -87,3 +87,31 @@ def test_the_words_cover_every_drive():
     from spacemissionstudio.schema.scenario import SOLAR_ARRAY_DRIVES
 
     assert set(solar_array_editor._DRIVE_TEXT) == set(SOLAR_ARRAY_DRIVES)
+
+
+def test_end_stops_the_second_axis_and_the_drive_power_come_back_unchanged(qtbot):
+    """Each stop has its own column (empty for none), the two-axis drive
+    reads in words, and its limit, tip and power round-trip; a stop that is
+    not a number is named with its row."""
+    from PySide6.QtWidgets import QTableWidgetItem
+
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+
+    original = _spacecraft()
+    original.solar_arrays[0].drive_min_angle_deg, original.solar_arrays[0].drive_max_angle_deg = -90.0, 135.0
+    original.solar_arrays[0].drive_power_w = 4.5
+    original.solar_arrays[1].drive = "sun_tracking_two_axis"
+    original.solar_arrays[1].drive_elevation_limit_deg = 45.0
+    original.solar_arrays[1].drive_initial_elevation_deg = 10.0
+    dialog = SpacecraftEditorDialog(original)
+    qtbot.addWidget(dialog)
+    assert dialog.to_dataclass().solar_arrays == original.solar_arrays
+    table = dialog.solar_array_table.table
+    assert table.item(0, _column("Min stop [deg]")).text() == "-90"
+    assert table.item(0, _column("Max stop [deg]")).text() == "135"
+    assert table.item(1, _column("Min stop [deg]")).text() == ""
+    assert table.item(1, _column("Drive")).text() == "Sun tracking (two axes)"
+    assert table.item(0, _column("Drive power [W]")).text() == "4.5"
+    table.setItem(0, _column("Max stop [deg]"), QTableWidgetItem("135 deg"))
+    with pytest.raises(ValueError, match="Solar array row 1: Max stop \\[deg\\] '135 deg' is not a number"):
+        dialog.to_dataclass()

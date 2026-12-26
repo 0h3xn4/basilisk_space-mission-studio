@@ -134,3 +134,33 @@ def test_every_series_of_a_real_run_gives_a_trace_at_three_times(formation_run):
         for kwargs in ({"index": 0}, {"time_s": float((time[0] + time[1]) / 2.0)}, {"index": time.size - 1}):
             trace = point_trace.at(result, name, 0, scenario=scenario, **kwargs)
             assert np.isfinite(float(trace.value)), (name, kwargs)
+
+
+def test_a_logged_sample_of_a_debug_run_shows_its_controller_s_decision():
+    """TR-R5-18: the trace of a sample of a series a controller logs names
+    the controller's last decision at or before it, and the values it
+    compared; a run without decisions has none."""
+    import numpy as np
+
+    from spacemissionstudio.engine import point_trace
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    result = ResultSet(scenario_name="s")
+    result.add(TimeSeries("sat.station_keeping.burn_on", np.array([0.0, 60.0, 120.0]), ("burn_on",),
+                          np.array([0.0, 1.0, 1.0]), units="-"))
+    plain = point_trace.at(result, "sat.station_keeping.burn_on", index=2)
+    assert not plain.intermediates and not any("Decision" in note for note in plain.notes)
+    result.decisions = [
+        {"t_s": 60.0, "spacecraft": "sat", "family": "station_keeping", "controller": "satStationKeeping",
+         "rule": "the smoothed altitude fell below the target altitude less the deadband", "outcome": "reboost starts",
+         "values": [{"name": "smoothed altitude", "value": 547000.0, "unit": "m"},
+                    {"name": "target altitude", "value": 550000.0, "unit": "m"}]},
+        {"t_s": 60.0, "spacecraft": "other", "family": "station_keeping", "controller": "otherStationKeeping",
+         "rule": "x", "outcome": "reboost starts", "values": []}]
+    trace = point_trace.at(result, "sat.station_keeping.burn_on", index=2)
+    assert any(note.startswith("Decision of satStationKeeping at t = 60 s: reboost starts, because the smoothed")
+               for note in trace.notes)
+    assert [(q.name, q.value, q.unit) for q in trace.intermediates] == [
+        ("smoothed altitude (decision: reboost starts)", 547000.0, "[m]"),
+        ("target altitude (decision: reboost starts)", 550000.0, "[m]")]
+    assert point_trace.at(result, "sat.station_keeping.burn_on", index=0).intermediates == ()  # before it

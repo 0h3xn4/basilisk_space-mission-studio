@@ -264,7 +264,7 @@ def test_an_event_note_shows_once_for_several_plots(plots, qtbot, monkeypatch):
     result.add(TimeSeries("sat-1.altitude", t, ("altitude",), np.full((len(t), 1), 5.0e5), units="m"))
     with qtbot.waitSignal(plots.plot_drawn, timeout=_PAGE_LOAD_TIMEOUT_MS):
         plots.set_result(result)
-    plots._on_catalog_toggled("sat-1.altitude", True)  # its tick in the catalog
+    plots.catalog.toggled.emit("sat-1.altitude", True)  # its tick in the catalog
     qtbot.waitUntil(lambda: len(plots.shown_plots()) == 2, timeout=5000)
     notes = plots.events_note.notes
     assert len(notes) == 1 and "Eclipses of sat-1: 452" in notes[0], notes

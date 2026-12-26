@@ -27,9 +27,9 @@ import time
 from dataclasses import dataclass, field
 from collections.abc import Sequence
 
-from .contract import (HEADER_SIZE, ContractError, Frame, FrameType, Hello, PortSpec, SilError, check_crc,
-                       decode_header, decode_hello, decode_output, encode_frame, encode_payloads, error_text,
-                       port_mismatches)
+from .contract import (CONTRACT_VERSIONS, HEADER_SIZE, ContractError, Frame, FrameType, Hello, PortSpec, SilError,
+                       check_crc, decode_header, decode_hello, decode_output, encode_frame, encode_payloads,
+                       error_text, frame_version, needed_version, port_mismatches)
 from .transport import SilLinkClosed, SilTimeout, Transport
 
 
@@ -83,6 +83,8 @@ class SimulationSide:
         self._seq = 0
         self._last_heard = time.perf_counter()
         self._header = None
+        self.version: int | None = None  # the contract version of the program's HELLO (slice FIL-43)
+        self._header_version = 0
         self._describe_exit = describe_exit  # e.g. "the program exited with status 70: <stderr>"
         # Asked while a wait without a time limit goes on (debug mode): True ends it with SilError, so a
         # program held at a breakpoint never holds a run that the user stopped.
@@ -94,7 +96,8 @@ class SimulationSide:
         if seq is None:
             seq, self._seq = self._seq, self._seq + 1
         try:
-            self.transport.send(encode_frame(Frame(kind, seq, time_ns, payload)), self.timeouts.step_s)
+            frame = Frame(kind, seq, time_ns, payload, self.version or CONTRACT_VERSIONS[0])
+            self.transport.send(encode_frame(frame), self.timeouts.step_s)
         except SilTimeout:
             raise SilError(f"the flight software took no {kind.name} for {self.timeouts.step_s:.3g} s") from None
         return seq
@@ -124,8 +127,9 @@ class SimulationSide:
         try:
             if self._header is None:  # a header whose payload timed out is kept for the next call
                 header = self.transport.receive(HEADER_SIZE, timeout_s)
-                try:
-                    self._header = decode_header(header)
+                try:  # before HELLO either version; after it, the HELLO's
+                    self._header = decode_header(header, (self.version,) if self.version else CONTRACT_VERSIONS)
+                    self._header_version = frame_version(header)
                 except ContractError as exc:
                     self.send_error(str(exc))
                     raise
@@ -143,7 +147,7 @@ class SimulationSide:
         self._last_heard = time.perf_counter()
         if kind == FrameType.ERROR:
             raise SilError(f"the flight software reported an error: {error_text(payload)}")
-        return Frame(kind, seq, time_ns, payload)
+        return Frame(kind, seq, time_ns, payload, self._header_version)
 
     def _protocol_error(self, text: str) -> SilError:
         self.send_error(text)
@@ -159,8 +163,9 @@ class SimulationSide:
             raise SilError(f"the flight software sent no HELLO within {self.timeouts.handshake_s:.3g} s") from None
         if frame.type != FrameType.HELLO:
             raise self._protocol_error(f"expected HELLO, received {frame.type.name}")
+        self.version = frame.version  # every later frame, both ways, is of the HELLO's version
         try:
-            hello = decode_hello(frame.payload)
+            hello = decode_hello(frame.payload, frame.version)
         except ContractError as exc:
             self.send_error(str(exc))
             raise
@@ -171,6 +176,10 @@ class SimulationSide:
         if hello.rate_ns != self.expected.rate_ns:
             problems.append(f"the flight software runs every {hello.rate_ns * 1e-9:.9g} s, the simulation's flight "
                             f"software every {self.expected.rate_ns * 1e-9:.9g} s")
+        needed = needed_version(self.expected.inputs + self.expected.outputs + self.expected.telemetry)
+        if hello.version < needed:
+            problems.append(f"the simulation's ports need SIL contract version {needed}, the flight software speaks "
+                            f"version {hello.version}")
         problems += port_mismatches(self.expected.inputs, hello.inputs, "input")
         problems += port_mismatches(self.expected.outputs, hello.outputs, "output")
         problems += port_mismatches(self.expected.telemetry, hello.telemetry, "telemetry")

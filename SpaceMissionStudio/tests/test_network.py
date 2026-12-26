@@ -85,15 +85,16 @@ def test_only_the_reviewed_modules_can_reach_the_network():
 def test_every_download_is_a_purpose_with_https_hosts():
     """The downloads the tool can make, by purpose; the URLs the code uses
     are among each purpose's hosts."""
-    from spacemissionstudio.engine import (earth_orientation, gaseous_attenuation, radiation_belts, small_bodies,
-                                           spaceweather)
+    from spacemissionstudio.engine import (earth_orientation, ephemerides, gaseous_attenuation, radiation_belts,
+                                           small_bodies, spaceweather)
 
     assert set(network.PURPOSES) == {"support_data", "space_weather", "earth_orientation", "small_bodies",
-                                     "itu_p676", "ae8"}
+                                     "planetary_ephemeris", "itu_p676", "ae8"}
     uses = [("space_weather", url) for url in spaceweather.CELESTRAK_URLS.values()]
     uses += [("earth_orientation", earth_orientation.NAIF_PCK_URL), ("itu_p676", gaseous_attenuation.PART1_URL),
              ("ae8", radiation_belts.ELECTRON_SOURCE.url)]
     uses += [("small_bodies", body.spk_url) for body in small_bodies.BODIES.values()]
+    uses += [("planetary_ephemeris", ephemeris.url) for ephemeris in ephemerides.DOWNLOADABLE.values()]
     for purpose, url in uses:
         host = url.split("/")[2]
         assert url.startswith("https://") and host in network.PURPOSES[purpose].hosts, (purpose, url)

@@ -273,7 +273,178 @@ at the same steps. The provenance gives the momentum management's
 magnetometer (`<spacecraft>_desatTAM`) the sensor's seed.
 
 A sensor without a fault does not change its copy. The other sensors
-(star tracker, IMU, thermal sensor) do not feed the flight software.
+(star tracker, IMU, thermal sensor, GNSS receiver, fine sun sensor,
+accelerometer) do not feed the flight software.
+
+## GNSS receiver, fine sun sensor and accelerometer
+
+Schema 18 adds three sensor kinds (42 review I42-07, decisions SEN-1 to
+SEN-4). They are telemetry, as the other sensors are: the flight
+software does not read them.
+
+**GNSS receiver** (`gnss_receiver`, `engine.sensor_models`). A fix is
+the true position and velocity in the run's inertial frame. That frame
+is centred on the Earth. Each axis has a normal error of
+`position_noise_m` and `velocity_noise_m_s` (1-sigma). A new fix comes
+every `update_interval_s` (1 s by default) and is held in between.
+
+- There is no fix above `max_altitude_km`, when set.
+- There is no fix while the antenna (`nHat_B`, when set) points more
+  than `max_zenith_angle_deg` (90 deg by default) from the local zenith.
+- Without a fix the position and velocity are NaN and `valid` is 0.
+- The Earth must be the central body.
+- Series: `<sc>.sensor.<name>.position` [m], `.velocity` [m/s] and
+  `.valid` [-].
+
+**Fine sun sensor** (`fine_sun_sensor`, `engine.sensor_models`). It
+gives two angles of the Sun in the sensor's frame:
+`alpha = atan2(s . x, s . n)` and `beta = atan2(s . y, s . n)`.
+
+- The boresight `n` is `nHat_B`. The first axis `x` is `x_axis_B` made
+  perpendicular to it (unset: the body axis least along the boresight).
+  The second axis `y` is the boresight crossed with the first.
+- Each angle has a normal error of `noise_arcsec` and is rounded to
+  `lsb_arcsec` when set.
+- The reading is valid only while the Sun is inside half of `fov_deg`
+  (120 deg by default) and the spacecraft is not in umbra.
+- The sensor ignores the light that the planet reflects.
+- Series: `<sc>.sensor.<name>` (`alpha`, `beta` [deg]) and `.valid` [-].
+
+**Accelerometer** (`accelerometer`). It is Basilisk's `imuSensor`, of
+which only the accelerometer is read. It measures the acceleration that
+is not gravity (drag, thrust, solar pressure) at the body point. Its
+settings are `noise_m_s2`, `bias_m_s2`, `saturation_m_s2` and
+`lsb_m_s2`. Series: `<sc>.sensor.<name>.accel` [m/s^2].
+
+Each model draws its noise from its own seed (`engine.seeds`), so the
+same scenario gives the same readings.
+
+## Star tracker blinding in the loop
+
+SMS has no attitude filter, on purpose. Set
+`navigation_error.blinded_drift_deg_h` to let blinding reach the loop
+(schema 18, 42 review I42-08, decisions SEN-5 to SEN-8). The attitude
+that the flight software reads then drifts while **every** star tracker
+with exclusion angles is blinded. An attitude kept on gyros alone does
+the same.
+
+- `engine.blinded_navigation` sits between `simpleNav` and the flight
+  software. It uses the condition of the model analyses' blinding check:
+  the same exclusion angles, the bodies' angular radii, and the Sun only
+  outside umbra.
+- A blinded period starts when the last tracker is blinded. From then
+  the attitude turns away from the truth at `blinded_drift_deg_h`. The
+  axis is drawn at random (from the module's seed) at the start of the
+  period. The Sun heading turns with the attitude. The body rate does
+  not change, because the gyros measure it.
+- When one tracker sees stars again, the added error is 0 at once
+  (reacquisition).
+
+The attitude loop then points the spacecraft by the drifted attitude, so
+the true pointing error grows while the trackers are blinded. Series:
+`<sc>.navigation_error.all_trackers_blinded` [-] and
+`.blinding_drift` [deg]; the navigation error series include the drift.
+A drift without a star tracker that can be blinded has no effect, and the
+pre-run checks say so (`navigation.blinding_no_tracker`).
+
+## Spin-stabilised and momentum-bias modes
+
+Two `fsw_mode` values have SMS's own controllers instead of
+`mrpFeedback` (schema 19, 42 review I42-09, decisions ATM-1 to ATM-4).
+Their laws are textbook ones (Wertz, chapters 17 and 19; Sidi,
+chapter 7). The control gains do not apply to them.
+
+**`spinStabilised`** (`engine.attitude_modes.SpinController`). The body
+spins about `spin_axis_b` at `spin_rate_rpm`. The commanded torque has
+three parts:
+
+- the spin rate error times the spin-axis inertia, over
+  `spin_rate_time_constant_s`;
+- the rate across the spin axis times the mean transverse inertia, over
+  `nutation_time_constant_s` (nutation damping);
+- the momentum's size over `precession_time_constant_s`, pushing the
+  momentum toward the target: `spin_axis_target_n` or, with
+  `point_spin_axis_at_sun`, the Sun.
+
+Thrusters give the torque through `thrForceMapping`; without actuators
+it is applied ideally. `max_torque_nm` limits its size. Series:
+`<sc>.spin.rate` [rpm], `.axis_error` [deg] (spin axis to target) and
+`.nutation` [deg] (spin axis to momentum).
+
+**`momentumBias`** (`engine.attitude_modes.MomentumBiasController`).
+One reaction wheel holds a bias momentum. Its speed `Omega` [rpm] is the
+bias, and its momentum is kept on the negative orbit normal. The body
+axis `nadir_axis_b` points at the central body.
+
+- **Pitch** (about the wheel axis) is a PD loop on the wheel's motor
+  torque. Its frequency is 1 / `pitch_time_constant_s`, with damping
+  ratio 0.707.
+- **Roll and yaw** are stiff from the bias momentum alone.
+- **With magnetic torque rods,** a wanted torque turns a tilted momentum
+  back (over `roll_yaw_time_constant_s`) and damps nutation (over
+  `nutation_time_constant_s`). It also brings the wheel back to its bias
+  speed (over `wheel_speed_time_constant_s`). The dipole is
+  B x torque / |B|^2, spread over the rods by least squares. All dipoles
+  are scaled down together so that none passes its largest value.
+
+The field is the field model's at the spacecraft, with no magnetometer
+error. Series: `<sc>.momentum_bias.pitch_error` and `.roll_yaw_error`
+[deg], the wheel speed and, with rods, their dipoles.
+
+Checked: on template 32 started 10 deg off in roll, the roll and yaw
+error falls to 0.03 deg in 3.6 h. Pitch stays within 0.5 deg, and the
+wheel returns to its bias speed (`tests/test_attitude_modes.py`).
+
+## Control moment gyros
+
+The actuator kind `control_moment_gyro` builds Basilisk's own chain,
+unchanged (schema 19, I42-11, decisions ATM-5 to ATM-8):
+
+1. `mrpFeedback`, as for reaction wheels, gives the wanted torque.
+2. `vscmgVelocitySteering` turns it into gimbal rates and wheel
+   accelerations (Schaub and Junkins, section 8.8.2). Its weights are
+   the module's documented ones (`W0_s` 200, `W_g` 1, `mu` 1e-9).
+3. `vscmgGimbalRateServo` (gain 1 /s) turns those into motor torques.
+4. `vscmgStateEffector` integrates the balanced wheels in their gimbals.
+
+The gimbals and the body exchange momentum quickly. The coupled mode's
+frequency is about h / sqrt(J_g I_min). A run refuses a dynamics step
+longer than half a radian of it (ATM-7), and the pre-run checks warn
+first (`attitude.cmg_step_too_large`). At two to four radians per step
+the run goes unstable, and near one radian the gimbals drift away from
+their short-step path.
+
+Series: `<sc>.cmg_gimbal_angles` [deg], `.cmg_gimbal_rates` [deg/s],
+`.cmg_wheel_speeds` [rpm] and `.cmg_singularity` [-]. The last is
+det(D1 D1^T) / h_bar^6, the measure that the steering law watches: it
+is near 0 close to a singular gimbal set.
+
+## Propellant slosh
+
+Liquid that moves in a tank pushes back on the body (schema 20, I42-10,
+decisions SL-1 to SL-6). A spacecraft's `slosh` list adds one equivalent
+mechanical model per mode, as Basilisk's own state effectors (Abramson,
+NASA SP-106; Dodge 2000):
+
+- `spring_mass` builds `linearSpringMassDamper`. A mass moves along
+  `axis_b` from its rest point `position_b_m`. Its stiffness and damping
+  come from `frequency_hz` and `damping_ratio` (hub held):
+  k = m (2 pi f)^2 and c = 2 zeta m (2 pi f).
+- `pendulum` builds `sphericalPendulum`. A mass hangs on a rod of
+  `length_m` from the tank centre `position_b_m` and rests along
+  `axis_b`, the way thrust settles the liquid. Its damping is
+  `damping_n_s_m`. Its frequency follows the acceleration,
+  sqrt(a / L). Without thrust it has no restoring force, as liquid in
+  free fall.
+
+A spring-mass mode holds for one settling acceleration: a real slosh
+frequency grows with it. The slosh mass is part of `dry_mass_kg`; the
+hub gets the rest, as for flexible arrays. The flight software's inertia
+counts each mass at its rest point. Slosh needs full-attitude dynamics
+and an `rkf45` or `rkf78` integrator.
+
+Series: `<sc>.slosh.<name>.displacement` [m] (spring-mass) or
+`<sc>.slosh.<name>.angles` [deg] (the pendulum's two angles from rest).
 
 ## Rules and parameters
 
@@ -322,7 +493,10 @@ From the [transparency audit](../transparency_audit.md), Section 2:
 
 - **The attitude loop is closed on `simpleNav`:** truth, or truth plus
   the scenario's navigation error. The star tracker, IMU, magnetometer
-  and CSS models are telemetry. The exceptions are the CSS estimate when
+  and CSS models (and the GNSS receiver, fine sun sensor and
+  accelerometer) are telemetry. Star tracker blinding reaches the loop
+  only as the drift of `navigation_error.blinded_drift_deg_h`
+  ([above](#star-tracker-blinding-in-the-loop)). The exceptions are the CSS estimate when
   `fsw_params.use_css_estimation` is set, and the momentum management's
   magnetometer. Both read copies of the sensors, which take the
   sensors' faults ([above](#sensor-faults-in-the-flight-software)).

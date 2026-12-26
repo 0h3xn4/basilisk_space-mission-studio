@@ -103,6 +103,34 @@ run a Monte Carlo batch and archive retained results
 | `--csv` | write the batch's Runs table (its first spacecraft's) as CSV to FILE, with FILE.provenance.json beside it |
 | `--report` | write the batch report to FILE: JSON for a .json file, Markdown for a .md file (the settings, dispersions, requirements, outcome statistics, sensitivity, crashed runs and provenance) |
 
+## `sweep`
+
+fly a scenario once per point of its sweep section and keep each point's outcomes
+
+| Argument | Help |
+|---|---|
+| `scenario` | the scenario file, with a sweep section (not with --summarize) |
+| `--out` | the folder to keep the sweep in (empty or new, or an earlier sweep with --overwrite; default sweep_results) |
+| `--overwrite` | replace an earlier sweep in --out |
+| `--processes` | fly N points at once instead of the scenario's sweep.thread_count, for this sweep only (at most one per CPU is used) |
+| `--allow-scripts` | run the Mission Sequence's script_block commands in every point (unrestricted Python: only for files you trust and have read) |
+| `--csv` | write the points table as CSV to FILE, with FILE.provenance.json beside it |
+| `--summarize` | fly nothing: show the sweep kept in DIR (give no scenario) |
+| `--point` | with --summarize: fly point N of the sweep again as a plain run |
+| `--out-dir` | with --point: the folder to write the point's results to, as 'run --out-dir' (default: results) |
+
+## `solve`
+
+find the values of a scenario's solve section that meet its goals
+
+| Argument | Help |
+|---|---|
+| `scenario` | the scenario file, with a solve section |
+| `--processes` | fly N runs at once when measuring, instead of the scenario's solve.thread_count, for this solve only (at most one per CPU is used) |
+| `--allow-scripts` | run the Mission Sequence's script_block commands in every try (unrestricted Python: only for files you trust and have read) |
+| `--apply` | when every goal is met, write the scenario with the solved values to FILE (it may be the scenario file itself) |
+| `--json` | write the solve (every run, the values found and the goals achieved) as JSON to FILE |
+
 ## `lifetime`
 
 estimate when a spacecraft re-enters (orbit-averaged drag)
@@ -157,6 +185,7 @@ the static power budget of a spacecraft's budgets section per system mode: loads
 | `--pointing` | print the pointing error budget instead (budgets.pointing): per requirement the value at its probability, the limit and the margin in arcsec, its status, and the contributors that enter it with their share; with --csv, as CSV |
 | `--run` | with --pointing: also the absolute, mean and relative performance errors measured from saved run N ('runs' lists them), beside the budget's values |
 | `--store` | the run store's folder (default: the app's) |
+| `--batch` | with --pointing: also the absolute, mean and relative performance errors over the Monte Carlo batch in DIR (its summary), by each requirement's interpretation |
 
 ## `wheel-jitter`
 
@@ -194,12 +223,17 @@ run the scenario and solve each spacecraft's thermal model (nominal, hot and col
 | `--no-sizing` | do not size the heaters (faster) |
 | `--out` | write the record (one spacecraft) |
 | `--tables` | write the tables and the temperature and heat-flow series as CSV and their plots as SVG, with provenance |
+| `--network` | write each case's thermal network for other tools: nodes, conductors and loads as CSV, an ESATAN-style deck (.d) and a SINDA-style deck (.sinda) |
 | `--generate` | write the scenario with a thermal model generated from each 3D model; no run |
 | `--replace` | with --generate: replace an existing thermal model |
 | `--element-size` | with --generate: cut each part into elements of about M metres (default: suggested from the model's size) |
 | `--sweep` | solve the first --case (default nominal) at each value of a parameter (e.g. faces[radiator].absorptance=0.1,0.2,0.3); repeatable |
 | `--sensitivity` | one-at-a-time sensitivity of the first --case: each parameter (comma-separated paths; default: every face's optics, conductances, dissipation, heaters, sunlight and infrared) up and down by --relative |
 | `--relative` | the sensitivity's step, a fraction of each value (default 0.1) |
+| `--seek` | goal seek in the first --case: the value of a parameter between LOW and HIGH at which --goal is met (e.g. faces[radiator].emissivity=0.2,0.9) |
+| `--goal` | with --seek: a node's highest, lowest or mean temperature to reach (e.g. battery:max=30) |
+| `--measured` | compare the first --case with temperatures measured in a test or in flight: a time_s or time_utc column, then a column per node or thermal sensor in degC |
+| `--fit` | with --measured: fit a parameter between LOW and HIGH so the case comes closest to the measurements (repeatable; proposes values, changes no file) |
 | `--monte-carlo` | run the thermal model's monte_carlo section and save the batch in DIR (the Monte Carlo view opens it) |
 
 ## `plan`
@@ -336,6 +370,15 @@ small-body files (433 Eros ephemeris and shape): status, --fetch, --import
 | `--fetch` | download the Eros ephemeris (NAIF) and shape (Basilisk support data) (internet) |
 | `--import` | install the Eros ephemeris kernel eros_1900_2100.bsp from disk |
 
+## `ephemeris`
+
+the planetary ephemeris DE440 (sim_settings.ephemeris): status, --fetch, --import
+
+| Argument | Help |
+|---|---|
+| `--fetch` | download de440.bsp (114 MiB) from NAIF (internet) |
+| `--import` | install de440.bsp from disk |
+
 ## `gaseous-attenuation`
 
 ITU-R P.676-13's data file Part 1 (link.atmospheric_loss): status, --fetch, --import
@@ -354,6 +397,26 @@ the trapped radiation maps (AP8 in the package, AE8 on request): status, --fetch
 | `--fetch` | download the electron maps AE8 from NASA's package on PyPI (internet); shows their licence and asks first |
 | `--import` | install ae8min.asc and ae8max.asc from disk |
 | `--accept-licence` | with --fetch: accept the licence of the electron maps (NOSA-1.3) without being asked |
+
+## `export-script`
+
+write a scenario as a Python script; its values are in a marked block that import-script reads back
+
+| Argument | Help |
+|---|---|
+| `scenario` |  |
+| `--out` | the script file to write (.py) |
+
+## `import-script`
+
+bring the values of an exported script back into a scenario file (the script is read, never run)
+
+| Argument | Help |
+|---|---|
+| `script` | a script written by export-script |
+| `scenario` | the scenario file that the values go into |
+| `--out` | write the updated scenario here (default: overwrite) |
+| `--dry-run` | print the differences, write nothing |
 
 ## `ccsds-validate`
 
@@ -446,7 +509,7 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `scenario` |  |
 | `--spacecraft` |  |
 | `--binary` | the program: an export's fsw_host or fsw_adapter_host, or any program following SIL_CONTRACT.md; it is run as <binary> sil <address> |
-| `--transport {auto,unix,tcp}` |  |
+| `--transport {auto,unix,tcp,pipe}` | the link: auto (a Unix socket, TCP on Windows), unix, tcp, or pipe (two inherited pipes, no socket; programs exported or built by this version and later) |
 | `--deadline-ms` | an answer later than this counts as a dropped step (default: none, pure lock-step) |
 | `--step-timeout` | seconds without any answer before failing |
 | `--handshake-timeout` | seconds to connect and say HELLO |
@@ -455,7 +518,20 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--max-error` | exit with status 5 if any residual is larger, or an output was never written |
 | `--debug` | debug mode: no handshake or step time limit and no deadline; prints the program's process id and a command to attach a debugger, and waits for Enter before the run |
 | `--wrapper` | start the program through this command, such as "gdb --args", "lldb --" or "valgrind"; implies --debug; the command gets this terminal |
+| `--wheel-firmware` | also fly this firmware project on the spacecraft's wheels: the app builds it for each wheel, and the run steps at its rate (firmware in the loop, slice FIL-19) |
 | `--trace-dir` | record the run in DIR, also when it fails: inputs.trace, outputs.trace and reference.trace (the export's trace format), report.json and fsw.log; replay it with <binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace |
+| `--pace` | hold each step to the host's clock: 1 is real time, 2 twice as fast; without it the run goes as fast as the program answers |
+| `--tests` | Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; running them runs their code |
+| `--junit` | write the checks (criteria, --max-error, --tests) as JUnit XML, also when the run fails |
+| `--summary-md` | write the checks as a Markdown table (for a CI job summary) |
+
+## `fil`
+
+firmware in the loop: build the scenario's firmware projects and test them on the wheel bench (needs a C compiler and Basilisk)
+
+| Argument | Help |
+|---|---|
+| `action {build,test,size,report}` |  |
 
 ## `spaceweather-resolve`
 
@@ -548,3 +624,16 @@ launch the PySide6 GUI shell
 | Argument | Help |
 |---|---|
 | `scenario` | a scenario file to open (what a file manager's Open with passes) |
+
+## `snapshot`
+
+run a scenario and write its 3D view at given times as PNG files, for reports (needs the GUI installed)
+
+| Argument | Help |
+|---|---|
+| `scenario` | the scenario file to run |
+| `--at` | the times of the stills, in seconds from the run's start |
+| `--out-dir` | the folder the PNG files go to |
+| `--camera` | a camera of the 3D view as its list names it, e.g. "Follow ..." (default: Whole orbit) |
+| `--size` | the picture's size in pixels (default 1280x720) |
+| `--allow-scripts` | run the scenario's script_block commands (only for files you trust) |

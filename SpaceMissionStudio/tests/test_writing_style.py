@@ -82,6 +82,8 @@ GROUP_2 = (
     "docs/user-manual/run-a-template.md",
     "docs/user-manual/see-the-pipeline.md",
     "docs/user-manual/small-body-navigation.md",
+    "docs/user-manual/sweep.md",
+    "docs/user-manual/solve.md",
     "docs/user-manual/thermal.md",
     "docs/user-manual/trace-a-number.md",
 )
@@ -115,6 +117,7 @@ GROUP_4 = (
     "docs/models/trapped-radiation.md",
     "docs/models/value-marks.md",
     "docs/models/wheel-jitter.md",
+    "docs/models/firmware-in-the-loop.md",
     "docs/models/how-spacemissionstudio-computes.md",
 )
 # Group 4, the rest: the reference pages and the API page (decision DOC-30).

@@ -84,6 +84,57 @@ def jitter_s(timing: dict[str, float]) -> float:
     return max(0.0, timing.get("p99_s", 0.0) - timing.get("p50_s", 0.0))
 
 
+_CRITERIA_HEADERS = ["Verdict", "Criterion", "Value", "Limit", "Margin", "At [s]"]
+_VERDICT_WORDS = {"passed": "Passed", "failed": "Failed", "no value": "No value"}
+
+
+def _number_text(value, unit: str = "") -> str:
+    if value is None:
+        return "\u2013"
+    return f"{value:.6g}" + (f" {unit}" if unit else "")
+
+
+def criteria_rows(criteria: dict) -> list[list[str]]:
+    """The verdict table of a SIL report's ``criteria`` (FSW review slice
+    SW-11): one row per criterion, its note after the criterion."""
+    rows = []
+    for row in criteria.get("rows", []):
+        what = f"{row['metric'].replace('_', ' ')} of {row['signal']} {row['comparator']} {row['limit']:g}"
+        what += f" {row['unit']}" if row["unit"] else ""
+        if row.get("note"):
+            what += f" ({row['note']})"
+        rows.append([_VERDICT_WORDS.get(row["verdict"], row["verdict"]), what, _number_text(row["value"], row["unit"]),
+                     _number_text(row["limit"], row["unit"]), _number_text(row["margin"]),
+                     _number_text(row.get("at_s"))])
+    return rows
+
+
+def criteria_title(criteria: dict) -> str:
+    """The heading of the verdict table: the overall verdict and the
+    requirement it checks."""
+    verdict = _VERDICT_WORDS.get(criteria.get("verdict", ""), "Not judged")
+    requirement = criteria.get("requirement", "")
+    return f"Requirement criteria: {verdict}" + (f" ({requirement})" if requirement else "")
+
+
+_CHECK_HEADERS = ["Verdict", "Check", "File", "Message"]
+_CHECK_WORDS = {"passed": "Passed", "failed": "Failed", "error": "Error"}
+
+
+def checks_rows(checks: list) -> list[list[str]]:
+    """The table of the user's checks on a SIL run (FSW review slice
+    SW-13): one row per test function, its message's first line."""
+    return [[_CHECK_WORDS.get(row["verdict"], row["verdict"]), row["name"], row["file"],
+             (row["message"] or "").strip().splitlines()[0] if (row["message"] or "").strip() else ""]
+            for row in checks]
+
+
+def checks_title(checks: list) -> str:
+    """The heading of the checks table: how many passed."""
+    passed = sum(row["verdict"] == "passed" for row in checks)
+    return f"Your checks: {passed} of {len(checks)} passed"
+
+
 _TIMING_HEADERS = ["Time", "Mean [\u00b5s]", "p50 [\u00b5s]", "p99 [\u00b5s]", "Max [\u00b5s]",
                    "Jitter p99 - p50 [\u00b5s]"]
 _TIMING_ROWS = (("round_trip", "Host round trip: step sent to answer received"),
@@ -199,6 +250,15 @@ class SilComparisonWidget(QWidget):
         layout.addWidget(self.status_label)
         self.tiles_row = QHBoxLayout()
         layout.addLayout(self.tiles_row)
+        # The scenario's requirement criteria for this spacecraft and their verdicts, above the residuals
+        # (FSW review slice SW-11); hidden when the scenario has none.
+        self.criteria_table = ValueTable("", _CRITERIA_HEADERS, numeric=range(2, 6))
+        self.criteria_table.setVisible(False)
+        layout.addWidget(self.criteria_table)
+        # The user's own test files run on the run (slice SW-13); hidden without them.
+        self.checks_table = ValueTable("", _CHECK_HEADERS)
+        self.checks_table.setVisible(False)
+        layout.addWidget(self.checks_table)
         self.views = TabWidget()
         signals_page = QWidget()
         signals_layout = QVBoxLayout(signals_page)
@@ -297,6 +357,7 @@ class SilComparisonWidget(QWidget):
         self.origin_label.setText(origin if has else "")
         self.origin_label.setVisible(has and bool(origin))
         self._show_failure(report.failure if has else None)
+        self._show_criteria(report.criteria if has else {})
         if not has:
             self.title_label.setText("No SIL run yet")
             self.status_label.setText("A run in SIL mode shows its comparison here.")
@@ -338,12 +399,32 @@ class SilComparisonWidget(QWidget):
             ("Jitter (p99 - p50)", _duration(jitter_s(report.round_trip))),
             ("Flight-software step", _duration(report.execution.get("mean_s", 0.0))),
         ])
+        self._show_criteria(report.criteria)
+        self._show_checks(report.checks)
         self._fill_table(report, readable)
         result = report.to_result_set()
         self._ensure_plots().set_result(result if result.series else None)
         self.timing_table.set_rows(timing_rows(report))
         self._show_timing_plot()
         self.log_view.setPlainText(report.log_tail or "(the program wrote nothing)")
+
+    def _show_criteria(self, criteria: dict) -> None:
+        self.criteria_table.setVisible(bool(criteria))
+        if not criteria:
+            self.criteria_table.set_rows([])
+            return
+        self.criteria_table.title_label.setText(criteria_title(criteria))
+        self.criteria_table.title_label.setVisible(True)
+        self.criteria_table.note_label.setText(criteria.get("error", ""))
+        self.criteria_table.note_label.setVisible(bool(criteria.get("error")))
+        self.criteria_table.set_rows(criteria_rows(criteria))
+
+    def _show_checks(self, checks: list) -> None:
+        self.checks_table.setVisible(bool(checks))
+        self.checks_table.set_rows(checks_rows(checks))
+        if checks:
+            self.checks_table.title_label.setText(checks_title(checks))
+            self.checks_table.title_label.setVisible(True)
 
     def _on_view_changed(self, _index: int) -> None:
         self._show_timing_plot()

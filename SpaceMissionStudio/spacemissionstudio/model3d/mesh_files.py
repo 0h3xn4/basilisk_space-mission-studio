@@ -56,6 +56,18 @@ assembly is a group, named after its product, placed by the assembly
 and coloured by its colour. The mesh follows the curved faces within
 :data:`STEP_ANGLE_RAD` and :data:`STEP_RELATIVE_DEFLECTION`.
 
+**Nastran bulk data** (``.bdf``, ``.nas``; thermal coherence review S5,
+decision EE-05): the shell elements of a finite element model, so a
+structural mesh can serve as the thermal mesh. ``GRID`` points in the
+basic coordinate system, and ``CTRIA3``, ``CQUAD4``, ``CTRIA6`` and
+``CQUAD8`` elements (the last two by their corners), in small field,
+large field (``GRID*``) or free field (commas). Each property ``PID`` is a
+group, named by a HyperMesh or Femap property comment, else
+"property <PID>". A quadrilateral is two triangles. Nastran carries no
+unit: the import asks for it, and for the up axis. Solid elements, a
+``GRID`` in another coordinate system and ``INCLUDE`` are refused or
+named, never guessed.
+
 The limits of :mod:`.obj_io` apply: 50 MB per file and 1,000,000
 triangles.
 """
@@ -79,7 +91,7 @@ from .obj_io import MAX_FILE_BYTES, MAX_TRIANGLES, ObjError, ObjFile, ObjGroup, 
 
 # The readers, by lower-case extension, and the file dialog's name of each kind.
 KINDS = {".obj": "Wavefront OBJ", ".stl": "STL", ".gltf": "glTF", ".glb": "glTF binary", ".step": "STEP",
-         ".stp": "STEP"}
+         ".stp": "STEP", ".bdf": "Nastran bulk data", ".nas": "Nastran bulk data"}
 # Kinds whose unit or up direction the file format fixes: (units, up axis), None where the import asks.
 FIXED_FRAME = {".gltf": ("m", "y"), ".glb": ("m", "y"), ".step": ("m", None), ".stp": ("m", None)}
 # How closely a STEP file's curved faces are meshed: the largest angle between neighbouring facets on a
@@ -130,6 +142,8 @@ def read_mesh(path, units: str = "m", up_axis: str = "z") -> ObjFile:
         return read_stl(path, units=units, up_axis=up_axis)
     if is_step(path):
         return read_step(path, up_axis=up_axis)
+    if suffix in (".bdf", ".nas"):
+        return read_nastran(path, units=units, up_axis=up_axis)
     return read_gltf(path, units=units, up_axis=up_axis)
 
 
@@ -290,6 +304,145 @@ def _stl_groups(path: Path, solids, units: str, up_axis: str) -> ObjFile:
         converted = _convert(corners.reshape(-1, 3), units, up_axis).reshape(shape)
         groups.append(ObjGroup(_unique_name(name, taken), _joined(converted)))
     return ObjFile(groups)
+
+
+# -- Nastran bulk data (EE-05) ---------------------------------------------------------------------------------
+
+#: The shell elements read, and how many of their grid fields are corners.
+_NASTRAN_SHELLS = {"CTRIA3": 3, "CQUAD4": 4, "CTRIA6": 3, "CQUAD8": 4, "CTRIAR": 3, "CQUADR": 4}
+#: Elements that are named as left out: solids, beams and the rest have no shell surface to take.
+_NASTRAN_OTHERS = ("CHEXA", "CPENTA", "CTETRA", "CPYRAM", "CBAR", "CBEAM", "CROD", "CONROD", "CELAS1", "CELAS2",
+                   "CBUSH", "CONM2", "RBE2", "RBE3", "CSHEAR", "CQUAD", "CTRIA", "CTRIAX6")
+_PROPERTY_COMMENTS = (re.compile(r'^\$HMNAME\s+PROP\s+(\d+)\s*"([^"]*)"', re.IGNORECASE),
+                      re.compile(r"^\$\s*Femap\s+Property\s+(\d+)\s*:\s*(.+?)\s*$", re.IGNORECASE))
+
+
+def _nastran_real(text: str) -> float:
+    """A Nastran real: ``1.5``, ``1.5E-3``, also ``1.5-3`` and ``-.5+2``
+    (the exponent without its E)."""
+    value = text.strip().replace("D", "E").replace("d", "e")
+    try:
+        return float(value)
+    except ValueError:
+        pass
+    match = re.fullmatch(r"([-+]?(?:\d+\.?\d*|\.\d+))([-+]\d+)", value)
+    if match is None:
+        raise ValueError(text)
+    return float(f"{match.group(1)}e{match.group(2)}")
+
+
+def _nastran_cards(path: Path, text: str):
+    """``(line number, [fields])`` of each bulk data card, continuations
+    joined: small field (8 characters), large field (``*``, 16) or free
+    field (commas)."""
+    lines = text.splitlines()
+    start = next((k + 1 for k, line in enumerate(lines) if line.strip().upper().startswith("BEGIN BULK")), 0)
+    card: list | None = None
+    first = 0
+    for number, raw in enumerate(lines[start:], start=start + 1):
+        line = raw.split("$", 1)[0].rstrip().expandtabs(8)
+        if not line.strip():
+            continue
+        head = line[:8].strip().upper()
+        if head.startswith("ENDDATA"):
+            break
+        if head.startswith("INCLUDE"):
+            raise ObjError(f"{path}, line {number}: INCLUDE is not read; write the model as one file")
+        if "," in line:
+            fields = [f.strip() for f in line.split(",")]
+            continued = fields[0] == "" or fields[0].startswith(("+", "*"))
+            data = fields[1:] if continued else fields
+        elif head.endswith("*") or (head.startswith("*") and card is not None):
+            fields = [head] + [line[8 + 16 * k:24 + 16 * k].strip() for k in range(4)]
+            continued = head.startswith("*")
+            data = fields[1:] if continued else fields
+        else:
+            fields = [head] + [line[8 * k:8 * k + 8].strip() for k in range(1, 9)]
+            continued = head == "" or head.startswith("+")
+            data = fields[1:] if continued else fields
+        if continued:
+            if card is None:
+                raise ObjError(f"{path}, line {number}: a continuation line follows no card")
+            card += data
+            continue
+        if card is not None:
+            yield first, card
+        card, first = [data[0].rstrip("*").upper()] + data[1:], number
+    if card is not None:
+        yield first, card
+
+
+def _nastran_grid(path: Path, number: int, card: list) -> tuple[float, float, float]:
+    """A GRID card's point in the basic system."""
+    cp = card[2] if len(card) > 2 else ""
+    if cp not in ("", "0"):
+        raise ObjError(f"{path}, line {number}: GRID {card[1]} is in coordinate system {cp}; export "
+                       "the grid points in the basic system")
+    point = tuple(_nastran_real(card[k]) if len(card) > k and card[k] else 0.0 for k in (3, 4, 5))
+    if not all(math.isfinite(v) for v in point):
+        raise ObjError(f"{path}, line {number}: GRID {card[1]} has a coordinate that is not finite")
+    return point
+
+
+def _nastran_entries(path: Path, text: str):
+    """``(grids, shells, left out)`` of a bulk data file: ``{id: point}``,
+    ``[(line, element id, property id, corner grids)]`` and ``{card: count}``
+    of the elements that are not shells."""
+    grids: dict[int, tuple[float, float, float]] = {}
+    shells: list[tuple[int, int, int, list[int]]] = []
+    left_out: dict[str, int] = {}
+    for number, card in _nastran_cards(path, text):
+        name = card[0]
+        try:
+            if name == "GRID":
+                grids[int(card[1])] = _nastran_grid(path, number, card)
+            elif name in _NASTRAN_SHELLS:
+                corners = [int(card[k]) for k in range(3, 3 + _NASTRAN_SHELLS[name])]
+                shells.append((number, int(card[1]), int(card[2] or card[1]), corners))
+            elif name in _NASTRAN_OTHERS:
+                left_out[name] = left_out.get(name, 0) + 1
+        except ObjError:
+            raise
+        except (IndexError, ValueError) as exc:
+            raise ObjError(f"{path}, line {number}: {name} cannot be read ({exc or 'a field is missing'})") from exc
+    return grids, shells, left_out
+
+
+def read_nastran(path, units: str = "m", up_axis: str = "z") -> ObjFile:
+    """Read the shell elements of a Nastran bulk data file (see the module
+    docstring): a group per property."""
+    path = Path(path)
+    text = _read_bytes(path).decode("utf-8", "replace")
+    names = {}
+    for line in text.splitlines():
+        for pattern in _PROPERTY_COMMENTS:
+            match = pattern.match(line.strip())
+            if match:
+                names[int(match.group(1))] = match.group(2).strip()
+    grids, shells, left_out = _nastran_entries(path, text)
+    if not shells:
+        raise ObjError(f"{path}: no shell elements (CTRIA3, CQUAD4, CTRIA6, CQUAD8) found")
+    by_property: dict[int, list] = {}
+    count = 0
+    for number, eid, pid, corners in shells:
+        missing = [g for g in corners if g not in grids]
+        if missing:
+            raise ObjError(f"{path}, line {number}: element {eid} names GRID {missing[0]}, which is not in the file")
+        points = [grids[g] for g in corners]
+        triangles = [(points[0], points[1], points[2])]
+        if len(points) == 4:
+            triangles.append((points[0], points[2], points[3]))
+        by_property.setdefault(pid, []).extend(triangles)
+        count += len(triangles)
+        _check_triangles(path, count)
+    taken: set[str] = set()
+    solids = [(_unique_name(names.get(pid, f"property {pid}"), taken), np.asarray(found, dtype=float))
+              for pid, found in sorted(by_property.items())]
+    read = _stl_groups(path, solids, units, up_axis)
+    for name, how_many in sorted(left_out.items()):
+        read.warnings.append(f"{how_many} {name} element{'' if how_many == 1 else 's'} left out: only shell elements "
+                             "make the surface")
+    return read
 
 
 # -- glTF 2.0 ------------------------------------------------------------------------------------------------

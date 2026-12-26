@@ -396,10 +396,10 @@ class SettingsPage(QScrollArea):
     def restart_now(self) -> None:
         """Close the window, as File > Exit does (unsaved changes, a run
         still going), and start the app again with the new UI scale."""
-        from . import app
+        from . import restart
 
         if self.window().close():
-            app.start_again()
+            restart.start_again()
 
     def _build_history(self) -> None:
         form = self._form()

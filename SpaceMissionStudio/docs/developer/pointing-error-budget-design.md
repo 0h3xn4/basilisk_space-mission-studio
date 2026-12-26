@@ -239,7 +239,16 @@ items PEB-C1 to PEB-C3; decisions PE-27 to PE-37):
 
 A per-axis attitude error series would make the measured values exact
 per axis; it changes the golden files, so it needs the owner (PE-27).
-Scope D (the indices over a Monte Carlo batch) stays in "Later".
+
+**2026-12-20: scope D built** (backlog item PEB-D; decisions PE-38 to
+PE-43, the owner's six questions answered as recommended):
+
+| Part | Where | State |
+|---|---|---|
+| Each run's attitude error angle kept in the batch summary (strided as the orbits; only with a pointing budget; added cases join on the same times) | `engine/monte_carlo.py`, `engine/monte_carlo_results.py` (PE-38) | done |
+| The indices over the runs by interpretation: temporal (worst run, k of N, Clopper-Pearson bound), ensemble (largest over time), mixed (pooled); crashed runs count as not met | `engine/pointing_budget.py` (`batch_measure`, `batch_measured_indices`; PE-39 to PE-41) | done |
+| Attitude › Pointing budget: **Measured over the Monte Carlo batch**; `budgets --pointing --batch DIR` (text and CSV) | `gui/budgets_area.py`, `cli.py` (PE-42, PE-43) | done |
+| Records: SRS-F-32, the User Manual, the model page, the feature-access page | `docs/`, `compliance/docs/` | done |
 
 **The owner's answers on the choices of scope B (2026-11-24):** PE-12,
 PE-13 and PE-15 are confirmed; PE-14 stays (the interpretation is

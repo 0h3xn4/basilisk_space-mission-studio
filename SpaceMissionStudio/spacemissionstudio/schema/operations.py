@@ -700,8 +700,6 @@ class OperationsConfig:
     def _check_devices(kind: ActivityTypeConfig, spacecraft: list, where: str) -> None:
         """The activity's instruments, equipment and transmitter exist on
         every planned spacecraft that could fly it."""
-        from ..model3d.equipment import mounted_items
-
         for sc in spacecraft:
             here = f"{where}: activity type {kind.name!r} on {sc.name!r}"
             handling = sc.data_handling
@@ -712,9 +710,53 @@ class OperationsConfig:
                 _require(handling is not None and sc.rf_link is not None,
                          f"{here}: the transmitter needs data_handling and rf_link")
             if kind.equipment:
-                items = {item.name for item in mounted_items(sc) if item.boresight_b is not None}
+                items = pointed_item_names(sc)
                 _require(kind.equipment in items, f"{here}: equipment {kind.equipment!r} is not mounted equipment "
                                                   "with a boresight")
+
+
+def _has_direction(default, mount) -> bool:
+    """True when an item placed by ``model3d.equipment`` gets a boresight:
+    the mount's own boresight wins over the item's default, and a zero
+    vector is no direction. (Rotating a direction into a part's frame
+    never makes it None, so the 3D model is not needed.)"""
+    vector = mount.boresight if mount is not None and mount.boresight is not None else default
+    return vector is not None and any(float(v) != 0.0 for v in vector)
+
+
+def pointed_item_names(sc) -> set[str]:
+    """The names of spacecraft ``sc``'s mounted items that have a boresight,
+    as ``model3d.equipment.mounted_items(sc)`` gives them (its items whose
+    ``boresight_b`` is not None). The schema cannot import ``model3d``,
+    which reads the schema's records (audit CQ-04); a test keeps the two
+    the same for every template."""
+    names = set()
+    for sensor in sc.sensors:
+        mount = getattr(sensor, "mount", None)
+        params = sensor.params or {}
+        default = params.get("nHat_B") if sensor.kind in ("coarse_sun_sensor", "thermal") else None
+        if (mount is not None or default is not None) and _has_direction(default, mount):
+            names.add(sensor.name)
+    defaults = {"thruster": "tHat_B", "reaction_wheel": "gsHat_B", "magnetic_torque_rod": "gtHat_B"}
+    for actuator in sc.actuators:
+        mount = getattr(actuator, "mount", None)
+        if mount is None and actuator.kind != "thruster":
+            continue
+        key = defaults.get(actuator.kind)
+        default = (actuator.params or {}).get(key) if key else None
+        if _has_direction(default, mount):
+            names.add(actuator.name)
+    link = sc.rf_link
+    if link is not None and link.antenna_mount is not None:
+        default = link.antenna_boresight_b
+        if default is None and sc.comms_pointing is not None:
+            default = sc.comms_pointing.antenna_boresight_b
+        if _has_direction(default, link.antenna_mount):
+            names.add("rf antenna")
+    for equipment in (sc.model.equipment if sc.model is not None else []):
+        if _has_direction(None, equipment.mount):
+            names.add(equipment.name)
+    return names
 
 
 _LISTS = (("targets", TargetConfig), ("activity_types", ActivityTypeConfig), ("requests", RequestConfig),

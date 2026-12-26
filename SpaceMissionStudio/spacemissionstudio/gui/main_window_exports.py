@@ -277,6 +277,46 @@ class ExportsMixin:
         if folder:
             self.import_project(Path(name), Path(folder))
 
+    def on_open_ephemeris_as_run(self) -> None:
+        """File › Open ephemeris as run... (42 review I42-22): an OEM, then
+        an AEM for its attitude or none, then :meth:`open_ephemeris_as_run`."""
+        if getattr(self, "_running", False):
+            report(self, _RUN_GOING, kind="info")
+            return
+        if not self._confirm_discard_unsaved():
+            return
+        oem, _ = QFileDialog.getOpenFileName(self, "Open an ephemeris as a run", str(self._project_folder()),
+                                             "CCSDS OEM (*.oem *.txt *.kvn);;All files (*)")
+        if not oem:
+            return
+        aem, _ = QFileDialog.getOpenFileName(self, "Its attitude (AEM), or Cancel for none", str(Path(oem).parent),
+                                             "CCSDS AEM (*.aem *.txt *.kvn);;All files (*)")
+        self.open_ephemeris_as_run(Path(oem), Path(aem) if aem else None)
+
+    def open_ephemeris_as_run(self, oem: Path, aem: Path | None = None) -> bool:
+        """Open ``oem`` (and ``aem``) as a read-only run: its scenario in
+        the editor, unsaved, and the run in Results, the 3D view, the map
+        and the Timeline as a run of it (engine.external_run). Nothing is
+        simulated. False when the files cannot be opened (reported)."""
+        from ..engine import external_run
+
+        try:
+            scenario, result = external_run.open_as_run(oem, aem)
+        except (external_run.ExternalRunError, OSError) as exc:
+            report(self, f"Could not open {Path(oem).name} as a run: {exc}")
+            return False
+        self._open_scenario(scenario, current_path=None, verb="Opened", files_from=Path(oem).parent)
+        self._last_run_epoch_utc = scenario.epoch_utc
+        self._last_run_scenario = scenario
+        self._last_run_path = None
+        self._last_run_file = None
+        self._last_run_sil = False
+        self._last_run_case = None
+        self._run_open_serial = self._open_serial
+        self.results_widget.set_layout_key(scenario.name)
+        self._on_run_finished(result)
+        return True
+
     def export_project(self, folder: Path, out: Path, include_results: bool = False) -> bool:
         """Write the project file ``out`` from the scenarios of ``folder``
         in a worker, with the progress strip and Cancel (Esc). False when it

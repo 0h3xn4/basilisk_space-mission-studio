@@ -1,0 +1,22 @@
+/* fil_reaction_wheel_stub.c: entry points that compile and do nothing (every output 0).
+ * Replace the bodies with your firmware, or call your own functions from here. */
+#include <string.h>
+
+#include "fil_reaction_wheel_v1.h"
+
+void fil_rw_init(void)
+{
+}
+
+void fil_rw_reset(const FilRwConfig *config, const FilRwInputs *inputs)
+{
+    (void)config;
+    (void)inputs;
+}
+
+void fil_rw_step(const FilRwInputs *inputs, FilRwOutputs *outputs, FilRwTelemetry *telemetry)
+{
+    (void)inputs;
+    memset(outputs, 0, sizeof *outputs);
+    memset(telemetry, 0, sizeof *telemetry);
+}

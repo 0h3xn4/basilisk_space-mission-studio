@@ -27,14 +27,16 @@
  *       them with a recorded run (exit status 1 if any value is out of tolerance)
  *   fsw_host sil <address>
  *       runs the flight software software-in-the-loop: connects to the simulation at
- *       <address> (unix:<path> or tcp:127.0.0.1:<port>) and serves the SIL contract
- *       (SIL_CONTRACT.md) with the session token from the SMS_SIL_TOKEN environment variable
+ *       <address> (unix:<path>, tcp:127.0.0.1:<port> or pipe:<read>,<write>) and serves the SIL contract
+ *       (SIL_CONTRACT.md) with the session token from the SMS_SIL_TOKEN environment variable;
+ *       the limits in SMS_FIL_LIMITS, if set, are in force before (fsw_guard.h)
  */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "fsw_guard.h"
 #include "fsw_ports.h"
 #include "fsw_scheduler.h"
 #include "fsw_sil.h"
@@ -131,6 +133,7 @@ static int replay(const char *inputPath, const char *outputPath, const char *exp
             in[i]->write(inData[i], timeNs);
         }
     }
+    fsw_debug_set_time(timeNs);
     fsw_reset(timeNs);
     while ((status = fsw_trace_read(&inputs, &timeNs, inWritten, inData, in)) == 1) {
         for (i = 0; i < nIn; i++) {
@@ -138,6 +141,7 @@ static int replay(const char *inputPath, const char *outputPath, const char *exp
                 in[i]->write(inData[i], timeNs);
             }
         }
+        fsw_debug_set_time(timeNs);
         fsw_step(timeNs);
         for (i = 0; i < nOut; i++) {
             outWritten[i] = (uint8_t)(out[i]->read(outData[i]) ? 1 : 0);
@@ -217,6 +221,11 @@ static int sil(const char *address)
     FswTransport transport;
     char error[512];
     int status;
+    /* The limits of the firmware-in-the-loop guard (SMS_FIL_LIMITS), before any flight-software code runs. */
+    if (fsw_guard_apply(error, sizeof error) != 0) {
+        fprintf(stderr, "fsw_host: %s\n", error);
+        return FSW_SIL_LINK_FAILED;
+    }
     if (fsw_transport_connect(&transport, address, error, sizeof error) != 0) {
         fprintf(stderr, "fsw_host: %s\n", error);
         return FSW_SIL_LINK_FAILED;

@@ -60,6 +60,7 @@ from PySide6.QtWidgets import (
 
 from ..engine.findings import explanation_lines
 from ..engine.scenario_explainer import (
+    FORCE_HEADERS,
     MODULE_HEADERS,
     MODULE_NUMERIC,
     TASK_HEADERS,
@@ -235,6 +236,8 @@ class ScenarioExplainerWidget(QWidget):
         self.task_table: ValueTable | None = None
         self.module_table: ValueTable | None = None
         self.not_modelled_list: NoteList | None = None
+        self.force_table: ValueTable | None = None  # the force model (slice TR-R4-03)
+        self.never_modelled_list: NoteList | None = None
         self.simulation_notes: NoteList | None = None
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
@@ -556,11 +559,16 @@ class ScenarioExplainerWidget(QWidget):
         _clear_layout(self._simulation_layout)
         self.simulation_sheet = self.task_table = self.module_table = None
         self.not_modelled_list = self.simulation_notes = None
+        self.force_table = self.never_modelled_list = None
         if summary is None:
             return
         self._simulation_layout.addWidget(set_role(QLabel(SIMULATION_TITLE), role="heading"))
         self.simulation_sheet = ValueSheet("Integration and recording", summary.settings)
         self._simulation_layout.addWidget(self.simulation_sheet)
+        if summary.forces:
+            self.force_table = ValueTable("Force model", FORCE_HEADERS, summary.forces)
+            self.force_table.wrap_column(2)  # the model: never wider than the pane
+            self._simulation_layout.addWidget(self.force_table)
         if summary.tasks:
             self.task_table = ValueTable("Tasks, in execution order", TASK_HEADERS, summary.tasks,
                                          numeric=TASK_NUMERIC)
@@ -576,3 +584,7 @@ class ScenarioExplainerWidget(QWidget):
             self._simulation_layout.addWidget(set_role(QLabel("Not modelled"), role="caption"))
             self.not_modelled_list = NoteList("note", summary.not_modelled)
             self._simulation_layout.addWidget(self.not_modelled_list)
+        if summary.never_modelled:
+            self._simulation_layout.addWidget(set_role(QLabel("Not in any run of this app"), role="caption"))
+            self.never_modelled_list = NoteList("note", summary.never_modelled)
+            self._simulation_layout.addWidget(self.never_modelled_list)

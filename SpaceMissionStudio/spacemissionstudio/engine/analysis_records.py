@@ -124,7 +124,19 @@ def lifetime_record(scenario, spacecraft_name: str, end, max_years: float, forec
         record["inputs"]["propellant_kg"] = propellant_kg
     if scenario.space_weather.atmosphere_model == "tabular":  # which profile; written only then: records as before
         record["model"]["atmosphere_table"] = scenario.space_weather.atmosphere_table
+    record["model"].update(_atmosphere_inputs(scenario.space_weather))  # type: ignore[attr-defined]
     return record
+
+
+def _atmosphere_inputs(space_weather) -> dict:
+    """The file of your own atmosphere table (decision AT-1) or the
+    constant density (decision AT-2), for a lifetime record; empty for any
+    other atmosphere, so its records stay as before."""
+    if space_weather.atmosphere_model == "tabular" and space_weather.atmosphere_table == "user":
+        return {"atmosphere_table_file": space_weather.atmosphere_table_file}
+    if space_weather.atmosphere_model == "constant":
+        return {"constant_density_kg_m3": space_weather.constant_density_kg_m3}
+    return {}
 
 
 def budget_record(scenario, spacecraft_name: str, budget, result=None) -> dict:

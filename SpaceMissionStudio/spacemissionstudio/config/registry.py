@@ -116,11 +116,21 @@ def register(*parameters: Parameter) -> None:
         _REGISTRY[parameter.name] = parameter
 
 
-def _declare() -> None:
-    from . import parameters as _declared  # noqa: F401 -- declares them on first use
-    from .. import plugins
+#: What declares the parameters, called before each read: the package's
+#: ``__init__`` adds the app's own declarations and the installed plugins'
+#: (Phase 6c), so this module imports neither of them (audit CQ-04).
+_DECLARERS: list = []
 
-    plugins.load()  # once: the installed plugins' parameters, rules and models (Phase 6c)
+
+def on_first_use(declare) -> None:
+    """Call ``declare()`` before a parameter is read (it must be cheap after
+    its first call)."""
+    _DECLARERS.append(declare)
+
+
+def _declare() -> None:
+    for declare in _DECLARERS:
+        declare()
 
 
 def unregister(name: str) -> None:

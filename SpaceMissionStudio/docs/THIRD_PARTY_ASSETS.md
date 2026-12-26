@@ -185,6 +185,24 @@ The licences above are each package's own metadata in the bundle
 2026-10-20 from a Linux build. Each package's licence text is in its
 `*.dist-info` folder.
 
+**The C compiler in the installers** (firmware in the loop, slice
+FIL-22). `packaging/bundle_zig.py` takes zig from its PyPI wheel,
+checks the wheel's pinned SHA-256 and cuts the tree to the host. It goes
+to `/opt/spacemissionstudio/compiler/zig` on Linux and
+`{app}\compiler\zig` on Windows. The tree's `NOTICES.txt` lists each part
+kept with every licence text.
+
+| Component | Version | Licence | Source |
+|---|---|---|---|
+| zig | 0.17.1 | MIT | the `ziglang` wheel on PyPI (the zig project's builds) |
+| LLVM, Clang and LLD (in the zig executable), Clang's headers (`lib/include`) | as in zig 0.17.1 | Apache-2.0 WITH LLVM-exception | same wheel |
+| musl (Linux only: `lib/libc/musl`, its headers) | as in zig 0.17.1 | MIT | same wheel |
+| Linux kernel user headers (Linux only: `lib/libc/include/*-linux-any`) | as in zig 0.17.1 | GPL-2.0-only WITH Linux-syscall-note: programs may use them | same wheel |
+| MinGW-w64 runtime and headers (Windows only) | as in zig 0.17.1 | ZPL-2.1 and public domain | same wheel |
+
+No glibc or other LGPL file is in the Linux tree, as the app builds
+static musl programs (owner answer Q3).
+
 **Data files in the installers** (fetched while building, with
 Basilisk's own registry checksums or, for the Earth orientation files,
 the tool's own check), the same files the install scripts and the

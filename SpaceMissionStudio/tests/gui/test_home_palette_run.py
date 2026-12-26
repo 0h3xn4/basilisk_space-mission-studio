@@ -321,7 +321,7 @@ def _row(palette, shown: str) -> int:
     return next(row for row in range(palette.list.count()) if palette.list.item(row).text() == shown)
 
 
-def test_the_palette_shows_each_shortcut_right_aligned_in_the_monospace_font(qtbot):
+def test_the_palette_shows_each_shortcut_right_aligned_in_the_monospace_font(app_look, qtbot):
     """A row's name is the entry's path written with "›", without its
     shortcut; the shortcut is drawn in a column of its own, right-aligned at
     the row's right inset, in the monospace font, the same for every row."""
@@ -348,7 +348,7 @@ def test_the_palette_shows_each_shortcut_right_aligned_in_the_monospace_font(qtb
     assert palette.list.item(_row(palette, "Go to › Timeline")).data(SHORTCUT_ROLE) == ""
 
 
-def test_a_disabled_palette_row_says_why_under_its_name_and_on_hover(qtbot):
+def test_a_disabled_palette_row_says_why_under_its_name_and_on_hover(app_look, qtbot):
     """A disabled command is listed, greyed, with its reason under its name
     (its row is taller) and as its tooltip; the "Off:" line of its action's
     tooltip is the reason when the registry gives none."""

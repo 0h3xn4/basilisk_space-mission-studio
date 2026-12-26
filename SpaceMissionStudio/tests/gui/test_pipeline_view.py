@@ -920,9 +920,9 @@ def test_a_finished_run_fills_the_page_and_opening_a_scenario_clears_it(window, 
     a scenario clears it."""
     from spacemissionstudio.engine.results import ResultSet
 
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._start_busy("Running")
-    window._on_run_finished(ResultSet(scenario_name="test", series={}, pipeline=_record()))
+    from run_driver import start_run
+
+    start_run(window).finished_ok.emit(ResultSet(scenario_name="test", series={}, pipeline=_record()), None)
     qtbot.waitUntil(lambda: not window.run_end_pending, timeout=10000)
     assert window.pipeline_view.table.row_count() == 4 and window.pipeline_view.empty.isHidden()
     qtbot.waitUntil(lambda: not window.run_history.saving, timeout=10000)
@@ -930,8 +930,7 @@ def test_a_finished_run_fills_the_page_and_opening_a_scenario_clears_it(window, 
     window._clear_run_views()
     assert window.pipeline_view.table.row_count() == 0 and not window.pipeline_view.empty.isHidden()
 
-    window._start_busy("Running")
-    window._on_run_cancelled(ResultSet(scenario_name="test", series={}, pipeline=_record()))
+    start_run(window).cancelled.emit(ResultSet(scenario_name="test", series={}, pipeline=_record()), None)
     qtbot.waitUntil(lambda: not window.run_end_pending, timeout=10000)
     assert window.pipeline_view.table.row_count() == 4
     qtbot.waitUntil(lambda: not window.run_history.saving, timeout=10000)

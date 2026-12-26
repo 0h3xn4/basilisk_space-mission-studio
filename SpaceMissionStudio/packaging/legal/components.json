@@ -606,6 +606,23 @@
         "THIRD_PARTY_NOTICES.txt"
       ],
       "text_source": "LICENSE of the app, in the package's own dist-info"
+    },
+    {
+      "name": "GMAT Jacchia-Roberts atmosphere (ported to Python)",
+      "version": "GMAT R2026a, 0h3xn4/GMAT_forked cecc225",
+      "licence": "Apache-2.0",
+      "copyright": "2002-2026 United States Government as represented by the Administrator of the National Aeronautics and Space Administration",
+      "holder": "NASA",
+      "url": "https://github.com/0h3xn4/GMAT_forked/blob/cecc225/src/base/solarsys/JacchiaRobertsAtmosphere.cpp",
+      "type": "library",
+      "licence_basis": "GMAT's License.txt (Apache License 2.0) and the header of JacchiaRobertsAtmosphere.cpp, read 2026-12-20; spacemissionstudio/engine/jacchia_roberts.py is a translation that keeps GMAT's notice and states its changes (Apache-2.0 section 4); decision JR-2",
+      "match": [
+        "*spacemissionstudio/engine/jacchia_roberts.py",
+        "*spacemissionstudio/engine/GMAT_LICENSE.txt"
+      ],
+      "licence_match": [
+        "*spacemissionstudio/engine/GMAT_LICENSE.txt"
+      ]
     }
   ]
 }

@@ -51,4 +51,20 @@ void fsw_reset(uint64_t timeNs);
  */
 void fsw_step(uint64_t timeNs);
 
+/*!
+ * @brief Debug telemetry: one line "SMSDBG <timeNs> <name> <value>" on standard output, stamped with the
+ * step being run. SpaceMissionStudio plots each name as a series of the run (Software › SIL runs ›
+ * Debug). Not part of the SIL contract: the frames are unchanged. A name keeps letters, digits, '_' and
+ * '.' (any other character becomes '_') and at most 63 characters. Implemented in fsw_sil.c.
+ * @param name the series name
+ * @param value the value at this step
+ */
+void fsw_debug(const char *name, double value);
+
+/*!
+ * @brief Sets the time fsw_debug() stamps its lines with; the host calls it before each reset and step.
+ * @param timeNs the simulation time of the step being run
+ */
+void fsw_debug_set_time(uint64_t timeNs);
+
 #endif

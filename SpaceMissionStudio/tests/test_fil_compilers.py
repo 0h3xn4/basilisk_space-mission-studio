@@ -523,3 +523,19 @@ def test_msvc_is_found_through_vswhere_and_passes_the_probe(record_property):
     assert probe.passed, probe
     warnings.warn(f"FIL-02 measurement: MSVC {compiler.version} detection {detection:.2f} s "  # [s]
                   f"(vswhere.exe and vcvars64.bat), probe {probe.seconds:.2f} s", UserWarning, stacklevel=1)
+
+
+def test_the_probe_of_zig_with_an_empty_cache_says_it_is_its_first_use(tmp_path, monkeypatch):
+    """Slice FIL-22 (decision FC3-3): while zig builds its C library into an
+    empty cache (about 40 s), the step says so; with a cache it is a probe."""
+    monkeypatch.setattr(compilers, "data_dir", lambda: tmp_path / "home")
+    zig = fake(tmp_path / "d", "zig", ZIG_VERSION, machine="x86_64-linux-musl", zig=True)
+    found = ([compilers.Candidate((str(zig), "cc"), "bundled")], [])
+    steps = []
+    assert compilers.zig_first_use()
+    compilers.find_compilers("", candidate_list=found, progress=steps.append)
+    assert compilers.FIRST_USE_TEXT in steps
+    (compilers.zig_cache_dir() / "o").mkdir(parents=True)
+    steps.clear()
+    compilers.find_compilers("", candidate_list=found, progress=steps.append)
+    assert compilers.FIRST_USE_TEXT not in steps and "Probing zig cc 0.17.1" in steps

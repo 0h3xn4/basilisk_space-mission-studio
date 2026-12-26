@@ -134,17 +134,19 @@ def test_the_script_refuses_a_missing_command_or_no_attempt():
 
 @pytest.mark.skipif(not _WORKFLOWS.is_dir(), reason="the repository's workflows are not here")
 def test_every_reference_data_download_in_the_workflows_runs_through_the_script():
-    """Each fetch step of SpaceMissionStudio's workflows, and the support
-    data's first download (kernels-status in the test workflows), goes
-    through the script. The release workflows' kernels-status checks that
-    the installed package has the files (an empty cache) and downloads
+    """Each fetch step of SpaceMissionStudio's workflows and of their
+    reference data action (decision CI-9), and the support data's first
+    download (kernels-status in the test workflows), goes through the
+    script. The release workflows' kernels-status checks that the
+    installed package has the files (an empty cache) and downloads
     nothing, so it runs once."""
     found, missing = 0, []
-    for path in sorted(_WORKFLOWS.glob("spacemissionstudio*.yml")):
+    action = _WORKFLOWS.parent / "actions" / "sms-reference-data" / "action.yml"
+    for path in sorted(_WORKFLOWS.glob("spacemissionstudio*.yml")) + [action]:
         text = path.read_text(encoding="utf-8")
         for number, line in enumerate(text.splitlines(), start=1):
             downloads = re.search(r"spacemissionstudio [a-z-]+ --fetch", line) or (
-                path.name in ("spacemissionstudio.yml", "spacemissionstudio-sil-stress.yml")
+                path.name in ("spacemissionstudio.yml", "spacemissionstudio-sil-stress.yml", "action.yml")
                 and re.search(r"spacemissionstudio kernels-status", line))
             if downloads:
                 found += 1

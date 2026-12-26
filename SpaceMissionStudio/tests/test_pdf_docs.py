@@ -829,3 +829,13 @@ def test_a_build_into_docs_pdf_writes_the_page_counts_into_its_readme(tmp_path):
     assert "| SMS-ICD | 72 | The interfaces. |" in text and "| SMS-SRS | 21 | The requirements, 12" in text
     with pytest.raises(build_pdf_docs.BuildError, match="no row for SMS-UM.pdf"):
         build_pdf_docs.record_pages(index, {"SMS-UM.pdf": 90})
+
+
+def test_the_style_sheet_has_no_transform():
+    """No rule of the PDF style sheet uses ``transform``: Chromium paints a
+    transformed element on every page of the PDF, also where it is out of
+    sight, and the contents' dotted leaders made the SUITP too large
+    (decision PDF-31)."""
+    css = (_TOOL / "scripts" / "pdf" / "document.css").read_text(encoding="utf-8")
+    rules = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    assert re.findall(r"^\s*transform\s*:.*$", rules, re.MULTILINE) == []

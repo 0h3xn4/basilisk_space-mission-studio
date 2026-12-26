@@ -222,7 +222,7 @@ def test_a_stored_run_comes_back_with_its_scenario_only(qtbot, monkeypatch, tmp_
     path_a, path_b = _scenario_file(tmp_path, "A"), _scenario_file(tmp_path, "B")
     window = _new_window(qtbot, monkeypatch)
     window.run_history.wait_loaded()
-    window._on_runs_loaded()
+    window.run_history.loaded.emit()  # as the store's read ends
     assert [run.number for run in window.run_history.runs] == [1, 2]  # read, so new runs number on
     assert _listed(window) == ([], [], [])
 

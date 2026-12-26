@@ -47,7 +47,9 @@ magnetometer, navigation error) in "Attitude and control". Batch B
 control". 48 (a detailed thermal model) in "Spacecraft model, thermal and
 budgets", after 34. 49 (links between two terminals, decision XL-1) in
 "Power, communications and data", after 26. 50 (a Sun-Earth L2 halo orbit, decision LP-10) in
-"Deep space and navigation", first.
+"Deep space and navigation", first. 51 (Sun-tracking solar array drives,
+decisions SAD-8 to SAD-10) in "Spacecraft model, thermal and budgets",
+after 27.
 """
 
 from __future__ import annotations
@@ -121,6 +123,7 @@ CATEGORIES: tuple[Category, ...] = (
               "32_smallsat_design_checks.json",
               "38_budgets_equipment_power_mass_propellant.json",
               "27_flexible_solar_arrays.json",
+              "51_sun_tracking_solar_arrays.json",
               "20_thermal_simulation.json",
               "33_microsat_thermal.json",
               "34_microsat_flexible_thermal.json",

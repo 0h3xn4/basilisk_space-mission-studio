@@ -64,11 +64,11 @@ def test_a_panel_in_a_cameras_field_of_view_is_reported():
     sc.model.stowed += _FOLDED
     scenario.validate()
     report = fov.fov_obstruction(sc, samples=512, base_dir=_TEMPLATE.parent)
-    by_configuration = {o.configuration: o for o in report.obstructions}
+    by_configuration = {o.configuration: o for o in report.obstructions if o.item == "camera"}  # 28 mounts st-1 too
     assert by_configuration["deployed"].blocked_fraction == 1.0
     assert list(by_configuration["deployed"].by_part) == ["panel +y"]
     assert by_configuration["stowed"].blocked_fraction == 0.0
-    assert report.rows()[0]["blocked_percent"] == 100.0
+    assert next(r for r in report.rows() if r["item"] == "camera")["blocked_percent"] == 100.0
     findings = scenario_checks.plausibility_warnings(scenario, _TEMPLATE.parent)
     blocked = [f for f in findings if getattr(f, "rule_id", "") == "design.fov_obstructed"]
     assert len(blocked) == 1 and "camera's field of view (deployed) is 100.0 % blocked by panel +y" in blocked[0]

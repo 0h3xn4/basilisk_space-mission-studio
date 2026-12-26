@@ -64,7 +64,8 @@ def test_the_section_round_trips_and_saves_only_what_it_sets(tmp_path):
 
 _TEMPLATES_WITH_A_SECTION = {"38_budgets_equipment_power_mass_propellant",
                              "23_starter_complete_small_satellite",  # audit 2026-12 UX-18
-                             "26_earth_observation_data_downlink"}  # template detail wave 2, TD-W2-3
+                             "26_earth_observation_data_downlink",  # template detail wave 2, TD-W2-3
+                             "03_geo_station_keeping"}  # template detail follow-ups, TD-F-1
 
 
 def test_a_scenario_without_budgets_saves_as_before():

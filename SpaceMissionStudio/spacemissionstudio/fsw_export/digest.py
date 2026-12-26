@@ -72,6 +72,10 @@ def fsw_config_parts(scenario, spacecraft_name: str) -> dict:
         "central body": scenario.gravity.central_body,
         "coarse sun sensors": [_plain(s) for s in spacecraft.sensors if s.kind in _SENSOR_KINDS],
     }
+    if scenario.sim_settings.separate_task(scenario.sim_settings.fsw_task_rate_s):
+        # Only when it has a rate of its own (decision TRATE-4): an export made before the rates existed
+        # stays current.
+        content["flight software rate"] = _plain(float(scenario.sim_settings.fsw_task_rate_s))
     content.update({name: _plain(getattr(spacecraft, name)) for name in _SPACECRAFT_FIELDS})
     return {name: hashlib.sha256(_canonical(value).encode()).hexdigest()[:16] for name, value in content.items()}
 

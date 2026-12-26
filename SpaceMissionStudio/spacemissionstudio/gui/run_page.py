@@ -94,6 +94,7 @@ class RunPage(QWidget):
         self._build_single()
         self._build_monte_carlo()
         self._build_sil()
+        self._build_sweep()
         self._build_debug()
         self.sil_form = None
         self._sil_names: list[str] = []
@@ -227,6 +228,38 @@ class RunPage(QWidget):
         self.stack.addWidget(page)
         self.pages["sil"] = page
 
+    def _build_sweep(self) -> None:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        _section("Sweep folder", layout)
+        note = set_role(QLabel("The sweep's points are kept here (sweep.json); Results › Sweep opens on it. Its "
+                               "variables are on Scenario › Sweep."), tone="secondary")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        row = QHBoxLayout()
+        self.sweep_edit = QLineEdit()
+        self.sweep_edit.setPlaceholderText("Empty: Run asks for a folder")
+        self.sweep_browse = QPushButton("Browse...")
+        self.sweep_browse.clicked.connect(self._on_browse_sweep)
+        row.addWidget(self.sweep_edit, 1)
+        row.addWidget(self.sweep_browse)
+        layout.addLayout(row)
+        layout.addStretch(1)
+        self.stack.addWidget(page)
+        self.pages["sweep"] = page
+
+    def sweep_dir(self) -> str:
+        return self.sweep_edit.text().strip()
+
+    def set_sweep_dir(self, folder: str) -> None:
+        self.sweep_edit.setText(folder or "")
+
+    def _on_browse_sweep(self) -> None:
+        chosen = QFileDialog.getExistingDirectory(self, "Sweep folder", self.sweep_dir())
+        if chosen:
+            self.sweep_edit.setText(chosen)
+
     def _build_debug(self) -> None:
         from .inspect_panel import InspectPanel
 
@@ -295,6 +328,7 @@ class RunPage(QWidget):
             "single": "Run builds the scenario in Basilisk and runs it once.",
             "monte_carlo": "Run runs the scenario's Monte Carlo batch.",
             "sil": "Run runs the scenario with a spacecraft's flight software as a program in the loop.",
+            "sweep": "Run flies the scenario once per point of its sweep.",
             "debug": "Run runs the scenario once, stopped at its start: continue, pause, step or run to a time, an "
                      "event or a command, and look at its messages and states at each stop. The results are the "
                      "same as a single run's.",

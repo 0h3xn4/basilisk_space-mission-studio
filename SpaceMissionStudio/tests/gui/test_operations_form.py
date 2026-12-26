@@ -266,7 +266,7 @@ def test_a_bad_value_is_marked_and_listed_and_counted(window, qtbot):
     assert tree.problem_count(editor.operations_editor.items[page]) == 1
     assert tree.problem_count(editor.operations_editor.root_item) == 1
     _show(window, qtbot, "General")
-    window._on_problem_activated(errors[0])
+    window.problems_widget.activated.emit(errors[0])  # as a click on the Problems row
     grid._settle(qtbot)
     assert tree.current_page() is page.widget and page.row == 0
     activity = page.form.inputs["activity"].widget

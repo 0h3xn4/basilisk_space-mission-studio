@@ -154,7 +154,7 @@ def arrays_text(spacecraft) -> tuple[str, str]:
     arrays = [array for array in spacecraft.solar_arrays if array.generates_power]
     if not arrays:
         return "", ""
-    drives = {"sun_tracking": "Sun-tracking", "fixed": "fixed"}
+    drives = {"sun_tracking": "Sun-tracking", "sun_tracking_two_axis": "two-axis Sun-tracking", "fixed": "fixed"}
     kinds = sorted({drives.get(array.drive, array.drive) for array in arrays})
     names = ", ".join(f"{array.name} ({drives.get(array.drive, array.drive)}, "
                       f"{array.span_m * array.width_m:.2f} m²)" for array in arrays)

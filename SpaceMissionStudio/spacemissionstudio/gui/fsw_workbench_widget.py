@@ -57,6 +57,7 @@ from PySide6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QL
 from . import export_log
 from .badges import ACCENT, DANGER, MUTED, SUCCESS, WARNING, set_badge
 from .field_text import mode_label
+from ..fil.diagnostics import build_summary
 from .run_worker import failure_text
 from .sil_comparison_widget import SilComparisonWidget
 from .theme import SPACE, set_role
@@ -146,22 +147,6 @@ class _BuildWorker(QThread):
             self.failed.emit(failure_text(exc))
         else:
             self.finished_ok.emit(result)
-
-
-def build_summary(result) -> str:
-    """One line on a build: what, with which compiler, how long, how many
-    findings; or why it failed."""
-    from ..fil.diagnostics import counts
-
-    found = counts(result.findings)
-    issues = ", ".join(f"{n} {kind}{'s' if n != 1 else ''}" for kind, n in found.items() if n and kind != "note")
-    if not result.succeeded:
-        return f"Build failed: {result.error}"
-    name = result.record.get("compiler", {}).get("name") or "the compiler"
-    programs = " and ".join(sorted(result.programs))
-    if result.reused:
-        return f"Up to date: {programs} were built from these same files and flags with {name}."
-    return f"Built {programs} with {name} in {result.seconds:.1f} s: {issues or 'no warnings'}."
 
 
 class _SpacecraftCard(QFrame):

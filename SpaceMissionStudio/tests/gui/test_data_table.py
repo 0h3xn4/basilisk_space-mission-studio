@@ -70,7 +70,8 @@ def test_the_text_and_the_copy_are_tab_separated_with_the_header(table, qtbot):
 
 
 def test_the_header_menu_hides_a_column_but_not_the_first(table):
-    table._on_header_menu(table.view.horizontalHeader().rect().center())
+    header = table.view.horizontalHeader()
+    header.customContextMenuRequested.emit(header.rect().center())  # a right-click on the header
     actions = table.column_menu.actions()
     assert not actions[0].isEnabled()
     actions[1].setChecked(False)
@@ -103,7 +104,7 @@ def test_an_empty_table_shows_its_text_and_action(qtbot):
     assert view.empty_label.text() == "Nothing ran." and view.model.rowCount(QModelIndex()) == 0
 
 
-def test_a_fitted_table_too_narrow_for_its_headings_scrolls_and_keeps_its_stretching_column(qtbot):
+def test_a_fitted_table_too_narrow_for_its_headings_scrolls_and_keeps_its_stretching_column(app_look, qtbot):
     """When even the headings of a fitted table do not fit its width, the
     table scrolls sideways and its stretching column keeps its heading
     whole: Qt's Stretch mode squeezed it below its heading (2.13.1, Budgets

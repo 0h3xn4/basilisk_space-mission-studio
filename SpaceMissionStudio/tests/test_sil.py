@@ -71,13 +71,13 @@ def built_07(tmp_path_factory):
     return _export_and_build(_template("07", 2), "sat-1", folder)
 
 
-@pytest.mark.parametrize("prefix, transport", [("06", "tcp"), ("12", _UNIX), ("13", "tcp")])
+@pytest.mark.parametrize("prefix, transport", [("06", "tcp"), ("12", _UNIX), ("13", "tcp"), ("06", "pipe")])
 def test_the_exported_flight_software_in_the_loop_reproduces_the_simulation_exactly(tmp_path, prefix, transport):
     """06 (the command is applied by a model right after the modules, in
     the same step), 12 (momentum dumping: the priming re-Reset) and 13
     (torque rods: models between the modules): flown by the exported
     fsw_host, every residual is zero and every result series equals the
-    normal run's, bit for bit."""
+    normal run's, bit for bit. 06 also over the pipe link (slice FIL-06)."""
     from spacemissionstudio.engine.service import SimulationService
     from spacemissionstudio.sil.runner import SilOptions, run_sil
 
@@ -257,6 +257,195 @@ def test_the_cli_runs_sil_writes_the_report_and_gates_on_the_error(built_07, tmp
     assert "never written" in capsys.readouterr().err
 
 
+def test_the_scenarios_requirement_criteria_judge_the_sil_run(built_07, tmp_path, capsys):
+    """FSW review slice SW-11: the scenario's SIL criteria are judged on the
+    run. The pointing error comes from the guidance message of the run
+    flown (template 07: the built-in guidance's reference answer); the
+    verdicts go into the summary and the report, and a criterion that fails
+    gives exit status 5."""
+    import json
+
+    from spacemissionstudio import cli
+    from spacemissionstudio.fil.sil_checks import series
+    from spacemissionstudio.sil.runner import SilOptions, run_sil
+
+    scenario = _template("07", 1)
+    program = str(_program(built_07, "fsw_host"))
+    result, report = run_sil(scenario, "sat-1", SilOptions(program))
+    assert not any("guidance" in name for name in result.series)  # the run's series stay a normal run's
+    data = series(result, report, scenario, "sat-1")
+    assert data["time_s"].size == 61 and set(data) >= {"pointing_error_deg", "rate_error_deg_s",
+                                                       "wheel_speed_rad_s", "wheel_speed_fraction",
+                                                       "wheel_momentum_Nms", "control_torque_Nm"}
+    assert report.guidance["source"] == "reference" and "guidance" not in json.loads(report.to_json())
+    sigma = report.guidance["sigma_BR"][-1]
+    assert data["pointing_error_deg"][-1] == pytest.approx(np.degrees(4.0 * np.arctan(np.linalg.norm(sigma))))
+    worst = float(np.max(data["pointing_error_deg"]))
+    assert 0.0 < worst < 180.0 and np.all(data["wheel_speed_fraction"] < 1.0)
+
+    def criteria(limit):
+        return {"version": 1, "sil": [{"spacecraft": "sat-1", "requirement": "ATT-REQ-3", "criteria": [
+            {"metric": "max", "signal": "pointing_error_deg", "comparator": "<=", "limit": limit, "unit": "deg"},
+            {"metric": "max", "signal": "wheel_speed_fraction", "comparator": "<", "limit": 1.0}]}]}
+
+    scenario_path, report_path = tmp_path / "s.json", tmp_path / "sil.json"
+    for limit, status in ((worst * 1.01, 0), (worst * 0.5, cli.EXIT_CHECK_FAILED)):
+        data = scenario.to_dict()
+        data["firmware"] = criteria(limit)
+        scenario_path.write_text(json.dumps(data))
+        assert cli.main(["sil", str(scenario_path), "--spacecraft", "sat-1", "--binary", program,
+                         "--report", str(report_path)]) == status
+        out = capsys.readouterr()
+        verdict = "PASSED" if status == 0 else "FAILED"
+        assert f"requirement criteria (ATT-REQ-3): {verdict}" in out.out
+        saved = json.loads(report_path.read_text())["criteria"]
+        assert saved["verdict"] == verdict.lower() and len(saved["rows"]) == 2
+        assert saved["rows"][0]["value"] == pytest.approx(worst, rel=1e-9)
+    assert "FAIL: 1 requirement criteria did not pass" in out.err
+
+
+def _with_faults(scenario, *faults):
+    """``scenario`` with SIL boundary faults for sat-1 (slice SW-14)."""
+    from spacemissionstudio.schema.firmware import FirmwareConfig, SilFault, SilSetup
+
+    run = copy.deepcopy(scenario)
+    run.firmware = FirmwareConfig(sil=[SilSetup("sat-1", faults=[SilFault(**f) for f in faults])])
+    run.validate()
+    return run
+
+
+def test_boundary_faults_act_on_their_schedule_and_the_report_says_where(built_07):
+    """FSW review slice SW-14: a bias on one input element changes the
+    program's answers only from its start; dropped steps are not sent and
+    the plant keeps the last commands; a stuck command changes the flight
+    while the program and the modules still agree; noise repeats with its
+    seed. The report lists each fault and the steps it acted."""
+    from spacemissionstudio.sil.runner import SilOptions, run_sil
+
+    scenario = _template("07", 1)
+    options = SilOptions(str(_program(built_07, "fsw_host")))
+    clean, clean_report = run_sil(scenario, "sat-1", options)
+    assert clean_report.max_abs_error == 0.0 and not clean_report.faults
+
+    biased = _with_faults(scenario, {"kind": "bias", "signal": "simpleNav_attOutMsg.omega_BN_B[0]", "value": 1e-3,
+                                     "start_s": 30.0})
+    _, report = run_sil(biased, "sat-1", options)
+    assert report.max_abs_error > 0.0 and report.worst_signal.time_of_max_s >= 30.0
+    assert report.faults[0]["steps_applied"] == 31 and "fault(s) at the boundary" in report.warnings[0]
+    assert "fault bias simpleNav_attOutMsg.omega_BN_B[0] from 30 s to the end: acted at 31 steps" in \
+        "\n".join(report.summary_lines())
+
+    dropped = _with_faults(scenario, {"kind": "dropped_step", "start_s": 10.0, "end_s": 20.0})
+    _, report = run_sil(dropped, "sat-1", options)
+    assert report.faults[0]["steps_applied"] == 10 and report.steps == 51 and report.dropped_steps == 0
+
+    stuck = _with_faults(scenario, {"kind": "stuck_command", "signal": "rwMotorTorque_rwMotorTorqueOutMsg",
+                                    "start_s": 20.0})
+    result, report = run_sil(stuck, "sat-1", options)
+    assert report.max_abs_error == 0.0  # both sides read the same state: the command reached no plant
+    speeds = result.series["sat-1.rw_speeds"].data
+    assert not np.array_equal(speeds, clean.series["sat-1.rw_speeds"].data)
+
+    noisy = _with_faults(scenario, {"kind": "noise", "signal": "simpleNav_attOutMsg.omega_BN_B",
+                                    "value": 1e-3, "seed": 3})
+    first, report = run_sil(noisy, "sat-1", options)
+    again, _ = run_sil(noisy, "sat-1", options)
+    assert report.max_abs_error > 0.0
+    assert np.array_equal(first.series["sat-1.rw_speeds"].data, again.series["sat-1.rw_speeds"].data)
+
+
+@pytest.mark.parametrize("fault", [
+    {"kind": "frozen", "signal": "simpleNav_attOutMsg.omega_BN_B", "start_s": 5.0},
+    {"kind": "delay", "signal": "simpleNav_attOutMsg", "steps": 3},
+    {"kind": "dropped", "signal": "simpleNav_attOutMsg", "start_s": 50.0},
+])
+def test_frozen_delayed_and_dropped_inputs_change_the_answers(built_07, fault):
+    """Each input fault reaches the program: its answers differ from the
+    modules' once the fault acts, and the run completes."""
+    from spacemissionstudio.sil.runner import SilOptions, run_sil
+
+    _, report = run_sil(_with_faults(_template("07", 1), fault), "sat-1", SilOptions(str(_program(built_07,
+                                                                                                    "fsw_host"))))
+    assert report.completed and report.faults[0]["steps_applied"] > 0
+    assert report.max_abs_error > 0.0 or report.signals_missing
+
+
+def test_a_fault_on_a_port_the_program_lacks_stops_before_the_start(built_07):
+    """A fault that names no port of the run is refused with the ports
+    there are, before the program starts."""
+    from spacemissionstudio.sil.contract import SilError
+    from spacemissionstudio.sil.runner import SilOptions, run_sil
+
+    faulty = _with_faults(_template("07", 1), {"kind": "frozen", "signal": "noSuchMsg.value"})
+    with pytest.raises(SilError, match="no input port 'noSuchMsg'; the input ports are simpleNav_attOutMsg"):
+        run_sil(faulty, "sat-1", SilOptions(str(_program(built_07, "fsw_host"))))
+
+
+def test_the_test_api_runs_until_a_time_and_checks_signals(built_07):
+    """FSW review slice SW-13: run_until stops at the time asked; the
+    checks hold or fail with the time and value that broke them, and
+    await_signal gives the first time a condition holds."""
+    from spacemissionstudio.sil.testing import SignalError, run_until
+
+    run = run_until(_template("07", 2), "sat-1", _program(built_07, "fsw_host"), until_s=30.0)
+    assert run.report.steps == 31 and run.report.completed
+    assert {"pointing_error_deg", "result:rw_speeds.wheel_0"} <= set(run.names())
+    assert any(name.startswith("residual:") for name in run.names()) or not run.report.residuals
+    t, error = run.signal("pointing_error_deg")
+    run.assert_signal("pointing_error_deg", "<=", float(error.max()))
+    run.assert_signal("pointing_error_deg", ">=", float(error[-1]), mode="final")
+    with pytest.raises(SignalError, match=r"first broken at t = "):
+        run.assert_signal("pointing_error_deg", "<", float(error.max()) * 0.5)
+    level = float(error[10])
+    first = run.await_signal("pointing_error_deg", "<=" if error[-1] < error[0] else ">=", level)
+    assert t[0] <= first <= t[10]
+    with pytest.raises(SignalError, match="did not reach"):
+        run.await_signal("pointing_error_deg", ">", 1e6, within_s=10.0)
+    with pytest.raises(SignalError, match="no signal 'pointing_eror'"):
+        run.signal("pointing_eror")
+
+
+_TEST_FILE = """
+def test_the_run_has_every_step(sil):
+    assert sil.report.steps == 61
+
+
+def test_the_error_stays_tiny(sil):
+    sil.assert_signal("pointing_error_deg", "<", 1e-9)
+
+
+def test_a_broken_test(sil):
+    raise RuntimeError("broken on purpose")
+"""
+
+
+def test_sil_runs_test_files_and_writes_junit_and_a_summary(built_07, tmp_path, capsys):
+    """``sil --tests`` calls each test function with the run; ``--junit``
+    and ``--summary-md`` hold one case per function (passed, failed,
+    error), and a test that does not pass gives exit status 5."""
+    import xml.etree.ElementTree as ET
+
+    from spacemissionstudio import cli
+
+    scenario_path, tests = tmp_path / "s.json", tmp_path / "checks.py"
+    _template("07", 1).save(scenario_path)
+    tests.write_text(_TEST_FILE)
+    status = cli.main(["sil", str(scenario_path), "--spacecraft", "sat-1", "--binary",
+                       str(_program(built_07, "fsw_host")), "--tests", str(tests), "--junit", str(tmp_path / "j.xml"),
+                       "--summary-md", str(tmp_path / "s.md")])
+    out = capsys.readouterr()
+    assert status == cli.EXIT_CHECK_FAILED and "FAIL: 2 test(s) of --tests did not pass" in out.err
+    assert "test PASSED  checks::test_the_run_has_every_step" in out.out
+    suite = ET.parse(tmp_path / "j.xml").getroot().find("testsuite")
+    assert (suite.get("tests"), suite.get("failures"), suite.get("errors")) == ("3", "1", "1")
+    outcomes = {case.get("name"): [child.tag for child in case] for case in suite.iter("testcase")}
+    assert outcomes["test_the_run_has_every_step"] == []
+    assert outcomes["test_the_error_stays_tiny"][0] == "failure"
+    assert outcomes["test_a_broken_test"][0] == "error"
+    summary = (tmp_path / "s.md").read_text()
+    assert summary.startswith("## SIL run of sat-1: FAILED") and "1 passed, 1 failed, 1 errors" in summary
+
+
 def test_the_report_records_the_tool_the_scenario_and_the_run(built_07, tmp_path):
     """Transparency audit, Phase 2g: a SIL report gave the program's digests
     but not the tool's version, the scenario or the time. It now carries
@@ -301,6 +490,55 @@ def test_the_gui_worker_reports_the_comparison_then_the_result(built_07, qapp):
     worker.failed.connect(lambda message: events.append(("failed", message)))
     worker.run()
     assert [e[0] for e in events] == ["report", "failed"] and "does not match" in events[1][1]
+
+
+def test_the_gui_worker_runs_the_users_test_file_on_the_run(built_07, qapp, tmp_path):
+    """Slice SW-13, app part: the SIL form's test file runs on the
+    finished run, and the report carries each function's verdict. A file
+    that cannot load is one error, and the run still stands."""
+    from spacemissionstudio.gui.run_worker import RunWorker
+    from spacemissionstudio.sil.runner import SilOptions
+
+    checks = tmp_path / "checks.py"
+    checks.write_text("def test_every_step(sil):\n    sil.assert_signal('pointing_error_deg', '>=', 0.0)\n\n"
+                      "def test_too_strict(sil):\n    sil.assert_signal('rate_error_deg_s', '<', -1.0)\n")
+    broken = tmp_path / "broken.py"
+    broken.write_text("this is not python\n")
+    reports = []
+    for files in ((str(checks),), (str(broken),)):
+        worker = RunWorker(_template("07", 1), sil=("sat-1", SilOptions(str(_program(built_07, "fsw_host")),
+                                                                         test_files=files)))
+        worker.sil_report.connect(lambda report, failure: reports.append(report))
+        worker.run()
+    assert [(row["name"], row["verdict"]) for row in reports[0].checks] == [("test_every_step", "passed"),
+                                                                             ("test_too_strict", "failed")]
+    assert "rate_error_deg_s" in reports[0].checks[1]["message"] and reports[0].checks[0]["file"] == "checks"
+    assert [row["verdict"] for row in reports[1].checks] == ["error"] and reports[1].completed
+    assert "checks" not in reports[0].to_json()
+
+
+def test_a_paced_run_follows_the_clock_and_says_how_it_kept_up(built_07, tmp_path, capsys):
+    """Idea I42-23: --pace 30 holds a 60 s run to about 2 s on the host's
+    clock, with the same answers. The report and the summary give the
+    pace and the late steps. A pace of 0 is refused."""
+    import time
+
+    from spacemissionstudio import cli
+    from spacemissionstudio.sil.report import SilReport
+
+    scenario_path, report_path = tmp_path / "s.json", tmp_path / "sil.json"
+    _template("07", 1).save(scenario_path)
+    args = ["sil", str(scenario_path), "--spacecraft", "sat-1", "--binary", str(_program(built_07, "fsw_host"))]
+    started = time.perf_counter()
+    assert cli.main([*args, "--pace", "30", "--report", str(report_path)]) == 0
+    assert time.perf_counter() - started >= 1.9  # 60 s of simulation at 30x
+    report = SilReport.from_json(report_path.read_text())
+    assert report.max_abs_error == 0.0 and report.pacing["factor"] == 30.0
+    assert report.pacing["steps"] == report.steps
+    assert "paced at 30x real time:" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as refused:
+        cli.main([*args, "--pace", "0"])
+    assert refused.value.code == 2
 
 
 def test_a_link_that_cannot_be_opened_is_a_sil_error(tmp_path, monkeypatch):
@@ -365,6 +603,45 @@ def test_a_crash_names_the_signal_the_step_and_its_inputs_and_the_cli_keeps_the_
     written = SilReport.from_json(report_path.read_text())
     assert not written.completed and written.steps == 30 and written.warnings[0].startswith("failed: ")
     assert len(csv_path.read_text().splitlines()) == 31  # the header and the 30 steps answered
+
+
+def _debug_values(export: Path):
+    """fsw_step sends two debug values each step: its time and a constant under a name to clean."""
+    scheduler = export / "generated" / "fsw_scheduler.c"
+    text = scheduler.read_text()
+    head = "void fsw_step(uint64_t timeNs)\n{\n"
+    assert head in text
+    scheduler.write_text(text.replace(head, head + '    fsw_debug("step.time_s", (double)timeNs * 1e-9);\n'
+                                                   '    fsw_debug("odd name!", 2.5);\n'))
+
+
+def test_the_programs_debug_values_are_plotted_with_the_run_and_leave_the_answers_alone(tmp_path):
+    """Slice SW-12: fsw_debug(name, value) in the flight software becomes
+    a series of the run, stamped with the step's time. The answers, the
+    residuals and the Program output are as without it."""
+    from spacemissionstudio.plot_categories import categorize, plot_group
+    from spacemissionstudio.sil.report import SilReport
+    from spacemissionstudio.sil.runner import SilOptions, run_sil
+
+    scenario = _template("07", 1)
+    build = _export_and_build(scenario, "sat-1", tmp_path, edit=_debug_values)
+    _, report = run_sil(scenario, "sat-1", SilOptions(str(_program(build, "fsw_host"))))
+    assert report.completed and report.max_abs_error == 0.0
+    series = report.debug["series"]
+    assert sorted(series) == ["odd_name_", "step.time_s"]
+    assert len(series["step.time_s"]["values"]) == report.steps
+    assert series["step.time_s"]["values"] == pytest.approx(series["step.time_s"]["time_s"])
+    assert set(series["odd_name_"]["values"]) == {2.5}
+    assert "SMSDBG" not in report.log_tail
+    assert any("debug telemetry: 2 series (odd_name_, step.time_s)" in line for line in report.summary_lines())
+
+    plotted = report.to_result_set().series["sat-1.sil_debug.step.time_s"]
+    assert plotted.data[:, 0] == pytest.approx(plotted.time_s)
+    display = categorize("sat-1.sil_debug.step.time_s", plotted)
+    assert display.title == "Debug value step.time_s" and plot_group("sat-1.sil_debug.step.time_s", plotted) == \
+        "Flight software"
+    again = SilReport.from_json(report.to_json())
+    assert again.debug["series"]["odd_name_"]["values"][0] == 2.5
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the wrapper is a shell script")

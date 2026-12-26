@@ -24,7 +24,8 @@ Basilisk 2.12.0, the ``gui`` extra and the reference data installed::
 
 It opens templates 22, 18 and 07 (22 also on its JSON page, a key
 misspelt), opens the Help menu at Template files, runs template 22 for
-one day and then two (Compare), runs template 25's Monte Carlo batch
+one day and then two (Compare), runs the firmware tests of a wheel
+project on template 07, runs template 25's Monte Carlo batch
 into a temporary folder, estimates template 22's lifetime and sweeps it
 over four altitudes, estimates template 18's propellant budget, opens
 template 33's Generate dialog, runs template 33 and solves its meshed
@@ -212,6 +213,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     window.show_view(window.flight_software_widget)
     spin(1.5)  # [s]
     save("flight_software_tab.png")
+    capture_firmware(window, out, spin, wait)
     capture_thermal(window, out, spin, wait, open_template)
 
     from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
@@ -316,6 +318,37 @@ def capture_lifetime_sweep(window, out: Path, spin, wait) -> None:
     spin(1.0)  # [s]
     window.grab().save(str(out / "lifetime_sweep.png"))
     print(f"wrote {out / 'lifetime_sweep.png'}")
+
+
+def capture_firmware(window, out: Path, spin, wait) -> None:
+    """``firmware_page.png``: Software › Firmware for template 07 with a
+    wheel project for the tests' reference firmware (slice FIL-25), built
+    and run: the Report tab with the plot of RW-02, the torque step. The build goes
+    to the app's own firmware folder, as a user's does."""
+    import shutil
+
+    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+
+    folder = Path(tempfile.mkdtemp(prefix="sms-shot-fw-"))
+    data = json.loads((TEMPLATES_DIR / "07_attitude_pointing_with_adcs_hardware.json").read_text(encoding="utf-8"))
+    data["firmware"] = {"version": 1, "projects": [{
+        "id": "wheel-fw", "name": "Wheel firmware", "interface": {"kind": "reaction_wheel", "version": 1},
+        "spacecraft": "sat-1", "devices": ["rw-1"], "source": {"folder": "fw"}}]}
+    (folder / "fw").mkdir()
+    shutil.copy(Path(__file__).resolve().parents[1] / "tests" / "data" / "fil" / "rw_reference" / "rw_firmware.c",
+                folder / "fw" / "rw_firmware.c")
+    path = folder / "wheel.json"
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    window.open_path(path)
+    spin(TOAST_S)
+    page = window.software_workspace.firmware_page
+    window.commands["software.run_firmware_tests"].action.trigger()
+    wait(lambda: page._job is None and page.shown_report is not None, 900.0, "the firmware tests")  # [s]
+    step = next(r for r in range(page.verdicts.row_count()) if page.verdicts.cell(r, 0) == "RW-02")
+    page.verdicts.view.selectRow(step)  # the torque step: a plot with something on it
+    spin(1.5)  # [s]
+    window.grab().save(str(out / "firmware_page.png"))
+    print(f"wrote {out / 'firmware_page.png'}")
 
 
 def capture_thermal(window, out: Path, spin, wait, open_template) -> None:

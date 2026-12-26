@@ -212,6 +212,10 @@ def plan(scenario_as_run, provenance, series, t_s: float) -> _Plan:
     if _provenance_value(provenance, "monte_carlo_case", {}):
         raise DeepTraceError("this run is a Monte Carlo case: its dispersed values are set on the built "
                              "simulation, not in the scenario as run")
+    if _provenance_value(provenance, "debug_edits", []):
+        raise DeepTraceError(
+            "values were set by hand while this debug run was paused: a run again from the scenario would not "
+            "have them")
     if runs_sequence(getattr(scenario_as_run, "mission_sequence", None)):
         raise DeepTraceError("a Mission Sequence run is not traced deep: its commands change the simulation "
                              "while it runs")

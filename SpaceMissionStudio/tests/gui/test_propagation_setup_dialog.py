@@ -81,7 +81,7 @@ def test_atmosphere_drag_group_title_escapes_its_ampersand(dialog):
     assert "Atmosphere & drag" not in titles
 
 
-def test_srp_pointer_label_gets_its_full_wrapped_height_not_clipped(dialog):
+def test_srp_pointer_label_gets_its_full_wrapped_height_not_clipped(app_look, dialog):
     """Regression guard for a real rendering bug, found by actually
     looking at this dialog (not just reading the code): the SRP-pointer
     QLabel inside the "Atmosphere & drag" group used to be added via
@@ -107,7 +107,7 @@ def test_srp_pointer_label_gets_its_full_wrapped_height_not_clipped(dialog):
     assert label.geometry().height() >= needed_height
 
 
-def test_no_group_is_squashed_below_its_minimum_height(dialog):
+def test_no_group_is_squashed_below_its_minimum_height(app_look, dialog):
     """Regression guard: the three groups need ~800 px of height. On an
     800 px-tall screen (this offscreen test platform's own default, and a
     common laptop height) the window got clamped and Qt squashed the

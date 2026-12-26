@@ -283,6 +283,39 @@ def test_conservation_drift_warnings_respects_custom_tolerance():
     assert len(tight) == 2
 
 
+def test_a_small_drift_and_its_tolerance_read_as_numbers_not_as_zero_percent():
+    """Below 0.1 % the warning gives the drift and the limit as numbers, so
+    a 2e-6 drift does not read "0.0%" against a "0.0001%" limit (DEC-11445)."""
+    r, v = _circular_orbit_rv(n=200, num_orbits=1.0)
+    drifting_v = v * np.linspace(1.0, 1.000002, r.shape[0])[:, None]
+
+    energy, momentum = conservation_drift_warnings("sat-1", _EARTH_MU, r, drifting_v, energy_tol=1e-6,
+                                                   momentum_tol=1e-6)
+    assert energy.limit == momentum.limit == "1e-06"
+    assert momentum.actual == "2.0e-06" and "drifted 2.0e-06 (limit 1e-06)" in momentum
+
+
+def test_an_adaptive_integrator_gets_the_fine_tolerance_and_a_fixed_step_one_the_blow_up_one():
+    """rkf45, rkf78 and dp87 runs warn above 1e-6, euler and rk2 runs above
+    1 % (decision DEC-11445), each from its own parameter."""
+    from spacemissionstudio.config import registry
+    from spacemissionstudio.config.registry import Configuration
+    from spacemissionstudio.engine.service import conservation_tolerance
+    from spacemissionstudio.schema import Scenario
+    from spacemissionstudio.schema.scenario import SimSettings
+
+    def tolerance(integrator, configuration=None):
+        scenario = Scenario(name="d", epoch_utc="2030-01-01T00:00:00", sim_settings=SimSettings(integrator=integrator))
+        scenario.configuration = configuration
+        return conservation_tolerance(scenario)
+
+    assert [tolerance(name) for name in ("rkf45", "rkf78", "dp87")] == [1e-6] * 3
+    assert [tolerance(name) for name in ("euler", "rk2")] == [0.01] * 2
+    fixed = Configuration({"dynamics.conservation_tolerance_fixed_step":
+                           registry.parameter("dynamics.conservation_tolerance_fixed_step").check(0.05)})
+    assert tolerance("rk2", fixed) == 0.05 and tolerance("rkf78", fixed) == 1e-6
+
+
 def test_command_summary_export_csv_long_format(tmp_path):
     """The command summary's CSV has one row per report, series and component,
     with the label (empty when none) and the values in order."""

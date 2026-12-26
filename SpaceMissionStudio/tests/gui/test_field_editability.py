@@ -46,6 +46,9 @@ from pathlib import Path
 
 import pytest
 
+from spacemissionstudio.schema.solve import SolveConfig, SolveGoalConfig, SolveVariableConfig
+from spacemissionstudio.schema import firmware as firmware_schema
+from spacemissionstudio.schema.scenario import SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -140,6 +143,7 @@ class EditorPage:
                 found.append({"general": editor.scenario_page, "environment": editor.environment_page,
                               "spacecraft": editor.spacecraft_page, "stations": editor.ground_station_page,
                               "sequence": editor.mission_sequence_page, "monte_carlo": editor.monte_carlo_page,
+                              "sweep": editor.sweep_page,
                               "assumptions": editor.assumptions_page, "links": editor.links_page}[kind])
         return found
 
@@ -401,6 +405,35 @@ def _third_spacecraft_and_a_second_target(scenario) -> None:
     roe.targets.append(later)
 
 
+def _a_sweep(scenario) -> None:
+    """A sweep of two variables, one a list and one evenly spaced."""
+    from spacemissionstudio.schema.sweep import SweepConfig, SweepVariableConfig
+
+    scenario.sweep = SweepConfig(variables=[
+        SweepVariableConfig(value="orbit.altitude_km", target=scenario.spacecraft[0].name, values=[400.0, 500.0]),
+        SweepVariableConfig(value="spacecraft.dry_mass_kg", target=scenario.spacecraft[0].name, start=50.0,
+                            stop=150.0, count=3)])
+
+
+def _own_atmosphere_table(scenario) -> None:
+    """Template 23 with the tabular model on a table of your own, so the
+    file field is on and the "user" table is the one chosen (decision
+    AT-1): without a file a scenario that picks it is not valid, so no
+    widget can pick it from another table."""
+    import tempfile
+
+    folder = Path(tempfile.mkdtemp(prefix="sms-probe-table-"))
+    (folder / "table.csv").write_text("altitude_km,density_kg_m3\n0,1.2\n100,5.0e-7\n", encoding="utf-8")
+    weather = scenario.space_weather
+    weather.atmosphere_model, weather.atmosphere_table = "tabular", "user"
+    weather.atmosphere_table_file = str(folder / "table.csv")
+
+
+#: The fields of the space weather that the "general" page shows from its
+#: template; the table and its file are proven with a table of your own.
+_OWN_TABLE_FIELDS = ("atmosphere_table", "atmosphere_table_file")
+
+
 def _second_spacecraft(scenario) -> None:
     """A second spacecraft, so a requirement can name another."""
     extra = copy.deepcopy(scenario.spacecraft[0])
@@ -488,12 +521,15 @@ def _model_groups(scenario) -> None:
 
 
 def _model_groups_and_joint(scenario) -> None:
-    """The two groups of :func:`_model_groups` and a joint on the first part, so the Joints tab has a form."""
+    """The two groups of :func:`_model_groups` and a joint on the first part, so the Joints tab has a form;
+    the first sensor and wheel unmounted, so the Equipment tab can mount them."""
     from spacemissionstudio.schema.scenario import ModelJointConfig
 
     _model_groups(scenario)
     model = scenario.spacecraft[0].model
     model.joints.append(ModelJointConfig("probe hinge", parts=[model.parts[0].name]))
+    sc = scenario.spacecraft[0]  # template 28 mounts its units: the Equipment tab's first sensor and first wheel
+    sc.sensors[0].mount = sc.actuators[0].mount = None  # unmounted, as the tab's Mount button needs
 
 
 def _locks_and_what_ifs(scenario) -> None:
@@ -531,6 +567,32 @@ def _no_thermal(scenario) -> None:
     scenario.spacecraft[0].thermal = None
 
 
+def _tracking_arrays(scenario) -> None:
+    """Template 27's arrays on drives: the first Sun tracking between end
+    stops and drawing power, the second on two axes, so the stops, the
+    elevation fields and the drive power (decisions SAD-8 to SAD-10) are
+    values a cell can change."""
+    first, second = scenario.spacecraft[0].solar_arrays[:2]
+    first.drive, first.drive_min_angle_deg, first.drive_max_angle_deg = "sun_tracking", -170.0, 170.0
+    first.drive_power_w = 5.0
+    second.drive, second.drive_elevation_limit_deg, second.drive_initial_elevation_deg = \
+        "sun_tracking_two_axis", 45.0, 5.0
+
+
+def _slosh(scenario) -> None:
+    """Template 27's spacecraft with a propellant slosh mode (schema 20, decisions SL-1 to SL-6)."""
+    from spacemissionstudio.schema.scenario import SloshConfig
+
+    scenario.spacecraft[0].slosh = [SloshConfig("tank", mass_kg=2.0, position_b_m=[0.0, 0.0, 0.1],
+                                                axis_b=[1.0, 0.0, 0.0], frequency_hz=0.2, damping_ratio=0.01)]
+
+
+def _tracking_arrays_and_slosh(scenario) -> None:
+    """Template 27's spacecraft with both: arrays on drives and a slosh mode."""
+    _tracking_arrays(scenario)
+    _slosh(scenario)
+
+
 def _no_pointing_budget(scenario) -> None:
     """The budgets section without its pointing budget, so Add pointing budget makes one."""
     scenario.spacecraft[0].budgets.pointing = None
@@ -543,11 +605,16 @@ PAGES: dict[str, tuple] = {
     "general": ("editor", "23", ("general", "environment", "spacecraft", "stations", "station 0"), None,
          ("Scenario.name", "Scenario.epoch_utc", "Scenario.simulation_mode", "Scenario.spacecraft",
           "Scenario.ground_stations", "Scenario.description", "GravityConfig", "GroundStationConfig",
-          "SpaceWeatherConfig", "SimSettings")),
+          *(f"SpaceWeatherConfig.{f.name}" for f in dataclasses.fields(SpaceWeatherConfig)
+            if f.name not in _OWN_TABLE_FIELDS), "SimSettings")),
+    "general_own_table": ("editor", "23", ("environment",), _own_atmosphere_table,
+         tuple(f"SpaceWeatherConfig.{name}" for name in _OWN_TABLE_FIELDS)),
     "links": ("editor", "49", ("links",), None,
          ("Scenario.links", "LinkConfig")),
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
+    "sweep": ("editor", "01", ("sweep",), _a_sweep,
+         ("Scenario.sweep", "SweepConfig", "SweepVariableConfig")),
     "monte_carlo": ("editor", "37", ("monte_carlo",), _second_spacecraft,
          ("MonteCarloConfig", "DispersionConfig", "MonteCarloRequirementConfig", "MonteCarloOutcomeConfig")),
     "operations": ("editor", "35", ("operations",), _locks_and_what_ifs,
@@ -592,7 +659,7 @@ PAGES: dict[str, tuple] = {
           "ConstantThrustConfig", "MagneticMomentumManagementConfig", "NavigationErrorConfig.attitude_bound_deg",
           "NavigationErrorConfig.rate_bound_deg_s", "NavigationErrorConfig.sun_bound_deg",
           "NavigationErrorConfig.position_bound_m", "NavigationErrorConfig.velocity_bound_m_s",
-          "NavigationErrorConfig.seed", "PropellantBudgetConfig", "ModelAnalysesConfig.sensor_blinding",
+          "NavigationErrorConfig.seed", "NavigationErrorConfig.blinded_drift_deg_h", "PropellantBudgetConfig", "ModelAnalysesConfig.sensor_blinding",
           "ModelAnalysesConfig.disturbance_torques", "ModelAnalysesConfig.residual_dipole_a_m2",
           "ModelAnalysesConfig.samples")),
     "spacecraft_timeline": ("editor", "23", ("spacecraft 0",), _attitude_timeline,
@@ -609,9 +676,9 @@ PAGES: dict[str, tuple] = {
          ("RFLinkConfig.antenna_pattern", "RFLinkConfig.antenna_gain_table", "SpacecraftConfig.comms_pointing",
           "CommsPointingConfig")),
     "spacecraft_26": ("editor", "26", ("spacecraft 0",), _no_thermal,
-         ("DataHandlingConfig.instruments",)),
-    "spacecraft_27": ("editor", "27", ("spacecraft 0",), None,
-         ("SpacecraftConfig.solar_arrays", "SolarArrayConfig")),
+         ("DataHandlingConfig.instruments", "SpacecraftConfig.facet_shadowing")),
+    "spacecraft_27": ("editor", "27", ("spacecraft 0",), _tracking_arrays_and_slosh,
+         ("SpacecraftConfig.solar_arrays", "SolarArrayConfig", "SpacecraftConfig.slosh", "SloshConfig")),
     "spacecraft_32": ("editor", "32", ("spacecraft 0",), _observer,
          ("ModelAnalysesConfig.antenna_obstruction", "ModelAnalysesConfig.array_shading",
           "ModelAnalysesConfig.surface_exposure", "ModelAnalysesConfig.brightness",
@@ -640,7 +707,9 @@ PAGES: dict[str, tuple] = {
          ("OrbitIC.tle_line1", "OrbitIC.tle_line2")),
     "spacecraft_50": ("editor", "50", ("spacecraft 0",), None,
          ("OrbitIC.libration_system", "OrbitIC.libration_point", "OrbitIC.libration_family",
-          "OrbitIC.libration_branch", "OrbitIC.libration_amplitude_km", "OrbitIC.libration_phase_deg")),
+          "OrbitIC.libration_branch", "OrbitIC.libration_amplitude_km", "OrbitIC.libration_phase_deg",
+          "OrbitIC.libration_y_amplitude_km", "OrbitIC.libration_z_phase_deg",
+          "SpacecraftConfig.libration_station_keeping", "LibrationStationKeepingConfig")),
     "spacecraft_41": ("editor", "41", ("spacecraft 0",), _sun_heading_bound,
          ("NavigationErrorConfig.attitude_step_deg", "NavigationErrorConfig.rate_step_deg_s",
           "NavigationErrorConfig.sun_step_deg", "NavigationErrorConfig.position_step_m",
@@ -657,7 +726,12 @@ PAGES: dict[str, tuple] = {
           "ModelPartConfig.in_surface_model", "ModelPartConfig.excluded_faces", "ModelPartConfig.drag_coeff",
           "ModelPartConfig.specular_coeff", "ModelPartConfig.diffuse_coeff", "ModelPartConfig.material",
           "ModelPartConfig.maturity", "ModelPartConfig.subsystem", "ModelMassPropertiesConfig",
-          "MountedEquipmentConfig", "PartPoseConfig", "MaterialConfig", "MassBudgetConfig.limit_source",
+          "MountedEquipmentConfig", "PartPoseConfig", "MaterialConfig.name", "MaterialConfig.density_kg_m3",
+          "MaterialConfig.melting_temperature_k", "MaterialConfig.heat_of_fusion_j_kg",
+          "MaterialConfig.specific_heat_j_kg_k", "MaterialConfig.emissivity", "MaterialConfig.solar_absorptance",
+          "MaterialConfig.ao_erosion_yield_cm3_atom", "MaterialConfig.source", "MaterialConfig.conductivity_w_m_k",
+          "MaterialConfig.solar_absorptance_eol", "MaterialConfig.emissivity_eol", "MaterialConfig.eol_years",
+          "MassBudgetConfig.limit_source",
           "LauncherConfig.shape", "LauncherConfig.diameter_m", "LauncherConfig.height_m",
           "LauncherConfig.origin_b_m", "LauncherConfig.axis_b", "LauncherConfig.mass_limit_kg",
           "LauncherConfig.com_height_limit_m", "LauncherConfig.com_lateral_limit_m", "LauncherConfig.source",
@@ -692,6 +766,11 @@ PAGES: dict[str, tuple] = {
 
 # Fields no page proves, each with its reason (the page's table "Scenario fields without a form" says the
 # same). A reason names the test that drives the field's own dialog or action, or the backlog item.
+#: The firmware section's records (schema.firmware), by their names.
+#: Every record of the section the scenario file holds; the plants' parameter records are not (``plant`` is a dict).
+_FIRMWARE_RECORDS = [(name, cls) for name, cls in vars(firmware_schema).items()
+                     if isinstance(cls, type) and dataclasses.is_dataclass(cls)
+                     and any(record == name for record, _ in _scenario_fields())]
 _RECORD = "a record the app writes, not an input"
 NOT_IN_A_FORM: dict[tuple, str] = {
     ("Scenario", "schema_version"): "the file format's version, written on save",
@@ -748,6 +827,10 @@ NOT_IN_A_FORM: dict[tuple, str] = {
                          "(tests/gui/test_mission_sequence_editor.py::test_kind_combo_disabled_when_editing_existing_command)",
     ("Command", "children"): "Add inside and Remove on the step picked (tests/gui/test_field_editability.py::"
                              "test_a_step_inside_another_is_added_and_removed)",
+    ("OrbitIC", "element_frame"): "Element plane converts the elements as it switches, so the orbit stays and the "
+                                  "other fields change with it; offered only around another body "
+                                  "(tests/gui/test_orbit_ic_widget.py::"
+                                  "test_switching_the_element_plane_converts_the_elements_and_keeps_the_orbit)",
     ("PartPoseConfig", "part"): "the part picked: a pose is given to the part selected in the list",
     ("ModelJointConfig", "groups"): "ticked in the joint's Groups menu (tests/gui/test_model_editor_joints.py::"
                                     "test_the_groups_menu_adds_and_takes_away_a_carried_group)",
@@ -762,6 +845,29 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     ("BudgetsConfig", "buses"): "Add Bus adds one; Remove Bus removes the bus row picked (tests/gui/"
                                 "test_budgets_area.py::test_add_and_remove_items_modes_and_buses)",
     ("MassBudgetConfig", "policy"): "the library has one policy (aiaa_s120_2006): the choice offers it",
+    ("MaterialConfig", "library"): "set when the material library window copies its materials into the model",
+    **{(record, f): ("written by the material library window's Link (tests/gui/test_material_library_window.py::"
+                     "test_a_typed_library_is_saved_and_linked_to_the_model)")
+       for record, f in (("SpacecraftModelConfig", "material_library"), ("MaterialLibraryConfig", "path"),
+                         ("MaterialLibraryConfig", "sha256"))},
+    **{(record, f): ("cells of the Heat loads tables, typed as text (tests/gui/test_thermal_heater_control_editor.py::"
+                     "test_profile_and_control_cells_round_trip)")
+       for record, f in [("ThermalDissipationConfig", "profile")] + [
+           ("ThermalProfileConfig", f) for f in ("kind", "factors", "table", "repeat_s")] + [
+           ("ThermalHeaterControlConfig", f) for f in ("sensor_node", "backup_c", "failure", "duty", "mode_c")]},
+    **{(record, f): ("the Sensors table's Add and cells (tests/gui/test_thermal_tie_ins_editor.py::"
+                     "test_a_dissipation_offers_the_wheel_motor_and_a_sensor_reads_a_node)")
+       for record, f in (("ThermalConfig", "sensors"), ("ThermalSensorConfig", "name"),
+                         ("ThermalSensorConfig", "node"))},
+    **{(record, f): ("the Mesh tab's Element moves table: Add splits a node, the cells and Take the current cut "
+                     "(tests/gui/test_thermal_mesh_tab.py::"
+                     "test_a_split_moves_typed_elements_to_a_new_node_and_the_view_numbers_them)")
+       for record, f in [("ThermalConfig", "element_moves")] + [
+           ("ThermalElementMoveConfig", f) for f in ("name", "from_node", "node", "elements", "cut")]},
+    **{(record, f): ("the Parameters table's Add, cells and Remove (tests/gui/test_thermal_parameters_editor.py::"
+                     "test_a_parameter_is_added_typed_and_removed)")
+       for record, f in [("ThermalConfig", "parameters")] + [
+           ("ThermalParameterConfig", f) for f in ("name", "value", "unit", "targets")]},
     ("LauncherConfig", "envelope"): "no launcher's envelope is sourced yet (decision D-11 of the model analyses): "
                                     "the choice offers Custom only",
     ("SpaceWeatherConfig", "source"): "\"local_file\" needs a file chosen in a file dialog "
@@ -784,6 +890,17 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     **{("LockedActivityConfig", f): "Run › Plan's Lock writes it from the plan (decision FA-19; "
                                     "tests/gui/test_plan_page.py::test_lock_unlock_delete_and_move)"
        for f in ("id", "spacecraft", "activity", "start_utc", "end_utc", "target", "station", "request")},
+    # The solve has no page until part 2 of targeting (UXR-S6, Solve in the app); set in the file or JSON view.
+    **{(record, f): ("the solve is set in the scenario file or its JSON view until its page comes with part 2 of "
+                     "targeting (UXR-S6); the section reads back as written "
+                     "(tests/test_solve.py::test_a_solve_section_saves_compact_and_loads_the_same)")
+       for record, f in [("Scenario", "solve")] + [("SolveConfig", f.name) for f in dataclasses.fields(SolveConfig)]
+       + [("SolveVariableConfig", f.name) for f in dataclasses.fields(SolveVariableConfig)]
+       + [("SolveGoalConfig", f.name) for f in dataclasses.fields(SolveGoalConfig)]},
+    # The firmware projects (schema 23): their page comes with the firmware tab and its wizard.
+    **{(record, f.name): "the Firmware tab will edit it (backlog item \"FIL-09: The Firmware tab\")"
+       for record, cls in _FIRMWARE_RECORDS for f in dataclasses.fields(cls)},
+    ("Scenario", "firmware"): "the Firmware tab will edit it (backlog item \"FIL-09: The Firmware tab\")",
 }
 
 

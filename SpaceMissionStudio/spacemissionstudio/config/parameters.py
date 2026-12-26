@@ -262,6 +262,11 @@ register(
               "battery's capacity (0: only an empty battery).", "SpaceMissionStudio's own choice",
               "A project with a depth-of-discharge limit sets it here, e.g. 0.3 for 70 % depth of discharge.",
               minimum=0.0, maximum=1.0),
+    Parameter("results.proximity_event_range_m", 1000.0, "[m]",
+              "The Timeline lists a close approach while two spacecraft of the run are nearer than this.",
+              "SpaceMissionStudio's own choice (decision PX-11)",
+              "1 km: the space station's approach ellipsoid is 1 km on its short axes (NASA SSP 50808), where "
+              "proximity operations begin; a formation flying wider sets it here.", minimum=0.1, maximum=1e9),
 )
 
 # -- the dynamics' run control (engine.service) --------------------------------------------------
@@ -317,10 +322,18 @@ register(
     Parameter("dynamics.reentry_near_check_s", 300.0, "[s]",
               "How often a run checks for re-entry once a perigee is low: the precision of the re-entry time.",
               "SpaceMissionStudio's own choice", minimum=1.0, maximum=21600.0),
-    Parameter("dynamics.conservation_tolerance", 0.01, "[-]",
-              "A two-body run warns when its orbital energy or angular momentum drifts by more than this "
-              "fraction.", "SpaceMissionStudio's own choice",
-              "1 %: a check for a numerical blow-up, not a grade of the integrator's accuracy.",
+    Parameter("dynamics.conservation_tolerance", 1e-6, "[-]",
+              "A two-body run with an adaptive integrator (rkf45, rkf78, dp87) warns when its orbital energy "
+              "or angular momentum drifts by more than this fraction.", "SpaceMissionStudio's measurement",
+              "1e-6, about 14 m of semi-major axis at 7000 km (decision DEC-11445). Thirty two-body days drifted "
+              "2.7e-7 with rkf78 at a 600 s step, 1.3e-7 with rkf45 at 300 s and 1.5e-10 with dp87 at 900 s; "
+              "the templates drift 1e-12 or less.",
+              minimum=1e-12, maximum=1.0),
+    Parameter("dynamics.conservation_tolerance_fixed_step", 0.01, "[-]",
+              "A two-body run with euler or rk2 warns when its orbital energy or angular momentum drifts by "
+              "more than this fraction.", "SpaceMissionStudio's own choice",
+              "1 %: a check for a numerical blow-up. The pre-run checks step.euler and step.low_order grade "
+              "these integrators' steps.",
               minimum=1e-12, maximum=1.0),
 )
 
@@ -392,6 +405,24 @@ register(
               "SpaceMissionStudio's own choice",
               "Nine tenths: otherwise the inclination's short-period wobble would ask for a touch-up at every "
               "node.", minimum=0.1, maximum=1.0),
+    Parameter("libration_station_keeping.interval_fraction", 0.5, "[-]",
+              "With an automatic burn interval, libration station keeping plans a burn every this fraction of "
+              "the orbit's e-folding time (the time in which an error grows by a factor of e), and at most every "
+              "quarter period.", "SpaceMissionStudio's measurement (decision LP-20)",
+              "Half: on a 300,000 km Sun-Earth L2 halo (e-folding time 24.6 days) a year cost 3.1, 3.4, 4.4 and "
+              "6.2 m/s at 3, 6, 12.3 and 24 days; shorter intervals save a little delta-V for many more burns.",
+              minimum=0.01, maximum=2.0),
+    Parameter("libration_station_keeping.horizon_efolds", 1.0, "[-]",
+              "Libration station keeping targets the first crossing of the rotating x-z plane at least this many "
+              "e-folding times after the burn (at most half a period).",
+              "SpaceMissionStudio's measurement (decision LP-19)",
+              "One e-folding time: a nearer crossing hardly depends on the burn, and a farther one makes the "
+              "prediction's model errors grow by e for each e-folding time more.", minimum=0.1, maximum=5.0),
+    Parameter("libration_station_keeping.prediction_steps_per_period", 400, "[-]",
+              "The ephemeris samples over one period of the orbit for the station keeping's prediction (RK4 "
+              "takes two steps per sample).", "SpaceMissionStudio's own choice",
+              "400: about 11 hours on a Sun-Earth halo and 1 hour on an Earth-Moon one, far shorter than the "
+              "motion's own time scales.", kind="integer", minimum=50, maximum=5000),
 )
 
 register(

@@ -26,8 +26,10 @@ from pathlib import Path
 
 GUI_TESTS = Path(__file__).resolve().parent / "gui"
 
-#: Direct calls of a private handler (``._on_<name>(``) in tests/gui/ now.
-HANDLER_CALLS = 158
+#: Direct calls of a private handler (``._on_<name>(``) in tests/gui/: none since 2026-12-20 (audit CQ-10
+#: closed). Reach a handler through its control (``controls.press_ok``) or emit the signal it is connected
+#: to (``run_driver.start_run`` for a run's worker).
+HANDLER_CALLS = 0
 
 
 def _handler_calls() -> int:

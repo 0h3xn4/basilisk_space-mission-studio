@@ -59,8 +59,10 @@ def _finish_a_run(window):
     """What a finished run leaves behind, without running Basilisk."""
     from spacemissionstudio.engine.results import ResultSet
 
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._on_run_finished(ResultSet(scenario_name=window._last_run_scenario.name))
+    from run_driver import start_run
+
+    worker = start_run(window)  # Run, without its thread (audit CQ-10)
+    worker.finished_ok.emit(ResultSet(scenario_name=window._last_run_scenario.name), None)
     window.finish_run_end()  # M6b: the end of a run is shown in steps; take them
 
 
@@ -93,24 +95,24 @@ def test_the_banner_says_when_results_are_from_an_earlier_scenario(window):
 
 
 def test_re_run_on_the_banner_starts_a_run(qtbot, monkeypatch):
-    """The banner's Re-run button calls the window's Run. ``on_run`` is
-    replaced before the window is built (the button connects to it then),
-    so no simulation starts: a real one would outlive the test and, where
-    the support data is missing, open an error dialog nobody answers."""
+    """The banner's Re-run button starts a run. The run's worker does not
+    start its thread (``run_driver.unstarted_runs``), so no simulation
+    starts: a real one would outlive the test and, where the support data
+    is missing, open an error dialog nobody answers."""
     from PySide6.QtWidgets import QMessageBox
+    from run_driver import unstarted_runs
 
     from spacemissionstudio.gui.main_window import MainWindow
 
-    calls = []
-    monkeypatch.setattr(MainWindow, "on_run", lambda self: calls.append("run"))
     monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Discard))
     window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
     qtbot.addWidget(window)
     assert window.open_path(_TEMPLATES / "22_starter_first_leo_satellite.json")
     _finish_a_run(window)
     window.scenario_editor.name_edit.setText("edited")
-    window.stale_results_banner.rerun_button.click()
-    assert calls == ["run"]
+    with unstarted_runs() as started:
+        window.stale_results_banner.rerun_button.click()
+    assert len(started) == 1
 
 
 @pytest.fixture
@@ -202,9 +204,12 @@ def test_exports_of_a_run_older_than_the_editor_say_so(window):
     STALE and Exports › All exports says so; editing back clears all three."""
     from spacemissionstudio.engine.results import ResultSet, RunProvenance
 
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._on_run_finished(ResultSet(scenario_name=window._last_run_scenario.name,
-                                      provenance=RunProvenance("3.0.0", "2.12.0", "2026-12-01T00:00:00Z", "rk4", 10.0)))
+    from run_driver import start_run
+
+    worker = start_run(window)  # Run, without its thread (audit CQ-10)
+    worker.finished_ok.emit(ResultSet(scenario_name=window._last_run_scenario.name,
+                                      provenance=RunProvenance("3.0.0", "2.12.0", "2026-12-01T00:00:00Z", "rk4", 10.0)),
+                            None)
     window.finish_run_end()
     result = window.results_widget._result
     assert result.scenario_matches_editor is True

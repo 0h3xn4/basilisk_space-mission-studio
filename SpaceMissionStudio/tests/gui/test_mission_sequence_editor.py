@@ -256,7 +256,7 @@ def test_report_series_are_picked_from_the_scenario_list(qtbot):
     dialog.report_filter_edit.setText("veloc")
     hidden = [dialog.report_series_list.item(i).isHidden() for i in range(3)]
     assert hidden == [True, True, False]
-    dialog._on_report_clear()
+    dialog.report_clear_button.click()
     assert dialog.to_dataclass().params == {"series": []}
 
 
@@ -408,9 +408,9 @@ def test_move_up_down_reorders_siblings(qtbot):
     assert [c.label for c in widget.to_command_list()] == ["first", "second"]
 
     widget.tree.setCurrentItem(widget.tree.topLevelItem(1))  # "second"
-    widget._on_move_up()
+    widget.move_up_button.click()
     assert [c.label for c in widget.to_command_list()] == ["second", "first"]
-    widget._on_move_down()
+    widget.move_down_button.click()
     assert [c.label for c in widget.to_command_list()] == ["first", "second"]
 
 

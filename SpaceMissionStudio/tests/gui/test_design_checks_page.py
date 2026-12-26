@@ -56,7 +56,8 @@ def test_the_page_shows_each_check_and_its_findings(qtbot, tmp_path):
     sc.model.launcher = LauncherConfig(shape="cylinder", diameter_m=2.0, height_m=3.0, origin_b_m=[0.0, 0.0, -0.7],
                                        source="a test envelope")
     page = _checked(qtbot, scenario)
-    assert page.fov_table.cell(0, 0) == "camera" and page.fov_table.cell(0, 3) == "100.0"
+    rows = {(page.fov_table.cell(r, 0), page.fov_table.cell(r, 1)): r for r in range(page.fov_table.row_count())}
+    assert page.fov_table.cell(rows["camera", "deployed"], 3) == "100.0"  # template 28's st-1 is listed too
     assert [page.launcher_table.cell(r, 0) for r in range(page.launcher_table.row_count())] == ["panel +y",
                                                                                                 "panel -y"]
     assert "panel +y is 300 mm outside" in page.findings_label.text()

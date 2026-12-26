@@ -17,11 +17,12 @@
 """Tests for gui.constellation_dialog.WalkerConstellationDialog."""
 
 import pytest
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
 
-def test_description_label_wraps_instead_of_blowing_up_dialog_width(qtbot):
+def test_description_label_wraps_instead_of_blowing_up_dialog_width(app_look, qtbot):
     """Regression guard for the same real bug fixed in
     phasing_formation_dialog.py (found via an actual user screenshot of
     that dialog) -- this dialog copied the identical top-description
@@ -112,7 +113,7 @@ def test_accept_blocked_on_invalid_request(qtbot, monkeypatch):
     qtbot.addWidget(dialog)
     dialog.total_satellites.setValue(10)
     dialog.num_planes.setValue(3)  # 10 not evenly divisible by 3
-    dialog._on_accept()
+    press_ok(dialog)
     assert dialog.result() != QDialog.DialogCode.Accepted
 
 

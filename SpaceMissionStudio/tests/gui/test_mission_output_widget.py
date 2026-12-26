@@ -220,7 +220,7 @@ def test_export_writes_every_report_regardless_of_active_filter(qtbot, tmp_path,
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(dest), "")))
     monkeypatch.setattr(QMessageBox, "information", staticmethod(lambda *a, **k: None))
 
-    widget._on_export()
+    widget.export_button.click()
 
     content = dest.read_text()
     assert "sat-1.position_N" in content
@@ -290,7 +290,7 @@ def test_export_writes_a_csv_file(qtbot, tmp_path, monkeypatch, reported):
     dest = tmp_path / "output.csv"
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(dest), "")))
 
-    widget._on_export()
+    widget.export_button.click()
 
     assert dest.exists()
     content = dest.read_text()
@@ -308,7 +308,8 @@ def test_export_with_no_summary_is_a_no_op(qtbot, monkeypatch):
     qtbot.addWidget(widget)
     calls = []
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: calls.append(1) or ("", "")))
-    widget._on_export()  # self._summary is None
+    assert not widget.export_button.isEnabled()  # no summary: Export is off
+    widget.export_button.click()
     assert calls == []
 
 

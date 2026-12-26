@@ -74,8 +74,20 @@ def mesh_faces(mesh: Mesh) -> list[Face]:
     normal_sum = np.column_stack([np.bincount(group_of, weights=areas * normals[:, k], minlength=count)
                                   for k in range(3)])
     order = np.argsort(-area, kind="stable")
-    return [Face(f"plane {rank + 1}", "mesh", float(area[g]), normal_sum[g] / np.linalg.norm(normal_sum[g]),
-                 moment[g] / area[g]) for rank, g in enumerate(order)]
+    faces = []
+    for rank, g in enumerate(order):
+        normal = normal_sum[g] / np.linalg.norm(normal_sum[g])
+        faces.append(Face(f"plane {rank + 1}", direction_group(normal), float(area[g]), normal, moment[g] / area[g]))
+    return faces
+
+
+def direction_group(normal) -> str:
+    """The face group of a mesh face (``MESH_FACE_GROUPS``, model editor
+    review slice S14, decision OP-1): the part-frame axis its normal
+    ``normal`` points along most, with its sign. A tie goes to x, then y."""
+    n = np.asarray(normal, dtype=float)
+    axis = int(np.argmax(np.abs(n) - 1.0e-9 * np.arange(3)))  # the first of equal components wins
+    return ("+" if n[axis] >= 0.0 else "-") + "xyz"[axis]
 
 
 def mesh_face_groups(mesh: Mesh):

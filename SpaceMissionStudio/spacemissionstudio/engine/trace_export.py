@@ -86,7 +86,7 @@ SCHEMA: dict = {
                                "priority": {"type": ["integer", "null"]}, "task_period_s": _NUMBER_OR_NULL,
                                "recorder_interval_s": _NUMBER_OR_NULL, "frame": _STRING, "units": _STRING,
                                "configured_by": {"type": "array"}, "derived_from": {"type": "array"},
-                               "function": _STRING, "docs": _STRING, "note": _STRING},
+                               "function": _STRING, "docs": _STRING, "note": _STRING, "program_sha256": _STRING},
             },
         },
         "equations": {"type": "object", "additionalProperties": {"type": "object"}},

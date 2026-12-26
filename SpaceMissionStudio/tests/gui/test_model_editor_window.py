@@ -26,6 +26,7 @@ import dataclasses
 from pathlib import Path
 
 import pytest
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -103,7 +104,7 @@ def test_ok_applies_to_the_spacecraft_as_it_is_then(window):
     edited = dataclasses.replace(spacecraft_list.to_list()[0], name="renamed", drag_coeff=2.5)  # [-]
     spacecraft_list.replace_config(0, edited)
     assert editor.windowTitle() == "3D model: renamed"
-    editor._on_ok()
+    press_ok(editor)
     after = spacecraft_list.to_list()[0]
     assert after.name == "renamed" and after.drag_coeff == pytest.approx(2.5)  # [-]
     assert len(after.model.parts) == stock + 1 and after.model.parts[-1].shape == "box"
@@ -123,7 +124,7 @@ def test_ok_for_a_removed_spacecraft_keeps_the_window_open(window, monkeypatch):
     editor = spacecraft_list.open_model_editor(0)
     editor.add_part("box")
     spacecraft_list.from_list([])
-    editor._on_ok()
+    press_ok(editor)
     assert editor.isVisible() and "no spacecraft named" in shown[0]
     assert spacecraft_list.to_list() == []
     editor.discard()
@@ -192,7 +193,7 @@ def test_a_spacecraft_dialog_waits_for_its_editor(qtbot, monkeypatch):
     dialog = SpacecraftEditorDialog()
     qtbot.addWidget(dialog)
     dialog.show()
-    dialog._on_open_model_editor()
+    dialog.open_model_button.click()
     editor = dialog._model_editor
     assert editor.isVisible() and not editor.isModal()
     dialog.reject()

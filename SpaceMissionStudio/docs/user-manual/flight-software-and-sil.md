@@ -72,6 +72,8 @@ The export does not include:
    **Kind** tells which program it is.
 6. Tick **I trust this program: it runs on this computer with my user's
    rights.**
+   A program that the app built needs no tick. The form says so in
+   place of the tick.
 7. Click **Run**.
    At the end, you should see **Software › SIL runs** with the
    comparison.
@@ -80,7 +82,8 @@ If the run does not start, the form and **Software › SIL runs** tell
 why: not built yet, not a program, or not ticked.
 
 The form keeps the program and the options of your last SIL run, for
-each scenario and spacecraft. You tick the trust box again each time.
+each scenario and spacecraft. You tick the trust box again each time,
+unless the app built the program.
 
 While the run goes, **Software › SIL runs** follows it. It shows the
 step and the largest residual so far, with its signal. Its plots show

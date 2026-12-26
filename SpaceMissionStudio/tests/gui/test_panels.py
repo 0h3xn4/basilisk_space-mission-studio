@@ -261,7 +261,7 @@ def test_the_status_bar_job_fits_a_1280_px_window(themed, window, qapp):
     window._stop_busy("Done")
 
 
-def test_the_status_bar_job_does_not_widen_the_window(window):
+def test_the_status_bar_job_does_not_widen_the_window(app_look, window):
     """A long phase ends in "..." rather than holding the window wider."""
     before = window.minimumSizeHint().width()
     window._start_busy("Running")

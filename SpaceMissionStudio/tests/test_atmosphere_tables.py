@@ -61,7 +61,7 @@ def test_the_scenario_names_its_table_only_when_it_uses_one(tmp_path):
     assert "atmosphere_table" not in msis.to_dict()["space_weather"]
     with pytest.raises(ScenarioValidationError, match="atmosphere_table 'jb2008' must be one of 'us_standard_1976'"):
         SpaceWeatherConfig(atmosphere_model="tabular", atmosphere_table="jb2008").validate()
-    assert set(atmosphere_tables.TABLES) == set(ATMOSPHERE_TABLES)
+    assert set(atmosphere_tables.TABLES) | {atmosphere_tables.USER} == set(ATMOSPHERE_TABLES)
 
 
 @pytest.mark.requires_basilisk

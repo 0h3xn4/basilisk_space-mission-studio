@@ -78,6 +78,22 @@
  "run": {
   "events": [
    {
+    "detail": "closest 0.0 m",
+    "end_s": 3456.0,
+    "kind": "close approach",
+    "label": "close approach",
+    "note": "",
+    "other": "faulty-sat",
+    "quantities": [
+     [
+      "closest_range",
+      0.0
+     ]
+    ],
+    "spacecraft": "healthy-sat",
+    "start_s": 0.0
+   },
+   {
     "detail": "lowest sunlight 0%",
     "end_s": 3455.5,
     "kind": "eclipse",

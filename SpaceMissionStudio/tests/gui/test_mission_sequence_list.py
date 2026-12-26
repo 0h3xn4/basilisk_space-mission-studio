@@ -132,7 +132,7 @@ def test_a_move_keeps_paths_and_states_current(widget):
     bad = widget.tree.topLevelItem(1)
     assert "mission_sequence[1] ('bad')" in bad.toolTip(0)
     widget.tree.setCurrentItem(bad)
-    widget._on_move_up()
+    widget.move_up_button.click()
     assert "mission_sequence[0] ('bad')" in bad.toolTip(0)
     assert widget.form_title.text().endswith("mission_sequence[0]")
 
@@ -141,7 +141,7 @@ def test_duplicate_copies_a_step_with_its_children(widget):
     """Duplicate puts a copy, children too, after the step."""
     widget.from_command_list([Command(kind="while", params={"condition": "t_s < 9"}, children=[_propagate()])])
     widget.tree.setCurrentItem(widget.tree.topLevelItem(0))
-    widget._on_duplicate()
+    widget.duplicate_button.click()
     commands = widget.to_command_list()
     assert len(commands) == 2 and commands[0] == commands[1]
 

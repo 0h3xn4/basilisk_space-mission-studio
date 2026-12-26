@@ -23,11 +23,12 @@ requires_basilisk (unlike tests/test_formation.py's own).
 """
 
 import pytest
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
 
-def test_description_label_wraps_instead_of_blowing_up_dialog_width(qtbot):
+def test_description_label_wraps_instead_of_blowing_up_dialog_width(app_look, qtbot):
     """Regression guard for a real bug, found via an actual user
     screenshot: the top description QLabel had no setWordWrap(True), so
     Qt sized it (and the whole dialog) to fit its entire paragraph on
@@ -187,7 +188,7 @@ def test_accept_blocked_on_invalid_request(qtbot, monkeypatch):
     dialog = PhasingFormationDialog(["chief-1"])
     qtbot.addWidget(dialog)
     dialog.along_track_km.setValue(0.0)  # invalid: phasing needs a nonzero along-track target
-    dialog._on_accept()
+    press_ok(dialog)
     assert dialog.result() != QDialog.DialogCode.Accepted
 
 
@@ -201,7 +202,7 @@ def test_accept_blocked_when_follower_name_equals_chief_name(qtbot, monkeypatch)
     dialog = PhasingFormationDialog(["chief-1"])
     qtbot.addWidget(dialog)
     dialog.follower_name_edit.setText("chief-1")
-    dialog._on_accept()
+    press_ok(dialog)
     assert dialog.result() != QDialog.DialogCode.Accepted
 
 

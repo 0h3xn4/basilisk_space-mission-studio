@@ -63,7 +63,8 @@ def current_value(thermal, path: str, spacecraft=None) -> float:
         raise SweepError(f"{path}: {exc}") from exc
     value = getattr(record, name, None)
     if value is None and name in _OPTICS and getattr(record, "coating", ""):
-        materials = list(getattr(getattr(spacecraft, "model", None), "materials", []) or [])
+        materials = library.aged(list(getattr(getattr(spacecraft, "model", None), "materials", []) or []),
+                                 thermal.environment.age_years)
         found = (library.absorptance if name == "absorptance" else library.emissivity)(record.coating, materials)
         value = None if found is None else found.value
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -129,10 +130,12 @@ class Sensitivity:
 
 
 def default_parameters(thermal) -> list[str]:
-    """The parameters a sensitivity varies by default: every face entry's
-    optics, conductor and heat pipe conductance, dissipation and heater
-    power, and the environment's sunlight and infrared."""
-    paths = []
+    """The parameters a sensitivity varies by default: the named
+    parameters (R12), then every face entry's optics, conductor and heat
+    pipe conductance, dissipation and heater power, and the environment's
+    sunlight and infrared; a named parameter's targets are varied through
+    it, not again on their own."""
+    paths = [f"parameters[{p.name}].value" for p in thermal.parameters]
     for entry in thermal.faces:
         paths += [f"faces[{entry.name}].{name}" for name in _OPTICS]
     paths += [f"conductors[{c.name}].conductance_w_k" for c in thermal.conductors if c.kind == "value"]
@@ -141,7 +144,8 @@ def default_parameters(thermal) -> list[str]:
     paths += [f"dissipations[{d.name}].power_w" for d in thermal.dissipations if d.power_w is not None]
     paths += [f"heaters[{h.name}].power_w" for h in thermal.heaters]
     paths += ["environment.solar_flux_w_m2", "environment.planet_ir_w_m2"]
-    return paths
+    targets = {target for p in thermal.parameters for target in p.targets}
+    return [path for path in paths if path not in targets]
 
 
 def sensitivity(prepared, case: thermal_schema.ThermalCaseConfig, paths: list[str] | None = None,

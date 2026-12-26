@@ -72,7 +72,9 @@ What to look at:
 small along-track burn (0.05-0.1 m/s) turns it back at each edge -- 4 in 45 days.
 - geo-sat-1.geo_station_keeping.inclination: Sun and Moon tilt the orbit ~0.0025 deg/day; at 0.05 deg a \
 ~2 m/s burn at a node takes it back to ~0.013 deg -- 2 in 45 days.
-- geo-sat-1.geo_station_keeping.delta_v: north-south dominates, ~35 m/s per year in all.
+- Orbit > Delta-V and propellant after the run: 15 years take about 550 m/s and 145 kg, 500 m/s of it north-south, \
+and 9 m/s to a graveyard orbit 253 km up.
+- Power > Power budget: 17 items in three modes; in service 1.68 kW, 2.37 kW at the source with margins.
 
 Try changing:
 - Target longitude: near 75 E or 255 E (the stable points) east-west burns become rare; near 165 E or \
@@ -80,8 +82,8 @@ Try changing:
 - The box sizes: halving the longitude box roughly halves the time between east-west burns.
 
 Limitations:
-- The box holds the day-averaged longitude. The daily wobble from eccentricity (radiation pressure grows \
-it, to ~+/-0.01 deg here and ~+/-0.03 deg after 3 months) is not controlled.""",
+- The box holds the day-averaged longitude. Its daily wobble from eccentricity (~+/-0.01 deg here, \
+~+/-0.03 deg after 3 months) is not controlled.""",
 
     "04": """\
 A 6-satellite Walker delta constellation (2 planes of 3, phasing factor 1) at 700 km and 53 deg, with full \
@@ -571,11 +573,14 @@ terrain hides a landmark. About 4 minutes to run.""",
     "32": """\
 The 300 kg small-satellite bus as a 3D model with its equipment mounted: arrays, a star tracker, \
 a dish, a nozzle. The design checks find the +y array in the tracker's view and in the nozzle's \
-plume. One orbit, with the disturbance torques and the arrays' shading recorded.
+plume. One orbit, with the disturbance torques, the arrays' shading and the tracker's blinding recorded.
 
 What to look at:
 - Run > Design Checks: the field of view, the plume, the mass budget and the launcher envelope.
-- Results > Model Analyses: the disturbance torques, the momentum and the arrays' shading.
+- Results > Model Analyses: the disturbance torques, the momentum, the arrays' shading and the tracker's \
+blinding (Sun 30 deg, Earth limb 20 deg above 100 km of air, Moon 10 deg).
+- Results > Sky View: the Sun, the Earth and the Moon in the body frame against the tracker's field of view \
+and exclusion cones.
 
 Try changing:
 - The star tracker's tilt to 0 deg (looking level): the array leaves its field of view.
@@ -930,4 +935,22 @@ Try changing:
 - Point L1: the same halo on the Sun side of the Earth (period 177.7 days), as unstable.
 - Family Planar Lyapunov: an orbit in the ecliptic, 300,000 km along x from L2.
 - Amplitude, up to 1.35 million km: the period falls from 180 days at small heights to 173 days.""",
+    "51": """\
+A 300 kg satellite held in the orbit frame, its two wings along the orbit normal, each on a solar array drive. \
+wing-1 turns about one axis on a slip ring and draws 5 W. wing-2 turns about two axes, between end stops at \
++-170 deg. 2.4 hours.
+
+What to look at:
+- track-sat.solar_array.wing-1.sun_angle: 17 deg once turned, the Sun's angle to the orbit plane, which one axis \
+cannot take out.
+- wing-2.sun_angle: 0 deg. Its second axis tips the wing by up to 18 deg (wing-2.drive_elevation).
+- wing-2.drive_angle: at 38 min, in eclipse, it reaches its +170 deg stop, then turns back the long way.
+- wing-2 faces the Sun again at 51 min, before the eclipse ends at 58 min. At 2.3 hours it reaches the stop \
+again, in sunlight.
+- Over the run, wing-2 makes 1365 Wh and wing-1 1306 Wh. Both wings flex by less than 0.4 deg.
+- Results › 3D View: both wings turn with their drives, as a joint at each hinge names its array.
+
+Try changing:
+- wing-2's end stops to -180 and 180 deg: it still turns back once an orbit, as the stops never let it cross.
+- wing-2's elevation limit to 10 deg: it then stays 7 deg off the Sun.""",
 }

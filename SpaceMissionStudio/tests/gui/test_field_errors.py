@@ -28,6 +28,7 @@ from pathlib import Path
 import pytest
 
 from spacemissionstudio.gui.widgets import layout_item_widget
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -193,7 +194,7 @@ def test_the_spacecraft_editor_ok_shows_a_problem_at_the_field(qtbot, monkeypatc
     orbit.type_combo.setCurrentIndex(orbit.type_combo.findData("cartesian"))
     for box in (orbit.pos_x_km, orbit.pos_y_km, orbit.pos_z_km):
         box.setValue(0.0)  # [km]
-    dialog._on_accept()
+    press_ok(dialog)
     assert dialog.result() == 0 and dialog.problem_banner.isVisibleTo(dialog)
     assert "Orbit (Cartesian state): Position [km] must not be [0, 0, 0]" in field_error_text(orbit.pos_x_km)
 

@@ -63,12 +63,14 @@ import numpy as np
 from ..config import registry
 from ..schema.command import runs_sequence
 from ..schema.epochs import parse_epoch_utc
-from ..schema.scenario import (SMALL_BODY_CENTRAL_BODIES, OrbitIC, Scenario, SimSettings, SpaceWeatherConfig,
-                               import_records, preset_records)
+from ..schema.scenario import (LIBRATION_REFERENCE_ATTRIBUTE, SMALL_BODY_CENTRAL_BODIES, SPACE_WEATHER_ATMOSPHERE_MODELS,
+                               OrbitIC, Scenario, SimSettings, SpaceWeatherConfig, import_records, libration_reference,
+                               preset_records)
 from . import libration_series, time_system
 from .findings import Finding
 from .results import ResultSet, TimeSeries
 from .seeds import derived_seed
+from .service_errors import SimulationCancelled
 from .value_consequences import value_mark_records
 
 SEGMENT_DAYS = 90.0  # [day] safely under Basilisk's ~104.25-day nanoToSec() limit
@@ -129,7 +131,7 @@ def _whole_span_space_weather(scenario: Scenario):
     resolution itself, with the real data files it was built from (None
     when nothing was resolved)."""
     sw_config = scenario.space_weather
-    if sw_config.atmosphere_model != "nrlmsise00" or not any(sc.enable_drag for sc in scenario.spacecraft):
+    if sw_config.atmosphere_model not in SPACE_WEATHER_ATMOSPHERE_MODELS or not any(sc.enable_drag for sc in scenario.spacecraft):
         return sw_config, [], None
     from . import spaceweather
 
@@ -148,6 +150,8 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
     for sc in segment.spacecraft:
         handle = service.spacecraft_handles[sc.name]
         state = handle.sc_object.scStateOutMsg.read()
+        if sc.libration_station_keeping is not None:  # it holds the first segment's orbit (decision LP-21)
+            setattr(sc, LIBRATION_REFERENCE_ATTRIBUTE, libration_reference(sc))
         sc.orbit = OrbitIC(type="cartesian", position_km=[v / 1e3 for v in state.r_BN_N],
                            velocity_km_s=[v / 1e3 for v in state.v_BN_N])
         sc.sigma_bn_init = [float(v) for v in state.sigma_BN]
@@ -157,14 +161,7 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
             wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
             for index, wheel in enumerate(wheels):
                 wheel.params["Omega"] = float(speeds[index]) * _RAD_S_TO_RPM  # [RPM]
-        if handle.station_keeping_controller is not None:
-            sc.station_keeping.propellant_kg = float(handle.station_keeping_controller.propellant)
-        if handle.geo_station_keeping_controller is not None:
-            sc.geo_station_keeping.propellant_kg = float(handle.geo_station_keeping_controller.propellant)
-        if handle.constant_thrust_controller is not None:
-            sc.constant_thrust.propellant_kg = float(handle.constant_thrust_controller.propellant)
-        if handle.fuel_tank_effector is not None:
-            sc.fuel_tank.propellant_mass_kg = float(handle.fuel_tank_effector.fuelTankOutMsg.read().fuelMass)
+        _carry_propellant(sc, handle)
         if handle.battery_module is not None and sc.power is not None:
             stored_j = float(handle.battery_module.batPowerOutMsg.read().storageLevel)  # [J]
             sc.power.battery_initial_soc = min(1.0, max(0.0, stored_j / (sc.power.battery_capacity_wh * 3600.0)))
@@ -189,18 +186,38 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
             if _is_cumulative(name) and len(ts.data)}
 
 
+def _carry_propellant(sc, handle) -> None:
+    """The propellant each controller and the fuel tank of ``sc`` hold at
+    the end of a segment, as the next segment's."""
+    if handle.station_keeping_controller is not None:
+        sc.station_keeping.propellant_kg = float(handle.station_keeping_controller.propellant)
+    if handle.geo_station_keeping_controller is not None:
+        sc.geo_station_keeping.propellant_kg = float(handle.geo_station_keeping_controller.propellant)
+    if handle.libration_station_keeping_controller is not None:
+        sc.libration_station_keeping.propellant_kg = float(handle.libration_station_keeping_controller.propellant)
+    if handle.constant_thrust_controller is not None:
+        sc.constant_thrust.propellant_kg = float(handle.constant_thrust_controller.propellant)
+    if handle.fuel_tank_effector is not None:
+        sc.fuel_tank.propellant_mass_kg = float(handle.fuel_tank_effector.fuelTankOutMsg.read().fuelMass)
+
+
 def _carry_array_state(array, effector) -> None:
     """One solar array's hinge deflection and rate, and its drive angle
     when it has a drive (engine.array_drive), at the end of a segment as
     the next segment's initial values."""
+    tip = tip_rate = 0.0  # [rad], [rad/s] a two-axis drive's tip (SAD-9): the flexing is counted from it
     if hasattr(effector, "spinningBodyOutMsgs"):  # an array with a drive: a spinning body
         state = effector.spinningBodyOutMsgs[1].read()
         drive = float(effector.spinningBodyOutMsgs[0].read().theta)  # [rad]
         array.drive_initial_angle_deg = math.degrees(math.remainder(drive, 2.0 * math.pi))  # [deg]
+        if array.drive == "sun_tracking_two_axis" and effector.spinningBodyRefInMsgs[1].isLinked():
+            reference = effector.spinningBodyRefInMsgs[1]()
+            tip, tip_rate = float(reference.theta), float(reference.thetaDot)
+            array.drive_initial_elevation_deg = math.degrees(tip)  # [deg]
     else:
         state = effector.hingedRigidBodyOutMsg.read()
-    array.initial_deflection_deg = math.degrees(float(state.theta))  # [deg]
-    array.initial_rate_deg_s = math.degrees(float(state.thetaDot))  # [deg/s]
+    array.initial_deflection_deg = math.degrees(float(state.theta) - tip)  # [deg]
+    array.initial_rate_deg_s = math.degrees(float(state.thetaDot) - tip_rate)  # [deg/s]
 
 
 _CUMULATIVE_SUFFIXES = (".delta_v", ".data_generated", ".data_downlinked", ".data_lost", ".data_volume")
@@ -223,6 +240,8 @@ def _append(merged: ResultSet | None, part: ResultSet, offset_s: float,
     for warning in part.warnings:
         if warning not in merged.warnings:
             merged.warnings.append(warning)
+    if part.decisions:  # a debug run's: one session keeps every segment's, in mission time (TR-R5-17)
+        merged.decisions = list(part.decisions)
     for name, ts in part.series.items():
         time_s = ts.time_s + offset_s
         data = ts.data + dv_offsets.get(name, 0.0) if _is_cumulative(name) else ts.data
@@ -254,15 +273,17 @@ def _seed_segment(scenario: Scenario, segment: Scenario, index: int) -> None:
 
 def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], None] | None = None,
                   should_cancel: Callable[[], bool] | None = None, model_base_dir: str | None = None,
-                  live_feed=None, debug=None) -> ResultSet:
+                  live_feed=None, debug=None, *, service_class) -> ResultSet:
     """Runs ``scenario`` as a chain of segments (see this module's
     docstring). ``on_progress(partial, fraction)`` and ``should_cancel``
     behave as for :meth:`SimulationService.run_live`, over the whole run;
     ``model_base_dir`` and ``live_feed`` (``engine.live_view``: each
     segment's probe adds the segment's start to its times) and ``debug``
     (``engine.run_control``: one debug session across the segments, slice
-    TR-R5-04) as for :class:`SimulationService`."""
-    from .service import SimulationCancelled, SimulationService
+    TR-R5-04) as for :class:`SimulationService`. ``service_class`` is the
+    class that runs each segment, ``engine.service.SimulationService``: the
+    service hands itself in, so this module does not import it (audit
+    CQ-04)."""
 
     check_segmentable(scenario)
     lengths = segment_lengths_s(scenario)
@@ -283,7 +304,7 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], 
         segment.epoch_utc = time_system.elapsed_to_utc(epoch, [offset_s])[0].isoformat()
         segment.sim_settings.duration_days = length_s / 86400.0  # [day]
         _seed_segment(scenario, segment, index)
-        service = SimulationService(segment, model_base_dir=model_base_dir)
+        service = service_class(segment, model_base_dir=model_base_dir)
         service.mission_elapsed_offset_s = offset_s  # the solar panels' time in orbit (power.degradation)
         if live_feed is not None:
             live_feed.offset_s = offset_s
@@ -329,6 +350,10 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], 
     # state): the rotating-frame series are made again over the whole run (engine.libration_series).
     if merged is not None:
         libration_series.add_series(merged, scenario)
+        if any(link.forward_from for link in scenario.links):  # a relay's store carries over (decision XL-8)
+            from . import links
+
+            links.forward_again(merged, scenario)
     return merged
 
 
@@ -382,14 +407,16 @@ def _whole_run_provenance(scenario: Scenario, provenances: list, weather):
         if weather.forecast_file is not None:
             data_files["space_weather_forecast"] = dependencies.file_record(weather.forecast_file)
     # The marks of the scenario as given: a segment's copy has its own length (Phase 5b).
+    last = provenances[-1] if provenances[-1] is not None else first
     return dataclasses.replace(first, scenario_sha256=output_provenance.scenario_sha256(scenario),
                                rng_seeds=seeds, data_files=data_files, value_marks=value_mark_records(scenario),
-                               presets=preset_records(scenario), imports=import_records(scenario))
+                               presets=preset_records(scenario), imports=import_records(scenario),
+                               debug_edits=list(last.debug_edits))  # one debug session keeps every segment's
 
 
 def _shallow(result: ResultSet) -> ResultSet:
     """A copy whose series dict can be extended without touching ``result``."""
     copied = ResultSet(scenario_name=result.scenario_name, provenance=result.provenance,
-                       warnings=list(result.warnings), pipeline=result.pipeline)
+                       warnings=list(result.warnings), pipeline=result.pipeline, decisions=list(result.decisions))
     copied.series = dict(result.series)
     return copied

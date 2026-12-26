@@ -4,8 +4,11 @@ This page tells how the app integrates a run and watches it while it
 runs:
 
 - the error tolerances of the integrator;
+- the rates of the environment and the flight software;
+- the order of the gravity field and the planetary ephemeris;
 - the checks for re-entry;
-- the bodies that shadow a spacecraft from the Sun;
+- the bodies that shadow a spacecraft from the Sun, and the models
+  that a page lets you choose in place;
 - the energy and momentum check of two-body runs;
 - the pipeline: the modules that a run builds, their order and links,
   and the build journal of their settings.
@@ -35,8 +38,8 @@ Basilisk's:
   130 km at the default 10 s step, 1.05 km at 1 s, 10 m at 0.1 s and
   0.9 m at 0.03 s. Euler: 8 900 km even at 0.1 s.
 
-  The run's energy check (`conservation_tolerance`, 1 %) catches Euler
-  but not RK2. So the pre-run checks flag RK2 above
+  The run's energy check for these two
+  (`conservation_tolerance_fixed_step`, 1 %) catches Euler but not RK2. So the pre-run checks flag RK2 above
   `checks.long_step_rk2_s` (0.03 s, `step.low_order`) and Euler at every
   step (`step.euler`) ([Pre-run checks](pre-run-checks.md)).
 - **RKF45 (`rkf45`) and RKF78 (`rkf78`, the default)** are adaptive. They
@@ -169,6 +172,43 @@ a 30 s step records every 60 s (audit SIM-10). The
 pre-run checks say so (`recording.rounded`), and `provenance.json`
 records both values (`record_interval_s`, `effective_record_interval_s`).
 
+## Task rates
+
+`sim_settings.environment_task_rate_s` and `sim_settings.fsw_task_rate_s`
+are empty by default: every model runs in the dynamics task `dynTask`.
+A longer rate, a whole number of dynamics steps, makes a task of its own
+(decisions TRATE-1 to TRATE-7).
+
+- **`envTask`** (priority -2) runs the eclipse, the atmosphere, the space
+  weather, the wind, the magnetic field and the albedo.
+- **`fswTask`** (priority -3) runs the guidance, the attitude
+  controller, the wheel and thruster commands, momentum management and
+  the Sun estimator.
+
+Both run after `dynTask` on the ticks that they share, and hold their
+outputs in between. Their recorders sample at their own rate. The
+flight-software export and SIL read their modules from `fswTask`. The
+control margins analysis takes its rate as the sample time. Equal rates
+give the run of the dynamics task alone, bit for bit.
+
+## Gravity order
+
+`gravity.central_body_order` stops the field at an order below its
+degree (decision GO-1). The field model sets each coefficient of a
+higher order to 0 in memory, after the scaling to the body's radius. No
+copy of the coefficient file is written: the provenance keeps the hash
+of the one file read. Empty, or an order equal to the degree, gives the
+full field, bit for bit.
+
+## The planetary ephemeris
+
+`sim_settings.ephemeris` is `DE430` (the default) or `DE440` (decisions
+EPH-1 to EPH-5). With DE440 the SPICE interface loads the cached kernels
+without `de430.bsp`, then NAIF's `de440.bsp` from where the user
+installed it (`engine/ephemerides.py`). The provenance records the file
+and its hash. A missing file stops the build and says how to get it.
+The libration-orbit design tools keep DE430.
+
 ## Re-entry
 
 The app runs a run with drag in chunks. Between the chunks, it checks the
@@ -270,6 +310,14 @@ record holds the model, its method and references, the bodies that
 shadow, and the bodies that cannot. A run with the default records no
 `models`.
 
+### A model chosen where it is used
+
+The shadowing bodies are a choice of model in the project configuration
+file. **Scenario › Environment** offers it under the third bodies.
+**Comms › Link budget** offers the atmospheric gases, and the propellant
+budget the margin policy (decisions MIP-1 to MIP-4). A choice there
+writes the configuration file, as **Scenario › Assumptions** does.
+
 ## The conservation check
 
 A spacecraft whose run is two-body only conserves its energy and angular
@@ -281,11 +329,16 @@ momentum exactly. Two-body only means:
 
 The check takes the specific orbital energy and the angular momentum at
 each sample. When one of them drifts from its first value by more than
-`conservation_tolerance` (1 %), the run gives a warning.
+the tolerance, the run gives a warning. The tolerance depends on the
+integrator (decision DEC-11445):
 
-- The check finds a numerical blow-up, for example a step that is too
-  long.
-- It is not a grade of the integrator's accuracy, which is much finer.
+- `conservation_tolerance` (1e-6) for RKF45, RKF78 and DP87. A drift of
+  1e-6 is about 14 m of semi-major axis at 7000 km. Thirty two-body days
+  drifted 2.7e-7 with RKF78 at a 600 s step and 1.5e-10 with DP87 at
+  900 s. So the warning means a real loss of accuracy, for example a
+  long run at a long step.
+- `conservation_tolerance_fixed_step` (1 %) for Euler and RK2. This
+  finds a numerical blow-up only; the pre-run checks grade their steps.
 
 ## The pipeline
 
@@ -408,7 +461,8 @@ Each rule is a named parameter, `dynamics.<name>`.
 | `reentry_check_s` | 21 600 | [s] | The re-entry check's interval while perigees are high | SpaceMissionStudio's own choice |
 | `reentry_near_perigee_km` | 200 | [km] | The perigee below which the checks come often | SpaceMissionStudio's own choice |
 | `reentry_near_check_s` | 300 | [s] | The re-entry check's interval near re-entry: the precision of the re-entry time | SpaceMissionStudio's own choice |
-| `conservation_tolerance` | 0.01 | [-] | The energy and momentum drift a two-body run warns at | SpaceMissionStudio's own choice |
+| `conservation_tolerance` | 1e-6 | [-] | The energy and momentum drift a two-body run with rkf45, rkf78 or dp87 warns at | SpaceMissionStudio's measurement (decision DEC-11445): thirty two-body days drifted 2.7e-7 with rkf78 at a 600 s step |
+| `conservation_tolerance_fixed_step` | 0.01 | [-] | The energy and momentum drift a two-body run with euler or rk2 warns at | SpaceMissionStudio's own choice |
 
 **Not parameters:**
 

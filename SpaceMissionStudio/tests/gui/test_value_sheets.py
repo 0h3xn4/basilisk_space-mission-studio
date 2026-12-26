@@ -282,7 +282,7 @@ def _js(qtbot, view, script):
     return out[0]
 
 
-def test_the_3d_view_fills_its_width_and_its_note_is_one_line_where_it_helps(qtbot):
+def test_the_3d_view_fills_its_width_and_its_note_is_one_line_where_it_helps(app_look, qtbot):
     """The canvas was 16 px narrower than its page (a dark strip on the
     right); the scale note was two lines under the controls in every view.
     It is one line, worded for the user, with the scene's notes in its
@@ -334,7 +334,7 @@ def test_update_values_keeps_the_labels_when_only_values_change(qtbot):
     assert sheet.value_labels[1].text() == "-"
 
 
-def test_the_space_weather_file_note_wraps_rather_than_widen_the_environment_page(qtbot):
+def test_the_space_weather_file_note_wraps_rather_than_widen_the_environment_page(app_look, qtbot):
     """Audit 2026-12 VC-01: with the Inspector at its full 320 px, the
     Environment page's least width was exactly the room left at 1280 x
     720 (582 px): its sheet's note "As 'spacemissionstudio

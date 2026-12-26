@@ -137,7 +137,7 @@ def test_export_from_the_tab_records_it(qtbot, tmp_path):
     assert widget.card("sat-1").badge.text() == "Up to date"
 
 
-def test_an_export_ending_while_the_scenario_is_mid_edit_keeps_its_record(qtbot, tmp_path):
+def test_an_export_ending_while_the_scenario_is_mid_edit_keeps_its_record(qtbot, tmp_path, monkeypatch):
     """The editor hands the tab no scenario while a half-typed edit does not
     validate. An export that finishes then still hands its record on (it
     went into a dropped slot exception before)."""
@@ -150,11 +150,16 @@ def test_an_export_ending_while_the_scenario_is_mid_edit_keeps_its_record(qtbot,
     widget = FlightSoftwareWidget()
     qtbot.addWidget(widget)
     widget.set_scenario(scenario)
-    widget._busy, widget._export_scenario = "sat-1", scenario  # as _on_export leaves them
+    from spacemissionstudio.gui import fsw_workbench_widget
+
+    monkeypatch.setattr(fsw_workbench_widget, "start_detached", lambda worker: None)  # the export is not run
+    widget._refresh()  # the cards, as when the tab is shown
+    widget.choose_folder = lambda name: tmp_path / "export"
+    widget.card("sat-1").export_button.click()  # Export starts, as a user does (audit CQ-10)
     widget.set_scenario(None)
     result = SimpleNamespace(manifest={"modules": [1, 2, 3], "recorded_steps": 5})
     with qtbot.waitSignal(widget.exports_changed) as signal:
-        widget._on_export_done(result, record)
+        widget._worker.finished_ok.emit(result, record)  # as the export's thread ends
     assert [r.spacecraft for r in signal.args[0]] == ["sat-1"] and widget._busy is None
 
 

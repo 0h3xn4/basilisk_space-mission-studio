@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import export_log, trace_affordance
+from . import copy_as_script, export_log, trace_affordance
 from .. import output_provenance
 from ..schema.scenario import SUPPORTED_DISPOSALS, PropellantBudgetConfig
 from .analysis_staleness import StaleAnalysisBanner, scenario_key
@@ -55,6 +55,7 @@ from .data_table import DataTable, Row
 from .field_paths import tag
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
+from .model_choice import ModelChoiceField
 from .widgets import ComboBox, precise_spin, set_off_reason
 
 _DISPOSAL_LABELS = {
@@ -305,6 +306,8 @@ class BudgetWidget(QWidget):
     the selected row or, with none selected, the propellant total."""
 
     calculation_requested = Signal(object)
+    # The margin policy chosen on the page went into the project configuration file (slice TR-R4-20).
+    configuration_edited = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -336,7 +339,10 @@ class BudgetWidget(QWidget):
         self.copy_button.setEnabled(False)
         self.copy_button.clicked.connect(self._copy)
         top.addWidget(self.copy_button)
-        layout.addLayout(top)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        self._script_inputs = None  # (mode, scenario, spacecraft, run scenario, altitudes) of the result shown
+        self._pending_script = None  # the same of the computation going
+        layout.addLayout(copy_as_script.row(top, self.copy_script_button))
         trade_row = QHBoxLayout()
         trade_row.addWidget(QLabel("Altitudes [km]"))
         self.altitudes_edit = QLineEdit()
@@ -349,6 +355,14 @@ class BudgetWidget(QWidget):
         self.trade_button.clicked.connect(self._trade_clicked)
         trade_row.addWidget(self.trade_button)
         layout.addLayout(trade_row)
+        # The margin policy, a model chosen in the project configuration, offered where the budget uses it
+        # (slice TR-R4-20).
+        policy_row = QHBoxLayout()
+        policy_row.addWidget(QLabel("Margin policy"))
+        self.margin_policy_field = ModelChoiceField("propellant_budget.margin_policy")
+        self.margin_policy_field.edited.connect(lambda _choice: self.configuration_edited.emit())
+        policy_row.addWidget(self.margin_policy_field, 1)
+        layout.addLayout(policy_row)
         self.status_label = QLabel("Inputs: the spacecraft's Orbit control and propulsion section in the Scenario area. The last run supplies "
                                    "orbit control and formation keeping.")
         self.status_label.setWordWrap(True)
@@ -425,8 +439,14 @@ class BudgetWidget(QWidget):
         table.view.selectionModel().blockSignals(False)
         table.fit_rows()
 
+    def set_configuration(self, configuration) -> None:
+        """Where the margin policy is read and written: ``configuration``
+        (the Assumptions page: ``file_path()``, ``overrides()``)."""
+        self.margin_policy_field.set_source(configuration)
+
     def set_scenario(self, scenario) -> None:
         self._scenario = scenario
+        self.margin_policy_field.refresh()
         current = self.spacecraft_combo.currentText()
         names = [sc.name for sc in scenario.spacecraft] if scenario is not None else []
         if names != [self.spacecraft_combo.itemText(i) for i in range(self.spacecraft_combo.count())]:
@@ -461,6 +481,8 @@ class BudgetWidget(QWidget):
         were computed for its scenario. A sweep also fills the budget table,
         a trade the sweep and the budget too."""
         mode, key, scenario = self._pending_stamp
+        self._script_inputs = self._pending_script
+        copy_as_script.turn(self.copy_script_button, _result is not None and self._script_inputs is not None)
         # The Overview's delta-V: the budget of Compute budget only (a sweep or a trade fills the table with others).
         self._nominal = (self._started_for, float(_result.total_delta_v_m_s)) \
             if mode == "budget" and _result is not None else None
@@ -468,6 +490,36 @@ class BudgetWidget(QWidget):
             self._computed_keys[kind] = key
         self._computed_scenario = scenario
         self._apply_staleness()
+
+    def script_text(self) -> str | None:
+        """The result shown last (the budget, the launch-delay sweep or the
+        altitude trade) as a Python program (Copy as script): the
+        scenario's values, the last run when the budget took it, and the
+        call of ``engine.propellant_budget``."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        if self._script_inputs is None:
+            return None
+        mode, scenario, name, run_scenario, altitudes = self._script_inputs
+        arguments = {"spacecraft_name": value(name)}
+        if mode == "trade":
+            arguments["altitudes_km"] = value(altitudes) if altitudes else "None"
+        if run_scenario is not None:
+            arguments.update(result="result", run_scenario="run_scenario")
+        call, title, figures = {
+            "budget": ("propellant_budget.compute_budget", "the delta-V and propellant budget",
+                       [Figure("Delta-V [m/s]", "found.total_delta_v_m_s"),
+                        Figure("Propellant [kg]", "found.total_propellant_kg")]),
+            "sweep": ("propellant_budget.launch_delay_sweep", "the launch-delay sweep",
+                      [Figure("Worst launch delay [year]", "found.worst.delay_years"),
+                       Figure("Worst delta-V [m/s]", "found.worst.budget.total_delta_v_m_s"),
+                       Figure("Worst propellant [kg]", "found.worst.budget.total_propellant_kg")]),
+            "trade": ("propellant_budget.altitude_trade", "the altitude trade",
+                      [Figure("Lowest altitude that fits the tank [km]",
+                              "found.lowest_fitting.altitude_km if found.lowest_fitting else None")]),
+        }[mode]
+        return analysis_script(title, scenario, getattr(scenario, "_base_dir", None), call, arguments, figures,
+                               run=run_scenario, prelude=["from spacemissionstudio.engine import propellant_budget"])
 
     def _show_chain(self) -> None:
         """What the last run gives the budget (``engine.chained_inputs``):
@@ -556,6 +608,7 @@ class BudgetWidget(QWidget):
         if run_scenario is not None and name not in {sc.name for sc in run_scenario.spacecraft}:
             run_scenario = result = None
         self._worker = _BudgetWorker(self._scenario, name, result, run_scenario, mode, altitudes)  # no parent (K-44)
+        self._pending_script = (mode, self._scenario, name, run_scenario, altitudes)
         self._started_for = name
         self._worker.finished_ok.connect({"sweep": self._show_sweep, "trade": self._show_trade}.get(mode, self._show))
         self._last_mode = mode

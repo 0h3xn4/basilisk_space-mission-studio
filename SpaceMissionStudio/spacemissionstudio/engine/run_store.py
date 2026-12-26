@@ -31,6 +31,12 @@ Each run is one folder under the store's root (by default
         series.npz   each series' time and data arrays (numpy, no pickle)
         trace.json   the figures' traces and the series' lineage (engine.trace_export;
                      a run saved by 2.21.0 or earlier has none)
+        thermal/     each spacecraft's thermal solve on the run, when one was
+                     kept (thermal coherence review S6, decisions KS-01 to
+                     KS-07): ``<key>.json`` (what was solved, how it
+                     converged) and ``<key>.npz`` (its temperatures and
+                     states), :func:`save_thermal` and :func:`load_thermal`.
+                     A run without it opens as before.
 
 A run is written to a temporary folder and renamed into place, so a crash
 mid-write leaves no half run. :func:`load_index` reads only the
@@ -52,6 +58,7 @@ Basilisk-free: it reads and writes :class:`engine.results.ResultSet` only.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -60,6 +67,7 @@ import shutil
 import zipfile
 from dataclasses import dataclass, field, fields
 from datetime import datetime
+from typing import Any
 from pathlib import Path
 
 import numpy as np
@@ -75,6 +83,8 @@ MAX_SAVED_RUNS = 20  # runs kept on disk; the oldest go first
 MAX_STORE_BYTES = 2 * 1024 ** 3  # [byte] all saved runs together
 MAX_RUN_JSON_BYTES = 50 * 1024 ** 2  # [byte] a larger run.json is not read
 _RUN_JSON, _SERIES_NPZ = "run.json", "series.npz"
+_THERMAL = "thermal"
+MAX_THERMAL_JSON_BYTES = 50 * 1024 ** 2  # [byte] a larger stored solve is not read
 _RUN_ID = re.compile(r"^run-(\d{4,})-(\d{8}T\d{6})$")
 
 
@@ -202,6 +212,8 @@ def save(root: str | Path, number: int, scenario: dict, result: ResultSet, epoch
         except Exception as exc:  # noqa: BLE001 -- a trace that cannot be written never loses the run
             logger.warning("Run %s is saved without trace.json: %s", number, exc)
         if final.exists():
+            if (final / _THERMAL).is_dir():  # a run saved again keeps its stored thermal solves (S6)
+                shutil.move(str(final / _THERMAL), str(temporary / _THERMAL))
             shutil.rmtree(final)
         temporary.rename(final)
     except (OSError, TypeError, ValueError) as exc:
@@ -367,3 +379,76 @@ def prune(root: str | Path, keep: int = MAX_SAVED_RUNS, max_bytes: int = MAX_STO
         unpinned -= 1
         total -= oldest.size_bytes
     return deleted
+
+
+def _thermal_key(spacecraft: str) -> str:
+    """A stored solve's file name for ``spacecraft`` (any name, so a hash)."""
+    return hashlib.sha256(spacecraft.encode("utf-8")).hexdigest()[:24]
+
+
+def save_thermal(root: str | Path, run_id: str, spacecraft: str, record: dict, arrays: dict) -> None:
+    """Store ``spacecraft``'s thermal solve with run ``run_id`` (S6): the
+    JSON ``record`` and the numeric ``arrays``, replacing an earlier one.
+    Each file is written beside and renamed into place. Raises
+    :class:`RunStoreError` when the run is not there or a file cannot be
+    written."""
+    if not _RUN_ID.match(run_id):
+        raise RunStoreError(f"{run_id!r} is not a run of this store")
+    folder = _folder(Path(root), run_id)
+    if not (folder / _RUN_JSON).is_file():
+        raise RunStoreError(f"{run_id}: no such saved run")
+    target = folder / _THERMAL
+    key = _thermal_key(spacecraft)
+    try:
+        target.mkdir(exist_ok=True)
+        with open(target / f".{key}.npz.partial", "wb") as handle:
+            payload: dict[str, Any] = {name: np.asarray(value) for name, value in arrays.items()}
+            np.savez_compressed(handle, **payload)
+        (target / f".{key}.json.partial").write_text(json.dumps(dict(record, spacecraft=spacecraft)),
+                                                    encoding="utf-8")
+        os.replace(target / f".{key}.npz.partial", target / f"{key}.npz")
+        os.replace(target / f".{key}.json.partial", target / f"{key}.json")
+    except (OSError, TypeError, ValueError) as exc:
+        for name in (f".{key}.npz.partial", f".{key}.json.partial"):
+            (target / name).unlink(missing_ok=True)
+        raise RunStoreError(f"could not store the thermal solve of {spacecraft} with {run_id}: {exc}") from exc
+
+
+def load_thermal(root: str | Path, run_id: str, spacecraft: str) -> tuple[dict, dict] | None:
+    """``(record, arrays)`` of ``spacecraft``'s stored thermal solve with
+    run ``run_id``, or None when there is none. A stored solve that does
+    not read back raises :class:`RunStoreError`; it is never read in part."""
+    if not _RUN_ID.match(run_id):
+        return None
+    folder = _folder(Path(root), run_id) / _THERMAL
+    key = _thermal_key(spacecraft)
+    path, data = folder / f"{key}.json", folder / f"{key}.npz"
+    if not path.is_file() or not data.is_file():
+        return None
+    try:
+        if path.stat().st_size > MAX_THERMAL_JSON_BYTES:
+            raise RunStoreError(f"{run_id}: the stored thermal solve of {spacecraft} is too large to read")
+        record = json.loads(path.read_text(encoding="utf-8"))
+        with np.load(data, allow_pickle=False) as found:
+            arrays = {name: found[name] for name in found.files}
+    except (OSError, EOFError, ValueError, zipfile.BadZipFile) as exc:
+        raise RunStoreError(f"{run_id}: the stored thermal solve of {spacecraft} does not read: {exc}") from exc
+    if not isinstance(record, dict) or record.get("spacecraft") != spacecraft:
+        raise RunStoreError(f"{run_id}: the stored thermal solve of {spacecraft} is not that spacecraft's")
+    return record, arrays
+
+
+def thermal_spacecraft(root: str | Path, run_id: str) -> list[str]:
+    """The spacecraft with a stored thermal solve in run ``run_id``."""
+    if not _RUN_ID.match(run_id):
+        return []
+    names = []
+    for path in sorted((_folder(Path(root), run_id) / _THERMAL).glob("*.json")):
+        try:
+            if path.stat().st_size <= MAX_THERMAL_JSON_BYTES:
+                name = json.loads(path.read_text(encoding="utf-8")).get("spacecraft")
+                if isinstance(name, str) and path.stem == _thermal_key(name):
+                    names.append(name)
+        except (OSError, ValueError, AttributeError):
+            continue
+    return names

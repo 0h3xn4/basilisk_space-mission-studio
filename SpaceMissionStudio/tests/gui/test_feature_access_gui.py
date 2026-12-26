@@ -166,7 +166,7 @@ def test_every_page_settings_section_and_export_of_the_palette_opens(window, qap
 
 # -- the feature-access page names every command, with its keys ----------------------------------------------------
 
-_COMMAND_ID = re.compile(r"`((?:file|edit|view|go|run|tools|analyses|budgets|scenario|cursor|help)\.[a-z_0-9.]+)`")
+_COMMAND_ID = re.compile(r"`((?:file|edit|view|go|run|tools|analyses|budgets|scenario|cursor|help|software)\.[a-z_0-9.]+)`")
 _KEYS = re.compile(r"`((?:Ctrl|Alt|Shift|F\d+|Esc)[^`]*)`")
 # Commands whose keys are the platform's own (QKeySequence.StandardKey): they differ between systems.
 _PLATFORM_KEYS = ("file.new", "file.open", "file.save", "file.save_as", "file.quit", "edit.undo", "edit.redo",
@@ -343,7 +343,7 @@ def test_the_run_views_empty_states_lead_to_their_action(window, qapp, monkeypat
     assert opened == ["19_sun_pointing_comms_link.json"]
 
 
-def test_a_long_palette_entry_neither_scrolls_sideways_nor_hides_the_keys(qtbot):
+def test_a_long_palette_entry_neither_scrolls_sideways_nor_hides_the_keys(app_look, qtbot):
     """A template's entry with its category is longer than the palette is
     wide: its name is elided, the list does not scroll sideways, and the
     keys of a command stay whole at the right (they were cut, FA-10)."""

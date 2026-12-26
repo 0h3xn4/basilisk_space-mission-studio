@@ -143,6 +143,47 @@ class SilReport:
     # The folder the run was recorded in (sil.trace; review FSW-UX-11, slice SW-08); "" when it was not. In
     # memory only: the JSON is as before.
     trace_dir: str = ""
+    # The verdict of the scenario's requirement criteria for this spacecraft (FSW review slice SW-11,
+    # fil.sil_checks): {"requirement", "verdict", "error", "rows": [one per criterion]}. Written into the JSON
+    # only when the scenario has criteria, so every other report is as before.
+    criteria: dict = field(default_factory=dict)
+    # The faults at the boundary the run was given (sil.faults, slice SW-14): kind, signal, start_s, end_s,
+    # value, steps, seed and steps_applied of each. Written into the JSON only when there were some.
+    faults: list = field(default_factory=list)
+    # The program's debug telemetry (sil.debug, slice SW-12): {"series": {name: {"time_s", "values"}},
+    # "left_out", "unreadable"}. Written into the JSON only when the program sent some.
+    debug: dict = field(default_factory=dict)
+    # The results of the user's test files the app ran on this run (sil.testing.check_rows, slice SW-13):
+    # file, name, verdict and message of each. In memory only: the command line writes them as JUnit XML.
+    checks: list = field(default_factory=list)
+    # Real-time pacing of the run (sil.pacing, idea I42-23): factor, steps, late_steps, max_lag_s [s].
+    # Written into the JSON only for a paced run.
+    pacing: dict = field(default_factory=dict)
+    # The guidance message at each step (sil.guidance; slice SW-11): {"time_s", "sigma_BR", "omega_BR_B",
+    # "source"}, arrays. In memory only, for judging the criteria: the JSON is as before.
+    guidance: dict = field(default_factory=dict)
+
+    @property
+    def criteria_failed(self) -> bool:
+        """The scenario's criteria did not all pass (also: no value, or none
+        could be judged); False without criteria."""
+        return bool(self.criteria) and self.criteria.get("verdict") != "passed"
+
+    def criteria_lines(self) -> list[str]:
+        """The verdict table of the criteria as the CLI prints it."""
+        if not self.criteria:
+            return []
+        title = self.criteria.get("requirement") or "the scenario's SIL criteria"
+        lines = [f"  requirement criteria ({title}): {self.criteria.get('verdict', '').upper()}"]
+        if self.criteria.get("error"):
+            lines.append(f"    {self.criteria['error']}")
+        for row in self.criteria.get("rows", []):
+            value = "no value" if row["value"] is None else f"{row['value']:.6g}"
+            unit = f" {row['unit']}" if row["unit"] else ""
+            what = f"{row['metric']}({row['signal']}) {row['comparator']} {row['limit']:g}{unit}"
+            note = f" ({row['note']})" if row["note"] else ""
+            lines.append(f"    {row['verdict'].upper():<9} {what:<52} value {value}{note}")
+        return lines
 
     @property
     def max_abs_error(self) -> float:
@@ -199,8 +240,27 @@ class SilReport:
             missing = f", not written at {s.steps_missing} steps" if s.steps_missing else ""
             lines.append(f"    {s.name:<56} max {s.max_abs_error:.6g}{_unit_text(s)} at t = {s.time_of_max_s:.6g} s, "
                          f"rms {s.rms_error:.3g}{_unit_text(s)}{missing}")
+        lines += self.criteria_lines()
+        lines += self.debug_lines()
+        if self.pacing:
+            lines.append(f"  paced at {self.pacing['factor']:g}x real time: {self.pacing['late_steps']} of "
+                         f"{self.pacing['steps']} steps late, at most {self.pacing['max_lag_s']:.3g} s behind")
+        for fault in self.faults:
+            until = "the end" if fault["end_s"] is None else f"{fault['end_s']:g} s"
+            lines.append(f"  fault {fault['kind']} {fault['signal']} from {fault['start_s']:g} s to {until}: "
+                         f"acted at {fault['steps_applied']} steps")
         lines += [f"  warning: {w}" for w in self.warnings]
         return lines
+
+    def debug_lines(self) -> list[str]:
+        """One summary line on the program's debug telemetry; none without it."""
+        names = sorted(self.debug.get("series", {}))
+        if not names and not self.debug.get("unreadable"):
+            return []
+        shown = ", ".join(names[:8]) + (", ..." if len(names) > 8 else "")
+        extra = [f"{self.debug[k]} {text}" for k, text in (("left_out", "values left out (too many)"),
+                                                            ("unreadable", "unreadable lines")) if self.debug.get(k)]
+        return [f"  debug telemetry: {len(names)} series ({shown})" + "".join(f"; {e}" for e in extra)]
 
     def to_json(self) -> str:
         """Strict JSON (for jq, browsers, CI): NaN as null, infinities as
@@ -209,6 +269,16 @@ class SilReport:
         del data["failure"]
         del data["histograms"]
         del data["trace_dir"]
+        del data["guidance"]
+        del data["checks"]
+        if not self.faults:
+            del data["faults"]
+        if not self.criteria:
+            del data["criteria"]
+        if not self.debug:
+            del data["debug"]
+        if not self.pacing:
+            del data["pacing"]
         if self.failure is not None and self.failure.message:
             data["warnings"] = [f"failed: {self.failure.message}"] + data["warnings"]
         for stats in data["signals"]:  # a signal's unit is written only when it has one: a report is as before
@@ -224,6 +294,8 @@ class SilReport:
         data["residuals"] = {k: [_number(v) for v in values] for k, values in data["residuals"].items()}
         for key in ("round_trip", "execution"):
             data[key] = {k: _number(v) for k, v in data[key].items()}
+        for entry in data.get("debug", {}).get("series", {}).values():
+            entry["values"] = [_number(v) for v in entry["values"]]
         return cls(**data)
 
     def to_result_set(self):
@@ -242,6 +314,9 @@ class SilReport:
                 np.zeros((0, len(names)))
             columns = [n[len(port) + 1:] for n in names]
             result.add(TimeSeries(f"{self.spacecraft}.sil_residual.{port}", times, columns, data))
+        for name, entry in self.debug.get("series", {}).items():  # the program's own debug values (SW-12)
+            result.add(TimeSeries(f"{self.spacecraft}.sil_debug.{name}", np.asarray(entry["time_s"], dtype=float),
+                                  ["value"], np.asarray(entry["values"], dtype=float).reshape(-1, 1)))
         return result
 
     def write_residuals_csv(self, path) -> None:

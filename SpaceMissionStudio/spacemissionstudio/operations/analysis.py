@@ -112,15 +112,6 @@ def plan(scenario, result=None) -> Planning:
     return planning
 
 
-def without(planning: Planning, plan: Plan, activity_id: str) -> Plan:
-    """``plan`` without one activity (Run › Plan's Delete): the others are
-    checked again in time order with the planner's constraints and keep
-    their ids; the resources are evaluated again."""
-    from .robustness import Draw, check_plan
-
-    edited = copy.copy(plan)
-    edited.activities = [a for a in plan.activities if a.id != activity_id]
-    return check_plan(planning, edited, Draw(0, [], 0.0, 1.0, None), keep_ids=True)
 
 
 def flight_scenario(scenario, plan: Plan):

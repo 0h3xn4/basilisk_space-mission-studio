@@ -92,6 +92,36 @@ def test_the_dialog_shows_the_programs_hash_and_needs_consent_for_each_program(q
     assert options.timeouts.deadline_s == pytest.approx(2.5e-3) and options.transport == "auto"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_a_program_the_app_built_runs_without_the_tick_and_another_still_needs_it(qtbot, tmp_path, monkeypatch):
+    """A program of the app's own build, with the SHA-256 of its build
+    record, needs no tick and the form says so (slice FIL-08, FA8-5); the
+    same file with another hash in the record, or a program outside the
+    app's folder, needs the tick again."""
+    from spacemissionstudio.gui.sil_dialog import SilRunDialog
+
+    root = tmp_path / "fil"
+    monkeypatch.setattr("spacemissionstudio.fil.compilers.data_dir", lambda: root)
+    build = root / "projects" / "att-1234abcd" / "builds" / "k1"
+    build.mkdir(parents=True)
+    program = _program(build, "fsw_adapter_host")
+    record = {"succeeded": True, "programs": {"fsw_adapter_host": {
+        "path": "fsw_adapter_host", "sha256": hashlib.sha256(program.read_bytes()).hexdigest()}}}
+    (build / "build.json").write_text(json.dumps(record), encoding="utf-8")
+    dialog = SilRunDialog("sat-1", None)
+    qtbot.addWidget(dialog)
+    dialog.path_edit.setText(str(program))
+    assert dialog.run_button.isEnabled() and dialog.consented() and dialog.refusal() == ""
+    assert dialog.consent_check.isHidden() and not dialog.app_built_label.isHidden()
+    record["programs"]["fsw_adapter_host"]["sha256"] = "0" * 64  # the file is not the one the app built
+    (build / "build.json").write_text(json.dumps(record), encoding="utf-8")
+    dialog.path_edit.setText("")
+    dialog.path_edit.setText(str(program))
+    assert not dialog.run_button.isEnabled() and not dialog.consent_check.isHidden()
+    dialog.path_edit.setText(str(_program(tmp_path, "fsw_adapter_host")))
+    assert not dialog.run_button.isEnabled() and dialog.app_built_label.isHidden()
+
+
 def test_the_tab_shows_the_run_in_the_loop_and_its_report(qtbot):
     """The cards have no Run SIL... of their own: SIL starts from Run in SIL
     mode (docs/ux-audit.md U-18), and the page says so. While a SIL run is
@@ -180,6 +210,79 @@ def test_the_comparison_table_shows_each_signals_unit(qtbot):
     tiles = [tile for tile in layout_item_widgets(panel.tiles_row) if tile is not None]
     texts = [label.text() for tile in tiles for label in tile.findChildren(type(panel.title_label))]
     assert "2 Nm" in texts and report.signals[0].name in texts
+
+
+def test_the_requirement_verdicts_stand_above_the_residuals(qtbot):
+    """FSW review slice SW-11: a report with the scenario's criteria shows
+    the overall verdict, the requirement and one row per criterion above
+    the tabs; a report without criteria shows no table."""
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+
+    report = _report()
+    report.criteria = {"requirement": "ATT-REQ-3", "verdict": "failed", "error": "", "rows": [
+        {"metric": "max", "signal": "pointing_error_deg", "comparator": "<=", "limit": 0.5, "unit": "deg",
+         "window": None, "value": 0.75, "margin": -0.25, "at_s": 12.0, "verdict": "failed", "note": ""},
+        {"metric": "settling_time", "signal": "rate_error_deg_s", "comparator": "<=", "limit": 30.0, "unit": "s",
+         "window": None, "value": None, "margin": None, "at_s": None, "verdict": "no value",
+         "note": "no step in the window"}]}
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    panel.show()
+    panel.show_report(report)
+    table = panel.criteria_table
+    assert table.isVisible() and table.title_label.text() == "Requirement criteria: Failed (ATT-REQ-3)"
+    assert table.rows[0][:3] == ["Failed", "max of pointing_error_deg <= 0.5 deg", "0.75 deg"]
+    assert table.rows[1][0] == "No value" and "(no step in the window)" in table.rows[1][1]
+    layout = panel.layout()
+    assert layout.indexOf(table) < layout.indexOf(panel.views)
+    panel.show_report(_report())
+    assert not table.isVisible()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_a_test_file_needs_its_own_tick_and_its_verdicts_show_on_the_comparison(qtbot, tmp_path):
+    """FSW review slice SW-13, app part: a test file on the SIL form keeps
+    Run off until the user ticks that they trust it; another file needs
+    the tick again. The options carry the file. The comparison then lists
+    each check's verdict, and a run without checks shows no table."""
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.gui.sil_dialog import SilRunDialog
+
+    program = _program(tmp_path)
+    checks = tmp_path / "checks.py"
+    checks.write_text("def test_ok(sil):\n    pass\n")
+    dialog = SilRunDialog("sat-1", None)
+    qtbot.addWidget(dialog)
+    dialog.path_edit.setText(str(program))
+    dialog.consent_check.setChecked(True)
+    assert dialog.run_button.isEnabled() and not dialog.checks_consent.isVisibleTo(dialog)
+    dialog.checks_edit.setText(str(checks))
+    assert dialog.checks_consent.isVisibleTo(dialog) and not dialog.run_button.isEnabled()
+    assert "trust the test file" in dialog.refusal()
+    dialog.checks_consent.setChecked(True)
+    assert dialog.run_button.isEnabled() and dialog.refusal() == ""
+    assert dialog.to_options().test_files == (str(checks.resolve()),)
+    dialog.checks_edit.setText(str(tmp_path / "other.py"))
+    assert not dialog.checks_consent.isChecked() and "is not a file" in dialog.refusal()
+    dialog.checks_edit.setText("")
+    assert dialog.to_options().test_files == ()
+    assert dialog.to_options().pace is None  # as fast as the program answers (idea I42-23)
+    dialog.pace_spin.setValue(1.0)
+    assert dialog.to_options().pace == 1.0
+
+    report = _report()
+    report.checks = [{"file": "checks", "name": "test_ok", "verdict": "passed", "message": ""},
+                     {"file": "checks", "name": "test_strict", "verdict": "failed",
+                      "message": "rate_error_deg_s < -1 fails at t = 0 s\nmore"}]
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    panel.show()
+    panel.show_report(report)
+    table = panel.checks_table
+    assert table.isVisible() and table.title_label.text() == "Your checks: 1 of 2 passed"
+    assert table.rows[1] == ["Failed", "test_strict", "checks", "rate_error_deg_s < -1 fails at t = 0 s"]
+    panel.show_report(_report())
+    assert not table.isVisible()
 
 
 def _sil_page(qtbot, folder):

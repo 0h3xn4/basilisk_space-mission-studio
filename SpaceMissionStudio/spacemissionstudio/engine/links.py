@@ -54,6 +54,19 @@ positions and velocities in the central body's inertial frame:
   ``link.required_margin_db``; **data volume** [bit]: the data sent so far
   at ``data_rate_bps`` while the link is closed (each recording interval
   counts when the link is closed at its start).
+* **pointing loss** [dB] (schema 25, decision XL-7), with a body-fixed
+  antenna at either end: each such end's boresight is turned into the
+  inertial frame by the spacecraft's recorded attitude (the nearest
+  sample of ``<spacecraft>.attitude_sigma_BN``), and its gain toward the
+  other end falls by ``link.pointing_loss_coeff_db * (angle /
+  beamwidth)^2``, at most ``link.max_pointing_loss_db``, the textbook
+  main-lobe falloff the ground links use (``engine.link_budget``). The
+  margin subtracts it.
+* **stored** [bit] (schema 25, decision XL-8), for a link that forwards
+  another's data: the data its transmitter has received over that link
+  and not sent yet. In each recording interval the link sends at most
+  ``data_rate_bps`` while it closes, and never more than it holds; the
+  data volume then counts only what was sent.
 
 Numpy only: no Basilisk. The method follows the public equations that the
 CommLink note of NASA's 42 simulator also uses; no 42 code is used.
@@ -67,6 +80,7 @@ from .. import constants
 from ..schema.links import SERIES_PREFIX, LinkConfig
 from ..schema.scenario import GroundStationConfig, RFLinkConfig
 from . import link_budget
+from .attitude import mrp_to_dcm
 from .results import ResultSet, ResultsError, TimeSeries
 
 C_LIGHT_M_S = constants.SPEED_OF_LIGHT_M_S  # [m/s]
@@ -97,10 +111,12 @@ def _on_grid(series: TimeSeries, time_s: np.ndarray) -> np.ndarray:
     return np.column_stack([np.interp(time_s, series.time_s, data[:, k]) for k in range(data.shape[1])])
 
 
-def _nearest(series: TimeSeries, time_s: np.ndarray) -> np.ndarray:
-    """Column 0 of ``series`` at its sample nearest each of ``time_s``."""
+def _nearest(series: TimeSeries, time_s: np.ndarray, columns: bool = False) -> np.ndarray:
+    """Column 0 of ``series`` (every column with ``columns``) at its
+    sample nearest each of ``time_s``."""
     source = np.asarray(series.time_s, dtype=float)
-    data = np.asarray(series.data, dtype=float)[:, 0]
+    data = np.asarray(series.data, dtype=float)
+    data = data if columns else data[:, 0]
     if source.shape == time_s.shape and np.array_equal(source, time_s):
         return data
     index = np.clip(np.searchsorted(source, time_s), 1, max(len(source) - 1, 1))
@@ -188,11 +204,93 @@ def _terminal(result: ResultSet, name: str, spacecraft_names: set, time_s: np.nd
     return _Terminal(r, v, _derivative(time_s, v), station=name)
 
 
+def off_boresight_deg(result: ResultSet, spacecraft: str, boresight_b, toward_n: np.ndarray,
+                      time_s: np.ndarray) -> np.ndarray:
+    """The angle [deg] between a body-fixed boresight ``boresight_b`` and
+    the unit vectors ``toward_n`` (n, 3) in the inertial frame, at each
+    time of ``time_s``, from the nearest sample of the spacecraft's
+    recorded attitude. Raises ResultsError when the run has none."""
+    attitude = result.series.get(f"{spacecraft}.attitude_sigma_BN")
+    if attitude is None:
+        raise ResultsError(f"{spacecraft!r}: a body-fixed antenna needs the run's attitude "
+                           f"({spacecraft}.attitude_sigma_BN), which this run did not record")
+    b = np.asarray(boresight_b, dtype=float)
+    b = b / np.linalg.norm(b)
+    sigma = _nearest(attitude, time_s, columns=True)[:, :3]  # MRPs don't interpolate: the nearest sample
+    boresight_n = np.einsum("nji,j->ni", mrp_to_dcm(sigma), b)  # [NB] b = [BN]^T b
+    cosine = np.einsum("ni,ni->n", boresight_n, toward_n)
+    return np.degrees(np.arccos(np.clip(cosine, -1.0, 1.0)))
+
+
+def pointing_loss_db(off_deg: np.ndarray, beamwidth_deg: float, scenario=None) -> np.ndarray:
+    """``min(L_max, k (angle / beamwidth)^2)`` [dB] (``link.pointing_loss_coeff_db``
+    and ``link.max_pointing_loss_db``)."""
+    coefficient = link_budget.rule("pointing_loss_coeff_db", scenario)  # [dB]
+    return np.minimum(link_budget.rule("max_pointing_loss_db", scenario),
+                      coefficient * (np.asarray(off_deg, dtype=float) / float(beamwidth_deg)) ** 2)
+
+
+def forwarded(time_s: np.ndarray, closed: np.ndarray, rate_bps: float, received_bit: np.ndarray
+              ) -> tuple[np.ndarray, np.ndarray]:
+    """(the data sent so far [bit], the data held and not sent [bit]) of a
+    store-and-forward link (decision XL-8): in each interval it sends at
+    most ``rate_bps`` while closed at the interval's start, and no more
+    than it held at the start plus what came in during the interval
+    (``received_bit``, the data received so far, on the same times)."""
+    n = len(time_s)
+    sent, stored = np.zeros(n), np.zeros(n)
+    incoming = np.diff(np.asarray(received_bit, dtype=float), prepend=received_bit[0] if n else 0.0)
+    capacity = np.zeros(n)
+    if n > 1:
+        capacity[1:] = rate_bps * np.diff(time_s) * closed[:-1]
+    held = max(float(received_bit[0]), 0.0) if n else 0.0  # [bit] what came in before the first sample
+    total = 0.0
+    if n:
+        stored[0] = held
+    for k in range(1, n):
+        available = held + max(float(incoming[k]), 0.0)
+        out = min(float(capacity[k]), available)
+        held = available - out
+        total += out
+        sent[k], stored[k] = total, held
+    return sent, stored
+
+
+def _pointing_loss(result: ResultSet, link: LinkConfig, unit: np.ndarray, t: np.ndarray, scenario) -> np.ndarray:
+    """[dB] The pointing loss of the link's body-fixed antennas, both ends
+    added (decision XL-7), on ``t``; ``unit`` points from the transmitter
+    to the receiver."""
+    pointing = np.zeros(len(t))
+    for end in link.antenna_ends:
+        terminal = link.transmitter if end == "tx" else link.receiver
+        toward = unit if end == "tx" else -unit  # from this end to the other
+        off = off_boresight_deg(result, terminal, getattr(link, f"{end}_antenna_boresight_b"), toward, t)
+        pointing += pointing_loss_db(off, getattr(link, f"{end}_antenna_beamwidth_deg"), scenario)
+    return pointing
+
+
+def _data_volume(link: LinkConfig, t: np.ndarray, closed: np.ndarray,
+                 received: TimeSeries | None) -> tuple[np.ndarray, np.ndarray | None]:
+    """[bit] The data the link has sent by each time of ``t``, and its
+    store (None unless it forwards another link's data, decision XL-8)."""
+    n = len(t)
+    if link.forward_from is not None:
+        if received is None:
+            raise ResultsError(f"link {link.name!r} forwards {link.forward_from!r}, whose data volume is missing")
+        incoming = np.interp(t, received.time_s, received.data[:, 0]) if n else np.zeros(0)  # [bit]
+        return forwarded(t, closed, link.data_rate_bps, incoming)
+    volume = np.zeros(n)
+    if n > 1:
+        volume[1:] = np.cumsum(link.data_rate_bps * np.diff(t) * closed[:-1])  # [bit]
+    return volume, None
+
+
 def link_series(result: ResultSet, link: LinkConfig, spacecraft_names, central_radius_m: float,
-                scenario=None) -> list[TimeSeries]:
-    """The series of one link (:data:`schema.links.SERIES_LEAVES`), named
-    ``link.<name>.<leaf>``. Raises ResultsError when the run lacks a
-    series the link needs."""
+                scenario=None, received: TimeSeries | None = None) -> list[TimeSeries]:
+    """The series of one link (:func:`schema.links.leaves`), named
+    ``link.<name>.<leaf>``; ``received`` is the data volume of the link
+    it forwards (``forward_from``). Raises ResultsError when the run lacks
+    a series the link needs."""
     spacecraft_names = set(spacecraft_names)
     grid_owner = link.transmitter if link.transmitter in spacecraft_names else link.receiver
     grid = result.series.get(f"{grid_owner}.position_N")
@@ -205,7 +303,7 @@ def link_series(result: ResultSet, link: LinkConfig, spacecraft_names, central_r
     if n == 0:
         tau = range_m = range_rate = doppler = np.zeros(0)
         in_view = np.zeros(0, dtype=bool)
-        r_sent = np.zeros((0, 3))
+        r_sent = unit = np.zeros((0, 3))
     else:
         tau, r_sent, v_sent, unit = light_time_geometry(rx.position, rx.velocity, tx.position, tx.velocity,
                                                         tx.acceleration, link.light_time)
@@ -246,27 +344,75 @@ def link_series(result: ResultSet, link: LinkConfig, spacecraft_names, central_r
             if elevation is None:
                 raise ResultsError(f"link {link.name!r}: link.atmospheric_loss needs the station's elevation")
             margin[seen] -= np.array([loss(float(elevation[i])) for i in seen])
+    pointing = _pointing_loss(result, link, unit, t, scenario)
+    margin -= pointing
     required = link_budget.rule("required_margin_db", scenario)  # [dB]
     with np.errstate(invalid="ignore"):
         closed = in_view & (margin >= required)
-    volume = np.zeros(n)
-    if n > 1:
-        volume[1:] = np.cumsum(link.data_rate_bps * np.diff(t) * closed[:-1])  # [bit]
+    volume, stored = _data_volume(link, t, closed, received)
     rate = _derivative(t, doppler) if n else np.zeros(0)  # [Hz/s]
     prefix = f"{SERIES_PREFIX}.{link.name}"
-    values = (("range", range_m, "m"), ("range_rate", range_rate, "m/s"), ("light_time", tau, "s"),
-              ("doppler", doppler, "Hz"), ("doppler_rate", rate, "Hz/s"), ("in_view", in_view.astype(float), "-"),
-              ("margin", margin, "dB"), ("link_closed", closed.astype(float), "-"), ("data_volume", volume, "bit"))
+    values: list[tuple[str, np.ndarray, str]] = [
+        ("range", range_m, "m"), ("range_rate", range_rate, "m/s"), ("light_time", tau, "s"),
+        ("doppler", doppler, "Hz"), ("doppler_rate", rate, "Hz/s"), ("in_view", in_view.astype(float), "-"),
+        ("margin", margin, "dB"), ("link_closed", closed.astype(float), "-"), ("data_volume", volume, "bit")]
+    if link.antenna_ends:
+        values.append(("pointing_loss", pointing, "dB"))
+    if stored is not None:
+        values.append(("stored", stored, "bit"))
     return [TimeSeries(f"{prefix}.{leaf}", t, (leaf,), np.asarray(data, dtype=float).reshape(-1, 1), units=unit)
             for leaf, data, unit in values]
 
 
 def add_to(result: ResultSet, scenario, central_radius_m: float) -> None:
-    """Every link of ``scenario`` evaluated on ``result``, its series added."""
+    """Every link of ``scenario`` evaluated on ``result``, its series
+    added; a link that forwards another's data after that one."""
     names = [sc.name for sc in scenario.spacecraft]
-    for link in scenario.links:
-        for series in link_series(result, link, names, central_radius_m, scenario):
+    for link in forwarding_order(scenario.links):
+        received = None
+        if link.forward_from is not None:
+            received = result.series.get(f"{SERIES_PREFIX}.{link.forward_from}.data_volume")
+        for series in link_series(result, link, names, central_radius_m, scenario, received):
             result.add(series)
+
+
+def forward_again(result: ResultSet, scenario) -> None:
+    """The data volume and store of each store-and-forward link made again
+    over the whole of a run split into segments (``engine.long_run``),
+    from its ``link_closed`` and its source's data volume, so the store
+    carries over from one segment to the next (decision XL-8)."""
+    for link in forwarding_order(getattr(scenario, "links", []) or []):
+        if link.forward_from is None:
+            continue
+        prefix = f"{SERIES_PREFIX}.{link.name}"
+        closed = result.series.get(f"{prefix}.link_closed")
+        received = result.series.get(f"{SERIES_PREFIX}.{link.forward_from}.data_volume")
+        if closed is None or received is None:
+            continue
+        t = closed.time_s
+        incoming = np.interp(t, received.time_s, received.data[:, 0]) if len(t) else np.zeros(0)  # [bit]
+        volume, stored = forwarded(t, closed.data[:, 0] > 0.5, link.data_rate_bps, incoming)
+        for leaf, data in (("data_volume", volume), ("stored", stored)):
+            result.series[f"{prefix}.{leaf}"] = TimeSeries(f"{prefix}.{leaf}", t, (leaf,), data.reshape(-1, 1),
+                                                           units="bit")
+
+
+def forwarding_order(links) -> list[LinkConfig]:
+    """``links`` in their order, except that each comes after the link it
+    forwards (validation rules out a loop)."""
+    by_name = {link.name: link for link in links}
+    ordered: list[LinkConfig] = []
+
+    def place(link: LinkConfig) -> None:
+        if link in ordered:
+            return
+        if link.forward_from in by_name:
+            place(by_name[link.forward_from])
+        ordered.append(link)
+
+    for link in links:
+        place(link)
+    return ordered
 
 
 def needed_stations(scenario) -> list[str]:

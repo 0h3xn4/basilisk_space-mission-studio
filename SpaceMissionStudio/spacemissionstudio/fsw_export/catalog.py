@@ -109,6 +109,7 @@ NOT_EXPORTED = {
     "PhasingKeepingController": "phasing keeping (Python, engine.orbit_maintenance)",
     "ConstantFrameThrustController": "constant thrust (Python, engine.orbit_maintenance)",
     "GeoStationKeepingController": "GEO station keeping (Python, engine.geo_station_keeping)",
+    "LibrationStationKeepingController": "libration station keeping (Python, engine.libration_station_keeping)",
     "FormationControlBridge": "formation control bridge (Python, engine.formation_control)",
     "_DownlinkGate": "downlink link gate (Python, engine.data_handling)",
     "_DataLedger": "data ledger (Python, engine.data_handling)",

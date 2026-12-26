@@ -238,3 +238,13 @@ def robustness(scenario, plan: Plan, runs: int, seed: int = 0, result=None, **se
     planning = analysis.prepare(scenario, result)
     draws = run(planning, plan, runs, seed, **settings)
     return draws, to_batch(planning, plan, draws, seed, settings)
+
+
+def without(planning, plan: Plan, activity_id: str) -> Plan:
+    """``plan`` without one activity (Run › Plan's Delete): the others are
+    checked again in time order with the planner's constraints and keep
+    their ids; the resources are evaluated again. (Here, not in
+    ``analysis``, which this module imports: audit CQ-04.)"""
+    edited = copy.copy(plan)
+    edited.activities = [a for a in plan.activities if a.id != activity_id]
+    return check_plan(planning, edited, Draw(0, [], 0.0, 1.0, None), keep_ids=True)

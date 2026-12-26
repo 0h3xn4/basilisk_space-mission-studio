@@ -26,14 +26,16 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QStyledItemDelegate, QWidget
 
-from ..schema.scenario import DEFAULT_DRIVE_MAX_RATE_DEG_S, SolarArrayConfig
+from ..schema.scenario import DEFAULT_DRIVE_ELEVATION_LIMIT_DEG, DEFAULT_DRIVE_MAX_RATE_DEG_S, SolarArrayConfig
 from .data_handling_editor import _TableEditor
 from .widgets import ComboBox
 
 # How a drive (SolarArrayConfig.drive, schema 11) reads in the table: words, not the file's identifiers.
-_DRIVE_TEXT = {"fixed": "fixed", "sun_tracking": "Sun tracking"}  # a test checks it covers SOLAR_ARRAY_DRIVES
+_DRIVE_TEXT = {"fixed": "fixed", "sun_tracking": "Sun tracking",
+               "sun_tracking_two_axis": "Sun tracking (two axes)"}  # a test checks it covers SOLAR_ARRAY_DRIVES
 
-# (header, attribute, kind): "text", "number", "vector" ("x, y, z"), "yesno" or "drive"
+# (header, attribute, kind): "text", "number", "vector" ("x, y, z"), "yesno", "drive" or "optional"
+# (a number, or empty for none: the end stops drive_min_angle_deg and drive_max_angle_deg, decision SAD-8)
 _COLUMNS = (
     ("Name", "name", "text"),
     ("Mass [kg]", "mass_kg", "number"),
@@ -50,6 +52,11 @@ _COLUMNS = (
     ("Drive", "drive", "drive"),
     ("Drive max rate [deg/s]", "drive_max_rate_deg_s", "number"),
     ("Drive initial angle [deg]", "drive_initial_angle_deg", "number"),
+    ("Min stop [deg]", "drive_min_angle_deg", "optional"),
+    ("Max stop [deg]", "drive_max_angle_deg", "optional"),
+    ("Elevation limit [deg]", "drive_elevation_limit_deg", "number"),
+    ("Initial elevation [deg]", "drive_initial_elevation_deg", "number"),
+    ("Drive power [W]", "drive_power_w", "number"),
 )
 
 
@@ -84,7 +91,9 @@ class SolarArrayTableWidget(_TableEditor):
             "frequency with the spacecraft held fixed, from the array's structural analysis. Mass is part of "
             "the dry mass; the inertia above is the body's without the arrays. Drive: \"Sun tracking\" turns "
             "the array about the direction it extends toward, so its cell side faces the Sun as well as one axis "
-            "allows, at no more than the drive's max rate; \"fixed\" holds it at the drive's initial angle.")
+            "allows, at no more than the drive's max rate; \"fixed\" holds it at the drive's initial angle. "
+            "Min and max stop: the drive turns only between them (both empty: none). \"Sun tracking (two axes)\" "
+            "also tips the array about its hinge line, within the elevation limit. Drive power: drawn from the battery while it tracks.")
 
     def from_list(self, arrays: list[SolarArrayConfig]) -> None:
         self.table.setRowCount(0)
@@ -98,6 +107,8 @@ class SolarArrayTableWidget(_TableEditor):
                     texts.append("yes" if value else "no")
                 elif kind == "drive":
                     texts.append(_DRIVE_TEXT.get(value, value))
+                elif kind == "optional":
+                    texts.append("" if value is None else f"{value:g}")
                 elif kind == "number":
                     texts.append(f"{value:g}")
                 else:
@@ -125,6 +136,8 @@ class SolarArrayTableWidget(_TableEditor):
                         raise ValueError(f"Solar array row {row + 1}: {header} {text!r} must be "
                                          f"{' or '.join(_DRIVE_TEXT.values())}")
                     values[attribute] = found[0]
+                elif kind == "optional":
+                    values[attribute] = self._number(row, column, "Solar array") if text.strip() else None
                 else:
                     parts = [p.strip() for p in text.split(",")]
                     try:
@@ -142,4 +155,5 @@ class SolarArrayTableWidget(_TableEditor):
         number = self.table.rowCount() + 1
         sign = 1 if number % 2 else -1
         self._append_row([f"wing-{number}", "5", "1.2", "0.6", f"0, {0.4 * sign:g}, 0", f"0, {sign}, 0", "0, 0, 1",
-                          "1", "0.01", "0", "0", "yes", "fixed", f"{DEFAULT_DRIVE_MAX_RATE_DEG_S:g}", "0"])
+                          "1", "0.01", "0", "0", "yes", "fixed", f"{DEFAULT_DRIVE_MAX_RATE_DEG_S:g}", "0", "", "",
+                          f"{DEFAULT_DRIVE_ELEVATION_LIMIT_DEG:g}", "0", "0"])

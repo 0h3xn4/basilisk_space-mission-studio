@@ -223,7 +223,7 @@ def test_lock_unlock_delete_and_move(qtbot, planned_scenario):
     _plan(qtbot, page)
     image = next(a for a in page.plan.activities if a.kind == "acquisition")
     page.gantt.select(image.id)
-    page._on_selected(image.id)
+    page.gantt.activity_selected.emit(image.id)  # as a click on the bar
     assert page.lock_button.isEnabled() and not page.unlock_button.isEnabled()
     assert image.id in page.selected_label.text()
     page.lock(image.id)
@@ -255,7 +255,7 @@ def test_lose_a_pass_replans_and_compares(qtbot, planned_scenario):
     _plan(qtbot, page)
     contact = next(a for a in page.plan.activities if a.kind == "contact")
     page.gantt.select(contact.id)
-    page._on_selected(contact.id)
+    page.gantt.activity_selected.emit(contact.id)
     assert page.lose_button.isEnabled()
     page.lose_pass(contact.id)
     qtbot.waitUntil(lambda: page._worker is None and "replanned_from_utc" in page.plan.provenance,

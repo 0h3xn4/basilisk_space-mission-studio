@@ -165,11 +165,12 @@ def test_a_long_runs_segments_count_the_time_already_flown(monkeypatch):
     """Each segment of a long run starts its panels at the time flown
     before it: the factor runs on across the boundary."""
     from spacemissionstudio.engine import long_run
+    from spacemissionstudio.engine.service import SimulationService
 
     monkeypatch.setattr(long_run, "segment_lengths_s", lambda scenario: [600.0, 600.0])  # [s]
     scenario = _scenario(Configuration(overrides={"power.degradation": "yearly_rate",
                                                   "power.years_in_orbit_at_start": 1.0}), days=1200.0 / 86400.0)
-    result = long_run.run_segmented(scenario)
+    result = long_run.run_segmented(scenario, service_class=SimulationService)
     factor = result.series["sat.power.degradation_factor"]
     found = sd.from_scenario(_configured(**{"power.degradation": "yearly_rate", "power.years_in_orbit_at_start": 1.0}))
     assert factor.time_s[-1] > 600.0

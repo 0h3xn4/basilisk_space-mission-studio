@@ -109,6 +109,54 @@
  "run": {
   "events": [
    {
+    "detail": "21.600 Gbit sent",
+    "end_s": 21600.0,
+    "kind": "link contact",
+    "label": "link closed",
+    "note": "",
+    "other": "",
+    "quantities": [
+     [
+      "data",
+      21.6
+     ]
+    ],
+    "spacecraft": "formation",
+    "start_s": 0.0
+   },
+   {
+    "detail": "84.000 Gbit sent",
+    "end_s": 1665.0,
+    "kind": "link contact",
+    "label": "link closed",
+    "note": "",
+    "other": "",
+    "quantities": [
+     [
+      "data",
+      84.0
+     ]
+    ],
+    "spacecraft": "leo-to-relay",
+    "start_s": 0.0
+   },
+   {
+    "detail": "2160.000 Gbit sent",
+    "end_s": 21600.0,
+    "kind": "link contact",
+    "label": "link closed",
+    "note": "",
+    "other": "",
+    "quantities": [
+     [
+      "data",
+      2160.0
+     ]
+    ],
+    "spacecraft": "relay-to-ground",
+    "start_s": 0.0
+   },
+   {
     "detail": "max elevation 29.9 deg",
     "end_s": 21600.0,
     "kind": "pass",
@@ -123,6 +171,22 @@
     ],
     "spacecraft": "relay-geo",
     "start_s": 0.0
+   },
+   {
+    "detail": "0.031 Gbit sent",
+    "end_s": 1095.0,
+    "kind": "link contact",
+    "label": "link closed",
+    "note": "",
+    "other": "",
+    "quantities": [
+     [
+      "data",
+      0.03072
+     ]
+    ],
+    "spacecraft": "uplink",
+    "start_s": 615.0
    },
    {
     "detail": "max elevation 60.4 deg",
@@ -189,6 +253,38 @@
     "start_s": 1440.0
    },
    {
+    "detail": "160.500 Gbit sent",
+    "end_s": 7335.000000000001,
+    "kind": "link contact",
+    "label": "link closed",
+    "note": "",
+    "other": "",
+    "quantities": [
+     [
+      "data",
+      160.50000000000003
+     ]
+    ],
+    "spacecraft": "leo-to-relay",
+    "start_s": 4125.0
+   },
+   {
+    "detail": "0.019 Gbit sent",
+    "end_s": 6705.0,
+    "kind": "link contact",
+    "label": "link closed",
+    "note": "",
+    "other": "",
+    "quantities": [
+     [
+      "data",
+      0.0192
+     ]
+    ],
+    "spacecraft": "uplink",
+    "start_s": 6405.0
+   },
+   {
     "detail": "max elevation 16.1 deg",
     "end_s": 6705.0,
     "kind": "pass",
@@ -253,6 +349,22 @@
     "start_s": 7170.0
    },
    {
+    "detail": "162.000 Gbit sent",
+    "end_s": 13035.0,
+    "kind": "link contact",
+    "label": "link closed",
+    "note": "",
+    "other": "",
+    "quantities": [
+     [
+      "data",
+      161.99999999999997
+     ]
+    ],
+    "spacecraft": "leo-to-relay",
+    "start_s": 9795.0
+   },
+   {
     "detail": "lowest sunlight 0%",
     "end_s": 14970.000000000002,
     "kind": "eclipse",
@@ -285,6 +397,22 @@
     "start_s": 12930.0
    },
    {
+    "detail": "169.500 Gbit sent",
+    "end_s": 18795.0,
+    "kind": "link contact",
+    "label": "link closed",
+    "note": "",
+    "other": "",
+    "quantities": [
+     [
+      "data",
+      169.5
+     ]
+    ],
+    "spacecraft": "leo-to-relay",
+    "start_s": 15405.000000000002
+   },
+   {
     "detail": "lowest sunlight 0%",
     "end_s": 20700.0,
     "kind": "eclipse",
@@ -315,6 +443,22 @@
     ],
     "spacecraft": "eo-sat-b",
     "start_s": 18660.0
+   },
+   {
+    "detail": "39.000 Gbit sent",
+    "end_s": 21600.0,
+    "kind": "link contact",
+    "label": "link closed",
+    "note": "",
+    "other": "",
+    "quantities": [
+     [
+      "data",
+      39.0
+     ]
+    ],
+    "spacecraft": "leo-to-relay",
+    "start_s": 20805.0
    }
   ],
   "provenance": {

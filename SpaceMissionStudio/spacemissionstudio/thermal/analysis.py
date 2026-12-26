@@ -37,7 +37,8 @@ import numpy as np
 
 from ..schema import thermal as thermal_schema
 from . import cases as cases_module
-from . import checks, environment, geometry, margins, meshed, network, radiation, results, solver
+from . import checks, environment, geometry, library, margins, meshed, network, radiation, results, schedules, solver
+from . import tie_ins
 from . import progress as monitoring
 
 
@@ -196,6 +197,21 @@ def _iso(epoch) -> str:
 _BETA_NOTE_K = 10.0  # [deg] a hot or cold case's |beta| this far from the year's extreme gets a note
 
 
+def _age_note(sc, age_years: float | None) -> str | None:
+    """What the mission age of the optics does in a case (R10): which
+    materials it moves toward their end-of-life optics, or that none has
+    any (the optics stay at beginning of life)."""
+    if not age_years:
+        return None
+    materials = list(sc.model.materials) if sc.model is not None else []
+    names = library.degrading(materials)
+    if not names:
+        return (f"mission age {age_years:g} years: no material of the model has end-of-life optics, so the optics "
+                "are those at beginning of life")
+    shares = ", ".join(f"{m.name} {library.age_fraction(m, age_years):.0%}" for m in materials if m.degrades())
+    return f"mission age {age_years:g} years: optics moved toward end of life ({shares} of the way)"
+
+
 def _beta_note(prepared: Prepared, case, env) -> str | None:
     """A note for a hot or cold preset flown at the run's beta when the
     year's extreme |beta| is far from it (TH-04)."""
@@ -215,33 +231,73 @@ def _beta_note(prepared: Prepared, case, env) -> str | None:
 def _shading(prepared: Prepared, env, options, progress) -> radiation.Shading:
     """The ray-traced lit fractions of ``env`` (R8), cast once per
     environment and ray count."""
-    if options.shading_samples not in env._shading:
+    key = options.shading_samples if not options.arrays else (options.shading_samples, "arrays")
+    if key not in env._shading:
         if env.sun_b is None:
             raise radiation.RadiationError("the run's Sun direction in the body frame is not available")
         if progress is not None:
             progress("ray tracing the shadows on the faces")
         monitoring.report(monitoring.STAGE, "ray tracing the shadows on the faces")
-        env._shading[options.shading_samples] = radiation.lit_fractions(
-            prepared.spacecraft.model, prepared.geometry, env.sun_b, env.illumination, options.shading_samples)
-    return env._shading[options.shading_samples]
+        env._shading[key] = radiation.lit_fractions(prepared.spacecraft.model, prepared.geometry, env.sun_b,
+                                                    env.illumination, options.shading_samples, options.arrays)
+    return env._shading[key]
+
+
+def _planet_shading(prepared: Prepared, env, options, progress) -> radiation.Shading:
+    """The ray-traced share of the planet each face sees (R8 RT-01), cast
+    once per environment, ray count and scene."""
+    key = ("planet", options.shading_samples, options.arrays)
+    if key not in env._shading:
+        if env.nadir_b is None or env.planet_half_angle_rad is None:
+            raise radiation.RadiationError("the run's direction to the planet in the body frame is not available")
+        if progress is not None:
+            progress("ray tracing what hides the planet from the faces")
+        monitoring.report(monitoring.STAGE, "ray tracing what hides the planet from the faces")
+        env._shading[key] = radiation.planet_fractions(prepared.spacecraft.model, prepared.geometry, env.nadir_b,
+                                                       env.planet_half_angle_rad, options.shading_samples,
+                                                       options.arrays)
+    return env._shading[key]
 
 
 def _view_factors(prepared: Prepared, options, progress) -> radiation.ViewFactors:
     """The ray-traced view factors between the faces (R8), once per
     prepared model and ray count."""
-    if options.view_factor_rays not in prepared.view_factors:
+    key = options.view_factor_rays if not options.arrays else (options.view_factor_rays, "arrays")
+    if key not in prepared.view_factors:
         if progress is not None:
             progress("ray tracing the view factors between the faces")
         monitoring.report(monitoring.STAGE, "ray tracing the view factors between the faces")
-        prepared.view_factors[options.view_factor_rays] = radiation.view_factors(
-            prepared.spacecraft.model, prepared.geometry, options.view_factor_rays)
-    return prepared.view_factors[options.view_factor_rays]
+        prepared.view_factors[key] = radiation.view_factors(prepared.spacecraft.model, prepared.geometry,
+                                                            options.view_factor_rays, arrays=options.arrays)
+    return prepared.view_factors[key]
 
 
-def _ray_traced(prepared: Prepared, net, env, options, progress):
-    """``(network, lit fractions or None, record, notes)`` with the
-    section's ray-traced radiation applied (R8)."""
-    record, notes, lit = {}, [], None
+def _ray_traced(prepared: Prepared, net, env, options, progress, thermal=None):
+    """``(network, lit fractions or None, planet fractions or None,
+    record, notes)`` with the section's ray-traced radiation applied (R8)."""
+    record, notes, lit, planet = {}, [], None, None
+    if options.arrays:  # which flexible arrays the scene holds (RT-02)
+        arrays = list((getattr(prepared.geometry, "arrays", None) or {}).values())
+        left = [a.name for a in arrays if not radiation.traced_array(a)]
+        if arrays:
+            notes.append(f"ray tracing: {len(arrays) - len(left)} flexible array(s) traced at their initial "
+                         "deflection" + (f"; driven arrays left out: {', '.join(left)}" if left else ""))
+    if options.planet_shading:
+        found = _planet_shading(prepared, env, options, progress)
+        planet = found.lit
+        facets = prepared.geometry.facets
+        hidden: dict = {}
+        for k, v in found.worst.items():
+            hidden[facets[k].key] = max(hidden.get(facets[k].key, 0.0), v)
+        worst_planet = sorted(hidden.items(), key=lambda kv: -kv[1])
+        record["planet_shading"] = {"directions": found.directions, "samples": found.samples,
+                                    "faces": {key: round(v, 4) for key, v in worst_planet}}
+        if worst_planet:
+            shown = ", ".join(f"{key} up to {v:.0%}" for key, v in worst_planet[:4])
+            notes.append(f"ray-traced planet shading: {len(worst_planet)} faces see less of the planet past other "
+                         f"parts ({shown}{', ...' if len(worst_planet) > 4 else ''}); albedo and infrared lowered")
+        else:
+            notes.append("ray-traced planet shading: no part hides the planet from another's faces on this pass")
     if options.shading:
         shading = _shading(prepared, env, options, progress)
         lit = shading.lit
@@ -272,15 +328,46 @@ def _ray_traced(prepared: Prepared, net, env, options, progress):
         if both:
             notes.append(f"nodes with a typed radiative link and ray-traced exchange: {', '.join(both)} -- check the "
                          "typed link does not count the outer faces twice")
-    return net, lit, record, notes
+    if options.inner_emissivity is not None and thermal is not None:
+        net, inner, inner_notes = _inner(prepared, net, thermal, options.inner_emissivity)
+        record["inner"], notes = inner, notes + inner_notes
+    return net, lit, planet, record, notes
+
+
+def _inner(prepared: Prepared, net, thermal, emissivity: float):
+    """``(network, record, notes)`` with the inner exchange (RT-04)."""
+    from . import library
+
+    model = prepared.spacecraft.model
+    materials = library.aged(list(model.materials) if model is not None else [], thermal.environment.age_years)
+    net, inner = radiation.inner_exchange(net, prepared.spacecraft, thermal, prepared.geometry, emissivity, materials)
+    record = {"inner_emissivity": emissivity, "holders": inner.holders,
+              "links": [{"a": a, "b": b, "ea_m2": v} for a, b, v in inner.links],
+              "left_out": [{"part": p, "why": why} for p, why in inner.left_out]}
+    count = sum(len(v) for v in inner.holders.values())
+    notes = [f"inner exchange: {count} part(s) inside {len(inner.holders)} holder(s), {len(inner.links)} links"]
+    if inner.assumed:
+        notes.append(f"inner exchange: no material emissivity for {', '.join(inner.assumed)}; the wall's "
+                     f"{emissivity:g} used")
+    if inner.left_out:
+        notes.append("inner exchange left out: " + "; ".join(f"{p} ({why})" for p, why in inner.left_out))
+    typed = {frozenset((r.i, r.j)) for r in net.links if r.how not in ("inner exchange", "ray-traced view factors")}
+    both = sorted({f"{a}-{b}" for a, b, _ in inner.links if frozenset((net.index(a), net.index(b))) in typed})
+    if both:
+        notes.append(f"nodes with a typed radiative link and inner exchange: {', '.join(both)} -- check the typed "
+                     "link does not count the inner radiation twice")
+    return net, record, notes
 
 
 def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_heaters: bool = True,
-               step_check: bool = True, thermal=None, progress: Callable[[str], None] | None = None
-               ) -> results.CaseResult:
+               step_check: bool = True, thermal=None, progress: Callable[[str], None] | None = None,
+               stored=None) -> results.CaseResult:
     """Solve ``case`` on ``prepared`` (``thermal``: the section to start
     from, the spacecraft's by default). A case flown at its own epoch,
-    beta angle or attitude is solved on its own pass (R6)."""
+    beta angle or attitude is solved on its own pass (R6). ``stored``
+    (``(solver.Solution, sized heater powers)`` of an earlier solve of the
+    same case, S6) replaces the solve and the sizing: everything else is
+    built again from them, as the solve built it."""
     sc = prepared.spacecraft
     _remesh(prepared, thermal if thermal is not None else sc.thermal)
     env, flown = prepared.environment, None
@@ -299,17 +386,29 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
         net = network.build(sc, resolved.thermal, prepared.geometry)
     monitoring.report(monitoring.STAGE, f"network: {len(net.names)} nodes")
     options = resolved.thermal.ray_traced()
-    lit, ray_record, ray_notes = None, {}, []
+    lit, planet, ray_record, ray_notes = None, None, {}, []
     if not options.is_default():
-        net, lit, ray_record, ray_notes = _ray_traced(prepared, net, env, options, progress)
+        net, lit, planet, ray_record, ray_notes = _ray_traced(prepared, net, env, options, progress,
+                                                              resolved.thermal)
     environment_config = resolved.thermal.environment
     solar, albedo, infrared = env.fluxes(environment_config.solar_flux_w_m2, environment_config.albedo,
                                          environment_config.planet_ir_w_m2, environment_config.albedo_model,
-                                         shading=lit)
+                                         shading=lit, planet_shading=planet)
     loads = solver.loads(net, env.time_s, solar, albedo, infrared)
+    loads.internal_w, tie_notes = tie_ins.internal_loads(net, sc, prepared.result, env.time_s,
+                                                         own_pass=flown is not None)
+    profiled, loads.mode, schedule_notes = schedules.scheduled_loads(
+        net, sc.name, prepared.result, env.time_s, env.illumination, own_pass=flown is not None,
+        run_time_s=prepared.environment.time_s)
+    if profiled is not None:  # the profiled dissipations (R7) beside the wheel motors (R14)
+        loads.internal_w = profiled if loads.internal_w is None else loads.internal_w + profiled
+    tie_notes += schedule_notes
     config = resolved.thermal.solver
-    solution = solver.solve(net, loads, config, env.period_s, step_check=step_check)
-    sized = {}
+    if stored is not None:  # a stored solve shown again (S6): its temperatures, not a new solve
+        solution, sized = stored
+        size_heaters = False
+    else:
+        solution, sized = solver.solve(net, loads, config, env.period_s, step_check=step_check), {}
     if size_heaters:
         for heater in net.heaters:
             monitoring.report(monitoring.STAGE, f"sizing heater {heater.name}")
@@ -322,6 +421,10 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     if beta_note is not None:
         notes.append(beta_note)
     notes.extend(ray_notes)
+    notes.extend(tie_notes)
+    age_note = _age_note(sc, resolved.thermal.environment.age_years)
+    if age_note is not None:
+        notes.append(age_note)
     if net.unassigned:
         notes.append(f"faces in no node, left out: {', '.join(net.unassigned[:8])}")
     if groups is not None:
@@ -330,6 +433,7 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
         solved = results.summarise_meshed(case.name, notes, net, groups, loads, solution, env.period_s, sc.name, sized,
                                           uncertainty_k=resolved.thermal.uncertainty_k(),
                                           mesh=prepared.geometry.mesh)
+        solved.solved = solution  # per element: solution is per named node (S6 stores this one)
     else:
         solved = results.summarise(case.name, notes, net, loads, solution, env.period_s, sc.name, sized,
                                    uncertainty_k=resolved.thermal.uncertainty_k())
@@ -338,7 +442,15 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
                      "attitude": (flown.attitude if flown is not None and flown.attitude else sc.fsw_mode) or "",
                      "beta_min_deg": float(np.min(env.beta_deg)), "beta_max_deg": float(np.max(env.beta_deg))}
     solved.radiation = ray_record
+    budget_note, budget_finding = schedules.heater_budget(solved, sc.name, prepared.result, env.period_s)
+    if budget_note is not None:
+        solved.notes.append(budget_note)
+    if budget_finding is not None:
+        solved.findings.append(budget_finding)
     solved.sunlight, solved.period_s = (env.time_s, env.illumination), float(env.period_s)
+    solved.sensors = tie_ins.sensor_readings(solved, resolved.thermal, sc, prepared.result,
+                                             results.orbit_window(solved.time_s, env.period_s),
+                                             own_pass=flown is not None)
     return solved
 
 

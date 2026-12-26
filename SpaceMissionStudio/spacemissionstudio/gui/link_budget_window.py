@@ -44,10 +44,12 @@ from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..engine import link_budget
+from . import copy_as_script
 from .badges import DANGER, MUTED, SUCCESS, StatusBadge
 from .calculation_panel import Explanation
 from .theme import CONTENT_MAX_WIDTH_PX, SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
+from .model_choice import ModelChoiceField
 from .widgets import ComboBox, NumberField, set_off_reason
 
 DEBOUNCE_MS = 250  # [ms] after the last edit, the budget is computed again (design rule 6)
@@ -71,6 +73,9 @@ class LinkBudgetPage(QWidget):
     the :class:`Explanation` of the budget shown."""
 
     calculation_requested = Signal(object)
+    # A model chosen on the page went into the project configuration file (decision MIP-2): the scenario
+    # reads it again, then set_scenario computes the budget with it.
+    configuration_edited = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -123,6 +128,10 @@ class LinkBudgetPage(QWidget):
         self.pointing_field.setAccessibleName("Pointing error")
         self.pointing_field.setToolTip("The angle between the antenna's boresight and the station.")
         form.addRow("Pointing error", self.pointing_field)
+        # The model of the atmospheric gases, chosen where the budget uses it (slice TR-R4-20).
+        self.atmospheric_loss_field = ModelChoiceField("link.atmospheric_loss")
+        self.atmospheric_loss_field.edited.connect(lambda _choice: self.configuration_edited.emit())
+        form.addRow("Atmospheric gases", self.atmospheric_loss_field)
         layout.addLayout(form)
 
         verdict_row = QHBoxLayout()
@@ -134,7 +143,9 @@ class LinkBudgetPage(QWidget):
                                            "sources, as 'link-budget --explain' prints them.")
         self.calculation_button.clicked.connect(self.show_calculation)
         verdict_row.addWidget(self.calculation_button)
-        layout.addLayout(verdict_row)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        self._script_inputs = None  # (scenario, fields) of the budget shown
+        layout.addLayout(copy_as_script.row(verdict_row, self.copy_script_button))
         self.sheet = ValueSheet("Link budget", empty="Choose a spacecraft with an RF link and a ground station.")
         layout.addWidget(self.sheet)
         self.problems = NoteList("warning")
@@ -151,10 +162,16 @@ class LinkBudgetPage(QWidget):
 
     # -- the inputs -----------------------------------------------------------
 
+    def set_configuration(self, configuration) -> None:
+        """Where the model choice is read and written: ``configuration``
+        (the Assumptions page: ``file_path()``, ``overrides()``)."""
+        self.atmospheric_loss_field.set_source(configuration)
+
     def set_scenario(self, scenario) -> None:
         """The scenario the budget is of (None: none open, or it does not
         validate): the lists follow it, and the budget is computed again."""
         self._scenario = scenario
+        self.atmospheric_loss_field.refresh()
         self._fill(self.spacecraft_combo, [sc.name for sc in scenario.spacecraft if sc.rf_link is not None]
                    if scenario is not None else [])
         self._fill(self.station_combo, [gs.name for gs in scenario.ground_stations] if scenario is not None else [])
@@ -247,6 +264,7 @@ class LinkBudgetPage(QWidget):
             message = str(exc)
             self._show(None, [message[0].upper() + message[1:]])
             return
+        self._script_inputs = (self._scenario, self.inputs())
         self._show(budget)
 
     def _show(self, budget, problems=()) -> None:
@@ -254,6 +272,8 @@ class LinkBudgetPage(QWidget):
         self.problems.set_notes(problems)
         set_off_reason(self.calculation_button, budget is not None,
                        "Off: there is no budget to explain. Choose a spacecraft and a ground station.")
+        set_off_reason(self.copy_script_button, budget is not None,
+                       "Off: there is no budget to copy. Choose a spacecraft and a ground station.")
         if budget is None:
             self.sheet.title_label.setText("Link budget")
             self.sheet.set_rows([])
@@ -269,6 +289,23 @@ class LinkBudgetPage(QWidget):
         self.verdict.set_status(SUCCESS if closes else DANGER,
                                 f"The link {'closes' if closes else 'does not close'} (required margin "
                                 f"{required:g} dB)")
+
+    def script_text(self) -> str | None:
+        """The budget shown as a Python program (Copy as script): the
+        scenario's values and ``engine.link_budget.budget_at_geometry``
+        with the page's fields, as 'link-budget' takes them."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        if self.budget is None or self._script_inputs is None:
+            return None
+        scenario, fields = self._script_inputs
+        traces = self.budget.traces
+        figures = [Figure(f"{traces[key].quantity} [{_unit(traces[key])}]", f"found.traces[{key!r}].value")
+                   for key in link_budget.FIGURES if key in traces]
+        figures.append(Figure("The link closes", "found.traces['closes'].value"))
+        return analysis_script("the link budget", scenario, getattr(scenario, "_base_dir", None),
+                               "link_budget.budget_at_geometry", {key: value(item) for key, item in fields.items()},
+                               figures, prelude=["from spacemissionstudio.engine import link_budget"])
 
     def explanation(self) -> Explanation | None:
         """The budget's calculation: the margin first, then every trace in

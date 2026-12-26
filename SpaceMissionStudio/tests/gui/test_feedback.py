@@ -43,7 +43,7 @@ def test_show_toast_creates_a_visible_labeled_widget(window):
     assert toast.parent() is window
 
 
-def test_show_toast_positions_within_the_window_bottom_right(window):
+def test_show_toast_positions_within_the_window_bottom_right(app_look, window):
     """A toast sits inside the window, at its bottom right."""
     from spacemissionstudio.gui.feedback import show_toast
 
@@ -96,7 +96,7 @@ def test_a_toast_fades_out_before_it_is_dismissed_whatever_order_its_timers_fire
     assert effect_when_hidden[0] is not None and effect_when_hidden[0] is not fade_in  # the fade-out's
 
 
-def test_multiple_toasts_stack_without_overlapping(window):
+def test_multiple_toasts_stack_without_overlapping(app_look, window):
     """Two toasts stack without overlapping."""
     from spacemissionstudio.gui.feedback import show_toast
 

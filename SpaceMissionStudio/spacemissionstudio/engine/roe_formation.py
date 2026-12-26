@@ -261,7 +261,8 @@ def follower_orbit(chief_orbit: OrbitIC, roe_m, req: float, j2: float) -> OrbitI
                    eccentricity=deputy_osc.e, inclination_deg=math.degrees(deputy_osc.i),
                    raan_deg=math.degrees(deputy_osc.Omega) % 360.0,
                    arg_periapsis_deg=math.degrees(deputy_osc.omega) % 360.0, anomaly_type="true",
-                   true_anomaly_deg=math.degrees(deputy_osc.f) % 360.0)
+                   true_anomaly_deg=math.degrees(deputy_osc.f) % 360.0,
+                   element_frame=chief_orbit.element_frame)  # the chief's plane of reference (SIM-07)
 
 
 def generate_roe_follower(chief: SpacecraftConfig, template: SpacecraftConfig, follower_name: str, roe_m,

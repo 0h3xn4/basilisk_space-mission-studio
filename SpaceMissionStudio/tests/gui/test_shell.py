@@ -140,7 +140,7 @@ def test_a_later_area_slots_into_its_place_on_the_rail(qtbot):
         shell.register("home", "house", "Home", QLabel("again"), 9)
 
 
-def test_a_hidden_area_that_becomes_wider_widens_the_area_stack_at_once(qtbot):
+def test_a_hidden_area_that_becomes_wider_widens_the_area_stack_at_once(app_look, qtbot):
     """The area stack is as wide as its widest page, hidden pages too, but
     Qt ignores a size change of a hidden widget. A hidden page that became
     wider left the window laid out for the old width until some other
@@ -212,6 +212,24 @@ def test_the_rail_collapses_to_icons_and_back(window):
     window.reset_layout()
     assert not rail.collapsed and not window.rail_collapse_action.isChecked()
     assert rail.buttons["home"].toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextUnderIcon
+
+
+def test_the_rail_has_its_width_from_the_first_frame(app_look, unopened_window, qtbot):
+    """A window too short for the rail's names shows icons only from the
+    start. Before, the rail first showed its names, 29 px wider and with a
+    scroll bar, and squeezed to icons a moment later: the whole area
+    jumped 39 px to the left (1440 x 900, 85 px then 46 px; PR #572)."""
+    from PySide6.QtWidgets import QApplication
+
+    window = unopened_window
+    window.resize(1440, 900)  # [px] too short for the names of the 15 areas
+    window.show()
+    first = window.shell.rail_scroll.width()  # before the event loop runs
+    qtbot.waitExposed(window)
+    for _ in range(3):
+        QApplication.processEvents()
+    assert window.shell.rail.squeezed
+    assert first == window.shell.rail_scroll.width()
 
 
 def test_a_new_window_opens_on_home_and_a_template_opens_the_scenario(unopened_window):

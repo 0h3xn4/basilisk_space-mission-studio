@@ -346,3 +346,19 @@ def app_look(qapp):
     qapp.setStyle(style)
     qapp.setFont(font)
     qapp.setPalette(palette)
+
+
+@pytest.fixture
+def start_run():
+    """``start_run(window)``: :func:`run_driver.start_run` (press Run, no thread; audit CQ-10)."""
+    from run_driver import start_run as start
+
+    return start
+
+
+@pytest.fixture
+def start_batch(tmp_path):
+    """``start_batch(window)``: :func:`run_driver.start_batch` with the batch folder in ``tmp_path``."""
+    from run_driver import start_batch as start
+
+    return lambda window: start(window, tmp_path / "batch")

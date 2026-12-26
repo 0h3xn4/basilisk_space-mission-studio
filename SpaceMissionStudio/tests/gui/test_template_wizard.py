@@ -178,7 +178,7 @@ def test_reaction_wheel_max_momentum_applies_to_every_wheel_uniformly(qtbot):
 
 
 @pytest.mark.parametrize("filename", _ALL_TEMPLATE_FILENAMES)
-def test_wizard_is_sized_to_fit_its_own_busiest_page_not_a_flat_default(qtbot, filename):
+def test_wizard_is_sized_to_fit_its_own_busiest_page_not_a_flat_default(app_look, qtbot, filename):
     """Every section card fits the dialog's width (no sideways scrolling),
     and the dialog stays a sensible size: sections scroll vertically on one
     page. History: a flat QWizard default clipped pages; later one section
@@ -208,7 +208,7 @@ def _assert_no_sideways_scrolling(wizard):
 
 
 @pytest.mark.parametrize("filename", ["02_elliptical_orbit_with_perturbations.json", "16_lambert_transfer.json"])
-def test_wizard_fits_without_sideways_scrolling_with_large_fonts(qtbot, filename):
+def test_wizard_fits_without_sideways_scrolling_with_large_fonts(app_look, qtbot, filename):
     """SRelD K-10: with wider fonts (the Windows CI measured cards about
     1.5 times as wide) the cards no longer fit on one line; hints then wrap
     and long rows put the field under its label, instead of the dialog
@@ -400,7 +400,7 @@ def test_value_fields_keep_a_visible_border(qtbot):
         assert edge != interior, f"{box.objectName() or box.text()!r} has no visible border"
 
 
-def test_inline_hints_and_intros_are_short_plain_lines(qtbot):
+def test_inline_hints_and_intros_are_short_plain_lines(app_look, qtbot):
     """Real user feedback: three-line help paragraphs in small grey type
     beside each field were "cramped" (e.g. "The along-track distance
     phasing_keeping actively holds..."). Hints are now one short line,
@@ -467,11 +467,13 @@ def test_lambert_wizard_time_of_flight_moves_the_arrival_coast_not_the_pre_burn_
     assert before.params["duration_days"] * 86400.0 == pytest.approx(1200.0)
 
 
-def test_a_hint_goes_under_its_field_rather_than_wrap_to_many_lines(qtbot, monkeypatch):
+def test_a_hint_goes_under_its_field_rather_than_wrap_to_many_lines(app_look, qtbot, monkeypatch):
     """Audit 2026-12 VC-02: a dialog now stays on the screen. On an 800 px
     screen the wizard is 800 px wide, and a hint beside its field had
     64 px: seven lines. Where it would take more than two lines beside the
-    field, it goes under the field; with room it stays beside it."""
+    field, it goes under the field; with room it stays beside it. In the
+    app's own look (``app_look``): in the look an earlier test left, the
+    hint took 4.5 lines at 1000 px (Windows, develop on fa7022d)."""
     from PySide6.QtCore import QRect, Qt
     from PySide6.QtWidgets import QApplication, QLabel
 

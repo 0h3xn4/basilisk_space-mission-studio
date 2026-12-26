@@ -103,13 +103,14 @@ def test_generate_fills_the_tables_from_the_3d_model_and_keeps_the_rest(qtbot, m
     sc = scenario.spacecraft[0]
     group = ThermalGroup(None, lambda: None)
     qtbot.addWidget(group)
-    group._on_generate()
+    group.setChecked(True)  # thermal on, as a user turns it on to generate (the button is off before)
+    group.generate_button.click()
     assert "needs a 3D model" in group.status_label.text()
     kept = _thermal(sc)
     kept.nodes, kept.faces, kept.conductors = [], [], []
     group = ThermalGroup(kept, lambda: sc, lambda: _TEMPLATE.parent)
     qtbot.addWidget(group)
-    group._on_generate()
+    group.generate_button.click()
     dialog = group.generate_dialog  # TG-01: Generate opens its dialog; accept its preview
     qtbot.waitUntil(lambda: dialog.generate_button.isEnabled() and not dialog.busy(), timeout=60000)
     dialog.accept()

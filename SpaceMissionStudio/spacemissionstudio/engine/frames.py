@@ -98,13 +98,33 @@ def for_run(scenario, earth_frame: str = "IAU_EARTH") -> tuple[dict, dict]:
     transformations = dict(TRANSFORMATIONS)
     if not any(sc.orbit.type == "libration_point" for sc in scenario.spacecraft):
         del frames["R"], transformations["N -> R"]
+    if body_equator_spacecraft(scenario):  # elements on the central body's equator (SIM-07, decision EF-1)
+        body = scenario.gravity.central_body.replace(" barycenter", "").capitalize()
+        frames["E"] = asdict(Frame(
+            "E", f"{body} equator at the epoch (orbit elements only)", f"{body} centre of mass",
+            "z = the body's IAU rotation pole at the scenario epoch, x = ascending node of its equator on the "
+            "EME2000 equator, y completes; inertial (engine.body_frames)",
+            epoch="scenario epoch", time_scale="TDB", realisation="SPICE PCK pck00010"))
+        transformations["N -> E"] = ("dcm_EN = dcm_NE^T, dcm_NE's columns the E axes in N, from SPICE "
+                                     "pxform(J2000, IAU body frame, ET of the scenario epoch); constant")
     return frames, transformations
 
 
-def series_frames(series_names) -> dict[str, str]:
-    """Frame mnemonic of each result series that has one, from its name."""
+def body_equator_spacecraft(scenario) -> tuple[str, ...]:
+    """The spacecraft whose orbit elements are on the central body's equator (frame E)."""
+    return tuple(sc.name for sc in scenario.spacecraft
+                 if sc.orbit.type == "classical_elements" and getattr(sc.orbit, "element_frame", "") == "body_equator")
+
+
+def series_frames(series_names, body_equator: tuple[str, ...] = ()) -> dict[str, str]:
+    """Frame mnemonic of each result series that has one, from its name. The
+    orbit elements of the spacecraft in ``body_equator``
+    (:func:`body_equator_spacecraft`) are in E."""
     frames = {}
     for name in series_names:
+        if ".orbit_elements" in name and name.split(".", 1)[0] in body_equator:
+            frames[name] = "E"
+            continue
         leaf = name.rsplit(".", 1)[-1]
         if leaf.endswith("_BN"):
             frames[name] = "B relative to N"

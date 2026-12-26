@@ -594,7 +594,8 @@ def test_the_run_command_explains_its_headline_figures(tmp_path, capsys):
 
 def _every_kind_of_event():
     """A run with a pass, eclipses, station-keeping and GEO burns, phasing
-    burns and drift, a thruster firing, comms modes and a downlink."""
+    burns and drift, a thruster firing, comms modes, a downlink, a close
+    approach (wing passes 400 m from sat) and a link contact."""
     t = np.arange(12, dtype=float) * 60.0  # [s]
     result = ResultSet("events")
 
@@ -619,6 +620,15 @@ def _every_kind_of_event():
     on_time[4, 1] = 0.2
     add("sat.thruster_on_time", ("thruster_0", "thruster_1"), on_time, "s")
     add("sat.comms_pointing.active_mode", ("active_mode",), [0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1])
+    here = np.tile([7.0e6, 0.0, 0.0], (t.size, 1))  # [m]
+    add("sat.position_N", ("x", "y", "z"), here, "m")
+    add("sat.velocity_N", ("x", "y", "z"), np.tile([0.0, 7.5e3, 0.0], (t.size, 1)), "m/s")
+    add("wing.position_N", ("x", "y", "z"), here + np.stack([np.full(t.size, 400.0), 20.0 * (t - 300.0),
+                                                              np.zeros(t.size)], axis=1), "m")
+    add("wing.velocity_N", ("x", "y", "z"), np.tile([0.0, 7.5e3, 0.0], (t.size, 1)), "m/s")
+    add("link.isl.link_closed", ("link_closed",), [0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0])
+    add("link.isl.data_volume", ("data_volume",), [0, 0, 0, 6e6, 12e6, 18e6, 18e6, 18e6, 18e6, 18e6, 18e6, 18e6],
+        "bit")
     return result
 
 
@@ -671,7 +681,12 @@ def test_every_event_is_found_again_from_its_trace():
             assert f.value == f.input("f") * 100.0 == event.quantity("lowest_sunlight")
             assert event.label == f"eclipse ({'umbra' if f.input('f') < f.input('u') else 'penumbra'})"
             assert f.inputs[1].source == "parameter: results.umbra_sunlight_fraction"
-        expected = {"delta_v": "dV", "data": "D", "max_elevation": "el_max", "lowest_sunlight": "f_min"}
+        if "rho_min" in values:
+            rho = values["rho_min"]
+            r_1, r_2 = (np.array([float(v) for v in rho.input(k).strip("()").split(",")]) for k in ("r_1", "r_2"))
+            assert rho.value == round(float(np.linalg.norm(r_2 - r_1)), 3) == event.quantity("closest_range")
+        expected = {"delta_v": "dV", "data": "D", "max_elevation": "el_max", "lowest_sunlight": "f_min",
+                    "closest_range": "rho_min"}
         assert {expected[key] for key, _value in event.quantities} == set(values), event
 
 

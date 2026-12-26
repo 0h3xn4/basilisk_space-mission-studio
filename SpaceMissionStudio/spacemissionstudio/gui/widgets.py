@@ -1255,8 +1255,8 @@ class EmptyState(QWidget):
         self.text_label = set_role(QLabel(text), tone="secondary")
         self.text_label.setAlignment(align)
         self.text_label.setWordWrap(True)
+        layout.addWidget(self.text_label)  # parent it first: shown parentless it would be a window
         self.text_label.setVisible(bool(text))
-        layout.addWidget(self.text_label)
         self._details = QVBoxLayout()
         self._details.setSpacing(SPACE["xs"])
         layout.addLayout(self._details)
@@ -1267,10 +1267,10 @@ class EmptyState(QWidget):
         self.button = QPushButton(action or "")
         if primary:
             set_role(self.button, variant="primary")
-        self.button.setVisible(action is not None)
         self._buttons.addWidget(self.button)
         self._buttons.addStretch(1)
-        layout.addLayout(self._buttons)
+        layout.addLayout(self._buttons)  # parent it first: shown parentless it would be a window
+        self.button.setVisible(action is not None)
         layout.addStretch(1)  # compact: the lines stay at the top when a stack gives it more room
         if compact:
             self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
@@ -1448,9 +1448,26 @@ class EmptyStack(QStackedWidget):
         return self.currentWidget() is self.empty
 
     def hide_while_empty(self, *widgets: QWidget) -> None:
-        """``widgets`` hidden while the empty state shows, shown with the view."""
+        """``widgets`` hidden while the empty state shows, shown with the view.
+        A widget not placed yet is shown once it has a parent: shown
+        parentless it would be a window of its own, which takes the focus
+        from the field the user types in."""
         self._hidden_while_empty = widgets
+        for widget in widgets:
+            widget.installEventFilter(self)
         self.refresh(self._empty)
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802 -- Qt's name
+        if event.type() == QEvent.Type.ParentChange and watched in self._hidden_while_empty:
+            self._show_or_hide(watched, self.showing_empty())
+        return super().eventFilter(watched, event)
+
+    @staticmethod
+    def _show_or_hide(widget: QWidget, empty: bool) -> None:
+        if widget.parentWidget() is None:
+            widget.setHidden(True)  # until placed (eventFilter): shown parentless it would be a window
+        else:
+            widget.setHidden(empty)
 
     def refresh(self, empty: bool | None = None) -> None:
         """The empty state when ``empty`` (None: when the view has no row),
@@ -1460,7 +1477,7 @@ class EmptyStack(QStackedWidget):
             empty = self.view.model().rowCount() == 0
         self.setCurrentWidget(self.empty if empty else self.view)
         for widget in self._hidden_while_empty:
-            widget.setHidden(empty)
+            self._show_or_hide(widget, empty)
         if self.fit_rows:
             self.setMaximumHeight(self.empty.sizeHint().height() if empty else self._rows_height())
 

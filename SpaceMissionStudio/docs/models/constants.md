@@ -70,7 +70,10 @@ set ("one set of physical constants", 2026-10-30).
 - **Constants inside Basilisk's modules.** SpaceMissionStudio does not
   change them. Examples:
   - the faceted SRP uses 1368 W/m^2 (the cannonball SRP and the solar
-    panels use 1361);
+    panels use 1361). So a spacecraft with facets feels a radiation
+    pressure 0.5 % above the 1361 W/m^2 of this table (audit SIM-14). The
+    run record names the flux of each model.
+    `tests/test_srp_flux.py` measures both models;
   - sensorThermal uses 1366 W/m^2. `engine.environment_models` corrects
     for it.
 - **The re-entry altitudes:** two criteria, both parameters.

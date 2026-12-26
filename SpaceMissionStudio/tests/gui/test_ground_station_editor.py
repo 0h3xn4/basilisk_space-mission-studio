@@ -17,6 +17,7 @@
 """Tests for gui.ground_station_editor."""
 
 import pytest
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -130,7 +131,7 @@ def test_dialog_accept_blocks_and_keeps_dialog_open_on_duplicate_name(qtbot):
     qtbot.addWidget(dialog)
     dialog.name_edit.setText("gs-1")
 
-    dialog._on_accept()
+    press_ok(dialog)
 
     assert dialog.result() == 0
     assert dialog.name_edit.property("state") == "error"

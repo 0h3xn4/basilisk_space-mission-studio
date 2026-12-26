@@ -24,6 +24,7 @@ import re
 from pathlib import Path
 
 import pytest
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -84,7 +85,7 @@ def test_a_dialog_error_sits_above_the_buttons_and_keeps_the_dialog_open(qtbot):
     qtbot.addWidget(dialog)
     dialog.total_satellites.setValue(5)
     dialog.num_planes.setValue(2)  # 5 satellites do not split evenly into 2 planes
-    dialog._on_accept()
+    press_ok(dialog)
     assert dialog.result() != QDialog.DialogCode.Accepted
     assert dialog_error_text(dialog).startswith("This constellation cannot be made:")
     layout = dialog.layout()
@@ -104,7 +105,7 @@ def test_editor_dialogs_say_why_ok_did_nothing_in_the_dialog(qtbot):
 
     dialog = PhasingFormationDialog([])
     qtbot.addWidget(dialog)
-    dialog._on_accept()
+    press_ok(dialog)
     assert dialog.result() != QDialog.DialogCode.Accepted
     assert dialog_error_text(dialog)  # names what is wrong: no chief, or the request
 
@@ -130,7 +131,7 @@ def test_confirmations_name_the_object_and_the_consequence(qtbot, monkeypatch):
     window._mark_clean()
 
 
-def test_a_long_path_is_reported_whole_and_wraps_in_the_toast(qtbot, reported):
+def test_a_long_path_is_reported_whole_and_wraps_in_the_toast(app_look, qtbot, reported):
     """A path longer than a toast line (macOS temporary folders are) is
     not cut: the message keeps it whole, and the toast breaks it after its
     separators so it wraps inside the toast's width."""

@@ -493,3 +493,20 @@ class _Placer:
         for shape_id in sorted(missing):
             self.notes.append(f"{node.full_id}: tank {shape_id} has no filling; taken as empty")
         return fills
+
+
+def mounted_on(model: IdmModel) -> dict:
+    """``{element fullId: fullId of the element it is mounted on (or None)}``."""
+    return {e.full_id: e.mounted_on for e in model.elements}
+
+
+def reaches(element: str, body: str, mounted: dict) -> bool:
+    """True when ``element`` is ``body`` or is mounted, through any chain
+    of ``mounted`` (:func:`mounted_on`), on ``body``."""
+    seen = set()
+    while element is not None and element not in seen:
+        if element == body:
+            return True
+        seen.add(element)
+        element = mounted.get(element)
+    return False

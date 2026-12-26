@@ -124,6 +124,9 @@ def add_comms_area(window) -> CommsWorkspace:
     editor = window.scenario_editor
     link_budget = LinkBudgetPage()
     link_budget.calculation_requested.connect(window.show_calculation)
+    # The model choice on the page reads and writes the project configuration (slice TR-R4-20).
+    link_budget.set_configuration(editor.assumptions_page)
+    link_budget.configuration_edited.connect(editor.reread_configuration)
     workspace = CommsWorkspace(editor.ground_station_page, editor.links_page, link_budget)
     wiring = CommsWiring(window, workspace)
     workspace.wiring = wiring

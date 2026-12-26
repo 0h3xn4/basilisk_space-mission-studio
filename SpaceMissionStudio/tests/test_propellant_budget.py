@@ -189,6 +189,22 @@ def test_the_last_run_supplies_orbit_control_scaled_to_the_mission():
     assert any("50th percentile" in n for n in budget.notes)  # AD10 wants the 95th for operations
 
 
+
+def test_a_run_without_drag_is_not_told_to_use_another_solar_activity_percentile():
+    """The solar activity percentile only matters to drag (AD10 Sec. 5.9):
+    a run without it, a GEO station keeper's say (follow-up FU-TD), gets no
+    note about the percentile, while the scaling note stays."""
+    result = ResultSet(scenario_name="r")
+    t = np.array([0.0, 10.0 * 86400.0])  # [s]
+    result.add(TimeSeries("sat-1.position_N", t, ("x", "y", "z"), np.zeros((2, 3))))
+    result.add(TimeSeries("sat-1.station_keeping.delta_v", t, ("dv",), [0.0, 3.0]))
+    result.add(TimeSeries("sat-1.station_keeping.propellant_remaining", t, ("kg",), [5.0, 4.96]))
+    scenario = _scenario(PropellantBudgetConfig(mission_years=1.0))
+    scenario.spacecraft[0].enable_drag = False
+    budget = pb.compute_budget(scenario, "sat-1", result, reentry_solver=_no_reentry)
+    assert any("scaled x36.5" in n for n in budget.notes)
+    assert not any("percentile" in n for n in budget.notes)
+
 def test_budget_inputs_validate_and_round_trip():
     """Budget settings validate and survive to_dict and from_dict; an unknown
     disposal or a negative collision-avoidance count is refused."""

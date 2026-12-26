@@ -15713,3 +15713,3635 @@ toggle or eclipse shading. Package P8 of the backlog inventory.
   its ranges and heat flows show. The read-out has at most 12 rows (the
   highest values) and then "N more", so a 39-node model stays readable;
   `Ctrl+C` copies every row.
+
+## Spin-stabilised and momentum-bias modes and control moment gyros (ATM-1 to ATM-8, 2026-12-20)
+
+Burki asked for every idea of the 42 review ("All of them", 2026-12-18,
+and 2026-12-20: no idle or future-work items). This is the attitude modes
+group: I42-09 and I42-11. 42 is NOSA 1.3: its ideas are used, none of its
+code. The control laws are textbook ones (Wertz, Sidi).
+
+- **ATM-1 Schema step 18.** The `fsw_mode` values `spinStabilised` and
+  `momentumBias` and the actuator kind `control_moment_gyro` are values a
+  version 18 reader refuses, so the file version steps;
+  `_migrate_18_to_19` only sets the version.
+- **ATM-2 The two modes have SMS's own controllers**
+  (`engine.attitude_modes`), not `mrpFeedback`. Basilisk has no spinner
+  or momentum-bias controller. Each writes an `AttGuidMsg` (its pointing
+  error) and a `CmdTorqueBodyMsg`, so the control torque series and the
+  thruster or ideal actuation are wired as before. The control gains do
+  not apply to them; an operations plan is refused with them, since a
+  plan switches between pointing modes.
+- **ATM-3 A spinner drives thrusters or an ideal torque.** Reaction
+  wheels and CMGs are refused with it: a wheel would take up the spin
+  momentum instead of the body.
+- **ATM-4 Momentum bias: one wheel, its momentum on the negative orbit
+  normal.** The wheel's own `Omega` is the bias speed (no second field).
+  The pitch loop is a PD law with damping ratio 0.707. With torque rods,
+  the wanted torque turns the tilted momentum back along -(theta x g),
+  damps nutation and holds the wheel's speed; it uses the field model's
+  field (no magnetometer error), as the momentum management's own TAM
+  has no noise. With this mode the rods need no
+  `magnetic_momentum_management`, which is refused with it.
+- **ATM-5 CMGs use Basilisk's chain unchanged**: `mrpFeedback`,
+  `vscmgVelocitySteering`, `vscmgGimbalRateServo`, `vscmgStateEffector`,
+  with the modules' documented weights and gain. The wheels are balanced
+  (no jitter) and have no friction or motor limits.
+- **ATM-6 CMGs are the only control actuators on their spacecraft** and
+  come at least in pairs: the steering law needs two or more, and no
+  allocation between CMGs and wheels or thrusters is built.
+- **ATM-7 The run refuses a step longer than half a radian of the
+  gimbal-body mode** (frequency h / sqrt(J_g I_min)). Checked on a
+  four-CMG pyramid: unstable between 1.4 and 2.1 radians per step;
+  at 1 radian stable but the gimbals drifted to 58 deg where a 0.1 s step
+  leaves them near 0; at 0.5 radian the same as 0.1 s. The scenario
+  checks warn first (`attitude.cmg_step_too_large`).
+- **ATM-8 The singularity measure is a computed series**
+  (det(D1 D1^T) / h_bar^6 from the recorded gimbal angles), the measure
+  the steering law uses, since the module does not output it.
+
+## Attitude workspace, wave 3 (AW-7 to AW-10, 2026-12-20)
+
+Slices A-2, A-3 and A-4 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, §5.1 and §7),
+approved by the owner on 2026-12-19. They use the kit parts of the
+Orbit slices (ORB-7 to ORB-9).
+
+- **AW-7: Attitude, Sensors and actuators and Navigation are borrowed
+  through the area's `SectionBorrower`.** In orbit-only mode the form
+  hides Attitude and Sensors and actuators, so their pages
+  (`AttitudeSectionPage`) show "Needs Full attitude" with **Switch to
+  Full attitude**, the Thermal model section's own switch (Undo brings
+  Orbit only back). Navigation stays, as in the form. **Why:** a hidden
+  tab moved into a page would edit values the run does not use.
+- **AW-8: the model analyses are split by subject: each workspace shows
+  its tables in a `ModelAnalysesWidget(tables=..., sizing=..., lazy=True)`
+  of its own, fed the run by `MainWindow._set_model_analyses_tab` through
+  `MainWindow.model_analyses_views`.** Attitude takes the disturbance
+  torques with the momentum and the sizing (Actuator sizing) and the
+  sensor blinding (Results). A lazy view computes its report only when it
+  shows. Results › Model Analyses stays until X-1. **Why:** the review
+  (WK-09, §5) gives each table to its subject; one widget with a filter
+  keeps the traces, the Save... and the margin as they are.
+- **AW-9: the wheel jitter estimate stays on the Pointing budget page.**
+  **Why:** it is a pointing budget contributor (WJ-1); the review's
+  "wheel jitter per wheel" is already there, one page above.
+- **AW-10: Edit attitude control opens Attitude › Attitude**, as ORB-10.
+
+## Audit remnants: no import cycles, GUI tests through the controls (audit 2026-12 CQ-04, CQ-10, 2026-12-20)
+
+Backlog package P13. The ratchets of F13 (#446) now stand at zero.
+
+- **AR-1 The schema names the pointed items itself.** `schema.operations` checked an activity's
+  equipment with `model3d.equipment.mounted_items`, the only upward import of `schema/`.
+  `pointed_item_names(sc)` gives the same names from the records: an item has a boresight when its
+  mount's boresight, else its default direction, is a non-zero vector (a rotation into a part's frame
+  never makes a direction None, so the 3D model is not needed). **Why:** the schema stays the bottom
+  layer; `tests/test_model_equipment.py` keeps the two equal for every template.
+- **AR-2 The `config` package's `__init__` wires the registry.** It adds the declaration of the
+  app's parameters and of the installed plugins (`registry.on_first_use`), and gives the models the
+  registry's `value` and `default` (`models.bind`). **Why:** Python runs a package's `__init__`
+  before any of its modules, so the wiring is always in place, and the registry, the models, the
+  parameters and the plugins no longer import one another in a circle. The one upward import left is
+  `config` to `plugins` (in `KNOWN_UPWARD`).
+- **AR-3 Hand in rather than import back.** `long_run.run_segmented` takes `service_class` (the
+  service passes `type(self)`); `tests/test_solar_degradation.py` passes it too.
+- **AR-4 Small modules for what two modules share:** `model3d/part_frames.py` (part placements;
+  `model3d/placement.py` already held the editor's placement helpers), `gui/mission_view_payload.py`
+  (the 3D View's data, used by the live scene worker), `gui/restart.py` (Restart now). The old
+  names stay importable from their former modules.
+- **AR-5 GUI tests start a run as a user does.** `tests/gui/run_driver.py` presses Run with a real
+  `RunWorker` whose thread does not start, and gives the worker; the test emits `finished_ok`,
+  `failed`, `cancelled` or `progress`. `tests/gui/controls.press_ok` clicks a dialog's OK. **Why:**
+  the window's connections are tested too, not only its handlers (UX-03's lesson).
+- **AR-6 A handler whose control is off is reached as the user reaches it.** Where a test called a
+  handler while its control was disabled (Export or Save PNG without a result, Generate with
+  thermal off), the test now asserts that the control is off, or turns on what a user turns on.
+
+## Monte Carlo run files: owner check instead of a keyed hash (AR-7, 2026-12-20)
+
+Audit BLD-01 asked for a second layer after #431: a keyed hash (HMAC)
+on each pickle the tool writes, with a key per account. Burki decided
+"HMAC later" on 2026-12-12. Since #431 the tool reads only the
+`run<N>.data` pickles that the same call had Basilisk's Controller
+write (`collect_batch`). The summaries it shows are pickle-free.
+
+- **AR-7 Before unpickling a run file, `collect_batch` checks who could
+  have written it.** `monte_carlo.unpickle_allowed` wants a regular
+  file, not a link. On POSIX the running account must own it, and not
+  every account may write it. A refused file is logged, and its case
+  counts as not finished.
+
+  **Why:** one way in is left. In a shared batch folder, another
+  account could swap a file in after the Controller wrote it. That file
+  is owned by the other account. A keyed hash cannot close this gap.
+  Basilisk's data writer writes the files in its own processes, so the
+  tool could sign them only after the swap. Signing at write time would
+  mean changing Basilisk, which this project does not do.
+- **The keyed hash is not built.** **Why:** it would only show that a
+  batch was made by the same account. A colleague's batch carries the
+  colleague's key, so a received summary could not be checked with it.
+  It would only stop `--add-cases` on another account's batch, which
+  the manual recommends. Checking a received summary needs signed
+  batches with exchanged keys; `docs/reference/limitations.md` says so.
+- Windows has no POSIX owner, so there only the link check applies
+  (security analysis S-04 residual). A group-writable file passes,
+  because Ubuntu's default umask (002) makes every file group-writable.
+
+## Orbit elements on the central body's equator (EF-1 to EF-5, 2026-12-20)
+
+Audit SIM-07 found that classical elements around another body are
+referred to the Earth's equator (EME2000). Burki decided "label now,
+frame later" on 2026-12-12; the label is in since #436. This is the
+frame, under Burki's standing permission of 2026-12-13.
+
+- **EF-1 A per-orbit `element_frame`, "eme2000" or "body_equator"
+  (schema 28).** "eme2000" is the default and what every older file
+  means. It is written only when it is "body_equator", so older files
+  save and hash as before. It applies to classical elements only.
+  **Why:** a file format change is the only way to say what the numbers
+  mean; a default that keeps the old meaning moves no result.
+- **EF-2 Frame E: the body's IAU pole at the scenario epoch, x on the
+  ascending node on the EME2000 equator.** The pole comes from SPICE
+  (`pxform` from J2000 to `IAU_<BODY>` in `pck00010`), so the Moon and
+  Jupiter get their periodic terms. E is fixed for the run.
+  **Why:** "polar" should mean polar to the body as it is at the
+  mission's epoch. The Moon's pole moves by degrees over its 18.6-year
+  cycle, so a J2000 pole (GMAT's `BodyInertial`) would be off by that
+  much in 2030. The node convention is the IAU's.
+- **EF-3 The Earth offers no body-equator plane.** Validation refuses
+  it. **Why:** the Earth's IAU pole at J2000 is N's z axis, so E would
+  have no node and nothing to add.
+- **EF-4 Everything that reads or writes those elements uses the same
+  plane.** These are the run's `orbit_elements` and
+  `orbit_elements_mean` series and the Orbit page's conversions. A
+  Monte Carlo element spread is drawn around the typed elements in E,
+  and the state is then turned into N; the drawn values a batch reports
+  are E elements. A Walker constellation, a phasing formation and an ROE
+  formation keep the plane of the orbit they start from. The provenance
+  names frame E and maps the element series to it.
+  **Why:** a spread or a pattern typed in one plane and applied in
+  another would scatter the orbits the user did not mean to scatter.
+- **EF-5 Switching the plane converts the elements.** The Orbit page
+  keeps the orbit where it was and says so under the box. Without an
+  epoch the numbers stay, and the line says that the orbit moved.
+  **Why:** a plane switch is a change of how the orbit is written, not
+  of the orbit. Template 31 keeps its EME2000 elements, so its golden
+  results stay byte for byte the same.
+
+## The Budgets area folded in (X1-1 to X1-6, 2026-12-20)
+
+Slice X-1 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, decision D-4),
+approved by the owner on 2026-12-19.
+
+- **X1-1: the Power area owns the power budget page.** Until now it
+  borrowed the Budgets area's page (decision PWR-4). With no Budgets
+  area, the page has one home. The window's **Copy as CSV**
+  (`budgets.copy_csv`, `Ctrl+Shift+C`) copies the budget page shown: the
+  equipment list or mass budget on Spacecraft model, the pointing budget
+  on Attitude, the power budget on Power. Elsewhere it shows Power ›
+  Power budget, as it showed the Budgets area, and copies nothing.
+- **X1-2: `Ctrl+5` goes to Spacecraft model, the first subject area.**
+  **Why:** the key was the Budgets area's, and the model area holds the
+  equipment list and the mass budget, which were its first pages.
+  `Ctrl+Shift+1` is free.
+- **X1-3: Results › Model Analyses is removed, not kept beside the
+  areas.** Each table is on its subject's Results page (AW-8, PWR-10,
+  CW-4, MDL-8). The `model_analyses` export saves from Spacecraft model ›
+  Results, which writes the whole report as before.
+- **X1-4: the Power area fills its pages by the Model and Attitude
+  areas' rule:** when it is the area in the window's stack, the window
+  shown or not, and again when the area changes. **Why:** one rule for
+  every subject area; the Budgets area had it.
+- **X1-5: the Power area's list starts at its least width (170 px).**
+  **Why:** the power budget's tables had the Budgets area's whole width.
+- **X1-6: at 1280 x 720 with the Inspector open, the table of the items
+  on Power › Power budget may scroll sideways.** Its twelve columns need
+  about 790 px, and the page beside the list and the Inspector has about
+  720. No heading is cut and no number is elided; without the Inspector
+  no table scrolls. The totals and buses tables fit, with each unit on
+  its own line. **Why:** the other ways (no list, smaller type, hidden
+  columns) cost more than a sideways scroll in a narrow window.
+
+## Comms workspace, wave 3 (CW-1 to CW-4, 2026-12-20)
+
+Slices C-2 and C-3 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, §5.3 and §7),
+approved by the owner on 2026-12-19. They use the kit parts of the
+Orbit slices (ORB-7 to ORB-9) and the split model analyses (AW-8).
+
+- **CW-1: Spacecraft radio and data borrows the form's Communications
+  section with a picker of its own.** The Comms area has no header
+  picker (its Overview's table picks for Edit radio and data). **Why:**
+  the other pages (stations, links, link budget) are not per spacecraft.
+- **CW-2: "the RF card for every RF link" is one table, Results › Link
+  margins (`analyses/link_margins.py`), a row per link.** It reads the
+  recorded series only: the station downlinks' `has_access`,
+  `link_margin_db` and `link_closed`; the scenario links' `in_view`,
+  `margin`, `link_closed`, `doppler` and `data_volume`. Without a
+  recorded `link_closed`, closed means a margin of at least
+  `link.required_margin_db`. Time in view uses the passes' midpoint rule.
+  **Why:** a card per link does not scale to template 49's links and
+  stations; a table sorts and copies. A link the run did not record still
+  has its row, so no link is missing silently.
+- **CW-3: the Timeline kinds are pass, downlink and obstruction.**
+  **Why:** the events of the radio; eclipses go to Power and Orbit.
+- **CW-4: Edit radio and data opens Comms › Spacecraft radio and data**,
+  as ORB-10, AW-10 and PWR-10.
+
+## Debug run in the app (transparency R5, slices TR-R5-07, -10, -13 to -16, -20)
+
+- **DR-13 Debug run is a run mode,** the fourth beside Single, Monte
+  Carlo and SIL, chosen beside Run (the one place to choose a mode,
+  audit 2026-12 UX-12). Its options are the Run page's debug page: the
+  controls and the Inspect panel. In this mode, Monte Carlo "Run this
+  case" runs the case in a debug run (R5-20), through
+  `monte_carlo.prepare_case(debug=...)`.
+- **DR-14 Keys:** Continue F5, Pause F6, Step F10, as debuggers have
+  them (F5 and F10 as in Visual Studio; F6 was free). Run to has no key:
+  its target is chosen beside it. Each control is off, with the reason,
+  while no debug run goes or while the run's state does not allow it.
+- **DR-15 The GUI never waits on the paused run.** A read goes through
+  `run_worker.DebugRequests`: `DebugSession.submit` returns a future,
+  and its callback (on the run's thread) emits a queued signal with the
+  answer. A request made while the run is not paused is answered at
+  once with the reason.
+- **DR-16 Breakpoints are kept per scenario file in the user's
+  settings** (`debug_run/breakpoints/` + SHA-256 of the file's path),
+  not in the scenario file: no file format changes. Watches are kept
+  for the app's session only.
+- **DR-17 The watch plot is painted with QPainter,** not a Plotly view:
+  it redraws every 250 ms while the run goes, from the theme's tokens
+  and the categorical palette in fixed order, with a legend for more
+  than one field.
+- **DR-18 A debug run has no live 3D View.** Its pace would hold the run
+  between stops, and the Run page with the Inspect panel stays shown.
+- **DR-19 The payload is under the message list,** not beside it: the
+  list's four columns need the page's width.
+- **DR-27 The menu bar has the debug run in Run › Debug:** the mode
+  (checked with the other three modes) and the four controls. Run › Run
+  Mode keeps its three modes, so the menus' test stays as it is. The
+  mode list beside Run has all four.
+
+## Debug run, the engine part (DR-1 to DR-12, 2026-12-20)
+
+Transparency release R5 (`docs/developer/transparency-design.md`
+section 6, slices TR-R5-01 to TR-R5-06, TR-R5-08, TR-R5-09, TR-R5-11
+and TR-R5-12). No decision of the owner was needed: TR-4 and the
+choices of section 9.1 apply.
+
+- **DR-1 The run pauses in the watch probe, after the task step.** The
+  probe (`engine.watch_probe`) is the last model of the dynamics task.
+  In its `UpdateState` the session waits for a request. Every other
+  model of the step has run, so the messages and states are those that
+  a run ending at that time leaves. The plain run, the Mission Sequence
+  and the long run keep their loops unchanged. Basilisk is not changed.
+- **DR-2 The debug parts are built in `initialize()` only when
+  `SimulationService.debug` is set** (TR-4): after the random seeds and
+  the live 3D probe, so the probe has no seed and is not in the
+  provenance. A test checks that a normal run builds no probe and no
+  Cancel event. `long_run.run_segmented` takes the session and gives it
+  to each segment.
+- **DR-3 Cancel is a terminal Basilisk event checked every 64 task
+  steps** (`CANCEL_CHECK_STEPS`). Without it, Cancel waited for the end
+  of the run's chunk (1/60 of the run). An event checked at every step
+  made `ExecuteSimulation` loop once per step: about 0.2 ms per step,
+  40 % slower on template 06 (0.1 s step). Every 64 steps costs little
+  and ends a cancelled run within 64 steps.
+- **DR-4 A watch is one number of one linked message**: the module key
+  and output name of `engine.pipeline.snapshot`, the payload field and,
+  for an array, the element. A read of an unlinked output links it and
+  can change the run, so the probe refuses it and says why. Each step's
+  value is kept up to 100,000 values; then every second value is
+  dropped and the stride doubles, so the whole span stays.
+- **DR-5 Reads of the run go through `DebugSession.submit`**, on the
+  worker thread, only while the run is paused. Basilisk is not
+  thread-safe. A request while the run goes is refused with "pause it
+  first".
+- **DR-6 Breakpoints are checked by the probe, not by Basilisk
+  terminal events.** A terminal event ends `ExecuteSimulation` early;
+  `run_live` and the Mission Sequence then take the chunk as done, and
+  the sequence's event propagate reads its own event's `occurCounter`.
+  A pause inside the probe does not end the call, so these loops do
+  not change. The events are edges from one step to the next, read
+  from linked messages: a pass (the access message's `hasAccess`), the
+  eclipse (`shadowFactor` below 1, the rule of `engine.events`), a burn
+  (a thruster's `thrustFactor` above 0, and each impulsive burn of the
+  Mission Sequence) and the attitude timeline's entry. This replaces
+  the backlog's "Basilisk terminal events told apart by
+  `occurCounter`" for TR-R5-11.
+- **DR-7 A condition holds at the step where it becomes true.** Above
+  and below stop when the value starts to be above or below the value
+  (also at the first step checked), not at each step after. Crosses
+  stops when two steps lie on the two sides of the value, or a step
+  reaches it.
+- **DR-8 The cost per step is measured and shown**
+  (`DebugSession.cost_per_step_us`, waits left out). On template 06 in
+  a 4-CPU container: the probe alone 8 us per step (the run 5 % slower
+  than a normal run); with one watch on the spacecraft state and one
+  condition, 50 us per step (18 % slower). The design estimated 20 us
+  for a breakpoint; the read of a SWIG payload costs most of it.
+- **DR-9 States are the hub's four states** (position, velocity,
+  attitude, body rate) from the dynamics manager. Basilisk's state
+  container cannot be listed through SWIG; the other states (wheel
+  speeds, fuel) are in the messages.
+- **DR-10 Units of payloads without a vendored header.** The payload
+  reader takes units from the C headers that `fsw_export` vendors. For
+  the payloads a debug run reads most and that have none (spacecraft
+  state, eclipse, access, planet state, atmosphere, battery, mass
+  properties), `run_control.PAYLOAD_UNITS` gives them, as Basilisk
+  2.12's headers say.
+- **DR-11 The time of a stop is the series' time** (nanoseconds times
+  1e-9, as the recorders give it), plus a long run's offset. Its UTC
+  comes from `engine.time_system.elapsed_to_utc` (the simulation counts
+  TDB seconds), rounded to the millisecond.
+- **DR-12 Where a debug run can stop first.** With "stop at start", at
+  t = 0 after the first task step (the spacecraft writes its first
+  state then). A Mission Sequence stops before a command through
+  `MissionEngine`'s `on_step`, between two `ExecuteSimulation` calls,
+  so `mission_engine.py` does not change.
+
+## Set a value while paused (transparency R5, slice TR-R5-19)
+
+- **DR-20 A value set while paused is kept in the run's provenance,**
+  as `RunProvenance.debug_edits` (time, UTC, kind, target, field,
+  index, value before and after, unit). The key is left out of a run
+  without edits, so every other run's record and the golden files stay
+  as they are; a record from before reads as no edits.
+- **DR-21 What can be set:** the four hub states (`StateData.setState`,
+  the integrator starts the next step from it) and a number of a linked
+  output message (written back with the current time; it holds until
+  its producer writes again, so only the modules that read it before
+  that see it). A value that is not a finite number, an element that is
+  not there and an unlinked message are refused with the reason.
+- **DR-22 A deep trace refuses a run with values set by hand:** a run
+  again from the scenario would not have them (as for a Monte Carlo
+  case, decision TR-4's rule that a trace reproduces the run).
+
+## Decision logs of the controllers (transparency R5, slices TR-R5-17, -18)
+
+- **DR-23 A controller's decision log is None outside a debug run**
+  (decision TR-4). Each place that decides tests it first, so a normal
+  run computes nothing more and its results stay bit for bit. The debug
+  session gives each controller of the built run a log
+  (`engine.decision_log.attach`), once per segment of a long run, with
+  the segment's mission time offset.
+- **DR-24 A decision is recorded when the controller's state changes**
+  (a burn starts or ends, a link closes or opens, the transmitter
+  switches, the memory starts or stops losing data, the tank is empty),
+  not at each step. The GEO controller's "no east-west burn" is said
+  once until the next burn or until the condition no longer holds. A log
+  keeps at most 10,000 decisions and counts the ones it drops.
+- **DR-25 The decisions travel with the run's results**
+  (`ResultSet.decisions`, in time order), not in the provenance: they are
+  outputs of the run, not inputs. They are kept for the app's session;
+  the run store does not save them.
+- **DR-26 A point trace names the decision** of the series' controller
+  at or before the sample (the second part of a series name gives the
+  controller: `station_keeping`, `phasing_keeping`,
+  `geo_station_keeping`, `data_handling`; a link series gives its
+  spacecraft and station), as notes, and the values compared as
+  intermediates with the source "last run: decision log of ...".
+
+## The dynamics model on the Environment page (DM-1 to DM-5, 2026-12-20)
+
+Backlog slices TR-R4-01 (integrator and tolerances), TR-R4-02 (step and
+recording) and TR-R4-03 (force-model summary and Not modelled), in one
+pull request. No schema step, no change to a run or a golden file.
+
+- **DM-1 The Environment page keeps its name.** The backlog named the
+  page Scenario › Dynamics model, "the Propagation setup, extended".
+  The Environment page is that setup (it was the Propagation setup
+  window until U-17); renaming it would move a page users and the tests
+  know. It gains the tolerances and a Force model part instead.
+- **DM-2 Tolerances stay configuration parameters.** They are the
+  `dynamics.*_tolerance` parameters of the project configuration, not
+  scenario fields, so no schema step: the page shows the value in
+  effect and writes a typed value into the configuration file the
+  scenario names, through `config.files.set_value` as Scenario ›
+  Assumptions does. Without a file the fields are off with the reason.
+  A value the parameter refuses leaves the file unchanged and says why.
+- **DM-3 TR-R4-02 was already built.** Dynamics task rate [s] and Record
+  every [s] are on the page with their units, and the notes under them
+  give Problems' warnings (integrator accuracy, SIM-01; recording
+  rounded up to whole steps, SIM-10). Nothing was added.
+- **DM-4 Floats in exponent form get their point** (`1.0e-11`, not
+  `1e-11`) in `config.files.format_value`: PyYAML reads `1e-11` as text.
+  This was a fault before this work (uncommenting a tolerance line of
+  the defaults file made the file unreadable); `config/defaults.yaml`
+  was generated again.
+- **DM-5 The force model and NEVER_MODELLED.** `scenario_explainer.force_model`
+  lists the forces in the order a reader meets them, each with the
+  scenario field that sets it (the page's Go to uses
+  `problem_location.locate_field`). The scenario's own Not modelled list
+  is unchanged (its test and Explain keep it); what no run models is a
+  separate list (`NEVER_MODELLED`), checked against `engine.service`:
+  no relativistic terms, a static gravity field (no tides), Basilisk's
+  albedo feeds only the coarse sun sensors, no thermal re-radiation or
+  outgassing, and drag's air turns with the planet without winds
+  (zeroWindModel).
+
+## Firmware in the loop: the wheel bench (FB15-1 to FB15-6, 2026-12-20)
+
+Slice FIL-15 of `docs/developer/firmware-in-the-loop-design.md`
+(sections 8.4 to 8.6). Modules `fil/device_bridge.py` and
+`fil/bench.py`; model page `docs/models/firmware-in-the-loop.md`.
+
+- **FB15-1 The normal run's wheel.** The bench makes its wheel with
+  `engine.fsw.build_reaction_wheels` from the scenario's actuator. Thus
+  the firmware meets the same `rwFactory` values, limits and friction
+  as in a normal run. The hub has 1e9 kg·m² and 1000 kg, with no orbit
+  environment.
+- **FB15-2 The order in one task.** The wheel (priority 20), the
+  spacecraft (10), Basilisk's `encoder` (6), then the device model (5).
+  A probe showed that the wheel's speed message holds the speed at the
+  step's time after the spacecraft has run. So the firmware sees the
+  state at the start of its step, and its outputs act over the next
+  step, with no extra delay.
+- **FB15-3 RESET, then a STEP at time 0,** as the SIL bridge does. The
+  firmware acts from the first step. `cmd_seq` counts up by one at each
+  step after the first, as from flight software. A profile segment on
+  `cmd_seq` stops the count (case RW-10).
+- **FB15-4 A dropped or unwritten step keeps the last outputs,** as the
+  SIL bridge keeps them. Before the first answer, the drive is off.
+- **FB15-5 One `ExecuteSimulation` per step.** A failure of the firmware
+  stops the run at that step. The series end there, and the result
+  holds the reason (`BenchResult.error`); nothing raises.
+- **FB15-6 The recorded series.** The bench records the inputs as sent,
+  the outputs as used and the true wheel speed. It records the drive's
+  current, torque, voltage, power and limits (`drive_limits`). The
+  series `current_limited` is 1 when the driver's own current limit
+  acted. It also records the program's step time and round trip, the
+  dropped and unwritten steps, and the telemetry by its signal names
+  (`debug[0]` to `debug[7]`).
+
+## Firmware in the loop: cases, metrics and the standard wheel cases (FM-1 to FM-8, FL-1 to FL-6, 2026-12-20)
+
+Slices FIL-16 and FIL-17 of `docs/developer/firmware-in-the-loop-design.md`
+(sections 8.7 and 9). Modules `fil/metrics.py`, `fil/cases.py` and
+`fil/library/reaction_wheel.py`.
+
+- **FM-1 A window starts before a step.** A step metric takes `y_0` at
+  the window's start and `y_f` as the mean of the last 10 % of the
+  window. A crossing time is linear between two samples.
+- **FM-2 The error metrics read the command of the signal**
+  (`COMMAND_OF`), for example `cmd_torque_Nm` for `motor_torque_Nm`. A
+  signal that follows no command has no error metric.
+- **FM-3 `flag_latency`** takes its event from `options.event_s` or from
+  the wheel speed passing `options.speed_above`. A bit that is never set
+  gives no value.
+- **FM-4 A metric without a value fails its criterion** ("no value",
+  with the reason). A case passes only when each criterion passes. A
+  case that ended with an error has no verdict.
+- **FM-5 The margin** is `limit - value` for `<=` and `<`, and
+  `value - limit` for `>=` and `>`, so a positive margin is good.
+- **FM-6 Each metric has a trace** with its catalogue id `fil.<metric>`
+  and the code of its own function.
+- **FM-7 A profile segment** holds its signal over its interval. A later
+  segment in the list wins. A segment that ends at the case's end also
+  holds the last sample.
+- **FM-8 A case that counts dropped steps gets the device period as its
+  deadline** (RW-11). Other cases have no deadline.
+- **FL-1 The defaults are fractions of the wheel's limits** where the
+  design gives a fraction. The case follows the wheel when it changes.
+- **FL-2 Absolute speeds suit the templates' custom wheel.** It gives
+  5 rad/s² at most, so RW-05 steps to 10 rad/s, not 100 rad/s. RW-04
+  starts at +1 rad/s and ramps from -20 % to +20 % of `u_max`, so the
+  speed crosses zero. RW-06 holds 50 % of `Omega_max` for 20 s, and
+  RW-07 starts at 95 % of it.
+- **FL-3 RW-08 checks that the driver's own current limit never acts**
+  (`current_limited`). The drive clamps the current at that limit, so
+  the current alone cannot show a missing limit in the firmware.
+- **FL-4 RW-07's overspeed flag** is judged against 97 % of `Omega_max`,
+  a stand-in for the firmware's own limit that the user sets.
+- **FL-5 RW-09 and RW-10:** the speed stays within 10 % of the target;
+  the flag clears within 0.5 s after the bus returns. After the timeout,
+  the torque is at most 1 % of `u_max`.
+- **FL-6 The reference and the broken firmware** live in
+  `tests/data/fil/`. The broken one has a sign error, no current limit
+  and no command timeout. The suite checks that RW-11's step time passes
+  but leaves its dropped steps out, as they depend on the host.
+
+## Firmware in the loop: the command line (FC-1 to FC-8, 2026-12-20)
+
+Slice FIL-21 of `docs/developer/firmware-in-the-loop-design.md`
+(sections 9.5 and 12.1). Modules `fil/project.py` and
+`commands/firmware.py`.
+
+- **FC-1 `fil build`, `fil test` and `fil report`.** `--project` may be
+  left out when the scenario has one project. `--device` defaults to
+  the first wheel the project runs on. `--compiler` takes a command or a
+  path, as the compiler setting does.
+- **FC-2 A device build links the math library on Linux and macOS.**
+  C code calls `fabsf` and `sqrtf`, and the scenario section has no
+  libraries field. MSVC needs no such library.
+- **FC-3 Each project builds in its own folder.** The folder is
+  `<app data>/fil/projects/<id>-<8 hex digits>/builds`, where the digits
+  come from the scenario's path. Two scenarios with a project of the
+  same id keep their builds apart.
+- **FC-4 A project without cases runs the standard cases.** These are
+  the cases of its interface, RW-01 to RW-11 for the wheel. `--case`
+  keeps only the cases it names, and an unknown one is refused.
+- **FC-5 `--expect-sources` compares the user's files only.** The files
+  the app writes under `fil_gen/` are left out. The check runs after
+  the snapshot and before the first compile. A difference names the
+  changed, new and missing files, and no build folder is made.
+- **FC-6 The exit statuses follow ICD-02.** 1: a project, device or case
+  that is not there, or a refused flag. 2: no compiler, or no
+  Basilisk for `fil test`. 3: the build failed. 5: a case failed or
+  ended in an error, or the sources differ.
+- **FC-7 An attitude flight-software project is refused for now.** It
+  runs in a SIL run, not on the bench, and its build comes with slice
+  FIL-08. The message says so.
+- **FC-8 `fil report` also exits with 5 when the report has a failure.**
+  A CI job can then check a saved report without running it again.
+
+## The SIL pipe link (FP-1 to FP-4, slice FIL-06, 2026-12-20)
+
+Slice FIL-06 of the firmware-in-the-loop plan adds the address `pipe:`
+of decision FIL-3. The design is in
+`docs/developer/firmware-in-the-loop-design.md`, sections 6.4 and 12.2.
+
+- **FP-1 Two dedicated handles, never standard input or output.** The
+  simulation makes two pipes and passes the program's ends as new
+  handles (`pass_fds` on Linux and macOS, a handle list on Windows). The
+  address names their numbers. The C side refuses 0, 1 and 2. **Why:**
+  the design asks that the harness moves the frame handles away from
+  standard input and output before user code. With handles that are
+  never there, nothing needs to move, and the program's `printf` goes
+  to its log as before.
+- **FP-2 The simulation side reads and writes in two threads.** Windows
+  cannot wait on a pipe with `select`. A reader thread keeps what
+  arrives, so a program that is blocked writing never holds up a send.
+  A writer thread gives a send the time limit it has on a socket. The
+  limit counts from the last bytes the program took or sent, and each
+  thread closes its own handle. **Why:** one code path on every
+  platform, tested by the Linux and the Windows CI; a handle closed
+  under another thread could be given to another file meanwhile.
+- **FP-3 The C side marks both handles close-on-exec and ignores
+  `SIGPIPE`.** **Why:** a program that the flight software starts must
+  not hold the link open; a write after the simulation has gone must
+  fail, as on a socket with `MSG_NOSIGNAL`, and not end the program.
+- **FP-4 The socket stays the default; the simulation chooses `pipe:`.**
+  `fsw_transport_connect` in `fsw_transport_socket.c` sends a `pipe:`
+  address to `fsw_transport_pipe_connect`. An export from before this
+  version has no pipe code, so `sil` keeps `auto`. The app's own builds
+  of an older export still work: `fil/export_build.py` compiles the pipe
+  file only when the export has it. **Why:** old exports keep running,
+  as the backlog item asks.
+
+## The FIL process guard (FG-1 to FG-6, slice FIL-07, 2026-12-20)
+
+Slice FIL-07 of the firmware-in-the-loop plan builds the isolation of
+decision FIL-12 (design section 12.2) in `fil/guard.py` and the harness
+header `fsw_guard.h`.
+
+- **FG-1 The harness sets its own limits from one variable.** The guard
+  names the limits in `SMS_FIL_LIMITS` (`as`, `cpu`, `nofile`), and
+  `fsw_guard_apply` sets them with `setrlimit` before any user code
+  runs. A core file is always off. Without the variable nothing changes.
+  **Why:** the harness is generated, so the limits are in force before
+  user code; Python's `preexec_fn` is not safe in a program with
+  threads, such as the GUI.
+- **FG-2 The hard processor time limit is one second over the soft
+  limit.** **Why:** with equal limits Linux sends `SIGKILL` at once, and
+  the reason then names no cause. One second later, `SIGXCPU` arrives
+  first and the report says "processor time limit exceeded".
+- **FG-3 Windows: start suspended, then the Job Object, then resume.**
+  The job has a memory limit, a processor time limit, "kill on job
+  close" and "die on unhandled exception". The program resumes through
+  `NtResumeProcess`. **Why:** `subprocess.Popen` gives no thread handle;
+  a process put in the job after it starts would run some code with no
+  limit; "die on unhandled exception" stops the Windows error dialog
+  from holding a crashed program.
+- **FG-4 The network namespace comes from `unshare --user --net`,
+  probed once.** **Why:** the kernel decides whether an unprivileged
+  user may create the namespace (Ubuntu 24.04 restricts it). Where the
+  probe fails, the measures say "Network: not blocked" and give the
+  reason. Windows has no per-process block without administrator rights,
+  and the measures say so.
+- **FG-5 Output goes through a pipe and a thread, with a cap.** The log
+  in the run folder holds at most 16 MiB by default. Past it, the guard
+  stops the program and says why. A report keeps the last 4000
+  characters, as the SIL runner does. **Why:** design section 12.4
+  ("output flooding"); one path on every platform.
+- **FG-6 A crash that a failed allocation can cause names the memory
+  limit.** A segmentation fault, a bus error, an abort, a kill and their
+  Windows codes are such crashes. After one, the reason adds "the memory limit was 1 GiB, and
+  an allocation over it fails". **Why:** an allocation at the limit
+  returns no memory, and most programs then crash. The guard cannot
+  know the cause for certain, so it gives the fact, not a verdict. Two
+  exit statuses get words: `SIGXCPU` and the Job Object's
+  `ERROR_NOT_ENOUGH_QUOTA` (0x718), both "processor time limit
+  exceeded".
+
+  Windows can also end such a program with `STATUS_QUOTA_EXCEEDED`
+  (0xC0000044), so that status gets the same words (seen on CI).
+
+## Firmware in the loop: the report and the evidence (FR-1 to FR-7, 2026-12-20)
+
+Slice FIL-18 of `docs/developer/firmware-in-the-loop-design.md`
+(sections 9.4 and 9.5). Module `fil/report.py`; ICD section 5.3.3.14.
+
+- **FR-1 The report is strict JSON, format `fil_report` version 1.** A
+  value that is not finite is `null`. A reader refuses another format
+  and a newer version, as the other report files do.
+- **FR-2 Each verdict row holds the trace of its metric.** The trace
+  names the equation `fil.<metric>`, so the report says how each value
+  was computed (design section 14).
+- **FR-3 The offline page draws its plots as inline SVG.** Plotly needs
+  a script, and the page must run nothing. Each line keeps at most 640
+  points, the minimum and maximum of each of 320 buckets. So a single
+  slow step still shows on the step time plot.
+- **FR-4 A limit "acted" on a step when the series shows it.** The
+  drive's limits come from the series `drive_limits`. The wheel's
+  `u_max` acts when the motor torque is above it, and `Omega_max` when
+  the speed is at 99.9 % of it or more.
+- **FR-5 The interface files are generated again, not copied.** The
+  header and the interface ICD depend only on the interface, so the
+  folder needs no build folder.
+- **FR-6 `provenance.json` holds the `firmware` block of each case
+  for now.** The block names the interface, build key, program hash,
+  compiler, device period and isolation. The full run provenance comes
+  with the transparency hooks (slice FIL-23).
+- **FR-7 The Report tab and Export Evidence wait for the Firmware tab.**
+  The design puts them on the Firmware tab (slice FIL-09), and the
+  command `fil test --out` comes with slice FIL-21. This slice gives
+  the module they will call.
+
+## Firmware in the loop: the scenario section `firmware` (FWS-1 to FWS-9, 2026-12-20)
+
+Slice FIL-11 of `docs/developer/firmware-in-the-loop-design.md`
+(section 13). Module `schema/firmware.py`.
+
+- **FWS-1 Schema 23, written only when used.** The section is a new
+  top-level field, `None` by default and then not written. Thus a
+  scenario without a project saves and hashes as before, except for the
+  `schema_version` line. `_migrate_22_to_23` only sets the version, as
+  the steps to 6 to 22 did. Version 23 marks the files that the
+  versions before it cannot read.
+- **FWS-2 The section has its own `version` (1).** A later change of the
+  section does not need a scenario schema step, as with `budgets` and
+  `operations`.
+- **FWS-3 The saved form is compact.** A plant value equal to the motor
+  drive's default is not written (design section 13.2). Thus a later
+  change of a default shows as "default". The other fields at their
+  default, an unset last build and empty lists are also left out.
+- **FWS-4 The source folder.** `source.folder` is relative to the
+  scenario file's folder when the code is in that folder or in a
+  sibling of it, else absolute (`folder_text`, `source_folder`). The
+  include and exclude patterns and the include folders stay inside the
+  source folder: no absolute path and no `..`.
+- **FWS-5 The attitude flight software** is the interface
+  `attitude_fsw` version 1. It has no plant, no devices and closed-loop
+  cases only. A spacecraft has at most one such project. Its rate is
+  0.1 to 1000 Hz. A device project takes its rate range from its
+  interface.
+- **FWS-6 A case needs at least one criterion,** else it would always
+  pass. A case with more than one run needs a dispersion. A dispersion
+  spreads a motor drive parameter or the initial wheel speed about the
+  project's value. A `normal` spread has a 1-sigma; a `uniform` spread
+  has bounds that are added to the value.
+- **FWS-7 A profile segment** is a hold, step, ramp or sine on one input
+  signal of the interface. Its `scale` can make the values fractions of
+  the wheel's torque, speed or current limit. Thus "10 % over
+  Omega_max" (case RW-07) is the value 1.1 with the scale `speed_max`.
+  A criterion's limit can have the same scale ("1 % of `u_max`", case
+  RW-10).
+- **FWS-8 Reading a scenario needs no build code.** The C standards and
+  warning profiles are copied into the schema. A test keeps them equal
+  to `fil.flags`. The extra flags go through the build's own refusal
+  rules when the scenario is checked, so a refused flag shows before a
+  build.
+- **FWS-9 Three more metrics and the initial speed.** The metric names
+  are the library of design section 9.2, plus `change`, `mean` and
+  `longest_near_zero`. The standard cases need them: RW-03 checks the
+  sign of the speed change, and RW-04 the longest stop near zero. A
+  bench case has an `initial_speed`, in [rad/s] or as a fraction of
+  `Omega_max` (RW-04 starts at 50 rad/s, RW-08 at 80 % of `Omega_max`).
+- **FWS-10: Checking the section needs no code above the schema.** The
+  bottom layer imports no layer above it (tests/test_import_layers.py).
+  So the build flag rules moved to `schema/c_flags.py`, which
+  `fil/flags.py` builds on. The motor drive's `DriveParameters` moved to
+  `schema/firmware.py`, and `fil/plants/wheel_drive.py` imports it. Each
+  device interface's rates and input names are copied into
+  `INTERFACE_FACTS`, and a test keeps the copy equal to the interfaces.
+  The interface types moved to `fil/interfaces/core.py`, so an
+  interface module no longer imports its own package.
+
+## Device interfaces and the wheel's motor drive (FI-1 to FI-8, FD-1 to FD-4, slices FIL-12 to FIL-14, 2026-12-20)
+
+Slices FIL-12 to FIL-14 of the firmware-in-the-loop plan (design
+sections 7, 8.2 and 8.4, decisions FIL-3 to FIL-5 and FIL-10).
+
+- **FI-1 The generators write C from Python text, not from template
+  files.** `fil/codegen.py` writes the header, the stub, the glue, the
+  host and the ICD. **Why:** no new package data; the harness files come
+  from the export's templates as they are.
+- **FI-2 One port per group.** The configuration and the inputs are
+  input ports, the outputs an output port, the telemetry a telemetry
+  port, each named after its group. The simulation writes the
+  configuration at `RESET` and sends it with the flag 0 at each step.
+  **Why:** SIL contract version 1 already carries a port written only at
+  reset (design section 6.4); no new frame.
+- **FI-3 Every output must be written in each step.** Before each step
+  the glue fills the outputs with the byte 0xA5. A field that still
+  holds it after the step makes the step "not written": the port's
+  written flag is 0. The telemetry is set to 0 before each step and is
+  always written. **Why:** design section 8.2; a firmware that forgets an
+  output must not pass with last step's value.
+- **FI-4 A firmware program links the pipe link only.** `fil_host`
+  refuses a socket address, and it sets the guard's limits before any
+  firmware code. **Why:** no network code in the program at all
+  (decision FIL-12).
+- **FI-5 The wheel's inputs get one spare field, `reserved_0`.** **Why:**
+  the ten inputs of design section 8.2 are 44 bytes. The 8-byte
+  `time_ns` aligns the struct to 8 bytes, so 4 bytes of padding follow. A named spare field (always 0) keeps the rule "no padding".
+- **FI-6 The header checks its own struct sizes.** Each struct has a
+  `typedef` that fails to compile when `sizeof` differs from the
+  layout. The test compiles it for a 32-bit x86, a 64-bit x86 and a
+  Cortex-M4 target. **Why:** a firmware for another target finds a size
+  difference at its first compile.
+- **FI-7 A build can add the app's own files to the snapshot**
+  (`BuildSpec.extra_files`, under `fil_gen/`). They are hashed and keyed
+  like the user's files. A user file of the same path is refused.
+  **Why:** the user's folder is never written to (decision FIL-7).
+- **FI-8 A device build defines `_POSIX_C_SOURCE=200809L` on Linux and
+  macOS.** **Why:** the harness's step timer uses `clock_gettime`, which
+  strict C11 hides; without it the harness does not compile with
+  `-std=c11`.
+- **FD-1 The torque is `k_t` times the step's mean current.** The drive
+  solves the winding exactly over the step, so the mean is exact. The
+  current at the end of the step is the state and what the sensor
+  reads. **Why:** the torque is held over the step, so it must carry the
+  step's charge; the end current would lead by half a step.
+- **FD-2 `k_e` may be 0.** `k_t`, `R` and the driver's current limit must
+  be more than 0. **Why:** `k_e = 0` is the ideal check of the backlog
+  item (the drive equals `motorVoltageInterface` with the gain `k_t/R`).
+- **FD-3 Current control ignores the inductance.** The drive's own loop
+  follows the set point with the lag `tau_i` (0: ideal), and the bus
+  headroom limits it. The applied voltage is `R*i + k_e*omega`. **Why:**
+  design section 8.4 models the inner loop as a first-order lag.
+- **FD-4 Off is no current.** The bridge is open and the wheel coasts.
+  **Why:** design section 8.4; freewheel diode currents are not modelled,
+  and the plant's assumptions list will say so (slice FIL-18).
+
+## Jacchia-Roberts atmosphere (JR-1 to JR-7, 2026-12-20)
+
+Burki asked for every idea of the 42 review ("All of them", 2026-12-18,
+and 2026-12-20: no idle or future-work items). This is I42-14 of the
+environment group. Users had asked for Jacchia-Roberts, and Basilisk has
+none.
+
+- **JR-1 Schema step 20.** `atmosphere_model` `jacchia_roberts` is a
+  value a version 20 reader refuses, so the file version steps;
+  `_migrate_20_to_21` only sets the version.
+- **JR-2 GMAT's code, translated, under its own licence.** The report
+  named GMAT's `JacchiaRobertsAtmosphere.cpp` (Apache-2.0) as the source,
+  not 42's simplified copy (NOSA). `engine/jacchia_roberts.py` keeps
+  GMAT's notice, says what changed and stays Apache-2.0. Its licence
+  ships beside it (`engine/GMAT_LICENSE.txt`) and the component is in
+  `THIRD_PARTY_NOTICES`.
+- **JR-3 Checked against GMAT's own functions.** GMAT's density
+  functions were compiled unchanged with a small driver. The port gives
+  their density to 1e-12 on 36 cases from 80 to 2600 km; the cases are
+  a test file.
+- **JR-4 The same space weather as NRLMSISE-00.** The model reads the CSV
+  that `engine.spaceweather.resolve_for` makes. It takes F10.7 of the day
+  before and its 81-day mean on the day. Kp is from the 3-hour Ap 6.7
+  hours earlier, by the standard Kp steps. Source, forecast percentile and the files
+  apply as for NRLMSISE-00.
+- **JR-5 SMS's own module, with Basilisk's atmosphere interface.** It
+  takes the geodetic proxies, as Basilisk's models do, and writes
+  `AtmoPropsMsg` for the drag effector. The Sun is the SPICE Sun; the
+  lifetime estimate uses the Astronomical Almanac's formula.
+- **JR-6 Three guards where GMAT stops or divides by zero.** Below 100 km
+  GMAT refuses; SMS uses the model's 90 to 100 km branch. At an hour angle
+  of exactly 180 deg GMAT throws; SMS uses that angle. At a solar
+  declination of exactly 0 SMS takes the sign of +0.
+- **JR-7 The other environment ideas get their own steps.** Self-shadowed
+  drag and SRP (I42-16) and trapped radiation (I42-15) are larger. Each
+  comes as its own change with the next free schema number.
+
+## Libration-point orbits: L3 to L5, Lissajous orbits and the rotating-frame view (2026-12-20)
+
+Follow-up FU-LP of the 42 review idea I42-12 (part 1: the orbits and the
+view; station keeping follows). The work ran under the owner's standing
+permission (2026-12-13). Schema version 24. The golden files are
+byte-identical.
+
+- **Decision LP-15: L3 offers the planar Lyapunov family only.** Its
+  linear start and Howell's planar correction work as at L1 and L2. The
+  L3 halo family branches off far from the point: the correction from
+  Richardson's L3 series lands on halos with in-plane amplitudes near a
+  third of the primaries' distance (Earth-Moon: about 115,000 km), not
+  on small ones. **Why:** a family the app cannot find near the point
+  would be refused for most amplitudes a user types. The amplitude limit
+  at L3 is a quarter of the primaries' distance.
+- **Decision LP-16: L4 and L5 offer the short-period planar family.**
+  The start is the linear mode of the larger frequency (Szebehely,
+  section 5.8); a Gauss-Newton correction of the periodicity with the
+  state transition matrix keeps the start position and changes the
+  velocity and the period (least squares: the Jacobi constant makes one
+  condition redundant). The amplitude is the largest distance from the
+  point, matched by a secant iteration; phase 0 is where the orbit is
+  farthest from the point. The limit is 0.05 of the primaries'
+  distance. **Why:** the long-period family takes about 220 years in
+  the Sun-Earth system, longer than any run; the short-period orbit is
+  the one a mission would fly. The Earth-Moon L4 and L5 orbits are
+  periodic in the CR3BP only: the Sun's pull moves the spacecraft far
+  from them in the real run, and the departure warning says so.
+- **Decision LP-17: a Lissajous orbit is the linear centre-manifold
+  solution, made continuous by minimum-norm multiple shooting.** Two
+  amplitudes (out of plane: `libration_amplitude_km`; in plane, the
+  largest |y|: the new `libration_y_amplitude_km`) and two phases
+  (`libration_phase_deg`, the new `libration_z_phase_deg`). Patch points
+  every quarter of the in-plane period over four revolutions; each
+  iteration solves the continuity conditions for the smallest change of
+  all patch states (Howell and Pernicka, 1988). The run starts at the
+  first patch state. L1 and L2 only. The two new fields are written only
+  for a Lissajous orbit, so every other scenario saves and hashes as
+  before. **Why:** four revolutions keep the extents within about 10 %
+  of the amplitudes typed and take about a second; the orbit is
+  unstable anyway, so a longer corrected span would not keep a run on it
+  without station keeping.
+- **Decision LP-18: Results › Libration Orbit, a view of the run's own
+  rotating-frame series.** A tab after the 3D View, the Sky View and
+  Relative Motion, shown while the run has a spacecraft on a
+  libration-point orbit. Four views (3D, x-y, x-z, y-z) in thousands of
+  km; the three-body orbit dashed; the point, the nearer body (the
+  Earth, the Moon; for L3 the larger body, hidden when it is more than
+  20 orbit sizes away), the start and the time cursor as markers; the
+  headline figures as a value sheet. **Why:** the page reads only
+  `<sc>.libration.position_R`, so nothing is added to the run; it
+  follows the Relative Motion page's layout and plot machinery.
+- `engine.libration.rotating_offset_m` subtracts the point's y too
+  (non-zero only at L4 and L5).
+
+## glTF for STK (GS-1 to GS-6, 2026-12-20)
+
+Model editor review 2026-12, slice S15, backlog package P9. Builds on the
+joints of slice S13 (ART-1 to ART-9).
+
+- **GS-1 A separate export kind.** "glTF for STK" sits beside the plain
+  glTF export, which stays byte for byte as before. The STK file has a
+  node tree (one node per joint and part); the plain one keeps one node
+  per part in the body frame, which other tools already read.
+- **GS-2 AGI extensions are used, not required.** The file lists
+  `AGI_articulations` and `AGI_stk_metadata` in `extensionsUsed` only, so
+  every glTF viewer still opens it and simply shows the model still.
+- **GS-3 One node per joint, inner joints inside outer ones.** A joint
+  node sits at the hinge point with its x axis along the hinge, and
+  carries one `xRotate` stage named "Angle" with the joint's limits. Its
+  `initialValue` is the deployed angle, so the model opens deployed as in
+  the editor. A part's mesh is placed in the frame of the innermost joint
+  that carries it, at angle 0, so turning "Angle" in STK turns it exactly
+  as the editor does.
+- **GS-4 Attach points from mounted items, +z along the boresight.** STK
+  attaches sensors along an attach point's +z axis, so each mounted item
+  from the equipment list becomes a node with `isAttachPoint` whose +z
+  is the item's boresight (or the body +z when it has none).
+- **GS-5 Solar panel groups only from linked joints.** A joint linked to
+  a solar array (decision ART-7) names its parts as that array's solar
+  panel group. The efficiency is the power budget's panel efficiency in
+  percent; with no power budget it is left out rather than guessed.
+- **GS-6 Same axes as the plain export.** The top node turns the body's
+  +z to glTF's +y, metres as units, as the plain glTF export does.
+
+## Joints in the 3D model (ART-1 to ART-9, 2026-12-20)
+
+Model editor review 2026-12, slice S13 (articulation), backlog package
+P9. Scenario schema 17.
+
+- **ART-1 A joint is a hinge on the model, not on a part.** The model
+  gets `joints`, each carrying parts and groups (a group with its
+  subgroups). A wing made of several parts, or a group from S12, turns
+  as one. Only revolute joints: every hinge the review and STK's
+  articulations name for a spacecraft (arrays, antennas, booms) turns.
+  A sliding joint can come later as a `kind` with a default.
+- **ART-2 Angle 0 is the parts as placed.** Placements stay the model's
+  one pose; a joint turns its parts from there by `angle_deg` (the
+  deployed model) or `stowed_angle_deg` (the stowed configuration, when
+  set). A joint at 0 is skipped, so a model with no joints, or only
+  joints at 0, places its parts bit for bit as before: every template's
+  golden output is unchanged.
+- **ART-3 Results follow a non-zero deployed angle.** The review asked
+  for facets to follow joint angles, off by default. The default angle is
+  0, so nothing moves until a user sets an angle; then facets, mass
+  properties and the run follow it, as they follow a part the user turns.
+  No separate switch: a second way to say "turned" would be one more
+  thing to get wrong.
+- **ART-4 A stowed pose wins over a joint.** A part with its own stowed
+  pose (the Stowed tab) keeps it in the stowed configuration; joints turn
+  only the parts without one. Existing stowed models are unchanged.
+- **ART-5 Nested joints, inner first.** Two joints may share parts only
+  if one carries all the parts of the other (a panel hinge on a yoke).
+  The joint that carries fewer parts turns first, then the outer one
+  turns everything, whatever the list's order. Two joints carrying the
+  same parts, or overlapping sets, are refused.
+- **ART-6 The Deploy slider is a view.** It shows every joint between
+  its stowed angle (0 %) and deployed angle (100 %) in the 3D view only,
+  as the Stowed tab's view switch does. It changes neither the model nor
+  what OK applies.
+- **ART-7 A joint can be a solar array.** `solar_array` names one of the
+  spacecraft's `solar_arrays`; the Joints tab can take the line from the
+  array's root hinge (axis normal x deploy direction, through the hinge
+  point) or its drive axis (the deploy direction). It changes no result:
+  the flexible array and its drive stay the engine's
+  (`SolarArrayConfig`). The glTF export (S15) uses it to name solar
+  panel groups. The array must exist (checked with the spacecraft).
+- **ART-8 Placement edits are at angle 0.** The part form, the Place row
+  and the view's handles move a part where it is placed, before its
+  joints turn it. That keeps one meaning for a part's position.
+- **ART-9 Schema step 17.** `joints` is optional and written only when
+  set, but a file with joints cannot open in a version without them, so
+  the file says 17. The migration only sets the version, as the steps to
+  6 to 16 did. Renaming a part or group renames it in the joints, taking
+  a group apart leaves its parts and subgroups in the joint, and deleting
+  a joint's last part removes the joint.
+
+## Spacecraft model workspace, wave 3 (MDL-7 and MDL-8, 2026-12-20)
+
+Slices M-3 and M-4 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, §5.5 and §7),
+approved by the owner on 2026-12-19.
+
+- **MDL-7: Mass and drag comes right after the editor's pages, before
+  Equipment list, with a picker of its own that follows the area's
+  spacecraft** (the editor's, the budgets'). **Why:** the review's order
+  of the work (§5.5): the model, then the values the run uses, then the
+  budgets and checks.
+- **MDL-8: Results is one page, not tabs: one `ModelAnalysesWidget`
+  with the surface exposure and brightness tables (AW-8).** It has no
+  plots or events: no plot group or event kind belongs to the model.
+  **Why:** a Plots tab with no plots would be an empty page.
+
+## Pointing error budget scope D: the indices over a Monte Carlo batch (2026-12-20)
+
+Backlog item PEB-D. The owner's six questions (Q1 to Q6) were answered
+with the recommended option under the standing permission (2026-12-13).
+The scenario file does not change. The batch summary gains optional
+fields: a summary without them still loads (its batch gives "not
+measured"). The golden files are byte-identical.
+
+- **Decision PE-38: the batch summary keeps each run's attitude error
+  angle (Q1).**
+  - Only when the scenario has a pointing budget, per spacecraft with
+    one, from `<sc>.plan.pointing_error_deg` or
+    `<sc>.comms_pointing.pointing_error_deg` (as PE-27). Each run
+    retains every k-th sample so that at most `MAX_SAMPLES` (2000)
+    stay, the stride of the orbits. The summary's npz holds `et_<i>` and
+    `e_<i>`; its JSON names the spacecraft and series. **Why:** the
+    run files are pickles that a received batch never loads (S-04);
+    2000 samples a run is the size the orbits already take.
+  - Added cases (`add_cases`) keep the samples at the summary's own
+    times, so they join it; a side without a spacecraft's series gets
+    rows of NaN. **Why:** the indices compare runs sample by sample.
+- **Decision PE-39: the requirement's interpretation decides how the
+  runs combine (Q2).** Temporal: each run's own value at the
+  probability over its time, the batch shows the worst run. Ensemble:
+  at each time, the value at the probability over the runs, the batch
+  shows the largest over time. Mixed: every sample of every run
+  together. Within a run the values are those of PE-30, PE-34 and
+  PE-35. **Why:** ECSS-E-ST-60-10's three interpretations, read
+  literally; the worst run and the largest over time are the
+  conservative summaries.
+- **Decision PE-40: a crashed run counts as not meeting the requirement
+  (Q3).** For ensemble and mixed it enters as an error larger than any
+  limit; when the crashed runs are more than the probability allows,
+  the status is "not met". A run that did not record the series is not
+  judged. **Why:** a run that did not finish did not meet the pointing;
+  leaving it out would make a batch with crashes look better.
+- **Decision PE-41: a temporal requirement also gives k of N and a
+  Clopper-Pearson upper bound (Q4).** k runs of the N judged exceed the
+  limit; the upper bound on that share uses the requirement's
+  probability as confidence (`clopper_pearson_upper`, as the Monte
+  Carlo requirements, MC-5). **Why:** the empirical value says how
+  bad the worst run is; the bound says how sure the batch is that few
+  runs miss.
+- **Decision PE-42: `budgets --pointing --batch DIR` (Q5).** The table
+  follows the budget (and `--run`'s table) as text, or as CSV rows after
+  a blank row. A folder without a summary is an input error (exit 1).
+  `--batch` without `--pointing` is refused. **Why:** the same shape as
+  `--run` (PE-33).
+- **Decision PE-43: Attitude › Pointing budget shows the batch below
+  "Measured from Run N" (Q5, Q6).** The batch is the one that Results ›
+  Monte Carlo shows (orbit batches); its folder names it. The page's
+  minimum height grows from 1040 to 1240 px. The limits of one run
+  carry over: the angle of the whole error is an upper bound about an
+  axis (PE-29) and the relative value is not a bound (PE-36); the
+  notes say so. **Why:** the batch sits next to the run it extends; the
+  page already scrolls.
+
+## Power workspace, wave 3 (PWR-7 to PWR-10, 2026-12-20)
+
+Slices P-2, P-3 and P-4 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, §5.2 and §7),
+approved by the owner on 2026-12-19. They use the kit parts of the
+Orbit slices (ORB-7 to ORB-9) and the split model analyses (AW-8).
+
+- **PWR-7: Power system borrows the form's Power section with the
+  area's own header picker** (`BorrowedSectionPage(picker=...)`), so one
+  Spacecraft list drives every page but the Overview. **Why:** the area
+  already had a header picker (P-1); a second one on the page could
+  disagree with it.
+- **PWR-8: the energy balance is a read-out of recorded series
+  (`analyses/energy_balance.py`).** Generation = recorded
+  `battery_net_power` + `power.bus_idle_power_w`; orbits are whole
+  osculating periods from the start (`orbit_workspace.orbit_period_s`),
+  a mean over them, one row for a run shorter than an orbit. A comms
+  pointing load is not recorded apart, so it stays in the net power; a
+  note says so. **Why:** the review asks for no new computation in the
+  run (WK-03, §5.2).
+- **PWR-9: the findings are the battery losing energy over the whole
+  orbits, a generation below the budget's duty-cycle average with
+  margins or below a system mode's need, and a simulated load more than
+  10 % (`LOAD_TOLERANCE`) from the budget's duty-cycle average load.**
+  **Why:** these are the three ways the run and the budget can tell
+  different stories about the same spacecraft (the template 26 example of
+  WK-03: 60 W simulated, 50.70 W budgeted).
+- **PWR-10: Edit power system opens Power › Power system**, as ORB-10
+  and AW-10.
+
+## Propellant slosh (SL-1 to SL-6, 2026-12-20)
+
+Burki asked for every idea of the 42 review ("All of them", 2026-12-18,
+and 2026-12-20: no idle or future-work items). This is the slosh group:
+I42-10. 42 is NOSA 1.3: its idea is used, none of its code. The models
+are the usual equivalent mechanical ones (Abramson, NASA SP-106; Dodge
+2000).
+
+- **SL-1 Schema step 19.** The spacecraft list `slosh` is a field a
+  version 19 reader refuses, so the file version steps;
+  `_migrate_19_to_20` only sets the version. The list is written only
+  when it has a mode.
+- **SL-2 Basilisk's own state effectors, unchanged.** `spring_mass`
+  builds `linearSpringMassDamper` and `pendulum` builds
+  `sphericalPendulum`. Both are in Basilisk 2.12 and tested there.
+- **SL-3 The slosh mass is part of `dry_mass_kg`**, as for the flexible
+  arrays. The hub gets the rest. The flight software's inertia counts
+  each mass at its rest point. A scenario's total mass does not change
+  when a mode is added.
+- **SL-4 A spring-mass mode is given by its frequency and damping
+  ratio**, with the hub held. A tank's slosh analysis gives these
+  numbers, not a stiffness. SMS works out k = m (2 pi f)^2 and c = 2 zeta m (2 pi f).
+- **SL-5 Slosh needs full-attitude dynamics and an adaptive integrator**,
+  as the flexible arrays do. `orbit_only` and fixed-step integrators are
+  refused with a message that names the fix.
+- **SL-6 An SMS logger reads each mode's state** from the spacecraft's
+  dynamics manager at the record interval, since the two effectors write
+  no output message. Its lineage is `sms_module`. No template uses slosh
+  yet; one can come with a thrusting example.
+
+## Transparency R3: the Basilisk calls of the script (TR-R3-06)
+
+- **Decision TR-115: checked build, the app runs it.** The script's
+  `build_basilisk()` makes the Basilisk calls of the build in explicit
+  code. Before the run the script compares what these calls build with
+  the app's build of the same values (`engine.script_calls.check_build`),
+  then the app's runner makes the series from the same values. A fully
+  standalone script would also have to copy the app's run loop,
+  segments, mission sequence and post-processing (150 hours or more)
+  and would drift from the app; the check gives TR-2 (the calls shown
+  are the calls made) and TR-3 (the series are the app's). This is the
+  recommended option of the design card of 2026-12-20; under the
+  owner's standing permission the work goes on with it.
+- **Decision TR-116: the calls are in a new module,
+  `engine/script_calls.py`.** The code that writes the calls and the
+  check grows with each slice (TR-R3-06 to TR-R3-16); `script_export.py`
+  keeps the file format and the values. The writer marks each journal
+  entry that its calls show; the check writes the calls again from the
+  app's build and compares only the marked entries. It counts the
+  others as "not shown yet", so each slice adds calls without a false
+  difference.
+- **Decision TR-117: a value is live where the journal names its
+  source.** A journal entry from one scenario field whose value is the
+  field's value is `SCENARIO[...]`; a field in seconds whose value in
+  nanoseconds is the entry's value is `macros.sec2nano(SCENARIO[...])`;
+  a parameter whose value in effect is the entry's value is
+  `parameter("name")`, which reads `PARAMETERS` through
+  `config.registry.effective`. Any other value is a literal with a
+  comment that names its source and detail: a changed value then shows
+  as a difference in the check, never as a silent change.
+- **Decision TR-118: a build that fails still gives the values.** The
+  export builds the scenario (about 0.2 s) to read the journal. When the
+  build fails (for example, a reference file is not installed), the
+  script still has its values, which come back with `import-script`;
+  its `build_basilisk()` raises `CallsUnavailable` with the reason, the
+  command line prints a warning and the app shows it. Refusing the
+  export would also take away the values round trip.
+- **Decision TR-119: the task periods that the journal does not hold are
+  literals.** The optical and landmark navigation tasks are not in the
+  build journal; their periods are literals with the comment "not in
+  the build journal". The check still compares them with the app's
+  tasks.
+- **Decision TR-120: the calls use the app's own helpers where the app
+  does.** Where the build calls a SpaceMissionStudio function that
+  wraps Basilisk (`kernels.build_spice_interface`,
+  `gravity_field.attach`, `small_bodies.body`), the calls call the same
+  function, with a comment that names the Basilisk call inside it. A
+  value that the app computes from several fields (the initial state
+  from the orbit, the hub mass from the dry mass, the propellant and
+  the arrays) comes from the app's function on the scenario of the
+  values (`script_calls.initial_state`, `solar_arrays.hub_mass_kg`), so
+  a changed orbit or mass still matches. A unit conversion (km to m,
+  degrees to radians, days to seconds, nine numbers to a matrix) is
+  written out where it gives the journal's value exactly.
+- **Decision TR-121: a value that Basilisk cannot give back is shown,
+  not compared.** A method that loads (`loadSpiceKernel`,
+  `usePolyhedralGravityModel`), a coefficient file read into a matrix
+  and the SPICE planet names have no read-back. The check counts them
+  ("calls cannot be read back") and compares the rest.
+- **Decision TR-122: the check compares the message connections between
+  compiled modules.** The calls subscribe each message that the build
+  journal names, in a messages part after the modules: first the calls
+  that add an input (a spacecraft or a planet to a shared module), in the
+  order of the build, then the subscriptions. The check compares
+  Basilisk's connection graph of the script's modules with the app's.
+  Basilisk's graph does not always list a connection into an input
+  that an add method fills (a vector that grows, such as
+  `scStateInMsgs` or `storageUnitInMsgs`), nor one from or to a Python
+  module: in 1 of 6 to 15 builds of templates 07, 26 and 35 such a
+  connection was missing, in the app's graph or the script's. These
+  connections are not compared; the calls still make them, from the
+  journal.
+- **Decision TR-123: the environment reads the mid-step state where the
+  app gives it.** With dp87 and rkf78 the eclipse and the wind model read
+  each spacecraft's mid-step copy (`engine.mid_step`), although the
+  journal names the spacecraft's own state for them; the calls give them
+  the mid-step copy, and the connection check confirms it.
+- **Decision TR-124: one writer for every compiled Basilisk module
+  without a factory.** A compiled module (power, data, comms, sensors,
+  flight software) gets the same calls: it is created, each plain value
+  of its journal entries is set, its value methods (`addPartition`) are
+  called, and it is added to its task; its add methods that take a
+  message (`addPowerNodeToModel`, `addDataNodeToModel`,
+  `addStorageUnitToTransmitter`, `addAccessMsgToTransmitter`,
+  `addSpiceInputMsg`) come in the messages part. A value that sits in a
+  message payload is not set on the module: the payload message comes
+  with the slice of the module that writes it. Classes that a factory
+  or a list of structures builds (wheels, thrusters, coarse Sun sensor
+  constellations, fuel tanks, albedo) and the recorders have their own
+  slices. A fixed-size C array that Basilisk gives back with zeros after
+  the journal's values compares equal to them.
+- **Decision TR-125: the wheels and thrusters come from Basilisk's
+  factories, as the app calls them.** The calls create each wheel and
+  thruster with `rwFactory` or `thrusterFactory` and the keyword
+  arguments that `engine.fsw` passes: each one read from the device's
+  parameters in `SCENARIO`, as a float where the app makes one, so the
+  factory's own defaults and checks apply. The factory fills the
+  effector with `addToSpacecraft`; each device's values are compared.
+  The script keeps the factories with the build (`Built.keep`), as the
+  app does.
+- **Decision TR-126: a configuration message is compared by the payload
+  that its reader gets.** The flight software reads configuration
+  messages that no module writes: the factories' wheel and thruster
+  configurations, and stand-alone messages (the vehicle's inertia, the
+  torque rods, the coarse sun sensors). The calls make each one once per
+  spacecraft and subscribe each module that reads it, as the app does.
+  The check reads the payload at the module's input in the script's
+  build and in the app's and compares them field by field. SWIG gives an
+  array of structures in a payload as its first structure only: the
+  rest of such an array (the thrusters after the first, the sun sensors
+  after the first) is compared through the devices themselves.
+- **Decision TR-127: devices in no task are written where the app makes
+  them.** The flight software's copies of the coarse sun sensors (their
+  constellation updates them), the flexible solar arrays (hinged panels
+  of the spacecraft) and the fuel tank's model are in no task. The calls
+  make them with the app's own helpers where it uses them
+  (`solar_arrays.plate_inertia_kg_m2`, `hinge_stiffness_damping`,
+  `dcm_hb`) and add them to their owner. Values that Basilisk gives
+  back only through a method (`getR_TB_B`, `getUseSpiceOmegaFlag`,
+  `getFaultState`) are read with it; a tank model's values are compared
+  through the thrusters' propellant mass; albedo's map and instruments
+  have no read-back.
+- **Decision TR-128: SpaceMissionStudio's own modules come from the
+  app's builders.** The calls make an SMS module (orbit and formation
+  control, access on the geodetic elevation, the comms pointing arbiter,
+  the downlink gate, the disturbance recorder) by calling the builder
+  that `engine.service` calls, with the scenario's objects and the
+  script's modules and messages, where the first module the builder
+  makes is in its task, so the order in each task is the app's. The
+  modules the builder makes too (a thruster, a formation law and its
+  navigation) are named by the builder's module. Their values are
+  compared. An input that a shared module adds (an eclipse output for
+  each spacecraft) is written as soon as its modules are made, in the
+  order of the build, so a builder finds the output it reads. The check
+  names each module in a task that the calls do not make yet (data
+  handling, optical and landmark navigation, with their recorders:
+  TR-R3-14).
+- **Decision TR-129: the recorders come from the app's record function,
+  named by the message they record.** `script_calls.app_build` notes
+  each recorder that `engine.service` makes with its `_record` and the
+  message it records; the message is named as `tag.member` (or
+  `tag.member[k]`) by the address of the Basilisk object, among the
+  modules in the tasks and the devices that the service keeps. The
+  script makes the same recorder with `script_calls.recorder(scenario)`
+  (the interval rule of `engine.service`: every
+  `sim_settings.record_interval_s`, every step when it is 0) and adds it
+  to its task where the app adds it. Recorders share their `ModelTag`,
+  so the calls and the check name a recorder `record:<message>`. A
+  recorder of an output that an add method makes waits for that add.
+  A device in no task (a hinged array) is written where the app built
+  it, by the order of the journal, so its recorder finds it. A builder
+  that makes its own recorders (data handling, optical navigation)
+  keeps them, named by the builder.
+- **Decision TR-130: a builder that makes its own task makes it in the
+  script too.** Optical and landmark navigation run on a task that
+  their builder adds to the process; the script calls the builder with
+  the process and does not make that task itself. The landmark filter
+  gets the small body's shape as the polyhedral gravity loads it. The
+  small body's shadow copy for eclipse
+  (`planet_rotation.RenamedPlanetState`) is written as the service
+  makes it. The data handling of a scenario with an `operations`
+  section is the same build: only the operations analysis flies a plan
+  (`SimulationService(plan=...)`), `api.run` does not.
+- **Decision TR-131: the check finds the message connections by asking
+  each input.** Basilisk's `GetMessageConnectionGraph` walks the
+  modules with a set of `id()` values of short-lived Python objects; an
+  id used again makes it skip a module's outputs (seen as a lost
+  `SpiceInterfaceData.planetStateOutMsgs` after many builds in one
+  process). The check therefore asks each input of a compiled module
+  whether it reads each output of the same payload type
+  (`isSubscribedTo`), keeping every object it reads until the end. The
+  rule of TR-122 stays: Python modules and inputs that an add method
+  fills are not compared. Basilisk is not changed; the Pipeline view
+  still uses Basilisk's graph (a backlog item).
+- **Decision TR-132: the script says how the app runs the values; it
+  does not copy the run loop.** Under TR-115 the app's runner
+  (`api.run`) runs the values, so TR-R3-15 and TR-R3-16 show the run
+  instead of a second copy of it: `engine.script_run.run_plan` names the
+  run loop (one run to the stop time, a long run in segments of
+  `engine.long_run` with their lengths, or the mission sequence), the
+  re-entry checks with drag and their parameters, the recording and the
+  output folder; `sequence_outline` writes the mission sequence as
+  Python control flow (a call per command, `if` and `while` with their
+  conditions, a script block's code, a disabled command as a comment).
+  The script prints both with `--plan` and stops, and prints the run
+  loop before each run. Both come from the values when the script runs,
+  so an edit of the values changes them. Live probes are left out: they
+  feed the app's live view only.
+- **Decision TR-133: exactness is checked by running the scripts as
+  programs; Copy as script writes the page's analysis from the API.**
+  TR-R3-17 and TR-R3-18 export each template, run the scripts in one
+  new process and the app's `api.run` of the same values in another,
+  and compare each series as `reproduce` does (within 1e-6 of its
+  scale, TR-3): templates 01, 05 and 14 over their whole run, every
+  template on a run cut to 0.02 day (a mission sequence runs as it is),
+  in groups so that the test workers share them; the Eros template only
+  with its files. No difference was found. **Copy as script**
+  (`gui.copy_as_script`, `engine.analysis_script`) puts on the
+  clipboard a program with the scenario's values as computed (the same
+  `SCENARIO` and `PARAMETERS` as an exported script, so an edit not
+  saved yet is in it, and a spacecraft or section as the page computed
+  it), the run of the scenario when the page took numbers from a run
+  (the run's own values when the editor changed since, as on the
+  thermal page), the call with the page's options (the API function, or
+  the engine function where the API has none: the mass budget, the
+  altitude sweep, the control margins) and one `print` per figure that
+  the page shows. The pages: lifetime, propellant budget with its sweep
+  and trade, link budget, design checks, re-entry, power, mass and
+  pointing budgets, Lifetime against altitude, thermal, model analyses,
+  control margins and the plan (as scheduled: the button is off after an
+  edit of the plan). The Compare and Monte Carlo pages show runs, which
+  export as scripts themselves; their own scripts are a backlog item.
+  The tests run each copied script in a new process with the tests'
+  data folders and compare its figures with the page's.
+
+- **Decision TR-134: the Copy as script button makes no page wider.**
+  At the end of its page's row the button added about 100 px to the
+  least width of seven pages (thermal 612 to 716 px here, 742 px on
+  Windows), which a breakout test on Windows caught, and which works
+  against the visual comfort fixes (1280 x 720 at 150 %). The button now
+  sits on the row's line where there is room, and on a line of its own
+  below the row where there is not (`copy_as_script.row`). Each page's
+  least width is what it was before R3; a test checks each row with and
+  without the button.
+
+## Script export: the marked values and their import (TR-108 to TR-111, 2026-12-20)
+
+Release R3, slices TR-R3-01 to TR-R3-04
+(`docs/developer/transparency-design.md`, "R3" and section 9.1; ICD
+5.3.3.13). The owner's TR-2, TR-3 and TR-5 apply.
+
+- **Decision TR-108: the values are a Python literal of the scenario
+  file, and PARAMETERS holds only what the configuration changes.**
+  `SCENARIO` is `Scenario.to_dict()`, written one key per line with
+  double-quoted text and exact numbers (`repr`), so that a diff of two
+  scripts reads like a diff of two scenario files. An infinity is
+  `1e999`, which `ast.literal_eval` reads back; NaN is refused, as a
+  scenario never holds it. `PARAMETERS` holds the configuration's
+  overrides, not every parameter: a full list would hide the few that
+  the project changes. The text has no date, so the same scenario gives
+  the same script.
+- **Decision TR-109: a script block is named by its item path, and its
+  code is a raw triple-quoted string.** The name in
+  `# >>> SCRIPT BLOCK <name> >>>` is the item path
+  (`mission_sequence[2].children[0]`): it is unique and needs no new
+  field, where a label is optional and need not be unique. A disabled
+  block is written too, as the file keeps it. In `SCENARIO` the code is
+  the placeholder `"<SCRIPT BLOCK name>"`, so the code is in one place
+  only. The code is shown as written in `r'''...'''` with one line break
+  added before and after it, which the reader takes off again; code
+  that a raw string cannot hold (three quotes, a carriage return, a
+  final backslash) is a plain literal. Every code comes back exactly.
+- **Decision TR-110: the footer's SHA-256 covers the text outside the
+  marked blocks.** The lines inside the marked blocks are left out (the
+  marker lines stay), and so is the footer; `\r\n` reads as `\n`, so a
+  Windows editor does not break it. Any other change outside the blocks
+  is refused (TR-5), even a comment: the check is simple and leaves no
+  doubt about what comes back. The reader parses only the blocks with
+  `ast` and reads each value with `ast.literal_eval`; a call, an import
+  or another name in a block is refused. The file is never run.
+- **Decision TR-111: `import-script SCRIPT SCENARIO`, values into a
+  file.** The command takes the script and the scenario file that the
+  values go into (`--out` for another file, `--dry-run` for the
+  differences only), and saves through the change history as the other
+  commands that change a file. The scenario keeps the `scenario_id` of
+  that file: a script brings values, not another study. A changed
+  `PARAMETERS` value is written into the scenario's project
+  configuration file with `config.files.set_value` (or `reset_value`
+  when it is taken out); a scenario without one is refused, as creating
+  a configuration file is a choice for the user. Until the Basilisk
+  build of TR-R3-06 on, the script's run part runs the values through
+  `api.run`; the series are those of `run --out-dir` (tested within
+  1e-6, TR-3).
+- **Decision TR-112: the app's import shows the differences, then
+  Apply.** File › Import script values... reads and compares in a
+  worker, then a window lists each difference (field, now, in the
+  script). Nothing changes before **Apply**: a script can change many
+  values, and the user should see them first. A script with no
+  difference opens no window, only a message.
+- **Decision TR-113: Apply is one editor edit; the reason waits for the
+  save.** Apply sets the scenario in the editor and records one undo
+  step, so Undo takes the whole import back. The file is not written:
+  as every other edit, it is saved with Save. The change history is
+  written at a save, so the window keeps "values from the script
+  <file>" and gives it as the save's reason (`history.save`'s
+  `reason`), then forgets it; opening another scenario forgets it too.
+- **Decision TR-114: a changed parameter goes into the configuration
+  file at once.** The Assumptions page writes a parameter into the
+  project configuration file when it is set, and the scenario reads the
+  file again; the import does the same, so the two agree. The window
+  says that Undo does not take it back. Without a configuration file,
+  Apply is off with the reason, as on the command line (TR-111).
+
+## What is left of the sensor eclipse lag (AR-8, 2026-12-20)
+
+SIM6-1 left one lag in place. The coarse sun sensors and the thermal
+sensor run after the spacecraft. They read the eclipse factor that the
+eclipse model wrote earlier in the same tick. The mid-step work (MSE-1,
+LRI-2) changed what that factor is.
+
+- **AR-8 The lag is half a step with rkf78 and dp87, a whole step
+  otherwise. It is not changed.** Found by code reading.
+
+  At tick t the
+  eclipse model runs before the spacecraft and reads the state of
+  t − h. With a mid-step integrator, `engine/mid_step.py` moves that
+  state to t − h/2, where the factor is stamped (MSE-2). The sensors
+  then read their attitude and Sun direction at t, with the factor of
+  t − h/2.
+
+  Away from a shadow edge the factor is the same. Only the
+  edge step differs, by about 5 s at the templates' 10 s step.
+  **Why not changed:** the fix is a second eclipse evaluation at the
+  end-of-step state. It would move every sensor series and control
+  result at shadow edges, in every template with these sensors. The lag
+  it removes is shorter than a low-orbit penumbra (about 8 to 10 s).
+
+## GNSS receiver, fine sun sensor, accelerometer and star tracker blinding in the loop (SEN-1 to SEN-8, 2026-12-20)
+
+Burki asked for every idea of the 42 review ("All of them", 2026-12-18,
+and 2026-12-20: no idle or future-work items). This is the sensors group:
+I42-07 and I42-08. 42 is NOSA 1.3: its ideas are used, none of its code.
+
+- **SEN-1 Schema step 17.** The three sensor kinds and
+  `navigation_error.blinded_drift_deg_h` are new values a version 17
+  reader refuses, so the file version steps; `_migrate_17_to_18` only
+  sets the version. The drift is written only when set, so the templates
+  change only on their version line.
+- **SEN-2 The GNSS receiver and the fine sun sensor are SMS modules**
+  (`engine.sensor_models`): Basilisk 2.12.0 has neither. They log their
+  outputs at the record interval, as the other SMS modules do, and draw
+  their noise from their own seed (`engine.seeds`). The GNSS fix is in
+  the run's inertial frame (Earth-centred), not Earth-fixed: the run's
+  other positions are in that frame, and a user can compare them
+  directly. Without a fix the outputs are NaN, so a plot shows a gap.
+- **SEN-3 The accelerometer is Basilisk's `imuSensor`** with only its
+  accelerometer read: it already measures the acceleration that is not
+  gravity at the body point, with noise, bias, saturation and
+  quantization. A second module would repeat it.
+- **SEN-4 The fine sun sensor ignores albedo, and needs any sunlight.**
+  A fine sun sensor's narrow aperture rejects the planet's light; it
+  reads in penumbra too (illumination above 1e-6, the blinding check's
+  umbra). The GNSS outage is an altitude limit and an antenna zenith
+  angle (90 deg by default), not a model of the GNSS constellation: the
+  simplest rule that gives the outages the review asked for.
+- **SEN-5 Blinding drift, not a filter.** SMS has no attitude filter, on
+  purpose. While every star tracker with exclusion angles is blinded the
+  navigated attitude turns away from the truth at `blinded_drift_deg_h`
+  about an axis drawn at the start of the period; it is corrected at
+  once on reacquisition. Simple, honest about the pointing during
+  blinding, and with no new filter to tune.
+- **SEN-6 Blinded is the model analyses' condition** (the same exclusion
+  angles from the star tracker's mount, the bodies' angular radii, the
+  Sun only outside umbra), computed in the loop. A run and its blinding
+  analysis then agree.
+- **SEN-7 The rate and position are untouched.** The gyros measure the
+  rate; the drift is in the attitude only, and the Sun heading turns
+  with it. The navigation error series include the drift.
+- **SEN-8 A drift without a tracker that can be blinded is a finding**
+  (`navigation.blinding_no_tracker`), not a validation error: the form's
+  value can be set before the star tracker's mount, and the run is still
+  valid (the drift never starts).
+- The device catalogue's European countries include Switzerland (the
+  Safran MS1002 accelerometer): geographic Europe, as the catalogue's
+  docstring defines it.
+
+## Stale mark in OEM and CSV exports (DEC-11546, 2026-12-20)
+
+F7-8 put the STALE mark on exported images and in `provenance.json`.
+It left out the CCSDS COMMENT lines. Those came from
+`RunProvenance.summary_lines`, which knows nothing of the GUI.
+
+- **DEC-11546 The STALE line leads the OEM's and each CSV's comments.**
+  `ResultSet.stale_lines()` gives `engine.results.STALE_LINE` when the
+  GUI marked the run older than the editor
+  (`scenario_matches_editor` False), else nothing.
+  `ccsds_odm.oem_from_result` puts it before the provenance lines, and
+  `ResultSet.csv_comments` before the series lines. The image footer
+  reads the same constant.
+
+  **Why:** an OEM or a CSV sent alone is easily taken for the current
+  design, and the image footer does not travel with it. The command
+  line and the API never set the mark, so their files are as before.
+- The OPM and OMM of the starting states get no line. They are written
+  from the editor's scenario, not from a run, so they cannot be stale.
+
+## Task rates for the environment and the flight software (transparency R4, TR-R4-04 to TR-R4-09)
+
+- **TRATE-1 (the fields and the tasks):** `sim_settings.environment_task_rate_s`
+  and `sim_settings.fsw_task_rate_s`, empty by default and written only
+  when set (schema step 26 to 27, which only sets the version). Empty, or
+  equal to the dynamics step, keeps every model in `dynTask` exactly as
+  before: the golden files and an equal-rate run are bit-identical. A
+  longer rate must be a whole number of dynamics steps (rules
+  `schema.task_rate_range` and `schema.task_rate_multiple`), so a held
+  value always covers whole steps; it makes `envTask` or `fswTask` in
+  `dynProcess` with priorities -2 and -3, so on a shared tick the
+  dynamics run first, then the environment, then the flight software.
+  Rationale: the simplest order that keeps "sensors read the state, the
+  flight software reads the sensors, the actuators read its command at
+  the next step" of the one task.
+- **TRATE-2 (what the environment is):** the eclipse (with the combined
+  eclipse and a small body's shadow copy), the atmosphere with its
+  geodetic proxy, the space weather, the wind and the Monte Carlo density
+  scale, the WMM magnetic field, the albedo, and the recorders of the
+  sunlight, the density and the albedo. SPICE and the gravity model's
+  planet orientation stay at the dynamics step (finding V-04: the gravity
+  model needs the orientation of every step). The environment reads the
+  state the step has just reached and holds its output for its whole
+  step: with dp87 and rkf78 the mid-step state is moved half the
+  environment's step forward, at t = 0 too, and the geodetic proxy reads
+  the planet orientation half the environment's step on; the recorded
+  sunlight and density are stamped with the time of the state they read.
+- **TRATE-3 (what the flight software is):** guidance (each `fsw_mode`,
+  the attitude timeline, comms pointing's two chains and its arbitrator),
+  attTrackingError, ephemerisConverter, mrpFeedback, the control margins'
+  loop gain and delay, rwMotorTorque, thruster force mapping and firing,
+  momentum dumping, tamComm and mtbMomentumManagement, cssWlsEst, and the
+  recorders of their commands. simpleNav and every sensor, every
+  effector, the orbit controllers (Python models that fire the thrusters
+  themselves), the operations plan executor and the wheel torque bias
+  stay at the dynamics step. Rationale: those are hardware or act on the
+  orbit at the step their burns are timed for.
+- **TRATE-4 (export and SIL):** the flight-software capture reads its
+  modules from `fswTask`, records one row per flight-software step and
+  primes momentum dumping one flight-software step in (as the run does);
+  SIL's reset tap sits in that task, so the contract's `rate_ns` is the
+  flight software's. The export's configuration digest gets a "flight
+  software rate" part only when that rate makes a task of its own, so
+  every export made before stays current. A flight-software module left
+  at the dynamics step is refused.
+- **TRATE-5 (sample time):** the control margins analysis and the gains
+  read-out of the spacecraft form use the flight software's rate as the
+  controller's sample time (the dynamics step when it is empty).
+- **TRATE-6 (link margin):** the comms pointing mode and pointing error,
+  recorded at the flight software's rate, are held from their last sample
+  on the slant range's grid for the link margin; on one grid they are
+  used as they are.
+- **TRATE-7 (the page):** the two fields sit under "Record every" on
+  Scenario › Environment, "Every step" at 0; a note under them names a
+  rate that is not a whole number of steps while it is typed. Explain's
+  settings sheet lists a rate only when it makes a task of its own.
+- **GO-1 (gravity order):** `gravity.central_body_order`, empty by
+  default (the degree, a full field) and written only when set, in the
+  same schema step 17; from 0 to the degree, and only with a degree above
+  0 (rule `schema.gravity_order`). The field model sets every
+  coefficient of a higher order to 0 in memory, after the reference
+  radius scaling; no truncated copy of the coefficient file is written,
+  so the provenance keeps the hash of the one file read. The build
+  journal names the order. Empty takes the same code path as before, so
+  every template is bit-identical; an order equal to the degree is too.
+  The field sits beside `central_body_degree`, so it is
+  `central_body_order`, not the `gravity_order` of the design note.
+- **AT-1 (your own atmosphere table):** the `space_weather.atmosphere_table`
+  value `user` reads `space_weather.atmosphere_table_file`, written only
+  with that table (schema step 17). The file is a CSV or whitespace text
+  of altitude [km], density [kg/m^3] and an optional temperature [K]
+  (0 when left out: drag does not read it), altitudes strictly rising,
+  at least two rows, densities finite and not below 0; a header and `#`
+  lines are skipped. A bad file stops the build naming its line. It goes
+  to Basilisk's TabularAtmosphere as the published tables do, so a
+  published table written out as your own gives the same run to the bit.
+  A relative path is read from the scenario file's folder (the run's
+  model folder); the provenance records the file and its SHA-256 under
+  `atmosphere_table`, as for a published table. The drag warning above
+  the table names "your atmosphere table" and its top row.
+- **AT-2 (constant atmosphere):** the `space_weather.atmosphere_model`
+  value `constant` with `space_weather.constant_density_kg_m3`, above 0
+  and at most 10 kg/m^3 (rule `schema.constant_density`), written only
+  with that model. The run builds a TabularAtmosphere of two rows of that
+  density from -1000 km to 1,000,000 km, so no new Basilisk module and no
+  "above the table" case; the lifetime estimate uses the density
+  everywhere and warns (rule `lifetime.constant_atmosphere`). The
+  Monte Carlo density scale applies to it as to the other models.
+
+## Time-varying loads and heater control (TL-01 to TL-07, 2026-12-20)
+
+Thermal review R7 (backlog package P8). A dissipation was a constant
+power or a power-budget load's constant power. A heater had one
+thermostat on its own node. Real units switch with the eclipse, the
+operations plan and the ground passes, and heater circuits have remote,
+redundant and duty-cycled thermostats.
+
+- **TL-01 Thermal section version 8, no scenario schema step.** A
+  dissipation's `profile` and a heater's `control` are version 8
+  (`VERSION_FEATURES`). A model without them, or with a control that
+  sets nothing, writes its old version and hashes as before (TW-01).
+  2.30 and earlier refuse a version 8 section with the spacecraft's
+  name.
+- **TL-02 A profile is a factor on the dissipation's power.** The power
+  stays where it was (`power_w` or the power-budget load), so a profile
+  works with both. The kinds:
+  - `table`: by time from the run's start, linear, repeated every
+    `repeat_s`;
+  - `eclipse`: `sunlight` and `eclipse` factors, linear in the penumbra;
+  - `modes`: a factor per pointing mode of the flown plan, `other` for
+    the rest;
+  - `contacts`: `contact` and `other`, by any ground station's access.
+
+  A key left out has the factor 1.
+- **TL-03 Profiled heat is `Loads.internal_w`.** It goes to the solver
+  as the wheel motors' heat does (TT-03). The node's `dissipation` flow
+  shows it, and the records get no new column. A case flown on its
+  own pass keeps its own eclipse but takes the run's mean factor for
+  modes and contacts, with a note.
+- **TL-04 Heater control.** `sensor_node` puts the thermostat on another
+  node (a meshed node: its capacity-weighted mean). `backup_c` is a
+  second thermostat in series: the heater is on only while both are
+  closed. `failure` holds the main thermostat stuck closed or stuck
+  open, for a failure case through an override. `mode_c` sets set points
+  per plan mode; outside them, and without a plan, `on_c` and `off_c`
+  hold, with a note.
+- **TL-05 A duty cycle averages the power.** `duty` scales the power
+  delivered while on, as a switched supply averages it over a period
+  much shorter than the nodes' time constants. The heater report and the
+  heat flows show the delivered power. Sizing still finds a constant
+  power.
+- **TL-06 Heater power against the power budget, post-run.** Each case
+  with heaters notes their orbit-average power and energy per orbit
+  beside the run's mean net battery power. The run's power budget has no
+  thermal heater in it. More than that surplus is the finding
+  `thermal.heater_power`. The run is not flown again with the heaters.
+- **TL-07 Plan modes are the executor's.** `PLAN_MODES` is
+  `operations.execution.MODES` in its order, because `<sc>.plan.mode`
+  records an index into it; a test keeps them equal.
+
+## Thermal network exchange (NX-01 to NX-06, 2026-12-20)
+
+Thermal review R11 (backlog package P8). Thermal engineers check a
+model in ESATAN-TMS or SINDA/FLUINT, or start from one made there. The
+app could only save its own record.
+
+- **NX-01 The export is the network as the results show it.** One set
+  of files per case: the nodes, the couplings and the loads that the
+  solver used for that case. A meshed model writes its named nodes, as
+  the results and the heat-flow table do. The element network stays
+  inside the app.
+- **NX-02 Three CSV files are the exchange format.** `_nodes.csv`,
+  `_conductors.csv` (`GL` in W/K, `GR` as ε·A·F in m²) and
+  `_loads.csv` (absorbed and internal heat against time). Both tools and
+  a spreadsheet read CSV. The decks are derived from the same rows.
+- **NX-03 The decks are starting points.** The ESATAN-style and the
+  SINDA-style decks follow the published input formats (`$NODES`,
+  `$CONDUCTORS`; `HEADER NODE DATA`, `CONDUCTOR DATA`, radiation
+  conductors as `SIGMA*eAF`). Neither tool was available to run them,
+  so each deck says on its first lines to check it before use. The
+  heaters are comments, because each tool writes thermostats in its own
+  logic blocks.
+- **NX-04 Radiation to space is a GR to a boundary node `SPACE`.** Its
+  value is the node's ε·A to space, at 3 K. With ray-traced exchange it
+  is the share that reaches space. A heat pipe is a `GL` at its operating
+  conductance, with its off conductance and range in the `how` column.
+- **NX-05 The import merges into the model, it does not replace it.**
+  A node with a model node's name keeps its parts and mesh and takes the
+  file's capacitance, ranges and initial temperature. A new name adds a
+  node. A conductor or radiative link with a model item's name replaces
+  it. A coupling to a node that neither the model nor the file has
+  refuses the whole import, so nothing changes half-way. A `GR` to
+  `SPACE` is left out with a note: the faces' optics give it.
+- **NX-06 No file format change.** The import writes ordinary thermal
+  section records (conductors of kind `value`, radiative links), so the
+  section version does not change. The CLI gets `thermal --network DIR`.
+
+## Named parameters and goal seek (GS-01 to GS-06, 2026-12-20)
+
+Thermal review R12 (backlog package P8). A thermal engineer sizes a
+radiator or a strap by trying values until a unit meets its limit. The
+app could sweep a parameter, but not find the value itself, and a value
+used in several fields had to be changed in each.
+
+- **GS-01 Thermal section version 9, no scenario schema step.** The list
+  `parameters` and a face entry's `area_scale` are version 9
+  (`VERSION_FEATURES`). A model without them writes its old version and
+  hashes as before (TW-01). 2.30 and earlier refuse a version 9 section
+  with the spacecraft's name.
+- **GS-02 A parameter sets fields by path.** It has a name, a value, an
+  optional unit and `targets`, paths as a case's overrides name them. A
+  case applies the overrides of `parameters[<name>].value` first, then
+  each parameter on its targets, then the other overrides. So a case can
+  move a parameter and still set one of its targets alone. A parameter
+  cannot set another parameter, so there is no chain to resolve.
+- **GS-03 No expressions.** A parameter copies one value to its targets.
+  Expressions in fields would need a parser and their own error rules.
+  The review's use cases (one emissivity on several faces, one
+  conductance on several straps) need only the copy.
+- **GS-04 `area_scale` scales a face's radiating area.** It multiplies
+  the area that absorbs and emits, for a radiator sized beyond the 3D
+  model. The mass, the mesh and the ray-traced view factors stay those
+  of the 3D model, and the help says so.
+- **GS-05 Goal seek by regula falsi with the Illinois step.** Both ends
+  of the bracket are solved first; a target outside them is refused with
+  both temperatures. The Illinois step keeps the bracket and converges
+  superlinearly on the smooth, monotonic responses of a thermal
+  parameter. It stops within 0.1 K or after 16 solves, and then gives
+  the closest value as not converged.
+- **GS-06 One goal seek, three entry points.** `thermal.goal_seek.seek`,
+  `spacemissionstudio thermal --seek PATH=LOW,HIGH --goal
+  NODE:max|min|mean=DEGC`, and the **Goal** row of **Studies**, which
+  seeks the parameter chosen for the sweep. A sensitivity varies a
+  named parameter, not its targets again.
+
+## Thermal tie-ins: wheel motor heat and thermal sensors on nodes (TT-01 to TT-05, 2026-12-20)
+
+Thermal review R14 (backlog package P8). The run's own small thermal
+models were not connected to the thermal network: Basilisk
+`motorThermal` per wheel and `sensorThermal` per thermal sensor. Post-run first, as
+the review proposed.
+
+- **TT-01 Thermal section version 7, no scenario schema step.** A
+  dissipation `source` `wheel:<name>` and the list `sensors` (a thermal
+  sensor's name and a node) are version 7 (`VERSION_FEATURES`). A model
+  without them writes its old version and hashes as before (TW-01).
+  2.30 and earlier refuse a version 7 section with the spacecraft's
+  name. The refusal test now uses version 8.
+- **TT-02 The wheel's heat is what its motor gives its mount.**
+  `(T_motor - T_ambient) / R` from the run's recorded motor temperature,
+  with the wheel's `motor_thermal_ambient_temp_c` (Basilisk's default
+  0 °C) and `motor_thermal_ambient_resistance_w_c`. This is the heat
+  that leaves the motor model; over time it equals what the motor makes
+  (efficiency losses and friction). It is not taken from the motor's
+  heat generation, which the run does not record. The motor's ambient
+  stays the run's constant; the network does not feed back (post-run).
+- **TT-03 Run-following heat is `Loads.internal_w`.** Each such
+  dissipation keeps its share per network node (`Network.profiles`, by
+  area on a meshed node, as the constant dissipation). Its heat over
+  the case's times goes into `Loads.internal_w`, which the solver
+  already takes through `Loads.total()`. The node's `dissipation` flow
+  is the constant part plus this heat, so the heat-flow table has no new
+  column and other records do not change. A case flown on its own pass
+  (R6) takes the run's mean heat, with a note.
+- **TT-04 A sensor is compared, not replaced.** The sensor's model is a
+  single plate in the Sun; the network node is the unit it is on. The
+  solve reports both over the case's last orbit, the summary's window.
+  It gives the node's min, max and mean, the sensor's over the same
+  time, and the difference of the means. The table `thermal_sensors` is in the
+  record and the CSV files only when a model ties a sensor.
+- **TT-05 The editor offers what the spacecraft has.** The dissipation
+  source list adds `wheel:<name>` for the wheels with a motor-thermal
+  model. **Heat loads › Thermal sensors** lists the thermal sensors;
+  **Add sensor** takes the first one not yet tied, on the first node,
+  or says why it cannot. No template uses them: template 20 (sensor and
+  wheel-motor temperatures) has no thermal model, and giving it one
+  would change its golden output.
+
+## Solar arrays turning in the 3D view (2026-12-25)
+
+The last part of follow-up FU-SAD, built on the model joints (model
+editor S13, PR 548). The work ran under the owner's standing permission
+(2026-12-13). No schema step and no result changes.
+
+- **Decision SAD-11: Results › 3D View turns the model parts of the
+  joints that name a driven solar array with the run's recorded drive
+  angle, and supersedes SAD-7.** The parts turn about the array's
+  deploy direction through its hinge (`hinge_position_b`), by
+  `drive_angle`; a two-axis drive's parts first tip about the hinge
+  line (deploy direction x cell normal) by `drive_elevation`. The
+  joint's own hinge direction and angle are not used for this: the
+  joint says which parts are the array, and the array says how it
+  turns. The model must show the array at drive angle 0 (cells along
+  `normal_b`). The panel's flexing is not drawn. A live run records no
+  drive angle while it runs, so its arrays keep their initial angles; a
+  driven array that no joint names stays as built, and an angle that
+  was not recorded keeps the drive's start, each with a note. The page
+  turns the triangles of the merged mesh from the model as built
+  (`MV.turnArrays`), only when an angle changes;
+  `engine.scene3d.turned_vertices` does the same in Python for the
+  tests. Template 51's model gets a joint at each wing's hinge, at
+  angle 0, so its run does not change. Rationale: a joint's hinge is
+  most often the deploy hinge (the editor's **Solar array** button
+  takes it from the array), not the drive's axis; the array's own
+  geometry is what the run and the thermal model turn by.
+
+## Solar array drive follow-ups (2026-12-25)
+
+Follow-up FU-SAD of the 42 review idea I42-05. The work ran under the
+owner's standing permission (2026-12-13). Schema version 26 (the next
+free number at the time; renumbered at merge if another step lands
+first).
+
+- **Decision SAD-8: end stops are two optional angles of a Sun-tracking
+  drive, within 180 deg, and the drive never crosses the gap between
+  them.** Of the turns of the best angle, the drive heads for the one
+  between the stops nearest its angle; with none between them it goes
+  to the stop nearer the best angle and waits there, without the
+  target's rate fed forward. The angle still to go is not wrapped, so
+  it goes the long way round rather than across the gap. Stops on a
+  fixed drive are refused (it does not turn). Rationale: many drives
+  with a cable harness instead of a slip ring turn less than a full
+  turn; within 180 deg the recorded angle (wrapped to 180) and the long
+  runs' carried angle stay as they are.
+- **Decision SAD-9: a two-axis drive tips the array about its hinge
+  line, as a reference for the panel's own hinge spring and damper.**
+  The tip that turns the cells onto the Sun, with the first axis at its
+  goal, is `e* = atan2(-(s . a), s . n)`, within
+  `drive_elevation_limit_deg` (60 deg by default, a cautious value that
+  keeps the panel clear of the body; set it from the drive's data
+  sheet); its reference turns at no more than the
+  drive's rate, by the first axis's rate command but without the
+  target's rate fed forward. The target moves with the hub, so a
+  feed-forward passes the hub's motion to the panel at every frequency.
+  In the demonstration template, with the attitude control holding the
+  orbit frame, that loop grew until the spacecraft turned at 3 deg/s;
+  without it the tip lags the Sun by 0.3 deg in low Earth orbit. Basilisk's
+  `spinningBodyTwoDOFStateEffector` acts with `k2` and `c2` on the
+  panel's angle less the reference (`spinningBodyRefInMsgs[1]`), so the
+  panel follows the tip and flexes about it: the run records the tip as
+  `drive_elevation` and `deflection` as the flexing about the tip. A
+  third body on the same line (a gimbal without mass and the flexing
+  panel) would make the mass matrix singular, so no third body is
+  used. Rationale: the tip and the first bending mode share their axis
+  at the root; the hinge spring then stands for the stiffness behind
+  the gimbal, and the thermal model and the power turn with the panel
+  as recorded.
+- **Decision SAD-10: a drive's power is a constant load on the battery
+  while the drive tracks, a `simplePowerSink` of its own.** A drive
+  that only holds an angle ("fixed") draws nothing and refuses a power.
+  Rationale: the stepper and electronics of an array drive draw a few
+  watts whether they step or hold; the drive tracks all the run long.
+
+## CI takes the reference data from the Actions cache first (CI-9, 2026-12-25)
+
+- **Decision CI-9: the test jobs restore the support data, the Earth
+  orientation files and the 433 Eros files from this repository's
+  Actions cache.** The action `.github/actions/sms-reference-data` does
+  it. `scripts/ci_reference_data.py verify` then checks each restored
+  file and deletes a file that differs. The download commands run after
+  it, through `scripts/retry_download.py`, and fetch only what is
+  missing. A job whose exact cache key missed saves the cache at once.
+- **The checksums.** Basilisk's registry gives one for its own files
+  (MD5). `engine/kernels.py` `KNOWN_SHA256` gives one for the four NAIF
+  kernels. The Earth orientation and small-body manifests give the
+  SHA-256 of each file at its installation.
+- **The key.** It holds the runner OS, a hash of `engine/kernels.py`,
+  `engine/small_bodies.py` and `packaging/constraints.txt`, and the ISO
+  week. NAIF updates the Earth orientation files, so a cached copy is at
+  most a week old. In a new week the job restores the files of the week
+  before and downloads new Earth orientation files. When NAIF does not
+  answer, the job uses the older files with a warning.
+- **The case.** On 2026-12-25 two test jobs stopped before any test.
+  raw.githubusercontent.com answered HTTP 503, and naif.jpl.nasa.gov did
+  not answer. Each job downloaded the same files again.
+- **Not changed.** The installer jobs (`install.sh`, `install.ps1`) still
+  download: they test the installers' own download. The SIL stress
+  workflow still downloads, because it runs only by hand. Nothing goes
+  into the repository, and only this repository's workflow runs read the
+  cache.
+
+## The two-body drift check for the adaptive integrators (DEC-11445, 2026-12-25)
+
+F6 left the 1 % tolerance for every integrator. It noted that a tighter
+one changes the status of runs. Burki was asked on a card, with 1e-6 for
+the adaptive integrators recommended. The coordinator took the
+recommendation on 2026-12-25 and withdrew the card: it changes no
+result and is easy to undo. Burki was told.
+
+At 7000 km, an energy drift of 1e-6 moves the semi-major axis by 7 m.
+An angular momentum drift of 1e-6 moves it by about 14 m. The card said
+"about a metre", which was wrong.
+
+- **DEC-11445 `dynamics.conservation_tolerance` is 1e-6 and applies to
+  rkf45, rkf78 and dp87.** Measured on a 700 km circular orbit, two-body
+  only. Over 30 days rkf78 drifted 1.8e-14 at 10 s and 2.7e-7 at 600 s.
+  rkf45 drifted 1.3e-7 at 300 s, and dp87 1.5e-10 at 900 s. Orbits with
+  an eccentricity up to 0.95 stayed under 3e-8 over three days. The four
+  two-body templates (01, 09, 10, 13) drift 1e-12 or less.
+
+  **Why:** at 1 % the check found only a blow-up. At 1e-6 it also finds
+  a long run at a long step, which loses real accuracy. It still gives
+  no false alarm on a run the pre-run checks accept.
+- **The new `dynamics.conservation_tolerance_fixed_step` (1 %) applies
+  to euler and rk2.** rk2 drifted 1e-3 in 30 days at a 10 s step.
+
+  **Why:** their steps are graded before the run (`step.euler`,
+  `step.low_order`). A second warning for the same step would add
+  nothing.
+- **A drift or a limit below 0.1 % is written as a number.** At 1e-6 a
+  percentage would read "0.0%" against a limit of "0.0001%".
+
+## Crosslink follow-ups (2026-12-25)
+
+Follow-up FU-XL of the 42 review idea I42-17. The work ran under the
+owner's standing permission (2026-12-13). Schema version 25 (the next
+free number at the time; renumbered at merge if another step lands
+first).
+
+- **Decision XL-7: a body-fixed antenna at a spacecraft end, with the
+  main-lobe falloff the downlinks already use.** `tx_`/`rx_antenna_boresight_b`
+  (body frame) and `tx_`/`rx_antenna_beamwidth_deg` go together; the
+  boresight turns with the nearest sample of the recorded
+  `attitude_sigma_BN` (an MRP set does not interpolate across its
+  shadow switch), and the loss is
+  `min(link.max_pointing_loss_db, link.pointing_loss_coeff_db (angle /
+  beamwidth)^2)`, the rule `engine.link_budget` applies to a spacecraft's
+  own downlink (SMAD's 12 (e / theta)^2). **Why:** one pattern rule in
+  the app, and no new parameter. A ground end is refused (a station
+  tracks its spacecraft), and so is an orbit-only run, which records no
+  attitude. Unset, the antennas point at each other, as before, so no
+  result moves.
+- **Decision XL-8: store-and-forward as a link that names the link it
+  forwards, with an unlimited store.** `forward_from` names a link whose
+  receiver is this link's transmitter, a spacecraft; in each recording
+  interval the link sends at most `data_rate_bps` while it closes at the
+  interval's start, never more than it holds; `stored` records what
+  waits. The source is evaluated first whatever the order, and a loop is
+  refused. A run in segments makes the store again over the whole run
+  (`engine.links.forward_again`), so data does not vanish at a segment
+  edge. **Why:** the relay case the 42 review named, with nothing new on
+  the spacecraft; a store's capacity was left out until a scenario needs
+  it (the data handling's memory model is the spacecraft's own
+  downlink's, not a link's).
+- **Decision XL-9: a link contact is an event, named by the link.** Each
+  span `link_closed` is 1, with the data volume sent in it (the volume at
+  the sample after the span less at its first sample) and its trace
+  (`events.link_data`). The event's "spacecraft" is the link's name, so
+  its Timeline row reads "<link> link contact"; the headline figures
+  skip it so a link is not counted as a spacecraft. **Why:** the series
+  carry the link's name, not its ends, and a link is what a planner
+  looks for on the Timeline. Template 49 gains nine events
+  (docs/changes.md).
+
+## Facet shadowing (FS-1 to FS-9, 2026-12-25)
+
+Burki asked for every idea of the 42 review ("All of them", 2026-12-18,
+and 2026-12-20: no idle or future-work items). This is I42-16 of the
+environment group. Only the idea comes from 42; no 42 code was used.
+
+- **FS-1 A module of the app's own.** Basilisk's facet drag and facet
+  solar pressure effectors take each facet's area once, when it is added,
+  and the solar one keeps its geometry private. Neither can shade a facet
+  during a run. `engine/facet_shadowing.py` computes the same force and
+  torque and writes them into an `extForceTorque` effector. A scenario
+  without the switch builds Basilisk's effectors as before.
+- **FS-2 Schema step 21.** `SpacecraftConfig.facet_shadowing` is a field
+  a version 21 reader refuses, so the file version steps;
+  `_migrate_21_to_22` only sets the version. It is written only when set.
+  It needs facets, a 3D model, and drag or solar pressure.
+- **FS-3 A table made before the run.** Rays from 64 points on each facet
+  go toward 400 directions spread evenly over the sphere (a Fibonacci
+  lattice). This takes 0.3 s for template 23 and 0.4 s for template 28.
+  During the run, the lit part for a direction is the mean of the three
+  nearest directions', weighted by the inverse of their angle.
+- **FS-4 One table for the light and the flow.** Both are parallel rays.
+  The flow's thermal spread, which also reaches faces the bulk flow
+  misses, is left out.
+- **FS-5 Basilisk's equations.** The pressure and the drag on each facet
+  are those of Basilisk's facet effectors, with the area times its lit
+  part. The eclipse factor scales the pressure as in Basilisk. The
+  solar flux is the 1368 W/m^2 that Basilisk's facet effector is
+  compiled with in bsk 2.12.0, measured by a test. Its Python constants
+  and the C header in this repository say 1361 W/m^2.
+- **FS-6 The force is held over a step.** The module runs once in each
+  dynamics step, from the state at its start. Basilisk's effectors run in
+  every integrator stage. Template 07 with only its bus has nothing to
+  shade. There, over 600 s, the pressure matches Basilisk's to 1e-6 and
+  the drag to 0.1 %, each against Basilisk's value of the step before.
+- **FS-7 Facets match faces by name.** A facet named `part: face`, as the
+  model's facets are, is shaded by the other parts. A facet with another
+  name is never shaded, and the run warns
+  (`run.facet_shadowing_unmatched`).
+- **FS-8 The deployed model.** The table is made for the model in its
+  deployed state. Moving parts stay put, as Basilisk's fixed facets do.
+- **FS-9 What the results show.** `<sc>.facet_shadowing.sun_shaded_fraction`
+  and `.flow_shaded_fraction`: the part of the area turned toward the Sun
+  or the flow that other parts shade. The disturbance-torque analysis
+  reads the module's force as it reads Basilisk's. Monte Carlo still
+  refuses to disperse the coefficients of facets.
+
+## The faceted radiation pressure's own solar flux (SIM-14, 2026-12-25)
+
+- **SIM-14 (finding, low): the faceted SRP pushes with 1368 W/m², and
+  the run record said 1361.** Measured: a black 1 m² plate facing the
+  Sun at 1 AU in bsk 2.12.0's facetSRPDynamicEffector feels
+  4.5632e-6 N, which is 1368 W/m² over c. The cannonball
+  radiationPressure and simpleSolarPanel give 1361, the value of
+  astroConstants and of `constants.SOLAR_FLUX_1AU_W_M2`. The Basilisk
+  source in this repository reads 1361 for both models, so the installed
+  binary differs from it. Where 1361 is used: the cannonball SRP, the
+  solar panels, the thermal environment and albedo, operations
+  resources, shading, and the disturbance analysis' worst SRP torque.
+  The constants page already named 1368 for the faceted SRP.
+- **Built:** the run record gives a faceted spacecraft 1368 W/m² and
+  says where it comes from (`environment_models.BASILISK_FACET_SRP_FLUX_W_M2`).
+  `tests/test_srp_flux.py` measures all three models.
+- **Options for the result.** A: keep Basilisk's 1368 W/m² for a faceted
+  run, and say so. B: scale the SRP's facet areas by 1361/1368, so every
+  run uses 1361 W/m². Measured for B: template 21 moves 1.1 cm in a day,
+  template 26 8.5 cm in two days. SRP torques drop 0.5 %, and the golden
+  files of the 16 templates with SRP facets change.
+- **Chosen: A** (the coordinator, 2026-12-25). It is Basilisk's own
+  model and the effect is small. No run result changes. B stays open for
+  Burki to choose later.
+
+## Firmware 32-bit build (slice FIL-40)
+
+- **W32-1 The 32-bit build is zig's 32-bit target of the same processor
+  family, or `-m32` for GCC and Clang.** x86-64 becomes
+  `x86-linux-musl`, aarch64 becomes `arm-linux-musleabihf`, and Windows
+  gets `x86-windows-gnu`. MSVC is refused before the build starts.
+  **Why:** the program must still run on this computer, and zig brings
+  its own 32-bit C library. The x64 MSVC tools build no 32-bit program.
+- **W32-2 The word size is a build option, `word_bits`, and only a
+  32-bit build adds it to the build key.** **Why:** every build of
+  before keeps its key, so no build is made again after the update.
+- **W32-3 It is a command-line option for now: `fil test
+  --also-32-bit`.** **Why:** the Firmware page builds and runs one
+  program per project. A second program there needs its own controls,
+  which can come with the acceptance slice.
+- **W32-4 The report keeps the 32-bit results in an optional
+  `word_size` entry, and the report version stays 1.** It holds the
+  build key, the program's hash, each case's verdict and each
+  criterion's value. **Why:** a reader of version 1 skips an entry it
+  does not know, and a report without it reads as before.
+- **W32-5 A 32-bit case that fails, or a 32-bit build that cannot be
+  made, gives exit status 5.** **Why:** the user asked for the check, so
+  a CI job must not pass when it fails.
+- **W32-6 The test firmware wraps a `long` of nanoseconds, not an
+  `int`.** It holds the drive off after 2.147 s where `long` has 32
+  bits. **Why:** `int` has 32 bits in both builds on every computer the
+  app supports, so it shows no difference. The product is unsigned, so
+  the wrap is defined behaviour and no compiler can drop it. On
+  Windows, `long` has 32 bits in both builds, so the test is skipped
+  there.
+- **W32-7 The fixed-point checks belong to `fil size`, not to the test
+  report.** **Why:** they compile for a microcontroller and run
+  nothing, as `fil size` does. The report holds what a run showed.
+- **W32-8 Their default target is the Cortex-M0+.** **Why:** it has no
+  floating-point unit, so every `float` and `double` operation is a call
+  that the object file names. On a Cortex-M4 a `float` add is one
+  instruction and would not show.
+- **W32-9 The calls come from the object's symbol table: the names it
+  uses but does not define.** Arm's run-time helpers, the compiler run
+  time's soft-float names and the `<math.h>` functions count.
+  **Why:** the object is not linked, so these names are exactly the
+  calls the code makes. No `nm` is needed, which Windows lacks.
+- **W32-10 Any conversion finding or floating-point call gives exit
+  status 5.** **Why:** an explicit cast silences a conversion warning,
+  so code that is meant to be fixed point can always pass.
+
+## Firmware in the loop: phase 1 acceptance (slice FIL-25)
+
+- **FA-1 The end-to-end test runs every standard bench case of the
+  reference firmware through the window's commands.** It goes from New
+  Firmware Test... to Export Evidence... and reads the report back.
+  **Why:** the 15 cases take about 7 s, so the whole workflow fits in
+  one test. A case that breaks in the app then shows there.
+- **FA-2 The measured times are for one computer and are dated.** They
+  come from the reference firmware on a 4-core Intel Xeon at 2.1 GHz
+  with Linux. zig's first build takes 38 s, as it builds its C library
+  once. **Why:** a user needs an order of size, and a dated measurement
+  says what it is.
+- **FA-3 The screenshot is made by `capture_screenshots.py` from the
+  tests' reference firmware.** **Why:** the documentation's images are
+  all made by that script, so the next capture makes this one again.
+- **FA-4 The screenshot showed two faults; one is fixed.** The plot
+  drew the first line's name on the "0 s" label, as Qt's SVG renderer
+  ignores `dx`: the name now has its full x. The project list cuts its
+  Interface column and scrolls sideways. That stays for now, as the list
+  shares its narrow panel with the tabs.
+
+## Firmware in the loop: the attitude flight software built in the app (FA8-1 to FA8-6, 2026-12-25)
+
+Slice FIL-08 of `docs/developer/firmware-in-the-loop-design.md`
+(sections 11.1 and 13.2). Modules `fil/attitude.py`,
+`fsw_export/generate.py` (`adapter_part`) and `commands/firmware.py`.
+
+- **FA8-1 Your files define the adapter's entry points.** They do so as
+  the export's `adapter/fsw_adapter.c` does: `fsw_init`, `fsw_reset`,
+  `fsw_step`, the name, the digest and the step. So a project moves
+  from the export's adapter folder to the app without a change.
+  `source.entry` must stay empty, and a name there is refused.
+- **FA8-2 Each build captures the ports again.** The capture records two
+  steps: the build needs the ports, the layouts and the constants, not
+  a trace. A scenario change thus changes the adapter part, and with it
+  the build key.
+- **FA8-3 The build defines `_DEFAULT_SOURCE`.** It gives the harness
+  `clock_gettime` and the sockets, and code in Basilisk's style keeps
+  `M_PI`. `_POSIX_C_SOURCE` would hide `M_PI` even with `gnu99`. On
+  Windows the build links `ws2_32`.
+- **FA8-4 The adapter part goes under `fil_gen/`.** It sits in the
+  build's snapshot, never in your folder, and a file of yours there is
+  refused. Each file is the export's own, byte for byte. A warning in
+  one of them is the app's bug. So the socket link's send and receive
+  lengths now take the platform's type, which is clean under the
+  embedded warnings.
+- **FA8-5 A program that the app built needs no trust tick.** That holds
+  when it lies in the app's data folder and has the SHA-256 that its
+  `build.json` records. A program picked or built elsewhere needs the
+  tick, as before. This covers an export's builds (slice SW-06) too.
+- **FA8-6 `fil test` waits for the closed loop.** The attitude flight
+  software has closed-loop cases only, and they come with slice FIL-19.
+  So `fil test` refuses its project, and so does `--device`. `fil build`
+  prints the `sil` command instead.
+
+## Firmware in the loop: inputs as bus frames (slice FIL-43)
+
+- **FR-1 SIL contract version 2 adds variable-length ports, and nothing
+  else.** A port's flags byte in `HELLO` marks it variable. A written
+  variable port carries a uint32 length and its bytes. **Why:** decision
+  FIL-3 reserved version 2 for this. Several rates and fault frames wait
+  until a slice needs them.
+- **FR-2 The program chooses the version, and the simulation answers in
+  it.** A program with a variable port says `HELLO` in version 2, any
+  other in version 1. Every later frame carries that version. **Why:**
+  version 1 programs and old exports keep running unchanged, which is
+  what the slice must prove.
+- **FR-3 Only the inputs arrive as a frame.** The configuration stays a
+  struct port, and the outputs and telemetry stay as they are. **Why:**
+  on a spacecraft the commands come over the bus. The configuration
+  stands for values built into the firmware.
+- **FR-4 Three buses: CAN with ISO-TP, UART with a CRC, CCSDS space
+  packets.** CAN frames are SocketCAN `can_frame` records with no flow
+  control. The UART frame is `EB 90`, a length, the payload and a
+  CRC-16/CCITT-FALSE. The space packet is a telecommand with the
+  project's APID and a CRC like the PUS packet error control. **Why:**
+  the design names these three, and each has one common, documented
+  form.
+- **FR-5 The build generates a decoder for the project's bus only.**
+  `fil_frames.c` and `fil_frames.h` follow the Python decoder's rules.
+  A test checks that they agree on good and broken frames. **Why:** a
+  firmware without its own parser still runs, and the embedded warning
+  profile allows no unused code.
+- **FR-6 The user may name their own parser in `source.entry.parse`.**
+  It fills the inputs from the frame's bytes and returns 0 when the
+  frame was good. **Why:** the design asks that the firmware's parser
+  decode the frame, and many firmwares have one already.
+- **FR-7 A frame that does not decode keeps the last good inputs.**
+  **Why:** that is what a device does with a broken frame. The firmware
+  sees stale inputs, which its checks should notice.
+- **FR-8 The project's `bus` is an optional field of the firmware
+  section.** It is left out when unset. **Why:** the firmware section
+  is not released yet, so the field needs no schema step.
+
+## Firmware in the loop: the closed loop (FCL-1 to FCL-9, 2026-12-25)
+
+Slice FIL-19 of `docs/developer/firmware-in-the-loop-design.md`
+(sections 8.5 and 8.6). Module `fil/closed_loop.py`.
+
+- **FCL-1 The firmware sits where the torque bias sits.** It is a model
+  between the wheel torque command and the wheels, at priority 21. The
+  service gets a general hook, `wheel_plants`, so the engine never
+  imports `fil`. A run that does not ask for it is built as before.
+- **FCL-2 The run copy steps at the device period.** The scenario
+  itself never changes. The copy records at the scenario's own step and
+  drops the sequence, Monte Carlo and the firmware section. A scenario
+  step that is no whole number of device steps is refused with the
+  reason.
+- **FCL-3 The flight software keeps its period by a hold.** Basilisk has
+  one dynamics task, so its modules compute at each device step. The
+  model takes their command only once per scenario step and holds it.
+  It reads the command at the step after the modules wrote it, as the
+  wheel effector does in a normal run. `cmd_seq` counts up with each
+  new command.
+- **FCL-4 Each wheel runs its own build in its own process.** The inputs
+  are made as on the bench: torque mode, Basilisk's `encoder`, the
+  encoder count and the current sensor, with a seed per wheel. A wheel
+  without firmware gets the held command as it is.
+- **FCL-5 Case RW-12 judges against the scenario's own run.** The
+  reference run is the copy at the scenario's step, where the model
+  only passes the command on: a plain run, bit for bit.
+  The pointing error at the end may be at most 1.1 times the
+  reference's. The wheel nearest its speed limit must stay within it.
+  RW-12 is not in the default cases, because it flies the whole
+  scenario. Its default length is 60 s.
+- **FCL-6 The tests fly template 07.** The design names template 06,
+  which has no wheels. Template 07 has four, and the tests set its step
+  to 0.1 s. At its own 1 s step the reference firmware's 0.2 s command
+  timeout acts, and a test keeps that.
+- **FCL-7 A closed-loop case builds every wheel first.** `fil test` and
+  **Run Tests** build the firmware for each wheel of the project. A
+  firmware failure ends the run, and the case shows the reason.
+
+- **FCL-8 The attitude program and the wheel firmware fly in one run**
+  (owner answer Q4). The SIL run gets the wheel model on the run copy.
+  Its program still steps at the scenario's step, and between its steps
+  the bridge writes its last outputs again. The configuration digest is
+  checked against the scenario, not the copy. `sil --wheel-firmware
+  PROJECT` builds the project for each wheel and flies both.
+- **FCL-9 The model reads the guidance without a subscription.** A
+  subscription would make the guidance an output in the SIL's graph of
+  ports, which the exported program does not have.
+
+Two parts are left: the run-time estimate on the page, and the firmware
+entry in the run's provenance.
+
+## Firmware in the loop: the bundled compiler spike (FC3-1 to FC3-3, 2026-12-25)
+
+Slice FIL-03 of `docs/developer/firmware-in-the-loop-design.md`
+(section 10.6 holds the numbers). Script
+`scripts/fil_compiler_spike.py`.
+
+- **FC3-1 zig 0.17.1 from its PyPI wheel stays the bundled compiler.**
+  On Linux the cut tree is 47.0 MB as `tar.xz -6`, against 59.6 MB for
+  the full tree. The owner's answer to Q2 accepts this size.
+- **FC3-2 The Linux tree ships no glibc.** It keeps musl (MIT) and the
+  kernel's user headers (with the syscall note), and the app builds
+  static musl programs: the owner's answer to Q3. The app's probe, the
+  reference firmware and four bench cases work with it.
+- **FC3-3 The first use takes about 25 s, then a compile takes about
+  half a second.** zig builds its C runtime into its cache once. Slice
+  FIL-22, which ships the compiler, adds the job text for the first use
+  (design section 16). The Windows numbers come from the same script on
+  the Windows CI runner, with that slice.
+
+## Firmware in the loop: data handling on Basilisk's store (slice FIL-35)
+
+- **DH-1 The data handling interface, version 1, runs up to eight
+  partitions.** In: each instrument's finished packets, each partition's
+  data, the free space, the link's access, the data sent and the packets
+  lost. Out: the record mask, the partition to send down, the partition
+  to empty and the status bits. **Why:** design section 15.1, P2i:
+  packets and the storage state in, packets out and storage commands.
+- **DH-2 The store is Basilisk's `partitionedStorageUnit`.** One
+  partition per instrument, fed by a `simpleInstrument` at its rate
+  while it records. The link is a `simpleInstrument` at minus the link's
+  rate on the chosen partition. **Why:** the normal run's store, so the
+  same rule loses data: a period's data goes in whole or not at all.
+- **DH-3 The downlink gate is the case's `access`.** The link's rate is
+  the spacecraft's `rf_link` rate. **Why:** the sensor bench has no
+  orbit or ground station. A case opens and closes the link where it
+  wants.
+- **DH-4 A delete acts at once; the record mask and the downlink hold
+  over the next period.** **Why:** a delete is a command to the memory,
+  while recording and sending are rates.
+- **DH-5 The ledger repeats the storage unit's rule.** It counts each
+  partition's made, kept, lost, dropped, sent and deleted data, as
+  `engine.data_handling` does. Dropped data is what a partition that
+  does not record would have made. **Why:** the criteria judge losses,
+  and a dropped packet is the firmware's choice, not a loss.
+- **DH-6 The first instrument is the most important.** The priority
+  config holds the instruments' order. **Why:** the scenario has no
+  priority field. The order is the user's to set.
+- **DH-7 The store is read through a recorder emptied each step.**
+  **Why:** the status message's vectors need SWIG wrappers that only
+  some other Basilisk modules bring, so a plain read fails on the bench.
+- **DH-8 A bit flip in an integer input flips the integer.** The packet
+  counters, the link flag and the power bench's `sections_on` are
+  integers on the wire. **Why:** a float with the same bits is not
+  what the firmware reads. `sections_on` was missed in slice FIL-33.
+
+## Firmware fault injection (slice FIL-42)
+
+- **BF-1 Faults belong to a bench case, in its `faults` list.** A
+  closed-loop case refuses them for now. **Why:** the bench owns the
+  sensors and the wheel. In the closed loop, the SIL faults (slice
+  SW-14) act on the flight software's side.
+- **BF-2 Encoder faults follow Basilisk's signal states.** Off reads 0
+  speed, stuck keeps the speed of the first faulty step, and the count
+  stops in both. **Why:** these are the states Basilisk's encoder model
+  knows, so a user meets the same words there.
+- **BF-3 A seized wheel is held at 0 rad/s by setting its state.**
+  **Why:** Basilisk holds a wheel's torque to its limit, so no torque
+  could stop a fast wheel within a step.
+- **BF-4 Friction acts against the motion and never reverses the
+  wheel.** The wheel's torque limit applies to the sum. **Why:** a
+  friction torque larger than what stops the wheel would turn it back.
+- **BF-5 A bit flip flips the 32-bit word the firmware reads, for one
+  step.** Integers flip as `uint32_t`, the others in their `float`
+  bits. **Why:** that is the word in the interface's struct. A single
+  upset is the case the review named.
+- **BF-6 RW-13 to RW-16 join the standard cases.** Each checks that the
+  firmware keeps the current and the wheel speed within their limits,
+  or the torque on its command. **Why:** a project without cases then
+  meets the faults too. The reference firmware passes each.
+- **BF-7 The motor drive's recorded torque stays the drive's own.** The
+  report lists each fault with the steps it acted. **Why:** the series
+  then show what the firmware asked for. The fault rows show what the
+  bench did to it.
+
+## Firmware in the loop: the Firmware page (FT-1 to FT-9, 2026-12-25)
+
+Slice FIL-09 of `docs/developer/firmware-in-the-loop-design.md`
+(section 5.3). Module `gui/firmware_page.py`.
+
+- **FT-1 The page is Software › Firmware.** It sits between Projects and
+  SIL runs. Decision FIL-6 put it under Reports, which review SW-10
+  moved into the Software area.
+- **FT-2 The status comes from the builds folder and this session.**
+  The newest `build.json` gives Not built, Built or Build failed. A test
+  run of this session gives Passed or Failed. Source changed shows when
+  the files differ from those of the newest build.
+- **FT-3 The files are hashed in a worker.** The Source tab lists the
+  `.c` and `.h` files that the patterns select, as the snapshot takes
+  them. No hash runs on the GUI thread.
+- **FT-4 The keys are the page's own.** Ctrl+B builds and Ctrl+Shift+B
+  runs the tests, on the page only. Ctrl+Shift+T is the pointing
+  budget's. A window-wide Ctrl+B would clash with the export card's.
+- **FT-5 The palette's commands press the page's buttons.** Build
+  firmware and Run firmware tests show the page first. So each obeys the
+  same rules as its button, and neither has a key of its own.
+- **FT-6 Run Tests builds first, in the same worker.** An unchanged
+  project reuses its build. The cases run on the project's first wheel
+  with seed 0. Stop ends the run after the case that runs.
+- **FT-7 A relative folder needs a saved scenario.** The folder hangs on
+  the scenario file. Until the scenario has one, Build and Run Tests stay
+  off and the Source tab says so.
+- **FT-8 The report shows the plot of the verdict picked.** It is the
+  first plot of that case. A saved report has no series, so it shows its
+  verdicts only. Export Evidence... needs the run of this session.
+- **FT-9 The Scenario area keeps the firmware section.** Its editor has
+  no form for it. So it holds the section as loaded and puts it back into
+  each scenario it builds, as it does the operations. Before, the first
+  edit dropped the projects, and a save lost them. `set_firmware` will
+  take the wizard's projects.
+
+## Firmware in the loop: the New Firmware Test wizard (FW-1 to FW-7, 2026-12-25)
+
+Slice FIL-10 of `docs/developer/firmware-in-the-loop-design.md`
+(section 5.2). Modules `fil/starter.py` (the model) and
+`gui/firmware_wizard.py` (the dialog).
+
+- **FW-1 The wizard offers what the scenario has.** That is each
+  spacecraft's attitude flight software when the export can write it,
+  and the wheel interface for all its wheels and for each wheel.
+- **FW-2 One modal dialog with four steps.** A step opens only once the
+  one before it is done: a choice, then a folder. Back keeps what was
+  entered.
+- **FW-3 Starter files never overwrite.** Each file is opened in the
+  mode that refuses an existing one, and the wizard names what it kept.
+  A wheel gets the interface header, a stub and a README. The attitude
+  flight software gets the export's `fsw_adapter.c` and a README.
+- **FW-4 The attitude starter reads the ports in a worker.** It needs a
+  short Basilisk run, as the build does (FA8-2). The compiler for the
+  review is looked up in a worker too.
+- **FW-5 Create checks the project as the scenario does.** The project
+  goes into a copy of the section, which is validated before the dialog
+  closes. A wrong entry name shows the scenario's own reason.
+- **FW-6 The project gets an id of its own.** It is made of the
+  spacecraft and the wheel, with `-2`, `-3` and so on when taken. The
+  folder is written relative to the scenario file when it lies next to
+  it.
+- **FW-7 The new project is a scenario edit.** The window puts the
+  section into the Scenario area, so the scenario is unsaved, Undo takes
+  it back, and Software › Firmware shows the project.
+
+## Firmware in the loop: heater control on the thermal model (slice FIL-34)
+
+- **HT-1 The heater control interface, version 1, drives up to eight
+  heaters.** In: each heater's thermistor, each heater's mean current,
+  the bus voltage and the power the bus allows. Out: each heater's duty
+  and the status bits. **Why:** design section 15.1, P2h. A thermal
+  control unit reads thermistors and switches heaters, and the current
+  shows a broken heater.
+- **HT-2 The plant is the spacecraft's own thermal model.** The bench
+  builds the network as the thermal analysis does, lumped or meshed,
+  and steps it over each device period with `thermal.solver.integrate`.
+  Each heater gives its duty times its power; the model's own
+  thermostats are not used. **Why:** the design says the thermal model
+  must run in the device task. One model means the test and the
+  analysis agree.
+- **HT-3 The bench's surroundings are its own, not an orbit's.** The Sun
+  loads every facet that faces it, at the case's direction and light.
+  There is no shadow of one part on another, no albedo and no planet
+  infrared. **Why:** the sensor bench has no orbit. The bench is colder
+  than an orbit, which is the case a heater is for.
+- **HT-4 A duty is a mean over the period.** It is clamped to 0 to 1;
+  NaN counts as 0. **Why:** a node is far slower than a device period,
+  so a pulse-width switch acts as its mean.
+- **HT-5 The heaters' order is the thermal model's enabled heaters.**
+  Heaters on one node share `node_index`, the node's index in the
+  network. A thermistor reads what the heater's thermostat would. On a
+  meshed node it reads the capacity-weighted mean of its elements.
+  **Why:** the firmware can then read a twin thermistor, and the
+  reading matches the analysis.
+- **HT-6 A case sets the Sun, the light, the body rate, the units'
+  dissipation, every node's first temperature, the power allowed and
+  the broken heaters.** Bit i of `heater_open` breaks heater i: it gives
+  nothing and draws no current. **Why:** these drive a heater's
+  demand, and a broken heater is the fault a current sense finds.
+- **HT-7 The standard cases suit template 23's two battery heaters.**
+  Most are cold and hours long, at 1 Hz. **Why:** the battery changes
+  about a kelvin an hour, so shorter cases show nothing.
+- **HT-8 A plant that cannot be built ends the case with its reason.**
+  A thermal model that the thermal analysis refuses is the case's error.
+  **Why:** a bad thermal model is the user's to fix, not a crash.
+- **HT-9 Plant parameters.** `noise_degC` 0.05, `bus_voltage_V` 28,
+  `power_available_W` 40 and the plausible range -60 to 90 degC. Then
+  `max_rate_degC_s` 0.5, `fail_safe_duty` 0.5, `current_fault_fraction`
+  0.5, `duty_min` 0.01, `stuck_steps` 60 and `step_max_s` 10. **Why:**
+  values a small satellite's thermal control unit uses, and a thermal
+  step short against the battery's hours.
+
+## Firmware in the loop: the compiler in the installers (slice FIL-22)
+
+- **FC22-1 `packaging/bundle_zig.py` pins the zig wheel by its URL and
+  SHA-256, not in `constraints-hashes.txt`.** **Why:** that file
+  constrains the bundled Python's packages and is made from
+  `constraints.txt`. zig is no package the app imports, and a pin there
+  would count as one in the dependency checks. The wheel still comes
+  from PyPI, so the release needs no new download host.
+- **FC22-2 The cut keeps what the app builds and nothing else.** On
+  Linux that is musl and the kernel's headers for 64-bit and 32-bit x86
+  and for Arm, which the 32-bit build and `fil size` use. On Windows it
+  is MinGW-w64. The C++ libraries, the sanitiser, the unwinder, lldb and
+  the documentation go. **Why:** the owner's answers to Q2 and Q3, and
+  no LGPL file ships.
+- **FC22-3 The licence texts travel with the tree, in `NOTICES.txt`.**
+  The `.deb` also copies it to `/usr/share/doc/spacemissionstudio/compiler`
+  and names the parts in its copyright file. The GPL version 2 text that
+  the kernel headers' note refers to is in
+  `packaging/legal/texts/zig`. **Why:** each licence asks for its text
+  with the copy. `THIRD_PARTY_NOTICES` stays as it is: a pip
+  installation gets no compiler.
+- **FC22-4 Every installer is checked by building the reference firmware
+  with its own compiler.** `packaging/check_bundled_compiler.py` runs
+  with the installed Python, builds it and passes RW-01 and RW-02. Both
+  release jobs and the Windows installer workflow run it. **Why:** the
+  design's install test, and a cut that drops a needed file shows there.
+- **FC22-5 The `.deb` grows by 45.7 MB, or 10.1 %.** A local build of
+  2.31.0 with the compiler is 497 189 204 bytes; the published 2.31.0
+  `.deb` is 451 508 216 bytes. zig's first build from the `.deb`'s tree
+  took 34.5 s. **Why:** the design's estimate was +10.5 %. The setup
+  program's size comes from the Windows installer workflow's first run.
+- **FC22-6 The compiler search says when zig's cache is empty.** The
+  step reads "Preparing the bundled compiler (first use)". **Why:** the
+  probe then waits about 40 s while zig builds its C library (design
+  section 16).
+
+## Firmware in the loop: the magnetorquer (slice FIL-30)
+
+- **MT-1 The magnetorquer interface, version 1, is the torque rods'
+  driver.** In: the dipole command of each rod, the measured field, the
+  bus voltage, the coil currents and the temperature. Out: the drive
+  mode, the PWM duty and polarity or the current set point of each rod,
+  and the status bits. Each per-rod signal is an array of three;
+  `num_rods` says how many are fitted. **Why:** design section 15.1,
+  P2a. Three rods cover the scenarios' torque rod sets, and fixed arrays
+  keep the structs the same for every spacecraft.
+- **MT-2 An interface's C constants are part of its definition.**
+  `Interface.constants` holds them, and the code generator reads them
+  there. The wheel's generated files stay byte for byte the same.
+  **Why:** the generator named the wheel by its kind, which does not
+  scale to more devices.
+- **MT-3 The coil plant averages the PWM and follows the temperature.**
+  `fil/plants/mtb_drive.py` solves the coil's RL circuit exactly over a
+  step. The resistance is R_20 (1 + alpha (T - 20 degC)), and the dipole
+  is k_m times the step's mean current, clamped at the rod's largest
+  dipole. The defaults are a CubeSat rod: 2 A*m^2/A, 40 ohm, 10 mH,
+  0.12 A, on a 5 V bus. **Why:** Basilisk's `MtbEffector` takes the
+  dipole as given. A driver that ignores the bus or the temperature
+  makes too little dipole, and the cases must see that.
+- **MT-4 The bench uses Basilisk's `MtbEffector` with the scenario's
+  rods.** The hub cannot turn, as on the wheel bench. The case's field
+  goes to the firmware and to `MtbEffector` alike, 30 uT along y unless
+  the case sets it. The torque of a step is read one step later, so the
+  run takes one more Basilisk step. **Why:** the torque in the report is
+  Basilisk's, not a copy of its formula.
+- **MT-5 An array element is `name[i]` in profiles, criteria and
+  series.** The schema's copy of an interface's inputs lists the
+  elements. **Why:** one rule for every array, and the profile and the
+  metrics need no new code.
+- **MT-6 The `dipole_max` scale is the largest dipole of the rod the
+  signal's index names.** A torque or field index is an axis, so it
+  takes the largest rod. The wheel's scales are an error on the rods'
+  bench. **Why:** rods of different sizes get their own limits.
+- **MT-7 The standard cases are MTB-01 to MTB-09.** They cover power on, a
+  dipole step, the polarity and torque sign, and three rods on a sine.
+  They also cover saturation, a bus drop with a brown-out, hot rods, a lost command
+  and the step time. The reference firmware passes them all. A driver that
+  takes the nominal resistance and a fixed 5 V fails the bus, hot-rod
+  and timeout cases. **Why:** the design's "done when the cases run with
+  a reference firmware".
+- **MT-8 The rods have faults of their own.** They are `coil_open`, a
+  `current_bias` on one rod (`unit`) or on each, `magnetometer_off`,
+  `magnetometer_stuck` and `bit_flip` of one input element. The
+  firmware reads the faulted inputs, while the coils and `MtbEffector`
+  get the truth. A project refuses a fault of the other device. **Why:**
+  the wheel's encoder, friction and seizure have no meaning for a rod.
+  An open coil and a lost magnetometer are the rods' common failures.
+- **MT-9 A magnetorquer project drives all its spacecraft's rods as one
+  device, `torque_rods`.** It names no devices, and the spacecraft must
+  have one to three rods. Its `plant` holds the coil's values, and its
+  cases run on the bench only. **Why:** one driver board commonly serves
+  every rod, and the interface has one array per signal.
+- **MT-10 Each rod has its own dipole per ampere.** The configuration
+  holds an array of three. A project that leaves the value at 0 gives
+  each rod its largest dipole at 80 % of the current limit. **Why:** the
+  templates' rods have 15 to 30 A*m^2, a CubeSat rod 0.2 A*m^2. One
+  default value cannot suit both, and a fixed one would fail every case
+  on the templates.
+- **MT-11 The report keeps version 1 and gains a `rods` entry.** A rods'
+  case has `rods` (the axes and the largest dipoles) in place of
+  `wheel`. Its limits count per rod, and its plots show each rod's
+  dipole, current and voltage, then the hub's torque. **Why:** an added
+  optional entry, as FIL-40 and FIL-42 did.
+- **MT-12 One Monte Carlo serves both benches.** `fil.monte_carlo` takes
+  a bench adapter that makes, runs and judges a run: `WheelBench` or
+  `RodsBench`. A rods' case may spread the coil's values. **Why:** the
+  draws, the state and determinism checks and the statistics are the
+  same for every device.
+- **MT-13 The fault cases are MTB-10 to MTB-12.** An open coil on rod 1
+  must set the internal fault bit within 0.2 s and leave the rod off. A
+  bias on rod 0's current sensor must not move its dipole or raise a
+  flag. A flipped bit in a dipole command must stay within the rod's
+  limit. **Why:** the firmware's own checks, as RW-13 to RW-16 test the
+  wheel's.
+
+## Firmware in the loop: Monte Carlo of bench cases (FMC-1 to FMC-6, 2026-12-25)
+
+Slice FIL-20 of `docs/developer/firmware-in-the-loop-design.md`
+(sections 9.6 and 9.7). Module `fil/monte_carlo.py`.
+
+- **FMC-1 Each run draws from its own seed.** The seed is made of the
+  case's seed and the run's number. A case without a seed draws one at
+  the run, and the result and the report keep it. A normal spread adds a
+  draw of its standard deviation, and a uniform one a draw between its
+  bounds.
+- **FMC-2 A new process per run by default.** With `between_runs` set to
+  `reset`, one process gets a second `RESET` per run. The bench takes a
+  started link for this and leaves it open.
+- **FMC-3 The reset check flies run 1 again at the end.** It compares
+  the series bit for bit with the first flight. The host's timing (step
+  time, round trip, dropped steps) is left out.
+- **FMC-4 The determinism check flies run 1 twice more.** Each flight
+  starts a new process. It runs for each dispersed case. Section 9.7
+  also asks for RW-01 twice in every suite, which comes with the suite's
+  report (slice FIL-23).
+- **FMC-5 Each criterion gets its statistics.** These are the pass rate,
+  the worst run (the smallest margin) and the 5th, 50th and 95th
+  percentiles of the metric.
+- **FMC-6 The report shows a dispersed case as one case.** Its series
+  are the worst run's, and each criterion is its worst run's result. A
+  finding or a run that ended in an error makes the case an error.
+  `fil_report.json` adds `monte_carlo` to the case (ICD 5.3.3.14).
+
+## Firmware in the loop: battery and solar charge control (slice FIL-33)
+
+- **PB-1 The power control interface, version 1, controls a
+  battery-dominated bus.** In: each cell's voltage, the battery's
+  current and temperature, the bus voltage, the array's and the loads'
+  currents and the connected sections. Out: the charge current set
+  point, one switch bit per array section and the status bits. **Why:**
+  design section 15.1, P2g. These are the signals a small satellite's
+  charge controller reads and drives.
+- **PB-2 The bus voltage model is SpaceMissionStudio's.** The bus is at
+  the battery's voltage: each cell's open-circuit voltage plus its
+  resistance times the current. A connected section gives its power
+  over `section_voltage_V` as current. The loads come first, the
+  battery gets at most the set point and the shunt burns the rest.
+  **Why:** the design names this model as new. A direct energy
+  transfer bus with a shunt is the common small satellite layout.
+- **PB-3 Basilisk's `simpleSolarPanel` and `simpleBattery` are the
+  plant's parts.** The panel is the spacecraft's `power` section, lit
+  at the case's `sun_angle_deg` and shadowed by the light. The battery
+  stores the bus model's battery power over each period. **Why:** design
+  section 15.1 names these modules.
+- **PB-4 The cells are bottom-balanced lithium-ion cells.** Each cell's
+  capacity spreads evenly about the mean; empty together, the smaller
+  cells fill first. Past full a cell's voltage climbs 2 V per unit of
+  charge. **Why:** a charger that watches the mean voltage then
+  overcharges the smallest cell, which is the bug the top of charge
+  case must catch.
+- **PB-5 The array is off until the firmware's first step.** At 0 s
+  the loads draw on the battery alone. **Why:** a controller decides
+  the switches before any array current flows.
+- **PB-6 The power section is the group's one unit.** A power project
+  names no devices; its spacecraft needs a `power` section. A fault's
+  `unit` is one of up to eight cells. **Why:** one firmware controls
+  the whole bus.
+- **PB-7 A power case's profile sets the truth.** The signals are
+  `sun_angle_deg`, `illumination`, the body rate, `load_W` beyond the
+  idle load, `battery_temp_degC` and `initial_soc`, read at 0 s.
+  **Why:** these are the conditions a charge controller meets in
+  orbit.
+- **PB-8 The bench's kits may write their own messages first.** A kit's
+  `prepare` runs before the modules each step, and once before the
+  simulation starts. The power kit points its panel's Sun there.
+  **Why:** the panel's Sun follows the case's angle, not the sensors'
+  Sun.
+- **PB-9 The standard cases.** PWR-01 to PWR-06 check charging in
+  sunlight, the top of charge, an eclipse, a cold battery, an empty
+  battery and the step time. PWR-07 and PWR-08 zero one cell's reading
+  and flip bit 30 of another. **Why:** they cover constant current,
+  constant voltage, the shunt's limit and the protections.
+- **PB-10 By default the shunt may burn up to 120 watts.** One section
+  of template 23's panel gives about 100 watts. **Why:** with whole sections the
+  shunt must burn up to one section's power, so a lower limit fails
+  every firmware.
+
+## Firmware in the loop: the sensor bench and the Sun sensors (slice FIL-32)
+
+- **SN-1 The Sun sensor interface, version 1, reads the cells'
+  currents.** In: the time and each cell's current. Out: the Sun's
+  direction in the body frame as a unit vector, its validity, the cells
+  used and the status bits. The configuration holds each cell's normal,
+  half field of view and full Sun current; each per-cell
+  field is an array of eight, and `num_cells` says how many are
+  fitted. **Why:** design section 15.1, P2c. Fixed arrays keep the
+  structs the same for every spacecraft.
+- **SN-2 One bench serves every sensor kind.** `fil/sensor_bench.py`
+  has no spacecraft and no dynamics. Each step the attitude turns at
+  the case's body rate by the exact rotation. The case sets the
+  acceleration, the Sun, the field and the shadow. It
+  writes the truth to Basilisk's messages, runs the sensor modules, then
+  the firmware. **Why:** a sensor's firmware only sees readings, and a
+  truth the case sets makes each case repeatable to the bit.
+- **SN-3 A sensor kind is a kit.** `fil/sensors/` holds one kit per
+  kind. A kit builds the Basilisk modules, writes the configuration,
+  turns the modules' outputs into the interface's inputs and records
+  the errors. The magnetometer, the IMU and the star tracker add kits
+  to the same bench. **Why:** the bench, the faults and the Monte
+  Carlo stay shared.
+- **SN-4 The cells are Basilisk's `coarseSunSensor`.** Each scenario
+  cell gets one, with its normal, field of view and noise; a seed per
+  cell comes from the case's seed. The current is the module's output
+  times `full_sun_current_A`. **Why:** design section 15.1 names this
+  module. Its cosine law, field of view and shadow are what the
+  firmware must handle.
+- **SN-5 The reference is Basilisk's `cssWlsEst`.** It reads the same
+  cells, and the series hold both errors and the excess of the
+  firmware's error over the reference's. A cell under 2 % of full Sun
+  is dark for it, as for the reference firmware. **Why:** with six face
+  cells the geometry alone gives errors near 30 degrees. Its default
+  threshold of 0 takes the noise of a dark cell as a reading.
+- **SN-6 The sensors' faults act on the readings.** `sensor_off` reads
+  0, `sensor_stuck` keeps the readings of its start, and `bit_flip`
+  flips one bit of one reading for one step. `unit` names the cell;
+  without it the fault hits every cell. **Why:** these are a lost cell,
+  a frozen converter and a single event upset.
+- **SN-7 A sensor project names no devices and reads all the cells.**
+  The spacecraft must have one to eight cells, and a fault's `unit` must
+  be one of them. A case's profile may set the truth signals
+  `rate_rad_s`, `accel_m_s2`, `sun_N`, `field_N_T`, `illumination` and
+  `q_sign`. **Why:** one firmware reads all the cells. The truth is the
+  sensor bench's only input.
+- **SN-8 The only scale of a sensor case is `period`.** A criterion with
+  an actuator's scale, or a case with an actuator's fault, is an error
+  before the program starts. **Why:** a thrust or a dipole has no
+  meaning for a sensor.
+- **SN-9 The standard cases.** CSS-01 puts the Sun along each axis,
+  and CSS-02 tumbles slowly for 120 s. CSS-03 has a 2 s eclipse, CSS-04
+  lights one cell and CSS-05 checks the step time. CSS-06 loses a cell
+  and CSS-07 flips a current's bit 30. In the tumble the firmware's
+  error may exceed the reference's by at most 2 degrees. **Why:** these
+  are the cases a Sun sensor's code most often gets wrong.
+- **SN-10 The report shows a sensor case's sensors.** A sensor case has
+  `sensors` (the scenario's kind and the names) in place of `wheel`.
+  Its plots show both errors, the direction, the cells used and the
+  flags. **Why:** a reviewer compares the firmware with the reference
+  at a glance.
+- **SN-11 The magnetometer interface, version 1, calibrates raw
+  counts.** In: each axis's signed count and the converter's sample
+  counter. Out: the field in the body frame, its validity and the
+  status bits. The configuration holds each axis's tesla per count, the
+  offset, the sensor-to-body rotation, the plausible band and the full
+  scale. **Why:** design section 15.1, P2d. A calibration error is the
+  bug such code most often has.
+- **SN-12 Basilisk's `Magnetometer` makes the reading.** It has the
+  scenario's noise and bias, the plant's offset on top and the plant's
+  range as its limit. The plant's 3-2-1 mount turns the sensor frame.
+  The bench rounds the sensor-frame field to counts. **Why:** design
+  section 15.1 names this module. A default mount that is not the body
+  frame catches a firmware that skips the rotation.
+- **SN-13 The reference is the exact calibration.** The bench
+  calibrates the same counts in double precision with the
+  configuration's values. The tumble judges the firmware's error less
+  the reference's, within 1 nT. **Why:** Basilisk has no flight module
+  that calibrates raw counts; this one leaves only the firmware's own
+  error.
+- **SN-14 A fault's `unit` is one axis of the magnetometer.** With a
+  unit, `sensor_off` and `sensor_stuck` change that axis's count only.
+  Without one they also stop the sample counter. A bit flip of a signed
+  count stays a signed count. **Why:** a lost axis keeps the converter
+  running, and a hung converter stops its counter.
+- **SN-15 The magnetometer's cases.** TAM-01 to TAM-05 check the field
+  along each axis, a tumble, saturation, a field too weak to be real
+  and the step time. TAM-06 stops the readings and TAM-07 flips bit 30
+  of a count. The error limit of 25 nT suits a 5 nT step and 1 nT of
+  noise. **Why:** these show a missing calibration or a missing check.
+- **SN-16 The IMU interface, version 1, calibrates raw counts.** In:
+  each gyro's and accelerometer's signed count, the sample counter and
+  the IMU's own status word. Out: the body rate, the acceleration, the
+  validity and the status bits. The configuration holds the steps, the
+  biases, the rotation, the full scales and the stale steps. **Why:**
+  design section 15.1, P2e. A real IMU reports its own faults, and the
+  firmware must act on them.
+- **SN-17 Basilisk's `imuSensor` makes the reading.** It has the
+  scenario's noise and bias, the plant's biases on top and the plant's
+  ranges as its limits. The bench rounds its output to counts. Its
+  first sample after the reset reads 0, so the cases judge from the
+  second step on. **Why:** design section 15.1 names this module.
+- **SN-18 The velocity change of a step is that step's
+  acceleration.** The bench adds the acceleration of the step's own
+  time over the period. **Why:** `imuSensor` divides the change by the
+  period. The truth then matches at a change, not one step later.
+- **SN-19 The IMU's cases.** IMU-01 to IMU-05 check the rate and the
+  acceleration along each axis, a tumble under thrust, a saturated
+  gyro, stopped samples and the step time. IMU-06 flips bit 30 of a
+  gyro count, and IMU-07 sets bit 0 of the status word. **Why:** these
+  show a missing calibration or a missing check.
+- **SN-20 The star tracker interface, version 1, checks frames.** In:
+  the newest frame's quaternion, time tag, counter and the tracker's
+  status word. Out: the body's attitude, scalar first with its scalar 0
+  or more, the validity and the status bits. The configuration gives
+  the case-to-body turn, the oldest usable frame, the norm tolerance and
+  the largest turn between frames. **Why:** design section 15.1, P2f.
+  These are the checks a tracker's frames need before the attitude
+  filter uses them.
+- **SN-21 Basilisk's `starTracker` makes the frames, and `stComm` is
+  the reference.** The tracker has the scenario's noise and the plant's
+  mount. It sends one frame each step, times the truth's `q_sign`.
+  `stComm` turns the same frames into the body's attitude. **Why:**
+  design section 15.1 names the tracker module. `stComm` is Basilisk's
+  own conversion to the body frame.
+- **SN-22 The error ignores the quaternion's sign.** The angle between
+  two attitudes uses the absolute dot product, and a zero quaternion is
+  180 degrees off. A separate criterion checks the scalar of `q_BN`.
+  **Why:** both signs are the same attitude, and a filter downstream
+  still needs one sign.
+- **SN-23 The star tracker's cases.** ST-01 to ST-05 check a turn about
+  each axis, a 120 s tumble, a flipped sign, frames that stop and the
+  step time. ST-06 flips bit 30 of a quaternion element, and ST-07 sets
+  the not-tracking bit. **Why:** the tumble passes the half turn where
+  the true scalar changes sign.
+
+## Firmware step-time budget (slice FIL-41)
+
+- **BG-1 The scale is an option of the criterion.** `scale` says how
+  many times slower the device runs the code, and defaults to 1.
+  **Why:** the report row then shows the number it was judged with, and
+  no schema field is added.
+- **BG-2 Overruns come from the program's own step time.** The run's
+  deadline stays as it is. **Why:** a deadline of the device period
+  divided by the scale would also count the host's link time, which the
+  device does not have.
+- **BG-3 The device period comes from the steps.** The option
+  `period_us` overrides it. **Why:** a criterion can then be judged on
+  any series with a time column.
+- **BG-4 `fil size` compiles the user's files only, with `-Os`, and
+  does not link.** **Why:** the glue and host stay on the computer. A
+  link needs the target's start-up code and linker script, which the
+  user's own build has.
+- **BG-5 The size needs zig, and nothing else is tried.** **Why:** only
+  zig compiles for these targets out of the box. Until the installers
+  carry it (slice FIL-22), the command takes `--zig` or a zig on the
+  PATH. The test runs where zig is found.
+- **BG-6 The headers are musl's for each target.** **Why:** the code can
+  then include `<math.h>` and `<string.h>`. Compiling does not link the
+  C library, so its size is not counted.
+- **BG-7 RW-11 checks `budget_overruns` with a scale of 1.** **Why:** it
+  passes for any code that fits the period on the host, and the user
+  raises the scale to the device's.
+
+## Firmware in the loop: the thruster valves (slice FIL-31)
+
+- **TV-1 The thruster valve interface, version 1, is the valves'
+  driver.** In: each thruster's on-time command for the period, each
+  valve's position switch and the bus voltage. Out: the times each
+  valve's driver opens and closes within the step, in nanoseconds from
+  its start, and the status bits. Each per-thruster signal is an array
+  of eight; `num_thrusters` says how many are fitted. **Why:** design
+  section 15.1, P2b. The templates fly eight thrusters, and fixed arrays
+  keep the structs the same for every spacecraft.
+- **TV-2 A time at or past the step's end is no edge.** The driver is
+  open from `open_at_ns` to `close_at_ns`. `FIL_THR_NEVER` as the open
+  time is no pulse; as the close time it keeps the driver open into the
+  next step, and an open time of 0 there continues it with no gap.
+  **Why:** a valve that fires for several periods must stay open
+  across the steps. The outputs also need no state of their own.
+- **TV-3 The valve plant has delays, a pull-in voltage and a position
+  switch.** `fil/plants/valve.py` steps each valve in the driver's timer
+  ticks. The valve opens 5 ms after the open edge if the driver is still
+  open then and the bus is at least 20 V; it shuts 2 ms after the close
+  edge. Each open edge counts a cycle. **Why:** these are what a valve
+  driver must make up for, and the cases must see a driver that does
+  not.
+- **TV-4 Basilisk's `thrusterDynamicEffector` makes the thrust.** The
+  bench steps the hub and the thrusters in ticks of half a millisecond.
+  When a valve's future changes, it writes each open valve's time to its close
+  as the on-time command; the hub integrates before the thrusters read
+  it. The valve's ramps are Basilisk's linear on and off ramps, and its
+  own minimum on-time is 0. **Why:** design section 15.1 names this
+  plant. In this order a 50 ms command fires for 50 ms and a sixth of a
+  tick, as a test showed.
+- **TV-5 The device period is a whole number of ticks.** `tick_s` in
+  the plant is the valve timer's step and the bench's dynamics step, and
+  each edge rounds to it. A project whose period is not a whole number
+  of ticks is refused. **Why:** an edge between two ticks has no place
+  in the integration.
+- **TV-6 The impulse is judged against the impulse the commands asked.**
+  The bench records each thruster's impulse in a step and in all, and
+  the impulse its on-times asked at full thrust. `impulse_total_Ns[i]`
+  follows `impulse_cmd_total_Ns[i]`, so `steady_state_error` with the
+  option `percent` checks a pulse train at any rate. **Why:** a pulse's
+  tail falls into the next step, so the steps cannot be judged one by
+  one.
+- **TV-7 Two new scales: `thrust_max` and `period`.** `thrust_max` is
+  the full thrust of the thruster the signal's index names; `period` is
+  the device period in seconds, so an on-time can follow the rate.
+  **Why:** as `dipole_max` for the rods, the cases follow the scenario.
+- **TV-8 The thrusters have faults of their own.** They are
+  `valve_stuck_closed` and `valve_stuck_open` on one thruster (`unit`)
+  or on each, and `bit_flip` of one input. The position switch tells the
+  truth, so the firmware can find a stuck valve. **Why:** a stuck valve
+  is the thrusters' common failure, and the switch is how drivers see
+  it.
+- **TV-9 The standard cases are THR-01 to THR-08, the fault cases
+  THR-09 to THR-11.** A reference firmware passes all of them. A driver
+  that opens for only the on-time gives 5 % too little impulse on 50 ms
+  pulses and fails THR-01, THR-05 and the fault cases. **Why:** each case
+  checks one thing that the design's valve driver must do.
+- **TV-10 A device group is data.** `schema.firmware.DEVICE_GROUPS`
+  names, per interface, the one device, the actuators' kind, their
+  maximum, the plant's parameters and the fault kinds. The checks, the
+  runner, the wizard and the report read it. A bench fault's `rod` is
+  now `unit`. **Why:** the rods' special cases would have doubled with a
+  third device; `rod` was never released.
+
+## Firmware in the loop: the transparency hooks (FT23-1 to FT23-5, 2026-12-25)
+
+Slice FIL-23 of `docs/developer/firmware-in-the-loop-design.md`
+(section 14). Module `fil/lineage.py`.
+
+- **FT23-1 A new producer, `external_program`.** A series that a program
+  outside the app wrote has it, with the program's SHA-256
+  (`program_sha256`), the port group and the field. Only such a record
+  carries the SHA-256, so every other lineage record keeps its keys.
+- **FT23-2 Each firmware series gets its lineage.** The firmware's
+  outputs and telemetry are the program's. The drive's series are the
+  app's `MotorDrive`, the wheel's and the encoder's speeds are Basilisk
+  messages, and the inputs are the device model's. `fil_report.json`
+  writes them per case (ICD 5.3.3.14).
+- **FT23-3 The run record gets a `firmware` block.** A closed-loop run
+  records the interface, each wheel's program and SHA-256, the steps and
+  the isolation in force. Every other run's record is as before.
+- **FT23-4 Two hooks wait.** These are the build journal of the drive
+  and the firmware as a node of the pipeline. Both need the bench and the
+  closed loop to build through the journal. They come with the later
+  phases' shared work (section 15.2).
+- **FT23-5 The closed loop now has both hooks (2026-12-25).** Its run
+  keeps a build journal, where each drive parameter names its source:
+  the project's plant field or the drive's default. The journal names
+  each wheel's program by its SHA-256 and build key. The run's
+  `pipeline.json` record marks the firmware model with
+  `external_programs`. **Why:** the closed loop builds through the
+  service, which keeps the journal and the record. The bench has no
+  pipeline record, so its run keeps the report's lineage alone.
+
+## The window's pauses measured again (AR-9, 2026-12-25)
+
+- **AR-9 LIM-2 is measured and recorded, not fixed here.** A probe
+  measured the actions that hold the window past 50 ms, offscreen on
+  one idle Linux container. A theme change took 0.65-0.9 s, and 1.2 s
+  with a scenario open. Opening template 01 or 07 took 0.35-0.52 s; the
+  first spacecraft page took 0.56-0.66 s, in blocks of up to 0.26 s.
+  SRelD K-19 and K-23 and the limitations page now give these numbers.
+
+  **Why:** cutting them is a performance project of its own. It needs a
+  theme change that restyles only what is shown, and pages built a part
+  at a time. It stays on the plan in SRelD section 8.
+
+## Libration station keeping (2026-12-25)
+
+Follow-up FU-LP of the 42 review idea I42-12 (part 2: station keeping).
+The work ran under the owner's standing permission (2026-12-13). It
+shares schema version 24 with part 1. The golden files are
+byte-identical: no template uses the new block.
+
+- **Decision LP-19: x-axis crossing control, predicted with the real
+  Earth, Moon and Sun.** At each planned time the controller looks for
+  the first crossing of the rotating x-z plane at least
+  `libration_station_keeping.horizon_efolds` (1) e-folding times ahead
+  and finds, by Newton iteration with a finite-difference gradient, the
+  smallest velocity change after which the rotating x velocity there is
+  zero (Howell and Pernicka, "Stationkeeping method for libration point
+  trajectories", JGCD 16, 1993). The prediction integrates point masses
+  of the Earth, the Moon and the Sun, their states read from the
+  ephemeris and interpolated (cubic Hermite), with RK4. **Why:** three
+  other methods were measured on the same orbits and rejected.
+  Cancelling the unstable Floquet mode against the three-body reference
+  (Simó et al. 1987) cost 18.5 m/s a year on a 300,000 km Sun-Earth L2
+  halo and 85 m/s in 60 days on a 15,000 km Earth-Moon L2 halo: it
+  fights the real gravity's difference from the three-body model. The
+  same crossing condition predicted in the three-body model cost as
+  much. Targeting two crossings with one burn cost more (64 m/s in 30
+  days on the Earth-Moon halo). With the ephemeris prediction the
+  Sun-Earth halo cost 4.4 m/s a year, the Earth-Moon halo 14.3 m/s in
+  90 days (6.3 m/s of it the first burn), a Sun-Earth Lissajous orbit
+  8.3 m/s a year and an Earth-Moon one 15 m/s in 60 days; every orbit
+  stayed within its size. A nearer target crossing (half an e-folding
+  time) hardly depends on the burn, and farther ones cost more in the
+  three-body tests.
+- **Decision LP-20: the burn interval.** With `maneuver_interval_days`
+  empty, a burn is planned every `libration_station_keeping.interval_fraction`
+  (0.5) e-folding times, and at most every quarter period. The
+  e-folding time comes from the monodromy matrix's stability index, or
+  from the point's linear equations for a Lissajous orbit (about 25 days
+  on the Sun-Earth L2 halo, about 2 days on the Earth-Moon one). **Why:**
+  on the Sun-Earth halo a year cost 3.1, 3.4, 4.4 and 6.2 m/s at 3, 6,
+  12.3 and 24 days; half an e-folding time keeps the burns near the
+  three-week cadence of real halo missions for a delta-V close to the
+  lowest. The first planned burn comes one interval after the start.
+- **Decision LP-21: the scenario block.** `SpacecraftConfig.libration_station_keeping`
+  (thrust, Isp, propellant, smallest burn, interval) is written only
+  when set, so every older file and template saves and hashes as before.
+  It needs a libration-point orbit of L1, L2 or L3 (the L4 and L5
+  orbits are stable), the Sun and the Moon in `third_body_perturbers`,
+  and replaces the other station-keeping blocks. A segmented run (past
+  90 days) starts each later segment on the carried Cartesian state; its
+  station keeping holds the first segment's orbit (a transient attribute
+  on the segment's spacecraft, never saved), its propellant carries on,
+  and its schedule starts again at each segment.
+- **Decision LP-22: results and findings.** The run records
+  `<name>.libration_station_keeping.delta_v`, `.propellant_remaining`
+  and `.burn_on`. The propellant budget takes the flown delta-V as the
+  in-plane (orbit control) contributor, since its burns point any way.
+  A planned time with no crossing in the prediction gives no burn and
+  the warning `libration.station_keeping_unplanned`; the departure
+  finding then says the station keeping did not hold the orbit.
+
+## Optical properties per face for meshes (OP-1 to OP-5, 2026-12-25)
+
+Model editor review 2026-12, slice S14, backlog package P9. Builds on the
+project material library and its end-of-life optics (thermal review R10,
+ML-01 to ML-09).
+
+- **OP-1 A mesh's faces are grouped by the axis they face.** Each plane
+  of an imported mesh falls in the group of the part-frame axis its normal
+  points along most ("+x" to "-z"; a tie goes to x, then y). The groups
+  stay when the mesh file changes, unlike the plane names (D-02), and they
+  are the names a box already has. Face properties and excluded faces take
+  them, and thermal's face entries and model materials reach them.
+- **OP-2 Facet names stay.** Only a mesh face's group changes (from
+  "mesh" to its direction); the facet names ("<part>: plane k"), areas,
+  normals and coefficients stay, so no stored facet and no result moves
+  until a user sets a property for a direction.
+- **OP-3 Two sides through the geometry, not a flag.** A panel already has
+  "+z" and "-z", and a thin closed mesh's two sides fall in opposite
+  groups, so each side takes its own properties. An open, single-layer
+  mesh keeps facets on its wound side only: doubling them would change the
+  facets and thermal's ray casting for every such mesh. Left for later
+  with a user need.
+- **OP-4 One optics source shared with thermal: the face's material.** A
+  face's material (else its part's) is what thermal reads for absorptance
+  and emissivity, including the end-of-life values and years of R10. The
+  editor shows both ends in the per-face table rather than adding a second
+  set of optics to the face. Drag and reflection coefficients stay as
+  typed: the app does not age them.
+- **OP-5 No schema step.** The new face names are values, which an older
+  app refuses with "not a face of" rather than misreading, as for the
+  additive group fields (GR-1). Existing files and templates are unchanged.
+
+## Basilisk's message walk keeps what it meets (PG-1, 2026-12-25)
+
+CI lost one connection of template 01 in the pipeline test twice in one
+shard (PR #549). Basilisk's `GetMessageConnectionGraph` walks each
+module's attributes and marks the objects it has seen by `id()`. Each
+attribute read gives a new SWIG proxy, and the proxy is freed after its
+visit. The next proxy can then get the same address, so the walk takes
+it as seen and leaves its messages out.
+
+- **PG-1 The snapshot keeps every walked object alive until the graph is
+  made.** `engine.pipeline.snapshot` puts its own `id` in the namespace
+  of Basilisk's `SimulationBaseClass` for the call: it keeps the object
+  and returns its real id. A lock keeps two snapshots from overlapping,
+  and the module's own `id` is back afterwards. **Why:** the framework
+  is not changed (project rule), and the graph is otherwise right.
+  Without a `_walkMessageLeaves` in Basilisk, nothing is put there.
+
+## Project material library and end-of-life optics (ML-01 to ML-07, 2026-12-25)
+
+Thermal review R10 (backlog package P8). A thermal engineer keeps the
+project's coatings and materials in one place, with the values at the
+beginning and the end of life. The app had a built-in library and a
+model's own materials, but nothing to share between scenarios and no
+end-of-life optics.
+
+- **ML-01 One JSON file per library.** It holds `format`
+  ("SpaceMissionStudio material library"), `version` 1 and `materials`.
+  Each material has the fields of a model's own material. The file is
+  sorted by name and writes only the set fields, so two saves of the
+  same materials give the same file. **Why:** the simplest format that
+  a person can read and compare.
+- **ML-02 The model keeps a copy.** Linking writes
+  `model.material_library` (path and SHA-256) and copies the materials,
+  each marked `library: true`. A run reads only the scenario, never the
+  file. **Why:** a run stays reproducible from the scenario alone, and a
+  missing file does not stop a run. The window says when the file and
+  the copies differ.
+- **ML-03 Linking replaces only the earlier copies.** The model's own
+  materials stay. A link is refused, with nothing changed, in two cases.
+  An own material has a library material's name, or the file no longer
+  has a material that a part or a face uses.
+- **ML-04 No built-in names in a library.** A library material cannot
+  use the name of a built-in material. **Why:** a name then means one
+  material everywhere.
+- **ML-05 Linear degradation.** A material's absorptance and emissivity
+  move linearly from the beginning-of-life values at age 0 to the
+  end-of-life values at `eol_years`, and stay there after. **Why:**
+  datasheets give the two values; a measured curve can be followed with
+  cases at several ages.
+- **ML-06 The mission age is `environment.age_years`.** It is thermal
+  section version 10. A case override, a sweep or a goal seek changes it
+  by its path, and so do a Monte Carlo dispersion and a parameter. It
+  needs no new mechanism. Without it the optics are the beginning-of-life ones,
+  and every existing file solves as before. The case notes say how far
+  each material has moved.
+- **ML-07 Additive model fields, no scenario schema step.** The link
+  and the new material fields (`conductivity_w_m_k`,
+  `solar_absorptance_eol`, `emissivity_eol`, `eol_years`, `library`) are
+  written only when set, as for the groups (GR-1). Files without them
+  stay byte-identical. 2.30 and earlier refuse a file with them as
+  "unexpected field" and never read it wrongly.
+- **ML-08 The record table is its own module.** The window edits its
+  materials in the thermal editor's record table, and the editor opens
+  the window. So `gui/record_table.py` now holds the table, and both
+  import it from there. The editors add their heading tips to its
+  `HEADING_TIPS`. **Why:** no import cycle (the import layers test), and
+  the table needs nothing from the editor.
+- **ML-09 The model editor edits the new fields too.** Its Materials tab
+  has inputs for the conductivity and the end-of-life optics. The
+  `library` mark is set only by the library window. **Why:** every field
+  a page claims needs a widget (the field editability test), and an
+  engineer may type the values for one model.
+
+## Proximity operations follow-ups (2026-12-25)
+
+Follow-up FU-PX of the 42 review idea I42-13. The work ran under the
+owner's standing permission (2026-12-13). No schema step: nothing is
+added to a scenario or to a run's results, and the golden files are
+byte-identical.
+
+- **Decision PX-9: the approach ellipsoid and corridor are view
+  settings, like the keep-out sphere (PX-3).** The ellipsoid has a
+  semi-axis on each Hill axis and starts at the space station's 1 km
+  radial, 2 km along-track and 1 km cross-track (NASA SSP 50808). The
+  corridor is a cone about -V-bar, +V-bar, -R-bar or +R-bar with a
+  half-angle (10 deg to start); a sample inside the keep-out sphere but
+  outside the cone is a violation, the rule of a docking approach.
+  **Why:** they say how a reader looks at a run, not what the run is, so
+  a scenario file and its results stay as they are. Both start off, so
+  the page reads as before until they are switched on.
+- **Decision PX-10: the rendezvous planner is the two-impulse
+  Clohessy-Wiltshire transfer, planned on the page only.** From the
+  deputy's state at the time cursor (the run's start without one) to a
+  target point in the chief's frame, stopping there; the mean motion is
+  the chief's frame rate at the start. It refuses a whole number of
+  orbits (in-plane matrix singular) and a whole number of half orbits
+  that would have to move the cross-track position. **Why:** the
+  textbook method (Curtis section 7.5, Vallado section 6.8), exact for a
+  circular chief, and checked in the tests against two independently
+  integrated two-body orbits: a 2 km to 200 m transfer over 40 minutes
+  arrives within 1 % of its length. Flying the burns would need a
+  scenario setting and a schema step; it is left for when it is asked.
+- **Decision PX-11: close approaches on the Timeline from
+  `results.proximity_event_range_m` (1 km), once per pair.** The range
+  is the distance of the inertial positions, the Hill frame's range, so
+  no frame is needed; a spacecraft recorded at other times is
+  interpolated onto the first one's samples. The first spacecraft of the
+  pair in the run's order is the event's spacecraft, the other its
+  `other`, so the row reads "wing - lead" like a pass. **Why:** a
+  run-level parameter keeps event extraction free of view settings, so
+  the CLI, the reports and the Timeline list the same events; 1 km is
+  the short axis of the space station's approach ellipsoid, where
+  proximity operations begin. The closest range is kept to the
+  millimetre: two spacecraft at one point otherwise differ by 1e-9 m of
+  rounding from one computer to the next. Four baselines gain one event
+  (docs/changes.md): template 04 shows that leo-01-01 and leo-02-02
+  start at the same point, and 21, 40 and 47 compare two copies of one
+  spacecraft that start together. Pairs that start together were left
+  in: the event is what the run shows, and a rule to hide them would
+  also hide template 04's.
+- **Decision PX-12: a new event kind, `close approach`, in the main
+  kinds.** It gets a slot of its own (colour, Timeline check box, a
+  button on the plots), a quantity `closest_range` [m] (CSV column
+  `closest_range_m`) and the equation `events.closest_range`. **Why:**
+  it is a run event like a pass, not a model analysis; `missing_kinds`
+  says "fewer than two spacecraft" where it can't appear.
+
+## The Qt runtime install has a time limit and retries (CI-8, 2026-12-25)
+
+- **Decision CI-8: every workflow installs the Qt runtime libraries with
+  `scripts/install_qt_runtime.sh`.** Each `apt-get` command gets a time
+  limit of 120 s, with apt's own retries and network timeouts. A failed
+  or stopped attempt runs `dpkg --configure -a` and starts again after
+  15 s, three attempts in all. After the last attempt the step fails.
+- **Limits and checks.** Each step also has `timeout-minutes: 15` as a
+  last limit. The script holds the package list, so the seven steps
+  cannot drift apart. `tests/test_install_qt_runtime.py` runs the script
+  with stand-ins for `sudo`, `apt-get` and `dpkg`, and checks every
+  workflow step.
+- **The case.** On 2026-12-25 the Linux test shard 3/4 of PR #545 hung
+  in "Install Qt runtime libraries" from 14:16 to 15:19 UTC. Somebody
+  cancelled it by hand. The step normally takes 10 s to 2 min.
+- **Rejected: only `timeout-minutes` on the step.** It stops a hang but
+  fails the job, so the shard still needs a manual re-run.
+
+## rkf45's own tolerance (2026-12-25)
+
+- **RKT-1 rkf45 takes its own tolerances, 1e-12 relative and 1e-8
+  absolute.** Burki said yes on 2026-12-25. Until then rkf45 shared
+  rkf78's `dynamics.integrator_relative_tolerance` (1e-10). Once its
+  eclipse and density read the mid-step state (MSE-4), rkf45's own
+  error showed at 30 s and 60 s steps.
+
+  The test orbit is a 700 km Sun-synchronous orbit with degree-8
+  gravity, drag, SRP, the Sun and the Moon. Ten days, against dp87 at
+  10 s, with the run time per simulated day on one CPU:
+
+  | Relative tolerance | 10 s | 30 s | 60 s |
+  |---|---|---|---|
+  | 1e-10 (before) | 1.2 m, 3.7 s | 286 m, 1.2 s | 305 m, 0.78 s |
+  | 1e-11 | 1.2 m | 27 m | 34 m |
+  | 1e-12 (now) | 1.2 m, 4.0 s | 2.5 m, 1.7 s | 1.5 m, 1.0 s |
+  | 1e-13 | 0.3 m | 0.7 m | 4.2 m |
+
+  1e-12 is the first value that brings both long steps to a few metres.
+  1e-13 gains little and costs more. A one-day two-body run at 7000 km
+  is now 6 cm off Kepler's solution at 60 s, against 3.8 m before.
+
+  The parameters are `dynamics.rkf45_relative_tolerance` and
+  `dynamics.rkf45_absolute_tolerance`. rkf78 keeps
+  `dynamics.integrator_relative_tolerance`, so its results do not move.
+  The build looks up the parameters by the integrator's own name. Before,
+  every integrator but dp87 took rkf78's parameters.
+
+## SIL boundary faults (FSW review slice SW-14)
+
+- **SB-1 The faults live beside the SIL criteria, in `firmware.sil`.**
+  The entry class becomes `SilSetup`, and it needs a criterion or a
+  fault. **Why:** the review put the fault schedule in slice FIL-11's
+  section. Both say how a spacecraft's SIL runs are tested.
+- **SB-2 A signal names a port, a field or one element.** The schema
+  checks the form; the run checks the names against its ports, before
+  the program starts. **Why:** the ports depend on the flight software
+  chosen, which the scenario file does not fix.
+- **SB-3 The reference modules get the true inputs.** **Why:** the
+  residuals then show what each fault changed in the program's answers.
+- **SB-4 A stuck command acts on what the plant gets, not on the
+  comparison.** **Why:** it is a fault of the path to the actuator; the
+  program's own answer stays visible.
+- **SB-5 A dropped step is not sent and not counted as a step.** The
+  plant keeps the last commands, as after a missed deadline. **Why:** the
+  program did not run that step; counting it as dropped by the deadline
+  would blame the program.
+- **SB-6 Noise is seeded per fault.** **Why:** a run with faults must
+  repeat, as every run of the app does.
+- **SB-7 A run with faults says so** in its first warnings and lists the
+  faults under `faults` in the report. **Why:** a result with faults
+  must not pass for a clean one (review: "results of SIL runs with
+  faults only").
+
+## SIL debug telemetry (FSW review slice SW-12)
+
+- **SD-1 Debug values go to standard output, not into the frames.**
+  Each call prints `SMSDBG <timeNs> <name> <value>`. **Why:** the review
+  asked for no contract change. Programs built for contract 1 keep
+  working, and a program of your own can print the same lines.
+- **SD-2 The harness stamps each line with the step it runs.** The host
+  sets the time before each reset and step (`fsw_debug_set_time`).
+  **Why:** the code that calls `fsw_debug` need not know the time.
+- **SD-3 The values are read after the run, from the program's output
+  file.** The Program output tab shows the output without them.
+  **Why:** the run's timing stays as it was. The output file holds every
+  line, so none is lost to a full pipe.
+- **SD-4 A run keeps at most 64 names and 200,000 values per name.**
+  Lines that do not parse are counted, not guessed at. **Why:** a loop
+  that prints each step must not fill the memory or the report.
+- **SD-5 The values are plotted with the residuals and kept in the
+  report only when there are some.** **Why:** every other report and its
+  JSON stay as before. The plots of a SIL run are already on the
+  Residuals tab.
+- **SD-6 `fsw_debug` lives in the SIL harness (`fsw_sil.c`).** On the
+  target, the engineer gives their own version or an empty one.
+  **Why:** C99 has no portable weak symbol, and MSVC has none at all.
+
+## SIL real-time pacing (idea I42-23)
+
+- **SP-1 The pace holds each step to the host's clock, from the first
+  step on.** A step waits until its simulation time, divided by the
+  factor, has passed since the first step. **Why:** waiting against a
+  fixed origin does not drift, as a wait per step would.
+- **SP-2 A late step is counted, not skipped.** A step more than 1 ms
+  after its time counts as late, and the largest lag is kept. **Why:**
+  the comparison needs every step. Skipping would change the answers.
+- **SP-3 The pace changes only the timing.** The answers and residuals
+  are those of the run without it. **Why:** the program gets the same
+  frames; only the time between them changes.
+- **SP-4 The form remembers the pace like the deadline.** **Why:** it is
+  a choice of how this spacecraft's program is tested (slice SW-09).
+- **SP-5 No other time source for now.** 42's external and NOS3 time
+  modes wait for a hardware-in-the-loop phase. **Why:** the programs run
+  on the host, so its clock is the only one there is.
+
+## SIL requirement criteria (FSW review slice SW-11)
+
+- **SC-1 The criteria live in the scenario's `firmware` section, as
+  `sil`.** One entry per spacecraft, with the user's requirement and its
+  criteria in the form of a case's. The section is then written also
+  without a project. **Why:** the review put them in slice FIL-11's
+  section. The section is not released yet, so it stays at version 1.
+- **SC-2 The pointing error comes from the simulation, not from the
+  program.** It is the guidance message of the run flown: the program's
+  guidance input, or else the built-in guidance module's reference
+  answer. **Why:** a program under test must not judge itself. The
+  reference module reads the same navigation input as the program.
+- **SC-3 Six signals, at the program's step times.** Pointing error,
+  rate error, the largest wheel speed, its fraction of that wheel's
+  limit, the wheels' momentum and the commanded torque. The run's own
+  records are interpolated to the step times. **Why:** the review's
+  list (pointing, rate, settling, overshoot, saturation, momentum); one
+  time base lets every metric of `fil.metrics` work unchanged.
+- **SC-4 Only the metrics that need no command or bench.** No scale
+  either: `wheel_speed_fraction` gives saturation per wheel. **Why:** a
+  SIL run has no command series and no single wheel.
+- **SC-5 A failed criterion or one without a value gives exit status 5.**
+  **Why:** a requirement that could not be shown met is not met; status
+  5 is the CLI's "check did not pass" (ICD-02).
+- **SC-6 The verdict table stands above the residuals** and is hidden
+  without criteria. **Why:** the review's layout; a requirement verdict
+  is read before the residuals that explain it.
+
+## SIL test API and CI outputs (FSW review slice SW-13)
+
+- **ST-1 Tests check a finished run.** `sil --tests` runs the scenario
+  once, then calls each test function with the run. `run_until` runs to
+  a time. **Why:** the program steps with the simulation, so a test that
+  paused it would hold the program too; one run serves every test, and
+  CI runs stay short.
+- **ST-2 Signals by name, three kinds.** The criteria signals of slice
+  SW-11, every result column (`result:<series>.<column>`) and every
+  residual (`residual:<signal>`). **Why:** the criteria signals are the
+  requirement view; the rest gives the engineer every number the run
+  has, without a second naming scheme.
+- **ST-3 A failed check is an AssertionError.** It names the time and
+  the value that broke it. **Why:** pytest and the runner then both
+  count it as a failure, and the message says where to look.
+- **ST-4 One JUnit writer for `sil` and `fil test`** (`junit.py`), as
+  the review's FIL plan change 4 asks. Both files are written also when
+  the run fails. **Why:** CI shows a failed run as a failed test, not as
+  a missing file.
+- **ST-5 Running a test file runs its code**, and the help text says
+  so. The command line is the user's consent, as for `fil build`.
+  **Why:** a Python check is code by design; the app adds no sandbox
+  that would suggest safety it cannot give.
+- **ST-6 The app runs a test file after a tick of its own.** The SIL
+  form's Checks field takes one file. Run stays off until the user ticks
+  that they trust it, and another file needs the tick again. The form
+  remembers the file but never the tick. **Why:** a test file runs
+  Python inside the app, as a program does outside it.
+- **ST-7 The app keeps the checks' verdicts in memory only.** The
+  comparison lists them under the criteria. **Why:** the report's JSON
+  stays as the command line writes it; there, `--junit` carries them.
+
+## Template detail follow-ups (2026-12-25)
+
+Follow-up FU-TD of the December 2026 template detail review (wave 2 left
+these for later). The work ran under the owner's standing permission
+(2026-12-13).
+
+### TD-F-1: template 03's budget asks for 15 years and the graveyard orbit
+
+The budget's defaults (5 years, an uncontrolled re-entry) do not fit a
+geostationary satellite: the re-entry alone cost 1481 m/s. Fifteen years is
+a usual comsat life, and AD10 Sec. 6.3.1.3 gives the GEO disposal. The tank
+capacity stays 0, the budget's own total, so the page shows what 15 years
+need rather than a shortfall against the 50 kg the 45-day run carries.
+
+### TD-F-2: template 03's equipment list is held by its 3D model
+
+Each item has `mass_in_model` on: the stock model already carries the
+500 kg, so the list adds no mass and the run does not change. The list
+sums to the dry mass, so the two agree.
+
+### TD-F-3: the claim on template 03's budget says "about"
+
+The run has 4 east-west and 2 north-south burns in 45 days, so Earth
+orientation data move the budget by 1 %: 546 m/s and 143 kg with them,
+552 m/s and 145 kg without (the tests have none). The description says
+about 550 m/s and 145 kg, and the test allows both.
+
+### TD-F-4: 43's mounts are equipment of the model, not a new sensor
+
+Template 43 is uncontrolled and has no sensors. Its magnetometer head and
+camera aperture are mounted as model equipment without mass (the parts
+hold it), so the run and its lesson on mass properties stay as they were.
+
+### TD-F-5: template 32's exclusion angles are in the generator
+
+Decision SKY-8 set the star tracker's exclusion angles and the blinding
+analysis in the template file only. The generator now writes them, so
+template 32 can be generated again without losing them.
+The same holds for its description: SKY-8 named the blinding and the Sky
+View only in the template file, and the generator now writes that text.
+
+## Correlation with measured temperatures (CR-01 to CR-07, 2026-12-25)
+
+Thermal review R13 (backlog package P8). A thermal model is correlated
+with a thermal balance test or with flight data before it predicts the
+mission. The app could not read measured temperatures or compare a case
+with them.
+
+- **CR-01 The measured file is CSV.** The first column is `time_s`
+  (seconds from the start of the case's pass) or `time_utc` (ISO 8601).
+  Each other column is a node or a thermal sensor, in degC, or in K with
+  a `[K]` suffix. A blank cell is a missing sample, and a line that
+  starts with `#` is a comment. **Why:** test data systems and telemetry
+  tools export this shape.
+- **CR-02 The case is read at the measured times.** The comparison
+  interpolates the case's temperature linearly at each measured time
+  inside its pass. Samples outside the pass, and columns that name no
+  node or sensor, are left out and named.
+- **CR-03 No built-in acceptance criterion.** The comparison gives the
+  mean, the standard deviation, the largest and the RMS of predicted
+  less measured per column, and the RMS of all samples. **Why:** each
+  project sets its own criteria, and the app has no source for one
+  default.
+- **CR-04 A bounded Levenberg-Marquardt fit.** The Jacobian comes from
+  forward differences of 1 % of each parameter's range. Each step is
+  clipped to the bounds, and the fit stops after at most 40 solves.
+  **Why:** a few smooth parameters need no new dependency; numpy is
+  enough.
+- **CR-05 The fit proposes values.** The thermal model does not change.
+  The study table, its CSV export and the record keep the proposal.
+- **CR-06 The Studies tab fits one parameter.** It fits the parameter
+  chosen above between two values. The command line takes several
+  `--fit` options.
+- **CR-07 No format change.** The measured file is an input only. The
+  thermal section keeps its version.
+
+## Element moves and Nastran meshes (EE-01 to EE-06, 2026-12-25)
+
+Thermal coherence review S5 (backlog package P8). No element of a
+meshed node could get a temperature of its own. A finite element mesh
+could not be brought in. The coordinator
+picked the opt-in section version 11 on 2026-12-25, under Burki's
+standing permission.
+
+- **EE-01 Thermal section version 11, opt-in.** It adds
+  `element_moves` and the mesh element type `imported`. A section that
+  uses neither saves at its old version, so existing models and the
+  templates stay byte-identical.
+- **EE-02 A move names elements by number and records the cut.** The
+  numbers are the `k` of "bus #k" in the node as cut, before any move.
+  The move keeps a 12-character fingerprint of that node's elements:
+  their count and centroids to 0.1 mm. When the node is cut otherwise,
+  Solve refuses the move. **Why:** a number on another cut names
+  another element, and the temperatures would move without notice.
+- **EE-03 The element type `imported` keeps an imported mesh's own
+  triangles.** Nothing is cut or joined. A shape part is refused with
+  the reason. A Nastran quadrilateral is two triangle elements.
+- **EE-04 Moved elements keep their heat capacity.** An element keeps
+  its share of the node it was cut in, so a split moves the mass with
+  the elements. A node made of moved elements only needs no mass of its
+  own. Its temperature is the capacity-weighted mean of its elements.
+- **EE-05 Nastran bulk data is read for its shells.** `GRID` points in
+  the basic system and `CTRIA3`, `CQUAD4`, `CTRIA6` and `CQUAD8` by
+  their corners, in small, large or free field. Each property is a
+  part. Solid and beam elements are named as left out. Another
+  coordinate system and `INCLUDE` are refused. **Why:** a shell mesh is
+  the surface a thermal model needs; a guess at a transform would be
+  wrong without notice.
+- **EE-06 A split from the Mesh tab.** **Add element move** makes a new
+  node like the selected one, without parts, and moves element #1 into
+  it. The user types the numbers to move. **Take the
+  current cut** keeps the numbers on a new cut. Elements move only
+  between meshed nodes, and not from a node that received moved
+  elements. Merging stays as before: give the node's parts to the other
+  node.
+
+## Planet shading, traced arrays and inner exchange (RT-01 to RT-04, 2026-12-25)
+
+Thermal review R8, the rest (backlog package P8). Shading and exchange
+covered only the Sun and the outer faces. A thermal engineer also needs
+the planet's albedo and infrared shaded, the arrays in the scene, and
+the radiation inside the bus.
+
+- **RT-01 Planet shading by rays over the disc.** Rays leave sample
+  points on each face toward 16 directions spread evenly over the
+  planet's disc. Each is weighted by its cosine on the face. The share
+  that meets no part multiplies the face's albedo and infrared. Nadir
+  directions within 2° share one cast. **Why:** the disc of low orbits
+  is wide (about 130°), so one ray to nadir would be wrong.
+- **RT-02 Arrays at their initial deflection.** With `arrays`, each
+  flexible array without a drive is a 2 mm panel at its hinge. Its
+  cells face `+z` and its back `-z` in the scene. A Sun-tracking array
+  stays out, because it turns during the pass. **Why:** a fixed array is
+  where it is for the whole pass, and its flex is millimetres.
+- **RT-03 Opt-in in version 11.** `planet_shading`, `arrays` and
+  `inner_emissivity` are written only when set. Existing models and
+  templates stay byte-identical. `arrays` alone traces nothing.
+  **Why:** they change the results, so a model asks for them (TW-01).
+- **RT-04 Inner exchange as one wall per holder.** Each part inside
+  another (`geometry.enclosures`) sees only the holder's inner wall.
+  The wall has the holder's area and `inner_emissivity`. The radiosity
+  star is solved exactly into a link between every two of its nodes,
+  the wall's spread over the holder's faces by area. A part takes its
+  material's emissivity, else the wall's. **Why:** the model has no
+  inner surfaces to trace, and the small body in an enclosure is the
+  textbook case.
+
+## Thermal solves stored with their runs (KS-01 to KS-07, 2026-12-25)
+
+Thermal coherence review S6 (backlog package P8). A solve takes up to
+minutes, and it was kept for the session only. A saved run came back in
+a later session without its thermal results. The coordinator picked
+"store and replay" on 2026-12-25, under Burki's standing permission.
+
+- **KS-01 A solve on a saved run is stored in the run's folder.** It
+  goes in `thermal/`, one JSON record and one compressed NumPy file per
+  spacecraft, written in a worker. A solve on a run still being saved
+  waits for the save. A run kept for the session only stores nothing.
+  A failed store is logged; the run and the page are not affected.
+- **KS-02 Store the solve, replay the rest.** The record keeps each
+  case's temperatures over time, the heater and heat pipe states, how
+  the solve converged and the sized heater powers. It also keeps the
+  scenario solved. Showing it prepares the run again and builds each
+  case from the stored solution instead of solving it. **Why:**
+  everything the page shows is computed from those on the run, so the
+  record stays small and the result is the solve's own.
+- **KS-03 A meshed case stores its element temperatures.** The case
+  keeps the solver's own solution per element beside the per-node one,
+  so a stored meshed solve replays exactly. It costs about twice the
+  element field's memory.
+- **KS-04 A stored solve that no longer matches is out of date.** The
+  status line says "Out of date" when another app version solved it. It
+  also says so for a solve on another scenario than the run's, unless
+  its thermal model was edited on purpose. A thermal model changed since is said as for
+  any solve. **Why:** a stored solve must never pass for current
+  temperatures.
+- **KS-05 Kept solves lists the stored solves.** The open scenario's
+  saved runs with a stored solve are listed after the session's own,
+  unless the session already keeps that run and spacecraft.
+- **KS-06 Records that do not fit are refused whole.** A record of
+  another format or a case not in the model gives a message. So do
+  temperatures that do not fit the network and a file that does not
+  read. Nothing is
+  shown in part.
+- **KS-07 Additive.** A run saved again keeps its stored solve. A run
+  without one opens as before, and the run's own files are unchanged.
+  The scenario format does not change.
+
+## Trapped radiation belts (idea I42-15, 2026-12-25)
+
+- **RAD-1. The belts are an analysis of a finished run, on Orbit ›
+  Radiation belts.** It reads the recorded positions
+  (`analyses/trapped_radiation.py`). It adds no series to a run and no
+  field to the scenario, so there is no schema step. Rationale: the flux
+  does not act on the spacecraft, and a saved run can be read with other
+  choices at any time.
+- **RAD-2. AP8 comes from NASA's archive tape and is in the package.** The
+  Space Physics Data Facility puts its data in the public domain (CC0;
+  `docs/legal/DATA_TERMS.md` item 11). `scripts/build_radiation_data.py`
+  makes the files from the tape files, checked by SHA-256. Two cards of
+  AP8 MIN are misfiled on the tape, so the script sorts the cards by the
+  number printed on them. The result has the same values as NASA's
+  package `radbelt`.
+- **RAD-3. AE8 is downloaded on request only, and never shipped.** NASA's
+  public archive does not have AE8. NASA's package `radbelt` has it under
+  NOSA 1.3, which does not agree with the EUPL. The app shows the source
+  and the licence, asks, and takes only the two data files (an HTTP range
+  of the published wheel), with pinned SHA-256. No test has the files:
+  tests make a small map of their own, or skip. `ELECTRON_SOURCE` is the
+  one place that names the source, so another source is easy to put in.
+  Alternatives: protons only (no electrons for GEO and MEO, where they
+  matter most), or the older AE4 and AE5 (replaced by AE8 in ECSS). The
+  coordinator chose this option for the owner, who can change it.
+- **RAD-4. Without AE8, everything works for protons and says that the
+  electrons are missing**: the page, the command and the record. There
+  is no substitute value.
+- **RAD-5. The default magnetic field is the one the map was made with**,
+  IGRF at 1960 or 1970, and not the field of the run's date. Rationale:
+  the field is weaker now, so the date's field gives 3.4 times too many
+  protons above 10 MeV at 500 km. The price is that the South Atlantic
+  Anomaly shows where it was then. A note says so, and **The run's date**
+  is a choice.
+- **RAD-6. IGRF-14 is in the package under CC BY 4.0**, a new entry of the
+  licence allowlist. IAGA's release on Zenodo states the licence
+  (`docs/legal/DATA_TERMS.md` item 12). It permits redistribution with the
+  credit, which is in `THIRD_PARTY_NOTICES`. Rationale: Basilisk's WMM
+  coefficients start in 2025, and the maps need 1960 and 1970.
+- **RAD-7. The default solar activity is the worst case**: AP8 MIN for
+  protons, AE8 MAX for electrons. Rationale: it is the safe side for a
+  design, and a run does not say in which part of the cycle the mission
+  flies.
+- **RAD-8. A map is read as NASA's routines TRARA1 and TRARA2 read it**,
+  checked against a direct transcription of the routines. `L` comes from a
+  traced field line and Hilton's fit. The worked example of `radbelt` comes
+  out 10 % lower, because of the definition of `B0`. `radbelt` takes the
+  least field on the traced line. The app takes `M / L^3`, as TRARA1 on
+  NASA's archive tape does. With the `B0` of `radbelt` the app gives its number within
+  1.2 % (`test_the_flux_of_nasas_own_example`).
+- **RAD-9. Flux and fluence only, no dose.** A dose needs the shielding
+  and a transport model. `limitations.md` says so.
+
+## Views from the 42 review (VW-1 to VW-12, 2026-12-25)
+
+Burki asked for every idea of the 42 review ("All of them", 2026-12-18,
+and 2026-12-20: no idle or future-work items). This is the views group:
+I42-19 to I42-22. 42 is NOSA 1.3: its ideas are used, none of its code.
+None of them changes the scenario file.
+
+- **VW-1 The believed attitude is recorded only with navigation
+  error.** Without it the flight software reads the truth, so a ghost
+  would sit on the body. The two new series come from the same
+  navigation message as the error magnitudes.
+- **VW-2 The estimated Sun arrow is drawn from the true body.** It
+  shows where the spacecraft thinks the Sun is, which is what a sensor
+  engineer compares with the true arrow. A coarse sun sensor estimate
+  comes first, else the navigation module's heading.
+- **VW-3 A frame is the canvas only.** The page draws the frame and
+  hands back its picture (`MV.snapshot`); the HTML labels and panel are
+  not in it. A screen grab would depend on the window system.
+- **VW-4 No video encoding.** The review's rule: no ffmpeg. Numbered PNG
+  files go into any video tool.
+- **VW-5 `snapshot` runs the scenario and draws off screen.** Without a
+  display it uses Qt's offscreen platform with a screen large enough
+  for the picture. A picture is exactly `--size`: the window grows by
+  the controls around the view.
+- **VW-6 An opened ephemeris is a run of an unsaved scenario.** The
+  views all read a scenario and a result. The scenario says where the
+  states came from (its description), starts at the first state and
+  lasts the span of the file. Nothing is written into the user's folder.
+- **VW-7 What the file holds, and only that.** Positions, velocities and
+  the AEM's attitudes, in SI units. No interpolation, no gaps filled.
+- **VW-8 The eclipse of an opened Earth orbit** is the Earth's
+  cylindrical shadow with an analytic Sun, said in a note. It gives the
+  Timeline its eclipses without Basilisk.
+- **VW-9 Frames and time systems** as for an OPM import: EME2000, ICRF,
+  GCRF (as EME2000), UTC, TAI, TT, TDB. Each `OBJECT_NAME` is one
+  spacecraft.
+- **VW-10 The planets come from Standish's mean Keplerian elements**
+  (JPL, table 1, 1800 to 2050). They are thirty published numbers in the
+  code: no data file, and no SPICE in the GUI. A fraction of a degree is enough for
+  an overview.
+- **VW-11 A run is drawn at its central body.** In the Sun-centred
+  camera the scene's origin is the Sun, so the existing body, spacecraft
+  and labels stay where they are. The Moon is drawn at the Earth.
+- **VW-12 Mercury to Jupiter.** The central bodies SMS simulates reach
+  Jupiter. The view shows the inner planets; zoom out for Jupiter.
+
+## Wheel jitter follow-ups (2026-12-25)
+
+Follow-up FU-WJ of the 42 review idea I42-06. The work ran under the
+owner's standing permission (2026-12-13). No schema step: the harmonics
+are a params key of the wheel, as `U_s` and `U_d` (WJ-1).
+
+- **Decision WJ-9: with flexible solar arrays and a known speed, the
+  swing is the frequency response of the hub with each array's hinged
+  panel.** The panels are undeflected at their initial drive angle; each
+  adds its hinge angle, coupled to the hub's rotation about body point B
+  by `D = I_c h + m r_c x (h x s)`, with the spring and damper of its
+  first mode with the hub held (`engine.solar_arrays`). `J` is the
+  flight software's inertia (hub with undeflected arrays). Far below the
+  modes this gives the rigid spacecraft, near the coupled mode a
+  resonance (template 27: 0.26 Hz, as its wings ring in the run), at the
+  hub-fixed mode an antiresonance. Without a speed the rigid hub's swing
+  stays, with a note. Rationale: before, the hub alone was taken as the
+  upper bound above an appendage's mode, but near the mode the swing is
+  larger; the arrays' hinged model is already the run's own.
+- **Decision WJ-10: harmonics are `[ratio, U_s, U_d]` entries of params
+  `U_harmonics`, each a torque of the fundamental's form at that ratio to
+  the speed, and each its own periodic contributor named "... at 2x
+  speed".** The ratio is more than 0 and not 1 (the fundamental is `U_s`
+  and `U_d`). The engine leaves the key out of `rwFactory.create()`;
+  `JitterSimple` has no harmonics, so the check run measures the
+  fundamental only. A wheel with harmonics only adds no empty
+  fundamental. Rationale: test-stand models of wheel disturbances give a
+  coefficient per harmonic ratio; separate contributors keep their
+  periods for the budget's windows.
+
+## STUDY-2: every GUI test that measures a size takes the app's look (2026-12-26)
+
+**Context.** After STUDY-1 a second GUI test failed on Windows for the
+same reason: it measured the look that earlier tests in its worker had
+left. Which look that is depends on the order of the tests, so such
+failures came and went one test at a time.
+
+**Decision.** Each GUI test that compares a width, a height or a line
+count with a limit takes the `app_look` fixture. That is the look the
+app shows: the Fusion style, the Inter font and the theme's sheet. A
+new test of this kind takes `app_look` too.
+
+**Consequence.** These results no longer depend on the order of the
+tests. They measure what a user of the app sees.
+
+## The installer builds take the reference data from the Actions cache too (CI-10, 2026-12-26)
+
+- **Decision CI-10: the release workflow (Linux and Windows) and the
+  Windows installer workflow restore the reference data through
+  `.github/actions/sms-reference-data`, as the test jobs do (CI-9).**
+  The runner's Python gets Basilisk and the tool only for that action.
+  The action's folders then go to `packaging/bundle_python.py` as
+  `SMS_SUPPORT_DATA_SEED` and `SMS_EARTH_ORIENTATION_SEED`.
+- **The bundle does not change.** `bundle_python.py` uses a seeded
+  support-data file only when it matches Basilisk's registry checksum
+  or `kernels.KNOWN_SHA256`, else it downloads the file. It still
+  downloads the Earth orientation files from NAIF first. Only when NAIF
+  does not answer after four attempts does it install the seed's files.
+  It checks each one against the SHA-256 of its manifest and keeps its
+  NAIF address as the source, with a warning in the log.
+- **Never worse than before.** The new steps may fail
+  (`continue-on-error`). Then `bundle_python.py` downloads everything,
+  as before. A build without the variables, such as a local `.deb`
+  build, also downloads everything.
+- **The case.** On 2026-12-26 the installer build on develop e3765f7
+  failed twice. First NAIF did not answer, then raw.githubusercontent.com
+  answered HTTP 503 for two support-data files.
+
+## Place a widget before it is shown (2026-12-26)
+
+- **STRAY-1:** a widget gets its parent (through its layout) before
+  `setVisible(True)` or `setHidden(False)`. Shown with no parent, a
+  widget is a top-level window for a moment. That window takes the
+  activation and the focus of the field the user types in. The offscreen
+  platform showed this as a flaky `tests/gui/test_typing_errors.py`;
+  Windows also activates a new top-level window. Rationale: the smallest
+  change that removes the cause.
+- Fixed in `EmptyState`, `DataTable`, `ParamForm`, `NumberListEditor`,
+  the Timeline's kind boxes, the workspace intro, Home's Learn, the
+  spacecraft form's notes and the results card.
+  `EmptyStack.hide_while_empty` keeps a widget with no parent hidden, and
+  shows it when a layout takes it.
+- `tests/gui/test_no_stray_windows.py` builds the whole window: start-up,
+  a template, every area and every section of the spacecraft form. It
+  fails on each widget the app shows with no parent, so new call sites
+  are caught too.
+
+## STUDY-1: Thermal page sizes are measured in the app's own look (2026-12-26)
+
+**Context.** The Thermal page width test failed now and then: 739 px on
+Linux and 914 px on Windows, against a limit of 680 px. The test
+measured the font and style that earlier tests in its worker had left.
+In the app's own look the page was 742 px wide, so the limit only held
+in Qt's plain look.
+
+**Decision.** The three tests that measure the page take `app_look`.
+The goal seek row of the Studies tab is split in two, as the
+correlation row was before. The page is now 656 px wide at its least
+in the app's look on Linux, under the 680 px limit. Windows measures
+its own fonts, so its limit is the 740 px window of the geometry test.
+
+**Consequence.** The result no longer depends on which tests ran first
+in the worker. A row that makes the page too wide fails the test on
+every run.
+
+## PDF editions: contents leaders without a transform (PDF-31, 2026-12-26)
+
+The 2.32.0 release pull request found the SUITP edition at 10,454 KiB
+after compression, over the limit of decision PDF-20 (10,000 KiB). It has
+6414 test cases.
+
+- **Decision PDF-31: the dotted leaders of the contents are moved with
+  `position: relative`, not with `transform`.** Chromium does not leave
+  out a transformed element on the pages where it is not visible. Thus it
+  painted every leader on each of the 546 pages, off the paper, one
+  square for each dot: 8,253 squares a page, 4.5 million in all. Without
+  them the SUITP is 7,529 KiB. The contents pages of the ICD are the
+  same, pixel by pixel, at 100 dpi. **Why:** the largest part of the file
+  was drawing that nobody can see. A split of the SUITP (PDF-30) is not
+  necessary now. `tests/test_pdf_docs.py` checks that no rule of the
+  style sheet uses `transform`.

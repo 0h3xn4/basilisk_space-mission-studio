@@ -89,7 +89,7 @@ def test_the_menus_put_the_commands_where_people_look_for_them(window):
     assert [text for text, _action in _items(window.menus["Edit"])] == ["Undo", "Redo", "Settings..."]
     assert "Time Cursor" in [text for text, _action in _items(window.menus["Go"])]
     assert [text for text, _action in _items(window.menus["Run Mode"])] == [
-        "Single run", "Monte Carlo", "SIL (flight software in the loop)"]
+        "Single run", "Monte Carlo", "Sweep", "SIL (flight software in the loop)"]
     assert [text for text, _action in _items(window.menus["Help"])][0] == "User Manual"
 
 
@@ -180,7 +180,7 @@ def test_open_recent_says_so_when_the_file_has_gone(window, tmp_path, reported):
 
     action = QAction("gone")
     action.setData(str(tmp_path / "gone.json"))
-    window._on_recent_menu(action)
+    window.menus["Open Recent"].triggered.emit(action)  # picked from the menu, then the file went
     assert not window.scenario_open
     assert any("is missing" in message for message, _kind in reported)
 

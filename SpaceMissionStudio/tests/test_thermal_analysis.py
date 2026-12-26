@@ -24,9 +24,11 @@ hold; limit violations become Timeline events and findings; heaters are
 sized; the record and the CSV tables carry their provenance; the CLI
 generates a model and solves it."""
 
+import copy
 import json
 import xml.etree.ElementTree as ET
 
+import numpy as np
 import pytest
 
 from spacemissionstudio import api, cli
@@ -182,6 +184,176 @@ def test_the_cli_generates_a_model_and_solves_a_case(tmp_path, capsys):
     assert "case cold: periodic after" in printed and "battery:" in printed
     assert json.loads(out.read_text())["results"]["cases"][0]["name"] == "cold"
     assert cli.main(["thermal", str(raw)]) == 1
+
+
+def test_the_cli_writes_each_case_s_network_for_other_tools(tmp_path, capsys):
+    """``thermal --network DIR`` writes the CSV files and both decks of
+    the case solved (thermal review R11)."""
+    full = tmp_path / "full.json"
+    full.write_text(scenario_text(_scenario()), encoding="utf-8")
+    folder = tmp_path / "network"
+    assert cli.main(["thermal", str(full), "--case", "cold", "--no-sizing", "--network", str(folder)]) == 0
+    assert f"wrote the thermal network of 1 case(s) as 5 file(s) to {folder}" in capsys.readouterr().out
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "thermal_network_cold.d", "thermal_network_cold.sinda", "thermal_network_cold_conductors.csv",
+        "thermal_network_cold_loads.csv", "thermal_network_cold_nodes.csv"]
+
+
+def test_the_exported_conductors_solve_as_the_model_s_own(solved, tmp_path):
+    """The conductors written for another tool, read back as given
+    conductances in place of the model's own, solve the cold case to the
+    same temperatures: the export holds what the solver used."""
+    from spacemissionstudio.thermal import exchange
+
+    scenario, result, analysis = solved
+    case = analysis.case("cold")
+    paths = exchange.write_network(case, tmp_path, formats=("csv",))
+    found = exchange.read_network_csv(paths[0], paths[1])
+    assert {n.name: n.capacitance_j_k for n in found.nodes} == pytest.approx(
+        dict(zip(case.network.names, case.network.capacitance_j_k, strict=True)), rel=1e-5)
+    scenario = copy.deepcopy(scenario)  # the module's run stays as it was
+    sc = scenario.spacecraft[0]
+    pipes = {p.name for p in sc.thermal.heat_pipes}
+    sc.thermal.conductors = [c for c in found.conductors if c.name not in pipes]
+    assert {c.kind for c in sc.thermal.conductors} == {"value"}
+    again = api.thermal(scenario, result, size_heaters=False, cases=["cold"]).case("cold")
+    assert again.solution.temperature_c == pytest.approx(case.solution.temperature_c, abs=1e-3)
+
+
+def _battery(analysis, power_w: float):
+    """The battery's summary row in the cold case at a battery loss of ``power_w`` [W]."""
+    from spacemissionstudio.schema.thermal import ThermalCaseConfig
+    from spacemissionstudio.thermal import sweeps
+
+    summary = sweeps._solve(analysis.prepared, ThermalCaseConfig("cold", "cold"),
+                            {"dissipations[battery-loss].power_w": power_w}).summary
+    return next(n for n in summary if n.name == "battery")
+
+
+def test_goal_seek_finds_the_battery_heat_for_a_temperature(solved):
+    """Goal seek on the run (thermal review R12): the battery dissipation
+    at which the battery's mean temperature in the cold case is 2 K above
+    its mean at 5 W, found within 0.1 K, and the case solved at that value
+    gives it."""
+    from spacemissionstudio.schema.thermal import ThermalCaseConfig
+    from spacemissionstudio.thermal import goal_seek
+
+    analysis = solved[2]
+    target = _battery(analysis, 5.0).mean_c + 2.0
+    found = goal_seek.seek(analysis.prepared, ThermalCaseConfig("cold", "cold"), "dissipations[battery-loss].power_w",
+                           "battery", "mean", target, 0.0, 40.0)
+    assert found.converged and abs(found.error_k) <= 0.1 and 5.0 < found.value < 40.0
+    assert _battery(analysis, found.value).mean_c == pytest.approx(found.achieved_c, abs=1e-9)
+
+
+def test_the_cli_seeks_a_goal(solved, tmp_path, capsys):
+    """``thermal --seek PATH=LOW,HIGH --goal NODE:QUANTITY=DEGC`` prints
+    each solve and the value found; a goal without a seek is refused."""
+    target = 0.5 * (_battery(solved[2], 0.0).max_c + _battery(solved[2], 40.0).max_c)
+    full = tmp_path / "full.json"
+    full.write_text(scenario_text(_scenario()), encoding="utf-8")
+    assert cli.main(["thermal", str(full), "--case", "cold", "--no-sizing", "--seek",
+                     "dissipations[battery-loss].power_w=0,40", "--goal", f"battery:max={target:.3f}"]) == 0
+    printed = capsys.readouterr().out
+    assert f"goal seek in case cold: battery max {float(f'{target:.3f}'):g} degC" in printed
+    assert "    found: dissipations[battery-loss].power_w = " in printed
+    assert cli.main(["thermal", str(full), "--goal", "battery:max=0"]) == 2
+    assert "--seek and --goal go together" in capsys.readouterr().err
+
+
+def _synthetic_measurements(analysis, path, power_w: float) -> str:
+    """CSV of the battery and bus as the cold case predicts them at a
+    battery loss of ``power_w`` [W]: a test where the truth is known."""
+    from spacemissionstudio.schema.thermal import ThermalCaseConfig
+    from spacemissionstudio.thermal import sweeps
+
+    case = sweeps._solve(analysis.prepared, ThermalCaseConfig("cold", "cold"),
+                         {"dissipations[battery-loss].power_w": power_w})
+    times = case.time_s[:: max(1, len(case.time_s) // 25)]
+    rows = ["time_s,battery,bus [K]"]
+    for t in times:
+        rows.append(f"{t:.3f},{np.interp(t, case.time_s, case.temperature_c('battery')):.6f},"
+                    f"{np.interp(t, case.time_s, case.temperature_c('bus')) + 273.15:.6f}")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_correlation_fits_the_battery_heat_of_a_synthetic_test(solved, tmp_path):
+    """Correlation on the run (thermal review R13): measurements made by
+    the case itself at a battery loss of 12 W; the comparison at the
+    model's own value shows a difference, the fit of the battery loss
+    finds 12 W and brings the RMS near zero."""
+    from spacemissionstudio.schema.thermal import ThermalCaseConfig
+    from spacemissionstudio.thermal import correlation
+
+    analysis = solved[2]
+    measured = correlation.read_measurements(_synthetic_measurements(analysis, tmp_path / "tvac.csv", 12.0))
+    fitted = correlation.fit(analysis.prepared, ThermalCaseConfig("cold", "cold"), measured,
+                             [correlation.FitParameter("dissipations[battery-loss].power_w", 0.0, 40.0)])
+    assert fitted.before.rms_k > 0.5 and [row.name for row in fitted.before.rows] == ["battery", "bus"]
+    assert fitted.converged and fitted.values[0] == pytest.approx(12.0, abs=0.1)
+    assert fitted.after.rms_k < 0.05
+
+
+def test_the_cli_compares_and_fits_measured_temperatures(solved, tmp_path, capsys):
+    """``thermal --measured CSV`` prints each column's differences;
+    with ``--fit`` it prints the values before and after; a fit without
+    measurements is refused."""
+    measured = _synthetic_measurements(solved[2], tmp_path / "tvac.csv", 12.0)
+    full = tmp_path / "full.json"
+    full.write_text(scenario_text(_scenario()), encoding="utf-8")
+    assert cli.main(["thermal", str(full), "--case", "cold", "--no-sizing", "--measured", str(measured)]) == 0
+    printed = capsys.readouterr().out
+    assert "case cold against tvac.csv: RMS" in printed and "    battery (battery): mean" in printed
+    assert cli.main(["thermal", str(full), "--case", "cold", "--no-sizing", "--measured", str(measured),
+                     "--fit", "dissipations[battery-loss].power_w=0,40"]) == 0
+    printed = capsys.readouterr().out
+    assert "after the fit: RMS" in printed and "    dissipations[battery-loss].power_w: " in printed
+    assert cli.main(["thermal", str(full), "--fit", "dissipations[battery-loss].power_w=0,40"]) == 2
+    assert "--fit needs --measured" in capsys.readouterr().err
+
+
+def test_a_stored_solve_shows_again_as_it_was_solved(solved, tmp_path):
+    """A solve stored with its run (thermal coherence review S6) and
+    replayed on the run gives every case's summary, notes, flows and
+    events as the solve gave them, without solving again."""
+    from datetime import datetime
+
+    from spacemissionstudio.engine import run_store
+    from spacemissionstudio.thermal import saved_solves, solver
+
+    scenario, result, analysis = solved
+    saved = run_store.save(tmp_path, 1, scenario.to_dict(), result, scenario.epoch_utc, datetime(2026, 12, 25, 6))
+    record, arrays = saved_solves.capture(analysis, "a" * 64)
+    run_store.save_thermal(tmp_path, saved.run_id, analysis.spacecraft, record, arrays)
+    record, arrays = run_store.load_thermal(tmp_path, saved.run_id, analysis.spacecraft)
+    calls = []
+    original = solver.solve
+    solver.solve = lambda *a, **k: calls.append(1) or original(*a, **k)
+    try:
+        again = saved_solves.replay(record, arrays, run_store.load_result(tmp_path, saved), analysis.spacecraft)
+    finally:
+        solver.solve = original
+    assert calls == [] and [c.name for c in again.cases] == [c.name for c in analysis.cases]
+    for before, after in zip(analysis.cases, again.cases):
+        assert after.summary == before.summary and after.notes == before.notes
+        assert after.events == before.events and after.heaters == before.heaters
+        for node, flows in before.flows.items():
+            for kind, series in flows.items():
+                assert np.allclose(after.flows[node][kind], series)
+    assert saved_solves.out_of_date(record, "a" * 64, "a" * 64) == []
+
+
+def test_a_stored_solve_that_does_not_fit_its_network_is_refused(solved):
+    """Temperatures stored for another network (a node fewer) are refused
+    with the case's name, never shown."""
+    from spacemissionstudio.thermal import saved_solves
+
+    _scenario_, result, analysis = solved
+    record, arrays = saved_solves.capture(analysis)
+    arrays = dict(arrays, c0_temperature_k=arrays["c0_temperature_k"][:, :-1])
+    with pytest.raises(saved_solves.StoredSolveError, match="do not fit the network"):
+        saved_solves.replay(record, arrays, result, analysis.spacecraft)
 
 
 # -- the traces (TR-R1b-05) ---------------------------------------------------------------------------------------

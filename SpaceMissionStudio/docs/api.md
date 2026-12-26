@@ -147,6 +147,10 @@ The other analyses:
 Give `base_dir` (the folder of the scenario file) to `api.design_checks`
 when the 3D model reads mesh files by a relative path.
 
+Each analysis page of the app gives its own numbers as a script that
+uses these calls: **Copy as script** on the page
+([Scenario scripts](user-manual/scripts.md#copy-an-analysis-as-a-script)).
+
 ## Compare two runs
 
 ```python

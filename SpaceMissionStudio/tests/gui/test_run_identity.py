@@ -69,10 +69,10 @@ def window(qtbot, monkeypatch, tmp_path):
 
 
 def _finish_a_run(window, qtbot):
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._last_run_path = window._current_path
-    window._start_busy("Running")
-    window._on_run_finished(ResultSet(scenario_name=window._last_run_scenario.name))
+    from run_driver import start_run
+
+    worker = start_run(window)  # Run, without its thread (audit CQ-10)
+    worker.finished_ok.emit(ResultSet(scenario_name=window._last_run_scenario.name), None)
     window.finish_run_end()
     qtbot.waitUntil(lambda: not window.run_history.saving, timeout=10000)
 

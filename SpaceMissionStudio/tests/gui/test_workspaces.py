@@ -97,13 +97,14 @@ def test_the_rail_has_thermal_and_software_before_timeline_and_exports(qtbot, mo
 def test_software_holds_the_projects_and_exports_no_longer_does(qtbot, monkeypatch):
     """Software › Projects is the flight software page; Exports has only
     All exports, whose flight software rows lead to Software (SW-10,
-    decision FIL-6). Tools › Flight Software and the palette go there."""
+    decision FIL-6). Tools › Flight Software and the palette go there.
+    Software › Firmware sits between Projects and SIL runs (FIL-09)."""
     from spacemissionstudio.gui.command_palette import matches
     from spacemissionstudio.gui.exports_page import EXPORTS
 
     window = _window(qtbot, monkeypatch)
     workspace = window.software_workspace
-    assert _titles(workspace) == ["Projects", "SIL runs"]
+    assert _titles(workspace) == ["Projects", "Firmware", "SIL runs"]
     assert [window.reports_views.tabText(i) for i in range(window.reports_views.count())] == ["All exports"]
     assert window.reports_views.indexOf(window.flight_software_widget) < 0
     where = {export.key: export.made_in for export in EXPORTS}
@@ -114,6 +115,41 @@ def test_software_holds_the_projects_and_exports_no_longer_does(qtbot, monkeypat
     assert window.top_bar.breadcrumb_label.text() == "Software › Projects"
     labels = [entry.label for entry in matches("SIL", window.palette_entries())]
     assert "Go to > Software" in labels
+
+
+def test_the_palette_goes_to_software_firmware_and_its_jobs_start_there(qtbot, monkeypatch):
+    """Tools › Firmware shows Software › Firmware; Build firmware and Run
+    firmware tests show it too and press its buttons, which a scenario
+    without a project leaves off (FIL-09, decision FT-5)."""
+    window = _window(qtbot, monkeypatch)
+    page = window.software_workspace.firmware_page
+    window.commands["tools.firmware"].action.trigger()
+    assert window.current_view() is page and window.top_bar.breadcrumb_label.text() == "Software › Firmware"
+    window.show_view(window.flight_software_widget)
+    window.commands["software.build_firmware"].action.trigger()
+    assert window.current_view() is page and page._job is None
+    window.commands["software.run_firmware_tests"].action.trigger()
+    assert window.current_view() is page and page._job is None
+
+
+def test_software_firmware_lists_the_projects_of_the_scenario_opened(qtbot, monkeypatch, tmp_path):
+    """A scenario with a firmware project, opened in the window: Software ›
+    Firmware lists it (the editor keeps the section, FIL-09)."""
+    import json
+
+    data = json.loads((_TEMPLATES / "07_attitude_pointing_with_adcs_hardware.json").read_text(encoding="utf-8"))
+    data["firmware"] = {"version": 1, "projects": [
+        {"id": "fw", "name": "Wheel firmware", "interface": {"kind": "reaction_wheel", "version": 1},
+         "spacecraft": "sat-1", "source": {"folder": "fw"}}]}
+    path = tmp_path / "with_firmware.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    window = _window(qtbot, monkeypatch, template=None)
+    assert window.open_path(path)
+    page = window.software_workspace.firmware_page
+    page.refresh()
+    page.wait()
+    assert page.projects.row_count() == 1 and page.projects.cell(0, 0) == "Wheel firmware"
+    assert page.source_sheet.value("Folder") == str((tmp_path / "fw").resolve())
 
 
 def test_a_sil_run_lands_in_software_sil_runs_with_the_earlier_ones(qtbot, monkeypatch):

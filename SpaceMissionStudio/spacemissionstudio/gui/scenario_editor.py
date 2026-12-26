@@ -83,9 +83,10 @@ from .ground_station_editor import GroundStationListWidget
 from .link_editor import LinkListWidget
 from .mission_sequence_editor import MissionSequenceEditorWidget
 from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
+from .sweep_editor import SweepGroupWidget
 from .operations_editor import OperationsEditor, default_section
 from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
-                               SPACECRAFT, locate)
+                               SPACECRAFT, locate, locate_field)
 from .spacecraft_editor import (THERMAL_TAB, SpacecraftEditorDialog, SpacecraftLabels, SpacecraftListWidget,
                                 tab_titles)
 from .shell import INSET_INSIDE, inset_page, inset_stack
@@ -208,6 +209,8 @@ class ScenarioEditorWidget(QWidget):
     mode_changed = Signal(bool)
     # The scenario has an operations section (Scenario › Operations) or not.
     operations_presence_changed = Signal(bool)
+    # A reference-data download a page asks for (engine.reference_data.DOWNLOADS key, decision EPH-3).
+    download_requested = Signal(str)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -246,6 +249,7 @@ class ScenarioEditorWidget(QWidget):
         self.mission_sequence_page = QWidget()
         QVBoxLayout(self.mission_sequence_page).addWidget(self._build_mission_sequence_group())
         self.monte_carlo_page = _page(self._build_monte_carlo_group(), top=True)
+        self.sweep_page = _page(self._build_sweep_group(), top=True)  # schema 29 (UXR-S4)
         # The project configuration (transparency plan, Phase 3d): its own
         # table scrolls, so the page is not put in a scroll area.
         self.assumptions_page = AssumptionsPage()
@@ -270,6 +274,7 @@ class ScenarioEditorWidget(QWidget):
         self.links_item = tree.add_page("Links", self.links_page)
         self.mission_sequence_item = tree.add_page("Mission sequence", self.mission_sequence_page)
         self.monte_carlo_item = tree.add_page("Monte Carlo", self.monte_carlo_page)
+        self.sweep_item = tree.add_page("Sweep", self.sweep_page)
         self.assumptions_item = tree.add_page("Assumptions", self.assumptions_page)
         # Scenario › Operations (decision FA-18): its node while the scenario has the section.
         self.operations_editor = OperationsEditor(
@@ -402,7 +407,9 @@ class ScenarioEditorWidget(QWidget):
         source of truth for those three dataclasses."""
         self._gravity = GravityConfig()
         self._fsw_exports: list = []  # FswExportRecord list, kept as loaded (see set_fsw_exports)
+        self._firmware = None  # the firmware section (schema 23), kept as loaded (see set_firmware)
         self._operations = None  # schema.operations.OperationsConfig, kept as loaded (see set_operations)
+        self._solve = None  # schema.solve.SolveConfig, kept as loaded: no page edits it yet (schema 31)
         # The computed and overridden values (ValueMark list, Phase 5b): set by
         # a form's compute buttons and Give a reason..., kept with every edit.
         self._value_marks: list = []
@@ -446,7 +453,58 @@ class ScenarioEditorWidget(QWidget):
         self.environment_page.layout().addWidget(form)
         self._environment_form = form
         form.space_weather_file.set_inputs(self._space_weather_inputs)  # the file the run reads (FA-12)
+        # The integrator's tolerances from the project configuration, written into it (slice TR-R4-01); the
+        # force model's Go to (TR-R4-03).
+        form.set_configuration(self.assumptions_page)
+        form.configuration_edited.connect(self._on_dynamics_configuration_edited)
+        form.field_requested.connect(self._on_force_field_requested)
+        form.download_requested.connect(self.download_requested)
         self._show_sequence_length()
+        self._show_force_model(self._draft_scenario())
+
+    def refresh_reference_data(self) -> None:
+        """The reference data were read again: the Environment page's note on
+        a missing ephemeris follows (decision EPH-3)."""
+        if self._environment_form is not None:
+            self._environment_form.refresh_ephemeris_note()
+
+    def reread_configuration(self) -> None:
+        """A page wrote the project configuration file (a model chosen in
+        place, slice TR-R4-20): read it again, as after a tolerance."""
+        self._on_dynamics_configuration_edited()
+
+    def _on_dynamics_configuration_edited(self) -> None:
+        """A tolerance on the Environment page went into the configuration
+        file: the Assumptions page and the page read it again."""
+        self.assumptions_page.refresh()
+        if self._environment_form is not None:
+            self._environment_form.set_configuration(self.assumptions_page)
+        self.changed.emit()
+
+    def _on_force_field_requested(self, path: str) -> None:
+        """A force's Go to on the Environment page: the field that sets it."""
+        spacecraft, stations = self._spacecraft_and_station_names()
+        self.show_field(locate_field(path, spacecraft, stations))
+
+    def _show_force_model(self, scenario) -> None:
+        """The Environment page's force model and Not modelled list (slice
+        TR-R4-03), as Explain gives them, for the scenario as edited."""
+        form = self._environment_form
+        if form is None:
+            return
+        from ..engine import scenario_explainer
+
+        from types import SimpleNamespace
+
+        draft = copy.copy(scenario)
+        # The values the configuration file sets, as the Assumptions page read them (no file read here).
+        draft.configuration = SimpleNamespace(overrides=self.assumptions_page.overrides())
+        try:
+            terms = scenario_explainer.force_model(draft)
+            not_modelled = scenario_explainer.not_modelled_lines(draft)
+        except Exception:  # noqa: BLE001 -- a half-edited scenario: the page says it shows once it can be read
+            terms, not_modelled = None, []
+        form.set_force_model(terms, not_modelled)
 
     def _space_weather_inputs(self) -> tuple:
         """What the Environment page's space-weather file is found for: the
@@ -554,6 +612,22 @@ class ScenarioEditorWidget(QWidget):
         self._refresh_monte_carlo_spacecraft_names()
         return self.monte_carlo_group
 
+    def _build_sweep_group(self) -> SweepGroupWidget:
+        self.sweep_group = SweepGroupWidget()
+        self.sweep_group.changed.connect(self.changed)
+        self.sweep_group.outcomes_requested.connect(lambda: self.page_tree.tree.setCurrentItem(self.monte_carlo_item))
+        return self.sweep_group
+
+    def _refresh_sweep_targets(self) -> None:
+        """What a sweep variable can name: the spacecraft, the stations and
+        the labelled commands as they are now."""
+        from ..schema.sweep import labelled_commands
+
+        commands = labelled_commands(self.mission_sequence_editor.to_command_list())
+        self.sweep_group.set_targets([sc.name for sc in self.spacecraft_list.to_list()],
+                                     [gs.name for gs in self.ground_station_list.to_list()],
+                                     [(label, command.kind) for label, command in commands.items()])
+
     def _refresh_monte_carlo_spacecraft_names(self) -> None:
         spacecraft = self.spacecraft_list.to_list()
         self.monte_carlo_group.set_spacecraft_names(
@@ -639,6 +713,8 @@ class ScenarioEditorWidget(QWidget):
             self._drop_form(node)
 
     def _on_page_shown(self, page) -> None:
+        if page is self.sweep_page:
+            self._refresh_sweep_targets()
         node = self._node_of(page)
         if node is not None and node.form is None:
             self._build_form(node)
@@ -674,7 +750,7 @@ class ScenarioEditorWidget(QWidget):
                 imports_provider=lambda: self._imports)
             form.import_recorded.connect(self._on_import_recorded)
             form.model_editor_opener = lambda node=node: self._open_model_editor_of(node)
-            form.set_fsw_step_provider(lambda: self._sim_settings.dynamics_task_rate_s)
+            form.set_fsw_step_provider(lambda: self._sim_settings.fsw_rate_s())
             kind = "spacecraft"
         else:
             from .ground_station_editor import GroundStationEditorDialog
@@ -856,6 +932,17 @@ class ScenarioEditorWidget(QWidget):
 
             operations_schema.rename(self._operations, "spacecraft" if kind == "spacecraft" else "ground_station",
                                      node.config.name, config.name)
+            from ..schema import sweep as sweep_schema  # a sweep variable's target follows (schema 29)
+
+            sweep = self.sweep_group.to_dataclass()
+            if sweep is not None:
+                sweep_schema.rename(sweep, "spacecraft" if kind == "spacecraft" else "ground_station",
+                                    node.config.name, config.name)
+                self.sweep_group.from_dataclass(sweep)
+            from ..schema import solve as solve_schema  # a solve's variables and goals follow (schema 31)
+
+            solve_schema.rename(self._solve, "spacecraft" if kind == "spacecraft" else "ground_station",
+                                node.config.name, config.name)
             from ..schema import links as links_schema  # a link's ends follow too (schema 12)
 
             renamed = copy.deepcopy(self.link_list.to_list())
@@ -989,7 +1076,8 @@ class ScenarioEditorWidget(QWidget):
         """Whether ``page`` is one of the editor's own (not Templates or an
         analysis, which MainWindow adds)."""
         return page in (self.scenario_page, self.environment_page, self.spacecraft_page, self.ground_station_page,
-                        self.links_page, self.mission_sequence_page, self.monte_carlo_page, self.assumptions_page,
+                        self.links_page, self.mission_sequence_page, self.monte_carlo_page, self.sweep_page,
+                        self.assumptions_page,
                         self.json_page) or self._node_of(page) is not None or self.operations_editor.owns(page)
 
     def _show_node(self, nodes: list, row: int):
@@ -1185,6 +1273,8 @@ class ScenarioEditorWidget(QWidget):
     def _on_config_file_changed(self, config_file) -> None:
         """The Assumptions page named another configuration file (or none)."""
         self._config_file = config_file
+        if self._environment_form is not None:  # the tolerances it shows come from that file (TR-R4-01)
+            self._environment_form.set_configuration(self.assumptions_page)
         self.changed.emit()
 
     def set_base_dir_provider(self, provider) -> None:
@@ -1235,6 +1325,9 @@ class ScenarioEditorWidget(QWidget):
             scenario_id=self._scenario_id,
         )
         scenario.operations = copy.deepcopy(self._operations)
+        scenario.sweep = copy.deepcopy(self.sweep_group.to_dataclass())
+        scenario.solve = copy.deepcopy(self._solve)
+        scenario.firmware = copy.deepcopy(self._firmware)
         # A mark goes with what it marked: a spacecraft removed, an orbit given another way.
         scenario.value_marks = [copy.copy(mark) for mark in live_value_marks(scenario, self._value_marks)]
         names = {sc.name for sc in scenario.spacecraft}
@@ -1257,6 +1350,17 @@ class ScenarioEditorWidget(QWidget):
         tab); they have no widget here but must survive every edit."""
         self._fsw_exports = list(records)
         self.changed.emit()
+
+    def set_firmware(self, section) -> None:
+        """Replaces the firmware section (Software › Firmware: the New
+        Firmware Test wizard); it has no form here but must survive every
+        edit (it was dropped on the first edit before, FIL-09)."""
+        self._firmware = copy.deepcopy(section)
+        self.changed.emit()
+
+    def firmware(self):
+        """The firmware section as edited (a copy; None when the scenario has none)."""
+        return copy.deepcopy(self._firmware)
 
     def set_operations(self, section) -> None:
         """Replaces the operations planner's section (Run › Plan: a lock, an
@@ -1420,6 +1524,10 @@ class ScenarioEditorWidget(QWidget):
         self._fsw_exports = list(scenario.fsw_exports)
         self._operations = copy.deepcopy(getattr(scenario, "operations", None))
         self.operations_editor.set_section(self._operations)
+        self.sweep_group.from_dataclass(copy.deepcopy(getattr(scenario, "sweep", None)))
+        self._solve = copy.deepcopy(getattr(scenario, "solve", None))
+        self._refresh_sweep_targets()
+        self._firmware = copy.deepcopy(getattr(scenario, "firmware", None))
         self._value_marks = [copy.copy(mark) for mark in scenario.value_marks]
         self._presets = [copy.copy(record) for record in scenario.presets]
         self._imports = [copy.copy(record) for record in scenario.imports]
@@ -1492,6 +1600,8 @@ class ScenarioEditorWidget(QWidget):
             return self._FIELDS[location.path][1] + text[len("scenario." + location.path):]
         if text.startswith("monte_carlo."):
             return self.monte_carlo_group.problem_text(text)
+        if text.startswith("sweep"):
+            return self.sweep_group.problem_text(text)
         if location is None:
             return text
         if location.area == PROPAGATION and self._environment_form is not None:
@@ -1550,6 +1660,7 @@ class ScenarioEditorWidget(QWidget):
         self.flush_forms()
         errors = list(self._form_errors.values())
         scenario = self._draft_scenario()
+        self._show_force_model(scenario)
         try:
             _validate(scenario)
         except ScenarioValidationError as exc:
@@ -1669,7 +1780,8 @@ class ScenarioEditorWidget(QWidget):
             return self.mission_sequence_editor.path_of(item) if item is not None else "mission_sequence"
         if self.operations_editor.owns_widget(box):
             return "Operations"
-        for page, owner in ((self.environment_page, "Environment"), (self.monte_carlo_page, "Monte Carlo")):
+        for page, owner in ((self.environment_page, "Environment"), (self.monte_carlo_page, "Monte Carlo"),
+                            (self.sweep_page, "Sweep")):
             if page.isAncestorOf(box):
                 return owner
         return "Scenario"

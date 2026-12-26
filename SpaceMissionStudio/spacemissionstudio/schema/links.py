@@ -24,9 +24,15 @@ spacecraft. ``schema.scenario`` re-exports every name (audit CQ-08).
 A link is evaluated after the run from the recorded positions and
 velocities (``engine.links``): range, range rate, one-way light time,
 Doppler shift and its rate, line of sight past the central body and the
-listed third bodies, the link margin with fixed antenna gains, and the
-data volume sent while the link closes. Nothing here changes the
-simulation itself.
+listed third bodies, the link margin, and the data volume sent while the
+link closes. Nothing here changes the simulation itself.
+
+Schema 25 (follow-up FU-XL, decisions XL-7 to XL-9) adds, each written
+only when set: a body-fixed antenna at a spacecraft end (its boresight
+in the body frame and its half-power beamwidth; the gain then falls off
+with the angle to the other end, read from the run's attitude), and
+store-and-forward (``forward_from``: the link sends only what its
+transmitter received over another link and has not sent yet).
 
 The idea comes from the communication links of NASA's 42 simulator
 (``Inp_CommLink.txt``); the equations are the textbook ones
@@ -38,12 +44,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .base import _is_finite_number, _require, name_error
+from .base import _is_direction_vector, _is_finite_number, _require, name_error
 
 #: What a link is, from what its two ends are (``LinkConfig.kind``).
 LINK_KINDS = ("crosslink", "downlink", "uplink")
 #: The first part of every series a link records: ``link.<name>.<field>``.
 SERIES_PREFIX = "link"
+#: The fields schema 25 added, written only when set (decisions XL-7, XL-8).
+OPTIONAL_FIELDS = ("tx_antenna_boresight_b", "tx_antenna_beamwidth_deg", "rx_antenna_boresight_b",
+                   "rx_antenna_beamwidth_deg", "forward_from")
 
 
 @dataclass
@@ -78,6 +87,21 @@ class LinkConfig:
     # equatorial radius: each must be one of gravity.third_body_perturbers
     # (the run records only their ephemerides), e.g. ["moon"].
     occulting_bodies: list = field(default_factory=list)
+    # A body-fixed antenna at a spacecraft end (schema 25, decision XL-7):
+    # its boresight in the body frame and its half-power beamwidth [deg],
+    # both or neither. The gain toward the other end then falls by
+    # link.pointing_loss_coeff_db * (angle / beamwidth)^2 dB, at most
+    # link.max_pointing_loss_db, the angle read from the run's attitude.
+    # None: the antenna points at the other end (no loss), as before.
+    tx_antenna_boresight_b: list | None = None
+    tx_antenna_beamwidth_deg: float | None = None
+    rx_antenna_boresight_b: list | None = None
+    rx_antenna_beamwidth_deg: float | None = None
+    # Store-and-forward (schema 25, decision XL-8): the name of another
+    # link whose receiver is this link's transmitter, a spacecraft. This
+    # link then sends only the data that came in over that link and has
+    # not been sent yet; None: it sends at data_rate_bps whenever it closes.
+    forward_from: str | None = None
 
     def kind(self, spacecraft_names) -> str:
         """``"crosslink"``, ``"downlink"`` or ``"uplink"`` (:data:`LINK_KINDS`)."""
@@ -130,6 +154,28 @@ class LinkConfig:
                      f"{sorted(third_bodies)} -- add it there, so the run records where it is")
             _require(body in radii, f"{where}.occulting_bodies: no radius is known for {body!r}; choose one of "
                                     f"{sorted(b for b in third_bodies if b in radii)}")
+        for end, terminal in (("tx", self.transmitter), ("rx", self.receiver)):
+            boresight = getattr(self, f"{end}_antenna_boresight_b")
+            beamwidth = getattr(self, f"{end}_antenna_beamwidth_deg")
+            if boresight is None and beamwidth is None:
+                continue
+            _require(boresight is not None and beamwidth is not None,
+                     f"{where}: {end}_antenna_boresight_b and {end}_antenna_beamwidth_deg go together (a body-fixed "
+                     "antenna needs both)")
+            _require(terminal in spacecraft_names,
+                     f"{where}: {end}_antenna_boresight_b is for a spacecraft end; a ground station tracks its "
+                     f"spacecraft ({terminal!r} is a station)")
+            _require(_is_direction_vector(boresight),
+                     f"{where}.{end}_antenna_boresight_b must be a non-zero, finite [x, y, z] in the body frame")
+            _require(_is_finite_number(beamwidth) and 0.0 < beamwidth <= 180.0,
+                     f"{where}.{end}_antenna_beamwidth_deg must be in (0, 180] deg")
+        _require(self.forward_from is None or isinstance(self.forward_from, str),
+                 f"{where}.forward_from must be the name of another link or empty")
+
+    @property
+    def antenna_ends(self) -> tuple[str, ...]:
+        """``"tx"`` and/or ``"rx"``: the ends with a body-fixed antenna."""
+        return tuple(end for end in ("tx", "rx") if getattr(self, f"{end}_antenna_boresight_b") is not None)
 
 
 def validate_links(links, spacecraft_names, station_names, third_bodies, radii) -> None:
@@ -154,6 +200,27 @@ def validate_links(links, spacecraft_names, station_names, third_bodies, radii) 
             _require(end not in both, f"links[{link.name}]: {end!r} names both a spacecraft and a ground station; "
                                       "rename one, so the link's end is clear")
         link.validate(spacecraft_names, station_names, third_bodies, radii)
+    by_name = {link.name: link for link in links}
+    for link in links:
+        if link.forward_from is None:
+            continue
+        source = by_name.get(link.forward_from)
+        if source is None or source is link:
+            _require(False, f"links[{link.name}].forward_from {link.forward_from!r} is not another link of this "
+                            f"scenario {sorted(n for n in names if n != link.name)}")
+            continue
+        _require(source.receiver == link.transmitter,
+                 f"links[{link.name}]: it forwards the data of {source.name!r}, so its transmitter must be that "
+                 f"link's receiver {source.receiver!r}, not {link.transmitter!r}")
+        _require(link.transmitter in spacecraft_names,
+                 f"links[{link.name}]: only a spacecraft stores and forwards ({link.transmitter!r} is a station)")
+    for link in links:  # no loop of forwarding: each chain ends at a link that forwards nothing
+        seen = {link.name}
+        step = link
+        while step.forward_from is not None:
+            step = by_name[step.forward_from]
+            _require(step.name not in seen, f"links[{link.name}]: forward_from goes round in a loop ({step.name!r})")
+            seen.add(step.name)
 
 
 def references(links, name: str) -> list[str]:
@@ -176,7 +243,23 @@ def rename(links, old_name: str, new_name: str) -> int:
 def series_names(link: LinkConfig) -> list[str]:
     """The series a link records (``engine.links.link_series``)."""
     prefix = f"{SERIES_PREFIX}.{link.name}"
-    return [f"{prefix}.{leaf}" for leaf in SERIES_LEAVES]
+    return [f"{prefix}.{leaf}" for leaf in leaves(link)]
+
+
+def leaves(link: LinkConfig) -> tuple[str, ...]:
+    """The last parts of a link's series: :data:`SERIES_LEAVES`, then
+    ``pointing_loss`` with a body-fixed antenna and ``stored`` with
+    store-and-forward (decisions XL-7, XL-8)."""
+    extra = (("pointing_loss",) if link.antenna_ends else ()) + (("stored",) if link.forward_from else ())
+    return SERIES_LEAVES + extra
+
+
+def compact(record: dict) -> dict:
+    """A link's saved record without the schema 25 fields left unset."""
+    for name in OPTIONAL_FIELDS:
+        if record.get(name) is None:
+            record.pop(name, None)
+    return record
 
 
 #: The last part of each series of a link, in the order they are recorded.

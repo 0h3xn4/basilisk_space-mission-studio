@@ -65,11 +65,9 @@ jobs:
         with:
           python-version: "3.14"
       - name: Qt runtime libraries
+        timeout-minutes: 15  # [min] each apt-get command has its own limit and retries (CI-8)
         run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d | sudo xargs -0r rm -f
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 \
-            libdbus-1-3 libfontconfig1 libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64
+          bash scripts/install_qt_runtime.sh
       - name: install.sh with the qualified Basilisk
         run: |
           packaging/install.sh --prefix "$RUNNER_TEMP/sms" --python "${{ steps.python.outputs.python-path }}" \

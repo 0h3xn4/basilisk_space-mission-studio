@@ -363,3 +363,46 @@ def test_the_budgets_command_refuses_a_run_it_cannot_read(tmp_path, capsys):
     assert "no saved run 7 in" in capsys.readouterr().err
     assert cli.main(["budgets", str(path), "--pointing"]) == 0
     assert "Measured from" not in capsys.readouterr().out
+
+
+def test_the_budgets_command_prints_the_pointing_errors_over_a_monte_carlo_batch(tmp_path, capsys):
+    """``budgets --pointing --batch DIR`` (PEB-D, PE-42): after the budget,
+    the indices over the batch's runs. Two runs of 1 to 100 and 2 to 200
+    arcsec and one crashed run: the APE (temporal) is the worst run's, 190
+    arcsec, with 2 of 3 runs not met against 100; with --csv the rows
+    follow after a blank row. --batch without --pointing, or a folder
+    without a batch: exit status 1."""
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.pointing_budget import arcsec_to_rad
+
+    from spacemissionstudio.schema import load_scenario
+
+    path, _store = _pointing_run(tmp_path, [1.0])
+
+    sc = load_scenario(path).spacecraft[0].name
+    errors = arcsec_to_rad(1.0) * np.vstack([np.arange(1.0, 101.0), np.arange(2.0, 202.0, 2.0)])
+    batch = mcr.MonteCarloBatch("B", "earth", np.linspace(0.0, 99.0, 3), [0, 1], [2], {}, {}, [{}, {}],
+                                pointing_time_s={sc: np.arange(100.0)}, pointing_errors_rad={sc: errors},
+                                pointing_series={sc: f"{sc}.plan.pointing_error_deg"})
+    mcr.save(batch, tmp_path / "mc")
+    assert cli.main(["budgets", str(path), "--pointing", "--batch", str(tmp_path / "mc")]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    start = next(k for k, line in enumerate(lines) if line.startswith("Measured over the Monte Carlo batch"))
+    ape = lines[start + 2].split()
+    assert ape[:5] == ["APE", "x", "absolute", "temporal", "x"]
+    assert ape[6:8] == ["3", "2"]  # 3 runs judged (one crashed), 2 not met (the crash and run 1)
+    assert ape[-6:] == ["190", "1", "100", "-90", "not", "met"]
+    assert any("1 crashed run(s) count as not meeting APE x" in line for line in lines)
+
+    assert cli.main(["budgets", str(path), "--pointing", "--batch", str(tmp_path / "mc"), "--csv"]) == 0
+    text = capsys.readouterr().out
+    rows = list(csv.DictReader(io.StringIO(text.split("\n\n")[-1])))
+    assert [r["requirement"] for r in rows] == ["APE x", "MPE x"]
+    assert float(rows[0]["measured_arcsec"]) == pytest.approx(190.0, rel=1e-12) and rows[0]["worst_run"] == "1"
+
+    assert cli.main(["budgets", str(path), "--batch", str(tmp_path / "mc")]) == 1
+    assert "--batch needs --pointing" in capsys.readouterr().err
+    assert cli.main(["budgets", str(path), "--pointing", "--batch", str(tmp_path / "none")]) == 1
+    assert "has no Monte Carlo results" in capsys.readouterr().err

@@ -66,6 +66,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
+from typing import Any
 
 import numpy as np
 from Basilisk.architecture import messaging, sysModel
@@ -75,7 +76,7 @@ from Basilisk.utilities import macros
 from .. import constants
 from ..config import registry
 from ..schema.scenario import GeoStationKeepingConfig
-from . import build_journal
+from . import build_journal, decision_log
 from .orbit_maintenance import G0_NOTE, MU_DETAIL, RADIUS_DETAIL, LogThinner
 from .propellant_bookkeeping import apply_propellant_burn
 
@@ -154,6 +155,8 @@ class GeoStationKeepingController(sysModel.SysModel):
         self.nsManeuvers = 0
 
         self.logThinner = LogThinner()  # see sim_settings.record_interval_s
+        self._ewHeldLogged = False  # the decision log said "no east-west burn" already
+        self.decisionLog: Any = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
         self._ewSinceLog = self._nsSinceLog = False
         self.tLog: list = []
         self.lonLog: list = []
@@ -202,6 +205,31 @@ class GeoStationKeepingController(sysModel.SysModel):
             return 0.0  # the pull back inward turns it around soon enough
         return -a_m * (target_drift - drift) / 3.0
 
+    def _log_east_west(self, t: float, fit_error: float, drift: float) -> None:
+        """Log an east-west burn planned, or once "no burn" until the next
+        burn or change, in a debug run only (TR-R5-17)."""
+        planned = self._ewRemainingDv != 0.0
+        if self.decisionLog is None or (not planned and self._ewHeldLogged):
+            return
+        self._ewHeldLogged = not planned
+        self.decisionLog.record(
+            t, "the fitted longitude error is outside the deadband and drifting outward",
+            "east-west burn planned" if planned
+            else "no east-west burn: the pull back inward turns the drift around soon enough",
+            ("fitted longitude error", fit_error, "rad"), ("longitude drift", drift, "rad/s"),
+            ("deadband", self.deadband, "rad"), ("planned delta-V", self._ewRemainingDv, "m/s"))
+
+    def _log_north_south(self, t: float, nsBefore: bool, inclination: float) -> None:
+        """Log a north-south maneuver that starts or ends, in a debug run only (TR-R5-17)."""
+        if self.decisionLog is None or self._nsActive == nsBefore:
+            return
+        self.decisionLog.record(
+            t, "the inclination is above its largest value" if self._nsActive
+            else "the inclination is below its reset fraction of the largest value",
+            "north-south maneuver starts" if self._nsActive else "north-south maneuver ends",
+            ("inclination", inclination, "rad"), ("largest inclination", self.inclinationMax, "rad"),
+            ("reset fraction", self.inclinationResetFraction, "-"))
+
     def UpdateState(self, CurrentSimNanos):
         t = CurrentSimNanos * macros.NANO2SEC  # [s]
         dt = t - self._lastT if self._lastT is not None else 0.0  # [s]
@@ -249,17 +277,24 @@ class GeoStationKeepingController(sysModel.SysModel):
                 self._ewRemainingDv = self._plan_east_west(fit_error, drift, a_m, lon)
                 if self._ewRemainingDv != 0.0:
                     self.ewManeuvers += 1
+                self._log_east_west(t, fit_error, drift)
+            else:
+                self._ewHeldLogged = False
 
+        nsBefore = self._nsActive
         if not self._nsActive and inclination > self.inclinationMax:
             self._nsActive = True
             self.nsManeuvers += 1
         elif self._nsActive and inclination < self.inclinationResetFraction * self.inclinationMax:
             self._nsActive = False
+        self._log_north_south(t, nsBefore, inclination)
 
         ew_thrust = ns_thrust = 0.0  # [N]
         wants_burn = self._ewRemainingDv != 0.0 or self._nsActive or self._nsBurn is not None
         if wants_burn and self.propellant <= 1e-9 and self.depletedAtS is None:
             self.depletedAtS = t  # reported once as a run warning (audit M4)
+            decision_log.note(self.decisionLog, t, "the propellant is used up", "station keeping inhibited from now on",
+                              ("propellant", self.propellant, "kg"))
             self.bskLogger.warning(f"{self.ModelTag}: propellant depleted, station keeping inhibited from now on")
         if self.propellant > 1e-9 and dt > 0.0:
             if self._ewRemainingDv != 0.0:
@@ -267,6 +302,8 @@ class GeoStationKeepingController(sysModel.SysModel):
                 force += math.copysign(ew_thrust, self._ewRemainingDv) * v_n / np.linalg.norm(v_n)
                 step_dv = ew_thrust / mass * dt  # [m/s]
                 if step_dv >= abs(self._ewRemainingDv) - 1e-12:
+                    decision_log.note(self.decisionLog, t, "the east-west burn delivered its planned delta-V",
+                                      "east-west burn ends", ("delta-V of this step", step_dv, "m/s"))
                     self._ewRemainingDv = 0.0
                     self._history, self._historyStartT = deque(), None  # a new drift: refit from scratch
                     self._lastFit = None

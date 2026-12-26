@@ -28,6 +28,7 @@ import numpy as np
 import pytest
 
 from spacemissionstudio.schema import load_scenario
+from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
 from spacemissionstudio.schema.scenario import (GravityConfig, OrbitIC, Scenario, ScenarioValidationError,
                                                 SimSettings, SpacecraftConfig, SpaceWeatherConfig, scenario_text)
 
@@ -61,7 +62,6 @@ def test_dp87_is_an_integrator_for_orbit_only_runs():
 def test_the_step_from_15_to_16_only_sets_the_version():
     """A version 15 file opens as it was; dp87 needs version 16 (LRI-6)."""
     from spacemissionstudio.schema import migrations
-    from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
 
     data = json.loads(scenario_text(_template("01")))
     data["schema_version"] = 15

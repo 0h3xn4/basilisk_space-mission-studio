@@ -30,6 +30,7 @@ import pytest
 
 import spacemissionstudio
 from spacemissionstudio import project_file
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -107,15 +108,15 @@ def test_the_export_dialog_offers_the_folder_its_file_and_results_off(qtbot, tmp
     assert dialog.choices() == (folder, folder / "mission.smsproj", False)
     assert not dialog.results_check.isChecked() and dialog.results_check.toolTip()
     dialog.out_edit.setText(str(tmp_path / "out.zip"))
-    dialog._on_out_edited("")
-    dialog._on_accept()
+    dialog.out_edit.textEdited.emit("")  # as typing in the field does
+    press_ok(dialog)
     assert dialog.result() == 0
     assert "ends in .smsproj" in dialog.findChild(QLabel, feedback._DIALOG_ERROR_NAME).text()
     dialog.set_folder(tmp_path)
     assert dialog.choices()[1] == tmp_path / "out.zip"  # chosen by hand: kept
     dialog.out_edit.setText(str(tmp_path / "out.smsproj"))
     dialog.results_check.setChecked(True)
-    dialog._on_accept()
+    press_ok(dialog)
     assert dialog.result() == 1
     assert dialog.choices() == (tmp_path, tmp_path / "out.smsproj", True)
 
@@ -225,7 +226,7 @@ def test_an_import_into_a_folder_with_other_files_is_refused(window, qtbot, tmp_
         assert project_file.MANIFEST in zf.namelist()
 
 
-def test_a_long_import_folder_is_cut_in_its_middle_and_kept_whole_in_its_tooltip(qtbot, tmp_path):
+def test_a_long_import_folder_is_cut_in_its_middle_and_kept_whole_in_its_tooltip(app_look, qtbot, tmp_path):
     """Audit 2026-12 VC-02 (Windows CI): the import report showed its
     folder on one line, and a long folder (Windows' temporary folders are
     long) made the dialog 882 px wide, wider than a 1280 x 720 screen at

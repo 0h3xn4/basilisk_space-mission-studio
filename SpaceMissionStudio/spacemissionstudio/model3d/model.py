@@ -55,7 +55,9 @@ from ..hashing import file_sha256  # model3d.model.file_sha256, as callers impor
 from ..schema.scenario import FacetConfig
 from . import mass_properties as mp
 from . import mesh_files, obj_io, shapes, surfaces
-from .geometry import Mesh, rotation_matrix
+from .geometry import Mesh
+from .part_frames import (CONFIGURATIONS, axis_rotation, group_frame, joint_angles,  # noqa: F401 -- public names (audit CQ-04)
+                          placements, poses)
 
 # Applied values that differ from the model's by less than this are the
 # same (rounding in the saved file).
@@ -199,100 +201,8 @@ def _typed(model) -> mp.MassProperties | None:
     return mp.MassProperties(typed.mass_kg, typed.center_of_mass_b_m, np.reshape(typed.inertia_kg_m2, (3, 3)))
 
 
-CONFIGURATIONS = ("deployed", "stowed")
-
-
-def poses(model, configuration: str = "deployed") -> dict:
-    """``{part name: (position_b_m, rotation_deg)}`` of the parts that are
-    elsewhere in ``configuration``: the stowed poses, or nothing for the
-    deployed configuration (the parts' own placement)."""
-    if configuration not in CONFIGURATIONS:
-        raise ValueError(f"configuration {configuration!r} must be one of {CONFIGURATIONS}")
-    if configuration == "deployed":
-        return {}
-    return {pose.part: (pose.position_b_m, pose.rotation_deg) for pose in getattr(model, "stowed", [])}
-
-
-def placements(model, configuration: str = "deployed", joint_angles: dict | None = None) -> dict:
-    """``{part name: (R, p)}``: each part's rotation and position in the
-    body frame (``x_B = R x_local + p``) in ``configuration``. A part in a
-    group (slice S12) is placed in the group's frame, and the group in its
-    parent's; a part in no group is placed as it says, exactly as before
-    groups. The joints (slice S13, :func:`joint_angles`) then turn the
-    parts they carry; ``joint_angles`` (``{joint name: deg}``) replaces
-    the angles the configuration gives (the editor's deploy slider)."""
-    moved = poses(model, configuration)
-    result = {}
-    for part in model.parts:
-        position, rotation_deg = moved.get(part.name, (part.position_b_m, part.rotation_deg))
-        rotation, at = rotation_matrix(rotation_deg), np.asarray(position, dtype=float)
-        for group in model.group_chain(getattr(part, "group", "")) if getattr(part, "group", "") else ():
-            frame = rotation_matrix(group.rotation_deg)
-            rotation, at = frame @ rotation, frame @ at + np.asarray(group.position_b_m, dtype=float)
-        result[part.name] = (rotation, at)
-    _articulate(model, result, configuration, set(moved), joint_angles)
-    return result
-
-
-def joint_angles(model, configuration: str = "deployed") -> dict:
-    """``{joint name: deg}``: the angle each joint takes in
-    ``configuration``: its ``angle_deg`` deployed, its
-    ``stowed_angle_deg`` stowed when set (else ``angle_deg``)."""
-    if configuration not in CONFIGURATIONS:
-        raise ValueError(f"configuration {configuration!r} must be one of {CONFIGURATIONS}")
-    angles = {}
-    for joint in getattr(model, "joints", []):
-        stowed = joint.stowed_angle_deg if configuration == "stowed" else None
-        angles[joint.name] = float(joint.angle_deg if stowed is None else stowed)
-    return angles
-
-
-def axis_rotation(axis, angle_deg: float) -> np.ndarray:
-    """The rotation by ``angle_deg`` about the direction ``axis`` (right hand)."""
-    axis = np.asarray(axis, dtype=float)
-    axis = axis / np.linalg.norm(axis)
-    angle = np.radians(float(angle_deg))
-    cross = np.array([[0.0, -axis[2], axis[1]], [axis[2], 0.0, -axis[0]], [-axis[1], axis[0], 0.0]])
-    return np.eye(3) + np.sin(angle) * cross + (1.0 - np.cos(angle)) * (cross @ cross)
-
-
-def _articulate(model, placed: dict, configuration: str, posed: set, angles: dict | None) -> None:
-    """Turn the parts each joint carries in ``placed`` (in place) by its
-    angle about its hinge line, inner joints first (the one that carries
-    fewer parts: validation makes the carried sets nested or apart). A
-    joint at 0 deg changes nothing, so a model whose joints are all at 0
-    places its parts bit for bit as without them. A part with a stowed
-    pose of its own (``posed``) keeps it when stowed."""
-    joints = list(getattr(model, "joints", []))
-    if not joints:
-        return
-    given = joint_angles(model, configuration)
-    given.update(angles or {})
-    carried = {joint.name: model.joint_parts(joint) for joint in joints}
-    for joint in sorted(joints, key=lambda j: len(carried[j.name])):
-        angle = float(given.get(joint.name, 0.0))
-        if angle == 0.0:
-            continue
-        turn = axis_rotation(joint.axis_b, angle)
-        origin = np.asarray(joint.origin_b_m, dtype=float)
-        for name in carried[joint.name]:
-            if name not in placed or (configuration == "stowed" and name in posed):
-                continue
-            rotation, at = placed[name]
-            placed[name] = (turn @ rotation, turn @ (at - origin) + origin)
-
-
-def group_frame(model, name: str) -> tuple[np.ndarray, np.ndarray]:
-    """``(R, p)`` of group ``name``'s frame in the body frame (identity for "")."""
-    rotation, at = np.eye(3), np.zeros(3)
-    for group in model.group_chain(name):
-        frame = rotation_matrix(group.rotation_deg)
-        rotation, at = frame @ rotation, frame @ at + np.asarray(group.position_b_m, dtype=float)
-    return rotation, at
-
-
 def derive(model, base_dir=None, cache: MeshCache | None = None, configuration: str = "deployed",
-           joint_angles: dict | None = None) -> DerivedModel:
+           joint_angles: dict | None = None) -> DerivedModel:  # noqa: F811 -- the keyword shadows the re-export
     """See the module docstring. ``base_dir`` resolves relative mesh paths.
     ``configuration`` places the parts as deployed (their own placement)
     or stowed (``model.stowed`` poses): meshes, faces and the computed
@@ -413,7 +323,7 @@ def _derive(model, base_dir, cache: MeshCache, configuration: str, angles: dict 
             result.facets = [FacetConfig(name=face.name, area_m2=float(face.area_m2),
                                          normal_b=[float(v) for v in face.normal],
                                          location_b=[float(v) for v in face.centroid_m],
-                                         **_coefficients(model, face.name)) for face in result.faces]
+                                         **_coefficients(model, face.name, face.group)) for face in result.faces]
 
     box = result.bounds()
     if box is not None and result.mass_properties is not None:
@@ -425,15 +335,16 @@ def _derive(model, base_dir, cache: MeshCache, configuration: str, angles: dict 
     return result
 
 
-def _coefficients(model, face_name: str) -> dict:
+def _coefficients(model, face_name: str, group: str | None = None) -> dict:
     """A facet's coefficients: its part's, or the part's face property for
-    that face (``model.face_properties``, by face group: ``side k`` belongs
-    to ``sides``) where one sets them."""
+    that face (``model.face_properties``, by face group ``group``: ``side
+    k`` belongs to ``sides``, a mesh's ``plane k`` to the axis its normal
+    points along, slice S14) where one sets them."""
     part_name, face = face_name.split(": ", 1)
     part = next(p for p in model.parts if p.name == part_name)
     values = {"drag_coeff": float(part.drag_coeff), "specular_coeff": float(part.specular_coeff),
               "diffuse_coeff": float(part.diffuse_coeff)}
-    override = face_property(model, part_name, face)
+    override = face_property(model, part_name, face, group)
     if override is not None:
         for name in ("specular_coeff", "diffuse_coeff"):
             if getattr(override, name) is not None:
@@ -447,10 +358,11 @@ def face_group(face: str) -> str:
     return "sides" if face.startswith("side ") else face
 
 
-def face_property(model, part_name: str, face: str):
+def face_property(model, part_name: str, face: str, group: str | None = None):
     """The :class:`~spacemissionstudio.schema.scenario.FacePropertyConfig`
-    for a face of a part, or None."""
-    group = face_group(face)
+    for a face of a part (in face group ``group``, else the group its name
+    gives), or None."""
+    group = group or face_group(face)
     return next((fp for fp in getattr(model, "face_properties", []) if fp.part == part_name and fp.face == group), None)
 
 

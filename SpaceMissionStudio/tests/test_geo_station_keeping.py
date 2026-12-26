@@ -162,3 +162,42 @@ def test_an_empty_geo_tank_is_logged_once_and_recorded():
         controller.UpdateState(int((step + 1) * 60e9))  # [ns]
     assert controller.depletedAtS == pytest.approx(60.0)  # [s] the first step
     assert len(warnings) == 1 and "propellant depleted" in warnings[0]
+
+
+@pytest.mark.requires_basilisk
+def test_the_geo_controller_s_decision_log_says_why_it_acts():
+    """TR-R5-17: in a debug run the GEO controller records why a
+    north-south maneuver starts (the inclination against its largest
+    value) and when its empty tank stops station keeping, each once."""
+    import numpy as np
+    from Basilisk.architecture import messaging
+
+    from spacemissionstudio.engine.decision_log import DecisionLog
+    from spacemissionstudio.engine.geo_station_keeping import GeoStationKeepingController
+
+    config = GeoStationKeepingConfig(target_longitude_deg=0.0, thrust_n=1.0, isp_s=220.0,  # [deg], [N], [s]
+                                     propellant_kg=0.0, inclination_max_deg=0.05)  # [kg], [deg]
+    controller = GeoStationKeepingController("geo-sk", 3.986004418e14, 6378137.0, config, 500.0)  # [m^3/s^2], [m], [kg]
+    assert controller.decisionLog is None
+    controller.decisionLog = DecisionLog("geo", "geo_station_keeping", "geo-sk")
+    controller.bskLogger = type("_Quiet", (), {"warning": lambda self, text: None})()
+    state, planet = messaging.SCStatesMsg(), messaging.SpicePlanetStateMsg()
+    payload = messaging.SpicePlanetStateMsgPayload()
+    payload.J20002Pfix = np.eye(3).tolist()
+    planet.write(payload)
+    controller.scStateInMsg.subscribeTo(state)
+    controller.planetStateInMsg.subscribeTo(planet)
+    controller.Reset(0)
+    inclination = math.radians(1.0)  # [rad] well above inclination_max_deg
+    for step in range(3):
+        sc = messaging.SCStatesMsgPayload()
+        sc.r_BN_N = [42164e3, 0.0, 0.0]  # [m]
+        sc.v_BN_N = [0.0, 3074.7 * math.cos(inclination), 3074.7 * math.sin(inclination)]  # [m/s]
+        state.write(sc, int(step * 60e9))  # [ns]
+        controller.UpdateState(int((step + 1) * 60e9))  # [ns]
+    decisions = controller.decisionLog.decisions
+    assert [d.outcome for d in decisions] == ["north-south maneuver starts", "station keeping inhibited from now on"]
+    start = decisions[0]
+    assert start.rule == "the inclination is above its largest value" and start.t_s == pytest.approx(60.0)  # [s]
+    values = {name: value for name, value, _unit in start.values}
+    assert values["inclination"] == pytest.approx(inclination) and values["largest inclination"] < values["inclination"]

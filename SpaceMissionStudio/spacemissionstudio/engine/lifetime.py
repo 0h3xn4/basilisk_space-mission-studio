@@ -30,7 +30,8 @@ at a time:
 
 Density comes from the scenario's own model: Basilisk's ``msisAtmosphere``
 (NRLMSISE-00) driven by ``spaceWeatherData`` from the same space-weather
-file a simulation would use, or Basilisk's exponential model. Drag acts on
+file a simulation would use, GMAT's Jacchia-Roberts (``engine.jacchia_roberts``)
+from that file, or Basilisk's exponential model. Drag acts on
 the velocity relative to an atmosphere turning with the Earth, as in the
 simulations (``zeroWindModel``).
 
@@ -54,6 +55,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+from pathlib import Path
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, UTC
 from collections.abc import Callable
@@ -267,6 +269,30 @@ class MsisDensity:
         return np.array([self._atmosphere.envOutMsgs[k].read().neutralDensity for k in range(len(r_m))])
 
 
+class JacchiaRobertsDensity:
+    """GMAT's Jacchia-Roberts density (``engine.jacchia_roberts``), from
+    the space-weather CSV at ``space_weather_path``. The Sun's direction is
+    the Astronomical Almanac's formula, the Earth turns at GMST (UT1 taken
+    as UTC), as for :class:`MsisDensity`."""
+
+    def __init__(self, space_weather_path, start_utc: datetime, data_files: dict | None = None):
+        from . import jacchia_roberts
+
+        self.start_utc = start_utc
+        self.data_files = dict(data_files or {})
+        self._jr = jacchia_roberts
+        self._weather = jacchia_roberts.SpaceWeather.load(space_weather_path)
+
+    def __call__(self, t_s: float, r_m: np.ndarray) -> np.ndarray:
+        when = self.start_utc + timedelta(seconds=t_s)
+        angle = _gmst_rad(when)
+        c, s = math.cos(angle), math.sin(angle)
+        dcm = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
+        sun = dcm @ np.asarray(self._jr.sun_direction_eci(when))
+        return np.array([self._jr.density_at(dcm @ np.asarray(r, dtype=float), sun, when, self._weather).density_kg_m3
+                         for r in np.atleast_2d(r_m)])
+
+
 def exponential_density(t_s: float, r_m: np.ndarray) -> np.ndarray:
     """Basilisk's exponential Earth atmosphere, as
     ``simSetPlanetEnvironment.exponentialAtmosphere(module, "earth")`` sets
@@ -281,15 +307,26 @@ class TabularDensity:
     linearly as Basilisk's TabularAtmosphere does; 0 outside the table.
     ``data_files``: the table's record, for the provenance."""
 
-    def __init__(self, table_name: str):
+    def __init__(self, table_name: str, user_path=None):
         from .. import dependencies
         from . import atmosphere_tables, kernels
 
-        path = kernels.cached_path(atmosphere_tables.data_file(table_name))
-        altitudes_m, densities, _temperatures = atmosphere_tables.load(table_name, path)
-        self.table = atmosphere_tables.table(table_name)
+        if table_name == atmosphere_tables.USER:  # a table of your own (decision AT-1)
+            try:
+                altitudes_m, densities, _temperatures = atmosphere_tables.load_user(user_path)
+            except atmosphere_tables.UserTableError as exc:
+                raise LifetimeError(str(exc)) from None
+            path = user_path
+            self.table = None
+            self.title = f"your table {Path(str(user_path)).name}"
+        else:
+            path = kernels.cached_path(atmosphere_tables.data_file(table_name))
+            altitudes_m, densities, _temperatures = atmosphere_tables.load(table_name, path)
+            self.table = atmosphere_tables.table(table_name)
+            self.title = self.table.title
         self.altitudes_m = np.asarray(altitudes_m, dtype=float)  # [m]
         self.densities = np.asarray(densities, dtype=float)  # [kg/m^3]
+        self.top_km = float(self.altitudes_m[-1]) / 1000.0  # [km]
         self.data_files = {"atmosphere_table": dependencies.file_record(path)}
 
     def __call__(self, t_s: float, r_m: np.ndarray) -> np.ndarray:
@@ -449,11 +486,24 @@ def density_for_scenario(scenario, start_utc: datetime, max_years: float, points
             "the exponential atmosphere (8.5 km scale height from sea level) is far too thin above ~150 km: "
             "the lifetime is overstated -- use NRLMSISE-00"]
     if sw_config.atmosphere_model == "tabular":
-        density = TabularDensity(sw_config.atmosphere_table)
+        from . import atmosphere_tables
+
+        user_path = (atmosphere_tables.user_table_path(sw_config, getattr(scenario, "_base_dir", None))
+                     if sw_config.atmosphere_table == atmosphere_tables.USER else None)
+        density = TabularDensity(sw_config.atmosphere_table, user_path)
         return density, max_years, [Finding(
-            f"the tabular atmosphere ({density.table.title}) is one profile with no solar activity, and 0 above "
-            f"{density.table.top_km:g} km: an orbit above it never decays -- use NRLMSISE-00 for a lifetime",
-            "lifetime.tabular_atmosphere", limit=f"{density.table.top_km:g} km")]
+            f"the tabular atmosphere ({density.title}) is one profile with no solar activity, and 0 above "
+            f"{density.top_km:g} km: an orbit above it never decays -- use NRLMSISE-00 for a lifetime",
+            "lifetime.tabular_atmosphere", limit=f"{density.top_km:g} km")]
+    if sw_config.atmosphere_model == "constant":  # decision AT-2
+        value = float(sw_config.constant_density_kg_m3)  # [kg/m^3]
+
+        def constant_density(t_s: float, r_m: np.ndarray) -> np.ndarray:
+            return np.full(len(np.atleast_2d(r_m)), value)  # [kg/m^3]
+
+        return constant_density, max_years, [Finding(
+            f"the constant atmosphere ({value:g} kg/m^3 everywhere) has no altitude or solar dependence: the "
+            "lifetime only shows the scale -- use NRLMSISE-00 for a lifetime", "lifetime.constant_atmosphere")]
     from . import spaceweather
 
     try:
@@ -481,6 +531,9 @@ def density_for_scenario(scenario, start_utc: datetime, max_years: float, points
                                             scenario=scenario)
     except spaceweather.SpaceWeatherError as exc:
         raise LifetimeError(str(exc)) from None
+    if sw_config.atmosphere_model == "jacchia_roberts":
+        return (JacchiaRobertsDensity(resolved.path, start_utc, space_weather_files(resolved)), max_years,
+                warnings + list(resolved.warnings))
     return (MsisDensity(resolved.path, start_utc, points, space_weather_files(resolved)), max_years,
             warnings + list(resolved.warnings))
 
@@ -635,14 +688,15 @@ class EndOfLife:
 
 def _propulsion(spacecraft):
     """(Isp [s], propellant [kg]) of the spacecraft's orbit thruster, if any."""
-    for block in (spacecraft.station_keeping, spacecraft.geo_station_keeping, spacecraft.constant_thrust):
+    for block in (spacecraft.station_keeping, spacecraft.geo_station_keeping, spacecraft.libration_station_keeping,
+                  spacecraft.constant_thrust):
         if block is not None:
             return block.isp_s, block.propellant_kg
     return None, 0.0
 
 
 def _remaining_propellant(result, name: str, initial_kg: float) -> float:
-    for key in ("station_keeping", "geo_station_keeping", "constant_thrust"):
+    for key in ("station_keeping", "geo_station_keeping", "libration_station_keeping", "constant_thrust"):
         series = result.series.get(f"{name}.{key}.propellant_remaining")
         if series is not None and len(series.data):
             return float(series.data[-1, 0])
@@ -678,7 +732,8 @@ def start_state(scenario, spacecraft_name: str, result=None) -> StartState:
     _isp_s, propellant_kg = _propulsion(spacecraft)
     r_m = v_m_s = None
     elapsed_s = 0.0  # [s]
-    thruster = next((key for key in ("station_keeping", "geo_station_keeping", "constant_thrust")
+    thruster = next((key for key in ("station_keeping", "geo_station_keeping", "libration_station_keeping",
+                                     "constant_thrust")
                      if getattr(spacecraft, key) is not None), None)
     propellant_source = f"scenario: {thruster}.propellant_kg" if thruster else "scenario: no orbit thruster"
     if result is not None:

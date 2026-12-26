@@ -87,13 +87,14 @@ def resolve(space_weather, epoch_utc: str, duration_days: float, config_file: st
     from ..config import files as config_files
     from ..engine import spaceweather as sw
     from ..schema.epochs import parse_epoch_utc
+    from ..schema.scenario import SPACE_WEATHER_ATMOSPHERE_MODELS
 
     found = Resolution()
     scenario = SimpleNamespace(config_file=config_file, configuration=None)  # what the parameters are read from
     config_files.attach(scenario, base_dir)
-    if space_weather.atmosphere_model != "nrlmsise00":
-        found.notes.append(f"The atmosphere model is {space_weather.atmosphere_model}: only NRLMSISE-00 reads space "
-                           "weather, so the run reads no space-weather file.")
+    if space_weather.atmosphere_model not in SPACE_WEATHER_ATMOSPHERE_MODELS:
+        found.notes.append(f"The atmosphere model is {space_weather.atmosphere_model}: only NRLMSISE-00 and "
+                           "Jacchia-Roberts read space weather, so the run reads no space-weather file.")
         return found
     try:
         start = parse_epoch_utc(epoch_utc)

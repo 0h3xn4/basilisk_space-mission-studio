@@ -102,7 +102,14 @@ def attach(scenario, base_dir) -> None:
 def format_value(value) -> str:
     if isinstance(value, (list, tuple)):
         return "[" + ", ".join(format_value(v) for v in value) + "]"
-    return repr(value) if isinstance(value, float) else str(value)
+    if not isinstance(value, float):
+        return str(value)
+    text = repr(value)
+    # YAML 1.1 (PyYAML) reads "1e-11" as text: a float in exponent form gets its point ("1.0e-11").
+    if "e" in text and "." not in text.split("e")[0]:
+        mantissa, exponent = text.split("e")
+        text = f"{mantissa}.0e{exponent}"
+    return text
 
 
 def defaults_yaml() -> str:

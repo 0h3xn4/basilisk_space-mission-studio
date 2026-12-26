@@ -72,10 +72,10 @@ def _result(name: str, warnings=(), samples: int = 3):
 
 def _finish_a_run(window, warnings=(), samples: int = 3):
     """What a finished run leaves behind, without running Basilisk."""
-    window._start_busy("Running...")  # the run's start, as _launch_run makes it
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._last_run_epoch_utc = window._last_run_scenario.epoch_utc
-    window._on_run_finished(_result(window._last_run_scenario.name, warnings, samples))
+    from run_driver import start_run
+
+    worker = start_run(window)  # Run, without its thread (audit CQ-10)
+    worker.finished_ok.emit(_result(window._last_run_scenario.name, warnings, samples), None)
     window.finish_run_end()  # M6b: the end of a run is shown in steps; take them
 
 

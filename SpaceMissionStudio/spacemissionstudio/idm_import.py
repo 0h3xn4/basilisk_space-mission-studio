@@ -42,6 +42,7 @@ import numpy as np
 from .idm import frames
 from .idm.errors import IdmError
 from .idm.model import IdmModel, Placement
+from .idm.model import mounted_on as _mounted_on, reaches as _reaches  # audit CQ-04: idm_devices uses them too
 from .model3d import mass_properties as mp
 from .model3d.obj_io import ObjError, ObjGroup, read_obj, write_obj
 from .schema.scenario import (
@@ -410,20 +411,6 @@ def element_masses(model: IdmModel, placement: Placement) -> dict:
         masses[unit.element] += eq.manual_mass_kg if eq.manual else sum(s.mass_kg for s in eq.shapes)
         masses[unit.element] += sum(t.propellant_kg for t in unit.tanks)
     return dict(masses)
-
-
-def _mounted_on(model: IdmModel) -> dict:
-    return {e.full_id: e.mounted_on for e in model.elements}
-
-
-def _reaches(element: str, body: str, mounted: dict) -> bool:
-    seen = set()
-    while element is not None and element not in seen:
-        if element == body:
-            return True
-        seen.add(element)
-        element = mounted.get(element)
-    return False
 
 
 def choose_body(model: IdmModel, placement: Placement, body_element: str | None) -> str:

@@ -155,9 +155,13 @@ class RunWorker(QThread):
 
     def __init__(self, scenario: Scenario, model_base_dir: str | None = None, live: bool = False,
                  parent=None, allow_scripts: bool = False, sil: tuple | None = None, live_feed=None,
-                 case: tuple | None = None, debug=None):
+                 case: tuple | None = None, service_settings: dict | None = None,
+                 debug=None):
         super().__init__(parent)
         self.scenario = scenario
+        # A sweep point's settings of the run's service (engine.sweep_values.SERVICE_VALUES: the density
+        # scale), built in as a sweep builds them (engine.sweep.fly); {} for every other run.
+        self.service_settings = dict(service_settings or {})
         # An engine.run_control.DebugSession: a debug run (decision TR-4). The run is built and run as a plain
         # run with the session's parts added; its stops come as debug_stopped, on the GUI thread.
         self.debug = debug
@@ -242,12 +246,19 @@ class RunWorker(QThread):
                     self.refused.emit(str(exc))
                     return
             else:
-                service = SimulationService(self.scenario, model_base_dir=self.model_base_dir)
+                scale = self.service_settings.get("density_scale")
+                # Only a sweep point of the density scale asks for it: every other run is built as before.
+                extra = {"density_scale": True} if scale is not None else {}
+                service = SimulationService(self.scenario, model_base_dir=self.model_base_dir, **extra)
                 # With the build journal (its public attribute, which build() makes active): the series'
                 # lineage takes configured_by from it (decision TR-99).
                 service.journal = build_journal.BuildJournal()
                 service.live_feed = self.live_feed
                 service.debug = self.debug  # None: a normal run, with no debug part (TR-4)
+                if scale is not None:  # a sweep point of the density scale (engine.sweep.fly)
+                    service.build(initialize=False)
+                    service.density_scale.scale = float(scale)  # [-]
+                    service.initialize()
             if runs_sequence(self.scenario.mission_sequence):
                 from ..engine.mission_engine import MissionEngine, MissionEngineCancelled
 
@@ -348,8 +359,37 @@ class RunWorker(QThread):
         except SilError as exc:
             self.failed.emit(f"SIL run failed: {exc}")
             return
+        self._judge(report, result)
+        self._run_checks(report, result, name, options.test_files)
         self.sil_report.emit(report, "")
         self.finished_ok.emit(result, None)
+
+    def _judge(self, report, result) -> None:
+        """The scenario's requirement criteria judged on the SIL run (FSW
+        review slice SW-11); a failure to judge is the verdict's note."""
+        from ..fil.sil_checks import apply
+
+        try:
+            apply(report, self.scenario, result)
+        except Exception as exc:  # noqa: BLE001 -- the run stands; the table says why it has no verdict
+            _logger.exception("judging the SIL criteria failed")
+            report.criteria = {"verdict": "error", "error": f"the criteria could not be judged: {exc}", "rows": []}
+
+
+    def _run_checks(self, report, result, name: str, files) -> None:
+        """The user's test files run on the finished run (FSW review slice
+        SW-13); the user agreed in the SIL form that their code may run."""
+        if not files:
+            return
+        from ..sil.testing import check_rows, run_test_files, sil_run
+
+        self.phase.emit(f"Running the checks of {', '.join(Path(f).name for f in files)}")
+        try:
+            report.checks = check_rows(run_test_files(files, sil_run(self.scenario, name, result, report)))
+        except Exception as exc:  # noqa: BLE001 -- the run stands; the checks table says why it has no verdict
+            _logger.exception("running the SIL checks failed")
+            report.checks = [{"file": "", "name": "(the checks)", "verdict": "error",
+                              "message": f"the checks could not run: {exc}"}]
 
 
 class MonteCarloWorker(QThread):

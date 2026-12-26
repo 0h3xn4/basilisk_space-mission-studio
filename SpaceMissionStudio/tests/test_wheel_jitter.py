@@ -300,3 +300,95 @@ def test_report_lines_say_where_each_value_comes_from():
     assert any("rw-1: imbalance from Basilisk rwFactory: the Honeywell_HR12 value" in line for line in lines)
     sc = copy.deepcopy(_one_wheel({}))
     assert wheel_jitter.report_lines(sc) == [f"{sc.name}: wheel imbalance jitter, 0 of 1 wheel(s) with an imbalance"]
+
+
+# -- flexible solar arrays and harmonics (WJ-9, WJ-10) ---------------------------------------------------------------
+
+def _flexible(rpm: float):
+    """Template 27's spacecraft (two 0.2 Hz wings) with its first wheel at
+    ``rpm`` and a dynamic imbalance of 1e-6 kg*m^2."""
+    def change(sc):
+        sc["actuators"][0]["params"].update({"Omega": rpm, "U_d": 1e-6})
+    return _spacecraft(TEMPLATES / "27_flexible_solar_arrays.json", change)
+
+
+def test_with_flexible_arrays_the_swing_follows_the_rigid_spacecraft_the_resonance_and_the_hinged_panels():
+    """Far below the wings' mode the hub swings as the rigid spacecraft with
+    its wings (the flight software's inertia), near the coupled mode
+    (0.26 Hz, as template 27's wings ring) it swings more than ten times as
+    much, and at the hub-fixed 0.2 Hz the wings hold it nearly still about
+    the axis they couple to (x); far above, the swing is that of the spacecraft with
+    each wing free on its hinge."""
+    from spacemissionstudio.engine.solar_arrays import fsw_inertia_kg_m2
+
+    slow = _flexible(0.06)  # [rpm] 0.001 Hz
+    jitter = wheel_jitter.wheel_jitter(slow)[0]
+    u, v = wheel_jitter.torque_vectors(jitter.imbalance, slow.center_of_mass_b_m)
+    inertia = np.asarray(fsw_inertia_kg_m2(slow)).reshape(3, 3)
+    rigid = np.hypot(np.linalg.solve(inertia, u), np.linalg.solve(inertia, v))
+    assert jitter.flexible and jitter.amplitude_rad == pytest.approx(tuple(rigid), rel=1e-4)
+    resonant = wheel_jitter.wheel_jitter(_flexible(0.26 * 60.0))[0]
+    assert max(resonant.amplitude_rad) > 10.0 * max(rigid)
+    assert any("flexing raises the swing" in note for note in resonant.notes)
+    held = wheel_jitter.wheel_jitter(_flexible(0.2 * 60.0))[0]
+    assert held.amplitude_rad[0] < 0.05 * rigid[0]  # about x, which the wings' flexing couples to
+    fast = wheel_jitter.wheel_jitter(_flexible(6000.0))[0]
+    assert fast.amplitude_rad == pytest.approx(wheel_jitter.wheel_jitter(_flexible(60000.0))[0].amplitude_rad,
+                                               rel=1e-3)
+
+
+def test_with_flexible_arrays_and_no_speed_the_swing_is_the_hub_s_with_a_note():
+    """Without a speed the arrays' modes cannot be placed: the rigid hub's
+    swing, and a note that says so."""
+    sc = _spacecraft(TEMPLATES / "27_flexible_solar_arrays.json")
+    jitter = wheel_jitter.wheel_jitter(sc)[0]
+    assert not jitter.flexible
+    assert jitter.amplitude_rad == pytest.approx(
+        wheel_jitter.amplitude_rad(jitter.imbalance, sc.inertia_kg_m2, sc.center_of_mass_b_m))
+    assert any("flexing is left out" in note for note in jitter.notes)
+
+
+def test_a_harmonic_swings_the_rigid_hub_by_its_imbalance_over_its_ratio_squared():
+    """A harmonic at 2x speed with U_d 1e-6 kg*m^2 swings the hub a quarter
+    as much as a fundamental of that imbalance, at half its period; a wheel
+    with harmonics only has a jitter too."""
+    jitter = wheel_jitter.wheel_jitter(_one_wheel({"U_d": 1e-6, "Omega": 600.0,
+                                                   "U_harmonics": [[2.0, 0.0, 1e-6]]}))[0]
+    harmonic, = jitter.harmonics
+    assert harmonic.ratio == 2.0 and harmonic.period_s == pytest.approx(jitter.period_s / 2.0)
+    assert harmonic.amplitude_rad == pytest.approx(tuple(a / 4.0 for a in jitter.amplitude_rad), rel=1e-12)
+    only = wheel_jitter.wheel_jitter(_one_wheel({"Omega": 600.0, "U_harmonics": [[3.0, 0.0, 9e-6]]}))
+    assert len(only) == 1 and only[0].amplitude_rad == (0.0, 0.0, 0.0)
+    assert only[0].harmonics[0].amplitude_rad == pytest.approx((0.5e-6, 1e-6 / 3.0, 0.0), abs=1e-18)
+
+
+def test_each_harmonic_is_a_contributor_of_its_own_and_the_report_lists_it():
+    """The fundamental and each harmonic are periodic contributors, the
+    harmonic named "at 2x speed" with its own period; a wheel with
+    harmonics only adds no empty fundamental; the report has a row per
+    harmonic."""
+    sc = _one_wheel({"U_d": 1e-6, "Omega": 600.0, "U_harmonics": [[2.0, 0.0, 1e-6]]})
+    added = wheel_jitter.jitter_contributors(sc, PointingConfig())
+    assert [c.name for c in added] == ["rw-a imbalance jitter", "rw-a imbalance jitter at 2x speed"]
+    assert added[1].period_s.value == pytest.approx(60.0 / 1200.0)
+    assert "U_harmonics" in added[1].spread_arcsec["x"].source
+    only = _one_wheel({"Omega": 600.0, "U_harmonics": [[2.0, 0.0, 1e-6]]})
+    assert [c.name for c in wheel_jitter.jitter_contributors(only, PointingConfig())] == [
+        "rw-a imbalance jitter at 2x speed"]
+    lines = wheel_jitter.report_lines(sc)
+    assert any(line.strip().startswith("x2") for line in lines)
+    assert any("params U_harmonics" in line for line in lines)
+
+
+def test_bad_harmonics_are_refused_and_the_wheel_factory_never_sees_them():
+    """A ratio of 1 or 0, a negative coefficient, a short entry or a text
+    are refused; the engine leaves U_harmonics out of rwFactory.create()."""
+    from spacemissionstudio.engine import fsw
+
+    for value in ([[1.0, 0.0, 1e-6]], [[0.0, 0.0, 1e-6]], [[2.0, -1e-6, 0.0]], [[2.0, 1e-6]], "many"):
+        data = json.loads(TEMPLATE_12.read_text(encoding="utf-8"))
+        data["spacecraft"][0]["actuators"][0]["params"]["U_harmonics"] = value
+        with pytest.raises(ScenarioValidationError, match=r"params\['U_harmonics'\] must be a list of"):
+            Scenario.from_dict(data).validate()
+    params = {"gsHat_B": [0.0, 0.0, 1.0], "rw_type": "custom", "U_harmonics": [[2.0, 0.0, 1e-6]], "Js": 0.01}
+    assert "U_harmonics" not in fsw._coerce_rw_kwargs(params)

@@ -42,9 +42,11 @@ _METHOD = ("lumped-parameter network on the 3D model's parts; per-facet sunlight
 
 def tables(analysis) -> dict[str, list[dict]]:
     """``{name: rows}``: per case the node summary, the heaters, the
-    radiators and the orbit-average heat flows."""
-    summary, heaters, radiators, flows = [], [], [], []
+    radiators, the orbit-average heat flows and the thermal sensors on
+    nodes (R14)."""
+    summary, heaters, radiators, flows, sensors = [], [], [], [], []
     for case in analysis.cases:
+        sensors += [reading.row(case.name) for reading in getattr(case, "sensors", None) or []]
         for node in case.summary:
             summary.append({"case": case.name, "node": node.name, "min_c": node.min_c, "max_c": node.max_c,
                             "mean_c": node.mean_c,
@@ -69,6 +71,8 @@ def tables(analysis) -> dict[str, list[dict]]:
     if radiators:
         out["thermal_radiators"] = radiators
     out["thermal_heat_flows"] = flows
+    if sensors:  # thermal sensors that read a node (R14): only then, so other records stay as they were
+        out["thermal_sensors"] = sensors
     return out
 
 

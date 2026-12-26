@@ -29,6 +29,10 @@ and in numbers, edited where it is seen.
 - The selected node's face sizes: a finer (or coarser) element size on
   chosen faces of its parts (``mesh.face_sizes_m``, thermal section
   version 6).
+- Each element's number on hover, ``"bus #12"``, the number an element
+  move names (S5, decision EE-06); a moved element shows where it went,
+  ``"spot (bus #12)"``. The cut also gives each meshed node's fingerprint
+  (:attr:`Built.fingerprints`), which an element move records.
 
 Every edit cuts the model again a moment later in a worker, and the view
 and the numbers follow (CLAUDE.md: nothing over 50 ms on the GUI thread).
@@ -39,7 +43,8 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+import dataclasses
+from dataclasses import dataclass, field
 
 import numpy as np
 import plotly.graph_objects as go
@@ -90,6 +95,10 @@ class Built:
     owner: dict  # part -> node
     quality: dict  # node -> thermal.mesh.Quality or None
     seconds: float
+    labels: list | None = None  # per element: "bus #12", or "spot (bus #12)" when moved (S5)
+    element_nodes: list | None = None  # per element: its node after the element moves ("" in none)
+    fingerprints: dict = field(default_factory=dict)  # meshed node -> thermal.mesh.fingerprint as cut (EE-02)
+    move_problems: list = field(default_factory=list)  # element moves this cut cannot apply, and why
 
 
 def cut(spacecraft, thermal, base_dir=None) -> Built:
@@ -106,23 +115,62 @@ def cut(spacecraft, thermal, base_dir=None) -> Built:
     made = mesh_module.build(model, meshed.sizes_of(thermal), arrays=arrays, base_dir=base_dir)
     owner = {part: node.name for node in thermal.nodes for part in node.parts}
     quality = {node.name: mesh_module.quality(made, node.parts) for node in thermal.nodes}
-    return Built(made, owner, quality, time.perf_counter() - start)
+    labels, element_nodes, fingerprints, problems = _numbered(made, thermal)
+    return Built(made, owner, quality, time.perf_counter() - start, labels, element_nodes, fingerprints, problems)
+
+
+def _numbered(made, thermal) -> tuple[list, list, dict, list]:
+    """Each element's label and node, each meshed node's fingerprint, and
+    the element moves that do not apply to this cut (S5, EE-02/06)."""
+    from ..thermal import meshed
+    from ..thermal.network import ThermalModelError
+
+    entries = {e.name: e for e in thermal.faces}
+    plain = meshed._element_nodes(made, dataclasses.replace(thermal, element_moves=[]), entries)
+    labels = [""] * len(made.elements)
+    fingerprints = {}
+    for node in thermal.nodes:
+        mine = meshed.node_elements(plain, node.name)
+        if node.mesh is not None and mine:
+            fingerprints[node.name] = mesh_module.fingerprint([made.elements[k] for k in mine])
+        for number, k in enumerate(mine, start=1):
+            labels[k] = f"{node.name} #{number}" if node.mesh is not None else node.name
+    after, problems = dict(plain), []
+    for move in thermal.element_moves:
+        single = dataclasses.replace(thermal, element_moves=[move])
+        try:
+            moved = meshed._element_nodes(made, single, entries)
+        except ThermalModelError as exc:
+            problems.append(str(exc))
+            continue
+        for k, node in moved.items():
+            if plain.get(k) != node:
+                after[k] = node
+                labels[k] = f"{node} ({labels[k]})"
+    element_nodes = [after.get(k, "") for k in range(len(made.elements))]
+    return labels, element_nodes, fingerprints, problems
 
 
 def workbench_figure(mesh, owner: dict, selected: str = "", edges: bool = True, *, revision: int = 0,
-                     camera: dict | None = None) -> go.Figure:
+                     camera: dict | None = None, labels: list | None = None,
+                     element_nodes: list | None = None) -> go.Figure:
     """The mesh, a trace per node in its colour (``meta.part`` its name,
     which a click sends back: ``ModelViewWidget.part_picked``), the
     elements of parts in no node grey; with ``selected``, every other
-    node faded."""
+    node faded. ``element_nodes`` and ``labels`` (:class:`Built`'s) give
+    each element its node after the element moves and its number."""
     from .theme.palettes import NO_TEMPERATURE_COLOUR, depicted
     from .thermal_map import prepare_drawing
 
     drawing = prepare_drawing(mesh)
-    nodes = list(dict.fromkeys(owner.values()))
+    if element_nodes is not None:
+        nodes = list(dict.fromkeys([*owner.values(), *[n for n in element_nodes if n]]))
+        element_node = np.array(list(element_nodes), dtype=object)
+    else:
+        nodes = list(dict.fromkeys(owner.values()))
+        element_node = np.array([owner.get(e.part, "") for e in mesh.elements], dtype=object)
     colours = depicted()
     colour_of = {node: colours[k % len(colours)] for k, node in enumerate(nodes)}
-    element_node = np.array([owner.get(e.part, "") for e in mesh.elements], dtype=object)
     triangle_element = drawing["triangle_element"]
     vertices = drawing["vertices"]
     traces = []
@@ -132,7 +180,8 @@ def workbench_figure(mesh, owner: dict, selected: str = "", edges: bool = True, 
             continue
         faded = bool(selected) and node != selected
         colour = NO_TEMPERATURE_COLOUR if not node or faded else colour_of[node]
-        shown = np.array([f"{node or 'in no node'} ({mesh.elements[k].part}, {mesh.elements[k].skins[0].face})"
+        shown = np.array([f"{(labels[k] if labels and labels[k] else node) or 'in no node'} "
+                          f"({mesh.elements[k].part}, {mesh.elements[k].skins[0].face})"
                           for k in triangle_element[triangles]], dtype=object)
         corners = (3 * triangles[:, None] + np.arange(3)[None, :]).reshape(-1)
         points = vertices[corners]
@@ -181,6 +230,7 @@ class MeshWorkbench(QWidget):
     ``faces_of`` each part's face names."""
 
     node_selected = Signal(str)
+    cut_changed = Signal()  # a new cut (its fingerprints, for the element moves: S5)
 
     def __init__(self, nodes, read_config: Callable, spacecraft_provider: Callable | None = None,
                  base_dir_provider: Callable | None = None, faces_of: Callable[[], dict] | None = None,
@@ -494,7 +544,10 @@ class MeshWorkbench(QWidget):
                 f"{self.built.seconds:.2f} s." if meshed else "No node is meshed: give a node an element size.")
         if made.notes:
             text += " " + " ".join(made.notes)
+        if self.built.move_problems:
+            text += " " + " ".join(self.built.move_problems)
         self.summary_label.setText(text)
+        self.cut_changed.emit()
         self._fill_quality()
         if figure is not None:
             self._figure_for = (self.built, *drawn_for)
@@ -557,5 +610,6 @@ class MeshWorkbench(QWidget):
 
 def _figure_json(built: Built, selected: str, edges: bool, revision: int) -> tuple:
     """``(figure, JSON text)`` of the workbench's view (in a worker)."""
-    figure = workbench_figure(built.mesh, built.owner, selected, edges, revision=revision)
+    figure = workbench_figure(built.mesh, built.owner, selected, edges, revision=revision, labels=built.labels,
+                              element_nodes=built.element_nodes)
     return figure, figure.to_json()

@@ -40,13 +40,14 @@ def editor(qtbot):
 
 
 def test_every_link_field_has_a_widget():
-    """Each LinkConfig field is edited by a widget of the link form."""
+    """Each LinkConfig field is edited by a widget of the link form (a
+    vector's components by one widget each, ``field[i]``)."""
     from dataclasses import fields
 
     from spacemissionstudio.gui.link_editor import FIELD_WIDGETS
     from spacemissionstudio.schema.links import LinkConfig
 
-    assert {field.name for field in fields(LinkConfig)} == set(FIELD_WIDGETS.values())
+    assert {field.name for field in fields(LinkConfig)} == {path.split("[")[0] for path in FIELD_WIDGETS.values()}
 
 
 def test_the_templates_links_round_trip_through_the_editor(editor):

@@ -666,9 +666,9 @@ class SubjectResultsPage(QWidget):
         self.intro_label = QLabel(intro)
         self.intro_label.setWordWrap(True)
         set_role(self.intro_label, tone="secondary")
-        self.intro_label.setVisible(bool(intro))
         self.links.addWidget(self.intro_label, 1)
-        layout.addLayout(self.links)
+        layout.addLayout(self.links)  # parent it first: shown parentless it would be a window
+        self.intro_label.setVisible(bool(intro))
         self.tabs = TabWidget()
         self.tabs.setDocumentMode(True)
         self.plots_page = GroupPlotsPage(groups)

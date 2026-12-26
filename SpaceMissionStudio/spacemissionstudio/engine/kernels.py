@@ -96,6 +96,10 @@ DEFAULT_KERNELS: tuple = (
     DataFile.EphemerisData.pck00010,       # planet shape/orientation (PCK)
 )
 
+#: The planetary ephemeris among :data:`DEFAULT_KERNELS`: left out when a run
+#: reads another one (``sim_settings.ephemeris``, engine.ephemerides).
+PLANETARY_KERNEL = DataFile.EphemerisData.de430
+
 # Every ``dataFetcher``-backed support-data file ANY of this app's own
 # code reads (confirmed by grepping every get_path()/DataFile. call site
 # under engine/ and gui/) -- DEFAULT_KERNELS (above) is the narrower,

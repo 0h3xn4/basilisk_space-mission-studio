@@ -60,9 +60,10 @@ def window(qtbot, monkeypatch):
 def _finish_a_run(window, warnings=()):
     from spacemissionstudio.engine.results import ResultSet
 
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._start_busy("Running")
-    window._on_run_finished(ResultSet(scenario_name=window._last_run_scenario.name, warnings=list(warnings)))
+    from run_driver import start_run
+
+    worker = start_run(window)  # Run, without its thread (audit CQ-10)
+    worker.finished_ok.emit(ResultSet(scenario_name=window._last_run_scenario.name, warnings=list(warnings)), None)
     window.finish_run_end()  # M6b: the end of a run is shown in steps; take them
 
 
@@ -128,10 +129,16 @@ def test_compare_is_refreshed_when_shown_not_at_the_end_of_a_run(window, monkeyp
 def test_results_are_drawn_once_at_the_end_of_a_run(window, monkeypatch):
     """With nothing compared, keeping the run does not draw the plots a
     second time."""
+    from run_driver import start_run
+
+    from spacemissionstudio.engine.results import ResultSet
+
+    worker = start_run(window)  # Run, without its thread (audit CQ-10); it clears the views
     calls = []
     real = window.results_widget._redraw
     monkeypatch.setattr(window.results_widget, "_redraw", lambda: (calls.append(1), real())[1])
-    _finish_a_run(window)
+    worker.finished_ok.emit(ResultSet(scenario_name=window._last_run_scenario.name), None)
+    window.finish_run_end()  # M6b: the end of a run is shown in steps; take them
     assert len(calls) == 1
 
 
@@ -160,9 +167,9 @@ def test_history_lists_a_run_with_its_status_mode_and_duration(window, qtbot):
 def test_a_failed_run_and_a_batch_are_listed_for_the_session(window):
     """The run store keeps neither: History lists them for the session, a
     failure with its message."""
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._start_busy("Running")
-    window._on_run_failed("boom")
+    from run_driver import start_run
+
+    start_run(window).failed.emit("boom")  # Run, without its thread (audit CQ-10)
     entry = window.history_view.entries()[0]
     assert (entry.status, entry.mode, entry.saved, entry.detail) == ("failed", "Single", "Not kept", "boom")
     assert entry.started_utc.endswith("Z")

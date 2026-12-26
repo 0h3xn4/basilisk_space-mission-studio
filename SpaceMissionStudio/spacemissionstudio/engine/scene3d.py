@@ -38,6 +38,14 @@ is geometry for display.
   shading (:func:`mesh_normals`), its mounted equipment (fields of view,
   thruster plumes), its full path, its ground track, its altitude and
   speed.
+* **Solar array drives** (decision SAD-11): the model parts carried by
+  the joints that name a driven solar array turn, frame by frame, about
+  the array's deploy direction through its hinge by the run's recorded
+  ``drive_angle``; a two-axis array's parts first tip about its hinge
+  line by the recorded ``drive_elevation`` (:func:`array_turns`,
+  :func:`turned_vertices`). The model shows the array at drive angle 0
+  (as ``normal_b``); its flexing is not drawn. A live run has no drive
+  angles yet: its arrays keep their initial angles.
 * **Ground stations:** each one's line of sight to each spacecraft, frame
   by frame: the spacecraft's elevation above the station's horizon at or
   above the station's ``min_elevation_deg`` (:func:`elevation_deg`).
@@ -95,6 +103,12 @@ class Craft:
     part_names: list[str] = field(default_factory=list)  # the 3D model's visible parts, in the mesh's order
     part_of_triangle: np.ndarray | None = None  # (t,) index into part_names per triangle; -1: the cube (no model)
     path_times_s: np.ndarray | None = None  # (m,) [s] the time of each point of path_km and ground_track_deg
+    turns: list[dict] = field(default_factory=list)  # driven solar arrays' parts and angles (array_turns)
+    # What the flight software believes (42 review I42-19), on the scene's frames: its attitude (n, 3, 3) [BN]
+    # with navigation error, and its Sun heading (n, 3) in the body frame (a coarse sun sensor estimate, else
+    # the navigation module's); None without one. A zero row: no Sun heading at that frame.
+    believed_dcm_BN: np.ndarray | None = None
+    estimated_sun_B: np.ndarray | None = None
 
 
 @dataclass
@@ -119,6 +133,13 @@ class Scene:
     # (n, 3, 3) [FN] of the Earth-fixed frame the run flies in (earth_fixed_frames), or None: the ground
     # track, the stations' line of sight and the map's subpoints use it (audit 2026-12 SIM-12)
     body_dcm_FN: np.ndarray | None = None
+    # The Sun-centred camera (42 review I42-21, engine.orrery), for a finished run: where the central body is
+    # about the Sun [km] (n, 3), each planet's position (n, 3) and orbit (m, 3) [km], EME2000, and the half-width
+    # [km] that shows them; None for a live run or a body the view does not place.
+    body_helio_km: np.ndarray | None = None
+    planets_km: dict = field(default_factory=dict)
+    planet_orbits_km: dict = field(default_factory=dict)
+    orrery_extent_km: float = 0.0
 
 
 def julian_date(epoch: datetime, seconds: np.ndarray) -> np.ndarray:
@@ -403,6 +424,99 @@ def spacecraft_mesh_parts(sc, base_dir=None) -> tuple[np.ndarray, np.ndarray, li
     return vertices, triangles, [_rgb(_DEFAULT_RGB)] * len(triangles), notes, [], np.full(len(triangles), -1)
 
 
+def _unit(vector) -> np.ndarray:
+    vector = np.asarray(vector, dtype=float)
+    return vector / np.linalg.norm(vector)
+
+
+def array_turns(sc, part_names: list[str]) -> tuple[list[dict], list[str]]:
+    """The driven solar arrays of ``sc`` whose parts turn in the view
+    (decision SAD-11), and notes. Each: ``array`` (its name), ``parts``
+    (indices into ``part_names``: the visible parts the joints naming it
+    carry), ``origin_km`` (its hinge), ``axis`` (its deploy direction, the
+    drive's axis), ``tip_axis`` (a two-axis drive's hinge line, deploy
+    direction x cell normal, else None), ``initial_deg`` and
+    ``initial_tip_deg`` (the drive's start), and ``angle_deg`` and
+    ``tip_deg`` (per frame, from :func:`build_scene`; None until then).
+    A driven array that no joint names is drawn as built, with a note."""
+    model = getattr(sc, "model", None)
+    if model is None or not part_names:
+        return [], []
+    index = {name: k for k, name in enumerate(part_names)}
+    turns, notes = [], []
+    for array in getattr(sc, "solar_arrays", None) or []:
+        if not array.has_drive:
+            continue
+        carried: set = set()
+        for joint in getattr(model, "joints", None) or []:
+            if joint.solar_array == array.name:
+                carried |= model.joint_parts(joint)
+        parts = sorted(index[name] for name in carried if name in index)
+        if not parts:
+            notes.append(f"{sc.name}: solar array {array.name} turns with its drive, but no joint of the 3D "
+                         "model names it: its parts are drawn as built")
+            continue
+        e = _unit(array.deploy_direction_b)
+        n = np.asarray(array.normal_b, dtype=float)
+        n = _unit(n - e * float(e @ n))
+        two_axis = array.drive == "sun_tracking_two_axis"
+        turns.append({"array": array.name, "parts": parts,
+                      "origin_km": np.asarray(array.hinge_position_b, dtype=float) / 1000.0, "axis": e,
+                      "tip_axis": np.cross(e, n) if two_axis else None,
+                      "initial_deg": float(array.drive_initial_angle_deg),
+                      "initial_tip_deg": float(array.drive_initial_elevation_deg) if two_axis else 0.0,
+                      "angle_deg": None, "tip_deg": None})
+    return turns, notes
+
+
+def _recorded_turns(craft: Craft, result, times_s: np.ndarray) -> list[str]:
+    """Each of ``craft``'s array turns given its recorded drive angle (and
+    elevation) [deg] on ``times_s``, unwrapped before it is interpolated;
+    an angle not recorded keeps the drive's start, said in a note."""
+    notes = []
+    for turn in craft.turns:
+        prefix = f"{craft.name}.solar_array.{turn['array']}"
+        for key, series_name, initial in (("angle_deg", "drive_angle", "initial_deg"),
+                                          ("tip_deg", "drive_elevation", "initial_tip_deg")):
+            if key == "tip_deg" and turn["tip_axis"] is None:
+                continue
+            series = result.series.get(f"{prefix}.{series_name}")
+            if series is None or not len(series.time_s):
+                turn[key] = np.full(len(times_s), turn[initial])
+                notes.append(f"{craft.name}: solar array {turn['array']}'s {series_name.replace('_', ' ')} was not "
+                             "recorded: drawn at its start")
+                continue
+            angle = np.unwrap(np.asarray(series.data, dtype=float).reshape(-1))
+            turn[key] = np.degrees(np.interp(times_s, np.asarray(series.time_s, dtype=float), angle))
+    return notes
+
+
+def _axis_turn(axis, angle_deg: float) -> np.ndarray:
+    """The rotation by ``angle_deg`` about the unit ``axis`` (right hand)."""
+    angle = math.radians(angle_deg)
+    cross = np.array([[0.0, -axis[2], axis[1]], [axis[2], 0.0, -axis[0]], [-axis[1], axis[0], 0.0]])
+    return np.eye(3) + math.sin(angle) * cross + (1.0 - math.cos(angle)) * (cross @ cross)
+
+
+def turned_vertices(craft: Craft, frame: int) -> tuple[np.ndarray, np.ndarray]:
+    """Per-corner ``(positions, normals)`` (as :func:`mesh_normals`) of
+    ``craft`` at ``frame``, its driven arrays turned (:func:`array_turns`):
+    what the page draws (``MV.turnArrays``), for the tests."""
+    positions, normals = mesh_normals(craft.vertices_km, craft.triangles)
+    owner = np.repeat(np.asarray(craft.part_of_triangle, dtype=int), 3)
+    for turn in craft.turns:
+        angle = turn["initial_deg"] if turn["angle_deg"] is None else float(turn["angle_deg"][frame])
+        rotation = _axis_turn(turn["axis"], angle)
+        if turn["tip_axis"] is not None:
+            tip = turn["initial_tip_deg"] if turn["tip_deg"] is None else float(turn["tip_deg"][frame])
+            rotation = rotation @ _axis_turn(turn["tip_axis"], tip)
+        moved = np.isin(owner, turn["parts"])
+        origin = turn["origin_km"]
+        positions[moved] = (positions[moved] - origin) @ rotation.T + origin
+        normals[moved] = normals[moved] @ rotation.T
+    return positions, normals
+
+
 def equipment(sc) -> list[dict]:
     """The mounted items of ``sc`` that point somewhere (``model3d.equipment``):
     name, kind, position [km] and unit boresight in the body frame, the
@@ -458,6 +572,8 @@ def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -
         if not has_attitude:
             craft_notes.append(f"{sc.name}: no attitude in this run; drawn aligned with the inertial axes")
         size_km = float(np.max(np.ptp(vertices_m, axis=0))) / 1000.0
+        turns, turn_notes = array_turns(sc, part_names)
+        craft_notes += turn_notes
         built.append(Craft(
             name=sc.name, position_km=np.zeros((0, 3)), path_km=np.zeros((0, 3)),
             dcm_BN=np.zeros((0, 3, 3)) if has_attitude else None, vertices_km=vertices_m / 1000.0,
@@ -465,7 +581,7 @@ def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -
             face_rgb=_rgb_floats(colors), velocity_km_s=np.zeros((0, 3)),
             altitude_km=np.zeros(0) if radius_km > 0.0 else None,
             ground_track_deg=np.zeros((0, 2)) if earth else None, equipment=equipment(sc), part_names=part_names,
-            part_of_triangle=part_of_triangle, path_times_s=np.zeros(0)))
+            part_of_triangle=part_of_triangle, path_times_s=np.zeros(0), turns=turns))
         notes += craft_notes
 
     stations, ups, minimum = [], [], []
@@ -574,6 +690,8 @@ def build_scene(scenario, result, *, base_dir=None, max_frames: int = MAX_FRAMES
         velocities.append(velocity_km_s)
     extend_scene(scene, times, np.stack(positions, axis=1), np.stack(velocities, axis=1),
                  [None if attitude is None else _attitude(attitude, times) for attitude in attitudes], grow_path=False)
+    for craft in scene.crafts:
+        scene.notes += _recorded_turns(craft, result, times)
 
     extent = scene.body_radius_km  # [km]
     for craft, (_sc, position) in zip(scene.crafts, crafts_series):
@@ -585,4 +703,43 @@ def build_scene(scenario, result, *, base_dir=None, max_frames: int = MAX_FRAMES
             craft.ground_track_deg = ground_track_deg(craft.path_km, frames.dcm_FN)
         extent = max(extent, float(np.max(np.linalg.norm(craft.path_km, axis=1))))
     scene.extent_km = 1.1 * extent
+    for craft, (sc, _position) in zip(scene.crafts, crafts_series):
+        add_estimates(craft, result, sc.name, times)
+    add_orrery(scene)
     return scene
+
+
+def add_orrery(scene: Scene) -> None:
+    """The planets and the central body about the Sun on the scene's
+    frames, for the Sun-centred camera (engine.orrery)."""
+    from . import orrery
+
+    epoch = parse_epoch_utc(scene.epoch_utc)
+    epoch = epoch.replace(tzinfo=None) if epoch.tzinfo else epoch
+    body = orrery.body_position_km(scene.body, epoch, scene.times_s)
+    if body is None or not len(scene.times_s):
+        return
+    scene.body_helio_km = body
+    scene.planets_km = {planet: orrery.position_km(planet, epoch, scene.times_s) for planet in orrery.PLANETS}
+    scene.planet_orbits_km = {planet: orrery.orbit_km(planet, epoch) for planet in orrery.PLANETS}
+    reach = float(np.max(np.linalg.norm(body, axis=1)))
+    for craft in scene.crafts:
+        reach = max(reach, float(np.max(np.linalg.norm(craft.path_km, axis=1))) if scene.body == "sun" else 0.0)
+    scene.orrery_extent_km = max(1.7 * orrery.AU_KM, 1.25 * reach)
+
+
+def add_estimates(craft: Craft, result, name: str, times_s: np.ndarray) -> None:
+    """``craft``'s on-board estimates from ``result`` (42 review I42-19):
+    the believed attitude a run with navigation error records, and the
+    estimated Sun heading (a coarse sun sensor estimate, else the
+    navigation module's when it differs from the truth)."""
+    believed = result.series.get(f"{name}.navigation_error.believed_attitude_sigma_BN")
+    if believed is not None and len(believed.time_s):
+        craft.believed_dcm_BN = _attitude(believed, times_s)
+    sun = result.series.get(f"{name}.sun_heading_body_estimated")
+    if sun is None or not len(sun.time_s):
+        sun = result.series.get(f"{name}.navigation_error.believed_sun_heading_body")
+    if sun is not None and len(sun.time_s):
+        heading = _sample(sun, times_s)[:, :3]
+        norms = np.linalg.norm(heading, axis=1, keepdims=True)
+        craft.estimated_sun_B = np.divide(heading, norms, out=np.zeros_like(heading), where=norms > 1e-9)

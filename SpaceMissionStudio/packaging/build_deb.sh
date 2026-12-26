@@ -23,8 +23,10 @@
 # Python package installed, plus the support data and the Earth
 # orientation files (packaging/bundle_python.py). Installing it needs no
 # system Python and no internet; /usr/bin/spacemissionstudio runs that
-# Python. The PDF editions of the documents go to
-# /usr/share/doc/spacemissionstudio/pdf/ (decision PDF-29).
+# Python. /opt/spacemissionstudio/compiler/zig is the C compiler of
+# firmware in the loop: zig cut to static musl programs
+# (packaging/bundle_zig.py, slice FIL-22). The PDF editions of the documents
+# go to /usr/share/doc/spacemissionstudio/pdf/ (decision PDF-29).
 #
 # Usage:
 #   ./build_deb.sh [OUTPUT_DIR]
@@ -32,7 +34,8 @@
 # Needs dpkg-deb, python3 (3.14 or later, to run bundle_python.py) and
 # internet access while it builds (the CPython archive, Basilisk and the
 # packages from PyPI, the support data). SMS_PYTHON_ARCHIVE=<file> uses a
-# CPython archive already downloaded (its SHA-256 is still checked).
+# CPython archive already downloaded (its SHA-256 is still checked);
+# SMS_ZIG_WHEEL=<file> a ziglang wheel already downloaded (checked too).
 
 set -euo pipefail
 
@@ -70,6 +73,11 @@ fi
 python3 "$script_dir/bundle_python.py" --platform linux --dest "$staging$install_dir/python" \
     --wheel "$wheel" --prefix "$install_dir/python" "${archive_args[@]}"
 bundled_python="$staging$install_dir/python/bin/python3"
+zig_args=()
+if [ -n "${SMS_ZIG_WHEEL:-}" ]; then
+    zig_args=(--wheel "$SMS_ZIG_WHEEL")
+fi
+python3 "$script_dir/bundle_zig.py" --platform linux --dest "$staging$install_dir/compiler/zig" "${zig_args[@]}"
 
 # The notices of everything the package redistributes (bundle_python.py
 # writes them with the licence texts into the bundled Python's folder), also
@@ -77,6 +85,8 @@ bundled_python="$staging$install_dir/python/bin/python3"
 install -D -m 644 "$staging$install_dir/python/THIRD_PARTY_NOTICES.txt" \
     "$staging/usr/share/doc/spacemissionstudio/THIRD_PARTY_NOTICES.txt"
 # The app's own licence, in English and German (the copyright file points here).
+install -D -m 644 "$staging$install_dir/compiler/zig/NOTICES.txt" \
+    "$staging/usr/share/doc/spacemissionstudio/compiler/NOTICES.txt"
 install -m 644 "$script_dir/../LICENSE" "$staging/usr/share/doc/spacemissionstudio/LICENSE"
 install -m 644 "$script_dir/../LICENSE.de" "$staging/usr/share/doc/spacemissionstudio/LICENSE.de"
 # The PDF editions of the documents (decision PDF-29): each one that

@@ -188,6 +188,7 @@ class DocumentMixin:
 
     def _reset_history(self) -> None:
         self._history_timer.stop()
+        self._pending_save_reasons = []  # another scenario: the reasons were of the one before
         self._history.reset(self._editor_state())
         self._update_undo_actions()
 
@@ -488,13 +489,16 @@ class DocumentMixin:
                 scenario = Scenario.from_dict(scenario.to_dict())
                 scenario_files.retarget(scenario, plan)
         try:  # and record what changed in its change history (Phase 7, spacemissionstudio.history)
-            _entries, history_problem = history.save(scenario, path, author=history.current_author(), source="app")
+            _entries, history_problem = history.save(scenario, path, author=history.current_author(),
+                                                     reason="; ".join(getattr(self, "_pending_save_reasons", [])),
+                                                     source="app")
         except OSError as exc:  # unwritable folder, a file in the path, a full disk (audit M9)
             report(self, f"Could not save the scenario to {path}: {exc}\n"
                          "The previous file, if there was one, is unchanged.")
             return
         if history_problem:
             report(self, f"Saved {path.name}, but {history_problem}.", kind="warning")
+        self._pending_save_reasons = []  # recorded with this save
         self.scenario_editor.set_scenario_id(scenario_id)
         if copy_of_study:  # a study of its own: the runs made from now on are its, those before stay listed
             self._runs_ids = {scenario_id}

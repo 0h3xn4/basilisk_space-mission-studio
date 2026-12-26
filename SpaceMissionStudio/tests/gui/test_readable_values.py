@@ -192,7 +192,7 @@ def _check_a_dialog_grows_to_fit_its_wrapped_text(qtbot):
     assert label.geometry().bottom() <= dialog.height()
 
 
-def test_a_dialog_grows_to_fit_its_wrapped_text(qtbot, themed):
+def test_a_dialog_grows_to_fit_its_wrapped_text(app_look, qtbot, themed):
     """Made narrower than its text was laid out for, a dialog with a
     word-wrapped label grows taller, so no line or button is cut off."""
     _check_a_dialog_grows_to_fit_its_wrapped_text(qtbot)

@@ -85,6 +85,7 @@ from .budget_widget import BudgetWidget
 from .attitude_workspace import AttitudeWorkspace, install_attitude_wave3
 from .design_checks_widget import DesignChecksWidget
 from .model_analyses_widget import ModelAnalysesWidget
+from .libration_view_widget import LibrationViewWidget
 from .relative_motion_widget import RelativeMotionWidget
 from .sky_view_widget import SkyViewWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
@@ -98,6 +99,7 @@ from .thermal_widget import ThermalWidget
 from .thermal_workspace import ThermalWorkspace
 from .pipeline_view import PipelineView
 from .main_window_power import add_power_area, build_power_area
+from . import main_window_sweep
 from .plan_widget import PlanWidget
 from .scenario_explainer_widget import ScenarioExplainerWidget
 from .settings_page import SettingsPage
@@ -118,13 +120,14 @@ from .workspace_area import Workspace
 from .workspace_panels import InspectorWidget, LogViewWidget, ProblemsWidget, install_log_view
 from .main_window_layout import LayoutMixin
 from .main_window_exports import ExportsMixin
+from .script_export_dialog import EXPORT_TIP as _SCRIPT_EXPORT_TIP, IMPORT_TIP as _SCRIPT_IMPORT_TIP, ScriptExportMixin
 from .main_window_document import DocumentMixin
 from .main_window_run_views import RunViewsMixin
 from .main_window_run import RunMixin
 from .main_window_thermal import ThermalMixin
 from .main_window_support import (_in_budgets, _is_template, _HISTORY_SETTLE_MS,
                                  _AUTOSAVE_INTERVAL_MS, _NO_SCENARIO_OPEN, _NO_RUN_GOING, _NO_RUN_SHOWN, _LAYOUT_VERSION,
-                                 _NO_DEBUG_RUN, _join_finished_worker)
+                                 _RUN_GOING, _NO_DEBUG_RUN, _join_finished_worker)
 # [ms] the rest of the window is built this long after the first screen at the latest, if it is not painted
 # before (a window started minimised; start-up review 2026-12, START-1).
 _FINISH_BUILD_AFTER_MS = 1000
@@ -135,7 +138,7 @@ from .main_window_support import (  # noqa: E402, F401
     _INSPECTOR_MIN_SCREEN_PX, _retire_worker, events_summary, get_log_file_path)
 
 
-class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMixin, ThermalMixin, QMainWindow):
+class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, RunViewsMixin, RunMixin, ThermalMixin, QMainWindow):
     def __init__(self, prompt_startup_fetch: bool = True, check_autosave_recovery: bool = True, *,
                  defer_areas: bool = False):
         """``defer_areas``: show Home first and build the other areas once
@@ -202,6 +205,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._live_feed: LiveFeed | None = None  # the run shown live in Results › 3D View (engine.live_view)
         self._mc_worker: MonteCarloWorker | None = None
         self._mc_archive_dir: Path | None = None  # where the running or last batch saves (on_run_monte_carlo)
+        self._sweep_worker = None  # gui.sweep_results_widget.SweepWorker: the running or last sweep (UXR-S4)
         self._progress_error_shown = False  # see _on_run_progress's own comment
         self._last_run_epoch_utc: str | None = None  # set in on_run(); see its own comment
         self._compare_stale = False  # Compare is refreshed when next shown (M5a)
@@ -211,6 +215,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # Undo and redo (gui.undo_history): one snapshot per settled edit; the first once the editor is built.
         self._history = ScenarioHistory()
         self._restoring_history = False
+        self._pending_save_reasons: list[str] = []  # why the next save changes the file (an imported script)
         self.load_scenario_widget = LoadScenarioWidget()
         self.load_scenario_widget.path_chosen.connect(self._on_load_scenario_path_chosen)
         self.load_scenario_widget.scenario_customized.connect(self._on_load_scenario_customized)
@@ -467,6 +472,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.scenario_explainer_widget.model_requested.connect(self.open_3d_model_of)
         self.lifetime_widget = LifetimeWidget()
         self.budget_widget = BudgetWidget()
+        self.budget_widget.set_configuration(self.scenario_editor.assumptions_page)  # the margin policy (TR-R4-20)
+        self.budget_widget.configuration_edited.connect(self.scenario_editor.reread_configuration)
         self.design_checks_widget = DesignChecksWidget()  # the 3D model's design checks (model analyses)
         self.thermal_widget = ThermalWidget()  # the thermal analysis of the last run (SRS-F-29)
         self.plan_widget = PlanWidget()  # the operations plan of the scenario (SRS-F-30)
@@ -476,6 +483,11 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # was Exports › Flight Software; Exports › All exports still names where each of its exports is made.
         self.software_workspace = SoftwareWorkspace(self.flight_software_widget)
         self.software_workspace.sil_runs_page.setup_requested.connect(self._prepare_sil_run)
+        self.firmware_page = self.software_workspace.firmware_page  # Software › Firmware (slice FIL-09)
+        # The scenario file as it is when the page looks (a weak reference: see the editor's provider).
+        owner = weakref.ref(self)
+        self.firmware_page.set_path_provider(lambda: owner()._current_path if owner() else None)
+        self.firmware_page.new_requested.connect(self.on_new_firmware_test)
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor as pages. The spacecraft
         # list still owns the editors; Tools › 3D Model... still opens one in a window of its own.
         self.model_workspace = ModelWorkspace()
@@ -578,6 +590,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.monte_carlo_results_widget.add_cases_requested.connect(self.on_add_monte_carlo_cases)
         self.monte_carlo_results_widget.case_changed.connect(self._refresh_run_case_command)
         self.monte_carlo_results_widget.problems_changed.connect(self._on_plan_problems_changed)
+        # Results › Sweep, added and removed as Monte Carlo is (gui.main_window_sweep).
+        self.sweep_results_widget = main_window_sweep.build_sweep_results(self)
         # The subject workspaces' parts of the model analyses (workspaces review wave 3: Attitude › Actuator
         # sizing, ...): each a ModelAnalysesWidget of its own tables, fed the same run (_set_model_analyses_tab).
         # They replace Results › Model Analyses (slice X-1, WK-09).
@@ -586,6 +600,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.relative_motion_widget = RelativeMotionWidget(self)
         self.relative_motion_widget.set_time_cursor(self.time_cursor)
         self.relative_motion_widget.hide()
+        # Results › Libration Orbit: a libration-point orbit in its rotating frame (FU-LP, decision LP-18).
+        self.libration_view_widget = LibrationViewWidget(self)
+        self.libration_view_widget.set_time_cursor(self.time_cursor)
+        self.libration_view_widget.hide()
 
         # Compare is a view of the results (§5.2), after them.
         self.compare_widget = CompareWidget()
@@ -658,6 +676,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.attitude_workspace.budgets_edited.connect(self._on_budgets_edited)
         self.attitude_workspace.calculation_requested.connect(self.show_calculation)
         self.attitude_workspace.attitude_requested.connect(self._open_attitude_control)
+        # The pointing budget's errors over the Monte Carlo batch shown (PEB-D, decision PE-43).
+        self.monte_carlo_results_widget.batch_shown.connect(self.attitude_workspace.pointing_page.set_batch)
         self.power_workspace = build_power_area(self)  # its Power budget was Budgets › Power (P-1, X-1)
         # Views that can open in a window of their own (gui.breakout; 2.12.0, decision "Breakout windows"):
         # the same widget moves, so nothing is built twice. They open docked ("Calm by default").
@@ -719,6 +739,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._set_scenario_open(False)  # the landing page: Home, with nothing open
         self._restore_splitters()
         self.data_panel_widget.refreshed.connect(self._on_reference_data_read)
+        self.data_panel_widget.refreshed.connect(self.scenario_editor.refresh_reference_data)
+        self.scenario_editor.download_requested.connect(self._download_reference_data)
         self.data_panel_widget.read_failed.connect(self.status_items.show_data_read_failure)
         self.load_scenario_widget.reference_card.fetched.connect(self.data_panel_widget.refresh_in_background)
         # The files are read in a worker once the window is up (M9: 1.5 s
@@ -836,6 +858,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
          "Plan the scenario's operations: activities, passes, resources; fly, verify and export the plan."),
         ("tools.flight_software", "Tools", "&Flight Software", "flight_software_widget", "software",
          "Export the flight software, run SIL: Software › Projects."),
+        ("tools.firmware", "Tools", "F&irmware", "firmware_page", "software",
+         "Build and test your C firmware against the scenario's devices: Software › Firmware."),
         ("tools.reference_data", "Tools", "&Reference Data...", "data_panel_widget", "settings",
          "The data files, downloads and imports."))
     # The Budgets area's commands that are its views' own actions: id, the text until the view is built, tip.
@@ -891,6 +915,13 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             tip="Every change the saves of this scenario recorded, newest first, with the time, the author and the "
                 "reason; filter by spacecraft or field. Read from the history file beside the scenario.",
             keywords=("history", "audit trail", "changes"))
+        # The command line's export-script and import-script (TR-R3-05, decisions TR-112 to TR-114).
+        add("file.export_script", "Export &script...", self.on_export_script, category="File", area="scenario",
+            keywords=("export-script", "python", "script export", "basilisk script", "values block"),
+            tip=_SCRIPT_EXPORT_TIP)
+        add("file.import_script", "Import script &values...", self.on_import_script, category="File",
+            area="scenario", keywords=("import-script", "python", "script values", "values block"),
+            tip=_SCRIPT_IMPORT_TIP)
         # The project file (.smsproj) of the command line's project export and import (PROJ-04).
         add("file.export_project", "Export &project...", self.on_export_project, category="File", area="home",
             keywords=("project export", "smsproj", "share", "archive", "send the scenarios"),
@@ -900,6 +931,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             keywords=("project import", "smsproj", "unpack", "receive"),
             tip="Reads a .smsproj file into a folder you choose, after it checks every file in it; then it shows "
                 "what needs a look. It runs nothing.")
+        add("file.open_ephemeris", "Open &ephemeris as run...", self.on_open_ephemeris_as_run, category="File",
+            area="home", keywords=("oem", "aem", "ccsds", "telemetry", "external trajectory", "compare with real data"),
+            tip="Shows a CCSDS OEM, and an AEM for its attitude, as a run: Results, the 3D view, the map and the "
+                "Timeline, without simulating. Its scenario opens unsaved.")
         add("file.quit", "&Quit", self.close, category="File", area="global",
             shortcut=QKeySequence.StandardKey.Quit,
             tip="Closes SpaceMissionStudio, asking to save first if the scenario has unsaved changes.")
@@ -936,6 +971,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 ("sil", "run.mode.sil", "S&IL (flight software in the loop)", None,
                  "Run with a spacecraft's exported flight software as an external program in the loop "
                  "(Software › Projects)."),
+                ("sweep", "run.mode.sweep", "S&weep", None,
+                 "Fly the scenario once per point of its sweep (Scenario › Sweep) and show every point's "
+                 "outcomes in Results › Sweep."),
                 ("debug", "run.mode.debug", "&Debug run (step and inspect)", None,
                  "Run the scenario once, stopped at its start: continue, pause, step or run to a time, an event or "
                  "a command, and look at its messages and states at each stop (Run › Run).")):
@@ -950,6 +988,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.single_run_action = registry.action("run.mode.single")
         self.monte_carlo_action = registry.action("run.mode.monte_carlo")
         self.sil_run_action = registry.action("run.mode.sil")
+        self.sweep_run_action = registry.action("run.mode.sweep")
         self.debug_run_action = registry.action("run.mode.debug")
         self.single_run_action.setChecked(True)
         self.run_mode_group.triggered.connect(self._on_run_mode_changed)
@@ -1028,6 +1067,16 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             # A bound method, not a lambda holding the window (see the status bar's). The page as its data once
             # it is built (START-1, _fill_commands).
             add(command_id, label, self._on_page_action, category=category, area=area, tip=tip)
+        # Software › Firmware's jobs (slice FIL-09, decision FT-5): the page shows, then its button acts.
+        for command_id, label, handler, tip in (
+                ("software.new_firmware_test", "New firmware test...", self.on_new_firmware_test,
+                 "Add a firmware project to the scenario: what it tests, your folder, its entry functions."),
+                ("software.build_firmware", "Build firmware", self._on_build_firmware,
+                 "Build the firmware project shown on Software › Firmware (Ctrl+B there)."),
+                ("software.run_firmware_tests", "Run firmware tests", self._on_run_firmware_tests,
+                 "Build the firmware project shown if needed, then run its cases (Ctrl+Shift+B on the page).")):
+            add(command_id, label, handler, category="Software", area="software", tip=tip,
+                keywords=("firmware in the loop", "FIL", "bench"))
         # The Budgets area's commands: the Equipment page's and the area's own actions. Their
         # shortcuts are the window's; Remove and Copy act on the page shown, else show it.
         # Their places now, the views' actions once the Budgets area is built (START-1, _fill_commands).
@@ -1445,8 +1494,11 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     _SCENARIO_AREAS = ("scenario", "run", "results", "timeline", "reports", "thermal", "software")
     # The commands that need an open scenario: disabled while none is (Settings, Help, New and Open stay).
     # Run and Clear time cursor have their own rules too (_refresh_run_command, _refresh_clear_cursor).
-    _SCENARIO_COMMANDS = ("file.save", "file.save_as", "file.change_history", "run.run", "run.mode.single",
-                          "run.mode.monte_carlo", "run.mode.sil", "run.mode.debug", "run.live_plot", "run.open_monte_carlo",
+    _SCENARIO_COMMANDS = ("file.save", "file.save_as", "file.change_history", "file.export_script",
+                          "file.import_script", "run.run", "run.mode.single",
+                          "run.mode.monte_carlo", "run.mode.sweep", "run.mode.sil", "run.mode.debug",
+                          "run.live_plot",
+                          "run.open_monte_carlo",
                           "tools.model_3d", "tools.ccsds_export",
                           "analyses.end_of_life", "analyses.budget", "analyses.design_checks",
                           "tools.flight_software", "view.explain", "budgets.add_item", "budgets.remove_item",
@@ -1531,7 +1583,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
 
     def _run_going(self) -> bool:
         """A single run or a Monte Carlo batch is going."""
-        return any(worker is not None and worker.isRunning() for worker in (self._run_worker, self._mc_worker))
+        return any(worker is not None and worker.isRunning()
+                   for worker in (self._run_worker, self._mc_worker, self._sweep_worker))
 
     def _begin_scenario(self, scenario: Scenario | None, path: Path | None = None,
                         file_has_id: bool | None = None) -> None:
@@ -1627,6 +1680,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     def _show_data_panel(self) -> None:
         self.data_panel_widget.refresh_in_background()  # the dialog shows at once, the table follows
         self.show_view(self.data_panel_widget)
+
+    def _download_reference_data(self, key: str) -> None:
+        """A page asked for a download (decision EPH-3): Reference data shows
+        and asks first, naming the source, the files and the size."""
+        self._show_data_panel()
+        self.data_panel_widget.download(key)
 
     def _on_reference_data_read(self) -> None:
         """The reference data panel read the files: the status bar's summary, from the same list."""
@@ -1954,6 +2013,37 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         """A workspace list's node ``item``: its area, then the node."""
         self.show_view(workspace)
         workspace.tree.setCurrentItem(item)
+
+    def on_new_firmware_test(self) -> bool:
+        """New Firmware Test... (slice FIL-10): the wizard on the scenario as
+        edited; Create puts the new project into the scenario (Undo takes
+        it back) and shows it on Software › Firmware."""
+        from .firmware_wizard import FirmwareWizard
+
+        self.finish_building()
+        self._show_page(self.firmware_page)
+        wizard = FirmwareWizard(self.scenario_editor.draft_scenario(), self._current_path, self)
+        accepted = self.exec_firmware_wizard(wizard)
+        wizard.wait()
+        if not accepted or wizard.section is None:
+            return False
+        self.scenario_editor.set_firmware(wizard.section)
+        self.firmware_page.show_project_id(wizard.project.id)
+        return True
+
+    def exec_firmware_wizard(self, wizard) -> bool:
+        """Runs the wizard (a test replaces this)."""
+        return wizard.exec() == wizard.DialogCode.Accepted
+
+    def _on_build_firmware(self) -> None:
+        self.finish_building()
+        self._show_page(self.firmware_page)
+        self.firmware_page.build_button.click()
+
+    def _on_run_firmware_tests(self) -> None:
+        self.finish_building()
+        self._show_page(self.firmware_page)
+        self.firmware_page.run_button.click()
 
     def _on_page_action(self) -> None:
         self.finish_building()  # the page is the action's data once built (START-1)
@@ -2579,6 +2669,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             scenario, self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_base_dir(self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_scenario(scenario)
+        self.software_workspace.firmware_page.set_scenario(scenario, None)
         # Thermal › Overview's table, Model's spacecraft and the workflow strip (thermal coherence S2).
         self.thermal_workspace.set_scenario(scenario, problems=scenario is None and self._scenario_open)
         self._thermal_strip_later()
@@ -2589,6 +2680,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # Run > Pipeline builds it without a run when the page shows (TR-R2-17).
         self.pipeline_view.set_scenario(scenario, str(self._current_path.parent) if self._current_path else None)
         self._update_monte_carlo_tab(scenario)
+        main_window_sweep.update_sweep_tab(self, scenario)
 
     def _on_explained(self) -> None:
         # The Overview node's title says when there's something to check, so
@@ -2653,6 +2745,21 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         elif not wanted and index >= 0:
             self.results_views.removeTab(index)  # the widget stays, hidden, as the tab stack's child
 
+    def _set_libration_view_tab(self, scenario, result) -> None:
+        """Results › Libration Orbit, while the run shown has a spacecraft on a libration-point orbit;
+        after the 3D View, the Sky View and Relative Motion (decision LP-18)."""
+        wanted = LibrationViewWidget.has_orbit(scenario, result)
+        widget = self.libration_view_widget
+        index = self.results_views.indexOf(widget)
+        widget.set_run(scenario if wanted else None, result if wanted else None)
+        if wanted and index < 0:
+            after = max(self.results_views.indexOf(self.mission_view_widget),
+                        self.results_views.indexOf(self.sky_view_widget),
+                        self.results_views.indexOf(self.relative_motion_widget))
+            self.results_views.insertTab(after + 1, widget, "Libration Orbit")
+        elif not wanted and index >= 0:
+            self.results_views.removeTab(index)  # the widget stays, hidden, as the tab stack's child
+
     def _show_thermal_in_3d_view(self, case: str) -> None:
         """Run › Thermal's "Show on 3D View": the 3D View, coloured by ``case``."""
         self.mission_view_widget.show_temperatures(case)
@@ -2697,7 +2804,42 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     _RUN_MODE_TEXT = {"single": ("Single run", "run the scenario once"),
                       "monte_carlo": ("Monte Carlo", "run the scenario's Monte Carlo batch"),
                       "sil": ("SIL", "run with a spacecraft's flight software in the loop"),
+                      "sweep": ("Sweep", "fly the scenario once per point of its sweep"),
                       "debug": ("Debug run", "run the scenario once in a debug run: pause, step and inspect it")}
+
+    # -- parameter sweeps (gui.main_window_sweep) --------------------------
+    def on_run_sweep(self) -> None:
+        main_window_sweep.run_sweep(self)
+
+    def on_open_sweep(self) -> None:
+        main_window_sweep.open_sweep(self)
+
+    def on_export_sweep_csv(self) -> None:
+        main_window_sweep.export_sweep_csv(self)
+
+    def on_run_sweep_point(self, folder: str, index: int) -> None:
+        """Results › Sweep › Fly this point: the point flown again as an
+        ordinary run, shown like any run (decision PS-5)."""
+        if self._run_going():
+            self._report_run_problem(_RUN_GOING, level=logging.INFO)
+            return
+        from ..engine.sweep import SweepError
+
+        try:
+            scenario, settings = main_window_sweep.point_scenario(folder, index)
+        except (SweepError, ScenarioValidationError, ValueError) as exc:
+            self._report_run_problem(f"Point {index} not flown: {exc}", level=logging.WARNING)
+            return
+        self._launch_run(point=(scenario, settings, f"sweep point {index}"))
+
+    def _on_sweep_point_done(self, done: int, total: int, text: str) -> None:
+        main_window_sweep.on_point_done(self, done, total, text)
+
+    def _on_sweep_finished(self, run) -> None:
+        main_window_sweep.on_finished(self, run)
+
+    def _on_sweep_failed(self, message: str) -> None:
+        main_window_sweep.on_failed(self, message)
 
     def close_own_windows(self) -> None:
         """Close the windows of their own this window opened
@@ -2721,6 +2863,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # closing waits for a single run, rather than firing an implicit
         # abort the user never asked for. A Monte Carlo batch asks first.
         if (self._run_worker is not None and self._run_worker.isRunning()) or \
+                (self._sweep_worker is not None and self._sweep_worker.isRunning()) or \
                 (self._reproduction is not None and self._reproduction.running) or \
                 (self._project_job is not None and self._project_job.isRunning()):
             self._report_run_problem("A simulation is still running: wait for it to finish, or cancel it (Esc), "

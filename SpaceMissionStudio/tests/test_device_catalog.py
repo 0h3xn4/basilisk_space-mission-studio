@@ -187,7 +187,7 @@ def test_display_names_are_unique():
 # module docstring defines it).
 _EUROPEAN_COUNTRIES = {
     "Austria", "Belgium", "Denmark", "France", "Germany", "Ireland", "Italy", "Netherlands", "Norway",
-    "Poland", "Spain", "Sweden", "Ukraine", "United Kingdom",
+    "Poland", "Spain", "Sweden", "Switzerland", "Ukraine", "United Kingdom",
 }
 
 

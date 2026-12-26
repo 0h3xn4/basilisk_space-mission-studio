@@ -107,7 +107,7 @@ def test_every_empty_view_uses_the_one_empty_state(window):
     assert sentences == []
 
 
-def test_the_empty_state_has_a_compact_form_and_further_actions(qtbot):
+def test_the_empty_state_has_a_compact_form_and_further_actions(app_look, qtbot):
     """The full form centres its title, text and buttons; the compact one
     is as tall as its lines; ``text()`` gives the lines shown."""
     from PySide6.QtWidgets import QLabel
@@ -128,7 +128,7 @@ def test_the_empty_state_has_a_compact_form_and_further_actions(qtbot):
 
 @pytest.mark.parametrize("width", [240, 200])
 @pytest.mark.parametrize("panel", ["trace", "inspector", "power modes"])
-def test_a_compact_empty_state_shows_all_its_lines_in_a_narrow_panel(qtbot, panel, width):
+def test_a_compact_empty_state_shows_all_its_lines_in_a_narrow_panel(app_look, qtbot, panel, width):
     """Audit 2026-12 VC-08: a compact empty state kept the height its
     lines need at their preferred width, so in a narrow panel its last
     wrapped line was cut off (the Trace panel at 277 px). At 240 px wide
@@ -161,7 +161,7 @@ def test_a_compact_empty_state_shows_all_its_lines_in_a_narrow_panel(qtbot, pane
 
 # -- UI-05: lists ---------------------------------------------------------------------------------------------------
 
-def test_the_ground_station_list_has_an_empty_state_and_selection_actions(qtbot):
+def test_the_ground_station_list_has_an_empty_state_and_selection_actions(app_look, qtbot):
     """No station: the empty state with Add, Edit and Remove off. A short
     list is as tall as its rows; Edit and Remove need a selection."""
     from spacemissionstudio.gui.ground_station_editor import GroundStationListWidget
@@ -203,7 +203,7 @@ def test_the_mission_sequence_has_an_empty_state_with_add_step(qtbot):
     assert not any(button.isHidden() for button in row)
 
 
-def test_the_spacecraft_list_has_an_empty_state_with_add(qtbot, monkeypatch):
+def test_the_spacecraft_list_has_an_empty_state_with_add(app_look, qtbot, monkeypatch):
     """No spacecraft: the empty state, whose button is Add."""
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftListWidget
     from spacemissionstudio.gui.widgets import EmptyState
@@ -298,7 +298,7 @@ def solved():
 
 
 @pytest.mark.requires_basilisk
-def test_the_heat_flows_prompt_is_one_compact_line_and_the_table_gets_the_room(qtbot, solved):
+def test_the_heat_flows_prompt_is_one_compact_line_and_the_table_gets_the_room(app_look, qtbot, solved):
     """No node picked: a compact empty state over the table, which takes
     the rest of the tab (it had two rows at 1280 x 720)."""
     from spacemissionstudio.gui.thermal_widget import TABS, ThermalWidget

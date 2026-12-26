@@ -86,7 +86,7 @@ from ..schema.command import PASS_EVENT_KINDS, Command, evaluate_condition, scri
 from ..schema.scenario import Scenario, SimSettings
 from . import time_system
 from .orbit_maintenance import _rtn_basis, _vnb_basis
-from .results import CommandSummary, ReportEntry, ResultSet
+from .results import CommandState, CommandSummary, ReportEntry, ResultSet
 from .service import SimulationService, raise_clear_execution_error
 
 _logger = logging.getLogger(__name__)
@@ -351,6 +351,26 @@ class MissionEngine:
             raise
         except Exception as exc:
             raise MissionEngineError(f"{path} ({command.kind}): {exc}") from exc
+        if command.label:
+            summary.command_states[command.label] = self._command_state()
+
+    def _command_state(self) -> CommandState:
+        """Every spacecraft's state now, from its integrator (UXR-S6)."""
+        from Basilisk.utilities import macros, simHelpers
+
+        sim = self.service.scSim
+        if sim is None:  # built by run() before any command: never
+            raise MissionEngineError("the simulation is not built")
+        positions, velocities = {}, {}
+        for name, handle in self.service.spacecraft_handles.items():
+            sc_object: Any = handle.sc_object
+            hub = sc_object.hub
+            manager = sc_object.dynManager
+            positions[name] = simHelpers.EigenVector3d2np(
+                manager.getStateObject(hub.nameOfHubPosition).getState()).copy()  # [m]
+            velocities[name] = simHelpers.EigenVector3d2np(
+                manager.getStateObject(hub.nameOfHubVelocity).getState()).copy()  # [m/s]
+        return CommandState(sim.TotalSim.CurrentNanos * macros.NANO2SEC, positions, velocities)
 
     # -- propagate -------------------------------------------------------------
 

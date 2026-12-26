@@ -72,12 +72,29 @@ class Loads:
     infrared_w: np.ndarray  # (n, m)
     emission_w_k4: np.ndarray  # (m,) E_i = sum eps sigma A
     breaks_s: np.ndarray = field(default_factory=lambda: np.zeros(0))  # [s] where the loads jump (eclipse)
+    #: (n, m) [W] heat dissipated inside the nodes that follows the run (R14: wheel motors; R7: profiles), or None.
+    internal_w: np.ndarray | None = None
+    #: (n,) the flown plan's pointing mode (an index into ``schema.thermal.PLAN_MODES``, NaN outside the plan) on
+    #: :attr:`time_s`, for heater set points per mode (R7); None without a plan.
+    mode: np.ndarray | None = None
+
+    def mode_at(self, t: float) -> float | None:
+        """The plan's mode at time ``t`` [s] (the last sample at or
+        before it), or None without a plan."""
+        if self.mode is None or not len(self.mode):
+            return None
+        k = int(np.clip(np.searchsorted(self.time_s, t, side="right") - 1, 0, len(self.mode) - 1))
+        return float(self.mode[k])
 
     def total(self) -> np.ndarray:
-        return self.solar_w + self.albedo_w + self.infrared_w
+        total = self.solar_w + self.albedo_w + self.infrared_w
+        return total if self.internal_w is None else total + self.internal_w
 
     def at(self, t: np.ndarray, which: str = "total") -> np.ndarray:
-        """Loads interpolated linearly at times ``t`` (k,) -> (k, m)."""
+        """Loads interpolated linearly at times ``t`` (k,) -> (k, m);
+        ``which`` "internal" is zero without :attr:`internal_w`."""
+        if which == "internal" and self.internal_w is None:
+            return np.zeros((len(np.atleast_1d(t)), self.solar_w.shape[1]))
         values = self.total() if which == "total" else getattr(self, f"{which}_w")
         return np.column_stack([np.interp(t, self.time_s, values[:, i]) for i in range(values.shape[1])])
 
@@ -315,6 +332,27 @@ def _newton(network: Network, base: np.ndarray, guess: np.ndarray, source: np.nd
     raise ThermalSolveError(f"{where}: Newton did not converge in {_NEWTON_ITERATIONS} iterations")
 
 
+def _backup(heater, sensed: float, closed: bool) -> bool:
+    """A backup thermostat's state (R7): it opens above its off set
+    point and closes below its on set point; always closed without one."""
+    if heater.backup_k is None:
+        return True
+    if sensed > heater.backup_k[1]:
+        return False
+    if sensed < heater.backup_k[0]:
+        return True
+    return closed
+
+
+def _failed(network: Network, on: np.ndarray) -> None:
+    """Hold each failed main thermostat (R7): stuck closed, stuck open."""
+    for index, heater in enumerate(network.heaters):
+        if heater.failure == "stuck_closed":
+            on[index] = True
+        elif heater.failure == "stuck_open":
+            on[index] = False
+
+
 def integrate(network: Network, loads_: Loads, times: np.ndarray, start_k: np.ndarray,
               heaters_on: np.ndarray | None = None, fixed_heaters: dict | None = None,
               before: tuple[np.ndarray, float] | None = None) -> Integration:
@@ -329,21 +367,31 @@ def integrate(network: Network, loads_: Loads, times: np.ndarray, start_k: np.nd
     on = np.zeros(len(network.heaters), dtype=bool) if heaters_on is None else heaters_on.copy()
     heater_history = np.zeros((len(times), len(network.heaters)), dtype=bool)
     pipe_history = np.zeros((len(times), len(network.heat_pipes)), dtype=bool)
+    # The main thermostat's state (``on``) and a backup thermostat's in series (R7); the heater is on when both
+    # are closed. A failed main thermostat is held: stuck closed (on) or stuck open (off).
+    closed = np.ones(len(network.heaters), dtype=bool)
     for index, heater in enumerate(network.heaters):
-        on[index] = on[index] if heater.sense(start_k) >= heater.on_k else True
-    heater_history[0] = on
+        on[index] = on[index] if heater.sense(start_k) >= heater.set_points(loads_.mode_at(times[0]))[0] else True
+        closed[index] = _backup(heater, heater.sense(start_k), True)
+    _failed(network, on)
+    heater_history[0] = on & closed
     if network.sparse:
         k_fixed = None if network.conductance_tables else network.conductances()
     else:
         k_fixed = None if network.conductance_tables else network.conductance_matrix()
     for step in range(1, len(times)):
         previous = temperature[step - 1]
+        mode = loads_.mode_at(times[step - 1])
         for index, heater in enumerate(network.heaters):
             sensed = heater.sense(previous)
-            if sensed < heater.on_k:
+            on_k, off_k = heater.set_points(mode)
+            if sensed < on_k:
                 on[index] = True
-            elif sensed > heater.off_k:
+            elif sensed > off_k:
                 on[index] = False
+            closed[index] = _backup(heater, sensed, closed[index])
+        _failed(network, on)
+        active = on & closed
         if network.sparse:
             k_pipes, pipes_on = _pipe_links(network, previous)
             k_cond = k_fixed if k_fixed is not None else network.conductances(previous)
@@ -351,7 +399,7 @@ def integrate(network: Network, loads_: Loads, times: np.ndarray, start_k: np.nd
             k_pipes, pipes_on = _pipe_matrix(network, previous)
             k_cond = k_fixed if k_fixed is not None else network.conductance_matrix(previous)
         dt = times[step] - times[step - 1]
-        source = absorbed[step] + network.dissipation_w + _heater_power(network, on, fixed_heaters)
+        source = absorbed[step] + network.dissipation_w + _heater_power(network, active, fixed_heaters)
         if step == 1 and before is not None:  # BDF2 continued from an earlier integration
             w = dt / before[1]
             a0 = (1.0 + 2.0 * w) / (1.0 + w)
@@ -378,7 +426,7 @@ def integrate(network: Network, loads_: Loads, times: np.ndarray, start_k: np.nd
         temperature[step] = newton(network, base, guess, source, k_total,
                                    a0 * network.capacitance_j_k / dt, loads_.emission_w_k4,
                                    f"step to t = {times[step]:.0f} s", a0 / dt, enthalpy_base)
-        heater_history[step] = on
+        heater_history[step] = active
         pipe_history[step] = pipes_on
     return Integration(times, temperature, heater_history, pipe_history)
 

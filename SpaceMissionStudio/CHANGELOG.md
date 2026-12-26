@@ -12,6 +12,982 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.32.0 (2026-12-26)
+
+SpaceMissionStudio 2.32.0 tests your own firmware on your computer. You
+give it the C code of a device, such as a reaction wheel. The app
+builds it, runs it against its models and reports pass or fail for each
+requirement. You can also stop a run, step it and read what is inside
+it. A scenario exports as a Python script that shows the Basilisk calls
+of the build.
+
+The simulation has new sensors, control moment gyros, spin-stabilised
+and momentum-bias pointing, and propellant slosh. It also has the
+Jacchia-Roberts atmosphere, facets that the 3D model shades, and more
+libration-point orbits with station keeping. The thermal model has load
+profiles, heater control, a material library, a goal seek and a fit to
+measured temperatures. A new page shows the trapped radiation along an
+orbit. The Budgets area is gone: each budget is now with its subject.
+
+**Results of existing rkf45 runs change slightly.** The rkf45 integrator
+now has a tighter error tolerance (1e-12, before 1e-10). At a 30 s or
+60 s step it was about 300 m off in ten days, and is now about 2 m off.
+Such a run takes about 1.3 times as long. No template uses rkf45. Runs
+with the other integrators give the same numbers as in 2.31.0.
+
+Two estimates outside the run also change. The wheel jitter estimate of a
+spacecraft with flexible solar arrays and a known wheel speed now counts
+the arrays' first modes. The propellant budget of template 03 now
+covers 15 years and ends in the graveyard orbit. `docs/changes.md` gives
+the values before and after.
+
+A scenario saved with 2.32.0 uses schema version 28 (2.31.0 used
+version 16). **2.31.0 and earlier cannot open it.** Every older file
+still opens.
+
+### Added
+
+- **Spin-stabilised and momentum-bias attitude modes** (scenario schema
+  19; 42 review I42-09). Choose **Spin-stabilised** as the FSW mode to
+  spin a spacecraft about an axis at a set rate, damp its nutation and
+  turn its spin axis toward an inertial direction or the Sun, with
+  thrusters or an ideal torque. Choose **Momentum bias (nadir)** for a
+  nadir-pointing spacecraft with one biased wheel: the wheel holds pitch,
+  and magnetic torque rods, if fitted, steady roll and yaw and keep the
+  wheel at its bias speed. New series `<sc>.spin.rate`, `.axis_error`,
+  `.nutation`, `<sc>.momentum_bias.pitch_error` and `.roll_yaw_error`.
+- **Control moment gyros** (42 review I42-11). Add two or more
+  **Control moment gyro** actuators to a spacecraft. They follow any
+  pointing mode through Basilisk's VSCMG model and velocity steering
+  law. They need a short dynamics step, which the run and the scenario
+  checks give. Catalogue devices: Airbus CMG 15-45S and CMG 40-60S. New
+  series `<sc>.cmg_gimbal_angles`, `.cmg_gimbal_rates`,
+  `.cmg_wheel_speeds` and `.cmg_singularity`. Existing scenarios give
+  the same results; files with the new modes or CMGs open only in this
+  version and later.
+- **Attitude › Attitude, Sensors and actuators and Navigation**
+  (workspaces review 2026-12, slice A-2, WK-02): the spacecraft form's
+  sections of those names, borrowed, not copied. An edit there is an edit
+  of the scenario (Undo, the Problems panel). In orbit-only mode the
+  first two say "Needs Full attitude" and switch the scenario with one
+  click.
+- **Attitude › Actuator sizing** (slice A-3): the run's disturbance
+  torques, the momentum they build up and the wheels and torque rods they
+  ask for, with the margin on the cyclic momentum, as in Results › Model
+  Analyses.
+- **Attitude › Results** (slice A-4): the Results Plots view on the
+  Attitude and Sensors plots, the run's mode changes and sensor blinding
+  on a Timeline of their own, the sensor blinding table, and **Open Sky
+  View**.
+- **Orbit elements on the central body's own equator** (decision EF-1,
+  audit SIM-07). **Element plane** on the Orbit page can measure the
+  inclination, the RAAN and the argument of periapsis from the central
+  body's equator at the epoch. It is offered for every central body but
+  the Earth. An inclination of 90° is then polar to the
+  body. Switching the plane converts the elements, so the orbit does
+  not move.
+
+  The run's element series, Monte Carlo element spreads and
+  generated constellations and formations use the same plane. The
+  scenario file moves to schema version 28 (`orbit.element_frame`);
+  older files open unchanged, and their results do not move.
+- **Comms › Spacecraft radio and data** (workspaces review 2026-12,
+  slice C-2): the spacecraft form's Communications section (RF link, data
+  handling, comms pointing), borrowed, not copied. An edit there is an
+  edit of the scenario (Undo, the Problems panel).
+- **Comms › Results** (slice C-3): the Results Plots view on the Link and
+  Data plots, the run's passes, downlinks and antenna obstructions on a
+  Timeline of their own, the antenna obstruction table of the model
+  analyses, and **Link margins**: a row for every RF link of the run
+  (each downlink to each ground station, each link of the scenario) with
+  its passes, time in view, lowest and mean margin, time closed, largest
+  Doppler shift and data sent, read from the run's series.
+- **Go to > Communications > <page>** in the command palette.
+- **Debug run in the app** (transparency release R5, slices TR-R5-07,
+  TR-R5-10 and TR-R5-13 to TR-R5-16, TR-R5-20). "Debug run" is a run
+  mode beside Run. The run stops at its start; Continue (F5), Pause
+  (F6), Step (F10) and Run to (a mission time, the next event or the
+  next Mission Sequence command) are on Run › Run and in the command
+  palette. The Inspect panel under them lists the run's messages and
+  reads a payload with units, shows the spacecraft states, watches
+  fields of a message with a live plot, and sets breakpoints at a time,
+  on an event or on a condition on a watched field. The breakpoints
+  are kept for each scenario file. In Debug run mode, "Run this case"
+  of a Monte Carlo batch runs the case in a debug run. The results are
+  the same as a single run's.
+- **Debug run, the engine part** (transparency release R5, slices
+  TR-R5-01 to TR-R5-06, TR-R5-08, TR-R5-09, TR-R5-11 and TR-R5-12).
+  `engine.run_control.DebugSession` pauses a run at a task step,
+  steps it one task step, runs it to a time, to the next event or to
+  the next Mission Sequence command, and continues it. Breakpoints stop
+  it at a time, on an event (a pass starts or ends, eclipse entry or
+  exit, a burn starts or ends, the attitude mode changes) or on a
+  condition on a field of a message (above, below, crosses). While
+  paused, the run's messages are listed with their producers and read
+  with units, and the spacecraft states are read from the dynamics
+  manager. The watch probe (`engine.watch_probe`) keeps each step's
+  value of the watched fields. Cancel while paused ends the run at
+  once. One session runs across the segments of a long run. A debug run
+  that is not paused, and one that is paused and stepped, gives the
+  series of a normal run bit for bit; a normal run builds no debug part
+  (decision TR-4).
+- **Set a value while a debug run is paused** (transparency release R5,
+  slice TR-R5-19). The Inspect panel sets a spacecraft state (position,
+  velocity, attitude, body rate; on States) or a number of a message
+  (on Messages). A state is where the next task step starts; a message
+  value holds until its module writes it again. Each value set is kept
+  in the run's provenance record (`debug_edits`: the time, the target,
+  the value before and after, the unit). "Trace inputs at this time"
+  refuses such a run, because a run again would not have the values.
+- **Decision logs of the controllers in a debug run** (transparency
+  release R5, slices TR-R5-17 and TR-R5-18). Station keeping, phasing
+  keeping, GEO station keeping, the data ledger and the downlink gate
+  record each decision they make: the time, the rule that fired, the
+  outcome and the values they compared (for example "reboost starts,
+  because the smoothed altitude fell below the target altitude less the
+  deadband"). "Why this value?" on a sample of a series one of them
+  logs shows the decision and its values. A normal run records nothing
+  and computes nothing more.
+- **The dynamics model on the Environment page** (Scenario ›
+  Environment). **Relative tolerance** and **Absolute tolerance** under
+  the integrator show the tolerances in effect and, when the scenario
+  names a project configuration file, write a value typed into it. A
+  new **Force model** part lists each force per spacecraft with its
+  model as set and a **Go to** its field, and **Not modelled** lists the
+  forces switched off and what no run models (relativity, tides, albedo
+  and infrared pressure on the orbit, thermal re-radiation, winds).
+  Explain's Simulation section shows the same force table and list
+  (backlog slices TR-R4-01 to TR-R4-03).
+- **The wheel bench for firmware in the loop** (slice FIL-15). A
+  reaction wheel's own firmware drives the scenario's Basilisk wheel on
+  a hub that cannot turn, through the motor drive model. Basilisk's
+  encoder measures the speed, and the current sensor adds its noise. The
+  firmware runs under the process guard and talks over the pipe link. A
+  crash, a hang or a wrong answer ends that run with the reason, and the
+  next run starts a fresh program.
+- **Test cases and the metric library for firmware in the loop**
+  (slices FIL-16 and FIL-17). A case gives the firmware a profile of
+  commands, and each criterion judges one metric of the recorded series.
+  There are 18 metrics, each with its equation in the catalogue and on
+  the model page "Firmware in the loop". The library gives the standard
+  wheel cases RW-01 to RW-11, from power on to the step time budget.
+  Each limit is a default, and a limit can be a fraction of the wheel's
+  own limit.
+- **The command `fil`: build and test firmware from the command line**
+  (slice FIL-21). `fil build` builds a firmware project of the scenario
+  and prints the build key, the program and its SHA-256. `fil test`
+  runs its bench cases, and `--out DIR` writes the evidence folder.
+  `fil report` prints a saved report. `--expect-sources build.json`
+  refuses code that differs from a known build, before anything is
+  compiled. A failed case gives exit status 5.
+- **The SIL link can be a pipe** (firmware in the loop, slice FIL-06).
+  The new address `pipe:<read>,<write>` gives the program two inherited
+  pipe handles instead of a socket, so the link needs no network. What
+  the program prints goes to its log, never into the frames. Choose it
+  with `sil --transport pipe` or **Link › Pipe, no socket** on the SIL
+  form. Exports written from this version on carry
+  `generated/fsw_transport_pipe.c` and accept the new address; older
+  exports keep their socket, which stays the default.
+- **A process guard for user programs** (firmware in the loop, slice
+  FIL-07). `spacemissionstudio.fil.guard` starts a user program under
+  limits: memory (1 GiB by default), processor time, 64 open files, no
+  core file, 16 MiB of output. The environment is cleaned,
+  and the run folder is the temporary folder. On Linux the program also
+  gets its own network namespace where the system allows one. On
+  Windows it runs in a Job Object that ends it with the app.
+- **Each guarded failure has its reason.** A crash, a hang, endless
+  allocation and a flood of output each end as an error with the
+  reason. The guard lists the measures that were in force. Exports
+  from this version on carry `generated/fsw_guard.h`: `fsw_host sil`
+  sets the limits named in `SMS_FIL_LIMITS` before any flight-software
+  code runs. Without that variable nothing changes.
+- **The report of a firmware test and its evidence folder** (slice
+  FIL-18). The report lists each criterion's value, limit, margin and
+  verdict, with how the value was computed. It also names the build,
+  the program's SHA-256 and the limits the plant applied. The evidence
+  folder holds `fil_report.json`, an offline HTML page with plots, a
+  CSV file per case, the build record and the interface files.
+  `fil test --out DIR` and the Report tab write it.
+- **The scenario section `firmware`, schema version 23** (firmware in
+  the loop slice FIL-11). A scenario can hold firmware projects. A
+  project names its device interface or the attitude flight software,
+  the spacecraft and its wheels, and the source folder with its build
+  choices. It also holds the motor drive values, the test cases with
+  their criteria, and the last build. The
+  section is written only when there is a project. Every older file
+  opens, and a file without the section saves as before, except for
+  its `schema_version` line (2.31.0 and earlier do not open it).
+- **Device interfaces for firmware in the loop, and the reaction wheel's
+  first one** (slices FIL-12 and FIL-13). A device interface is defined
+  once, as data. From it the app writes the C header, a stub that
+  compiles, the glue to the SIL ports, the firmware program and the
+  interface ICD. The reaction-wheel interface, version 1, carries the
+  configuration, the commands, the measured speed, count, current, bus
+  voltage and temperature in. It carries the drive mode, the current
+  or voltage set point and the status flags out. Its structs have no
+  padding on 32-bit and 64-bit targets, and a firmware program links
+  only the pipe link and the process guard.
+- **The reaction wheel's motor drive model** (slice FIL-14). The motor
+  is one winding with resistance, inductance and back-EMF. The drive
+  runs in voltage or current control and has a duty limit, a driver
+  current limit and the bus headroom. A current sensor adds noise and
+  a step size. Basilisk has no such model, so it is the app's own.
+- **Jacchia-Roberts atmosphere** (scenario schema 21; 42 review I42-14).
+  Choose **Jacchia-Roberts** as the **Atmosphere model** in
+  **Scenario › Environment**. It is GMAT's model, ported, so drag can be
+  compared with GMAT, STK or ODTK runs that fly it. It reads the same real
+  space weather as NRLMSISE-00, and the lifetime estimate uses it too.
+- **More libration-point orbits** (follow-up FU-LP, decisions LP-15
+  to LP-17). A libration-point orbit can now be at L3 (planar Lyapunov
+  orbits), at L4 or L5 (short-period planar orbits, stable in the
+  Sun-Earth system), or a Lissajous orbit around L1 or L2 with its own
+  in-plane and out-of-plane amplitudes and phases. The orbit form
+  offers each point only the families it has. Scenario files move to
+  schema version 24; every older file still opens.
+- **Results › Libration Orbit** (decision LP-18). A run with a
+  spacecraft on a libration-point orbit gets a page that shows its path
+  in the frame that turns with the two bodies, in 3D or on the x-y, x-z
+  and y-z planes, beside the three-body orbit it started on, with the
+  orbit's period and size and the run's closest and farthest distance
+  from the point.
+- **glTF for STK** (model editor review 2026-12, slice S15). The model
+  editor's **Export mesh...** offers "glTF for STK, with joints and
+  attach points", and `spacecraft model --export-stk-gltf FILE` writes
+  the same file. Each joint becomes an STK articulation (its "Angle"
+  starts at the deployed angle), each mounted item an attach point that
+  looks along its boresight, and joints linked to a solar array a solar
+  panel group with the power budget's panel efficiency. The plain glTF
+  export is unchanged.
+- **Joints in the 3D model** (model editor review 2026-12, slice S13,
+  articulation; scenario schema 17). A joint is a hinge that turns the
+  parts and groups it carries about a line in the body frame, within its
+  limits. The deployed model takes its deployed angle and the stowed
+  configuration its stowed angle, so facets, mass properties, the stowed
+  view and the launcher check follow it. A joint can take its line from a
+  solar array's root hinge or drive axis and then names that array. The
+  new **Joints** tab edits them; its **Deploy** slider shows the model
+  between stowed and deployed in the 3D view without changing it.
+  Joints at 0° change nothing, so every template's results stay the same.
+- **Spacecraft model › Mass and drag** (workspaces review 2026-12, slice
+  M-3): the spacecraft form's Mass and drag section, borrowed, not
+  copied. An edit there is an edit of the scenario (Undo, the Problems
+  panel).
+- **Spacecraft model › Results** (slice M-4): the model analyses' surface
+  exposure and brightness tables of the run, as in Results › Model
+  Analyses.
+- **Pointing errors over a Monte Carlo batch** (backlog item PEB-D,
+  decisions PE-38 to PE-43). A batch of a scenario with a pointing
+  budget keeps each run's attitude error. **Attitude › Pointing budget**
+  then shows, under **Measured over the Monte Carlo batch**, the
+  absolute, mean and relative errors over the runs of the batch that
+  Results › Monte Carlo shows, by each requirement's interpretation:
+  the worst run with how many runs miss the limit (temporal), the
+  largest over time of the value across the runs (ensemble), or all
+  samples together (mixed). A crashed run counts as not meeting the
+  requirement. On the command line: `budgets --pointing --batch DIR`.
+- **Power › Power system** (workspaces review 2026-12, slice P-2): the
+  spacecraft form's Power section, borrowed, not copied. An edit there is
+  an edit of the scenario (Undo, the Problems panel).
+- **Power › Energy balance** (slice P-3, WK-03): the last run's power,
+  orbit by orbit (generation, load, net power, energy, lowest charge),
+  set against the power budget of the equipment list per system mode. It
+  says when the battery loses energy, when the generation does not meet
+  the budget or a system mode, and when the run's load differs from the
+  budget's by more than 10 %. It computes nothing new.
+- **Power › Results** (slice P-4): the Results Plots view on the Power
+  plots, the run's eclipses on a Timeline of their own, and the array
+  shading table of the model analyses.
+- **Go to > Power > <page>** in the command palette.
+- **Propellant slosh** (scenario schema 20; 42 review I42-10). A
+  spacecraft's new **Propellant slosh** table, on the **Power** page under
+  the flexible arrays, adds the liquid that moves in a tank. Each mode is
+  a spring-mass, from the tank's slosh frequency and damping ratio, or a
+  pendulum, which follows the thrust. Basilisk's own state effectors carry
+  them, so the liquid pushes back on the attitude. The run logs each
+  mode's displacement or angles.
+- **The exported script shows the Basilisk calls of the build** (transparency
+  release R3, slices TR-R3-06 to TR-R3-16). The script made by
+  `export-script` or **File › Export script...** has a function
+  `build_basilisk()`: the calls that the app makes to build the
+  simulation, from the tasks and the spacecraft to the sensors, the
+  flight software and the recorders. A value comes from `SCENARIO` or
+  `PARAMETERS` where the build journal names its source. Else it is a
+  literal with a comment that names the source.
+
+  Before the run, the script builds with these calls and compares the
+  result with the app's build of the same values. It compares the
+  tasks and the order of their modules, each value set, and the
+  connections between the modules. On a difference it lists each one and
+  stops with exit code 4 (`--skip-check` runs without the comparison).
+  It also names each module that the calls do not make. `--plan` prints
+  how the app runs the values, with the mission sequence as Python
+  control flow. When the app cannot build the scenario, the script still
+  has its values, and the app says that it has no Basilisk calls.
+- **Copy as script on the analysis pages** (transparency release R3,
+  slices TR-R3-19 and TR-R3-20). The lifetime, propellant budget, link
+  budget, design checks, re-entry, power, mass and pointing budget,
+  Lifetime against altitude, thermal, model analyses, control margins
+  and plan pages have a **Copy as script** button. It copies a Python
+  program that gives the page's numbers again: the scenario's values as
+  computed (edits not saved yet included), the run when the page used
+  one, the Python API call with the page's options, and one line per
+  figure that the page shows. Run it with the Python that has
+  SpaceMissionStudio. The exported script of every template gives the
+  same series as the app's run (TR-R3-17, TR-R3-18), and a round trip
+  through a script changes exactly the values edited in its blocks
+  (TR-R3-21).
+- **Export a scenario as a Python script, and bring its values back**
+  (transparency release R3, slices TR-R3-01 to TR-R3-04). The new
+  command `spacemissionstudio export-script SCENARIO --out FILE.py`
+  writes the scenario as one Python file. Its values are in a marked
+  block, `SCENARIO = {...}` and `PARAMETERS = {...}`, and each script
+  block of the mission sequence is in a marked block of its own, with
+  its code as written. Run the file with `python FILE.py OUT_DIR`: it
+  runs the scenario and writes the same series as
+  `spacemissionstudio run --out-dir`. Change values in the marked
+  blocks, then `spacemissionstudio import-script FILE.py SCENARIO`
+  brings them back: it reads only the marked blocks, never runs the
+  file, validates the values, prints each difference and saves the
+  scenario with its change history (`--dry-run` only prints). A changed
+  `PARAMETERS` value goes into the scenario's project configuration
+  file. A script changed outside its marked blocks is refused: the last
+  line holds the SHA-256 of the generated text. Put custom code into a
+  plugin or a script block.
+- **File › Export script... and File › Import script values...**
+  (TR-R3-05) do the same in the app, in a worker. The import shows each
+  value that differs before it changes anything; **Apply** sets them as
+  one edit that Undo takes back, and the next save writes "values from
+  the script ..." into the change history. How-to:
+  `docs/user-manual/scripts.md`.
+- **Three more sensors: a GNSS receiver, a fine sun sensor and an
+  accelerometer** (scenario schema 18; 42 review I42-07). Add them on
+  the spacecraft's **Sensors and actuators** page. The GNSS receiver
+  gives the position and velocity with noise at its own fix rate (1 Hz
+  by default), and no fix above an altitude you set or while its
+  antenna points too far from the zenith. The fine sun sensor gives two
+  Sun angles inside its field of view, empty in eclipse or outside it.
+  The accelerometer gives the acceleration that is not gravity (drag,
+  thrust, solar pressure). Each has catalogue devices (SSTL SGR-Axio,
+  Beyond Gravity NavRIX PinPoint, Solar MEMS SSOC-D60, Jena-Optronik
+  fine sun sensor, Safran MS1002). New series:
+  `<sc>.sensor.<name>.position`, `.velocity`, `.valid`, `<sc>.sensor.<name>`
+  (`alpha`, `beta`) and `.accel`.
+- **Star tracker blinding inside the loop** (42 review I42-08). With
+  **Drift while blinded** set in the navigation error group
+  (`navigation_error.blinded_drift_deg_h`), the attitude that the flight
+  software reads drifts at the gyros' rate while every star tracker with
+  exclusion angles is blinded, and is corrected when one sees stars
+  again. The spacecraft then points by the drifted attitude. New series
+  `<sc>.navigation_error.all_trackers_blinded` and `.blinding_drift`.
+  Existing scenarios give the same results; files with the new sensors
+  or the drift open only in this version and later.
+- **The environment and the attitude flight software can run at rates of
+  their own** (scenario schema 27). Scenario › Environment has
+  **Environment every** and **Flight software every**, both "Every step"
+  by default. A longer rate, a whole number of dynamics steps, puts the
+  eclipse, the atmosphere, the space weather, the wind, the magnetic
+  field and the albedo, or the guidance, the attitude controller, the
+  wheel and thruster commands, momentum management and the Sun
+  estimator, in a task of their own that holds its values in between.
+  A run is faster, and the flight software runs as on a real computer.
+  Their series are recorded at their own rate. The flight-software
+  export and SIL take the flight software's rate, the control margins
+  analysis and the gains read-out use it as the sample time, and
+  Explain lists a rate that is set (backlog slices TR-R4-04 to
+  TR-R4-09). A scenario without rates saves, runs and exports exactly
+  as before.
+- **The gravity field can stop at an order below its degree.** Scenario
+  › Environment has **Order** under **Degree/order**, "Same as degree"
+  by default; order 0 keeps the zonal terms only (J2, J3, ...). Explain
+  and the force table name it ("GGM03S, degree 10, order 0") (backlog
+  slices TR-R4-10 and TR-R4-11).
+- **Drag can use an atmosphere table of your own, or one constant
+  density.** Scenario › Environment has **Your own table (a file)**
+  under **Atmosphere table**, read from **Table file** (altitude [km],
+  density [kg/m^3], optionally temperature [K]; the run records the
+  file's hash), and the **Constant** atmosphere model with **Constant
+  density**. The run, the lifetime estimate, Explain and the analysis
+  records use them (backlog slices TR-R4-12 and TR-R4-13).
+- **Dissipation profiles and heater control in the thermal model**
+  (thermal review R7, decisions TL-01 to TL-07). A dissipation's power
+  can follow a table of times, sunlight and eclipse, the flown plan's
+  pointing mode or the ground contacts. A heater can read a thermostat
+  on another node and have a backup thermostat in series. It can fail
+  stuck closed or stuck open, run at a duty cycle, and use set points
+  per plan mode.
+
+  Each case also notes the heaters' orbit-average power beside the run's
+  power budget. Heaters that take more than its surplus are a finding.
+  A profile or a control makes the file use thermal section version 8,
+  which 2.31.0 and earlier cannot open.
+- **Thermal network for other tools** (thermal review R11, decisions
+  NX-01 to NX-06). **Thermal › Save... › Thermal network for other
+  tools...** writes the network of the case shown. You get CSV files for
+  the nodes, the conductors and the loads, an ESATAN-style deck (`.d`)
+  and a SINDA-style deck (`.sinda`).
+
+  `spacemissionstudio thermal
+  --network DIR` writes them for each case solved. In the editor,
+  **Import nodes and couplings...** reads nodes and conductors back from
+  CSV files in the same columns.
+- **Goal seek and named parameters in the thermal analysis** (thermal
+  review R12, decisions GS-01 to GS-06). **Studies › Goal** finds the
+  value of a parameter at which a node's highest, lowest or mean
+  temperature reaches a target. An example is the radiator emissivity
+  that holds the battery at 30 °C in the hot case.
+  `spacemissionstudio thermal --seek PATH=LOW,HIGH --goal NODE:max=30`
+  does the same.
+
+  The thermal model can name parameters that set several fields at
+  once, and a face entry can scale its radiating area (**Area ×**).
+  Both make the file use thermal section version 9, which 2.31.0 and
+  earlier cannot open.
+- **Wheel motor heat and thermal sensors in the thermal model**
+  (thermal review R14, decisions TT-01 to TT-05). A dissipation can take
+  the source `wheel:<name>`. It is the heat that a wheel's motor gives
+  its mount during the run (a wheel with a motor-thermal model).
+  **Heat loads › Thermal sensors** ties a thermal sensor to a node.
+  **Summary** then shows, per case, the node beside the sensor's own
+  reading over the last orbit (also in `thermal_sensors.csv`).
+
+  Both make the file use thermal section version 7, which 2.31.0 and
+  earlier cannot open. A model without them saves and solves as before.
+- **Solar arrays turn with their drives in Results › 3D View** (the last
+  part of follow-up FU-SAD, decision SAD-11). The parts of a 3D model
+  joint that names a driven solar array turn with the recorded drive
+  angle, and a two-axis drive's parts also tip. Template 51's wings
+  have such joints. A note says when a driven array has no joint.
+- **End stops, two-axis drives and drive power for Sun-tracking solar
+  arrays** (follow-up FU-SAD, decisions SAD-8 to SAD-10, schema version
+  26). In the solar array table, a Sun-tracking drive can have end stops
+  (Min stop and Max stop). It then turns only between them and waits at the stop
+  nearer the Sun. The drive "Sun tracking (two axes)" also tips the
+  array about its hinge line, within its elevation limit. The cells can
+  then face the Sun fully; the run records the tip
+  (`<sc>.solar_array.<array>.drive_elevation`) and the flexing about it.
+  A drive power is drawn from the battery while the drive tracks.
+  Template 51 shows a one-axis drive and a two-axis drive with end
+  stops side by side.
+- **Script export shows the Sun-tracking drives.** The exported script
+  makes each drive with `array_drive.SolarArrayDrive` from its array and
+  connects it to the spacecraft, the Sun and its array, so template 51's
+  script builds every module of the app's build. The build journal now
+  names the drive's messages.
+- **Body-fixed antennas, store-and-forward and link contacts on links**
+  (follow-up FU-XL, decisions XL-7 to XL-9, schema version 25). On
+  **Scenario › Links**, an end of a link that is a spacecraft can have
+  an antenna fixed to its body (boresight and half-power beamwidth): the
+  link's margin then loses 12 (angle / beamwidth)² dB, read from the
+  run's attitude (`link.<name>.pointing_loss`). A link can forward the
+  data its transmitter received over another link: it sends only what
+  came in and records what waits on the relay (`link.<name>.stored`).
+  The Timeline lists each contact of a link, with the data sent in it.
+- **Facets shaded by the 3D model** (scenario schema 22; 42 review I42-16).
+  Tick **Shadow the facets with the 3D model** on the spacecraft's
+  **Mass and drag** page. Each facet then pushes only with the part of it
+  that the other parts leave open to the Sun or the flow. A solar array
+  that shades the bus now changes the solar pressure and its torque. A
+  bus that hides a wing from the flow changes the drag. The results
+  show how much of the area is shaded.
+- **A 32-bit build beside the 64-bit one (slice FIL-40).**
+  `fil test --also-32-bit` builds the firmware a second time as a
+  32-bit program and runs the same cases with it. The report and its
+  page show both verdicts side by side and name each case that
+  differs. A `long` or a pointer that wraps on a 32-bit device then
+  shows up on your computer.
+- **Fixed-point checks (slice FIL-40).** `fil size --fixed-point`
+  compiles the firmware for a Cortex-M0+, which has no floating-point
+  unit. It lists each implicit conversion and each floating-point
+  function the code calls, and exits with status 5 when there is any.
+- **Your own attitude flight software, built in the app** (slice
+  FIL-08). A firmware project with the interface `attitude_fsw` holds
+  your version of the export's `adapter/fsw_adapter.c`. `fil build`
+  writes the rest of the adapter into its own build folder, builds
+  `fsw_adapter_host` and prints the `sil` command that flies it. Your
+  folder is never written to.
+- **Firmware in the loop: inputs as bus frames.** A firmware project
+  can name a `bus` in the scenario file: CAN with ISO-TP, UART with a
+  CRC, or CCSDS space packets. The bench then sends each step's inputs
+  as one frame of that bus. The build adds a decoder for it, or calls
+  your own parser named in `source.entry.parse`. Such a program speaks
+  SIL contract version 2, which adds ports of variable length. Programs
+  built without a bus still speak version 1.
+- **Firmware in the loop: fly the scenario with your wheel firmware**
+  (slice FIL-19, case RW-12). A closed-loop case runs your firmware on
+  the spacecraft's own wheels while the scenario flies. Each wheel runs
+  its own build in its own process. The case compares the pointing error
+  at the end with the scenario's own run, and checks the wheel speeds
+  against their limit. `fil test` and **Run Tests** build the firmware
+  for each wheel first. The scenario itself does not change.
+- **`sil --wheel-firmware PROJECT`: your attitude flight software and
+  your wheel firmware in one run** (slice FIL-19). The app builds the
+  project for each wheel. Your program steps at the scenario's step, and
+  each wheel at its firmware's rate.
+- **Firmware in the loop: test the code that runs the data store.** New
+  Firmware Test offers the data handling interface for a spacecraft
+  with a data store. Your code reads the packets and each partition's
+  data. It picks which partitions record, which one goes down the link
+  and which one to empty. The bench runs Basilisk's
+  `partitionedStorageUnit`, as a normal run does. The cases DHS-01 to
+  DHS-06 check recording, a pass, a full store, a dropped link and
+  broken readings.
+- **Faults on the firmware bench (slice FIL-42).** A bench case can
+  stick or turn off the encoder, bias the current sensor or add
+  friction. It can also seize the wheel or flip one bit of an input.
+  Each fault acts on its own schedule. The new standard cases RW-13 to
+  RW-16 run four of them, and the report lists each fault with the
+  steps it acted.
+- **Software › Firmware: build and test your firmware in the app**
+  (slice FIL-09). The page lists the scenario's firmware projects with
+  their status. Its tabs show the source files with their SHA-256, the
+  last build with its findings, the test cases and the report. **Build**
+  (Ctrl+B) and **Run Tests** (Ctrl+Shift+B) run in the background with
+  **Cancel**. The report tab exports the evidence folder and opens a
+  saved report.
+- **New Firmware Test...: add a firmware project in four steps** (slice
+  FIL-10). Choose what to test: a wheel, all wheels of a spacecraft, or
+  its attitude flight software. Choose your folder, or let **Create
+  Starter Files** write files that build; a file that is there is kept.
+  Name your entry functions and flags, review, and **Create**. The
+  project shows on Software › Firmware, and Undo takes it back.
+- **Firmware in the loop: test the code that drives the heaters.** New
+  Firmware Test offers the heater control interface for a spacecraft
+  whose thermal model has heaters, up to eight. Your code reads each
+  heater's thermistor and current and sets each heater's duty. The
+  bench runs the spacecraft's own thermal model over each period. The
+  cases HTR-01 to HTR-08 check the cold and the warm, too little power,
+  an over temperature, broken thermistors and a broken heater.
+- **The installers bring a C compiler for firmware tests (slice
+  FIL-22).** The `.deb` and the Windows setup program now carry zig
+  0.17.1, cut to what the app builds. **Software › Firmware** finds it
+  when the computer has no other compiler. On Linux it builds static
+  programs, so no system C library is needed. Its licence texts are in
+  `/usr/share/doc/spacemissionstudio/compiler/NOTICES.txt` and in
+  `compiler\zig\NOTICES.txt` of the Windows install.
+- **Firmware in the loop: test the code that drives the torque rods.**
+  New Firmware Test now offers the magnetorquer interface for a
+  spacecraft with one to three torque rods. Your code turns each rod's
+  dipole command into a PWM duty and polarity, or a coil current. The
+  bench runs the rods through Basilisk's `MtbEffector`, with a coil whose
+  resistance follows the temperature. The cases MTB-01 to MTB-09 check
+  the dipole step, the torque's sign, saturation, a bus drop, hot rods
+  and a lost command. MTB-10 to MTB-12 open a coil, bias a current
+  sensor and flip a bit, and a case may spread the coil's values.
+- **Firmware in the loop: Monte Carlo of bench cases** (slice FIL-20). A
+  case with spread plant values runs as many times as you ask, each run
+  from its own seed. Each criterion gets its pass rate, its worst run and
+  percentiles. Two checks find faults one run cannot show: state that
+  survives a reset, and code that does not repeat bit for bit.
+  `fil_report.json` gives the runs, draws and statistics of such a case.
+- **Firmware in the loop: test the code that charges the battery.** New
+  Firmware Test offers the power control interface for a spacecraft
+  with a power section. Your code sets the charge current and switches
+  the solar array's sections from the cells' voltages and the currents.
+  The bench runs a new bus voltage model with Basilisk's
+  `simpleSolarPanel` and `simpleBattery`. The cases PWR-01 to PWR-08
+  check charging, the top of charge, an eclipse, a cold or empty
+  battery and broken cell readings.
+- **Firmware in the loop: test the code that reads the Sun sensors.**
+  New Firmware Test now offers the Sun sensor interface for a
+  spacecraft with one to eight coarse Sun sensor cells. Your code turns
+  the cells' currents into the Sun's direction. A new sensor bench
+  turns the body and moves the Sun and the shadow; Basilisk's
+  `coarseSunSensor` makes the currents. The cases CSS-01 to CSS-07
+  compare your direction with Basilisk's `cssWlsEst` on a tumble. They
+  also check an eclipse, a lone lit cell, a lost cell and a flipped bit.
+- **Firmware in the loop: test the code that calibrates the
+  magnetometer.** New Firmware Test offers the magnetometer interface
+  for a spacecraft with one magnetometer. Your code turns raw counts
+  into the field in the body frame with the calibration it is given.
+  Basilisk's `Magnetometer` makes the readings. The cases TAM-01 to
+  TAM-07 check the error, a tumble, saturation, a weak field, stopped
+  readings and a flipped bit.
+- **Firmware in the loop: test the code that calibrates the IMU.** New
+  Firmware Test offers the IMU interface for a spacecraft with one IMU.
+  Your code turns the gyros' and accelerometers' raw counts into the
+  body rate and the acceleration. Basilisk's `imuSensor` makes the
+  readings. The cases IMU-01 to IMU-07 check the errors, a tumble,
+  saturation, stopped samples, a flipped bit and the IMU's own fault.
+- **Firmware in the loop: test the code that checks the star tracker's
+  frames.** New Firmware Test offers the star tracker interface for a
+  spacecraft with one star tracker. Your code checks each frame's age,
+  norm, jump and status and turns the case's attitude into the body's.
+  Basilisk's `starTracker` makes the frames, and `stComm` is the
+  reference. The cases ST-01 to ST-07 check a tumble, a flipped sign,
+  stopped frames, a flipped bit and the tracker's own flag.
+- **Step-time budget for firmware tests (slice FIL-41).** Two metrics
+  take a host-to-target scale. `target_step_time_p99` estimates the
+  step time on the device. `budget_overruns` counts the steps that
+  would not fit in one device period. Case RW-11 checks the overruns.
+- **`fil size`.** It compiles a firmware project's own C files with zig
+  for a microcontroller (a Cortex-M0+, M3, M4, M7 or 32-bit RISC-V).
+  It prints their code and data sizes, and `--max-flash` gates on the
+  total.
+- **Firmware in the loop: test the code that drives the thruster
+  valves.** New Firmware Test now offers the thruster valve interface
+  for a spacecraft with one to eight thrusters. Your code turns each
+  thruster's on-time command into the times its valve opens and closes
+  within the step. The bench fires the thrusters through Basilisk's
+  `thrusterDynamicEffector`, behind a valve with open and close delays,
+  a pull-in voltage and a position switch. The cases THR-01 to THR-08
+  check a pulse train's impulse and on-times under the minimum or over
+  the period. They also check steady firing, a lost command and a bus
+  drop, and THR-09 to THR-11 stick a valve or flip a bit.
+- **Firmware in the loop: each firmware series says who made it** (slice
+  FIL-23). `fil_report.json` gives each case's series their lineage. The
+  firmware's outputs name your program by its SHA-256. A run with
+  firmware on the wheels records it in `provenance.json`: each program,
+  its SHA-256, the step the run took and the isolation in force.
+- **Firmware in the loop: the pipeline shows the firmware (FT23-5).** A
+  closed-loop run's `pipeline.json` marks the wheel firmware as an
+  external program with its SHA-256 and build key. Its build journal
+  says where each motor drive parameter came from.
+- **Libration station keeping** (follow-up FU-LP, decisions LP-19 to
+  LP-22). A spacecraft on a libration-point orbit around L1, L2 or L3
+  can hold its orbit: **Orbit control and propulsion** gets a
+  "Libration station keeping" group with the thruster, the tank, the
+  smallest burn and the burn interval (automatic: half the orbit's
+  e-folding time). Each burn is the smallest that makes the orbit's
+  next crossing of the rotating x-z plane square, predicted with the
+  real Earth, Moon and Sun (x-axis crossing control, Howell and
+  Pernicka 1993). The run records the delta-V, the propellant left and
+  the burns, and the propellant budget takes the flown delta-V. A
+  300,000 km Sun-Earth L2 halo held for a year used about 4.4 m/s.
+- **Optical properties per face for imported meshes** (model editor
+  review 2026-12, slice S14). A mesh part's faces are grouped by the
+  part axis they face, **+x** to **-z**, so you can clear them, give them
+  a material and reflection coefficients, and have thermal take that
+  material, as for a box. The part form's per-face table shows the
+  absorptance and emissivity of each face's material at the beginning and
+  the end of life (from the project material library's end-of-life
+  optics). Nothing changes for a model that sets none of this.
+- **A project material library with end-of-life optics** (thermal review
+  R10, decisions ML-01 to ML-07). **Thermal model › Material library...**
+  edits a file of your own optics and materials, which several scenarios
+  can share. Each material can have a conductivity and end-of-life optics
+  with the mission age at which they are reached.
+  **Use in this spacecraft** copies the file's materials into the 3D
+  model. The window then says when the file and the copies differ.
+
+  The new **Mission age** of the thermal environment moves each such
+  material from its beginning-of-life optics toward its end-of-life ones.
+  A case can set it as an override, for example a hot case at end of
+  life. A mission age makes the file use thermal section version 10,
+  which 2.31.0 and earlier cannot open.
+- **Approach zones, a rendezvous planner and close approaches**
+  (follow-up FU-PX, decisions PX-9 to PX-12). Results › Relative Motion
+  gets an **Approach ellipsoid** (its own size on each axis, starting at
+  the space station's 1 x 2 x 1 km) and an **Approach corridor** (a cone
+  about one axis that a deputy inside the keep-out sphere should stay
+  in): the sheet counts the entries and the stretches outside the
+  corridor, and the views draw both. A **Rendezvous plan** gives the two
+  burns of a Clohessy-Wiltshire transfer from the deputy's state at the
+  time cursor to a point near the chief, and draws its arc. All three are
+  view settings: nothing goes into the scenario or the run. The Timeline
+  lists a **close approach** while two spacecraft are nearer than 1 km
+  (parameter `results.proximity_event_range_m`), with the least range
+  and its trace.
+- **Faults at the SIL boundary (FSW review slice SW-14).** The
+  scenario's `firmware.sil` entry for a spacecraft can hold faults on a
+  schedule. An input can be frozen, dropped, biased, noisy or delayed. A
+  step can be left out, and a command can be held at its old value.
+  Every SIL run of that spacecraft has them. The report lists each fault
+  with the steps it acted, and the run's warnings say it had faults.
+- **Debug values from the flight software (FSW review slice SW-12).**
+  Exported flight software can call `fsw_debug("name", value)` to watch
+  a value of its own. The harness prints it with the step's time. The
+  SIL comparison then plots each name in its Residuals tab, the summary
+  lists the names, and the report keeps the values under `debug`. The
+  SIL contract, the answers and the residuals do not change.
+- **Real-time pacing for SIL runs (idea I42-23).** `sil --pace FACTOR`,
+  and Pace on the SIL form, hold each step to the host's clock. 1 is
+  real time and 2 twice as fast. A program that cannot keep up falls
+  behind but skips no step. The summary and the report's `pacing` say
+  how many steps were late and by how much. Without a pace, a run goes
+  as fast as the program answers, as before.
+- **Requirement criteria for SIL runs (FSW review slice SW-11).** A
+  scenario can list criteria for a spacecraft's SIL runs in
+  `firmware.sil`. Each is a metric of a signal with a limit. The signals
+  are the pointing and rate error, the wheel speed and its fraction of
+  the limit, the wheels' momentum and the commanded torque. Every SIL run
+  is judged on them.
+
+  The comparison page shows a verdict table above the residuals, the
+  `sil` summary lists the verdicts, and the report keeps them under
+  `criteria`. A criterion that fails or has no value makes `sil` exit
+  with status 5.
+- **Python checks for SIL runs (FSW review slice SW-13).** `sil --tests
+  FILE` runs a scenario once with the program in the loop. It then
+  calls each `test_<name>(sil)` function of the file with the run. The
+  run object reads signals by name and gives `assert_signal` and
+  `await_signal`, and `run_until` runs a scenario up to a time. A pytest
+  fixture, `sil_run`, gives the same run object.
+- **JUnit XML and Markdown summaries for CI.** `sil --junit` and `sil
+  --summary-md` write the criteria, `--max-error` and the tests; `fil
+  test` takes both options for its cases. Both files are written also
+  when a SIL run fails.
+- **Checks from the SIL form.** The form's Checks field runs a test
+  file on the finished run, once you tick that you trust it. The
+  comparison lists each check's verdict under the criteria.
+- **Correlation with measured temperatures** (thermal review R13,
+  decisions CR-01 to CR-07). **Studies › Measured temperatures...**
+  reads a CSV file of temperatures from a thermal vacuum test or from
+  flight telemetry. **Compare** gives each column's mean, standard
+  deviation, largest and RMS difference from the case shown. **Fit**
+  finds the value of the parameter chosen above that brings the case
+  closest to the measurements, and changes no file.
+  `spacemissionstudio thermal --measured FILE --fit PATH=LOW,HIGH`
+  does the same, with several parameters if you like.
+- **Element moves and Nastran meshes** (thermal coherence review S5,
+  decisions EE-01 to EE-06). On the thermal model's Mesh tab, **Add
+  element move** splits a meshed node. The elements you number get a
+  temperature of their own and keep their heat
+  capacity. The 3D model editor reads the shell elements of Nastran bulk
+  data files (`.bdf`, `.nas`). The element type **Imported** keeps an
+  imported mesh's own triangles as the elements. Both are opt-in in
+  thermal section version 11.
+- **Planet shading, traced arrays and inner exchange** (thermal review
+  R8, decisions RT-01 to RT-04). Three more ray-traced radiation
+  options on the thermal model's Solver tab. **Planet shading** lowers
+  a face's albedo and planetary infrared by what other parts hide of
+  the planet. **Arrays** puts the solar arrays without a drive in the
+  traced scene. **Inner ε** links each part inside a bus to its inner
+  wall by radiation. All are opt-in in thermal section version 11.
+- **Thermal solves stored with their runs** (thermal coherence review
+  S6, decisions KS-01 to KS-07). A solve on a saved run is written into
+  the run's folder. In a later session, the Thermal strip's **Kept
+  solves** lists it. Pick it to show it again in seconds, without a new
+  solve. The status line says when it was solved. It says "Out of date"
+  when another version solved it, or another scenario than the run's.
+- **The trapped radiation along an orbit** (idea I42-15). **Orbit ›
+  Radiation belts** shows the flux of the protons and electrons of the
+  Van Allen belts along the last run: a world map with the South Atlantic
+  Anomaly, a chart over time, and a table with the mean and peak flux and
+  the fluence for each energy. The new commands are `radiation-belts` and
+  `radiation-maps`. The maps are NASA's AP8 and AE8, read with the
+  magnetic field IGRF-14. The analysis reads a finished run: no result
+  and no scenario format changes. It gives flux, not dose. See
+  `docs/models/trapped-radiation.md`.
+- **The electrons need a download.** The licence of NASA's electron maps
+  AE8 does not let the app contain them. **Get electron maps...**,
+  **Settings › Reference data** or `radiation-maps --fetch` shows the
+  source and the licence, asks, and gets the two files. Without them, the
+  protons still work, and the page says that the electrons are missing.
+- **On-board estimates in the 3D view** (42 review I42-19). With
+  navigation error, the view draws a faint outline of the spacecraft at
+  the attitude its flight software believes. With a coarse sun sensor
+  estimate or navigation error, a thinner Sun arrow shows where the flight
+  software thinks the Sun is. **Show › On-board estimates** switches both.
+  Such a run also records `navigation_error.believed_attitude_sigma_BN`
+  and `navigation_error.believed_sun_heading_body`.
+- **Export frames** (I42-20). **Results › 3D View › Show › Export
+  frames…** writes the view's frames over a span as numbered PNG files.
+  The new command `spacemissionstudio snapshot scenario.json --at 0 600`
+  runs a scenario and writes the view at given times, for reports. No
+  video is encoded.
+- **Sun-centred camera** (I42-21). The camera list's **Sun-centred
+  (planets)** shows the Sun, the planets from Mercury to Jupiter with
+  their orbits, and the run at its central body.
+- **Open ephemeris as run** (I42-22). **File › Open ephemeris as run…**
+  shows a CCSDS OEM, and an AEM for its attitude, as a run. Results, the
+  3D view, the map and the Timeline show it without simulating. Its
+  scenario opens without a file.
+- **Wheel jitter with flexible solar arrays, and wheel harmonics**
+  (follow-up FU-WJ, decisions WJ-9 and WJ-10). With flexible solar
+  arrays and a known wheel speed, **Add Wheel Jitter** and
+  `spacemissionstudio wheel-jitter` give the hub's swing with the arrays'
+  first modes. Near a mode it can be many times the rigid hub's, and a
+  note gives the ratio. A wheel's params can list harmonics
+  (`U_harmonics`). Each harmonic adds a contributor of its own, for
+  example "rw-1 imbalance jitter at 2x speed".
+
+### Changed
+
+- **Edit attitude control on Attitude › Overview opens Attitude ›
+  Attitude**, in the area, not in the Scenario area.
+- **No import cycles are left in the package, and no GUI test calls a private handler** (audit 2026-12
+  CQ-04 and CQ-10, closed). Nine import cycles are broken: shared pieces moved to lower modules
+  (`model3d/part_frames.py`, `gui/mission_view_payload.py`, `gui/restart.py`) or are handed in (the
+  service class to a long run; the `config` package wires its registry and models). The 158 GUI test
+  calls of `._on_...()` handlers now click the button, trigger the action or emit the signal the handler
+  is connected to, so a control that is no longer connected fails its test. Nothing the user sees changes.
+- **The Budgets area is folded into the subject areas** (workspaces
+  review 2026-12, slice X-1). The power budget is on **Power › Power
+  budget**. The delta-V and propellant budget is on **Orbit › Delta-V
+  and propellant**. The equipment list and the mass budget stay on
+  **Spacecraft model**, and the pointing budget on **Attitude**.
+- `Ctrl+5` now goes to **Spacecraft model**. The rail has no **Budgets**
+  button, and **View › Own Windows** has no Budgets window.
+- **Results › Model Analyses** is gone: each table of the model analyses
+  is on the **Results** page of its subject's area. **Save...** for the
+  whole report is on **Spacecraft model › Results**.
+- The totals and buses tables of the power budget put each unit on a
+  line of its own, as the table of the items does.
+- The spacecraft picker of each subject area has a name that a screen
+  reader says ("Spacecraft").
+- **Edit radio and data on Comms › Overview opens Comms › Spacecraft
+  radio and data**, in the area, not in the Scenario area.
+- **Edit power system on Power › Overview opens Power › Power system**,
+  in the area, not in the Scenario area.
+- **An OEM or CSV exported from a run older than the editor says so**
+  (decision DEC-11546, audit HF-05 (b)). Its first comment line reads
+  "STALE: the scenario in the editor was changed after this run", as
+  the image footer already did. This is the first COMMENT line of an
+  OEM and the first `# ` line of a CSV. Exports from the command line
+  and the API do not change.
+- **A two-body run with rkf45, rkf78 or dp87 now warns at an energy or
+  angular momentum drift above 1e-6, not 1 %** (decision DEC-11445). At
+  7000 km, a drift of 1e-6 is 7 m (energy) to 14 m (angular momentum) of
+  semi-major axis. No template
+  warns: they drift 1e-12 or less. Runs with euler or rk2 keep 1 %, from
+  the new parameter `dynamics.conservation_tolerance_fixed_step`. A drift
+  below 0.1 % now reads as a number, such as 2.0e-06, not 0.0%.
+- **A program that the app built runs without the trust tick.** The
+  program must come from the app's own build and still have the SHA-256
+  of its build record. The SIL form then shows a line in place of **I
+  trust this program**. A program that you pick or build elsewhere still
+  needs the tick.
+- **rkf45 has its own error tolerance, 1e-12** (decision RKT-1). It
+  shared rkf78's 1e-10, at which rkf45 was about 300 m off in ten days
+  at a 30 s or 60 s step. It is now 2.5 m and 1.5 m off, and a run takes
+  about 1.3 times as long. The new parameters are
+  `dynamics.rkf45_relative_tolerance` (1e-12) and
+  `dynamics.rkf45_absolute_tolerance` (1e-8). Results of rkf45 runs
+  move slightly; rkf78 and dp87 do not change. No template uses rkf45.
+- Template 03 (GEO station keeping) has a propellant budget for 15 years
+  that ends in the graveyard orbit, and an equipment list of 17 items in
+  three modes. Its run is unchanged.
+- Templates 28, 32 and 43 mount their units on the 3D model: 28 and 32
+  their star tracker, IMU, sun sensor and wheels, 43 its magnetometer head
+  and camera aperture. Their runs are unchanged.
+- **The installer builds survive a short outage of the data sources**
+  (CI-10). The release and Windows installer workflows reuse the
+  reference data that CI keeps in its cache, after a checksum check.
+  The installers carry the same files as before.
+
+### Fixed
+
+- **Comms › Link budget now points to Comms › Results › Link margins for
+  a run's own link margin** (WK-05): the margin of each link has a page
+  of its own.
+- **A small number written into a project configuration file reads back
+  as a number.** The app wrote 1e-11 as `1e-11`, which the YAML reader
+  takes as text, so setting such a value (or uncommenting a tolerance
+  line of the defaults file) made the file unreadable. It now writes
+  `1.0e-11`; `config/defaults.yaml` shows the four tolerances that way.
+- **The run record names the solar flux the faceted radiation pressure
+  really uses** (audit SIM-14). Basilisk 2.12.0 compiles its faceted
+  model with 1368 W/m² at 1 AU, not the 1361 W/m² of its constants. The
+  record said 1361 for every spacecraft; a spacecraft with facets now
+  shows 1368. No run result changes. A faceted spacecraft feels a
+  radiation pressure 0.5 % above 1361 W/m², as before; the constants
+  page and the disturbance analysis say so.
+- **The pipeline kept every connection** (decision PG-1). Now and then
+  `spacemissionstudio pipeline`, the Pipeline page and the run's
+  `pipeline.json` left out a connection: in template 01, the SPICE
+  ephemeris to the Earth's orientation. It depended on the memory layout
+  of the computer, and the next build could show it again.
+- A propellant budget from a run without drag no longer notes that the
+  run's solar activity percentile is not AD10's: the percentile only sets
+  the density.
+- **The field you type in keeps the focus while the form is built.** Some
+  labels and buttons were made visible before they had a place in the
+  window. For a moment each one was a window of its own, which took the
+  activation and the focus from the main window. This happened while
+  the spacecraft form built its later sections, on Home and in other
+  areas. Now each widget is placed first and shown after (STRAY-1).
+
+### Security
+
+- **A Monte Carlo batch reads back only run files your account wrote**
+  (decision AR-7, audit BLD-01). On Linux and macOS a run file is
+  skipped when another account owns it, every account may change it, or
+  it is a link. Its case counts as not finished, and the log
+  says why. Before, the batch read every run file in its folder.
+
+### Documentation
+
+- **Scenario scripts** (`docs/user-manual/scripts.md`, TR-R3-22) describes
+  the whole build in the script, the check, `--plan` and **Copy as
+  script**; the Python API, the User Manual and the feature access table
+  name them too. Transparency release R3 is done.
+- **How-to "Step and inspect a run"** (`docs/user-manual/step-and-inspect.md`): start a debug run, move it on with Continue, Pause, Step and Run to, read the messages and states, watch a field, add breakpoints, set a value while paused, read a controller's decisions and debug one Monte Carlo case. The User Manual's chapter 6 has a short section and the mode table a Debug run row (TR-R5-21).
+- **Test your own firmware: a screenshot and the measured times (slice
+  FIL-25).** The page shows the Report tab after a run. A table gives
+  the build times with GCC and zig, the time of the 15 bench cases and
+  the reference firmware's step time.
+- **User Manual: testing your own firmware** (slice FIL-24). Chapter 16
+  has a new section, and there is a new task guide, [Test your own
+  firmware](docs/user-manual/firmware-in-the-loop.md). They cover the
+  wizard, the build and the tests, the wheel's interface and the cases.
+  They also give the commands, and what the app does and does not guard
+  against.
+
+### Who should update
+
+- **Everyone who runs rkf45:** the integrator has a tighter error
+  tolerance. **Results of existing rkf45 runs change slightly**, and a
+  run takes about 1.3 times as long. Run again the studies that you
+  compare, so that old and new results are not mixed. To get the old
+  behaviour back, set `dynamics.rkf45_relative_tolerance` to `1.0e-10`
+  in the project configuration file. Runs with the other integrators
+  give the same numbers as in 2.31.0.
+- **Everyone who writes firmware or flight software:** you can test your
+  own C code against the app's models, with a report for each
+  requirement, and fly your wheel firmware in the scenario. The
+  installers bring a C compiler. SIL runs have requirement criteria,
+  faults, debug values and JUnit files.
+- **Everyone who wants to see how a number comes about:** a debug run
+  stops, steps and shows the messages; the script export shows the
+  Basilisk calls of the build; and **Copy as script** gives the program
+  behind an analysis page.
+- **Everyone who designs attitude control:** the release has
+  spin-stabilised and momentum-bias modes, control moment gyros,
+  propellant slosh, three more sensors, a rate of its own for the
+  flight software, and pointing errors over a Monte Carlo batch.
+- **Everyone who does thermal analysis:** load profiles, heater control,
+  a goal seek, a material library with end-of-life optics, a fit to
+  measured temperatures, and files for ESATAN and SINDA.
+- **Everyone who used the Budgets area:** it is gone. The power budget is
+  on **Power**, the propellant budget on **Orbit**, the mass budget on
+  **Spacecraft model** and the pointing budget on **Attitude**. `Ctrl+5`
+  goes to **Spacecraft model** now.
+- **Compatibility:** the scenario file goes from schema version 16 to 28,
+  and a spacecraft's thermal section goes up to its own version 11.
+  **A file saved with 2.32.0 does not open in 2.31.0 or earlier.** Every
+  file saved with an earlier version opens. A team that shares files
+  updates together.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.32.0_amd64.deb` replaces 2.31.0; on Windows, run
+  the 2.32.0 setup over 2.31.0. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Firmware in the loop runs on your computer, not on your board.** It
+  shows errors in the code's logic. It does not show the timing, the
+  registers or the drivers of the target processor.
+- **`dp87` is for orbit-only runs.** A full-attitude run refuses it: it
+  needs short steps.
+- **The trapped radiation is a flux, not a dose.** The electron maps need
+  a download, because their licence does not let the app contain them.
+- **Meshed thermal solves take longer.** Template 33 with heater sizing
+  takes about 2 minutes (lumped: 17 s), and template 48 about 7 minutes
+  (lumped: about 4.5 minutes).
+- **Ray-traced radiation does not trace everything.** Solar arrays that a
+  drive turns are not traced, and the radiation exchange works on lumped
+  models only.
+- **STEP import needs the optional reader:** `pip install
+  "spacemissionstudio[step]"`. The installers do not carry it.
+- **A Monte Carlo batch has no signature.** The app cannot tell if
+  someone changed the numbers in the summary of a batch that you
+  received.
+- **The coarse sun sensors and the thermal sensor read the eclipse a
+  little behind their own time:** half a step with rkf78 and dp87, and a
+  whole step with the other integrators. Their output differs only in
+  the one step at a shadow entry or exit (decisions SIM6-1, AR-8).
+
 ## 2.31.0 (2026-12-25)
 
 SpaceMissionStudio 2.31.0 makes long orbit runs faster and more accurate.

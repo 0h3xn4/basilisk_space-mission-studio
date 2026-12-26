@@ -35,7 +35,7 @@ from fractions import Fraction
 # (a JSON key, "lo, hi").
 _DISPLAY = {
     "-": "",  # dimensionless: no suffix
-    "deg": "°", "deg/s": "°/s", "rad": "rad", "rad/s": "rad/s", "rad/s^2": "rad/s²",
+    "deg": "°", "deg/s": "°/s", "deg/h": "°/h", "rad": "rad", "rad/s": "rad/s", "rad/s^2": "rad/s²",
     "m": "m", "km": "km", "m^2": "m²", "m^3": "m³", "km^2": "km²",
     "m/s": "m/s", "km/s": "km/s", "m/s^2": "m/s²", "km/s^2": "km/s²", "m/s^1.5": "m/s^1.5",
     "s": "s", "ms": "ms", "min": "min", "h": "h", "hr": "h", "day": "days", "days": "days", "y": "years",

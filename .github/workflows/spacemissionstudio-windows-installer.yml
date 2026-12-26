@@ -19,6 +19,8 @@ on:
     paths:
       - "SpaceMissionStudio/packaging/windows/**"
       - "SpaceMissionStudio/packaging/bundle_python.py"
+      - "SpaceMissionStudio/packaging/bundle_zig.py"
+      - "SpaceMissionStudio/packaging/check_bundled_compiler.py"
       - "SpaceMissionStudio/packaging/constraints.txt"
       - "SpaceMissionStudio/packaging/constraints-hashes.txt"
       - "SpaceMissionStudio/packaging/hash_constraints.py"
@@ -58,6 +60,22 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
+      # Reference data from the Actions cache (decision CI-10): NAIF and raw.githubusercontent.com
+      # failed this build on 2026-12-26. The runner's Python gets the tool and Basilisk only to find,
+      # check and fetch the files; bundle_python.py checks each one again and downloads what is missing.
+      - name: The tool and Basilisk in the runner's Python, for the reference data
+        id: tool
+        continue-on-error: true  # without them, bundle_python.py downloads everything, as before
+        run: |
+          python -m pip install -c packaging/constraints.txt "bsk==2.12.0"
+          if ($LASTEXITCODE -ne 0) { throw "pip install bsk failed" }
+          python -m pip install -c packaging/constraints.txt -e .
+          if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
+      - name: Reference data (support data, Earth orientation) from the Actions cache, else downloaded
+        id: reference
+        if: steps.tool.outcome == 'success'
+        continue-on-error: true  # bundle_python.py downloads what this step did not give
+        uses: ./.github/actions/sms-reference-data
       - name: The wheel built from this commit (push)
         if: github.event_name == 'push'
         run: |
@@ -84,6 +102,9 @@ jobs:
           Copy-Item $wheel.FullName packaging\windows\dist\
           Write-Host "Bundling $($wheel.Name) ($actual)"
       - name: The bundled Python (Basilisk, the wheel, the packages, the support data)
+        env:
+          SMS_SUPPORT_DATA_SEED: ${{ steps.reference.outputs.support_data }}
+          SMS_EARTH_ORIENTATION_SEED: ${{ steps.reference.outputs.earth_orientation }}
         run: |
           $wheel = Get-ChildItem packaging\windows\dist\spacemissionstudio-*.whl | Select-Object -First 1
           # A short folder: the checkout path plus Qt's deepest files would pass
@@ -95,6 +116,12 @@ jobs:
           python packaging\bundle_python.py --platform windows --dest $dest --wheel $wheel.FullName
           if ($LASTEXITCODE -ne 0) { throw "bundle_python.py failed" }
           "PYTHON_DIR=$dest" >> $env:GITHUB_ENV
+      - name: The bundled C compiler (zig, cut to MinGW-w64)
+        run: |
+          $zig = Join-Path $env:RUNNER_TEMP "zig"
+          python packaging\bundle_zig.py --platform windows --dest $zig
+          if ($LASTEXITCODE -ne 0) { throw "bundle_zig.py failed" }
+          "ZIG_DIR=$zig" >> $env:GITHUB_ENV
       - name: Inno Setup
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -103,7 +130,7 @@ jobs:
           "ISCC=$iscc" >> $env:GITHUB_ENV
       - name: Build the setup program
         run: |
-          & $env:ISCC "/DPythonDir=$env:PYTHON_DIR" packaging\windows\spacemissionstudio.iss
+          & $env:ISCC "/DPythonDir=$env:PYTHON_DIR" "/DZigDir=$env:ZIG_DIR" packaging\windows\spacemissionstudio.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
           $exe = Get-ChildItem packaging\windows\Output\spacemissionstudio-*-setup.exe | Select-Object -First 1
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
@@ -145,6 +172,9 @@ jobs:
           if (-not (Select-String -Path (Join-Path $run "*provenance.json") -SimpleMatch 'site-packages\\supportData' -Quiet)) { throw "the run did not use the bundled support data" }
           & $env:INSTALLED_PYTHON -I -c "from spacemissionstudio.engine import earth_orientation as e; assert e.installed(), 'no Earth orientation files'"
           if ($LASTEXITCODE -ne 0) { throw "the setup's Earth orientation files are not found" }
+          # The setup's own C compiler builds the reference wheel firmware and passes two bench cases (FIL-22).
+          & $env:INSTALLED_PYTHON -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\check_bundled_compiler.py") (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\tests\data\fil\rw_reference\rw_firmware.c")
+          if ($LASTEXITCODE -ne 0) { throw "the bundled compiler did not build or pass the reference firmware" }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: always()
         with:

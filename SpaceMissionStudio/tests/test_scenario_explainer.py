@@ -757,3 +757,40 @@ def test_every_template_has_a_simulation_section_of_rows_not_sentences(path):
         for name in names:
             line = line.replace(name, "")
         assert not any(char.isdigit() for char in line), line
+
+
+def test_the_force_model_lists_each_force_with_its_model_and_field():
+    """Slice TR-R4-03: gravity and the third bodies for every spacecraft,
+    then drag and radiation pressure per spacecraft with the model as set,
+    each with the field that sets it; a force switched off says Off."""
+    from spacemissionstudio.engine.scenario_explainer import EVERY_SPACECRAFT, force_model
+
+    scenario = _single_spacecraft_scenario()
+    scenario.gravity = GravityConfig(central_body="earth", central_body_degree=8, third_body_perturbers=["sun", "moon"])
+    sc = scenario.spacecraft[0]
+    sc.enable_drag, sc.enable_srp = True, False
+    terms = {(term.spacecraft, term.force): term for term in force_model(scenario)}
+    gravity = terms[(EVERY_SPACECRAFT, "Gravity of Earth")]
+    assert gravity.model == "GGM03S, degree and order 8" and gravity.path == "gravity.central_body_degree"
+    assert terms[(EVERY_SPACECRAFT, "Third-body gravity")].model == "Sun, Moon: point masses"
+    drag = terms[(sc.name, "Atmospheric drag")]
+    assert drag.model.startswith("NRLMSISE-00, cannonball, Cd 2.2") and drag.path == f"spacecraft[{sc.name}].enable_drag"
+    assert terms[(sc.name, "Solar radiation pressure")].model == "Off"
+    scenario.simulation_mode = "orbit_only"
+    assert not any(term.force == "Gravity-gradient torque" for term in force_model(scenario))
+    point_mass = _single_spacecraft_scenario()
+    assert force_model(point_mass)[0].model == "Point mass" and force_model(point_mass)[1].model == "Off"
+
+
+def test_the_simulation_section_has_the_force_model_and_what_is_never_modelled():
+    """The Simulation section carries the force rows and the effects no run
+    models (relativity, tides, albedo pressure on the orbit), for Explain and
+    the Environment page; the scenario's own Not modelled list is as before."""
+    from spacemissionstudio.engine.scenario_explainer import FORCE_HEADERS, NEVER_MODELLED
+
+    summary = simulation_summary(_single_spacecraft_scenario())
+    assert all(len(row) == len(FORCE_HEADERS) for row in summary.forces) and len(summary.forces) >= 4
+    assert summary.never_modelled == list(NEVER_MODELLED)
+    assert any("relativity" in line for line in NEVER_MODELLED)
+    assert any("tides" in line for line in NEVER_MODELLED)
+    assert any("Albedo" in line for line in NEVER_MODELLED)

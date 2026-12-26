@@ -874,6 +874,28 @@ comes only with a test run of the full FIL suite.
 
 ---
 
+### 10.6 The measurements on Linux (slice FIL-03)
+
+`scripts/fil_compiler_spike.py` measured zig 0.17.1 from its PyPI wheel
+(SHA-256 `ea6cc5d8...4b54`) on 2026-12-25. The host was the cloud
+container, a Linux x86-64 computer with 4 cores, under load from a test
+run. The cut tree keeps musl, its headers and the kernel's user headers
+(owner answer Q3). It leaves out glibc, MinGW-w64, the BSDs, Darwin and
+WASI.
+
+| Tree | Files | `tar.xz -6` | Probe, first | Probe, again | 2000 lines, first | 2000 lines, again |
+|---|---|---|---|---|---|---|
+| Full | 373.4 MB | 59.6 MB | 22.5 s | 0.02 s | 0.47 s | 0.02 s |
+| Cut | 250.8 MB | 47.0 MB | 29.6 s | 0.03 s | 0.51 s | 0.03 s |
+
+The first compile builds zig's C runtime into its cache, about 25 s.
+After that a 2000-line file compiles in about 0.5 s. The same file again
+is a cache hit. The app's own probe and the reference firmware build with
+the cut tree, and RW-01, RW-03, RW-05 and RW-11 pass with it. The cut
+tree, 47 MB, fits the estimate of section 10.3 and owner answer Q2. The
+Windows numbers need the Windows CI runner: the slice's script runs
+there unchanged.
+
 ## 11. The build pipeline
 
 ### 11.1 The steps
@@ -1164,7 +1186,7 @@ and slices. The order is the owner's. The sizes are coarse.
 
 | Risk | Effect | What reduces it |
 |---|---|---|
-| zig's first compile builds its C runtime: maybe tens of seconds (not measured) | The first build feels slow | A job with the text "Preparing the bundled compiler (first use)"; FIL-03 measures it; the cache stays |
+| zig's first compile builds its C runtime: about 25 s on Linux (FIL-03, section 10.6) | The first build feels slow | A job with the text "Preparing the bundled compiler (first use)"; FIL-03 measures it; the cache stays |
 | The cut zig tree misses a file | The bundled compiler fails on some code | FIL-03 compiles the reference firmware and the probe with the cut tree on both CI platforms |
 | zig changes its `cc` behaviour | A build breaks after a zig update | Pinned version, probe, and the full FIL suite before a new pin |
 | The dynamics step at the device period makes closed-loop runs long | A 10-minute manoeuvre at 1 kHz is 600 000 steps | The run-time estimate before the run; bench cases for the fast loops; the closed loop at 100 Hz by default |

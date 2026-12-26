@@ -113,9 +113,10 @@ from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, connec
 
 _RECOMPUTE_DELAY_MS = 150  # [ms] after the last edit
 # The mesh files the editor reads and writes (review slice S10). Qt's patterns are case-sensitive on Linux.
-_IMPORT_FILTER = ("3D models (*.obj *.OBJ *.stl *.STL *.gltf *.GLTF *.glb *.GLB *.step *.STEP *.stp *.STP);;"
+_IMPORT_FILTER = ("3D models (*.obj *.OBJ *.stl *.STL *.gltf *.GLTF *.glb *.GLB *.step *.STEP *.stp *.STP "
+                  "*.bdf *.BDF *.nas *.NAS);;"
                   "Wavefront OBJ (*.obj *.OBJ);;STL (*.stl *.STL);;glTF (*.gltf *.GLTF *.glb *.GLB);;"
-                  "STEP (*.step *.STEP *.stp *.STP)")
+                  "STEP (*.step *.STEP *.stp *.STP);;Nastran bulk data (*.bdf *.BDF *.nas *.NAS)")
 # glTF for STK (review slice S15, model3d.gltf_stk): joints as articulations, mounts as attach points.
 _STK_FILTER = "glTF for STK, with joints and attach points (*.glb *.gltf)"
 _EXPORT_SUFFIXES = {"Wavefront OBJ (*.obj)": ".obj", "glTF binary (*.glb)": ".glb", "glTF (*.gltf)": ".gltf",

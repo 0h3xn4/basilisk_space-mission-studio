@@ -111,3 +111,46 @@ def default_density() -> Sourced:
     if value is None:  # the library holds it; a guard against an edit that drops it
         raise LookupError(f"the library has no density for {DEFAULT_SPECIFIC_HEAT_MATERIAL}")
     return Sourced(value.value, f"{library.MATERIALS[DEFAULT_SPECIFIC_HEAT_MATERIAL].description}: {value.source}")
+
+
+def age_fraction(material, age_years: float | None) -> float:
+    """How far ``material`` has gone from its beginning-of-life optics to
+    its end-of-life ones at mission age ``age_years`` (decision ML-05):
+    0 at the beginning of life, rising linearly to 1 at its
+    ``eol_years``, and 1 after. 0 for a material without end-of-life
+    optics, or without an age."""
+    eol = getattr(material, "eol_years", None)
+    if not age_years or not eol or not material.degrades():
+        return 0.0
+    return min(1.0, max(0.0, float(age_years) / float(eol)))
+
+
+def aged(materials, age_years: float | None) -> list:
+    """The scenario's own ``materials`` with their optics at mission age
+    ``age_years`` (thermal review R10): each material that degrades takes
+    absorptance and emissivity between its beginning-of-life and
+    end-of-life values (:func:`age_fraction`), and its source says so.
+    The others, and every material without an age, stay as they are."""
+    import dataclasses
+
+    out = []
+    for material in materials or ():
+        fraction = age_fraction(material, age_years)
+        if fraction <= 0.0:
+            out.append(material)
+            continue
+        values = {}
+        for name in ("solar_absorptance", "emissivity"):
+            bol, eol = getattr(material, name), getattr(material, f"{name}_eol")
+            if bol is not None and eol is not None:
+                values[name] = float(bol) + (float(eol) - float(bol)) * fraction
+        where = material.source or f"the scenario's material {material.name!r}"
+        note = (f"at {float(age_years):g} years, {fraction:.0%} of the way from beginning to end of life "
+                f"({float(material.eol_years):g} years)")
+        out.append(dataclasses.replace(material, **values, source=f"{where}; {note}"))
+    return out
+
+
+def degrading(materials) -> list[str]:
+    """The names of the scenario's own materials with end-of-life optics."""
+    return [m.name for m in materials or () if m.degrades()]

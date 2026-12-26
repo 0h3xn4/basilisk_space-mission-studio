@@ -1,4 +1,4 @@
-# SIL transport contract, version 1
+# SIL transport contract, versions 1 and 2
 
 How SpaceMissionStudio (the **simulation**) runs a flight software (the
 **flight software**: this export's `fsw_host`, the adapter's
@@ -8,8 +8,8 @@ software-in-the-loop, one step at a time against the Basilisk dynamics.
 This document is the contract. Two implementations follow it and are
 tested against each other: `spacemissionstudio/sil/contract.py` and
 `spacemissionstudio/sil/session.py` (simulation side), and
-`generated/fsw_sil.c` with `generated/fsw_transport_socket.c` (flight
-software side).
+`generated/fsw_sil.c` with `generated/fsw_transport_socket.c` and
+`generated/fsw_transport_pipe.c` (flight software side).
 
 ## 1 Roles and start-up
 
@@ -33,12 +33,23 @@ arguments, in the folder that holds it.
 |---|---|---|
 | `unix:<path>` | Unix-domain stream socket at `<path>` | Linux, macOS |
 | `tcp:127.0.0.1:<port>` | TCP on the loopback interface | every platform (the default on Windows) |
+| `pipe:<read>,<write>` | Two pipes that the program inherits: it reads the simulation's frames from the handle `<read>` and writes its own to `<write>` (decimal numbers: file descriptors on Linux and macOS, `HANDLE` values on Windows; never 0, 1 or 2) | every platform; programs whose export has `generated/fsw_transport_pipe.c` |
 
 The simulation creates a Unix-domain socket in a new folder only its own
 user can open (mode 0700; the socket itself mode 0600) and removes both at
 the end. A TCP endpoint listens on 127.0.0.1 only; there, as everywhere,
 the session token in `HELLO` is what tells the simulation that the
 program it started is the one that connected.
+
+With `pipe:` the program opens no socket, so the link needs no network.
+The two handles are not standard input or output, so what the program
+prints goes to its log and never into the frames. The program marks both
+handles close-on-exec, so a program that it starts does not inherit the
+link. On Linux and macOS it ignores `SIGPIPE`: a write after the
+simulation has gone fails, and does not end the program. Only the
+simulation chooses `pipe:`, for programs it knows can use it. A program
+that it does not know (for example an export from an older version)
+keeps `unix:` or `tcp:`.
 
 The protocol needs a reliable, ordered byte stream and nothing else. A
 serial line or a UDP link with its own framing can replace the socket:
@@ -87,10 +98,12 @@ and closes the link. Either side may send `ERROR` at any time, for
 instance when a flight-software module reports an error; the other side
 reports the text and closes. There is no recovery inside a session.
 
-**Versions.** The version in every header must equal the receiver's own.
-A later contract version will change that number; a flight software built
-for version 1 and a simulation that speaks version 2 refuse each other
-with `ERROR` at the first frame.
+**Versions.** The flight software chooses the version: 1, or 2 when one
+of its ports has a variable length (section 9). Its `HELLO` carries that
+version, and from then on every frame of the session, both ways, carries
+the same one. A receiver refuses any other version with `ERROR`. A
+simulation that speaks versions 1 and 2 runs every version 1 program as
+before.
 
 ## 4 HELLO and the port check
 
@@ -177,3 +190,22 @@ runs (see "Timing" in the export's ICD).
 
 The simulation stops the program at the end of the run, and kills it if
 it has not exited 5 s after `BYE`.
+
+## 9 Version 2: variable-length ports
+
+Version 2 adds ports whose payload length changes from step to step, such
+as the bytes of a bus frame (firmware-in-the-loop slice FIL-43). Every
+rule of version 1 stays, with three changes:
+
+- In `HELLO`, each port has one more byte after its layout hash: its
+  flags. Bit 0 set means the port is variable. The payload size is then
+  the largest payload the port carries.
+- In an input or output block, a written variable port carries a uint32
+  length and then that many bytes, at most the port's size. When its flag
+  is 0, nothing follows the flag.
+- The port check also compares the flags. A simulation whose port is
+  variable refuses a version 1 `HELLO`.
+
+In the generated harness, a variable port has `variable` 1 in its
+`FswPort` row. Its `write` gets a uint32 length and then the port's size
+in bytes, zeros after the payload. Its `read` fills the same layout.

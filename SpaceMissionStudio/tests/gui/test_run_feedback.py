@@ -209,19 +209,35 @@ def test_the_worker_reports_phase_and_fraction_without_live_plot(qtbot, monkeypa
     assert phases == ["Propagating: day 0.25 of 1"] and fractions == [0.25]
 
 
-def test_a_mission_sequence_reports_its_steps(qtbot):
+def test_a_mission_sequence_reports_its_steps(qtbot, monkeypatch):
     """Each Mission Sequence step is a phase: "Step 2 of 5: ...", and the
     fraction counts the steps done."""
-    from spacemissionstudio.gui.run_worker import RunWorker
+    from spacemissionstudio.engine import mission_engine
+    from spacemissionstudio.engine.results import ResultSet
+    from spacemissionstudio.gui import run_worker
     from spacemissionstudio.schema import load_scenario
     from spacemissionstudio.schema.command import Command
 
-    worker = RunWorker(load_scenario(_TEMPLATES / "22_starter_first_leo_satellite.json"))
+    class Engine:
+        """The Mission Sequence engine, as far as the worker sees it: it
+        calls the worker's step callback (audit CQ-10: not called by the test)."""
+
+        def __init__(self, scenario, service, should_cancel, allow_scripts, on_step):
+            self.on_step = on_step
+
+        def run(self):
+            self.on_step(2, 4, Command(kind="report", params={"series": []}))
+            return ResultSet("run"), None
+
+    monkeypatch.setattr(mission_engine, "MissionEngine", Engine)
+    monkeypatch.setattr(run_worker, "runs_sequence", lambda sequence: True)
+    worker = run_worker.RunWorker(load_scenario(_TEMPLATES / "22_starter_first_leo_satellite.json"))
     phases, fractions = [], []
     worker.phase.connect(phases.append)
     worker.fraction.connect(fractions.append)
-    worker._on_step(2, 4, Command(kind="report", params={"series": []}))
-    assert phases == ["Step 2 of 4: Report every series"] and fractions == [0.25]
+    worker.run()  # on this thread: the signals arrive at once
+    assert phases == ["Building the simulation in Basilisk", "Step 2 of 4: Report every series"]
+    assert fractions == [0.25]
 
 
 def test_the_live_plot_toggle_says_its_state(window):

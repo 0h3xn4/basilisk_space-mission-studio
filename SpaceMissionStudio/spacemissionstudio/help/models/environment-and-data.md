@@ -16,16 +16,31 @@ the environment, and the checks that it does on the data.
 
 ## The atmosphere
 
-A run with drag reads the density of one of three models. The scenario
+A run with drag reads the density of one of four models. The scenario
 chooses it: `space_weather.atmosphere_model` (**Scenario › Environment**,
-**Atmosphere model**). Each model is Basilisk's. The altitude that the
-model gets is the WGS-84 geodetic altitude (`engine/geodetic_atmosphere.py`).
+**Atmosphere model**). Three are Basilisk's; Jacchia-Roberts is GMAT's,
+ported. The altitude that the model gets is the WGS-84 geodetic altitude
+(`engine/geodetic_atmosphere.py`).
 
 | Model | Name | Density from | Use it for |
 |---|---|---|---|
 | NRLMSISE-00 | `nrlmsise00` (default) | the day's real space weather (below), position and time | any orbit: lifetimes, station keeping |
 | Exponential | `exponential` | 1.217 kg/m^3 at sea level, 8.5 km scale height | a quick check only: far too thin above about 150 km |
-| Tabular | `tabular` | a published profile, by altitude only | entry and low-altitude analyses within the table, a fixed reference profile |
+| Tabular | `tabular` | a published profile or a table of your own, by altitude only | entry and low-altitude analyses within the table, a fixed reference profile |
+| Jacchia-Roberts | `jacchia_roberts` (schema 21) | the same space weather as NRLMSISE-00, position, time and the Sun | comparing with GMAT, STK or ODTK runs that fly it |
+| Constant | `constant` | one density at every altitude and time (`space_weather.constant_density_kg_m3`) | a check by hand, teaching |
+
+**Jacchia-Roberts** is GMAT's model, translated to Python
+(`engine/jacchia_roberts.py`, Apache-2.0 like GMAT; decisions JR-1 to
+JR-7). It is Jacchia's 1970 model with Roberts' analytic integration. The
+exospheric temperature follows F10.7 of the day before, its 81-day mean
+and Kp 6.7 hours earlier. The density is 0 above 2500 km. Kp comes from
+the 3-hour Ap of the space-weather file.
+
+On 36 cases from 80 to 2600 km
+it gives GMAT's own compiled functions' density to 1e-12
+(`tests/test_jacchia_roberts.py`). GMAT refuses a height below 100 km;
+SMS uses the model's 90 to 100 km branch, so a decaying run goes on.
 
 **Time of the density series:** the atmosphere runs before the
 spacecraft in each step. So at a step it reads the spacecraft's state
@@ -58,6 +73,19 @@ it. The scenario names the profile in `space_weather.atmosphere_table`
   - NASA's Earth-GRAM 2016;
   - NRLMSISE-00 from NASA CCMC's ModelWeb.
 
+**A table of your own** (decision AT-1): the table name `user` reads the
+file in `space_weather.atmosphere_table_file`. Each row gives the
+altitude [km], the density [kg/m^3] and, optionally, the temperature
+[K]. The altitudes rise from row to row, and a bad row stops the build
+with its line number. The file goes to the same `TabularAtmosphere` as a
+published profile. So a published profile written out as your own gives
+the same run, bit for bit.
+
+**The constant atmosphere** (decision AT-2) is a `TabularAtmosphere` of
+two rows of one density, from -1000 km to 1,000,000 km. Drag then has no
+altitude or solar dependence. A lifetime with it warns
+(`lifetime.constant_atmosphere`): it only shows the scale.
+
   Each table has a value every 500 m, as Basilisk's
   `supportData/AtmosphereData/support/README.txt` and its Earth-GRAM
   namelist record.
@@ -89,7 +117,7 @@ it. The scenario names the profile in `space_weather.atmosphere_table`
 
 ## Space weather
 
-NRLMSISE-00 needs F10.7 and Ap for each day of a run with drag, and for
+NRLMSISE-00 and Jacchia-Roberts need F10.7 and Ap for each day of a run with drag, and for
 10 days on each side. The app takes each day from the first source that
 has it:
 
