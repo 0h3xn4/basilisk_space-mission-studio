@@ -44,6 +44,8 @@ Usage::
     spacemissionstudio validate scenario.json
     spacemissionstudio run scenario.json --out-dir results/
     spacemissionstudio pipeline scenario.json --format dot
+    spacemissionstudio export-script scenario.json --out scenario.py
+    spacemissionstudio import-script scenario.py scenario.json --dry-run
     spacemissionstudio monte-carlo scenario.json --archive-dir mc_results/
     spacemissionstudio monte-carlo scenario.json --archive-dir mc_results/ --case 7 --out-dir case7/
     spacemissionstudio monte-carlo scenario.json --archive-dir mc_results/ --runs 200 --report report.md
@@ -84,11 +86,14 @@ from .schema.migrations import RETIRED_STEP
 from .schema.scenario import PHASING_CONTROL_LAWS, ROE_CONTROL_LAWS
 # The command groups (audit CQ-08); the parser below names their commands,
 # and tests and scripts reach them here.
-from .commands.analyses import cmd_budget, cmd_control_margins, cmd_lifetime, cmd_link_budget, cmd_reentry
+from .commands.analyses import (cmd_budget, cmd_control_margins, cmd_lifetime, cmd_link_budget, cmd_radiation_belts,
+                                cmd_reentry)
 from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model_analyses, cmd_thermal, cmd_wheel_jitter
+from .commands.firmware import add_fil_command
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
 from .commands.planning import cmd_plan
+from .commands.views import _seconds_arg, _size_arg, cmd_snapshot
 from .commands.support import (EXIT_CHECK_FAILED, EXIT_INTERNAL_ERROR, EXIT_RESULTS_AFFECTED,  # noqa: F401
                                _copy_own_files, _load_hashed, _output_folder_error, _print_run_warnings, _save,
                                _saved_runs, _write_run_outputs)
@@ -491,6 +496,100 @@ def cmd_reproduce(args: argparse.Namespace) -> int:
     return 0 if report.reproduced else EXIT_CHECK_FAILED
 
 
+def cmd_export_script(args: argparse.Namespace) -> int:
+    """Write a scenario as a Python script with its values in a marked
+    block (release R3, slice TR-R3-04; engine.script_export)."""
+    from .engine import script_export
+
+    warnings: list[str] = []
+    try:
+        scenario = load_scenario(args.scenario)
+        text = script_export.export(scenario, Path(args.scenario).resolve().parent, Path(args.scenario).name,
+                                    warnings=warnings)
+    except (ScenarioValidationError, ValueError) as exc:
+        print(f"INVALID: {exc}", file=sys.stderr)
+        return 1
+    for warning in warnings:  # the build failed: the script has its values, not its Basilisk calls (TR-118)
+        print(f"WARNING: {warning}", file=sys.stderr)
+    try:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text, encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print(f"ERROR: could not write {args.out}: {exc.strerror or exc}", file=sys.stderr)
+        return 3
+    blocks = len(script_export.script_blocks(scenario.to_dict()["mission_sequence"]))
+    print(f"wrote {args.out}" + (f" ({blocks} script block{'s' if blocks != 1 else ''})" if blocks else ""))
+    return 0
+
+
+def _print_script_differences(differences: list) -> None:
+    from .engine.scenario_diff import short
+
+    for path, old, new in differences:
+        print(f"  {path}: {short(old)} -> {short(new)}")
+
+
+def cmd_import_script(args: argparse.Namespace) -> int:
+    """Bring the values of an exported script back into a scenario file:
+    only its marked blocks are read, never run (slice TR-R3-04). With
+    ``--dry-run`` it prints the differences and writes nothing."""
+    from .config import files as config_files
+    from .config.registry import ConfigError
+    from .engine import script_export
+
+    try:
+        scenario = load_scenario(args.scenario)
+    except ScenarioValidationError as exc:
+        print(f"INVALID: {exc}", file=sys.stderr)
+        return 1
+    try:
+        with Path(args.script).open("rb") as stream:
+            data = stream.read(script_export.MAX_SCRIPT_BYTES + 1)
+        text = data.decode("utf-8")
+    except OSError as exc:
+        print(f"ERROR: could not read {args.script}: {exc.strerror or exc}", file=sys.stderr)
+        return 1
+    except UnicodeDecodeError as exc:
+        print(f"REFUSED: {args.script}: not a SpaceMissionStudio script (not UTF-8 text: {exc.reason})",
+              file=sys.stderr)
+        return 1
+    try:
+        result = script_export.import_values(text, scenario, Path(args.scenario).resolve().parent)
+    except script_export.ScriptError as exc:
+        print(f"REFUSED: {args.script}: {exc}", file=sys.stderr)
+        return 1
+    if not result.changes_anything:
+        print(f"{args.script}: no difference from {args.scenario}")
+        return 0
+    count = len(result.differences)
+    print(f"{args.script}: {count} difference{'s' if count != 1 else ''} from {args.scenario}:")
+    _print_script_differences(result.differences)
+    if args.dry_run:
+        print("dry run: nothing written")
+        return 0
+    out = args.out or args.scenario
+    config_path = None
+    if result.parameter_differences:
+        if not result.scenario.config_file:
+            print("ERROR: PARAMETERS changes a value, but the scenario names no project configuration file "
+                  "(config_file): add one first; nothing written", file=sys.stderr)
+            return 1
+        config_path = config_files.resolve_path(result.scenario.config_file, Path(out).expanduser().resolve().parent)
+    if not _save(result.scenario, out, "import-script", source=args.scenario):
+        return 1
+    try:
+        for name in sorted({path[len("parameters."):] for path, _old, _new in result.parameter_differences}):
+            if name in result.parameters:
+                config_files.set_value(config_path, name, result.parameters[name])
+            else:
+                config_files.reset_value(config_path, name)
+    except ConfigError as exc:
+        print(f"ERROR: {exc} (the scenario was saved to {out})", file=sys.stderr)
+        return 1
+    print(f"wrote {out}" + (f" and {config_path}" if config_path is not None else ""))
+    return 0
+
+
 def _finite_float_arg(text: str) -> float:
     """A number argument: ``nan`` and ``inf``, which ``float()`` accepts,
     are refused here, before they reach Basilisk's element conversions
@@ -518,6 +617,19 @@ def _rtol_arg(text: str) -> float:
     value = _finite_float_arg(text)
     if value < 0.0:
         raise argparse.ArgumentTypeError(f"{text!r}: 0 or more")
+    return value
+
+
+def _pace_arg(text: str) -> float:
+    """A SIL pace (sil.pacing): 1 real time, 2 twice as fast."""
+    from .sil.pacing import MAX_FACTOR, MIN_FACTOR
+
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r}: a number, such as 1 for real time") from None
+    if not MIN_FACTOR <= value <= MAX_FACTOR:
+        raise argparse.ArgumentTypeError(f"{text!r}: from {MIN_FACTOR:g} to {MAX_FACTOR:g}")
     return value
 
 
@@ -767,6 +879,48 @@ def cmd_gaseous_attenuation(args: argparse.Namespace) -> int:
         return 1
     print(f"ITU-R P.676-13 Part 1: {found.path}  {found.size_bytes} bytes  sha256 {found.sha256[:16]}  "
           f"from {found.source}")
+    return 0
+
+
+def _accept_ae8_licence(accepted: bool) -> bool:
+    """Show where AE8 comes from and its licence, and ask, unless ``accepted``."""
+    from .engine.reference_data import DOWNLOADS
+
+    download = DOWNLOADS["ae8"]
+    print(f"{download.title}\n  From: {download.source}\n  Files: {', '.join(download.files)}, "
+          f"{download.approx_size}\n  Licence: {download.licence}")
+    if accepted:
+        return True
+    if not sys.stdin.isatty():
+        print("ERROR: not downloaded. Add --accept-licence to accept this licence.", file=sys.stderr)
+        return False
+    if input("Download the two files under this licence? [y/N] ").strip().lower() in ("y", "yes"):
+        return True
+    print("Not downloaded.")
+    return False
+
+
+def cmd_radiation_maps(args: argparse.Namespace) -> int:
+    """Status of the trapped radiation maps; ``--fetch`` downloads the
+    electron maps AE8 after showing their source and licence (network: only
+    when asked), ``--import`` installs them from disk."""
+    from .engine import radiation_belts as belts
+    from .engine.reference_data import belt_files
+
+    try:
+        if args.fetch:
+            if not _accept_ae8_licence(args.accept_licence):
+                return 1
+            belts.fetch()
+        elif args.import_files:
+            belts.import_files(args.import_files)
+    except belts.RadiationDataError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    for file in belt_files():
+        print(f"{file.name}: {file.status}  {file.source}" + (f"  sha256 {file.sha256[:16]}" if file.sha256 else ""))
+    if not belts.available("electron"):
+        print(belts.MISSING_ELECTRONS)
     return 0
 
 
@@ -1063,7 +1217,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
     timeouts = Timeouts(handshake_s=args.handshake_timeout, step_s=args.step_timeout,
                         deadline_s=args.deadline_ms * 1e-3 if args.deadline_ms else None)
     options = SilOptions(str(args.binary), timeouts, args.transport, debug=debug, wrapper=wrapper,
-                         trace_dir=str(args.trace_dir) if args.trace_dir else None)
+                         trace_dir=str(args.trace_dir) if args.trace_dir else None, pace=args.pace)
 
     def started(pid: int, text: str) -> None:
         if not text:
@@ -1079,7 +1233,8 @@ def cmd_sil(args: argparse.Namespace) -> int:
         # handler, not SIG_IGN, so the wrapper itself starts with the default action.
         previous_sigint = signal.signal(signal.SIGINT, lambda signum, frame: None)
     try:
-        _, report = run_sil(scenario, args.spacecraft, options, on_started=started)
+        result, report = _sil_runner(args, scenario, run_sil)(scenario, args.spacecraft, options,
+                                                              on_started=started)
     except SilRunError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         _print_sil_failure(exc.failure)
@@ -1092,6 +1247,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
             # What the run measured before it failed, for the CI log and its artifacts (FSW-UX-08).
             print("\n".join(exc.report.summary_lines()))
             _write_sil_outputs(args, exc.report, partial=True)  # the reason is the JSON's first warning
+            _sil_failed_run(args, exc.report, str(exc))
         return 1
     except SilError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -1101,13 +1257,40 @@ def cmd_sil(args: argparse.Namespace) -> int:
     finally:
         if previous_sigint is not None:
             signal.signal(signal.SIGINT, previous_sigint)
+    return _sil_verdict(args, scenario, result, report)
+
+
+def _sil_verdict(args: argparse.Namespace, scenario, result, report) -> int:
+    """A completed SIL run: its requirement criteria judged (FSW review
+    slice SW-11), the summary printed, the outputs written, the test files
+    run (slice SW-13); exit status 5 when a check did not pass."""
+    from .commands import sil_tests
+    from .fil.sil_checks import apply as judge_sil
+
+    judge_sil(report, scenario, result)
     print("\n".join(report.summary_lines()))
     _write_sil_outputs(args, report, partial=False)
-    if args.max_error is not None and (report.max_abs_error > args.max_error or report.signals_missing):
-        print(f"FAIL: largest residual {report.max_abs_error:.6g} is over {args.max_error:g}"
-              if report.max_abs_error > args.max_error else "FAIL: some outputs were never written", file=sys.stderr)
-        return EXIT_CHECK_FAILED
-    return 0
+    cases = sil_tests.checks(args, scenario, result, report)
+    sil_tests.write_outputs(args, report, cases)
+    failed = sil_tests.failures(cases)
+    sil_tests.print_failures(failed)
+    return EXIT_CHECK_FAILED if failed else 0
+
+
+def _sil_failed_run(args: argparse.Namespace, report, message: str) -> None:
+    from .commands.sil_tests import failed_run
+
+    failed_run(args, report, message)
+
+
+def _sil_runner(args: argparse.Namespace, scenario, run_sil):
+    """``run_sil``, or with ``--wheel-firmware`` the run that also flies that
+    firmware on the wheels (slice FIL-19)."""
+    if not args.wheel_firmware:
+        return run_sil
+    from .commands.firmware import wheel_sil_runner
+
+    return wheel_sil_runner(args, scenario)
 
 
 def _print_sil_failure(failure) -> None:
@@ -1461,6 +1644,9 @@ def _add_design_commands(subparsers) -> None:
     p_thermal.add_argument("--tables", type=Path, metavar="DIR",
                            help="write the tables and the temperature and heat-flow series as CSV and their plots "
                            "as SVG, with provenance")
+    p_thermal.add_argument("--network", type=Path, metavar="DIR",
+                           help="write each case's thermal network for other tools: nodes, conductors and loads as "
+                           "CSV, an ESATAN-style deck (.d) and a SINDA-style deck (.sinda)")
     p_thermal.add_argument("--generate", type=Path, metavar="OUT_JSON",
                            help="write the scenario with a thermal model generated from each 3D model; no run")
     p_thermal.add_argument("--replace", action="store_true", help="with --generate: replace an existing thermal model")
@@ -1476,6 +1662,18 @@ def _add_design_commands(subparsers) -> None:
                            "infrared) up and down by --relative")
     p_thermal.add_argument("--relative", type=float, default=0.1, help="the sensitivity's step, a fraction of each "
                            "value (default 0.1)")
+    p_thermal.add_argument("--seek", metavar="PATH=LOW,HIGH",
+                           help="goal seek in the first --case: the value of a parameter between LOW and HIGH at "
+                           "which --goal is met (e.g. faces[radiator].emissivity=0.2,0.9)")
+    p_thermal.add_argument("--goal", metavar="NODE:max|min|mean=DEGC",
+                           help="with --seek: a node's highest, lowest or mean temperature to reach (e.g. "
+                           "battery:max=30)")
+    p_thermal.add_argument("--measured", type=Path, metavar="CSV",
+                           help="compare the first --case with temperatures measured in a test or in flight: a "
+                           "time_s or time_utc column, then a column per node or thermal sensor in degC")
+    p_thermal.add_argument("--fit", action="append", metavar="PATH=LOW,HIGH",
+                           help="with --measured: fit a parameter between LOW and HIGH so the case comes closest "
+                           "to the measurements (repeatable; proposes values, changes no file)")
     p_thermal.add_argument("--monte-carlo", type=Path, metavar="DIR",
                            help="run the thermal model's monte_carlo section and save the batch in DIR (the Monte "
                            "Carlo view opens it)")
@@ -1543,7 +1741,7 @@ def _add_plan_command(subparsers) -> None:
 
 
 def _add_analysis_commands(subparsers) -> None:
-    """``reentry``, ``budget``, ``link-budget``, ``control-margins``."""
+    """``reentry``, ``budget``, ``link-budget``, ``control-margins``, ``radiation-belts``."""
     p_reentry = subparsers.add_parser("reentry", help="a preliminary re-entry casualty estimate from the 3D model "
                                       "(DAS-like, simplified)")
     p_reentry.add_argument("scenario", type=Path)
@@ -1609,10 +1807,27 @@ def _add_analysis_commands(subparsers) -> None:
                            help="also write the record: the read-out, every run, the margins, the provenance")
     p_margins.set_defaults(func=cmd_control_margins)
 
+    p_belts = subparsers.add_parser("radiation-belts", help="the trapped protons and electrons (NASA AP8 and AE8) "
+                                    "along a spacecraft's orbit: mean and peak flux and fluence per energy")
+    p_belts.add_argument("scenario", type=Path)
+    p_belts.add_argument("--spacecraft", help="spacecraft name (default: the first)")
+    p_belts.add_argument("--run", type=int, metavar="N", default=None,
+                         help="use saved run N of this scenario ('runs' lists them; default: run the scenario now)")
+    p_belts.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")
+    p_belts.add_argument("--solar", choices=("worst", "minimum", "maximum"), default="worst",
+                         help="solar activity: worst takes AP8 MIN and AE8 MAX, the maps with more flux (default)")
+    p_belts.add_argument("--field", choices=("map", "date"), default="map",
+                         help="the magnetic field the maps are read in: their own, of 1960 or 1970 (default), or the "
+                              "run date's (too much flux in low orbits)")
+    p_belts.add_argument("--out", type=Path, metavar="FILE.json", default=None,
+                         help="also write the record: choices, maps, spectra, notes, provenance")
+    p_belts.set_defaults(func=cmd_radiation_belts)
+
 
 def _add_data_commands(subparsers) -> None:
     """The data and set-up commands: ``network``, ``kernels-status``, ``earth-orientation``,
-    ``plugins``, ``history``, ``project``, ``small-bodies``, ``gaseous-attenuation``."""
+    ``plugins``, ``history``, ``project``, ``small-bodies``, ``gaseous-attenuation``,
+    ``radiation-maps``."""
     p_network = subparsers.add_parser("network", help="the network policy: offline or online, what each download "
                                                        "may contact, the log; --offline on|off")
     p_network.add_argument("--offline", choices=("on", "off"), default=None,
@@ -1675,9 +1890,34 @@ def _add_data_commands(subparsers) -> None:
                               help="install Part 1 (R11010000020001TXTM.txt, the ITU's file) from disk")
     p_gases.set_defaults(func=cmd_gaseous_attenuation)
 
+    p_maps = subparsers.add_parser("radiation-maps", help="the trapped radiation maps (AP8 in the package, AE8 on "
+                                   "request): status, --fetch, --import")
+    maps_action = p_maps.add_mutually_exclusive_group()
+    maps_action.add_argument("--fetch", action="store_true", help="download the electron maps AE8 from NASA's package "
+                             "on PyPI (internet); shows their licence and asks first")
+    maps_action.add_argument("--import", dest="import_files", type=Path, nargs=2, metavar="FILE",
+                             help="install ae8min.asc and ae8max.asc from disk")
+    p_maps.add_argument("--accept-licence", action="store_true",
+                        help="with --fetch: accept the licence of the electron maps (NOSA-1.3) without being asked")
+    p_maps.set_defaults(func=cmd_radiation_maps)
+
 
 def _add_exchange_commands(subparsers) -> None:
     """The exchange commands: CCSDS messages, IDM-CIC models, the flight-software export, SIL."""
+    p_export_script = subparsers.add_parser(
+        "export-script", help="write a scenario as a Python script; its values are in a marked block that "
+                              "import-script reads back")
+    p_export_script.add_argument("scenario", type=Path)
+    p_export_script.add_argument("--out", type=Path, required=True, help="the script file to write (.py)")
+    p_export_script.set_defaults(func=cmd_export_script)
+    p_import_script = subparsers.add_parser(
+        "import-script", help="bring the values of an exported script back into a scenario file (the script is "
+                              "read, never run)")
+    p_import_script.add_argument("script", type=Path, help="a script written by export-script")
+    p_import_script.add_argument("scenario", type=Path, help="the scenario file that the values go into")
+    p_import_script.add_argument("--out", type=Path, help="write the updated scenario here (default: overwrite)")
+    p_import_script.add_argument("--dry-run", action="store_true", help="print the differences, write nothing")
+    p_import_script.set_defaults(func=cmd_import_script)
     p_ccsds = subparsers.add_parser("ccsds-validate", help="check CCSDS OPM/OMM/OEM (KVN) files (no Basilisk needed)")
     p_ccsds.add_argument("files", nargs="+", type=Path)
     p_ccsds.set_defaults(func=cmd_ccsds_validate)
@@ -1772,7 +2012,9 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--binary", type=Path, required=True,
                        help="the program: an export's fsw_host or fsw_adapter_host, or any program following "
                             "SIL_CONTRACT.md; it is run as <binary> sil <address>")
-    p_sil.add_argument("--transport", choices=("auto", "unix", "tcp"), default="auto")
+    p_sil.add_argument("--transport", choices=("auto", "unix", "tcp", "pipe"), default="auto",
+                       help="the link: auto (a Unix socket, TCP on Windows), unix, tcp, or pipe (two inherited "
+                            "pipes, no socket; programs exported or built by this version and later)")
     p_sil.add_argument("--deadline-ms", type=_finite_float_arg, default=None,
                        help="an answer later than this counts as a dropped step (default: none, pure lock-step)")
     p_sil.add_argument("--step-timeout", type=_finite_float_arg, default=10.0, help="seconds without any answer before failing")
@@ -1788,10 +2030,23 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--wrapper", metavar="COMMAND",
                        help="start the program through this command, such as \"gdb --args\", \"lldb --\" or "
                             "\"valgrind\"; implies --debug; the command gets this terminal")
+    p_sil.add_argument("--wheel-firmware", metavar="PROJECT", default=None,
+                       help="also fly this firmware project on the spacecraft's wheels: the app builds it for each "
+                            "wheel, and the run steps at its rate (firmware in the loop, slice FIL-19)")
     p_sil.add_argument("--trace-dir", type=Path, default=None, metavar="DIR",
                        help="record the run in DIR, also when it fails: inputs.trace, outputs.trace and "
                             "reference.trace (the export's trace format), report.json and fsw.log; replay it with "
                             "<binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace")
+    p_sil.add_argument("--pace", type=_pace_arg, default=None, metavar="FACTOR",
+                       help="hold each step to the host's clock: 1 is real time, 2 twice as fast; without it the "
+                            "run goes as fast as the program answers")
+    p_sil.add_argument("--tests", type=Path, nargs="+", default=None, metavar="FILE",
+                       help="Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; "
+                            "running them runs their code")
+    p_sil.add_argument("--junit", type=Path, default=None, metavar="PATH",
+                       help="write the checks (criteria, --max-error, --tests) as JUnit XML, also when the run fails")
+    p_sil.add_argument("--summary-md", type=Path, default=None, metavar="PATH",
+                       help="write the checks as a Markdown table (for a CI job summary)")
     p_sil.set_defaults(func=cmd_sil)
 
 
@@ -1921,6 +2176,21 @@ def _add_gui_command(subparsers) -> None:
                        help="a scenario file to open (what a file manager's Open with passes)")
     p_gui.set_defaults(func=cmd_gui)
 
+    p_snapshot = subparsers.add_parser("snapshot", help="run a scenario and write its 3D view at given times as "
+                                                        "PNG files, for reports (needs the GUI installed)")
+    p_snapshot.add_argument("scenario", type=Path, help="the scenario file to run")
+    p_snapshot.add_argument("--at", type=_seconds_arg, nargs="+", required=True, metavar="SECONDS",
+                            help="the times of the stills, in seconds from the run's start")
+    p_snapshot.add_argument("--out-dir", type=Path, default=Path("stills"), help="the folder the PNG files go to")
+    p_snapshot.add_argument("--camera", default="",
+                            help="a camera of the 3D view as its list names it, e.g. \"Follow ...\" (default: "
+                                 "Whole orbit)")
+    p_snapshot.add_argument("--size", type=_size_arg, default=(1280, 720), metavar="WIDTHxHEIGHT",
+                            help="the picture's size in pixels (default 1280x720)")
+    p_snapshot.add_argument("--allow-scripts", action="store_true",
+                            help="run the scenario's script_block commands (only for files you trust)")
+    p_snapshot.set_defaults(func=cmd_snapshot)
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="spacemissionstudio", description=_HELP_DESCRIPTION,
@@ -1937,6 +2207,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_analysis_commands(subparsers)
     _add_data_commands(subparsers)
     _add_exchange_commands(subparsers)
+    add_fil_command(subparsers)
     _add_space_weather_commands(subparsers)
     _add_generator_commands(subparsers)
     _add_gui_command(subparsers)

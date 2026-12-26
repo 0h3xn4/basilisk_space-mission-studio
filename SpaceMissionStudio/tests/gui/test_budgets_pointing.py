@@ -617,9 +617,9 @@ def test_a_finished_run_reaches_the_pointing_page(window, qtbot, monkeypatch):
     monkeypatch.setattr(page, "set_last_run", lambda result, label: seen.append((result, label)))
     sc = window.scenario_editor.draft_scenario().spacecraft[0].name
     result = _run_with_errors(sc, [1.0, 2.0])
-    window._last_run_scenario = window.scenario_editor.draft_scenario()
-    window._last_run_epoch_utc = window._last_run_scenario.epoch_utc
-    window._on_run_finished(result)
+    from run_driver import start_run
+
+    start_run(window).finished_ok.emit(result, None)  # Run, without its thread (audit CQ-10)
     qtbot.waitUntil(lambda: bool(seen), timeout=5000)
     assert seen[0][0] is result and seen[0][1].startswith("Run ")
 

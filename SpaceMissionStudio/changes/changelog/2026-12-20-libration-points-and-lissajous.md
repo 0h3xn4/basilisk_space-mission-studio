@@ -6,7 +6,7 @@
   Sun-Earth system), or a Lissajous orbit around L1 or L2 with its own
   in-plane and out-of-plane amplitudes and phases. The orbit form
   offers each point only the families it has. Scenario files move to
-  schema version 18; every older file still opens.
+  schema version 24; every older file still opens.
 - **Results › Libration Orbit** (decision LP-18). A run with a
   spacecraft on a libration-point orbit gets a page that shows its path
   in the frame that turns with the two bodies, in 3D or on the x-y, x-z

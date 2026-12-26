@@ -25,7 +25,7 @@ A link's ends are picked from the scenario's spacecraft and ground
 stations, so the list needs their names (:meth:`LinkListWidget.set_terminals`)
 and the third bodies that can block it (:meth:`LinkListWidget.set_third_bodies`).
 
-The third column (schema 19, decisions XL-7 and XL-8) holds a body-fixed
+The third column (schema 25, decisions XL-7 and XL-8) holds a body-fixed
 antenna at each spacecraft end (boresight in the body frame, half-power
 beamwidth) and the link whose data this one forwards.
 """

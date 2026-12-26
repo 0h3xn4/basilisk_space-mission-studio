@@ -2,7 +2,7 @@
 
 Follow-up FU-LP of the 42 review idea I42-12 (part 2: station keeping).
 The work ran under the owner's standing permission (2026-12-13). It
-shares schema version 18 with part 1. The golden files are
+shares schema version 24 with part 1. The golden files are
 byte-identical: no template uses the new block.
 
 - **Decision LP-19: x-axis crossing control, predicted with the real

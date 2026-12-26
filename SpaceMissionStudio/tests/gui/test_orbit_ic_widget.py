@@ -52,7 +52,7 @@ def test_compute_sso_inclination_button_writes_inc_deg(widget, qtbot):
     widget.sma_km.setValue(6878.1366)
     widget.ecc.setValue(0.0)
     widget.inc_deg.setValue(0.0)
-    widget._on_compute_sso_inclination()
+    widget.sso_inclination_button.click()
     assert widget.inc_deg.value() == pytest.approx(sun_synchronous_inclination_deg(6878.1366), abs=1.0e-6)
 
 
@@ -64,14 +64,14 @@ def test_compute_sso_raan_button_writes_raan_deg_using_epoch_provider(widget, qt
     widget.set_epoch_provider(lambda: "2030-01-01T00:00:00")
     widget.sso_ltan_hour.setValue(10.5)
     widget.raan_deg.setValue(0.0)
-    widget._on_compute_sso_raan()
+    widget.sso_raan_button.click()
     assert widget.raan_deg.value() == pytest.approx(raan_for_ltan_deg("2030-01-01T00:00:00", 10.5), abs=1.0e-6)
 
 
 def test_compute_sso_raan_button_warns_with_no_epoch_provider(widget, qtbot, monkeypatch, reported):
     """Without an epoch, Compute RAAN warns and leaves the RAAN as it was."""
     widget.raan_deg.setValue(42.0)
-    widget._on_compute_sso_raan()
+    widget.sso_raan_button.click()
     assert len(reported) == 1 and reported[0][1] == "warning" and "No epoch set" in reported[0][0]  # no box
     assert widget.raan_deg.value() == 42.0  # left untouched
 

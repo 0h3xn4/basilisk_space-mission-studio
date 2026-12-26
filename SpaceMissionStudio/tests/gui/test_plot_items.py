@@ -236,7 +236,7 @@ def test_the_wheel_lines_carry_the_wheels_names(qtbot, tmp_path, monkeypatch, re
     result.export_csv(reference)
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *a, **k: str(exported)))
     count = len(reported)
-    widget._on_export()
+    widget.export_button.trigger()  # Export > CSV...
     qtbot.waitUntil(lambda: len(reported) > count, timeout=10000)
     for path in sorted(reference.glob("*.csv")):
         assert (exported / path.name).read_bytes() == path.read_bytes(), path.name

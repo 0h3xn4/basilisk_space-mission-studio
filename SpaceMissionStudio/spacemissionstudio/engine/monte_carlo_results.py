@@ -187,6 +187,16 @@ class MonteCarloBatch:
         return list(self.temperatures_c) if self.kind == "thermal" else self.spacecraft
 
 
+
+def percentile_title(percentile: float) -> str:
+    """A percentile's column heading: "P5" for the 5th."""
+    return f"P{percentile:g}"
+
+
+def shown_percentiles(percentiles) -> tuple[float, ...]:
+    """The percentiles [%] to show: each once, in ascending order."""
+    return tuple(sorted({float(p) for p in percentiles}))
+
 def _require(condition: bool, message: str) -> None:
     if not condition:
         raise MonteCarloResultsError(message)
@@ -511,8 +521,6 @@ def percentile_envelope(values: np.ndarray, percentiles, method: str = "linear")
     shape (samples, percentiles), by ``numpy.percentile(..., method=method)``
     over the runs at each sample. Empirical: a band of what the runs did,
     not a probability bound on what another run would do."""
-    from .monte_carlo_statistics import percentile_title, shown_percentiles
-
     shown = shown_percentiles(percentiles)
     values = np.asarray(values, dtype=float)
     if not shown or values.ndim != 2 or values.shape[0] == 0:

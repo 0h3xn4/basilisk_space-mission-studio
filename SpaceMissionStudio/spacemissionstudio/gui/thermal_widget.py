@@ -68,7 +68,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import output_provenance
-from . import export_log, trace_affordance, units
+from . import copy_as_script, export_log, trace_affordance, units
 from .badges import StatusBadge
 from .data_table import DataTable, Row
 from .feedback import report
@@ -119,14 +119,15 @@ def _two_lines(text: str) -> str:
 
 #: A record kind of the thermal model (``kind[name]`` in a path) and its label.
 _RECORD_KINDS = {"faces": "Face", "nodes": "Node", "conductors": "Conductor", "heat_pipes": "Heat pipe",
-                 "dissipations": "Dissipation", "heaters": "Heater"}
+                 "dissipations": "Dissipation", "heaters": "Heater", "parameters": "Parameter"}
 #: A field and its label and unit (the code's spelling; ``units.label`` shows it).
 _FIELDS = {"absorptance": ("absorptance", "-"), "emissivity": ("emissivity", "-"),
            "mli_effective_emittance": ("MLI effective emittance", "-"),
            "conductance_w_k": ("conductance", "W/K"), "contact_coefficient_w_m2_k": ("contact coefficient", "W/(m²·K)"),
            "power_w": ("power", "W"), "capacitance_j_k": ("heat capacity", "J/K"),
            "solar_flux_w_m2": ("solar flux", "W/m²"), "planet_ir_w_m2": ("planetary infrared", "W/m²"),
-           "albedo": ("albedo", "-")}
+           "albedo": ("albedo", "-"), "area_scale": ("area scale", "-"), "value": ("value", ""),
+           "age_years": ("mission age of the optics", "year")}
 _PATH = re.compile(r"^(?P<kind>\w+)(?:\[(?P<name>[^\]]*)\])?\.(?P<field>\w+)$")
 
 
@@ -561,6 +562,7 @@ class ThermalWidget(QWidget):
         self._edited = False  # the solvable scenario's thermal models differ from the run's
         self._solved_sha = None  # output_provenance.scenario_sha256 of the scenario the analysis shown solved
         self._solving_edited = self._solved_edited = False  # that scenario's thermal models were edited after the run
+        self._stored_note = ""  # the analysis shown is a solve stored with its run (S6): when, and why out of date
         self.analysis = None
         self.study: dict | None = None  # the last sweep or sensitivity, kept over solves (TH-09)
         self._worker: _ThermalWorker | None = None
@@ -604,8 +606,9 @@ class ThermalWidget(QWidget):
         top.addWidget(self.cases_button)
         # One entry point for every file the page writes (UI audit UI-44): it had three buttons.
         self.save_button = QPushButton("Save...")
-        self.save_button.setToolTip("Save the thermal analysis: everything to a folder, or the temperature plot "
-                                    "shown as SVG or PNG, each with its provenance")
+        self.save_button.setToolTip("Save the thermal analysis: everything to a folder, the temperature plot "
+                                    "shown as SVG or PNG, or the case's network for another thermal tool, each with "
+                                    "its provenance")
         self.save_menu = QMenu(self.save_button)
         self.save_menu.setToolTipsVisible(True)
         self.save_all_action = self.save_menu.addAction("Everything to a folder...")
@@ -621,11 +624,18 @@ class ThermalWidget(QWidget):
         self.save_png_action.setToolTip("The temperature plot of the case and node shown, 900 x 420 at twice the "
                                         "pixels, with its provenance")
         self.save_png_action.triggered.connect(lambda: self._save_plot("png"))
+        self.save_menu.addSeparator()
+        self.save_network_action = self.save_menu.addAction("Thermal network for other tools...")
+        self.save_network_action.setToolTip("The network of the case shown for another thermal tool (thermal review "
+                                            "R11): nodes, conductors and loads as CSV, an ESATAN-style and a "
+                                            "SINDA-style deck")
+        self.save_network_action.triggered.connect(self._save_network_clicked)
         self.save_button.setMenu(self.save_menu)
         top.addWidget(self.save_button)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
         top.addStretch(1)
         self._toolbar = top  # add_tool_button: the window's Open in own window button goes last
-        layout.addLayout(top)
+        layout.addLayout(copy_as_script.row(top, self.copy_script_button))
 
         # The case and node every tab shows, then one short status line and the findings (UI audit UI-07, UI-44).
         status = QHBoxLayout()
@@ -899,6 +909,15 @@ class ThermalWidget(QWidget):
         self.summary_table.set_fit_width()
         self.summary_group = _section("Summary per case", self.summary_table)
         layout.addWidget(self.summary_group, 1)
+        # Thermal sensors that read a node (thermal review R14): shown only when the model ties one.
+        table = DataTable("No thermal sensor reads a node in this case.")
+        table.set_fit_width()
+        self.tables["sensors"] = (_section("Thermal sensors on nodes, last orbit", table), table)
+        self.tables["sensors"][0].title_label.setToolTip(
+            "Each thermal sensor that the thermal model ties to a node: the node's temperature beside the sensor's "
+            "own reading in the run, over the same time; the difference is node minus sensor")
+        self.tables["sensors"][0].setVisible(False)
+        layout.addWidget(self.tables["sensors"][0], 0)
         self.summary_page = page
         self.tabs.addTab(page, TABS[2])
 
@@ -1025,6 +1044,8 @@ class ThermalWidget(QWidget):
         row.addWidget(self.sweep_button)
         row.addStretch(1)
         studies.addLayout(row)
+        studies.addLayout(self._goal_seek_row())
+        studies.addLayout(self._correlation_row())
         row = QHBoxLayout()
         row.setSpacing(SPACE["sm"])
         self.sensitivity_button = QPushButton("Sensitivity")
@@ -1060,6 +1081,232 @@ class ThermalWidget(QWidget):
         layout.addWidget(self.studies_group, 1)
         self.studies_page = page
         self.tabs.addTab(page, TABS[5])
+
+    def _goal_seek_row(self) -> QHBoxLayout:
+        """Goal seek (thermal review R12): the value of the parameter
+        chosen above, between two values, at which a node's highest,
+        lowest or mean temperature reaches a target (thermal.goal_seek)."""
+        row = QHBoxLayout()
+        row.setSpacing(SPACE["sm"])
+        goal_label = QLabel("Goal")
+        row.addWidget(goal_label)
+        self.seek_node = ComboBox()
+        self.seek_node.setAccessibleName("Goal node")
+        self.seek_node.setToolTip("The node whose temperature the goal seek holds at the target")
+        self.seek_node.setMinimumContentsLength(10)
+        goal_label.setBuddy(self.seek_node)
+        row.addWidget(self.seek_node)
+        self.seek_quantity = ComboBox()
+        self.seek_quantity.setAccessibleName("Goal temperature")
+        for key, text in (("max", "highest"), ("min", "lowest"), ("mean", "mean")):
+            self.seek_quantity.addItem(text, key)
+        self.seek_quantity.setToolTip("The node's highest, lowest or mean temperature in the case")
+        row.addWidget(self.seek_quantity)
+        at_label = QLabel("at")
+        row.addWidget(at_label)
+        self.seek_target = QLineEdit()
+        self.seek_target.setPlaceholderText("30")
+        self.seek_target.setToolTip("The temperature to reach [°C]")
+        self.seek_target.setMaximumWidth(FIELD_WIDTH["number"])
+        at_label.setBuddy(self.seek_target)
+        row.addWidget(self.seek_target)
+        row.addWidget(set_role(QLabel("°C, parameter from"), tone="secondary"))
+        self.seek_low = QLineEdit()
+        self.seek_low.setAccessibleName("Lowest value to try")
+        self.seek_low.setPlaceholderText("0.2")
+        self.seek_low.setToolTip("The lowest value of the parameter chosen above to try, in its unit")
+        self.seek_low.setMaximumWidth(FIELD_WIDTH["number"])
+        row.addWidget(self.seek_low)
+        row.addWidget(set_role(QLabel("to"), tone="secondary"))
+        self.seek_high = QLineEdit()
+        self.seek_high.setAccessibleName("Highest value to try")
+        self.seek_high.setPlaceholderText("0.9")
+        self.seek_high.setToolTip("The highest value of the parameter chosen above to try, in its unit")
+        self.seek_high.setMaximumWidth(FIELD_WIDTH["number"])
+        row.addWidget(self.seek_high)
+        self.seek_button = QPushButton("Seek")
+        self.seek_button.setToolTip("Find the value of the parameter chosen above at which the node reaches the "
+                                    "target: the case is solved a few times, no new run")
+        self.seek_button.clicked.connect(self.run_goal_seek)
+        row.addWidget(self.seek_button)
+        row.addStretch(1)
+        return row
+
+    def _correlation_row(self) -> QVBoxLayout:
+        """Correlation (thermal review R13): compare the case shown with
+        measured temperatures, and fit the parameter chosen above between
+        two values so the case comes closest (thermal.correlation). Two
+        rows, so the page stays as narrow as before (the Breakouts' least
+        width)."""
+        rows = QVBoxLayout()
+        rows.setSpacing(SPACE["sm"])
+        row = QHBoxLayout()
+        row.setSpacing(SPACE["sm"])
+        rows.addLayout(row)
+        row.addWidget(QLabel("Measured"))
+        self.measured = None  # thermal.correlation.Measurements read, or None
+        self.measured_button = QPushButton("Measured temperatures...")
+        self.measured_button.setToolTip("Read temperatures measured in a test or in flight: a CSV file with a "
+                                        "time_s or time_utc column, then a column per node or thermal sensor")
+        self.measured_button.clicked.connect(self._on_measured)
+        row.addWidget(self.measured_button)
+        self.measured_label = set_role(QLabel("No file"), tone="secondary")
+        row.addWidget(self.measured_label)
+        self.compare_button = QPushButton("Compare")
+        self.compare_button.setToolTip("Compare the case shown with the measured temperatures, column by column")
+        self.compare_button.clicked.connect(self.run_comparison)
+        row.addWidget(self.compare_button)
+        row.addStretch(1)
+        row = QHBoxLayout()
+        row.setSpacing(SPACE["sm"])
+        rows.addLayout(row)
+        row.addWidget(QLabel("Fit"))
+        row.addWidget(set_role(QLabel("the parameter from"), tone="secondary"))
+        self.fit_low = QLineEdit()
+        self.fit_low.setAccessibleName("Lowest value to fit")
+        self.fit_low.setPlaceholderText("0.2")
+        self.fit_low.setToolTip("The lowest value the fit may give the parameter chosen above, in its unit")
+        self.fit_low.setMaximumWidth(FIELD_WIDTH["number"])
+        row.addWidget(self.fit_low)
+        row.addWidget(set_role(QLabel("to"), tone="secondary"))
+        self.fit_high = QLineEdit()
+        self.fit_high.setAccessibleName("Highest value to fit")
+        self.fit_high.setPlaceholderText("0.9")
+        self.fit_high.setToolTip("The highest value the fit may give the parameter chosen above, in its unit")
+        self.fit_high.setMaximumWidth(FIELD_WIDTH["number"])
+        row.addWidget(self.fit_high)
+        self.fit_button = QPushButton("Fit")
+        self.fit_button.setToolTip("Fit the parameter chosen above between the two values so the case comes "
+                                   "closest to the measurements; proposes a value, changes no file")
+        self.fit_button.clicked.connect(self.run_fit)
+        row.addWidget(self.fit_button)
+        row.addStretch(1)
+        return rows
+
+    def _on_measured(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Measured temperatures", "", "CSV (*.csv);;All files (*)")
+        if path:
+            self.read_measured(path)
+
+    def read_measured(self, path) -> bool:
+        """Read the measured temperatures of CSV ``path``; the label says
+        what was read, or why not."""
+        from ..thermal import correlation
+
+        try:
+            self.measured = correlation.read_measurements(path)
+        except correlation.CorrelationError as exc:
+            self.measured = None
+            self.measured_label.setText("No file")
+            self.study_label.setText(str(exc))
+            self._enable_studies()
+            return False
+        count = int((self.measured.values_c == self.measured.values_c).sum())  # NaN: a missing sample
+        self.measured_label.setText(f"{self.measured.source}: {len(self.measured.names)} columns, {count} samples")
+        self._enable_studies()
+        return True
+
+    def run_comparison(self) -> None:
+        from ..thermal import correlation, sweeps
+
+        if self.measured is None:
+            return
+        prepared, case, measured = self.analysis.prepared, self._case_config(), self.measured
+
+        def job():
+            solved = sweeps._solve(prepared, case, {})
+            return correlation.compare(solved, measured, sweeps._resolved(prepared, case))
+
+        self._study(f"Comparing the {case.name} case with {measured.source}...", job,
+                    lambda found: self._show_comparison(case.name, found))
+
+    def run_fit(self) -> None:
+        from ..thermal import correlation
+
+        path = self.sweep_parameter_path()
+        try:
+            low, high = float(self.fit_low.text()), float(self.fit_high.text())
+        except ValueError:
+            self.study_label.setText("Fit: give the lowest and the highest value as numbers.")
+            return
+        if not path or self.measured is None:
+            self.study_label.setText("Fit: choose a parameter above and read the measured temperatures.")
+            return
+        prepared, case, measured = self.analysis.prepared, self._case_config(), self.measured
+        parameters = [correlation.FitParameter(path, low, high)]
+        self._study(f"Fitting {parameter_label(path)[0]} to {measured.source}...",
+                    lambda: correlation.fit(prepared, case, measured, parameters),
+                    lambda found: self._show_fit(found, measured.source))
+
+    def _comparison_table(self, found):
+        headers = ["Column", "Node", "Samples", "Mean\n[K]", "Std\n[K]", "Largest\n[K]", "RMS\n[K]"]
+        values = [[r.name, r.node, r.count, r.mean_k, r.std_k, r.max_abs_k, r.rms_k] for r in found.rows]
+        rows = [Row((v[0], v[1], str(v[2]), *(f"{x:+.2f}" if k == 0 else f"{x:.2f}" for k, x in enumerate(v[3:]))))
+                for v in values]
+        return headers, rows, values
+
+    def _show_comparison(self, case: str, found) -> None:
+        headers, rows, values = self._comparison_table(found)
+        self.study_table.set_table(headers, rows, numeric=range(2, len(headers)), stretch=-1)
+        self._show_study_table(True)
+        title = (f"The {case} case against {self.measured.source if self.measured else 'the measurements'}: RMS "
+                 f"{found.rms_k:.2f} K over {found.count} samples (predicted less measured).")
+        if found.left_out:
+            title += " Left out: " + "; ".join(found.left_out) + "."
+        self.study_label.setText(title)
+        self._set_study("comparison", case, title, "", ["column", "node", "samples", "mean [K]", "std [K]",
+                                                       "largest [K]", "rms [K]"], values)
+
+    def _show_fit(self, found, source: str) -> None:
+        parameter = found.parameters[0]
+        label, unit = parameter_label(parameter.path)
+        headers = ["Solve", units.label(f"Value [{unit}]") if unit else "Value", "RMS\n[K]"]
+        rows = [Row((str(k + 1), _text(v[0]), f"{rms:.3f}")) for k, (v, rms) in enumerate(found.solves)]
+        self.study_table.set_table(headers, rows, numeric=range(len(headers)), stretch=-1)
+        self._show_study_table(True)
+        state = "proposes" if found.converged else f"did not converge in {len(found.solves)} solves; its best is"
+        title = (f"Fit to {source} in the {found.case} case {state} {label} = {found.values[0]:.4g} (from "
+                 f"{found.start[0]:.4g}): RMS {found.before.rms_k:.2f} K before, {found.after.rms_k:.2f} K after. "
+                 "The thermal model is not changed.")
+        self.study_label.setText(title)
+        columns = ["solve", f"value [{unit}]" if unit else "value", "rms [K]"]
+        self._set_study("fit", found.case, title, parameter.path, columns,
+                        [[k + 1, v[0], rms] for k, (v, rms) in enumerate(found.solves)])
+
+    def run_goal_seek(self) -> None:
+        from ..thermal import goal_seek
+
+        path = self.sweep_parameter_path()
+        try:
+            target, low, high = (float(field.text()) for field in (self.seek_target, self.seek_low, self.seek_high))
+        except ValueError:
+            self.study_label.setText("Goal seek: give the target and the two values to try as numbers.")
+            return
+        node, quantity = self.seek_node.currentText(), self.seek_quantity.currentData()
+        if not path or not node:
+            self.study_label.setText("Goal seek: choose a parameter above and a node.")
+            return
+        prepared, case = self.analysis.prepared, self._case_config()
+        self._study(f"Seeking {parameter_label(path)[0]} for {node} at {target:g} °C...",
+                    lambda: goal_seek.seek(prepared, case, path, node, quantity, target, low, high),
+                    lambda found: self._show_goal_seek(case.name, found))
+
+    def _show_goal_seek(self, case: str, found) -> None:
+        label, unit = parameter_label(found.path)
+        words = {"max": "highest", "min": "lowest", "mean": "mean"}[found.quantity]
+        headers = ["Solve", units.label(f"Value [{unit}]") if unit else "Value", f"{found.node}\n{words}\n[°C]"]
+        rows = [Row((str(k + 1), _text(value), _text(reached))) for k, (value, reached) in enumerate(found.solves)]
+        self.study_table.set_table(headers, rows, numeric=range(len(headers)), stretch=-1)
+        self._show_study_table(True)
+        outcome = (f"{label} = {found.value:.4g} gives {found.achieved_c:.2f} °C" if found.converged else
+                   f"not found within {len(found.solves)} solves; the closest, {label} = {found.value:.4g}, gives "
+                   f"{found.achieved_c:.2f} °C")
+        title = (f"Goal seek in the {case} case: {found.node}'s {words} temperature at {found.target_c:g} °C. "
+                 f"{outcome}.")
+        self.study_label.setText(title)
+        columns = ["solve", f"value [{unit}]" if unit else "value", f"{found.node} {found.quantity} [degC]"]
+        values = [[k + 1, value, reached] for k, (value, reached) in enumerate(found.solves)]
+        self._set_study("goal seek", case, title, found.path, columns, values)
 
     _OTHER_PARAMETER = "Other parameter, by its path"
 
@@ -1263,6 +1510,8 @@ class ThermalWidget(QWidget):
         if self._solved_edited:
             text += " with the thermal model as edited after the run"
         text += "."
+        if self._stored_note:
+            text += " " + self._stored_note
         if self._editor is not _NO_EDITOR and self._solved_sha is not None and (
                 self._editor is None or output_provenance.scenario_sha256(self._editor) != self._solved_sha):
             text += (" The thermal model in the editor changed after this solve: these are not its temperatures. "
@@ -1273,6 +1522,8 @@ class ThermalWidget(QWidget):
     def _clear(self) -> None:
         had = self.analysis is not None
         self.analysis = None
+        self._solved_inputs = None
+        copy_as_script.turn(self.copy_script_button, False)
         self._export_cache = (None, "", "")
         self.viewer.set_case(None, None)
         self._plot_number += 1  # a picture still being made is not wanted
@@ -1321,11 +1572,14 @@ class ThermalWidget(QWidget):
             return  # the editor's scenario cannot be solved on this run: Solve is off and says why
         self._solved_sha = output_provenance.scenario_sha256(self._solvable)
         self._solving_edited = self._edited
+        self._stored_note = ""  # a new solve: its own temperatures
         everything = self._case_names()
         chosen = [case for case in everything if case not in self._skipped_cases] or everything
         self._worker = worker = _ThermalWorker(self._solvable, self._result, name, self._base_dir,
                                                self.size_check.isChecked())
         worker.case_names = chosen if chosen != everything else None
+        self._solving_inputs = (self._solvable, self._scenario, name, self._base_dir, self.size_check.isChecked(),
+                                worker.case_names)
         self._solve_failures, self._solve_total = [], len(chosen)
         connect_while_alive(worker.progress, self._on_progress)
         connect_while_alive(worker.finished_ok, self._solved)
@@ -1384,11 +1638,33 @@ class ThermalWidget(QWidget):
                                          self.monitor.elapsed_s(), self._solve_total))
         self.log_button.setVisible(True)
         self.show_analysis(analysis)
+        self._solved_inputs = getattr(self, "_solving_inputs", None)
+        copy_as_script.turn(self.copy_script_button, self._solved_inputs is not None)
         self.show_results()
         if self._solve_failures:
             self.status_label.setText(self._solved_text() + " " + self.monitor.outcome)
         state = "problems" if self._solve_failures else "done"
         self.solve_state_changed.emit(state, f"Thermal: {self.monitor.outcome.rstrip('.')}")
+
+    def script_text(self) -> str | None:
+        """The solve shown as a Python program (Copy as script): the run's
+        scenario run again, the scenario solved (the editor's, when only
+        its thermal models changed since the run) and ``api.thermal`` with
+        the cases and heater sizing of the solve."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        inputs = getattr(self, "_solved_inputs", None)
+        if self.analysis is None or inputs is None:
+            return None
+        scenario, run, name, base_dir, size_heaters, cases = inputs
+        arguments = {"spacecraft": value(name), "cases": value(cases), "base_dir": "SCENARIO_FOLDER",
+                     "size_heaters": value(size_heaters)}
+        figures = []
+        for index, case in enumerate(self.analysis.cases):
+            figures += [Figure(f"{case.name}: hottest [degC]", f"max(node.max_c for node in found.cases[{index}].summary)"),
+                        Figure(f"{case.name}: coldest [degC]", f"min(node.min_c for node in found.cases[{index}].summary)")]
+        return analysis_script("the thermal analysis", scenario, base_dir, "api.thermal", dict(result="result",
+                               **arguments), figures, run=run, subject="scenario")
 
     def cancel_solve(self) -> None:
         """Stop the solve going at its next step (Cancel)."""
@@ -1468,7 +1744,8 @@ class ThermalWidget(QWidget):
         if self._study_worker is not None or self.analysis is None:
             return
         self.study_label.setText(text)
-        for button in (self.sweep_button, self.sensitivity_button, self.monte_carlo_button):
+        for button in (self.sweep_button, self.seek_button, self.sensitivity_button, self.monte_carlo_button,
+                       self.compare_button, self.fit_button):
             set_off_reason(button, False, "Off: a study is running. It ends by itself.")
         self._study_worker = worker = _StudyWorker(job)
         self._study_result = done
@@ -1490,8 +1767,12 @@ class ThermalWidget(QWidget):
     def _enable_studies(self) -> None:
         """The study buttons on, or off with why (UI audit UI-30)."""
         solved = self.analysis is not None
-        for button in (self.sweep_button, self.sensitivity_button):
+        for button in (self.sweep_button, self.seek_button, self.sensitivity_button):
             set_off_reason(button, solved, "Off: nothing is solved yet. Press Solve first.")
+        measured = getattr(self, "measured", None) is not None
+        for button in (self.compare_button, self.fit_button):
+            set_off_reason(button, solved and measured, "Off: nothing is solved yet. Press Solve first." if not solved
+                           else "Off: read the measured temperatures first.")
         monte_carlo = solved and self.analysis.prepared.spacecraft.thermal.monte_carlo is not None
         set_off_reason(self.monte_carlo_button, monte_carlo,
                        "Off: the thermal model has no Monte Carlo section. Add its runs and dispersions in "
@@ -1697,6 +1978,11 @@ class ThermalWidget(QWidget):
         from ..thermal import sweeps
 
         self._set_parameters(sweeps.default_parameters(analysis.prepared.spacecraft.thermal))
+        kept = self.seek_node.currentText()
+        self.seek_node.clear()
+        self.seek_node.addItems(analysis.prepared.spacecraft.thermal.node_names())
+        if kept:
+            self.seek_node.setCurrentText(kept)
         self._enable_studies()
         set_off_reason(self.save_button, True, "")
         self._show_case()
@@ -1734,7 +2020,7 @@ class ThermalWidget(QWidget):
         self.node_combo.blockSignals(False)
         tables = records.tables(self.analysis)
         for key, name in (("flows", "thermal_heat_flows"), ("heaters", "thermal_heaters"),
-                          ("radiators", "thermal_radiators")):
+                          ("radiators", "thermal_radiators"), ("sensors", "thermal_sensors")):
             rows = [r for r in tables.get(name, []) if r["case"] == case.name]
             group, table = self.tables[key]
             group.setVisible(bool(rows))
@@ -1964,6 +2250,35 @@ class ThermalWidget(QWidget):
         export_log.record("thermal", folder)
         return written
 
+    def _save_network_clicked(self) -> None:
+        if self._case() is None:
+            return
+        folder = QFileDialog.getExistingDirectory(self, "Save the thermal network of the case shown to a folder")
+        if folder:
+            try:
+                written = self.save_network(Path(folder))
+            except OSError as exc:
+                report(self, f"Could not write {folder}: {exc}")
+                return
+            report(self, f"Saved the {self._case().name} network as {len(written)} files to {folder}",
+                   kind="success")
+
+    def save_network(self, folder: Path) -> list[Path]:
+        """The network of the case shown (``thermal.exchange``, R11) in
+        ``folder``, each file with its provenance."""
+        from .. import output_provenance
+        from ..engine.analysis_records import _plain
+        from ..thermal import exchange
+
+        case = self._case()
+        record = self._record()
+        written = exchange.write_network(case, folder, spacecraft=record["spacecraft"], run=self._run_name)
+        for path in written:
+            output_provenance.write_sidecar(path, dict(_plain(record["provenance"]), kind=record["kind"],
+                                                       network=case.name, spacecraft=record["spacecraft"]))
+        export_log.record("thermal", folder)
+        return written
+
     def _save_plot(self, fmt: str) -> None:
         if not self.temperature_svg:
             return
@@ -2014,7 +2329,8 @@ class ThermalWidget(QWidget):
         if self.analysis is None or self._result is None:
             return None
         return SolveSnapshot(self._run_name, self.spacecraft_combo.currentText(), self._scenario, self._result,
-                             self._base_dir, self.analysis, self._solved_sha, self._solved_edited)
+                             self._base_dir, self.analysis, self._solved_sha, self._solved_edited,
+                             stored_note=self._stored_note)
 
     def restore_solve(self, snapshot) -> bool:
         """Show a kept solve again (TC-09): its run, when not the run shown,
@@ -2033,5 +2349,6 @@ class ThermalWidget(QWidget):
             combo.setCurrentIndex(index)
             combo.blockSignals(False)
         self._solved_sha, self._solving_edited = snapshot.solved_sha, snapshot.solved_edited
+        self._stored_note = getattr(snapshot, "stored_note", "")
         self.show_analysis(snapshot.analysis)
         return True

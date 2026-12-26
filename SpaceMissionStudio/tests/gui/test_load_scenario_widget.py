@@ -214,7 +214,7 @@ def test_open_template_button_emits_the_matching_path(qtbot):
 
     emitted = []
     widget.path_chosen.connect(lambda path: emitted.append(path))
-    widget._on_open_template_clicked()
+    widget.open_template_button.click()
 
     assert len(emitted) == 1
     assert emitted[0].parent == TEMPLATES_DIR
@@ -254,7 +254,7 @@ def test_browse_emits_the_picked_path(qtbot, monkeypatch, tmp_path):
     emitted = []
     widget.path_chosen.connect(lambda path: emitted.append(path))
 
-    widget._on_browse_clicked()
+    widget.browse_button.click()
 
     assert emitted == [picked]
 
@@ -272,7 +272,7 @@ def test_browse_cancelled_emits_nothing(qtbot, monkeypatch):
     emitted = []
     widget.path_chosen.connect(lambda path: emitted.append(path))
 
-    widget._on_browse_clicked()
+    widget.browse_button.click()
 
     assert emitted == []
 

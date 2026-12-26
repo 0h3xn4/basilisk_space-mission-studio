@@ -30,7 +30,9 @@ Each rule is a named parameter.
 | A Monte Carlo batch's offsets, the statistic of its spread, the bound on the probability of not meeting a requirement, its outcome statistics and its sensitivity | [Monte Carlo statistics](monte-carlo-statistics.md) | `monte_carlo.*` |
 | Analyses built on the 3D model: fields of view, thrusters, mass budget, launcher, disturbance torques, blinding, shading, exposure, brightness | [Analyses built on the 3D model](model-analyses.md) | `analyses.*` |
 | The pointing jitter of the reaction wheels' imbalance: the model, the rigid-hub swing, the check run | [Wheel imbalance jitter](wheel-jitter.md) | none (the wheels' `U_s`, `U_d` and speeds) |
+| The flux of the trapped protons and electrons along a run: the AP8 and AE8 maps, the magnetic coordinates, the choices | [Trapped radiation belts](trapped-radiation.md) | none (the choices of the page) |
 | The preliminary re-entry casualty estimate: break-up, demise, casualty area, risk | [Preliminary re-entry casualty estimate](reentry.md) | `reentry.*` |
+| Firmware in the loop: the wheel bench and how each test metric is computed | [Firmware in the loop](firmware-in-the-loop.md) | none (the scenario's `firmware` section) |
 | The thermal model: nodes, conductors, heat pipes, heaters, the environment on every face, cases, the solver | [Thermal model](thermal.md) | none (the scenario's `thermal` section) |
 | Operations planning: geometry, opportunities, slews, resources, the scheduler and its score, flying and verifying a plan, the plan file, activity timeline and command schedule | [Operations planning](operations.md) | `results.pointing_converged_deg` (and the scenario's `operations` section) |
 | The material library the 3D model's parts and faces name, each value with its source | [The material library](materials.md) | none (a library: `config/materials.py`) |

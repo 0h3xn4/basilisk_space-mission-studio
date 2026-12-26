@@ -21,6 +21,7 @@ the navigation rail, or press `F1`. New to the app? Read
 | Change a rule or a margin of an analysis for your project | [Change a parameter](project-configuration.md) |
 | See what changed in a scenario, when, by whom and why | [The change history](change-history.md) |
 | Send all the scenarios of a folder as one file, or receive one | [Send or receive a project](project-file.md) |
+| Export a scenario as a Python script, change its values, bring them back | [Scenario scripts](scripts.md) |
 | Add the models, checks and parameters of your organization | [Add your own models and rules](plugins.md) |
 | See how a number was computed, or run a result again | [Show calculation](../models/README.md), [Reproduce a result](command-line.md#reproduce-a-result) |
 | Write a Python script | [The Python API](../api.md) |
@@ -47,10 +48,12 @@ the navigation rail, or press `F1`. New to the app? Read
 | Plan again after a lost pass | [Replan after a lost pass](operations.md#replan-after-a-lost-pass) |
 | Find how any number was computed, and where its inputs came from | [Trace a number](trace-a-number.md) |
 | See the modules that a scenario builds, their order and links, and where each setting came from | [See the pipeline](see-the-pipeline.md) |
+| Stop a run at a time or an event, step it and read its messages and states | [Step and inspect a run](step-and-inspect.md) |
 | Run many variations at once | [Monte Carlo](monte-carlo.md) |
 | Find when the spacecraft comes down, and how much propellant it needs | [Lifetime and propellant budget](lifetime-and-budget.md) |
 | See the run in 3D | [3D View](3d-view.md) |
 | Export the flight software, or fly your own in the loop | [Flight software and SIL](flight-software-and-sil.md) |
+| Test your own device firmware, such as a wheel's, the torque rods', the thruster valves', a Sun sensor's, magnetometer's, IMU's or star tracker's, the battery charger's, the heaters' or the data store's | [Test your own firmware](firmware-in-the-loop.md) |
 | Exchange orbits with other tools (CCSDS, TLE) | [Orbit files](orbit-files.md) |
 | Manage the reference data, or work offline | [Reference data](reference-data.md) |
 

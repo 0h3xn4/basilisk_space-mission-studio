@@ -30,6 +30,7 @@ import pytest
 
 import spacemissionstudio
 from spacemissionstudio import project_file
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -107,15 +108,15 @@ def test_the_export_dialog_offers_the_folder_its_file_and_results_off(qtbot, tmp
     assert dialog.choices() == (folder, folder / "mission.smsproj", False)
     assert not dialog.results_check.isChecked() and dialog.results_check.toolTip()
     dialog.out_edit.setText(str(tmp_path / "out.zip"))
-    dialog._on_out_edited("")
-    dialog._on_accept()
+    dialog.out_edit.textEdited.emit("")  # as typing in the field does
+    press_ok(dialog)
     assert dialog.result() == 0
     assert "ends in .smsproj" in dialog.findChild(QLabel, feedback._DIALOG_ERROR_NAME).text()
     dialog.set_folder(tmp_path)
     assert dialog.choices()[1] == tmp_path / "out.zip"  # chosen by hand: kept
     dialog.out_edit.setText(str(tmp_path / "out.smsproj"))
     dialog.results_check.setChecked(True)
-    dialog._on_accept()
+    press_ok(dialog)
     assert dialog.result() == 1
     assert dialog.choices() == (tmp_path, tmp_path / "out.smsproj", True)
 

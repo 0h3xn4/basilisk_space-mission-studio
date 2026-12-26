@@ -50,6 +50,8 @@ BASILISK_AVAILABLE = importlib.util.find_spec("Basilisk") is not None
 REAL_SMALL_BODIES_DIR = os.path.join(os.path.expanduser("~"), ".cache", "SpaceMissionStudio", "small_bodies")
 # Where 'spacemissionstudio gaseous-attenuation --fetch' installs ITU-R P.676-13 Part 1 (CI runs it).
 REAL_ITU_P676_DIR = os.path.join(os.path.expanduser("~"), ".cache", "SpaceMissionStudio", "itu_p676")
+# Where 'spacemissionstudio radiation-maps --fetch' installs AE8 (CI does not run it: only a user may).
+REAL_AE8_DIR = os.path.join(os.path.expanduser("~"), ".cache", "SpaceMissionStudio", "ae8")
 GUI_AVAILABLE = importlib.util.find_spec("PySide6") is not None
 # The exported flight-software package (spacemissionstudio.fsw_export) is
 # built with CMake and the platform's C compiler; GitHub's Linux, macOS and
@@ -220,6 +222,11 @@ def _isolate_logging_setup(tmp_path, monkeypatch):
     monkeypatch.setattr(gaseous_attenuation, "DEFAULT_DIR", tmp_path / ".cache" / "SpaceMissionStudio" / "itu_p676")
     monkeypatch.setattr(gaseous_attenuation, "SYSTEM_DIR", tmp_path / "share" / "itu_p676")
 
+    # And for the trapped-electron maps AE8 (engine.radiation_belts).
+    from spacemissionstudio.engine import radiation_belts
+
+    monkeypatch.setattr(radiation_belts, "DEFAULT_DIR", tmp_path / ".cache" / "SpaceMissionStudio" / "ae8")
+
     root_logger = logging.getLogger()
     original_handlers = list(root_logger.handlers)
     original_level = root_logger.level
@@ -272,6 +279,19 @@ def eros_files_if_installed(monkeypatch) -> bool:
     if installed:
         monkeypatch.setattr(small_bodies, "DEFAULT_DIR", Path(REAL_SMALL_BODIES_DIR))
     return installed
+
+
+@pytest.fixture
+def real_ae8(monkeypatch):
+    """The real AE8 maps, where the user of this computer downloaded them;
+    skipped without them (spacemissionstudio radiation-maps --fetch)."""
+    from pathlib import Path
+
+    from spacemissionstudio.engine import radiation_belts
+
+    if radiation_belts.installed(Path(REAL_AE8_DIR)) is None:
+        pytest.skip("AE8 not installed (spacemissionstudio radiation-maps --fetch)")
+    monkeypatch.setattr(radiation_belts, "DEFAULT_DIR", Path(REAL_AE8_DIR))
 
 
 @pytest.fixture

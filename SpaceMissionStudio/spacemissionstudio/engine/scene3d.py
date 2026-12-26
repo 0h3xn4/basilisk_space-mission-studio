@@ -104,6 +104,11 @@ class Craft:
     part_of_triangle: np.ndarray | None = None  # (t,) index into part_names per triangle; -1: the cube (no model)
     path_times_s: np.ndarray | None = None  # (m,) [s] the time of each point of path_km and ground_track_deg
     turns: list[dict] = field(default_factory=list)  # driven solar arrays' parts and angles (array_turns)
+    # What the flight software believes (42 review I42-19), on the scene's frames: its attitude (n, 3, 3) [BN]
+    # with navigation error, and its Sun heading (n, 3) in the body frame (a coarse sun sensor estimate, else
+    # the navigation module's); None without one. A zero row: no Sun heading at that frame.
+    believed_dcm_BN: np.ndarray | None = None
+    estimated_sun_B: np.ndarray | None = None
 
 
 @dataclass
@@ -128,6 +133,13 @@ class Scene:
     # (n, 3, 3) [FN] of the Earth-fixed frame the run flies in (earth_fixed_frames), or None: the ground
     # track, the stations' line of sight and the map's subpoints use it (audit 2026-12 SIM-12)
     body_dcm_FN: np.ndarray | None = None
+    # The Sun-centred camera (42 review I42-21, engine.orrery), for a finished run: where the central body is
+    # about the Sun [km] (n, 3), each planet's position (n, 3) and orbit (m, 3) [km], EME2000, and the half-width
+    # [km] that shows them; None for a live run or a body the view does not place.
+    body_helio_km: np.ndarray | None = None
+    planets_km: dict = field(default_factory=dict)
+    planet_orbits_km: dict = field(default_factory=dict)
+    orrery_extent_km: float = 0.0
 
 
 def julian_date(epoch: datetime, seconds: np.ndarray) -> np.ndarray:
@@ -691,4 +703,43 @@ def build_scene(scenario, result, *, base_dir=None, max_frames: int = MAX_FRAMES
             craft.ground_track_deg = ground_track_deg(craft.path_km, frames.dcm_FN)
         extent = max(extent, float(np.max(np.linalg.norm(craft.path_km, axis=1))))
     scene.extent_km = 1.1 * extent
+    for craft, (sc, _position) in zip(scene.crafts, crafts_series):
+        add_estimates(craft, result, sc.name, times)
+    add_orrery(scene)
     return scene
+
+
+def add_orrery(scene: Scene) -> None:
+    """The planets and the central body about the Sun on the scene's
+    frames, for the Sun-centred camera (engine.orrery)."""
+    from . import orrery
+
+    epoch = parse_epoch_utc(scene.epoch_utc)
+    epoch = epoch.replace(tzinfo=None) if epoch.tzinfo else epoch
+    body = orrery.body_position_km(scene.body, epoch, scene.times_s)
+    if body is None or not len(scene.times_s):
+        return
+    scene.body_helio_km = body
+    scene.planets_km = {planet: orrery.position_km(planet, epoch, scene.times_s) for planet in orrery.PLANETS}
+    scene.planet_orbits_km = {planet: orrery.orbit_km(planet, epoch) for planet in orrery.PLANETS}
+    reach = float(np.max(np.linalg.norm(body, axis=1)))
+    for craft in scene.crafts:
+        reach = max(reach, float(np.max(np.linalg.norm(craft.path_km, axis=1))) if scene.body == "sun" else 0.0)
+    scene.orrery_extent_km = max(1.7 * orrery.AU_KM, 1.25 * reach)
+
+
+def add_estimates(craft: Craft, result, name: str, times_s: np.ndarray) -> None:
+    """``craft``'s on-board estimates from ``result`` (42 review I42-19):
+    the believed attitude a run with navigation error records, and the
+    estimated Sun heading (a coarse sun sensor estimate, else the
+    navigation module's when it differs from the truth)."""
+    believed = result.series.get(f"{name}.navigation_error.believed_attitude_sigma_BN")
+    if believed is not None and len(believed.time_s):
+        craft.believed_dcm_BN = _attitude(believed, times_s)
+    sun = result.series.get(f"{name}.sun_heading_body_estimated")
+    if sun is None or not len(sun.time_s):
+        sun = result.series.get(f"{name}.navigation_error.believed_sun_heading_body")
+    if sun is not None and len(sun.time_s):
+        heading = _sample(sun, times_s)[:, :3]
+        norms = np.linalg.norm(heading, axis=1, keepdims=True)
+        craft.estimated_sun_B = np.divide(heading, norms, out=np.zeros_like(heading), where=norms > 1e-9)

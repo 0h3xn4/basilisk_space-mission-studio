@@ -120,13 +120,16 @@ def arrays_mass_kg(sc_config) -> float:
 def hub_mass_offset_kg(sc_config) -> float:
     """What ``engine.service`` puts in ``hub.mHub`` beyond ``dry_mass_kg``:
     the station-keeping, GEO and libration station-keeping and constant-thrust
-    propellant, less the flexible arrays (a state effector's mass is its own)."""
+    propellant, less the flexible arrays and the slosh masses
+    (``engine.slosh``; a state effector's mass is its own)."""
     offset = 0.0
     for block in (sc_config.station_keeping, sc_config.geo_station_keeping, sc_config.libration_station_keeping,
                   sc_config.constant_thrust):
         if block is not None:
             offset += block.propellant_kg
-    return offset - arrays_mass_kg(sc_config)
+    from . import slosh
+
+    return offset - arrays_mass_kg(sc_config) - slosh.mass_kg(sc_config)
 
 
 def hub_mass_kg(sc_config) -> float:
@@ -135,14 +138,18 @@ def hub_mass_kg(sc_config) -> float:
 
 
 def fsw_inertia_kg_m2(sc_config) -> list[float]:
-    """The hub's inertia plus each undeflected array's, about the body
-    origin, row-major -- the inertia the flight software uses."""
+    """The hub's inertia plus each undeflected array's and each slosh
+    mass's at rest (``engine.slosh``), about the body origin, row-major --
+    the inertia the flight software uses."""
     total = np.asarray(sc_config.inertia_kg_m2, dtype=float).reshape(3, 3)
     for array in sc_config.solar_arrays:
         dcm = dcm_hb(array)  # theta = 0: S = H
         centre = np.asarray(array.hinge_position_b, dtype=float) + array.span_m / 2.0 * _unit(array.deploy_direction_b)
         about_centre = dcm.T @ plate_inertia_kg_m2(array) @ dcm
         total = total + about_centre + array.mass_kg * (float(centre @ centre) * np.eye(3) - np.outer(centre, centre))
+    from . import slosh
+
+    total = total + slosh.inertia_kg_m2(sc_config)
     return [float(v) for v in total.reshape(-1)]
 
 

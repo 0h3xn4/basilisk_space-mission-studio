@@ -54,7 +54,7 @@ positions and velocities in the central body's inertial frame:
   ``link.required_margin_db``; **data volume** [bit]: the data sent so far
   at ``data_rate_bps`` while the link is closed (each recording interval
   counts when the link is closed at its start).
-* **pointing loss** [dB] (schema 19, decision XL-7), with a body-fixed
+* **pointing loss** [dB] (schema 25, decision XL-7), with a body-fixed
   antenna at either end: each such end's boresight is turned into the
   inertial frame by the spacecraft's recorded attitude (the nearest
   sample of ``<spacecraft>.attitude_sigma_BN``), and its gain toward the
@@ -62,7 +62,7 @@ positions and velocities in the central body's inertial frame:
   beamwidth)^2``, at most ``link.max_pointing_loss_db``, the textbook
   main-lobe falloff the ground links use (``engine.link_budget``). The
   margin subtracts it.
-* **stored** [bit] (schema 19, decision XL-8), for a link that forwards
+* **stored** [bit] (schema 25, decision XL-8), for a link that forwards
   another's data: the data its transmitter has received over that link
   and not sent yet. In each recording interval the link sends at most
   ``data_rate_bps`` while it closes, and never more than it holds; the

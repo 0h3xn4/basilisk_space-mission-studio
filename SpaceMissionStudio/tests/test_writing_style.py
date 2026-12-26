@@ -112,8 +112,10 @@ GROUP_4 = (
     "docs/models/roe-formation.md",
     "docs/models/scenario-limits.md",
     "docs/models/thermal.md",
+    "docs/models/trapped-radiation.md",
     "docs/models/value-marks.md",
     "docs/models/wheel-jitter.md",
+    "docs/models/firmware-in-the-loop.md",
     "docs/models/how-spacemissionstudio-computes.md",
 )
 # Group 4, the rest: the reference pages and the API page (decision DOC-30).

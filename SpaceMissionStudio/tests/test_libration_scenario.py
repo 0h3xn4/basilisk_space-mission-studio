@@ -201,17 +201,17 @@ def test_a_lissajous_or_l4_run_starts_on_its_three_body_orbit(orbit):
         notes[0].lower()
 
 
-def test_the_step_from_17_to_18_only_sets_the_version():
-    """A version 17 file opens as it was; the new points, families and Lissajous fields need version 18
+def test_the_step_from_23_to_24_only_sets_the_version():
+    """A version 23 file opens as it was; the new points, families and Lissajous fields need version 24
     (FU-LP)."""
     from spacemissionstudio.schema import migrations
     from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
 
     data = json.loads(_TEMPLATE.read_text(encoding="utf-8"))
-    data["schema_version"] = 17
-    assert migrations.MIGRATIONS[17](json.loads(json.dumps(data))) == {**data, "schema_version": 18}
+    data["schema_version"] = 23
+    assert migrations.MIGRATIONS[23](json.loads(json.dumps(data))) == {**data, "schema_version": 24}
     changes: list = []
     migrated = migrations.migrate(json.loads(json.dumps(data)), changes)
-    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION >= 18
+    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION >= 24
     assert {k: v for k, v in migrated.items() if k != "schema_version"} == \
         {k: v for k, v in data.items() if k != "schema_version"}

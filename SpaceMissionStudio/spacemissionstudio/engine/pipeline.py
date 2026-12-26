@@ -42,7 +42,47 @@ read, not at each step.
 
 from __future__ import annotations
 
+import threading
+from contextlib import contextmanager
+
 from ..fsw_export import catalog, cdecl
+
+_GRAPH_LOCK = threading.Lock()
+
+
+@contextmanager
+def _objects_kept_alive():
+    """Keep each object that Basilisk's message walk meets alive until the
+    graph is made (decision PG-1). The walk marks the objects it has seen
+    by ``id()``, and each attribute read gives a new SWIG proxy that is
+    freed after its visit. The next proxy can then reuse the address and
+    is taken as seen, so a vector of messages (SPICE's
+    ``planetStateOutMsgs``) was left out now and then, depending on the
+    memory layout. A proxy that is kept alive has an id of its own."""
+    try:
+        from Basilisk.utilities import SimulationBaseClass as walker
+    except ImportError:  # no Basilisk: a simulation double gives its own graph
+        walker = None
+    if not hasattr(walker, "_walkMessageLeaves"):
+        yield
+        return
+    kept: list = []
+
+    def kept_id(obj, _id=id):
+        kept.append(obj)
+        return _id(obj)
+
+    with _GRAPH_LOCK:
+        before = walker.__dict__.get("id")
+        walker.id = kept_id
+        try:
+            yield
+        finally:
+            if before is None:
+                del walker.id
+            else:
+                walker.id = before
+            kept.clear()
 
 
 def snapshot(sim) -> dict:
@@ -60,7 +100,8 @@ def snapshot(sim) -> dict:
     ``payload``. ``unresolved``: the ``[key, message]`` of each linked
     input whose source is not a module of the graph. Recorders are left
     out."""
-    graph = sim.GetMessageConnectionGraph(includeRecorders=False)
+    with _objects_kept_alive():
+        graph = sim.GetMessageConnectionGraph(includeRecorders=False)
     classes = _classes_by_task(sim)
     seen: dict[tuple[str, str], int] = {}  # (task, tag) -> modules found so far
     modules: dict[str, dict] = {}
@@ -128,7 +169,7 @@ def in_order(found: dict) -> list[dict]:
 #: ephemerides and the ground stations. An exact tag, or a prefix that
 #: ends with ``_`` (slice TR-R2-02, decision TR-87).
 SHARED_TAGS = ("SpiceInterfaceData", "eclipse", "magneticFieldWMM", "msisAtmosphere", "spaceWeatherData",
-               "tabularAtmosphere", "zeroWind", "midStepOrientation_", "groundStation_", "geodeticAccess_")
+               "tabularAtmosphere", "jacchiaRobertsAtmosphere", "zeroWind", "midStepOrientation_", "groundStation_", "geodeticAccess_")
 
 #: Tag prefixes that come before the spacecraft's name, and the device
 #: that they name.

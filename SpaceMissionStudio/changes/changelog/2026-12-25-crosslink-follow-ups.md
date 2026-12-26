@@ -1,7 +1,7 @@
 ### Added
 
 - **Body-fixed antennas, store-and-forward and link contacts on links**
-  (follow-up FU-XL, decisions XL-7 to XL-9, schema version 19). On
+  (follow-up FU-XL, decisions XL-7 to XL-9, schema version 25). On
   **Scenario › Links**, an end of a link that is a spacecraft can have
   an antenna fixed to its body (boresight and half-power beamwidth): the
   link's margin then loses 12 (angle / beamwidth)² dB, read from the

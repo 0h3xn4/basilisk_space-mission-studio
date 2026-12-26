@@ -86,7 +86,7 @@ reloading anything.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
@@ -96,10 +96,11 @@ from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QComboBox, QFrame, QHBo
                                QPushButton, QSizePolicy, QSlider, QSplitter, QStackedWidget, QToolButton, QVBoxLayout,
                                QWidget)
 
-from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
 from ..engine import live_view, scene3d
 from ..schema.epochs import parse_epoch_utc
 from .ground_map_widget import GroundMapWidget
+from .mission_view_payload import (_ORBIT_CRAFT_FRACTION, _linear, _rows, frames_payload,  # noqa: F401 -- public names
+                                   live_frames, live_scene, scene_payload)
 from .live_scene import LIVE_BATCH, LIVE_BATCH_STATES, LIVE_TICK_MS, LiveScene, live_batch  # noqa: F401 -- public names
 from .theme import SPACE, TOKENS, current_theme, icon, mono_font, on_change, set_role
 from .theme.mission_view_style import mission_view_style
@@ -113,7 +114,6 @@ _NO_VIEW = ("No 3D view yet", "Run a scenario to see it here in 3D.")  # the emp
 ASSETS = Path(__file__).resolve().parent / "assets" / "mission_view"
 PAGE = ASSETS / "mission_view.html"
 _TICK_MS = 40  # [ms] playback timer: 25 frames a second
-_ORBIT_CRAFT_FRACTION = 0.04  # [-] in Whole orbit, a spacecraft is drawn this fraction of the scene's half-width
 _REDUCE_ABOVE_MS = 50.0  # [ms] the page draws in reduced quality when a frame takes longer (under 20 fps)
 _TRAIL_FRACTION = 0.1  # [-] of a run's frames drawn as each spacecraft's trail (as the page's own)
 _READOUTS_MS = 150  # [ms] the thermal readouts follow the frame at most this often
@@ -122,7 +122,9 @@ _READOUTS_WIDTH_PX = 460  # [px] the thermal readouts' widest
 SPEEDS = (1, 10, 60, 300, 1800, 3600, 21600, 86400)
 #: What the Show menu switches, in its order: key in the page, menu text.
 TOGGLES = (("paths", "Paths"), ("trails", "Trails"), ("axes", "Body axes"),
-           ("headings", "Sun, nadir and velocity arrows"), ("cones", "Fields of view and plumes"),
+           ("headings", "Sun, nadir and velocity arrows"),
+           ("estimates", "On-board estimates (believed attitude, estimated Sun)"),
+           ("cones", "Fields of view and plumes"),
            ("stations", "Ground stations and line of sight"), ("labels", "Labels"), ("stars", "Stars"),
            ("groundTrack", "Ground track (geocentric latitude)"))
 _TOGGLES_OFF = ()  # off until the user turns them on (the ground track is on by default since 2.12.0, Q1)
@@ -138,124 +140,14 @@ def _settings() -> QSettings:
     return QSettings(str(Path.home() / ".spacemissionstudio" / "settings.ini"), QSettings.Format.IniFormat)
 
 
-def _linear(rgb: np.ndarray) -> np.ndarray:
-    """sRGB components (0 to 1) to linear light, as WebGL vertex colours take them."""
-    rgb = np.asarray(rgb, dtype=float)
-    return np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-
-
-def _rows(array, decimals: int) -> list:
-    return np.round(np.asarray(array, dtype=float), decimals).tolist()
-
-
-def _triangle_runs(part_of_triangle, parts) -> list:
-    """``[[start, stop], ...]``: the runs of triangles (by index) whose
-    part is one of ``parts`` (a part's triangles are consecutive)."""
-    inside = np.isin(np.asarray(part_of_triangle), parts).astype(np.int8)
-    edges = np.flatnonzero(np.diff(np.concatenate([[0], inside, [0]])))
-    return edges.reshape(-1, 2).tolist()
-
-
-def turns_payload(craft) -> list:
-    """``craft``'s driven solar arrays as the page's ``MV.turnArrays``
-    takes them (decision SAD-11, ``engine.scene3d.array_turns``): the
-    triangle runs it turns, the hinge [km], the drive's axis, a two-axis
-    drive's hinge line, and the angles [deg] per frame (null: the start)."""
-    return [{"array": turn["array"], "runs": _triangle_runs(craft.part_of_triangle, turn["parts"]),
-             "o": _rows(turn["origin_km"], 8), "a": _rows(turn["axis"], 8),
-             "h": None if turn["tip_axis"] is None else _rows(turn["tip_axis"], 8),
-             "a0": turn["initial_deg"], "t0": turn["initial_tip_deg"],
-             "angle": None if turn["angle_deg"] is None else _rows(turn["angle_deg"], 3),
-             "tip": None if turn["tip_deg"] is None else _rows(turn["tip_deg"], 3)}
-            for turn in craft.turns]
-
-
-def scene_payload(scene: scene3d.Scene) -> dict:
-    """``scene`` as the page's ``MV.load`` takes it: kilometres, seconds,
-    plain lists. Colours are not in it (``MV.setStyle``), except each 3D
-    part's own (the model's data, as linear light)."""
-    from ..engine.geodesy import ellipsoid_for
-
-    epoch = parse_epoch_utc(scene.epoch_utc)
-    crafts = []
-    for craft in scene.crafts:
-        positions, normals = scene3d.mesh_normals(craft.vertices_km, craft.triangles)
-        colours = np.repeat(_linear(craft.face_rgb), 3, axis=0)
-        crafts.append({
-            "name": craft.name, "size": craft.size_km, "pos": _rows(craft.position_km, 5),
-            "vel": _rows(craft.velocity_km_s, 6), "alt": None if craft.altitude_km is None
-            else _rows(craft.altitude_km, 3), "dcm": None if craft.dcm_BN is None
-            else _rows(craft.dcm_BN.reshape(-1, 9), 6),
-            "mesh": {"p": _rows(positions.ravel(), 8), "n": _rows(normals.ravel(), 4),
-                     "c": _rows(colours.ravel(), 4)},
-            "path": _rows(craft.path_km, 3),
-            "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg, 3),
-            "tt": None if craft.ground_track_deg is None or craft.path_times_s is None
-            else _rows(craft.path_times_s, 3),
-            "equipment": [{"name": item["name"], "kind": item["kind"], "p": _rows(item["position_km"], 8),
-                           "b": _rows(item["boresight"], 6), "fov": item["fov_deg"], "plume": item["plume_half_deg"]}
-                          for item in craft.equipment],
-            "turns": turns_payload(craft)})
-    flattening = ellipsoid_for(scene.body, scene.body_radius_km * 1000.0).flattening if scene.body_radius_km else 0.0
-    return {
-        "epoch_ms": (epoch - datetime(1970, 1, 1)).total_seconds() * 1000.0, "times": _rows(scene.times_s, 3),
-        "body": {"name": scene.body.title(), "radius": scene.body_radius_km, "flattening": flattening,
-                 "earth": scene.body == "earth", "rotation": None if scene.body_rotation_rad is None
-                 else _rows(scene.body_rotation_rad, 7)},
-        "sun": None if scene.sun_direction_N is None else _rows(scene.sun_direction_N, 6),
-        "moon": None if scene.moon_position_km is None else _rows(scene.moon_position_km, 1),
-        "moon_radius": CENTRAL_BODY_EQUATORIAL_RADIUS_KM["moon"], "crafts": crafts,
-        "stations": [{"name": name, "p": _rows(point, 4), "min_el": minimum,
-                      "visible": scene.station_visible[n].astype(int).tolist()}
-                     for n, ((name, point), minimum) in enumerate(zip(scene.stations, scene.station_min_elevation_deg))],
-        "extent": scene.extent_km, "orbit_fraction": _ORBIT_CRAFT_FRACTION}
-
-
-def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
-    """Frames ``start`` to ``stop`` of a live ``scene`` as the page's
-    ``MV.append`` takes them (as :func:`scene_payload`: kilometres,
-    seconds; a live path and ground track are its frames)."""
-    window = slice(start, stop)
-    crafts = [{"pos": _rows(craft.position_km[window], 5), "vel": _rows(craft.velocity_km_s[window], 6),
-               "alt": None if craft.altitude_km is None else _rows(craft.altitude_km[window], 3),
-               "dcm": None if craft.dcm_BN is None else _rows(craft.dcm_BN[window].reshape(-1, 9), 6),
-               "path": _rows(craft.path_km[window], 3),
-               "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg[window], 3),
-               "tt": None if craft.ground_track_deg is None else _rows(scene.times_s[window], 3)}
-              for craft in scene.crafts]
-    return {"times": _rows(scene.times_s[window], 3), "crafts": crafts,
-            "rotation": None if scene.body_rotation_rad is None else _rows(scene.body_rotation_rad[window], 7),
-            "sun": None if scene.sun_direction_N is None else _rows(scene.sun_direction_N[window], 6),
-            "moon": None if scene.moon_position_km is None else _rows(scene.moon_position_km[window], 1),
-            "visible": scene.station_visible[:, :, window].astype(int).tolist(), "extent": scene.extent_km}
-
-
-def live_frames(scene: scene3d.Scene, feed: live_view.LiveFeed, samples: live_view.LiveSamples) -> scene3d.Scene:
-    """``samples`` added to ``scene`` (``scene3d.extend_scene``): kilometres,
-    and each spacecraft's MRP as its DCM where the run records an attitude."""
-    dcms = [scene3d.mrp_to_dcm(samples.sigma_BN[:, k]) if craft.dcm_BN is not None else None
-            for k, craft in enumerate(scene.crafts)]
-    return scene3d.extend_scene(scene, samples.times_s, samples.position_m / 1000.0, samples.velocity_m_s / 1000.0,
-                                dcms)
-
-
-def live_scene(scenario, feed: live_view.LiveFeed, samples: live_view.LiveSamples, base_dir=None) -> scene3d.Scene:
-    """The scene of a live run from its first ``samples``: the scenario's
-    spacecraft in the feed's order, the first frames, and an extent from
-    the orbits at the start (so the Whole orbit camera holds them)."""
-    by_name = {sc.name: sc for sc in scenario.spacecraft}
-    scene = scene3d.empty_scene(scenario, [(by_name[name], has) for name, has in zip(feed.names, feed.attitude)],
-                                base_dir=base_dir)
-    scene.extent_km = max(scene.extent_km, 1.1 * feed.extent_m / 1000.0)
-    return live_frames(scene, feed, samples)
-
-
 def views(scene: scene3d.Scene) -> list[tuple[str, dict]]:
     """The View list: its texts and the page's camera of each."""
     found = [("Whole orbit", {"mode": "orbit"})]
     found += [(f"Follow {craft.name}", {"mode": "follow", "craft": n}) for n, craft in enumerate(scene.crafts)]
     if scene.body_rotation_rad is not None:
         found.append(("Earth-fixed", {"mode": "earth"}))
+    if scene.body_helio_km is not None:
+        found.append(("Sun-centred (planets)", {"mode": "orrery"}))
     for n, craft in enumerate(scene.crafts):
         found += [(f"From {craft.name} along {name}_B", {"mode": "instrument", "craft": n, "axis": list(axis)})
                   for name, axis in _AXES]
@@ -723,6 +615,10 @@ class MissionViewWidget(QWidget):
         self.reset_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self.reset_action.triggered.connect(lambda: self._call("MV.resetView();"))
         self.addAction(self.reset_action)
+        self.export_action = self.show_menu.addAction("Export frames…")
+        self.export_action.setToolTip("Write the view's frames as numbered PNG files (42 review I42-20)")
+        self.export_action.triggered.connect(self.export_frames)
+        self.exporter = None  # the FrameExporter writing, or None
         self.show_button.setMenu(self.show_menu)
         controls.addWidget(self.show_button)
         self._controls = controls  # add_tool_button: the window's Open in own window button goes last
@@ -1294,6 +1190,55 @@ class MissionViewWidget(QWidget):
         self.ground_map.set_time_text(self.time_label.text())
         if self._temperatures is not None and not self._readouts_timer.isActive():
             self._readouts_timer.start()  # at most every _READOUTS_MS while playing
+
+    # -- export frames (I42-20) ---------------------------------------------------------
+    def export_frames(self) -> None:
+        """Show › Export frames: ask for the span, the number of frames and
+        the folder, then write them."""
+        from .frame_export import ExportFramesDialog
+
+        if self.scene is None or self.exporter is not None:
+            return
+        times = self.scene.times_s
+        folder = str(_settings().value(f"{_SETTINGS_GROUP}/export_folder", str(Path.home())))
+        dialog = ExportFramesDialog(float(times[-1] - times[0]), len(times), folder, self)
+        if dialog.exec() != ExportFramesDialog.DialogCode.Accepted:
+            return
+        start_s, end_s, count, chosen = dialog.choice()
+        _settings().setValue(f"{_SETTINGS_GROUP}/export_folder", str(chosen))
+        self.write_frames(start_s, end_s, count, chosen)
+
+    def write_frames(self, start_s: float, end_s: float, count: int, folder: Path):
+        """Write ``count`` frames from ``start_s`` to ``end_s`` [s from the
+        run's start] into ``folder``; returns the :class:`FrameExporter`
+        (its ``finished`` and ``failed`` say when it is done), or None
+        without a scene."""
+        from .feedback import show_toast
+        from .frame_export import FrameExporter, frame_indices
+
+        if self.scene is None or self.exporter is not None:
+            return None
+        self.pause()
+        times = self.scene.times_s
+        frames = frame_indices(times, times[0] + start_s, times[0] + end_s, count)
+        named = getattr(self._shown_result, "scenario_name", "") or "frame"
+        prefix = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in named)
+        self.exporter = FrameExporter(self, frames, Path(folder), prefix, parent=self)
+
+        def finished(paths: list) -> None:
+            self.exporter = None
+            if paths:
+                show_toast(self.window(), f"Wrote {len(paths)} frame(s) to {Path(folder)}")
+
+        def failed(message: str) -> None:
+            self.exporter = None
+            show_toast(self.window(), f"Export frames: {message}", kind="error")
+
+        exporter = self.exporter
+        exporter.finished.connect(finished)
+        exporter.failed.connect(failed)
+        exporter.start()
+        return exporter
 
     def _set_controls_enabled(self, enabled: bool) -> None:
         for widget in (self.play_button, self.slider, self.speed_combo, self.view_combo, self.show_button):

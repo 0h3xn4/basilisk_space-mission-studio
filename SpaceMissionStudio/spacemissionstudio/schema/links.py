@@ -27,7 +27,7 @@ Doppler shift and its rate, line of sight past the central body and the
 listed third bodies, the link margin, and the data volume sent while the
 link closes. Nothing here changes the simulation itself.
 
-Schema 18 (follow-up FU-XL, decisions XL-7 to XL-9) adds, each written
+Schema 25 (follow-up FU-XL, decisions XL-7 to XL-9) adds, each written
 only when set: a body-fixed antenna at a spacecraft end (its boresight
 in the body frame and its half-power beamwidth; the gain then falls off
 with the angle to the other end, read from the run's attitude), and
@@ -50,7 +50,7 @@ from .base import _is_direction_vector, _is_finite_number, _require, name_error
 LINK_KINDS = ("crosslink", "downlink", "uplink")
 #: The first part of every series a link records: ``link.<name>.<field>``.
 SERIES_PREFIX = "link"
-#: The fields schema 19 added, written only when set (decisions XL-7, XL-8).
+#: The fields schema 25 added, written only when set (decisions XL-7, XL-8).
 OPTIONAL_FIELDS = ("tx_antenna_boresight_b", "tx_antenna_beamwidth_deg", "rx_antenna_boresight_b",
                    "rx_antenna_beamwidth_deg", "forward_from")
 
@@ -87,7 +87,7 @@ class LinkConfig:
     # equatorial radius: each must be one of gravity.third_body_perturbers
     # (the run records only their ephemerides), e.g. ["moon"].
     occulting_bodies: list = field(default_factory=list)
-    # A body-fixed antenna at a spacecraft end (schema 19, decision XL-7):
+    # A body-fixed antenna at a spacecraft end (schema 25, decision XL-7):
     # its boresight in the body frame and its half-power beamwidth [deg],
     # both or neither. The gain toward the other end then falls by
     # link.pointing_loss_coeff_db * (angle / beamwidth)^2 dB, at most
@@ -97,7 +97,7 @@ class LinkConfig:
     tx_antenna_beamwidth_deg: float | None = None
     rx_antenna_boresight_b: list | None = None
     rx_antenna_beamwidth_deg: float | None = None
-    # Store-and-forward (schema 19, decision XL-8): the name of another
+    # Store-and-forward (schema 25, decision XL-8): the name of another
     # link whose receiver is this link's transmitter, a spacecraft. This
     # link then sends only the data that came in over that link and has
     # not been sent yet; None: it sends at data_rate_bps whenever it closes.
@@ -255,7 +255,7 @@ def leaves(link: LinkConfig) -> tuple[str, ...]:
 
 
 def compact(record: dict) -> dict:
-    """A link's saved record without the schema 19 fields left unset."""
+    """A link's saved record without the schema 25 fields left unset."""
     for name in OPTIONAL_FIELDS:
         if record.get(name) is None:
             record.pop(name, None)

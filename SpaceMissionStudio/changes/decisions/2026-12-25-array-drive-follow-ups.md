@@ -1,7 +1,7 @@
 ## Solar array drive follow-ups (2026-12-25)
 
 Follow-up FU-SAD of the 42 review idea I42-05. The work ran under the
-owner's standing permission (2026-12-13). Schema version 20 (the next
+owner's standing permission (2026-12-13). Schema version 26 (the next
 free number at the time; renumbered at merge if another step lands
 first).
 

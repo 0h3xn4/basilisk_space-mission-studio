@@ -135,6 +135,16 @@ def range_note(period: float, is_unwrapped: bool) -> str:
     return f"(0 to {_period_text(period)})"
 
 
+def _believed_display(name: str) -> SeriesDisplay | None:
+    """What the flight software believes, beside the truth (42 review I42-19)."""
+    if name.endswith(".navigation_error.believed_attitude_sigma_BN"):
+        return SeriesDisplay("Believed Attitude (Navigation, MRP)", "MRP component", "-")
+    if name.endswith(".navigation_error.believed_sun_heading_body"):
+        return SeriesDisplay("Believed Sun Heading (Navigation, Body Frame)", "Unit vector component", "-", 1.0,
+                             dict(_XYZ_LABELS))
+    return None
+
+
 def _vector_display(name: str) -> SeriesDisplay | None:
     """State-vector and attitude/actuator vector series -- every one of
     these already has ("x","y","z") or equivalent columns in
@@ -596,7 +606,7 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
     series still renders reasonably -- exactly as it would have before
     this feature existed -- rather than erroring or looking unfinished.
     """
-    for fn in (_vector_display, _frame_view_display, _libration_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
+    for fn in (_believed_display, _vector_display, _frame_view_display, _libration_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
                _access_pair_display, _monte_carlo_display, _data_handling_display, _solar_array_display,
                _optical_navigation_display, _landmark_navigation_display, _link_display):
         result = fn(name)
@@ -625,6 +635,7 @@ def _blinding_display(name: str) -> SeriesDisplay | None:
 
 _SIL_RESIDUAL = ".sil_residual."
 _SIL_COMMAND = ".sil_command."  # the program's commands while a SIL run goes (sil.report.Comparator.live_result)
+_SIL_DEBUG = ".sil_debug."  # the program's own values, fsw_debug() (sil.debug, slice SW-12)
 
 
 def _sil_residual_display(name: str, series: TimeSeries) -> SeriesDisplay | None:
@@ -634,7 +645,13 @@ def _sil_residual_display(name: str, series: TimeSeries) -> SeriesDisplay | None
     FSW-UX-11). The unit is the fields' own when the table knows it; else
     the axis points to the comparison table, which has each signal's.
     The program's commands of the live panel
-    (``<spacecraft>.sil_command.<port>``, slice SW-15) are titled alike."""
+    (``<spacecraft>.sil_command.<port>``, slice SW-15) are titled alike,
+    and the program's own debug values (``<spacecraft>.sil_debug.<name>``,
+    slice SW-12) by their name."""
+    if _SIL_DEBUG in name:
+        label = name.split(_SIL_DEBUG, 1)[1]
+        return SeriesDisplay(title=f"Debug value {label}", y_label=f"{label} (from fsw_debug)", unit=series.units or "-",
+                             columns={"value": label})
     marker = next((m for m in (_SIL_RESIDUAL, _SIL_COMMAND) if m in name), None)
     if marker is None:
         return None
@@ -664,7 +681,7 @@ def plot_group(name: str, series: TimeSeries) -> str:
     Results plot catalog."""
     if ".monte_carlo." in name:
         return "Monte Carlo"
-    if _SIL_RESIDUAL in name or _SIL_COMMAND in name:
+    if _SIL_RESIDUAL in name or _SIL_COMMAND in name or _SIL_DEBUG in name:
         return "Flight software"
     if name.endswith(_PROPELLANT_ENDINGS):
         return "Propellant"

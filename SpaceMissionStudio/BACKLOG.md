@@ -3,181 +3,13 @@
 ## Next release
 
 Monte Carlo phase C is done (MC-C1a to MC-C5b in "Done"), and so are
-the transparency releases R1a, R1b and R2 (their slices are in "Done").
+the transparency releases R1a, R1b, R2 and R3 (their slices are in
+"Done").
 
 The transparency slices below come after every item above. They
 follow `docs/developer/transparency-design.md`; no slice needs a choice
 of the owner. A slice runs only when each slice in its "After:" is in
 "Done".
-
-### Transparency R3: the exact script export, values back
-
-About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
-
-- **TR-R3-01: Script export: the marked values.** About 8 hours. After:
-  TR-R2-09. Goal: `engine/script_export.py`: the block `# >>> SCENARIO
-  VALUES >>>` ... `# <<< SCENARIO VALUES <<<` with `SCENARIO = {...}` (a
-  Python literal) and `PARAMETERS = {...}`; a footer with the SHA-256 of
-  the generated text. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`: the block reads back with
-  `ast.literal_eval` to the same scenario. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R3-02: Import of the script's values.** About 8 hours. After:
-  TR-R3-01. Goal: Read only the marked block with `ast.literal_eval`
-  (never run the file), validate, give the differences
-  (`engine/scenario_diff.py`). An edit outside the marked blocks (the
-  footer's SHA-256 differs) is refused: "move custom code into a plugin
-  or a script block" (TR-5). Files: `engine/script_export.py`,
-  `scenario_files.py`. Tests: `tests/test_script_export.py`: a changed
-  value comes back; an edited build line is refused. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-03: Script blocks in their own marked blocks.** About 6 hours.
-  After: TR-R3-02. Goal: Each `script_block` of the mission sequence is
-  in its own marked block and comes back to it. Files:
-  `engine/script_export.py`. Tests: `tests/test_script_export.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-04: Command line.** About 6 hours. After: TR-R3-03. Goal:
-  `spacemissionstudio export-script` and `import-script` (with
-  `--dry-run` for the differences). Files: `cli.py`,
-  `compliance/docs/ICD.md`. Tests: `tests/test_cli.py`. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated; ICD-02 updated.
-
-- **TR-R3-05: In the app.** About 8 hours. After: TR-R3-04. Goal: File ›
-  **Export Script...** and **Import Script Values...** in workers; the
-  differences shown; applied as one undoable edit recorded in the change
-  history. Files: `gui/main_window.py`, `history.py`. Tests:
-  `tests/gui/test_script_export_gui.py`; reachability. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-06: Basilisk calls: process, task, integrator.** About 8
-  hours. After: TR-R3-01. Goal: The script's build part, from the
-  journal: create the process and task, the integrator and its
-  tolerances. Values read from `SCENARIO` or `PARAMETERS` where the
-  journal knows the source, else a literal with a comment. Files:
-  `engine/script_export.py`. Tests: `tests/test_script_export.py`: the
-  generated code compiles. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R3-07: Basilisk calls: spacecraft and gravity.** About 8 hours.
-  After: TR-R3-06. Goal: Hub, mass properties, gravity bodies and
-  fields, SPICE. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R3-08: Basilisk calls: environment and forces.** About 8 hours.
-  After: TR-R3-07. Goal: Drag, SRP, eclipse, atmosphere, space weather,
-  Earth orientation. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R3-09: Basilisk calls: power, data, comms.** About 8 hours.
-  After: TR-R3-08. Goal: Batteries, arrays, loads, data handling, link
-  gate. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R3-10: Basilisk calls: sensors and actuators.** About 8 hours.
-  After: TR-R3-09. Goal: Sensors, wheels, thrusters, torque rods. Files:
-  `engine/script_export.py`. Tests: `tests/test_script_export.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-11: Basilisk calls: flight software, part 1.** About 8 hours.
-  After: TR-R3-10. Goal: Navigation, guidance and attitude control
-  modules and their messages. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R3-12: Basilisk calls: flight software, part 2.** About 8 hours.
-  After: TR-R3-11. Goal: Momentum management, mode switching, the comms
-  pointing arbiter. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R3-13: SpaceMissionStudio's own modules.** About 8 hours. After:
-  TR-R3-12. Goal: Orbit and formation control and the other Python
-  `SysModel`s, imported from `spacemissionstudio.engine`. Files:
-  `engine/script_export.py`. Tests: `tests/test_script_export.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-14: Recording and results.** About 8 hours. After: TR-R3-13.
-  Goal: Recorders at the recording interval; the post-processing calls
-  that make the series; the output folder. Files:
-  `engine/script_export.py`. Tests: `tests/test_script_export.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-15: Run loop and segments.** About 8 hours. After: TR-R3-14.
-  Goal: The run loop, long runs in segments, re-entry checks; live
-  probes left out. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R3-16: Mission sequence as Python.** About 8 hours. After:
-  TR-R3-15. Goal: The mission sequence as Python control flow (events,
-  commands, script blocks). Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R3-17: Exactness: first templates.** About 8 hours. After:
-  TR-R3-16. Goal: Run the exported script of templates 01, 05 and 14 in
-  a subprocess and compare with the run as `reproduce` does: within 1e-6
-  of each series' scale (TR-3). Files: `tests/test_script_export.py`
-  (slow). Tests: the test. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R3-18: Exactness: every template.** About 8 hours. After:
-  TR-R3-17. Goal: The same for every template; fix the differences.
-  Files: `tests/test_script_export.py` (slow),
-  `engine/script_export.py`. Tests: the test. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R3-19: Copy as script: budgets and lifetime.** About 8 hours.
-  After: TR-R3-04. Goal: **Copy as script** on the budget, lifetime and
-  link-budget pages: the API call with the page's options. Files:
-  `gui/budget_widget.py`, `gui/lifetime_widget.py`. Tests:
-  `tests/gui/test_copy_as_script.py`: the copied script gives the page's
-  number. Done when: the tests above pass; the checks of `CLAUDE.md`
-  pass; golden files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-20: Copy as script: the other analyses.** About 8 hours.
-  After: TR-R3-19. Goal: The same for the other analysis pages. Files:
-  the analysis pages. Tests: `tests/gui/test_copy_as_script.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-21: Round trip test.** About 6 hours. After: TR-R3-05,
-  TR-R3-18. Goal: A round trip changes a value in the block and the app
-  shows exactly that change. Files:
-  `tests/gui/test_script_export_gui.py`. Tests: the test. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-22: Documents of R3.** About 8 hours. After: TR-R3-21. Goal:
-  `docs/user-manual/scripts.md`, `docs/api.md`, the User Manual, feature
-  access, decisions. Files: those documents. Tests:
-  `tests/test_writing_style.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; R3 done.
 
 ### Transparency R4: model options in the app
 
@@ -638,234 +470,24 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated; R6 done.
 
-### Firmware in the loop, phase 1 (about 184 h)
-
-Design `docs/developer/firmware-in-the-loop-design.md` (decisions FIL-1 to
-FIL-12). The owner started this work on 2026-12-11, while TR-R2-22 was
-in review.
-
-- **FIL-03: Spike: the bundled compiler.** About 8 hours. After:
-  FIL-01. Goal: Measure zig (pinned) on Linux and Windows CI: the first
-  and the later compile times of the probe and of a 2000-line C file,
-  with the full and the cut tree; the licence-clean musl tree; the
-  licence list of each file kept. Files: `scripts/fil_compiler_spike.py`,
-  `docs/developer/firmware-in-the-loop-design.md` (section 10, the
-  numbers). Tests: none (a spike). Done when: the numbers are in the
-  design and in a decisions entry, with the owner's answer to Q2 and
-  Q3.
-
-- **FIL-06: The pipe transport.** About 8 hours. After: FIL-01. Goal:
-  The address `pipe:` on both sides; the harness moves the frame
-  handles away from standard input and output before user code;
-  `SIL_CONTRACT.md` section 2 gets the row. Files:
-  `fsw_export/templates/fsw_transport_pipe.c`,
-  `fsw_export/templates/SIL_CONTRACT.md`, `sil/transport.py`. Tests:
-  `tests/test_sil_transport.py`: a session over a pipe with a program
-  that prints to its standard output; the existing contract tests pass
-  unchanged. Done when: the tests above pass; old exports still run
-  over sockets.
-
-- **FIL-07: The process guard.** About 8 hours. After: FIL-06. Goal:
-  The harness's resource limits (Linux), the Job Object (Windows), the
-  clean environment, the network namespace probe, and the result in
-  the run record. Files: `fil/guard.py`,
-  `fsw_export/templates/fsw_host.c`. Tests: `tests/test_fil_guard.py`
-  with small C programs built in the test: one that crashes, one that
-  hangs, one that allocates without end, one that writes 100 MB of
-  output. Each gives an Error with the right reason, and the test
-  process lives on. Done when: the tests above pass on Linux and
-  Windows CI.
-
-- **FIL-08: Your own attitude flight software, built in the app.**
-  About 8 hours. After: FIL-04, FIL-06. Goal: Generate the adapter part
-  of the export into the sandbox, add the user's sources, build
-  `fsw_adapter_host`, and run it with the existing SIL runner; an
-  app-built program needs no trust tick, a picked one still does. Files:
-  `fil/attitude.py`, `fsw_export/generate.py` (the adapter part as a
-  function), `sil/runner.py`, `cli.py` (`fil build`). Tests:
-  `tests/test_fil_attitude.py`: template 06 with a user folder that
-  wraps the exported modules gives zero residuals. Done when: the tests
-  above pass; golden files unchanged.
-
-- **FIL-09: The Firmware tab.** About 8 hours. After: FIL-05. Goal:
-  **Reports › Firmware** with the project list, the badges, the empty
-  state, the tabs **Source**, **Build**, **Tests**, **Report**, and the
-  build job in the status bar. Files: `gui/firmware_page.py`,
-  `gui/reports_area.py`, `gui/actions.py`. Tests:
-  `tests/gui/test_firmware_page.py`, `tests/gui/test_design_rules.py`,
-  `tests/gui/test_shell_reachability.py`. Done when: the tests above
-  pass; the new contrast pairs are in `tokens.CONTRAST_PAIRS`; no
-  action of the GUI waits over 50 ms.
-
-- **FIL-10: The New Firmware Test wizard.** About 8 hours. After:
-  FIL-09, FIL-11. Goal: The four steps of section 5.2 and **Create
-  Starter Files** (never overwrites). Files: `gui/firmware_wizard.py`.
-  Tests: `tests/gui/test_firmware_wizard.py`. Done when: the tests
-  above pass; the starter files build with the system compiler.
-
-- **FIL-11: The scenario section `firmware`.** About 8 hours. After:
-  FIL-01. Goal: The dataclasses, the validation, the schema step and
-  the migration of section 13. Files: `schema/scenario.py`,
-  `schema/field_help.json`, `compliance/docs/ICD.md`. Tests:
-  `tests/test_schema_migration.py` (each older version opens),
-  `tests/test_fil_schema.py`. Done when: the tests above pass; golden
-  files unchanged; the compliance generators leave `compliance/docs`
-  unchanged after their run.
-
-- **FIL-12: The interface framework.** About 8 hours. After: FIL-01.
-  Goal: The data model of section 7.1 and the generators of the
-  header, the stub, the glue and the interface ICD. Files:
-  `fil/interfaces/__init__.py`, `fil/codegen.py`,
-  `fil/templates/`. Tests: `tests/test_fil_interfaces.py`: a test
-  interface; the header compiles with `-Werror -pedantic`; the layout
-  hashes agree with `fsw_export.model.layout_hash`. Done when: the
-  tests above pass.
-
-- **FIL-13: The reaction-wheel interface, version 1.** About 6 hours.
-  After: FIL-12. Goal: The signals of section 8.2 as data; the generated
-  files kept as golden text. Files:
-  `fil/interfaces/reaction_wheel.py`. Tests:
-  `tests/test_fil_interfaces.py`: no padding on `-m32` and `-m64`; the
-  ICD lists each signal with its unit. Done when: the tests above pass.
-
-- **FIL-14: The wheel's motor drive.** About 8 hours. After: FIL-13.
-  Goal: The `SysModel` of section 8.4 (off, voltage, current modes; the
-  exact RL step; the bus headroom; the current sensor; the encoder
-  count). Files: `fil/plants/wheel_drive.py`. Tests:
-  `tests/test_fil_wheel_drive.py`: the step response against the
-  analytic solution within 1e-12 relative; with `L = 0`, `k_e = 0` and
-  no limits, the torque equals `motorVoltageInterface`'s with the gain
-  `k_t / R`. Done when: the tests above pass.
-
-- **FIL-15: The wheel bench.** About 8 hours. After: FIL-07, FIL-14.
-  Goal: The bench simulation of section 8.5 with the device task, one
-  session per wheel through `sil.session.SimulationSide` and the
-  interface's ports; the test worker process. Files: `fil/bench.py`,
-  `fil/device_bridge.py`. Tests: `tests/test_fil_bench.py` with a C
-  firmware built in the test. Done when: the tests above pass; a crash
-  of the firmware is an Error and the worker lives on.
-
-- **FIL-16: Cases, profiles and metrics.** About 8 hours. After:
-  FIL-15. Goal: The case model of section 9.1, the profiles, the metric
-  library of section 9.2 with a trace per metric and the equations in
-  the catalogue. Files: `fil/cases.py`, `fil/metrics.py`,
-  `engine/equations.py`. Tests: `tests/test_fil_metrics.py` on series
-  with known answers. Done when: the tests above pass; each metric has
-  its catalogue entry and its anchor in `docs/models/`.
-
-- **FIL-17: The standard wheel cases and two reference firmwares.**
-  About 8 hours. After: FIL-16. Goal: RW-01 to RW-11 with their default
-  limits; a reference firmware in C that passes each; a broken one (a
-  sign error, no current limit, no timeout) that fails RW-03, RW-08 and
-  RW-10. Files: `fil/library/reaction_wheel.py`,
-  `tests/data/fil/rw_reference/`, `tests/data/fil/rw_broken/`. Tests:
-  `tests/test_fil_rw_cases.py`. Done when: the tests above pass on
-  Linux and Windows CI.
-
-- **FIL-18: The report and the evidence.** About 8 hours. After:
-  FIL-17. Goal: `fil_report.json`, the offline HTML, the CSV files, the
-  **Report** tab, **Export Evidence...**. Files: `fil/report.py`,
-  `gui/firmware_report.py`, `compliance/docs/ICD.md`. Tests:
-  `tests/test_fil_report.py`, `tests/gui/test_firmware_page.py`. Done
-  when: the tests above pass; the HTML has no network reference.
-
-- **FIL-19: The closed loop.** About 8 hours. After: FIL-18, FIL-08.
-  Goal: The firmware on the scenario's wheels in a SIL run: the plant
-  between `rwMotorTorque` and the wheels, the run copy's step, the
-  run-time estimate, case RW-12; then the wheel firmware together with
-  the user's attitude flight software (Q4). Files: `sil/runner.py`,
-  `fil/device_bridge.py`. Tests: `tests/test_fil_closed_loop.py` on
-  template 06 with the reference firmware. Done when: the tests above
-  pass; a normal run and a normal SIL run are unchanged (golden files).
-
-- **FIL-20: Monte Carlo of bench cases.** About 8 hours. After: FIL-17.
-  Goal: Dispersions of the plant, a process per run or a reset per
-  run, the state-across-reset check, the determinism check, the
-  statistics per criterion. Files: `fil/monte_carlo.py`. Tests:
-  `tests/test_fil_monte_carlo.py`: a firmware with a static counter
-  that is not reset gives the finding. Done when: the tests above pass.
-
-- **FIL-21: The command line.** About 6 hours. After: FIL-18. Goal:
-  `spacemissionstudio fil build`, `fil test` (`--out`, `--case`,
-  `--expect-sources`) and `fil report`; exit status 5 when a case
-  fails, as `sil --max-error`. Files: `cli.py`. Tests:
-  `tests/test_cli_fil.py`. Done when: the tests above pass; the User
-  Manual's command list has them.
-
-- **FIL-22: The compiler in the installers.** About 8 hours. After:
-  FIL-03. Goal: The pinned, hashed, cut zig tree in the `.deb` and in
-  `setup.exe`; its licence texts; the installer sizes measured. Files:
-  `packaging/build_deb.sh`, `packaging/windows/spacemissionstudio.iss`,
-  `packaging/constraints-hashes.txt`, `docs/THIRD_PARTY_ASSETS.md`,
-  `THIRD_PARTY_NOTICES`. Tests: `packaging/release_check.py`; the
-  install test of the release workflow builds the reference firmware
-  with the bundled compiler. Done when: the measured sizes are in the
-  decisions; the licence workflow passes.
-
-- **FIL-23: The transparency hooks.** About 8 hours. After: FIL-19.
-  Goal: Section 14: the build journal of the plant, the lineage kind
-  `external_program`, the pipeline node, the `firmware` provenance
-  block. Files: `engine/lineage.py`, `engine/pipeline.py`,
-  `engine/results.py`, `fil/bench.py`. Tests:
-  `tests/test_lineage.py`, `tests/test_build_journal.py`. Done when: the
-  tests above pass; golden files unchanged.
-
-- **FIL-24: The User Manual.** About 6 hours. After: FIL-21. Goal: The
-  section "Testing your own firmware" with the workflow, the wheel
-  interface, the cases, the security text; a tutorial with the
-  reference firmware. Files: `USER_MANUAL.md`,
-  `docs/user-manual/firmware-in-the-loop.md`, `help/`. Tests:
-  `tests/test_writing_style.py`, `python scripts/sync_help.py`. Done
-  when: the tests above pass.
-
-- **FIL-25: Phase 1 acceptance.** About 6 hours. After: FIL-24, FIL-22,
-  FIL-23. Goal: An end-to-end GUI test from **New Firmware Test...** to
-  **Export Evidence...**; the screenshots; the measured build and step
-  times in the User Manual. Files: `tests/gui/test_firmware_end_to_end.py`,
-  `scripts/capture_ui_screens.py`. Tests: the test above. Done when: the
-  checks of `CLAUDE.md` pass; the screenshot differences are noted.
-
-### Firmware in the loop, later phases (coarse; each splits into slices of about 8 h when it starts)
-
-- **FIL-30: Magnetorquer PWM.** About 40 hours. After: FIL-25. Goal:
-  Section 15.1, P2a. Files: `fil/interfaces/magnetorquer.py`,
-  `fil/plants/mtb_drive.py`. Tests: interface, plant and cases. Done
-  when: the cases run with a reference firmware.
-- **FIL-31: Thruster valve timing.** About 40 hours. After: FIL-25.
-  Goal: P2b. Files: `fil/interfaces/thruster_valve.py`. Tests: as
-  FIL-30. Done when: as FIL-30.
-- **FIL-32: Sensor processing.** About 72 hours. After: FIL-25. Goal:
-  P2c to P2f, one interface each, in that order. Files:
-  `fil/interfaces/`. Tests: each against its Basilisk reference module.
-  Done when: each interface has its cases.
-- **FIL-33: Battery and solar charge control.** About 60 hours. After:
-  FIL-25. Goal: P2g, with a bus voltage model. Files:
-  `fil/plants/power_bus.py`. Tests: as FIL-30. Done when: as FIL-30.
-- **FIL-34: Heater control.** About 40 hours. After: FIL-25. Goal: P2h.
-  Files: `fil/interfaces/heater.py`, `thermal/`. Tests: as FIL-30. Done
-  when: as FIL-30.
-- **FIL-35: Data handling.** About 48 hours. After: FIL-25. Goal: P2i.
-  Files: `fil/interfaces/data_handling.py`. Tests: as FIL-30. Done
-  when: as FIL-30.
-- **FIL-40: 32-bit and fixed-point checks.** About 48 hours. After:
-  FIL-25. Goal: Section 15.3, the first two rows. Files: `fil/build.py`,
-  `fil/report.py`. Tests: a firmware with an `int` overflow on 32 bits.
-  Done when: the report shows the 32-bit results next to the 64-bit
-  ones.
-- **FIL-41: Step-time budget.** About 24 hours. After: FIL-25. Goal:
-  The scale factor, the deadline, the target code size. Files:
-  `fil/report.py`. Tests: `tests/test_fil_budget.py`. Done when: the
-  budget criterion is in the library.
-- **FIL-42: Fault injection.** About 40 hours. After: FIL-25. Goal:
-  Plant and input faults on a schedule. Files: `fil/faults.py`. Tests:
-  each fault kind. Done when: the wheel library has fault cases.
-- **FIL-43: Bus frame encoding.** About 56 hours. After: FIL-42. Goal:
-  CAN, UART and space-packet frames as ports; SIL contract version 2
-  where needed. Files: `fil/frames.py`, `SIL_CONTRACT.md`. Tests: the
-  contract tests of both versions. Done when: version 1 programs still
-  run.
-
 ## Later
+
+### Compare and Monte Carlo: Copy as script
+
+The Compare page (two runs side by side) and the Monte Carlo results
+page have no **Copy as script** yet (decision TR-133). Their runs export
+as scripts themselves; a script of the page would run both scenarios
+and call `api.compare`, or run the batch with `api.monte_carlo`. About
+8 hours.
+
+### Pipeline view: outputs that Basilisk's graph misses
+
+`engine.pipeline.snapshot` takes Basilisk's `GetMessageConnectionGraph`,
+which walks the modules with a set of `id()` values of short-lived
+objects and can skip a module's outputs when an id is used again
+(decision TR-131). The script check no longer uses it. The Pipeline
+view should find the outputs itself in the same way, and the flaw
+should be reported to Basilisk (an outside post needs the owner).
 
 ### From the December 2026 reviews: not built yet
 
@@ -891,18 +513,16 @@ size and source.
   per face, shared with thermal (S14). glTF export with STK metadata
   (S15). Part labels, section planes, a grid and move handles in the
   view. Default masses of new parts.
-- **Flight software and SIL.** Requirement criteria for SIL runs
-  (SW-11), debug telemetry (SW-12), a Python test API (SW-13) and faults
-  at the SIL boundary (SW-14). Later ideas: SW-16 to SW-25.
+- **Flight software and SIL.** Later ideas: SW-16 to SW-25.
 - **Ideas from 42.** More sensor types (I42-07). Star tracker blinding
   in the loop (I42-08). Spin and momentum-bias attitude (I42-09).
   Propellant slosh (I42-10). Control moment gyros (I42-11). The
-  Jacchia-Roberts atmosphere from GMAT (I42-14). Trapped radiation
-  (I42-15). Drag and SRP with self-shadowing (I42-16). True and on-board
-  vectors in the 3D view (I42-19). Frames from the 3D view (I42-20). A
-  heliocentric view (I42-21). An external trajectory shown as a run
-  (I42-22). Real-time pacing for SIL (I42-23).
-- **Follow-ups of finished features.** Station keeping, Lissajous orbits
+  Jacchia-Roberts atmosphere from GMAT (I42-14). Drag and SRP with
+  self-shadowing (I42-16). True and on-board vectors in the 3D view
+  (I42-19). Frames from the 3D view (I42-20). A heliocentric view
+  (I42-21). An external trajectory shown as a run (I42-22). Real-time pacing for SIL (I42-23).
+- **Follow-ups of finished features.** Dose behind a shield from the
+  trapped radiation belts. Station keeping, Lissajous orbits
   and L3 to L5 for libration orbits. Keep-out corridors and a rendezvous
   planner for proximity operations. Antenna patterns and
   store-and-forward for links. End stops, two axes and drive power for
@@ -965,6 +585,196 @@ owner has answered the plan's open questions.
 
 ## Done
 
+- **Firmware in the loop, phase 1 and the later device slices.** Done
+  in pull request #540 (2026-12-25), with the SIL slices SW-11 to SW-14
+  and I42-23. The design is
+  `docs/developer/firmware-in-the-loop-design.md`. Each slice has its
+  decisions in `changes/decisions/`. The slices:
+  - FIL-03: Spike: the bundled compiler
+  - FIL-06: The pipe transport
+  - FIL-07: The process guard
+  - FIL-08: Your own attitude flight software, built in the app
+  - FIL-09: The Firmware tab
+  - FIL-10: The New Firmware Test wizard
+  - FIL-11: The scenario section `firmware`
+  - FIL-12: The interface framework
+  - FIL-13: The reaction-wheel interface, version 1
+  - FIL-14: The wheel's motor drive
+  - FIL-15: The wheel bench
+  - FIL-16: Cases, profiles and metrics
+  - FIL-17: The standard wheel cases and two reference firmwares
+  - FIL-18: The report and the evidence
+  - FIL-19: The closed loop
+  - FIL-20: Monte Carlo of bench cases
+  - FIL-21: The command line
+  - FIL-22: The compiler in the installers
+  - FIL-23: The transparency hooks
+  - FIL-24: The User Manual
+  - FIL-25: Phase 1 acceptance
+  - FIL-30: Magnetorquer PWM
+  - FIL-31: Thruster valve timing
+  - FIL-32: Sensor processing
+  - FIL-33: Battery and solar charge control
+  - FIL-34: Heater control
+  - FIL-35: Data handling
+  - FIL-40: 32-bit and fixed-point checks
+  - FIL-41: Step-time budget
+  - FIL-42: Fault injection
+  - FIL-43: Bus frame encoding
+  - SW-11 to SW-14: requirement criteria, debug telemetry, a Python test
+    API and faults at the SIL boundary
+  - I42-23: real-time pacing for SIL runs
+
+- **TR-R3-22: Documents of R3.** Done on
+  `claude/project-thread-fo118a` (2026-12-25). `docs/user-manual/scripts.md`
+  (the whole build, the check, `--plan`, Copy as script), `docs/api.md`,
+  the User Manual, feature access. R3 is done.
+
+- **TR-R3-21: Round trip test.** Done on
+  `claude/project-thread-fo118a` (2026-12-25). Export from the app,
+  change a number and a script block in their marked blocks, import and
+  apply: exactly those two values change, and the app exports the
+  edited script again character for character. Tests:
+  `tests/gui/test_script_export_gui.py`.
+
+- **TR-R3-20: Copy as script: the other analyses.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-133). Design
+  checks, re-entry, power, mass and pointing budgets, Lifetime against
+  altitude, thermal, model analyses, control margins and the plan.
+  Tests: `tests/gui/test_copy_as_script.py`.
+
+- **TR-R3-19: Copy as script: budgets and lifetime.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-133).
+  `gui.copy_as_script`, `engine.analysis_script`; the lifetime,
+  propellant budget and link budget pages. Tests:
+  `tests/gui/test_copy_as_script.py`.
+
+- **TR-R3-18: Exactness: every template.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-133). Every
+  template on a run of 0.02 day, in five groups; no difference. Tests:
+  `tests/test_script_export.py` (slow).
+
+- **TR-R3-17: Exactness: first templates.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-133).
+  Templates 01, 05 and 14 over their whole run. Tests:
+  `tests/test_script_export.py` (slow).
+
+- **TR-R3-16: Mission sequence as Python.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-132).
+  `engine.script_run.sequence_outline`: the mission sequence as Python
+  control flow, printed by the script's `--plan`; the app's
+  `MissionEngine` runs it (TR-115). Tests: `tests/test_script_export.py`.
+
+- **TR-R3-15: Run loop and segments.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-132).
+  `engine.script_run.run_plan`: one run, a long run in segments, the
+  re-entry checks, the recording; printed by the script before each run
+  and with `--plan`. Live probes are left out. Tests:
+  `tests/test_script_export.py`.
+
+- **TR-R3-14: Recording and results.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decisions TR-129 to
+  TR-131). The recorders of the app's build at the recording interval,
+  named by the message they record; the data handling and optical and
+  landmark navigation through the app's builders, which make their own
+  tasks and recorders. The series, the post-processing and the output
+  folder are the app's runner's (`api.run`, decision TR-115). The check
+  finds the message connections by asking each input. Tests:
+  `tests/test_script_export.py`.
+
+- **TR-R3-13: SpaceMissionStudio's own modules.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-128). Orbit,
+  GEO and phasing keeping, the formation laws and ROE formations,
+  constant thrust, geodetic access, the comms pointing arbiter, the
+  downlink gate and the disturbance recorder through the app's builders.
+  Data handling and optical and landmark navigation make recorders and
+  come with TR-R3-14. Tests: `tests/test_script_export.py`.
+
+- **TR-R3-10: Basilisk calls: sensors and actuators.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decisions TR-125 and
+  TR-127). The wheels and thrusters from Basilisk's factories with the
+  app's keyword arguments, the fuel tank, the torque rods, the sensors
+  (with the flight software's copies of the sun sensors in their
+  constellation, albedo, and the sensors' faults) and the flexible solar
+  arrays. Tests: `tests/test_script_export.py`.
+
+- **TR-R3-11: Basilisk calls: flight software, part 1.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-126).
+  Navigation, guidance and attitude control through the compiled-module
+  writer (TR-124), with the configuration messages they read (vehicle
+  inertia, wheel and thruster configurations, sun sensors); the check
+  compares each payload at the reader's input. Tests:
+  `tests/test_script_export.py`.
+
+- **TR-R3-12: Basilisk calls: flight software, part 2.** Done on
+  `claude/project-thread-fo118a` (2026-12-20). Momentum management with
+  wheels, thrusters or torque rods and its configuration messages. Mode
+  switching and the comms pointing arbiter are SpaceMissionStudio's
+  Python modules and come with TR-R3-13. Tests:
+  `tests/test_script_export.py`.
+
+- **TR-R3-09: Basilisk calls: power, data, comms.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-124). One
+  writer for every compiled Basilisk module without a factory: solar
+  panels, power sinks, batteries, the storage unit with its partitions,
+  the transmitter, and their add methods. The link gate and the data
+  ledger are SpaceMissionStudio's Python modules and come with
+  TR-R3-13. Tests: `tests/test_script_export.py`.
+
+- **TR-R3-08: Basilisk calls: environment and forces.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decisions TR-122 and
+  TR-123). Drag (with facets), SRP (with facets), gravity gradient,
+  eclipse, MSIS, exponential and tabular atmospheres, wind, space
+  weather, the Earth orientation files and the mid-step modules; the
+  check compares the message connections too. Tests:
+  `tests/test_script_export.py`.
+
+- **TR-R3-07: Basilisk calls: spacecraft and gravity.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decisions TR-120 and
+  TR-121). The hub's mass properties and initial state (through the
+  app's own conversion), the gravity bodies of `gravBodyFactory` with a
+  spherical-harmonics field or a small body's polyhedron, the SPICE
+  interface and a small body's SPK. Tests: `tests/test_script_export.py`.
+
+- **TR-R3-06: Basilisk calls: process, task, integrator.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decisions TR-115 to
+  TR-119). `engine/script_calls.py` writes the script's
+  `build_basilisk()` from the build journal and the simulation's
+  processes and tasks; the script checks the calls against the app's
+  build before the app runs it (exit code 4 on a difference). Tests:
+  `tests/test_script_export.py` (the calls of every template compile and
+  match the app's build).
+
+- **TR-R3-05: In the app.** Done on `claude/project-thread-fo118a`
+  (2026-12-20, decisions TR-112 to TR-114). File › Export script... and
+  Import script values... in workers; the differences shown before
+  Apply; one undoable edit; the next save records "values from the
+  script ..." in the change history. Tests:
+  `tests/gui/test_script_export_gui.py`; feature access rows; how-to
+  `docs/user-manual/scripts.md`.
+
+- **TR-R3-04: Command line.** Done on `claude/project-thread-fo118a`
+  (2026-12-20, decision TR-111). `export-script SCENARIO --out FILE`
+  and `import-script SCRIPT SCENARIO` (`--out`, `--dry-run`); a changed
+  parameter goes into the project configuration file; ICD 5.3.2 and
+  5.3.3.13. Tests: `tests/test_cli.py`.
+- **TR-R3-03: Script blocks in their own marked blocks.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-109). Each
+  `script_block`, also a disabled one, is in
+  `# >>> SCRIPT BLOCK <item path> >>>` as a raw string, and comes back
+  exactly. Tests: `tests/test_script_export.py`.
+- **TR-R3-02: Import of the script's values.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-110). Only
+  the marked blocks are read, with `ast.literal_eval`; an edit outside
+  them is refused by the footer's SHA-256; the values are validated and
+  compared with `engine.scenario_diff`. Tests:
+  `tests/test_script_export.py`.
+- **TR-R3-01: Script export: the marked values.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-108).
+  `engine/script_export.py` writes `SCENARIO` and `PARAMETERS` and the
+  footer; each of the 50 templates reads back to the same scenario; the
+  script runs (through `api.run` until TR-R3-06) and gives the series
+  of `run` within 1e-6. Golden files unchanged.
 - **FIL-04: Build pipeline core** and **FIL-05: Findings and the build
   record.** Done in pull request #484, in `develop` at `0a2323e`
   (2026-12-17, decisions FB-1 to FB-11), brought forward for the export's

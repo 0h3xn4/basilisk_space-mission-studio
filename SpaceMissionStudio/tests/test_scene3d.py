@@ -364,3 +364,28 @@ def test_an_array_drive_without_a_joint_or_a_recording_is_said_so():
     np.testing.assert_allclose(one["angle_deg"], 0.0)
     assert any("wing-2" in note and "no joint" in note for note in scene.notes)
     assert any("wing-1" in note and "not recorded" in note for note in scene.notes)
+
+
+def test_the_planets_are_where_the_mean_orbits_put_them():
+    """``engine.orrery`` (42 review I42-21): the Earth-Moon barycentre at
+    J2000 is 0.983 AU from the Sun at ecliptic longitude 100.4 deg, in the
+    ecliptic, and Mars was about 0.42 AU from it at its 2020 opposition."""
+    import math
+    from datetime import datetime
+
+    from spacemissionstudio.engine import orrery
+
+    earth = orrery.position_km("earth", datetime(2000, 1, 1, 12), [0.0])[0] / orrery.AU_KM
+    tilt = math.radians(23.43928)
+    ecliptic = [earth[0], math.cos(tilt) * earth[1] + math.sin(tilt) * earth[2],
+                -math.sin(tilt) * earth[1] + math.cos(tilt) * earth[2]]
+    assert np.linalg.norm(earth) == pytest.approx(0.9833, abs=1e-3)
+    assert math.degrees(math.atan2(ecliptic[1], ecliptic[0])) == pytest.approx(100.38, abs=0.1)
+    assert abs(ecliptic[2]) < 1e-5
+    when = datetime(2020, 10, 13)
+    gap = orrery.position_km("mars", when, [0.0])[0] - orrery.position_km("earth", when, [0.0])[0]
+    assert np.linalg.norm(gap) / orrery.AU_KM == pytest.approx(0.42, abs=0.01)
+    orbit = orrery.orbit_km("venus", when)
+    assert np.allclose(orbit[0], orbit[-1])  # closed
+    assert orrery.body_position_km("eros", when, [0.0]) is None
+    assert not orrery.body_position_km("sun", when, [0.0, 1.0]).any()

@@ -2,7 +2,7 @@
 
 Follow-up FU-LP of the 42 review idea I42-12 (part 1: the orbits and the
 view; station keeping follows). The work ran under the owner's standing
-permission (2026-12-13). Schema version 18. The golden files are
+permission (2026-12-13). Schema version 24. The golden files are
 byte-identical.
 
 - **Decision LP-15: L3 offers the planar Lyapunov family only.** Its

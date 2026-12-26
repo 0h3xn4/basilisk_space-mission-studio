@@ -344,7 +344,7 @@ def test_renaming_a_terminal_renames_its_link_ends_and_references_find_them():
     assert scenario.links[1].receiver == "alpha"
 
 
-# --- schema 19: body-fixed antennas, store-and-forward, link contacts (FU-XL) ------------------------------------
+# --- schema 25: body-fixed antennas, store-and-forward, link contacts (FU-XL) ------------------------------------
 
 def _attitude(result, name, t, sigma):
     result.add(_series(f"{name}.attitude_sigma_BN", t, np.tile(np.asarray(sigma, float), (len(t), 1)), "-"))
@@ -430,7 +430,7 @@ def test_a_forwarding_link_is_evaluated_after_its_source_and_over_the_whole_long
 
 
 def test_body_fixed_antennas_and_forwarding_are_checked_and_saved_only_when_set():
-    """The schema 19 fields round-trip and are written only when set;
+    """The schema 25 fields round-trip and are written only when set;
     boresight and beamwidth go together, only at a spacecraft end, never
     in an orbit-only run; forward_from names another link whose receiver
     is this link's transmitter, and never loops (XL-7, XL-8)."""

@@ -181,6 +181,7 @@ class RunViewsMixin:
         self.pipeline_view.set_record(None)
         if hasattr(self, "power_workspace"):  # built with the areas (START-1)
             self.power_workspace.set_run(None, None)
+            self.orbit_workspace.belts_page.set_run(None, None)
         if hasattr(self, "comms_workspace"):
             self.comms_workspace.set_run(None, None)
         self.results_widget.set_runs(self._listed_runs(), None)
@@ -262,6 +263,8 @@ class RunViewsMixin:
             _run_logger.warning("Run %d is not saved: %s", record.number, self.run_history.last_save_error)
         elif record.saved is not None:
             _run_logger.info("Run %d saved to %s", record.number, self.run_history.store_root / record.saved.run_id)
+        if hasattr(self, "_store_waiting_thermal_solves"):  # a thermal solve on the run waited for its save (S6)
+            self._store_waiting_thermal_solves(record)
         self._refresh_compare_tab()
         self._refresh_history()
 

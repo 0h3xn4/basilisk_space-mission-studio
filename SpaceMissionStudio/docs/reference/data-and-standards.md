@@ -190,8 +190,8 @@ used only in these places, and you start each one:
 |---|---|---|
 | A source installation | Basilisk and the Python packages (PyPI). The install scripts then download the support data and the Earth orientation files once. The installers contain most of the data. The data whose licence does not clearly permit redistribution (the space weather, two gravity fields, the albedo maps and the atmosphere tables) comes from the start-up card | You run `pip` or the install script |
 | The **Fetch or update reference data?** card on Home at each GUI start (`gui.startup_fetch_dialog.ReferenceDataCard`) | Support data, CelesTrak space weather, Earth orientation files: what you tick | Shown every time; **Not now** touches no network; no "don't ask again" |
-| **Download...** in the **Reference data** window (**Settings › Reference data**, or the status bar) | Support data, space weather, Earth orientation, small bodies (433 Eros) or gaseous attenuation (ITU-R P.676-13 Part 1) | Names the source, the files and the size; default No |
-| Commands you type | `kernels-status` (missing support data), `earth-orientation --fetch`, `small-bodies --fetch`, `gaseous-attenuation --fetch`, `spaceweather-download` | Running the command is the request |
+| **Download...** in the **Reference data** window (**Settings › Reference data**, or the status bar) | Support data, space weather, Earth orientation, small bodies (433 Eros), gaseous attenuation (ITU-R P.676-13 Part 1) or the trapped electron maps (NASA AE8) | Names the source, the files and the size, and the licence of the electron maps; default No |
+| Commands you type | `kernels-status` (missing support data), `earth-orientation --fetch`, `small-bodies --fetch`, `gaseous-attenuation --fetch`, `radiation-maps --fetch`, `spaceweather-download` | Running the command is the request. `radiation-maps --fetch` also shows the licence and asks |
 
 The app keeps each downloaded file on the computer. You can also install
 each file from disk:
@@ -199,7 +199,8 @@ each file from disk:
 - **Import file...** in the **Reference data** window;
 - `earth-orientation --import`;
 - `small-bodies --import`;
-- `gaseous-attenuation --import`.
+- `gaseous-attenuation --import`;
+- `radiation-maps --import`.
 
 Thus a computer can stay offline for good.
 [`packaging/README.md`](../../packaging/README.md) tells what the

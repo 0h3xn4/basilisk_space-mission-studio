@@ -233,6 +233,7 @@ correction.
 | The Earth orientation | `earth_orientation.none`, `earth_orientation.not_covered`, `earth_orientation.predicted` | no IERS data, files that do not cover the run, or predicted values | none |
 | The magnetic field model | `magnetic_field.wmm_validity` | the run is outside the WMM's 5 years | none |
 | Above the atmosphere table | `run.above_atmosphere_table` | a drag spacecraft's perigee is above the tabular atmosphere's top | the table's top ([Environment data](environment-and-data.md)) |
+| A facet the 3D model cannot shadow | `run.facet_shadowing_unmatched` | with facet shadowing, a facet named after no face of the model | none ([Facet shadowing](../user-manual/3d-model.md#facet-shadowing)) |
 | A body that cannot shadow | `run.cannot_shadow` | a tracked body Basilisk's eclipse knows no radius for | none ([Dynamics](dynamics-run-control.md)) |
 | A data file changed | `data.changed_since_install` | a file read is not the one installed (SHA-256) | none |
 | The lifetime's look-ahead | `lifetime.space_weather_ends` | the real space-weather data ends before the horizon | none ([Orbital lifetime](lifetime.md)) |
