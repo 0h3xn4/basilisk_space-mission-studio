@@ -129,7 +129,11 @@ jobs:
           MSYS2_PATH_TYPE: minimal
           SMS_ENGINE_PYTHON: ${{ steps.python.outputs.python-path }}
           SMS_SCREENSHOT: C:/b/window-windows.png
-        run: ctest --test-dir C:/b/cpp --output-on-failure --verbose
+        run: |
+          code=0
+          ctest --test-dir C:/b/cpp --output-on-failure || code=$?
+          cat C:/b/cpp/test_*.txt  # Qt Test prints nothing here without a console window
+          exit $code
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: ${{ !cancelled() }}
         with:
