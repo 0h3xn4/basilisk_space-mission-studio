@@ -136,7 +136,7 @@ def difference(a_scenario: dict, a_result, b_scenario: dict, b_result, spacecraf
         nearest = nearest - (np.abs(tb[nearest - 1] - ta) <= np.abs(tb[nearest] - ta))
     interpolated = bool(np.any(np.abs(tb[nearest] - ta) > _SAME_TIME_S))
     if interpolated:
-        rb, vb = _hermite(ta, tb, rb, vb)
+        rb, vb = hermite_states(ta, tb, rb, vb)
         notes.append("The runs have different sample times: the other run is interpolated between its samples.")
     else:
         rb, vb = rb[nearest], vb[nearest]
@@ -145,7 +145,7 @@ def difference(a_scenario: dict, a_result, b_scenario: dict, b_result, spacecraf
                                 np.einsum("nij,nj->ni", dcm, vb - va), interpolated, notes)
 
 
-def _hermite(t: np.ndarray, ts: np.ndarray, r: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def hermite_states(t: np.ndarray, ts: np.ndarray, r: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The states at ``t`` from the samples ``(ts, r, v)``: the polynomial
     through the position and the velocity of the :data:`_WINDOW` nearest."""
     size = min(_WINDOW, len(ts))

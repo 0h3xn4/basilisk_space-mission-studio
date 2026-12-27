@@ -306,7 +306,7 @@ def test_the_comms_results_show_its_plots_events_and_obstruction(window, qtbot):
     workspace.tree.setCurrentItem(workspace.node_of(page, "Events"))
     qtbot.waitUntil(lambda: page.events_page.timeline is not None)
     assert set(page.events_page.timeline.kinds) == {event_model.ACCESS, event_model.DOWNLINK,
-                                                    event_model.OBSTRUCTION}
+                                                    event_model.OBSTRUCTION, event_model.SUN_OUTAGE}
 
 
 def test_the_palette_goes_to_each_page_of_the_comms_area(window, qtbot):

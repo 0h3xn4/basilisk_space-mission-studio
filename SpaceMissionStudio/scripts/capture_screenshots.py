@@ -218,6 +218,8 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     save("flight_software_tab.png")
     capture_modules_and_modes(window, out, spin)
     capture_firmware(window, out, spin, wait)
+    open_template("19_sun_pointing_comms_link.json")
+    capture_sun_outages(window, out, spin, wait)
     capture_thermal(window, out, spin, wait, open_template)
 
     from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
@@ -312,6 +314,19 @@ def capture_orbit_design(window, out: Path, spin, wait) -> None:
     spin(1.0)  # [s]
     window.grab().save(str(out / "orbit_design.png"))
     print(f"wrote {out / 'orbit_design.png'}")
+
+
+def capture_sun_outages(window, out: Path, spin, wait) -> None:
+    """``sun_outages.png``: Comms › Sun outages for a satellite over 19.2
+    deg east at the station of template 19, a year ahead."""
+    page = window.comms_workspace.sun_outage_page
+    window.show_view(page)
+    page.question_combo.setCurrentIndex(1)
+    page.longitude_field.setValue(19.2)  # [deg]
+    wait(lambda: page.table.row_count() > 0, 60.0, "the Sun outages")  # [s]
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "sun_outages.png"))
+    print(f"wrote {out / 'sun_outages.png'}")
 
 
 def capture_radiation_dose(window, out: Path, spin, wait) -> None:

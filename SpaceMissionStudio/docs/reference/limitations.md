@@ -396,6 +396,13 @@ item was checked against Basilisk's own source.
   ground track closed within 2 km after a cycle of up to ten days, and
   within 4 km for a Tundra orbit. See [Orbit design](../models/orbit-design.md).
 
+## Sun outages
+
+* **The noise is that of the quiet Sun, through a Gaussian main lobe.** An
+  active Sun is several times brighter. For a dish of more than about 1 m,
+  the loss is an upper estimate. A geostationary satellite stands still on
+  the equator. See [Sun outages](../models/sun-outages.md).
+
 ## Trapped radiation belts
 
 * **The flux on Orbit › Radiation belts is a long-term average.** It

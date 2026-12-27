@@ -359,6 +359,9 @@ zero. The section gives these results:
   mode, with a hold power for each attitude mode;
 - **an Eb/N0 value and an attenuation table for the downlink**, when you
   choose them, with published values for the common codes;
+- **Sun outages:** when the Sun behind a spacecraft takes the downlink,
+  in a run or for a geostationary satellite a year ahead
+  ([Sun outages](../models/sun-outages.md));
 - **one budget report** of the mass, power, pointing and link budgets, as
   PDF, Markdown or CSV (`budgets --report`, `api.budget_report`).
 

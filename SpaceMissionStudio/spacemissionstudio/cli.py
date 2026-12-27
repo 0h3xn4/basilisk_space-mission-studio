@@ -94,6 +94,7 @@ from .commands.firmware import add_fil_command
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
 from .commands.orbit_design import add_orbit_design_command
+from .commands.sun_outages import add_sun_outages_command
 from .commands.planning import cmd_plan
 from .commands.sweep import add_sweep_command, cmd_sweep  # noqa: F401 -- cmd_sweep re-exported with the other commands
 from .commands.solve import add_solve_command, cmd_solve  # noqa: F401 -- cmd_solve re-exported with the other commands
@@ -2375,6 +2376,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_fil_command(subparsers)
     _add_space_weather_commands(subparsers)
     add_orbit_design_command(subparsers)
+    add_sun_outages_command(subparsers)
     _add_generator_commands(subparsers)
     _add_gui_command(subparsers)
     return parser

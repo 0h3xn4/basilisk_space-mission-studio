@@ -552,7 +552,8 @@ one place. Its list has these pages:
 | **Links** | The links between two terminals, the same page as **Scenario › Links** ([Links between two terminals](#links-between-two-terminals)) |
 | **Spacecraft radio and data** | The **Communications** section of the form of the spacecraft: the RF link, the data handling and the comms pointing |
 | **Link budget** | The downlink budget at a geometry that you choose ([The link budget at a geometry](#the-link-budget-at-a-geometry)) |
-| **Results** | **Plots** (the groups **Link** and **Data**), **Events** (the passes, downlinks and antenna obstructions on a timeline), **Link margins** and **Antenna obstruction** (from the model analyses of the run) |
+| **Sun outages** | When the Sun stands behind a spacecraft, as a ground station sees it ([Sun outages](#sun-outages)) |
+| **Results** | **Plots** (the groups **Link** and **Data**), **Events** (the passes, downlinks, antenna obstructions and Sun outages on a timeline), **Link margins** and **Antenna obstruction** (from the model analyses of the run) |
 
 **Ground stations**, **Links** and **Spacecraft radio and data** are
 pages of the Scenario area, shown here. An edit on them is an edit of
@@ -3982,6 +3983,27 @@ Assumptions**.
 **Comms › Eb/N0 and attenuation** holds the Eb/N0 values and the path
 losses that the downlink can use instead of its own number
 ([Power, link and data](docs/user-manual/power-link-and-data.md#use-an-ebn0-table-and-an-attenuation-table)).
+
+### Sun outages
+
+When the Sun stands behind the spacecraft, the ground antenna receives
+the radio noise of the Sun too, and the downlink can be lost.
+**Comms › Sun outages** lists when. **Look at** has two choices:
+
+- **The run shown:** the spacecraft of the run. The outages also go on
+  the **Timeline**, with the box **model analyses**.
+- **A geostationary satellite:** a satellite over the **Longitude**, from
+  a day and for as many days as you give. A year has two seasons, near
+  the equinoxes.
+
+An outage counts from a loss of C/N, or below an angle between the
+spacecraft and the Sun. The loss comes from the **RX antenna gain** and
+the **System noise temperature** of the station. Each row gives the
+start, the length, the moment of the smallest angle, the elevation, the
+rise of the noise temperature and the loss.
+
+**Save CSV...** writes the rows. On the command line: `spacemissionstudio sun-outages`. The method
+and its limits are in [Sun outages](docs/models/sun-outages.md).
 
 ### Antenna pattern
 

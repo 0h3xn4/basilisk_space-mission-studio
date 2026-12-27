@@ -654,6 +654,10 @@ its position when drag and gravity move it away.
 **Stowed configuration:** the positions of the deployable parts (arrays,
 booms, antennas) during launch, folded against the bus.
 
+**Sun outage:** the time when the Sun stands behind a satellite, as a
+ground station sees it, and its radio noise can take the downlink
+([Sun outages](models/sun-outages.md)).
+
 **Sun-synchronous orbit (SSO):** a near-polar orbit whose plane turns
 once a year, in step with the Sun. The satellite flies over each
 latitude at the same local solar time every day. Earth observation

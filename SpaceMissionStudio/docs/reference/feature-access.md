@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 264 |
+| OK | 266 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 283 |
+| All | 285 |
 
 The audit fixed these items:
 
@@ -278,9 +278,10 @@ targets from a CSV or GeoJSON file.
 | The 3D View in its own window | View › Own Windows › Open 3D View in own window (`view.window.3d_view`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 | The map in its own window | View › Own Windows › Open map in own window (`view.window.map`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 | Live status readouts | **Results › Dashboard**; empty: Run, Open Template 19 | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_mission_dashboard_widget.py` | Fixed (FA-6) |
-| The Comms area: each spacecraft's radio, the ground stations, the links, the link budget, the link margins of the run | Go › Go to Communications (`go.comms`, `Ctrl+Shift+5`) › Overview, Ground stations, Links, Spacecraft radio and data, Eb/N0 and attenuation, Link budget, Results | [§4](../../USER_MANUAL.md#the-comms-area) | `tests/gui/test_comms_workspace.py` | OK |
+| The Comms area: each spacecraft's radio, the ground stations, the links, the link budget, the link margins of the run | Go › Go to Communications (`go.comms`, `Ctrl+Shift+5`) › Overview, Ground stations, Links, Spacecraft radio and data, Eb/N0 and attenuation, Link budget, Sun outages, Results | [§4](../../USER_MANUAL.md#the-comms-area) | `tests/gui/test_comms_workspace.py` | OK |
 | The downlink's Eb/N0 table and attenuation table | **Comms › Eb/N0 and attenuation** | [Power, link and data](../user-manual/power-link-and-data.md#use-an-ebn0-table-and-an-attenuation-table) | `tests/gui/test_comms_workspace.py::test_the_downlink_takes_a_published_eb_n0_and_an_attenuation_table` | OK |
 | The link budget at a chosen geometry | **Comms › Link budget**; Tools › Link budget at a geometry... (`tools.link_budget`); **Results › Dashboard** › What if...; its Show calculation | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
+| When the Sun stands behind a spacecraft, as a ground station sees it | **Comms › Sun outages**: The run shown or A geostationary satellite; Save CSV...; the outages of a run on the Timeline | [§14](../../USER_MANUAL.md#sun-outages) | `tests/gui/test_sun_outage_page.py` | OK |
 | Mission output (Report steps) | **Results › Output**; empty: Go to Mission Sequence | [§7](../../USER_MANUAL.md#the-output-view) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_compare_tab.py` | OK |
 | Events: passes, eclipses, burns | Go › Go to Timeline (`go.timeline`, `Ctrl+6`) | [§7](../../USER_MANUAL.md#the-timeline) | `tests/gui/test_event_timeline_widget.py` | OK |
@@ -449,6 +450,7 @@ result in another way. No command is CLI only (FA-15).
 | `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--wheel-firmware` `--trace-dir` `--tests` `--junit` `--summary-md` `--pace` `--also` `--telemetry-port` `--telemetry-interval` `--run-build-commands` | Run Mode › SIL; **Run › Run** (spacecraft, program, options, Pace, Telemetry to UDP port, Also fly: `--also`); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`); `--wheel-firmware`, with its `--run-build-commands`, only on the command line for now (slice FIL-19); the test files and their JUnit and Markdown outputs (`--tests`, `--junit`, `--summary-md`, slice SW-13) are for scripted checks in CI; **Run › Run** › Checks runs one test file after its own tick, and the SIL runs page shows the scenario's criteria verdicts and the checks' | `tests/gui/test_sil_widgets.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
+| `sun-outages` | `--longitude-deg` `--from` `--days` `--frequency-ghz` `--loss-db` `--angle-deg` `--csv` | **Comms › Sun outages**: each option in the page; Save CSV... (`--csv`) | `tests/test_sun_outage.py` | OK |
 | `orbit-design` | `--cycle-days` `--altitude-km` `--inclination-deg` `--frozen` `--perigee-km` `--south` `--scenario` `--spacecraft` `--pick` `--ltan` `--longitude-deg` `--out` | **Orbit › Orbit design**: each option in the page; Use for spacecraft (`--scenario`, `--out`) | `tests/test_orbit_finder.py` | OK |
 | `generate-constellation` | `--out` `--template-spacecraft` `--total-satellites` `--planes` `--phasing-factor` `--altitude-km` `--inclination-deg` `--pattern` `--eccentricity` `--arg-periapsis-deg` `--raan-offset-deg` `--name-prefix` `--phasing-keeping` `--phasing-control-law` `--append` | Tools › Scenario › Generate Walker constellation...: each option in the dialog | `tests/gui/test_constellation_dialog.py` | OK |
 | `generate-phasing-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--radial-km` `--along-track-km` `--cross-track-km` `--reconfiguration-interval-days` `--tolerance-fraction` `--restore-tolerance-fraction` `--correction-window-days` `--max-drift-days` `--max-delta-semi-major-axis-km` `--station-keeping-target-altitude-km` `--station-keeping-deadband-km` `--thrust-n` `--isp-s` `--propellant-kg` `--eclipse-sunlit-threshold` `--min-on-time-s` `--eccentricity-neutral-burns` `--control-law` | Tools › Scenario › Generate phasing formation...: each option in the dialog | `tests/gui/test_phasing_formation_dialog.py` | OK |

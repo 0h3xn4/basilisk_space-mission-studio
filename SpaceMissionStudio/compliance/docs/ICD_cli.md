@@ -596,6 +596,21 @@ find an Earth orbit by what it has to do: a repeating ground track, Sun-synchron
 | `--longitude-deg` | the others: the east longitude [deg] of the ascending node, of the apogee (molniya, tundra) or of the spacecraft (geostationary) (default: 0) |
 | `--out` | scenario file to write the result to |
 
+## `sun-outages`
+
+when the Sun stands behind a spacecraft, as a ground station sees it, and its noise takes the downlink
+
+| Argument | Help |
+|---|---|
+| `scenario` | scenario file: its ground stations, and its spacecraft without --longitude-deg |
+| `--longitude-deg` | look at a geostationary satellite over this east longitude [deg] instead |
+| `--from` | with --longitude-deg: the first day (default: the scenario's epoch) |
+| `--days` | how long to look [d] (default: 365 with --longitude-deg, else the scenario's length) |
+| `--frequency-ghz` | the downlink [GHz] of a geostationary satellite or of a spacecraft without a radio (default: 12) |
+| `--loss-db` | an outage takes at least this much of C/N [dB] (default: 1) |
+| `--angle-deg` | an outage is below this angle [deg] between the spacecraft and the Sun instead |
+| `--csv` | also write the outages as CSV |
+
 ## `generate-constellation`
 
 generate a Walker-pattern constellation from a template scenario (no Basilisk needed)
