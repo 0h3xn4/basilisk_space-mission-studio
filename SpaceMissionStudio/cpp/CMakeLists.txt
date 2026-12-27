@@ -50,11 +50,11 @@ if(WIN32) # GCC's own libraries go into the file: Windows has none of them. A Li
 endif()
 
 option(SMS_WINDOW "Build the C++ window, its plots and all tests (needs Qt)" ON)
-if(NOT SMS_WINDOW) # only the calculations, for the installers of today's app (packaging/build_core.sh)
+if(NOT SMS_WINDOW) # only the calculations
   return()
 endif()
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Test)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Svg Widgets Test)
 set(CMAKE_AUTOMOC ON)
 
 # The engine host's client: Basilisk runs in a Python process of its own (decision CPP-2).
@@ -62,21 +62,25 @@ add_library(sms_engine STATIC engine/frames.cpp engine/engine_process.cpp)
 target_include_directories(sms_engine PUBLIC engine)
 target_link_libraries(sms_engine PUBLIC Qt6::Core)
 
-# The native plots, also hosted in today's PySide6 window (decision CPP-4).
-add_library(sms_plots SHARED plots/time_plot.cpp plots/c_api.cpp)
-target_include_directories(sms_plots PUBLIC plots)
+# The native plots (decisions CPP-4 and CPP-8).
+add_library(sms_views STATIC plots/time_plot.cpp plots/figure.cpp plots/figure_view.cpp plots/figure_grid.cpp)
+target_include_directories(sms_views PUBLIC plots)
+target_link_libraries(sms_views PUBLIC Qt6::Widgets PRIVATE sms_calc Qt6::Svg)
+# The same as a library with a C interface, for today's PySide6 window.
+add_library(sms_plots SHARED plots/c_api.cpp)
 target_compile_definitions(sms_plots PRIVATE SMS_PLOTS_BUILD)
-target_link_libraries(sms_plots PUBLIC Qt6::Widgets PRIVATE sms_calc)
+target_link_libraries(sms_plots PRIVATE sms_views)
+set_target_properties(sms_plots PROPERTIES SKIP_BUILD_RPATH ON) # it takes the Qt that PySide6 has loaded, no other
 
 add_library(sms_app STATIC app/run_window.cpp)
 target_include_directories(sms_app PUBLIC app)
-target_link_libraries(sms_app PUBLIC sms_engine sms_plots Qt6::Widgets)
+target_link_libraries(sms_app PUBLIC sms_engine sms_views Qt6::Widgets)
 
 add_executable(sms-run-window app/main.cpp)
 target_link_libraries(sms-run-window PRIVATE sms_app)
 
 enable_testing()
-foreach(name core frames plot engine window)
+foreach(name core frames plot figures engine window)
   add_executable(test_${name} tests/test_${name}.cpp)
   target_link_libraries(test_${name} PRIVATE sms_app sms_calc sms_core Qt6::Test)
   target_compile_definitions(test_${name} PRIVATE SMS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")

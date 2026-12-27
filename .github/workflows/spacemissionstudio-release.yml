@@ -127,6 +127,7 @@ jobs:
           SMS_EARTH_ORIENTATION_SEED: ${{ steps.reference.outputs.earth_orientation }}
         run: |
           packaging/build_wheel.sh dist  # the pinned build tools (constraints-build-hashes.txt, BLD-06)
+          sudo apt-get install -y --no-install-recommends libgl-dev  # for the C++ plots (packaging/build_core.sh)
           packaging/build_deb.sh dist
           ls -l dist
       - name: The wheel holds the bundled fonts and icons
@@ -197,6 +198,7 @@ jobs:
             "$RUNNER_TEMP"/run01/*provenance.json
           "$python" -I -c "from spacemissionstudio.engine import earth_orientation as e; assert e.installed(), 'no Earth orientation files'"
           "$python" -I -c "from spacemissionstudio import native; assert native.core(), 'the C++ calculations do not load'"
+          "$python" -I -c "from spacemissionstudio.gui import native_plots as p; assert p.library(), 'the C++ plots do not load'"
           # The package's own C compiler builds the reference wheel firmware and passes two bench cases (FIL-22).
           "$python" -I "$RUNNER_TEMP/check_bundled_compiler.py" "$RUNNER_TEMP/rw_firmware.c"
           "$python" -I - "$VERSION" <<'EOF'

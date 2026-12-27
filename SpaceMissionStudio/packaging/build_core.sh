@@ -13,14 +13,18 @@
 #  of every package. Third-party components, each under its own licence,
 #  are listed in THIRD_PARTY_NOTICES.
 #
-# Builds the C++ calculations (cpp/core, decision CPP-7) into the package
-# folder of a bundled Python: SITE_PACKAGES/spacemissionstudio/_native/.
-# Needs GCC 13 or later and CMake 3.25 or later, no Qt. The library must run
-# on every system the package is for, so a newer C library than the one
-# control.in asks for stops the build.
+# Builds the C++ libraries of today's app into the package folder of a
+# bundled Python, SITE_PACKAGES/spacemissionstudio/_native/: sms_core, the
+# calculations (cpp/core, decision CPP-7), and sms_plots, the plots
+# (cpp/plots, decision CPP-8). They must run on every system the package is
+# for, so a newer C library than the one control.in asks for stops the build.
 #
 # Usage:
 #   ./build_core.sh SITE_PACKAGES
+#
+# Needs GCC 13 or later, CMake 3.25 or later and OpenGL's headers
+# (libgl-dev), which Qt's CMake files look for. Qt itself, with its headers,
+# comes from qt_for_cpp.sh, or from the folder SMS_QT names.
 
 set -euo pipefail
 
@@ -30,15 +34,21 @@ test -d "$package" || { echo "no spacemissionstudio in $1" >&2; exit 1; }
 
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
-cmake -S "$script_dir/../cpp" -B "$build" -DCMAKE_BUILD_TYPE=Release -DSMS_WINDOW=OFF >/dev/null
-cmake --build "$build" --parallel --target sms_core
-
-library="$build/bin/libsms_core.so"
-allowed=$(sed -n 's/^Depends: libc6 (>= \([0-9.]*\)).*/\1/p' "$script_dir/deb/DEBIAN/control.in")
-needed=$(objdump -T "$library" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
-if [ "$(printf '%s\n' "$allowed" "$needed" | sort -V | tail -1)" != "$allowed" ]; then
-    echo "$library needs glibc $needed, the package promises $allowed (control.in)" >&2
-    exit 1
+qt="${SMS_QT:-}"
+if [ -z "$qt" ]; then
+    qt=$("$script_dir/qt_for_cpp.sh" "$build/qt" | tail -1)
 fi
-install -D -m 644 --strip --strip-program=strip "$library" "$package/_native/libsms_core.so"
-echo "C++ calculations: $package/_native/libsms_core.so (glibc $needed)"
+cmake -S "$script_dir/../cpp" -B "$build/cpp" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$qt" >/dev/null
+cmake --build "$build/cpp" --parallel --target sms_core sms_plots
+
+allowed=$(sed -n 's/^Depends: libc6 (>= \([0-9.]*\)).*/\1/p' "$script_dir/deb/DEBIAN/control.in")
+for name in libsms_core.so libsms_plots.so; do
+    library="$build/cpp/bin/$name"
+    needed=$(objdump -T "$library" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
+    if [ "$(printf '%s\n' "$allowed" "$needed" | sort -V | tail -1)" != "$allowed" ]; then
+        echo "$name needs glibc $needed, the package promises $allowed (control.in)" >&2
+        exit 1
+    fi
+    install -D -m 644 --strip --strip-program=strip "$library" "$package/_native/$name"
+    echo "C++: $package/_native/$name (glibc $needed)"
+done

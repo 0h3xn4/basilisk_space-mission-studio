@@ -212,6 +212,7 @@ def test_a_full_grid_refuses_another_plot(widget, monkeypatch):
     assert widget.catalog._items["sat-6.battery_charge"].checkState(0) == Qt.CheckState.Unchecked
 
 
+@pytest.mark.web_plots
 def test_a_click_selects_the_plot_that_saves(widget, monkeypatch):
     """A focus message from the page selects that plot: Save PNG offers
     its name."""
@@ -230,6 +231,7 @@ def test_a_click_selects_the_plot_that_saves(widget, monkeypatch):
     assert offered["name"] == "sat-1.position_N.png"
 
 
+@pytest.mark.web_plots
 def test_the_grid_links_its_x_axes_in_the_page(widget, qtbot):
     """Zooming one plot zooms the other (in the real web view)."""
     widget.set_result(_result())
@@ -281,6 +283,7 @@ def test_elapsed_time_plots_name_their_epoch(widget):
     assert "t0 =" not in widget.figure.layout.title.text
 
 
+@pytest.mark.web_plots
 def test_the_readout_follows_the_cursor_and_the_pointer(widget):
     """Every shown series' values with units at the cursor; while the
     pointer is over a plot, at the pointer."""

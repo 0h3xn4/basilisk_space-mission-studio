@@ -321,7 +321,7 @@ def test_the_same_program_still_runs_over_a_socket(program, tmp_path):
     assert _session(program, listener, tmp_path / "socket.log") == [3.0 * step for step in range(1, 11)]
 
 
-@pytest.mark.parametrize("address", ["pipe:", "pipe:7", "pipe:1,2", "pipe:5,5", "pipe:9x,10", "pipe:900,901"])
+@pytest.mark.parametrize("address", ["pipe:", "pipe:7", "pipe:1,2", "pipe:5,5", "pipe:9x,10", "pipe:900000,900001"])
 def test_a_wrong_pipe_address_is_refused_with_the_reason(program, address):
     """No handle numbers, one only, standard input or output, the same
     number twice, a typing error, or handles that were never inherited:
@@ -329,7 +329,7 @@ def test_a_wrong_pipe_address_is_refused_with_the_reason(program, address):
     done = subprocess.run([str(program), "sil", address], capture_output=True, text=True, timeout=30,  # noqa: S603
                           env={**os.environ, SESSION_VARIABLE: "0" * 32})
     assert done.returncode != 0
-    reason = "were not inherited" if address == "pipe:900,901" else "is not <read>,<write>"
+    reason = "were not inherited" if address == "pipe:900000,900001" else "is not <read>,<write>"
     assert reason in done.stderr, done.stderr
 
 

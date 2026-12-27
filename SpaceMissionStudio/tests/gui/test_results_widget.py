@@ -1092,6 +1092,7 @@ def test_set_live_result_rebuilds_the_catalog_if_series_names_change(widget):
     assert widget.plot_names() == ["sat-2.position_N"]
     assert widget.current_series_name() == "sat-2.position_N"
 
+@pytest.mark.web_plots
 def test_a_large_series_still_shows_when_selected(widget, qtbot):
     """Real user report: during a long run, switching to chief-1.position_N
     or .velocity_N "just doesn't change" -- each was a ~5.8 MB page and
@@ -1202,6 +1203,7 @@ def test_results_tab_fits_a_narrow_pane(app_look, widget):
     assert "14:33 UTC" in widget.provenance_label.text() and ".434854" not in widget.provenance_label.text()
 
 
+@pytest.mark.web_plots
 def test_plot_page_fills_the_view_without_a_scroll_bar(widget, qtbot):
     """Plotly's page kept the browser's default body margin under a
     100%-height plot, so every plot had a scroll bar beside it."""
@@ -1351,6 +1353,7 @@ def test_a_poll_tick_after_the_poll_finished_is_ignored(widget):
     widget._poll_plot_png()  # must not raise
 
 
+@pytest.mark.web_plots
 def test_only_one_poll_query_is_in_flight_and_late_answers_are_ignored(widget, monkeypatch, tmp_path):
     """SRelD K-08: on a slow machine several queries were in flight at once;
     each answer finished the save again (a second write and "saved"
@@ -1369,6 +1372,7 @@ def test_only_one_poll_query_is_in_flight_and_late_answers_are_ignored(widget, m
     assert page.pending == [] and len(rendered) == 1
 
 
+@pytest.mark.web_plots
 def test_a_pending_answer_lets_the_next_tick_ask_again(widget, monkeypatch, tmp_path):
     """While the plot is still rendering, each answer frees the next tick
     to ask again, until the result arrives."""
@@ -1383,6 +1387,7 @@ def test_a_pending_answer_lets_the_next_tick_ask_again(widget, monkeypatch, tmp_
     assert len(rendered) == 1
 
 
+@pytest.mark.web_plots
 def test_an_answer_that_never_comes_does_not_stall_the_save(widget, monkeypatch, tmp_path):
     """One query at a time must not mean waiting forever: if an answer is
     lost, the poll asks again after a second of ticks."""

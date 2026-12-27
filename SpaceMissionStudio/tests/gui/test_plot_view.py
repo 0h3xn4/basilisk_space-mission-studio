@@ -65,6 +65,7 @@ def _tick(widget, name, on=True):
     widget.catalog._items[name].setCheckState(0, Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
 
 
+@pytest.mark.web_plots
 def test_the_page_is_loaded_once_and_each_change_is_drawn_in_it(widget, qtbot):
     """Showing another plot, adding one to the grid and changing the x axis
     draw in the same page: it is loaded once (plotly.js with it)."""

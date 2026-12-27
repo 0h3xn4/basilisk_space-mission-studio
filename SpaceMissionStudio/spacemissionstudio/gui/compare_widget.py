@@ -64,7 +64,7 @@ from ..engine import run_comparison, run_summary, scenario_diff
 from ..engine.series_names import device_column_labels
 from ..schema.fields import readable
 from ..plot_categories import shown as _shown_in
-from . import copy_as_script, export_log, plot_page, units
+from . import copy_as_script, export_log, native_plots, plot_page, units
 from .background_threads import wait_for_pandas
 from .data_table import DataTable, Row
 from .feedback import report
@@ -238,9 +238,14 @@ class CompareWidget(QWidget):
         self.column_combo.currentIndexChanged.connect(self._draw_plot)
         picks.addWidget(self.column_combo, 1)
         plots_layout.addLayout(picks)
-        webengine_setup.guard_profile()  # the app's own pages only (network.md)
-        self.web_view = QWebEngineView()
-        plots_layout.addWidget(self.web_view, 1)
+        # The C++ plot where the installation has it (decision CPP-8), else a web page.
+        self.native_plot = native_plots.NativePlots(self) if native_plots.library() else None
+        self.web_view = None
+        if self.native_plot is None:
+            webengine_setup.guard_profile()  # the app's own pages only (network.md)
+            self.web_view = QWebEngineView()
+        self.plot_view = self.web_view or self.native_plot.widget
+        plots_layout.addWidget(self.plot_view, 1)
         on_change(self._on_theme_changed)
         self.views.addTab(plots, "Plots")
         main_layout.addWidget(self.views, 1)
@@ -723,9 +728,12 @@ class CompareWidget(QWidget):
         runs = [r for r in self.checked_runs() if r.result is not None and name in r.result.series] if name else []
         if len(runs) < 2 or column is None:
             self.figure = None
+            empty = "Tick two or more runs to overlay a series."
+            if self.native_plot is not None:
+                self.native_plot.show([native_plots.text_figure(empty)])
+                return
             self.web_view.setHtml(f"<html><head><style>{pt.page_css(TOKENS)}</style></head><body>"
-                                  "<div class='empty'>Tick two or more runs to overlay a series.</div></body></html>",
-                                  QUrl())
+                                  f"<div class='empty'>{empty}</div></body></html>", QUrl())
             return
         sample = runs[0].result.series[name]
         display = _shown(name, sample)
@@ -755,6 +763,9 @@ class CompareWidget(QWidget):
             showlegend=True, legend=dict(orientation="h", y=-0.18, font=dict(color=TOKENS["text.secondary"])),
             margin=dict(l=70, r=30, t=60, b=80))
         self.figure = fig
+        if self.native_plot is not None:
+            self.native_plot.show([fig])
+            return
         html = plot_page.build_page([fig.to_json()], "1x1", 0, [True],
                                     QUrl.fromLocalFile(str(_plotlyjs_path())).toString(), _page_style())
         page = Path(self._page_dir.name) / "compare.html"

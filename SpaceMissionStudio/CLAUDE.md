@@ -26,7 +26,7 @@ documents disagree, these win.
 - **Do not modify the Basilisk framework** (anything outside
   `SpaceMissionStudio/`): no edits, patches or monkey-patching.
 - **Qt only:** PySide6, and the C++ part in `cpp/` that replaces it step by
-  step (the owner, 2026-12-26; decisions CPP-1 to CPP-7, `cpp/README.md`).
+  step (the owner, 2026-12-26; decisions CPP-1 to CPP-8, `cpp/README.md`).
   No web frontend, no Electron/Tauri, no third-party Qt theme package. New
   plots and 3D views use nothing from the web.
 - **Offline:** every font, icon and script is bundled; nothing is fetched
