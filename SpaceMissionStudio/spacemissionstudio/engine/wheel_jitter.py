@@ -86,7 +86,8 @@ WJ-14). A wheel's rotor sits on bearings that give it a radial
 (translation) mode and a rocking (tilt) mode. Near either, the force and
 torque that reach the spacecraft are larger than ``U_s Omega^2`` and
 ``U_d Omega^2``. This is the published model of Masterson, Miller and
-Grogan (J. Sound Vib. 249(3), 2002), in this project's own words: the
+Grogan (J. Sound Vib. 249(3), 2002, and Masterson's MIT thesis, 1999; idea from
+NASA's 42, no 42 code), in this project's own words: the
 rotor on a spring and a damper, its mount held fixed. At the frequency
 ``w`` of the torque, the static part is multiplied by
 

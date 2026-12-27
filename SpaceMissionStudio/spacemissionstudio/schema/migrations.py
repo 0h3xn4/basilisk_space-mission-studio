@@ -456,13 +456,23 @@ def _migrate_35_to_36(data: dict) -> dict:
 
 
 def _migrate_36_to_37(data: dict) -> dict:
-    """v36 -> v37: a ``propagate`` step can stop at more events (the nodes, a
+    """v36 -> v37: a spacecraft's optional ``detumble`` section (B-dot
+    detumble with its torque rods, then its attitude control; decisions
+    BD-1 to BD-8). A version 36 file has none, and nothing else changes:
+    the step only sets the version. Version 37 marks the files that the
+    versions before it cannot read."""
+    data["schema_version"] = 37
+    return data
+
+
+def _migrate_37_to_38(data: dict) -> dict:
+    """v37 -> v38: a ``propagate`` step can stop at more events (the nodes, a
     true anomaly, a height, a distance, a latitude, an eclipse) and a
     ``maneuver`` step can be a finite burn (decisions SE-1 to SE-6 and FB-1
-    to FB-8). A version 36 file has neither, and nothing else changes: the
-    step only sets the version. Version 37 marks the files that the versions
+    to FB-8). A version 37 file has neither, and nothing else changes: the
+    step only sets the version. Version 38 marks the files that the versions
     before it cannot read."""
-    data["schema_version"] = 37
+    data["schema_version"] = 38
     return data
 
 
@@ -537,6 +547,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     34: _migrate_34_to_35,
     35: _migrate_35_to_36,
     36: _migrate_36_to_37,
+    37: _migrate_37_to_38,
 }
 
 

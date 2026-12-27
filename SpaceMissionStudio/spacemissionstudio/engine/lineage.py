@@ -249,8 +249,14 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_SC}\.fuel_mass_remaining$", "basilisk_message", "fuelTank.FuelTank", "{sc}_fuelTank",
          "fuelTankOutMsg", "fuelMass", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.mtb_dipole_commanded$", "basilisk_message", "mtbMomentumManagement.mtbMomentumManagementConfig",
-         "{sc}_mtbMomentumManagement", "mtbCmdOutMsg", "mtbDipoleCmds", alternate_tags=("{sc}_momentumBias",),
-         docs=_DOCS_FSW, note="fsw_mode momentumBias: engine.attitude_modes' controller writes the dipoles"),
+         "{sc}_mtbMomentumManagement", "mtbCmdOutMsg", "mtbDipoleCmds",
+         alternate_tags=("{sc}_momentumBias", "{sc}_detumble"), docs=_DOCS_FSW,
+         note="fsw_mode momentumBias: engine.attitude_modes' controller writes the dipoles; a detumble: "
+              "engine.detumble's controller"),
+    # Schema 37: the B-dot detumble (decisions BD-1 to BD-8).
+    Rule(rf"^{_SC}\.detumble\.(?:active|body_rate|dipole)$", "sms_module", "detumble.DetumbleController",
+         "{sc}_detumble", function="engine.detumble", docs="docs/models/detumble.md",
+         note="1 while detumbling; the body rate it reads; the size of the B-dot dipole"),
     # Sensors and actuators, by the device's name ({name}).
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.albedo$", "basilisk_message", "albedo.Albedo", "{sc}_albedo",
          "albOutMsgs", "albedoAtInstrument",

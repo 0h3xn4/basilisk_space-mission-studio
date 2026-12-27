@@ -157,12 +157,12 @@ def test_a_step_that_is_off_does_not_stand_between_a_propagate_and_its_centred_b
     assert finite_burn_spacecraft(scenario.mission_sequence) == ["sat"] and finite_burn_spacecraft([off]) == []
 
 
-def test_a_version_36_file_reads_as_37_unchanged():
+def test_a_version_37_file_reads_as_38_unchanged():
     """The new version only marks what older versions cannot read."""
     data = json.loads(json.dumps(_scenario(_coast()).to_dict()))
-    data["schema_version"] = 36
+    data["schema_version"] = 37
     moved = migrations.migrate(json.loads(json.dumps(data)))
-    assert moved.pop("schema_version") >= 37
+    assert moved.pop("schema_version") >= 38
     data.pop("schema_version")
     assert moved["mission_sequence"] == data["mission_sequence"]
 

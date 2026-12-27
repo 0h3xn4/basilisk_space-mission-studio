@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `37` |  |
+| `schema_version` | int | `38` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -298,6 +298,16 @@ The packets and the firmware's fill limits on the data handling bench (slice FIL
 | `packet_size_bits` | float | `8192.0` | [bit] 1 KiB |
 | `high_fill_fraction` | float | `0.9` | [-] |
 | `low_fill_fraction` | float | `0.8` | [-] |
+
+## DetumbleConfig
+
+B-dot detumble with the spacecraft's ``"magnetic_torque_rod"`` actuators from the start of the run, then its own attitude control (``engine.detumble``; second-pass 42 review I42-32, decisions BD-1 to BD-8; schema 37).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `until_rate_deg_s` | float | `required` | [deg/s] the body rate below which the detumble ends |
+| `hold_s` | float | `60.0` | [s] how long the rate must stay below it |
+| `gain_n_m_s` | float / None | `None` | [N*m*s] the B-dot gain k; None: the published gain |
 
 ## DeviceGroup
 
@@ -1509,6 +1519,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `constant_thrust` | ConstantThrustConfig / None | `None` |  |
 | `momentum_dumping` | MomentumDumpingConfig / None | `None` |  |
 | `magnetic_momentum_management` | MagneticMomentumManagementConfig / None | `None` |  |
+| `detumble` | DetumbleConfig / None | `None` | B-dot detumble with the torque rods, then attitude control (schema 37); written only when set |
 | `navigation_error` | NavigationErrorConfig / None | `None` |  |
 | `fuel_tank` | FuelTankConfig / None | `None` |  |
 | `propellant_budget` | PropellantBudgetConfig / None | `None` | see engine/propellant_budget.py |

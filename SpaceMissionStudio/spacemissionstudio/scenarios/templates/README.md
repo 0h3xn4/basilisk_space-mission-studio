@@ -1,7 +1,7 @@
 # Template missions
 
 Ready-to-run scenario files. Use them to learn the app and orbital
-mechanics, and as start points for your own missions. There are 51
+mechanics, and as start points for your own missions. There are 52
 templates in nine categories.
 
 **New here?** Run 22, then 01. Then continue down the catalog. For your
@@ -93,6 +93,7 @@ Pointing, sensors and actuators, disturbance torques and wheel momentum.
 | 17 | `17_fuel_tank_depletion.json` | Template 11 with a fuel tank: the propellant decreases as the thrusters fire. |
 | 12 | `12_reaction_wheel_momentum_dumping.json` | Momentum dumping: thrusters unload four reaction wheels that start with too much momentum. |
 | 13 | `13_magnetic_torque_rod_momentum_management.json` | Momentum management with magnetic torque rods and Earth's magnetic field. |
+| 52 | `52_microsat_detumble_after_separation.json` | A microsatellite tumbling after separation: the torque rods detumble it with the B-dot law, then the wheels take over. |
 | 14 | `14_css_sun_heading_estimation.json` | Sun direction from eight coarse sun sensors and an estimator, not from the true direction. |
 | 47 | `47_sensor_faults.json` | Sensor faults: a stuck sun sensor, a spiking magnetometer and a stuck thermal sensor, beside a healthy twin. |
 | 21 | `21_disturbance_torques.json` | Disturbance torques from a facet model: sunlight and drag on an array off the center. |

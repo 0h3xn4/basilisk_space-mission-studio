@@ -15,6 +15,6 @@
 
 ### Changed
 
-- **The scenario format is version 37.** Files of older versions open and
+- **The scenario format is version 38.** Files of older versions open and
   give the same results. Version 2.34.0 and older cannot open a file of
-  version 37.
+  version 38.

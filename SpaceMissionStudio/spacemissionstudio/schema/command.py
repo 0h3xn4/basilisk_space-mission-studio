@@ -51,7 +51,7 @@ are where ``fsw_params``' shape is enforced today.
 Minimum command set (per this project's current scope decision)
 -------------------------------------------------------------------
 ``propagate``, ``maneuver`` (an impulsive delta-V, or a finite burn with
-thrust and Isp: schema 37), ``lambert_transfer``
+thrust and Isp: schema 38), ``lambert_transfer``
 (solves for the impulsive delta-V that reaches a target position after a
 given time of flight, via Basilisk's own ``lambertPlanner``/
 ``lambertSolver``/``lambertValidator`` chain, then applies it immediately
@@ -124,7 +124,7 @@ EVENT_VALUES = {
 # ConstantThrustConfig) to rotate delta_v_m_s into the inertial frame
 # before applying it -- engine.mission_engine's job, not this module's.
 SUPPORTED_MANEUVER_FRAMES = ("inertial", "vnb", "rtn")
-# maneuver.burn (schema 37, decisions FB-1 to FB-8): "impulsive" (the default)
+# maneuver.burn (schema 38, decisions FB-1 to FB-8): "impulsive" (the default)
 # changes the velocity at once; "finite" pushes with maneuver.thrust_n at
 # maneuver.isp_s for as long as the delta-V takes, or for maneuver.burn_time_s
 # along the direction of delta_v_m_s, and the mission clock runs meanwhile.

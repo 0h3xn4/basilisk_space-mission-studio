@@ -820,7 +820,7 @@ validation runs against GMAT, IERS and SOFA, and the compliance matrix.
   `tests/test_template_claims.py` runs templates 03, 07, 08, 10-14, 16,
   17, 19-24 and 26-47 in Basilisk. It checks the headline numbers that
   their descriptions quote. Template 25 runs in `tests/test_examples.py`.
-  `tests/test_golden_outputs.py` checks that all 51 templates still give
+  `tests/test_golden_outputs.py` checks that all 52 templates still give
   the outputs recorded in `tests/golden/`.
 - **The thermal model** is verified against closed forms, hand
   calculations and Basilisk's own `sensorThermal` module

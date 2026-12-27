@@ -36,7 +36,7 @@ import re
 from ..schema import flight_software
 from ..schema.command import finite_burn_spacecraft, is_finite_burn
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
-from . import attitude_modes, cmg, earth_radiation_pressure, facet_shadowing, libration_series, link_budget, slosh
+from . import attitude_modes, cmg, detumble, earth_radiation_pressure, facet_shadowing, libration_series, link_budget, slosh
 from .power_modes import follows_budget
 
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
@@ -105,6 +105,17 @@ def _power_series(name: str, sc) -> list[str]:
     return names
 
 
+def _rod_series(name: str, sc) -> list[str]:
+    """The torque rods' commanded dipoles of a spacecraft with wheels and
+    magnetic momentum management or a detumble, and the detumble's series."""
+    names = []
+    if sc.magnetic_momentum_management is not None or sc.detumble is not None:
+        names.append(f"{name}.mtb_dipole_commanded")
+    if sc.detumble is not None:
+        names += detumble.series_names(name)
+    return names
+
+
 def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     name = sc.name
     names = [f"{name}.position_N", f"{name}.velocity_N"]
@@ -131,8 +142,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
                 names.append(f"{name}.thruster_on_time")
                 if sc.fuel_tank is not None:
                     names.append(f"{name}.fuel_mass_remaining")
-            if sc.magnetic_momentum_management is not None:
-                names.append(f"{name}.mtb_dipole_commanded")
+            names += _rod_series(name, sc)
         elif thrusters:
             names.append(f"{name}.thruster_on_time")
             if sc.fuel_tank is not None:

@@ -821,11 +821,29 @@ def _validate_control_actuators(sc, kinds: set) -> None:
                  "the pointing modes (mrpFeedback)")
     if sc.fsw_mode in SCHEMA_18_FSW_MODES:
         _validate_schema_18_mode(sc)
-    if "magnetic_torque_rod" in kinds and sc.fsw_mode != "momentumBias":
+    if sc.detumble is not None:
+        _validate_detumble(sc, kinds)
+    if "magnetic_torque_rod" in kinds and sc.fsw_mode != "momentumBias" and sc.detumble is None:
         _require(sc.magnetic_momentum_management is not None,
                   f"{sc.name}: 'magnetic_torque_rod' actuators need magnetic_momentum_management set "
-                  "(no other role for them is simulated); set it, or remove the magnetic_torque_rod "
+                  "(their only other role is a detumble); set one of them, or remove the magnetic_torque_rod "
                   "actuator(s)")
+
+
+def _validate_detumble(sc, kinds: set) -> None:
+    """``detumble`` (schema 37, decision BD-2): torque rods, and a
+    pointing mode with reaction wheels to hand over to."""
+    sc.detumble.validate(sc.name)
+    _require("magnetic_torque_rod" in kinds,
+             f"{sc.name}: detumble needs at least one 'magnetic_torque_rod' actuator")
+    _require("control_moment_gyro" not in kinds and ("thruster" not in kinds or "reaction_wheel" in kinds),
+             f"{sc.name}: detumble hands over to reaction wheels; thrusters or control moment gyros as the "
+             "control actuators are not supported with it")
+    _require(sc.fsw_mode not in DETUMBLE_EXCLUDED_FSW_MODES,
+             f"{sc.name}: fsw_mode {sc.fsw_mode!r} drives its own actuators from the start; detumble hands "
+             "over to a pointing mode with reaction wheels")
+    _require(bool(sc.fsw_mode) and "reaction_wheel" in kinds,
+             f"{sc.name}: detumble needs an fsw_mode and reaction wheels to hand over to")
 
 
 def _validate_facet_shadowing(sc) -> None:
@@ -1663,6 +1681,40 @@ class MagneticMomentumManagementConfig:
         _require(self.c_gain > 0, f"{spacecraft_name}: magnetic_momentum_management.c_gain must be > 0")
 
 
+@dataclass
+class DetumbleConfig:
+    """B-dot detumble with the spacecraft's ``"magnetic_torque_rod"``
+    actuators from the start of the run, then its own attitude control
+    (``engine.detumble``; second-pass 42 review I42-32, decisions BD-1 to
+    BD-8; schema 37).
+
+    The rods get ``m = -(k / |B|^2) dB/dt`` from the magnetometer's body
+    field while the wheels get no torque. When the body rate stays below
+    ``until_rate_deg_s`` for ``hold_s``, the detumble ends for the rest of
+    the run: the wheels follow the flight software again and the rods
+    follow magnetic momentum management, or rest without it.
+    ``gain_n_m_s`` None takes Avanzini and Giulietti's ``2 n (1 + sin i)
+    J_min`` from the orbit at the start and the inertia."""
+
+    until_rate_deg_s: float  # [deg/s] the body rate below which the detumble ends
+    hold_s: float = 60.0  # [s] how long the rate must stay below it
+    gain_n_m_s: float | None = None  # [N*m*s] the B-dot gain k; None: the published gain
+
+    def validate(self, spacecraft_name: str) -> None:
+        where = f"{spacecraft_name}: detumble"
+        _require(_is_finite_number(self.until_rate_deg_s) and self.until_rate_deg_s > 0,
+                 f"{where}.until_rate_deg_s must be a rate > 0 [deg/s], got {self.until_rate_deg_s!r}")
+        _require(_is_finite_number(self.hold_s) and self.hold_s >= 0,
+                 f"{where}.hold_s must be a time >= 0 [s], got {self.hold_s!r}")
+        _require(self.gain_n_m_s is None or (_is_finite_number(self.gain_n_m_s) and self.gain_n_m_s > 0),
+                 f"{where}.gain_n_m_s must be a gain > 0 [N*m*s] or null (the published gain), got "
+                 f"{self.gain_n_m_s!r}")
+
+
+#: The flight software modes a detumble hands over to: the pointing modes, whose controller drives the wheels.
+DETUMBLE_EXCLUDED_FSW_MODES = ("spinStabilised", "momentumBias")
+
+
 #: The moments of inertia a control design can use (engine.control_gains.DESIGN_AXES).
 CONTROL_DESIGN_AXES = ("largest", "mean", "smallest")
 MAX_CONTROL_DESIGN_FREQUENCY_HZ = 1000.0  # [Hz] above this, a units mix-up (rad/s or a period) is likelier
@@ -2252,6 +2304,7 @@ class SpacecraftConfig:
     constant_thrust: ConstantThrustConfig | None = None
     momentum_dumping: MomentumDumpingConfig | None = None
     magnetic_momentum_management: MagneticMomentumManagementConfig | None = None
+    detumble: DetumbleConfig | None = None  # B-dot detumble with the torque rods, then attitude control (schema 37); written only when set
     # What simpleNav tells the flight software; None: the true state.
     navigation_error: NavigationErrorConfig | None = None
     fuel_tank: FuelTankConfig | None = None
@@ -3972,6 +4025,10 @@ class Scenario:
                           f"{sc.name}: model_analyses.residual_dipole_a_m2 needs a magnetic field model, but "
                           f"gravity.central_body {self.gravity.central_body!r} has none -- set the dipole to zero, or "
                           f"set gravity.central_body to {bodies}")
+                _require(field or sc.detumble is None,
+                          f"{sc.name}: has detumble configured, but gravity.central_body is "
+                          f"{self.gravity.central_body!r}, which has no magnetic field model. Remove detumble, "
+                          f"or set gravity.central_body to {bodies}")
                 _require(field or sc.magnetic_momentum_management is None,
                           f"{sc.name}: has magnetic_momentum_management configured, but gravity.central_body "
                           f"is {self.gravity.central_body!r}, which has no magnetic field model. Remove "
@@ -4512,6 +4569,8 @@ def _compact_spacecraft(sc: dict) -> None:
         sc["navigation_error"].pop("blinded_drift_deg_h", None)
     if sc.get("libration_station_keeping") is None:  # written only when set (schema 24, decision LP-21)
         sc.pop("libration_station_keeping", None)
+    if sc.get("detumble") is None:  # written only when set (schema 37, decision BD-2)
+        sc.pop("detumble", None)
 
 
 def _drop_unset_timeline(sc: dict) -> None:
@@ -4683,6 +4742,7 @@ _SPACECRAFT_RECORDS: tuple[tuple[str, type], ...] = (
     ("landmark_navigation", LandmarkNavigationConfig), ("constant_thrust", ConstantThrustConfig),
     ("momentum_dumping", MomentumDumpingConfig),
     ("magnetic_momentum_management", MagneticMomentumManagementConfig),
+    ("detumble", DetumbleConfig),
     ("navigation_error", NavigationErrorConfig), ("control_design", ControlDesignConfig),
     ("fuel_tank", FuelTankConfig),
     ("propellant_budget", PropellantBudgetConfig),

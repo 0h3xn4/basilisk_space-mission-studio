@@ -175,6 +175,31 @@ attitudePage(Form& form, const PageContext& context)
         " is -cGain times the wheels' momentum error (Basilisk's mtbMomentumManagement), so the gain is in 1/s. "
         "Higher = more aggressively pulls wheel speed toward the bias, at the cost of a more aggressive torque-rod "
         "command.");
+
+    form.optional(
+        "detumble",
+        "Detumble (B-dot with the torque rods)",
+        "From the start of the run the torque rods take out the body rate (B-dot law) while the reaction wheels rest. "
+        "When the rate stays below the limit for the hold time, the wheels and the pointing mode take over. Needs "
+        "'magnetic_torque_rod' and 'reaction_wheel' actuators and Earth, Mercury or Jupiter as the central body.");
+    form.number("detumble.until_rate_deg_s",
+                "End below rate [deg/s]",
+                { .minimum = 1e-4, .maximum = 1e3, .decimals = 3, .step = 0.1, .initial = 0.5 },
+                "The body rate below which the detumble ends.");
+    form.number("detumble.hold_s",
+                "Hold time [s]",
+                { .minimum = 0, .maximum = 1e6, .decimals = 1, .step = 10, .initial = 60 },
+                "How long the rate must stay below the limit before the wheels take over.");
+    form.number("detumble.gain_n_m_s",
+                "Gain [N*m*s]",
+                { .minimum = 0,
+                  .maximum = 1e6,
+                  .decimals = 6,
+                  .step = 0.001,
+                  .special = "Published gain",
+                  .specialIsNull = true },
+                "The B-dot gain k of m = -(k / |B|²) dB/dt. At its lowest, the run takes the published gain 2 n (1 + "
+                "sin i) J_min (Avanzini and Giulietti, 2012) from the orbit and the inertia.");
     form.finish();
 }
 

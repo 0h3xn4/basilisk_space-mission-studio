@@ -17,9 +17,9 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-27: schema version 37, more stop events and finite burns (decisions SE-1 to SE-6, FB-1 to FB-8)
+## 2026-12-27: schema version 38, more stop events and finite burns (decisions SE-1 to SE-6, FB-1 to FB-8)
 
-**No number changes for an existing scenario.** Schema version 37 marks the
+**No number changes for an existing scenario.** Schema version 38 marks the
 scenarios that use what an older app refuses: a `propagate` step that stops
 at one of the new events, or a `maneuver` step that is a finite burn.
 
@@ -30,6 +30,22 @@ at one of the new events, or a `maneuver` step that is a finite burn.
   same.
 - Checked with `tests/test_stop_events.py`, `tests/test_finite_burn.py`,
   `tests/test_mission_engine.py` and the full suite.
+
+## 2026-12-27: schema version 37, B-dot detumble and template 52 (decisions BD-1 to BD-8)
+
+**No number changes for an existing scenario.** Schema version 37 marks
+the scenarios with a spacecraft `detumble`. Its torque rods take out the
+body rate with the B-dot law. Then the wheels take over.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of the templates 01 to 51 are byte for
+  byte the same.
+- New template 52, a 150 kg microsatellite tumbling at 5.4 deg/s after
+  separation, has a new golden file. Its detumble ends at 73 min. Then
+  the wheels hold it within 0.02 deg of the orbit frame.
+- Checked with `tests/test_detumble.py`, `tests/test_template_claims.py`
+  and the full suite.
 
 ## 2026-12-27: runs with pulsed thrusters use rkf45 (known problem K-59, decisions TPI-1 to TPI-3)
 

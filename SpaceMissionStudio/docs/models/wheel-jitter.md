@@ -107,9 +107,9 @@ A wheel's rotor sits on its bearings like a mass on a spring. It has a
 radial mode, in which it moves sideways, and a rocking mode, in which it
 tilts. Near one of them, a wheel frequency puts a larger force and
 torque on the spacecraft than the imbalance alone (decisions WJ-11 to
-WJ-14). The model is the published one of Masterson, Miller and Grogan
-(Journal of Sound and Vibration 249(3), 2002). The rotor sits on a spring
-and a damper, and its mount is held fixed.
+WJ-14). The model follows the published rotor model of R. A. Masterson
+and D. W. Miller (see [Sources](#sources)). The rotor sits on a spring and
+a damper, and its mount is held fixed.
 
 At the frequency `w` of the torque, the part of the static imbalance is
 multiplied by
@@ -201,3 +201,30 @@ names the wheel.
   case of interest with `--speed`, or edit the period in the budget.
 - Microvibration isolators, and structural modes other than the solar
   arrays' first modes and the wheels' rotor modes.
+
+## Sources
+
+- The ideas I42-06 (imbalance jitter) and I42-38 (rotor modes) come
+  from NASA's 42 spacecraft simulator. 42 is by NASA Goddard Space Flight
+  Center, under the NASA Open Source Agreement 1.3. The app uses no code
+  or data of 42.
+- The imbalance model and the wheel values are Basilisk's `JitterSimple`
+  wheel and its wheel models (AVS Lab, University of Colorado Boulder,
+  ISC licence).
+- The rotor modes: R. A. Masterson, "Development and validation of
+  empirical and analytical reaction wheel disturbance models", S.M.
+  thesis, Massachusetts Institute of Technology, 1999, hdl:1721.1/80018.
+- The measured effect: R. A. Masterson, D. W. Miller and R. L. Grogan,
+  "Development and validation of reaction wheel
+  disturbance models: empirical model". Journal of Sound and Vibration
+  249(3), 2002, pp. 575-598, doi:10.1006/jsvi.2001.3868.
+
+The formulas on this page are written in this project's own words from
+these publications.
+
+## Disclaimer
+
+This model is a design aid. It is not validated against a test of a real
+wheel. Measured wheel data and a test of the spacecraft are the reference
+for a real mission. The app comes without any warranty, as its licence
+says.

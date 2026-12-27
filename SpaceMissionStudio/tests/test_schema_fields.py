@@ -173,11 +173,11 @@ def test_the_step_params_are_those_the_validation_reads():
     assert set(fields.COMMAND_PARAMS) == set(command.SUPPORTED_COMMAND_KINDS) == set(methods)
     for kind, method in methods.items():
         source = inspect.getsource(getattr(command.Command, method))
-        if kind == "maneuver":  # a finite burn's own (schema 37)
+        if kind == "maneuver":  # a finite burn's own (schema 38)
             source += inspect.getsource(command.Command._validate_finite_burn)
         read = set(re.findall(r'self\.params\.get\("(\w+)"', source)) | set(re.findall(r'"(\w+)" in self\.params',
                                                                                         source))
-        if kind == "propagate":  # the value of an event that has one (schema 37)
+        if kind == "propagate":  # the value of an event that has one (schema 38)
             read |= {key for key, _low, _high in command.EVENT_VALUES.values()}
         assert {f.name for f in fields.command_params(kind)} == read, kind
     assert fields.command_params("nope") is None
@@ -235,7 +235,7 @@ def test_used_by_gives_a_field_s_module_attributes_and_those_of_the_objects_abov
     assert fields.usage_path("spacecraft[2].sensors[10].params.nHat_B") == "spacecraft[].sensors[].params.nHat_B"
     mass = fields.used_by("spacecraft[1].dry_mass_kg")
     hub = next(entry for entry in mass if (entry["module"], entry["attribute"]) == ("Spacecraft", "hub.mHub"))
-    assert hub["unit"] == "kg" and hub["field"] == "spacecraft[].dry_mass_kg" and len(hub["templates"]) == 50
+    assert hub["unit"] == "kg" and hub["field"] == "spacecraft[].dry_mass_kg" and len(hub["templates"]) == 51
     inertia = fields.used_by("spacecraft[0].inertia_kg_m2[2]")
     assert ("Spacecraft", "hub.IHubPntBc_B", "kg*m^2", "spacecraft[].inertia_kg_m2") in {
         (entry["module"], entry["attribute"], entry["unit"], entry["field"]) for entry in inertia}

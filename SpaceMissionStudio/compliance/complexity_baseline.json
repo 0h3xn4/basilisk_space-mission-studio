@@ -24,7 +24,7 @@
   "spacemissionstudio/engine/propellant_budget.py::altitude_trade": 18,
   "spacemissionstudio/engine/propellant_budget.py::compute_budget": 32,
   "spacemissionstudio/engine/propellant_budget.py::launch_delay_sweep": 20,
-  "spacemissionstudio/engine/series_names.py::_spacecraft_series": 32,
+  "spacemissionstudio/engine/series_names.py::_spacecraft_series": 31,
   "spacemissionstudio/fsw_export/capture.py::read_graph": 39,
   "spacemissionstudio/gui/budgets_area.py::PointingPage._contributor_columns": 16,
   "spacemissionstudio/gui/data_table.py::DataModel.data": 18,

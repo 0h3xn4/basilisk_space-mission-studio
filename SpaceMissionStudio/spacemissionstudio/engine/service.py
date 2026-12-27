@@ -1109,6 +1109,9 @@ class _SpacecraftHandle:
     # decision MC-46), and the torque bias between the command and the wheels when requested.
     rw_state_effector: object | None = None
     wheel_torque_bias: object | None = None
+    detumble: object | None = None  # engine.detumble.DetumbleController, with sc_config.detumble
+    detumble_kept: list = field(default_factory=list)  # its messages and modules that must outlive build()
+    detumble_gain: float | None = None  # [N*m*s] the B-dot gain the run used
     wheel_plant: object | None = None  # the model of wheel_plants (fil.closed_loop), only when requested
     # The gain and delay between the attitude controller and the actuators (engine.loop_margin), when the
     # control margins analysis asked for them.
@@ -1256,6 +1259,16 @@ class _SpacecraftBuild:
     eclipse_link: Any = None  # the journal's name of sc_eclipse_out_msg
     sensor_models: dict = field(default_factory=dict)  # {name: module} of the sun sensors and magnetometers
     fsw_links: Any = None  # the journal's names of the flight software's inputs
+
+
+def _detumble_warnings(name: str, handle) -> list:
+    """A detumble still active at the end of the run (decision BD-6)."""
+    module: Any = handle.detumble
+    if module is None or not module.state.active:
+        return []
+    return [Finding(f"{name}: the detumble did not end; the body rate never stayed below its limit for the hold "
+                    "time, so the wheels never took over", "detumble.not_ended",
+                    actual=f"{math.degrees(module.rateLog[-1]) if module.rateLog else float('nan'):.3g} deg/s")]
 
 
 def _station_keeping_warnings(name: str, handle) -> list:
@@ -2001,7 +2014,8 @@ class SimulationService:
         central_body_state_out_msg = ctx.central_body_state_out_msg
         needs_magnetometer = any(
             sensor.kind == "magnetometer" for sc in scenario.spacecraft for sensor in sc.sensors
-        ) or any(sc.magnetic_momentum_management is not None for sc in scenario.spacecraft) or any(
+        ) or any(sc.magnetic_momentum_management is not None or sc.detumble is not None
+                 for sc in scenario.spacecraft) or any(
             _residual_dipole(sc) for sc in scenario.spacecraft) or any(  # model analyses' disturbance torques
             sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators)
             for sc in scenario.spacecraft)  # engine.attitude_modes
@@ -3459,18 +3473,21 @@ class SimulationService:
                 handle.num_mtb = len(mtb_actuators)
                 handle.mtb_dipole_recorder = self._record(mtb_management.mtbCmdOutMsg)
                 self.scSim.AddModelToTask(fsw_task_name, handle.mtb_dipole_recorder)
+            command_module = (mtb_management if sc_config.magnetic_momentum_management is not None
+                              else rw_motor_torque_mod)
+            if sc_config.detumble is not None:  # B-dot first, then this control (decisions BD-1 to BD-8)
+                command_module = self._build_detumble(
+                    ctx, craft, nav, command_module, rw_state_effector,
+                    mtb_effector if sc_config.magnetic_momentum_management is not None else None,
+                    mtb_management if sc_config.magnetic_momentum_management is not None else None)
             if sc_config.name in self.wheel_torque_bias_requested:  # decision MC-46
                 from . import wheel_torque_bias
 
-                command_msg = (mtb_management.rwMotorTorqueOutMsg
-                               if sc_config.magnetic_momentum_management is not None
-                               else rw_motor_torque_mod.rwMotorTorqueOutMsg)
+                command_msg = command_module.rwMotorTorqueOutMsg
                 handle.wheel_torque_bias = wheel_torque_bias.attach(
                     self.scSim, dyn_task_name, sc_config.name, len(rw_actuators), command_msg,
                     rw_state_effector)
-            self._attach_wheel_plant(dyn_task_name, sc_config.name, handle, rw_actuators, guid_msg,
-                                     mtb_management if sc_config.magnetic_momentum_management is not None
-                                     else rw_motor_torque_mod)
+            self._attach_wheel_plant(dyn_task_name, sc_config.name, handle, rw_actuators, guid_msg, command_module)
         else:
             thruster_actuators = [a for a in sc_config.actuators if a.kind == "thruster"]
             if thruster_actuators:
@@ -3505,6 +3522,42 @@ class SimulationService:
                 command = self._command_of(fsw_task_name, mrp, guid_msg, sc_config.name, handle)
                 fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, sc_object, command)
         return mrp
+
+    def _build_detumble(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav, command_module, rw_state_effector,
+                        mtb_effector, mtb_management):
+        """The B-dot detumble of ``craft`` (``engine.detumble.attach``) between
+        ``command_module``'s wheel command and the wheels. Returns the detumble
+        controller, which now gives the wheels' command."""
+        from . import detumble
+
+        sc_config, handle = craft.sc_config, craft.handle
+        config = sc_config.detumble
+        if self._mag_field_model is None:
+            raise SimulationServiceError(
+                f"{sc_config.name}: detumble needs a central body with a magnetic field model "
+                f"({', '.join(MAGNETIC_FIELDS)}), not {ctx.gravity.central_body!r}")
+        gain = config.gain_n_m_s
+        if gain is None:
+            gain = detumble.start_gain(ctx.mu, np.asarray(craft.r_N, dtype=float).reshape(3),
+                                       np.asarray(craft.v_N, dtype=float).reshape(3), craft.fsw_inertia)
+        start_rate = math.degrees(float(np.linalg.norm(sc_config.omega_bn_b_init_rad_s)))  # [deg/s]
+        for note in detumble.step_notes(sc_config.name, gain, craft.fsw_inertia,
+                                        ctx.scenario.sim_settings.fsw_rate_s(), start_rate):
+            self._model_warnings.append(Finding(note, "detumble.unstable_step", actual=f"{gain:.3g} N*m*s"))
+        rods = [a for a in sc_config.actuators if a.kind == "magnetic_torque_rod"]
+        controller, kept = detumble.attach(
+            self.scSim, ctx.fsw_task_name, ctx.dyn_task_name, sc_config.name, craft.sc_object,
+            self._mag_field_model, rods, config, gain, nav.attOutMsg, command_module, rw_state_effector,
+            mtb_effector, mtb_management, ctx.scenario.sim_settings.record_interval_s, f"spacecraft[{craft.sc_index}]",
+            [k for k, a in enumerate(sc_config.actuators) if a.kind == "magnetic_torque_rod"], f"{nav.ModelTag}.attOutMsg")
+        handle.detumble = controller
+        handle.detumble_kept = kept
+        handle.detumble_gain = gain
+        if mtb_effector is None:
+            handle.num_mtb = len(rods)
+            handle.mtb_dipole_recorder = self._record(controller.mtbCmdOutMsg)
+            self.scSim.AddModelToTask(ctx.fsw_task_name, handle.mtb_dipole_recorder)
+        return controller
 
     def _attach_wheel_plant(self, task_name: str, name: str, handle: _SpacecraftHandle, wheels: list, guid_msg,
                             command_module) -> None:
@@ -4379,6 +4432,7 @@ class SimulationService:
         result.warnings.extend(dependencies.changed_since_install(self._data_files))
         for name, handle in self._handles.items():
             result.warnings.extend(_station_keeping_warnings(name, handle))
+            result.warnings.extend(_detumble_warnings(name, handle))
         # Every note, the predicted (low-accuracy) Earth orientation too: in
         # 1.3.1 and earlier that one reached only the Explain tab, never the
         # run (audit 3.6).
@@ -4605,6 +4659,11 @@ class SimulationService:
                 result.add(series)
         if handle.attitude_mode is not None:
             for series in attitude_modes.series(name, handle.attitude_mode_kind, handle.attitude_mode):
+                result.add(series)
+        if handle.detumble is not None:
+            from . import detumble
+
+            for series in detumble.series(name, handle.detumble):
                 result.add(series)
         if handle.mtb_dipole_recorder is not None:
             mtb_t_s = handle.mtb_dipole_recorder.times() * macros.NANO2SEC

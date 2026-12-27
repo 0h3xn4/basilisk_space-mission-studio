@@ -1333,6 +1333,30 @@ def _array_drive(writer: _Writer, model: Model, task: Task) -> None:
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
 
+def _detumble(writer: _Writer, model: Model, task: Task) -> None:
+    """``detumble.DetumbleController``: a spacecraft's B-dot detumble
+    (decisions BD-1 to BD-8), made with the journal's values; its messages
+    come in the messages part."""
+    entries = writer.by_module.get(model.tag, {})
+    found = re.match(r"^spacecraft\[(\d+)\]\.", getattr(entries.get("state.untilRate"), "detail", "") or "")
+    if found is None or int(found.group(1)) not in writer.spacecraft_by_index or not all(
+            attribute in entries for attribute in ("state.gain", "state.holdS", "rodAxes", "maxDipoles")):
+        return
+    index = int(found.group(1))
+    name = identifier(model.tag, writer.taken)
+    writer.modules[model.tag] = name
+    writer.needs_scenario = True
+    writer.imports.add("from spacemissionstudio.engine import detumble")
+    args = [writer.value(entries[attribute]).code for attribute in ("state.gain", "state.untilRate", "state.holdS")]
+    writer.body.append("")
+    writer.emit(f"{name} = detumble.DetumbleController({_text(model.tag)}, {', '.join(args)},",
+                f"spacecraft[{index}].detumble: SpaceMissionStudio's B-dot detumble")
+    writer.emit(f"    {writer.value(entries['rodAxes']).code}, {writer.value(entries['maxDipoles']).code},")
+    writer.emit("    scenario.sim_settings.record_interval_s)")
+    writer.show_all(model.tag, skip=tuple(attribute for attribute, entry in entries.items() if _is_link(entry)))
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
+
+
 # -- TR-R3-09 on: the other compiled Basilisk modules ------------------------
 
 # Classes that a factory or a struct list builds (their own slices), not
@@ -2267,6 +2291,7 @@ _MODULE_WRITERS = {
     **{name: _environment for name in _ENVIRONMENT},
     **{name: _sms_helper for name in _SMS_HELPERS},
     "SolarArrayDriveModule": _array_drive,
+    "DetumbleController": _detumble,
     "RenamedPlanetState": _shadow_copy,
 }
 

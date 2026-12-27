@@ -786,7 +786,7 @@ class _CommandEditorDialog(QDialog):
                                 self.delta_v_z_spin.value()],
                 "frame": self.maneuver_frame_combo.currentText(),
             }
-            if self.maneuver_burn_combo.currentText() == "finite":  # an impulsive burn saves as before schema 37
+            if self.maneuver_burn_combo.currentText() == "finite":  # an impulsive burn saves as before schema 38
                 params |= {"burn": "finite", "thrust_n": self.maneuver_thrust_spin.value(),
                            "isp_s": self.maneuver_isp_spin.value(), "timing": self.maneuver_timing_combo.currentText(),
                            "steering": self.maneuver_steering_combo.currentText()}

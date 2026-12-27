@@ -690,7 +690,7 @@ satellites often use it.
 counts the seconds of Barycentric Dynamical Time since the epoch of the
 scenario (t0, in UTC). The comment lines at the top of the file name t0.
 
-**Template:** one of the 51 ready-made scenarios of the app, in nine
+**Template:** one of the 52 ready-made scenarios of the app, in nine
 categories. Each one shows one idea or a complete mission. See the
 [template catalog](../spacemissionstudio/scenarios/templates/README.md).
 
