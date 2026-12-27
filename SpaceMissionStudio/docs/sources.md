@@ -168,7 +168,7 @@ of the installer has all of them.
 | 3D View and plots | [three.js](https://www.npmjs.com/package/three/v/0.187.0), [Plotly](https://plotly.com/python/), [Matplotlib](https://matplotlib.org/) |
 | Calculation | [NumPy](https://numpy.org/), [pandas](https://pandas.pydata.org/), [sgp4](https://pypi.org/project/sgp4/), [PyERFA](https://pypi.org/project/pyerfa/) (from the SOFA library of the IAU) |
 | Files | [PyYAML](https://pyyaml.org/); [cascadio](https://pypi.org/project/cascadio/) with Open CASCADE for STEP files (optional, not in the installers) |
-| In Basilisk | [CSPICE](https://naif.jpl.nasa.gov/naif/toolkit.html), [MuJoCo](https://github.com/google-deepmind/mujoco), [Eigen](https://gitlab.com/libeigen/eigen), [OpenCV](https://github.com/opencv/opencv), [Protocol Buffers](https://github.com/protocolbuffers/protobuf), [ZeroMQ](https://github.com/zeromq/libzmq) |
+| In Basilisk | [CSPICE](https://naif.jpl.nasa.gov/naif/toolkit.html), [MuJoCo](https://github.com/google-deepmind/mujoco), [Eigen](https://gitlab.com/libeigen/eigen), [OpenCV](https://github.com/opencv/opencv), [Protocol Buffers](https://github.com/protocolbuffers/protobuf), [ZeroMQ](https://github.com/zeromq/libzmq), [CFITSIO](https://heasarc.gsfc.nasa.gov/fitsio/) of NASA, [nalgebra](https://nalgebra.rs/) and the [Rust](https://www.rust-lang.org/) standard library |
 | Compiler for your flight software | [Zig](https://ziglang.org/), with LLVM and Clang |
 
 ## A source is missing
