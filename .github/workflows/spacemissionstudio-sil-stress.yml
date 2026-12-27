@@ -42,6 +42,9 @@ jobs:
     env:
       ROUNDS: ${{ inputs.rounds || '60' }}
       QT_QPA_PLATFORM: offscreen
+      # The test needs no Basilisk. The Windows Python has it, so the check of
+      # tests/conftest.py would ask for Basilisk's support data too.
+      SMS_TESTS_WITHOUT_SUPPORT_DATA: "1"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
