@@ -495,6 +495,18 @@ def _inclination_warnings(scenario) -> list[str]:
     return warnings
 
 
+def _drag_warnings(scenario) -> list[str]:
+    """Drag around a body without an atmosphere model: the run refuses it
+    (engine.service), so say so before (GMAT review GMF-1). A warning and
+    not an error of the schema: a saved scenario with it still opens."""
+    central_body = scenario.gravity.central_body
+    if central_body == "earth":
+        return []
+    return [Finding(f"{sc.name}: drag is on, but only the Earth has an atmosphere model here and the central body is "
+                    f"{central_body!r} -- the run cannot start; turn drag off", "drag.no_atmosphere",
+                    actual=central_body, limit="earth") for sc in scenario.spacecraft if sc.enable_drag]
+
+
 _COVERAGE_CACHE: dict = {}
 
 
@@ -579,6 +591,7 @@ def plausibility_warnings(scenario, base_dir=None) -> list[str]:
     model mesh paths."""
     warnings: list[str] = []
     for name, check in (("orbits", _orbit_warnings), ("inclination", _inclination_warnings),
+                        ("drag", _drag_warnings),
                         ("data coverage", _data_coverage_warnings),
                         ("3D models", lambda s: _model_warnings(s, base_dir)),
                         ("design checks", lambda s: _design_warnings(s, base_dir)),

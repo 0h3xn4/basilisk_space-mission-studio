@@ -72,6 +72,8 @@ Other checks have no threshold. Each has its rule:
   - the orbit: `orbit.inside_body`, `orbit.escape`,
     `orbit.perigee_below_surface`, `orbit.inclination_range` (an
     inclination outside 0 to 180 deg, any central body);
+  - drag around a body other than the Earth: `drag.no_atmosphere`. Only the
+    Earth has an atmosphere model here, so the run refuses it;
   - the reference data: `space_weather.unreadable`,
     `space_weather.starts_late`, `space_weather.ends_early`,
     `earth_orientation.none`, `earth_orientation.not_covered`,

@@ -96,8 +96,10 @@ across the jump of the velocity.
 
 ### For GMAT
 
-GMAT R2026a reads only OEM version 1.0 with Lagrange interpolation. The
-app writes version 3.0, the current standard.
+The release GMAT R2026a reads only OEM version 1.0 with Lagrange
+interpolation. The app writes version 3.0, the current standard. GMAT's
+source code since August 2026 also takes version 2.0. We read that in the
+code and did not test it. Version 1.0 is right for both.
 
 1. Write the OEM with Lagrange interpolation: `--oem-interpolation
    lagrange`, or Lagrange in the app.
