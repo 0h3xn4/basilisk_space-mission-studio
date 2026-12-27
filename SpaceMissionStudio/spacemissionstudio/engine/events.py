@@ -87,12 +87,15 @@ QUANTITIES: dict[str, tuple[str, str, str]] = {
     "max_elevation": ("Max elevation", "deg", ".1f"),
     "lowest_sunlight": ("Lowest sunlight", "%", ".0f"),
     "delta_v": ("Delta-V", "m/s", ".3f"),
+    "propellant": ("Propellant", "kg", ".3f"),
+    "gravity_loss": ("Gravity loss", "m/s", ".3f"),
     "data": ("Data", "Gbit", ".3f"),
     "magnitude": ("Brightest", "mag", ".1f"),
     "temperature": ("Extreme temperature", "degC", ".1f"),
     "closest_range": ("Closest range", "m", ".1f"),
 }
-_CSV_UNITS = {"deg": "deg", "%": "percent", "m/s": "m_s", "Gbit": "gbit", "mag": "mag", "degC": "degc", "m": "m"}
+_CSV_UNITS = {"deg": "deg", "%": "percent", "m/s": "m_s", "Gbit": "gbit", "mag": "mag", "degC": "degc", "m": "m",
+              "kg": "kg"}
 
 # The phasing controller's states (engine.orbit_maintenance.PhasingKeepingController).
 _PHASING_IDLE, _PHASING_BURN_OUT, _PHASING_DRIFT, _PHASING_BURN_RESTORE = range(4)
@@ -113,6 +116,12 @@ _BURN_SOURCES: dict[str, tuple[str, tuple[str, int], str]] = {
     "ROE burn (in-plane)": (".roe_formation.state", ("state", _ROE_IN_PLANE), ".roe_formation.delta_v"),
     "ROE burn (out-of-plane)": (".roe_formation.state", ("state", _ROE_OUT_OF_PLANE), ".roe_formation.delta_v"),
     "ROE control firing": (".roe_formation.state", ("state", _ROE_CONTINUOUS), ".roe_formation.delta_v"),
+    "finite burn": (".finite_burn.burn_on", ("column", 0), ".finite_burn.delta_v"),
+}
+# What a burn carries beside its delta-V, of the cumulative series that has it: (quantity, series suffix, symbol, words).
+_BURN_EXTRAS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
+    "finite burn": (("propellant", ".finite_burn.propellant_used", "m", "propellant used"),
+                    ("gravity_loss", ".finite_burn.gravity_loss", "L", "gravity loss")),
 }
 # Each mode: label -> (series suffix, ("above", 0.5), ("not above", 0.5) or ("state", value), detail).
 _MODE_SOURCES: dict[str, tuple[str, tuple[str, float], str]] = {
@@ -236,7 +245,7 @@ def _delta_v_samples(series: TimeSeries, start_s: float, end_s: float) -> tuple[
 
 
 def _delta_v_between(result: ResultSet, name: str, start_s: float, end_s: float) -> float | None:
-    """Cumulative delta-V [m/s] gained between two times, from ``name``."""
+    """What a burn added to the cumulative series ``name`` (its delta-V [m/s]) between two times."""
     series = result.series.get(name)
     if series is None or series.time_s.size == 0:
         return None
@@ -304,8 +313,10 @@ def _burn_maker(result, series, spacecraft, label, delta_v_name):
         delta_v = _delta_v_between(result, delta_v_name, start, end)
         if delta_v is None:
             return Event(BURN, spacecraft, start, end, label)
+        extras = [(key, value) for key, suffix, _symbol, _words in _BURN_EXTRAS.get(label, ())
+                  if (value := _delta_v_between(result, spacecraft + suffix, start, end)) is not None]
         return Event(BURN, spacecraft, start, end, label, f"delta-V {delta_v:.3f} m/s",
-                     quantities=(("delta_v", delta_v),))
+                     quantities=(("delta_v", delta_v), *extras))
     return make
 
 
@@ -640,7 +651,7 @@ def _value_traces(result: ResultSet, event: Event, name: str, first: int, last: 
                                        "[m/s]", _sample(delta_v_name, series.time_s, before)),
                               Quantity("cumulative delta-V after the burn", "dV_after", float(values[after]),
                                        "[m/s]", _sample(delta_v_name, series.time_s, after))),
-                                       equation_id="events.burn_delta_v")]
+                                       equation_id="events.burn_delta_v"), *_burn_extra_traces(result, event)]
     if event.kind == DOWNLINK:
         data_name = f"{sc}.data_handling.data_downlinked"
         series = result.series[data_name]
@@ -683,6 +694,25 @@ def _value_traces(result: ResultSet, event: Event, name: str, first: int, last: 
     return []
 
 
+def _burn_extra_traces(result: ResultSet, event: Event) -> list[Trace]:
+    """The traces of a burn's other quantities (:data:`_BURN_EXTRAS`), read as its delta-V is."""
+    traces = []
+    for key, suffix, symbol, words in _BURN_EXTRAS.get(event.label, ()):
+        name = event.spacecraft + suffix
+        series, unit = result.series[name], f"[{QUANTITIES[key][1]}]"
+        before, after = _delta_v_samples(series, event.start_s, event.end_s)
+        values = _column(series)
+        traces.append(Trace(QUANTITIES[key][0], symbol, float(values[after] - values[before]), unit,
+                            f"{symbol} = {symbol}_after - {symbol}_before: the cumulative {words} at the sample after "
+                            "the burn less at the sample before it", _REFERENCE,
+                            inputs=(Quantity(f"cumulative {words} before the burn", f"{symbol}_before",
+                                             float(values[before]), unit, _sample(name, series.time_s, before)),
+                                    Quantity(f"cumulative {words} after the burn", f"{symbol}_after",
+                                             float(values[after]), unit, _sample(name, series.time_s, after))),
+                            equation_id=f"events.burn_{key}"))
+    return traces
+
+
 def _vector_text(result: ResultSet, name: str, time_s: float) -> str:
     """A position at ``time_s`` [s] (linear between samples), as text: "(x, y, z)" to the micrometre."""
     series = result.series[name]
@@ -711,7 +741,7 @@ def missing_kinds(result: ResultSet | None) -> dict[str, str]:
         ACCESS: ("no ground stations", lambda n: n.endswith(".has_access")),
         ECLIPSE: ("no Sun ephemeris (add 'sun' to the third-body perturbers)",
                   lambda n: n.endswith(".eclipse.illumination_factor")),
-        BURN: ("no station-keeping or formation control",
+        BURN: ("no station-keeping, formation control or finite burn",
                lambda n: n.endswith((".burn_on", ".phasing_keeping.state", ".roe_formation.state"))),
         MODE: ("no comms pointing, attitude timeline or formation control",
                lambda n: n.endswith((".comms_pointing.active_mode", ".phasing_keeping.state",

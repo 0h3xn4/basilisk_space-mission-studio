@@ -311,6 +311,7 @@ _CONTROLLER_TITLES = {
     "station_keeping": "Station-Keeping",
     "phasing_keeping": "Phasing-Keeping",
     "constant_thrust": "Constant-Thrust",
+    "finite_burn": "Finite Burn",
 }
 
 
@@ -334,6 +335,13 @@ def _controller_display(name: str) -> SeriesDisplay | None:
                                   {"cumulative_delta_v": "Delta-V"})
         if field == "propellant_remaining":
             return SeriesDisplay(f"{label} Propellant Remaining", "Propellant mass", "kg")
+        if field == "propellant_used":
+            return SeriesDisplay(f"{label} Propellant Used", "Propellant used", "kg")
+        if field == "thrust":
+            return SeriesDisplay(f"{label} Thrust", "Thrust", "N")
+        if field == "gravity_loss":
+            return SeriesDisplay(f"{label} Cumulative Gravity Loss", "Gravity loss", "m/s", 1.0,
+                                  {"cumulative_gravity_loss": "Gravity loss"})
         if field == "altitude":
             return SeriesDisplay(f"{label} Altitude Tracking", "Altitude", "km", 0.001,
                                   {"raw": "Raw", "smoothed": "Smoothed (filtered)"})
@@ -701,7 +709,7 @@ def _sil_residual_display(name: str, series: TimeSeries) -> SeriesDisplay | None
 PLOT_GROUPS = ("Orbit", "Attitude", "Power", "Link", "Data", "Thermal", "Propellant", "Sensors", "Monte Carlo",
                "Flight software", "Other")
 
-_PROPELLANT_ENDINGS = (".delta_v", ".propellant_remaining", ".fuel_mass_remaining", ".thruster_on_time")
+_PROPELLANT_ENDINGS = (".delta_v", ".propellant_remaining", ".propellant_used", ".gravity_loss", ".fuel_mass_remaining", ".thruster_on_time")
 _ATTITUDE_ENDINGS = (".attitude_sigma_BN", ".body_rate_omega_BN_B", ".sun_heading_body", ".sun_heading_body_estimated",
                      ".control_torque", ".rw_speeds", ".mtb_dipole_commanded")
 

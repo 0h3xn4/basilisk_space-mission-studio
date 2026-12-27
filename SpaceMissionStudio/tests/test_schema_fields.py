@@ -173,8 +173,12 @@ def test_the_step_params_are_those_the_validation_reads():
     assert set(fields.COMMAND_PARAMS) == set(command.SUPPORTED_COMMAND_KINDS) == set(methods)
     for kind, method in methods.items():
         source = inspect.getsource(getattr(command.Command, method))
+        if kind == "maneuver":  # a finite burn's own (schema 37)
+            source += inspect.getsource(command.Command._validate_finite_burn)
         read = set(re.findall(r'self\.params\.get\("(\w+)"', source)) | set(re.findall(r'"(\w+)" in self\.params',
                                                                                         source))
+        if kind == "propagate":  # the value of an event that has one (schema 37)
+            read |= {key for key, _low, _high in command.EVENT_VALUES.values()}
         assert {f.name for f in fields.command_params(kind)} == read, kind
     assert fields.command_params("nope") is None
     frame = next(f for f in fields.command_params("maneuver") if f.name == "frame")

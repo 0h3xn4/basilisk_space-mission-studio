@@ -526,6 +526,28 @@ class CommandState:
 
 
 @dataclass
+class BurnReport:
+    """One finite burn of the Mission Sequence as it was flown (``maneuver``
+    with ``burn`` "finite", ``engine.mission_engine``)."""
+
+    label: str | None  # of its step
+    spacecraft: str
+    start_s: float  # [s] elapsed mission time at ignition
+    burn_time_s: float  # [s]
+    delta_v_m_s: float  # [m/s]
+    propellant_kg: float  # [kg]
+    gravity_loss_m_s: float | None  # [m/s] against the instant burn; None for a burn across the velocity
+
+    def text(self) -> str:
+        """One line: "sat-1: finite burn (raise): 100.000 m/s in 512.3 s, 6.62 kg of propellant, ..."."""
+        name = f" ({self.label})" if self.label else ""
+        loss = ("no gravity loss to give (across the velocity)" if self.gravity_loss_m_s is None
+                else f"gravity loss {self.gravity_loss_m_s:.3f} m/s")
+        return (f"{self.spacecraft}: finite burn{name}: {self.delta_v_m_s:.3f} m/s in {self.burn_time_s:.1f} s, "
+                f"{self.propellant_kg:.4g} kg of propellant, {loss}")
+
+
+@dataclass
 class CommandSummary:
     """Everything a ``mission_sequence`` run produced beyond the raw
     :class:`ResultSet`: one :class:`ReportEntry` per executed ``report``
@@ -541,6 +563,7 @@ class CommandSummary:
     commands_executed: int = 0
     # {label: CommandState} of each labelled command that ran (UXR-S6).
     command_states: dict[str, CommandState] = field(default_factory=dict)
+    burns: list[BurnReport] = field(default_factory=list)  # the finite burns, in execution order
 
     def export_csv(self, path: str | Path) -> Path:
         """Writes every :class:`ReportEntry` to one CSV at ``path``, long

@@ -68,7 +68,7 @@ def widget(qtbot):
     (Command(kind="report", params={"series": ["a", "b"]}), "Report 2 series"),
     (Command(kind="while", params={"condition": "t_s < 10"}), "While t_s < 10"),
     (Command(kind="script_block", params={"code": "a = 1\nb = 2"}), "Run a Python script (2 lines)"),
-    (Command(kind="maneuver", params={"delta_v_m_s": "oops"}), "Maneuver (impulsive burn)"),
+    (Command(kind="maneuver", params={"delta_v_m_s": "oops"}), "Maneuver (burn)"),
 ])
 def test_each_step_reads_as_a_sentence(command, sentence):
     """A step says what it does; wrong parameters read as the step's kind."""

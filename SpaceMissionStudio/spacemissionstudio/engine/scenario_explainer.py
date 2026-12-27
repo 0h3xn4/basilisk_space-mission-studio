@@ -1182,6 +1182,9 @@ def _run_length_trace(scenario):
     if span.open_steps:
         notes.append(f"{span.open_steps} step(s) stop at an event or a condition: their length is known only "
                      "when they run, so they are not in T.")
+    if span.burns:
+        notes.append(f"{span.burns} finite burn(s): their burn times depend on the mass when they start, so they are "
+                     "not in T.")
     notes.append(f"Shown as {sequence_length_text(span)} (sequence).")
     return Trace("Duration", "T", span.fixed_s / 86400.0, "[d]",
                  "T = sum of the steps' durations; a step until an epoch ends at max(T, t)", _OWN_RULE,

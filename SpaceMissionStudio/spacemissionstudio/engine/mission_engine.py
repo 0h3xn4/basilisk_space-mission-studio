@@ -45,7 +45,8 @@ written from memory:
   own typemap converts it), no explicit Eigen-conversion call needed on
   the way in -- all copied from ``examples/scenarioOrbitManeuver.py``'s
   own two maneuver applications, not guessed.
-* Orbital-event stop conditions (periapsis/apoapsis): Basilisk's own
+* Finite burns: ``engine.finite_burn_controller``.
+* Orbital-event stop conditions (``engine.stop_events``): Basilisk's own
   native event mechanism, ``SimBaseClass.createNewEvent(eventName,
   eventRate, eventActive, conditionFunction=..., terminal=True)`` --
   copied from ``examples/scenarioDragDeorbit.py``'s own
@@ -82,12 +83,14 @@ from collections.abc import Callable
 import numpy as np
 
 from ..schema.epochs import parse_epoch_utc
-from ..schema.command import PASS_EVENT_KINDS, Command, evaluate_condition, script_blocks
+from ..schema.command import (ECLIPSE_EVENT_KINDS, PASS_EVENT_KINDS, Command, evaluate_condition, is_centered_burn,
+                              is_finite_burn, script_blocks)
 from ..schema import power_modes
 from ..schema.scenario import Scenario, SimSettings
-from . import time_system
+from . import finite_burn, finite_burn_controller, stop_events, time_system
+from .mid_step import kepler_shift
 from .orbit_maintenance import _rtn_basis, _vnb_basis
-from .results import CommandState, CommandSummary, ReportEntry, ResultSet
+from .results import BurnReport, CommandState, CommandSummary, ReportEntry, ResultSet
 from .service import SimulationService, raise_clear_execution_error
 
 _logger = logging.getLogger(__name__)
@@ -154,11 +157,6 @@ _ASSIGNMENT_CONTROLLERS = {
 # this project avoids reflection-based (de)serialization).
 _ASSIGNMENT_ATTRIBUTES = {"thrust_n": "thrustN", "isp_s": "ispS"}
 
-
-# Radial velocity below which the first sample of a periapsis/apoapsis event
-# counts as starting on the apsis (finding F-10). Rounding leaves about
-# 1e-13 m/s there; one dynamics step changes it by of order 1 m/s in LEO.
-_APSIS_AT_START_M_S = 1.0e-6  # [m/s]
 
 def executed_delta_v(service, spacecraft_name: str, delta_v_n, path: str) -> np.ndarray:
     """[m/s] the delta-V a burn executes for the commanded ``delta_v_n``
@@ -244,6 +242,7 @@ class MissionEngine:
         self.service = service or SimulationService(scenario)
         self._should_cancel = should_cancel
         self._event_counter = 0
+        self._centered_next: Command | None = None  # the centred burn right after the step that runs now (FB-4)
         # The cumulative REQUESTED mission time [ns] each propagate command's
         # absolute ConfigureStopTime() target is built from -- deliberately
         # NOT read back from scSim.TotalSim.CurrentNanos after each call.
@@ -320,6 +319,8 @@ class MissionEngine:
             step += 1
             if top_level and self._on_step is not None:
                 self._on_step(step, total, command)
+            after = next((c for c in commands[i + 1:] if c.enabled), None)
+            self._centered_next = after if after is not None and is_centered_burn(after) else None
             self._run_command(command, summary, f"{path}[{i}]")
 
     def _run_command(self, command: Command, summary: CommandSummary, path: str) -> None:
@@ -379,9 +380,10 @@ class MissionEngine:
         from Basilisk.utilities import macros
 
         stop_condition = command.params.get("stop_condition", "duration")
+        lead_s = self._lead_s(path)  # [s] a centred burn comes next: stop half its burn time early
         if stop_condition == "duration":
             target_ns = self._elapsed_ns + macros.sec2nano(command.params["duration_days"] * 86400.0)
-            self._advance_to(target_ns, summary)
+            self._advance_to(self._led(target_ns, lead_s, path), summary)
         elif stop_condition == "epoch":
             stop_epoch_utc = command.params["stop_epoch_utc"]
             # The simulation counts TDB seconds since the epoch (engine.time_system):
@@ -395,9 +397,28 @@ class MissionEngine:
                     f"{path}: propagate.stop_epoch_utc {stop_epoch_utc!r} is not after the current mission "
                     "time -- stop_epoch_utc is an absolute epoch, not an offset"
                 )
-            self._advance_to(target_ns, summary)
+            self._advance_to(self._led(target_ns, lead_s, path), summary)
         else:  # "event" -- validated by Command.validate()
-            self._run_propagate_event(command, summary, path)
+            self._run_propagate_event(command, summary, path, lead_s)
+
+    def _lead_s(self, path: str) -> float:
+        """Half the burn time [s] of the centred burn right after this
+        propagate, with the spacecraft's mass now; 0 without one."""
+        burn = self._centered_next
+        if burn is None:
+            return 0.0
+        return 0.5 * self._finite_burn_plan(burn, path)[1]
+
+    def _led(self, target_ns: int, lead_s: float, path: str) -> int:
+        """``target_ns`` less ``lead_s``; refused when that is before now."""
+        from Basilisk.utilities import macros
+
+        early_ns = target_ns - macros.sec2nano(lead_s)
+        if lead_s > 0.0 and early_ns < self._elapsed_ns:
+            raise MissionEngineError(f"{path}: the centered burn after this propagate would have to start "
+                                     f"{lead_s:.0f} s before its end, which is before this step begins -- propagate "
+                                     "longer, or use timing 'start'")
+        return early_ns
 
     def _advance_to(self, target_ns: int, summary: CommandSummary) -> None:
         """Runs the simulation from ``self._elapsed_ns`` up to
@@ -459,21 +480,15 @@ class MissionEngine:
                 break
             next_stop_ns = min(next_stop_ns + step_ns, target_ns)
 
-    def _run_propagate_event(self, command: Command, summary: CommandSummary, path: str) -> None:
+    def _run_propagate_event(self, command: Command, summary: CommandSummary, path: str, lead_s: float = 0.0) -> None:
         """``propagate.stop_condition == "event"``: runs until the named
-        spacecraft starts or ends a pass over ``ground_station``
-        (``pass_start``/``pass_end``: its ``groundLocation`` access turning
-        on or off, checked every dynamics step), or crosses periapsis or
-        apoapsis, detected as a sign
-        change in radial velocity (``dot(r, v) / |r|``) -- exactly zero at
-        periapsis/apoapsis for any Keplerian (or near-Keplerian) orbit,
-        going negative-to-positive at periapsis (distance stops
-        decreasing, starts increasing) and positive-to-negative at
-        apoapsis. Chosen over reconstructing true anomaly via
-        ``orbitalMotion.rv2elem`` every check: no extra per-check osculating
-        -element computation, and no wrap-around handling needed at the
-        0/2*pi true-anomaly boundary.
-        """
+        spacecraft's event, checked every dynamics step: a state event
+        (``engine.stop_events``: an apsis, a node, a true anomaly, a height,
+        a distance, a latitude), the start or end of a pass over
+        ``ground_station`` (its ``groundLocation`` access turning on or
+        off), or of an eclipse (any shading, as in the Events tab). With
+        ``lead_s`` [s], a state event is looked for that much ahead, on the
+        two-body orbit from the state of the step (a centred burn, FB-4)."""
         from Basilisk.utilities import macros
 
         spacecraft_name = command.params["spacecraft"]
@@ -483,52 +498,11 @@ class MissionEngine:
             raise MissionEngineError(
                 f"{path}: propagate stop_condition='event' names unknown spacecraft {spacecraft_name!r}"
             )
-
-        # A fresh dict per call (not an instance attribute) so nested/looped
-        # invocations of the same command node (e.g. inside a `while`) each
-        # get their own independent "have we seen a first sample yet" state,
-        # and a per-invocation-unique event name (self._event_counter) so
-        # Basilisk's createNewEvent() (which silently no-ops on a reused
-        # name -- see SimulationBaseClass.py -- rather than replacing the
-        # existing event) never accidentally reuses a previous invocation's
-        # already-fired, now-permanently-inactive event.
-        detector_state: dict[str, float | None] = {"prev_radial_velocity": None, "prev_access": None}
-        access_msg = None
-        if event_kind in PASS_EVENT_KINDS:
-            station = command.params["ground_station"]
-            access_msg = self.service._access_out_msgs.get((station, handle.sc_object.ModelTag))
-            if access_msg is None:
-                raise MissionEngineError(
-                    f"{path}: propagate stop_condition='event' names unknown ground station {station!r}"
-                )
-
-        def pass_condition(_parent_sim, access_msg=access_msg, event_kind=event_kind,
-                           detector_state=detector_state) -> bool:
-            # A pass already under way when the propagate starts doesn't
-            # count as its start: the first sample only seeds the state.
-            access = bool(access_msg.read().hasAccess)
-            previous = detector_state["prev_access"]
-            detector_state["prev_access"] = access
-            if previous is None:
-                return False
-            return access and not previous if event_kind == "pass_start" else previous and not access
-
-        def condition(_parent_sim, handle=handle, event_kind=event_kind, detector_state=detector_state) -> bool:
-            payload = handle.sc_object.scStateOutMsg.read()
-            r_bn_n = np.array(payload.r_BN_N)
-            v_bn_n = np.array(payload.v_BN_N)
-            radial_velocity = float(np.dot(r_bn_n, v_bn_n) / np.linalg.norm(r_bn_n))  # [m/s]
-            previous = detector_state["prev_radial_velocity"]
-            detector_state["prev_radial_velocity"] = radial_velocity
-            if previous is None:
-                if abs(radial_velocity) < _APSIS_AT_START_M_S:
-                    # Starting on the apsis itself: it does not count, whatever the sign of the
-                    # rounding; seed the state as just past it, so the next one ends the run (F-10).
-                    detector_state["prev_radial_velocity"] = 1.0 if event_kind == "periapsis" else -1.0  # [m/s]
-                return False
-            if event_kind == "periapsis":
-                return previous < 0.0 <= radial_velocity
-            return previous > 0.0 >= radial_velocity  # "apoapsis"
+        # A new watch, and a new event name (self._event_counter), at each call: a step inside a `while` starts
+        # afresh each time, and Basilisk's createNewEvent() silently ignores a name it already has.
+        condition = (self._switch_condition(command, handle, path)
+                     if event_kind in PASS_EVENT_KINDS + ECLIPSE_EVENT_KINDS
+                     else self._state_condition(command, handle, lead_s))
 
         self._event_counter += 1
         event_name = f"missionEngine_event_{self._event_counter}"
@@ -536,7 +510,7 @@ class MissionEngine:
             event_name,
             macros.sec2nano(self.scenario.sim_settings.dynamics_task_rate_s),
             True,
-            conditionFunction=pass_condition if access_msg is not None else condition,
+            conditionFunction=condition,
             terminal=True,
         )
 
@@ -615,7 +589,7 @@ class MissionEngine:
         # only when its conditionFunction actually returns True) is the
         # real signal.
         if self.service.scSim.eventMap[event_name].occurCounter == 0:
-            over = f" over {command.params['ground_station']!r}" if access_msg is not None else ""
+            over = f" over {command.params['ground_station']!r}" if event_kind in PASS_EVENT_KINDS else ""
             raise MissionEngineError(
                 f"{path}: propagate stop_condition='event' ({event_kind}{over}) for spacecraft {spacecraft_name!r} "
                 f"did not occur within the {cap_days:.1f}-day safety cap"
@@ -626,11 +600,138 @@ class MissionEngine:
         # to track separately.
         self._elapsed_ns = self.service.scSim.TotalSim.CurrentNanos
 
+    def _switch_condition(self, command: Command, handle, path: str) -> Callable:
+        """The event condition of the start or end of a pass or an eclipse:
+        its message turning on or off. One already under way when the
+        propagate starts is not its start: the first sample only seeds it."""
+        event_kind = command.params["event_kind"]
+        if event_kind in PASS_EVENT_KINDS:
+            station = command.params["ground_station"]
+            message = self.service._access_out_msgs.get((station, handle.sc_object.ModelTag))
+            if message is None:
+                raise MissionEngineError(
+                    f"{path}: propagate stop_condition='event' names unknown ground station {station!r}"
+                )
+
+            def is_on() -> bool:
+                return bool(message.read().hasAccess)
+        else:
+            message = handle.eclipse_out_msg
+            if message is None:
+                raise MissionEngineError(f"{path}: this run has no eclipse model for "
+                                         f"{command.params['spacecraft']!r}: add 'sun' to the third-body perturbers")
+
+            def is_on() -> bool:
+                return float(message.read().shadowFactor) < 1.0
+
+        starts = event_kind.endswith("_start")
+        seen: dict[str, bool | None] = {"previous": None}
+
+        def condition(_parent_sim, is_on=is_on, handle=handle, starts=starts, seen=seen) -> bool:
+            if seen["previous"] is None and not len(handle.recorder.times()):
+                return False  # before the run's first step the message holds nothing yet
+            now, previous = is_on(), seen["previous"]
+            seen["previous"] = now
+            return previous is not None and now != previous and now == starts
+
+        return condition
+
+    def _state_condition(self, command: Command, handle, lead_s: float) -> Callable:
+        """The event condition of a state event (``engine.stop_events``)."""
+        central = self.scenario.gravity.central_body
+        mu = self.service.mu
+        body = stop_events.Body(central, mu, self.service.central_radius_m, lambda: np.array(
+            self.service._planet_state_out_msgs[central].read().J20002Pfix, dtype=float).reshape(3, 3))
+        shift = (lambda r, v: kepler_shift(r, v, mu, lead_s)) if lead_s > 0.0 else None
+        crossing = stop_events.Crossing(command.params["event_kind"], command.params, body, shift)
+
+        def condition(_parent_sim, handle=handle, crossing=crossing) -> bool:
+            payload = handle.sc_object.scStateOutMsg.read()
+            return crossing.passed(np.array(payload.r_BN_N), np.array(payload.v_BN_N))
+
+        return condition
+
     # -- maneuver ----------------------------------------------------------
+
+    def _burn_controller(self, command: Command, path: str) -> Any:
+        """The controller that flies the spacecraft's finite burns."""
+        spacecraft_name = command.params["spacecraft"]
+        handle = self.service.spacecraft_handles.get(spacecraft_name)
+        if handle is None:
+            raise MissionEngineError(f"{path}: maneuver names unknown spacecraft {spacecraft_name!r}")
+        if handle.finite_burn_controller is None:  # built for every enabled finite burn: never
+            raise MissionEngineError(f"{path}: this run was built without {spacecraft_name!r}'s finite burns")
+        return handle.finite_burn_controller
+
+    def _finite_burn_plan(self, command: Command, path: str) -> tuple[float, float, float]:
+        """(delta-V [m/s], burn time [s], mass [kg]) of the finite burn
+        ``command`` with the spacecraft's mass now, as commanded."""
+        params = command.params
+        mass = self._burn_controller(command, path).mass_kg()
+        thrust, isp = float(params["thrust_n"]), float(params["isp_s"])
+        if params.get("burn_time_s") is not None:
+            time_s = float(params["burn_time_s"])
+            delta_v = finite_burn.delta_v_m_s(time_s, mass, thrust, isp)
+        else:
+            delta_v = float(np.linalg.norm(np.array(params["delta_v_m_s"], dtype=float)))
+            time_s = finite_burn.burn_time_s(delta_v, mass, thrust, isp)
+        try:
+            finite_burn.check_mass(delta_v, mass, isp)
+        except finite_burn.FiniteBurnError as exc:
+            raise MissionEngineError(f"{path}: {command.params['spacecraft']!r}: {exc}") from exc
+        return delta_v, time_s, mass
+
+    def _run_finite_burn(self, command: Command, summary: CommandSummary, path: str) -> None:
+        """A ``maneuver`` with ``burn`` "finite": ignition now, thrust until
+        the delta-V is given, with the simulation running meanwhile
+        (``engine.finite_burn_controller``). The direction is the frame's at
+        the planned point: here, or half the burn time on for a centred
+        burn. ``steering`` "frame" keeps it in the frame, else it stays
+        inertial."""
+        from Basilisk.utilities import macros
+
+        params = command.params
+        controller = self._burn_controller(command, path)
+        commanded, time_s, mass = self._finite_burn_plan(command, path)
+        thrust, isp = float(params["thrust_n"]), float(params["isp_s"])
+        frame, mu = params.get("frame", "inertial"), self.service.mu
+        r_m, v_m_s = controller.state()
+        planned = kepler_shift(r_m, v_m_s, mu, 0.5 * time_s) if is_centered_burn(command) else (r_m, v_m_s)
+        given = np.array(params["delta_v_m_s"], dtype=float)
+        pointing = finite_burn_controller.frame_direction(frame, given / np.linalg.norm(given), *planned)
+        executed = executed_delta_v(self.service, params["spacecraft"], commanded * pointing, path)  # [m/s]
+        delta_v = float(np.linalg.norm(executed))
+        if delta_v == 0.0:  # a Monte Carlo draw of -100 %: the burn does not happen
+            return
+        held, components = "inertial", executed / delta_v
+        if params.get("steering", "inertial") == "frame" and frame != "inertial":
+            axes = _vnb_basis(*planned) if frame == "vnb" else _rtn_basis(*planned)
+            held, components = frame, np.array([np.dot(components, axis) for axis in axes])
+        time_s = finite_burn.burn_time_s(delta_v, mass, thrust, isp)
+        loss = finite_burn.gravity_loss_m_s(
+            r_m, v_m_s, planned, mu, delta_v, mass, thrust, isp,
+            lambda r, v: finite_burn_controller.frame_direction(held, components, r, v))
+
+        step_s = self.scenario.sim_settings.dynamics_task_rate_s
+        start_ns = self.service.scSim.TotalSim.CurrentNanos
+        used_before = controller.propellant_used_kg
+        controller.start(start_ns * macros.NANO2SEC, delta_v, held, components, thrust, isp, step_s, loss)
+        step_ns = macros.sec2nano(step_s)
+        self._elapsed_ns = start_ns  # the last step reached, which a requested time may lie past
+        self._advance_to(start_ns + finite_burn_controller.steps_of(time_s, step_s) * step_ns, summary)
+        while controller.burning:  # a rounding of the last step, or a mass another controller changed
+            self._advance_to(self._elapsed_ns + step_ns, summary)
+        summary.burns.append(BurnReport(
+            label=command.label, spacecraft=params["spacecraft"], start_s=start_ns * macros.NANO2SEC,
+            burn_time_s=time_s, delta_v_m_s=delta_v, propellant_kg=controller.propellant_used_kg - used_before,
+            gravity_loss_m_s=loss))
 
     def _run_maneuver(self, command: Command, summary: CommandSummary, path: str) -> None:
         from Basilisk.utilities import simHelpers
 
+        if is_finite_burn(command):
+            self._run_finite_burn(command, summary, path)
+            return
         spacecraft_name = command.params["spacecraft"]
         handle = self.service.spacecraft_handles.get(spacecraft_name)
         if handle is None:

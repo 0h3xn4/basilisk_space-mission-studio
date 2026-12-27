@@ -107,6 +107,7 @@ _COMMAND_WRITERS = {
     "maneuver.delta_v_x_m_s": _delta_v_component(0),
     "maneuver.delta_v_y_m_s": _delta_v_component(1),
     "maneuver.delta_v_z_m_s": _delta_v_component(2),
+    "maneuver.burn_time_s": lambda command, value: command.params.__setitem__("burn_time_s", value),
     "lambert_transfer.time_of_flight_s": lambda command, value: command.params.__setitem__("time_of_flight_s", value),
     "propagate.duration_days": lambda command, value: command.params.__setitem__("duration_days", value),
 }
@@ -202,7 +203,7 @@ def read(scenario, value: str, target: str | None) -> float:
         command = labelled_commands(scenario.mission_sequence).get(target)
         if command is None:
             raise SweepValueError(f"no mission sequence command labelled {target!r}")
-        if group == "maneuver":
+        if name.startswith("delta_v_"):
             return float(command.params.get("delta_v_m_s", [0.0, 0.0, 0.0])["xyz".index(name[len("delta_v_")])])
         return float(command.params[name])
     return {"run.epoch_shift_days": 0.0, "run.duration_days": float(scenario.sim_settings.duration_days),

@@ -73,7 +73,7 @@ from .results import ResultSet, TimeSeries
 from .trace import Quantity, Trace, helper
 
 _DELTA_V_CONTROLLERS = ("station_keeping", "geo_station_keeping", "libration_station_keeping", "phasing_keeping",
-                        "constant_thrust", "roe_formation")  # the ROE controller left out in 1.3.1 and earlier (audit 3.5)
+                        "constant_thrust", "roe_formation", "finite_burn")  # the ROE controller left out in 1.3.1 and earlier (audit 3.5)
 _PROPELLANT_SUFFIXES = (".station_keeping.propellant_remaining", ".geo_station_keeping.propellant_remaining",
                         ".libration_station_keeping.propellant_remaining",
                         ".constant_thrust.propellant_remaining", ".fuel_mass_remaining")
@@ -237,11 +237,19 @@ def _summarize_spacecraft(result: ResultSet, events, sc: str, window_orbits: flo
         if series is not None and _first(series) is not None:
             tanks.append((name, _first(series), _last(series)))
     used = [first - last for _n, first, last in tanks]  # [kg]
+    burns_name = f"{sc}.finite_burn.propellant_used"  # the Mission Sequence's finite burns have no tank of their own
+    burns = result.series.get(burns_name)
+    burnt = _last(burns) if burns is not None else None  # [kg]
+    if burnt is not None:
+        used.append(burnt)
     add(sc, "propellant_used", "Propellant used", "kg", sum(used) if used else None, 3,
-        lambda v: _sum_trace("Propellant used", "m", v, "[kg]", "m = sum over the tanks of (m0 - m1)", [
+        lambda v: _sum_trace("Propellant used", "m", v, "[kg]", "m = sum over the tanks of (m0 - m1)" + (
+            "" if burnt is None else " + what the finite burns used"), [
             quantity for k, (name, first, last) in enumerate(tanks, 1) for quantity in (
                 _q(f"{name}: at the start", f"m0_{k}", first, "[kg]", f"last run: {name}, its first finite sample"),
-                _q(f"{name}: at the end", f"m1_{k}", last, "[kg]", f"last run: {name}, its last finite sample"))],
+                _q(f"{name}: at the end", f"m1_{k}", last, "[kg]", f"last run: {name}, its last finite sample"))]
+            + ([] if burnt is None else [_q("the finite burns' propellant", "m_burns", burnt, "[kg]",
+                                            f"last run: {burns_name}, its last finite sample")]),
                 equation_id="run_summary.propellant_used"))
 
     sma_name = f"{sc}.orbit_elements_mean.semi_major_axis"

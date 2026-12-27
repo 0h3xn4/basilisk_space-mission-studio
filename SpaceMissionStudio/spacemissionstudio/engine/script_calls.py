@@ -1780,6 +1780,18 @@ def _constant_thrust(writer: _Writer, model: Model, task: Task) -> None:
         f"spacecraft[{index}].constant_thrust: SpaceMissionStudio's controller and its thruster")
 
 
+def _finite_burns(writer: _Writer, model: Model, task: Task) -> None:
+    """``finite_burn_controller.build``: the controller and its thruster."""
+    index = _sms_index(writer, model)
+    if index is None:
+        return
+    _builder_call(writer, model, "finite_burn_controller.build", [
+        "sim", _text(task.name), f"scenario.spacecraft[{index}].name", writer.spacecraft_by_index[index],
+        f"{writer.central_body()}.mu", f"sc_index={index}"],
+        f"spacecraft[{index}]: SpaceMissionStudio's controller of the mission sequence's finite burns, idle until "
+        "a maneuver starts one")
+
+
 def _geo_station_keeping(writer: _Writer, model: Model, task: Task) -> None:
     """``geo_station_keeping.build_geo_station_keeping``: the controller and its thruster."""
     index = _sms_index(writer, model)
@@ -2222,6 +2234,7 @@ def _made_by_formation(writer: _Writer, model: Model) -> dict[str, str]:
 _SMS_BUILDERS = {
     "StationKeepingController": (_station_keeping, _made_by_journal("extForceEffector")),
     "ConstantFrameThrustController": (_constant_thrust, _made_by_journal("extForceEffector")),
+    "FiniteBurnController": (_finite_burns, _made_by_journal("extForceEffector")),
     "GeoStationKeepingController": (_geo_station_keeping, _made_by_journal("extForceEffector")),
     "PhasingKeepingController": (_formation, _made_by_journal()),
     "FormationControlBridge": (_formation, _made_by_formation),

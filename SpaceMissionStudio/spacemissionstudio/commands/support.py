@@ -124,6 +124,8 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
     if command_summary is not None:
         print(f"Mission sequence: executed {command_summary.commands_executed} command(s), "
               f"{len(command_summary.reports)} report(s).")
+        for burn in command_summary.burns:
+            print(f"  {burn.text()}")
         if folder.command_summary is not None:
             print(f"  command_summary: {folder.command_summary}")
 
