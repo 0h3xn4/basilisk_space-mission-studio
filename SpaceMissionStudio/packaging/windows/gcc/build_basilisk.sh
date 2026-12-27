@@ -7,7 +7,7 @@
 #
 #  SPDX-License-Identifier: EUPL-1.2
 #
-# Compiles Basilisk 2.12.0 from its own source release with GCC (MSYS2 UCRT64), without a change to its
+# Compiles Basilisk 2.13.0 from its own source release with GCC (MSYS2 UCRT64), without a change to its
 # source, with the options of its two official wheels (bsk: Vizard and MuJoCo; bsk-opnav: the camera modules).
 # Only the experimental Rust example modules are left out: the app does not use them.
 # Run it in MSYS2's UCRT64 shell with the packages of packages.lock:
@@ -30,8 +30,8 @@ fetch() {  # url, SHA-256, file
   echo "$2 *$3" | sha256sum -c -
 }
 pypi=https://files.pythonhosted.org/packages
-fetch $pypi/5d/16/dc6f9e0a398a7270baff79867e865440bff26fe0f71b12d0e286a4a7ba37/bsk-2.12.0.tar.gz \
-  d152f7177cfabcc780d63eaa5b316c70f821c98b781b670a8ec6ecccf9466bf1 bsk.tar.gz
+fetch $pypi/cd/49/d78a91d88b38e57e6f5967e648895ff34e3df7611bcf47ed872bfa128eba/bsk-2.13.0.tar.gz \
+  8b57df75ae66c98986dae7ec5467e5b65ad76c10332338ff96fe15562f484ac0 bsk.tar.gz
 tar xzf bsk.tar.gz -C s --strip-components 1
 
 python -m pip install --quiet "conan==2.33.0"
@@ -50,6 +50,7 @@ compiler=gcc
 compiler.version=$(gcc -dumpversion | cut -d. -f1)
 compiler.libcxx=libstdc++11
 compiler.cppstd=17
+compiler.cstd=gnu17
 compiler.threads=posix
 compiler.exception=seh
 [conf]
@@ -66,7 +67,7 @@ for recipe in cspice cfitsio mujoco; do
 done
 
 cd s
-options="--generator Ninja --buildTesting False --vizInterface True --mujoco True --opNav True"
+options="--generator Ninja --buildTesting False --strictWarnings False --vizInterface True --mujoco True --opNav True"
 if ! python conanfile.py $options > ../basilisk.log 2>&1; then
   grep -E "undefined reference|multiple definition|cannot find|error:|ERROR" ../basilisk.log | cut -c1-300 | sort | uniq -c | sort -rn | head -40
   tail -30 ../basilisk.log | cut -c1-300
@@ -79,8 +80,8 @@ find ../out/Basilisk \( -name "*.pyd" -o -name "*.dll" \) -exec strip -s {} +
 # The official wheels' metadata (name, version, requirements, licence texts), so that pip and the app see
 # the packages they know. Every module of those wheels must be there.
 cd ..
-fetch $pypi/c1/32/a5987c53d84f9f31a37989e4d23bcd7bd79283781f37f9e0e85cc8e349ba/bsk-2.12.0-cp39-abi3-win_amd64.whl \
-  4e1d27a830e11a24e6ba5eab49ef63382de135e5fbbadf37ee6ef2a3236615cd bsk.whl
-fetch $pypi/5b/02/bda5160e5ec7ce871840154d83a3a02615422df774be363a27902ec27341/bsk_opnav-2.12.0-cp39-abi3-win_amd64.whl \
-  9dc12e58957276df5ffb1beacd4eee069bf1d56482398760b516ec9d97150a7b bsk_opnav.whl
+fetch $pypi/2c/fa/427f3ac2231929b4f0f1abdd5d66fbe8f0faf875625978f41ef2577f644a/bsk-2.13.0-cp39-abi3-win_amd64.whl \
+  fedcc8e05b1417aa41c32b1fa992e17713081cab293566edc50625f402982973 bsk.whl
+fetch $pypi/73/f6/709c0c881d20ec5c1c13dd7ed56eada0f3c0234d894016b82ceaf8aacfe4/bsk_opnav-2.13.0-cp39-abi3-win_amd64.whl \
+  48f8ba98ae2b31a10d74eb59580470b030855e521c4a9c8d415b7d67e9baf7eb bsk_opnav.whl
 python -I "$here/adopt_metadata.py" out bsk.whl bsk_opnav.whl
