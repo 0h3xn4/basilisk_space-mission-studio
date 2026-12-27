@@ -842,7 +842,12 @@ def _step_warnings(scenario) -> list[str]:
     up for it); the fixed-step integrators need a far shorter one
     (:func:`integrator_warnings`)."""
     if scenario.sim_settings.integrator in ("euler", "rk2"):
-        return integrator_warnings(scenario.sim_settings, scenario)
+        warnings = integrator_warnings(scenario.sim_settings, scenario)
+        if not warnings and scenario.has_pulsed_thrusters():  # rk2 at a short step (decision TPI-3)
+            return [Finding("with rk2 a thruster pulse shorter than a dynamics step counts as half a step, whatever "
+                            "its length, so the thrusters are too strong or too weak -- use rkf78 or rkf45",
+                            "step.low_order", actual="rk2", limit="rkf45 or rkf78")]
+        return warnings
     step_s = scenario.sim_settings.dynamics_task_rate_s  # [s]
     if scenario.sim_settings.integrator == "dp87":
         long_step_s = rule("long_step_prince_dormand_s", scenario)  # [s]

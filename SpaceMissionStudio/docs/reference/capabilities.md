@@ -100,7 +100,8 @@ See [Exchange orbits with other tools](../user-manual/orbit-files.md).
   `earthRadiationModel` gives the fluxes; see
   [Environment data](../models/environment-and-data.md#earth-albedo-and-infrared-pressure).
 - **The integrator:** `euler`, `rk2`, `rkf45`, `rkf78`, or
-  `dp87` for orbit-only runs.
+  `dp87` for orbit-only runs. A run with pulsed thrusters uses `rkf45`
+  in place of `rkf78`.
 - **Osculating Keplerian elements,** computed and exported with the
   inertial position and velocity at each sample.
 

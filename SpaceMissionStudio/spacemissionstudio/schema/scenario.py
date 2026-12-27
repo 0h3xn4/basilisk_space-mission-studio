@@ -3322,6 +3322,12 @@ class MonteCarloConfig:
 # LRI-1), for orbit-only runs only (LRI-4).
 SUPPORTED_INTEGRATORS = ("euler", "rk2", "rkf45", "rkf78", "dp87")
 ORBIT_ONLY_INTEGRATORS = ("dp87",)
+# The integrator that flies a run with thrusters when sim_settings.integrator
+# is the key (Scenario.run_integrator, decision TPI-1). rkf78 estimates its
+# error from derivatives at the start and the end of the step only. A pulse
+# that starts with the step and ends inside it cancels there: rkf78 sees no
+# error and counts the pulse as 41/840 of the step, whatever its length.
+PULSE_INTEGRATORS = {"rkf78": "rkf45"}
 # The dynamics.* parameters (config.parameters) holding each adaptive
 # integrator's (relative, absolute) error tolerance: dp87 has its own pair,
 # so tuning it for long runs leaves rkf45 and rkf78 runs as they were.
@@ -3598,6 +3604,20 @@ class Scenario:
                   f"this run goes from {start:%Y-%m-%d} to {end:%Y-%m-%d}")
         _require(not self.ground_stations,
                   f"gravity.central_body {body!r}: ground stations are only for planets, remove them")
+
+    def has_pulsed_thrusters(self) -> bool:
+        """True when the run simulates thrusters that a controller fires in
+        pulses: any ``thruster`` actuator of a full-attitude run."""
+        return self.simulation_mode == "full_attitude" and any(
+            actuator.kind == "thruster" for sc in self.spacecraft for actuator in sc.actuators)
+
+    def run_integrator(self) -> str:
+        """The integrator the run uses: ``sim_settings.integrator``, or for
+        a run with pulsed thrusters its stand-in in
+        :data:`PULSE_INTEGRATORS`, which resolves pulses shorter than a
+        step (decision TPI-1)."""
+        selected = self.sim_settings.integrator
+        return PULSE_INTEGRATORS.get(selected, selected) if self.has_pulsed_thrusters() else selected
 
     def _validate_planetary_ephemeris(self) -> None:
         """A run that asks SPICE for a body other than its central one stays

@@ -355,9 +355,11 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("step.long", "A dynamics step above the limit is flagged.",
          "The orbit loses accuracy whatever the integrator tolerance (audit E3).",
          "Use a shorter step, and 'Record every' to keep fewer samples.", parameter="checks.long_step_s"),
-    Rule("step.low_order", "With the rk2 integrator, a dynamics step above the limit is flagged.",
+    Rule("step.low_order", "With the rk2 integrator, a dynamics step above the limit is flagged, and so are "
+         "thrusters that fire in pulses.",
          "rk2 is a fixed-step, second-order method: at the default 10 s step a one-day LEO orbit was 130 km off, "
-         "and the run's energy check does not catch it (audit SIM-01).",
+         "and the run's energy check does not catch it (audit SIM-01). It also counts a thruster pulse shorter "
+         "than a step as half a step.",
          "Use rkf78 (or rkf45), or a step at or below the limit.", parameter="checks.long_step_rk2_s"),
     Rule("step.euler", "The euler integrator is flagged for any orbit.",
          "euler is a first-order method: a one-day LEO orbit was thousands of km off even at a 0.1 s step "
