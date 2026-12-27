@@ -227,7 +227,7 @@
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 74,
+  "corrective_commits": 75,
   "per_ksloc": 0.35,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }
