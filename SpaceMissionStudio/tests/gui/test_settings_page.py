@@ -177,7 +177,8 @@ def test_settings_actions_are_framed_buttons_and_switches_check_boxes(window, qt
     page = _settings(window, qtbot)
     assert page.findChildren(QToolButton) == []
     toggles = {"view.menu_bar", "view.status_details", "view.rail_icons", "view.inspector", "view.problems"}
-    actions = {"tools.reference_data", "view.reset_layout", "help.about", "help.licences", "help.manual"}
+    actions = {"tools.reference_data", "view.reset_layout", "help.about", "help.disclaimer", "help.licences",
+               "help.manual"}
     assert toggles | actions | {f"view.theme.{t}" for t in ("system", "light", "dark")} <= set(page.buttons)
     for command_id in toggles:
         box = page.buttons[command_id]

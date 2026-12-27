@@ -249,31 +249,41 @@ BSK_TEXTS = TOOL.parent / "texts" / "basilisk-2.12.0"
 _BSK_TREES = {
     "linux": ["bsk.libs/libmujoco-7b47f06a.so.3.11.0", "Basilisk/simulation/_spacecraft.so",
               "Basilisk/simulation/_vizInterface.so", "Basilisk/simulation/_spiceInterface.so",
-              "Basilisk/simulation/_camera.so"],
+              "Basilisk/simulation/_camera.so", "Basilisk/simulation/_simpleAntenna.so",
+              "Basilisk/fswAlgorithms/_mrpPDRust.so"],
     "windows": ["Basilisk/mujoco.dll", "Basilisk/mujoco_plugin/sensor.dll", "Basilisk/simulation/_spacecraft.pyd",
                 "Basilisk/simulation/_vizInterface.pyd", "Basilisk/simulation/_spiceInterface.pyd",
-                "Basilisk/simulation/_camera.pyd"],
+                "Basilisk/simulation/_camera.pyd", "Basilisk/simulation/_simpleAntenna.pyd",
+                "Basilisk/fswAlgorithms/_mrpPDRust.pyd"],
     "windows, GCC": ["Basilisk/libmujoco.dll", "Basilisk/mujoco_plugin/libsensor.dll",
                      "Basilisk/simulation/_spacecraft.pyd", "Basilisk/simulation/_vizInterface.pyd",
-                     "Basilisk/simulation/_spiceInterface.pyd", "Basilisk/simulation/_camera.pyd"],
+                     "Basilisk/simulation/_spiceInterface.pyd", "Basilisk/simulation/_camera.pyd",
+                     "Basilisk/simulation/_simpleAntenna.pyd"],
 }
 
 
 @pytest.mark.parametrize("system", sorted(_BSK_TREES))
-def test_the_libraries_inside_basilisk_have_their_notices(licences, tmp_path, system):
+def test_the_libraries_inside_basilisk_have_their_notices(licences, monkeypatch, tmp_path, system):
     """Basilisk's wheels list these files as their own, so the gate alone does not miss them
-    (decision LIC-1): each library is a component, and each text of the folder belongs to one."""
+    (decision LIC-1): each library is a component, and each text of the bundle belongs to one. The
+    build with GCC has no Rust modules, and its CFITSIO is a package of the stack (LIC-2)."""
+    monkeypatch.syspath_prepend(str(TOOL.parents[1]))
+    import bundle_python
+    gcc = system == "windows, GCC"
+    if gcc:
+        (tmp_path / licences.STACK_FILE).write_text('{"packages": []}', encoding="utf-8")
     for name in _BSK_TREES[system]:
         path = tmp_path / "site-packages" / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x")
     (tmp_path / "licenses").mkdir()
-    for text in BSK_TEXTS.glob("*.txt"):
+    for text in bundle_python.basilisk_texts("windows" if gcc else "linux"):
         (tmp_path / "licenses" / text.name).write_bytes(text.read_bytes())
     sbom = licences.build_sbom(tmp_path, "t")
     names = {component["name"].split(" (")[0] for component in sbom["components"]}
     assert names == {"MuJoCo", "CSPICE toolkit", "Eigen", "Protocol Buffers for C++", "ZeroMQ libzmq", "cppzmq",
-                     "OpenCV", "FlatBuffers", "libjpeg", "libpng", "zlib"}
+                     "OpenCV", "FlatBuffers", "libjpeg", "libpng", "zlib"} | (
+                         {"Windows build record"} if gcc else {"CFITSIO", "Rust standard library and crates"})
     unclaimed = {p["value"] for p in sbom["properties"] if p["name"] == "smstudio:unclaimed"}
     assert not [name for name in unclaimed if name.startswith("licenses/")]
     licences.write_notices(sbom, tmp_path, tmp_path / "NOTICES.txt")

@@ -408,7 +408,7 @@ def test_every_disabled_command_of_the_window_says_why(qtbot, monkeypatch, scena
 def test_about_is_a_themed_window_with_the_versions_the_licence_and_the_links(window, qtbot):
     """Help › About opens a window of the app (not a modal message box):
     its name, the version, the Basilisk version, the licence, and the
-    Third-Party Licences and User Manual commands of the window; Close
+    Disclaimer, Third-Party Licences and User Manual commands of the window; Close
     closes it. A second About shows the same window."""
     import spacemissionstudio
     from spacemissionstudio import dependencies
@@ -423,8 +423,8 @@ def test_about_is_a_themed_window_with_the_versions_the_licence_and_the_links(wi
     basilisk = dependencies.basilisk_version()
     assert f"Basilisk: {basilisk}" in text if basilisk else "Basilisk: not installed" in text
     assert "EUPL" in text and "ISC" in text
-    assert [button.defaultAction() for button in dialog.link_buttons] == [window.licences_action,
-                                                                          window.manual_action]
+    assert [button.defaultAction() for button in dialog.link_buttons] == [
+        window.disclaimer_action, window.licences_action, window.manual_action]
     window.on_about()
     assert window._about_dialog is dialog
     dialog.close_button.click()

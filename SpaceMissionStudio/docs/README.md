@@ -48,6 +48,8 @@ for people who change the app or examine its records.
 | [Input and output formats](reference/io-formats.md) | See each file the app reads and writes, its format and standard, and the formats to use with other tools |
 | [Data, standards and the offline policy](reference/data-and-standards.md) | See the qualified Basilisk version, CCSDS, Earth orientation and space weather |
 | [Network use, offline mode and telemetry](reference/network.md) | See what can use the network, offline mode, and how the app enforces and logs it |
+| [Sources and credits](sources.md) | See where the engine, the data, the methods, the books and the libraries come from |
+| [Disclaimer](disclaimer.md) | See what the app is not for, and what the project does not claim |
 | [Changelog](../CHANGELOG.md) | See what changed in each release |
 | [Changes to results](changes.md) | See each fix that changed a calculated value, with the values before and after |
 
