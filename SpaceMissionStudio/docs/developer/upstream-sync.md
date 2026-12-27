@@ -31,7 +31,22 @@ git merge upstream/develop
 
 Conflicts can only occur in the few files that the fork changed outside
 `SpaceMissionStudio/`: `README.md`, `.gitignore`,
-`.github/pull_request_template.md` and `.github/workflows/`. Resolve them, then open a pull request.
+`.github/pull_request_template.md`, `.github/actions/` and
+`.github/workflows/`. Take upstream's new steps there, and keep the
+fork's choices:
+
+- Every action is pinned to a full commit, with its version in a comment.
+  This command must print nothing:
+  `grep -rnE "uses: .*@" .github | grep -vE "@[0-9a-f]{40}"`.
+- No job of this fork uses a macOS runner.
+- A new upstream workflow starts here as soon as it is merged. Read what
+  starts it (`git diff --stat develop -- .github`). If the fork has no use
+  for it, give its jobs the condition
+  `if: github.repository == 'AVSLab/basilisk'` (decision CI-11).
+
+Then open a pull request. Merge it with a merge commit, not a
+squash. A squash loses the link to upstream's history, and the next sync
+would meet every conflict again.
 
 ## Refresh the upstream README
 
