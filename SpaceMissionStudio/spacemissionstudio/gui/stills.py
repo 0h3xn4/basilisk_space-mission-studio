@@ -57,7 +57,8 @@ def _wait_for_canvas(view, size: tuple[int, int], timeout_s: float = 10.0) -> No
     def ask() -> bool:
         if answer and answer[-1] == list(size):
             return True
-        view._call("[MV.canvas().width, MV.canvas().height]", answer.append)
+        page = view.web_view.page()
+        page.runJavaScript("[MV.canvas().width, MV.canvas().height]", 0, answer.append)
         _wait(lambda: False, 0.1)
         return False
 
@@ -88,13 +89,14 @@ def write_stills(scenario, result, times_s: list[float], folder: Path, *, base_d
         if not ready:
             raise RuntimeError("the 3D view did not show the run in time")
         # The page fills the web view: grow the window by the controls around it, so the picture is `size`.
-        page = view.web_view
+        page = view.globe
         for _attempt in range(4):  # the controls can wrap to another row at a new width: measure again
             if (page.width(), page.height()) == tuple(size):
                 break
             view.resize(view.width() + size[0] - page.width(), view.height() + size[1] - page.height())
             _wait(lambda: False, 0.3)
-        _wait_for_canvas(view, size)
+        if view.web_view is not None:
+            _wait_for_canvas(view, size)
         if camera:
             index = view.view_combo.findText(camera)
             if index < 0:

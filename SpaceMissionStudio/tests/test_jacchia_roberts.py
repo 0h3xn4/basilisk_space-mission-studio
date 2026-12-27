@@ -69,6 +69,14 @@ def _cor(height):
     return jr.rho_cor(state, height, 31000.0, 0.3)
 
 
+def test_a_polynomial_without_one_of_its_roots():
+    """(z - 2)(z - 3)(z + 5) without its root 3 is (z - 2)(z + 5), lowest
+    power first; the input list is not changed (decision GMF-2)."""
+    cubic = [30.0, -19.0, 0.0, 1.0]
+    assert jr._without_root(cubic, 3.0) == [-10.0, 3.0, 1.0]
+    assert cubic == [30.0, -19.0, 0.0, 1.0]
+
+
 def test_the_guards_where_gmat_throws_or_divides_by_zero():
     """An hour angle of exactly 180 deg (GMAT throws), the Sun on the
     equator (GMAT divides 0 by 0) and a height below 100 km (GMAT

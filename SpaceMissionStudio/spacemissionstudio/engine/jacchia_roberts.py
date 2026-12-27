@@ -19,8 +19,9 @@
 #  to Python; the model's state is passed in a small object instead of
 #  members of a C++ class; the space-weather inputs come from
 #  SpaceMissionStudio's own space-weather file; three guards where GMAT
-#  throws or divides by zero (see the module docstring). The licence text
-#  is GMAT_LICENSE.txt beside this file.
+#  throws or divides by zero (see the module docstring); the division of a
+#  polynomial by one of its roots is SpaceMissionStudio's own code
+#  (2026-12-27). The licence text is GMAT_LICENSE.txt beside this file.
 #
 r"""
 The Jacchia-Roberts atmosphere (``space_weather.atmosphere_model``
@@ -142,14 +143,17 @@ def _roots(a: list, na: int, guess: complex) -> complex:
     return z
 
 
-def _deflate(c: list, n: int, root: float) -> None:
-    """Divide the polynomial ``c`` (``n`` coefficients) by (z - root), in
-    place; ``c[n - 1]`` stays (GMAT's ``deflate_polynomial``)."""
-    total = c[n - 1]
-    for i in range(n - 2, -1, -1):
-        save = c[i]
-        c[i] = total
-        total = save + total * root
+def _without_root(polynomial: list, root: float) -> list:
+    """The quotient q of the polynomial p (lowest power first) by
+    (z - root), one coefficient shorter.
+
+    Written from the definition: comparing the powers of z in
+    p(z) = (z - root) q(z) + p(root) gives q[m-1] = p[m] for the highest
+    power m, then q[k-1] = p[k] + root q[k] downwards (Horner's scheme)."""
+    quotient = [polynomial[-1]]  # highest power first, while it grows
+    for coefficient in reversed(polynomial[1:-1]):
+        quotient.append(coefficient + root * quotient[-1])
+    return quotient[::-1]
 
 
 def exotherm(state: _State, sc_xy, sun, height: float, sun_dec: float, geo_lat: float) -> float:
@@ -202,9 +206,9 @@ def exotherm(state: _State, sc_xy, sun, height: float, sun_dec: float, geo_lat: 
     if height <= 125.0:
         c_star = [CON_C[0] + 1500625.0 * tx / (tx - TZERO), *CON_C[1:]]
         state.root1 = _roots(c_star, 5, complex(125.0, 0.0)).real
-        _deflate(c_star, 5, state.root1)
+        c_star = _without_root(c_star, state.root1)
         state.root2 = _roots(c_star, 4, complex(200.0, 0.0)).real
-        _deflate(c_star, 4, state.root2)
+        c_star = _without_root(c_star, state.root2)
         last = _roots(c_star, 3, complex(10.0, 125.0))
         state.x_root, state.y_root = last.real, abs(last.imag)
     return exotemp

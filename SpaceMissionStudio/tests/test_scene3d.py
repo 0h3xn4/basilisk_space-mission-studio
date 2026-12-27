@@ -351,18 +351,37 @@ def test_turning_a_driven_array_moves_its_triangles_only():
     assert np.mean(turned[tip] - corners[tip], axis=0) @ np.array([1.0, 0.0, 0.0]) > 0.0
 
 
-def test_an_array_drive_without_a_joint_or_a_recording_is_said_so():
-    """A driven array that no joint names is drawn as built, and a joint's
-    array whose drive angle was not recorded keeps its initial angle:
-    both said in a note."""
+def test_a_driven_array_is_found_in_the_model_without_a_joint():
+    """Decision SAD-12: with no joint in the model, each driven array's
+    parts are those that lie in its panel, and they turn as with the
+    joints; the bus, and a small part at the hinge alone, are no array."""
     scenario, result = _driven_run()
-    model = scenario.spacecraft[0].model
-    model.joints = [joint for joint in model.joints if joint.solar_array != "wing-2"]
+    with_joints = scene3d.build_scene(scenario, result, max_frames=11).crafts[0].turns
+    scenario.spacecraft[0].model.joints = []
+    scene = scene3d.build_scene(scenario, result, max_frames=11)
+    turns = scene.crafts[0].turns
+    assert [turn["parts"] for turn in turns] == [turn["parts"] for turn in with_joints]
+    np.testing.assert_allclose(turns[0]["angle_deg"], 0.9 * scene.times_s, atol=1e-9)
+    assert not any("drive" in note for note in scene.notes)
+    array = scenario.spacecraft[0].solar_arrays[0]
+    hinge = np.asarray(array.hinge_position_b)
+    bracket = hinge + 0.02 * np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+    assert scene3d.array_parts(array, {4: bracket}) == []
+
+
+def test_an_array_drive_without_a_part_or_a_recording_is_said_so():
+    """A driven array that no joint names and no part of the model shows
+    is drawn as built, and an array whose drive angle was not recorded
+    keeps its initial angle: both said in a note."""
+    scenario, result = _driven_run()
+    craft = scenario.spacecraft[0]
+    craft.model.joints = [joint for joint in craft.model.joints if joint.solar_array != "wing-2"]
+    craft.solar_arrays[1].hinge_position_b = [3.0, 0.0, 0.0]  # [m] away from the wing the model shows
     del result.series[f"{scenario.spacecraft[0].name}.solar_array.wing-1.drive_angle"]
     scene = scene3d.build_scene(scenario, result, max_frames=11)
     (one,) = scene.crafts[0].turns
     np.testing.assert_allclose(one["angle_deg"], 0.0)
-    assert any("wing-2" in note and "no joint" in note for note in scene.notes)
+    assert any("wing-2" in note and "no part where it is" in note for note in scene.notes)
     assert any("wing-1" in note and "not recorded" in note for note in scene.notes)
 
 

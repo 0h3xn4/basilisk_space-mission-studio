@@ -85,6 +85,7 @@ reloading anything.
 
 from __future__ import annotations
 
+import base64
 import json
 from datetime import timedelta
 from pathlib import Path
@@ -98,6 +99,7 @@ from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QComboBox, QFrame, QHBo
 
 from ..engine import live_view, scene3d
 from ..schema.epochs import parse_epoch_utc
+from . import native_view3d
 from .ground_map_widget import GroundMapWidget
 from .mission_view_payload import (_ORBIT_CRAFT_FRACTION, _linear, _rows, frames_payload,  # noqa: F401 -- public names
                                    live_frames, live_scene, scene_payload)
@@ -113,6 +115,7 @@ from .background_threads import start_detached
 _NO_VIEW = ("No 3D view yet", "Run a scenario to see it here in 3D.")  # the empty state without a run
 ASSETS = Path(__file__).resolve().parent / "assets" / "mission_view"
 PAGE = ASSETS / "mission_view.html"
+_PNG_URL = "data:image/png;base64,"
 _TICK_MS = 40  # [ms] playback timer: 25 frames a second
 _REDUCE_ABOVE_MS = 50.0  # [ms] the page draws in reduced quality when a frame takes longer (under 20 fps)
 _TRAIL_FRACTION = 0.1  # [-] of a run's frames drawn as each spacecraft's trail (as the page's own)
@@ -503,7 +506,9 @@ class MissionViewWidget(QWidget):
         self._following_cursor = False
         self._epoch = None
         self._sim_time = 0.0  # [s] playback position
-        self.web_view = None
+        self.web_view = None  # the page, or
+        self.native = None  # the C++ view, where the installation has it (decision CPP-9)
+        self.globe = None  # the widget of either, made when it is first shown
         self._page_ready = False
         self._scene_sent = False
         self._load_options = {}  # MV.load's options for the next scene (keepCamera after a live run)
@@ -613,7 +618,7 @@ class MissionViewWidget(QWidget):
         self.reset_action = self.show_menu.addAction("Reset view")
         self.reset_action.setShortcut(QKeySequence("Home"))
         self.reset_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        self.reset_action.triggered.connect(lambda: self._call("MV.resetView();"))
+        self.reset_action.triggered.connect(lambda: self._call("resetView"))
         self.addAction(self.reset_action)
         self.export_action = self.show_menu.addAction("Export frames…")
         self.export_action.setToolTip("Write the view's frames as numbered PNG files (42 review I42-20)")
@@ -715,9 +720,9 @@ class MissionViewWidget(QWidget):
             self.splitter.setSizes([half, half])
         if remember:
             _settings().setValue(f"{_SETTINGS_GROUP}/layout", mode)
-        if globe and self.isVisible() and self.scene is not None and self.web_view is None:
+        if globe and self.isVisible() and self.scene is not None and self.globe is None:
             self._ensure_view()
-            self.stack.setCurrentWidget(self.web_view)
+            self.stack.setCurrentWidget(self.globe)
             self._send_scene()
         self._build_if_wanted()
 
@@ -775,9 +780,9 @@ class MissionViewWidget(QWidget):
         super().showEvent(event)
         if self._run is not None and self.scene is None and self._builder is None:
             self._build()
-        elif self.scene is not None and self.web_view is None and self._globe_shown():  # built while hidden
+        elif self.scene is not None and self.globe is None and self._globe_shown():  # built while hidden
             self._ensure_view()
-            self.stack.setCurrentWidget(self.web_view)
+            self.stack.setCurrentWidget(self.globe)
             self._send_scene()
 
     # -- a run shown as it is computed -------------------------------------------------
@@ -862,13 +867,12 @@ class MissionViewWidget(QWidget):
         """The frames the page does not have yet: the worker's data, as made."""
         if self.scene is None or not self._page_ready or not self._scene_sent:
             return
-        page = self.web_view.page()
         follow = json.dumps(self._live is not None and self.following)
         while self._live_chunks:
             start, stop, frames = self._live_chunks.pop(0)
             if stop <= self._sent:  # already in the scene the page loaded
                 continue
-            page.runJavaScript(f"MV.append({frames}, {follow});")
+            self._do("append", frames, follow)
             self._sent = stop
 
     def go_live(self) -> None:
@@ -891,7 +895,7 @@ class MissionViewWidget(QWidget):
 
     def _set_live_badge(self) -> None:
         self.live_button.setEnabled(self._live is not None and not self.following)
-        self._call(f"MV.setLive({json.dumps(self._live is not None and self.following)});")
+        self._call("setLive", json.dumps(self._live is not None and self.following))
         self.ground_map.set_live(self._live is not None and self.scene is not None, self.following)
 
     def _build(self) -> None:
@@ -977,7 +981,7 @@ class MissionViewWidget(QWidget):
         self.ground_map.set_frame(self.slider.value())
         if self._globe_shown():
             self._ensure_view()
-            self.stack.setCurrentWidget(self.web_view)
+            self.stack.setCurrentWidget(self.globe)
             self._send_scene()
         else:
             self.empty.set_text("The run is shown here.")
@@ -1007,73 +1011,101 @@ class MissionViewWidget(QWidget):
         self.scale_note.setToolTip("\n".join([text] + full))
         self.scale_note.setVisible(helps and self._layout != "map")
 
-    # -- the page ----------------------------------------------------------------
+    # -- the page, or the C++ view -------------------------------------------------
     def _ensure_view(self) -> None:
-        if self.web_view is not None:
+        if self.globe is not None:
+            return
+        if native_view3d.library():
+            self.native = native_view3d.NativeMissionView(ASSETS, self)
+            self.globe = self.native.widget
+            self.native.reduced.connect(self._on_reduced)
+            self.stack.addWidget(self.globe)
+            self._on_loaded(True)
+            state = self.native.state()
+            if state["software"]:
+                self._on_reduced(True)
             return
         from . import webengine_setup  # noqa: F401 -- the Chromium flags, before QtWebEngine is imported
 
         webengine_setup.guard_profile()  # the app's own pages only (docs/reference/network.md)
         from PySide6.QtWebEngineWidgets import QWebEngineView
 
-        self.web_view = QWebEngineView()
+        self.web_view = self.globe = QWebEngineView()
         self.web_view.page().setBackgroundColor(QColor(SPACE_COLOUR))
         self.stack.addWidget(self.web_view)
         self.web_view.loadFinished.connect(self._on_loaded)
         self.web_view.titleChanged.connect(self._on_page_title)
         self.web_view.load(QUrl.fromLocalFile(str(PAGE)))
 
+    def _do(self, what: str, *values: str) -> None:
+        """Do ``what`` (a function of ``mission_view.js``, or the C++ view's
+        of the same name) with ``values``, each a JSON text."""
+        if self.native is not None:
+            self.native.do(what, *values)
+        else:
+            self.web_view.page().runJavaScript(f"MV.{what}({', '.join(values)});")
+
+    def _call(self, what: str, *values: str) -> None:
+        """:meth:`_do` once the view shows the scene (else it is sent with
+        the scene: the view, frame and toggles are re-sent)."""
+        if self.globe is not None and self._page_ready and self._scene_sent:
+            self._do(what, *values)
+
+    def take_picture(self, frame: int, done) -> None:
+        """Draw frame ``frame`` and give it to ``done`` as the bytes of a
+        PNG file, without the time and the names; None: nothing was drawn."""
+        if self.native is not None:
+            QTimer.singleShot(0, self, lambda: done(self.native.picture(frame) or None))
+        elif self.globe is not None and self._page_ready and self._scene_sent:
+            self.web_view.page().runJavaScript(f"MV.snapshot({frame})", 0, lambda url: done(_png_of(url)))
+
     def _on_loaded(self, ok: bool) -> None:
         self._page_ready = bool(ok)
         if not self._page_ready:
             return
-        page = self.web_view.page()
-        page.runJavaScript(f"MV.setStyle({json.dumps(mission_view_style(current_theme()))});"
-                           f"MV.configure({json.dumps({'reduce_above_ms': _REDUCE_ABOVE_MS})});")
+        self._do("setStyle", json.dumps(mission_view_style(current_theme())))
+        self._do("configure", json.dumps({"reduce_above_ms": _REDUCE_ABOVE_MS}))
         for key, action in self.toggle_actions.items():
-            page.runJavaScript(f"MV.setToggle({json.dumps(key)}, {json.dumps(action.isChecked())});")
+            self._do("setToggle", json.dumps(key), json.dumps(action.isChecked()))
         if _settings().contains(f"{_SETTINGS_GROUP}/reduced"):  # the user's own choice, over the page's
-            page.runJavaScript(f"MV.configure({{auto_quality: false}}); "
-                               f"MV.setQuality({json.dumps('reduced' if self.quality_action.isChecked() else 'full')});")
+            self._send_quality(self.quality_action.isChecked())
         self._send_scene()
+
+    def _send_quality(self, reduced: bool) -> None:
+        self._do("configure", json.dumps({"auto_quality": False}))
+        self._do("setQuality", json.dumps("reduced" if reduced else "full"))
 
     def _send_scene(self) -> None:
         """The scene, its view, frame and playback, once the page is ready."""
         if not self._page_ready or self._payload is None or self._scene_sent:
             return
         self._scene_sent = True
-        page = self.web_view.page()
         options, self._load_options = self._load_options, {}
-        page.runJavaScript("MV.load(" + self._payload + ", " + json.dumps(options) + ");")
+        self._do("load", self._payload, json.dumps(options))
         if not options.get("keepCamera"):  # else the page keeps its view and camera
-            page.runJavaScript(f"MV.setView({json.dumps(self.view_combo.currentData() or {'mode': 'orbit'})});")
-        page.runJavaScript(f"MV.setFrame({self.slider.value()});")
+            self._do("setView", json.dumps(self.view_combo.currentData() or {"mode": "orbit"}))
+        self._do("setFrame", str(self.slider.value()))
         if self._temperatures is not None:
-            page.runJavaScript(f"MV.setTemperatures({self._temperatures[1]});")
+            self._do("setTemperatures", self._temperatures[1])
         self._send_playback()
         self._set_live_badge()
         self._send_live_frames()  # a live run's frames made while the page loaded
 
-    def _call(self, script: str, callback=None) -> None:
-        """Run ``script`` in the page once it shows the scene (else it is
-        sent with the scene: the view, frame and toggles are re-sent)."""
-        if self.web_view is None or not self._page_ready or not self._scene_sent:
-            return
-        if callback is None:
-            self.web_view.page().runJavaScript(script)
-        else:
-            self.web_view.page().runJavaScript(script, 0, callback)
-
     def _send_playback(self) -> None:
         speed = None if self._live is not None and self.following else self.speed_combo.currentData()
-        self._call(f"MV.setPlayback({json.dumps({'speed': _speed_text(int(speed)) if speed else '', 'playing': self.is_playing()})});")
+        self._call("setPlayback", json.dumps({"speed": _speed_text(int(speed)) if speed else "",
+                                              "playing": self.is_playing()}))
 
     def _on_page_title(self, title: str) -> None:
-        """The page chose reduced quality by itself (a software renderer, or
+        """The page's title says that it chose reduced quality by itself."""
+        if title in ("mv:reduced-auto", "mv:reduced-software"):
+            self._on_reduced(title == "mv:reduced-software")
+
+    def _on_reduced(self, software: bool) -> None:
+        """The view chose reduced quality by itself (a software renderer, or
         slow frames), unless the user chose in the menu."""
         chosen = _settings().contains(f"{_SETTINGS_GROUP}/reduced")  # a choice made in the menu is kept
-        if ((title == "mv:reduced-auto" or (title == "mv:reduced-software" and not chosen))
-                and not self.quality_action.isChecked()):
+        if not (software and chosen) and not self.quality_action.isChecked():
             self.quality_action.blockSignals(True)
             self.quality_action.setChecked(True)
             self.quality_action.blockSignals(False)
@@ -1081,18 +1113,17 @@ class MissionViewWidget(QWidget):
     def _on_toggle(self, key: str, on: bool) -> None:
         _settings().setValue(f"{_SETTINGS_GROUP}/{key}", bool(on))
         if self._page_ready:
-            self.web_view.page().runJavaScript(f"MV.setToggle({json.dumps(key)}, {json.dumps(bool(on))});")
+            self._do("setToggle", json.dumps(key), json.dumps(bool(on)))
 
     def _on_quality(self, reduced: bool) -> None:
         _settings().setValue(f"{_SETTINGS_GROUP}/reduced", bool(reduced))
         if self._page_ready:
-            self.web_view.page().runJavaScript(
-                f"MV.configure({{auto_quality: false}}); MV.setQuality({json.dumps('reduced' if reduced else 'full')});")
+            self._send_quality(reduced)
 
     def _on_theme_changed(self, mode: str) -> None:
         """Restyle the page (no reload: the textures and the scene stay)."""
-        if self.web_view is not None and self._page_ready:
-            self.web_view.page().runJavaScript(f"MV.setStyle({json.dumps(mission_view_style(mode))});")
+        if self._page_ready:
+            self._do("setStyle", json.dumps(mission_view_style(mode)))
 
     # -- playback ------------------------------------------------------------------
     def toggle_play(self) -> None:
@@ -1150,7 +1181,7 @@ class MissionViewWidget(QWidget):
         self.slider.setValue(frame)
         self.slider.blockSignals(False)
         self._update_time_label(frame)
-        self._call(f"MV.setFrame({frame});")
+        self._call("setFrame", str(frame))
         self.ground_map.set_frame(frame, self._live is not None and self.following)
 
     def _on_slider(self, frame: int) -> None:
@@ -1164,7 +1195,7 @@ class MissionViewWidget(QWidget):
             self._set_play_text()
         self._sim_time = float(self.scene.times_s[frame])
         self._update_time_label(frame)
-        self._call(f"MV.setFrame({frame});")
+        self._call("setFrame", str(frame))
         self.ground_map.set_frame(frame, self._live is not None and self.following)
         if not self._timer.isActive():
             self._move_cursor()
@@ -1174,7 +1205,7 @@ class MissionViewWidget(QWidget):
         if spec is None:
             return
         self._show_scale_note()
-        self._call(f"MV.setView({json.dumps(spec)});")
+        self._call("setView", json.dumps(spec))
 
     def _step_view(self, step: int) -> None:
         if self.view_combo.count() and self.view_combo.isEnabled():
@@ -1287,7 +1318,7 @@ class MissionViewWidget(QWidget):
             self._temperatures = None
             self.temperature_bar.hide()
             self.readouts_card.hide()
-            self._call("MV.setTemperatures(null);")
+            self._call("setTemperatures", "null")
             return
         if self._temperatures is not None and self._temperatures[0]["case"] == case:
             return
@@ -1312,14 +1343,14 @@ class MissionViewWidget(QWidget):
             self._temperatures = None
             self.temperature_bar.hide()
             self.readouts_card.hide()
-            self._call("MV.setTemperatures(null);")
+            self._call("setTemperatures", "null")
             return
         self._temperatures = (table, text)
         self.temperature_bar.set_range(table["case"], table["low_c"], table["high_c"], table.get("scale"))
         self.temperature_bar.show()
         self._place_temperature_bar()
         self._update_readouts()
-        self._call(f"MV.setTemperatures({text});")
+        self._call("setTemperatures", text)
 
     def _place_temperature_bar(self) -> None:
         """The colour bar in the view's top right corner, above the page,
@@ -1414,6 +1445,14 @@ class MissionViewWidget(QWidget):
         self._set_play_text()
         self._sim_time = float(time_s)
         self.show_frame(int(np.argmin(np.abs(self.scene.times_s - float(time_s)))))
+
+
+def _png_of(data_url) -> bytes | None:
+    """The PNG file in ``data_url`` (``MV.snapshot``'s answer), or None for
+    no picture."""
+    if not isinstance(data_url, str) or not data_url.startswith(_PNG_URL):
+        return None
+    return base64.b64decode(data_url[len(_PNG_URL):])
 
 
 def _as_bool(value) -> bool:

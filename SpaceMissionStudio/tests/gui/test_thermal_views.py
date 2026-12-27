@@ -25,7 +25,6 @@ panel; on the 3D View each part takes its thermal node's colour at the
 frame shown, following playback and the time cursor, with a colour bar;
 nothing heavy runs on the GUI thread."""
 
-import json
 import sys
 import threading
 import time
@@ -36,6 +35,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from PySide6.QtCore import QRectF, QSize
+from run_view import state as _state, wait_until_drawn, wait_until_ready
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -441,17 +441,6 @@ def test_each_part_takes_its_node_s_colour_on_one_scale_per_case():
     assert temperature_frames(scene, other, "hot") is None
 
 
-def _js(qtbot, view, script):
-    out = []
-    view.web_view.page().runJavaScript(script, 0, out.append)
-    qtbot.waitUntil(lambda: bool(out), timeout=20000)
-    return out[0]
-
-
-def _state(qtbot, view):
-    return json.loads(_js(qtbot, view, "JSON.stringify(MV.state())"))
-
-
 def _linear(rgb):
     value = np.asarray(rgb, dtype=float) / 255.0
     return np.where(value <= 0.04045, value / 12.92, ((value + 0.055) / 1.055) ** 2.4)
@@ -479,9 +468,8 @@ def test_temperatures_on_the_3d_view_follow_the_time_cursor(qtbot):
     view.show()
     assert not view.colour_combo.isEnabled()
     view.set_run(scenario, result, base_dir)
-    qtbot.waitUntil(lambda: view.scene is not None, timeout=30000)
-    qtbot.waitUntil(lambda: view._page_ready, timeout=60000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true && MV.style !== null") is True, timeout=60000)
+    wait_until_ready(qtbot, view)
+    wait_until_drawn(qtbot, view)
     model = _state(qtbot, view)["crafts"][0]["meshColour"]
     assert [view.colour_combo.itemText(i) for i in range(view.colour_combo.count())] == [MODEL_COLOURS]
     assert not view.colour_combo.isEnabled() and view.temperature_bar.isHidden()
@@ -498,17 +486,21 @@ def test_temperatures_on_the_3d_view_follow_the_time_cursor(qtbot):
     assert view.temperature_bar.title_label.text() == "Temperature, hot case"
     assert view.temperature_bar.low_label.text() == f"{table['low_c']:.1f} °C"
     assert view.temperature_bar.high_label.text() == f"{table['high_c']:.1f} °C"
+    wait_until_drawn(qtbot, view)
     np.testing.assert_allclose(_state(qtbot, view)["crafts"][0]["meshColour"], _first_colour(table, 0), atol=1e-6)
     for frame in (150, 299, 40):
         cursor.set_time(float(view.scene.times_s[frame]))
         assert view.slider.value() == frame
+        wait_until_drawn(qtbot, view, frame)
         np.testing.assert_allclose(_state(qtbot, view)["crafts"][0]["meshColour"], _first_colour(table, frame),
                                    atol=1e-6)
     view.slider.setValue(200)
+    wait_until_drawn(qtbot, view, 200)
     np.testing.assert_allclose(_state(qtbot, view)["crafts"][0]["meshColour"], _first_colour(table, 200), atol=1e-6)
     view.show_temperatures("cold")
     qtbot.waitUntil(lambda: _state(qtbot, view)["temperatures"]["case"] == "cold", timeout=20000)
     view.colour_combo.setCurrentText(MODEL_COLOURS)
+    wait_until_drawn(qtbot, view)
     state = _state(qtbot, view)
     assert state["temperatures"] is None and view.temperature_bar.isHidden()
     np.testing.assert_allclose(state["crafts"][0]["meshColour"], model, atol=1e-6)
@@ -540,8 +532,7 @@ def test_temperatures_on_the_3d_view_leave_the_gui_thread_free(qtbot, monkeypatc
     view.resize(1280, 720)
     view.show()
     view.set_run(scenario, result, base_dir)
-    qtbot.waitUntil(lambda: view.scene is not None and view._page_ready, timeout=60000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true") is True, timeout=60000)
+    wait_until_ready(qtbot, view)
     view.set_thermal(_analysis(scenario), result)
     took = []
     # Timed once: a second choice of the case would make the colour table

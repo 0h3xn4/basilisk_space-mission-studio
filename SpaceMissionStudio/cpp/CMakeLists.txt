@@ -62,15 +62,31 @@ add_library(sms_engine STATIC engine/frames.cpp engine/engine_process.cpp)
 target_include_directories(sms_engine PUBLIC engine)
 target_link_libraries(sms_engine PUBLIC Qt6::Core)
 
+# The texts under the pointer, in the plots and in the 3D views.
+add_library(sms_text STATIC text/template_text.cpp)
+target_include_directories(sms_text PUBLIC text)
+target_link_libraries(sms_text PUBLIC Qt6::Core)
+
 # The native plots (decisions CPP-4 and CPP-8).
 add_library(sms_views STATIC plots/time_plot.cpp plots/figure.cpp plots/figure_view.cpp plots/figure_grid.cpp)
 target_include_directories(sms_views PUBLIC plots)
-target_link_libraries(sms_views PUBLIC Qt6::Widgets PRIVATE sms_calc Qt6::Svg)
+target_link_libraries(sms_views PUBLIC Qt6::Widgets PRIVATE sms_calc sms_text Qt6::Svg)
 # The same as a library with a C interface, for today's PySide6 window.
 add_library(sms_plots SHARED plots/c_api.cpp)
 target_compile_definitions(sms_plots PRIVATE SMS_PLOTS_BUILD)
 target_link_libraries(sms_plots PRIVATE sms_views)
 set_target_properties(sms_plots PROPERTIES SKIP_BUILD_RPATH ON) # it takes the Qt that PySide6 has loaded, no other
+
+# The native 3D views (decision CPP-9): OpenGL through Qt Gui, in a thread of their own.
+add_library(sms_scenes STATIC view3d/camera.cpp view3d/gl.cpp view3d/mission_data.cpp view3d/mission_scene.cpp
+                              view3d/mission_view.cpp view3d/model_figure.cpp view3d/model_view.cpp
+                              view3d/renderer.cpp view3d/scene_thread.cpp view3d/scene_widget.cpp)
+target_include_directories(sms_scenes PUBLIC view3d)
+target_link_libraries(sms_scenes PUBLIC Qt6::Widgets PRIVATE sms_text)
+add_library(sms_view3d SHARED view3d/c_api.cpp)
+target_compile_definitions(sms_view3d PRIVATE SMS_VIEW3D_BUILD)
+target_link_libraries(sms_view3d PRIVATE sms_scenes)
+set_target_properties(sms_view3d PROPERTIES SKIP_BUILD_RPATH ON)
 
 add_library(sms_app STATIC app/run_window.cpp)
 target_include_directories(sms_app PUBLIC app)
@@ -80,9 +96,9 @@ add_executable(sms-run-window app/main.cpp)
 target_link_libraries(sms-run-window PRIVATE sms_app)
 
 enable_testing()
-foreach(name core frames plot figures engine window)
+foreach(name core frames plot figures view3d engine window)
   add_executable(test_${name} tests/test_${name}.cpp)
-  target_link_libraries(test_${name} PRIVATE sms_app sms_calc sms_core Qt6::Test)
+  target_link_libraries(test_${name} PRIVATE sms_app sms_calc sms_core sms_scenes Qt6::Test)
   target_compile_definitions(test_${name} PRIVATE SMS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
   add_test(NAME ${name} COMMAND test_${name} -o ${CMAKE_BINARY_DIR}/test_${name}.txt,txt -o -,txt)
   set_tests_properties(${name} PROPERTIES TIMEOUT 300)

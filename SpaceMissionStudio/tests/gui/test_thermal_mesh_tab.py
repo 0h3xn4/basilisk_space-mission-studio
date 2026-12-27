@@ -30,7 +30,8 @@ from PySide6.QtWidgets import QMessageBox
 
 from spacemissionstudio.gui.thermal_editor import TAB_TITLES, ThermalGroup
 from spacemissionstudio.gui.thermal_generate_dialog import PART, TYPE, GenerateThermalDialog
-from spacemissionstudio.gui.thermal_mesh_workbench import workbench_figure
+from spacemissionstudio.gui.model_view_widget import plotly_figure
+from spacemissionstudio.gui.thermal_mesh_workbench import workbench_spec
 from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
@@ -158,7 +159,7 @@ def test_the_figure_gives_each_node_a_trace(spacecraft):
     from spacemissionstudio.gui.thermal_mesh_workbench import cut
 
     built = cut(spacecraft, spacecraft.thermal, _TEMPLATE.parent)
-    figure = workbench_figure(built.mesh, built.owner)
+    figure = plotly_figure(workbench_spec(built.mesh, built.owner))
     names = [t.name for t in figure.data if t.type == "mesh3d"]
     assert names[:6] == [n.name for n in spacecraft.thermal.nodes] and all(
         t.opacity == 1.0 for t in figure.data if t.type == "mesh3d")

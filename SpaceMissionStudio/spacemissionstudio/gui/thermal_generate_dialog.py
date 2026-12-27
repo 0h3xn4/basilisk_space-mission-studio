@@ -44,7 +44,7 @@ from ..thermal import mesh as mesh_module
 from .model_worker import SerialWorker
 from .theme import set_role
 from .theme.dialogs import prepare
-from .thermal_map import prepare_drawing, preview_figure
+from .thermal_map import prepare_drawing, preview_spec
 from .widgets import ComboBox, NumberField
 
 #: The table's columns: (heading, tooltip).
@@ -471,7 +471,9 @@ class GenerateThermalDialog(QDialog):
 
 
 def _built(made, edges: bool, revision: int) -> tuple:
-    """``(edges, (figure, JSON text))`` of ``made``'s preview (in a worker)."""
+    """``(edges, (figure, its text for the view))`` of ``made``'s preview (in a worker)."""
+    from .model_view_widget import prepared
+
     prepare_drawing(made.mesh)
-    figure = preview_figure(made.mesh, made.owner, CAPTION, edges, revision=revision)
-    return edges, (figure, figure.to_json())
+    spec = preview_spec(made.mesh, made.owner, CAPTION, edges, revision=revision)
+    return edges, prepared(spec)

@@ -34,6 +34,19 @@ item was checked against Basilisk's own source.
     moves a polar orbit at 200 km by 23 m in one day, and in 2050 by 61 m.
   * **Jupiter** (JUP365): the zonal terms J2 to J10. The planet's field
     is centred on the Jupiter barycentre (see below).
+* **No relativity and no tides.** The orbit feels no relativistic
+  correction, no solid tide and no ocean tide. An estimate of what is
+  left out, from a two-body orbit with J2 to which each force was added:
+
+  | Orbit | Relativity, 1 day and 7 days | Solid tides, 1 day and 7 days |
+  |---|---|---|
+  | 500 km, 97.4 deg | 2.5 m and 18 m | 22 m and 61 m |
+  | 20 200 km, 55 deg | 0.3 m and 2.3 m | 1.1 m and 6.8 m |
+  | Geostationary | 0.2 m and 1.2 m | 0.3 m and 2.1 m |
+
+  In low orbits, the uncertainty of the drag is much larger. The
+  difference is important for a comparison with a precise orbit tool. The
+  ocean tides were not estimated.
 * **Small bodies and landmark navigation (`engine.small_bodies`,
   `engine.polyhedron`, `engine.landmarks`, `engine.landmark_navigation`).**
   * 433 Eros only, and only as the central body. One run of at most 100

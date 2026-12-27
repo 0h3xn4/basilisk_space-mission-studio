@@ -13,7 +13,7 @@ same orbit agree on the Earth.
 These calculations use the set:
 
 - the lifetime estimate and the propellant budget;
-- the orbit design (Sun-synchronous inclination, repeat ground tracks);
+- the orbit design (Sun-synchronous inclination, geostationary position);
 - the constellation and formation generators and the template wizard;
 - the scenario checks: the pass predictions, the orbit warnings and the
   gravity-truncation estimate;

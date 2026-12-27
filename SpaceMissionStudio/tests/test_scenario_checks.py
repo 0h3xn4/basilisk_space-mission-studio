@@ -244,3 +244,36 @@ def test_a_check_that_fails_says_so_instead_of_passing_silently(monkeypatch):
     scenario = _template("22")
     assert "check not run: step (ValueError: half-edited)" in scenario_warnings(scenario)
     assert "check not run: orbits (ValueError: half-edited)" in scenario_checks.plausibility_warnings(scenario)
+
+
+def test_drag_around_a_body_without_an_atmosphere_is_flagged_and_still_opens(tmp_path):
+    """GMAT review GMF-1: drag around Mars passed every check, and then the
+    run stopped. Each spacecraft with drag is named now. The file still
+    loads, so a saved scenario can be opened and corrected."""
+    from spacemissionstudio.engine.scenario_checks import plausibility_warnings
+
+    def flagged(scenario):
+        return [w for w in plausibility_warnings(scenario) if getattr(w, "rule_id", "") == "drag.no_atmosphere"]
+
+    scenario = _template("30")  # Mars
+    assert scenario.gravity.central_body == "mars barycenter" and flagged(scenario) == []
+    sc = scenario.spacecraft[0]
+    sc.enable_drag = True
+    path = tmp_path / "mars.json"
+    scenario.save(path)
+    (warning,) = flagged(load_scenario(path))
+    assert warning.startswith(f"{sc.name}: drag is on") and "mars barycenter" in warning
+    assert warning.actual == "mars barycenter" and warning.limit == "earth"
+    earth = _template("18")
+    assert earth.spacecraft[0].enable_drag and flagged(earth) == []
+
+
+@pytest.mark.requires_basilisk
+def test_the_run_refuses_the_drag_the_check_flags():
+    """The check says "the run cannot start", and the run does refuse it."""
+    from spacemissionstudio.engine.service import SimulationService, SimulationServiceError
+
+    scenario = _template("30")
+    scenario.spacecraft[0].enable_drag = True
+    with pytest.raises(SimulationServiceError, match="only wired up for 'earth'"):
+        SimulationService(scenario).run()

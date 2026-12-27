@@ -237,6 +237,36 @@ def test_the_probe_samples_the_navigation_attitude_the_results_use():
 
 
 @pytest.mark.requires_basilisk
+def test_the_probe_samples_the_solar_array_drives():
+    """Template 51 (a one-axis and a two-axis drive): each sample has the
+    drive's angle and tip that the results hold at that time (decision
+    SAD-12), and no result changes."""
+    from spacemissionstudio.engine.service import SimulationService
+
+    scenario = _template("51_sun_tracking_solar_arrays")
+    scenario.sim_settings.duration_days = 0.005  # [day]
+    plain = SimulationService(scenario).run()
+    service = SimulationService(scenario)
+    service.live_feed = LiveFeed(interval_s=10.0)  # [s]
+    probed = service.run()
+    _identical(plain, probed)
+    name = scenario.spacecraft[0].name
+    samples = service.live_feed.drain()
+    assert service.live_feed.drives == [(name, "wing-1"), (name, "wing-2")]
+    assert samples.drive_rad.shape == (len(samples.times_s), 2, 2) and not samples.drive_rad[:, 0, 1].any()
+    for drive, column, series in ((0, 0, "wing-1.drive_angle"), (1, 0, "wing-2.drive_angle"),
+                                  (1, 1, "wing-2.drive_elevation")):
+        recorded = probed.series[f"{name}.solar_array.{series}"]
+        assert np.ptp(recorded.data) > 0.0  # [rad] it moves
+        rows = [np.flatnonzero(np.isclose(recorded.time_s, t)) for t in samples.times_s]
+        matched = [(k, row[0]) for k, row in enumerate(rows) if len(row)]
+        assert len(matched) >= len(samples.times_s) - 1
+        sampled = np.array([samples.drive_rad[k, drive, column] for k, _row in matched])
+        np.testing.assert_allclose(np.cos(sampled - np.array([recorded.data[row, 0] for _k, row in matched])), 1.0,
+                                   atol=1e-12)
+
+
+@pytest.mark.requires_basilisk
 def test_a_mission_sequence_is_sampled_through_its_burns():
     """Template 08 (impulsive orbit raise): the probe samples the whole
     sequence, and its results are unchanged."""
