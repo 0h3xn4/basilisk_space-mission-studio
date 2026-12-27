@@ -249,19 +249,6 @@ def bundled_versions(root: Path = ROOT) -> dict[str, str]:
     return versions
 
 
-def space_weather_end(root: Path = ROOT) -> str:
-    """The last observed day of the bundled CelesTrak file, ISO 8601."""
-    path = root / "spacemissionstudio" / "data" / "spaceweather" / "SW-All.txt"
-    previous = None
-    with path.open(encoding="utf-8") as handle:
-        for line in handle:
-            if line.startswith("END OBSERVED"):
-                year, month, day = previous.split()[:3]
-                return f"{year}-{int(month):02d}-{int(day):02d}"
-            previous = line
-    raise NotesError(f"{path} has no OBSERVED block")
-
-
 def render(version: str, files: Path, run_url: str, changelog: str, root: Path = ROOT) -> str:
     """The notes, as Markdown."""
     no_setup = windows_setup_reason(version, root)
@@ -366,11 +353,13 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
             "each package, the file installed and its SHA-256, and each data file.")
     add("- **Reference data:**")
     add("  - the SPICE kernels;")
-    add("  - the Earth and Mars gravity fields;")
+    add("  - the gravity fields of the Moon, Venus, Mercury and Jupiter;")
     add("  - the magnetic field model;")
-    add("  - the Earth and Mars albedo maps;")
     add("  - the measured Earth orientation files, current on the build day.")
-    add(f"- **Bundled space weather:** CelesTrak observations to {space_weather_end(root)}.")
+    # packaging/README.md, "Data left out of every package" (owner decision Q-02).
+    add("- **Fetched on the first start:** the Earth's gravity field, the albedo maps, the atmosphere tables and "
+        "the space weather. We do not have the clear right to pass them on, so the installers leave them out. "
+        "The app asks first.")
     pdfs = pdf_editions(root)
     add(f"- **Documents:** the {len(pdfs)} PDF editions, from the User Manual to the ECSS documents; the "
         "release has no separate PDF files. Linux: `/usr/share/doc/spacemissionstudio/pdf/`. "
