@@ -95,6 +95,7 @@ with open(sys.argv[2], "wb") as out:
 
 
 def test_a_frame_comes_back_as_it_was_written():
+    """A frame, its header and its blocks of bytes, is read back unchanged."""
     stream = io.BytesIO()
     engine_host.write_frame(stream, {"event": "phase", "text": "Köln"}, [b"ab", b"c"])
     stream.seek(0)
@@ -104,12 +105,14 @@ def test_a_frame_comes_back_as_it_was_written():
 
 @pytest.mark.parametrize("sent", [b"printed text, not a frame at all", b"\x02" + bytes(15) + b"[]", b"\x05" + bytes(15)])
 def test_bytes_that_are_no_frame_are_refused(sent):
+    """Bytes that are not a whole frame raise ProtocolError, not a wrong result."""
     with pytest.raises(engine_host.ProtocolError):
         engine_host.read_frame(io.BytesIO(sent))
 
 
 @pytest.mark.requires_basilisk
 def test_a_run_in_the_host_gives_the_apps_numbers_bit_for_bit(host, tmp_path):
+    """A run in the host process gives the same bits as the app's own run."""
     path = _capped("02_elliptical_orbit_with_perturbations", tmp_path, 0.1)
     host.ask(op="run", id=7, path=str(path), live=["sat-1.position_N"])
     frames = host.until("finished", "failed")
@@ -119,7 +122,8 @@ def test_a_run_in_the_host_gives_the_apps_numbers_bit_for_bit(host, tmp_path):
 
     # The app's own way (gui.run_worker.RunWorker), in a process of its own as well: conftest hides this user's
     # Earth orientation and space weather files from this one.
-    subprocess.run([sys.executable, "-c", _APPS_RUN, str(path), str(tmp_path / "expected.pickle")], check=True)
+    subprocess.run([sys.executable, "-c", _APPS_RUN, str(path), str(tmp_path / "expected.pickle")], check=True,
+                   timeout=300)  # [s]
     expected = pickle.loads((tmp_path / "expected.pickle").read_bytes())
     found = _numbers(head, body)
     assert list(found) == list(expected)
@@ -138,6 +142,7 @@ def test_a_run_in_the_host_gives_the_apps_numbers_bit_for_bit(host, tmp_path):
 
 @pytest.mark.requires_basilisk
 def test_a_mission_sequence_runs_and_a_script_block_needs_consent(host):
+    """A mission sequence runs; one with a script block is refused until the user allows it."""
     host.ask(op="run", id=1, path=str(api.template("08_mission_sequence_orbit_raise")))
     frames = host.until("finished", "failed")
     assert frames[-1][0]["event"] == "finished"
@@ -149,6 +154,7 @@ def test_a_mission_sequence_runs_and_a_script_block_needs_consent(host):
 
 @pytest.mark.requires_basilisk
 def test_a_wrong_file_fails_and_the_end_of_the_input_ends_the_host(host, tmp_path):
+    """A missing file gives a "failed" event that names it; closing the input ends the process."""
     host.ask(op="run", id=1, path=str(tmp_path / "missing.json"))
     head, _body = host.until("finished", "failed")[-1]
     assert head["event"] == "failed" and "missing.json" in head["message"]
@@ -158,6 +164,7 @@ def test_a_wrong_file_fails_and_the_end_of_the_input_ends_the_host(host, tmp_pat
 
 @pytest.mark.requires_basilisk
 def test_a_host_never_outlives_its_window(host, tmp_path):
+    """The process ends when its window is gone in the middle of a run."""
     host.ask(op="run", id=1, path=str(_capped("02_elliptical_orbit_with_perturbations", tmp_path, 5.0)))
     host.until("progress")
     host.process.stdin.close()  # the window is gone in the middle of a run
@@ -166,6 +173,7 @@ def test_a_host_never_outlives_its_window(host, tmp_path):
 
 @pytest.mark.requires_basilisk
 def test_cancel_keeps_the_results_so_far(host, tmp_path):
+    """A cancelled run still gives the samples it made until then."""
     host.ask(op="run", id=1, path=str(_capped("02_elliptical_orbit_with_perturbations", tmp_path, 5.0)))
     host.until("progress")
     host.ask(op="cancel")
