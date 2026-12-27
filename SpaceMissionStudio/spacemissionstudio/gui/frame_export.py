@@ -20,16 +20,15 @@
 snapshot`` (42 review I42-20, decisions VW-3 to VW-5): the view's frames
 written as a numbered PNG sequence, or stills at given times for reports.
 
-The page draws each frame and hands back its canvas
-(``MV.snapshot(frame)`` in ``assets/mission_view/mission_view.js``), so a
-frame is what the view shows without its HTML labels and panel. Nothing
+The view draws each frame and hands back its picture
+(:meth:`~.mission_view_widget.MissionViewWidget.take_picture`), so a
+frame is what the view shows without its labels and panel. Nothing
 is encoded into a video: no ffmpeg (the review's rule). Everything stays
 on this computer.
 """
 
 from __future__ import annotations
 
-import base64
 from pathlib import Path
 
 import numpy as np
@@ -37,7 +36,6 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QLabel, QLineEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-_PNG_URL = "data:image/png;base64,"
 MAX_FRAMES = 2000  # the most frames one export writes
 DEFAULT_FRAMES = 100  # [-] Export frames' starting count
 NO_PICTURE = ("the 3D view could not draw a picture: it needs WebGL, and the page reports none (or its "
@@ -65,14 +63,6 @@ def nearest_frame(times_s, t_s: float) -> int:
 def frame_name(prefix: str, number: int) -> str:
     """The file name of the ``number``-th frame written: ``<prefix>_0001.png``."""
     return f"{prefix}_{number:04d}.png"
-
-
-def png_bytes(data_url) -> bytes | None:
-    """The PNG in ``data_url`` (``MV.snapshot``'s answer), or None for no
-    picture."""
-    if not isinstance(data_url, str) or not data_url.startswith(_PNG_URL):
-        return None
-    return base64.b64decode(data_url[len(_PNG_URL):])
 
 
 class FrameExporter(QObject):
@@ -115,10 +105,9 @@ class FrameExporter(QObject):
             self._view.show_frame(self._shown)
             self.finished.emit(list(self._paths))
             return
-        self._view._call(f"MV.snapshot({int(self._frames[done])})", self._got)
+        self._view.take_picture(int(self._frames[done]), self._got)
 
-    def _got(self, data_url) -> None:
-        picture = png_bytes(data_url)
+    def _got(self, picture: bytes | None) -> None:
         if picture is None:
             self._view.show_frame(self._shown)
             self.failed.emit(NO_PICTURE)

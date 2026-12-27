@@ -24,13 +24,14 @@ Results › 3D View shares, where a meshed case's elements are drawn in
 their own bands."""
 
 import base64
-import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+
+from run_view import state, wait_until_ready
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -347,13 +348,6 @@ def test_the_3d_view_takes_the_viewers_bands_and_draws_each_element(meshed):
     assert "field" not in plain and "scale" not in plain
 
 
-def _js(qtbot, view, script):
-    out = []
-    view.web_view.page().runJavaScript(script, 0, out.append)
-    qtbot.waitUntil(lambda: bool(out), timeout=20000)
-    return out[0]
-
-
 @pytest.mark.requires_basilisk
 def test_the_3d_view_draws_the_elements_follows_the_spacecraft_and_reads_out(qtbot, meshed):
     """Choosing a meshed case on the 3D View draws its elements instead of
@@ -372,8 +366,7 @@ def test_the_3d_view_draws_the_elements_follows_the_spacecraft_and_reads_out(qtb
     view.resize(1280, 720)
     view.show()
     view.set_run(scenario, result, base_dir)
-    qtbot.waitUntil(lambda: view.scene is not None and view._page_ready, timeout=60000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true && MV.style !== null") is True, timeout=60000)
+    wait_until_ready(qtbot, view)
     assert view.view_combo.currentData()["mode"] == "orbit"
     view.set_thermal(analysis, result)
     settings = scale_settings()
@@ -382,7 +375,7 @@ def test_the_3d_view_draws_the_elements_follows_the_spacecraft_and_reads_out(qtb
     assert view.view_combo.currentData() == {"mode": "follow", "craft": 0}
 
     def thermal():
-        return json.loads(_js(qtbot, view, "JSON.stringify(MV.state())"))["thermalMesh"][0]
+        return state(qtbot, view)["thermalMesh"][0]
 
     qtbot.waitUntil(lambda: thermal() is not None, timeout=30000)
     first = thermal()
@@ -400,6 +393,6 @@ def test_the_3d_view_draws_the_elements_follows_the_spacecraft_and_reads_out(qtb
                     and view._temperatures[0]["scale"]["palette"] == "Rainbow", timeout=30000)
     qtbot.waitUntil(lambda: thermal() is not None and thermal()["colour"] != colour, timeout=20000)
     view.colour_combo.setCurrentText(MODEL_COLOURS)
-    state = json.loads(_js(qtbot, view, "JSON.stringify(MV.state())"))
-    assert state["thermalMesh"] == [None] and state["temperatures"] is None and view.readouts_card.isHidden()
+    said = state(qtbot, view)
+    assert said["thermalMesh"] == [None] and said["temperatures"] is None and view.readouts_card.isHidden()
     settings.set(12, "Plasma", None)  # the next test's default

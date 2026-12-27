@@ -199,10 +199,12 @@ def test_the_figures_go_over_with_every_number(page):
     assert np.allclose(np.asarray(arrays[1], dtype=float), np.asarray(widget_figure.data[0].y, dtype=float))
 
 
-def test_a_3d_plot_stays_a_web_page(qtbot):
+def test_a_3d_plot_is_a_web_page_without_the_native_3d_view(qtbot, monkeypatch):
     """The C++ plots draw no 3D: such a figure is not given to them."""
+    from spacemissionstudio.gui import native_view3d
     from spacemissionstudio.gui.monte_carlo_insight import InsightPlot
 
+    monkeypatch.setattr(native_view3d, "library", lambda: None)
     line = np.linspace(0.0, 1.0, 5)
     plot = InsightPlot("Nothing to show")
     qtbot.addWidget(plot)

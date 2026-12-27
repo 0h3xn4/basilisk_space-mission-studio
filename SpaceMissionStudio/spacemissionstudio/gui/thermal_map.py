@@ -27,7 +27,7 @@ temperature. A lumped case is drawn on its parts' faces (one element per
 face), each in its node's colour, so every thermal model gets the view.
 
 :func:`temperature_map` gathers what to draw (testable without Qt or a
-browser); :func:`map_figure` makes the Plotly figure, which
+browser); :func:`map_spec` makes the figure as Plotly writes it, which
 ``model_view_widget.ModelViewWidget.show_temperature_map`` shows.
 """
 
@@ -37,9 +37,7 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
-import plotly.graph_objects as go
 
-from .background_threads import wait_for_pandas
 from .theme import TOKENS
 from .theme.palettes import (CONTOUR_OUT_OF_RANGE, CONTOUR_PALETTES, NO_TEMPERATURE_COLOUR, contour_band_colours,
                              depicted)
@@ -53,7 +51,7 @@ _EDGE_LIFT = 2e-3  # outlines this fraction of the model's size off their face
 
 @dataclass
 class TemperatureMap:
-    """What :func:`map_figure` draws: the elements' triangles (three
+    """What :func:`map_spec` draws: the elements' triangles (three
     vertices each, ``triangle_element`` the element of each), their
     outlines (``edge_x/y/z``, polygons parted by None), per element its
     label and temperature [degC] (NaN: in no node), and the caption."""
@@ -134,7 +132,7 @@ def _geometry_of(mesh) -> dict:
 
 def prepare_drawing(mesh) -> dict:
     """The drawing of ``mesh``, made now and kept on it: for a worker, so
-    that :func:`preview_figure` on the GUI thread only colours it."""
+    that :func:`preview_spec` on the GUI thread only colours it."""
     return _geometry_of(mesh)
 
 
@@ -593,18 +591,17 @@ def band_of(values: np.ndarray, edges: np.ndarray) -> np.ndarray:
     return np.where(np.isfinite(values), out, -2)
 
 
-def map_figure(data: TemperatureMap, bands: int = DEFAULT_BANDS, fixed_range: tuple | None = None,
+def map_spec(data: TemperatureMap, bands: int = DEFAULT_BANDS, fixed_range: tuple | None = None,
                palette: str = "Plasma", edges: bool = True, *, camera: dict | None = None,
                orthographic: bool = False, revision: int = 0, range_c: tuple | None = None,
-               annotations=()) -> go.Figure:
-    """The Plotly figure of a :class:`TemperatureMap` (module docstring):
+               annotations=()) -> dict:
+    """The figure (as Plotly writes it) of a :class:`TemperatureMap` (module docstring):
     ``bands`` equal bands over the map's range (or ``range_c``, ``(low,
     high)`` [degC]: the case's whole range, the scale Results › 3D View
     shares, TV-01), or over ``fixed_range`` with an out-of-range band on
     each side; ``palette`` a key of ``theme.palettes.CONTOUR_PALETTES``;
     ``edges`` draws each element's outline; ``annotations`` are labels in
     the scene (:func:`map_annotations`)."""
-    wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
     if palette not in CONTOUR_PALETTES:
         palette = "Plasma"
     span = range_c if range_c is not None else data.range_c()
@@ -649,18 +646,15 @@ def map_figure(data: TemperatureMap, bands: int = DEFAULT_BANDS, fixed_range: tu
               "annotations": [{"text": data.caption, "showarrow": False, "xref": "paper", "yref": "paper",
                                "x": 0.0, "y": 0.0, "xanchor": "left", "yanchor": "top",
                                "font": {"color": TOKENS["text.secondary"]}}]}
-    # Not validated: the figure is made here from known keys, and checking ten thousand face colours one by
-    # one took over 100 ms of the GUI thread (CLAUDE.md: under 50 ms).
-    return go.Figure({"data": traces, "layout": layout}, _validate=False)
+    return {"data": traces, "layout": layout}
 
 
-def preview_figure(mesh, owner: dict, caption: str, edges: bool = True, *, camera: dict | None = None,
-                   orthographic: bool = False, revision: int = 0) -> go.Figure:
+def preview_spec(mesh, owner: dict, caption: str, edges: bool = True, *, camera: dict | None = None,
+                 orthographic: bool = False, revision: int = 0) -> dict:
     """The Generate dialog's preview (TG-01): the elements of ``mesh`` (a
     ``thermal.mesh.MeshModel``), each in its node's colour (``owner``:
     part -> node; parts in no node grey), hovering its node and part, and
-    ``caption`` under it. Built like :func:`map_figure`, unvalidated."""
-    wait_for_pandas()
+    ``caption`` under it. Built like :func:`map_spec`."""
     drawing = _geometry_of(mesh)
     nodes = list(dict.fromkeys(owner.values()))
     colours = depicted()
@@ -695,7 +689,7 @@ def preview_figure(mesh, owner: dict, caption: str, edges: bool = True, *, camer
               "annotations": [{"text": caption, "showarrow": False, "xref": "paper", "yref": "paper",
                                "x": 0.0, "y": 0.0, "xanchor": "left", "yanchor": "top",
                                "font": {"color": TOKENS["text.secondary"]}}]}
-    return go.Figure({"data": traces, "layout": layout}, _validate=False)
+    return {"data": traces, "layout": layout}
 
 
 def legend_labels(limits: np.ndarray, out_of_range: bool) -> list[str]:

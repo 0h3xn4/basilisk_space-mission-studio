@@ -970,7 +970,7 @@ class ThermalWidget(QWidget):
 
     def map_options(self) -> dict:
         """The banded map's options from its controls
-        (``thermal_map.map_figure``'s keywords)."""
+        (``thermal_map.map_spec``'s keywords)."""
         return self.viewer.map_options()
 
     def temperature_map(self):
@@ -991,7 +991,7 @@ class ThermalWidget(QWidget):
         """The temperature map shown, as a PNG picture, with its provenance."""
         from ..engine.analysis_records import _plain
 
-        self.model_view.web_view.grab().save(str(path), "PNG")
+        self.model_view.picture().save(str(path), "PNG")
         record = self._record()
         output_provenance.write_sidecar(path, dict(_plain(record["provenance"]), kind=record["kind"],
                                                    plot=path.stem, spacecraft=record["spacecraft"]))

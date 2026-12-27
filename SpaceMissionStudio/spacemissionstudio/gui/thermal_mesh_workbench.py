@@ -36,7 +36,7 @@ and in numbers, edited where it is seen.
 
 Every edit cuts the model again a moment later in a worker, and the view
 and the numbers follow (CLAUDE.md: nothing over 50 ms on the GUI thread).
-The 3D view, a ``QWebEngineView``, is made when the tab is first shown."""
+The 3D view (:mod:`.model_view_widget`) is made when the tab is first shown."""
 
 from __future__ import annotations
 
@@ -47,7 +47,6 @@ import dataclasses
 from dataclasses import dataclass, field
 
 import numpy as np
-import plotly.graph_objects as go
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -151,9 +150,9 @@ def _numbered(made, thermal) -> tuple[list, list, dict, list]:
     return labels, element_nodes, fingerprints, problems
 
 
-def workbench_figure(mesh, owner: dict, selected: str = "", edges: bool = True, *, revision: int = 0,
-                     camera: dict | None = None, labels: list | None = None,
-                     element_nodes: list | None = None) -> go.Figure:
+def workbench_spec(mesh, owner: dict, selected: str = "", edges: bool = True, *, revision: int = 0,
+                   camera: dict | None = None, labels: list | None = None,
+                   element_nodes: list | None = None) -> dict:
     """The mesh, a trace per node in its colour (``meta.part`` its name,
     which a click sends back: ``ModelViewWidget.part_picked``), the
     elements of parts in no node grey; with ``selected``, every other
@@ -209,7 +208,7 @@ def workbench_figure(mesh, owner: dict, selected: str = "", edges: bool = True, 
               "annotations": [{"text": CAPTION, "showarrow": False, "xref": "paper", "yref": "paper",
                                "x": 0.0, "y": 0.0, "xanchor": "left", "yanchor": "top",
                                "font": {"color": TOKENS["text.secondary"]}}]}
-    return go.Figure({"data": traces, "layout": layout}, _validate=False)
+    return {"data": traces, "layout": layout}
 
 
 def face_keys(parts: list[str], faces_of: dict) -> list[str]:
@@ -337,7 +336,7 @@ class MeshWorkbench(QWidget):
         self._timer.stop()
 
     def _ensure_view(self) -> None:
-        """Make the 3D view (a QWebEngineView, made only when needed: CLAUDE.md rule 6)."""
+        """Make the 3D view (only when it is needed: CLAUDE.md rule 6)."""
         if self.view is not None:
             return
         from .model_view_widget import ModelViewWidget
@@ -609,7 +608,9 @@ class MeshWorkbench(QWidget):
 
 
 def _figure_json(built: Built, selected: str, edges: bool, revision: int) -> tuple:
-    """``(figure, JSON text)`` of the workbench's view (in a worker)."""
-    figure = workbench_figure(built.mesh, built.owner, selected, edges, revision=revision, labels=built.labels,
-                              element_nodes=built.element_nodes)
-    return figure, figure.to_json()
+    """``(figure, its text for the view)`` of the workbench (in a worker)."""
+    from .model_view_widget import prepared
+
+    spec = workbench_spec(built.mesh, built.owner, selected, edges, revision=revision, labels=built.labels,
+                          element_nodes=built.element_nodes)
+    return prepared(spec)

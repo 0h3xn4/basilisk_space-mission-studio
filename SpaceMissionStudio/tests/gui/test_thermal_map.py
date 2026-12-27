@@ -69,12 +69,13 @@ def test_each_element_is_painted_its_bands_flat_colour():
     """Auto range: the coldest element in the first band's colour, the
     hottest in the last; a fixed range paints the elements outside it in
     the palette's < and > colours, and the legend says so."""
-    from spacemissionstudio.gui.thermal_map import map_figure
+    from spacemissionstudio.gui.model_view_widget import plotly_figure
+    from spacemissionstudio.gui.thermal_map import map_spec
     from spacemissionstudio.gui.theme.palettes import CONTOUR_OUT_OF_RANGE, NO_TEMPERATURE_COLOUR, \
         contour_band_colours
 
     data = _square_map([10.0, 15.0, 20.0, np.nan])
-    figure = map_figure(data, bands=4)
+    figure = plotly_figure(map_spec(data, bands=4))
     mesh, edges, legend = figure.data
     bands = contour_band_colours(4, "Plasma")
     assert list(mesh.facecolor) == [bands[0]] * 2 + [bands[2]] * 2 + [bands[3]] * 2 + [NO_TEMPERATURE_COLOUR] * 2
@@ -82,7 +83,7 @@ def test_each_element_is_painted_its_bands_flat_colour():
     assert edges.mode == "lines" and list(legend.marker.colorbar.ticktext) == ["10.0", "12.5", "15.0", "17.5", "20.0"]
     assert figure.layout.annotations[0].text.startswith("Temperature [°C], case hot")
 
-    fixed = map_figure(data, bands=4, fixed_range=(12.0, 18.0), palette="Rainbow", edges=False)
+    fixed = plotly_figure(map_spec(data, bands=4, fixed_range=(12.0, 18.0), palette="Rainbow", edges=False))
     below, above = CONTOUR_OUT_OF_RANGE["Rainbow"]
     assert fixed.data[0].facecolor[0] == below and fixed.data[0].facecolor[4] == above
     assert len(fixed.data) == 2  # no edges
@@ -154,13 +155,14 @@ def test_the_meshed_map_is_made_within_the_gui_threads_50_ms(meshed):
     """The meshed case's map and its figure are made within the GUI
     thread's 50 ms (a timing test: CI runs it alone, audit CQ-07)."""
     from spacemissionstudio.gui import thermal_map
+    from spacemissionstudio.gui.model_view_widget import prepared
 
     _scenario, _result, _base_dir, analysis = meshed
     case = analysis.cases[0]
 
     def draw():
         made = thermal_map.temperature_map(case, analysis.prepared, thermal_map.MODES[0])
-        thermal_map.map_figure(made).to_json()
+        prepared(thermal_map.map_spec(made))
 
     assert best_of(draw) * 1000.0 < _GUI_THREAD_MS
 

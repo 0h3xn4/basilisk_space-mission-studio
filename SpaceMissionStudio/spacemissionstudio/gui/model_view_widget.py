@@ -51,6 +51,9 @@ a part does not reset the camera. The page reports clicks and camera
 moves through its title, as the Results plots do (no QWebChannel in the
 app): :data:`PICK_MESSAGE` and :data:`CAMERA_MESSAGE`, then the JSON
 payload, a ``|`` and a counter.
+
+Where the app has the C++ view (``gui.native_model_view``, decision
+CPP-10), that draws the same figure and no page is made.
 """
 
 from __future__ import annotations
@@ -62,13 +65,11 @@ from pathlib import Path
 import numpy as np
 import plotly.graph_objects as go
 from PySide6.QtCore import QSignalBlocker, Qt, QUrl, Signal
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence
-
-from .. import temp_folders
-from . import webengine_setup  # sets the Chromium flags, before QtWebEngine is imported
-from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtGui import QAction, QActionGroup, QImage, QKeySequence
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QToolButton, QVBoxLayout, QWidget
 
+from .. import temp_folders
+from . import native_view3d
 from .background_threads import wait_for_pandas
 from .flow_layout import FlowLayout
 from .model_worker import BACKGROUND_TRIANGLES, SerialWorker, triangle_count
@@ -129,13 +130,30 @@ STANDARD_VIEWS = {
 FIT_DISTANCE = float(np.linalg.norm([1.25, 1.25, 1.25]))  # [-]
 
 
+def _mesh(**says) -> dict:
+    """A ``Mesh3d`` trace as Plotly writes it."""
+    return {"type": "mesh3d", **says}
+
+
+def _scatter(**says) -> dict:
+    """A ``Scatter3d`` trace as Plotly writes it."""
+    return {"type": "scatter3d", **says}
+
+
+def plotly_figure(spec: dict) -> go.Figure:
+    """The Plotly figure of a view's description. Not validated: its keys
+    are known, and checking them took longer than drawing the model."""
+    wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
+    return go.Figure(spec, _validate=False)
+
+
 def _rgb(color) -> str:
     r, g, b = (int(round(255 * float(c))) for c in color)
     return f"rgb({r},{g},{b})"
 
 
 def cone_mesh(apex, axis, half_angle_deg: float, slant_m: float,
-              segments: int = _CONE_SEGMENTS) -> tuple[np.ndarray, np.ndarray]:
+          segments: int = _CONE_SEGMENTS) -> tuple[np.ndarray, np.ndarray]:
     """``(vertices, triangles)`` of a cone with its apex at ``apex``, about
     the unit ``axis``, of half-angle ``half_angle_deg`` (up to 180: a
     field of view wider than a hemisphere opens backwards) and slant
@@ -175,15 +193,15 @@ def _item_traces(items, highlight: str | None, slant_m: float) -> list:
             cones.append((-b, float(item.plume_half_angle_deg), TOKENS["status.caution"], "plume"))
         for axis, half, color, what in cones:
             v, t = cone_mesh(p, axis, half, slant_m)
-            traces.append(go.Mesh3d(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
-                                    name=f"{item.name} {what}", color=color, opacity=opacity, flatshading=True,
-                                    hovertemplate=f"{item.name}: {what} ({2.0 * half if what == 'field of view' else half:g}°"
-                                    f"{'' if what == 'field of view' else ' half-angle'})<extra></extra>"))
+            traces.append(_mesh(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
+                                name=f"{item.name} {what}", color=color, opacity=opacity, flatshading=True,
+                                hovertemplate=f"{item.name}: {what} ({2.0 * half if what == 'field of view' else half:g}°"
+                                f"{'' if what == 'field of view' else ' half-angle'})<extra></extra>"))
         end = p + 0.5 * slant_m * b
-        traces.append(go.Scatter3d(x=[p[0], end[0]], y=[p[1], end[1]], z=[p[2], end[2]], mode="lines+markers",
-                                   name=item.name, line={"color": TOKENS["text.primary"], "width": 6 if chosen else 3},
-                                   marker={"size": [5 if chosen else 3, 0], "color": TOKENS["text.primary"]},
-                                   hovertemplate=f"{item.name} ({item.kind})<extra></extra>"))
+        traces.append(_scatter(x=[p[0], end[0]], y=[p[1], end[1]], z=[p[2], end[2]], mode="lines+markers",
+                               name=item.name, line={"color": TOKENS["text.primary"], "width": 6 if chosen else 3},
+                               marker={"size": [5 if chosen else 3, 0], "color": TOKENS["text.primary"]},
+                               hovertemplate=f"{item.name} ({item.kind})<extra></extra>"))
     return traces
 
 
@@ -280,16 +298,16 @@ def _normal_traces(faces, length_m: float) -> list:
         label = (f"{face.name}<br>area {face.area_m2:.4g} m²<br>"
                  f"normal [{n[0]:.3g}, {n[1]:.3g}, {n[2]:.3g}]")
         text += [label, label, ""]
-    traces = [go.Scatter3d(x=x, y=y, z=z, mode="lines", name="facet normals", text=text,
-                           line={"color": color, "width": 4}, hovertemplate="%{text}<extra></extra>")]
+    traces = [_scatter(x=x, y=y, z=z, mode="lines", name="facet normals", text=text,
+                       line={"color": color, "width": 4}, hovertemplate="%{text}<extra></extra>")]
     vertices, triangles = [], []
     for tip, n in zip(tips, normals):
         v, t = cone_mesh(tip, -n, 20.0, _NORMAL_HEAD * length_m, segments=8)
         triangles.append(t + sum(len(w) for w in vertices))
         vertices.append(v)
     v, t = np.vstack(vertices), np.vstack(triangles)
-    traces.append(go.Mesh3d(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
-                            name="facet normal heads", color=color, flatshading=True, hoverinfo="skip"))
+    traces.append(_mesh(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
+                        name="facet normal heads", color=color, flatshading=True, hoverinfo="skip"))
     return traces
 
 
@@ -313,11 +331,11 @@ def _grid_traces(box, size_m: float) -> list:
     segments = [[[x, low[1], 0.0], [x, high[1], 0.0]] for x in xs] + [[[low[0], y, 0.0], [high[0], y, 0.0]] for y in ys]
     x, y, z = _segments_xyz(np.asarray(segments, dtype=float))
     color = TOKENS["text.secondary"]
-    return [go.Scatter3d(x=x, y=y, z=z, mode="lines", name="grid", line={"color": color, "width": 1},
-                         opacity=0.5, hoverinfo="skip"),
-            go.Scatter3d(x=[high[0]], y=[low[1]], z=[0.0], mode="text", name="grid spacing",
-                         text=[f"grid {step:g} m"], textposition="bottom left", textfont={"color": color},
-                         hoverinfo="skip")]
+    return [_scatter(x=x, y=y, z=z, mode="lines", name="grid", line={"color": color, "width": 1},
+                     opacity=0.5, hoverinfo="skip"),
+            _scatter(x=[high[0]], y=[low[1]], z=[0.0], mode="text", name="grid spacing",
+                     text=[f"grid {step:g} m"], textposition="bottom left", textfont={"color": color},
+                     hoverinfo="skip")]
 
 
 def _label_trace(derived) -> list:
@@ -335,8 +353,8 @@ def _label_trace(derived) -> list:
         text.append(part.name)
     if not text:
         return []
-    return [go.Scatter3d(x=x, y=y, z=z, mode="text", name="part labels", text=text, textposition="top center",
-                         textfont={"color": TOKENS["text.primary"]}, hoverinfo="skip")]
+    return [_scatter(x=x, y=y, z=z, mode="text", name="part labels", text=text, textposition="top center",
+                     textfont={"color": TOKENS["text.primary"]}, hoverinfo="skip")]
 
 
 def _handle_traces(vertices, size_m: float) -> list:
@@ -358,27 +376,27 @@ def _handle_traces(vertices, size_m: float) -> list:
             base = centre + sign * (half[index] + gap) * unit
             v, t = cone_mesh(base + sign * length * unit, -sign * unit, _HANDLE_HALF_ANGLE_DEG, length, segments=12)
             handle = f"move {word}{axis}"
-            traces.append(go.Mesh3d(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
-                                    name=f"handle {handle}", color=color, flatshading=True,
-                                    meta={"handle": handle}, hovertemplate=f"Move along {word}{axis}<extra></extra>"))
+            traces.append(_mesh(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
+                                name=f"handle {handle}", color=color, flatshading=True,
+                                meta={"handle": handle}, hovertemplate=f"Move along {word}{axis}<extra></extra>"))
         others = [k for k in range(3) if k != index]
         radius = float(np.linalg.norm(half[others])) + gap  # [m] the ring clears the part
         angles = np.linspace(0.0, 2.0 * np.pi, _TURN_RING_SEGMENTS + 1)
         ring = np.tile(centre, (len(angles), 1))
         ring[:, others[0]] += radius * np.cos(angles)
         ring[:, others[1]] += radius * np.sin(angles)
-        traces.append(go.Scatter3d(x=ring[:, 0], y=ring[:, 1], z=ring[:, 2], mode="lines", name=f"turn ring {axis}",
-                                   line={"color": color, "width": 2}, opacity=0.6, hoverinfo="skip"))
+        traces.append(_scatter(x=ring[:, 0], y=ring[:, 1], z=ring[:, 2], mode="lines", name=f"turn ring {axis}",
+                               line={"color": color, "width": 2}, opacity=0.6, hoverinfo="skip"))
         # A positive turn about +axis takes others[0] towards others[1]: its marker at 45 deg, the other at -45.
         ends = np.tile(centre, (2, 1))
         for row, angle in enumerate((np.pi / 4.0, -np.pi / 4.0)):
             ends[row, others[0]] += radius * np.cos(angle)
             ends[row, others[1]] += radius * np.sin(angle)
-        traces.append(go.Scatter3d(x=ends[:, 0], y=ends[:, 1], z=ends[:, 2], mode="markers+text",
-                                   name=f"handle turn {axis}", text=["+", "\u2212"], textposition="top center",
-                                   customdata=[f"turn +{axis}", f"turn -{axis}"], textfont={"color": color},
-                                   marker={"size": 5, "color": color, "symbol": "circle"},
-                                   hovertemplate=f"Turn about {axis} (%{{text}})<extra></extra>"))
+        traces.append(_scatter(x=ends[:, 0], y=ends[:, 1], z=ends[:, 2], mode="markers+text",
+                               name=f"handle turn {axis}", text=["+", "\u2212"], textposition="top center",
+                               customdata=[f"turn +{axis}", f"turn -{axis}"], textfont={"color": color},
+                               marker={"size": 5, "color": color, "symbol": "circle"},
+                               hovertemplate=f"Turn about {axis} (%{{text}})<extra></extra>"))
     return traces
 
 
@@ -406,6 +424,13 @@ def temperature_color(value_c: float, low_c: float, high_c: float) -> str:
     return sample_colorscale(TEMPERATURE_SCALE, [fraction])[0]
 
 
+def _temperature_scale() -> list:
+    """:data:`TEMPERATURE_SCALE` as its colours: plotly.js does not know its name."""
+    from plotly.colors import get_colorscale
+
+    return [list(stop) for stop in get_colorscale(TEMPERATURE_SCALE)]
+
+
 def _part_traces(derived, selected: str | None, temperatures: dict | None, scale: tuple, wireframe: bool,
                  section: tuple | None) -> list:
     """The parts of :func:`model_figure`: each shown part's mesh (cut at
@@ -421,16 +446,16 @@ def _part_traces(derived, selected: str | None, temperatures: dict | None, scale
             v, t, outline = _sectioned(v, t, section)
             if len(outline):
                 x, y, z = _segments_xyz(outline)
-                traces.append(go.Scatter3d(x=x, y=y, z=z, mode="lines", name=f"{part.name} section",
-                                           line={"color": TOKENS["text.primary"], "width": 3}, hoverinfo="skip"))
+                traces.append(_scatter(x=x, y=y, z=z, mode="lines", name=f"{part.name} section",
+                                       line={"color": TOKENS["text.primary"], "width": 3}, hoverinfo="skip"))
             if len(t) == 0:
                 continue
         if not part.visible:
             if part.name == selected:  # selected but hidden: its outline, so the selection shows (ME-08)
                 x, y, z = _segments_xyz(_box_edges(v.min(axis=0), v.max(axis=0)))
-                traces.append(go.Scatter3d(x=x, y=y, z=z, mode="lines", name=f"{part.name} (hidden)",
-                                           line={"color": TOKENS["text.primary"], "width": 3, "dash": "dash"},
-                                           hovertemplate=f"{part.name} (hidden)<extra></extra>"))
+                traces.append(_scatter(x=x, y=y, z=z, mode="lines", name=f"{part.name} (hidden)",
+                                       line={"color": TOKENS["text.primary"], "width": 3, "dash": "dash"},
+                                       hovertemplate=f"{part.name} (hidden)<extra></extra>"))
             continue
         chosen = selected in (None, part.name)
         opacity = 1.0 if chosen else _OTHER_PARTS_OPACITY
@@ -439,25 +464,25 @@ def _part_traces(derived, selected: str | None, temperatures: dict | None, scale
             value = temperatures.get(part.name)
             color = _NO_TEMPERATURE_COLOR if value is None else temperature_color(value, low, high)
             hover = part.name if value is None else f"{part.name}: {value:.1f} °C"
-        traces.append(go.Mesh3d(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
-                                name=part.name, color=color,
-                                opacity=_WIREFRAME_OPACITY if wireframe else opacity, flatshading=True,
-                                hovertemplate=f"{hover}<extra></extra>", meta={"part": part.name},
-                                lighting={"ambient": 0.45, "diffuse": 0.8, "specular": 0.1}))
+        traces.append(_mesh(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
+                            name=part.name, color=color,
+                            opacity=_WIREFRAME_OPACITY if wireframe else opacity, flatshading=True,
+                            hovertemplate=f"{hover}<extra></extra>", meta={"part": part.name},
+                            lighting={"ambient": 0.45, "diffuse": 0.8, "specular": 0.1}))
         if wireframe:
             x, y, z = _segments_xyz(feature_edges(v, t))
-            traces.append(go.Scatter3d(x=x, y=y, z=z, mode="lines", name=f"{part.name} edges", opacity=opacity,
-                                       line={"color": color, "width": 4 if selected == part.name else 2},
-                                       hoverinfo="skip"))
+            traces.append(_scatter(x=x, y=y, z=z, mode="lines", name=f"{part.name} edges", opacity=opacity,
+                                   line={"color": color, "width": 4 if selected == part.name else 2},
+                                   hoverinfo="skip"))
     return traces
 
 
-def model_figure(derived, selected: str | None = None, items=(), highlight: str | None = None,
+def model_spec(derived, selected: str | None = None, items=(), highlight: str | None = None,
                  temperatures: dict | None = None, *, camera: dict | None = None, orthographic: bool = False,
                  wireframe: bool = False, normals: bool = False, revision: int = 0,
                  measurement=None, labels: bool = False, grid: bool = False, section: tuple | None = None,
-                 handles: bool = False) -> go.Figure:
-    """The figure for a :class:`~spacemissionstudio.model3d.model.DerivedModel`:
+                 handles: bool = False) -> dict:
+    """The figure (as Plotly writes it) for a :class:`~spacemissionstudio.model3d.model.DerivedModel`:
     one ``Mesh3d`` per visible part (named after it), the body axes at B and
     the center of mass. With a part ``selected``, the others are faded.
     ``items`` (``model3d.equipment.MountedItem``) adds the mounted
@@ -484,30 +509,29 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
     keep_above)``, :func:`model3d.section.clip`) cuts every part at the
     plane and outlines the cut, and ``handles`` puts the move and turn
     handles on the ``selected`` part when it is shown."""
-    wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
     low = min(temperatures.values()) if temperatures else 0.0
     high = max(temperatures.values()) if temperatures else 0.0
     traces = _part_traces(derived, selected, temperatures, (low, high), wireframe, section)
     if temperatures:
-        traces.append(go.Scatter3d(x=[0.0], y=[0.0], z=[0.0], mode="markers", hoverinfo="skip", name="temperature",
-                                   marker={"size": 0.1, "opacity": 0.0, "color": [low], "cmin": low,
-                                           "cmax": high if high > low else low + 1.0,
-                                           "colorscale": TEMPERATURE_SCALE, "showscale": True,
-                                           "colorbar": {"title": {"text": "°C"}, "thickness": 14}}))
+        traces.append(_scatter(x=[0.0], y=[0.0], z=[0.0], mode="markers", hoverinfo="skip", name="temperature",
+                               marker={"size": 0.1, "opacity": 0.0, "color": [low], "cmin": low,
+                                       "cmax": high if high > low else low + 1.0,
+                                       "colorscale": _temperature_scale(), "showscale": True,
+                                       "colorbar": {"title": {"text": "°C"}, "thickness": 14}}))
     box = derived.bounds()
     size = float(np.max(box[1] - box[0])) if box is not None else 1.0  # [m]
     length = _AXIS_LENGTH * max(size, 0.1)  # [m] of the drawn axes
     for axis, (label, color) in enumerate(zip("xyz", _AXIS_COLORS)):
         end = [0.0, 0.0, 0.0]
         end[axis] = length
-        traces.append(go.Scatter3d(x=[0.0, end[0]], y=[0.0, end[1]], z=[0.0, end[2]], mode="lines+text",
-                                   text=["", f"{label}_B"], textposition="top center", name=f"{label} axis",
-                                   line={"color": color, "width": 5}, hoverinfo="skip",
-                                   textfont={"color": color}))
+        traces.append(_scatter(x=[0.0, end[0]], y=[0.0, end[1]], z=[0.0, end[2]], mode="lines+text",
+                               text=["", f"{label}_B"], textposition="top center", name=f"{label} axis",
+                               line={"color": color, "width": 5}, hoverinfo="skip",
+                               textfont={"color": color}))
     room, below = _AXIS_LABEL_ROOM * length, -_AXIS_LABEL_SIDE_ROOM * length  # [m]
-    traces.append(go.Scatter3d(x=[room, 0.0, 0.0, below], y=[0.0, room, 0.0, below], z=[0.0, 0.0, room, below],
-                               mode="markers", name="axis label room", marker={"size": 1, "opacity": 0.0},
-                               hoverinfo="skip"))
+    traces.append(_scatter(x=[room, 0.0, 0.0, below], y=[0.0, room, 0.0, below], z=[0.0, 0.0, room, below],
+                           mode="markers", name="axis label room", marker={"size": 1, "opacity": 0.0},
+                           hoverinfo="skip"))
     if normals:
         traces += _normal_traces(derived.faces, _NORMAL_LENGTH * max(size, 0.1))
     if grid:
@@ -522,30 +546,46 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
     if measurement is not None:
         a, b = measurement.point_a, measurement.point_b
         label = f"{measurement.distance_m:.4g} m"
-        traces.append(go.Scatter3d(x=[a[0], b[0]], y=[a[1], b[1]], z=[a[2], b[2]], mode="lines+markers+text",
-                                   name="measurement", text=["", label], textposition="top center",
-                                   line={"color": TOKENS["text.primary"], "width": 4, "dash": "dash"},
-                                   marker={"size": 4, "color": TOKENS["text.primary"]},
-                                   textfont={"color": TOKENS["text.primary"]},
-                                   hovertemplate=f"distance {label}<extra></extra>"))
+        traces.append(_scatter(x=[a[0], b[0]], y=[a[1], b[1]], z=[a[2], b[2]], mode="lines+markers+text",
+                               name="measurement", text=["", label], textposition="top center",
+                               line={"color": TOKENS["text.primary"], "width": 4, "dash": "dash"},
+                               marker={"size": 4, "color": TOKENS["text.primary"]},
+                               textfont={"color": TOKENS["text.primary"]},
+                               hovertemplate=f"distance {label}<extra></extra>"))
     if derived.mass_properties is not None:
         com = derived.mass_properties.center_of_mass_m
-        traces.append(go.Scatter3d(x=[com[0]], y=[com[1]], z=[com[2]], mode="markers", name="center of mass",
-                                   marker={"symbol": "diamond", "size": 6, "color": TOKENS["text.primary"]},
-                                   hovertemplate="center of mass<br>[%{x:.4g}, %{y:.4g}, %{z:.4g}] m<extra></extra>"))
+        traces.append(_scatter(x=[com[0]], y=[com[1]], z=[com[2]], mode="markers", name="center of mass",
+                               marker={"symbol": "diamond", "size": 6, "color": TOKENS["text.primary"]},
+                               hovertemplate="center of mass<br>[%{x:.4g}, %{y:.4g}, %{z:.4g}] m<extra></extra>"))
     axis_style = scene_axis(TOKENS)
-    layout = go.Layout(
-        showlegend=False, margin={"l": 0, "r": 0, "t": 0, "b": 0}, paper_bgcolor=TOKENS["bg.surface"],
-        uirevision=f"model-{revision}",  # the same one keeps the camera when the data change
-        scene={"aspectmode": "data", "xaxis": {**axis_style, "title": "x [m]"},
-               "yaxis": {**axis_style, "title": "y [m]"}, "zaxis": {**axis_style, "title": "z [m]"},
-               "camera": {**(camera or {}),
-                          "projection": {"type": "orthographic" if orthographic else "perspective"}}})
-    return go.Figure(data=traces, layout=layout)
+    layout = {
+        "showlegend": False, "margin": {"l": 0, "r": 0, "t": 0, "b": 0}, "paper_bgcolor": TOKENS["bg.surface"],
+        "uirevision": f"model-{revision}",  # the same one keeps the camera when the data change
+        "scene": {"aspectmode": "data",
+                  **{f"{axis}axis": {**axis_style, "title": {"text": f"{axis} [m]"}} for axis in "xyz"},
+                  "camera": {**(camera or {}),
+                             "projection": {"type": "orthographic" if orthographic else "perspective"}}}}
+    return {"data": traces, "layout": layout}
+
+
+def model_figure(*arguments, **options) -> go.Figure:
+    """:func:`model_spec` as a Plotly figure."""
+    return plotly_figure(model_spec(*arguments, **options))
 
 
 _VIEW_LABELS = {"+x": ("+X", "+x"), "-x": ("\u2212X", "\u2212x"), "+y": ("+Y", "+y"), "-y": ("\u2212Y", "\u2212y"),
                 "+z": ("+Z", "+z"), "-z": ("\u2212Z", "\u2212z"), "iso": ("Iso", None)}
+
+
+def prepared(spec: dict) -> tuple:
+    """``(spec, what the view is given of it)``: Plotly's JSON text for
+    the page, or the C++ view's description. ``spec``: a figure as Plotly
+    writes it (:func:`model_spec`). A worker may make it."""
+    if native_view3d.library() is None:
+        return spec, plotly_figure(spec).to_json()
+    from .native_model_view import described
+
+    return spec, described(spec)
 
 
 def _checked(action: QAction, on: bool) -> bool:
@@ -572,7 +612,7 @@ def parse_message(title: str) -> tuple[str, object] | None:
 
 
 class ModelViewWidget(QWidget):
-    """A ``QWebEngineView`` showing :func:`model_figure` under the view
+    """A 3D view showing :func:`model_figure` under the view
     bar (standard views, Fit, projection, wireframe, facet normals); call
     :meth:`show_model`. :attr:`part_picked` gives the name of a part
     clicked in the view."""
@@ -605,20 +645,21 @@ class ModelViewWidget(QWidget):
         self._build_bar(FlowLayout(self.view_bar, spacing=SPACE["xs"]))
         layout.addWidget(self.view_bar)
         layout.addWidget(self._build_tool_row())
-        webengine_setup.guard_profile()  # the app's own pages only (network.md)
-        self.web_view = QWebEngineView()
-        layout.addWidget(self.web_view, 1)
         self._ready = False
         self._pending: str | None = None
-        self.figure: go.Figure | None = None
+        self.web_view = None  # the page, a QWebEngineView
+        self.native = None  # or the C++ view, a NativeModelView (decision CPP-10)
+        if native_view3d.library() is not None:
+            self._make_native()
+        else:
+            self._make_page()
+        self.view = self.web_view if self.native is None else self.native.widget
+        self.view.setAccessibleName("3D view of the model")
+        layout.addWidget(self.view, 1)
+        self._spec: dict | None = None  # of the figure that is shown
+        self._figure: go.Figure | None = None
         self._figure_worker = SerialWorker(self)
         self._figure_worker.finished.connect(self._show_figure)
-        self._page_dir = temp_folders.temporary_directory(temp_folders.MODEL_VIEW_PAGE)
-        page = Path(self._page_dir.name) / "model.html"
-        page.write_text(self._page_html(), encoding="utf-8")
-        self.web_view.loadFinished.connect(self._on_loaded)
-        self.web_view.titleChanged.connect(self._on_title)
-        self.web_view.load(QUrl.fromLocalFile(str(page)))
         self._derived = None
         self._selected: str | None = None
         self._items: list = []
@@ -629,6 +670,31 @@ class ModelViewWidget(QWidget):
         # The handles move the deployed model's parts: the model editor turns them off while the stowed one shows.
         self.handles_allowed = True
         on_change(self._on_theme_changed)
+
+    def _make_native(self) -> None:
+        """The C++ view: it says what the user did, and needs no page to be ready."""
+        from .native_model_view import NativeModelView
+
+        self.native = NativeModelView(self)
+        self.native.part_picked.connect(self.part_picked)
+        self.native.handle_clicked.connect(self.handle_clicked)
+        self.native.corner_clicked.connect(self._on_corner)
+        self.native.camera_moved.connect(self._on_camera)
+        self._ready = True
+
+    def _make_page(self) -> None:
+        """The web page, where the app has no C++ view."""
+        from . import webengine_setup  # sets the Chromium flags, before QtWebEngine is imported
+        from PySide6.QtWebEngineWidgets import QWebEngineView
+
+        webengine_setup.guard_profile()  # the app's own pages only (network.md)
+        self.web_view = QWebEngineView()
+        self._page_dir = temp_folders.temporary_directory(temp_folders.MODEL_VIEW_PAGE)
+        page = Path(self._page_dir.name) / "model.html"
+        page.write_text(self._page_html(), encoding="utf-8")
+        self.web_view.loadFinished.connect(self._on_loaded)
+        self.web_view.titleChanged.connect(self._on_title)
+        self.web_view.load(QUrl.fromLocalFile(str(page)))
 
     # -- the view bar ----------------------------------------------------------------------------------------
 
@@ -931,11 +997,19 @@ class ModelViewWidget(QWidget):
         elif prefix == HANDLE_MESSAGE and payload in HANDLES:
             self.handle_clicked.emit(payload)
         elif prefix == ELEMENT_MESSAGE and isinstance(payload, int):
-            element = self.element_at(payload)
-            if element is not None:
-                self.element_picked.emit(element)
+            self._on_corner(payload)
         elif prefix == CAMERA_MESSAGE and isinstance(payload, dict) and isinstance(payload.get("eye"), dict):
-            self._camera = {key: payload[key] for key in ("eye", "up", "center") if isinstance(payload.get(key), dict)}
+            self._on_camera({key: payload[key] for key in ("eye", "up", "center")
+                             if isinstance(payload.get(key), dict)})
+
+    def _on_corner(self, vertex: int) -> None:
+        """A click on a temperature map: the element that has ``vertex``."""
+        element = self.element_at(vertex)
+        if element is not None:
+            self.element_picked.emit(element)
+
+    def _on_camera(self, camera: dict) -> None:
+        self._camera = camera
 
     def show_model(self, derived, selected: str | None = None, items=(), highlight: str | None = None,
                    temperatures: dict | None = None, measurement=None) -> None:
@@ -953,29 +1027,26 @@ class ModelViewWidget(QWidget):
                    "handles": self._handles and self.handles_allowed}
         if triangle_count(derived) <= BACKGROUND_TRIANGLES:
             self._figure_worker.cancel()  # a detailed model's figure still being built is not wanted now
-            figure = model_figure(*arguments, **options)
-            self._show_figure((figure, figure.to_json()), "")
+            self._show_figure(prepared(model_spec(*arguments, **options)), "")
             return
 
         def build():
-            figure = model_figure(*arguments, **options)
-            return figure, figure.to_json()
+            return prepared(model_spec(*arguments, **options))
 
         self._figure_worker.request(build)  # review ME-10: about 0.2 s for 200 000 triangles
 
     def show_temperature_map(self, data, **options) -> None:
         """Draw the banded temperature map ``data`` (a
         ``thermal_map.TemperatureMap``) in the view the bar sets;
-        ``options`` are :func:`thermal_map.map_figure`'s ``bands``,
+        ``options`` are :func:`thermal_map.map_spec`'s ``bands``,
         ``fixed_range``, ``palette`` and ``edges``. Built here: under
         50 ms for a few thousand elements (tests/gui/test_thermal_map.py)."""
-        from .thermal_map import map_figure
+        from .thermal_map import map_spec
 
         self._figure_worker.cancel()  # a model's figure still being built is not wanted now
         self._map = (data, dict(options))
-        figure = map_figure(data, camera=self._camera, orthographic=self._orthographic, revision=self._revision,
-                            **options)
-        self._show_figure((figure, figure.to_json()), "")
+        spec = map_spec(data, camera=self._camera, orthographic=self._orthographic, revision=self._revision, **options)
+        self._show_figure(prepared(spec), "")
 
     def element_at(self, vertex: int) -> int | None:
         """The element of the temperature map shown whose triangle has
@@ -988,22 +1059,30 @@ class ModelViewWidget(QWidget):
 
     def show_mesh_preview(self, mesh, owner: dict, caption: str, edges: bool = True) -> None:
         """Draw the Generate dialog's mesh preview (TG-01): ``mesh``'s
-        elements in their node's colour (:func:`thermal_map.preview_figure`)."""
-        from .thermal_map import preview_figure
+        elements in their node's colour (:func:`thermal_map.preview_spec`)."""
+        from .thermal_map import preview_spec
 
         self._figure_worker.cancel()
         self._map = ("preview", (mesh, owner, caption, edges))
-        figure = preview_figure(mesh, owner, caption, edges, camera=self._camera, orthographic=self._orthographic,
-                                revision=self._revision)
-        self._show_figure((figure, figure.to_json()), "")
+        spec = preview_spec(mesh, owner, caption, edges, camera=self._camera, orthographic=self._orthographic,
+                            revision=self._revision)
+        self._show_figure(prepared(spec), "")
 
     def show_built_preview(self, mesh, owner: dict, caption: str, edges: bool, built: tuple) -> None:
-        """Show a mesh preview whose figure and JSON text (``built``) a
-        worker made (:func:`thermal_map.preview_figure`): the GUI thread
-        only hands the text to the page. A theme change draws it again."""
+        """Show a mesh preview whose figure and its text (``built``, made
+        by :func:`prepared`) a worker made
+        (:func:`thermal_map.preview_spec`): the GUI thread only hands
+        the text to the view. A theme change draws it again."""
         self._figure_worker.cancel()
         self._map = ("preview", (mesh, owner, caption, edges))
         self._show_figure(built, "")
+
+    @property
+    def figure(self) -> go.Figure | None:
+        """What is shown, as a Plotly figure."""
+        if self._figure is None and self._spec is not None:
+            self._figure = plotly_figure(self._spec)
+        return self._figure
 
     @property
     def revision(self) -> int:
@@ -1020,17 +1099,25 @@ class ModelViewWidget(QWidget):
             logger.warning("3D model view: %s", error)
             self.drawn.emit()
             return
-        self.figure, text = built
-        script = f"window.smsShow({text});"
-        if self._ready:
-            self.web_view.page().runJavaScript(script)
+        self._spec, text = built
+        self._figure = None
+        if self.native is not None:
+            self.native.show(text)
+        elif self._ready:
+            self.web_view.page().runJavaScript(f"window.smsShow({text});")
         else:
-            self._pending = script
+            self._pending = f"window.smsShow({text});"
         self.drawn.emit()
+
+    def picture(self) -> QImage:
+        """The view as it is shown, without its bar."""
+        if self.native is not None:
+            return QImage.fromData(self.native.picture(), "PNG")
+        return self.web_view.grab().toImage()
 
     def _on_theme_changed(self, _mode: str) -> None:
         """The page's background and the shown model in the new theme."""
-        if self._ready:
+        if self.web_view is not None and self._ready:
             self.web_view.page().runJavaScript(
                 f"document.body.style.background = '{TOKENS['bg.surface']}';"
                 f"document.getElementById('{_DIV_ID}').style.background = '{TOKENS['bg.surface']}';")
