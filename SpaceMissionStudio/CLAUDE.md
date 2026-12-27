@@ -25,8 +25,10 @@ documents disagree, these win.
   `docs/ui/TEST_CHANGES.md` (as a new file in `changes/test-changes/`).
 - **Do not modify the Basilisk framework** (anything outside
   `SpaceMissionStudio/`): no edits, patches or monkey-patching.
-- **PySide6 only:** no web frontend, no Electron/Tauri, no third-party Qt
-  theme package.
+- **Qt only:** PySide6, and the C++ part in `cpp/` that replaces it step by
+  step (the owner, 2026-12-26; decisions CPP-1 to CPP-6, `cpp/README.md`).
+  No web frontend, no Electron/Tauri, no third-party Qt theme package. New
+  plots and 3D views use nothing from the web.
 - **Offline:** every font, icon and script is bundled; nothing is fetched
   at run time, no CDN.
 - **Dependencies:** prefer none. Anything new is permissively licensed,
