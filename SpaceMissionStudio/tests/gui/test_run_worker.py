@@ -22,6 +22,7 @@ docstring for the same point about kernel status).
 """
 
 
+import marker_child
 import pytest
 
 pytestmark = pytest.mark.requires_gui
@@ -408,6 +409,7 @@ def test_the_first_batch_or_case_start_keeps_the_gui_thread_under_50_ms(kind):
 # interpreter: plotly reads pandas from sys.modules, so a half-made module
 # failed it ("partially initialized module 'pandas'", Windows CI).
 _PLOT_DURING_IMPORT = """
+import os
 import sys
 import threading
 import numpy as np
@@ -430,26 +432,30 @@ while 'pandas' not in sys.modules:
 during = sys.modules['pandas'].__spec__._initializing
 widget._figure_json(widget._build_plot("sat-1.position_N"))
 worker.join()
-print(during, hasattr(sys.modules['pandas'], 'Series'))
-"""
+print("built", during, hasattr(sys.modules['pandas'], 'Series'), flush=True)
+# The figure is what this checks, so the test stops this process now
+# (marker_child, F12-21): Qt WebEngine's teardown at interpreter exit
+# crashed on Windows after the line above (0xC0000005, 2026-12-27).
+""" + marker_child.WAIT_TO_BE_STOPPED
 
 
 def test_a_plot_built_while_a_worker_imports_pandas_waits_for_the_import():
     """The plots wait for a worker's import of pandas in progress
     (``background_threads.wait_for_pandas``): built in the middle of it,
     the Results page's figure and its JSON come out whole. Without the
-    wait, plotly raised "partially initialized module 'pandas'"."""
+    wait, plotly raised "partially initialized module 'pandas'". The test
+    then stops the child (F12-21): how it exits is not what this checks."""
     import os
-    import subprocess
     import sys
     from pathlib import Path
 
     pytest.importorskip("pandas")
     root = Path(__file__).resolve().parents[2]
-    done = subprocess.run([sys.executable, "-c", _PLOT_DURING_IMPORT], cwd=root, capture_output=True, text=True,
-                          timeout=300, env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(root)})
-    assert done.returncode == 0, done.stderr[-2000:]
-    during, imported = done.stdout.split()[-2:]
+    child = marker_child.run_until_marker(
+        [sys.executable, "-X", "faulthandler", "-c", _PLOT_DURING_IMPORT], "built", timeout=300, cwd=root,  # [s]
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(root)})
+    assert child.marker_seen, child.describe()
+    during, imported = child.stdout.split()[-2:]
     assert during == "True"  # the plot was built while the import ran
     assert imported == "True"
 
