@@ -247,6 +247,7 @@ jobs:
           SMS_VIEW3D_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_view3d.dll
           QT_QPA_PLATFORM: windows
           QT_OPENGL: software
+          GALLIUM_DRIVER: llvmpipe  # Mesa's own renderer: its first choice on Windows needs a Direct3D 12 card
           QT_FORCE_STDERR_LOGGING: "1"  # without it, Windows gets Qt's messages for a debugger only
         run: |
           python -m pytest cpp/tests/test_native_view3d.py cpp/tests/test_native_model_view.py cpp/tests/test_native_scenes.py -v -p no:cacheprovider

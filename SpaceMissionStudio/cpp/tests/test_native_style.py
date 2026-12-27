@@ -247,11 +247,10 @@ def _shown(qtbot, make) -> tuple[tuple[int, int], np.ndarray]:
     return size, pixels
 
 
-def _moved(pixels: np.ndarray, wanted: np.ndarray) -> tuple[int, int, int]:
-    """The move (right, down) in pixels that brings one picture closest to the other, and what still differs."""
-    steps = [(x, y) for x in range(-3, 4) for y in range(-3, 4)]
-    left = [int((np.abs(np.roll(pixels, (y, x), (0, 1)) - wanted).max(axis=2) > 40).sum()) for x, y in steps]
-    return *steps[int(np.argmin(left))], min(left)
+def _drawn(pixels: np.ndarray) -> tuple[int, ...]:
+    """Where a picture is not its corner's colour: left, top, right and bottom, and how many pixels."""
+    rows, columns = np.nonzero(np.abs(pixels - pixels[-1, -1]).max(axis=2) > 40)
+    return (*map(int, (columns.min(), rows.min(), columns.max(), rows.max())), len(rows)) if len(rows) else ()
 
 
 @pytest.mark.parametrize("mode", ("light", "dark", "dim"))
@@ -275,7 +274,7 @@ def test_every_control_looks_as_qt_draws_it(qtbot, look, mode):
         size, pixels = _shown(qtbot, make)
         different = int((np.abs(pixels - wanted[name][1]).max(axis=2) > 40).sum())
         if size != wanted[name][0] or different > 40:
-            wrong[name] = (size, wanted[name][0], different, _moved(pixels, wanted[name][1]))
+            wrong[name] = (size, wanted[name][0], different, _drawn(pixels), _drawn(wanted[name][1]))
     assert wrong == {}
 
 
