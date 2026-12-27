@@ -1,0 +1,108 @@
+# TEMPORARY, on one work branch only: how long a web page of a 3D view takes
+# to answer, on the Windows build with GCC and on the one with Microsoft's
+# files (2.33.0's). Removed again before the pull request is ready.
+name: "SpaceMissionStudio web page probe"
+on:
+  push:
+    branches: ["claude/project-thread-49iszu"]
+    paths: [".github/workflows/spacemissionstudio-page-probe.yml"]
+permissions:
+  contents: read
+jobs:
+  pages:
+    name: pages (${{ matrix.build }}, ${{ matrix.run }})
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [gcc, before]
+        run: [1, 2]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: SpaceMissionStudio
+    env:
+      QT_QPA_PLATFORM: offscreen
+      SMS_TESTS_WITHOUT_SUPPORT_DATA: "1"
+      QTWEBENGINE_CHROMIUM_FLAGS: >-
+        --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist
+        --disable-domain-blocking-for-3d-apis --disable-gpu-process-crash-limit --disable-gpu-compositing
+        --disable-background-networking --disable-component-update --disable-domain-reliability
+        --no-pings --dns-prefetch-disable
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: "3.14"
+      - if: matrix.build == 'gcc'
+        uses: ./.github/actions/sms-windows-stack
+        with:
+          install: "true"
+      - if: matrix.build == 'before'
+        shell: bash
+        run: |
+          set -e
+          python -m pip install -c packaging/constraints.txt "bsk==2.12.0"
+          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
+      - name: The tests that ask a page, 60 times each with four workers
+        run: |
+          python -m pytest -q -n 4 -p no:cacheprovider -o faulthandler_timeout=600 --repeat 60 --durations=15 `
+            "tests/gui/test_model_view_tools.py::test_a_click_on_a_handle_in_the_page_moves_the_part" `
+            "tests/gui/test_model_view_picking.py::test_a_click_on_a_part_names_the_part" `
+            "tests/gui/test_model_view_picking.py::test_the_display_menu_switches_projection_wireframe_and_normals" `
+            "tests/gui/test_model_view_picking.py::test_a_part_picked_in_the_editors_view_is_selected_in_its_list"
+  opengl:
+    name: OpenGL with Mesa
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: "3.14"
+      - uses: ./.github/actions/sms-windows-stack
+        with:
+          install: "true"
+      - name: Mesa
+        shell: C:\msys64\usr\bin\bash.exe -leo pipefail {0}
+        env:
+          MSYSTEM: UCRT64
+          CHERE_INVOKING: "1"
+        run: |
+          pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
+          /c/sms/bin/python.exe SpaceMissionStudio/cpp/tests/mesa_for_tests.py C:/msys64/ucrt64/bin C:/sms/bin
+      - name: An OpenGL 3.3 context and a window that shows it, three ways
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: windows
+          QT_FORCE_STDERR_LOGGING: "1"
+          QT_LOGGING_RULES: "qt.qpa.gl=true"
+        run: |
+          @'
+          import faulthandler, sys
+          faulthandler.enable()
+          from PySide6.QtGui import QOpenGLContext, QOffscreenSurface, QSurfaceFormat
+          from PySide6.QtWidgets import QApplication
+          from PySide6.QtOpenGLWidgets import QOpenGLWidget
+          f = QSurfaceFormat(); f.setVersion(3, 3); f.setProfile(QSurfaceFormat.OpenGLContextProfile.CoreProfile); f.setDepthBufferSize(24)
+          if "samples" in sys.argv: f.setSamples(4)
+          app = QApplication([])
+          c = QOpenGLContext(); c.setFormat(f); print("created", c.create(), flush=True)
+          s = QOffscreenSurface(); s.setFormat(f); s.create()
+          print("current", c.makeCurrent(s), flush=True)
+          g = c.functions()
+          print([g.glGetString(n) for n in (0x1F00, 0x1F01, 0x1F02)], flush=True)
+          c.doneCurrent()
+          w = QOpenGLWidget(); w.setFormat(f); w.resize(300, 200); w.show()
+          for _ in range(50): app.processEvents()
+          p = w.grabFramebuffer(); print("widget", w.isValid(), p.width(), p.height(), flush=True)
+          '@ | Set-Content C:\gl.py
+          $env:MSYSTEM = $null
+          "== the graphics of the runner"; python C:\gl.py; "exit $LASTEXITCODE"
+          $env:QT_OPENGL = "software"
+          "== Mesa, its own choice"; python C:\gl.py; "exit $LASTEXITCODE"
+          $env:GALLIUM_DRIVER = "llvmpipe"
+          "== Mesa llvmpipe"; python C:\gl.py; "exit $LASTEXITCODE"
+          "== Mesa llvmpipe, 4 samples"; python C:\gl.py samples; "exit $LASTEXITCODE"
+          exit 0
