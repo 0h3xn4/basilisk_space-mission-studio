@@ -1387,6 +1387,16 @@ front-page `README.md` to 2.33.0 and replaces six pictures of the
 documentation. Capture the pictures before the last head of the release
 branch: they show faults that the tests miss.
 
+2.34.0 was prepared on 2026-12-27 by this checklist, on the release
+pull request's branch from `develop`: the work since the 2.33.0 tag.
+#581, #583, #584, #585, #588 and #589 landed together with the
+integration pull request #592, and #594 brought the documents and
+pictures up to date. It is a minor release because it adds features. The
+scenario file goes from schema version 33 to 36, the budgets section to 4
+and the thermal section to 12. One result changes: ray-traced **Arrays**
+on a 3D model with drawn fixed wings (SRelD K-57, corrected). The space
+weather is not refreshed: no package carries it since #440.
+
 <!-- check-writing: on -->
 
 ---
