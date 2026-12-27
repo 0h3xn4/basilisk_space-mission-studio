@@ -59,6 +59,9 @@ class TestPlot : public QObject
         light.setColor(QPalette::Base, Qt::white);
         light.setColor(QPalette::Text, Qt::black);
         plot.setPalette(light);
+        QFont grey = plot.font(); // letters smoothed with coloured edges would count as a blue line
+        grey.setStyleStrategy(QFont::NoSubpixelAntialias);
+        plot.setFont(grey);
         const auto painted = [&] {
             const QImage image = plot.grab().toImage();
             int count = 0;
