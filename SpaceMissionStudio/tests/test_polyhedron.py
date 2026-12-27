@@ -154,4 +154,5 @@ def test_the_eros_field_matches_basilisks_polyhedral_model():
     for point in ([40e3, 0.0, 0.0], [0.0, 12e3, 0.0], [0.0, 0.0, 8e3], [5e3, 3e3, 2e3], [-18e3, 2e3, 1e3], [1e6, 0.0, 0.0]):
         potential, acceleration = shape.field(point, MU)
         assert acceleration == pytest.approx(np.ravel(model.computeField(point)), rel=1e-10, abs=1e-15)
-        assert potential == pytest.approx(model.computePotentialEnergy(point), rel=1e-10)
+        # the potential U (a = grad U) is positive; Basilisk gives the energy -U since 2.13.0
+        assert potential == pytest.approx(-model.computePotentialEnergy(point), rel=1e-10)
