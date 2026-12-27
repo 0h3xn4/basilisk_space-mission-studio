@@ -1,0 +1,249 @@
+{
+ "_comment": "The licence under which the project passes on each library that the Windows build takes from MSYS2, keyed by the package's name without mingw-w64-ucrt-x86_64-. 'evidence' says what was read, on 2026-12-27, in the versions that packaging/windows/gcc/packages.lock pins. A library without an entry fails the gate (licences.py check).",
+ "packages": {
+  "brotli": {
+   "licence": "MIT",
+   "evidence": "LICENSE"
+  },
+  "bzip2": {
+   "licence": "bzip2-1.0.6",
+   "evidence": "LICENSE (Julian Seward's text)"
+  },
+  "cfitsio": {
+   "licence": "CFITSIO",
+   "evidence": "LICENSE (NASA's text: free use with the notice)"
+  },
+  "curl": {
+   "licence": "curl",
+   "evidence": "COPYING"
+  },
+  "double-conversion": {
+   "licence": "BSD-3-Clause",
+   "evidence": "LICENSE"
+  },
+  "expat": {
+   "licence": "MIT",
+   "evidence": "COPYING"
+  },
+  "freetype": {
+   "licence": "FTL",
+   "evidence": "FTL.TXT; the project takes the FreeType licence, not the GPL-2.0"
+  },
+  "gettext-runtime": {
+   "licence": "LGPL-2.1-or-later",
+   "evidence": "COPYING: libintl and libasprintf are under the LGPL; the stack holds only those DLLs"
+  },
+  "glib2": {
+   "licence": "LGPL-2.1-or-later",
+   "evidence": "COPYING"
+  },
+  "graphite2": {
+   "licence": "MIT",
+   "evidence": "LICENSE offers LGPL-2.1+, MPL-2.0, GPL-2.0+ or MIT; the project takes the MIT licence"
+  },
+  "harfbuzz": {
+   "licence": "MIT",
+   "evidence": "COPYING (the old MIT text)"
+  },
+  "icu": {
+   "licence": "Unicode-3.0 AND BSD-3-Clause AND MIT",
+   "evidence": "the LICENSE of the source release; the package carries none"
+  },
+  "lcms2": {
+   "licence": "MIT",
+   "evidence": "LICENSE; the GPL-3.0 text is for the fast_float plug-in, which the stack does not hold"
+  },
+  "lerc": {
+   "licence": "Apache-2.0",
+   "evidence": "LICENSE"
+  },
+  "libb2": {
+   "licence": "CC0-1.0",
+   "evidence": "LICENSE"
+  },
+  "libdeflate": {
+   "licence": "MIT",
+   "evidence": "COPYING"
+  },
+  "libffi": {
+   "licence": "MIT",
+   "evidence": "LICENSE"
+  },
+  "libgcc": {
+   "licence": "GPL-3.0-or-later WITH GCC-exception-3.1",
+   "evidence": "COPYING3 and COPYING.RUNTIME"
+  },
+  "libgfortran": {
+   "licence": "GPL-3.0-or-later WITH GCC-exception-3.1",
+   "evidence": "COPYING3 and COPYING.RUNTIME"
+  },
+  "libgomp": {
+   "licence": "GPL-3.0-or-later WITH GCC-exception-3.1",
+   "evidence": "COPYING3 and COPYING.RUNTIME"
+  },
+  "libiconv": {
+   "licence": "LGPL-2.1-or-later",
+   "evidence": "COPYING.LIB: the library; the GPL-3.0 covers the iconv program, which the stack does not hold"
+  },
+  "libidn2": {
+   "licence": "LGPL-3.0-or-later",
+   "evidence": "the package's licence field: LGPL-3.0+ or GPL-2.0+; the project takes the LGPL. The package carries no text"
+  },
+  "libjpeg-turbo": {
+   "licence": "IJG AND BSD-3-Clause AND Zlib",
+   "evidence": "LICENSE.md and README.ijg"
+  },
+  "libpng": {
+   "licence": "libpng-2.0",
+   "evidence": "LICENSE"
+  },
+  "libpsl": {
+   "licence": "MIT",
+   "evidence": "COPYING"
+  },
+  "libquadmath": {
+   "licence": "LGPL-2.1-or-later",
+   "evidence": "COPYING.LIB"
+  },
+  "libssh2": {
+   "licence": "BSD-3-Clause",
+   "evidence": "COPYING"
+  },
+  "libstdc++": {
+   "licence": "GPL-3.0-or-later WITH GCC-exception-3.1",
+   "evidence": "COPYING3 and COPYING.RUNTIME"
+  },
+  "libunistring": {
+   "licence": "LGPL-3.0-or-later",
+   "evidence": "LICENSE.LIB; the project takes the LGPL, not the GPL"
+  },
+  "libvpx": {
+   "licence": "BSD-3-Clause",
+   "evidence": "the LICENSE of the source release; the package carries none"
+  },
+  "libwebp": {
+   "licence": "BSD-3-Clause",
+   "evidence": "COPYING"
+  },
+  "libwinpthread": {
+   "licence": "MIT AND BSD-3-Clause",
+   "evidence": "COPYING"
+  },
+  "libyaml": {
+   "licence": "MIT",
+   "evidence": "LICENSE"
+  },
+  "md4c": {
+   "licence": "MIT",
+   "evidence": "LICENSE.md"
+  },
+  "minizip": {
+   "licence": "Zlib",
+   "evidence": "LICENSE"
+  },
+  "mpdecimal": {
+   "licence": "BSD-2-Clause",
+   "evidence": "LICENSE"
+  },
+  "ncurses": {
+   "licence": "LicenseRef-ncurses",
+   "evidence": "LICENSE"
+  },
+  "nghttp2": {
+   "licence": "MIT",
+   "evidence": "COPYING"
+  },
+  "nghttp3": {
+   "licence": "MIT",
+   "evidence": "COPYING"
+  },
+  "ngtcp2": {
+   "licence": "MIT",
+   "evidence": "COPYING"
+  },
+  "openblas": {
+   "licence": "BSD-3-Clause",
+   "evidence": "LICENSE and LICENSE-lapack"
+  },
+  "openh264": {
+   "licence": "BSD-2-Clause",
+   "evidence": "LICENSE; compiled by MSYS2, so Cisco's patent licence for its own binary does not apply (R14 in docs/legal/RISK_REGISTER.md)"
+  },
+  "openjpeg2": {
+   "licence": "BSD-2-Clause",
+   "evidence": "LICENSE"
+  },
+  "openssl": {
+   "licence": "Apache-2.0",
+   "evidence": "LICENSE"
+  },
+  "opus": {
+   "licence": "BSD-3-Clause",
+   "evidence": "COPYING"
+  },
+  "pcre2": {
+   "licence": "BSD-3-Clause WITH PCRE2-exception",
+   "evidence": "LICENSE.md"
+  },
+  "pyside6": {
+   "licence": "LGPL-3.0-only",
+   "evidence": "METADATA of the wheel of the same release: LGPL-3.0, GPL-2.0 or GPL-3.0; the project takes the LGPL"
+  },
+  "python": {
+   "licence": "PSF-2.0",
+   "evidence": "LICENSE"
+  },
+  "qt6-base": {
+   "licence": "LGPL-3.0-only",
+   "evidence": "the package's licence folder: LGPL-3.0, GPL-2.0 or GPL-3.0 for the libraries; the project takes the LGPL. The other texts there are for code inside the module"
+  },
+  "qt6-declarative": {
+   "licence": "LGPL-3.0-only",
+   "evidence": "the package's licence folder: LGPL-3.0, GPL-2.0 or GPL-3.0 for the libraries; the project takes the LGPL. The other texts there are for code inside the module"
+  },
+  "qt6-pdf": {
+   "licence": "LGPL-3.0-only",
+   "evidence": "the package's licence folder: LGPL-3.0, GPL-2.0 or GPL-3.0 for the libraries; the project takes the LGPL. The other texts there are for code inside the module"
+  },
+  "qt6-positioning": {
+   "licence": "LGPL-3.0-only",
+   "evidence": "the package's licence folder: LGPL-3.0, GPL-2.0 or GPL-3.0 for the libraries; the project takes the LGPL. The other texts there are for code inside the module"
+  },
+  "qt6-svg": {
+   "licence": "LGPL-3.0-only",
+   "evidence": "the package's licence folder: LGPL-3.0, GPL-2.0 or GPL-3.0 for the libraries; the project takes the LGPL. The other texts there are for code inside the module"
+  },
+  "qt6-webchannel": {
+   "licence": "LGPL-3.0-only",
+   "evidence": "the package's licence folder: LGPL-3.0, GPL-2.0 or GPL-3.0 for the libraries; the project takes the LGPL. The other texts there are for code inside the module"
+  },
+  "qt6-webengine": {
+   "licence": "LGPL-3.0-only",
+   "evidence": "the package's licence folder: LGPL-3.0, GPL-2.0 or GPL-3.0 for the libraries; the project takes the LGPL. The other texts there are for code inside the module"
+  },
+  "shiboken6": {
+   "licence": "LGPL-3.0-only",
+   "evidence": "METADATA of the wheel of the same release: LGPL-3.0, GPL-2.0 or GPL-3.0; the project takes the LGPL"
+  },
+  "snappy": {
+   "licence": "BSD-3-Clause",
+   "evidence": "the COPYING of the source release; the package carries none"
+  },
+  "sqlite": {
+   "licence": "LicenseRef-SQLite-public-domain",
+   "evidence": "LICENSE"
+  },
+  "xz": {
+   "licence": "0BSD",
+   "evidence": "COPYING: liblzma is under 0BSD; the stack holds only that DLL"
+  },
+  "zlib": {
+   "licence": "Zlib",
+   "evidence": "LICENSE"
+  },
+  "zstd": {
+   "licence": "BSD-3-Clause",
+   "evidence": "LICENSE; the project takes the BSD licence, not the GPL-2.0"
+  }
+ }
+}

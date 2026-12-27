@@ -37,6 +37,18 @@ libpng-2.0
 # (components.json) and in THIRD_PARTY_NOTICES (decision RAD-6).
 CC-BY-4.0
 
+# Read on 2026-12-27 for the libraries of the Windows build (decision WIN-3,
+# msys2.json). All permit redistribution with their notice.
+CFITSIO
+curl
+FTL
+Unicode-3.0
+PCRE2-exception
+libtiff
+# GCC's own runtime libraries only: the exception allows any program to use
+# them. GPL-3.0-or-later alone stays refused, so the two stand on one line.
+GPL-3.0-or-later WITH GCC-exception-3.1
+
 # Weak copyleft. Obligations: docs/legal/OBLIGATIONS.md.
 MPL-2.0
 LGPL-3.0-only
@@ -58,12 +70,6 @@ LicenseRef-ncurses
 LicenseRef-Tix
 LicenseRef-Oracle-BDB-5
 LicenseRef-SQLite-public-domain
-
-# Read on 2026-11-10 in CPython's Windows LICENSE.txt (python-build-standalone
-# 20261013): conditions for redistributing Microsoft's C++ runtime with the
-# Windows build. Redistribution stays "open" (a warning) until the owner
-# decides D10 (docs/legal/RISK_REGISTER.md R11).
-LicenseRef-Microsoft-Distributable-Code
 
 # Data sets: the licence field names the provider's own terms. Whether
 # redistribution is allowed is tracked per component (redistribution_status)

@@ -106,18 +106,11 @@ def test_the_files_the_app_never_reads_are_removed(bundle, tmp_path):
                f"{_SITE}/pip/_vendor/distlib/t64.exe"]
     kept = [f"{_SITE}/pip/_vendor/distlib/scripts.py", f"{_SITE}/PySide6/Qt/translations/qtwebengine_locales/en-US.pak",
             f"{_SITE}/Basilisk/architecture/messaging/__init__.py", f"{_SITE}/bokeh-3.9.0.dist-info/RECORD"]
-    # The Windows layout in a tree of its own: on a case-insensitive file
-    # system "Lib" and "lib" are one folder.
-    windows_removed = ["Lib/site-packages/PySide6/translations/qt_fr.qm"]
-    windows_kept = ["Lib/site-packages/pip/_vendor/distlib/t64.exe"]  # pip needs its launchers there
-    for root, files in ((tmp_path / "linux", removed + kept), (tmp_path / "windows", windows_removed + windows_kept)):
-        for relative in files:
-            (root / relative).parent.mkdir(parents=True, exist_ok=True)
-            (root / relative).write_text("x", encoding="utf-8")
-    assert sorted(bundle.prune_unused(tmp_path / "linux")) == sorted(removed)
-    assert all((tmp_path / "linux" / relative).is_file() for relative in kept)
-    assert bundle.prune_unused(tmp_path / "windows") == windows_removed
-    assert (tmp_path / "windows" / windows_kept[0]).is_file()
+    for relative in removed + kept:
+        (tmp_path / relative).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / relative).write_text("x", encoding="utf-8")
+    assert sorted(bundle.prune_unused(tmp_path)) == sorted(removed)
+    assert all((tmp_path / relative).is_file() for relative in kept)
 
 
 def test_no_module_of_the_app_imports_what_the_bundle_removes():

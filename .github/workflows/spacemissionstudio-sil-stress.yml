@@ -47,11 +47,10 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
-      - name: Install the tool and the dev tools
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
-          if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
+      - name: The Python that the Windows version ships, the app and the test tools (decision WIN-3)
+        uses: ./.github/actions/sms-windows-stack
+        with:
+          install: "true"
       - name: Run the test many times under load
         run: |
           $burners = 1..2 | ForEach-Object {
@@ -127,15 +126,10 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
-      - name: Install the tool, the qualified Basilisk release and the dev tools
-        run: |
-          # PowerShell fails a step only on its last command's exit code.
-          python -m pip install --upgrade pip
-          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
-          python -m pip install -c packaging/constraints.txt "bsk==2.12.0"
-          if ($LASTEXITCODE -ne 0) { throw "Basilisk install failed" }
-          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
-          if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
+      - name: The Python that the Windows version ships, the app and the test tools (decision WIN-3)
+        uses: ./.github/actions/sms-windows-stack
+        with:
+          install: "true"
       - name: Support data, Earth orientation files and the 433 Eros files
         run: |
           # Each download runs again after a failure (scripts/retry_download.py).

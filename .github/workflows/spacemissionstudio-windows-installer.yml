@@ -9,9 +9,10 @@
 # the program it builds belongs to that release. A push bundles a wheel
 # built from the pushed commit instead: it tests the installer script, and
 # the release it belongs to may not exist yet. The setup program, its checksum and the
-# install log are kept as the run's artifact. Started by hand with "attach"
-# ticked, the run also uploads the setup program and its checksum to the
-# release (the only step with write access).
+# bill of materials and the install log are kept as the run's artifact.
+# Started by hand with "attach" ticked, the run also signs the setup program
+# and its bill of materials and uploads them with their checksums to the
+# release (the only job with write access). The release's notes are edited by hand.
 name: "SpaceMissionStudio Windows installer"
 
 on:
@@ -36,7 +37,7 @@ on:
         description: "Release tag whose wheel the setup program bundles"
         default: "spacemissionstudio-v1.1.0"
       attach:
-        description: "Attach the setup program and SHA256SUMS-windows to that release"
+        description: "Attach the setup program, its bill of materials and SHA256SUMS-windows to that release"
         type: boolean
         default: false
 
@@ -134,8 +135,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
           $exe = Get-ChildItem packaging\windows\Output\spacemissionstudio-*-setup.exe | Select-Object -First 1
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
-          # LF line ending, so sha256sum -c reads it on Linux.
-          [IO.File]::WriteAllText((Join-Path $PWD "packaging\windows\Output\SHA256SUMS-windows"), "$hash  $($exe.Name)`n")
+          # The bill of materials bundle_python.py wrote into the setup's Python.
+          $sbom = $exe.Name -replace "\.exe$", ".cdx.json"
+          $sbomPath = Join-Path $PWD "packaging\windows\Output\$sbom"
+          Copy-Item (Join-Path $env:PYTHON_DIR "SPACEMISSIONSTUDIO_SBOM.cdx.json") $sbomPath
+          $sbomHash = (Get-FileHash $sbomPath -Algorithm SHA256).Hash.ToLower()
+          # LF line endings, so sha256sum -c reads it on Linux.
+          [IO.File]::WriteAllText((Join-Path $PWD "packaging\windows\Output\SHA256SUMS-windows"), "$hash  $($exe.Name)`n$sbomHash  $sbom`n")
           Get-Content packaging\windows\Output\SHA256SUMS-windows
       - name: Install it silently, as a user would
         run: |
@@ -144,7 +150,7 @@ jobs:
           $log = Join-Path $PWD "packaging\windows\Output\install.log"
           $p = Start-Process $exe.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"", "/LOG=`"$log`"" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "setup exited with $($p.ExitCode)" }
-          $python = Join-Path $dir "python\python.exe"
+          $python = Join-Path $dir "python\bin\python.exe"
           if (-not (Test-Path $python)) { throw "no Python at $($python); see install.log" }
           "INSTALLED_PYTHON=$python" >> $env:GITHUB_ENV
           # The setup carries the PDF editions (decision PDF-29), byte for byte.
@@ -181,6 +187,7 @@ jobs:
           name: spacemissionstudio-windows-installer
           path: |
             SpaceMissionStudio/packaging/windows/Output/*.exe
+            SpaceMissionStudio/packaging/windows/Output/*.cdx.json
             SpaceMissionStudio/packaging/windows/Output/SHA256SUMS-windows
             SpaceMissionStudio/packaging/windows/Output/install.log
             SpaceMissionStudio/packaging/windows/Output/licence-gate.txt
@@ -199,6 +206,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+      id-token: write      # the OIDC token for the Sigstore signing certificate (actions/attest)
+      attestations: write  # to store the signed build provenance in the repository
     env:
       RELEASE: ${{ inputs.release }}
       GH_TOKEN: ${{ github.token }}
@@ -207,9 +216,18 @@ jobs:
         with:
           name: spacemissionstudio-windows-installer
           path: installer
+      - name: Check both files against their checksums
+        run: cd installer && sha256sum -c SHA256SUMS-windows
+      # As the release workflow signs its files; check a download with
+      #   gh attestation verify <file> --repo 0h3xn4/basilisk_space-mission-studio
+      - name: Signed build provenance (Sigstore)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4
+        with:
+          subject-path: |
+            ${{ github.workspace }}/installer/*-setup.exe
+            ${{ github.workspace }}/installer/*.cdx.json
       - name: Attach to the release
         run: |
           cd installer
-          sha256sum -c SHA256SUMS-windows
-          gh release upload "$RELEASE" --repo "$GITHUB_REPOSITORY" --clobber spacemissionstudio-*-setup.exe SHA256SUMS-windows
+          gh release upload "$RELEASE" --repo "$GITHUB_REPOSITORY" --clobber spacemissionstudio-*-setup.exe spacemissionstudio-*-setup.cdx.json SHA256SUMS-windows
           gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
