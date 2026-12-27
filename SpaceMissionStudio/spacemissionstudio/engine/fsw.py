@@ -226,8 +226,10 @@ _RW_FLOAT_KWARGS = (
 # JitterSimple or JitterFullyCoupled; engine.wheel_jitter uses them too.
 _RW_SET_AFTER_CREATE = ("U_s", "U_d")
 # Reaction wheel params for engine.wheel_jitter's estimate only, which no
-# Basilisk wheel takes: the harmonics (decision WJ-10).
-_RW_ESTIMATE_ONLY = ("U_harmonics",)
+# Basilisk wheel takes: the harmonics (decision WJ-10) and the rotor modes
+# (engine.wheel_jitter.ROTOR_MODE_KEYS, decision WJ-11).
+_RW_ESTIMATE_ONLY = ("U_harmonics", "radial_mode_hz", "radial_damping", "rocking_mode_hz", "rocking_damping",
+                     "rotor_inertia_ratio")
 
 # thrusterFactory.create() kwargs that must be Python float, same
 # isinstance(..., float)-then-exit(1) hazard as _RW_FLOAT_KWARGS above

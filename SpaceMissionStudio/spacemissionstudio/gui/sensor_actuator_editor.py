@@ -260,6 +260,17 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
                     "from the spin axis; unset: the wheel model's own (0 for 'custom')"),
         _ParamSpec("U_d", False, 0.0, "dynamic imbalance [kg*m^2] – the rotor's product of inertia about the "
                     "spin axis; unset: the wheel model's own (0 for 'custom')"),
+        # Rotor modes (second-pass review I42-38, decision WJ-11): for the jitter estimate only; no Basilisk
+        # wheel takes them. A mode needs its damping, the rocking mode also the inertia ratio.
+        _ParamSpec("radial_mode_hz", False, 100.0, "the rotor's radial (sideways) mode on a stiff mount [Hz] – "
+                    "raises the static imbalance's force near it; needs the radial damping; unset: none"),
+        _ParamSpec("radial_damping", False, 0.02, "damping ratio of the radial mode, between 0 and 1 [-]"),
+        _ParamSpec("rocking_mode_hz", False, 100.0, "the rotor's rocking (tilt) mode at rest on a stiff mount [Hz] "
+                    "– raises the dynamic imbalance's torque near it; needs the rocking damping and the inertia "
+                    "ratio; unset: none"),
+        _ParamSpec("rocking_damping", False, 0.02, "damping ratio of the rocking mode, between 0 and 1 [-]"),
+        _ParamSpec("rotor_inertia_ratio", False, 1.5, "the rotor's inertia about its spin axis over its inertia "
+                    "across it, I_p / I_t, more than 0 and at most 2 [-]"),
         # Device-interface realism: real simIncludeRW.rwFactory() kwargs,
         # already passed straight through by this app's own
         # engine.fsw._coerce_rw_kwargs() -- these were already wired, just
@@ -420,6 +431,11 @@ _PARAM_LABELS: dict[tuple[str, str], str] = {
     ("reaction_wheel", "Omega"): "Start wheel speed",
     ("reaction_wheel", "U_s"): "Static imbalance",
     ("reaction_wheel", "U_d"): "Dynamic imbalance",
+    ("reaction_wheel", "radial_mode_hz"): "Rotor radial mode",
+    ("reaction_wheel", "radial_damping"): "Radial mode damping",
+    ("reaction_wheel", "rocking_mode_hz"): "Rotor rocking mode",
+    ("reaction_wheel", "rocking_damping"): "Rocking mode damping",
+    ("reaction_wheel", "rotor_inertia_ratio"): "Rotor inertia ratio",
     ("reaction_wheel", "motor_thermal_ambient_temp_c"): "Motor surroundings temperature",
     ("reaction_wheel", "useRWfriction"): "Friction model",
     ("reaction_wheel", "fCoulomb"): "Coulomb friction",

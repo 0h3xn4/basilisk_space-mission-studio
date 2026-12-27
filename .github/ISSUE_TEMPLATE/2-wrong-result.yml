@@ -1,0 +1,75 @@
+name: A result looks wrong
+description: The run finishes, but a number, a plot, a pass or an eclipse is not what you expect.
+labels: ["wrong result"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Two things to look at first:
+
+        - Select the number and press `Ctrl+Shift+I`. The **Trace** panel shows its equation, its inputs and where each input comes from ([Trace a number](https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/docs/user-manual/trace-a-number.md)).
+        - [Known limitations](https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/docs/reference/limitations.md) tells what the models leave out.
+  - type: dropdown
+    id: subject
+    attributes:
+      label: Which result?
+      options:
+        - Orbit, position or ground track
+        - Ground-station passes or eclipses
+        - Lifetime, drag or space weather
+        - Burns, delta-V or propellant
+        - Attitude, pointing or actuators
+        - Power or battery
+        - Radio link or onboard data
+        - Temperatures or heaters
+        - Mass properties or budgets
+        - Monte Carlo, sweep or requirement
+        - An exported or imported orbit file (OEM, OPM, TLE)
+        - Another result
+    validations:
+      required: true
+  - type: input
+    id: mission
+    attributes:
+      label: Which mission was open?
+      description: The number of the template on Home, or "my own" and the template that you started from.
+      placeholder: "Template 22, with the altitude changed to 300 km"
+    validations:
+      required: true
+  - type: textarea
+    id: app-value
+    attributes:
+      label: What does the app show?
+      description: The name of the value, the number with its unit, the time in the run (UTC) and the page.
+      placeholder: "Results › Overview, first pass over berlin-gs: maximum elevation 40.9 deg at 2030-01-01T08:44 UTC"
+    validations:
+      required: true
+  - type: textarea
+    id: expected-value
+    attributes:
+      label: What do you expect, and from where?
+      description: The number with its unit, and its source. A hand calculation, a book, telemetry or another tool (GMAT, STK, Orekit) are all good. Beginners can write why the number surprises them.
+      placeholder: "62 deg, from GMAT with the same orbit, J2 only, no drag"
+    validations:
+      required: true
+  - type: textarea
+    id: models
+    attributes:
+      label: Which settings can matter?
+      description: For example the gravity degree, drag, the third bodies, the integrator and its step, the frame or the time scale. Leave this empty if you do not know.
+  - type: input
+    id: version
+    attributes:
+      label: Version of SpaceMissionStudio
+      description: "**Help › About SpaceMissionStudio** shows it, or `spacemissionstudio --version`."
+      placeholder: "2.34.0"
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Calculation and mission
+      description: |
+        Drop the files here. If GitHub refuses one, put it into a .zip file. Everybody can read them.
+        - **Export...** in the Trace panel, or **Exports › All exports › Calculation report...**
+        - **File › Export project...**: the scenario and its files in one `.smsproj` file.
