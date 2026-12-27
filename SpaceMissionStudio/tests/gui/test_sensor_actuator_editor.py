@@ -411,7 +411,7 @@ def test_parameter_rows_show_units_and_optional_checkboxes(qtbot):
     """Each parameter is its own labelled row: the unit is in the field,
     and an optional parameter's checkbox leaves the key out (Basilisk's
     default) until it is ticked."""
-    from PySide6.QtWidgets import QDoubleSpinBox
+    from PySide6.QtWidgets import QAbstractSpinBox
 
     from spacemissionstudio.gui.sensor_actuator_editor import _ItemEditorDialog
     from spacemissionstudio.schema.scenario import SUPPORTED_SENSOR_KINDS, SensorConfig
@@ -420,7 +420,7 @@ def test_parameter_rows_show_units_and_optional_checkboxes(qtbot):
     qtbot.addWidget(dialog)
     dialog.kind_combo.setCurrentIndex(dialog.kind_combo.findData("imu"))
     box = dialog.param_form.widget("gyro_noise_rad_s")
-    assert isinstance(box, QDoubleSpinBox) and "°/s" in box.suffix()  # a rate in deg/s (audit 2026-12 HF-14)
+    assert isinstance(box, QAbstractSpinBox) and "°/s" in box.suffix()  # a rate in deg/s (audit 2026-12 HF-14)
     include = dialog.param_form.include_box("gyro_noise_rad_s")
     assert not include.isChecked() and not box.isEnabled()
     include.setChecked(True)
@@ -668,3 +668,27 @@ def test_normalize_goes_under_the_boxes_when_the_line_has_no_room(qtbot, monkeyp
         on_line = normalize.geometry().top() < x.geometry().bottom()  # centred beside the boxes
         assert on_line is beside, width
         assert normalize.geometry().left() > z.geometry().right() if beside else normalize.geometry().top() > x.geometry().bottom()
+
+
+def test_a_products_values_and_the_template_are_applied_at_once(qtbot):
+    """"Apply device values" and "Reset to template" change the device in
+    the list like a typed value, also where the form's rows are C++, which
+    say nothing while they are filled."""
+    from spacemissionstudio.engine.device_catalog import catalog_entries_for_kind
+    from spacemissionstudio.gui.sensor_actuator_editor import SensorActuatorListWidget
+    from spacemissionstudio.schema.scenario import SUPPORTED_ACTUATOR_KINDS, ActuatorConfig
+
+    widget = SensorActuatorListWidget(ActuatorConfig, SUPPORTED_ACTUATOR_KINDS)
+    qtbot.addWidget(widget)
+    widget.add_button.click()
+    template = widget.to_list()[0].params
+    form = widget.inline.form
+    form.catalog_combo.setCurrentIndex(1)
+    widget.inline.flush()
+    form.apply_catalog_button.click()
+    widget.inline.flush()
+    product = catalog_entries_for_kind(widget.to_list()[0].kind)[0]
+    assert widget.to_list()[0].params == {**template, **product.params}
+    form.reset_template_button.click()
+    widget.inline.flush()
+    assert widget.to_list()[0].params == template

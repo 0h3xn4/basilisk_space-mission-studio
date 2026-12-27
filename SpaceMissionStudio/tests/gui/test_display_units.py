@@ -34,7 +34,8 @@ pytestmark = pytest.mark.requires_gui
 # checkbox or a choice is named "<checkbox>" with its text, or "(anomaly)" for the orbit's).
 _NO_UNIT = {
     "Damping ratio": "a damping ratio [-] (decision GD-1)",
-    "Plume / modulation efficiency": "two efficiencies [-]",
+    "Plume / modulation efficiency": "two efficiencies [-]", "Plume efficiency": "an efficiency [-]",
+    "Modulation efficiency": "an efficiency [-]",
     "Injection error: e vector": "an eccentricity [-]",
     "Collision avoidances": "a count",
     "Scale (body x, y, z axes, 3 components)": "scale factors [-]",
@@ -104,7 +105,7 @@ def _without_unit(roots) -> dict[str, str]:
         for form in root.findChildren(QFormLayout):
             for _row, roles in sorted(widgets.form_rows(form).items()):
                 boxes = widgets._number_boxes(roles.get(QFormLayout.ItemRole.FieldRole))
-                if boxes and not all(box.suffix().strip() for box in boxes):
+                if boxes and not all(box.property("suffix").strip() for box in boxes):
                     group = form.parentWidget()
                     found[_label_text(roles.get(QFormLayout.ItemRole.LabelRole))] = (
                         group.title() if isinstance(group, QGroupBox) else type(root).__name__)
@@ -125,10 +126,11 @@ def test_the_gains_carry_their_control_laws_units(qtbot):
     law; the momentum-management gain, Basilisk's [1/s] (was labelled [-]);
     the inertia's diagonal, kg·m²; the starting anomaly, degrees."""
     from spacemissionstudio.gui.param_form import short_label
-    from spacemissionstudio.gui.spacecraft_editor import _CONTROL_PARAM_SPECS, SpacecraftEditorDialog
+    from spacemissionstudio.gui.pointing_modes import GAIN_PARAMS
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
     from spacemissionstudio.gui.wizard_settings import _META
 
-    assert {spec.key: short_label(spec)[1] for spec in _CONTROL_PARAM_SPECS} == {
+    assert {spec.key: short_label(spec)[1] for spec in GAIN_PARAMS} == {
         "K": "N*m", "P": "N*m*s", "Ki": "1/(N*m*s^2)", "integral_limit": "s"}
     assert (_META["K"].suffix, _META["P"].suffix, _META["c_gain"].suffix) == (" N*m", " N*m*s", " 1/s")
     assert units.suffix("1/(N*m*s^2)") == " 1/(N·m·s²)" and units.suffix("degC") == " °C"
@@ -162,6 +164,7 @@ def test_a_field_shown_in_another_unit_says_what_is_saved(qtbot):
                 dispersion.bounds_lo_spin.suffix()) == (suffix,) * 3, quantity
     command = _CommandEditorDialog(spacecraft_names=["sat"])
     qtbot.addWidget(command)
+    command.kind_combo.setCurrentText("assignment")
     for parameter, suffix in (("thrust_n", " N"), ("isp_s", " s")):
         command.assignment_parameter_combo.setCurrentText(parameter)
         assert command.assignment_value_spin.suffix() == suffix

@@ -200,7 +200,11 @@ GENERIC: dict[str, tuple] = {
 def test_each_tag_of_a_generic_form_is_the_field_its_widget_changes(name, qapp, monkeypatch):
     """Each tagged widget of the generic forms changes its tagged field and
     nothing outside its record (:func:`mismatches`); each widget of a ``ParamForm`` that changes a field has a
-    tag; and the forms tag at least one widget that changes a field."""
+    tag; and the forms tag at least one widget that changes a field. These
+    are the Python forms; the next test probes the C++ ones, field by field."""
+    from spacemissionstudio.gui import native_pages
+
+    monkeypatch.setattr(native_pages, "library", lambda: None)
     fe._answer_dialogs(monkeypatch)
     template, pages, mutate = GENERIC[name]
     page = GenericFormsPage(name, fe._scenario(fe._template(template), mutate), pages)

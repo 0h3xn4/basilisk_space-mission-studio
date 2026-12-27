@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..config import files, models, registry
@@ -48,19 +48,84 @@ def model_text(found) -> str:
     return f"{found.title}. {found.method} Assumes: {'; '.join(found.assumptions)}."
 
 
-class ModelChoiceField(QWidget):
-    """The choice ``choice`` (e.g. ``"dynamics.shadowing_bodies"``): a list
-    of its models and a note under it. :meth:`set_configuration` gives the
-    file and the values it sets; a choice made writes the file, then
-    ``edited`` is sent so the page reads the configuration again."""
+def shown(choice: str, path: Path | None, overrides: dict) -> dict:
+    """What a field for ``choice`` shows with the project configuration file
+    ``path`` (or None), which sets ``overrides``: the model in effect, its
+    tooltip, why another one can't be chosen (or None), and the note."""
+    name = registry.effective(choice, overrides)
+    return {"name": name, "tip": f"{model_text(models.model(choice, name))} Parameter {choice}.",
+            "off": NO_CONFIGURATION if path is None else None,
+            "note": "The default. Name a configuration file on Scenario › Assumptions to choose another."
+            if path is None else f"Set in {path.name} ({choice})." if choice in overrides else
+            f"The default; a choice here goes into {path.name}."}
+
+
+def offer(choice: str) -> dict:
+    """``choice`` for a C++ page (``cpp/pages/model_choice.h``)."""
+    return {"choice": choice, "says": registry.parameter(choice).controls,
+            "models": [{"name": found.name, "title": found.title, "tip": model_text(found)}
+                       for found in models.models(choice)]}
+
+
+class _ModelChoice:
+    """The choice ``choice`` (e.g. ``"dynamics.shadowing_bodies"``).
+    :meth:`set_configuration` gives the file and the values it sets; a
+    choice made writes the file, then ``edited`` is sent so the page reads
+    the configuration again."""
+
+    choice: str
+    _path: Path | None = None
+    _overrides: dict = {}
+    _source = None
+
+    def _show(self, values: dict) -> None:
+        raise NotImplementedError
+
+    def set_configuration(self, path, overrides: dict) -> None:
+        """``path``: the project configuration file, or None; ``overrides``:
+        the values it sets."""
+        self._path = Path(path) if path is not None else None
+        self._overrides = dict(overrides or {})
+        self._show(shown(self.choice, self._path, self._overrides))
+
+    def set_source(self, configuration) -> None:
+        """Read the file and its values from ``configuration`` (the
+        Assumptions page: ``file_path()`` and ``overrides()``), now and at
+        each :meth:`refresh`."""
+        self._source = configuration
+        self.refresh()
+
+    def refresh(self) -> None:
+        """The configuration again, from the source set (if any)."""
+        if self._source is not None:
+            self.set_configuration(self._source.file_path(), self._source.overrides())
+
+    def choose(self, name: str) -> None:
+        """The user chose the model ``name``."""
+        if self._path is None or name == registry.effective(self.choice, self._overrides):
+            return
+        try:
+            if name == registry.parameter(self.choice).default:
+                files.reset_value(self._path, self.choice)  # back to the default: the line commented out
+                self._overrides.pop(self.choice, None)
+            else:
+                files.set_value(self._path, self.choice, name)
+                self._overrides[self.choice] = name
+        except ConfigError as exc:
+            self._show(shown(self.choice, self._path, self._overrides) | {"note": str(exc)})
+            return
+        self.set_configuration(self._path, self._overrides)
+        self.edited.emit(self.choice)
+
+
+class ModelChoiceField(_ModelChoice, QWidget):
+    """A list of the models of a choice and a note under it."""
 
     edited = Signal(str)  # the choice
 
     def __init__(self, choice: str, parent: QWidget | None = None):
         super().__init__(parent)
         self.choice = choice
-        self._path: Path | None = None
-        self._overrides: dict = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout()
@@ -75,56 +140,42 @@ class ModelChoiceField(QWidget):
         self.note.setWordWrap(True)
         set_role(self.note, tone="secondary")
         layout.addWidget(self.note)
-        self.combo.activated.connect(self._on_chosen)
+        self.combo.activated.connect(lambda _index: self.choose(self.current()))
         self.set_configuration(None, {})
 
     def current(self) -> str:
         """The model shown (its name)."""
         return self.combo.currentData()
 
-    def set_configuration(self, path, overrides: dict) -> None:
-        """``path``: the project configuration file, or None; ``overrides``:
-        the values it sets."""
-        self._path = Path(path) if path is not None else None
-        self._overrides = dict(overrides or {})
-        name = registry.effective(self.choice, self._overrides)
+    def _show(self, values: dict) -> None:
         self.combo.blockSignals(True)
-        self.combo.setCurrentIndex(max(self.combo.findData(name), 0))
+        self.combo.setCurrentIndex(max(self.combo.findData(values["name"]), 0))
         self.combo.blockSignals(False)
-        self.combo.setToolTip(f"{model_text(models.model(self.choice, name))} Parameter {self.choice}.")
-        set_off_reason(self.combo, self._path is not None, NO_CONFIGURATION)
-        self.note.setText(f"Set in {self._path.name} ({self.choice})." if self.choice in self._overrides
-                          and self._path is not None else
-                          f"The default; a choice here goes into {self._path.name}." if self._path is not None else
-                          "The default. Name a configuration file on Scenario › Assumptions to choose another.")
+        self.combo.setToolTip(values["tip"])
+        set_off_reason(self.combo, values["off"] is None, NO_CONFIGURATION)
+        self.note.setText(values["note"])
 
-    def set_source(self, configuration) -> None:
-        """Read the file and its values from ``configuration`` (the
-        Assumptions page: ``file_path()`` and ``overrides()``), now and at
-        each :meth:`refresh`."""
-        self._source = configuration
-        self.refresh()
 
-    def refresh(self) -> None:
-        """The configuration again, from the source set (if any)."""
-        source = getattr(self, "_source", None)
-        if source is not None:
-            self.set_configuration(source.file_path(), source.overrides())
+class NativeModelChoice(_ModelChoice, QObject):
+    """The same for the field that the C++ ``page`` (a
+    :class:`native_pages.NativePage`) has for ``choice``."""
 
-    def _on_chosen(self, _index: int) -> None:
-        name = self.combo.currentData()
-        if self._path is None or name == registry.effective(self.choice, self._overrides):
-            return
-        try:
-            if name == registry.parameter(self.choice).default:
-                files.reset_value(self._path, self.choice)  # back to the default: the line commented out
-                self._overrides.pop(self.choice, None)
-            else:
-                files.set_value(self._path, self.choice, name)
-                self._overrides[self.choice] = name
-        except ConfigError as exc:
-            self.set_configuration(self._path, self._overrides)
-            self.note.setText(str(exc))
-            return
-        self.set_configuration(self._path, self._overrides)
-        self.edited.emit(self.choice)
+    edited = Signal(str)  # the choice
+
+    def __init__(self, page, choice: str):
+        super().__init__(page)
+        self.choice, self._page = choice, page
+        self.combo, self.note = page.field(f"model {choice}"), page.field(f"model {choice} note")
+        page.asked.connect(self._on_asked)
+        self.set_configuration(None, {})
+
+    def current(self) -> str:
+        """The model shown (its name)."""
+        return self.combo.currentData()
+
+    def _show(self, values: dict) -> None:
+        self._page.tell({f"model {self.choice}": values})
+
+    def _on_asked(self, what: str, of) -> None:
+        if what == "choose model" and of[0] == self.choice:
+            self.choose(of[1])

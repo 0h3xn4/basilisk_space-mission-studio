@@ -26,8 +26,9 @@
   spacecraft's state message (``r_BN_N``, ``v_BN_N``) and the attitude
   the run's results use (the error-free navigation attitude, else the
   navigation attitude, else the spacecraft state's ``sigma_BN`` in a
-  full-attitude run without control; none in a translation-only run) and
-  each solar array drive's angle and tip, and appends them to the feed. It only reads messages: no
+  full-attitude run without control; none in a translation-only run),
+  each solar array drive's angle and tip, and the sunlight that reaches
+  each spacecraft, and appends them to the feed. It only reads messages: no
   number the run computes changes. It is added after the run's random
   seeds are assigned, so it has none and is not in the provenance.
 * Pacing: "as fast as possible" (0), or a factor of real time (1, 10,
@@ -89,6 +90,7 @@ class LiveSamples:
     velocity_m_s: np.ndarray  # (n, k, 3) [m/s] frame N
     sigma_BN: np.ndarray  # (n, k, 3) [-] MRP; NaN for a spacecraft without an attitude
     drive_rad: np.ndarray  # (n, d, 2) [rad] each solar array drive's angle and tip, in the order of LiveFeed.drives
+    sunlight: np.ndarray  # (n, k) [-] 1 in full sunlight, 0 in the umbra; NaN in a run without the Sun
 
 
 class LiveFeed:
@@ -128,10 +130,11 @@ class LiveFeed:
                 self.names, self.attitude, self.drives = list(names), list(attitude), list(drives or [])
             self.extent_m = max(self.extent_m, float(extent_m))
 
-    def push(self, t_s: float, position_m, velocity_m_s, sigma_BN, drive_rad=()) -> None:
+    def push(self, t_s: float, position_m, velocity_m_s, sigma_BN, drive_rad=(), sunlight=None) -> None:
         """One sample of every spacecraft and every drive at ``t_s``."""
         with self._lock:
-            self._samples.append((float(t_s), position_m, velocity_m_s, sigma_BN, drive_rad))
+            self._samples.append((float(t_s), position_m, velocity_m_s, sigma_BN, drive_rad,
+                                  (math.nan,) * len(position_m) if sunlight is None else sunlight))
             self.count += 1
 
     def cancelled(self) -> bool:
@@ -186,7 +189,8 @@ class LiveFeed:
                            position_m=np.array([s[1] for s in taken], dtype=float).reshape(-1, count, 3),
                            velocity_m_s=np.array([s[2] for s in taken], dtype=float).reshape(-1, count, 3),
                            sigma_BN=np.array([s[3] for s in taken], dtype=float).reshape(-1, count, 3),
-                           drive_rad=np.array([s[4] for s in taken], dtype=float).reshape(len(taken), -1, 2))
+                           drive_rad=np.array([s[4] for s in taken], dtype=float).reshape(len(taken), -1, 2),
+                           sunlight=np.array([s[5] for s in taken], dtype=float).reshape(-1, count))
 
 
 def _orbit(mu: float | None, r_m: np.ndarray, v_m_s: np.ndarray) -> tuple[float | None, float]:
@@ -215,15 +219,19 @@ def _probe_class():
     from Basilisk.architecture import sysModel
     from Basilisk.utilities import macros
 
+    from .orbit_maintenance import _eclipse_illumination_fraction
+
     class LiveProbe(sysModel.SysModel):
-        """Reads each spacecraft's state (and attitude) and each solar
-        array drive every ``interval_ns`` and pushes them to the feed;
+        """Reads each spacecraft's state (and attitude) and sunlight and
+        each solar array drive every ``interval_ns`` and pushes them to the feed;
         reads only."""
 
-        def __init__(self, feed: LiveFeed, states, attitudes, drives, mu, step_s: float, duration_s: float):
+        def __init__(self, feed: LiveFeed, states, attitudes, drives, eclipses, mu, step_s: float,
+                     duration_s: float):
             super().__init__()
             self.ModelTag = "liveViewProbe"
-            self.feed, self.states, self.attitudes, self.drives, self.mu = feed, states, attitudes, drives, mu
+            self.feed, self.states, self.attitudes, self.drives = feed, states, attitudes, drives
+            self.eclipses, self.mu = eclipses, mu
             self.stepS, self.durationS = step_s, duration_s
             self.intervalNs = 0
             self.nextNs = 0
@@ -261,7 +269,9 @@ def _probe_class():
                         sigma.append(tuple(state.sigma_BN if from_state else msg.read().sigma_BN))
                 self.feed.push(t_s, [tuple(s.r_BN_N) for s in states], [tuple(s.v_BN_N) for s in states], sigma,
                                [(angle.read().theta, 0.0 if tip is None else tip.read().theta)
-                                for angle, tip in self.drives])
+                                for angle, tip in self.drives],
+                               [math.nan if m is None else _eclipse_illumination_fraction(m.read())
+                                for m in self.eclipses])
                 self.feed.pace(t_s)
             except Exception:  # noqa: BLE001 -- the view must never break the run
                 _logger.exception("The live 3D View's probe failed; the run goes on without it")
@@ -306,7 +316,8 @@ def attach(service, feed: LiveFeed):
     drives = {(name, array): messages for name, handle in handles for array, messages in drive_sources(handle).items()}
     feed.start([name for name, _handle in handles], [msg is not None for msg, _ in attitudes], 0.0, list(drives))
     probe = _probe_class()(feed, [handle.sc_object.scStateOutMsg for _name, handle in handles], attitudes,
-                           list(drives.values()), service.mu, service.scenario.sim_settings.dynamics_task_rate_s,
+                           list(drives.values()), [handle.eclipse_out_msg for _name, handle in handles], service.mu,
+                           service.scenario.sim_settings.dynamics_task_rate_s,
                            service.scenario.sim_settings.duration_days * 86400.0)
     service.scSim.AddModelToTask(service.dyn_task_name, probe)  # default priority: after every other model
     return probe

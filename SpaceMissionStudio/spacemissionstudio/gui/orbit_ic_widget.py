@@ -54,7 +54,7 @@ from .field_paths import tag, tag_fields
 from .theme import SPACE, set_role
 from .value_mark_note import ValueMarkNote
 from .value_sheet import ValueSheet
-from . import units
+from . import native_pages, units
 from .widgets import ComboBox, precise_spin, finish_form
 
 _ANOMALY_TYPE_LABELS = {
@@ -147,6 +147,19 @@ _FIELD_PATHS = {
 }
 
 
+# What the C++ page calls the widgets that edit no field, or not always the same one.
+_NATIVE_FIELDS = {
+    "stack": "kinds",
+    "body_frame_note": "element_frame note",
+    "element_frame_status": "element_frame status",
+    "sso_inclination_button": "inclination_deg compute",
+    "sso_raan_button": "raan_deg compute",
+    "sso_ltan_hour": "raan_deg ltan",
+    "anomaly_deg": "true_anomaly_deg",
+    "tle_status": "tle status",
+}
+
+
 class OrbitIcWidget(QWidget):
     """Emits :attr:`changed` on any edit (type switch or field value), so
     a containing form can re-validate live.
@@ -228,13 +241,16 @@ class OrbitIcWidget(QWidget):
         import_row.addStretch(1)
         layout.addLayout(import_row)
 
-        self.stack = QStackedWidget()
-        layout.addWidget(self.stack)
-
-        self._build_classical_elements_page()
-        self._build_cartesian_page()
-        self._build_tle_page()
-        self._build_libration_page()
+        if native_pages.library() is not None:
+            layout.addWidget(self._take_native_fields())
+        else:
+            self.stack = QStackedWidget()
+            layout.addWidget(self.stack)
+            self._build_classical_elements_page()
+            self._build_cartesian_page()
+            self._build_tle_page()
+            self._build_libration_page()
+        self._connect_fields()
 
         self.type_combo.currentIndexChanged.connect(self.stack.setCurrentIndex)
         self.type_combo.currentIndexChanged.connect(self._sync_type_buttons)
@@ -243,6 +259,44 @@ class OrbitIcWidget(QWidget):
         self.anomaly_type_combo.currentIndexChanged.connect(self._tag_fields)
         self._tag_fields()
         finish_form(self)  # units in the fields, optional groups collapse (M4a)
+
+    def _take_native_fields(self) -> native_pages.NativePage:
+        """The four types' fields as a C++ page (``cpp/pages/orbit_page.cpp``,
+        decision CPP-12), under the names of the fields made here."""
+        page = native_pages.NativePage("orbit")
+        for name, path in {**_FIELD_PATHS, **_NATIVE_FIELDS}.items():
+            if name != "type_combo":
+                setattr(self, name, page.field(path))
+        self.mark_notes = {field: page.put(f"{field} mark", ValueMarkNote("deg"))
+                           for field in ("inclination_deg", "raan_deg")}
+        self.element_frame_row_label = page.row_of(self.element_frame_combo).labelForField(self.element_frame_combo)
+        self._libration_form = page.row_of(self.libration_branch)
+        return page
+
+    def _connect_fields(self) -> None:
+        """What the fields do, whoever made them."""
+        self.element_frame_combo.currentIndexChanged.connect(self._on_element_frame_changed)
+        for field, note in self.mark_notes.items():
+            note.reason_requested.connect(lambda field=field: self.reason_requested.emit(field))
+        self.sso_inclination_button.clicked.connect(self._on_compute_sso_inclination)
+        self.sso_raan_button.clicked.connect(self._on_compute_sso_raan)
+        self.anomaly_type_combo.currentIndexChanged.connect(self.changed)
+        for line in (self.tle_line1, self.tle_line2):
+            line.textChanged.connect(self.changed)
+            line.textChanged.connect(self._refresh_tle_status)
+        for combo in (self.libration_system, self.libration_point, self.libration_family, self.libration_branch):
+            combo.currentIndexChanged.connect(self.changed)
+        self.libration_system.currentIndexChanged.connect(self._on_libration_system_changed)
+        self.libration_point.currentIndexChanged.connect(self._on_libration_system_changed)
+        self.libration_point.currentIndexChanged.connect(self._sync_libration_families)
+        self.libration_family.currentIndexChanged.connect(self._sync_libration_branch)
+        for box in (self.sma_km, self.ecc, self.inc_deg, self.raan_deg, self.aop_deg, self.anomaly_deg,
+                    self.pos_x_km, self.pos_y_km, self.pos_z_km, self.vel_x_km_s, self.vel_y_km_s, self.vel_z_km_s,
+                    self.libration_amplitude_km, self.libration_phase_deg, self.libration_y_amplitude_km,
+                    self.libration_z_phase_deg):
+            box.valueChanged.connect(self.changed)
+        self._sync_libration_families()
+        self._sync_libration_branch()
 
     def _tag_fields(self, *_args) -> None:
         """Tag each widget with its field of the orbit (gui.field_paths);
@@ -480,13 +534,10 @@ class OrbitIcWidget(QWidget):
         self.element_frame_row_label = QLabel("Element plane")
         form.addRow(self.element_frame_row_label, self.element_frame_combo)
         form.addRow(self.element_frame_status)
-        self.element_frame_combo.currentIndexChanged.connect(self._on_element_frame_changed)
         form.addRow("Semi-major axis [km]", self.sma_km)
         form.addRow("Eccentricity [-]", self.ecc)
         form.addRow("Inclination [deg]", self.inc_deg)
         self.mark_notes = {"inclination_deg": ValueMarkNote("deg"), "raan_deg": ValueMarkNote("deg")}
-        for field, note in self.mark_notes.items():
-            note.reason_requested.connect(lambda field=field: self.reason_requested.emit(field))
         form.addRow(self.mark_notes["inclination_deg"])
 
         # Sun-synchronous helper (Phase 6 audit fix): previously, the only
@@ -507,7 +558,6 @@ class OrbitIcWidget(QWidget):
             "Semi-major axis and Eccentricity above (engine.orbit_design"
             ".sun_synchronous_inclination_deg())."
         )
-        sso_incl_button.clicked.connect(self._on_compute_sso_inclination)
         form.addRow(sso_incl_button)
 
         raan_ltan_row = QHBoxLayout()
@@ -519,7 +569,6 @@ class OrbitIcWidget(QWidget):
             "epoch: the mean Sun's right ascension in EME2000 (J2000) + 15°/h × (LTAN − 12 h) "
             "(engine.orbit_design.raan_for_ltan_deg())."
         )
-        sso_raan_button.clicked.connect(self._on_compute_sso_raan)
         self.sso_ltan_hour = _spin(0.0, 24.0, decimals=2, step=0.5, value=DEFAULT_LTAN_HOUR)
         self.sso_ltan_hour.setSuffix(" h LTAN")
         self.sso_ltan_hour.setToolTip(
@@ -561,10 +610,6 @@ class OrbitIcWidget(QWidget):
         )
         self.anomaly_deg.setSuffix(units.suffix("deg"))  # its label is the anomaly type's choice, not "[deg]"
         form.addRow(self.anomaly_type_combo, self.anomaly_deg)
-
-        for box in (self.sma_km, self.ecc, self.inc_deg, self.raan_deg, self.aop_deg, self.anomaly_deg):
-            box.valueChanged.connect(self.changed)
-        self.anomaly_type_combo.currentIndexChanged.connect(self.changed)
         self.stack.addWidget(page)
 
     def _build_cartesian_page(self) -> None:
@@ -598,8 +643,6 @@ class OrbitIcWidget(QWidget):
         form.addRow("Velocity X [km/s]", self.vel_x_km_s)
         form.addRow("Velocity Y [km/s]", self.vel_y_km_s)
         form.addRow("Velocity Z [km/s]", self.vel_z_km_s)
-        for box in (self.pos_x_km, self.pos_y_km, self.pos_z_km, self.vel_x_km_s, self.vel_y_km_s, self.vel_z_km_s):
-            box.valueChanged.connect(self.changed)
         self.stack.addWidget(page)
 
     def _build_tle_page(self) -> None:
@@ -629,9 +672,6 @@ class OrbitIcWidget(QWidget):
         self.tle_status = QLabel("")
         self.tle_status.setWordWrap(True)
         form.addRow("TLE epoch", self.tle_status)
-        for line in (self.tle_line1, self.tle_line2):
-            line.textChanged.connect(self.changed)
-            line.textChanged.connect(self._refresh_tle_status)
         self.stack.addWidget(page)
 
     def _build_libration_page(self) -> None:
@@ -713,17 +753,6 @@ class OrbitIcWidget(QWidget):
         frame_note.setToolTip("The orbit is computed in the frame that turns with the two bodies; the start state "
                               "is put into EME2000 (SPICE J2000) with the Sun's and Moon's states from DE430.")
         form.addRow("Frame", frame_note)
-        for combo in (self.libration_system, self.libration_point, self.libration_family, self.libration_branch):
-            combo.currentIndexChanged.connect(self.changed)
-        self.libration_system.currentIndexChanged.connect(self._on_libration_system_changed)
-        self.libration_point.currentIndexChanged.connect(self._on_libration_system_changed)
-        self.libration_point.currentIndexChanged.connect(self._sync_libration_families)
-        self.libration_family.currentIndexChanged.connect(self._sync_libration_branch)
-        for box in (self.libration_amplitude_km, self.libration_phase_deg, self.libration_y_amplitude_km,
-                    self.libration_z_phase_deg):
-            box.valueChanged.connect(self.changed)
-        self._sync_libration_families()
-        self._sync_libration_branch()
         self.stack.addWidget(page)
 
     def _sync_libration_branch(self, *_args) -> None:

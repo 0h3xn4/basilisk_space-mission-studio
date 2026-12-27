@@ -19,6 +19,8 @@ recorded here and in `docs/DECISIONS.md`.
 | three.js (with its `OrbitControls`) | 0.187.0 | MIT (`THREE_LICENSE.txt`, the package's `LICENSE`) | `gui/assets/mission_view/three.bundle.min.js`, `THREE_LICENSE.txt` | npm `three@0.187.0`, bundled by esbuild 0.25.10 (`scripts/build_three_bundle.py`) |
 | NASA Blue Marble (SVS 2915) | 2004 release | public domain (NASA SVS; credit in `NASA_IMAGES.txt`) | `gui/assets/mission_view/earth_day_4k.jpg`, `earth_day_2k.jpg` (`earth_day_2k.jpg` also in the app icon, `gui/icons.py`) | <https://svs.gsfc.nasa.gov/2915>: `bluemarble-west-4096.png`, `bluemarble-east-4096.png` (`scripts/prepare_mission_view_textures.py`) |
 | NASA Deep Star Maps 2020 (SVS 4851) | 2020 release | public domain (NASA SVS; credit in `NASA_IMAGES.txt`) | `gui/assets/mission_view/stars_4k.jpg`, `stars_2k.jpg`, `NASA_IMAGES.txt` | <https://svs.gsfc.nasa.gov/4851>: `starmap_2020_4k.exr` (same script) |
+| USGS maps of Mars, Mercury, Venus and the Moon | Viking 925 m, MESSENGER 665 m v3, Magellan C3-MDIR 2025 m, LROC WAC 100 m (June 2013) | public domain (credits in `PLANET_IMAGES.txt`; `docs/legal/DATA_TERMS.md` item 16) | `gui/assets/mission_view/{mars,mercury,venus,moon}_{4k,2k}.jpg`, `PLANET_IMAGES.txt` | <https://astrogeology.usgs.gov/search>, the files under "Checksums" (same script) |
+| Cassini's map of Jupiter | PIA07782 | JPL Image Use Policy (credit in `PLANET_IMAGES.txt`; item 16) | `gui/assets/mission_view/jupiter_{4k,2k}.jpg` | <https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/> (same script) |
 | NASA trapped proton maps AP8 MIN and MAX | 1976 | public domain, CC0-1.0 (`CC0-1.0.txt`) | `data/radiation/ap8min.txt`, `ap8max.txt` | NASA SPDF, tape DC019260 (`scripts/build_radiation_data.py`; `docs/legal/DATA_TERMS.md` item 11) |
 | IGRF-14 coefficients (IAGA V-MOD) | 14, 2024 | CC-BY-4.0 (`CC-BY-4.0.txt`) | `data/radiation/igrf14coeffs.txt` | <https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt>, doi:10.5281/zenodo.14012303 (item 12) |
 | NIST depth-dose tables of SHIELDOSE-2 | 1994 | NIST, not subject to copyright in the USA (`NIST_TABLES.txt`) | `data/radiation/protbas2.txt`, `elbrbas2.txt` | NISTIR 5477; the numbers are taken from the source package of SpacePy 0.8.0 (`scripts/build_shielding_data.py`; item 14) |
@@ -87,7 +89,8 @@ recorded here and in `docs/DECISIONS.md`.
   quality 85, in NASA's orientation (right ascension 0 h in the middle,
   increasing to the left). Pillow 13.0.0 and OpenEXR 3.5.3 made them;
   neither is a dependency of the app. The page's own `mission_view.html`
-  and `mission_view.js` are the app's code (EUPL-1.2). 4.4 MB in all.
+  and `mission_view.js` are the app's code (EUPL-1.2). 4.4 MB in all, and
+  9.4 MB of maps of the other bodies (2026-12-27).
 
 ### Checksums (SHA-256)
 
@@ -103,10 +106,18 @@ Archives as downloaded:
 | `bluemarble-west-4096.png` (SVS 2915) | `c9fab796a66645bf03537522d9c152bd8af9ef97081de177b6fee2cd25a945d7` |
 | `bluemarble-east-4096.png` (SVS 2915) | `374c94c0d5060044c28fec4c72348cd15f5c06e039fc7a876cc241a0bd80798a` |
 | `starmap_2020_4k.exr` (SVS 4851) | `69b841cd048c2ef35543eb1c5819b322530e78aa4b0cab97ec1de3ef56a4ddcd` |
+| `Mars_Viking_ClrMosaic_global_925m.tif` (USGS) | `5b3c6bea36cec0ec65b9ce5927db6b1c555c5fae60a227c774f9fcaecdf5bb33` |
+| `Mercury_MESSENGER_ClrMosaic_global_665m_v3.tif` (USGS) | `dfd0af2895bc91b028576359b2a0da6c86b5381619fd8e6d58d7d62876362032` |
+| `Venus_Magellan_C3-MDIR_Global_Mosaic_2025m.tif` (USGS) | `833d5368564b626a787b6d0a2b2432a0afaa89f72d4b46e5221a19b3a01ec380` |
+| `Lunar_LRO_LROC-WAC_Mosaic_global_100m_June2013.tif` (USGS) | `87159ead1888ae31bb647e957ec60943022b707ec804cb5353a304575936fd55` |
+| `PIA07782.jpg` (NASA) | `6b835ddd8036ea9efd25def04f75aa60b69b096025a37eeae5e9b6978e0a2281` |
 
 The NASA originals were downloaded on 2026-11-10 from
 `https://svs.gsfc.nasa.gov/vis/a000000/a002900/a002915/` and
 `https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/`.
+The maps of the planets and the Moon were downloaded on 2026-12-27 from
+the addresses in `scripts/prepare_mission_view_textures.py`. Pillow 12.2.0
+made the copies.
 
 Files in the package:
 
@@ -125,6 +136,16 @@ Files in the package:
 | `mission_view/earth_day_2k.jpg` (259,363 bytes) | `7d5d8192d45944e0f196e21c80008de0853fa31b25a148fa8986cf236bb05c14` |
 | `mission_view/stars_4k.jpg` (1,969,330 bytes) | `84a3c7f1c3e3bc1c599bf3ba79b64713c752d69f26fecd1bbd6075d295038b44` |
 | `mission_view/stars_2k.jpg` (439,343 bytes) | `27ec5f012197a30cb34a8a68fadb71ba8e8cd175925c51eac36bcb5dc74a6da7` |
+| `mission_view/mars_4k.jpg` (858,732 bytes) | `e31c3e5cec2084b06e35bccde76df242ba11fdc650ab96655ab513b1fa2dca2b` |
+| `mission_view/mars_2k.jpg` (228,720 bytes) | `494621848a218a3ef934c92e901f6cabed3e3b47e88745a828f300bbb076ad00` |
+| `mission_view/mercury_4k.jpg` (1,904,552 bytes) | `52c037647a424e2af56fc6ccb7269a1803800027832fa077b36bf033a3835d7c` |
+| `mission_view/mercury_2k.jpg` (447,116 bytes) | `46e0f5c02326b12e06d0bfaaac4bd07fb85cd45c3063ae6e9fa5efe5a4d8cc1f` |
+| `mission_view/venus_4k.jpg` (1,436,274 bytes) | `2eb53b65f1fd3ad187af28d5e9a3a02f09c592f2951ffb8e4511c42d07041145` |
+| `mission_view/venus_2k.jpg` (348,135 bytes) | `fe910a303fab5050280169bcc5f91d6f553c00e5b6540b348290bdce65fb3e5f` |
+| `mission_view/moon_4k.jpg` (2,540,131 bytes) | `1bde60aafd81dc4f362f1242b8d6c63086b8bc4d41a2f7d1a324b4fdad4839cc` |
+| `mission_view/moon_2k.jpg` (614,898 bytes) | `26ac861b7b711143b7bfc9ebaaa7f90d5f157da9b2abf171a979c70c5de60ce0` |
+| `mission_view/jupiter_4k.jpg` (716,409 bytes) | `cfb946853039a39ef890451d9c38c4a87b2bc2c70004bd6c7e94a863d9b94c88` |
+| `mission_view/jupiter_2k.jpg` (229,552 bytes) | `a217d91ccdda8cce4660e9fe676db601bf880cd2a4cee50f5fe6904d1fd7cf56` |
 
 ## Used from installed packages (not copied)
 

@@ -107,6 +107,7 @@ uniform vec2 dash;
 uniform vec2 depth;       // the scale and the end of the logarithm
 uniform vec2 reach;       // with parallel rays: the end of all distances and the distance of the target; else 0
 uniform vec3 lighting;
+uniform float sunlight;   // the part of the Sun's light that a spacecraft gets
 uniform int mark;         // the number of a Dot
 out vec4 result;
 const float kPi = 3.14159265358979;
@@ -136,7 +137,7 @@ void main() {
                            1e-6);
   vec3 mirror = mix(vec3(0.04), c.rgb, metal);
   mirror += (1.0 - mirror) * pow(1.0 - vh, 5.0);
-  c.rgb = (c.rgb * (1.0 - metal) / kPi + mirror * spread * shadow) * facing * kSun
+  c.rgb = (c.rgb * (1.0 - metal) / kPi + mirror * spread * shadow) * facing * kSun * sunlight
           + c.rgb * (1.0 - metal) / kPi * kElsewhere;
 #else
   c.rgb *= (facing * kSun + kElsewhere) / kPi;
@@ -523,6 +524,7 @@ Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const
     pair("reach", scene.camera.parallel ? 2.0 * scene.camera.farthest : 0.0, level);
     pair("pixels", scene.pixels.width(), scene.pixels.height());
     vector("lighting", item.lighting);
+    number("sunlight", item.sunlight);
     gl.glUniform1i(place(with, "mark"), static_cast<int>(item.dot));
     gl.glUniform4f(place(with, "colour"), item.colour[0], item.colour[1], item.colour[2], item.colour[3]);
     gl.glUniform1i(place(with, "ownColours"), item.ownColours ? 1 : 0);

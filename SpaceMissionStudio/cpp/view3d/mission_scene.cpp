@@ -358,7 +358,14 @@ MissionScene::load(MissionData data, bool keepCamera)
     labels_.clear();
     temperatures_.reset();
     data_ = std::move(data);
-    body_ = data_.bodyRadius > 0.0 ? addSphere(data_.bodyRadius, data_.flattening, 96, 192, false) : 0;
+    if (!data_.bodyTriangles.empty()) {
+        body_ = newShape();
+        put(body_, Part::Position, single(data_.bodyPoints.values));
+        put(body_, Part::Normal, single(data_.bodyNormals.values));
+        changes_.push_back({body_, Part::Position, 0, {}, data_.bodyTriangles});
+    } else {
+        body_ = data_.bodyRadius > 0.0 ? addSphere(data_.bodyRadius, data_.flattening, 96, 192, false) : 0;
+    }
     moon_ = data_.moon.empty() ? 0 : addSphere(data_.moonRadius, 0.0, 32, 64, false);
     if (moon_ != 0) {
         labels_.push_back({Label::Kind::Moon, QStringLiteral("Moon"), 0, {}});
@@ -759,9 +766,9 @@ MissionScene::drawBody(Scene& scene, bool reduced, const Vec3& light)
         Item body;
         body.shape = body_;
         body.shade = data_.bodyName == u"Sun" ? Shade::Plain : Shade::Matt;
-        body.place.turn = Turn::about(kNorth, rotation());
-        body.picture = data_.earth ? Picture::Body : Picture::None;
-        body.colour = data_.earth ? linear(Qt::white) : linear(data_.bodyName == u"Sun" ? style_.sun : style_.plain);
+        body.place.turn = data_.bodyAxes.empty() ? Turn::about(kNorth, rotation()) : data_.bodyAxes.bodyTurn(frame_);
+        body.picture = data_.bodyPicture.isEmpty() ? Picture::None : Picture::Body;
+        body.colour = !data_.bodyPicture.isEmpty() ? linear(Qt::white) : linear(data_.bodyName == u"Sun" ? style_.sun : style_.plain);
         scene.items.push_back(body);
     }
     if (moon_ != 0) {
@@ -877,6 +884,7 @@ MissionScene::drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear)
     Item skin;
     skin.shade = Shade::Shiny;
     skin.ownColours = true;
+    skin.sunlight = data.sunlight.empty() ? 1.0 : data.sunlight.number(frame_);
     if (craft.elements) {
         skin.shape = craft.elements->shape;
         skin.place = body;
@@ -1134,6 +1142,7 @@ MissionScene::state() const
           {QStringLiteral("trail"), on("trails")},
           {QStringLiteral("headings"), on("headings") && !from},
           {QStringLiteral("visible"), !orrery},
+          {QStringLiteral("sunlight"), data.sunlight.empty() ? QJsonValue() : QJsonValue(data.sunlight.number(frame_))},
           {QStringLiteral("cones"), cones},
           {QStringLiteral("turned"), turned},
           {QStringLiteral("trackSplit"), QJsonArray{craft.trackSplit.first, craft.trackSplit.second}},
@@ -1209,6 +1218,9 @@ MissionScene::state() const
             {QStringLiteral("cameraDistance"), length(camera_.position)},
             {QStringLiteral("camera"), list(camera_.position)},
             {QStringLiteral("cameraLooks"), list(unit(camera_.target - camera_.position, Vec3{1.0, 0.0, 0.0}))},
+            {QStringLiteral("bodyX"), data_.bodyAxes.empty()
+                                        ? QJsonValue()
+                                        : QJsonValue(list(data_.bodyAxes.bodyTurn(frame_) * Vec3{1.0, 0.0, 0.0}))},
             {QStringLiteral("rotation"), loaded() ? QJsonValue(rotation()) : QJsonValue()},
             {QStringLiteral("times"), loaded() ? QJsonArray{data_.times.values.front(), data_.times.values.back()}
                                                : QJsonArray()},

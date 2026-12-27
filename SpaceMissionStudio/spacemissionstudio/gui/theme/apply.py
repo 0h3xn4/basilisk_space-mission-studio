@@ -43,7 +43,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import isValid
 
 from .style import AppStyle
-from . import state
+from . import native_style, state
 from .fonts import load_fonts, ui_font
 from .qss import stylesheet
 from .typography import UI_FONT_FAMILY, WINDOW_MIN_SIZE
@@ -260,6 +260,12 @@ def widgets_kept_alive(app: QApplication) -> Iterator[Callable[..., None]]:
             gc.enable()
 
 
+def style_sheet_in_use(app: QApplication) -> str:
+    """The style sheet that ``app`` is drawn with, by the C++ style
+    (decision CPP-11) or by Qt; "" without the theme."""
+    return native_style.sheet() if native_style.in_place(app) and native_style.sheet() else app.styleSheet()
+
+
 def set_app_style_sheet(app: QApplication, sheet: str) -> None:
     """Set ``app``'s style sheet to ``sheet``, clearing the old one first,
     with every widget kept alive while Qt restyles
@@ -278,6 +284,8 @@ def set_app_style_sheet(app: QApplication, sheet: str) -> None:
     main window).
     """
     with widgets_kept_alive(app) as restyle:
+        if native_style.in_place(app):  # Qt draws this sheet, or none: the C++ style is plain Fusion under it
+            restyle(native_style.show, "")
         if app.styleSheet():  # also for the same sheet: Qt re-polishes from its cache then too
             restyle(app.setStyleSheet, "")
         restyle(app.setStyleSheet, sheet)
@@ -317,14 +325,24 @@ def apply_theme(app: QApplication, theme: str | None = None) -> str:
     # name() is empty: checked then, every switch set Fusion again, a second
     # restyle of every widget. The sheet only ever goes on top of Fusion.
     sheet = stylesheet(state.TOKENS, state.SERIES_COLORS)
+    native = native_style.library() is not None  # the same sheet, drawn by the C++ style (decision CPP-11)
     with widgets_kept_alive(app) as restyle:  # style, font and palette reach every widget too
-        if not _app_style_in_place(app):
+        if native and not native_style.in_place(app):
+            if app.styleSheet():
+                restyle(app.setStyleSheet, "")
+            restyle(app.setStyle, native_style.new())
+        elif not native and not _app_style_in_place(app):
             _app_style[0] = AppStyle()  # Fusion, with readable combo-box lists and dialogs (theme/style.py)
             restyle(app.setStyle, _app_style[0])
         if UI_FONT_FAMILY in load_fonts() and app.font().family() != UI_FONT_FAMILY:
             restyle(app.setFont, ui_font())
         restyle(app.setPalette, _palette(app))
-        set_app_style_sheet(app, sheet)
+        if native:
+            # Qt posts the palette's change to the widgets. Only its style sheets would hand it on at once.
+            restyle(QCoreApplication.sendPostedEvents, None, QEvent.Type.ApplicationPaletteChange)
+            restyle(native_style.show, sheet)
+        else:
+            set_app_style_sheet(app, sheet)
     if theme is None:
         follow_system(app)
     last_apply_ms[0] = (time.perf_counter() - started) * 1e3

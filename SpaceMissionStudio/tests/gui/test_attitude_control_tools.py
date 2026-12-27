@@ -53,7 +53,7 @@ def test_the_spacecraft_editor_shows_what_the_gains_give(qtbot):
     assert dialog.gain_response_table.rows == expected
     assert dialog.gain_response_notes.text() == ""
     dialog.set_fsw_step_provider(lambda: 100.0)  # [s]
-    dialog.control_param_form.set_value("K", 50.0, include=True)
+    dialog.control_param_form.set_value("K", 50.0)
     dialog._show_gain_response()
     text = dialog.gain_response_notes.text()
     assert "tenth of the flight software rate" in text and "damping ratio is below 0.3" in text
