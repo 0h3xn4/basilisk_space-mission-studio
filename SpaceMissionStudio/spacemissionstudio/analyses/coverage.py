@@ -111,6 +111,9 @@ class Look:
     spacecraft: tuple[str, ...] = ()  # empty: every spacecraft of the run
 
 
+WHOLE_EARTH, USUAL_LOOK = Region(), Look()
+
+
 @dataclass(frozen=True)
 class Cells:
     latitude_deg: np.ndarray  # (n,) of the centres, south to north, each row west to east
@@ -483,7 +486,7 @@ def check(look: Look, region: Region, scenario) -> tuple[list, Cells]:
     return chosen, cells(region)
 
 
-def of_run(result, scenario, look: Look = Look(), region: Region = Region(),
+def of_run(result, scenario, look: Look = USUAL_LOOK, region: Region = WHOLE_EARTH,
            cancelled: Callable[[], bool] = lambda: False) -> Coverage:
     """The coverage of ``region`` in ``result``, a run of ``scenario``."""
     chosen, places = check(look, region, scenario)

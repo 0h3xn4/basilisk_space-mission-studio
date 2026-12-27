@@ -1,10 +1,10 @@
 {
  "date": "2026-12-27",
  "size": {
-  "sloc_total": 211988,
+  "sloc_total": 211989,
   "sloc_by_package": {
    "(top level)": 8376,
-   "analyses": 5924,
+   "analyses": 5925,
    "commands": 3303,
    "config": 1733,
    "engine": 51422,
@@ -227,7 +227,7 @@
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 72,
+  "corrective_commits": 73,
   "per_ksloc": 0.34,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }
