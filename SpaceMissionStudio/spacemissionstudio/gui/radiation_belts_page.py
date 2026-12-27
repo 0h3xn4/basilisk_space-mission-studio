@@ -43,19 +43,19 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
-                               QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from ..analyses import trapped_radiation as belts
 from ..engine import radiation_belts
 from .data_table import DataTable, Row
 from .earth_map_canvas import RASTER_WIDTH, EarthMapCanvas, banded_image
 from .feedback import show_toast
+from .log_time_chart import LogTimeChart
 from .model_worker import SerialWorker
 from .radiation_dose_view import DoseView
-from .theme import SPACE, current_theme, on_change, set_role, ui_font
+from .theme import SPACE, set_role
 from .theme.radiation_belts_style import radiation_belts_style
 from .value_sheet import NoteList
 from .widgets import ComboBox, EmptyState, TabWidget
@@ -65,7 +65,6 @@ FIELD_LABELS = (("The maps' own", "map"), ("The run's date", "date"))
 PARTICLE_LABELS = {"proton": "Protons", "electron": "Electrons"}
 DEFAULT_ENERGY_MEV = {"proton": 10.0, "electron": 1.0}  # [MeV] shown at first
 MAX_BANDS = 8  # [-] decades of flux the map and the chart show, down from the highest
-MAX_CHART_POINTS = 4000  # [-] of the chart's line
 UNIT = "1/(cm² s)"
 FLUX_TAB, DOSE_TAB = "Flux", "Dose"
 _NO_RUN = ("No run yet", "Run a scenario around the Earth: the trapped protons and electrons along its orbits are "
@@ -142,119 +141,19 @@ class BeltMapCanvas(EarthMapCanvas):
         return "No flux above this energy at this altitude." if self.grid is not None else ""
 
 
-class FluxChart(QWidget):
-    """The flux along the orbit over the run, on a logarithmic scale.
-    ``time_clicked(time [s])``: a click in the plot."""
-
-    time_clicked = Signal(float)
+class FluxChart(LogTimeChart):
+    """The flux along the orbit over the run."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.time_s = np.zeros(0)
-        self.flux = np.zeros(0)
-        self.title = ""
-        self.range = (0, 0)
-        self.cursor_s: float | None = None
-        self.style = radiation_belts_style(current_theme())
-        self.setMinimumHeight(150)  # [px]
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        on_change(self._on_theme)
+        super().__init__(radiation_belts_style, flux_text, parent=parent)
 
-    def _on_theme(self, mode: str) -> None:
-        self.style = radiation_belts_style(mode)
-        self.update()
+    @property
+    def flux(self) -> np.ndarray:
+        return self.lines[0][1] if self.lines else np.zeros(0)
 
     def set_data(self, time_s: np.ndarray, flux: np.ndarray, title: str) -> None:
-        """The flux (n,) at ``time_s`` (n,) [s]; each drawn point is the largest of the samples it stands for."""
-        stride = max(1, math.ceil(len(time_s) / MAX_CHART_POINTS))
-        starts = np.arange(0, len(time_s), stride)
-        self.time_s = np.asarray(time_s, dtype=float)[starts]
-        self.flux = np.maximum.reduceat(flux, starts) if len(flux) else np.zeros(0)
-        self.title, self.range = title, decades(self.flux)
-        self.update()
-
-    def set_cursor(self, time_s: float | None) -> None:
-        self.cursor_s = time_s
-        self.update()
-
-    def plot_rect(self) -> QRectF:
-        """[px] the plot, inside its title and its labels."""
-        line = self.fontMetrics().height()
-        left = self.fontMetrics().horizontalAdvance("1e10") + 2 * self.style["gap_px"]
-        return QRectF(left, line + self.style["gap_px"], max(self.width() - left - self.style["gap_px"], 1.0),
-                      max(self.height() - 2 * line - 3 * self.style["gap_px"], 1.0))
-
-    def _x(self, time_s, plot: QRectF):
-        span = (self.time_s[-1] - self.time_s[0]) or 1.0
-        return plot.left() + (time_s - self.time_s[0]) / span * plot.width()
-
-    def paintEvent(self, _event) -> None:  # noqa: N802 -- Qt's name
-        painter = QPainter(self)
-        style = self.style
-        try:
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.fillRect(self.rect(), QColor(style["surface"]))
-            painter.setFont(ui_font("small"))
-            plot, line = self.plot_rect(), painter.fontMetrics().height()
-            painter.setPen(QColor(style["text_secondary"]))
-            painter.drawText(QRectF(style["pad_px"], 0.0, self.width(), line), Qt.AlignmentFlag.AlignLeft, self.title)
-            painter.setPen(QPen(QColor(style["border"]), style["border_px"]))
-            painter.drawRect(plot)
-            if len(self.time_s) < 2:
-                return
-            low, high = self.range if self.range != (0, 0) else (0, 1)
-            self._paint_axes(painter, plot, line, low, high)
-            with np.errstate(divide="ignore"):
-                level = np.clip((np.log10(self.flux) - low) / (high - low), 0.0, 1.0)
-            x, y = self._x(self.time_s, plot), plot.bottom() - level * plot.height()
-            painter.setPen(QPen(QColor(style["line"]), style["line_px"]))
-            painter.drawPolyline(QPolygonF([QPointF(a, b) for a, b in zip(x, y)]))
-            if self.cursor_s is not None and self.time_s[0] <= self.cursor_s <= self.time_s[-1]:
-                painter.setPen(QPen(QColor(style["text"]), style["cursor_px"]))
-                at = self._x(self.cursor_s, plot)
-                painter.drawLine(QPointF(at, plot.top()), QPointF(at, plot.bottom()))
-        finally:
-            painter.end()
-
-    def _paint_axes(self, painter: QPainter, plot: QRectF, line: int, low: int, high: int) -> None:
-        style = self.style
-        every = max(1, math.ceil((high - low) * line / plot.height()))
-        for power in range(low, high + 1, every):
-            y = plot.bottom() - (power - low) / (high - low) * plot.height()
-            painter.setPen(QPen(QColor(style["border"]), style["border_px"]))
-            painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
-            painter.setPen(QColor(style["text_secondary"]))
-            painter.drawText(QRectF(0.0, y - line / 2.0, plot.left() - style["pad_px"], line),
-                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, flux_text(power))
-        scale, unit = _time_unit(self.time_s[-1] - self.time_s[0])
-        for tick in _ticks(self.time_s[0] / scale, self.time_s[-1] / scale):
-            x = self._x(tick * scale, plot)
-            half = painter.fontMetrics().horizontalAdvance(f"{tick:g} {unit}") / 2.0 + 1.0
-            x = min(max(x, half), self.width() - half)  # the last label stays inside the chart
-            painter.drawText(QRectF(x - 40.0, plot.bottom() + style["pad_px"], 80.0, line),
-                             Qt.AlignmentFlag.AlignHCenter, f"{tick:g} {unit}")
-
-    def mousePressEvent(self, event) -> None:  # noqa: N802 -- Qt's name
-        plot = self.plot_rect()
-        if len(self.time_s) >= 2 and event.button() == Qt.MouseButton.LeftButton and plot.contains(event.position()):
-            share = (event.position().x() - plot.left()) / plot.width()
-            self.time_clicked.emit(float(self.time_s[0] + share * (self.time_s[-1] - self.time_s[0])))
-        super().mousePressEvent(event)
-
-
-def _time_unit(span_s: float) -> tuple[float, str]:
-    """``(seconds per unit, its name)`` that reads best over ``span_s``."""
-    if span_s >= 3.0 * 86400.0:
-        return 86400.0, "d"
-    return (3600.0, "h") if span_s >= 2.0 * 3600.0 else (60.0, "min")
-
-
-def _ticks(low: float, high: float, about: int = 6) -> list[float]:
-    """Round values (1, 2, 3, 6 or 12 times a power of ten) from ``low`` to ``high``."""
-    raw = max(high - low, 1e-9) / about
-    power = 10.0 ** math.floor(math.log10(raw))
-    step = next(s * power for s in (1.0, 2.0, 3.0, 6.0, 12.0) if s * power >= raw)
-    return [k * step for k in range(math.ceil(low / step - 1e-9), math.floor(high / step + 1e-9) + 1)]
+        """The flux (n,) at ``time_s`` (n,) [s]."""
+        self.set_lines(time_s, [("Flux", flux)], decades(flux), title)
 
 
 def compute(result, scenario, name: str, solar: str, field_choice: str) -> tuple:

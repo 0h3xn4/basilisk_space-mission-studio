@@ -139,6 +139,10 @@ parts: an area times a coefficient in W/(m² K). A bare bolted aluminium
 joint has about 136 W/(m² K) (NASA GSFC). A filler makes it about twenty
 times larger.
 
+**Covariance:** the sizes of the errors of several numbers, and how these
+errors go together. For an orbit it tells how well the position and the
+velocity are known ([Orbit knowledge](models/orbit-knowledge.md)).
+
 **CSS (coarse sun sensor):** a small, simple light sensor. Several of
 them, in different directions, give an approximate direction to the
 Sun.

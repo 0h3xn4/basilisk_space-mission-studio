@@ -647,6 +647,30 @@ how often the spacecraft of a run see each place on the Earth, and how long the 
 | `--cell-deg` | the distance between two places (default: 2) |
 | `--csv` | also write the numbers of each place |
 
+## `orbit-knowledge`
+
+how well the orbit of a run can be known with ground stations or a GNSS receiver, and how fast it is lost without them
+
+| Argument | Help |
+|---|---|
+| `scenario` | scenario file |
+| `--run` | read saved run N instead of running the scenario |
+| `--store` | the run store's folder (default: the app's) |
+| `--spacecraft` | spacecraft name (default: the first) |
+| `--stations` | the ground stations that track (default: all; with no name: none) |
+| `--range-m` | noise (1 sigma) of the range, or 'none' (default: 10) |
+| `--range-rate-m-s` | noise (1 sigma) of the range rate, or 'none' (default: 0.001) |
+| `--angle-deg` | noise (1 sigma) of the two antenna angles, or 'none' (default: none) |
+| `--gnss-m` | noise (1 sigma) of the position on each axis, by a GNSS receiver, or 'none' (default: none) |
+| `--range-bias-m` | constant error of each station's range, estimated too (default: 5) |
+| `--interval-s` | time between two measurements (default: 60) |
+| `--start-position-m` | error of the position on each axis at the start (default: 1000) |
+| `--start-velocity-m-s` | error of the velocity on each axis at the start (default: 1) |
+| `--drag-pct` | error of the drag, in percent (default: 15) |
+| `--acceleration-m-s2` | unmodelled acceleration on each axis (default: 1e-08) |
+| `--until-day` | the last measurement, days after the run's epoch; then a prediction (default: the end) |
+| `--csv` | also write one standard deviation at each step |
+
 ## `generate-constellation`
 
 generate a Walker-pattern constellation from a template scenario (no Basilisk needed)

@@ -24,6 +24,7 @@ orbit work in one list:
 | **Lifetime and disposal** | The lifetime, deorbit and re-entry estimates (this was **Run › End of Life**) |
 | **Delta-V and propellant** | The delta-V and propellant budget (this was **Budgets › Propellant**) |
 | **Radiation belts** | The trapped protons and electrons along the last run, and their dose behind a shield ([Radiation belts](lifetime-and-budget.md#radiation-belts)) |
+| **Orbit knowledge** | How well ground stations or a GNSS receiver give the orbit, and how fast it is lost ([See how well the orbit can be known](#see-how-well-the-orbit-can-be-known)) |
 | **TLE from a run** | The TLE closest to the last run, for tools that read nothing else ([Get a TLE from a run](orbit-files.md#get-a-tle-from-a-run)) |
 | **Results** | The orbit and propellant plots, and the eclipses, burns and thruster firings of the run |
 
@@ -229,6 +230,22 @@ spacemissionstudio coverage walker.json --cone-deg 40 --sun-elevation-deg 10 --c
 
 The method and its checks are in
 [Coverage and revisit](../models/coverage.md).
+
+## See how well the orbit can be known
+
+A mission knows its orbit from measurements only.
+
+1. Add your ground stations to the scenario, and run it.
+2. Click **Orbit › Orbit knowledge**.
+3. Give the noise of your station, or tick **GNSS position**.
+4. Tick **Stop after** to see how fast the orbit is lost without tracking.
+   You should see a line in the chart where the tracking stops.
+
+![Orbit › Orbit knowledge: the run of template 22, tracked by one station and then predicted](../images/orbit_knowledge.png)
+
+The numbers are three standard deviations. They are an estimate of what
+is possible, and a real orbit determination is worse. The method, its
+checks and its limits are in [Orbit knowledge](../models/orbit-knowledge.md).
 
 ## Thrust all the time
 

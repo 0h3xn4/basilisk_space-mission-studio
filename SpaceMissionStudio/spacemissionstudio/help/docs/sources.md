@@ -69,7 +69,7 @@ theirs.
 |---|---|
 | [42](https://github.com/ericstoneking/42), a spacecraft simulator from NASA | Links with a Doppler shift, runs in step with real time, wheel jitter, solar array drives, libration point orbits, a B-dot detumble after separation, the rocking and lateral modes of a wheel |
 | GMAT and FreeFlyer | A scenario in two parts: the resources and the mission sequence |
-| GMAT | Orbits that repeat their ground track and frozen orbits, Sun outages, a TLE from a run, the difference between two runs |
+| GMAT | Orbits that repeat their ground track and frozen orbits, Sun outages, a TLE from a run, the difference between two runs, how well an orbit can be known |
 | TAT-C, a coverage library beside GMAT | Coverage and revisit times |
 | STK | The display of data as text on the 3D view, and an export of 3D models for STK |
 
@@ -139,6 +139,7 @@ contains no software of CNES.
 | Rotation of the planets and moons | Archinal et al., *Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2009*, 2011, doi:10.1007/s10569-010-9320-4 |
 | Positions of the planets in the 3D View | Standish, *Keplerian Elements for Approximate Positions of the Major Planets*, JPL Solar System Dynamics |
 | Shape of the asteroid Eros | Gaskell, *Gaskell Eros Shape Model V1.0*, NEAR-A-MSI-5-EROSSHAPE-V1.0, NASA Planetary Data System, 2008 |
+| Orbit knowledge | Tapley, Schutz and Born, *Statistical Orbit Determination*, 2004; Montenbruck and Gill, *Satellite Orbits*, 2000; Marcos, AIAA 2006-470; Clohessy and Wiltshire, 1960 |
 | Relative motion | Clohessy and Wiltshire, 1960; D'Amico, PhD thesis, TU Delft, 2010; D'Amico and Montenbruck, JGCD 29(3), 2006; Gaias and D'Amico, JGCD 38(6), 2015; Koenig, Guffanti and D'Amico, JGCD 40(7), 2017 |
 | Libration points | Szebehely, *Theory of Orbits*, 1967; Farquhar and Kamel, 1973; Richardson, 1980; Howell, 1984; Howell and Pernicka, 1988 and 1993 |
 | Attitude | Wertz, chapters 17 and 19; Sidi, *Spacecraft Dynamics and Control*; Wie, *Space Vehicle Dynamics and Control*, 2nd ed.; Markley and Crassidis, 2014; Shuster and Oh, 1981; *Spacecraft Gravitational Torques*, NASA SP-8024, 1969 |
