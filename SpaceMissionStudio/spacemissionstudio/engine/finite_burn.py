@@ -47,6 +47,9 @@ import numpy as np
 from .. import constants
 
 G0_M_S2 = constants.STANDARD_GRAVITY_M_S2  # [m/s^2]
+#: What the numbers leave out, shown with them (docs/models/finite-burns.md).
+LIMITS = ("Constant thrust and specific impulse, without the attitude or a tank. The gravity loss is against an "
+          "instant burn in two-body gravity.")
 #: Below this cosine between the burn and the velocity, a loss in energy says nothing about the burn.
 MIN_ENERGY_COSINE = 0.1  # [-]
 #: The most of the spacecraft's mass one burn may use.

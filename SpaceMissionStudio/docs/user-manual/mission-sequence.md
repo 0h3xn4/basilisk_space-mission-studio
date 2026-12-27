@@ -46,16 +46,57 @@ duration.
 | Command | What it does |
 |---|---|
 | `propagate` | Coasts until a stop condition: a duration, an epoch or an event |
-| `maneuver` | An instant burn: a delta-V in the frame `inertial`, `vnb` (velocity, normal, binormal) or `rtn` (radial, along-track, normal) |
+| `maneuver` | A burn: a delta-V in the frame `inertial`, `vnb` (velocity, normal, binormal) or `rtn` (radial, along-track, normal). It is instant, or a finite burn with thrust over time (see below) |
 | `lambert_transfer` | Calculates the burn that gets to a target position after a set time, and applies it |
 | `assignment` | Sets a value, for example a field of a spacecraft, or the system mode of its power budget ([Use the system modes in a run](budgets.md#use-the-system-modes-in-a-run)) |
 | `report` | Records the quantities that you choose at this time. **Results › Output** shows them |
 | `if`, `while` | Runs the commands in it when, or while, a condition is true |
 | `script_block` | Runs your own Python code (see below) |
 
-A `propagate` can stop at these events: `periapsis`, `apoapsis`, and
-`pass_start` or `pass_end` of the next pass over a ground station. A
-`pass_start` during a pass waits for the next pass.
+A `propagate` can stop at these events:
+
+| Event | When |
+|---|---|
+| `periapsis`, `apoapsis` | The lowest or the highest point of the orbit |
+| `ascending_node`, `descending_node` | The spacecraft crosses the equator, northbound or southbound |
+| `true_anomaly` | The true anomaly that you give |
+| `altitude_rising`, `altitude_falling` | The altitude that you give, on the way up or down |
+| `distance_rising`, `distance_falling` | The distance from the centre of the body that you give, on the way out or in |
+| `latitude_northbound`, `latitude_southbound` | The latitude that you give, northbound or southbound |
+| `pass_start`, `pass_end` | The start or the end of a pass over a ground station |
+| `eclipse_start`, `eclipse_end` | The start or the end of an eclipse. `sun` must be in the third-body perturbers |
+
+A step that starts at its event goes to the next one. The run stops at the
+first dynamics step after the event, so a smaller step is closer to it.
+
+## Fly a burn with thrust
+
+An instant burn changes the velocity at once and uses no propellant. A
+finite burn takes time and mass. Use it when the burn lasts more than some
+minutes, or when you need the propellant.
+
+1. Select the `maneuver` step.
+2. Set **Burn** to **finite**.
+3. Type the **Thrust [N]** and the **Specific impulse [s]** of the engine.
+4. Leave **Burn time [s]** at "as the delta-V takes".
+   Or type a time. The delta-V then gives only the direction.
+5. Set **Timing** to **centered** to have the middle of the burn at the
+   point where the step before it ends.
+   This step must be a `propagate`. It then stops half the burn time early.
+6. Set **Steering** to **frame** to turn the thrust with the frame during
+   the burn.
+7. Click **Run** (`Ctrl+R`).
+
+**Results › Events** shows each burn with its duration, delta-V, propellant
+and gravity loss. The command `run` prints the same line:
+
+```text
+sat-1: finite burn (raise): 100.000 m/s in 491.6 s, 16.71 kg of propellant, gravity loss 1.201 m/s
+```
+
+The thrust is constant, and the attitude and the tanks have no part in the
+burn. [Finite burns and stop events](../models/finite-burns.md) tells how
+the app calculates it, and what it leaves out.
 
 ## Conditions
 

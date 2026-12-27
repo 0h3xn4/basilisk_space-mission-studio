@@ -189,8 +189,7 @@ def build(scSim, task_name: str, tag: str, sc_object, mu_m3_s2: float, sc_index:
         build_journal.record(controller, "mu", mu_m3_s2, build_journal.FIELD,
                              "gravity.central_body (the gravity body's mu)", "m^3/s^2")
         build_journal.record(controller, "extForceEffector", thruster.ModelTag, build_journal.ENGINE_DEFAULT,
-                             f"engine.finite_burn_controller: the finite burns of spacecraft[{sc_index}] "
-                             "(mission_sequence, maneuver with burn finite)")
+                             f"spacecraft[{sc_index}]: the finite burns of the mission_sequence (maneuver.burn)")
     scSim.AddModelToTask(task_name, controller)
     return controller
 

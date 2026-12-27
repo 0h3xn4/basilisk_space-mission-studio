@@ -17,6 +17,20 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-27: schema version 37, more stop events and finite burns (decisions SE-1 to SE-6, FB-1 to FB-8)
+
+**No number changes for an existing scenario.** Schema version 37 marks the
+scenarios that use what an older app refuses: a `propagate` step that stops
+at one of the new events, or a `maneuver` step that is a finite burn.
+
+- The periapsis, apoapsis and pass events stop at the same step as before.
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of the templates are byte for byte the
+  same.
+- Checked with `tests/test_stop_events.py`, `tests/test_finite_burn.py`,
+  `tests/test_mission_engine.py` and the full suite.
+
 ## 2026-12-26: ray-traced arrays without the wings drawn for them (known problem K-57, decision MA-05)
 
 **Results change only for a thermal model with ray-traced Arrays whose 3D

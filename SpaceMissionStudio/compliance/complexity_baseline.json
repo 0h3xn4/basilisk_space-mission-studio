@@ -15,7 +15,6 @@
   "spacemissionstudio/engine/data_handling.py::build_data_handling": 17,
   "spacemissionstudio/engine/fsw.py::attach_sensors": 38,
   "spacemissionstudio/engine/geo_station_keeping.py::GeoStationKeepingController.UpdateState": 20,
-  "spacemissionstudio/engine/mission_engine.py::MissionEngine._run_propagate_event": 19,
   "spacemissionstudio/engine/monte_carlo.py::_build_dispersion": 23,
   "spacemissionstudio/engine/monte_carlo.py::_create_sim": 16,
   "spacemissionstudio/engine/monte_carlo.py::_drawn_values": 27,

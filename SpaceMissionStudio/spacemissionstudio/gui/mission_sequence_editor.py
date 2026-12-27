@@ -401,14 +401,14 @@ class _CommandEditorDialog(QDialog):
         self.maneuver_burn_combo = self._choice(SUPPORTED_BURNS, params.get("burn"), (
             "impulsive: the velocity changes at once and the mass stays.\n"
             "finite: the thrust below pushes until the delta-V is given. The mission clock runs meanwhile, and the "
-            "propellant leaves the spacecraft's mass."))
+            "propellant leaves the spacecraft's mass. The attitude and the tanks have no part in it."))
         form.addRow("Burn", self.maneuver_burn_combo)
         self.maneuver_thrust_spin = PreciseDoubleSpinBox()
         self.maneuver_thrust_spin.setRange(1.0e-9, 1.0e9)
         self.maneuver_thrust_spin.setDecimals(9)
         self.maneuver_thrust_spin.setValue(float(params.get("thrust_n", 1.0)))
-        self.maneuver_thrust_spin.setToolTip("The thrust while the engine burns. It acts through the body's origin, "
-                                             "so it does not turn the spacecraft.")
+        self.maneuver_thrust_spin.setToolTip("The thrust while the engine burns. It acts at the body's origin: with "
+                                             "the centre of mass elsewhere it also turns the spacecraft.")
         form.addRow("Thrust [N]", self.maneuver_thrust_spin)
         self.maneuver_isp_spin = PreciseDoubleSpinBox()
         self.maneuver_isp_spin.setRange(1.0e-3, 1.0e6)
@@ -830,6 +830,21 @@ def step_sentence(command: Command) -> str:
         return _KIND_TITLES.get(command.kind, command.kind)
 
 
+def _burn_sentence(spacecraft: str, p: dict) -> str:
+    """A ``maneuver`` step: "Burn 5 m/s with 22 N on sat-1 (VNB 3, 4, 0 m/s, centered)"."""
+    delta_v = [float(v) for v in p.get("delta_v_m_s", [0.0, 0.0, 0.0])]
+    frame = p.get("frame", "inertial")
+    axes = f"{frame if frame == 'inertial' else frame.upper()} {', '.join(f'{v:g}' for v in delta_v)}"
+    size = f"{sum(v * v for v in delta_v) ** 0.5:.3g} m/s"
+    if p.get("burn") != "finite":
+        return f"Burn {size} on {spacecraft} ({axes} m/s)"
+    how, middle = f"{float(p.get('thrust_n', 0.0)):g} N", _CENTERED.get(p.get("timing"), "")
+    if p.get("burn_time_s"):  # the delta-V gives only the direction
+        length = _duration_text(float(p["burn_time_s"]) / 86400.0)
+        return f"Burn {length} with {how} on {spacecraft} ({axes}{middle})"
+    return f"Burn {size} with {how} on {spacecraft} ({axes} m/s{middle})"
+
+
 def _sentence(kind: str, p: dict) -> str:
     spacecraft = p.get("spacecraft") or "(no spacecraft)"
     if kind == "propagate":
@@ -848,20 +863,7 @@ def _sentence(kind: str, p: dict) -> str:
             return f"Propagate until {spacecraft} {_EVENT_SENTENCES[event].format(p.get(key, ''))}"
         return f"Propagate until {spacecraft}'s next {event}"
     if kind == "maneuver":
-        delta_v = [float(v) for v in p.get("delta_v_m_s", [0.0, 0.0, 0.0])]
-        size = sum(v * v for v in delta_v) ** 0.5  # [m/s]
-        frame = p.get("frame", "inertial")
-        if p.get("burn") == "finite":
-            how = f"{float(p.get('thrust_n', 0.0)):g} N"
-            if p.get("burn_time_s"):
-                return (f"Burn {_duration_text(float(p['burn_time_s']) / 86400.0)} with {how} on {spacecraft} "
-                        f"({frame if frame == 'inertial' else frame.upper()} "
-                        f"{', '.join(f'{v:g}' for v in delta_v)}{_CENTERED.get(p.get('timing'), '')})")
-            return (f"Burn {size:.3g} m/s with {how} on {spacecraft} "
-                    f"({frame if frame == 'inertial' else frame.upper()} "
-                    f"{', '.join(f'{v:g}' for v in delta_v)} m/s{_CENTERED.get(p.get('timing'), '')})")
-        return (f"Burn {size:.3g} m/s on {spacecraft} "
-                f"({frame if frame == 'inertial' else frame.upper()} {', '.join(f'{v:g}' for v in delta_v)} m/s)")
+        return _burn_sentence(spacecraft, p)
     if kind == "lambert_transfer":
         return (f"Lambert transfer of {spacecraft} to the target in "
                 f"{_duration_text(float(p.get('time_of_flight_s', 0.0)) / 86400.0)}")

@@ -188,7 +188,9 @@ With AD10's equations, none of these shows a value set by the policy.
 - Every impulsive delta-V uses the circular speed at the operational
   semi-major axis.
 - The burns are impulsive. The budget does not include finite-burn
-  gravity losses outside the simulations (Sec. 5.4).
+  gravity losses outside the simulations (Sec. 5.4). A finite burn of the
+  Mission Sequence gives its own loss
+  ([Finite burns and stop events](finite-burns.md#the-gravity-loss)).
 - The injection-error correction takes the larger of the semi-major-axis
   and eccentricity corrections, not their sum.
 - The drag make-up estimate holds the mass constant at the start of the

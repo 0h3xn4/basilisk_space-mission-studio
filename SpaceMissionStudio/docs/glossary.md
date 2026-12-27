@@ -226,6 +226,10 @@ the attitude, and they can turn the spacecraft.
 **Field of view (FOV):** the cone that a sensor, a camera or an antenna
 sees, given as its full angle.
 
+**Finite burn:** a burn that lasts some time, with the thrust of a real
+engine. An impulsive burn changes the velocity at once. See
+[Finite burns and stop events](models/finite-burns.md).
+
 **Flexible appendage:** a large, light part, for example a solar array
 wing, that bends and swings when the spacecraft turns. Its first mode is
 its lowest bending frequency. Its damping ratio tells how quickly the

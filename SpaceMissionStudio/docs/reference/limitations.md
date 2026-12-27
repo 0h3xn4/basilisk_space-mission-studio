@@ -388,6 +388,14 @@ item was checked against Basilisk's own source.
     eclipse waits for a different burn. The formation can move in that
     time (template 29's along-track offset slips 2 km this way).
 
+## Finite burns of the Mission Sequence
+
+* **A finite burn has a constant thrust and does not use the attitude or a
+  tank.** The propellant leaves the mass of the body only. A burn shorter
+  than a dynamics step is spread over that step. The gravity loss is
+  against an instant burn in two-body gravity. See
+  [Finite burns and stop events](../models/finite-burns.md).
+
 ## Orbit design
 
 * **The orbits on Orbit › Orbit design are for the zonal field of the

@@ -152,7 +152,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 36 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 37 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -213,7 +213,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 36.
+The scenario file's `schema_version` is currently 37.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -250,6 +250,7 @@ The scenario file's `schema_version` is currently 36.
 | 34 | A spacecraft's `earth_radiation_pressure`: the push of the sunlight the Earth reflects and of the infrared it emits, from Basilisk's `earthRadiationModel`, on the solar radiation pressure's area and coefficient or facets. Needs `enable_srp` and the Earth as `gravity.central_body`; written only when set (decisions ERP-1 to ERP-8) | 2.33.0 or earlier |
 | 35 | `gravity.central_body_degree` and `central_body_order` around the Moon (up to 180), Mercury (100), Venus (70) and Jupiter (10); and around Mercury and Jupiter a magnetometer, `magnetic_momentum_management`, `residual_dipole_a_m2` and momentum-bias torque rods. No new field; the versions before refuse these values (the step only sets the version, decisions GF-1 to GF-6) | 2.33.0 or earlier |
 | 36 | A spacecraft's optional `flight_software`: `chain` (modules of Basilisk's flight software library in the order they run, each a `module` of `schema.flight_software.CHAIN_MODULE_KINDS` and its `params`), `modes` (further pointing modes: `name`, `fsw_mode`, `fsw_params`) and `transitions` (`from_mode`, `to_mode`, `signal` of `MODE_SIGNAL_NAMES`, `test` `above` or `below`, `value` in the signal's unit, `hold_s` [s]) (decisions FCM-1 to FCM-8). In the `firmware` section, a `sil` entry's optional `commands` to the program (`time_s` [s], `name`, `arguments`; decisions CMD-1 to CMD-7), and a project `source`'s optional `build` with `commands` and `program`, the project's own build system (decisions OBC-1 to OBC-9). Each written only when set | 2.33.0 or earlier |
+| 37 | In a `mission_sequence` step of kind `propagate`: more values of `event_kind` (`ascending_node`, `descending_node`, `true_anomaly`, `altitude_rising`, `altitude_falling`, `distance_rising`, `distance_falling`, `latitude_northbound`, `latitude_southbound`, `eclipse_start`, `eclipse_end`), with their value in `true_anomaly_deg` [deg], `altitude_km` [km], `distance_km` [km] or `latitude_deg` [deg] (decisions SE-1 to SE-6). In a step of kind `maneuver`: the optional `burn` (`impulsive`, the default, or `finite`), and for a finite burn `thrust_n` [N], `isp_s` [s], the optional `burn_time_s` [s], `timing` (`start` or `centered`) and `steering` (`inertial` or `frame`) (decisions FB-1 to FB-8). Each written only when set | 2.34.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 4.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1, 2 or 3
