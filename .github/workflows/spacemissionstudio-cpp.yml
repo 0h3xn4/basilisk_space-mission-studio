@@ -1,0 +1,138 @@
+# SpaceMissionStudio's C++ part (SpaceMissionStudio/cpp, decisions CPP-1 to
+# CPP-6): built with GCC on Linux and on Windows, with its tests. Each test
+# job runs Basilisk in its own process, as the C++ window does.
+name: "SpaceMissionStudio C++"
+
+on:
+  push:
+    branches: [develop]
+    paths: &paths
+      - "SpaceMissionStudio/cpp/**"
+      - "SpaceMissionStudio/spacemissionstudio/engine_host.py"
+      - ".github/workflows/spacemissionstudio-cpp.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux, GCC, inside PySide6 as well
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      QT_QPA_PLATFORM: offscreen
+    defaults:
+      run:
+        working-directory: SpaceMissionStudio
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: "3.14"
+      - name: Qt runtime libraries
+        timeout-minutes: 15
+        run: bash scripts/install_qt_runtime.sh
+      - name: Install the tool and Basilisk
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c packaging/constraints.txt "bsk[all]==2.12.0" -e ".[dev,gui]"
+      # The Qt of PySide6's wheels, with its headers: the native plot runs
+      # inside PySide6's process, so both must be the same version.
+      - name: Qt for C++, the version PySide6 brings
+        run: |
+          python -m pip install aqtinstall==3.3.0
+          qt=$(python -c "import PySide6; print(PySide6.__version__)")
+          python -m aqt install-qt linux desktop "$qt" linux_gcc_64 --outputdir "$RUNNER_TEMP/qt" --archives qtbase icu
+          echo "CMAKE_PREFIX_PATH=$RUNNER_TEMP/qt/$qt/gcc_64" >> "$GITHUB_ENV"
+      - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
+        uses: ./.github/actions/sms-reference-data
+      - name: Build
+        run: |
+          sudo apt-get install -y --no-install-recommends ninja-build libgl-dev libegl-dev libxkbcommon-dev
+          cmake -G Ninja -S cpp -B "$RUNNER_TEMP/build"
+          cmake --build "$RUNNER_TEMP/build"
+      - name: C++ tests
+        env:
+          SMS_ENGINE_PYTHON: python
+          SMS_SCREENSHOT: ${{ runner.temp }}/window-linux.png
+        run: ctest --test-dir "$RUNNER_TEMP/build" --output-on-failure --verbose
+      - name: The C++ libraries in today's Python app
+        env:
+          SMS_CPP_BIN: ${{ runner.temp }}/build/bin
+        run: python -m pytest cpp/tests/test_hosting.py -q -p no:cacheprovider
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        if: ${{ !cancelled() }}
+        with:
+          name: cpp-window-linux
+          path: ${{ runner.temp }}/window-linux.png
+          if-no-files-found: warn
+
+  # MSYS2's UCRT64 environment: GCC and Qt without Visual Studio (decision
+  # CPP-5). It is a rolling release; its versions are pinned with the
+  # Windows package, not here.
+  windows:
+    name: Windows, GCC (MSYS2 UCRT64)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: C:\msys64\usr\bin\bash.exe -leo pipefail {0}
+        working-directory: SpaceMissionStudio
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      # Only the other end of the pipes, in this test: Basilisk's Windows
+      # wheel in the usual Python for Windows, which holds Microsoft's
+      # runtime. Nothing of it is shipped or loaded into the C++ window.
+      # The Basilisk built with GCC takes its place when that build is on
+      # develop (decision CPP-5).
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        id: python
+        with:
+          python-version: "3.14"
+      - name: Install the tool and Basilisk for the engine process
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c packaging/constraints.txt "bsk[all]==2.12.0" -e ".[dev,gui]"
+      - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
+        uses: ./.github/actions/sms-reference-data
+      - name: GCC and Qt from MSYS2
+        env: &msys
+          MSYSTEM: UCRT64
+          CHERE_INVOKING: "1"
+          MSYS2_PATH_TYPE: minimal
+        run: |
+          pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,python}
+          pacman -Q | grep -E 'ucrt-x86_64-(gcc|qt6-base|cmake) '
+      - name: Build
+        env: *msys
+        run: |
+          cmake -G Ninja -S cpp -B C:/b/cpp
+          cmake --build C:/b/cpp
+      - name: No Microsoft runtime file in what the C++ window loads
+        env: *msys
+        run: python cpp/tests/windows_dlls.py C:/b/cpp/bin/sms-run-window.exe C:/b/cpp/bin/libsms_core.dll
+      - name: C++ tests
+        env:
+          MSYSTEM: UCRT64
+          CHERE_INVOKING: "1"
+          MSYS2_PATH_TYPE: minimal
+          SMS_ENGINE_PYTHON: ${{ steps.python.outputs.python-path }}
+          SMS_SCREENSHOT: C:/b/window-windows.png
+        run: ctest --test-dir C:/b/cpp --output-on-failure --verbose
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        if: ${{ !cancelled() }}
+        with:
+          name: cpp-window-windows
+          path: C:/b/window-windows.png
+          if-no-files-found: warn

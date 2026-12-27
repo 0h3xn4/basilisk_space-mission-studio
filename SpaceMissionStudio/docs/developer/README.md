@@ -326,7 +326,7 @@ the loaded libraries. The output is in that step's log and in the
 crash. Before the tests, the job crashes one Python process on purpose
 to check that cores are written and readable, and warns if not.
 
-SpaceMissionStudio has eight more workflows of its own:
+SpaceMissionStudio has nine more workflows of its own:
 
 | Workflow | When | What |
 |---|---|---|
@@ -337,6 +337,7 @@ SpaceMissionStudio has eight more workflows of its own:
 | `spacemissionstudio-windows-installer.yml` | A change to its files, or by hand | Builds and installs the Windows setup program |
 | `spacemissionstudio-licences.yml` | A change to the files that feed the wheel | The licence gate of the wheel ([`packaging/legal/README.md`](../../packaging/legal/README.md)) |
 | `spacemissionstudio-signoff.yml` | A pull request from a fork | Checks the `Signed-off-by:` line of each commit (`scripts/check_signoff.py`) |
+| `spacemissionstudio-cpp.yml` | A change to `cpp/`, `engine_host.py` or its file | Builds and tests the C++ part with GCC on Linux and Windows ([`cpp/README.md`](../../cpp/README.md)) |
 | `spacemissionstudio-sil-stress.yml` | By hand, or a change to its file | The SIL link test, many times, on Windows |
 
 Basilisk's own workflows (in `.github/workflows/`, from upstream) also
