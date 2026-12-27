@@ -144,6 +144,13 @@ class Words
     QTextDocument page_;
 };
 
+/// Not std::hypot: compiled on a new system it needs that system's C library.
+double
+lengthOf(QPointF way)
+{
+    return std::sqrt(QPointF::dotProduct(way, way));
+}
+
 /// The distance from `p` to the piece from `a` to `b`, and how far along it the nearest point is, 0 to 1.
 std::pair<double, double>
 toPiece(QPointF p, QPointF a, QPointF b)
@@ -152,7 +159,7 @@ toPiece(QPointF p, QPointF a, QPointF b)
     const double square = QPointF::dotProduct(way, way);
     const double along = square > 0.0 ? std::clamp(QPointF::dotProduct(p - a, way) / square, 0.0, 1.0) : 0.0;
     const QPointF off = p - (a + way * along);
-    return { std::hypot(off.x(), off.y()), along };
+    return { lengthOf(off), along };
 }
 
 /// A line of sight in the view's units, with its start in the camera or, with parallel rays, beside it.
@@ -601,7 +608,7 @@ ModelFigure::at(QPointF pointer, QSizeF size, const Camera& camera) const
                 }
             };
             if (here && trace.markers) {
-                const double off = std::hypot(here->x() - pointer.x(), here->y() - pointer.y());
+                const double off = lengthOf(*here - pointer);
                 if (off <= 0.5 * trace.size(k) + kReach) {
                     offer(off, p, k);
                 }
@@ -764,7 +771,7 @@ ModelFigure::paintAxes(QPainter& painter, QSizeF size, const Camera& camera) con
         if (!start || !end) {
             continue;
         }
-        const double shown = std::hypot(end->x() - start->x(), end->y() - start->y());
+        const double shown = lengthOf(*end - *start);
         if (shown < kLeastAxis) {
             continue;
         }

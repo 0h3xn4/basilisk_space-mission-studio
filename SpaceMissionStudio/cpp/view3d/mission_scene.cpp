@@ -17,6 +17,7 @@
 
 #include <QJsonArray>
 
+#include <cmath>
 #include <numbers>
 
 namespace sms {
@@ -216,7 +217,7 @@ MissionScene::MissionScene()
     arrowLine_ = newShape();
     putPoints(arrowLine_, {{0.0, 0.0, 0.0}, {1.0 - kHead, 0.0, 0.0}});
     arrowHead_ = newShape();
-    const double slant = std::hypot(kHead, kHeadWidth);
+    const double slant = std::sqrt(kHead * kHead + kHeadWidth * kHeadWidth);
     putPoints(arrowHead_, coneTriangles({1.0, 0.0, 0.0}, {-1.0, 0.0, 0.0}, std::atan2(kHeadWidth, kHead) / kDegree,
                                         slant, 12));
     dot_ = newShape();
