@@ -24,6 +24,7 @@ play before the Plotly migration (see that module's own docstring).
 from pathlib import Path
 
 import numpy as np
+import marker_child
 import pytest
 
 pytestmark = pytest.mark.requires_gui
@@ -1400,6 +1401,7 @@ def test_an_answer_that_never_comes_does_not_stall_the_save(widget, monkeypatch,
 
 
 _WARM_UP_CHECK = """
+import os
 import sys
 import numpy as np
 from PySide6.QtWidgets import QApplication
@@ -1416,8 +1418,11 @@ rs.add(TimeSeries("sat-1.position_N", t, ("x", "y", "z"), np.column_stack([t, t,
 widget = ResultsWidget()
 widget._result = rs
 widget._build_figure("sat-1.position_N", rs.series["sat-1.position_N"]).to_json()
-print(sorted(m for m in set(sys.modules) - loaded if m.split(".")[0] in ("plotly", "_plotly_utils", "narwhals")))
-"""
+print("loaded", sorted(m for m in set(sys.modules) - loaded
+                       if m.split(".")[0] in ("plotly", "_plotly_utils", "narwhals")), flush=True)
+# What the figure loaded is what this checks, so the test stops this
+# process now, before Qt WebEngine's teardown (marker_child, F12-21).
+""" + marker_child.WAIT_TO_BE_STOPPED
 
 
 def test_the_figure_warm_up_loads_what_the_first_plot_needs():
@@ -1426,14 +1431,13 @@ def test_the_figure_warm_up_loads_what_the_first_plot_needs():
     Results page's first figure then loads none of its own (it held the
     first run's end 0.3 s on the GUI thread)."""
     import os
-    import subprocess
     import sys
 
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
-    done = subprocess.run([sys.executable, "-c", _WARM_UP_CHECK], capture_output=True, text=True,  # noqa: S603
-                          cwd=Path(__file__).resolve().parents[2], env=env, timeout=120)  # [s]
-    assert done.returncode == 0, done.stderr[-2000:]
-    assert done.stdout.strip().splitlines()[-1] == "[]"
+    child = marker_child.run_until_marker([sys.executable, "-X", "faulthandler", "-c", _WARM_UP_CHECK], "loaded",
+                                          cwd=Path(__file__).resolve().parents[2], env=env, timeout=120)  # [s]
+    assert child.marker_seen, child.describe()
+    assert child.stdout.strip().splitlines()[-1] == "loaded []"
 
 
 def test_the_figure_warm_up_starts_after_the_start_up_read(monkeypatch):
