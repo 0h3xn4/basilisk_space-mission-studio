@@ -107,6 +107,7 @@ struct Item
     bool ownColours = false; ///< Part::Colour instead of `colour`
     bool solid = true;       ///< hides what is behind it
     double sizePx = 1.0;     ///< of Glow, Dots and Stroke
+    double sunlight = 1.0;   ///< of Shiny: the part of the Sun's light that reaches it, 0 in an umbra
     Vec3 lighting;           ///< of Facet: everywhere, where the light falls, and in the highlight
     Dot dot = Dot::Disc;     ///< of Dots
     double dash = 0.0;       ///< [km] and the gap after it; 0: a whole line

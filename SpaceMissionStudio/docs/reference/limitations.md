@@ -391,6 +391,34 @@ item was checked against Basilisk's own source.
     eclipse waits for a different burn. The formation can move in that
     time (template 29's along-track offset slips 2 km this way).
 
+## Orbit design
+
+* **The orbits on Orbit › Orbit design are for the zonal field of the
+  Earth.** The Sun, the Moon, drag and the tesseral terms move a run away
+  from them. The check runs had the Sun and the Moon and no drag. Their
+  ground track closed within 2 km after a cycle of up to ten days, and
+  within 4 km for a Tundra orbit. See [Orbit design](../models/orbit-design.md).
+
+## Coverage
+
+* **The numbers on Orbit › Coverage are those of the run.** A short run
+  gives gaps that are too short. Clouds, terrain and the limits of the
+  spacecraft do not count. See [Coverage and revisit](../models/coverage.md).
+
+## A TLE from a run
+
+* **A TLE follows a run within some kilometres for some days.** SGP4 does
+  not have the forces of the run, and it cannot follow a burn. The page
+  **Orbit › TLE from a run** shows the distance. It is for orbits around
+  the Earth. See [A TLE from a run](../models/tle-from-a-run.md).
+
+## Sun outages
+
+* **The noise is that of the quiet Sun, through a Gaussian main lobe.** An
+  active Sun is several times brighter. For a dish of more than about 1 m,
+  the loss is an upper estimate. A geostationary satellite stands still on
+  the equator. See [Sun outages](../models/sun-outages.md).
+
 ## Trapped radiation belts
 
 * **The flux on Orbit › Radiation belts is a long-term average.** It

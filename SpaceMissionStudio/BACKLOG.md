@@ -50,6 +50,66 @@ The rebuild of the app's own part in C++ starts after release 2.34.0.
   licence, Apache-2.0, allows it. Not checked yet: Windows, contact, the
   accuracy, and how it works with the app's own effectors.
 
+- **Better 3D models of the spacecraft.** The owner's judgement of
+  2026-12-27: all of them are very bad. The shapes and the design are too
+  simple, and the content is not physically convincing. This covers the
+  models of the templates and the model that a new spacecraft gets
+  (`spacemissionstudio/model3d/stock.py`). Today a model has 4 to 35
+  parts, nearly all boxes, flat panels, cylinders and cones. One hidden
+  block stands for all the equipment inside.
+  - Start: after release 2.35.0, before the refresh and the videos below
+  - Design: our own modern small satellites. The buses are modular, and
+    the payload fits the mission of the template. The solar arrays have
+    the size that the power of the mission needs.
+  - Details: solar arrays with panels, hinges and yoke, antennas,
+    radiators, thrusters and the separation ring
+  - Content: the parts that such a mission carries, each with a plausible
+    size, place, material and mass. The parts agree with the equipment
+    list, the sensors and the actuators of the scenario.
+  - Sources: published dimensions and masses of real satellites and
+    components. The code of each model names its sources.
+
+  The models drive the geometry in the simulation (the owner's decision
+  of 2026-12-15, MDL-2). New shapes can thus change the drag, the solar
+  pressure, the temperatures and the mass properties. A new inertia also
+  changes the gains of the attitude control. Show the owner one new model
+  and the change of its results before the others. Small parts can stay
+  drawn only, as today, so that a run does not get slower.
+- **A refresh of the whole repository, before the videos.** The owner
+  asked for it on 2026-12-27. It starts after release 2.35.0, which has
+  the new C++ plots, 3D views and look, and after the 3D models above.
+  It covers the front page, the guides, the folder guides and every
+  screenshot. The videos then show the same app as the pages.
+- **Tutorial videos.** The owner asked for them on 2026-12-27. They come
+  after the refresh above, so that they do not show an old window.
+  - Who: beginners and experts. Each video is for one of the two.
+  - Length: 3 to 5 minutes, with one task in each video.
+  - Language: English only, with captions on the screen.
+  - Voice: the one of the owner's lecture videos, "Preston" of the model
+    Phonon 31M by gradium. Before the first video, check its licence at
+    the source: a note of that project says Apache-2.0.
+  - Where: in this repository on GitHub, with links from the front page
+    and from Help in the app. Before the first video, decide how to store
+    the files, because videos make each clone of the repository larger.
+
+  The first five, for beginners:
+  1. Install the app and do the first run
+  2. Build a mission from a template
+  3. Read the results
+  4. Attitude and pointing
+  5. Thermal analysis
+
+  Then the more complex tasks, for experts. The owner did not name them.
+  This list is a proposal:
+  1. A Mission Sequence with burns, and a goal that the app solves for
+  2. Station keeping and formations
+  3. Monte Carlo batches and requirements with a confidence bound
+  4. Power, radio link and data in one mission
+  5. A 3D model from parts or from CAD, up to its meshed thermal model
+  6. Your own flight software and firmware against the simulation
+  7. Trace a number, and compare it with another tool
+  8. The command line and Python scripts
+
 ### Drop unless a user asks
 
 - Sliding joints in the 3D model. Today a joint is a hinge.

@@ -1,0 +1,11 @@
+Disclaimer
+
+SpaceMissionStudio is an independent personal project. It is not affiliated with or endorsed by the organisations named in its documentation, such as NASA, ESA, the AVS Lab of the University of Colorado Boulder, CNES or The Qt Company.
+
+SpaceMissionStudio is free of charge and comes without warranty; see Articles 7 and 8 of the EUPL-1.2. Check its results independently before you use them for a real mission.
+
+SpaceMissionStudio is not intended for flight or operational use without independent verification. This applies to its results, its plans and the flight software that it exports.
+
+Product names, company names and trademarks belong to their owners. The app and its documentation use them only to identify products, formats, data and sources.
+
+The data, the standards and the publications that the app uses belong to their providers and authors. They did not check or approve the app. An error in how the app uses them is an error of the app.

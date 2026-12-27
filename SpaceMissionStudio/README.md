@@ -141,7 +141,8 @@ installers and the install scripts are in [`packaging/`](packaging/README.md).
 - **AI authorship:** Claude (Anthropic's AI model) wrote the code, the tests, the documentation, [`HISTORY.md`](HISTORY.md) and the commits, through Claude Code. A person reviewed the work, chose what to build and approved each merge. The person did not write the code or the text.
 - **Copyright:** no copyright is claimed in the app's own code, which an AI model wrote. 0h3xn4 publishes it under the EUPL-1.2 as its licensor.
 - **Independence:** this is an independent personal project. It is not affiliated with the organisations that its documentation names, and they do not endorse it. Examples are NASA, ESA, the AVS Lab of the University of Colorado Boulder, CNES and The Qt Company.
-- **No warranty:** the app is free of charge and has no warranty (EUPL-1.2, Articles 7 and 8). Check its results independently before you use them for a real mission.
+- **No warranty:** the app is free of charge and has no warranty (EUPL-1.2, Articles 7 and 8). Check its results independently before you use them for a real mission. Read the full [disclaimer](docs/disclaimer.md).
+- **Sources:** [Sources and credits](docs/sources.md) names the engine, the data, the methods, the books and the libraries of others that the app uses.
 - **Known gaps:** [Known limitations](docs/reference/limitations.md).
 - **Standards:** the ECSS and CCSDS records are in [`compliance/`](compliance/README.md). They are the project's own records, not a certification.
 

@@ -118,17 +118,21 @@ def test_the_notes_have_every_section_with_the_files_sizes_and_digests(tmp_path)
     assert limits.index("SmartScreen") < limits.index("not done yet")
 
 
-def test_the_notes_name_the_bundled_versions_and_space_weather_of_this_checkout(tmp_path):
+def test_the_notes_name_the_bundled_versions_and_the_data_left_out(tmp_path):
     """Python, Basilisk and PySide6 come from the files the installers are
-    built from, and the space weather from the bundled CelesTrak file."""
+    built from. The notes said until 2.34.0 that the installers hold the
+    Earth's gravity field, the albedo maps and the space weather, which
+    they leave out (Q-02)."""
     versions = release_notes.bundled_versions()
     assert versions["basilisk"] == "2.13.0"
     assert versions["python"].startswith("3.14.")
-    end = release_notes.space_weather_end()
-    assert len(end) == 10 and end[4] == "-" and end[7] == "-"
     _files(tmp_path)
     notes = release_notes.render("2.0.0", tmp_path, "https://example.invalid/runs/7", _CHANGELOG)
-    assert f"Basilisk {versions['basilisk']}" in notes and f"observations to {end}" in notes
+    assert f"Basilisk {versions['basilisk']}" in notes
+    contents = notes.split("## What the installers contain")[1].split("\n## ")[0]
+    held, _, fetched = contents.partition("**Fetched on the first start:**")
+    for data in ("the Earth's gravity field", "albedo maps", "atmosphere tables", "space weather"):
+        assert data in fetched and data not in held
 
 
 def test_a_missing_release_file_is_named(tmp_path):
@@ -221,6 +225,8 @@ def test_the_notes_list_no_pdf_download_and_say_the_installers_carry_them(tmp_pa
     assert "PDF" not in downloads and "SMS-" not in downloads
     assert "| Checksums | `SHA256SUMS-linux`, `SHA256SUMS-windows` | |" in downloads
     contents = notes.split("## What the installers contain", 1)[1].split("\n## ", 1)[0]
+    versions = release_notes.bundled_versions()
+    assert f"Windows: Python {versions['windows_python']}, PySide6 {versions['windows_pyside6']}" in contents
     assert len(release_notes.pdf_editions()) == 22
     assert "- **Documents:** the 22 PDF editions, from the User Manual to the ECSS documents" in contents
     assert "`/usr/share/doc/spacemissionstudio/pdf/`" in contents

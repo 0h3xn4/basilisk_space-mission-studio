@@ -79,7 +79,8 @@ from ..schema.command import (
 )
 from ..schema import power_modes
 from ..durations import duration_text
-from . import units
+from ..form_fields import step_fields, step_params
+from . import native_pages, units
 from .feedback import ProblemBanner, show_dialog_error, show_toast
 from .field_paths import scope, tag, tag_fields
 from .icons import step_icon
@@ -105,6 +106,15 @@ _ASSIGNMENT_PARAMETER_UNITS = {"thrust_n": "N", "isp_s": "s"}  # the New value f
 # SUPPORTED_COMMAND_KINDS.
 _KIND_PAGE_INDEX = {"propagate": 0, "maneuver": 1, "assignment": 2, "report": 3, "if": 4, "while": 4,
                      "script_block": 5, "lambert_transfer": 6}
+
+
+def _offer_names(combo: ComboBox, names: list[str], name: str) -> None:
+    """``combo`` offers ``names`` and has ``name``, also when the scenario has
+    none of that name any more: the scenario's check says so, and no other one
+    takes its place silently."""
+    combo.addItems(names if not name or name in names else [*names, name])
+    if name:
+        combo.setCurrentIndex(combo.findText(name))
 
 
 def _spin_component(value: float = 0.0) -> QDoubleSpinBox:
@@ -139,6 +149,32 @@ _STEP_FIELDS = {
     "assignment_value_spin": "params.value", "assignment_mode_combo": "params.value", "report_series_list": "params.series",
     "report_clear_button": "params.series", "condition_edit": "params.condition",
     "script_code_edit": "params.code",
+}
+
+# The fields of the C++ page of each kind of step (cpp/pages/mission_step_page.cpp), as attributes of its form.
+_PAGE_FIELDS = {
+    "propagate": {
+        "stop_condition_combo": "params.stop_condition", "duration_days_spin": "params.duration_days",
+        "stop_epoch_edit": "params.stop_epoch_utc", "event_kind_combo": "params.event_kind",
+        "propagate_event_spacecraft_combo": "params.spacecraft",
+        "propagate_event_station_combo": "params.ground_station"},
+    "maneuver": {
+        "maneuver_spacecraft_combo": "params.spacecraft", "delta_v_x_spin": "params.delta_v_m_s[0]",
+        "delta_v_y_spin": "params.delta_v_m_s[1]", "delta_v_z_spin": "params.delta_v_m_s[2]",
+        "maneuver_frame_combo": "params.frame"},
+    "lambert_transfer": {
+        "lambert_spacecraft_combo": "params.spacecraft", "lambert_target_x_spin": "params.target_position_m[0]",
+        "lambert_target_y_spin": "params.target_position_m[1]", "lambert_target_z_spin": "params.target_position_m[2]",
+        "lambert_tof_spin": "params.time_of_flight_s", "lambert_num_rev_spin": "params.num_revolutions",
+        "lambert_max_dist_spin": "params.max_distance_target_m", "lambert_min_radius_spin": "params.min_orbit_radius_m"},
+    "assignment": {
+        "assignment_spacecraft_combo": "params.spacecraft", "assignment_controller_combo": "params.controller",
+        "assignment_parameter_combo": "params.parameter", "assignment_value_spin": "params.value",
+        "assignment_mode_combo": "params.mode"},
+    "report": {"report_series": "params.series"},
+    "if": {"condition_edit": "params.condition"},
+    "while": {"condition_edit": "params.condition"},
+    "script_block": {"script_code": "params.code"},
 }
 
 
@@ -181,25 +217,15 @@ class _CommandEditorDialog(QDialog):
             if index >= 0:
                 self.kind_combo.setCurrentIndex(index)
         form.addRow("Kind", self.kind_combo)
-
-        self.label_edit = QLineEdit(command.label if command is not None and command.label else "")
-        self.label_edit.setPlaceholderText("optional, e.g. 'Prop to periapsis'")
-        form.addRow("Label", self.label_edit)
         layout.addLayout(form)
-
         self.stack = QStackedWidget()
-        params = command.params if command is not None else {}
-        self._build_propagate_page(params)
-        self._build_maneuver_page(params)
-        self._build_assignment_page(params)
-        self._build_report_page(params)
-        self._build_conditional_page(params)
-        self._build_script_block_page(params)
-        self._build_lambert_transfer_page(params)
+        self.page = self._show_page(command or Command(kind=self.kind_combo.currentText()))
+        if self.page is not None:
+            self.kind_combo.currentTextChanged.connect(
+                lambda kind: self._show_page(Command(kind=kind, label=self.label_edit.text())))
+        else:
+            self._build_fields(form, command)
         layout.addWidget(self.stack)
-
-        self.kind_combo.currentTextChanged.connect(self._on_kind_changed)
-        self._on_kind_changed(self.kind_combo.currentText())
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self._on_accept)
@@ -213,6 +239,53 @@ class _CommandEditorDialog(QDialog):
         # this project's own offscreen test rendering doesn't reproduce.
         finish_form(self)  # units in the fields, optional groups collapse (M4a)
         self.resize(self.sizeHint())
+
+    def _show_page(self, command: Command) -> native_pages.NativePage | None:
+        """The C++ page of ``command``'s kind (``cpp/pages/mission_step_page.cpp``), in place of the last kind's."""
+        fields = step_fields(command, self._spacecraft_names, self._ground_station_names)
+        page = native_pages.fill(
+            self, "scenario.mission_step", {"label": command.label or "", "params": fields},
+            _PAGE_FIELDS[command.kind] | {"label_edit": "label"},
+            {"kind": command.kind, "otherSpacecraft": self._spacecraft_names, "groundStations": self._ground_station_names,
+             "series": self._series_names, "powerModes": self._power_modes, "ownMode": fields.get("mode", "")})
+        if page is None:
+            return None
+        while self.stack.count():
+            last = self.stack.widget(0)
+            self.stack.removeWidget(last)
+            last.deleteLater()
+        self.stack.addWidget(page)
+        self.page = page
+        if command.kind == "report":
+            find = self.report_series.findChild
+            self.report_series_list = find(QListWidget, "list")
+            self.report_summary_label = find(QLabel, "summary")
+            self.report_filter_edit = find(QLineEdit, "filter")
+            self.report_clear_button = find(QPushButton, "clear")
+            for item in map(self.report_series_list.item, range(self.report_series_list.count())):
+                if item.data(Qt.ItemDataRole.UserRole) not in self._series_names:
+                    tint(item, "status.critical.text")
+        elif command.kind == "script_block":
+            self.script_code_edit = self.script_code.findChild(QPlainTextEdit)
+        elif command.kind == "assignment":
+            self._assignment_form = page.row_of(self.assignment_mode_combo)
+        return page
+
+    def _build_fields(self, form: QFormLayout, command: Command | None) -> None:
+        """The fields in Python, where this installation has no C++ page."""
+        self.label_edit = QLineEdit(command.label if command is not None and command.label else "")
+        self.label_edit.setPlaceholderText("optional, e.g. 'Prop to periapsis'")
+        form.addRow("Label", self.label_edit)
+        params = command.params if command is not None else {}
+        self._build_propagate_page(params)
+        self._build_maneuver_page(params)
+        self._build_assignment_page(params)
+        self._build_report_page(params)
+        self._build_conditional_page(params)
+        self._build_script_block_page(params)
+        self._build_lambert_transfer_page(params)
+        self.kind_combo.currentTextChanged.connect(self._on_kind_changed)
+        self._on_kind_changed(self.kind_combo.currentText())
 
     def _on_kind_changed(self, kind: str) -> None:
         self.stack.setCurrentIndex(_KIND_PAGE_INDEX[kind])
@@ -273,22 +346,11 @@ class _CommandEditorDialog(QDialog):
             self.event_kind_combo.setCurrentIndex(event_index)
         event_form.addRow("Event", self.event_kind_combo)
         self.propagate_event_spacecraft_combo = ComboBox()
-        self.propagate_event_spacecraft_combo.addItems(self._spacecraft_names)
-        sc_index = self.propagate_event_spacecraft_combo.findText(params.get("spacecraft", ""))
-        if sc_index >= 0:
-            self.propagate_event_spacecraft_combo.setCurrentIndex(sc_index)
+        _offer_names(self.propagate_event_spacecraft_combo, self._spacecraft_names, params.get("spacecraft", ""))
         event_form.addRow("Spacecraft", self.propagate_event_spacecraft_combo)
         self.propagate_event_station_combo = ComboBox()
         self.propagate_event_station_combo.setToolTip("The ground station whose pass ends this propagate.")
-        station = params.get("ground_station", "")
-        self.propagate_event_station_combo.addItems(self._ground_station_names)
-        if station and station not in self._ground_station_names:
-            # Keep a station this scenario no longer has visible rather than
-            # silently swapping it for another one; validation flags it.
-            self.propagate_event_station_combo.addItem(station)
-        station_index = self.propagate_event_station_combo.findText(station)
-        if station_index >= 0:
-            self.propagate_event_station_combo.setCurrentIndex(station_index)
+        _offer_names(self.propagate_event_station_combo, self._ground_station_names, params.get("ground_station", ""))
         event_form.addRow("Ground station", self.propagate_event_station_combo)
         self.propagate_event_station_label = event_form.labelForField(self.propagate_event_station_combo)
         self.event_kind_combo.currentTextChanged.connect(self._update_event_station_visibility)
@@ -314,10 +376,7 @@ class _CommandEditorDialog(QDialog):
         form = QFormLayout(page)
 
         self.maneuver_spacecraft_combo = ComboBox()
-        self.maneuver_spacecraft_combo.addItems(self._spacecraft_names)
-        index = self.maneuver_spacecraft_combo.findText(params.get("spacecraft", ""))
-        if index >= 0:
-            self.maneuver_spacecraft_combo.setCurrentIndex(index)
+        _offer_names(self.maneuver_spacecraft_combo, self._spacecraft_names, params.get("spacecraft", ""))
         form.addRow("Spacecraft", self.maneuver_spacecraft_combo)
 
         delta_v = params.get("delta_v_m_s", [0.0, 0.0, 0.0])
@@ -358,10 +417,7 @@ class _CommandEditorDialog(QDialog):
         form = QFormLayout(page)
 
         self.lambert_spacecraft_combo = ComboBox()
-        self.lambert_spacecraft_combo.addItems(self._spacecraft_names)
-        index = self.lambert_spacecraft_combo.findText(params.get("spacecraft", ""))
-        if index >= 0:
-            self.lambert_spacecraft_combo.setCurrentIndex(index)
+        _offer_names(self.lambert_spacecraft_combo, self._spacecraft_names, params.get("spacecraft", ""))
         form.addRow("Spacecraft", self.lambert_spacecraft_combo)
 
         target_position = params.get("target_position_m", [0.0, 0.0, 0.0])
@@ -420,7 +476,6 @@ class _CommandEditorDialog(QDialog):
         form = QFormLayout(page)
 
         self.assignment_spacecraft_combo = ComboBox()
-        self.assignment_spacecraft_combo.addItems(self._spacecraft_names)
         self.assignment_controller_combo = ComboBox()
         self.assignment_controller_combo.addItems([*_ASSIGNMENT_CONTROLLER_CHOICES, _POWER])
         self.assignment_controller_combo.setItemData(len(_ASSIGNMENT_CONTROLLER_CHOICES),
@@ -432,10 +487,9 @@ class _CommandEditorDialog(QDialog):
 
         target = params.get("target", "")
         target_parts = target.split(".") if isinstance(target, str) else []
+        _offer_names(self.assignment_spacecraft_combo, self._spacecraft_names,
+                     target_parts[0] if len(target_parts) == 3 else "")
         if len(target_parts) == 3:
-            sc_index = self.assignment_spacecraft_combo.findText(target_parts[0])
-            if sc_index >= 0:
-                self.assignment_spacecraft_combo.setCurrentIndex(sc_index)
             controller_index = self.assignment_controller_combo.findText(target_parts[1])
             if controller_index >= 0:
                 self.assignment_controller_combo.setCurrentIndex(controller_index)
@@ -602,6 +656,8 @@ class _CommandEditorDialog(QDialog):
 
     # -- (dis)assembly --------------------------------------------------------
     def _collect_params(self, kind: str) -> dict:
+        if self.page is not None:
+            return step_params(kind, self.page.record()["params"])
         if kind == "propagate":
             stop_condition = self.stop_condition_combo.currentText()
             params: dict = {"stop_condition": stop_condition}

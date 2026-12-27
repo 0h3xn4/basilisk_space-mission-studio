@@ -114,10 +114,9 @@ def test_the_atmosphere_takes_your_own_table_or_a_constant_density(qtbot):
     dialog = PropagationSetupDialog(GravityConfig(), SimSettings(), SpaceWeatherConfig())
     qtbot.addWidget(dialog)
     assert not dialog.atmosphere_table_file_edit.isEnabled() and not dialog.constant_density_spin.isEnabled()
-    dialog.atmosphere_model_combo.setCurrentIndex(
-        [value for _label, value in dialog._atmosphere_model_items].index("tabular"))
+    dialog.atmosphere_model_combo.setCurrentIndex(dialog.atmosphere_model_combo.findData("tabular"))
     assert not dialog.atmosphere_table_file_edit.isEnabled()
-    dialog.atmosphere_table_combo.setCurrentIndex(dialog._atmosphere_table_items.index("user"))
+    dialog.atmosphere_table_combo.setCurrentIndex(dialog.atmosphere_table_combo.findData("user"))
     assert dialog.atmosphere_table_combo.currentText() == "Your own table (a file)"
     assert dialog.atmosphere_table_file_edit.isEnabled() and dialog.atmosphere_table_file_browse_button.isEnabled()
     dialog.atmosphere_table_file_edit.setText("profile.csv")
@@ -125,8 +124,7 @@ def test_the_atmosphere_takes_your_own_table_or_a_constant_density(qtbot):
     assert (weather.atmosphere_table, weather.atmosphere_table_file, weather.constant_density_kg_m3) == \
         ("user", "profile.csv", None)
     weather.validate()
-    dialog.atmosphere_model_combo.setCurrentIndex(
-        [value for _label, value in dialog._atmosphere_model_items].index("constant"))
+    dialog.atmosphere_model_combo.setCurrentIndex(dialog.atmosphere_model_combo.findData("constant"))
     assert dialog.constant_density_spin.isEnabled() and not dialog.atmosphere_table_file_edit.isEnabled()
     dialog.constant_density_spin.setValue(2.0e-11)
     weather = dialog.to_space_weather()

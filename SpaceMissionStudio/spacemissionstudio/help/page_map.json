@@ -14,6 +14,12 @@
    "part": "chapter 7, Analyses built on the 3D spacecraft model: design",
    "sections": {}
   },
+  "docs/developer/model-analyses-sources.md": {
+   "pdf": "SMS-DEV.pdf",
+   "document": "Developer Guide",
+   "part": "chapter 8, Sourced default values for small-satellite (100-500 kg) design analyses",
+   "sections": {}
+  },
   "docs/developer/thermal-design.md": {
    "pdf": "SMS-DEV.pdf",
    "document": "Developer Guide",

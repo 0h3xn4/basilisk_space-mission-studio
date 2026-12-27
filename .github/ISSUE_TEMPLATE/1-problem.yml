@@ -79,3 +79,4 @@ body:
         Drop the files here. If GitHub refuses one, put it into a .zip file.
         - The log: the error dialog names it. All logs are in the folder `.spacemissionstudio/logs` of your home folder.
         - Your mission, if you can share it: **File › Export project...** puts the scenario and its 3D models into one `.smsproj` file.
+        - Look before you share: a project file also has your user name in its change history, and can have the paths of files that you imported.

@@ -34,12 +34,16 @@ the orbit work in one place, built from the workspace kit
 * **Constellations and formations**: the three generators of Tools ›
   Scenario as buttons, each with a line on what it makes. They open the
   same dialogs; the spacecraft made join the scenario as before.
+* **Coverage** (GMAT idea GM-02): how often the last run's spacecraft see
+  each place on the Earth, on a map (:mod:`gui.coverage_page`).
 * **Lifetime and disposal** and **Delta-V and propellant** (O-2): the
   pages that were Run › End of Life and Budgets › Propellant, moved here
   as they are.
 * **Radiation belts** (idea I42-15): the trapped protons and electrons
   along the last run's orbits, and their dose behind a shield
   (:mod:`gui.radiation_belts_page`).
+* **TLE from a run** (GMAT idea GM-06): the two-line element set closest
+  to the last run, and how far it is from it (:mod:`gui.tle_page`).
 * **Results** (O-4): the run's Orbit and Propellant plots (the Results
   Plots view, moved in) and its eclipses, burns and thruster firings, with
   links to Relative Motion and the 3D View.
@@ -61,9 +65,13 @@ import numpy as np
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from .coverage_page import CoveragePage
 from .data_table import Row
+from .feedback import show_toast
+from .orbit_design_page import OrbitDesignPage
 from .radiation_belts_page import RadiationBeltsPage
 from .theme import SPACE, set_role
+from .tle_page import TLEPage
 from .widgets import set_off_reason
 from .workspace_area import Workspace
 from .workspace_kit import BorrowedSectionPage, OverviewPage, SectionBorrower, SubjectResultsPage, add_plots_page
@@ -71,15 +79,18 @@ from .workspace_kit import BorrowedSectionPage, OverviewPage, SectionBorrower, S
 AREA_ID = "orbit"
 OVERVIEW_PAGE = "Overview"
 ORBIT_PAGE = "Orbit"  # the spacecraft form's section of the same title (W0-1), borrowed
+DESIGN_PAGE = "Orbit design"
 GENERATORS_PAGE = "Constellations and formations"
 CONTROL_PAGE = "Orbit control and propulsion"  # the form's section of the same title, borrowed
+COVERAGE_PAGE = "Coverage"
 LIFETIME_PAGE = "Lifetime and disposal"  # was Run › End of Life
 PROPELLANT_PAGE = "Delta-V and propellant"  # was Budgets › Propellant
 BELTS_PAGE = "Radiation belts"
+TLE_PAGE = "TLE from a run"
 RESULTS_PAGE = "Results"
 #: The page titles in the list's order.
-PAGES = (OVERVIEW_PAGE, ORBIT_PAGE, GENERATORS_PAGE, CONTROL_PAGE, LIFETIME_PAGE, PROPELLANT_PAGE, BELTS_PAGE,
-         RESULTS_PAGE)
+PAGES = (OVERVIEW_PAGE, ORBIT_PAGE, DESIGN_PAGE, GENERATORS_PAGE, COVERAGE_PAGE, CONTROL_PAGE, LIFETIME_PAGE,
+         PROPELLANT_PAGE, BELTS_PAGE, TLE_PAGE, RESULTS_PAGE)
 #: The Results page's plot groups (plot_categories.PLOT_GROUPS) and event kinds (engine.events).
 RESULT_GROUPS = ("Orbit", "Propellant")
 RESULT_KINDS = ("eclipse", "burn", "thruster firing")
@@ -427,22 +438,28 @@ class OrbitWorkspace(Workspace):
         # Every page before the first add_page: it shows its page, and the borrower hears of it.
         self.overview_page = OrbitOverviewPage()
         self.orbit_page = BorrowedSectionPage(ORBIT_PAGE, tip="The spacecraft whose orbit this page edits")
+        self.design_page = OrbitDesignPage()
         self.generators_page = GeneratorsPage()
+        self.coverage_page = CoveragePage()
         self.control_page = BorrowedSectionPage(CONTROL_PAGE, tip="The spacecraft whose orbit control and "
                                                 "propulsion this page edits")
         self.results_page = SubjectResultsPage(RESULT_GROUPS, RESULT_KINDS, "The orbit and propellant plots and "
                                                "the eclipses, burns and thruster firings of the run shown.")
         self.lifetime_page, self.propellant_page = lifetime_page, propellant_page
         self.belts_page = RadiationBeltsPage()
+        self.tle_page = TLEPage()
         self.borrower = SectionBorrower(self, AREA_ID)
         self.overview_item = self.add_page(OVERVIEW_PAGE, self.overview_page)
         self.orbit_item = self.add_page(ORBIT_PAGE, self.borrower.add(self.orbit_page))
+        self.design_item = self.add_page(DESIGN_PAGE, self.design_page)
         self.generators_item = self.add_page(GENERATORS_PAGE, self.generators_page)
+        self.coverage_item = self.add_page(COVERAGE_PAGE, self.coverage_page)
         self.control_item = self.add_page(CONTROL_PAGE, self.borrower.add(self.control_page))
         self.lifetime_item = self.add_page(LIFETIME_PAGE, lifetime_page) if lifetime_page is not None else None
         self.propellant_item = (self.add_page(PROPELLANT_PAGE, propellant_page) if propellant_page is not None
                                 else None)
         self.belts_item = self.add_tabs_page(BELTS_PAGE, self.belts_page, self.belts_page.tabs)
+        self.tle_item = self.add_page(TLE_PAGE, self.tle_page)
         self.results_item = self.add_tabs_page(RESULTS_PAGE, self.results_page, self.results_page.tabs,
                                                keys=self.results_page.keys())
         for page in (self.orbit_page, self.control_page):
@@ -459,7 +476,14 @@ class OrbitWorkspace(Workspace):
         if spacecraft_count is None:
             spacecraft_count = len(names)
         self.generators_page.set_spacecraft_count(spacecraft_count)
+        self.design_page.set_scenario(scenario, names)
         self.borrower.set_names(names)
+
+    def set_run(self, scenario, result, label: str = "") -> None:
+        """The run shown (None, None: none), for the pages that read it."""
+        self.coverage_page.set_run(scenario, result, label)
+        self.belts_page.set_run(scenario, result, label)
+        self.tle_page.set_run(scenario, result, label)
 
     def show_orbit(self, name: str = "") -> None:
         """Orbit › Orbit for spacecraft ``name`` (the one picked when empty)."""
@@ -535,6 +559,16 @@ class _OrbitLinks(QObject):
         set_off_reason(button, window.results_views.indexOf(window.relative_motion_widget) >= 0,
                        "Off: Results has Relative Motion after a run of two or more spacecraft.")
 
+    def use_orbit(self, name: str, orbit) -> None:
+        """Orbit design's Use for spacecraft: ``orbit`` becomes spacecraft ``name``'s initial orbit, as one edit."""
+        window = self._window()
+        if window is None:
+            return
+        if window.scenario_editor.set_orbit(name, orbit):
+            show_toast(window, f"{name} has the new orbit. Undo: Ctrl+Z.")
+        else:
+            show_toast(window, f"Not used: the scenario has no spacecraft {name} now.", kind="warning")
+
     def open_monte_carlo(self) -> None:
         window = self._window()
         if window is not None:
@@ -566,12 +600,15 @@ def install_orbit_area(window) -> OrbitWorkspace:
     overview.delta_v_requested.connect(links.open_delta_v)
     overview.monte_carlo_requested.connect(links.open_monte_carlo)
     workspace.generators_page.generate_requested.connect(links.generate)
+    workspace.design_page.orbit_chosen.connect(links.use_orbit)
     workspace.add_spacecraft_requested.connect(links.add_spacecraft)
     editor = window.scenario_editor
     workspace.borrower.set_form_provider(editor.section_form)
     window.shell.area_changed.connect(workspace.borrower.on_area_changed)
     workspace.belts_page.set_time_cursor(window.time_cursor)
     workspace.belts_page.run_requested.connect(window.on_run)
+    workspace.coverage_page.run_requested.connect(window.on_run)
+    workspace.tle_page.run_requested.connect(window.on_run)
     workspace.belts_page.electrons_requested.connect(links.get_electron_maps)
     results = workspace.results_page
     add_plots_page(window.plots_share, results.plots_page)

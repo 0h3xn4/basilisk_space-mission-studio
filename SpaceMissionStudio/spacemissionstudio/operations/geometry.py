@@ -262,6 +262,17 @@ def _interpolate(series, t: np.ndarray) -> np.ndarray:
     return np.column_stack([np.interp(t, series.time_s, data[:, k]) for k in range(data.shape[1])])
 
 
+def recorded_dcm(result, body: str, t: np.ndarray) -> np.ndarray | None:
+    """``[PN]`` (n, 3, 3) of ``body`` at ``t`` as the run recorded it (None:
+    it did not). The rotation is interpolated by re-orthonormalising a
+    linear blend (a 10 s step turns it 0.04 deg)."""
+    orientation = result.series.get(f"ephemeris.{body}.dcm_PN")
+    if orientation is None:
+        return None
+    u, _s, vt = np.linalg.svd(_interpolate(orientation, t).reshape(-1, 3, 3))
+    return u @ vt
+
+
 def from_run(result, scenario, start_s: float, end_s: float, step_s: float, source: str = "run") -> PlanningGeometry:
     """The geometry from a run's recorded series (module docstring)."""
     series = result.series
@@ -277,15 +288,8 @@ def from_run(result, scenario, start_s: float, end_s: float, step_s: float, sour
     body = scenario.gravity.central_body
     centre = series.get(f"ephemeris.{body}.position_N")
     centre_n = _interpolate(centre, t) if centre is not None else np.zeros((len(t), 3))
-    orientation = series.get(f"ephemeris.{body}.dcm_PN")
-    if orientation is not None:
-        index = np.clip(np.searchsorted(orientation.time_s, t), 0, len(orientation.time_s) - 1)
-        # the rotation is interpolated by re-orthonormalising a linear blend (a 10 s step turns it 0.04 deg)
-        dcm = _interpolate(orientation, t).reshape(-1, 3, 3)
-        u, _s, vt = np.linalg.svd(dcm)
-        dcm = u @ vt
-        del index
-    else:
+    dcm = recorded_dcm(result, body, t)
+    if dcm is None:
         dcm = earth_dcm(scenario.epoch_utc, t)
         notes.append("the run did not record the Earth's orientation: computed with ERFA or IAU_EARTH")
     sun_series = series.get("ephemeris.sun.position_N")

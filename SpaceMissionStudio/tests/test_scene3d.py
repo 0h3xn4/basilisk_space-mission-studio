@@ -118,6 +118,34 @@ def test_a_run_without_attitude_says_so():
     assert len(scene.times_s) == 400  # fewer samples than the frame limit: one frame each
 
 
+def test_another_central_body_turns_and_is_lit():
+    """Around Mars: the planet's own axes and the Sun's direction on every
+    frame, none of the Earth's angles, and no note that light is missing
+    (42 review I42-47). More frames of a live run bring theirs."""
+    scenario, result, _name = _run(with_attitude=True)
+    scenario.gravity.central_body = "mars barycenter"
+    scene = scene3d.build_scene(scenario, result, max_frames=50)
+    assert scene.body_dcm_PN.shape == (50, 3, 3) and scene.sun_direction_N.shape == (50, 3)
+    assert scene.body_rotation_rad is None and scene.body_dcm_FN is None and scene.body_shape is None
+    np.testing.assert_allclose(scene.body_dcm_PN @ scene.body_dcm_PN.transpose(0, 2, 1), np.eye(3)[None].repeat(50, 0),
+                               atol=1e-12)
+    spin = scene.body_dcm_PN[-1] @ scene.body_dcm_PN[0].T  # about the pole, 350.89 deg a day
+    assert math.degrees(math.atan2(spin[0, 1], spin[0, 0])) == pytest.approx(350.89 * _PERIOD_S / 86400.0, abs=0.01)
+    assert not [note for note in scene.notes if "Sun" in note]
+
+
+def test_the_sunlight_is_the_run_s_own():
+    """The eclipse model's illumination factor at each frame (42 review
+    I42-45); a run without it says nothing about its light."""
+    scenario, result, name = _run(with_attitude=True)
+    assert scene3d.build_scene(scenario, result, max_frames=50).crafts[0].sunlight is None
+    t = np.linspace(0.0, _PERIOD_S, 400)
+    factor = (t < _PERIOD_S / 2.0).astype(float)  # the second half in the umbra
+    result.add(TimeSeries(f"{name}.eclipse.illumination_factor", t, ("factor",), factor[:, None]))
+    light = scene3d.build_scene(scenario, result, max_frames=50).crafts[0].sunlight
+    assert light.shape == (50,) and light[0] == 1.0 and light[-1] == 0.0
+
+
 def test_a_run_without_positions_cannot_be_shown():
     scenario, _result, _name = _run(with_attitude=False)
     with pytest.raises(ValueError, match="no spacecraft positions"):

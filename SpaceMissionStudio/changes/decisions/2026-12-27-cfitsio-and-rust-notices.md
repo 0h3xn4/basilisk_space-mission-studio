@@ -7,3 +7,7 @@
   `components.json` now has an entry for each, and the installers copy
   their licence texts. The CFITSIO licence is new on the allowlist: it
   permits redistribution and only asks for its notice.
+
+  The Windows build with GCC (WIN-3) has no Rust modules, and its CFITSIO
+  is a package of the stack with its own text. So it does not get these
+  two entries.

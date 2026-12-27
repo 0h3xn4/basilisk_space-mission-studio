@@ -24,10 +24,14 @@
 
 .PARAMETER DistDir
     Output directory for the built wheel + sdist. Default: <project root>\dist
+
+.PARAMETER Python
+    The Python 3.14 to build with. Default: python on the PATH.
 #>
 
 param(
-    [string]$DistDir = ""
+    [string]$DistDir = "",
+    [string]$Python = "python"
 )
 
 $ErrorActionPreference = "Stop"
@@ -46,28 +50,27 @@ if (Test-Path $BuildDir) {
 }
 
 # The build tools come pinned and hash-checked (constraints-build-hashes.txt,
-# audit 2026-12 BLD-06) into a private environment, and the build runs
-# there without isolation: the release is built with exactly these
-# setuptools and build versions.
+# audit 2026-12 BLD-06) into a private folder, and the build runs with it
+# and without isolation: the release is built with exactly these setuptools
+# and build versions. A folder, not a virtual environment: the Python of the
+# Windows bundle has no ensurepip.
 $ToolsDir = Join-Path ([System.IO.Path]::GetTempPath()) ("sms-build-tools-" + [guid]::NewGuid())
+$OldPythonPath = $env:PYTHONPATH
 try {
-    python -m venv (Join-Path $ToolsDir "venv")
-    if ($LASTEXITCODE -ne 0) {
-        throw "python -m venv failed (exit code $LASTEXITCODE)"
-    }
-    $ToolsPython = Join-Path $ToolsDir "venv\Scripts\python.exe"
-    & $ToolsPython -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: `
-        --no-deps -r (Join-Path $ScriptDir "constraints-build-hashes.txt")
+    & $Python -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: `
+        --no-deps --target $ToolsDir -r (Join-Path $ScriptDir "constraints-build-hashes.txt")
     if ($LASTEXITCODE -ne 0) {
         throw "installing the pinned build tools failed (exit code $LASTEXITCODE)"
     }
+    $env:PYTHONPATH = $ToolsDir
 
     Write-Host "Building spacemissionstudio wheel + sdist into $DistDir ..."
-    & $ToolsPython -m build --no-isolation --wheel --sdist --outdir $DistDir
+    & $Python -m build --no-isolation --wheel --sdist --outdir $DistDir
     if ($LASTEXITCODE -ne 0) {
         throw "python -m build failed (exit code $LASTEXITCODE)"
     }
 } finally {
+    $env:PYTHONPATH = $OldPythonPath
     if (Test-Path $ToolsDir) {
         Remove-Item -Recurse -Force $ToolsDir
     }

@@ -15,10 +15,12 @@
 #
 """Build the private Python that the .deb and the Windows setup program ship.
 
-Unpacks a pinned, relocatable CPython (python-build-standalone) into
-``--dest``, installs Basilisk and SpaceMissionStudio into it at the tested
-versions, hash-checked (``constraints-hashes.txt``), and adds the
-reference data runs read:
+Unpacks a pinned, relocatable CPython into ``--dest`` (Linux:
+python-build-standalone; Windows: the project's own stack, built with GCC
+so that nothing of Microsoft's runtime is in it, ``windows_stack.py``),
+installs Basilisk and SpaceMissionStudio into it at the tested versions,
+hash-checked (``constraints-hashes.txt``), and adds the reference data
+runs read:
 
 * Basilisk's support data (SPICE kernels, gravity fields, the magnetic
   field model, albedo maps, the tabular atmosphere profiles:
@@ -98,11 +100,13 @@ from pathlib import Path
 # folder off sys.path).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hash_constraints import normalise, read_pins  # noqa: E402
+from windows_stack import NOT_PINNED, STACK_FILE, microsoft_files  # noqa: E402
 
-#: python-build-standalone release 20261013, CPython 3.14.8, the
-#: "install_only_stripped" builds (relocatable, debug symbols removed). The
-#: digests are those the project publishes for these files, in the
-#: release's SHA256SUMS.
+#: Linux: python-build-standalone release 20261013, CPython 3.14.8, the
+#: "install_only_stripped" build (relocatable, debug symbols removed). The
+#: digest is the one the project publishes in the release's SHA256SUMS.
+#: Windows: this project's own archive, built with GCC (windows/gcc/README.md);
+#: the digest is in the log of the workflow run that published it.
 PYTHON_BUILDS = {
     "linux": (
         "https://github.com/astral-sh/python-build-standalone/releases/download/20261013/"
@@ -110,9 +114,9 @@ PYTHON_BUILDS = {
         "d8faa1b588506b9e3e5a3f57807bb056d534a1641a6b10d15b6ea3f0b413b960",
     ),
     "windows": (
-        "https://github.com/astral-sh/python-build-standalone/releases/download/20261013/"
-        "cpython-3.14.8%2B20261013-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
-        "dce851f280b986764037bd952d40819e94ccceb08ac914004123f43ce17f4095",
+        "https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/windows-stack-1/"
+        "sms-windows-stack-1.tar.gz",
+        "58328888c2cd144786f399c63984d9642b68ab46b0a5f4975564b2dbab0fd2cb",
     ),
 }
 
@@ -136,9 +140,13 @@ _LEGAL = _PACKAGING / "legal"
 PBS_LICENCE_TEXTS = _LEGAL / "texts" / "python-build-standalone-20261013"
 #: LGPL-3.0 and a notice for Qt (packaging/legal/texts/qt/README.md).
 QT_LICENCE_TEXTS = _LEGAL / "texts" / "qt"
+WINDOWS_QT_NOTICE = _LEGAL / "texts" / "msys2" / "QT_NOTICE.windows.txt"
 #: The libraries inside Basilisk's wheels, which carry no text for them
 #: (packaging/legal/texts/basilisk-2.13.0/README.md, decision LIC-1).
 BSK_LICENCE_TEXTS = _LEGAL / "texts" / "basilisk-2.13.0"
+#: Texts of what the Windows build of Basilisk does not hold: it has no Rust modules, and its
+#: CFITSIO is a library of its own, with its text, in the stack (packaging/windows/gcc/README.md).
+NOT_IN_WINDOWS_BSK = {"LICENSE.cfitsio.txt", "LICENSE.rust-std.txt"}
 
 
 def sha256_of(path: Path) -> str:
@@ -178,7 +186,18 @@ def unpack(archive: Path, dest: Path) -> None:
 
 
 def interpreter(dest: Path, platform: str) -> Path:
-    return dest / ("python.exe" if platform == "windows" else "bin/python3")
+    return dest / ("bin/python.exe" if platform == "windows" else "bin/python3")
+
+
+def stack_pins(constraints: Path, folder: Path) -> Path:
+    """The pins for pip on the Windows stack: ``constraints`` without the packages that the stack takes from
+    MSYS2 (:data:`windows_stack.NOT_PINNED`: Qt for Python, which PyPI has for Windows only as a Visual C++ build)."""
+    taken = {normalise(name) for name in NOT_PINNED}
+    lines = [line for line in constraints.read_text(encoding="utf-8").splitlines()
+             if normalise(line.partition("==")[0].strip()) not in taken]
+    target = folder / constraints.name
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return target
 
 
 def pip_install(python: Path, constraints: Path, requirements: list[str]) -> list[dict]:
@@ -252,12 +271,24 @@ def sbom(platform: str, manifest: dict, report: list[dict]) -> dict:
     CPython build, each package pip installed with the file it came from
     and its SHA-256, and each data file with its SHA-256."""
     version = manifest["spacemissionstudio"]
+    build = "python-build-standalone" if platform == "linux" else "SpaceMissionStudio's Windows stack, built with GCC"
     components = [{
-        "type": "application", "bom-ref": "cpython", "name": "CPython (python-build-standalone)",
+        "type": "application", "bom-ref": "cpython", "name": f"CPython ({build})",
         "version": manifest["python"], "licenses": [{"expression": "Python-2.0"}],
         "hashes": [{"alg": "SHA-256", "content": manifest["python_build_sha256"]}],
         "externalReferences": [{"type": "distribution", "url": manifest["python_build"]}],
     }]
+    components += [{
+        "type": "library", "bom-ref": f"{package['name']}@{package['version']}", "name": package["name"],
+        "version": package["version"], "description": "MSYS2 package in the Windows stack",
+        "externalReferences": [{"type": "website", "url": package["url"]}],
+    } for package in manifest.get("stack_packages", [])]
+    reported = {normalise(entry["metadata"]["name"]) for entry in report}
+    components += [{
+        "type": "library", "bom-ref": f"pkg:pypi/{name}@{version_}", "name": name, "version": version_,
+        "purl": f"pkg:pypi/{name}@{version_}", "description": "in the Windows stack, compiled with GCC",
+    } for name, _, version_ in (entry.partition("==") for entry in manifest.get("stack_python", []))
+        if normalise(name) not in reported]
     for item in sorted(report, key=lambda entry: normalise(entry["metadata"]["name"])):
         metadata, download = item["metadata"], item["download_info"]
         name = normalise(metadata["name"])
@@ -530,29 +561,28 @@ PRUNE_QT = re.compile(
     r"|waylandeglcompositorhwintegration|qtwayland/compositor|wayland-graphics-integration-server"
     r"|assetimporters/|plugins/qmllint/)", re.IGNORECASE)
 PRUNE_PYTHON = re.compile(
-    r"^(lib/python3\.\d+/|Lib/)((tkinter|idlelib|turtledemo)(/|$)|turtle\.py)"
-    r"|^(lib/python3\.\d+/lib-dynload/|DLLs/)(_tkinter|_dbm|tcl\d|tk\d|libtommath)"
-    r"|^lib/(tcl\d|tk\d|itcl\d|thread\d|libtcl\d|libtk\d)|^tcl/|^bin/idle", re.IGNORECASE)
+    r"^lib/python3\.\d+/((tkinter|idlelib|turtledemo)(/|$)|turtle\.py)"
+    r"|^lib/python3\.\d+/lib-dynload/(_tkinter|_dbm)"
+    r"|^lib/(tcl\d|tk\d|itcl\d|thread\d|libtcl\d|libtk\d)|^bin/idle", re.IGNORECASE)
 
 #: Files the app never reads, removed for size (audit 2026-12 BLD-12): Qt's translations (the app loads no
 #: QTranslator; Qt WebEngine's own locales in ``qtwebengine_locales/`` stay), Basilisk's static libraries
 #: (only a C++ build links them), and bokeh with tornado, its web server: Basilisk requires bokeh only for
 #: ``utilities/MonteCarlo/AnalysisBaseClass``, which the app does not import
-#: (tests/test_bundle_build.py checks that no module of the app imports them). In the Linux bundle, also the
-#: Windows launchers inside pip (``distlib/*.exe``): pip uses them on Windows only, and Microsoft's compiler
-#: linked parts of its runtime library into them.
+#: (tests/test_bundle_build.py checks that no module of the app imports them). Also the Windows launchers
+#: inside pip (``distlib/*.exe``) and the commands pip makes from them (``bin/*.exe``): Microsoft's compiler
+#: linked parts of its runtime library into them (decisions WIN-2 and WIN-3), and the app starts none.
 PRUNE_SIZE = re.compile(
     r"site-packages/PySide6/(Qt/)?translations/[^/]+\.qm$"
     r"|site-packages/Basilisk/.*\.a$"
     r"|site-packages/(bokeh|tornado)/"
-    r"|^(?-i:lib)/python3\.\d+/site-packages/pip/_vendor/distlib/[^/]+\.exe$", re.IGNORECASE)
+    r"|^lib/python3\.\d+/site-packages/pip/_vendor/distlib/[^/]+\.exe$"
+    r"|^bin/(?!python\.exe$|pythonw\.exe$|QtWebEngineProcess\.exe$)[^/]+\.exe$", re.IGNORECASE)
 
 #: The texts of the libraries that :data:`PRUNE_PYTHON` removes with ``_tkinter`` and
 #: ``_dbm`` (Tcl/Tk, Tix, the X11 client libraries, Berkeley DB): not copied into the bundle.
 PRUNED_LIBRARY_TEXTS = {"LICENSE.bdb.txt", "LICENSE.libX11.txt", "LICENSE.libXau.txt", "LICENSE.libxcb.txt",
                         "LICENSE.tcl.txt", "LICENSE.tix.txt"}
-#: Texts of libraries only the Linux build links (the Windows build of CPython does not use them).
-LINUX_ONLY_LIBRARY_TEXTS = {"LICENSE.libedit.txt", "LICENSE.ncurses.txt", "LICENSE.libuuid.txt"}
 
 
 def prune_unused(dest: Path) -> list[str]:
@@ -622,6 +652,12 @@ def leave_out_unclear_data(dest: Path) -> list[str]:
     return unclear
 
 
+def basilisk_texts(platform: str) -> list[Path]:
+    """The licence texts of the libraries inside Basilisk on ``platform``."""
+    return [text for text in sorted(BSK_LICENCE_TEXTS.glob("*.txt"))
+            if platform != "windows" or text.name not in NOT_IN_WINDOWS_BSK]
+
+
 def licence_gate(platform: str, dest: Path, mode: str) -> None:
     """Write the licence texts, the licence SBOM and THIRD_PARTY_NOTICES into the bundle, and run
     the gate (packaging/legal/licences.py check). ``mode`` is ``fail`` (a problem stops the build),
@@ -634,13 +670,14 @@ def licence_gate(platform: str, dest: Path, mode: str) -> None:
     target.mkdir(exist_ok=True)
     for text in sorted(QT_LICENCE_TEXTS.glob("*.txt")):  # PySide6's wheels carry no licence text
         shutil.copy2(text, target / text.name)
-    for text in sorted(BSK_LICENCE_TEXTS.glob("*.txt")):
+    if platform == "windows":  # other versions of Qt and PySide6, and other source archives
+        shutil.copy2(WINDOWS_QT_NOTICE, target / "QT_NOTICE.txt")
+    for text in basilisk_texts(platform):
         shutil.copy2(text, target / text.name)
-    # The same texts are in the Windows release's full archive (CRLF line ends aside; compared 2026-11-10).
-    skip = PRUNED_LIBRARY_TEXTS | (LINUX_ONLY_LIBRARY_TEXTS if platform == "windows" else set())
-    for text in sorted(PBS_LICENCE_TEXTS.glob("LICENSE.*.txt")):
-        if text.name not in skip:
-            shutil.copy2(text, target / text.name)
+    if platform == "linux":  # the Windows stack brings the texts of its libraries (licenses/msys2)
+        for text in sorted(PBS_LICENCE_TEXTS.glob("LICENSE.*.txt")):
+            if text.name not in PRUNED_LIBRARY_TEXTS:
+                shutil.copy2(text, target / text.name)
     sbom_data = licences.build_sbom(dest, f"spacemissionstudio-{platform}")
     (dest / LICENCE_SBOM_NAME).write_text(json.dumps(sbom_data, indent=2) + "\n", encoding="utf-8")
     licences.write_notices(sbom_data, dest, dest / NOTICES_NAME)
@@ -665,11 +702,16 @@ def bundle(platform: str, dest: Path, wheel: Path, constraints: Path, cache: Pat
     url, expected = PYTHON_BUILDS[platform]
     unpack(fetch_archive(platform, cache, archive), dest)
     python = interpreter(dest, platform)
-    own = {normalise(entry.partition("==")[0]) for entry in installed(python)} | {"spacemissionstudio"}
-    print(f"Installing {BASILISK_REQUIREMENT} (hash-checked) ...", flush=True)
-    report = pip_install(python, constraints, [BASILISK_REQUIREMENT])
-    print(f"Installing {wheel.name}[gui] (hash-checked) ...", flush=True)
-    report += pip_install(python, constraints, [local_wheel(wheel)])
+    if platform == "windows":  # the stack's own packages must be the pinned versions too
+        own = {normalise(name) for name in NOT_PINNED} | {"pip", "spacemissionstudio"}
+    else:
+        own = {normalise(entry.partition("==")[0]) for entry in installed(python)} | {"spacemissionstudio"}
+    with tempfile.TemporaryDirectory() as scratch:
+        pins = stack_pins(constraints, Path(scratch)) if platform == "windows" else constraints
+        print(f"Installing {BASILISK_REQUIREMENT} (hash-checked) ...", flush=True)
+        report = pip_install(python, pins, [BASILISK_REQUIREMENT])
+        print(f"Installing {wheel.name}[gui] (hash-checked) ...", flush=True)
+        report += pip_install(python, pins, [local_wheel(wheel)])
     problems = not_pinned(installed(python), read_pins(constraints), own)
     if problems:
         raise SystemExit("installed but not pinned in " + constraints.name + ": " + "; ".join(problems))
@@ -682,6 +724,10 @@ def bundle(platform: str, dest: Path, wheel: Path, constraints: Path, cache: Pat
     removed = prune_unused(dest)
     print(f"Removed {len(removed)} files the app does not use (GPL-only Qt modules, Tcl/Tk, dbm, Qt translations, "
           "Basilisk's static libraries, bokeh and tornado)", flush=True)
+    if platform == "windows":
+        microsoft = microsoft_files(dest)
+        if microsoft:
+            raise SystemExit("Microsoft's runtime files in the bundle (decision WIN-3): " + "; ".join(microsoft[:40]))
     if platform == "linux":
         linked = link_duplicate_libraries(dest)
         print(f"Replaced {len(linked)} duplicate shared libraries with links", flush=True)
@@ -692,9 +738,14 @@ def bundle(platform: str, dest: Path, wheel: Path, constraints: Path, cache: Pat
         python, "import json, sys, Basilisk, PySide6, spacemissionstudio; "
         "print(json.dumps({'python': sys.version.split()[0], "
         "'spacemissionstudio': spacemissionstudio.__version__, 'PySide6': PySide6.__version__}))"))
+    stack = {}
+    if platform == "windows":
+        record = json.loads((dest / STACK_FILE).read_text(encoding="utf-8"))
+        stack = {"stack_python": record["python"], "stack_packages": [
+            {key: package[key] for key in ("name", "version", "url")} for package in record["packages"]]}
     manifest = {"python_build": url, "python_build_sha256": expected, **check,
                 "packages": sorted(installed(python), key=str.lower), "data_files": data,
-                "data_files_left_out": left_out, "sbom": SBOM_NAME}
+                "data_files_left_out": left_out, "sbom": SBOM_NAME, **stack}
     if prefix:
         print(f"Compiling the bytecode for {prefix} ...", flush=True)
         recompile(python, dest, prefix)
@@ -709,18 +760,35 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     parser.add_argument("--platform", choices=sorted(PYTHON_BUILDS),
                         default="windows" if sys.platform == "win32" else "linux")
-    parser.add_argument("--dest", type=Path, required=True, help="folder to create (must not exist)")
-    parser.add_argument("--wheel", type=Path, required=True, help="the SpaceMissionStudio wheel to install")
+    parser.add_argument("--dest", type=Path, help="folder to create (must not exist)")
+    parser.add_argument("--wheel", type=Path, help="the SpaceMissionStudio wheel to install")
+    parser.add_argument("--unpack-only", action="store_true", help="only fetch, check and unpack the Python "
+                        "(CI tests the app on the one the Windows setup program ships)")
+    parser.add_argument("--print-archive", action="store_true", help="only print the archive's url= and sha256=")
     parser.add_argument("--constraints", type=Path, default=_PACKAGING / "constraints-hashes.txt",
                         help="the pins with their SHA-256 (hash_constraints.py writes it)")
     parser.add_argument("--cache", type=Path, default=_PACKAGING / ".python-build-cache",
                         help="where the CPython archive is downloaded")
     parser.add_argument("--archive", type=Path, help="a CPython archive already on disk (still checked)")
+    parser.add_argument("--sha256", help="with --archive: its SHA-256 in place of the pinned one, to try a new Windows "
+                        "stack before it is pinned; never for a release")
     parser.add_argument("--prefix", help="the folder the installer puts DEST in, when fixed (the .deb: "
                         "/opt/spacemissionstudio/python); the bytecode then names it")
     parser.add_argument("--licence-gate", choices=("fail", "warn", "off"),
                         help="what a licence problem does (legal/licences.py): default fail")
     args = parser.parse_args(argv)
+    if args.sha256:
+        if args.archive is None:
+            parser.error("--sha256 needs --archive")
+        PYTHON_BUILDS[args.platform] = (args.archive.resolve().as_uri(), args.sha256.lower())
+    if args.print_archive:
+        print("url={}\nsha256={}".format(*PYTHON_BUILDS[args.platform]))
+        return 0
+    if args.dest is None or (args.wheel is None and not args.unpack_only):
+        parser.error("--dest and --wheel are needed")
+    if args.unpack_only:
+        unpack(fetch_archive(args.platform, args.cache, args.archive), args.dest.resolve())
+        return 0
     manifest = bundle(args.platform, args.dest.resolve(), args.wheel.resolve(), args.constraints.resolve(),
                       args.cache, args.archive, args.prefix, args.licence_gate)
     print(f"Bundled Python {manifest['python']} with SpaceMissionStudio {manifest['spacemissionstudio']} "

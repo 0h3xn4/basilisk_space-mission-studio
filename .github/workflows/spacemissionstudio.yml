@@ -502,15 +502,10 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: "3.14"
-      - name: Install the tool, the qualified Basilisk release and the dev tools
-        run: |
-          # PowerShell fails a step only on its last command's exit code.
-          python -m pip install --upgrade pip
-          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
-          python -m pip install -c packaging/constraints.txt "bsk==2.13.0"
-          if ($LASTEXITCODE -ne 0) { throw "Basilisk install failed" }
-          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
-          if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
+      - name: The Python that the Windows version ships, the app and the test tools (decision WIN-3)
+        uses: ./.github/actions/sms-windows-stack
+        with:
+          install: "true"
       # Restored from this repository's Actions cache first, checked against
       # their SHA-256, downloaded only when missing (decision CI-9).
       - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded

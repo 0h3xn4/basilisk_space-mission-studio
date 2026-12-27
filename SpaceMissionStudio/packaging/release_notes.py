@@ -228,10 +228,14 @@ def pdf_editions(root: Path = ROOT) -> list[str]:
 
 def bundled_versions(root: Path = ROOT) -> dict[str, str]:
     """CPython, Basilisk and PySide6 as the installers ship them, read from
-    ``packaging/bundle_python.py`` and ``packaging/constraints.txt``."""
+    ``packaging/bundle_python.py`` and ``packaging/constraints.txt``; those of
+    Windows from ``packaging/windows/gcc/packages.lock``."""
     bundle = (root / "packaging" / "bundle_python.py").read_text(encoding="utf-8")
     constraints = (root / "packaging" / "constraints.txt").read_text(encoding="utf-8")
+    lock = (root / "packaging" / "windows" / "gcc" / "packages.lock").read_text(encoding="utf-8")
     patterns = {
+        "windows_python": (lock, r"ucrt-x86_64-python-(\d+\.\d+\.\d+)-"),
+        "windows_pyside6": (lock, r"ucrt-x86_64-pyside6-(\d+\.\d+\.\d+)-"),
         "python": (bundle, r"cpython-(\d+\.\d+\.\d+)%2B"),
         "basilisk": (bundle, r'BASILISK_REQUIREMENT = "bsk\[all\]==([^"]+)"'),
         "pyside6": (constraints, r"(?m)^PySide6==(\S+)"),
@@ -243,19 +247,6 @@ def bundled_versions(root: Path = ROOT) -> dict[str, str]:
             raise NotesError(f"cannot find the {key} version (pattern {pattern!r})")
         versions[key] = match.group(1)
     return versions
-
-
-def space_weather_end(root: Path = ROOT) -> str:
-    """The last observed day of the bundled CelesTrak file, ISO 8601."""
-    path = root / "spacemissionstudio" / "data" / "spaceweather" / "SW-All.txt"
-    previous = None
-    with path.open(encoding="utf-8") as handle:
-        for line in handle:
-            if line.startswith("END OBSERVED"):
-                year, month, day = previous.split()[:3]
-                return f"{year}-{int(month):02d}-{int(day):02d}"
-            previous = line
-    raise NotesError(f"{path} has no OBSERVED block")
 
 
 def render(version: str, files: Path, run_url: str, changelog: str, root: Path = ROOT) -> str:
@@ -351,17 +342,24 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
     add(f"  - Python {versions['python']} (python-build-standalone);")
     add(f"  - Basilisk {versions['basilisk']}, the version the app is verified against;")
     add(f"  - PySide6 {versions['pyside6']} and every other package, at the versions the tests ran with.")
+    if windows:
+        add(f"  - Windows: Python {versions['windows_python']}, PySide6 {versions['windows_pyside6']} and every compiled "
+            "package are built with GCC, from pinned sources. They need none of Microsoft's runtime files "
+            "(`packaging/windows/gcc/README.md`).")
     if sboms:
         add("  - Every package was installed hash-checked: each file had to match the SHA-256 recorded in "
-            "`packaging/constraints-hashes.txt`, and none was built from source. The bills of materials list "
+            "`packaging/constraints-hashes.txt`" + (". The bills" if windows else
+                                                   ", and none was built from source. The bills") + " of materials list "
             "each package, the file installed and its SHA-256, and each data file.")
     add("- **Reference data:**")
     add("  - the SPICE kernels;")
-    add("  - the Earth and Mars gravity fields;")
+    add("  - the gravity fields of the Moon, Venus, Mercury and Jupiter;")
     add("  - the magnetic field model;")
-    add("  - the Earth and Mars albedo maps;")
     add("  - the measured Earth orientation files, current on the build day.")
-    add(f"- **Bundled space weather:** CelesTrak observations to {space_weather_end(root)}.")
+    # packaging/README.md, "Data left out of every package" (owner decision Q-02).
+    add("- **Fetched on the first start:** the Earth's gravity field, the albedo maps, the atmosphere tables and "
+        "the space weather. We do not have the clear right to pass them on, so the installers leave them out. "
+        "The app asks first.")
     pdfs = pdf_editions(root)
     add(f"- **Documents:** the {len(pdfs)} PDF editions, from the User Manual to the ECSS documents; the "
         "release has no separate PDF files. Linux: `/usr/share/doc/spacemissionstudio/pdf/`. "

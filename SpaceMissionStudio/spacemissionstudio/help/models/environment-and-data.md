@@ -147,6 +147,8 @@ the span that it propagates over. Thus the scenario checks give a warning
 when the TLE's epoch is more than `age_warning_days` (3 days,
 `tle.age_warning_days`) from the scenario's epoch.
 
+The app also makes a TLE from a run: see [A TLE from a run](tle-from-a-run.md).
+
 ## Earth albedo and infrared pressure
 
 With `earth_radiation_pressure` (schema 34), a spacecraft feels the

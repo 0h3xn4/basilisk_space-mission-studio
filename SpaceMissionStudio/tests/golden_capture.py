@@ -209,6 +209,9 @@ CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
     # scale with Basilisk 2.13.0 (PR 613)
     "34_microsat_flexible_thermal": 1e-3,
     "41_velocity_pointing_with_navigation_errors": CROSS_LIBRARY_RELATIVE_TOLERANCE,  # [-] 1.35e-3 measured
+    # torque rods on an ill-conditioned field-rod system, as 34: 4.57e-5 measured on one Windows machine with
+    # OpenBLAS's kernels for AVX-512 processors, 0 there with those for Haswell, Sandy Bridge and Zen
+    "51_sun_tracking_solar_arrays": 5e-4,
 }
 
 # Outputs held to more than their template on another library. The commanded
@@ -252,8 +255,11 @@ WRAPPING_SERIES = {"geo_station_keeping.longitude"}
 
 def rng_library() -> str:
     """The C++ standard library whose ``std::normal_distribution`` Basilisk's
-    noise uses on this platform (module docstring)."""
-    return {"win32": "msvc", "darwin": "libc++"}.get(sys.platform, "libstdc++")
+    noise uses on this platform (module docstring). Built with GCC, the Windows
+    version draws the numbers of Linux, but Basilisk cuts the seed of its
+    Gauss-Markov noise to 32 bits there: its noise is not compared either."""
+    windows = "mingw" if "GCC" in sys.version else "msvc"
+    return {"win32": windows, "darwin": "libc++"}.get(sys.platform, "libstdc++")
 
 # Provenance keys that change from machine to machine or run to run.
 _VOLATILE_PROVENANCE = {"run_started_utc", "dependency_versions", "data_files", "spacemissionstudio_version",

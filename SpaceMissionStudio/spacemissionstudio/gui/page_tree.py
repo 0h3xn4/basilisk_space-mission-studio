@@ -370,7 +370,7 @@ def watch_edits(root: QWidget, callback: Callable[[], None], mark: str = "") -> 
     connected = 0
     seen: dict[int, bool] = {}
     for widget in [root, *root.findChildren(QWidget)]:
-        if id(widget) in seen:
+        if id(widget) in seen or widget.property("smsTold"):  # a C++ page tells its fields' edits itself
             continue
         seen[id(widget)] = True
         if mark and widget.property(mark):

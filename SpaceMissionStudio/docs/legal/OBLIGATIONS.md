@@ -68,6 +68,13 @@ lines, all warnings for the open data rights (D1 to D7), the same as on Linux.
 The Windows gate now fails like the Linux one; the workflow keeps its full
 report as an artifact and prints it at the end of the log.
 
+Since decision WIN-3 (2026-12-27), the Windows parts come from GCC and
+MSYS2 and hold no Microsoft file. `packaging/legal/msys2.json` states the
+licence of each library, and the gate reads which ones the build holds from
+its `STACK.json`. Several are under the LGPL (Qt, PySide6, GLib, libintl,
+libiconv, libidn2, libunistring, libquadmath), so their sources must be
+offered with the release.
+
 ## EUPL compatibility (M2)
 
 My reading, component by component; **not legal advice**, for a lawyer to confirm.
@@ -108,4 +115,4 @@ unchanged `LICENSE` inside the flight-software source zip, Basilisk's own
 | D1 to D7 | the data items in `DATA_TERMS.md` |
 | D8 | **DECIDED 2026-11-10: attach the archives** (owner). The release workflow attaches `qt-everywhere-src-6.11.2.tar.xz` and `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against `packaging/legal/qt-sources.json`; `QT_NOTICE.txt` points to them. Open: Qt's CVE patch files for 6.11 (whether the PySide6 wheels include them is not known) |
 | D9 | **DECIDED 2026-11-10: yes** (owner); `bundle_python.prune_unused`. Before: Remove unused modules from the installers (`_tkinter` with Tcl/Tk, `_dbm`, GPL-only Qt modules)? Smaller notices and less licence risk; it changes what the installers contain. |
-| D10 | **DECIDED 2026-11-10: yes** (owner). The Microsoft C++ runtime (`vcruntime140*.dll`) in the Windows installer is redistributed on the conditions in CPython's Windows `LICENSE.txt`; its status is `verified` (`RISK_REGISTER.md` R11). |
+| D10 | Decided 2026-11-10 (owner): redistribute the Microsoft C++ runtime with the Windows installer. **No longer used:** since decision WIN-3 (2026-12-27), the Windows installer holds no Microsoft file. |

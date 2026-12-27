@@ -33,6 +33,8 @@ from PySide6.QtGui import QImage, QMouseEvent, QWheelEvent
 from PySide6.QtWidgets import QApplication
 
 from spacemissionstudio import api
+from spacemissionstudio.constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
+from spacemissionstudio.engine import small_bodies
 from spacemissionstudio.engine.results import ResultSet, TimeSeries
 from spacemissionstudio.gui import native_view3d
 from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
@@ -147,6 +149,61 @@ def test_a_driven_solar_array_is_seen_to_turn(qtbot):
     changed = (np.abs(turned - built).max(axis=2) > 24).mean()
     assert changed > 0.003, f"{100 * changed:.2f} % of the picture changed"
     assert (np.abs(again - built).max(axis=2) > 24).mean() < 0.1 * changed
+
+
+def _of(run, body: str, factor=None):
+    """``run`` around ``body``, 1.5 of its radii from its middle, with the
+    eclipse model's ``factor`` for its spacecraft."""
+    scenario, result = run
+    scenario.gravity.central_body = body
+    series = result.series[f"{scenario.spacecraft[0].name}.position_N"]
+    size = {"eros": 20.0e3}.get(body) or 1000.0 * CENTRAL_BODY_EQUATORIAL_RADIUS_KM[body]  # [m]
+    series.data[:] *= 1.5 * size / RADIUS_M
+    if factor is not None:
+        result.add(TimeSeries(f"{scenario.spacecraft[0].name}.eclipse.illumination_factor", series.time_s, ("factor",),
+                              np.asarray(factor, dtype=float)[:, None]))
+    return scenario, result
+
+
+@pytest.mark.parametrize("body,colour", [("mars barycenter", "red"), ("jupiter barycenter", None), ("venus", "red"),
+                                         ("mercury", "grey"), ("moon", "grey"), ("eros", "grey")])
+def test_each_central_body_is_drawn_as_itself(qtbot, body, colour):
+    """Its own map (Eros: its own shape) instead of a plain ball: the lit
+    side has more than one shade, Mars and Venus more red than blue, and
+    it turns with its own axes (42 review I42-47)."""
+    if body == "eros" and small_bodies.shape_path(small_bodies.EROS) is None:
+        pytest.skip("Eros shape model (eros007790.tab) not installed")
+    view = _open(qtbot, _of(_run(), body))
+    view.toggle_actions["stars"].setChecked(False)
+    picture = _frame(view, 0)
+    height, width, _ = picture.shape
+    middle = picture[height // 2 - 60:height // 2 + 60, width // 2 - 60:width // 2 + 60]
+    red, _green, blue = middle.reshape(-1, 3).mean(axis=0)
+    assert middle.mean() > 15.0 and middle.std() > 3.0
+    assert colour is None or (red > 1.3 * blue if colour == "red" else abs(red - blue) < 0.15 * red)
+    said = state(qtbot, view)
+    assert said["earthTexture"] is None if body == "eros" else said["earthTexture"][0] >= 2048
+    first = np.array(said["bodyX"])
+    np.testing.assert_allclose(np.linalg.norm(first), 1.0, atol=1e-6)
+    _frame(view, 60)
+    assert not np.allclose(state(qtbot, view)["bodyX"], first, atol=1e-7)
+
+
+def test_the_spacecraft_goes_dark_in_the_umbra(qtbot):
+    """The same place seen from the same side with full light, half of it
+    and none: darker each time, but never black (42 review I42-45)."""
+    factor = np.interp(np.arange(61), [0, 20, 40, 60], [1.0, 1.0, 0.0, 0.0])
+    view = _open(qtbot, _of(_run(still=True), "earth", factor=factor))
+    view.view_combo.setCurrentIndex(1)  # follow it
+    for key in ("headings", "trails", "paths", "stars", "stations", "axes"):  # what the Sun does not light
+        view.toggle_actions[key].setChecked(False)
+    brightness = []
+    for frame in (0, 30, 60):
+        picture = _frame(view, frame)
+        height, width, _ = picture.shape
+        brightness.append(picture[height // 2 - 40:height // 2 + 40, width // 2 - 40:width // 2 + 40].mean())
+        assert state(qtbot, view)["crafts"][0]["sunlight"] == pytest.approx(factor[frame])
+    assert brightness[0] > 1.2 * brightness[1] > 1.4 * brightness[2] > 1.0
 
 
 def test_slow_pictures_reduce_the_quality_once_and_the_menu_follows(qtbot):

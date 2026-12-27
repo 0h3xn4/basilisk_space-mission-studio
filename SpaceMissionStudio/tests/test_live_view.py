@@ -93,6 +93,7 @@ def test_the_feed_hands_over_every_sample_once_in_order():
     assert position.shape == (500, 2, 3) and position[42, 1, 1] == 42.0
     sigma = np.concatenate([s.sigma_BN for s in got])
     assert sigma[7, 0, 0] == 0.1 and np.isnan(sigma[:, 1]).all()
+    assert np.isnan(np.concatenate([s.sunlight for s in got])).all()  # not told: a run without the Sun
     assert feed.count == 500 and feed.names == ["a", "b"] and feed.attitude == [True, False]
 
 
@@ -208,6 +209,7 @@ def test_the_probe_reads_the_run_s_own_states_and_changes_no_result():
             np.testing.assert_array_equal(samples.velocity_m_s[k, 0], velocity.data[row[0]])
             np.testing.assert_array_equal(samples.sigma_BN[k, 0], attitude.data[row[0]])
     assert feed.extent_m == pytest.approx(np.max(np.linalg.norm(position.data, axis=1)), rel=1e-3)
+    assert np.isnan(samples.sunlight).all()  # this run does not follow the Sun
 
 
 @pytest.mark.requires_basilisk
@@ -234,6 +236,28 @@ def test_the_probe_samples_the_navigation_attitude_the_results_use():
             np.testing.assert_array_equal(samples.sigma_BN[k, 0], attitude.data[row[0]])
             matched += 1
     assert matched >= len(samples.times_s) - 1
+
+
+@pytest.mark.requires_basilisk
+def test_the_probe_samples_the_sunlight_of_the_eclipse_model():
+    """Template 22: the light sampled is the run's own illumination
+    factor, through an eclipse (42 review I42-45); no result changes."""
+    from spacemissionstudio.engine.service import SimulationService
+
+    scenario = _template("22_starter_first_leo_satellite")
+    scenario.sim_settings.duration_days = 0.07  # [day] one orbit
+    plain = SimulationService(scenario).run()
+    service = SimulationService(scenario)
+    service.live_feed = LiveFeed(interval_s=60.0)  # [s]
+    probed = service.run()
+    _identical(plain, probed)
+    samples = service.live_feed.drain()
+    light = probed.series[f"{scenario.spacecraft[0].name}.eclipse.illumination_factor"]
+    # The results have times of their own: a sample lies between the recorded values on both sides of it.
+    after = np.clip(np.searchsorted(light.time_s, samples.times_s), 1, len(light.time_s) - 1)
+    sides = np.column_stack([light.data[after - 1, 0], light.data[after, 0]])
+    assert (samples.sunlight[:, 0] >= sides.min(axis=1)).all() and (samples.sunlight[:, 0] <= sides.max(axis=1)).all()
+    assert samples.sunlight.min() == 0.0 and samples.sunlight.max() == 1.0
 
 
 @pytest.mark.requires_basilisk

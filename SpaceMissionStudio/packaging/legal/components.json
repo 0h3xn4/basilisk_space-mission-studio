@@ -87,6 +87,48 @@
       ]
     },
     {
+      "name": "Maps of Mars, Mercury, Venus and the Moon, USGS Astrogeology",
+      "version": "Mars Viking 925m, Mercury MESSENGER 665m v3, Venus Magellan C3-MDIR 2025m, Moon LROC WAC 100m June 2013, prepared 2026-12-27",
+      "licence": "LicenseRef-NASA-public-work",
+      "copyright": "U.S. Geological Survey, Astrogeology Science Center; MESSENGER Team and LROC Team, Arizona State University",
+      "holder": "U.S. Geological Survey",
+      "url": "https://astrogeology.usgs.gov/search",
+      "type": "data",
+      "licence_basis": "The page of each map: access constraints 'public domain', read 2026-12-27; docs/legal/DATA_TERMS.md item 16; PLANET_IMAGES.txt beside the images",
+      "redistribution": "public domain; the maps of Mercury and the Moon ask to cite their authors",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/gui/assets/mission_view/mars_*.jpg",
+        "*spacemissionstudio/gui/assets/mission_view/mercury_*.jpg",
+        "*spacemissionstudio/gui/assets/mission_view/venus_*.jpg",
+        "*spacemissionstudio/gui/assets/mission_view/moon_*.jpg",
+        "*spacemissionstudio/gui/assets/mission_view/PLANET_IMAGES.txt"
+      ],
+      "licence_match": [
+        "*gui/assets/mission_view/PLANET_IMAGES.txt"
+      ]
+    },
+    {
+      "name": "Map of Jupiter, Cassini (PIA07782)",
+      "version": "PIA07782, prepared 2026-12-27",
+      "licence": "LicenseRef-NASA-public-work",
+      "copyright": "NASA/JPL/Space Science Institute",
+      "holder": "NASA/JPL",
+      "url": "https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/",
+      "type": "data",
+      "licence_basis": "JPL Image Use Policy, https://www.jpl.nasa.gov/jpl-image-use-policy/, read 2026-12-27; docs/legal/DATA_TERMS.md item 16; PLANET_IMAGES.txt beside the images",
+      "redistribution": "JPL: any purpose without prior permission, with the credit line; no insignia, no endorsement",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/gui/assets/mission_view/jupiter_*.jpg"
+      ],
+      "licence_match": [
+        "*gui/assets/mission_view/PLANET_IMAGES.txt"
+      ]
+    },
+    {
       "name": "Basilisk sources for the flight-software export",
       "version": "2.13.0",
       "licence": "ISC",
@@ -252,7 +294,7 @@
       "copyright": "2001-2026 Python Software Foundation",
       "url": "https://www.python.org/",
       "type": "application",
-      "licence_basis": "python-build-standalone PYTHON.json lists Python-2.0 and CNRI-Python; the text is lib/python3.14/LICENSE.txt (Linux) or LICENSE.txt (Windows)",
+      "licence_basis": "python-build-standalone PYTHON.json lists Python-2.0 and CNRI-Python; the text is lib/python3.14/LICENSE.txt",
       "match": [
         "lib/python3.14/*",
         "bin/*",
@@ -260,48 +302,16 @@
         "lib/libpython*",
         "lib/pkgconfig/*",
         "share/*",
-        "lib/python3.14/site-packages/README.txt",
-        "Lib/*",
-        "DLLs/*",
-        "libs/*",
-        "Scripts/*",
-        "python.exe",
-        "pythonw.exe",
-        "python3*.dll",
-        "LICENSE.txt"
+        "lib/python3.14/site-packages/README.txt"
       ],
       "exclude": [
         "lib/python3.14/site-packages/*/*",
-        "share/spacemissionstudio/*",
-        "Lib/site-packages/*/*",
-        "DLLs/libcrypto-*.dll",
-        "DLLs/libssl-*.dll",
-        "DLLs/libffi-*.dll",
-        "DLLs/sqlite3.dll",
-        "DLLs/zlib1.dll"
+        "share/spacemissionstudio/*"
       ],
       "licence_match": [
-        "lib/python3.14/LICENSE.txt",
-        "LICENSE.txt"
-      ]
-    },
-    {
-      "name": "Microsoft Visual C++ runtime (vcruntime140.dll, vcruntime140_1.dll)",
-      "version": "as in python-build-standalone 20261013",
-      "licence": "LicenseRef-Microsoft-Distributable-Code",
-      "holder": "Microsoft Corporation",
-      "url": "https://www.microsoft.com/",
-      "type": "library",
-      "licence_basis": "CPython's Windows LICENSE.txt, section 'Additional Conditions for this Windows binary build' (python-build-standalone 20261013, read 2026-11-10); Microsoft's own terms not read",
-      "redistribution_status": "verified",
-      "redistribution": "CPython's Windows LICENSE.txt says that redistributing the Windows binary build of the interpreter complies with Microsoft's terms, provided the distributor does not alter Microsoft's notices, use Microsoft's trademarks in a program's name or to suggest endorsement, ship the files for a non-Microsoft platform, or include them in malicious, deceptive or unlawful programs; the project does none of these. Owner's decision D10 (2026-11-10): rely on these conditions (docs/legal/RISK_REGISTER.md)",
-      "text_source": "LICENSE.txt of the bundled Python (Windows)",
-      "match": [
-        "vcruntime140*.dll"
+        "lib/python3.14/LICENSE.txt"
       ],
-      "licence_match": [
-        "LICENSE.txt"
-      ]
+      "platform": "linux"
     },
     {
       "name": "OpenSSL 3",
@@ -310,17 +320,14 @@
       "holder": "The OpenSSL Project Authors",
       "url": "https://www.openssl.org/",
       "type": "library",
-      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped, Linux and Windows); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
+      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
       "present_if": [
         "lib/libpython3.14.so*"
       ],
       "licence_match": [
         "licenses/LICENSE.openssl-3.txt"
       ],
-      "match": [
-        "DLLs/libcrypto-3*.dll",
-        "DLLs/libssl-3*.dll"
-      ]
+      "platform": "linux"
     },
     {
       "name": "SQLite",
@@ -329,16 +336,14 @@
       "holder": "SQLite authors (public domain)",
       "url": "https://sqlite.org/",
       "type": "library",
-      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped, Linux and Windows); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
+      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
       "present_if": [
         "lib/libpython3.14.so*"
       ],
       "licence_match": [
         "licenses/LICENSE.sqlite.txt"
       ],
-      "match": [
-        "DLLs/sqlite3.dll"
-      ]
+      "platform": "linux"
     },
     {
       "name": "libffi",
@@ -347,16 +352,14 @@
       "holder": "Anthony Green, Red Hat, Inc and others",
       "url": "https://github.com/libffi/libffi",
       "type": "library",
-      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped, Linux and Windows); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
+      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
       "present_if": [
         "lib/libpython3.14.so*"
       ],
       "licence_match": [
         "licenses/LICENSE.libffi.txt"
       ],
-      "match": [
-        "DLLs/libffi-*.dll"
-      ]
+      "platform": "linux"
     },
     {
       "name": "expat",
@@ -365,14 +368,14 @@
       "holder": "Thai Open Source Software Center Ltd, Clark Cooper, Expat maintainers",
       "url": "https://libexpat.github.io/",
       "type": "library",
-      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped, Linux and Windows); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
+      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
       "present_if": [
-        "lib/libpython3.14.so*",
-        "DLLs/pyexpat.pyd"
+        "lib/libpython3.14.so*"
       ],
       "licence_match": [
         "licenses/LICENSE.expat.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "mpdecimal",
@@ -381,14 +384,14 @@
       "holder": "Stefan Krah",
       "url": "https://www.bytereef.org/mpdecimal/",
       "type": "library",
-      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped, Linux and Windows); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
+      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
       "present_if": [
-        "lib/libpython3.14.so*",
-        "DLLs/_decimal.pyd"
+        "lib/libpython3.14.so*"
       ],
       "licence_match": [
         "licenses/LICENSE.mpdecimal.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "XZ Utils (liblzma)",
@@ -397,14 +400,14 @@
       "holder": "The XZ Utils authors and contributors",
       "url": "https://tukaani.org/xz/",
       "type": "library",
-      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped, Linux and Windows); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
+      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
       "present_if": [
-        "lib/libpython3.14.so*",
-        "DLLs/_lzma.pyd"
+        "lib/libpython3.14.so*"
       ],
       "licence_match": [
         "licenses/LICENSE.liblzma.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "bzip2",
@@ -413,14 +416,14 @@
       "holder": "Julian R Seward",
       "url": "https://sourceware.org/bzip2/",
       "type": "library",
-      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped, Linux and Windows); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
+      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
       "present_if": [
-        "lib/libpython3.14.so*",
-        "DLLs/_bz2.pyd"
+        "lib/libpython3.14.so*"
       ],
       "licence_match": [
         "licenses/LICENSE.bzip2.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "zlib",
@@ -429,17 +432,14 @@
       "holder": "Jean-loup Gailly and Mark Adler",
       "url": "https://zlib.net/",
       "type": "library",
-      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped, Linux and Windows); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
+      "licence_basis": "python-build-standalone 20261013 (cpython-3.14.8+20261013, install_only_stripped); licence text from its full archive, packaging/legal/texts/python-build-standalone-20261013/",
       "present_if": [
-        "lib/libpython3.14.so*",
-        "python3*.dll"
+        "lib/libpython3.14.so*"
       ],
       "licence_match": [
         "licenses/LICENSE.zlib.txt"
       ],
-      "match": [
-        "DLLs/zlib1.dll"
-      ]
+      "platform": "linux"
     },
     {
       "name": "zstd",
@@ -450,12 +450,12 @@
       "type": "library",
       "licence_basis": "python-build-standalone links libzstd but its licenses/ folder has no text; the text is the project's LICENSE file (packaging/legal/texts/.../README.md)",
       "present_if": [
-        "lib/libpython3.14.so*",
-        "DLLs/_zstd.pyd"
+        "lib/libpython3.14.so*"
       ],
       "licence_match": [
         "licenses/LICENSE.zstd.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "libedit",
@@ -470,7 +470,8 @@
       ],
       "licence_match": [
         "licenses/LICENSE.libedit.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "ncurses",
@@ -485,7 +486,8 @@
       ],
       "licence_match": [
         "licenses/LICENSE.ncurses.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "libuuid (util-linux)",
@@ -500,7 +502,8 @@
       ],
       "licence_match": [
         "licenses/LICENSE.libuuid.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "Berkeley DB 5.3 (for the dbm module)",
@@ -515,7 +518,8 @@
       ],
       "licence_match": [
         "licenses/LICENSE.bdb.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "Tcl/Tk (with Itcl, Thread, Tix)",
@@ -537,7 +541,8 @@
       ],
       "licence_match": [
         "licenses/LICENSE.tcl.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "Tix",
@@ -552,7 +557,8 @@
       ],
       "licence_match": [
         "licenses/LICENSE.tix.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "X11 client libraries (libX11, libXau, libxcb) linked into _tkinter",
@@ -569,7 +575,39 @@
         "licenses/LICENSE.libX11.txt",
         "licenses/LICENSE.libXau.txt",
         "licenses/LICENSE.libxcb.txt"
-      ]
+      ],
+      "platform": "linux"
+    },
+    {
+      "name": "libtiff (Windows build)",
+      "version": "4.7.2",
+      "licence": "libtiff",
+      "holder": "Sam Leffler and Silicon Graphics, Inc.",
+      "url": "https://libtiff.gitlab.io/libtiff/",
+      "type": "library",
+      "licence_basis": "compiled by packaging/windows/gcc/build_wheels.sh without JBIG-KIT (GPL); LICENSE.md of the source archive, read 2026-12-27",
+      "match": [
+        "bin/libtiff-6.dll"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.libtiff.txt"
+      ],
+      "platform": "windows"
+    },
+    {
+      "name": "Windows build record",
+      "version": "1",
+      "licence": "EUPL-1.2",
+      "holder": "The SpaceMissionStudio authors",
+      "url": "https://github.com/0h3xn4/basilisk_space-mission-studio",
+      "type": "data",
+      "licence_basis": "written by packaging/windows_stack.py: the list of parts and the file that shows Qt its folders",
+      "match": [
+        "STACK.json",
+        "bin/qt.conf"
+      ],
+      "text_source": "LICENSE",
+      "platform": "windows"
     },
     {
       "name": "MuJoCo (in bsk)",
@@ -582,7 +620,8 @@
       "match": [
         "*bsk.libs/libmujoco*",
         "*Basilisk/mujoco.dll",
-        "*Basilisk/mujoco_plugin/*.dll"
+        "*Basilisk/mujoco_plugin/*.dll",
+        "*Basilisk/libmujoco*.dll"
       ],
       "licence_match": [
         "licenses/LICENSE.mujoco.txt",
@@ -617,8 +656,7 @@
       "licence_basis": "bsk 2.13.0 (Linux and Windows wheels opened 2026-12-27); version from the conanfile.py of the bsk 2.13.0 source archive; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/",
       "redistribution": "MPL-2.0: the source of this version is at https://gitlab.com/libeigen/eigen/-/tree/5.0.1",
       "present_if": [
-        "*Basilisk/libarchitectureLib.so",
-        "*Basilisk/architecturelib.dll"
+        "*Basilisk/simulation/_simulationCoreNative.*"
       ],
       "licence_match": [
         "licenses/LICENSE.eigen.txt"
@@ -703,7 +741,8 @@
       ],
       "licence_match": [
         "licenses/LICENSE.cfitsio.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "Rust standard library and crates (in bsk)",
@@ -719,7 +758,8 @@
       "licence_match": [
         "licenses/LICENSE.rust-std.txt",
         "*bsk-*.dist-info/licenses/LICENSES/RUST-THIRD-PARTY.txt"
-      ]
+      ],
+      "platform": "linux"
     },
     {
       "name": "OpenCV (in bsk-opnav)",
