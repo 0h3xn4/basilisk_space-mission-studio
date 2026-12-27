@@ -56,7 +56,9 @@ where each page is.
 The model pages of ``docs/models/`` are package data too
 (``spacemissionstudio/help/models/``, the same script): the Trace panel's
 **Open model page** shows one at the anchor of its equation
-(:func:`model_page`), and a link from one page to another opens it.
+(:func:`model_page`), and a link from one page to another opens it. So
+are the disclaimer and the sources (``docs/disclaimer.md`` and
+``docs/sources.md``), for Help › Disclaimer and Sources.
 """
 
 from __future__ import annotations
@@ -85,6 +87,9 @@ MANUAL = HELP_DIR / "USER_MANUAL.md"
 MODELS = HELP_DIR / "models"  # the copy of docs/models/
 PAGE_MAP = HELP_DIR / "page_map.json"  # where the pages that are not bundled are in the PDF editions
 _MODELS_SOURCE = posixpath.join("docs", MODELS.name)  # where the model pages live in the repository (never shown)
+DISCLAIMER_DOCS = "docs/disclaimer.md"  # Help › Disclaimer and Sources
+#: The other bundled pages, each at its repository path under ``help/``.
+_SINGLE_PAGES = (DISCLAIMER_DOCS, "docs/sources.md")
 
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 _FENCE = re.compile(r"^[ \t]{0,3}(```|~~~)")
@@ -98,8 +103,11 @@ SNIPPET_CHARS = 90  # around the first match in a result
 
 def model_page(docs: str) -> tuple[Path, str] | None:
     """The bundled file and the anchor of a catalogue entry's ``docs``
-    ("docs/models/<page>.md#<anchor>"), or None when it is not bundled."""
+    ("docs/models/<page>.md#<anchor>") or of a page of
+    :data:`_SINGLE_PAGES`, or None when it is not bundled."""
     page, _, anchor = docs.partition("#")
+    if page in _SINGLE_PAGES:
+        return (HELP_DIR / page, anchor) if (HELP_DIR / page).is_file() else None
     if Path(page).parent.name != MODELS.name:
         return None
     path = MODELS / Path(page).name
@@ -114,7 +122,7 @@ def source_of(page: Path) -> str | None:
         return MANUAL.name
     if page.parent == MODELS.resolve():
         return posixpath.join(_MODELS_SOURCE, page.name)
-    return None
+    return next((source for source in _SINGLE_PAGES if page == (HELP_DIR / source).resolve()), None)
 
 
 def bundled_copy(source: str) -> Path | None:
@@ -122,6 +130,8 @@ def bundled_copy(source: str) -> Path | None:
     SpaceMissionStudio folder), or None when it is not bundled."""
     if source == MANUAL.name:
         return MANUAL
+    if source in _SINGLE_PAGES and (HELP_DIR / source).is_file():
+        return HELP_DIR / source
     folder, _, name = source.rpartition("/")
     if folder == _MODELS_SOURCE and (MODELS / name).is_file():
         return MODELS / name

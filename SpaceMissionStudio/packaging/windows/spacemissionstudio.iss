@@ -1,6 +1,6 @@
 ; SpaceMissionStudio Windows installer -- Inno Setup script.
 ;
-; A setup wizard: Welcome -> License -> install location -> Install, then a
+; A setup wizard: Welcome -> License -> Disclaimer -> install location -> Install, then a
 ; Start Menu (and optional Desktop) shortcut that starts the GUI.
 ;
 ; Self-contained: the setup program carries a private CPython 3.14
@@ -82,6 +82,8 @@ DefaultGroupName=SpaceMissionStudio
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 LicenseFile=..\..\LICENSE
+; The owner's approved sentences (spacemissionstudio/legal.py, DISCLAIMER), after the licence.
+InfoBeforeFile=disclaimer.txt
 OutputDir=Output
 OutputBaseFilename=spacemissionstudio-{#MyAppVersion}-setup
 ; About 1.5 GB of files (Qt WebEngine, Basilisk, de430.bsp): LZMA2 in a

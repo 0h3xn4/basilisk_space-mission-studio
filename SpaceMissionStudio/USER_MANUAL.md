@@ -627,7 +627,7 @@ it.
 | **Firmware** | **C compiler**: the compiler for firmware in the loop. Type or browse to one, or leave it empty for automatic. **Find compilers** lists the C compilers of the computer and tests each one with a small C file. A compiler that fails tells why. The app builds your firmware with it on **Software › Firmware** |
 | **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. **At start**: **Show Home** or **Open the last scenario again**. **Home**: the **Learn** section on or off. Then **Reset layout** |
 | **Keyboard** | Each shortcut, by category. `Ctrl+C` copies the rows that you select |
-| **About** | The version and the licence. **Third-party licences...** shows the EUPL-1.2 text and the licences of all that the package contains |
+| **About** | The version and the licence. **Disclaimer and sources...** shows what the results are not for, and where the engine, the data and the methods come from. **Third-party licences...** shows the EUPL-1.2 text and the licences of all that the package contains |
 
 **Plot units** sets the units of the plots, of the run comparison and
 of the time axis of the Thermal plots:
@@ -737,7 +737,7 @@ The **menu bar** at the top holds every command:
 | **Go** | The areas of the navigation rail, each with its keys, and the **Time Cursor** commands of the **Results** area |
 | **Run** | **Run**, **Cancel run**, **Run Mode**, **Debug** ([Step and inspect a run](#step-and-inspect-a-run)), **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo results...** and **Run this case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
 | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link budget at a geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS file...**, **Reference Data...**, **Check reference data** and **Space-weather file of the run** ([Environment](#environment)) |
-| **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Template files** (the folder of the built-in templates and the sample files they use, such as the camera mesh of template 43), **Keyboard shortcuts**, **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
+| **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Template files** (the folder of the built-in templates and the sample files they use, such as the camera mesh of template 43), **Keyboard shortcuts**, **Disclaimer and sources...** (what the results are not for, and where the engine, the data and the methods come from), **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the disclaimer, the third-party licences and this manual) |
 
 ![The Help menu open on Home, with Template files highlighted between PDF documents and Keyboard shortcuts](docs/images/help_menu.png)
 

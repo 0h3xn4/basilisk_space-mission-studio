@@ -18,8 +18,8 @@
 app's theme, not Qt's plain message box. Its name, then the version, the
 Basilisk version and the licence (a name and its value per row, the
 value in the monospace font, selectable), the licence lines of
-``spacemissionstudio.legal``, and the two places to read more: the
-third-party licences and the user manual (the window's own commands, so
+``spacemissionstudio.legal``, and the places to read more: the disclaimer
+and the sources, the third-party licences and the user manual (the window's own commands, so
 their shortcuts and states are the menu's). Close or Esc closes it.
 
 Not modal: a modal dialog only confirms something destructive or runs a
@@ -27,6 +27,8 @@ wizard (``docs/DESIGN.md``). One window, kept when closed, like the
 manual and the licences (``widgets.show_window``)."""
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
@@ -51,12 +53,10 @@ def about_rows() -> list[tuple[str, str, str]]:
 
 
 class AboutDialog(QDialog):
-    """The About window (module docstring). ``licences`` and ``manual`` are
-    the window's Help commands; without them (a test, a tool) the buttons
-    are left out."""
+    """The About window (module docstring). ``links`` are the window's Help
+    commands to show as buttons; without them (a test, a tool) there are none."""
 
-    def __init__(self, parent: QWidget | None = None, licences: QAction | None = None,
-                 manual: QAction | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, links: Sequence[QAction] = ()) -> None:
         super().__init__(parent)
         make_window(self)
         self.setWindowTitle(TITLE)
@@ -87,12 +87,11 @@ class AboutDialog(QDialog):
         self.licence_label.setWordWrap(True)
         self.licence_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self.licence_label)
-        buttons = QHBoxLayout()
-        buttons.setSpacing(SPACE["sm"])
-        self.link_buttons = [ActionButton(action) for action in (licences, manual) if action is not None]
-        for button in self.link_buttons:
+        self.link_buttons = [ActionButton(action) for action in links]
+        for button in self.link_buttons:  # one row each: the names do not fit beside each other
             button.setAutoDefault(False)  # secondary: Close is the window's one default (accent) button
-            buttons.addWidget(button)
+            layout.addWidget(button)
+        buttons = QHBoxLayout()
         buttons.addStretch(1)
         self.close_button = QPushButton("Close")
         self.close_button.setToolTip("Close (Esc)")

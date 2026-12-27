@@ -47,6 +47,14 @@ def test_the_bundled_model_pages_are_the_current_pages():
         assert (MODELS / name).read_bytes() == (_TOOL / "docs" / "models" / name).read_bytes(), name
 
 
+def test_the_bundled_disclaimer_and_sources_are_the_current_pages():
+    """The same for the two pages of Help › Disclaimer and Sources (SRC-6)."""
+    from spacemissionstudio.gui.help_dialog import HELP_DIR
+
+    for name in ("docs/disclaimer.md", "docs/sources.md"):
+        assert (HELP_DIR / name).read_bytes() == (_TOOL / name).read_bytes(), name
+
+
 def test_a_link_to_another_model_page_opens_it(qtbot):
     """On a model page, a link to another bundled page opens that page."""
     from spacemissionstudio.gui.help_dialog import MODELS, ManualDialog

@@ -1,44 +1,33 @@
 # Disclaimer
 
-What you must know before you use SpaceMissionStudio or its results. This
-page also names what the project does not claim. The sources of the app
-are on the page [Sources and credits](sources.md).
-
-## No affiliation
+Read this before you use SpaceMissionStudio or its results. The page
+[Sources and credits](sources.md) tells where the engine, the data and
+the methods come from.
 
 <!-- check-writing: off -->
-SpaceMissionStudio is an independent personal project. It is not
-affiliated with or endorsed by the organisations named in its
-documentation, such as NASA, ESA, the AVS Lab of the University of
-Colorado Boulder, CNES or The Qt Company.
+- **No affiliation.** SpaceMissionStudio is an independent personal
+  project. It is not affiliated with or endorsed by the organisations
+  named in its documentation, such as NASA, ESA, the AVS Lab of the
+  University of Colorado Boulder, CNES or The Qt Company.
 <!-- check-writing: on -->
+- **No warranty.** SpaceMissionStudio is free of charge and comes without
+  warranty; see Articles 7 and 8 of the EUPL-1.2. Check its results
+  independently before you use them for a real mission.
+- **No flight or operational use without your own verification.**
+  SpaceMissionStudio is not intended for flight or operational use
+  without independent verification. This applies to its results, its plans
+  and the flight software that it exports.
+- **Names and trademarks.** Product names, company names and trademarks
+  belong to their owners. The app and its documentation use them only to
+  identify products, formats, data and sources.
+- **Data, standards and publications.** The data, the standards and the
+  publications that the app uses belong to their providers and authors.
+  They did not check or approve the app. An error in how the app uses
+  them is an error of the app.
 
-## No warranty
-
-SpaceMissionStudio is free of charge and comes without warranty; see
-Articles 7 and 8 of the EUPL-1.2. Check its results independently
-before you use them for a real mission.
-
-The full text is in [`LICENSE`](../LICENSE) (English) and
-[`LICENSE.de`](../LICENSE.de) (German).
-
-## No flight or operational use without your own verification
-
-SpaceMissionStudio is not intended for flight or operational use without
-independent verification. This applies to its results, its plans and
-the flight software that it exports.
-
-## Names and trademarks
-
-Product names, company names and trademarks belong to their owners. The
-app and its documentation use them only to identify products, formats,
-data and sources.
-
-## Data, standards and publications
-
-The data, the standards and the publications that the app uses belong to
-their providers and authors. They did not check or approve the app. An
-error in how the app uses them is an error of the app.
+The full text of the licence, the EUPL-1.2, is in
+[`LICENSE`](../LICENSE) (English) and [`LICENSE.de`](../LICENSE.de)
+(German).
 
 ## What the project does not claim
 

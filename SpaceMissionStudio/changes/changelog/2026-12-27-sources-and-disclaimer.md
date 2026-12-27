@@ -1,3 +1,10 @@
+### Added
+
+- **Help › Disclaimer and sources...** shows, offline, what the results are
+  not for, and where the engine, the data and the methods come from. The
+  About window has the short form. The Windows setup program shows the
+  disclaimer after the licence.
+
 ### Documentation
 
 - **Sources and credits.** A new page names all that the app takes from

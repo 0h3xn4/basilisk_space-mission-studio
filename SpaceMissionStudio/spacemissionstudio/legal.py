@@ -91,9 +91,28 @@ def licence_files(prefix: Path | None = None, checkout: Path | None = None) -> l
     return found
 
 
-#: The owner's no-warranty sentence (wording W2, approved 2026-11-10; docs/legal/WORDING_DRAFTS.md).
+# The owner's approved sentences, word for word (docs/legal/WORDING_DRAFTS.md): W1 and W2 on 2026-11-10,
+# W4 to W6 on 2026-12-27. The disclaimer page (docs/disclaimer.md) and the Windows setup program
+# (packaging/windows/disclaimer.txt) have the same ones; tests/test_sources_page.py compares them.
+#: W1, no affiliation.
+INDEPENDENCE = ("SpaceMissionStudio is an independent personal project. It is not affiliated with or endorsed by "
+                "the organisations named in its documentation, such as NASA, ESA, the AVS Lab of the University of "
+                "Colorado Boulder, CNES or The Qt Company.")
+#: W2, no warranty.
 NO_WARRANTY = ("SpaceMissionStudio is free of charge and comes without warranty; see Articles 7 and 8 of the "
                "EUPL-1.2. Check its results independently before you use them for a real mission.")
+#: W4, no flight or operational use.
+NO_OPERATIONAL_USE = ("SpaceMissionStudio is not intended for flight or operational use without independent "
+                      "verification. This applies to its results, its plans and the flight software that it exports.")
+#: W5, names and trademarks.
+TRADEMARKS = ("Product names, company names and trademarks belong to their owners. The app and its documentation use "
+              "them only to identify products, formats, data and sources.")
+#: W6, data, standards and publications.
+DATA_AND_SOURCES = ("The data, the standards and the publications that the app uses belong to their providers and "
+                    "authors. They did not check or approve the app. An error in how the app uses them is an error "
+                    "of the app.")
+#: Every sentence of the disclaimer, in the order of the page.
+DISCLAIMER = (INDEPENDENCE, NO_WARRANTY, NO_OPERATIONAL_USE, TRADEMARKS, DATA_AND_SOURCES)
 
 
 def about_html() -> str:
@@ -103,4 +122,7 @@ def about_html() -> str:
             f"Releases up to and including {LAST_ISC_RELEASE} were published under the ISC licence. "
             "Basilisk, which SpaceMissionStudio uses, keeps its own ISC licence and copyright holders.<br>"
             f"{NO_WARRANTY}<br>"
-            "The licences of everything the package contains: Help › Third-Party Licences.")
+            f"{NO_OPERATIONAL_USE}<br>"
+            f"{INDEPENDENCE}<br>"
+            "The full disclaimer and all sources: Help › Disclaimer and Sources. The licences of everything the "
+            "package contains: Help › Third-Party Licences.")

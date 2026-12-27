@@ -18,5 +18,14 @@ in the GitHub repository.
 - **SRC-4. The forms warn about the change history.** A project file has
   the user name of its author and can have paths (risk R7). GitHub Issues
   are public.
-- **SRC-5. The app itself is not changed here.** `BACKLOG.md` lists what
-  the About window and the installers lack.
+- **SRC-5. The app has the same disclaimer.** The owner approved W4 to W6
+  for the app too. `legal.DISCLAIMER` holds the sentences, and a test
+  compares them with the page and with the setup program's text. The About
+  window has the sentences on warranty, use and affiliation.
+- **SRC-6. One Help command for the two pages.** Help › Disclaimer and
+  sources... opens the disclaimer in the Help window, offline. Its first
+  lines link to the sources. `scripts/sync_help.py` copies both pages into
+  the package.
+- **SRC-7. The installers show it.** The Windows setup program has a page
+  with the disclaimer after the licence. The text that software centres
+  show for the `.deb` has the sentences on affiliation, warranty and use.

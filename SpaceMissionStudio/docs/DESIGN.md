@@ -931,7 +931,8 @@ small window of the app (`gui.about_dialog.AboutDialog`,
 `theme.DIALOG_WIDTH["small"]`), not a modal message box. It shows the
 name, the version, the Basilisk version and the licence (a row each,
 the value in the monospace font). Then the licence lines, and the
-Third-Party Licences and User Manual commands as buttons. Close is its
+Disclaimer and Sources, Third-Party Licences and User Manual commands as
+buttons, one below the other. Close is its
 default button. One window, kept when
 closed.
 

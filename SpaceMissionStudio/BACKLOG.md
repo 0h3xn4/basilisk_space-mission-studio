@@ -44,16 +44,6 @@ The rebuild of the app's own part in C++ starts after release 2.34.0.
   licence, Apache-2.0, allows it. Not checked yet: Windows, contact, the
   accuracy, and how it works with the app's own effectors.
 
-- **Sources and disclaimer in the app.** The owner asked on 2026-12-27 to
-  credit all sources and to disclaim everything. The repository has the
-  pages `docs/sources.md` and `docs/disclaimer.md`. These places lack them:
-  - The About window has the licence, the warranty sentence and the
-    third-party licences. It lacks the sentence on affiliation (W1), the
-    approved ones of W4 to W6, and a link to the sources.
-  - Help has no page of the sources and no page of the disclaimer.
-  - The Windows setup program and the software-centre text of the `.deb`
-    have the licence, but no disclaimer.
-
 - **Better 3D models of the spacecraft.** The owner's judgement of
   2026-12-27: all of them are very bad. The shapes and the design are too
   simple, and the content is not physically convincing. This covers the

@@ -16,10 +16,10 @@
 #
 #
 
-"""The pages Sources and credits and Disclaimer (decisions SRC-1 to SRC-4):
+"""The pages Sources and credits and Disclaimer (decisions SRC-1 to SRC-7):
 the front pages link to both, the sources page has each source of data and
 each library that the package declares, and the disclaimer has the owner's
-approved sentences word for word.
+approved sentences word for word, here, in the app and in the installers.
 """
 
 import json
@@ -66,14 +66,23 @@ def test_each_declared_library_is_credited():
     assert not sorted(name for name in names if name.lower() not in page)
 
 
-def test_the_disclaimer_has_the_approved_sentences():
-    """W1 and W2 of ``docs/legal/WORDING_DRAFTS.md``, unchanged."""
+def test_the_disclaimer_is_the_same_everywhere():
+    """The approved sentences of ``docs/legal/WORDING_DRAFTS.md``, unchanged:
+    in the app, on the page, in the setup program and, for affiliation,
+    warranty and use, in the About window and the text for software centres."""
     drafts = (_APP / "docs" / "legal" / "WORDING_DRAFTS.md").read_text(encoding="utf-8")
-    page = _text(_DISCLAIMER)
-    for heading in ("## W1", "## W2"):
+    approved = []
+    for heading in ("## W1", "## W2", "## W4", "## W5", "## W6"):
         quoted = re.search(r"(?:^> .*\n)+", drafts[drafts.index(heading):], flags=re.M).group()
-        assert " ".join(re.sub(r"^> ", "", quoted, flags=re.M).split()) in page
-    assert legal.NO_WARRANTY in page
+        approved.append(" ".join(re.sub(r"^> ", "", quoted, flags=re.M).split()))
+    assert approved == list(legal.DISCLAIMER)
+    page, setup = _text(_DISCLAIMER), _text(_APP / "packaging" / "windows" / "disclaimer.txt")
+    assert not [sentence for sentence in approved if sentence not in page or sentence not in setup]
+    metainfo = _text(next((_APP / "packaging" / "linux").glob("*.metainfo.xml.in")))
+    about = legal.about_html()
+    assert not [sentence for sentence in approved[:3] if sentence not in metainfo or sentence not in about]
+    script = (_APP / "packaging" / "windows" / "spacemissionstudio.iss").read_text(encoding="utf-8")
+    assert "InfoBeforeFile=disclaimer.txt" in script
 
 
 @pytest.mark.parametrize("page", ["../README.md", "README.md", "docs/README.md"])

@@ -49,9 +49,9 @@ def _links(page: Path) -> list[str]:
 
 
 def _bundled_pages() -> list[Path]:
-    from spacemissionstudio.gui.help_dialog import MANUAL, MODELS
+    from spacemissionstudio.gui.help_dialog import HELP_DIR, MANUAL, MODELS
 
-    return [MANUAL, *sorted(MODELS.glob("*.md"))]
+    return [MANUAL, *sorted(MODELS.glob("*.md")), *sorted((HELP_DIR / "docs").glob("*.md"))]
 
 
 def _pdf_names() -> list[str]:
