@@ -130,6 +130,9 @@ contains no software of CNES.
 | Numerical integration | Prince and Dormand, J. Comput. Appl. Math. 7(1), 1981; Dormand and Prince, 1980 |
 | Atmosphere | Roberts, Celestial Mechanics 4, 1971, on the model of Jacchia, 1970 |
 | Light from the Earth | Knocke, Ries and Tapley, 1988; Vielberg and Kusche, 2020 |
+| Rotation of the planets and moons | Archinal et al., *Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2009*, 2011, doi:10.1007/s10569-010-9320-4 |
+| Positions of the planets in the 3D View | Standish, *Keplerian Elements for Approximate Positions of the Major Planets*, JPL Solar System Dynamics |
+| Shape of the asteroid Eros | Gaskell, *Gaskell Eros Shape Model V1.0*, NEAR-A-MSI-5-EROSSHAPE-V1.0, NASA Planetary Data System, 2008 |
 | Relative motion | Clohessy and Wiltshire, 1960; D'Amico, PhD thesis, TU Delft, 2010; D'Amico and Montenbruck, JGCD 29(3), 2006; Gaias and D'Amico, JGCD 38(6), 2015; Koenig, Guffanti and D'Amico, JGCD 40(7), 2017 |
 | Libration points | Szebehely, *Theory of Orbits*, 1967; Farquhar and Kamel, 1973; Richardson, 1980; Howell, 1984; Howell and Pernicka, 1988 and 1993 |
 | Attitude | Wertz, chapters 17 and 19; Sidi, *Spacecraft Dynamics and Control*; Wie, *Space Vehicle Dynamics and Control*, 2nd ed.; Markley and Crassidis, 2014; Shuster and Oh, 1981; *Spacecraft Gravitational Torques*, NASA SP-8024, 1969 |
@@ -155,6 +158,8 @@ The sources of the default values for the 3D model analyses are in
 | [Lucide icons](https://www.npmjs.com/package/lucide-static/v/1.52.0) | Lucide Icons and Contributors; Cole Bemis (Feather) | ISC and MIT |
 | Blue Marble ([SVS 2915](https://svs.gsfc.nasa.gov/2915)), the Earth in the 3D View | NASA Goddard Space Flight Center Scientific Visualization Studio. The Blue Marble data is courtesy of Reto Stöckli (NASA/GSFC) | [Public domain](https://svs.gsfc.nasa.gov/help/) |
 | Deep Star Maps 2020 ([SVS 4851](https://svs.gsfc.nasa.gov/4851)), the stars in the 3D View | NASA Goddard Space Flight Center Scientific Visualization Studio | [Public domain](https://svs.gsfc.nasa.gov/help/) |
+| Maps of Mars, Mercury, Venus and the Moon in the 3D View: [Mars, Viking](https://astrogeology.usgs.gov/search/map/mars_viking_global_color_mosaic_925m), [Mercury, MESSENGER](https://astrogeology.usgs.gov/search/map/mercury_messenger_mdis_global_color_mosaic_665m), [Venus, Magellan](https://astrogeology.usgs.gov/search/map/venus_magellan_global_c3_mdir_mosaic_2025m), [Moon, LROC WAC](https://astrogeology.usgs.gov/search/map/moon_lro_lroc_wac_global_morphology_mosaic_100m) | U.S. Geological Survey, [Astrogeology Science Center](https://astrogeology.usgs.gov/search). Mercury: MESSENGER Team, Arizona State University. Moon: LROC Team, Arizona State University | Public domain, as the page of each map says |
+| [Map of Jupiter, Cassini (PIA07782)](https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/), in the 3D View | NASA/JPL/Space Science Institute | [JPL Image Use Policy](https://www.jpl.nasa.gov/jpl-image-use-policy/) |
 
 ## Libraries and tools
 
