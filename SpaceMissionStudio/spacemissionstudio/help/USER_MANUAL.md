@@ -2214,8 +2214,8 @@ draws these items:
   * arrows to the Sun, to nadir and along its velocity;
   * the fields of view of its instruments and the plumes of its
     thrusters;
-  * its solar arrays turned by their drives, where a joint of the
-    model names the array ([Sun-tracking arrays](#sun-tracking-arrays));
+  * its solar arrays turned by their drives, also while the run goes
+    on ([Sun-tracking arrays](#sun-tracking-arrays));
 * the ground stations: a glyph with the name of the station. The glyph
   is a triangle on a mast, with an outline so that it shows on clouds
   and ice. Also:
@@ -3410,17 +3410,23 @@ side and the Sun. Both are in the **Attitude** plots. The power, and the thermal
 the array, follow the turned panel. Long runs carry the drive angle from
 segment to segment.
 
-**In the 3D view.** Give the array a joint in the 3D model that carries
-its parts. Click its **Solar array** button to take the hinge from the
-array ([3D model](docs/user-manual/3d-model.md)). **Results › 3D View** then
-turns those parts with the recorded drive angle, about the deploy
-direction through the hinge. A two-axis drive also tips them by the
-recorded tip. Template 51 has a joint at each wing.
+**In the 3D view.** **Results › 3D View** turns the array's parts of the
+3D model with the drive, about the deploy direction through the hinge.
+A two-axis drive also tips them. It does so in the results and in a
+live run.
+
+The view finds the parts by their place. A part belongs to the array when
+it lies in the array's panel, from the hinge to the tip and over its
+width. A joint that names the array sets the parts itself. Use one when
+the array has a part outside that place. Click its **Solar array**
+button to take the hinge from the array
+([3D model](docs/user-manual/3d-model.md)). Template 51 has a joint at
+each wing.
 
 The model must show the array at drive angle 0, with its cells along
-the cell normal. The view does not show the flexing of the panel. A live
-run shows the array at its initial angle. If no joint names a driven
-array, a note says so and the array stays as built.
+the cell normal. The view does not show the flexing of the panel. If the
+model has no part where the array is, a note says so and the model stays
+as built.
 
 **End stops.** A drive with end stops turns only between them. Of the
 angles that face the Sun best, it heads for the one between the stops;

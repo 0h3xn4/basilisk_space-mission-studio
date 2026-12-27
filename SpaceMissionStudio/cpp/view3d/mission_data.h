@@ -1,0 +1,122 @@
+//
+//  SpaceMissionStudio
+//
+//  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+//
+//  Licensed under the EUPL
+//
+//  SPDX-License-Identifier: EUPL-1.2
+//
+//  The European Union Public Licence v. 1.2 is in the files LICENSE
+//  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+//  of every package. Third-party components, each under its own licence,
+//  are listed in THIRD_PARTY_NOTICES.
+//
+//
+// What the 3D view of a run shows, as the app describes it (spacemissionstudio/gui/mission_view_payload.py):
+// kilometres and seconds in the run's inertial frame, one row per frame.
+
+#pragma once
+
+#include "maths.h"
+
+#include <QJsonObject>
+#include <QString>
+
+#include <vector>
+
+namespace sms {
+
+/// Rows of numbers, all of one width; no rows where the run has no such data.
+struct Table
+{
+    std::vector<double> values;
+    std::size_t width = 1;
+
+    std::size_t rows() const { return values.size() / width; }
+    bool empty() const { return values.empty(); }
+    /// Row `k`, or the last one.
+    const double* row(std::size_t k) const { return values.data() + width * std::min(k, rows() - 1); }
+    double number(std::size_t k) const { return *row(k); }
+    Vec3 vector(std::size_t k) const { return {row(k)[0], row(k)[1], row(k)[2]}; }
+    /// A direction cosine matrix [BN], given row by row, as the turn from the body's axes to N.
+    Turn bodyTurn(std::size_t k) const;
+};
+
+struct Equipment
+{
+    QString name;
+    Vec3 at;
+    Vec3 boresight;
+    double fieldOfView = -1.0; ///< [deg] from edge to edge; negative: none
+    double plume = -1.0;       ///< [deg] half of it
+};
+
+/// A solar array on its drive: the triangles that turn, and the angles of each frame.
+struct ArrayDrive
+{
+    std::vector<std::pair<int, int>> runs; ///< of triangles, from and to
+    Vec3 hinge;
+    Vec3 axis;
+    bool tips = false; ///< a drive with a second axis
+    Vec3 tipAxis;
+    double startAngle = 0.0; ///< [deg]
+    double startTip = 0.0;
+    Table angles;
+    Table tipAngles;
+};
+
+struct CraftData
+{
+    QString name;
+    double size = 1.0;
+    Table positions{{}, 3}, velocities{{}, 3}, altitudes, attitudes{{}, 9}, path{{}, 3};
+    Table believed{{}, 9}, estimatedSun{{}, 3}, track{{}, 2}, trackTimes;
+    Table points{{}, 3}, normals{{}, 3}, colours{{}, 3}; ///< the model's triangles in the body frame
+    std::vector<Equipment> equipment;
+    std::vector<ArrayDrive> drives;
+};
+
+struct StationData
+{
+    QString name;
+    Vec3 at; ///< fixed to the body
+    double leastElevation = 0.0;
+    std::vector<Table> visible; ///< per spacecraft
+};
+
+struct PlanetData
+{
+    QString name;
+    Table positions{{}, 3}, orbit{{}, 3}; ///< from the Sun
+};
+
+struct MissionData
+{
+    double epochMs = 0.0;
+    Table times;
+    QString bodyName;
+    double bodyRadius = 0.0;
+    double flattening = 0.0;
+    bool earth = false;
+    Table rotation, sun{{}, 3}, moon{{}, 3};
+    double moonRadius = 0.0;
+    std::vector<CraftData> crafts;
+    std::vector<StationData> stations;
+    double extent = 1.0;
+    double orbitFraction = 0.04;
+    int trailFrames = 0;
+    Table bodyFromSun{{}, 3};
+    double orreryExtent = 0.0;
+    std::vector<PlanetData> planets;
+
+    static MissionData read(const QJsonObject& spec);
+    /// More frames of a live run.
+    void append(const QJsonObject& more);
+};
+
+/// The numbers of a list, or of a list of lists, one after the other; null: none.
+std::vector<double> readNumbers(const QJsonValue& value);
+Vec3 readVector(const QJsonValue& value);
+
+} // namespace sms

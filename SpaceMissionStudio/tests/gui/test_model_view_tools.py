@@ -19,10 +19,10 @@
 review 2026-12): the section through the parts, part labels, the grid,
 the move and turn handles on the selected part, and Larger view."""
 
-import json
-
 import numpy as np
 import pytest
+
+from model_view import click, wait_until_shown
 
 pytestmark = pytest.mark.requires_gui
 
@@ -227,22 +227,8 @@ def test_a_click_on_a_handle_in_the_page_moves_the_part(qtbot):
     dialog.parts_list.setCurrentRow(1)
     view = dialog.view
     view.set_handles(True)
-    qtbot.waitUntil(lambda: view._ready, timeout=30000)
-
-    def js(script):
-        out = []
-        view.web_view.page().runJavaScript(script, 0, out.append)
-        qtbot.waitUntil(lambda: bool(out), timeout=20000)
-        return out[0]
-
-    qtbot.waitUntil(lambda: js("(document.getElementById('model-view').data || []).some("
-                               "function(t) { return t.name === 'handle move +y'; })"), timeout=30000)
-    names = json.loads(js("JSON.stringify(document.getElementById('model-view').data.map(function(t) "
-                          "{ return t.name; }))"))
-    js("var gd = document.getElementById('model-view'); "
-       f"gd.emit('plotly_click', {{points: [{{data: gd.data[{names.index('handle move +y')}]}}]}}); 1")
+    click(qtbot, view, "handle move +y")
     qtbot.waitUntil(lambda: dialog.selected_part().position_b_m[1] == pytest.approx(0.05), timeout=10000)
-    turn = names.index("handle turn x")
-    js("var gd = document.getElementById('model-view'); "
-       f"gd.emit('plotly_click', {{points: [{{data: gd.data[{turn}], customdata: 'turn -x'}}]}}); 1")
+    wait_until_shown(qtbot, view)
+    click(qtbot, view, "handle turn x", point=1)
     qtbot.waitUntil(lambda: dialog.selected_part().rotation_deg[0] == pytest.approx(-15.0), timeout=10000)

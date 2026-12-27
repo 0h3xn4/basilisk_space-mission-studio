@@ -30,6 +30,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from run_view import ask_page as _js, set_camera, state as _state, wait_until_drawn, wait_until_ready
 
 pytestmark = pytest.mark.requires_gui
 
@@ -56,17 +57,6 @@ def _run(stations: bool = False):
     return scenario, result
 
 
-def _js(qtbot, view, script):
-    out = []
-    view.web_view.page().runJavaScript(script, 0, out.append)
-    qtbot.waitUntil(lambda: bool(out), timeout=20000)
-    return out[0]
-
-
-def _state(qtbot, view):
-    return json.loads(_js(qtbot, view, "JSON.stringify(MV.state())"))
-
-
 def _open(qtbot, run):
     from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
     from spacemissionstudio.gui.time_cursor import TimeCursor
@@ -78,10 +68,9 @@ def _open(qtbot, run):
     view.resize(900, 600)
     view.show()
     view.set_run(*run)
-    qtbot.waitUntil(lambda: view.scene is not None, timeout=30000)
-    qtbot.waitUntil(lambda: view._page_ready, timeout=60000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true && MV.style !== null") is True, timeout=60000)
-    assert _js(qtbot, view, "JSON.stringify(MV_ERRORS)") == "[]"
+    wait_until_ready(qtbot, view)
+    if view.web_view is not None:
+        assert _js(qtbot, view, "JSON.stringify(MV_ERRORS)") == "[]"
     return view, cursor
 
 
@@ -92,14 +81,14 @@ def shown(qtbot):
 
 
 def test_without_a_run_the_view_says_what_to_do(qtbot):
-    """No run: an empty state with what to do, no web view yet, and the
+    """No run: an empty state with what to do, nothing to draw in yet, and the
     controls off; a run without its scenario leaves it empty."""
     from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
 
     view = MissionViewWidget()
     qtbot.addWidget(view)
     view.show()
-    assert "Run a scenario" in view.empty.text() and view.web_view is None
+    assert "Run a scenario" in view.empty.text() and view.globe is None
     assert not view.play_button.isEnabled() and not view.slider.isEnabled()
     assert not view.show_button.isEnabled()
     view.set_run(None, None)
@@ -125,28 +114,36 @@ def test_the_control_bar_wraps_instead_of_widening_the_results(shown, qtbot, app
     qtbot.waitUntil(lambda: not bar.stacked())
 
 
-def test_the_run_is_drawn_in_the_app_s_own_page(shown, qtbot):
+def test_the_run_is_drawn_with_all_that_it_shows(shown, qtbot):
     """The Earth (textured, turning, with its atmosphere), the stars, the
-    Moon, the spacecraft with its path, trail, body axes and arrows: drawn
-    by the bundled three.js from the package's own files; the slider spans
-    the run; the speed plays it in about 30 s; the spacecraft is enlarged,
-    and the note says by how much."""
-    from spacemissionstudio.gui.mission_view_widget import PAGE
-
+    Moon, the spacecraft with its path, trail, body axes and arrows; the
+    slider spans the run; the speed plays it in about 30 s; the spacecraft
+    is enlarged, and the note says by how much."""
     view, _cursor = shown
     state = _state(qtbot, view)
     assert state["ready"] and state["frames"] == 300 and state["view"] == {"mode": "orbit"}
     (craft,) = state["crafts"]
     assert craft["path"] and craft["trail"] and craft["axes"] and craft["headings"] and craft["scale"] > 1.0
-    assert state["moon"] is not None and state["gl2"] is True
+    assert state["moon"] is not None
     assert view.slider.maximum() == len(view.scene.times_s) - 1 == 299
     assert view.speed_combo.currentData() == 300  # 5800 s / 30 s: 5 min/s
     assert "larger than they are" in view.scale_note.text()
-    assert view.web_view.url().isLocalFile() and Path(view.web_view.url().toLocalFile()) == PAGE
     assert [view.view_combo.itemText(i) for i in range(3)] == [
         "Whole orbit", f"Follow {view.scene.crafts[0].name}", "Earth-fixed"]
 
 
+@pytest.mark.web_3d
+def test_the_page_is_the_app_s_own_file(shown, qtbot):
+    """The page and its three.js are the package's own files, and WebGL 2
+    draws them."""
+    from spacemissionstudio.gui.mission_view_widget import PAGE
+
+    view, _cursor = shown
+    assert _state(qtbot, view)["gl2"] is True
+    assert view.web_view.url().isLocalFile() and Path(view.web_view.url().toLocalFile()) == PAGE
+
+
+@pytest.mark.web_3d
 def test_without_webgl_the_view_says_so_and_keeps_working(shown, qtbot):
     """A computer where WebGL cannot start (no graphics driver and no
     software fallback): the page says so in the view instead of failing
@@ -165,11 +162,10 @@ def test_the_earth_and_star_textures_are_loaded(shown, qtbot):
     """NASA's Blue Marble on the Earth and the star map on the sky, from
     the package (4096 x 2048 each in full quality)."""
     view, _cursor = shown
-    _js(qtbot, view, "MV.configure({auto_quality: false}); MV.setQuality('full'); 1")
-    qtbot.waitUntil(lambda: _state(qtbot, view)["loaded"] == {"earth": "earth_day_4k.jpg", "stars": "stars_4k.jpg"},
-                    timeout=30000)
+    view._send_quality(reduced=False)
+    qtbot.waitUntil(lambda: _state(qtbot, view)["earthTexture"] == [4096, 2048]
+                    and _state(qtbot, view)["starsTexture"] == [4096, 2048], timeout=30000)
     state = _state(qtbot, view)
-    assert state["earthTexture"] == [4096, 2048] and state["starsTexture"] == [4096, 2048]
     assert state["stars"] is True and state["atmosphere"] is True and state["quality"] == "full"
 
 
@@ -184,7 +180,7 @@ def test_playback_moves_the_frame_and_pausing_moves_the_cursor(shown, qtbot):
     assert not view.is_playing()
     frame = view.slider.value()
     assert cursor.time_s == pytest.approx(view.scene.times_s[frame])
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == frame, timeout=10000)
+    wait_until_drawn(qtbot, view, frame)
 
 
 def test_the_time_cursor_moves_the_view(shown, qtbot):
@@ -194,7 +190,7 @@ def test_the_time_cursor_moves_the_view(shown, qtbot):
     expected = int(np.argmin(np.abs(view.scene.times_s - 2900.0)))
     assert view.slider.value() == expected
     assert "T+00:48:20" in view.time_label.text() or "T+00:48:" in view.time_label.text()
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == expected, timeout=10000)
+    wait_until_drawn(qtbot, view, expected)
 
 
 def test_the_overlay_shows_the_time_in_iso_8601_utc(shown, qtbot):
@@ -202,7 +198,7 @@ def test_the_overlay_shows_the_time_in_iso_8601_utc(shown, qtbot):
     the same as the controls'; then the elapsed time and the speed."""
     view, _cursor = shown
     view.show_frame(150)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 150, timeout=10000)
+    wait_until_drawn(qtbot, view, 150)
     qtbot.waitUntil(lambda: _state(qtbot, view)["hud"].count("\n") >= 1, timeout=10000)
     hud = _state(qtbot, view)["hud"]
     first, second = hud.split("\n")[:2]
@@ -231,7 +227,7 @@ def test_following_a_spacecraft_shows_it_at_true_size_with_its_axes(shown, qtbot
     np.testing.assert_allclose(craft["xAxis"][:2], [-1.0, 0.0], atol=0.05)  # x_B in N, half an orbit on: -x_N
     for frame in (0, 75, 299):  # the origin moves with it
         view.show_frame(frame)
-        qtbot.waitUntil(lambda frame=frame: _js(qtbot, view, "MV.frame") == frame, timeout=10000)
+        wait_until_drawn(qtbot, view, frame)
         state = _state(qtbot, view)
         assert np.linalg.norm(state["crafts"][0]["world"]) < 1e-9
         assert np.linalg.norm(state["origin"]) == pytest.approx(_RADIUS_M / 1000.0, rel=1e-3)
@@ -244,16 +240,15 @@ def test_the_earth_fixed_view_turns_with_the_earth(shown, qtbot):
     view, _cursor = shown
     view.view_combo.setCurrentIndex(2)
     qtbot.waitUntil(lambda: _state(qtbot, view)["view"] == {"mode": "earth"}, timeout=10000)
-    before = json.loads(_js(qtbot, view, "JSON.stringify([MV.camera.position.toArray(), MV.rotation()])"))
+    before = _state(qtbot, view)
     view.show_frame(100)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 100, timeout=10000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
-    after = json.loads(_js(qtbot, view, "JSON.stringify([MV.camera.position.toArray(), MV.rotation()])"))
-    turned = math.atan2(after[0][1], after[0][0]) - math.atan2(before[0][1], before[0][0])
-    expected = after[1] - before[1]
+    wait_until_drawn(qtbot, view, 100)
+    after = _state(qtbot, view)
+    turned = math.atan2(*after["camera"][1::-1]) - math.atan2(*before["camera"][1::-1])
+    expected = after["rotation"] - before["rotation"]
     assert math.remainder(turned - expected, 2.0 * math.pi) == pytest.approx(0.0, abs=1e-6)
     assert expected != pytest.approx(0.0)
-    assert after[0][2] == pytest.approx(before[0][2])
+    assert after["camera"][2] == pytest.approx(before["camera"][2])
 
 
 def test_the_instrument_view_looks_along_a_body_axis(shown, qtbot):
@@ -266,12 +261,11 @@ def test_the_instrument_view_looks_along_a_body_axis(shown, qtbot):
     view.show_frame(75)  # a quarter orbit: x_B is +y_N
     view.view_combo.setCurrentIndex(index)
     qtbot.waitUntil(lambda: _state(qtbot, view)["view"].get("mode") == "instrument", timeout=10000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
-    camera = json.loads(_js(qtbot, view, "JSON.stringify([MV.camera.position.toArray(), "
-                                         "MV.camera.getWorldDirection(new THREE.Vector3()).toArray(), MV.camera.fov])"))
-    np.testing.assert_allclose(camera[0], [0.0, 0.00052, 0.0], atol=1e-5)  # [km] frame 75 is 0.3 deg past a quarter
-    assert camera[2] == 60
-    np.testing.assert_allclose(camera[1], [0.0, 1.0, 0.0], atol=0.03)
+    wait_until_drawn(qtbot, view)
+    state = _state(qtbot, view)
+    np.testing.assert_allclose(state["camera"], [0.0, 0.00052, 0.0], atol=1e-5)  # [km] frame 75 is 0.3 deg past a quarter
+    assert state["fov"] == 60
+    np.testing.assert_allclose(state["cameraLooks"], [0.0, 1.0, 0.0], atol=0.03)
 
 
 def test_an_instrument_view_takes_the_instrument_s_field_of_view(qtbot):
@@ -319,13 +313,14 @@ def test_a_driven_solar_array_turns_with_its_recorded_drive(qtbot):
                           np.radians(0.03 * t), units="rad"))
     view, cursor = _open(qtbot, (scenario, result))
     cursor.set_time(600.0)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 60, timeout=10000)
+    wait_until_drawn(qtbot, view, 60)
     qtbot.waitUntil(lambda: _state(qtbot, view)["crafts"][0]["turned"] == ["90 0", "-30 18"], timeout=10000)
-    drawn = np.array(json.loads(_js(qtbot, view, "JSON.stringify(Array.from("
-                                                 "MV.crafts[0].mesh.geometry.getAttribute('position').array))")))
     craft = view.scene.crafts[0]
     expected, _normals = scene3d.turned_vertices(craft, 60)
-    np.testing.assert_allclose(drawn.reshape(-1, 3), expected, atol=2e-8)  # [km] page rounding, float32
+    if view.web_view is not None:  # the C++ view turns the wing as it draws (cpp/tests/test_native_view3d.py)
+        drawn = np.array(json.loads(_js(qtbot, view, "JSON.stringify(Array.from("
+                                                     "MV.crafts[0].mesh.geometry.getAttribute('position').array))")))
+        np.testing.assert_allclose(drawn.reshape(-1, 3), expected, atol=2e-8)  # [km] page rounding, float32
     built, _ = scene3d.mesh_normals(craft.vertices_km, craft.triangles)
     wing = np.repeat(craft.part_of_triangle, 3) == craft.part_names.index("wing-1")
     assert np.abs(expected[wing] - built[wing]).max() > 1e-4  # [km] the wing has turned
@@ -343,7 +338,7 @@ def test_the_show_menu_switches_what_is_drawn_and_remembers_it(shown, qtbot):
         view.toggle_actions[key].setChecked(False)
     view.toggle_actions["groundTrack"].setChecked(True)
     qtbot.waitUntil(lambda: _state(qtbot, view)["toggles"]["groundTrack"] is True, timeout=10000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+    wait_until_drawn(qtbot, view)
     state = _state(qtbot, view)
     craft = state["crafts"][0]
     assert not (craft["path"] or craft["trail"] or craft["axes"] or craft["headings"]) and craft["track"] is True
@@ -363,28 +358,37 @@ def test_a_station_s_line_of_sight_follows_its_elevation(qtbot):
     assert visible.any() and not visible.all()
     for frame in (int(np.argmax(visible)), int(np.argmin(visible))):
         view.show_frame(frame)
-        qtbot.waitUntil(lambda frame=frame: _js(qtbot, view, "MV.frame") == frame, timeout=10000)
-        qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+        wait_until_drawn(qtbot, view, frame)
         assert _state(qtbot, view)["links"] == [bool(visible[frame])]
     view.toggle_actions["stations"].setChecked(False)
     view.show_frame(int(np.argmax(visible)))
     qtbot.waitUntil(lambda: _state(qtbot, view)["links"] == [False], timeout=10000)
 
 
-def test_reduced_quality_by_choice_and_by_itself(shown, qtbot):
-    """Reduced quality: 2k textures, no atmosphere, one pixel per screen
-    pixel. The page chooses it by itself when the median frame takes
-    longer than 50 ms, and the menu item follows."""
+def test_reduced_quality_by_choice(shown, qtbot):
+    """Reduced quality: 2k textures and no atmosphere."""
     view, _cursor = shown
-    _js(qtbot, view, "MV.configure({auto_quality: false}); MV.setQuality('full'); 1")
+    view._send_quality(reduced=False)
     view.quality_action.setChecked(False)
     view.quality_action.setChecked(True)
-    qtbot.waitUntil(lambda: _state(qtbot, view)["loaded"] == {"earth": "earth_day_2k.jpg", "stars": "stars_2k.jpg"},
-                    timeout=30000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+    qtbot.waitUntil(lambda: _state(qtbot, view)["earthTexture"] == [2048, 1024]
+                    and _state(qtbot, view)["starsTexture"] == [2048, 1024], timeout=30000)
+    wait_until_drawn(qtbot, view)
     state = _state(qtbot, view)
-    assert state["quality"] == "reduced" and state["atmosphere"] is False and state["pixelRatio"] == 1
-    assert state["earthTexture"] == [2048, 1024]
+    assert state["quality"] == "reduced" and state["atmosphere"] is False
+    view.quality_action.setChecked(False)
+    qtbot.waitUntil(lambda: _state(qtbot, view)["quality"] == "full", timeout=10000)
+
+
+@pytest.mark.web_3d
+def test_the_page_chooses_reduced_quality_by_itself(shown, qtbot):
+    """Reduced, the page draws one pixel per screen pixel. It chooses it by
+    itself when the median frame takes longer than 50 ms, and the menu
+    item follows."""
+    view, _cursor = shown
+    view.quality_action.setChecked(True)
+    qtbot.waitUntil(lambda: _state(qtbot, view)["quality"] == "reduced", timeout=10000)
+    assert _state(qtbot, view)["pixelRatio"] == 1
     assert json.loads(_js(qtbot, view, "JSON.stringify([MV.shouldReduce([40, 60, 70]), "
                                        "MV.shouldReduce([20, 30, 70])])")) == [True, False]
     view.quality_action.setChecked(False)
@@ -394,23 +398,24 @@ def test_reduced_quality_by_choice_and_by_itself(shown, qtbot):
     qtbot.waitUntil(view.quality_action.isChecked, timeout=10000)
 
 
-def test_a_theme_change_restyles_the_page_without_reloading(shown, qtbot, restored_theme):
-    """Dark theme: the page takes the dark style (overlay surface, colours)
+def test_a_theme_change_restyles_the_view_without_reloading(shown, qtbot, restored_theme):
+    """Dark theme: the view takes the dark style (overlay surface, colours)
     at once; the textures and the scene stay as they are."""
     from spacemissionstudio.gui.theme import TOKENS, apply_theme
     from spacemissionstudio.gui.theme.palettes import categorical
 
     view, _cursor = shown
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.loaded.earth !== ''") is True, timeout=30000)
-    _js(qtbot, view, "window.KEEP = [MV.body.material.map, MV.crafts[0].mesh]; 1")
+    qtbot.waitUntil(lambda: _state(qtbot, view)["earthTexture"] is not None, timeout=30000)
+    if view.web_view is not None:
+        _js(qtbot, view, "window.KEEP = [MV.body.material.map, MV.crafts[0].mesh]; 1")
     apply_theme(restored_theme, "dark")
     qtbot.waitUntil(lambda: _state(qtbot, view)["styleMode"] == "dark", timeout=10000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+    wait_until_drawn(qtbot, view)
     state = _state(qtbot, view)
-    red, green, blue = (int(TOKENS["bg.raised"][i:i + 2], 16) for i in (1, 3, 5))
-    assert state["hudBackground"] == f"rgb({red}, {green}, {blue})"
+    assert state["hudBackground"] == TOKENS["bg.raised"].lower() and state["earthTexture"] is not None
     assert state["crafts"][0]["colour"] == categorical("dark")[0].lower()
-    assert _js(qtbot, view, "MV.body.material.map === KEEP[0] && MV.crafts[0].mesh === KEEP[1]") is True
+    if view.web_view is not None:
+        assert _js(qtbot, view, "MV.body.material.map === KEEP[0] && MV.crafts[0].mesh === KEEP[1]") is True
 
 
 def test_the_page_data_and_style_come_from_the_scene_and_the_theme():
@@ -471,14 +476,12 @@ def _live_view(qtbot, samples: int = 30):
     view.start_live(scenario, feed)
     assert view.is_live() and "Waiting" in view.empty.text()
     _feed_samples(feed, 0, samples)
-    qtbot.waitUntil(lambda: view.scene is not None, timeout=30000)
-    qtbot.waitUntil(lambda: view._page_ready, timeout=60000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true && MV.style !== null") is True, timeout=60000)
+    wait_until_ready(qtbot, view)
     return view, feed, scenario
 
 
 def test_a_live_run_is_drawn_as_it_is_computed(qtbot):
-    """Samples pushed by the run reach the page (``MV.append``), the path
+    """Samples pushed by the run reach the view (``append``), the path
     grows, the view follows the newest state with the LIVE badge, and
     the frames' Earth rotation and Sun are the scene's own
     (``scene3d.extend_scene``)."""
@@ -488,21 +491,55 @@ def test_a_live_run_is_drawn_as_it_is_computed(qtbot):
     qtbot.waitUntil(lambda: _state(qtbot, view)["frames"] == 30, timeout=20000)
     _feed_samples(feed, 30, 120)
     qtbot.waitUntil(lambda: _state(qtbot, view)["frames"] == 120, timeout=20000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+    wait_until_drawn(qtbot, view)
     state = _state(qtbot, view)
-    assert state["live"] is True and state["frame"] == 119
-    assert _js(qtbot, view, "[document.getElementById('live').style.display, "
-                            "document.getElementById('live').textContent].join(' ')") == "inline-block LIVE"
+    assert state["live"] is True and state["frame"] == 119 and state["badge"] == "LIVE"
     assert state["pathPoints"] == [120] and state["times"] == [0.0, 2380.0]
     assert view.following and view.slider.maximum() == 119 and view.slider.value() == 119
     assert view.play_button.text() == "Pause" and not view.live_button.isEnabled()
-    rotation = json.loads(_js(qtbot, view, "JSON.stringify(MV.data.body.rotation)"))
     # the Earth-fixed frame the run flies in and the Sun in J2000 (audit 2026-12 SIM-12)
     expected = scene3d.earth_fixed_frames(view.scene.epoch_utc, np.arange(120) * 20.0)
-    np.testing.assert_allclose(rotation, expected.rotation_rad, atol=1e-6)
+    assert state["rotation"] == pytest.approx(expected.rotation_rad[119], abs=1e-6)
+    if view.web_view is not None:
+        rotation = json.loads(_js(qtbot, view, "JSON.stringify(MV.data.body.rotation)"))
+        np.testing.assert_allclose(rotation, expected.rotation_rad, atol=1e-6)
     np.testing.assert_allclose(view.scene.sun_direction_N, expected.sun_direction_N)
     np.testing.assert_allclose(view.scene.crafts[0].dcm_BN[60], scene3d.mrp_to_dcm(
         np.array([[0.0, 0.0, math.tan(2.0 * math.pi * 1200.0 / 5800.0 / 4.0)]]))[0], atol=1e-12)
+
+
+def test_a_live_run_s_solar_arrays_turn_with_their_drives(qtbot):
+    """Decision SAD-12, template 51: each live frame turns both wings to
+    the drive's angle at that time, and wing-2 to its tip as well."""
+    from spacemissionstudio import api
+    from spacemissionstudio.engine.live_view import LiveFeed
+    from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
+
+    scenario = api.load(api.template("51_sun_tracking_solar_arrays"))
+    name = scenario.spacecraft[0].name
+    feed = LiveFeed(duration_s=600.0)
+    feed.start([name], [False], _RADIUS_M, [(name, "wing-1"), (name, "wing-2")])
+    feed.interval_used_s = 10.0  # [s]
+
+    def push(start, stop):
+        for n in range(start, stop):
+            feed.push(10.0 * n, [(_RADIUS_M, 7.5e4 * n, 0.0)], [(0.0, 7.5e3, 0.0)], [(math.nan,) * 3],
+                      [(math.radians(2.0 * n), 0.0), (math.radians(-n), math.radians(0.5 * n))])
+
+    view = MissionViewWidget()
+    qtbot.addWidget(view)
+    view.resize(900, 600)
+    view.show()
+    view.start_live(scenario, feed)
+    push(0, 5)
+    wait_until_ready(qtbot, view)
+    push(5, 21)
+    qtbot.waitUntil(lambda: _state(qtbot, view)["frames"] == 21, timeout=20000)
+    wait_until_drawn(qtbot, view, 20)
+    assert _state(qtbot, view)["crafts"][0]["turned"] == ["40 0", "-20 10"]
+    view.slider.setValue(3)
+    wait_until_drawn(qtbot, view, 3)
+    assert _state(qtbot, view)["crafts"][0]["turned"] == ["6 0", "-3 1.5"]
 
 
 def test_pausing_a_live_run_and_going_live_again(qtbot):
@@ -537,7 +574,7 @@ def test_the_run_s_result_replaces_the_live_frames_in_the_same_view(qtbot):
     qtbot.waitUntil(lambda: _state(qtbot, view)["frames"] == 30, timeout=20000)
     view.view_combo.setCurrentIndex(1)  # Follow
     qtbot.waitUntil(lambda: _state(qtbot, view)["view"].get("mode") == "follow", timeout=10000)
-    _js(qtbot, view, "MV.camera.position.set(0.001, 0.002, 0.003); MV.dirty = true; 1")
+    set_camera(qtbot, view, (0.001, 0.002, 0.003))
     view.go_live()
     _scenario, result = _run()
     view.set_run(scenario, result)
@@ -547,20 +584,25 @@ def test_the_run_s_result_replaces_the_live_frames_in_the_same_view(qtbot):
     state = _state(qtbot, view)
     assert state["view"]["mode"] == "follow" and view.view_combo.currentIndex() == 1
     assert state["frame"] == 299 and view.slider.value() == 299 and state["live"] is False
-    np.testing.assert_allclose(json.loads(_js(qtbot, view, "JSON.stringify(MV.camera.position.toArray())")),
-                               [0.001, 0.002, 0.003], atol=1e-9)
+    np.testing.assert_allclose(state["camera"], [0.001, 0.002, 0.003], atol=1e-9)
     assert view.live_button.isHidden()
 
 
 def test_a_software_renderer_starts_in_reduced_quality(shown, qtbot):
     """Without a graphics card (SwiftShader, llvmpipe: as in this test
-    run) the page starts in reduced quality, before any slow frame, and
-    the menu says so; real graphics cards start in full quality."""
+    run) the view starts in reduced quality, before any slow frame, and
+    the menu says so."""
     view, _cursor = shown
     state = _state(qtbot, view)
     assert state["software"] is True, state["rendererName"]
     assert state["quality"] == "reduced" and state["autoReduced"] is True
     qtbot.waitUntil(view.quality_action.isChecked, timeout=10000)
+
+
+@pytest.mark.web_3d
+def test_the_page_knows_software_renderers_by_their_names(shown, qtbot):
+    """The names of real graphics cards are not taken for the processor's."""
+    view, _cursor = shown
     assert json.loads(_js(qtbot, view, "JSON.stringify(['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device "
                                        "(Subzero) (0x0000C0DE)), SwiftShader driver)', 'llvmpipe (LLVM 15.0.7, "
                                        "256 bits)', 'Software Rasterizer', 'NVIDIA GeForce RTX 3060/PCIe/SSE2', "
@@ -579,7 +621,7 @@ def test_a_quality_chosen_in_the_menu_is_kept_over_the_page_s_own(qtbot):
     _settings().setValue("mission_view/reduced", False)
     view, _cursor = _open(qtbot, _run())
     qtbot.waitUntil(lambda: _state(qtbot, view)["quality"] == "full", timeout=10000)
-    assert not view.quality_action.isChecked() and _js(qtbot, view, "MV.autoQuality") is False
+    assert not view.quality_action.isChecked() and _state(qtbot, view)["autoQuality"] is False
 
 
 def _run_with_estimates():
@@ -608,7 +650,7 @@ def test_the_on_board_estimates_are_drawn_beside_the_truth(qtbot):
     assert craft.believed_dcm_BN is not None
     np.testing.assert_allclose(craft.estimated_sun_B[0], [0.0, 1.0, 0.0])  # normalised
     view.show_frame(0)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 0, timeout=10000)
+    wait_until_drawn(qtbot, view, 0)
     state = _state(qtbot, view)["crafts"][0]
     assert state["ghost"] is True and state["estimatedSun"] is True
     np.testing.assert_allclose(state["ghostX"][:2], [0.0, 1.0], atol=0.02)  # a quarter turn ahead of x_N
@@ -623,16 +665,17 @@ def test_the_on_board_estimates_are_drawn_beside_the_truth(qtbot):
 
 def test_frame_indices_spread_the_frames_and_drop_repeats():
     """Export frames picks the nearest frame to each evenly spread time and
-    drops repeats; a picture comes only from a PNG data URL."""
-    from spacemissionstudio.gui.frame_export import frame_indices, frame_name, png_bytes
+    drops repeats; a page's picture comes only from a PNG data URL."""
+    from spacemissionstudio.gui.frame_export import frame_indices, frame_name
+    from spacemissionstudio.gui.mission_view_widget import _png_of
 
     times = np.linspace(0.0, 100.0, 11)  # a frame every 10 s
     assert frame_indices(times, 0.0, 100.0, 3) == [0, 5, 10]
     assert frame_indices(times, 100.0, 0.0, 3) == [0, 5, 10]  # either order
     assert frame_indices(times, 0.0, 20.0, 10) == [0, 1, 2]  # fewer frames than asked: no repeats
     assert frame_name("demo", 7) == "demo_0007.png"
-    assert png_bytes("data:image/png;base64,iVBORw0KGgo=") == b"\x89PNG\r\n\x1a\n"
-    assert png_bytes(None) is None and png_bytes("data:,") is None
+    assert _png_of("data:image/png;base64,iVBORw0KGgo=") == b"\x89PNG\r\n\x1a\n"
+    assert _png_of(None) is None and _png_of("data:,") is None
 
 
 def test_export_frames_writes_the_view_s_pictures(shown, qtbot, tmp_path):
@@ -700,7 +743,7 @@ def test_the_sun_centred_camera_shows_the_planets(shown, qtbot):
     assert 0.98 * orrery.AU_KM < np.linalg.norm(earth) < 1.02 * orrery.AU_KM
     view.view_combo.setCurrentIndex(texts.index("Sun-centred (planets)"))
     qtbot.waitUntil(lambda: _state(qtbot, view)["view"].get("mode") == "orrery", timeout=10000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+    wait_until_drawn(qtbot, view)
     state = _state(qtbot, view)
     assert state["orrery"]["visible"] is True
     assert state["orrery"]["cameraDistance"] > orrery.AU_KM

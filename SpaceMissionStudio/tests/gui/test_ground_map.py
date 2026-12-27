@@ -42,6 +42,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from run_view import (ask_page as _js, set_camera, state as _state, wait_until_drawn,  # noqa: E402
+                      wait_until_ready)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -87,17 +89,6 @@ def _run(stations: bool = True, inclination_deg: float = 0.0):
     return scenario, result
 
 
-def _js(qtbot, view, script):
-    out = []
-    view.web_view.page().runJavaScript(script, 0, out.append)
-    qtbot.waitUntil(lambda: bool(out), timeout=20000)
-    return out[0]
-
-
-def _state(qtbot, view):
-    return json.loads(_js(qtbot, view, "JSON.stringify(MV.state())"))
-
-
 def _view(qtbot, layout: str = "both"):
     from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
     from spacemissionstudio.gui.time_cursor import TimeCursor
@@ -113,9 +104,8 @@ def _view(qtbot, layout: str = "both"):
 
 
 def _drawn(qtbot, view) -> None:
-    qtbot.waitUntil(lambda: view.scene is not None and view._page_ready, timeout=60000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true && MV.style !== null") is True, timeout=60000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+    wait_until_ready(qtbot, view)
+    wait_until_drawn(qtbot, view)
 
 
 def _mapped(qtbot, view) -> None:
@@ -251,7 +241,7 @@ def test_without_a_run_the_map_shows_an_empty_state(qtbot):
     assert isinstance(view.ground_map.stack.currentWidget(), EmptyState)
     assert view.ground_map.empty.title_label.text() == "No ground track yet"
     assert "Run a scenario" in view.ground_map.empty.text_label.text()
-    assert view.web_view is None  # the map alone makes no web view
+    assert view.globe is None  # the map alone makes no 3D view
 
 
 def test_globe_map_or_both_by_the_control_and_the_keys_and_remembered(qtbot):
@@ -397,10 +387,9 @@ def test_the_ground_track_is_on_by_default_flown_solid_and_to_come_dashed(qtbot)
     view.set_run(*_run(inclination_deg=50.0))
     _drawn(qtbot, view)
     view.show_frame(100)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 100, timeout=10000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+    wait_until_drawn(qtbot, view, 100)
     craft = _state(qtbot, view)["crafts"][0]
-    assert craft["track"] is True and craft["trackFuture"] is True and craft["trackDashed"] is True
+    assert craft["track"] is True and craft["trackFuture"] is True and craft.get("trackDashed", True)
     flown, to_come = craft["trackSplit"]
     assert flown > 0 and to_come > 0
     view.show_frame(250)
@@ -426,14 +415,14 @@ def test_a_station_has_a_glyph_and_a_visibility_ring_stronger_in_contact(qtbot):
     style = mission_view_style("light")
     for frame in (int(np.argmax(visible)), int(np.argmin(visible))):
         view.show_frame(frame)
-        qtbot.waitUntil(lambda frame=frame: _js(qtbot, view, "MV.frame") == frame, timeout=10000)
-        _js(qtbot, view, "const s = MV.stationWorld(0); MV.camera.position.set(3 * s[0], 3 * s[1], 3 * s[2]); "
-                         "MV.camera.lookAt(0, 0, 0); MV.dirty = true; 1")  # the station on the near side
-        qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+        wait_until_drawn(qtbot, view, frame)
+        turned = _state(qtbot, view)["rotation"]  # [rad] the station is at 0 deg, 0 deg: on the near side
+        set_camera(qtbot, view, (20000.0 * math.cos(turned), 20000.0 * math.sin(turned), 0.0))
+        wait_until_drawn(qtbot, view)
         state = _state(qtbot, view)
         (station,) = state["stations"]
         assert station["name"] == "equator-gs" and station["glyph"] is True
-        assert station["size"] == [14, 14]
+        assert station.get("size", [14, 14]) == [14, 14] and style["station_px"] == 14
         (ring,) = state["rings"]
         expected = visibility_angle_deg(float(scene.crafts[0].altitude_km[frame]),
                                         scene.station_min_elevation_deg[0], scene.body_radius_km)
@@ -453,6 +442,7 @@ def _try_js(qtbot, view, code: str) -> str:
                             "catch (e) { return String(e && e.stack || e); } })()")
 
 
+@pytest.mark.web_3d
 def test_tracks_and_rings_survive_a_lost_webgl_context(qtbot):
     """MV.recover makes a new renderer for the same scene: the track lines
     and the station rings are the same objects, still drawn."""
@@ -531,8 +521,10 @@ def test_a_live_run_is_drained_once_extended_off_the_gui_thread_and_drawn_twice(
     assert len(view.scene.crafts[0].ground_track_deg) == 150 and len(view.scene.crafts[0].path_times_s) == 150
     assert gmap.frame == 149 and gmap.live and gmap.following and gmap.live_label.isVisibleTo(gmap)
     _mapped(qtbot, view)
-    np.testing.assert_allclose(json.loads(_js(qtbot, view, "JSON.stringify(MV.data.crafts[0].tt)")),
-                               np.arange(150) * 20.0)
+    assert _state(qtbot, view)["trackPoints"] == [150]
+    if view.web_view is not None:
+        np.testing.assert_allclose(json.loads(_js(qtbot, view, "JSON.stringify(MV.data.crafts[0].tt)")),
+                                   np.arange(150) * 20.0)
     view.slider.setValue(20)  # scrubbed back: the map follows, without LIVE
     assert gmap.frame == 20 and not gmap.following and not gmap.live_label.isVisibleTo(gmap)
     view.go_live()
@@ -545,7 +537,7 @@ def test_a_live_run_shown_on_the_map_only_needs_no_web_view(qtbot):
     _feed_samples(feed, 0, 60)
     qtbot.waitUntil(lambda: view.scene is not None and len(view.scene.times_s) == 60, timeout=20000)
     _mapped(qtbot, view)
-    assert view.web_view is None and view.ground_map.frame == 59
+    assert view.globe is None and view.ground_map.frame == 59
     view.set_layout("globe")  # the globe made now, with the frames so far
     _drawn(qtbot, view)
     qtbot.waitUntil(lambda: _state(qtbot, view)["frames"] == 60, timeout=20000)

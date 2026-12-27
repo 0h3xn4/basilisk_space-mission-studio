@@ -15,6 +15,8 @@
 
 #include "figure.h"
 
+#include "template_text.h"
+
 #include "time_plot.h"
 
 #include <QDateTime>
@@ -61,8 +63,8 @@ plain(QString html)
     static const QRegularExpression tags(QStringLiteral("<[^>]*>"));
     html.replace(QStringLiteral("<br>"), QStringLiteral("\n")).remove(tags);
     return html.replace(QStringLiteral("&lt;"), QStringLiteral("<"))
-      .replace(QStringLiteral("&gt;"), QStringLiteral(">"))
-      .replace(QStringLiteral("&amp;"), QStringLiteral("&"));
+        .replace(QStringLiteral("&gt;"), QStringLiteral(">"))
+        .replace(QStringLiteral("&amp;"), QStringLiteral("&"));
 }
 
 std::vector<double>
@@ -73,7 +75,7 @@ readArray(const QJsonValue& value, const std::vector<std::span<const double>>& a
         return {};
     }
     const auto& given = arrays[static_cast<std::size_t>(k)];
-    return {given.begin(), given.end()};
+    return { given.begin(), given.end() };
 }
 
 Axis
@@ -95,7 +97,7 @@ readAxis(const QJsonObject& spec, const QColor& text)
     const QJsonArray range = spec[u"range"].toArray();
     if (range.size() == 2 && range[0].isDouble() && range[1].isDouble() && range[1].toDouble() > range[0].toDouble()) {
         axis.fixed = true;
-        axis.range = {range[0].toDouble(), range[1].toDouble()};
+        axis.range = { range[0].toDouble(), range[1].toDouble() };
     }
     const QJsonValue include = spec[u"autorangeoptions"][u"include"];
     for (const QJsonValue value : include.toArray()) {
@@ -153,31 +155,6 @@ readTrace(const QJsonObject& spec, const std::vector<std::span<const double>>& a
 }
 
 QString
-formatted(double value, const QString& format)
-{
-    if (!std::isfinite(value)) {
-        return QStringLiteral("–");
-    }
-    static const QRegularExpression shape(QStringLiteral("^(,?)(?:\\.(\\d+))?([efgd%]?)$"));
-    const auto match = shape.match(format);
-    if (format.isEmpty() || !match.hasMatch()) {
-        return numbers().toString(value, 'g', 6).remove(u',');
-    }
-    const QString digits = match.captured(2);
-    const QString letter = match.captured(3).isEmpty() ? QStringLiteral("g") : match.captured(3);
-    const char kind = letter[0].toLatin1();
-    QString text;
-    if (kind == 'd') {
-        text = numbers().toString(value, 'f', 0);
-    } else if (kind == '%') {
-        text = numbers().toString(100.0 * value, 'f', digits.isEmpty() ? 6 : digits.toInt()) + u'%';
-    } else {
-        text = numbers().toString(value, kind, digits.isEmpty() ? 6 : digits.toInt());
-    }
-    return match.captured(1).isEmpty() ? text.remove(u',') : text;
-}
-
-QString
 dateText(double ms, const char* format)
 {
     return QDateTime::fromMSecsSinceEpoch(std::llround(ms), QTimeZone::UTC).toString(QString::fromLatin1(format));
@@ -191,32 +168,17 @@ dateMarks(Range shown, int wanted)
         double ms;
         const char* format;
     };
-    static constexpr std::array<Step, 26> kSteps{{{1.0, "HH:mm:ss.zzz"},
-                                                  {10.0, "HH:mm:ss.zzz"},
-                                                  {100.0, "HH:mm:ss.zzz"},
-                                                  {1.0e3, "HH:mm:ss"},
-                                                  {2.0e3, "HH:mm:ss"},
-                                                  {5.0e3, "HH:mm:ss"},
-                                                  {10.0e3, "HH:mm:ss"},
-                                                  {15.0e3, "HH:mm:ss"},
-                                                  {30.0e3, "HH:mm:ss"},
-                                                  {60.0e3, "HH:mm"},
-                                                  {120.0e3, "HH:mm"},
-                                                  {300.0e3, "HH:mm"},
-                                                  {600.0e3, "HH:mm"},
-                                                  {900.0e3, "HH:mm"},
-                                                  {1800.0e3, "HH:mm"},
-                                                  {3600.0e3, "HH:mm"},
-                                                  {2.0 * 3600.0e3, "HH:mm"},
-                                                  {3.0 * 3600.0e3, "HH:mm"},
-                                                  {6.0 * 3600.0e3, "HH:mm"},
-                                                  {12.0 * 3600.0e3, "HH:mm"},
-                                                  {kDay, "MMM d"},
-                                                  {2.0 * kDay, "MMM d"},
-                                                  {5.0 * kDay, "MMM d"},
-                                                  {7.0 * kDay, "MMM d"},
-                                                  {14.0 * kDay, "MMM d"},
-                                                  {28.0 * kDay, "MMM d"}}};
+    static constexpr std::array<Step, 26> kSteps{
+        { { 1.0, "HH:mm:ss.zzz" },     { 10.0, "HH:mm:ss.zzz" },     { 100.0, "HH:mm:ss.zzz" },
+          { 1.0e3, "HH:mm:ss" },       { 2.0e3, "HH:mm:ss" },        { 5.0e3, "HH:mm:ss" },
+          { 10.0e3, "HH:mm:ss" },      { 15.0e3, "HH:mm:ss" },       { 30.0e3, "HH:mm:ss" },
+          { 60.0e3, "HH:mm" },         { 120.0e3, "HH:mm" },         { 300.0e3, "HH:mm" },
+          { 600.0e3, "HH:mm" },        { 900.0e3, "HH:mm" },         { 1800.0e3, "HH:mm" },
+          { 3600.0e3, "HH:mm" },       { 2.0 * 3600.0e3, "HH:mm" },  { 3.0 * 3600.0e3, "HH:mm" },
+          { 6.0 * 3600.0e3, "HH:mm" }, { 12.0 * 3600.0e3, "HH:mm" }, { kDay, "MMM d" },
+          { 2.0 * kDay, "MMM d" },     { 5.0 * kDay, "MMM d" },      { 7.0 * kDay, "MMM d" },
+          { 14.0 * kDay, "MMM d" },    { 28.0 * kDay, "MMM d" } }
+    };
     std::vector<AxisMark> marks;
     const double rough = (shown.second - shown.first) / wanted;
     const auto add = [&](double at, const char* format, bool first) {
@@ -229,7 +191,7 @@ dateMarks(Range shown, int wanted)
         } else if (ofDays && format[0] == 'M' && (first || dateText(at, "MM") == u"01")) {
             text += dateText(at, "\nyyyy");
         }
-        marks.push_back({at, text});
+        marks.push_back({ at, text });
     };
     for (const Step& step : kSteps) {
         if (step.ms >= rough) {
@@ -240,7 +202,7 @@ dateMarks(Range shown, int wanted)
         }
     }
     int months = 1;
-    for (const int more : {1, 2, 3, 6, 12, 24, 60, 120, 240}) {
+    for (const int more : { 1, 2, 3, 6, 12, 24, 60, 120, 240 }) {
         months = more;
         if (months * 30.5 * kDay >= rough) {
             break;
@@ -282,7 +244,7 @@ QColor
 readColour(const QString& css, const QColor& otherwise)
 {
     static const QRegularExpression rgba(
-      QStringLiteral("^rgba?\\(\\s*([\\d.]+)\\s*,\\s*([\\d.]+)\\s*,\\s*([\\d.]+)\\s*(?:,\\s*([\\d.]+)\\s*)?\\)$"));
+        QStringLiteral("^rgba?\\(\\s*([\\d.]+)\\s*,\\s*([\\d.]+)\\s*,\\s*([\\d.]+)\\s*(?:,\\s*([\\d.]+)\\s*)?\\)$"));
     if (const auto match = rgba.match(css); match.hasMatch()) {
         QColor colour(static_cast<int>(match.captured(1).toDouble()),
                       static_cast<int>(match.captured(2).toDouble()),
@@ -306,8 +268,10 @@ readFigure(const QJsonObject& spec, const std::vector<std::span<const double>>& 
     figure.titleSize = layout[u"title"][u"font"][u"size"].toDouble(15.0);
     figure.titleColour = readColour(layout[u"title"][u"font"][u"color"].toString(), figure.text);
     const QJsonValue margin = layout[u"margin"];
-    figure.margin = {margin[u"l"].toDouble(80.0), margin[u"t"].toDouble(100.0), margin[u"r"].toDouble(80.0),
-                     margin[u"b"].toDouble(80.0)};
+    figure.margin = { margin[u"l"].toDouble(80.0),
+                      margin[u"t"].toDouble(100.0),
+                      margin[u"r"].toDouble(80.0),
+                      margin[u"b"].toDouble(80.0) };
     figure.x = readAxis(layout[u"xaxis"].toObject(), figure.text);
     figure.y = readAxis(layout[u"yaxis"].toObject(), figure.text);
     figure.subtitleColour = figure.x.text;
@@ -323,7 +287,8 @@ readFigure(const QJsonObject& spec, const std::vector<std::span<const double>>& 
         mark.band = shape[u"type"].toString() == u"rect";
         mark.from = shape[u"x0"].toDouble();
         mark.to = shape[u"x1"].toDouble();
-        mark.colour = readColour(mark.band ? shape[u"fillcolor"].toString() : shape[u"line"][u"color"].toString(), figure.x.grid);
+        mark.colour =
+            readColour(mark.band ? shape[u"fillcolor"].toString() : shape[u"line"][u"color"].toString(), figure.x.grid);
         mark.width = shape[u"line"][u"width"].toDouble(1.0);
         mark.opacity = shape[u"opacity"].toDouble(1.0);
         mark.dash = readDash(shape[u"line"][u"dash"].toString());
@@ -335,7 +300,8 @@ readFigure(const QJsonObject& spec, const std::vector<std::span<const double>>& 
     const QJsonValue legend = layout[u"legend"];
     figure.legend = layout[u"showlegend"].toBool(figure.traces.size() > 1);
     if (legend[u"orientation"].toString() == u"h") {
-        figure.legendPlace = legend[u"y"].toDouble(-0.1) < 0.5 ? Figure::LegendPlace::Below : Figure::LegendPlace::Above;
+        figure.legendPlace =
+            legend[u"y"].toDouble(-0.1) < 0.5 ? Figure::LegendPlace::Below : Figure::LegendPlace::Above;
     }
     figure.together = layout[u"hovermode"].toString().endsWith(u"unified");
     const QJsonValue hover = layout[u"hoverlabel"];
@@ -349,7 +315,7 @@ autoRange(const Figure& figure, bool ofX)
 {
     const Axis& axis = ofX ? figure.x : figure.y;
     if (axis.kind == Axis::Kind::Names) {
-        return {-0.5, std::max(0.5, static_cast<double>(axis.names.size()) - 0.5)};
+        return { -0.5, std::max(0.5, static_cast<double>(axis.names.size()) - 0.5) };
     }
     double low = kInfinity;
     double high = -kInfinity;
@@ -372,15 +338,15 @@ autoRange(const Figure& figure, bool ofX)
         high = std::max(high, value);
     }
     if (!(high >= low)) {
-        return {0.0, 1.0};
+        return { 0.0, 1.0 };
     }
     if (!(high > low)) {
         const double room = axis.kind == Axis::Kind::Date ? 1.0e3 : 1.0;
-        return {low - room, high + room};
+        return { low - room, high + room };
     }
     const double room = ofX && !dots ? 0.0 : 0.055 * (high - low); // as Plotly: none beside the ends of a line
     const bool fromZero = low == 0.0 && !axis.include.empty();
-    return {fromZero ? low : low - room, high + room};
+    return { fromZero ? low : low - room, high + room };
 }
 
 std::vector<AxisMark>
@@ -390,7 +356,7 @@ marksOf(const Axis& axis, Range shown, int wanted)
     if (axis.kind == Axis::Kind::Names) {
         for (int k = 0; k < axis.names.size(); ++k) {
             if (k >= shown.first && k <= shown.second) {
-                marks.push_back({static_cast<double>(k), axis.names[k]});
+                marks.push_back({ static_cast<double>(k), axis.names[k] });
             }
         }
         return marks;
@@ -404,7 +370,7 @@ marksOf(const Axis& axis, Range shown, int wanted)
     const std::vector<double> at = axisMarks(shown.first, shown.second, wanted);
     const double step = at.size() > 1 ? at[1] - at[0] : shown.second - shown.first;
     for (const double value : at) {
-        marks.push_back({value, numberText(value, step, axis.grouped)});
+        marks.push_back({ value, numberText(value, step, axis.grouped) });
     }
     return marks;
 }
@@ -413,7 +379,8 @@ QString
 valueText(const Axis& axis, double value, Range shown)
 {
     if (axis.kind == Axis::Kind::Date) {
-        return dateText(value, shown.second - shown.first < 60.0e3 ? "MMM d, yyyy, HH:mm:ss.zzz" : "MMM d, yyyy, HH:mm:ss");
+        return dateText(value,
+                        shown.second - shown.first < 60.0e3 ? "MMM d, yyyy, HH:mm:ss.zzz" : "MMM d, yyyy, HH:mm:ss");
     }
     if (axis.kind == Axis::Kind::Names) {
         return axis.names.value(static_cast<qsizetype>(std::llround(value)));
@@ -445,27 +412,16 @@ hoverTextOf(const Figure& figure, const Trace& trace, std::size_t k, Range x, Ra
     if (trace.hoverText.isEmpty()) {
         return valueText(figure.y, trace.y[k], y);
     }
-    static const QRegularExpression field(QStringLiteral("%\\{(\\w+)(?::([^}]*))?\\}"));
-    static const QRegularExpression extra(QStringLiteral("<extra>.*</extra>"));
-    QString text = trace.hoverText;
-    text.remove(extra);
-    QString out;
-    qsizetype end = 0;
-    for (const auto& match : field.globalMatch(text)) {
-        out += text.sliced(end, match.capturedStart() - end);
-        end = match.capturedEnd();
-        const QString name = match.captured(1);
-        const QString format = match.captured(2);
+    return plain(filled(trace.hoverText, [&](const QString& name, const QString& format) {
         const Axis& axis = name == u"x" ? figure.x : figure.y;
-        const double value = name == u"x"   ? trace.x[k]
-                             : name == u"y" ? trace.y[k]
+        const double value = name == u"x"              ? trace.x[k]
+                             : name == u"y"            ? trace.y[k]
                              : k < trace.custom.size() ? trace.custom[k]
                                                        : std::numeric_limits<double>::quiet_NaN();
         const bool named = name != u"customdata" && axis.kind != Axis::Kind::Number;
-        out += named || (format.isEmpty() && name != u"customdata") ? valueText(axis, value, name == u"x" ? x : y)
-                                                                     : formatted(value, format);
-    }
-    return plain(out + text.sliced(end));
+        return named || (format.isEmpty() && name != u"customdata") ? valueText(axis, value, name == u"x" ? x : y)
+                                                                    : formatted(value, format);
+    }));
 }
 
 std::size_t
