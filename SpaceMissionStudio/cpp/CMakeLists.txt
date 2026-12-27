@@ -29,7 +29,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-set(CMAKE_AUTOMOC ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 if(NOT CMAKE_BUILD_TYPE)
@@ -38,16 +37,25 @@ endif()
 # No -ffast-math and no contraction to fused operations: the ported calculations give the numbers of the Python ones.
 add_compile_options(-Wall -Wextra -Wpedantic -Werror -ffp-contract=off)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Test)
-
 # The calculations: standard C++ only, no Qt (decision CPP-3).
-add_library(sms_calc STATIC core/decimation.cpp)
+add_library(sms_calc STATIC core/decimation.cpp core/raycast.cpp core/thermal.cpp)
 target_include_directories(sms_calc PUBLIC core)
 # The same as a library with a C interface, for today's Python app (ctypes).
 add_library(sms_core SHARED core/c_api.cpp)
 target_include_directories(sms_core PUBLIC core)
 target_compile_definitions(sms_core PRIVATE SMS_CORE_BUILD)
 target_link_libraries(sms_core PRIVATE sms_calc)
+if(WIN32) # GCC's own libraries go into the file: Windows has none of them. A Linux system has them, for Qt as well.
+  target_link_options(sms_core PRIVATE -static)
+endif()
+
+option(SMS_WINDOW "Build the C++ window, its plots and all tests (needs Qt)" ON)
+if(NOT SMS_WINDOW) # only the calculations, for the installers of today's app (packaging/build_core.sh)
+  return()
+endif()
+
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Test)
+set(CMAKE_AUTOMOC ON)
 
 # The engine host's client: Basilisk runs in a Python process of its own (decision CPP-2).
 add_library(sms_engine STATIC engine/frames.cpp engine/engine_process.cpp)

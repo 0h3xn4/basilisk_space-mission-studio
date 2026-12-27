@@ -181,7 +181,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .. import output_provenance, temp_folders
+from .. import native, output_provenance, temp_folders
 from ..engine import events as event_model
 from ..engine import orbit_number, plot_frames, time_system
 from ..engine.findings import explanation_lines
@@ -314,6 +314,8 @@ def _display_indices(values: np.ndarray, max_points: int = _MAX_PLOT_POINTS_PER_
     n = len(values)
     if n <= max_points:
         return np.arange(n)
+    if native.core():
+        return native.display_indices(values, max_points)
     buckets = max(1, (max_points - 2) // 2)
     edges = np.linspace(0, n, buckets + 1).astype(int)
     starts, lengths = edges[:-1], np.diff(edges)
