@@ -25,7 +25,7 @@ installation and do your first run.
 |---|---|
 | Linux | x86_64 or aarch64, glibc 2.34 or newer: Ubuntu 22.04, Debian 12, RHEL 9 or newer. CI uses Ubuntu 24.04. |
 | Windows | Windows 10 or 11, x86_64. CI runs the tests on Windows. |
-| Python | None for the installers (path A). Paths B and C need Python 3.14. Older versions are not supported. |
+| Python | None for the installers (path A) and for path B on Windows. Path B on Linux and path C need Python 3.14. Older versions are not supported. |
 | Disk | About 1.7 GB: Python with Basilisk and Qt, 117 MB of reference data, 36 MB of Earth orientation files |
 | Internet | None for the installers. Paths B and C: one time, during the installation. |
 
@@ -105,17 +105,20 @@ packaging/install.sh --basilisk-wheel "bsk[all]==2.12.0"            # Linux
 ```
 
 ```powershell
-packaging\install.ps1 -BasiliskWheel "bsk[all]==2.12.0"             # Windows PowerShell
+packaging\install.ps1                                               # Windows PowerShell
 ```
 
 The script makes a private Python environment. It installs the two
 parts and the reference data, and adds a launcher: a desktop entry on
-Linux, a Start Menu shortcut on Windows. It needs Python 3.14 or later,
-and checks that first: it uses `python3.14` (Windows: `py -3.14`) when
-there is one, else `python3` (`python`). Give another Python with
-`--python PATH` (`-Python PATH`). If a step fails, the script removes
-the environment that it made. CI runs both scripts from start to end
-on Ubuntu and on Windows when they change
+Linux, a Start Menu shortcut on Windows. If a step fails, the script
+removes what it made.
+
+On Linux, the script needs Python 3.14 or later, and checks that first:
+it uses `python3.14` when there is one, else `python3`. Give another
+Python with `--python PATH`. On Windows, it needs no Python: it
+downloads the same Python with Basilisk that the setup program contains
+(about 0.5 GB). Nothing in it needs Microsoft's Visual C++ runtime. CI
+runs both scripts from start to end on Ubuntu and on Windows when they change
 (`.github/workflows/spacemissionstudio-install-scripts.yml`).
 
 ## 5. Path C: from source, step by step
@@ -128,6 +131,12 @@ on Ubuntu and on Windows when they change
    ```
 
 2. Make a private Python environment. Then your system Python does not change.
+
+   On Windows, the packages that `pip` gets from PyPI need Microsoft's
+   Visual C++ runtime. To work without it, use
+   [path B](#4-path-b-the-install-script) and then type
+   `& "$env:LOCALAPPDATA\spacemissionstudio\python\bin\python.exe" -m pip install --no-deps -e .`
+   in place of steps 2 to 4.
 
    | Linux | Windows (PowerShell) |
    |---|---|

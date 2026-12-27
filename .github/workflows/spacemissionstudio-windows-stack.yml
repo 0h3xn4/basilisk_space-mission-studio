@@ -1,0 +1,291 @@
+# SpaceMissionStudio: compiles the parts of the Windows version that PyPI
+# offers only as Visual C++ builds, with GCC (decision WIN-3). The result,
+# one archive with Python, Qt, NumPy, pandas and Basilisk, needs none of
+# Microsoft's redistributable runtime files. packaging/bundle_python.py
+# starts from that archive at a pinned SHA-256, so this workflow runs only
+# when the recipes change or the owner wants newer versions; the app's own
+# code does not need it.
+#
+# The archive gets its own prerelease on GitHub, with the sources of its
+# LGPL libraries. Its tag is in packaging/windows/gcc/release.txt: a push
+# with a tag that does not exist yet publishes it, after all the tests.
+#
+# Started by hand with "update" ticked, it takes MSYS2's newest packages
+# and prints a new packages.lock at the end of the log.
+name: "SpaceMissionStudio Windows stack"
+
+on:
+  push:
+    paths:
+      - "SpaceMissionStudio/packaging/windows/gcc/**"
+      - "SpaceMissionStudio/packaging/windows_stack.py"
+      - ".github/workflows/spacemissionstudio-windows-stack.yml"
+  workflow_dispatch:
+    inputs:
+      update:
+        description: "Take MSYS2's newest packages and print a new packages.lock"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-stack-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # MSYS2's UCRT64 shell. Its variables go to these steps only: with MSYSTEM set, MSYS2's Python takes "/"
+    # as the path separator, which the installed app does not see.
+    shell: C:\msys64\usr\bin\env.exe MSYSTEM=UCRT64 CHERE_INVOKING=1 MSYS2_PATH_TYPE=minimal /usr/bin/bash -leo pipefail {0}
+
+env:
+  UPDATE: ${{ inputs.update && '--update' || '' }}
+
+jobs:
+  basilisk:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - name: The pinned GCC and its libraries
+        run: SpaceMissionStudio/packaging/windows/gcc/install_packages.sh $UPDATE
+      # 40 minutes: the finished build is kept as long as nothing it is made from changes
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25  # v5
+        id: built
+        with:
+          path: C:/b/out
+          key: windows-stack-basilisk-${{ hashFiles('SpaceMissionStudio/packaging/windows/gcc/build_basilisk.sh', 'SpaceMissionStudio/packaging/windows/gcc/adopt_metadata.py', 'SpaceMissionStudio/packaging/windows/gcc/install_packages.sh', 'SpaceMissionStudio/packaging/windows/gcc/packages.lock', 'SpaceMissionStudio/packaging/windows/gcc/*/conanfile.py') }}
+      - name: Basilisk, MuJoCo and CSPICE from their sources
+        if: steps.built.outputs.cache-hit != 'true' || inputs.update
+        run: SpaceMissionStudio/packaging/windows/gcc/build_basilisk.sh C:/b
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        with:
+          name: windows-stack-basilisk
+          path: C:/b/out
+          retention-days: 14
+
+  wheels:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - name: The pinned GCC and its libraries
+        run: SpaceMissionStudio/packaging/windows/gcc/install_packages.sh $UPDATE
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25  # v5
+        id: built
+        with:
+          path: C:/out
+          key: windows-stack-wheels-${{ hashFiles('SpaceMissionStudio/packaging/windows/gcc/build_wheels.sh', 'SpaceMissionStudio/packaging/windows/gcc/numpy.patch', 'SpaceMissionStudio/packaging/windows/gcc/install_packages.sh', 'SpaceMissionStudio/packaging/windows/gcc/packages.lock', 'SpaceMissionStudio/packaging/constraints.txt') }}
+      - name: NumPy, pandas, Matplotlib and the others from their sources
+        if: steps.built.outputs.cache-hit != 'true' || inputs.update
+        run: SpaceMissionStudio/packaging/windows/gcc/build_wheels.sh C:/out/wheels C:/out/own
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        with:
+          name: windows-stack-wheels
+          path: C:/out
+          retention-days: 14
+
+  # NumPy's developers call a GCC build for Windows experimental and ask users to test it: their own tests run
+  # on ours, and part of those of pandas.
+  wheel-tests:
+    needs: wheels
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - name: The pinned GCC and its libraries
+        run: SpaceMissionStudio/packaging/windows/gcc/install_packages.sh $UPDATE
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
+        with:
+          name: windows-stack-wheels
+          path: C:/out
+      - name: NumPy's and pandas' own tests on this build
+        run: SpaceMissionStudio/packaging/windows/gcc/test_wheels.sh C:/out/wheels
+
+  stack:
+    needs: [basilisk, wheels]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - name: The pinned GCC and its libraries
+        run: SpaceMissionStudio/packaging/windows/gcc/install_packages.sh $UPDATE
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
+        with:
+          name: windows-stack-basilisk
+          path: C:/b
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
+        with:
+          name: windows-stack-wheels
+          path: C:/out
+      - name: Collect the stack
+        run: |
+          python SpaceMissionStudio/packaging/windows_stack.py --prefix C:/msys64/ucrt64 --basilisk C:/b \
+            --wheels C:/out/wheels --own C:/out/own --dest C:/stack/python --archive C:/stack/sms-windows-stack.tar.gz
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        with:
+          name: windows-stack
+          path: C:/stack/sms-windows-stack.tar.gz
+          compression-level: 0
+          retention-days: 90
+      # On a path with a space, without MSYS2 and without Visual C++'s runtime in the search path.
+      - name: The stack alone
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          Rename-Item C:\msys64 C:\msys64-away -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory "C:\A Folder" | Out-Null
+          Move-Item C:\stack\python "C:\A Folder\python"
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+          # What matplotlib and pandas need and no compiler built comes from PyPI, as in the setup program.
+          Set-Content -Encoding ascii C:\stack\pure.txt "packaging", "cycler", "pyparsing", "fonttools", "python-dateutil", "six", "tzdata"
+          & "C:\A Folder\python\bin\python.exe" -I -m pip install --quiet --require-hashes --only-binary=:all: `
+            -c SpaceMissionStudio\packaging\constraints-hashes.txt -r C:\stack\pure.txt
+          if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
+          & "C:\A Folder\python\bin\python.exe" -I SpaceMissionStudio\packaging\check_windows_stack.py
+          exit $LASTEXITCODE
+
+  # The bundle of the setup program from this archive: the hash-checked packages, the search for Microsoft
+  # files, the licence gate and the checks of bundle_python.py.
+  bundle:
+    needs: stack
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: SpaceMissionStudio
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
+        with:
+          name: windows-stack
+          path: C:/stack
+      - name: The bundled Python of the setup program
+        run: |
+          python -m pip wheel --quiet --no-deps -w dist .
+          if ($LASTEXITCODE -ne 0) { throw "the wheel was not built" }
+          $wheel = (Get-ChildItem dist\spacemissionstudio-*.whl | Select-Object -First 1).FullName
+          $archive = "C:\stack\sms-windows-stack.tar.gz"
+          python packaging\bundle_python.py --platform windows --dest "$env:RUNNER_TEMP\py" --wheel $wheel `
+            --archive $archive --sha256 (Get-FileHash $archive).Hash
+          if ($LASTEXITCODE -ne 0) { throw "bundle_python.py failed" }
+          python packaging\legal\licences.py sources --root "$env:RUNNER_TEMP\py"
+
+  # The app's own tests on it, before the pin in bundle_python.py moves to it. The timing tests are left out:
+  # the platforms job of the main workflow runs them once the archive is pinned.
+  app:
+    needs: stack
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: SpaceMissionStudio
+    env:
+      QT_QPA_PLATFORM: offscreen
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      QTWEBENGINE_CHROMIUM_FLAGS: >-
+        --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist
+        --disable-domain-blocking-for-3d-apis --disable-gpu-process-crash-limit --disable-gpu-compositing
+        --disable-background-networking --disable-component-update --disable-domain-reliability
+        --no-pings --dns-prefetch-disable
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
+        with:
+          name: windows-stack
+          path: C:/stack
+      - name: This archive, the app and the test tools
+        uses: ./.github/actions/sms-windows-stack
+        with:
+          archive: C:\stack\sms-windows-stack.tar.gz
+          install: "true"
+      - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
+        uses: ./.github/actions/sms-reference-data
+      - name: ITU-R P.676-13 data file Part 1 from this repository's Actions cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5
+        with:
+          path: ~/.cache/SpaceMissionStudio/itu_p676
+          key: itu-p676-13-part1-9c38d278-${{ runner.os }}
+      - name: Tests, shard ${{ matrix.shard }} of 5
+        run: |
+          python -m pytest tests -q -n auto --dist worksteal -p no:cacheprovider -o faulthandler_timeout=600 `
+            --shard ${{ matrix.shard }}/5 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
+      - name: 3D View tests (software WebGL, own process)
+        if: matrix.shard == 1 && (success() || failure())
+        run: python -m pytest tests/gui/test_mission_view.py tests/gui/test_live_run_3d.py -q -p no:cacheprovider -o faulthandler_timeout=600
+
+  # The archive as a prerelease of its own, and the complete source of each library in it that is under the
+  # LGPL (MSYS2's source packages: upstream source, patches, build script), as the licence asks.
+  publish:
+    needs: [stack, wheel-tests, bundle, app]
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - name: Is the tag new?
+        id: tag
+        run: |
+          $tag = (Get-Content SpaceMissionStudio\packaging\windows\gcc\release.txt -Raw).Trim()
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          $known = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name'
+          if ($LASTEXITCODE -ne 0) { throw "no list of releases" }
+          if ($known -contains $tag) { "$tag exists: nothing to publish" } else { "new=true" >> $env:GITHUB_OUTPUT }
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6
+        if: steps.tag.outputs.new == 'true'
+        with:
+          name: windows-stack
+          path: C:/release
+      - name: The sources of the LGPL libraries
+        if: steps.tag.outputs.new == 'true'
+        run: |
+          tar -xf C:\release\sms-windows-stack.tar.gz -C $env:RUNNER_TEMP python/STACK.json
+          $names = python SpaceMissionStudio\packaging\legal\licences.py sources --root "$env:RUNNER_TEMP\python"
+          if ($LASTEXITCODE -ne 0 -or -not $names) { throw "no list of sources" }
+          foreach ($name in $names) {
+            curl.exe -fsSL --retry 5 --retry-all-errors -o "C:\release\$name" "https://repo.msys2.org/mingw/sources/$name"
+            if ($LASTEXITCODE -ne 0) { throw "$name could not be downloaded" }
+          }
+          Get-ChildItem C:\release -Filter *.src.tar.zst | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Set-Content -Encoding ascii C:\release\SHA256SUMS-sources-windows
+          Get-ChildItem C:\release | Format-Table Length, Name
+      - name: Publish the prerelease
+        if: steps.tag.outputs.new == 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          $archive = "C:\release\sms-$env:TAG.tar.gz"
+          Move-Item C:\release\sms-windows-stack.tar.gz $archive
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+          @(
+            "Python, Qt, NumPy and Basilisk for Windows, built with GCC. The SpaceMissionStudio setup program is made from this archive. **To install the app, take the newest SpaceMissionStudio release instead.**",
+            "", "SHA-256 of ``sms-$env:TAG.tar.gz``: ``$hash``", "",
+            "The ``.src.tar.zst`` files are the sources of its libraries under the LGPL."
+          ) | Set-Content -Encoding utf8 notes.md
+          gh release create $env:TAG --target $env:GITHUB_SHA --prerelease --latest=false `
+            --title "Windows build parts ($env:TAG)" --notes-file notes.md (Get-ChildItem C:\release -File).FullName
+          if ($LASTEXITCODE -ne 0) { throw "the release was not created" }
+          "sms-$env:TAG.tar.gz: SHA-256 $hash"

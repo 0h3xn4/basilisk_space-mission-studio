@@ -106,18 +106,11 @@ def test_the_files_the_app_never_reads_are_removed(bundle, tmp_path):
                f"{_SITE}/pip/_vendor/distlib/t64.exe"]
     kept = [f"{_SITE}/pip/_vendor/distlib/scripts.py", f"{_SITE}/PySide6/Qt/translations/qtwebengine_locales/en-US.pak",
             f"{_SITE}/Basilisk/architecture/messaging/__init__.py", f"{_SITE}/bokeh-3.9.0.dist-info/RECORD"]
-    # The Windows layout in a tree of its own: on a case-insensitive file
-    # system "Lib" and "lib" are one folder.
-    windows_removed = ["Lib/site-packages/PySide6/translations/qt_fr.qm"]
-    windows_kept = ["Lib/site-packages/pip/_vendor/distlib/t64.exe"]  # pip needs its launchers there
-    for root, files in ((tmp_path / "linux", removed + kept), (tmp_path / "windows", windows_removed + windows_kept)):
-        for relative in files:
-            (root / relative).parent.mkdir(parents=True, exist_ok=True)
-            (root / relative).write_text("x", encoding="utf-8")
-    assert sorted(bundle.prune_unused(tmp_path / "linux")) == sorted(removed)
-    assert all((tmp_path / "linux" / relative).is_file() for relative in kept)
-    assert bundle.prune_unused(tmp_path / "windows") == windows_removed
-    assert (tmp_path / "windows" / windows_kept[0]).is_file()
+    for relative in removed + kept:
+        (tmp_path / relative).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / relative).write_text("x", encoding="utf-8")
+    assert sorted(bundle.prune_unused(tmp_path)) == sorted(removed)
+    assert all((tmp_path / relative).is_file() for relative in kept)
 
 
 def test_no_module_of_the_app_imports_what_the_bundle_removes():
@@ -183,6 +176,25 @@ def test_the_installed_data_check_wants_exactly_the_left_out_files_missing():
     assert len(missing) == 1 and "de430.bsp is not in the package" in missing[0]
     left_in = check.problems([status("de430.bsp", True), status("GGM03S.txt", True)], left_out)
     assert len(left_in) == 1 and "GGM03S.txt was left out" in left_in[0]
+
+
+def test_the_check_of_the_installed_results_pairs_each_template_with_its_record(tmp_path):
+    """WIN-8: a setup program added to a published release must give that
+    release's results. The check compares each installed template with its
+    record, and one without a partner is an error
+    (``packaging/check_installed_results.py``)."""
+    spec = importlib.util.spec_from_file_location("check_installed_results", _PACKAGING / "check_installed_results.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    installed, records = tmp_path / "templates", tmp_path / "golden"
+    for folder, names in ((installed, "ab"), (records, "bc")):
+        folder.mkdir()
+        for name in names:
+            (folder / f"{name}.json").write_text("{}", encoding="utf-8")
+    work, unmatched = check.pairs(installed, records)
+    assert work == [(installed / "b.json", records / "b.json")]
+    assert [line.split(":")[0] for line in unmatched] == ["a.json", "c.json"]
+    assert check.pairs(tmp_path / "none", tmp_path / "none") == ([], [f"no template in {tmp_path / 'none'}"])
 
 
 def _support_data_root() -> Path:
