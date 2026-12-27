@@ -109,7 +109,8 @@ License: MIT
  three.js 0.187.0 with its OrbitControls, bundled by esbuild. The full
  text is in the THREE_LICENSE.txt file next to the bundle.
 
-Files: opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/*.jpg
+Files: opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/earth_day_*.jpg
+       opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/stars_*.jpg
        opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/NASA_IMAGES.txt
 Copyright: none (NASA public domain)
  NASA Goddard Space Flight Center Scientific Visualization Studio; Blue
@@ -120,6 +121,21 @@ License: public-domain
  public domain (unless otherwise noted)" (https://svs.gsfc.nasa.gov/help/).
  The sources and credits are in the NASA_IMAGES.txt file next to the
  images.
+
+Files: opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/mars_*.jpg
+       opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/mercury_*.jpg
+       opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/venus_*.jpg
+       opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/moon_*.jpg
+       opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/jupiter_*.jpg
+       opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/PLANET_IMAGES.txt
+Copyright: none (public domain)
+ U.S. Geological Survey, Astrogeology Science Center; MESSENGER Team and
+ LROC Team, Arizona State University; Jupiter: NASA/JPL/Space Science
+ Institute
+License: public-domain
+ The page of each USGS map says "public domain". JPL's image use policy
+ allows any use of the map of Jupiter with its credit line. The sources
+ and credits are in the PLANET_IMAGES.txt file next to the images.
 
 Files: opt/spacemissionstudio/compiler/zig/*
 Copyright: Zig contributors; the LLVM Project; Rich Felker and the musl

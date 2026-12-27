@@ -31,7 +31,7 @@
   "spacemissionstudio/gui/data_table.py::DataModel.data": 18,
   "spacemissionstudio/gui/json_positions.py::context_at": 18,
   "spacemissionstudio/gui/main_window_document.py::DocumentMixin._save_to": 16,
-  "spacemissionstudio/gui/monte_carlo_editor.py::_DispersionEditorDialog.__init__": 17,
+  "spacemissionstudio/gui/monte_carlo_editor.py::_DispersionEditorDialog._add_fields": 17,
   "spacemissionstudio/gui/scenario_editor.py::ScenarioEditorWidget._update_problem_counts": 21,
   "spacemissionstudio/gui/scenario_explainer_widget.py::ScenarioExplainerWidget._render": 20,
   "spacemissionstudio/idm/shapes.py::geometry": 45,

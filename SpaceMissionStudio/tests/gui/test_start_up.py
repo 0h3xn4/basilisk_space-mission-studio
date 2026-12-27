@@ -39,7 +39,12 @@ def _window(qtbot, monkeypatch, defer: bool):
     from PySide6.QtWidgets import QMessageBox
 
     from spacemissionstudio.gui.main_window import MainWindow
+    from PySide6.QtWebEngineCore import QWebEngineProfile  # after the app's modules, which set Chromium's flags
 
+    # Without a screen, the first QQuickWidget of a process switches Qt Quick to its software renderer, and Qt
+    # WebEngine started after that gives no page WebGL. Here that is the hidden stand-in (START-7), so the 3D View's
+    # tests that come later in this process failed. With a screen there is no such switch.
+    QWebEngineProfile.defaultProfile()
     monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Discard))
     window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False, defer_areas=defer)
     qtbot.addWidget(window)

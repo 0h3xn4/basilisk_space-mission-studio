@@ -88,6 +88,36 @@ target_compile_definitions(sms_view3d PRIVATE SMS_VIEW3D_BUILD)
 target_link_libraries(sms_view3d PRIVATE sms_scenes)
 set_target_properties(sms_view3d PROPERTIES SKIP_BUILD_RPATH ON)
 
+# The app's look, from its style sheet (decision CPP-11).
+add_library(sms_look STATIC style/sheet.cpp style/look.cpp style/sheet_style.cpp)
+target_include_directories(sms_look PUBLIC style)
+target_link_libraries(sms_look PUBLIC Qt6::Widgets PRIVATE Qt6::Svg)
+add_library(sms_style SHARED style/c_api.cpp)
+target_compile_definitions(sms_style PRIVATE SMS_STYLE_BUILD)
+target_link_libraries(sms_style PRIVATE sms_look)
+set_target_properties(sms_style PROPERTIES SKIP_BUILD_RPATH ON)
+
+# The controls of every form: number fields that read units, errors under a field, one label column on a page.
+add_library(sms_controls STATIC controls/check_list.cpp controls/choice_field.cpp controls/field_error.cpp controls/flow_layout.cpp
+                                controls/form.cpp controls/form_grid.cpp controls/form_params.cpp
+                                controls/json_path.cpp controls/number_field.cpp
+                                controls/number_list.cpp controls/readouts.cpp controls/record_list.cpp controls/table_editor.cpp
+                                controls/units.cpp controls/value_editor.h)
+target_include_directories(sms_controls PUBLIC controls)
+target_link_libraries(sms_controls PUBLIC Qt6::Widgets)
+
+# The pages of the scenario (decision CPP-12).
+add_library(sms_forms STATIC pages/attitude_control.cpp pages/attitude_page.cpp pages/attitude_timeline.cpp pages/communications_page.cpp pages/device_list.cpp
+                             pages/devices_page.cpp pages/environment_page.cpp pages/ground_station_page.cpp pages/link_page.cpp pages/mission_step_page.cpp pages/model_choice.cpp pages/model_part_page.cpp pages/mass_page.cpp pages/navigation_page.cpp
+                             pages/orbit_page.cpp pages/pages.cpp pages/param_editor.cpp pages/params_page.cpp
+                             pages/power_page.cpp pages/propulsion_page.cpp pages/spacecraft_tables.cpp pages/study_pages.cpp)
+target_include_directories(sms_forms PUBLIC pages)
+target_link_libraries(sms_forms PUBLIC sms_controls)
+add_library(sms_pages SHARED pages/c_api.cpp)
+target_compile_definitions(sms_pages PRIVATE SMS_PAGES_BUILD)
+target_link_libraries(sms_pages PRIVATE sms_forms)
+set_target_properties(sms_pages PROPERTIES SKIP_BUILD_RPATH ON)
+
 add_library(sms_app STATIC app/run_window.cpp)
 target_include_directories(sms_app PUBLIC app)
 target_link_libraries(sms_app PUBLIC sms_engine sms_views Qt6::Widgets)
@@ -96,9 +126,9 @@ add_executable(sms-run-window app/main.cpp)
 target_link_libraries(sms-run-window PRIVATE sms_app)
 
 enable_testing()
-foreach(name core frames plot figures view3d engine window)
+foreach(name core frames plot figures view3d style controls engine window)
   add_executable(test_${name} tests/test_${name}.cpp)
-  target_link_libraries(test_${name} PRIVATE sms_app sms_calc sms_core sms_scenes Qt6::Test)
+  target_link_libraries(test_${name} PRIVATE sms_app sms_calc sms_core sms_forms sms_look sms_scenes Qt6::Test)
   target_compile_definitions(test_${name} PRIVATE SMS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
   add_test(NAME ${name} COMMAND test_${name} -o ${CMAKE_BINARY_DIR}/test_${name}.txt,txt -o -,txt)
   set_tests_properties(${name} PROPERTIES TIMEOUT 300)
