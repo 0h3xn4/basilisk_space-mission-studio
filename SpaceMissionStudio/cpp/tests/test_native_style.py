@@ -107,8 +107,8 @@ def _frame(name="", **properties):
     return frame
 
 
-def _group():
-    group = QGroupBox("Drag")
+def _group(title="Drag"):
+    group = QGroupBox(title)
     layout = QVBoxLayout(group)
     layout.addWidget(QLabel("The least width of this box is that of this line"))
     return group
@@ -202,6 +202,7 @@ CONTROLS = {
     "check series": lambda: set_role(_checked(QCheckBox("Drag")), series="2"),
     "radio on": lambda: _checked(QRadioButton("Drag")),
     "group": _group,
+    "group with a longer title": lambda: _group("Solar pressure"),
     "tabs": _tabs,
     "progress": _progress,
     "scroll bar": _scrolled,

@@ -73,9 +73,12 @@ def test_the_3d_view_of_a_formation_needs_no_web_page(qtbot):
              "Approach ellipsoid", "Approach corridor"]
     assert said["traces"] == said["legend"] == names and said["hidden"] == []
 
-    at, left = QPointF(60.0, 70.0), Qt.MouseButton.LeftButton  # the first name
-    mouse(view.widget, QEvent.Type.MouseButtonPress, at, left, left)
-    mouse(view.widget, QEvent.Type.MouseButtonRelease, at, left)
+    left = Qt.MouseButton.LeftButton
+    for y in range(40, 100, 6):  # [px] down to the legend's first row: the font decides how many rows it has
+        mouse(view.widget, QEvent.Type.MouseButtonPress, QPointF(60.0, y), left, left)
+        mouse(view.widget, QEvent.Type.MouseButtonRelease, QPointF(60.0, y), left)
+        if view.state()["hidden"]:
+            break
     assert view.state()["hidden"] == names[:1]
     plot.show_figure(lambda: view_figure(motion, "3d", 150.0, 4000.0, *zones))
     assert view.state()["hidden"] == names[:1]
