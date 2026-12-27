@@ -4,7 +4,7 @@ A reaction wheel is never perfectly balanced. As it turns, it shakes the
 spacecraft at its own speed. This page tells how the app turns that
 imbalance into pointing jitter, and how it puts the jitter into the
 pointing error budget. Code: `engine/wheel_jitter.py` and
-`engine/wheel_jitter_run.py`. Decisions: WJ-1 to WJ-10.
+`engine/wheel_jitter_run.py`. Decisions: WJ-1 to WJ-14.
 
 ## The imbalance of a wheel
 
@@ -14,6 +14,7 @@ pointing error budget. Code: `engine/wheel_jitter.py` and
 | Dynamic imbalance `U_d` | kg·m² | The wheel's **Dynamic imbalance** (params `U_d`), with the same fallback. |
 | Speed | rpm | The bias speed of the magnetic momentum management, if it is set and not zero. If not, the start speed of the wheel (`Omega`). If not, the speed is TBD. |
 | Harmonics | ratio, kg·m, kg·m² | Optional, params `U_harmonics`: a list of `[h, U_s, U_d]`, a torque of the same form at `h` times the speed. `h` is more than 0 and not 1. |
+| Rotor modes | Hz, - | Optional, see [Rotor modes](#rotor-modes): params `radial_mode_hz` with `radial_damping`, and `rocking_mode_hz` with `rocking_damping` and `rotor_inertia_ratio`. |
 
 The Basilisk wheel models give these values:
 
@@ -100,6 +101,44 @@ arrays, the frequency `h` times the speed sets the swing. Basilisk's
 `JitterSimple` has only the fundamental, so the check run measures only
 that.
 
+## Rotor modes
+
+A wheel's rotor sits on its bearings like a mass on a spring. It has a
+radial mode, in which it moves sideways, and a rocking mode, in which it
+tilts. Near one of them, a frequency of the wheel puts a larger force and
+torque on the spacecraft than the imbalance alone (decisions WJ-11 to
+WJ-14). The model is the published one of Masterson, Miller and Grogan
+(Journal of Sound and Vibration 249(3), 2002). The rotor sits on a spring
+and a damper, and its mount is held fixed.
+
+At the frequency `w` of the torque, the part of the static imbalance is
+multiplied by
+
+    G_r = (1 + 2 i z r) / (1 - r^2 + 2 i z r),   r = w / w_r
+
+`w_r` is the radial mode (`radial_mode_hz`) and `z` its damping ratio
+(`radial_damping`). The part of the dynamic imbalance is multiplied by
+
+    G_t = (1 + 2 i z r) / (1 - r^2 + s p (Omega / w_t) r + 2 i z r),   r = w / w_t
+
+`w_t` is the rocking mode with the wheel at rest (`rocking_mode_hz`)
+and `z` its damping ratio (`rocking_damping`). `p` is the rotor's inertia
+about its spin axis over its inertia across it (`rotor_inertia_ratio`,
+at most 2). The term with `p` is the gyroscopic stiffening of the
+spinning rotor. `s` is +1 for a forward whirl and -1 for a backward one.
+
+- The imbalance is a forward whirl. For a flat rotor (`p` 1 or more) the
+  fundamental never meets the rocking mode. For a long rotor it meets it
+  at `Omega = w_t / sqrt(1 - p)`.
+- The direction of a harmonic's whirl is not known. The app takes the
+  larger swing of the two, which is on the safe side.
+- Without a speed, the frequency is not known: the modes are left out,
+  and a note says so.
+- With a speed, a note gives how much the modes change the torque at the
+  wheel's speed. The contributor's source names the modes.
+- The mount is taken as stiff. Isolators and the wheel bracket's own
+  modes are not in the model.
+
 Assumptions:
 
 - The attitude loop does not act at the wheel's frequency. If the wheel
@@ -150,6 +189,10 @@ jitter in a short Basilisk run:
 For the wheels of template 12, the measured amplitudes agree with the
 estimate to 1.3 % or better (`tests/test_wheel_jitter.py`).
 
+`JitterSimple` has no rotor modes. For a wheel with rotor modes, the run
+and the estimate printed beside it both leave them out, and the report
+names the wheel.
+
 ## Not covered
 
 - The jitter in a mission run. A run's step is far too long for a wheel
@@ -157,4 +200,4 @@ estimate to 1.3 % or better (`tests/test_wheel_jitter.py`).
 - Wheel speeds that change during the mission. Give the speed for the
   case of interest with `--speed`, or edit the period in the budget.
 - Microvibration isolators, and structural modes other than the solar
-  arrays' first modes.
+  arrays' first modes and the wheels' rotor modes.
