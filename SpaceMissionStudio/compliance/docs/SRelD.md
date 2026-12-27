@@ -701,8 +701,8 @@ lists the pull requests:
 
 **One thermal result changes** (K-57, `docs/changes.md`, 2026-12-26).
 Ray-traced **Arrays** on a 3D model that draws the same fixed wings gave
-wrong temperatures. In template 27 with all ray tracing on, the wings came
-out at about -256 °C. They are now between -72 °C and +90 °C. The option is off by default, and no template uses it. The golden
+wrong temperatures. In template 27, the wings came out at about -256 °C
+(all ray tracing on). They are now between -72 °C and +90 °C. The option is off by default, and no template uses it. The golden
 files of the templates are byte for byte those of 2.33.0.
 
 **Copy as script** now passes the order of the gravity field. A script
