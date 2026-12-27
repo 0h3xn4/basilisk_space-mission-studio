@@ -14,10 +14,14 @@
 #  are listed in THIRD_PARTY_NOTICES.
 #
 # Builds the C++ libraries of today's app into the package folder of a
-# bundled Python, SITE_PACKAGES/spacemissionstudio/_native/: sms_core, the
-# calculations (cpp/core, decision CPP-7), sms_plots, the plots (cpp/plots,
-# decision CPP-8), sms_view3d, the 3D view (cpp/view3d, decision CPP-9), and sms_style, the app's look (cpp/style,
-# decision CPP-11). They must run on every system the package is for, so a newer C library than the one control.in asks for stops the build.
+# bundled Python, SITE_PACKAGES/spacemissionstudio/_native/:
+#   sms_core    the calculations (cpp/core, decision CPP-7)
+#   sms_plots   the plots (cpp/plots, decision CPP-8)
+#   sms_view3d  the 3D views (cpp/view3d, decisions CPP-9 and CPP-10)
+#   sms_style   the app's look (cpp/style, decision CPP-11)
+#   sms_pages   the scenario's forms (cpp/controls, cpp/pages, decision CPP-12)
+# They must run on every system the package is for, so a newer C library
+# than the one control.in asks for stops the build.
 #
 # Usage:
 #   ./build_core.sh SITE_PACKAGES
@@ -39,10 +43,10 @@ if [ -z "$qt" ]; then
     qt=$("$script_dir/qt_for_cpp.sh" "$build/qt" | tail -1)
 fi
 cmake -S "$script_dir/../cpp" -B "$build/cpp" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$qt" >/dev/null
-cmake --build "$build/cpp" --parallel --target sms_core sms_plots sms_view3d sms_style
+cmake --build "$build/cpp" --parallel --target sms_core sms_plots sms_view3d sms_style sms_pages
 
 allowed=$(sed -n 's/^Depends: libc6 (>= \([0-9.]*\)).*/\1/p' "$script_dir/deb/DEBIAN/control.in")
-for name in libsms_core.so libsms_plots.so libsms_view3d.so libsms_style.so; do
+for name in libsms_core.so libsms_plots.so libsms_view3d.so libsms_style.so libsms_pages.so; do
     library="$build/cpp/bin/$name"
     needed=$(objdump -T "$library" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
     if [ "$(printf '%s\n' "$allowed" "$needed" | sort -V | tail -1)" != "$allowed" ]; then

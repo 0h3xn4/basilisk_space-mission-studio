@@ -62,6 +62,8 @@ from ..schema.sweep import (
     SweepConfig,
     SweepVariableConfig,
 )
+from ..form_fields import parse_values, sweep_variable_fields, sweep_variable_of
+from . import native_pages
 from .feedback import show_toast
 from .field_paths import scope, tag, tag_fields
 from .field_text import field_title, labelled
@@ -95,19 +97,23 @@ def variable_text(variable: SweepVariableConfig) -> str:
     return f"{value_title(variable.value)}{target}: {values}"
 
 
-def parse_values(text: str) -> list[float]:
-    """The numbers of ``"400, 500 600"`` (commas, semicolons or spaces
-    between them). Raises ``ValueError`` naming a word that is not one."""
-    words = [w for w in text.replace(";", " ").replace(",", " ").split() if w]
-    numbers = []
-    for word in words:
-        try:
-            numbers.append(float(word))
-        except ValueError:
-            raise ValueError(f"values: {word!r} is not a number") from None
-    if not numbers:
-        raise ValueError("values: give at least one number")
-    return numbers
+def value_offers(values, targets: dict) -> list[dict]:
+    """What the C++ pages offer for the value that a study changes: each of
+    ``values``, what it belongs to and which of those there are. ``targets``:
+    {scope: [names]}; "command": [(label, kind)]."""
+    offers = []
+    for value in values:
+        scope_name = SWEEPABLE_VALUES[value].scope
+        if scope_name == "run":
+            names = [{"value": None, "text": _RUN_TARGET}]
+        else:
+            kind = value.split(".")[0]
+            names = [{"value": name, "text": name} for name in (
+                [label for label, command_kind in targets.get("command", []) if command_kind == kind]
+                if scope_name == "command" else targets.get(scope_name, []))]
+        offers.append({"value": value, "text": value_title(value), "owner": _SCOPE_TITLES[scope_name],
+                       "targets": names, "ofTheRun": scope_name == "run"})
+    return offers
 
 
 class _VariableForm(QDialog):
@@ -118,6 +124,19 @@ class _VariableForm(QDialog):
         self.setWindowTitle("Sweep variable")
         self._targets = targets  # {scope: [names]}; "command": [(label, kind)]
         layout = QVBoxLayout(self)
+        self.page = native_pages.fill(
+            self, "scenario.sweep_variable", sweep_variable_fields(item),
+            {"value_combo": "value", "target_combo": "target", "mode_combo": "given", "values_edit": "values",
+             "start_spin": "start", "stop_spin": "stop", "count_spin": "count"},
+            {"values": value_offers(SWEEPABLE_VALUES, targets), "most": MAX_VALUES_PER_VARIABLE})
+        if self.page is not None:
+            layout.addWidget(self.page)
+            self.target_label = self.page.row_of(self.target_combo).labelForField(self.target_combo)
+        else:
+            layout.addLayout(self._fields(item))
+
+    def _fields(self, item: SweepVariableConfig) -> QFormLayout:
+        """The fields in Python, where this installation has no C++ page (``cpp/pages/study_pages.cpp``)."""
         form = QFormLayout()
 
         self.value_combo = ComboBox()
@@ -152,11 +171,16 @@ class _VariableForm(QDialog):
         form.addRow("To", self.stop_spin)
         form.addRow("Count", self.count_spin)
         self._form = form
-        layout.addLayout(form)
-
         self._load(item)
-        self.value_combo.currentIndexChanged.connect(lambda _index: self._fill_targets(None))
+        self.value_combo.currentIndexChanged.connect(lambda _index: self._keep_target())
         self.mode_combo.currentIndexChanged.connect(lambda _index: self._show_mode())
+        return form
+
+    def _keep_target(self) -> None:
+        """Another value: its target stays where the new one can have it, too."""
+        target = self.target_combo.currentData()
+        self._fill_targets(None)
+        self.target_combo.setCurrentIndex(max(0, self.target_combo.findData(target) if target else 0))
 
     def _load(self, item: SweepVariableConfig) -> None:
         index = self.value_combo.findData(item.value)
@@ -212,6 +236,8 @@ class _VariableForm(QDialog):
         if SWEEPABLE_VALUES[value].scope != "run" and not target:
             raise ValueError(f"{value_title(value)} needs a {_SCOPE_TITLES[SWEEPABLE_VALUES[value].scope].lower()}: "
                              "add one to the scenario first")
+        if self.page is not None:
+            return sweep_variable_of(self.page.record())
         if self.mode_combo.currentData() == _LIST:
             return SweepVariableConfig(value=value, target=target, values=parse_values(self.values_edit.text()))
         return SweepVariableConfig(value=value, target=target, start=self.start_spin.value(),

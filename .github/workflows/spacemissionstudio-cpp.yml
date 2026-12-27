@@ -119,6 +119,16 @@ jobs:
             tests/gui/test_input_borders.py tests/gui/test_label_text.py tests/gui/test_readable_values.py \
             tests/gui/test_tables.py tests/gui/test_shell_chrome.py tests/gui/test_home_palette_run.py \
             tests/gui/test_keyboard_walk.py tests/gui/test_dialogs_fit_the_screen.py -q -n auto -p no:cacheprovider
+      # The pages written in C++, compared with the Python sections they replace, and the tests of the spacecraft form
+      # with them (decision CPP-12).
+      - name: The C++ pages in today's window
+        run: |
+          export SMS_PAGES_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_pages.so"
+          export SMS_STYLE_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_style.so"
+          python -m pytest cpp/tests/test_native_pages.py tests/gui/test_spacecraft_editor.py \
+            tests/gui/test_field_*.py tests/gui/test_form*.py tests/gui/test_typed_units.py \
+            tests/gui/test_data_handling_editor.py tests/gui/test_budgets_kept.py tests/gui/test_model_editor.py \
+            tests/gui/test_model_face_optics.py tests/gui/test_dialogs_fit_the_screen.py -q -n auto -p no:cacheprovider
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: ${{ !cancelled() }}
         with:

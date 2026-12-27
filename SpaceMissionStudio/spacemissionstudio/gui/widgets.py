@@ -83,6 +83,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import createdByPython, invalidate, isValid
 
+from .native_numbers import is_number, number
 from .theme import FIELD_WIDTH, LABEL_COLUMN_MAX_PX, ROW_HEIGHT, SPACE, set_role
 
 # The flags of a window of its own: a title bar with the system menu,
@@ -468,17 +469,21 @@ class _KeepsOutOfRange:
             self.setValue(kept)
 
 
+def number_boxes(root: QWidget) -> list:
+    """Every number field in ``root``, this app's own and the C++ ones."""
+    return [box if isinstance(box, _KeepsOutOfRange) else number(box) for box in root.findChildren(QAbstractSpinBox)
+            if isinstance(box, _KeepsOutOfRange) or is_number(box)]
+
+
 def out_of_range_boxes(root: QWidget) -> list:
     """Every spin box in ``root`` holding a value outside its range."""
-    return [box for box in root.findChildren(QAbstractSpinBox)
-            if isinstance(box, _KeepsOutOfRange) and box.out_of_range_value() is not None]
+    return [box for box in number_boxes(root) if box.out_of_range_value() is not None]
 
 
 def typed_problem_boxes(root: QWidget) -> list:
     """Every spin box in ``root`` whose typed text is not taken (out of
     range, or an ambiguous comma): see :meth:`_KeepsOutOfRange.typed_problem`."""
-    return [box for box in root.findChildren(QAbstractSpinBox)
-            if isinstance(box, _KeepsOutOfRange) and box.typed_problem() is not None]
+    return [box for box in number_boxes(root) if box.typed_problem() is not None]
 
 
 class SpinBox(_IgnoreWheel, _KeepsOutOfRange, QSpinBox):
@@ -625,6 +630,8 @@ NUMBER_FIELD_MAX_WIDTH_PX = FIELD_WIDTH["number"]  # [px] a number sits beside i
 VECTOR_FIELD_MAX_WIDTH_PX = FIELD_WIDTH["vector"]  # [px] each number of a row of several (x, y, z)
 VECTOR_FIELD_MIN_WIDTH_PX = FIELD_WIDTH["vector_min"]  # [px] what one of them shrinks to on a narrow page
 CHOICE_FIELD_MAX_WIDTH_PX = FIELD_WIDTH["choice"]  # [px] a drop-down list: as wide as a long entry (UI-26)
+NATIVE_FORM = "smsNativeForm"  # the name of a C++ page (cpp/controls/form.cpp)
+ONE_LABEL_COLUMN = "sms_one_label_column"  # on a C++ page: its own grid lines up every label in it
 FULL_LABEL = "sms_full_label"  # a label's text with its unit, kept when the unit moves into the field
 
 
@@ -794,7 +801,7 @@ def units_into_fields(root: QWidget) -> None:
     wraps its field under its label."""
     from . import units
 
-    for form in root.findChildren(QFormLayout):
+    for form in _made_here(root, QFormLayout):
         # A row too wide for the page puts its field under its label instead
         # of making the page scroll sideways (the Power page at 1280 px).
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
@@ -812,11 +819,17 @@ def units_into_fields(root: QWidget) -> None:
                     # [kg] must be ..."): feedback.row_label reads this.
                     label.setProperty(FULL_LABEL, label.text())
                     label.setText(text)
-            width = NUMBER_FIELD_MAX_WIDTH_PX if len(boxes) == 1 else VECTOR_FIELD_MAX_WIDTH_PX
-            for box in boxes:
-                style_number(box, unit if unit is not None and not box.suffix() else None, width)
-                if len(boxes) > 1:  # several in a row may shrink below their widest value's width
-                    box.setMinimumWidth(min(box.minimumSizeHint().width(), VECTOR_FIELD_MIN_WIDTH_PX))
+            style_row_numbers(boxes, unit)
+
+
+def style_row_numbers(boxes: list, unit: str | None = None) -> None:
+    """Gives the number fields of one form row their look, their ``unit``
+    and the width of one field or of several side by side."""
+    width = NUMBER_FIELD_MAX_WIDTH_PX if len(boxes) == 1 else VECTOR_FIELD_MAX_WIDTH_PX
+    for box in boxes:
+        style_number(box, unit if unit is not None and not box.suffix() else None, width)
+        if len(boxes) > 1:  # several in a row may shrink below their widest value's width
+            box.setMinimumWidth(min(box.minimumSizeHint().width(), VECTOR_FIELD_MIN_WIDTH_PX))
 
 
 # -- optional groups (UI overhaul M4a) --------------------------------------------
@@ -838,13 +851,22 @@ def collapse_optional_groups(root: QWidget) -> None:
     """Every checkable group under ``root`` shows only its title while it is
     unticked, instead of every field greyed out at full size; ticked again,
     what it showed comes back."""
-    for group in root.findChildren(QGroupBox):
+    for group in [*([root] if isinstance(root, QGroupBox) else []), *_made_here(root, QGroupBox)]:
         if not group.isCheckable() or getattr(group, "_sms_collapses", False):
             continue
         group._sms_collapses = True
         group.toggled.connect(lambda on, box=group: _set_collapsed(box, not on))
         if not group.isChecked():
             _set_collapsed(group, True)
+
+
+def _made_here(root: QWidget, kind: type) -> list:
+    """``root``'s children of ``kind`` but those of the C++ pages under it
+    (``gui.native_pages``), which come finished."""
+    children = root.findChildren(kind)
+    pages = [page for page in root.findChildren(QWidget, NATIVE_FORM) if page.property(ONE_LABEL_COLUMN)]
+    theirs = {id(child) for page in pages for child in page.findChildren(kind)}
+    return [child for child in children if id(child) not in theirs]
 
 
 def finish_form(root: QWidget) -> None:
@@ -893,13 +915,13 @@ def limit_field_widths(root: QWidget) -> None:
     :data:`NUMBER_FIELD_MAX_WIDTH_PX` (a row of several keeps its own,
     smaller limit), and a button alone in a row of a form or a column at
     its own width, at the left, never stretched across the page."""
-    for combo in root.findChildren(QComboBox):
+    for combo in _made_here(root, QComboBox):
         if not _in_item_view(combo, root) and combo.maximumWidth() > CHOICE_FIELD_MAX_WIDTH_PX:
             combo.setMaximumWidth(CHOICE_FIELD_MAX_WIDTH_PX)
-    for box in root.findChildren(QAbstractSpinBox):
+    for box in _made_here(root, QAbstractSpinBox):
         if not _in_item_view(box, root) and box.maximumWidth() > NUMBER_FIELD_MAX_WIDTH_PX:
             box.setMaximumWidth(NUMBER_FIELD_MAX_WIDTH_PX)
-    for button in root.findChildren(QPushButton):
+    for button in _made_here(root, QPushButton):
         if _in_item_view(button, root) or isinstance(button.parentWidget(), QDialogButtonBox):
             continue
         layout = _holding_layout(button)
@@ -919,7 +941,7 @@ def grid_forms(root: QWidget) -> list:
     """The forms under ``root`` that share its label column: every shown
     :class:`QFormLayout`, but one inside another form's field (its rows are
     a part of that field)."""
-    forms = [form for form in root.findChildren(QFormLayout)
+    forms = [form for form in _made_here(root, QFormLayout)
              if form.parentWidget() is not None and _shown_in(form.parentWidget(), root)]
     fields = set()
     for form in forms:
@@ -1051,7 +1073,7 @@ class FormGrid(QObject):
         the line-up to the page's."""
         widget = self.root.parentWidget()
         while widget is not None:
-            if widget.findChild(FormGrid, options=_DIRECT) is not None:
+            if widget.property(ONE_LABEL_COLUMN) or widget.findChild(FormGrid, options=_DIRECT) is not None:
                 return False
             widget = widget.parentWidget()
         return True

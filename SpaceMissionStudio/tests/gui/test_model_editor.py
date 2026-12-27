@@ -436,7 +436,8 @@ def test_a_faces_own_properties_are_written_and_cleared(qtbot):
     table.item(row, 2).setText("0,25")
     assert [(f.face, f.diffuse_coeff) for f in dialog.model().face_properties] == [("+z", 0.25)]
     table.item(row, 3).setText("2")
-    assert dialog.model().face_properties[0].specular_coeff is None and "[0, 1]" in table.problem
+    assert dialog.model().face_properties[0].specular_coeff is None
+    assert "[0, 1]" in dialog.faces_problem()
     table.item(row, 3).setText("")
     table.item(row, 2).setText("")
     assert dialog.model().face_properties == []
