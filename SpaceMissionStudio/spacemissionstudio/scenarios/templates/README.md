@@ -1,7 +1,7 @@
 # Template missions
 
 Ready-to-run scenario files. Use them to learn the app and orbital
-mechanics, and as start points for your own missions. There are 48
+mechanics, and as start points for your own missions. There are 51
 templates in nine categories.
 
 **New here?** Run 22, then 01. Then continue down the catalog. For your
@@ -17,7 +17,7 @@ own mission, open 22 or 23 and save it under a new name.
 | A check without Basilisk | `spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json` |
 
 The app never changes a template file. Before you edit a template, save
-it under a new name (**File › Save As...**).
+it under a new name (**File › Save as...**).
 
 Each template has a `description`. It tells what the template shows,
 what to look at after the run, and what to change. The app shows it on
@@ -160,7 +160,7 @@ A halo orbit around Sun-Earth L2; Mars and an asteroid seen in camera images.
 mission needs, and nothing more. 23 is a complete small satellite.
 
 1. Open 22 or 23.
-2. Click **File › Save As...**, and save it under your own name.
+2. Click **File › Save as...**, and save it under your own name.
 3. Change one thing.
 4. Run, and look at the result.
 5. Do steps 3 and 4 again for each change.

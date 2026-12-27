@@ -262,8 +262,10 @@ reason.
 
 ## Reporting a problem
 
-[Open an issue](https://github.com/0h3xn4/basilisk_space-mission-studio/issues)
-with:
+This repository has no issue tracker. If you know the correction,
+[propose it](../CONTRIBUTING.md). Report a security problem in private,
+as the [security policy](../../SECURITY.md) says. If you ask a colleague
+for help, give them:
 
 - the log file that the error dialog names (in `~/.spacemissionstudio/logs/`);
 - the versions, from **Help › About SpaceMissionStudio** or

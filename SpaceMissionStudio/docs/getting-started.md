@@ -3,6 +3,10 @@
 This page tells you how to install SpaceMissionStudio, check the
 installation and do your first run.
 
+**Do you only want to use the app?** Take the installer: read
+[section 3](#3-path-a-the-installer), then go to
+[section 7](#7-your-first-run). You can skip the other sections.
+
 ## Contents
 
 1. [What you need](#1-what-you-need)
@@ -40,7 +44,7 @@ The app has two parts:
 
 | Path | For | You type |
 |---|---|---|
-| **A. Installer** (`.deb` on Linux, setup program on Windows) | Use of the app | Nothing: double-click |
+| **A. Installer** (`.deb` on Linux, setup program on Windows). Take this one if you are not sure. | Use of the app | Nothing: double-click |
 | **B. Install script** (`packaging/install.sh` or `install.ps1`) | Use of the app from a clone of this repository | One command |
 | **C. From source** with `pip` | Development, Python scripts, the tests | About eight commands |
 
@@ -80,7 +84,10 @@ normal apt notice
 ([Troubleshooting](troubleshooting.md#messages-that-are-normal)).
 
 **Windows 10 or 11** (x64): run `spacemissionstudio-<version>-setup.exe`.
-2.34.0 has no setup program yet; use [path B](#4-path-b-the-install-script).
+2.34.0 has no setup program yet: take
+[the one of 2.33.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.33.0),
+or use [path B](#4-path-b-the-install-script) for 2.34.0. 2.33.0 cannot
+open a scenario that was saved with 2.34.0.
 The setup program has no signature, so Windows asks before it runs it.
 Click **More info**, then **Run anyway**. The program installs for your
 user only, without administrator rights, in
@@ -283,6 +290,7 @@ For all other problems, see [Troubleshooting](troubleshooting.md).
 
 ---
 
-**Next:** [Run a template](user-manual/run-a-template.md) ·
+**Next:** [Start here](start-here.md) ·
+[Run a template](user-manual/run-a-template.md) ·
 [How-to guides](user-manual/README.md) ·
 [FAQ](faq.md)

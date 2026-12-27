@@ -9,83 +9,90 @@
 ![Basilisk 2.12.0](https://img.shields.io/badge/Basilisk-2.12.0-informational)
 ![Licence EUPL-1.2](https://img.shields.io/badge/licence-EUPL--1.2-green)
 
-SpaceMissionStudio is a desktop app for satellite mission analysis. You
-design a mission in forms, run it and read the results, without code.
-[Basilisk](https://github.com/AVSLab/basilisk), the astrodynamics
-framework of the AVS Lab, calculates every number.
+**Design a satellite mission, fly it on your computer and see what
+happens.** SpaceMissionStudio is a free desktop app for Linux and Windows.
+You work in forms, not in code. It answers questions such as these:
 
-This repository is a fork of Basilisk. The app is in
-[`SpaceMissionStudio/`](SpaceMissionStudio/README.md). Basilisk is not
-changed: its README is [below](#original-basilisk-readme).
+- When can my ground station speak to the satellite?
+- How long does the satellite stay in orbit, and how much fuel does it need?
+- Do the battery, the radio link and the temperatures stay within their limits?
 
-![The Scenario area with template 22 open: the navigation rail at the left, the scenario tree and its General page, the top bar with Run](SpaceMissionStudio/docs/images/scenario_editor_tab.png)
+[**Download**](#install) · [**Start here**](SpaceMissionStudio/docs/start-here.md) (new to the app) · [**Space basics**](SpaceMissionStudio/docs/space-basics.md) (new to satellites) · [**All documents**](SpaceMissionStudio/docs/README.md)
+
+| | |
+|---|---|
+| ![Home: the template cards in groups, and the description of the selected template](SpaceMissionStudio/docs/images/load_scenario_tab.png) **1. Open** one of 51 ready-made missions | ![The Timeline: the ground-station passes and the eclipses of one day](SpaceMissionStudio/docs/images/events_tab.png) **2. Run it** and see each pass and eclipse |
+| ![The 3D model editor with a satellite that has two solar wings](SpaceMissionStudio/docs/images/model_editor.png) **3. Build** your own spacecraft in 3D | ![The temperatures of a satellite as colours on its 3D model](SpaceMissionStudio/docs/images/thermal_map.png) **4. Analyse** it, for example its temperatures |
 
 ## Install
 
-| System | Get | Install |
+| System | Download | Then |
 |---|---|---|
-| Linux x86_64 | The `.deb` from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | `sudo apt install ./spacemissionstudio_<version>_amd64.deb` |
-| Windows 10 or 11 | The setup program from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | Double-click `spacemissionstudio-<version>-setup.exe`. 2.34.0 has none yet: it comes later |
-| From source, Python 3.14 | A clone of this repository, in its `SpaceMissionStudio` folder | `pip install -c packaging/constraints.txt "bsk[all]==2.12.0" -e ".[gui]"` |
+| **Windows** 10 or 11 | [Setup program, version 2.33.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/spacemissionstudio-v2.33.0/spacemissionstudio-2.33.0-setup.exe) (462 MB) | Double-click it. Windows warns about an unknown publisher: click **More info**, then **Run anyway**. |
+| **Linux** x86_64 (Ubuntu 22.04, Debian 12 or newer) | [`.deb` package, version 2.34.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/spacemissionstudio-v2.34.0/spacemissionstudio_2.34.0_amd64.deb) (499 MB) | Type `sudo apt install ./spacemissionstudio_2.34.0_amd64.deb` |
+| Other systems, or Python | The source code | [Install from source](SpaceMissionStudio/docs/getting-started.md#5-path-c-from-source-step-by-step) |
 
-The installers contain Python, Basilisk and most of the reference data.
-Some files it may not pass on: gravity fields, albedo maps, atmosphere
-tables and space weather. On the first start, the app asks to download
-them (about 30 MB), one time. The full steps, and the reference data
-for a source install, are in [Getting started](SpaceMissionStudio/docs/getting-started.md).
+You need no Python and no other program. On the first start, the app asks
+to download some data files (about 30 MB), one time. After that, it works
+offline.
+
+Version 2.34.0 has no Windows setup program yet: it comes later. Version
+2.33.0 cannot open a scenario that was saved with 2.34.0. Do you need
+more help? [Getting started](SpaceMissionStudio/docs/getting-started.md)
+has each step, and how to check a download.
 
 ## Your first mission
 
 1. Start the app. It opens on **Home**.
 2. Click the card **22 - Starter: your first LEO satellite**. Then click **Open template**.
 3. Click **Run** (`Ctrl+R`). After a few seconds, the **Results** area opens.
+4. Open the **Timeline** (`Ctrl+6`). It shows four passes over Berlin.
 
-The **Timeline** (`Ctrl+6`) shows four passes over Berlin. The next steps are in
-[Run a template](SpaceMissionStudio/docs/user-manual/run-a-template.md).
+You flew a satellite for one day. [Start here](SpaceMissionStudio/docs/start-here.md)
+tells what to try next.
 
 ## What you can do
 
-| Area | What | How-to |
-|---|---|---|
-| Scenarios | Build a mission in forms or as JSON; start from 51 templates | [Build your own scenario](SpaceMissionStudio/docs/user-manual/build-your-own-scenario.md) |
-| Orbits | Gravity, Sun and Moon, drag, solar and Earth radiation pressure, station keeping, formations, constellations | [Orbit keeping and formations](SpaceMissionStudio/docs/user-manual/orbit-keeping-and-formations.md) |
-| Maneuvers | Burns, Lambert transfers and conditions in a Mission Sequence | [Mission Sequence](SpaceMissionStudio/docs/user-manual/mission-sequence.md) |
-| Attitude | Pointing modes, sensors, actuators, momentum unloading | [Attitude and hardware](SpaceMissionStudio/docs/user-manual/attitude-and-hardware.md) |
-| Power, link, data | Battery, power modes, link margin, onboard data | [Power, link and data](SpaceMissionStudio/docs/user-manual/power-link-and-data.md) |
-| Budgets | Equipment list, power, mass, pointing and propellant budgets; one report as PDF, Markdown or CSV | [Budgets](SpaceMissionStudio/docs/user-manual/budgets.md) |
-| Lifetime | Orbital lifetime and an ESA AD10-style propellant budget | [Lifetime and propellant](SpaceMissionStudio/docs/user-manual/lifetime-and-budget.md) |
-| Radiation | Trapped protons and electrons along the orbit, and their dose behind a shield | [Radiation belts](SpaceMissionStudio/docs/user-manual/lifetime-and-budget.md#radiation-belts) |
-| 3D model | Shapes, meshes or an IDM-CIC model; design checks and analyses | [3D model](SpaceMissionStudio/docs/user-manual/3d-model.md) |
-| Thermal | A thermal model on the 3D model: hot, cold and nominal cases | [Thermal analysis](SpaceMissionStudio/docs/user-manual/thermal.md) |
-| Operations | Plan images and passes within battery, memory and slews | [Operations planning](SpaceMissionStudio/docs/user-manual/operations.md) |
-| Monte Carlo | Many runs with dispersed inputs; requirements with a confidence bound | [Monte Carlo](SpaceMissionStudio/docs/user-manual/monte-carlo.md) |
-| Results | Plots, Timeline, 3D View, run comparison, CSV, PNG and SVG | [Read the results](SpaceMissionStudio/docs/user-manual/read-the-results.md) |
-| Exchange | CCSDS OPM, OMM and OEM files, TLEs | [Orbit files](SpaceMissionStudio/docs/user-manual/orbit-files.md) |
-| Flight software | Export as a C project, with starters in C, C++ and Python; tests of your own flight software and device firmware in the loop | [Flight software and SIL](SpaceMissionStudio/docs/user-manual/flight-software-and-sil.md) |
-| Automation | A command line for every analysis, and a Python API | [Command line](SpaceMissionStudio/docs/user-manual/command-line.md) |
-| Offline | Nothing downloads without your consent | [Reference data](SpaceMissionStudio/docs/user-manual/reference-data.md) |
-
-## Where to go next
-
-| To | Read |
+| Subject | Examples |
 |---|---|
-| Learn the app | [User Manual](SpaceMissionStudio/USER_MANUAL.md), also in the app (**Help**, `F1`) |
-| Do a task | [How-to guides](SpaceMissionStudio/docs/user-manual/README.md) |
-| Solve a problem | [Troubleshooting](SpaceMissionStudio/docs/troubleshooting.md), [FAQ](SpaceMissionStudio/docs/faq.md) |
-| See all documents | [Documentation index](SpaceMissionStudio/docs/README.md) |
-| Contribute | [Contributing](SpaceMissionStudio/CONTRIBUTING.md) |
+| **Orbits** | Perturbations, station keeping, burns and transfers, formations, constellations, orbital lifetime |
+| **Spacecraft** | 3D model, sensors and actuators, pointing, power, radio links, thermal analysis, mass and power budgets |
+| **Operations** | Ground-station passes, plans of images and downlinks, onboard data |
+| **Uncertainty** | Monte Carlo batches, sweeps of a value, requirements with a confidence bound |
+| **Software** | Tests of your own flight software and device firmware against the simulation |
+| **Data exchange** | CSV, CCSDS orbit files, TLEs, a command line and a Python API |
 
-## What this fork adds
+The [full list](SpaceMissionStudio/README.md#what-you-can-do) has a guide
+for each feature. [Known limitations](SpaceMissionStudio/docs/reference/limitations.md)
+tells what the app does not do.
+
+## Find what you need
+
+| You want to | Go to |
+|---|---|
+| Learn the app, step by step | [Start here](SpaceMissionStudio/docs/start-here.md) |
+| Do one task | [How-to guides](SpaceMissionStudio/docs/user-manual/README.md) |
+| Read everything about the app | [User Manual](SpaceMissionStudio/USER_MANUAL.md), also in the app (`F1`) |
+| Understand a word | [Glossary](SpaceMissionStudio/docs/glossary.md) |
+| Solve a problem | [Troubleshooting](SpaceMissionStudio/docs/troubleshooting.md), [FAQ](SpaceMissionStudio/docs/faq.md) |
+| See what changed | [Changelog](SpaceMissionStudio/CHANGELOG.md) |
+| Change the code | [Contributing](SpaceMissionStudio/CONTRIBUTING.md), [Code map](SpaceMissionStudio/spacemissionstudio/README.md) |
+
+## What is in this repository
+
+This repository is a fork of [Basilisk](https://github.com/AVSLab/basilisk),
+the astrodynamics framework of the AVS Lab. Basilisk calculates every
+number in the app. **The app is in one folder,
+[`SpaceMissionStudio/`](SpaceMissionStudio/).** Almost all other folders
+are Basilisk's, and you do not need them to use the app.
 
 | Path | What it is |
 |---|---|
-| [`SpaceMissionStudio/`](SpaceMissionStudio/) | The app: code, tests, documentation, packaging, compliance records |
-| [`.github/workflows/spacemissionstudio*.yml`](.github/workflows/spacemissionstudio.yml) | The app's CI, release and installer workflows |
-| [`docs/upstream/`](docs/upstream/README.md) | A copy of the upstream README, for the sync |
-| `README.md` (this file), `.gitignore` | This part of the README; one blank line |
-
-Everything else is upstream Basilisk, not changed. The app installs
-Basilisk from PyPI. It does not build or use [`src/`](src/).
+| [`SpaceMissionStudio/`](SpaceMissionStudio/README.md) | **The app:** its code, tests, documents and installers |
+| [`SpaceMissionStudio/docs/`](SpaceMissionStudio/docs/README.md) | The documents of the app |
+| [`SpaceMissionStudio/examples/`](SpaceMissionStudio/examples/README.md) | Python scripts that use the app's engine |
+| [`.github/`](.github/) | The automatic checks and releases: the app's files start with `spacemissionstudio` |
+| `src/`, `examples/`, `docs/`, `supportData/`, `libs/`, `externalTools/`, `benchmarks/`, `LICENSES/` | Basilisk's own files. The app does not use them: it installs Basilisk from PyPI. |
 
 ## Status and licence
 
@@ -97,7 +104,6 @@ Basilisk from PyPI. It does not build or use [`src/`](src/).
 - **Copyright:** no copyright is claimed in the app's own code, which an AI model wrote. 0h3xn4 publishes it under the EUPL-1.2 as its licensor.
 - **Independence:** this is an independent personal project. It is not affiliated with the organisations that its documentation names, and they do not endorse it. Examples are NASA, ESA, the AVS Lab of the University of Colorado Boulder, CNES and The Qt Company.
 - **No warranty:** the app is free of charge and has no warranty (EUPL-1.2, Articles 7 and 8). Check its results independently before you use them for a real mission.
-- **Known gaps:** [Known limitations](SpaceMissionStudio/docs/reference/limitations.md).
 
 ---
 
@@ -109,6 +115,9 @@ The rest of this file is the README of upstream Basilisk
 (2026-10-02, the fork point), unchanged except that its headings are one
 level lower. An untouched copy is in
 [`docs/upstream/README.upstream.md`](docs/upstream/README.upstream.md).
+
+<details>
+<summary><b>Show the Basilisk README</b></summary>
 
 <!-- BEGIN UPSTREAM README -->
 ## README
@@ -224,3 +233,5 @@ This is in development, but does provide a 3D view of many of the simulation sta
 
 Questions and answers are fielded in the project's [Github Discussions](https://github.com/AVSLab/basilisk/discussions).
 <!-- END UPSTREAM README -->
+
+</details>
