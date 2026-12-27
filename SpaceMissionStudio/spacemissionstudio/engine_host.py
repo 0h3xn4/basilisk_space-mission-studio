@@ -247,8 +247,16 @@ class Host:
 
 def main() -> int:
     """Take the process's input and output for the frames, and send all
-    that is printed (by Python or by Basilisk's C++) to standard error."""
+    that is printed (by Python or by Basilisk's C++) to standard error.
+
+    The standard input itself becomes an empty one. On Windows every call
+    on a pipe waits while a thread reads from it, and the C runtime of each
+    library that is loaded asks for the kind of the standard input: with the
+    window's pipe there, the first import of a run would never end."""
     source = os.fdopen(os.dup(0), "rb")
+    empty = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(empty, 0)
+    os.close(empty)
     sink = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)
     sys.stdout = sys.stderr

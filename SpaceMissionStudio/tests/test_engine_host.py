@@ -23,11 +23,15 @@ import json
 import pickle
 import subprocess
 import sys
+import threading
 
 import numpy as np
 import pytest
 
 from spacemissionstudio import api, engine_host
+
+
+_LIMIT_S = 300.0  # [s] a host that hangs is ended then, so that its test fails instead of waiting for ever
 
 
 class _HostProcess:
@@ -36,6 +40,9 @@ class _HostProcess:
     def __init__(self):
         self.process = subprocess.Popen([sys.executable, "-m", "spacemissionstudio.engine_host"],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.limit = threading.Timer(_LIMIT_S, self.process.kill)
+        self.limit.daemon = True
+        self.limit.start()
 
     def ask(self, **head):
         engine_host.write_frame(self.process.stdin, head)
@@ -57,6 +64,7 @@ class _HostProcess:
 def host():
     started = _HostProcess()
     yield started
+    started.limit.cancel()
     started.process.kill()
     started.process.communicate()
 
@@ -150,6 +158,21 @@ def test_a_mission_sequence_runs_and_a_script_block_needs_consent(host):
     host.ask(op="run", id=2, path=str(api.template("46_mission_sequence_control_flow")))
     head, _body = host.until("finished", "failed")[-1]
     assert (head["event"], head["id"]) == ("failed", 2)
+
+
+def test_the_standard_input_of_a_host_is_not_the_window_s_pipe(tmp_path):
+    """Descriptor 0 is empty while a thread waits for the window: on Windows a run hung in its first import otherwise."""
+    code = ("import os, threading, time; from spacemissionstudio import engine_host as e\n"
+            "def serve(host):\n"
+            "    threading.Thread(target=host._read, daemon=True).start(); time.sleep(0.5)\n"
+            "    e.write_frame(host._sink, {'read': len(os.read(0, 1))}); return 0\n"
+            "e.Host.serve = serve; e.main()")
+    process = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    try:
+        out, _err = process.communicate(timeout=60) if process.wait(60) == 0 else (b"", b"")
+    finally:
+        process.kill()
+    assert engine_host.read_frame(io.BytesIO(out)) == ({"read": 0}, b"")
 
 
 @pytest.mark.requires_basilisk

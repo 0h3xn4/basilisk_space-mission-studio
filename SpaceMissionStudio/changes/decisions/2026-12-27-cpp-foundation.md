@@ -14,7 +14,8 @@ views and plots use nothing from the web.
   interpreter lock, the main cause of the lag (RESP-1). In two they share
   nothing. A crash in a run does not end the window, and each side can
   have its own compiler. The numbers cross as raw doubles, so they stay
-  the same bit for bit.
+  the same bit for bit. The process keeps the window's pipe apart from its
+  standard input: on Windows a library that loads would wait on that pipe.
 - **CPP-3 (calculations without Qt, behind a C interface):** `core/` is
   standard C++20. Today's Python app calls it with `ctypes`, which lets
   go of the interpreter lock during the call. **Why:** the app gets each
