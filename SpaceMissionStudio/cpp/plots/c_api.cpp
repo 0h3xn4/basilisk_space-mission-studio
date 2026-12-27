@@ -15,7 +15,22 @@
 
 #include "sms_plots.h"
 
+#include "figure_grid.h"
 #include "time_plot.h"
+
+#include <QJsonDocument>
+
+int
+sms_plots_abi(void)
+{
+    return 1;
+}
+
+const char*
+sms_plots_qt(void)
+{
+    return QT_VERSION_STR;
+}
 
 void*
 sms_time_plot_new(void* parent)
@@ -54,4 +69,102 @@ sms_time_plot_lines(void* plot,
         }
     }
     widget->setLines(std::move(shown));
+}
+
+namespace {
+
+sms::FigureGrid*
+gridOf(void* grid)
+{
+    return qobject_cast<sms::FigureGrid*>(static_cast<QWidget*>(grid));
+}
+
+} // namespace
+
+void*
+sms_figures_new(void* parent, sms_figures_event event)
+{
+    auto* grid = new sms::FigureGrid(static_cast<QWidget*>(parent));
+    if (event != nullptr) {
+        QObject::connect(grid, &sms::FigureGrid::hovered, grid, [event](int k, double x) { event('h', k, x); });
+        QObject::connect(grid, &sms::FigureGrid::clicked, grid, [event](int k, double x) { event('c', k, x); });
+        QObject::connect(grid, &sms::FigureGrid::selected, grid, [event](int k) { event('s', k, 0.0); });
+        QObject::connect(grid, &sms::FigureGrid::lineageAsked, grid, [event](int k) { event('l', k, 0.0); });
+    }
+    return static_cast<QWidget*>(grid);
+}
+
+void
+sms_figures_cells(void* grid,
+                  int count,
+                  int columns,
+                  int selected,
+                  const char* surface,
+                  const char* border,
+                  const char* accent,
+                  int lineage)
+{
+    if (auto* figures = gridOf(grid)) {
+        figures->setColours(sms::readColour(QString::fromUtf8(surface)),
+                            sms::readColour(QString::fromUtf8(border)),
+                            sms::readColour(QString::fromUtf8(accent)));
+        figures->setLineageShown(lineage != 0);
+        figures->setCells(count, columns);
+        figures->setSelected(selected);
+    }
+}
+
+int
+sms_figures_set(void* grid,
+                int index,
+                const char* json_utf8,
+                int linked,
+                const double* values,
+                const int64_t* starts,
+                int64_t arrays)
+{
+    auto* figures = gridOf(grid);
+    const QJsonDocument spec = QJsonDocument::fromJson(json_utf8);
+    if (figures == nullptr || !spec.isObject() || arrays < 0) {
+        return 1;
+    }
+    std::vector<std::span<const double>> given;
+    for (int64_t k = 0; k < arrays; ++k) {
+        given.emplace_back(values + starts[k], static_cast<std::size_t>(starts[k + 1] - starts[k]));
+    }
+    figures->setFigure(index, sms::readFigure(spec.object(), given), linked != 0);
+    return 0;
+}
+
+void
+sms_figures_select(void* grid, int index)
+{
+    if (auto* figures = gridOf(grid)) {
+        figures->setSelected(index);
+    }
+}
+
+void
+sms_figures_cursor(void* grid, const double* x, int count)
+{
+    if (auto* figures = gridOf(grid)) {
+        for (int k = 0; k < std::min(count, figures->count()); ++k) {
+            figures->view(k)->setCursorAt(x[k]);
+        }
+    }
+}
+
+void
+sms_figures_picture(void* grid,
+                    int index,
+                    int format,
+                    int width,
+                    int height,
+                    const char* footer_utf8,
+                    void (*take)(const char* bytes, int64_t size))
+{
+    if (const auto* figures = gridOf(grid)) {
+        const QByteArray bytes = figures->picture(index, format == 's', {width, height}, QString::fromUtf8(footer_utf8));
+        take(bytes.constData(), bytes.size());
+    }
 }

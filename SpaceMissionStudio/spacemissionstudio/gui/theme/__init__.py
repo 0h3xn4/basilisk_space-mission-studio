@@ -71,16 +71,17 @@ def on_change(callback) -> None:
 
 
 def _notify(mode: str) -> None:
-    live = []
-    for ref in _listeners:
-        callback = ref()
-        owner = getattr(callback, "__self__", None)
-        if callback is None or (isinstance(owner, QObject) and not isValid(owner)):
-            continue  # its object is gone, or Qt deleted the widget
-        live.append((ref, callback))
+    live = [(ref, callback) for ref in _listeners if _alive(callback := ref())]
     _listeners[:] = [ref for ref, _callback in live]
     for _ref, callback in live:
-        callback(mode)
+        if _alive(callback):  # one called before it may have deleted its widget
+            callback(mode)
+
+
+def _alive(callback) -> bool:
+    """Not when its object is gone, or Qt deleted the widget."""
+    owner = getattr(callback, "__self__", None)
+    return callback is not None and not (isinstance(owner, QObject) and not isValid(owner))
 
 
 signals.changed.connect(_notify)

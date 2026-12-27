@@ -55,18 +55,22 @@ def pytest_sessionfinish(session, exitstatus):
     but WebEnginePage still not deleted") and the process crashed with a
     segmentation fault after every test had passed. Under xdist that
     showed as a worker "crashed while running" the last test it was given.
+
+    A popup stays for its owner to delete: a ``QCompleter`` deletes its list
+    itself, and a second time if the list went before it.
     """
     import sys
 
     if "PySide6.QtWidgets" not in sys.modules:
         return
-    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtCore import QCoreApplication, QEvent, Qt
     from PySide6.QtWidgets import QApplication
 
     if QApplication.instance() is None:
         return
     for widget in QApplication.topLevelWidgets():
-        widget.deleteLater()
+        if widget.windowType() != Qt.WindowType.Popup:
+            widget.deleteLater()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 

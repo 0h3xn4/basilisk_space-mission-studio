@@ -54,7 +54,7 @@ class TestEngine : public QObject
         QSignalSpy finished(&engineProcess, &EngineProcess::finished);
         std::vector<double> seen;
         double last = 0.0;
-        connect(&engineProcess, &EngineProcess::progress, this, [&](int, double fraction, const SeriesList& grown) {
+        connect(&engineProcess, &EngineProcess::progress, &engineProcess, [&](int, double fraction, const SeriesList& grown) {
             QVERIFY(fraction >= last);
             last = fraction;
             for (const Series& series : *grown) {
@@ -65,7 +65,7 @@ class TestEngine : public QObject
         });
         engineProcess.run(flying("01_two_body_circular_orbit", 0.25, folder.path()), {"sat-1.position_N"});
         QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 240000);
-        QCOMPARE(last, 1.0);
+        QTRY_COMPARE(last, 1.0); // a spy counts in the thread that sends; this test's own function runs a little later
         QVERIFY(finished[0][1].value<RunResultPtr>()->find("sat-1.position_N")->data[0] == seen);
     }
 

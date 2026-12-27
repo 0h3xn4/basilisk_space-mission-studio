@@ -398,6 +398,7 @@ def test_a_timeline_row_opens_how_its_event_was_found(qtbot):
 
 # -- plots: "Why this value?" and the series' lineage (TR-R1a-16) -------------------------------
 
+@pytest.mark.web_plots
 def test_a_click_on_a_point_then_why_this_value_traces_that_sample(qtbot):
     """A click on a plot sets the time cursor; "Why this value?" in the
     plot's context menu then gives the trace of the selected plot's series
@@ -430,6 +431,7 @@ def test_a_click_on_a_point_then_why_this_value_traces_that_sample(qtbot):
     assert widget.plot_explanation() is None  # no cursor, no point
 
 
+@pytest.mark.web_plots
 def test_the_plots_mode_bar_icon_opens_the_series_lineage(qtbot):
     """Each plot's mode bar (shown on hover, at the title's right) has the
     calculator button "How was this series made?"; its message opens a
@@ -453,6 +455,7 @@ def test_the_plots_mode_bar_icon_opens_the_series_lineage(qtbot):
     assert explanation.lineage.model_tag == "satBattery" and "batPowerOutMsg" in trace.equation
 
 
+@pytest.mark.web_plots
 def test_the_mode_bar_button_is_on_the_drawn_plot_and_sends_the_lineage(qtbot):
     """On the real page, the plot's mode bar holds the button, drawn as
     the calculator icon; a click on it opens the series' lineage."""
@@ -649,7 +652,7 @@ CLAIMS = {
     "End of Life": (_end_of_life_page, ()),
     "Dashboard": (_dashboard_page, ()),
     "Timeline": (_timeline_page, ("table.view",)),
-    "Plots": (_plots_page, ("readout.table", "web_view")),
+    "Plots": (_plots_page, ("readout.table", "plot_view")),
     # R1b (TR-R1b-04): the Budgets area's pages that compute; Equipment shows inputs only.
     "Budgets › Power": (_power_page, ("totals_table.view", "items_table.view", "subsystems_table.view",
                                       "buses_table.view")),

@@ -152,6 +152,7 @@ from . import webengine_setup  # importing it sets the flags
 
 import json
 import logging
+import math
 import time
 import weakref
 from datetime import datetime, UTC
@@ -194,7 +195,7 @@ from ..plot_categories import plot_group
 from ..plot_categories import range_note as _range_note
 from ..plot_categories import unwrapped as _unwrapped
 from ..schema.epochs import parse_epoch_utc
-from . import plot_page, units
+from . import native_plots, plot_page, units
 from .background_threads import wait_for_pandas
 from .flow_layout import FlowLayout
 from .plot_catalog import ACCESS_TIMELINE, PlotCatalog
@@ -912,22 +913,15 @@ class ResultsWidget(QWidget):
         self.catalog = PlotCatalog()
         self.catalog.activated.connect(self.show_series)
         self.catalog.toggled.connect(self._on_catalog_toggled)
-        webengine_setup.guard_profile()  # the app's own pages only (network.md)
-        self.web_view = QWebEngineView()
-        self.web_view.titleChanged.connect(self._on_page_title)
-        self.web_view.loadFinished.connect(self._on_shell_loaded)
-        self.web_view.setMinimumWidth(320)  # [px]
+        self._make_plot_view()
+        self.plot_view.setMinimumWidth(320)  # [px]
         on_change(self._on_theme_changed)
-        # The page is written here and loaded from file: setHtml() cannot
-        # reach the bundled plotly.js (a file:// URL) from a data URL.
-        self._page_dir = temp_folders.temporary_directory(temp_folders.PLOT_PAGE)
-        self._load_shell()
         self.readout = ReadoutPanel()
         self._readout_points: list = []  # per readout row: (series name, column, stepped) or None for a title
         trace_affordance.install(self.readout.table, self.readout_explanation, self.calculation_requested.emit,
                                  text="Why this value?", icon_shown=False)
         # And on the plots: the selected plot's series at the time cursor, which a click on a point sets.
-        trace_affordance.install(self.web_view, self.plot_explanation, self.calculation_requested.emit,
+        trace_affordance.install(self.plot_view, self.plot_explanation, self.calculation_requested.emit,
                                  text="Why this value?", tip=False, icon_shown=False)
         # The catalog over the readout, beside the grid: the plots keep the
         # width (at 1280 px with the side panel open the pane is ~880 px).
@@ -945,7 +939,7 @@ class ResultsWidget(QWidget):
         self.plot_area = QWidget()
         plot_layers = QStackedLayout(self.plot_area)
         plot_layers.setStackingMode(QStackedLayout.StackingMode.StackAll)
-        plot_layers.addWidget(self.web_view)
+        plot_layers.addWidget(self.plot_view)
         self.plot_empty = EmptyState(*self._empty_texts(), "Run")
         # Secondary: the top bar's Run is the one accent (UI-03); the window enables it with Run (UI-55).
         self.empty_run_button = self.plot_empty.button
@@ -1199,7 +1193,10 @@ class ResultsWidget(QWidget):
         if not 0 <= index < len(self._shown):
             return
         self._focused = index
-        self.web_view.page().runJavaScript(plot_page.focus_script(index))
+        if self.native_plots is not None:
+            self.native_plots.select(index)
+        else:
+            self.web_view.page().runJavaScript(plot_page.focus_script(index))
         self.catalog.select(self._shown[index])
         self._update_suggestion_states()
 
@@ -1236,8 +1233,8 @@ class ResultsWidget(QWidget):
             self._shown.append(name)
             self._focused = len(self._shown) - 1
             if plot_page.capacity(self._layout) < len(self._shown):
-                self._layout = plot_page.best_layout(len(self._shown), self.web_view.width(),
-                                                     self.web_view.height())
+                self._layout = plot_page.best_layout(len(self._shown), self.plot_view.width(),
+                                                     self.plot_view.height())
                 self._set_layout_combo(self._layout)
         elif not on and name in self._shown:
             index = self._shown.index(name)
@@ -1246,8 +1243,8 @@ class ResultsWidget(QWidget):
                 self._focused = max(self._focused - 1, 0)
             if self._shown and plot_page.capacity(self._layout) > len(self._shown):
                 # Fewer plots: the grid fits them again, so the space is used (the owner, 2026-11-12).
-                self._layout = plot_page.best_layout(len(self._shown), self.web_view.width(),
-                                                     self.web_view.height())
+                self._layout = plot_page.best_layout(len(self._shown), self.plot_view.width(),
+                                                     self.plot_view.height())
                 self._set_layout_combo(self._layout)
         self._save_layout()
         self._redraw()
@@ -1761,6 +1758,43 @@ class ResultsWidget(QWidget):
             self.plot_empty.raise_()
         self.plot_empty.setVisible(empty)
 
+    def _make_plot_view(self) -> None:
+        """The widget the plots are drawn in: the C++ grid where the
+        installation has it (``gui.native_plots``, decision CPP-8), else a
+        web page with Plotly."""
+        self.native_plots, self.web_view = None, None
+        if native_plots.library():
+            grid = self.native_plots = native_plots.NativePlots(self, lineage=True)
+            self.plot_view = grid.widget
+            grid.hovered.connect(lambda i, x: self._on_plot_message("hover", i, self._native_x(i, x)))
+            grid.clicked.connect(lambda i, x: self._on_plot_message("click", i, self._native_x(i, x)))
+            grid.selected.connect(lambda i: self._on_plot_message("focus", i, None))
+            grid.lineage_asked.connect(lambda i: self._on_plot_message("lineage", i, None))
+            return
+        webengine_setup.guard_profile()  # the app's own pages only (network.md)
+        self.web_view = self.plot_view = QWebEngineView()
+        self.web_view.titleChanged.connect(self._on_page_title)
+        self.web_view.loadFinished.connect(self._on_shell_loaded)
+        # The page is written here and loaded from file: setHtml() cannot
+        # reach the bundled plotly.js (a file:// URL) from a data URL.
+        self._page_dir = temp_folders.temporary_directory(temp_folders.PLOT_PAGE)
+        self._load_shell()
+
+    def _native_x(self, index: int, x: float) -> str | None:
+        """An x of the native plots as the web page reports it (:meth:`plot_x_to_elapsed_s`)."""
+        if math.isnan(x):
+            return None
+        return native_plots.date_text(x) if self._x_is_epoch and not self._plot_is_hours(index) else repr(x)
+
+    def _show_native(self) -> None:
+        """Send :attr:`figures` to the C++ grid. It draws them at once; the
+        signal that they are drawn comes later, as the page's does."""
+        self.native_plots.show(self.figures, self._layout, self._focused,
+                               [name != ACCESS_TIMELINE for name in self._shown])
+        self._render_generation += 1
+        generation = self._render_generation
+        QTimer.singleShot(0, self, lambda: self._on_plot_message("drawn", generation, "ok"))
+
     def _load_shell(self) -> None:
         """Load the persistent page (M6a): plotly.js once; every change is
         then sent to it (:meth:`_push_figure_to_webview`). Loaded again only
@@ -1794,7 +1828,9 @@ class ResultsWidget(QWidget):
         comment for why this is split from building the figures.
         """
         self._show_plot_empty()
-        if self._page_ready:
+        if self.native_plots is not None:
+            self._show_native()
+        elif self._page_ready:
             self._render_generation += 1
             if not self.figures:
                 script = plot_page.render_script([], self._layout, 0, [], self._render_generation,
@@ -2056,16 +2092,17 @@ class ResultsWidget(QWidget):
 
     def _start_draw_checks(self, ok: bool = True) -> None:
         """The page drew: check that the plots show (UX-06), after each
-        delay of :data:`_DRAW_CHECK_DELAYS_MS` while they still look blank."""
-        self._draw_checks_left = list(_DRAW_CHECK_DELAYS_MS) if ok and self.figures else []
+        delay of :data:`_DRAW_CHECK_DELAYS_MS` while they still look blank.
+        The native plots use no GPU: nothing to check."""
+        self._draw_checks_left = list(_DRAW_CHECK_DELAYS_MS) if ok and self.figures and self.web_view else []
         self._draw_check_timer.stop()
         if self._draw_checks_left:
             self._draw_check_timer.start(self._draw_checks_left.pop(0))
 
     def _check_plots_drawn(self) -> None:
-        if not self.figures or not self.web_view.isVisible() or self.window().isMinimized():
+        if not self.figures or not self.plot_view.isVisible() or self.window().isMinimized():
             return  # nothing to see; the next draw checks again
-        if not _looks_blank(self.web_view.grab().toImage()):
+        if not _looks_blank(self.plot_view.grab().toImage()):
             self.draw_note.set_notes([])
             self.draw_note.setVisible(False)
             return
@@ -2078,9 +2115,11 @@ class ResultsWidget(QWidget):
 
     def _on_page_title(self, title: str) -> None:
         message = plot_page.parse_message(title)
-        if message is None:
-            return
-        kind, index, x = message
+        if message is not None:
+            self._on_plot_message(*message)
+
+    def _on_plot_message(self, kind: str, index: int, x: str | None) -> None:
+        """What happened on plot ``index`` (``plot_page.parse_message``'s kinds)."""
         if kind == "drawn":
             if index == self._render_generation:  # not an earlier render, overtaken
                 self._on_page_loaded()
@@ -2151,6 +2190,10 @@ class ResultsWidget(QWidget):
         if not self.figures:
             return
         literals = [self.cursor_x_literal(i) for i in range(len(self.figures))]
+        if self.native_plots is not None:
+            at = [json.loads(literal) for literal in literals]
+            self.native_plots.set_cursor([native_plots.milliseconds(x) if isinstance(x, str) else x for x in at])
+            return
         self.web_view.page().runJavaScript(plot_page.cursor_script(literals, TOKENS['accent']))
 
     @property
@@ -2278,6 +2321,9 @@ class ResultsWidget(QWidget):
 
     def _reload_in_theme(self) -> None:
         self._update_figure()
+        if self.native_plots is not None:
+            self._push_figure_to_webview()
+            return
         self._load_shell()  # its load sends the figures
 
     # -- export -------------------------------------------------------------
@@ -2466,6 +2512,9 @@ class ResultsWidget(QWidget):
         when the page answers (see :meth:`_on_save_plot_png`)."""
         if not self.figures or self._png_poll_state is not None:
             return
+        if self.native_plots is not None:
+            self._write_all([self._native_picture(k, fmt) for k in range(len(self.figures))], folder, fmt)
+            return
         self._start_render(f"""Promise.all(Array.prototype.map.call(document.getElementById('grid').children,
                 function(gd) {{ return {self._image_js('gd', fmt)}; }}
             )).then(function(urls) {{ window.{_PNG_RESULT_JS_VAR} = JSON.stringify(urls); }})""",
@@ -2512,6 +2561,9 @@ class ResultsWidget(QWidget):
         name = self._shown[index] if index < len(self._shown) else "plot"
         return f"{index + 1:02d}_{'access_timeline' if name == ACCESS_TIMELINE else name}"
 
+    def _native_picture(self, index: int, fmt: str) -> bytes:
+        return self.native_plots.picture(index, fmt, self.export_footer_lines())
+
     def _on_all_rendered(self, data: object, folder: str, fmt: str) -> None:
         from .feedback import show_toast
 
@@ -2522,6 +2574,12 @@ class ResultsWidget(QWidget):
         if not isinstance(urls, list) or len(urls) != len(self.figures):
             show_toast(self.window(), "Export failed: the plots could not be rendered", kind="error")
             return
+        self._write_all(urls, folder, fmt)
+
+    def _write_all(self, urls: list, folder: str | Path, fmt: str) -> None:
+        """Write the rendered plots (:meth:`_decode_image`) and what goes with them, in a worker."""
+        from .feedback import show_toast
+
         if self._export_worker is not None:
             return
         # What the files hold, taken now: the worker writes them while the
@@ -2580,8 +2638,8 @@ class ResultsWidget(QWidget):
     _CURRENT = object()  # _decode_image: the shown result's provenance
 
     def _decode_image(self, data_url: object, fmt: str, provenance=_CURRENT, matches_editor=_CURRENT):
-        """A rendered plot's file content: PNG bytes or SVG text, with the
-        run's provenance embedded (``provenance``: the shown result's, or one
+        """A rendered plot (the page's data URL, or the C++ grid's bytes) as
+        a file's content: PNG bytes or SVG text, with the run's provenance embedded (``provenance``: the shown result's, or one
         taken when an export started; ``matches_editor``: whether the editor
         holds the run's scenario, audit HF-05 (b)). Raises ValueError when it
         is not one."""
@@ -2594,16 +2652,22 @@ class ResultsWidget(QWidget):
             record["scenario_matches_editor"] = bool(matches_editor)
         if fmt == "svg":
             prefix = "data:image/svg+xml,"
-            if not isinstance(data_url, str) or not data_url.startswith(prefix):
+            if isinstance(data_url, bytes):
+                svg_text = data_url.decode("utf-8")
+            elif not isinstance(data_url, str) or not data_url.startswith(prefix):
                 raise ValueError("Could not render the plot to an SVG image.")
-            svg_text = urllib.parse.unquote(data_url[len(prefix):])
+            else:
+                svg_text = urllib.parse.unquote(data_url[len(prefix):])
             if provenance is not None:  # provenance on every output (UX/UI guidelines)
                 svg_text = output_provenance.svg_with_provenance(svg_text, provenance.summary_lines(), record)
             return svg_text
         prefix = "data:image/png;base64,"
-        if not isinstance(data_url, str) or not data_url.startswith(prefix):
+        if isinstance(data_url, bytes):
+            png_bytes = data_url
+        elif not isinstance(data_url, str) or not data_url.startswith(prefix):
             raise ValueError("Could not render the plot to a PNG image.")
-        png_bytes = base64.b64decode(data_url[len(prefix):])
+        else:
+            png_bytes = base64.b64decode(data_url[len(prefix):])
         if provenance is not None:  # provenance on every output (UX/UI guidelines)
             png_bytes = output_provenance.png_with_provenance(png_bytes, record)
         return png_bytes
@@ -2664,6 +2728,9 @@ class ResultsWidget(QWidget):
             return
         if not path.lower().endswith(f".{fmt}"):
             path += f".{fmt}"
+        if self.native_plots is not None:
+            self._on_plot_png_rendered(self._native_picture(self._focused, fmt), path, fmt)
+            return
         plot_id = plot_page.div_id(self._focused)
         self._start_render(f"""{self._image_js(f"document.getElementById({plot_id!r})", fmt)}
                 .then(function(url) {{ window.{_PNG_RESULT_JS_VAR} = url; }})""",

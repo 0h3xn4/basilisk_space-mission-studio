@@ -351,6 +351,7 @@ class InsightPlot(QWidget):
         self.empty_label.setWordWrap(True)
         self.stack.addWidget(self.empty_label)
         self.web_view = None  # made by the first figure
+        self.native_plot = None  # the same, where the installation has the C++ plots (decision CPP-8)
         self.figure = None  # the figure shown (Plotly's JSON form, a dict), for tests
         self._build: Callable | None = None
         self._page_dir = None
@@ -377,9 +378,17 @@ class InsightPlot(QWidget):
     def _draw(self) -> None:
         if self._build is None:
             return
+        from . import native_plots
         from .results_widget import _page_style, _plotlyjs_path
 
         self.figure = self._build()
+        if native_plots.library() and "scene" not in self.figure["layout"]:  # a 3D plot stays a web page
+            if self.native_plot is None:
+                self.native_plot = native_plots.NativePlots(self)
+                self.stack.addWidget(self.native_plot.widget)
+            self.native_plot.show([self.figure])
+            self.stack.setCurrentWidget(self.native_plot.widget)
+            return
         if self.web_view is None:
             from . import webengine_setup  # sets the Chromium flags, before QtWebEngine is imported
             from PySide6.QtWebEngineWidgets import QWebEngineView

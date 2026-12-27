@@ -819,6 +819,7 @@ def test_the_sensitivity_tab_sorts_the_correlations_by_size(qtbot, tmp_path):
 
 
 @pytest.mark.timing
+@pytest.mark.web_plots
 def test_the_plots_of_a_batch_of_100000_runs_take_under_50_ms_of_the_gui_thread(qtbot, tmp_path):
     """Design rule 6: a figure of 100 000 runs (the scatter of a pair, the
     step plot of an outcome) is built and its page started in under 50 ms
@@ -1039,6 +1040,7 @@ def test_export_report_asks_for_the_file_and_its_format(qtbot, tmp_path, monkeyp
     assert said[2][1].startswith(f"Could not export the Monte Carlo report to {tmp_path / 'missing' / 'report.md'}")
 
 
+@pytest.mark.web_plots
 def test_a_view_deleted_while_its_workers_run_gets_no_late_result(qtbot, tmp_path, monkeypatch):
     """The Statistics plot, the statistics' computer and the report writer
     each report from a worker through a relay of their own, never through
@@ -1086,6 +1088,7 @@ def test_a_view_deleted_while_its_workers_run_gets_no_late_result(qtbot, tmp_pat
     assert ready == [] and written == []  # the deleted views got nothing
 
 
+@pytest.mark.web_plots
 def test_a_page_the_web_view_still_holds_is_deleted_a_little_later(qtbot, monkeypatch):
     """On Windows a page the web view is still reading cannot be deleted
     (CI, platforms (windows-latest), PR #325: the page shown before stayed).
