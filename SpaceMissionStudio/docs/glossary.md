@@ -256,6 +256,10 @@ imported [OPM](#o) files.
 the equator. A satellite in it goes around once a day, so it stays above
 the same point on the ground.
 
+**Gap (revisit time):** the time that a place on the ground waits between
+two views of a spacecraft
+([Coverage and revisit](models/coverage.md)).
+
 **Ground station:** an antenna at a fixed point on Earth.
 SpaceMissionStudio calculates when each spacecraft can see each station
 (a **pass**), and the range and elevation.

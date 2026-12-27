@@ -627,6 +627,26 @@ fit a TLE to a saved run or to a CCSDS OEM file, and show how far it is from it
 | `--store` | the run store's folder (default: the app's) |
 | `--out` | also write the TLE to a file |
 
+## `coverage`
+
+how often the spacecraft of a run see each place on the Earth, and how long the place waits in between
+
+| Argument | Help |
+|---|---|
+| `scenario` | scenario file |
+| `--run` | read saved run N instead of running the scenario |
+| `--store` | the run store's folder (default: the app's) |
+| `--spacecraft` | the spacecraft that look (default: all) |
+| `--elevation-deg` | the spacecraft is at least this high above the place's horizon (default: 10) |
+| `--cone-deg` | and the place is inside a cone straight down of this full angle |
+| `--item` | and the place is in the field of view of this camera or antenna, as it points in the run |
+| `--at-least` | spacecraft that see the place at once (default: 1) |
+| `--sun-elevation-deg` | count a place only while the Sun is this high there (default: day and night) |
+| `--latitude-deg` | the region (default: -90 90) |
+| `--longitude-deg` | the region (default: -180 180) |
+| `--cell-deg` | the distance between two places (default: 2) |
+| `--csv` | also write the numbers of each place |
+
 ## `generate-constellation`
 
 generate a Walker-pattern constellation from a template scenario (no Basilisk needed)

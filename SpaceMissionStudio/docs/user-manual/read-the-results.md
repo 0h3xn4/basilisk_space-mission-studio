@@ -28,6 +28,7 @@ cursor and the exported files.
 | **Spacecraft model › Mass budget** | The mass budget with the equipment list and the AIAA S-120 growth allowances | No |
 | **Attitude › Pointing budget** | The pointing error budget | No |
 | **Orbit › Delta-V and propellant** | The delta-V and propellant budget | No (better after a run) |
+| **Orbit › Coverage** | How often each place on the Earth is seen, on a map and by latitude ([See what a constellation covers](orbit-keeping-and-formations.md#see-what-a-constellation-covers)) | Yes |
 | **Orbit › Radiation belts** | The flux of the trapped protons and electrons along the orbit, on a map and over time, and their dose behind a shield ([Radiation belts](lifetime-and-budget.md#radiation-belts)) | Yes |
 | **Orbit › TLE from a run** | The TLE closest to the run, and how far it is from it ([Get a TLE from a run](orbit-files.md#get-a-tle-from-a-run)) | Yes |
 | **Exports › All exports** | Every export of the app, where the app makes it, and when this computer last wrote one | No |

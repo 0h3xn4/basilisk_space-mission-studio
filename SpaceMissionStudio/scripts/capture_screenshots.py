@@ -213,6 +213,9 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     spin(4.0)  # [s]
     save("monte_carlo_tab.png")
 
+    open_template("04_walker_constellation.json")
+    capture_coverage(window, out, spin, wait)
+
     open_template("07_attitude_pointing_with_adcs_hardware.json")
     window.show_view(window.flight_software_widget)
     spin(1.5)  # [s]
@@ -328,6 +331,19 @@ def capture_sun_outages(window, out: Path, spin, wait) -> None:
     spin(1.0)  # [s]
     window.grab().save(str(out / "sun_outages.png"))
     print(f"wrote {out / 'sun_outages.png'}")
+
+
+def capture_coverage(window, out: Path, spin, wait) -> None:
+    """``coverage.png``: Orbit › Coverage for the run of template 04, a
+    Walker constellation of six."""
+    page = window.orbit_workspace.coverage_page
+    window.on_run()
+    wait(lambda: page.spacecraft_combo.count() == 7, 300.0, "the run of template 04")  # [s] all and each of the six
+    window.show_view(page)
+    wait(lambda: page.found is not None, 120.0, "the coverage of template 04")  # [s]
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "coverage.png"))
+    print(f"wrote {out / 'coverage.png'}")
 
 
 def capture_tle_from_run(window, out: Path, spin, wait) -> None:

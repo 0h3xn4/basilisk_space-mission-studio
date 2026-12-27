@@ -396,6 +396,12 @@ item was checked against Basilisk's own source.
   ground track closed within 2 km after a cycle of up to ten days, and
   within 4 km for a Tundra orbit. See [Orbit design](../models/orbit-design.md).
 
+## Coverage
+
+* **The numbers on Orbit › Coverage are those of the run.** A short run
+  gives gaps that are too short. Clouds, terrain and the limits of the
+  spacecraft do not count. See [Coverage and revisit](../models/coverage.md).
+
 ## A TLE from a run
 
 * **A TLE follows a run within some kilometres for some days.** SGP4 does

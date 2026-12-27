@@ -496,6 +496,9 @@ and shows their output.
   track on a map. They can repeat their ground track, be Sun-synchronous
   or frozen, or be Molniya, Tundra or geostationary orbits. See
   [Orbit design](../models/orbit-design.md).
+- **Coverage and revisit:** how often one spacecraft or a constellation
+  sees each place on the Earth. A map and a table show the mean and the
+  longest gap. See [Coverage and revisit](../models/coverage.md).
 - **Trapped radiation belts:** the flux and the fluence of the protons
   along the orbit (NASA AP8), on a map with the South Atlantic Anomaly.
   The electrons (AE8) need a download, because of their licence. See

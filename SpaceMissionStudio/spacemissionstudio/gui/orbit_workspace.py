@@ -34,6 +34,8 @@ the orbit work in one place, built from the workspace kit
 * **Constellations and formations**: the three generators of Tools ›
   Scenario as buttons, each with a line on what it makes. They open the
   same dialogs; the spacecraft made join the scenario as before.
+* **Coverage** (GMAT idea GM-02): how often the last run's spacecraft see
+  each place on the Earth, on a map (:mod:`gui.coverage_page`).
 * **Lifetime and disposal** and **Delta-V and propellant** (O-2): the
   pages that were Run › End of Life and Budgets › Propellant, moved here
   as they are.
@@ -63,6 +65,7 @@ import numpy as np
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from .coverage_page import CoveragePage
 from .data_table import Row
 from .feedback import show_toast
 from .orbit_design_page import OrbitDesignPage
@@ -79,14 +82,15 @@ ORBIT_PAGE = "Orbit"  # the spacecraft form's section of the same title (W0-1), 
 DESIGN_PAGE = "Orbit design"
 GENERATORS_PAGE = "Constellations and formations"
 CONTROL_PAGE = "Orbit control and propulsion"  # the form's section of the same title, borrowed
+COVERAGE_PAGE = "Coverage"
 LIFETIME_PAGE = "Lifetime and disposal"  # was Run › End of Life
 PROPELLANT_PAGE = "Delta-V and propellant"  # was Budgets › Propellant
 BELTS_PAGE = "Radiation belts"
 TLE_PAGE = "TLE from a run"
 RESULTS_PAGE = "Results"
 #: The page titles in the list's order.
-PAGES = (OVERVIEW_PAGE, ORBIT_PAGE, DESIGN_PAGE, GENERATORS_PAGE, CONTROL_PAGE, LIFETIME_PAGE, PROPELLANT_PAGE,
-         BELTS_PAGE, TLE_PAGE, RESULTS_PAGE)
+PAGES = (OVERVIEW_PAGE, ORBIT_PAGE, DESIGN_PAGE, GENERATORS_PAGE, COVERAGE_PAGE, CONTROL_PAGE, LIFETIME_PAGE,
+         PROPELLANT_PAGE, BELTS_PAGE, TLE_PAGE, RESULTS_PAGE)
 #: The Results page's plot groups (plot_categories.PLOT_GROUPS) and event kinds (engine.events).
 RESULT_GROUPS = ("Orbit", "Propellant")
 RESULT_KINDS = ("eclipse", "burn", "thruster firing")
@@ -436,6 +440,7 @@ class OrbitWorkspace(Workspace):
         self.orbit_page = BorrowedSectionPage(ORBIT_PAGE, tip="The spacecraft whose orbit this page edits")
         self.design_page = OrbitDesignPage()
         self.generators_page = GeneratorsPage()
+        self.coverage_page = CoveragePage()
         self.control_page = BorrowedSectionPage(CONTROL_PAGE, tip="The spacecraft whose orbit control and "
                                                 "propulsion this page edits")
         self.results_page = SubjectResultsPage(RESULT_GROUPS, RESULT_KINDS, "The orbit and propellant plots and "
@@ -448,6 +453,7 @@ class OrbitWorkspace(Workspace):
         self.orbit_item = self.add_page(ORBIT_PAGE, self.borrower.add(self.orbit_page))
         self.design_item = self.add_page(DESIGN_PAGE, self.design_page)
         self.generators_item = self.add_page(GENERATORS_PAGE, self.generators_page)
+        self.coverage_item = self.add_page(COVERAGE_PAGE, self.coverage_page)
         self.control_item = self.add_page(CONTROL_PAGE, self.borrower.add(self.control_page))
         self.lifetime_item = self.add_page(LIFETIME_PAGE, lifetime_page) if lifetime_page is not None else None
         self.propellant_item = (self.add_page(PROPELLANT_PAGE, propellant_page) if propellant_page is not None
@@ -475,6 +481,7 @@ class OrbitWorkspace(Workspace):
 
     def set_run(self, scenario, result, label: str = "") -> None:
         """The run shown (None, None: none), for the pages that read it."""
+        self.coverage_page.set_run(scenario, result, label)
         self.belts_page.set_run(scenario, result, label)
         self.tle_page.set_run(scenario, result, label)
 
@@ -600,6 +607,7 @@ def install_orbit_area(window) -> OrbitWorkspace:
     window.shell.area_changed.connect(workspace.borrower.on_area_changed)
     workspace.belts_page.set_time_cursor(window.time_cursor)
     workspace.belts_page.run_requested.connect(window.on_run)
+    workspace.coverage_page.run_requested.connect(window.on_run)
     workspace.tle_page.run_requested.connect(window.on_run)
     workspace.belts_page.electrons_requested.connect(links.get_electron_maps)
     results = workspace.results_page

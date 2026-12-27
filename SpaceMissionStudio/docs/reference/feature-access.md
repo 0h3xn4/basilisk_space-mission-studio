@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 268 |
+| OK | 270 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 287 |
+| All | 289 |
 
 The audit fixed these items:
 
@@ -258,6 +258,7 @@ targets from a CSV or GeoJSON file.
 | The build summary of a run | **Run › Log** | [The pipeline](../models/dynamics-run-control.md#the-pipeline) | `tests/test_cli.py::test_a_run_writes_pipeline_json_and_logs_the_build_summary` | OK |
 | End of life: lifetime and deorbit | Analyses › End of Life (`analyses.end_of_life`); **Orbit › Lifetime and disposal** | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_lifetime_widget.py` | OK |
 | Lifetime against altitude (a sweep) | **Orbit › Lifetime and disposal › Lifetime against altitude**: Altitudes, Keep Sun-synchronous, Sweep altitudes | [Lifetime and budget](../user-manual/lifetime-and-budget.md#lifetime-against-altitude) | `tests/gui/test_lifetime_sweep_section.py` | OK |
+| How often each place on the Earth is seen | **Orbit › Coverage**: Spacecraft, Field of view, Elevation at least, Spacecraft at once, Sun at least, Latitude, Longitude, Cells; Show, the map with its tooltip, the table; Save CSV... | [Coverage and revisit](../../USER_MANUAL.md#coverage-and-revisit) | `tests/gui/test_coverage_page.py` | OK |
 | A TLE from a run | **Orbit › TLE from a run**: Spacecraft, Fit from, to, Epoch at the, Catalogue number, Designator; Copy, Save TLE... | [A TLE from a run](../user-manual/orbit-files.md#get-a-tle-from-a-run) | `tests/gui/test_tle_page.py` | OK |
 | Trapped radiation belts | **Orbit › Radiation belts**: Spacecraft, Solar activity, Magnetic field, Particle, Above, Get electron maps..., Save... | [Radiation belts](../user-manual/lifetime-and-budget.md#radiation-belts) | `tests/gui/test_radiation_belts_page.py` | OK |
 | Radiation dose behind a shield | **Orbit › Radiation belts › Dose**: Dose in, Shield shape, Aluminium, Mission, the chart, Save dose... | [Radiation belts](../user-manual/lifetime-and-budget.md#radiation-belts) | `tests/gui/test_radiation_dose_view.py` | OK |
@@ -453,6 +454,7 @@ result in another way. No command is CLI only (FA-15).
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `sun-outages` | `--longitude-deg` `--from` `--days` `--frequency-ghz` `--loss-db` `--angle-deg` `--csv` | **Comms › Sun outages**: each option in the page; Save CSV... (`--csv`) | `tests/test_sun_outage.py` | OK |
 | `make-tle` | `--spacecraft` `--from-day` `--to-day` `--epoch` `--number` `--designator` `--store` `--out` | **Orbit › TLE from a run**: each option in the page; Save TLE... (`--out`) | `tests/test_tle_fit.py` | OK |
+| `coverage` | `--run` `--store` `--spacecraft` `--elevation-deg` `--cone-deg` `--item` `--at-least` `--sun-elevation-deg` `--latitude-deg` `--longitude-deg` `--cell-deg` `--csv` | **Orbit › Coverage**: each option in the page (the last run, or the run opened); Save CSV... (`--csv`) | `tests/test_coverage.py` | OK |
 | `orbit-design` | `--cycle-days` `--altitude-km` `--inclination-deg` `--frozen` `--perigee-km` `--south` `--scenario` `--spacecraft` `--pick` `--ltan` `--longitude-deg` `--out` | **Orbit › Orbit design**: each option in the page; Use for spacecraft (`--scenario`, `--out`) | `tests/test_orbit_finder.py` | OK |
 | `generate-constellation` | `--out` `--template-spacecraft` `--total-satellites` `--planes` `--phasing-factor` `--altitude-km` `--inclination-deg` `--pattern` `--eccentricity` `--arg-periapsis-deg` `--raan-offset-deg` `--name-prefix` `--phasing-keeping` `--phasing-control-law` `--append` | Tools › Scenario › Generate Walker constellation...: each option in the dialog | `tests/gui/test_constellation_dialog.py` | OK |
 | `generate-phasing-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--radial-km` `--along-track-km` `--cross-track-km` `--reconfiguration-interval-days` `--tolerance-fraction` `--restore-tolerance-fraction` `--correction-window-days` `--max-drift-days` `--max-delta-semi-major-axis-km` `--station-keeping-target-altitude-km` `--station-keeping-deadband-km` `--thrust-n` `--isp-s` `--propellant-kg` `--eclipse-sunlit-threshold` `--min-on-time-s` `--eccentricity-neutral-burns` `--control-law` | Tools › Scenario › Generate phasing formation...: each option in the dialog | `tests/gui/test_phasing_formation_dialog.py` | OK |

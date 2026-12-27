@@ -4868,6 +4868,28 @@ lifetime was computed. When you change the scenario, the sweep shows as
 not current, as the estimate does. `examples/altitude_lifetime_sweep.py`
 does the same sweep in Python.
 
+### Coverage and revisit
+
+**Orbit › Coverage** shows how often the spacecraft of the last run see
+each place on the Earth, and how long the place waits in between. It is
+for runs around the Earth only.
+
+1. Choose the **Spacecraft**: one, or all of them.
+2. Choose the **Field of view**: everything above the elevation, a cone
+   straight down, or a camera or antenna.
+3. For a camera that needs daylight, tick **Sun at least**.
+4. For a part of the Earth, give the **Latitude** and the **Longitude**.
+5. In **Show**, choose what the colours of the map mean.
+
+Pause over the map to read one place. The table gives the numbers by
+latitude, and the sheet beside the map gives those of the whole region.
+**Save CSV...** writes a row for each place.
+
+The gaps depend on the length of the run. Run for some days, or for a
+whole cycle of a repeating orbit. On the command line:
+`spacemissionstudio coverage`. The method and its checks are in
+[Coverage and revisit](docs/models/coverage.md).
+
 ### A TLE from a run
 
 Ground station software and pass predictors often read a TLE only.

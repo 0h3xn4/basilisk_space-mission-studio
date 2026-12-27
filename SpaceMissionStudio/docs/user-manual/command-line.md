@@ -360,6 +360,7 @@ model. The ICD gives the file formats (`compliance/docs/ICD.md`, 5.3.11).
 | `ccsds-validate file.opm ...` | Checks OPM, OMM or OEM files against the standard |
 | `ccsds-export scenario.json --out dir` | Writes the start state of each spacecraft as an OPM (an OMM for a TLE spacecraft) |
 | `make-tle 12 --out sat.tle` | A TLE that stays close to saved run 12, or to a CCSDS OEM file given in its place, and how far it is from it. Options: `--spacecraft`, `--from-day` and `--to-day` (the part to fit), `--epoch start` or `end`, `--number`, `--designator`, `--store`. In the app: **Orbit › TLE from a run**. See [A TLE from a run](../models/tle-from-a-run.md) |
+| `coverage scenario.json` | How often the spacecraft see each place on the Earth, and how long it waits in between. It runs the scenario first, or reads a saved run with `--run N`. Options: `--spacecraft`, `--elevation-deg` (10), `--cone-deg` or `--item` (the field of view), `--at-least` (spacecraft at once), `--sun-elevation-deg` (daylight), `--latitude-deg SOUTH NORTH`, `--longitude-deg WEST EAST`, `--cell-deg` (2), `--store`, `--csv FILE`. In the app: **Orbit › Coverage**. See [Coverage and revisit](../models/coverage.md) |
 | `ccsds-import file.opm scenario.json --spacecraft sat-1` | Sets the orbit of a spacecraft from an OPM or OMM. `--set-epoch` moves the scenario epoch to the epoch of the OPM. `--out` writes the result to another file; without it, the command writes over the scenario |
 
 See [Orbit files](orbit-files.md).

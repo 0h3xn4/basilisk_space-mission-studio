@@ -19,6 +19,7 @@ orbit work in one list:
 | **Orbit** | The spacecraft's **Orbit** page, the same one as in the Scenario area |
 | **Orbit design** | Finds an orbit by what it has to do ([Find an orbit](#find-an-orbit)) |
 | **Constellations and formations** | The three generators |
+| **Coverage** | How often the last run's spacecraft see each place on the Earth ([See what a constellation covers](#see-what-a-constellation-covers)) |
 | **Orbit control and propulsion** | The spacecraft's page of that name, the same one as in the Scenario area |
 | **Lifetime and disposal** | The lifetime, deorbit and re-entry estimates (this was **Run › End of Life**) |
 | **Delta-V and propellant** | The delta-V and propellant budget (this was **Budgets › Propellant**) |
@@ -205,6 +206,29 @@ spacemissionstudio generate-constellation in.json --out walker.json \
 spacemissionstudio generate-phasing-formation in.json --out formation.json \
     --chief chief-1 --follower-name follower-1 --along-track-km 50
 ```
+
+## See what a constellation covers
+
+1. Run the scenario.
+2. Click **Orbit › Coverage**, and choose the **Spacecraft**.
+3. Choose the **Field of view**: everything above the elevation, a cone
+   straight down, or a camera or antenna.
+   You should see the map, with the longest gap of each place.
+4. In **Show**, choose another number, for example **Accesses**.
+5. Click **Save CSV...** to keep the numbers of each place.
+
+![Orbit › Coverage: the longest gap of each place for the six satellites of template 04](../images/coverage.png)
+
+Navigation needs four spacecraft at the same time: set
+**Spacecraft at once** to 4. For a camera that needs daylight, tick
+**Sun at least**. The command does the same:
+
+```bash
+spacemissionstudio coverage walker.json --cone-deg 40 --sun-elevation-deg 10 --csv places.csv
+```
+
+The method and its checks are in
+[Coverage and revisit](../models/coverage.md).
 
 ## Thrust all the time
 
