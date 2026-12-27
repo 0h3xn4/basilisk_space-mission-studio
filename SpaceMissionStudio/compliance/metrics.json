@@ -1,10 +1,10 @@
 {
  "date": "2026-12-27",
  "size": {
-  "sloc_total": 213663,
+  "sloc_total": 213665,
   "sloc_by_package": {
    "(top level)": 8406,
-   "analyses": 6342,
+   "analyses": 6344,
    "commands": 3383,
    "config": 1733,
    "engine": 51967,

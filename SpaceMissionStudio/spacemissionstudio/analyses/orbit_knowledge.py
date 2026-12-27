@@ -103,6 +103,9 @@ class Model:
     acceleration_m_s2: float = 1.0e-8  # [m/s^2] each axis
 
 
+USUAL_TRACKING, USUAL_MODEL = Tracking(), Model()
+
+
 @dataclass(frozen=True)
 class Source:
     """What one station, or the GNSS receiver, gave."""
@@ -351,8 +354,8 @@ def _times(first: float, last: float, until: float, tracking: Tracking, r: np.nd
     return times, measured
 
 
-def knowledge(result, scenario, spacecraft_name: str, tracking: Tracking = Tracking(), model: Model = Model(),
-              cancelled=lambda: False) -> Knowledge:
+def knowledge(result, scenario, spacecraft_name: str, tracking: Tracking = USUAL_TRACKING,
+              model: Model = USUAL_MODEL, cancelled=lambda: False) -> Knowledge:
     """How well ``spacecraft_name``'s orbit in ``result``, a run of ``scenario``, is known over time (module docstring)."""
     check(scenario, tracking, model)
     spacecraft = next((sc for sc in scenario.spacecraft if sc.name == spacecraft_name), None)
