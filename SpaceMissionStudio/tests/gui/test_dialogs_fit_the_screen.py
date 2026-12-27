@@ -111,6 +111,17 @@ def _wizard(template):
     return make
 
 
+def _about(_tmp_path):
+    from PySide6.QtGui import QAction
+
+    from spacemissionstudio.gui.about_dialog import AboutDialog
+
+    links = [QAction(name) for name in ("&Disclaimer and sources...", "Third-party &licences...", "&User Manual")]
+    dialog = AboutDialog(None, links)
+    dialog.links = links  # keeps the commands, which the main window owns in the app
+    return dialog
+
+
 def _simple(module, cls, *args):
     def make(_tmp_path):
         return getattr(importlib.import_module(f"spacemissionstudio.gui.{module}"), cls)(*args)
@@ -181,7 +192,7 @@ _FACTORIES = {
     "phasing_formation_dialog.PhasingFormationDialog": _formation("phasing_formation_dialog",
                                                                   "PhasingFormationDialog"),
     "licences_dialog.LicencesDialog": _simple("licences_dialog", "LicencesDialog"),
-    "about_dialog.AboutDialog": _simple("about_dialog", "AboutDialog"),
+    "about_dialog.AboutDialog": _about,
     "change_history_dialog.ChangeHistoryDialog": lambda p: importlib.import_module(
         "spacemissionstudio.gui.change_history_dialog").ChangeHistoryDialog(p / "scenario.json"),
     "provenance_view.ProvenanceDialog": _simple("provenance_view", "ProvenanceDialog", "a run", None),

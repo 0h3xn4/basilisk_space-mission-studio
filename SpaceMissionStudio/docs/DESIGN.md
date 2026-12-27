@@ -932,7 +932,8 @@ small window of the app (`gui.about_dialog.AboutDialog`,
 name, the version, the Basilisk version and the licence (a row each,
 the value in the monospace font). Then the licence lines, and the
 Disclaimer and Sources, Third-Party Licences and User Manual commands as
-buttons, one below the other. Close is its
+buttons, two in a row. The text scrolls on a small screen, and the
+buttons stay in view. Close is its
 default button. One window, kept when
 closed.
 
