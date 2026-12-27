@@ -28,7 +28,7 @@ You work in forms, not in code. It answers questions such as these:
 
 | System | Download | Then |
 |---|---|---|
-| **Windows** 10 or 11 | [Setup program, version 2.33.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/spacemissionstudio-v2.33.0/spacemissionstudio-2.33.0-setup.exe) (462 MB) | Double-click it. Windows warns about an unknown publisher: click **More info**, then **Run anyway**. |
+| **Windows** 10 or 11 | [Setup program, version 2.34.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/spacemissionstudio-v2.34.0/spacemissionstudio-2.34.0-setup.exe) (@SIZE@ MB) | Double-click it. Windows warns about an unknown publisher: click **More info**, then **Run anyway**. |
 | **Linux** x86_64 (Ubuntu 22.04, Debian 12 or newer) | [`.deb` package, version 2.34.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/spacemissionstudio-v2.34.0/spacemissionstudio_2.34.0_amd64.deb) (499 MB) | Type `sudo apt install ./spacemissionstudio_2.34.0_amd64.deb` |
 | Other systems, or Python | The source code | [Install from source](SpaceMissionStudio/docs/getting-started.md#5-path-c-from-source-step-by-step) |
 
@@ -36,10 +36,9 @@ You need no Python and no other program. On the first start, the app asks
 to download some data files (about 30 MB), one time. After that, it works
 offline.
 
-Version 2.34.0 has no Windows setup program yet: it comes later. Version
-2.33.0 cannot open a scenario that was saved with 2.34.0. Do you need
-more help? [Getting started](SpaceMissionStudio/docs/getting-started.md)
-has each step, and how to check a download.
+Do you need more help?
+[Getting started](SpaceMissionStudio/docs/getting-started.md) has each
+step, and how to check a download.
 
 ## Your first mission
 

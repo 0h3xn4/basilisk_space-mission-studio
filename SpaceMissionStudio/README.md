@@ -21,7 +21,7 @@ too? Read [Space basics](docs/space-basics.md) first.
 
 | System | Get | Install |
 |---|---|---|
-| Windows 10 or 11, x86_64 | [Setup program 2.33.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/spacemissionstudio-v2.33.0/spacemissionstudio-2.33.0-setup.exe). 2.34.0 has none yet: it comes later | Double-click it |
+| Windows 10 or 11, x86_64 | `spacemissionstudio-<version>-setup.exe` from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | Double-click it |
 | Linux x86_64 | The `.deb` from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | `sudo apt install ./spacemissionstudio_<version>_amd64.deb` |
 | From source, Python 3.14 | A clone of this repository | The commands below |
 

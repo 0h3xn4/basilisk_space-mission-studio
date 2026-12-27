@@ -43,7 +43,7 @@ runs.
 |---|---|---|
 | Linux x86_64, glibc 2.34 or newer | The `.deb` | Yes, Python 3.14 |
 | Linux aarch64, glibc 2.34 or newer | No | Yes, Python 3.14 |
-| Windows 10 or 11, x86_64 | The setup program (2.33.0; the one of 2.34.0 comes later) | Yes, Python 3.14 |
+| Windows 10 or 11, x86_64 | The setup program | Yes, Python 3.14 |
 | macOS | No | Not supported |
 
 The installers contain Python 3.14. CI runs the tests on Linux and

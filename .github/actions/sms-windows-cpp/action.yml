@@ -1,0 +1,38 @@
+# The app's C++ libraries for Windows (SpaceMissionStudio/cpp), built with
+# the GCC and the Qt of the bundled Python (decision WIN-9): the MSYS2
+# packages of packaging/windows/gcc/packages.lock, each at its SHA-256.
+#
+#     - uses: ./.github/actions/sms-windows-cpp
+#       id: cpp
+#
+# gives their folder in steps.cpp.outputs.folder, for
+# packaging/bundle_python.py --native.
+name: SpaceMissionStudio C++ libraries for Windows
+description: Build the app's C++ libraries with the GCC and the Qt that the Windows version ships
+
+inputs:
+  source:
+    description: The folder with the C++ code, from the root of the checkout
+    default: SpaceMissionStudio/cpp
+
+outputs:
+  folder:
+    description: The folder with the five libraries
+    value: ${{ steps.build.outputs.folder }}
+
+runs:
+  using: composite
+  steps:
+    - name: The pinned GCC and Qt
+      shell: C:\msys64\usr\bin\env.exe MSYSTEM=UCRT64 CHERE_INVOKING=1 MSYS2_PATH_TYPE=minimal /usr/bin/bash -leo pipefail {0}
+      run: SpaceMissionStudio/packaging/windows/gcc/install_packages.sh
+    - name: The C++ libraries
+      id: build
+      shell: C:\msys64\usr\bin\env.exe MSYSTEM=UCRT64 CHERE_INVOKING=1 MSYS2_PATH_TYPE=minimal /usr/bin/bash -leo pipefail {0}
+      env:
+        SOURCE: ${{ inputs.source }}
+      run: |
+        export SMS_CPP="$PWD/$SOURCE"
+        mkdir -p C:/sms-native/spacemissionstudio
+        SpaceMissionStudio/packaging/build_core.sh C:/sms-native
+        echo "folder=C:/sms-native/spacemissionstudio/_native" >> "$(cygpath -u "$GITHUB_OUTPUT")"

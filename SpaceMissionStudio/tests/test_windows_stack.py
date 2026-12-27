@@ -201,3 +201,47 @@ def test_the_install_script_installs_what_the_setup_program_does(bundle):
     assert ("".join(re.findall('"([^"]*)"', archive.group(1))), archive.group(2)) == (url, sha256)
     assert basilisk.group(1) == bundle.BASILISK_REQUIREMENT
     assert re.search(r"-Path \$RequirementFile -Value \$Basilisk, ", script)
+
+
+def _bundled_app(root: Path) -> Path:
+    """An empty bundled app under ``root``; the folder that gets its C++ libraries."""
+    package = root / "lib" / "python3.14" / "site-packages" / "spacemissionstudio"
+    package.mkdir(parents=True)
+    return package / "_native"
+
+
+def test_the_bundle_takes_every_cpp_library_and_tries_it(bundle, tmp_path, monkeypatch):
+    """The five libraries of ``build_core.sh`` go into the app, and the bundled Python must load them (WIN-9)."""
+    built = re.search(r"^for name in ([\w ]+); do$", (_PACKAGING / "build_core.sh").read_text(encoding="utf-8"), re.M)
+    names = sorted(built.group(1).split())
+    assert names == [f"lib{name}" for name in bundle.NATIVE_LIBRARIES]
+    folder, target = tmp_path / "built", _bundled_app(tmp_path / "py")
+    folder.mkdir()
+    for name in names:
+        (folder / f"{name}.dll").write_bytes(name.encode())
+    tried = []
+    monkeypatch.setattr(bundle, "run_python", lambda python, code: tried.append((python, code)))
+    added = bundle.add_native_libraries(Path("python"), tmp_path / "py", folder)
+    assert sorted(path.name for path in target.iterdir()) == [f"{name}.dll" for name in names]
+    assert added == [f"lib/python3.14/site-packages/spacemissionstudio/_native/{name}.dll" for name in names]
+    assert tried == [(Path("python"), bundle._NATIVE_CHECK)]
+    (folder / f"{names[0]}.dll").unlink()
+    with pytest.raises(FileNotFoundError):
+        bundle.add_native_libraries(Path("python"), tmp_path / "py", folder)
+
+
+def test_a_cpp_library_that_the_app_cannot_use_stops_the_bundle(bundle, monkeypatch):
+    """The app falls back to its Python code without a word on the screen: the check names the library."""
+    for name in ("CORE", "PAGES", "PLOTS", "STYLE", "VIEW3D"):
+        monkeypatch.setenv(f"SMS_{name}_LIBRARY", "no-such-file")
+    with pytest.raises(SystemExit, match="sms_core, sms_pages, sms_plots, sms_style, sms_view3d"):
+        exec(bundle._NATIVE_CHECK, {})  # noqa: S102 -- this checkout's own code
+
+
+@pytest.mark.parametrize("workflow", ["release", "windows-installer"])
+def test_both_setup_builds_give_the_bundle_the_cpp_libraries(workflow):
+    """Without ``--native`` the setup program is built and works, with the slow pages."""
+    text = (_PACKAGING.parents[1] / ".github" / "workflows" / f"spacemissionstudio-{workflow}.yml").read_text(encoding="utf-8")
+    assert "uses: ./.github/actions/sms-windows-cpp" in text
+    assert "NATIVE: ${{ steps.cpp.outputs.folder }}" in text
+    assert re.search(r"bundle_python\.py --platform windows .*--native \$env:NATIVE$", text, re.M)

@@ -26,7 +26,7 @@ fails when they are different.
 | `bundle_zig.py` | Builds the C compiler of the two installers: zig from its pinned PyPI wheel, cut to the host, with its licence texts (firmware in the loop, slice FIL-22) |
 | `check_bundled_compiler.py` | After an install, builds the reference wheel firmware with the installer's own compiler and runs two bench cases |
 | `build_deb.sh` | Builds the Linux `.deb` |
-| `build_core.sh` | Builds the C++ calculations, plots, 3D views, look and forms into the `.deb`'s Python (needs GCC, CMake and `libgl-dev`, decisions CPP-7 to CPP-12) |
+| `build_core.sh` | Builds the C++ calculations, plots, 3D views, look and forms of the two installers (decisions CPP-7 to CPP-12). On Linux it needs GCC, CMake and `libgl-dev`, on Windows the packages of `windows/gcc/packages.lock` (decision WIN-9) |
 | `qt_for_cpp.sh` | Downloads Qt with its headers, in the version of the pinned PySide6, for `build_core.sh` |
 | `windows/spacemissionstudio.iss` | The Inno Setup script of the Windows setup program |
 | `windows/spacemissionstudio.ico` | The icon of the setup program and its shortcuts. `make_ico.py` makes it from `gui/icons.py`. |
@@ -154,12 +154,22 @@ install location, Install, and an optional "launch now" on Finish.
 - An upgrade first removes the earlier `python` folder, and what setups
   up to 1.1.0 left. Uninstall removes `{app}\python`.
 
-To build it on Windows, with Inno Setup 6, Python 3.14 and internet:
+To build it on Windows, with Inno Setup 6, Python 3.14, MSYS2 and internet,
+first build the C++ libraries in MSYS2's UCRT64 shell:
+
+```bash
+cd SpaceMissionStudio
+packaging/windows/gcc/install_packages.sh
+mkdir -p C:/sms-native/spacemissionstudio
+packaging/build_core.sh C:/sms-native
+```
+
+Then, in PowerShell:
 
 ```powershell
 cd SpaceMissionStudio
 powershell -File packaging\build_wheel.ps1 packaging\windows\dist
-python packaging\bundle_python.py --platform windows --dest packaging\windows\python --wheel (Get-ChildItem packaging\windows\dist\spacemissionstudio-*.whl).FullName
+python packaging\bundle_python.py --platform windows --dest packaging\windows\python --wheel (Get-ChildItem packaging\windows\dist\spacemissionstudio-*.whl).FullName --native C:\sms-native\spacemissionstudio\_native
 python packaging\bundle_zig.py --platform windows --dest packaging\windows\zig
 ISCC packaging\windows\spacemissionstudio.iss
 ```
@@ -222,10 +232,11 @@ on the platform of the installer:
 4. **The reference data:** every file of `engine.kernels.ALL_SUPPORT_DATA_FILES` goes to `site-packages/supportData`. The Earth orientation files go to `share/spacemissionstudio/earth_orientation`. A download that fails runs again, four times in all, a minute apart; a failed step prints its own error output (audit 2026-12 BLD-08).
 5. **The data left out:** the script deletes each data file that it may not clearly pass on (`legal/components.json`). See `leave_out_unclear_data` and [below](#data-left-out-of-every-package). The runtime record lists them.
 6. **The files the app never reads are removed** (`prune_unused`). These are the GPL-only Qt modules, Tcl/Tk and dbm (legal decision D9). For size (audit 2026-12 BLD-12), it also removes Qt's `.qm` translations, Basilisk's static `.a` libraries, and bokeh with tornado. Basilisk needs bokeh only for `AnalysisBaseClass`, which the app does not import (`tests/test_bundle_build.py`). On Linux, identical copies of a shared library in one folder become links. PySide6's wheel carries each FFmpeg library three times.
-7. **An offline check,** with no network and an empty download cache. The script must find each support file that was not left out, and the Earth orientation files. If not, the build stops.
-8. **With `--prefix`** (the `.deb`): the script compiles the bytecode for that folder and points the Earth orientation manifest there. The Windows setup program does this at install time.
-9. **`SPACEMISSIONSTUDIO_RUNTIME.json`** records the CPython archive, the versions and each package. It also lists each data file with its size and SHA-256, and the files left out (`data_files_left_out`).
-10. **`SPACEMISSIONSTUDIO_SBOM.cdx.json`** is the software bill of materials (CycloneDX 1.6 JSON). The release attaches it beside each installer.
+7. **The C++ libraries** (Windows, `--native`): each one must load in the bundled Python (decision WIN-9). The `.deb` gets its own from `build_deb.sh`.
+8. **An offline check,** with no network and an empty download cache. The script must find each support file that was not left out, and the Earth orientation files. If not, the build stops.
+9. **With `--prefix`** (the `.deb`): the script compiles the bytecode for that folder and points the Earth orientation manifest there. The Windows setup program does this at install time.
+10. **`SPACEMISSIONSTUDIO_RUNTIME.json`** records the CPython archive, the versions and each package. It also lists each data file with its size and SHA-256, and the files left out (`data_files_left_out`).
+11. **`SPACEMISSIONSTUDIO_SBOM.cdx.json`** is the software bill of materials (CycloneDX 1.6 JSON). The release attaches it beside each installer.
 
 The data is as new as the build. A newer download of a user goes to the
 user's cache, and the app uses it first. The installed copy never

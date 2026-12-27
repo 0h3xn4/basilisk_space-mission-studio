@@ -304,8 +304,12 @@ jobs:
           New-Item -ItemType Directory -Force packaging\windows\dist | Out-Null
           Copy-Item $wheel.FullName packaging\windows\dist\
           Write-Host "Bundling $($wheel.Name) ($actual)"
+      - name: The app's C++ libraries (decision WIN-9)
+        id: cpp
+        uses: ./.github/actions/sms-windows-cpp
       - name: The bundled Python (Basilisk, the wheel, the packages, the support data)
         env:
+          NATIVE: ${{ steps.cpp.outputs.folder }}
           SMS_SUPPORT_DATA_SEED: ${{ steps.reference.outputs.support_data }}
           SMS_EARTH_ORIENTATION_SEED: ${{ steps.reference.outputs.earth_orientation }}
         run: |
@@ -313,7 +317,7 @@ jobs:
           # A short folder: the checkout path plus Qt's deepest files would pass
           # Windows' 260-character limit.
           $dest = Join-Path $env:RUNNER_TEMP "py"
-          python packaging\bundle_python.py --platform windows --dest $dest --wheel $wheel.FullName
+          python packaging\bundle_python.py --platform windows --dest $dest --wheel $wheel.FullName --native $env:NATIVE
           if ($LASTEXITCODE -ne 0) { throw "bundle_python.py failed" }
           "PYTHON_DIR=$dest" >> $env:GITHUB_ENV
       - name: The bundled C compiler (zig, cut to MinGW-w64)
