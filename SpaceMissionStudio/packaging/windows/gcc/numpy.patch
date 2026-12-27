@@ -2,13 +2,13 @@ diff -ru a/numpy/_core/src/common/npy_config.h b/numpy/_core/src/common/npy_conf
 --- a/numpy/_core/src/common/npy_config.h	2026-12-27 09:30:05.165181079 +0000
 +++ b/numpy/_core/src/common/npy_config.h	2026-12-27 09:30:05.154766008 +0000
 @@ -36,7 +36,8 @@
- 
+
  #endif
- 
+
 -#if defined(_MSC_VER)
 +/* SpaceMissionStudio: mingw-w64's complex functions lose precision too */
 +#if defined(_MSC_VER) || defined(__MINGW32__)
- 
+
  #undef HAVE_CASIN
  #undef HAVE_CASINF
 diff -ru a/numpy/_core/src/multiarray/multiarraymodule.c b/numpy/_core/src/multiarray/multiarraymodule.c
@@ -17,7 +17,7 @@ diff -ru a/numpy/_core/src/multiarray/multiarraymodule.c b/numpy/_core/src/multi
 @@ -4934,14 +4934,7 @@
          return -1;
      }
- 
+
 -#if defined(MS_WIN64) && defined(__GNUC__)
 -  PyErr_WarnEx(PyExc_Warning,
 -        "Numpy built with MINGW-W64 on Windows 64 bits is experimental, " \
@@ -27,6 +27,6 @@ diff -ru a/numpy/_core/src/multiarray/multiarraymodule.c b/numpy/_core/src/multi
 -        1);
 -#endif
 +/* SpaceMissionStudio: the warning about GCC on Windows is left out; NumPy's own tests run on this build */
- 
+
      /* Initialize access to the PyDateTime API */
      numpy_pydatetime_import();
