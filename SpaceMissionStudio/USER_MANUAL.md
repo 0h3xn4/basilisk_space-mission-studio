@@ -2204,10 +2204,19 @@ draws these items:
 
 * the Earth (NASA's Blue Marble), turning and lit by the Sun, with the
   thin blue edge of its atmosphere, under the star map of NASA. Also the
-  glow of the Sun and the Moon (in runs around Earth). Other central
-  bodies are plain spheres;
+  glow of the Sun, and the Moon (in runs around Earth);
+* another central body as itself, turning about its own axis and lit by
+  the Sun. Mars, Mercury, Venus, the Moon and Jupiter have their maps,
+  and the asteroid Eros has its own shape. The map of Venus is a radar
+  map of the ground below its clouds, in added colours. The clouds of
+  Jupiter move, so the place of a cloud in the view means nothing. On
+  Windows and in an install from source, these bodies are plain spheres
+  for now;
 * each spacecraft: its [3D model](docs/user-manual/3d-model.md) (or else
-  a 1 m cube), turned by the attitude of the run. Also:
+  a 1 m cube), turned by the attitude of the run. In a run that tracks
+  the Sun, it goes dark in an eclipse, as the eclipse model of the run
+  has it. It never goes black, so that you still see it. (On Windows and
+  in an install from source it stays lit for now.) Also:
 
   * its path over the run, and its trail (the last tenth of the run);
   * its body axes (x red, y green, z blue);

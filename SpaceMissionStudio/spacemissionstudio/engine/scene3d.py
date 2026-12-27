@@ -26,10 +26,14 @@ is geometry for display.
   turns with the Earth rotation angle (IERS 2010, eq. 5.15, UT1 taken as
   UTC: a visual approximation, about 0.4 degrees from the true Earth-fixed
   frame in 2030 since precession is left out). Ground stations and the
-  ground track turn with it.
+  ground track turn with it. Another body turns as its IAU rotation model
+  says (``engine.body_rotation``), and 433 Eros has its installed shape.
 * **The Sun:** for Earth-centred runs, the direction from the Astronomical
   Almanac's low-precision solar position (about 0.01 degrees from 1950 to
-  2050), used for the lighting; for a run around the Sun, the origin.
+  2050), used for the lighting; for a run around the Sun, the origin;
+  around another body, from the planets' mean orbits (``engine.orrery``,
+  within half a degree). A spacecraft is lit by the part of the Sun's
+  light that the run's eclipse model lets through.
 * **The Moon:** for Earth-centred runs, its position from the Astronomical
   Almanac's low-precision lunar formula (:func:`moon_position_eci`).
 * **Spacecraft:** each one's ``position_N``, its attitude ``attitude_sigma_BN``
@@ -61,6 +65,7 @@ come.
 
 from __future__ import annotations
 
+import functools
 import math
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -110,6 +115,9 @@ class Craft:
     # with navigation error, and its Sun heading (n, 3) in the body frame (a coarse sun sensor estimate, else
     # the navigation module's); None without one. A zero row: no Sun heading at that frame.
     believed_dcm_BN: np.ndarray | None = None
+    # (n,) [-] the part of the Sun's light that reaches it: 1 in full light, 0 in the umbra, as the run's eclipse
+    # model has it (42 review I42-45); None in a run without the Sun. The spacecraft is lit by it.
+    sunlight: np.ndarray | None = None
     estimated_sun_B: np.ndarray | None = None
 
 
@@ -135,6 +143,10 @@ class Scene:
     # (n, 3, 3) [FN] of the Earth-fixed frame the run flies in (earth_fixed_frames), or None: the ground
     # track, the stations' line of sight and the map's subpoints use it (audit 2026-12 SIM-12)
     body_dcm_FN: np.ndarray | None = None
+    # (n, 3, 3) [PN] of another central body's IAU frame (engine.body_rotation), or None: how it is drawn turned.
+    body_dcm_PN: np.ndarray | None = None
+    # A small body's own shape in that frame, (k, 3) [km] and (t, 3), or None (a sphere, else an ellipsoid)
+    body_shape: tuple[np.ndarray, np.ndarray] | None = None
     # The Sun-centred camera (42 review I42-21, engine.orrery), for a finished run: where the central body is
     # about the Sun [km] (n, 3), each planet's position (n, 3) and orbit (m, 3) [km], EME2000, and the half-width
     # [km] that shows them; None for a live run or a body the view does not place.
@@ -580,6 +592,28 @@ def equipment(sc) -> list[dict]:
     return found
 
 
+def _naive_epoch(epoch_utc: str) -> datetime:
+    epoch = parse_epoch_utc(epoch_utc)
+    return epoch.replace(tzinfo=None) if epoch.tzinfo else epoch
+
+
+def _small_body_shape(central: str) -> tuple[np.ndarray, np.ndarray] | None:
+    """The installed shape of the small body ``central`` (:attr:`Scene.body_shape`), else None."""
+    from . import small_bodies
+
+    body = small_bodies.body(central)
+    path = None if body is None else small_bodies.shape_path(body)
+    return None if path is None else _shape(path)
+
+
+@functools.lru_cache(maxsize=2)
+def _shape(path) -> tuple[np.ndarray, np.ndarray]:
+    from . import polyhedron
+
+    shape = polyhedron.load(path)
+    return shape.vertices / 1000.0, shape.facets  # [km]
+
+
 def _body_frames(central: str, epoch_utc: str, times_s: np.ndarray):
     """The central body's Earth-fixed frames (:class:`EarthFixedFrames`,
     Earth only, else None) and the Moon's position [km] (Earth-centred runs
@@ -632,14 +666,26 @@ def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -
             minimum.append(float(station.min_elevation_deg))
     if central == "sun":
         notes.append("The Sun is the central body, at the origin")
-    elif not earth:
-        notes.append(f"No Sun direction is drawn around {central}")
     return Scene(epoch_utc=scenario.epoch_utc, times_s=np.zeros(0), body=central, body_radius_km=radius_km,
                  body_rotation_rad=np.zeros(0) if earth else None, crafts=built, stations=stations,
-                 sun_direction_N=np.zeros((0, 3)) if earth else None, extent_km=1.1 * radius_km, notes=notes,
+                 sun_direction_N=None if central == "sun" else np.zeros((0, 3)), extent_km=1.1 * radius_km,
+                 notes=notes, body_shape=_small_body_shape(central),
                  moon_position_km=np.zeros((0, 3)) if earth else None, station_min_elevation_deg=minimum,
                  station_visible=np.zeros((len(stations), len(built), 0), dtype=bool), station_up=ups,
                  flattening=ellipsoid.flattening, body_dcm_FN=np.zeros((0, 3, 3)) if earth else None)
+
+
+def _extend_body(scene: Scene, times_s: np.ndarray) -> None:
+    """Another central body than the Earth on more frames: how it is turned
+    (engine.body_rotation), and where the Sun is (engine.orrery)."""
+    from . import body_rotation, orrery
+
+    turned = body_rotation.body_dcm(scene.body, scene.epoch_utc, times_s)
+    if turned is not None:
+        scene.body_dcm_PN = turned if scene.body_dcm_PN is None else np.concatenate([scene.body_dcm_PN, turned])
+    sun = orrery.sun_direction(scene.body, _naive_epoch(scene.epoch_utc), times_s)
+    if sun is not None:
+        scene.sun_direction_N = np.concatenate([scene.sun_direction_N, sun])
 
 
 def extend_scene(scene: Scene, times_s: np.ndarray, position_km: np.ndarray, velocity_km_s: np.ndarray,
@@ -663,6 +709,8 @@ def extend_scene(scene: Scene, times_s: np.ndarray, position_km: np.ndarray, vel
                                             else np.zeros((0, 3, 3)), earth.dcm_FN])
         scene.sun_direction_N = np.concatenate([scene.sun_direction_N, earth.sun_direction_N])
         scene.moon_position_km = np.concatenate([scene.moon_position_km, moon])
+    else:
+        _extend_body(scene, times_s)
     extent = scene.extent_km / 1.1  # [km]
     for k, craft in enumerate(scene.crafts):
         position = position_km[:, k]
@@ -743,6 +791,9 @@ def build_scene(scenario, result, *, base_dir=None, max_frames: int = MAX_FRAMES
     scene.extent_km = 1.1 * extent
     for craft, (sc, _position) in zip(scene.crafts, crafts_series):
         add_estimates(craft, result, sc.name, times)
+        light = result.series.get(f"{sc.name}.eclipse.illumination_factor")
+        if light is not None and len(light.time_s):
+            craft.sunlight = _sample(light, times)[:, 0]
     add_orrery(scene)
     return scene
 
@@ -752,8 +803,7 @@ def add_orrery(scene: Scene) -> None:
     frames, for the Sun-centred camera (engine.orrery)."""
     from . import orrery
 
-    epoch = parse_epoch_utc(scene.epoch_utc)
-    epoch = epoch.replace(tzinfo=None) if epoch.tzinfo else epoch
+    epoch = _naive_epoch(scene.epoch_utc)
     body = orrery.body_position_km(scene.body, epoch, scene.times_s)
     if body is None or not len(scene.times_s):
         return

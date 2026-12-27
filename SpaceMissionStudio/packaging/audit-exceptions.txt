@@ -20,8 +20,9 @@
 # EXIF block taking thousands of times its size in memory. The same holds:
 # no TIFF is read or written with pillow. The one pillow user in the
 # repository, scripts/prepare_mission_view_textures.py (a maintainer's
-# script, not shipped), opens two PNG textures after checking their
-# SHA-256 against the recorded values.
+# script, not shipped), opens PNG and JPEG textures after checking their
+# SHA-256 against the recorded values. It reads the USGS maps, which are
+# TIFF files, as plain numbers with numpy.
 # One more, found 2026-12-25 (pip-audit on PR 533's CI): CVE-2026-137940
 # (GHSA-rr9w-vmjp-9cg9), ImageMath's integer divide and modulo trapping
 # (SIGFPE, the process ends) on INT32_MIN divided by -1, from a mode "I"
