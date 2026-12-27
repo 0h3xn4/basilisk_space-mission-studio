@@ -3065,6 +3065,15 @@ condition stops"). **Overview** shows the same.
 * Euler and RK2 use fixed steps. They are much less accurate for an
   orbit (see below).
 
+**Runs with thrusters use rkf45.** When you choose rkf78 and a spacecraft
+has thrusters that its flight software fires, the app runs with rkf45
+instead. Such thrusters fire in pulses, often much shorter than a dynamics
+step. rkf78 does not see these pulses and gives them the wrong strength.
+
+**Run › Log**, **Explain** and the provenance of the run name the
+integrator that ran. Your scenario keeps its setting. For RK2 with
+thrusters, **Problems** shows a warning.
+
 **Relative tolerance** and **Absolute tolerance**, under
 **Integrator**, show the tolerances of the integrator in effect. They
 are parameters of the project configuration. When the scenario names a

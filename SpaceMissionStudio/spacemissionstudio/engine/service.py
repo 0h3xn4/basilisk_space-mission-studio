@@ -172,8 +172,12 @@ def _integrator(integrator_cls, sc_object, scenario=None):
     and the tolerances as ``integrator.relTol`` and ``integrator.absTol``."""
     integrator = integrator_cls(sc_object)
     dp87 = integrator_cls is integrators.prince_dormand_87
+    detail = "sim_settings.integrator"
+    if scenario is not None and scenario.run_integrator() != scenario.sim_settings.integrator:
+        detail += (f" ({scenario.sim_settings.integrator}; {scenario.run_integrator()} because it resolves "
+                   "thruster pulses shorter than a step)")
     build_journal.record(sc_object, "integrator", integrators.JOURNAL_NAME if dp87 else integrator_cls.__name__,
-                         build_journal.FIELD, "sim_settings.integrator")
+                         build_journal.FIELD, detail)
     if hasattr(integrator, "setRelativeTolerance"):
         name = next(key for key, cls in _INTEGRATORS.items() if cls is integrator_cls)
         relative, absolute = integrator_tolerances(name, scenario)
@@ -1520,7 +1524,12 @@ class SimulationService:
         gravity = scenario.gravity
         sim_settings = scenario.sim_settings
 
-        integrator_cls = _INTEGRATORS.get(sim_settings.integrator)
+        run_integrator = scenario.run_integrator()
+        if run_integrator != sim_settings.integrator:
+            _logger.info("this run uses the %s integrator instead of %s: it has thrusters that fire in pulses, and "
+                         "%s gives a pulse shorter than a dynamics step the wrong strength",
+                         run_integrator, sim_settings.integrator, sim_settings.integrator)
+        integrator_cls = _INTEGRATORS.get(run_integrator)
         if integrator_cls is None:  # unreachable if sim_settings.validate() passed; kept for a clear error anyway
             raise SimulationServiceError(
                 f"integrator {sim_settings.integrator!r} has no engine.service mapping "
@@ -4304,12 +4313,10 @@ class SimulationService:
             spacemissionstudio_version=_SPACEMISSIONSTUDIO_VERSION,
             basilisk_version=Basilisk.__version__,
             run_started_utc=self._run_started_utc,
-            integrator=self.scenario.sim_settings.integrator,
+            integrator=self.scenario.run_integrator(),
             dynamics_task_rate_s=self.scenario.sim_settings.dynamics_task_rate_s,
-            integrator_relative_tolerance=integrator_tolerances(self.scenario.sim_settings.integrator,
-                                                                self.scenario)[0],
-            integrator_absolute_tolerance=integrator_tolerances(self.scenario.sim_settings.integrator,
-                                                                self.scenario)[1],
+            integrator_relative_tolerance=integrator_tolerances(self.scenario.run_integrator(), self.scenario)[0],
+            integrator_absolute_tolerance=integrator_tolerances(self.scenario.run_integrator(), self.scenario)[1],
             record_interval_s=self.scenario.sim_settings.record_interval_s,
             effective_record_interval_s=self.scenario.sim_settings.effective_record_interval_s(),
             rng_seed=self.scenario.sim_settings.seed,
