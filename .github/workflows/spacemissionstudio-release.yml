@@ -352,7 +352,7 @@ jobs:
           $log = Join-Path $PWD "packaging\windows\Output\install.log"
           $p = Start-Process $exe.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"", "/LOG=`"$log`"" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "setup exited with $($p.ExitCode)" }
-          $python = Join-Path $dir "python\python.exe"
+          $python = Join-Path $dir "python\bin\python.exe"
           if (-not (Test-Path $python)) { throw "no Python at $($python); see install.log" }
           "INSTALLED_PYTHON=$python" >> $env:GITHUB_ENV
           "INSTALLED_DIR=$dir" >> $env:GITHUB_ENV

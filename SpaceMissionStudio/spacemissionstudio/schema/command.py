@@ -84,7 +84,7 @@ import copy
 import math
 import operator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypeGuard
 
 from .epochs import parse_epoch_utc
 
@@ -138,7 +138,7 @@ SUPPORTED_BURN_TIMINGS = ("start", "centered")
 SUPPORTED_BURN_STEERINGS = ("inertial", "frame")
 
 
-def _is_number(value) -> bool:
+def _is_number(value) -> TypeGuard[float]:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 

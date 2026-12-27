@@ -36,6 +36,7 @@ and runs the simulation to its end; the controller then stops by itself.
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 from Basilisk.architecture import sysModel
@@ -65,8 +66,8 @@ class FiniteBurnController(sysModel.SysModel):
         super().__init__()
         self.ModelTag = name
         self.mu = mu_m3_s2  # [m^3/s^2]
-        self.scObject = None  # the spacecraft, whose hub loses the propellant
-        self.extForceEffector = None  # its own extForceTorque
+        self.scObject: Any = None  # the spacecraft, whose hub loses the propellant
+        self.extForceEffector: Any = None  # its own extForceTorque
         self.logThinner = LogThinner()  # see sim_settings.record_interval_s
         self._left_m_s = 0.0  # [m/s] delta-V still to give
         self._thrust_n = self._isp_s = 0.0  # [N], [s]

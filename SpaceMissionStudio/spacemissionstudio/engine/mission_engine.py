@@ -605,6 +605,7 @@ class MissionEngine:
         its message turning on or off. One already under way when the
         propagate starts is not its start: the first sample only seeds it."""
         event_kind = command.params["event_kind"]
+        message: Any
         if event_kind in PASS_EVENT_KINDS:
             station = command.params["ground_station"]
             message = self.service._access_out_msgs.get((station, handle.sc_object.ModelTag))
@@ -636,12 +637,24 @@ class MissionEngine:
 
         return condition
 
+    def _mu_m3_s2(self) -> float:
+        """The central body's gravitational parameter [m^3/s^2] of the run."""
+        if self.service.mu is None:
+            raise MissionEngineError("the run has no central body yet")
+        return float(self.service.mu)
+
+    def _now_ns(self) -> int:
+        """The simulation's clock [ns]."""
+        sim: Any = self.service.scSim
+        return int(sim.TotalSim.CurrentNanos)
+
     def _state_condition(self, command: Command, handle, lead_s: float) -> Callable:
         """The event condition of a state event (``engine.stop_events``)."""
         central = self.scenario.gravity.central_body
-        mu = self.service.mu
-        body = stop_events.Body(central, mu, self.service.central_radius_m, lambda: np.array(
-            self.service._planet_state_out_msgs[central].read().J20002Pfix, dtype=float).reshape(3, 3))
+        mu = self._mu_m3_s2()
+        planets: Any = self.service._planet_state_out_msgs
+        body = stop_events.Body(central, mu, self.service.central_radius_m,
+                                lambda: np.array(planets[central].read().J20002Pfix, dtype=float).reshape(3, 3))
         shift = (lambda r, v: kepler_shift(r, v, mu, lead_s)) if lead_s > 0.0 else None
         crossing = stop_events.Crossing(command.params["event_kind"], command.params, body, shift)
 
@@ -694,7 +707,7 @@ class MissionEngine:
         controller = self._burn_controller(command, path)
         commanded, time_s, mass = self._finite_burn_plan(command, path)
         thrust, isp = float(params["thrust_n"]), float(params["isp_s"])
-        frame, mu = params.get("frame", "inertial"), self.service.mu
+        frame, mu = params.get("frame", "inertial"), self._mu_m3_s2()
         r_m, v_m_s = controller.state()
         planned = kepler_shift(r_m, v_m_s, mu, 0.5 * time_s) if is_centered_burn(command) else (r_m, v_m_s)
         given = np.array(params["delta_v_m_s"], dtype=float)
@@ -713,7 +726,7 @@ class MissionEngine:
             lambda r, v: finite_burn_controller.frame_direction(held, components, r, v))
 
         step_s = self.scenario.sim_settings.dynamics_task_rate_s
-        start_ns = self.service.scSim.TotalSim.CurrentNanos
+        start_ns = self._now_ns()
         used_before = controller.propellant_used_kg
         controller.start(start_ns * macros.NANO2SEC, delta_v, held, components, thrust, isp, step_s, loss)
         step_ns = macros.sec2nano(step_s)

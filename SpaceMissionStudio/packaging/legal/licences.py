@@ -66,6 +66,9 @@ CLASSIFIERS = {
     "License :: OSI Approved :: Python Software Foundation License": "PSF-2.0",
     "License :: OSI Approved :: BSD License": None,  # BSD-2 or BSD-3: not said
 }
+#: The Windows bundle's record of the parts built with GCC (packaging/windows_stack.py).
+STACK_FILE = "STACK.json"
+MSYS2_PREFIX = "mingw-w64-ucrt-x86_64-"
 DIST_INFO_VERSION = re.compile(r"-[0-9][^/]*\.dist-info")
 LICENCE_FILE_PATTERN = re.compile(r"(^|/)(LICEN[CS]E|COPYING|NOTICE|AUTHORS)[^/]*$", re.IGNORECASE)
 
@@ -99,7 +102,8 @@ def spdx_allowed(expression: str, allowed: set[str]) -> bool:
     """True when the expression is satisfied by the allowlist.
 
     ``A AND B`` needs both, ``A OR B`` needs one, ``A WITH E`` needs ``A``
-    (an exception is a separate id and must itself be allowed). A short
+    (an exception is a separate id and must itself be allowed), or a line of
+    its own with the whole ``A WITH E``. A short
     recursive-descent parser: ``or`` binds weaker than ``and``.
     """
     tokens = SPDX_TOKEN.findall(expression)
@@ -138,7 +142,8 @@ def spdx_allowed(expression: str, allowed: set[str]) -> bool:
         ok = current in allowed
         if peek() == "WITH":
             take()
-            ok = ok and take() in allowed
+            exception = take()
+            ok = (ok and exception in allowed) or f"{current} WITH {exception}" in allowed
         return ok
 
     try:
@@ -252,20 +257,56 @@ def declared_components(files: list[str]) -> list[dict]:
     ``match`` lists the files the component owns, ``exclude`` removes some of
     them again, ``licence_match`` finds the component's licence texts inside
     the tree. A library linked into other files owns none: ``present_if``
-    names the files that carry it.
+    names the files that carry it. An entry with ``platform`` belongs to the
+    Linux or to the Windows bundle only (the Windows one has a ``STACK.json``).
     """
     declared = []
+    platform = "windows" if STACK_FILE in files else "linux"
     for entry in load_json("components.json")["components"]:
+        if entry.get("platform", platform) != platform:
+            continue
         owned = [f for f in files if matches(f, entry.get("match", [])) and not matches(f, entry.get("exclude", []))]
         linked = any(matches(f, entry.get("present_if", [])) for f in files)
         if owned or linked:
-            skip = ("match", "exclude", "licence_match", "present_if")
+            skip = ("match", "exclude", "licence_match", "present_if", "platform")
             item = {k: v for k, v in entry.items() if k not in skip}
             item["claims"] = owned
             item["licence_files"] = [f for f in files if matches(f, entry.get("licence_match", []))]
             item["origin"] = "declared"
             declared.append(item)
     return declared
+
+
+def stack_components(root: Path) -> list[dict]:
+    """The MSYS2 packages inside the Windows stack (``STACK.json``, written by ``packaging/windows_stack.py``):
+    the compiled libraries that Python, Qt and Basilisk load. Each needs an entry in ``msys2.json`` that says
+    under which licence the project passes it on; one without an entry has no known licence and fails the gate."""
+    record = root / STACK_FILE
+    if not record.is_file():
+        return []
+    chosen = load_json("msys2.json")["packages"]
+    components = []
+    for package in json.loads(record.read_text(encoding="utf-8"))["packages"]:
+        key = package["name"].removeprefix(MSYS2_PREFIX)
+        entry = chosen.get(key, {})
+        components.append({
+            "type": "library", "name": key, "version": package["version"], "key": key,
+            "licence": entry.get("licence"),
+            "licence_basis": f"MSYS2 package says {package['licence']}; {entry.get('evidence', 'not read yet')}",
+            "licence_files": [f for f in package["licence_files"] if (root / f).is_file()],
+            "url": package["url"], "claims": [f for f in package["files"] if (root / f).is_file()],
+            "origin": "msys2-package", **({"text_source": entry["text_source"]} if "text_source" in entry else {}),
+        })
+    return components
+
+
+def stack_sources(root: Path) -> list[str]:
+    """The MSYS2 source packages that must go with a Windows release: those of the libraries that the project
+    passes on under the LGPL (LGPL-2.1 section 6, LGPL-3.0 section 4)."""
+    chosen = load_json("msys2.json")["packages"]
+    packages = json.loads((root / STACK_FILE).read_text(encoding="utf-8"))["packages"]
+    return sorted({package["source"] for package in packages
+                   if "LGPL" in chosen.get(package["name"].removeprefix(MSYS2_PREFIX), {}).get("licence", "")})
 
 
 def unclear_data_files(root: Path) -> list[str]:
@@ -285,7 +326,7 @@ def unclear_data_files(root: Path) -> list[str]:
 def build_sbom(root: Path, name: str) -> dict:
     """The SBOM of a tree, as a dict."""
     files = all_files(root)
-    components = python_distributions(root) + declared_components(files)
+    components = python_distributions(root) + declared_components(files) + stack_components(root)
     claimed: set[str] = set()
     for component in components:
         claimed.update(component["claims"])
@@ -462,7 +503,12 @@ def main(argv: list[str] | None = None) -> int:
     three.add_argument("--sbom", type=Path, required=True)
     three.add_argument("--root", type=Path)
     three.add_argument("--out", type=Path, required=True)
+    four = sub.add_parser("sources", help="the MSYS2 source packages to offer with the Windows build (LGPL)")
+    four.add_argument("--root", type=Path, required=True, help="the folder with STACK.json")
     args = parser.parse_args(argv)
+    if args.command == "sources":
+        print("\n".join(stack_sources(args.root)))
+        return 0
     if args.command == "sbom":
         sbom = build_sbom(args.root, args.name)
         args.out.write_text(json.dumps(sbom, indent=2) + "\n", encoding="utf-8")

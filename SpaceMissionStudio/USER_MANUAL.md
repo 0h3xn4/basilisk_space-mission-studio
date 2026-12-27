@@ -5543,8 +5543,8 @@ are not tested with the telemetry tools themselves.
 **Debug the program.** `--debug` removes the handshake and step time
 limits and the deadline, so the program can stop at a breakpoint for as
 long as you need. It prints the process ID and a command to attach a
-debugger (`gdb -p <pid>` on Linux, `lldb -p <pid>` on macOS, Visual
-Studio or `windbg -p <pid>` on Windows). In a terminal, it waits for
+debugger (`gdb -p <pid>` on Linux, `lldb -p <pid>` on macOS, one of the
+two on Windows). In a terminal, it waits for
 Enter before the run starts. `--wrapper "gdb --args"` (or `"lldb --"`,
 `"valgrind"`) starts the program through that command, in your terminal.
 Debug mode cannot use `--deadline-ms`, and its timing is not

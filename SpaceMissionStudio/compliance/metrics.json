@@ -1,16 +1,16 @@
 {
  "date": "2026-12-27",
  "size": {
-  "sloc_total": 213665,
+  "sloc_total": 213480,
   "sloc_by_package": {
    "(top level)": 8406,
    "analyses": 6344,
    "commands": 3383,
    "config": 1733,
-   "engine": 51967,
-   "fil": 10243,
+   "engine": 51980,
+   "fil": 10046,
    "fsw_export": 2953,
-   "gui": 94163,
+   "gui": 94162,
    "idm": 1477,
    "model3d": 4541,
    "operations": 3735,
@@ -19,11 +19,11 @@
    "sil": 3479,
    "thermal": 7897
   },
-  "test_sloc": 134644
+  "test_sloc": 134698
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 13215,
+  "functions": 13200,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -223,7 +223,7 @@
   ]
  },
  "tests": {
-  "test_functions": 6920,
+  "test_functions": 6930,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
