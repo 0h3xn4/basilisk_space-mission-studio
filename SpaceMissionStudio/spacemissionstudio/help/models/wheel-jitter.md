@@ -105,7 +105,7 @@ that.
 
 A wheel's rotor sits on its bearings like a mass on a spring. It has a
 radial mode, in which it moves sideways, and a rocking mode, in which it
-tilts. Near one of them, a frequency of the wheel puts a larger force and
+tilts. Near one of them, a wheel frequency puts a larger force and
 torque on the spacecraft than the imbalance alone (decisions WJ-11 to
 WJ-14). The model is the published one of Masterson, Miller and Grogan
 (Journal of Sound and Vibration 249(3), 2002). The rotor sits on a spring
