@@ -81,6 +81,7 @@ readCraft(const QJsonObject& spec)
     add(craft.path, spec[u"path"]);
     add(craft.believed, spec[u"bdcm"]);
     add(craft.estimatedSun, spec[u"esun"]);
+    add(craft.sunlight, spec[u"sunlight"]);
     add(craft.track, spec[u"track"]);
     add(craft.trackTimes, spec[u"tt"]);
     const QJsonObject mesh = spec[u"mesh"].toObject();
@@ -139,6 +140,14 @@ MissionData::read(const QJsonObject& spec)
     data.bodyRadius = body[u"radius"].toDouble();
     data.flattening = body[u"flattening"].toDouble();
     data.earth = body[u"earth"].toBool();
+    data.bodyPicture = body[u"picture"].toString();
+    const QJsonObject shape = body[u"shape"].toObject();
+    add(data.bodyPoints, shape[u"p"]);
+    add(data.bodyNormals, shape[u"n"]);
+    for (const double corner : readNumbers(shape[u"t"])) {
+        data.bodyTriangles.push_back(static_cast<std::uint32_t>(corner));
+    }
+    add(data.bodyAxes, body[u"dcm"]);
     add(data.rotation, body[u"rotation"]);
     add(data.sun, spec[u"sun"]);
     add(data.moon, spec[u"moon"]);
@@ -174,6 +183,7 @@ MissionData::append(const QJsonObject& more)
 {
     add(times, more[u"times"]);
     addTo(rotation, more[u"rotation"]);
+    addTo(bodyAxes, more[u"body_dcm"]);
     addTo(sun, more[u"sun"]);
     addTo(moon, more[u"moon"]);
     const QJsonArray newCrafts = more[u"crafts"].toArray(), seen = more[u"visible"].toArray();
@@ -185,6 +195,7 @@ MissionData::append(const QJsonObject& more)
         addTo(craft.altitudes, spec[u"alt"]);
         addTo(craft.attitudes, spec[u"dcm"]);
         add(craft.path, spec[u"path"]);
+        addTo(craft.sunlight, spec[u"sunlight"]);
         if (!craft.track.empty()) {
             add(craft.track, spec[u"track"]);
             addTo(craft.trackTimes, spec[u"tt"]);

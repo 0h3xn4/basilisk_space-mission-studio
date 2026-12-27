@@ -133,12 +133,10 @@ def test_the_control_gains_are_a_value_sheet(qtbot):
     row per value, with its unit, and follows an inertia edit. (A new
     spacecraft has the stock 3D model's inertia, decision MDL-3.)"""
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
-    from spacemissionstudio.gui.value_sheet import ValueSheet
 
     dialog = SpacecraftEditorDialog()
     qtbot.addWidget(dialog)
     sheet = dialog.control_legend
-    assert isinstance(sheet, ValueSheet)
     assert sheet.value("Attitude gain K") == "0.0544" and sheet.value("Rate gain P") == "0.4663"
     units = {name: unit for name, _value, unit in sheet.rows}
     assert units["Attitude gain K"] == "N·m" and units["Rate gain P"] == "N·m·s" and units["Mean inertia"] == "kg·m²"

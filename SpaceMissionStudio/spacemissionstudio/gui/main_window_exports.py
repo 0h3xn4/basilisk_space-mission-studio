@@ -200,7 +200,7 @@ class ExportsMixin:
         form = editor._environment_form
         if form is not None:
             form.space_weather_file.refresh()
-            QTimer.singleShot(0, self, lambda: bring_into_view(form.space_weather_file))
+            QTimer.singleShot(0, self, lambda: bring_into_view(form.space_weather_file.place()))
 
     def on_reproduce_bundle(self) -> None:
         """Exports › Reproduce a bundle... (``reproduce``, FA-14): choose the

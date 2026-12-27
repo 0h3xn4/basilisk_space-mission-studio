@@ -75,7 +75,7 @@ def test_the_optics_column_shows_the_beginning_and_end_of_life(qtbot):
     table = dialog.part_widgets["face_properties"]
     combo = table.cellWidget(0, 1)
     combo.setCurrentIndex(combo.findData("white paint"))
-    assert table.optics_text("+x") == "α 0.2→0.45 ε 0.85→0.8 (15 y)"
+    assert table.item(0, 4).text() == "α 0.2→0.45 ε 0.85→0.8 (15 y)"
     combo.setCurrentIndex(0)
     part = next(p for p in dialog.model().parts if p.name == "camera hood")
-    assert table.optics_text("+x") == face_optics(dialog.model(), part.material)
+    assert table.item(0, 4).text() == face_optics(dialog.model(), part.material)

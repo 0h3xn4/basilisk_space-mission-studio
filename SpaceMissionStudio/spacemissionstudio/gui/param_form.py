@@ -65,7 +65,7 @@ from PySide6.QtWidgets import (
 
 from .field_paths import scope, tag
 from .theme import FORM_SPACING, set_role
-from . import units
+from . import native_pages, units
 from .display_units import RAD_TO_DEG, file_value, set_file_value
 from .widgets import VECTOR_FIELD_MAX_WIDTH_PX, ComboBox, PreciseDoubleSpinBox, style_number
 
@@ -106,6 +106,29 @@ def choices(spec) -> list[str]:
     'none' / 'stuck_current'. Empty when fewer than two are listed."""
     found = re.findall(r"'([A-Za-z0-9_]+)'", spec.help_text)
     return list(dict.fromkeys(found)) if len(found) >= 2 else []
+
+
+def _described(spec) -> tuple[str, str, str]:
+    """The label of ``spec``'s row, the unit its field shows, and the tip."""
+    text, unit = short_label(spec)
+    tooltip = f"{spec.key}: {spec.help_text}"
+    if _factor(spec) != 1.0:
+        shown = DISPLAY_UNITS[unit][0]
+        tooltip += f"\nShown in {units.plot_unit(shown)}, saved in the scenario in {unit} ({spec.key})."
+        unit = shown
+    return text, unit, tooltip
+
+
+def _native_row(spec, option) -> dict:
+    """``spec`` as the C++ page takes it; ``option``: (choices, editable) of a text."""
+    text, unit, tooltip = _described(spec)
+    kind = ("yes" if isinstance(spec.example, bool) else "text" if isinstance(spec.example, str)
+            else "vector" if is_vector(spec) else "number")
+    names, editable = option if option is not None else (choices(spec), not choices(spec))
+    return {"key": spec.key, "text": text, "unit": unit, "tip": tooltip, "kind": kind, "required": spec.required,
+            "whole": kind == "number" and isinstance(spec.example, int), "scale": _factor(spec),
+            "choices": list(names) if kind == "text" else [], "editable": editable,
+            "normalizable": getattr(spec, "normalizable", True), "example": spec.example}
 
 
 def _component_box() -> QDoubleSpinBox:
@@ -235,6 +258,7 @@ class ParamForm(QWidget):
         tag(self.params_edit, "")  # its keys are the dict's own
         layout.addWidget(self.params_edit)
 
+        self._page: native_pages.NativePage | None = None  # the rows in C++, where the installation has them (CPP-12)
         self.fields: dict = {}  # key -> (spec, include checkbox or None, widget)
         self.vector_boxes: dict[str, tuple[QDoubleSpinBox, QDoubleSpinBox, QDoubleSpinBox]] = {}
 
@@ -249,12 +273,20 @@ class ParamForm(QWidget):
         """
         while self.form.rowCount():
             self.form.removeRow(0)
+        if self._page is not None:
+            self.layout().removeWidget(self._page)
+            self._page.hide()
+            self._page.deleteLater()
+            self._page = None
         self.fields.clear()
         self.vector_boxes.clear()
         options = options or {}
         specs = list(specs)
         required = [spec for spec in specs if spec.required]
         optional = [spec for spec in specs if not spec.required]
+        if native_pages.library() is not None:
+            self._add_native_rows([*required, *optional], params, options, empty_text, group_headings)
+            required, optional = [], []
         for title, group in (("Required", required), ("Optional", optional)):
             if not group:
                 continue
@@ -264,7 +296,7 @@ class ParamForm(QWidget):
                 self.form.addRow(heading)
             for spec in group:
                 self._add_row(spec, params, options.get(spec.key))
-        if not specs:
+        if not specs and self._page is None:
             empty = QLabel(empty_text)
             set_role(empty, tone="secondary")
             self.form.addRow(empty)
@@ -275,13 +307,25 @@ class ParamForm(QWidget):
         self.params_edit.blockSignals(False)
         self.advanced_toggle.setChecked(bool(extras))
 
+    def _add_native_rows(self, specs: list, params: dict, options: dict, empty_text: str, headings: bool) -> None:
+        """The rows of ``specs`` (the required ones first) as a C++ page
+        (``cpp/pages/params_page.cpp``), under the names of the rows made here."""
+        self._page = native_pages.NativePage("params", {
+            "params": [_native_row(spec, options.get(spec.key)) for spec in specs],
+            "emptyText": empty_text, "headings": headings})
+        self._page.load({spec.key: params[spec.key] for spec in specs if spec.key in params})
+        self.layout().insertWidget(1, self._page)  # over the Advanced box
+        for spec in specs:
+            if is_vector(spec):
+                self.vector_boxes[spec.key] = tuple(self._page.field(f"{spec.key}[{k}]") for k in range(3))
+            field = self._page.field(spec.key)
+            self.fields[spec.key] = (spec, None if spec.required else self._page.field(f"{spec.key}?"), field)
+            if _factor(spec) != 1.0:  # the file's own digits, until the user changes them
+                self._set_value(spec, field, params.get(spec.key, spec.example))
+        self._page.changed.connect(self.changed)
+
     def _add_row(self, spec, params: dict, option) -> None:
-        text, unit = short_label(spec)
-        tooltip = f"{spec.key}: {spec.help_text}"
-        if _factor(spec) != 1.0:
-            shown = DISPLAY_UNITS[unit][0]
-            tooltip += f"\nShown in {units.plot_unit(shown)}, saved in the scenario in {unit} ({spec.key})."
-            unit = shown
+        text, unit, tooltip = _described(spec)
         widget = self._make_widget(spec, unit, option)
         self._set_value(spec, widget, params.get(spec.key, spec.example))
         widget.setToolTip(tooltip)

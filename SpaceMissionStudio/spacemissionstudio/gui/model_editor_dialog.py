@@ -80,10 +80,10 @@ from PySide6.QtGui import QColor, QKeyEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QButtonGroup, QCheckBox,
                                QColorDialog, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QMenu, QMessageBox, QPushButton, QRadioButton,
-                               QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
+                               QScrollArea, QSplitter, QStyle, QToolButton, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
-from . import export_log
+from . import export_log, model_part_form, native_pages
 from ..model3d import equipment as equipment_module
 from ..model3d import groups as groups_module
 from ..model3d import mass_import, mass_report, mesh_files, obj_io, placement
@@ -140,9 +140,6 @@ _NEW_PARTS = {
 }
 _ADD_LABELS = {"box": "Box", "prism": "Prism (octagon; any number of sides)", "cylinder": "Cylinder",
                "cone": "Cone", "sphere": "Sphere", "panel": "Panel (flat plate)"}
-_DIMENSION_LABELS = {"x": "Length x", "y": "Length y", "z": "Length z", "width_across_flats": "Width across flats",
-                     "height": "Height", "diameter": "Diameter", "base_diameter": "Base diameter", "width": "Width (x)",
-                     "length": "Length (y)", "thickness": "Thickness (z)"}
 _UP_AXIS_LABELS = {"z": "Z up (as the body frame)", "y": "Y up (most modelling tools)"}
 # The caption of each box of a vector row (model editor review ME-07): which component it holds.
 _XYZ = ("x", "y", "z")
@@ -1185,6 +1182,9 @@ class ModelEditorDialog(QDialog):
 
     def _show_part_form(self, part: ModelPartConfig | None) -> None:
         self._loading_form = True
+        if part is not None and self._show_part_page(part):
+            self._loading_form = False
+            return
         form_widget = QWidget()
         form = QFormLayout(form_widget)
         self.part_widgets = {}
@@ -1201,10 +1201,7 @@ class ModelEditorDialog(QDialog):
         w["name"].editingFinished.connect(self._on_name_edited)
         form.addRow("Name", w["name"])
         if part.shape == "mesh":
-            mesh = self._model.meshes[part.mesh_index] if part.mesh_index is not None and part.mesh_index < len(
-                self._model.meshes) else None
-            source = QLabel(f"group '{part.mesh_group}' of {mesh.path if mesh else '?'}"
-                            + (f" ({mesh.units}, {mesh.up_axis} up)" if mesh else ""))
+            source = QLabel(model_part_form.mesh_source(self._model, part))
             source.setWordWrap(True)
             form.addRow("From", source)
         else:
@@ -1213,7 +1210,7 @@ class ModelEditorDialog(QDialog):
                 box = _spin(0.001, 1000.0, float(part.dimensions_m.get(key, 1.0)), suffix=" m")
                 box.valueChanged.connect(lambda value, k=key: self._set_dimension(k, value))
                 w[f"dim:{key}"] = box
-                form.addRow(_DIMENSION_LABELS.get(key, key), box)
+                form.addRow(model_part_form.DIMENSION_LABELS.get(key, key), box)
         if part.shape == "prism":
             w["sides"] = SpinBox()
             w["sides"].setRange(3, 64)
@@ -1313,25 +1310,21 @@ class ModelEditorDialog(QDialog):
         w["material"].setToolTip("Used by the re-entry estimate (melting, heat of fusion), the surface exposure "
                                  "(erosion yield) and the design checks. The library's materials are sourced.")
         w["material"].currentIndexChanged.connect(lambda _i: self._set("material", w["material"].currentData()))
+        if faces:
+            w["material"].currentIndexChanged.connect(lambda _i: w["face_properties"].show_part_material())
         budget_form.addRow("Material", w["material"])
         w["maturity"] = ComboBox()
         policy = self._policy()
-        w["maturity"].addItem("(none)", "")
-        for category, (label, margin) in policy.categories.items():
-            w["maturity"].addItem(f"{label} ({margin:g} % growth)" if isinstance(margin, (int, float))
-                                  else str(label), category)
-        index = w["maturity"].findData(part.maturity)
-        if index < 0 and part.maturity:
-            w["maturity"].addItem(f"{part.maturity} (not in {policy.name})", part.maturity)
-            index = w["maturity"].count() - 1
-        w["maturity"].setCurrentIndex(max(index, 0))
+        for value, text in model_part_form.maturity_choices(policy, part.maturity):
+            w["maturity"].addItem(text, value)
+        w["maturity"].setCurrentIndex(max(w["maturity"].findData(part.maturity), 0))
         w["maturity"].setToolTip(f"The mass budget's maturity category ({policy.name}): it sets the growth "
                                  "allowance on the part's mass")
         w["maturity"].currentIndexChanged.connect(lambda _i: self._set("maturity", w["maturity"].currentData()))
         budget_form.addRow("Maturity", w["maturity"])
         w["subsystem"] = QLineEdit(part.subsystem)
         w["subsystem"].setPlaceholderText("Groups the mass budget, e.g. structure, power, propulsion")
-        w["subsystem"].editingFinished.connect(lambda: self._set("subsystem", w["subsystem"].text().strip()))
+        w["subsystem"].editingFinished.connect(self._on_subsystem_edited)
         budget_form.addRow("Subsystem", w["subsystem"])
         form.addRow(budget_group)
         self._tag_part_form(part)
@@ -1340,6 +1333,66 @@ class ModelEditorDialog(QDialog):
         finish_form(form_widget)
         self._form_area.setWidget(form_widget)
         self._loading_form = False
+
+    def _show_part_page(self, part: ModelPartConfig) -> bool:
+        """Show ``part`` in the C++ page of the part form: in the one that is
+        there where it offers what the part needs, so choosing another box
+        builds nothing. False: this installation has no C++ pages."""
+        if native_pages.library() is None:
+            return False
+        offers = model_part_form.offers(self._model, part, self._policy())
+        page = self._form_area.widget()
+        if not isinstance(page, native_pages.NativePage) or page.offers != offers:
+            page = native_pages.NativePage("model.part", offers)
+            page.layout().setContentsMargins(*[self.style().pixelMetric(QStyle.PixelMetric.PM_LayoutLeftMargin)] * 4)
+            page.edited.connect(self._on_part_page_edited)
+            page.asked.connect(self._on_part_page_asked)
+            page.field("name").editingFinished.connect(self._on_name_edited)
+            page.field("subsystem").editingFinished.connect(self._on_subsystem_edited)
+            self.part_widgets = model_part_form.fields(page, part.shape)
+        page.load(model_part_form.record(self._model, part))
+        self._paint_color_button(part.color)
+        self._tag_part_form(part)
+        if self._form_area.widget() is not page:
+            old = self._form_area.takeWidget()
+            if old is not None:  # one of its own buttons may have asked for this
+                old.hide()
+                old.deleteLater()
+            self._form_area.setWidget(page)
+        return True
+
+    def faces_problem(self) -> str:
+        """Which number of the table of faces does not read; empty without one."""
+        page = self._form_area.widget()
+        if isinstance(page, native_pages.NativePage):
+            return page.field("faces").findChild(QLabel, "problem").text()
+        return self.part_widgets["face_properties"].problem
+
+    def _on_part_page_edited(self, path: str, value) -> None:
+        part = self.selected_part()
+        if part is None or self._loading_form or path in model_part_form.TYPED:
+            return
+        if path == "group":
+            self._on_group_chosen(part.name, value)
+            return
+        field = model_part_form.put(self._model, part, path, value)
+        if field == "faces":
+            self._edited(f"Faces of {part.name}", ("faces", part.name))
+            return
+        # Each tick of a face is a step of its own for Undo.
+        self._edited(f"Edit {part.name}", None if field == "excluded_faces" else (self.parts_list.currentRow(), field))
+        item = self.parts_list.currentItem()
+        if field in ("mass_kg", "counts_toward_mass", "visible") and item is not None:
+            item.setText(_part_label(part))
+
+    def _on_part_page_asked(self, what: str, of) -> None:
+        done = {"turn": lambda: self.turn_part(float(of)), "mirror": lambda: self.mirror_part(of),
+                "place against": self._on_place_against, "point an axis": self._on_point_axis,
+                "pick a colour": self._on_pick_color, "mass from density": self.mass_from_density}
+        done[what]()
+
+    def _on_subsystem_edited(self) -> None:
+        self._set("subsystem", self.part_widgets["subsystem"].text().strip())
 
     def _add_group_and_place_rows(self, form: QFormLayout, part: ModelPartConfig) -> None:
         """The part form's Group choice (slice S12) and Place row (S5)."""

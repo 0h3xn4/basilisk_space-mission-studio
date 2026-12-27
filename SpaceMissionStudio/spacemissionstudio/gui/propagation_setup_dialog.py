@@ -96,7 +96,8 @@ from PySide6.QtWidgets import (
 
 from ..config import files, registry
 from ..config.registry import ConfigError
-from ..engine import atmosphere_tables, scenario_checks
+from .. import page_values
+from ..engine import atmosphere_tables
 from ..engine.scenario_explainer import FORCE_HEADERS
 from ..schema.scenario import (
     ALBEDO_MAPS,
@@ -104,7 +105,6 @@ from ..schema.scenario import (
     ATMOSPHERE_TABLES,
     EPHEMERIDES,
     GRAVITY_FIELDS,
-    INTEGRATOR_TOLERANCE_PARAMETERS,
     MAX_CONSTANT_DENSITY_KG_M3,
     MAX_GRAVITY_DEGREE,
     SMALL_BODY_CENTRAL_BODIES,
@@ -117,6 +117,7 @@ from ..schema.scenario import (
     SimSettings,
     SpaceWeatherConfig,
 )
+from . import environment_native_page
 from .field_text import body_label, field_title, labelled
 from .field_paths import tag
 from .feedback import ProblemBanner, bring_into_view, clear_field_error, clear_on_edit, show_field_error
@@ -146,18 +147,8 @@ _FIELD_DEGREES = ", ".join(f"{body_label(body)} {degree} ({name})" for body, (na
 _CONTENT_WIDTH = 600
 
 
-def _sentence(text: str) -> str:
-    """A warning as a sentence under a field: capital first letter, full stop."""
-    text = str(text)
-    return text[:1].upper() + text[1:] + ("" if text.endswith(".") else ".")
 _NOT_MSIS = ("Off: only NRLMSISE-00 and Jacchia-Roberts read space weather. Choose one of them as the Atmosphere "
              "model to set it.")
-
-
-_FIXED_STEP = ("Off: {integrator} takes fixed steps, without an error tolerance. Choose rkf45, rkf78 or dp87 to "
-               "set one.")
-_NO_CONFIGURATION = ("Off: the tolerances are parameters of the project configuration. Name or create a "
-                     "configuration file on Scenario › Assumptions to change them here.")
 
 
 class PropagationSetupDialog(QDialog):
@@ -214,25 +205,30 @@ class PropagationSetupDialog(QDialog):
         # it -- without this cap, this label alone stretched the whole
         # dialog to ~1360px wide.
         intro_label.setMaximumWidth(_CONTENT_WIDTH)
-        content_layout.addWidget(intro_label)
-
-        content_layout.addWidget(self._build_gravity_group(gravity, sim_settings.ephemeris))
-        content_layout.addWidget(self._build_sim_settings_group(sim_settings))
-        content_layout.addWidget(self._build_space_weather_group(space_weather))
-        content_layout.addWidget(self._build_force_model_group())
-        self.duration_days_spin.valueChanged.connect(self.space_weather_file.refresh)
+        self._configuration = None  # gui.assumptions_page.AssumptionsPage: file_path() and overrides()
+        self.page = environment_native_page.build(self, gravity, sim_settings, space_weather)  # None: no C++ page here
+        if self.page is not None:
+            content_layout.addWidget(self.page)
+        else:
+            content_layout.addWidget(intro_label)
+            content_layout.addWidget(self._build_gravity_group(gravity, sim_settings.ephemeris))
+            content_layout.addWidget(self._build_sim_settings_group(sim_settings))
+            content_layout.addWidget(self._build_space_weather_group(space_weather))
+            content_layout.addWidget(self._build_force_model_group())
+            self.duration_days_spin.valueChanged.connect(self.space_weather_file.refresh)
         content_layout.addStretch(1)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self._on_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        # Each widget's scenario field (gui.field_paths, TR-R1a-19).
-        for path, name in {**self._FIELD_WIDGETS, "gravity.central_body_degree": "enable_harmonics_check",
-                           "gravity.polyhedral_gravity": "polyhedral_gravity_check",
-                           "gravity.albedo": "albedo_check"}.items():
-            tag(getattr(self, name), path)
-        tag(self.central_body_degree_spin, "gravity.central_body_degree")
+        if self.page is None:
+            # Each widget's scenario field (gui.field_paths, TR-R1a-19).
+            for path, name in {**self._FIELD_WIDGETS, "gravity.central_body_degree": "enable_harmonics_check",
+                               "gravity.polyhedral_gravity": "polyhedral_gravity_check",
+                               "gravity.albedo": "albedo_check"}.items():
+                tag(getattr(self, name), path)
+            tag(self.central_body_degree_spin, "gravity.central_body_degree")
         if embedded:  # a page's form takes the page's size: measuring the content for a window took 8 ms per open
             finish_form(self)  # units in the fields, optional groups collapse (M4a)
             return
@@ -388,14 +384,26 @@ class PropagationSetupDialog(QDialog):
 
     def refresh_ephemeris_note(self, *_args) -> None:
         """The note under Ephemeris: shown while DE440 is chosen and not installed."""
-        from ..engine import ephemerides
+        self._show(page_values.ephemeris_note(self.ephemeris_combo.currentData()))
 
-        name = self.ephemeris_combo.currentData()
-        missing = name != ephemerides.DEFAULT and ephemerides.installed(name) is None
-        self._ephemeris_note_row.setVisible(missing)
-        if missing:
-            self.ephemeris_note.setText(f"{name} is not installed on this computer: a run stops until it is. "
-                                        "Download it here or in Reference data, or import a copy there.")
+    def _show(self, values: dict) -> None:
+        """Shows what is worked out from the fields (``page_values``)."""
+        if self.page is not None:
+            self.page.tell(values)
+            return
+        if "ephemeris note" in values:
+            self._ephemeris_note_row.setVisible(values["ephemeris note"] is not None)
+        for name, label in {"ephemeris note": "ephemeris_note", "duration note": "duration_note",
+                            "record note": "record_note", "rates note": "task_rate_note",
+                            "integrator note": "integrator_note", "tolerances note": "tolerance_note"}.items():
+            if name in values:
+                getattr(self, label).setVisible(values[name] is not None)
+                getattr(self, label).setText(values[name] or "")
+        for which, now in enumerate(values.get("tolerances", [])):
+            edit = (self.relative_tolerance_edit, self.absolute_tolerance_edit)[which]
+            edit.setText(now["text"])
+            own_tooltip(edit, now["tip"])
+            set_off_reason(edit, now["off"] is None, now["off"] or "")
 
     def central_body(self) -> str:
         """The central body chosen, as the scenario file writes it ("mars barycenter")."""
@@ -586,7 +594,6 @@ class PropagationSetupDialog(QDialog):
         # The adaptive integrators' error tolerances (slice TR-R4-01): parameters of the project
         # configuration (config.parameters dynamics.*), shown with the value in effect and written into the
         # configuration file the scenario names, as Scenario › Assumptions writes it.
-        self._configuration = None  # gui.assumptions_page.AssumptionsPage: file_path() and overrides()
         self.relative_tolerance_edit = QLineEdit()
         self.absolute_tolerance_edit = QLineEdit()
         for edit, which in ((self.relative_tolerance_edit, 0), (self.absolute_tolerance_edit, 1)):
@@ -631,33 +638,15 @@ class PropagationSetupDialog(QDialog):
     def tolerance_parameters(self) -> tuple[str, str] | None:
         """The registry names of the chosen integrator's (relative, absolute)
         tolerances, or None for a fixed-step integrator."""
-        names = INTEGRATOR_TOLERANCE_PARAMETERS.get(self.integrator_combo.currentText())
-        return None if names is None else (f"dynamics.{names[0]}", f"dynamics.{names[1]}")
+        return page_values.tolerance_parameters(self.integrator_combo.currentText())
 
     def _show_tolerances(self, *_args) -> None:
         """The tolerances in effect for the chosen integrator; editable when
         the scenario names a configuration file."""
-        names = self.tolerance_parameters()
-        edits = (self.relative_tolerance_edit, self.absolute_tolerance_edit)
-        path = self._configuration.file_path() if self._configuration is not None else None
-        overrides = self._configuration.overrides() if self._configuration is not None else {}
-        if names is None:
-            for edit in edits:
-                edit.setText("")
-                set_off_reason(edit, False, _FIXED_STEP.format(integrator=self.integrator_combo.currentText()))
-            self.tolerance_note.setText("")
-            self.tolerance_note.hide()
-            return
-        for edit, name in zip(edits, names):
-            edit.setText(files.format_value(registry.effective(name, overrides)))
-            own_tooltip(edit, f"{registry.parameter(name).controls} Parameter {name}.")
-            set_off_reason(edit, path is not None, _NO_CONFIGURATION)
-        changed = [name for name in names if name in overrides]
-        self.tolerance_note.setText(
-            f"Set in {path.name}." if changed and path is not None else
-            "The defaults; a value set here goes into the project configuration file." if path is not None else
-            "The defaults. Name a configuration file on Scenario › Assumptions to change them.")
-        self.tolerance_note.show()
+        source = self._configuration
+        self._show(page_values.tolerance_values(self.integrator_combo.currentText(),
+                                                source.file_path() if source is not None else None,
+                                                source.overrides() if source is not None else {}))
 
     def _on_tolerance_edited(self, which: int) -> None:
         """Writes the typed tolerance into the configuration file; a value the
@@ -680,7 +669,7 @@ class PropagationSetupDialog(QDialog):
             files.set_value(path, name, value)
         except ConfigError as exc:
             self._show_tolerances()
-            self.tolerance_note.setText(_sentence(str(exc)))
+            self._show({"tolerances note": page_values.sentence(str(exc))})
             return
         self.configuration_edited.emit()  # the Assumptions page reads the file again, then set_configuration
 
@@ -709,6 +698,9 @@ class PropagationSetupDialog(QDialog):
     def set_force_model(self, terms, not_modelled: list[str]) -> None:
         """``terms``: ``engine.scenario_explainer.ForceTerm`` list (None: the
         scenario cannot be read now); ``not_modelled``: one line each."""
+        if self.page is not None:
+            environment_native_page.show_force_model(self, terms, not_modelled)
+            return
         has_terms = terms is not None
         self.force_model_empty.setVisible(not has_terms)
         self.force_table.setVisible(has_terms)
@@ -742,21 +734,7 @@ class PropagationSetupDialog(QDialog):
         """Under the integrator and 'Record every': the warnings Problems
         gives for them (scenario_checks.integrator_warnings,
         recording_rounded_warnings), as the fields are edited."""
-        settings = self.to_sim_settings()
-        for label, warnings in ((self.integrator_note, scenario_checks.integrator_warnings(settings)),
-                                (self.record_note, scenario_checks.recording_rounded_warnings(settings))):
-            label.setVisible(bool(warnings))
-            label.setText(_sentence(warnings[0]) if warnings else "")
-        # A rate must be a whole number of dynamics steps (decision TRATE-1): said here, as the fields
-        # are edited, before OK refuses it.
-        step_ns = max(1, round(settings.dynamics_task_rate_s * 1e9))  # [ns]
-        wrong = [title for title, rate in (("environment", settings.environment_task_rate_s),
-                                           ("flight software", settings.fsw_task_rate_s))
-                 if rate is not None and (round(rate * 1e9) < step_ns or round(rate * 1e9) % step_ns)]
-        self.task_rate_note.setVisible(bool(wrong))
-        self.task_rate_note.setText(
-            f"The {' and '.join(wrong)} rate must be a whole number of dynamics steps "
-            f"({settings.dynamics_task_rate_s:g} s, {2 * settings.dynamics_task_rate_s:g} s, ...)." if wrong else "")
+        self._show(page_values.step_notes(self.to_sim_settings()))
 
     def _build_space_weather_group(self, space_weather: SpaceWeatherConfig) -> QGroupBox:
         # "&&", not "&": Qt treats a single "&" in a QGroupBox title as a
@@ -797,15 +775,15 @@ class PropagationSetupDialog(QDialog):
 
         self.atmosphere_model_combo = ComboBox()
         # (display text, schema value): SpaceWeatherConfig.atmosphere_model's docstring.
-        self._atmosphere_model_items = [("NRLMSISE-00 (real space weather)", "nrlmsise00"),
+        atmosphere_model_items = [("NRLMSISE-00 (real space weather)", "nrlmsise00"),
                                          ("Exponential (simple, no space weather)", "exponential"),
                                          ("Tabular (a published profile, no space weather)", "tabular"),
                                          ("Jacchia-Roberts (GMAT's, real space weather)", "jacchia_roberts"),
                                          ("Constant (one density everywhere)", "constant")]
-        for label, _value in self._atmosphere_model_items:
-            self.atmosphere_model_combo.addItem(label)
+        for label, value in atmosphere_model_items:
+            self.atmosphere_model_combo.addItem(label, value)
         self.atmosphere_model_combo.setCurrentIndex(
-            [value for _label, value in self._atmosphere_model_items].index(space_weather.atmosphere_model)
+            [value for _label, value in atmosphere_model_items].index(space_weather.atmosphere_model)
             if space_weather.atmosphere_model in ATMOSPHERE_MODELS else 0
         )
         self.atmosphere_model_combo.setToolTip(
@@ -821,23 +799,23 @@ class PropagationSetupDialog(QDialog):
         form.addRow("Atmosphere model", self.atmosphere_model_combo)
 
         self.atmosphere_table_combo = ComboBox()
-        self._atmosphere_table_items = list(ATMOSPHERE_TABLES)
-        for name in self._atmosphere_table_items:
+        atmosphere_table_items = list(ATMOSPHERE_TABLES)
+        for name in atmosphere_table_items:
             if name == atmosphere_tables.USER:  # a table of your own (decision AT-1)
-                self.atmosphere_table_combo.addItem("Your own table (a file)")
+                self.atmosphere_table_combo.addItem("Your own table (a file)", name)
                 self.atmosphere_table_combo.setItemData(
                     self.atmosphere_table_combo.count() - 1,
                     "A CSV or text file: altitude [km], density [kg/m^3] and optionally temperature [K] per row.",
                     Qt.ItemDataRole.ToolTipRole)
                 continue
             table = atmosphere_tables.table(name)
-            self.atmosphere_table_combo.addItem(f"{table.title} ({table.bottom_km:g} to {table.top_km:g} km)")
+            self.atmosphere_table_combo.addItem(f"{table.title} ({table.bottom_km:g} to {table.top_km:g} km)", name)
             self.atmosphere_table_combo.setItemData(self.atmosphere_table_combo.count() - 1,
                                                     f"{table.source} Made for: {table.conditions}",
                                                     Qt.ItemDataRole.ToolTipRole)
         self.atmosphere_table_combo.setCurrentIndex(
-            self._atmosphere_table_items.index(space_weather.atmosphere_table)
-            if space_weather.atmosphere_table in self._atmosphere_table_items else 0)
+            atmosphere_table_items.index(space_weather.atmosphere_table)
+            if space_weather.atmosphere_table in atmosphere_table_items else 0)
         self.atmosphere_table_combo.setToolTip(
             "The profile the tabular model interpolates: density by altitude only, the same everywhere and at "
             "every time, and 0 above its top. Basilisk ships these tables; hover an item for its source.")
@@ -898,14 +876,14 @@ class PropagationSetupDialog(QDialog):
 
         # The field's tooltip names MSFC: the entries leave it out, so the longest fits the field whole
         # (audit 2026-12 VC-12: "Nominal: MSFC 50th percentile (AD10 end of life)" ended in "…").
-        self._forecast_items = [("Nominal: 50th percentile (AD10 end of life)", 50.0),
+        forecast_items = [("Nominal: 50th percentile (AD10 end of life)", 50.0),
                                 ("Conservative: 95th percentile (AD10 operations)", 95.0),
                                 ("Low: 5th percentile", 5.0)]
         self.forecast_percentile_combo = ComboBox()
-        for label, _value in self._forecast_items:
-            self.forecast_percentile_combo.addItem(label)
+        for label, value in forecast_items:
+            self.forecast_percentile_combo.addItem(label, value)
         self.forecast_percentile_combo.setCurrentIndex(
-            next((i for i, (_l, v) in enumerate(self._forecast_items) if v == float(space_weather.forecast_percentile)),
+            next((i for i, (_l, v) in enumerate(forecast_items) if v == float(space_weather.forecast_percentile)),
                  0))
         self.forecast_percentile_combo.setToolTip(
             "Solar activity past the observations: NASA MSFC's predicted solar cycle (F10.7 and Ap) at "
@@ -977,7 +955,7 @@ class PropagationSetupDialog(QDialog):
         self._on_atmosphere_table_changed(self.atmosphere_table_combo.currentIndex())
 
     def _selected_atmosphere_table(self) -> str:
-        return self._atmosphere_table_items[self.atmosphere_table_combo.currentIndex()]
+        return self.atmosphere_table_combo.currentData()
 
     def _on_atmosphere_table_changed(self, _index: int) -> None:
         """The table file and its Browse...: on for the tabular model with Your own table."""
@@ -1002,7 +980,7 @@ class PropagationSetupDialog(QDialog):
         return self.space_weather_source_combo.currentData() or SUPPORTED_SPACE_WEATHER_SOURCES[0]
 
     def _selected_atmosphere_model(self) -> str:
-        return self._atmosphere_model_items[self.atmosphere_model_combo.currentIndex()][1]
+        return self.atmosphere_model_combo.currentData()
 
     def _on_space_weather_source_index(self, _index: int) -> None:
         self._on_space_weather_source_changed(self._space_weather_source())
@@ -1067,11 +1045,7 @@ class PropagationSetupDialog(QDialog):
         """Under Duration, with a Mission Sequence: that its steps decide how
         long the run is (``text``, e.g. "58 min + 2 event or condition
         stops"), and what the Duration still sets. None hides it."""
-        self.duration_note.setVisible(text is not None)
-        if text is not None:
-            self.duration_note.setText(
-                f"The Mission Sequence decides how long the run is: {text}. The Duration must still cover it: "
-                "the space weather for drag is loaded for the Duration and 10 days after it.")
+        self._show(page_values.sequence_note(text))
 
     def to_sim_settings(self) -> SimSettings:
         return SimSettings(
@@ -1094,7 +1068,7 @@ class PropagationSetupDialog(QDialog):
             atmosphere_table=self._selected_atmosphere_table(),
             atmosphere_table_file=self.atmosphere_table_file_edit.text().strip() or None,
             constant_density_kg_m3=self.constant_density_spin.value() or None,
-            forecast_percentile=self._forecast_items[self.forecast_percentile_combo.currentIndex()][1],
+            forecast_percentile=self.forecast_percentile_combo.currentData(),
             msfc_file_path=self.msfc_file_edit.text().strip() or None,
         )
 

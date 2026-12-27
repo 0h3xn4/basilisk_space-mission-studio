@@ -1,16 +1,16 @@
 {
  "date": "2026-12-27",
  "size": {
-  "sloc_total": 211751,
+  "sloc_total": 213638,
   "sloc_by_package": {
-   "(top level)": 8132,
+   "(top level)": 8386,
    "analyses": 6342,
    "commands": 3383,
    "config": 1733,
-   "engine": 51853,
+   "engine": 51967,
    "fil": 10243,
    "fsw_export": 2953,
-   "gui": 92639,
+   "gui": 94158,
    "idm": 1477,
    "model3d": 4541,
    "operations": 3735,
@@ -19,11 +19,11 @@
    "sil": 3479,
    "thermal": 7897
   },
-  "test_sloc": 134471
+  "test_sloc": 134620
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 12992,
+  "functions": 13215,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -173,7 +173,7 @@
     17
    ],
    [
-    "spacemissionstudio/gui/monte_carlo_editor.py::_DispersionEditorDialog.__init__",
+    "spacemissionstudio/gui/monte_carlo_editor.py::_DispersionEditorDialog._add_fields",
     17
    ],
    [
@@ -209,6 +209,10 @@
     16
    ],
    [
+    "spacemissionstudio/gui/mission_sequence_editor.py::_CommandEditorDialog._collect_params",
+    16
+   ],
+   [
     "spacemissionstudio/idm_import.py::plan",
     16
    ],
@@ -219,7 +223,7 @@
   ]
  },
  "tests": {
-  "test_functions": 6909,
+  "test_functions": 6918,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
