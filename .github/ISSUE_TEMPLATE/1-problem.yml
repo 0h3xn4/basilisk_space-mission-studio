@@ -1,74 +1,81 @@
-name: Report a problem
-description: The app stops, shows an error, or gives a result that looks wrong.
+name: The app does not work as it should
+description: An error message, a run that stops, a page or a button that does the wrong thing.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for the report. You do not have to know the cause. Only the fields with a star are necessary.
+        Is a **number or a plot** wrong, but the app works? Use the form "A result looks wrong".
 
-        - [Troubleshooting](https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/docs/troubleshooting.md) explains the usual error messages.
-        - **Everybody can read this page.** Remove private data from files and pictures before you add them. A log can show your user name in the names of folders.
-        - Is it a security problem? Do not write it here. [Report it in private](https://github.com/0h3xn4/basilisk_space-mission-studio/security/advisories/new).
+        [Troubleshooting](https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/docs/troubleshooting.md) lists the messages of the app and what to do for each. **Everybody can read an issue**: a log can show your user name in the names of folders.
   - type: dropdown
-    id: kind
+    id: area
     attributes:
-      label: What kind of problem is it?
+      label: Where in the app?
+      description: The names are the ones on the rail at the left of the window.
       options:
-        - I cannot install or start the app
-        - The app closes or does not answer
-        - A run stops with an error
-        - A number or a plot looks wrong
-        - The window looks wrong
-        - Something else
+        - Installation or first start
+        - Home
+        - Scenario
+        - Run
+        - Results
+        - Model (3D model, equipment, mass)
+        - Orbit
+        - Attitude
+        - Power
+        - Comms
+        - Thermal
+        - Software (flight software, firmware)
+        - Timeline
+        - Exports
+        - Settings, reference data or Help
+        - Command line or Python scripts
     validations:
       required: true
-  - type: textarea
-    id: what
+  - type: input
+    id: mission
     attributes:
-      label: What happened?
-      description: Copy the full error message, if there is one. You can drop pictures into this field.
-      placeholder: "Example: I opened template 22 and clicked Run. The run stopped after one second with the message ..."
+      label: Which mission was open?
+      description: The number of the template on Home, or "my own" and the template that you started from.
+      placeholder: "Template 22, with the altitude changed to 300 km"
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: How can we see it too?
-      description: The steps from the start of the app. Write if it occurs each time.
+      label: What did you do, and what happened?
+      description: Copy the message of the app word for word. The **Problems** panel (`Ctrl+J`) has the findings about the scenario.
       placeholder: |
-        1. Open template 22 on Home.
-        2. Change the altitude to 300 km.
-        3. Click Run.
+        1. Opened template 22 on Home.
+        2. In Scenario, changed the altitude to 300 km.
+        3. Clicked Run. After 10 seconds the run stopped with "..."
     validations:
       required: true
-  - type: textarea
-    id: expected
-    attributes:
-      label: What did you expect?
-      description: "For a wrong number: the value that you expected, its unit, and where it comes from."
   - type: input
     id: version
     attributes:
-      label: Version of the app
-      description: "You find it in Help › About SpaceMissionStudio, or with the command `spacemissionstudio --version`."
-      placeholder: "Example: 2.34.0"
+      label: Version of SpaceMissionStudio
+      description: "**Help › About SpaceMissionStudio** shows it, or `spacemissionstudio --version`."
+      placeholder: "2.34.0"
     validations:
       required: true
   - type: dropdown
     id: system
     attributes:
-      label: Your system
+      label: Your installation
       options:
-        - Windows, setup program
-        - Linux, .deb package
-        - Linux, installed from source or with pip
-        - Windows, installed from source or with pip
+        - Windows setup program
+        - Linux .deb package
+        - From source or with pip, on Linux
+        - From source or with pip, on Windows
         - Another system
     validations:
       required: true
   - type: textarea
     id: files
     attributes:
-      label: Log and scenario file
-      description: "Drop the files into this field. The error dialog names the log. The logs are in the folder `.spacemissionstudio/logs` of your home folder. If GitHub refuses a file, put it into a .zip file."
+      label: Log and mission
+      description: |
+        Drop the files here. If GitHub refuses one, put it into a .zip file.
+        - The log: the error dialog names it. All logs are in the folder `.spacemissionstudio/logs` of your home folder.
+        - Your mission, if you can share it: **File › Export project...** puts the scenario and its 3D models into one `.smsproj` file.

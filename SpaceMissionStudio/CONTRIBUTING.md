@@ -9,7 +9,7 @@ Basilisk's own guide is the repository root's
 | You want to | Do this |
 |---|---|
 | Report a problem | Read [Troubleshooting](docs/troubleshooting.md) first. Then [use the form](https://github.com/0h3xn4/basilisk_space-mission-studio/issues/new/choose). If you know the fix, you can propose it as a change (below). |
-| Suggest an idea or ask a question | [Use the form](https://github.com/0h3xn4/basilisk_space-mission-studio/issues/new/choose) |
+| Report a wrong number, suggest an idea or get help with a mission | [Use the form](https://github.com/0h3xn4/basilisk_space-mission-studio/issues/new/choose) |
 | Report a security problem | Use the private report of the [security policy](../SECURITY.md) |
 | Correct a document | Click the pencil on the page on GitHub, and propose the change. You need no development environment. End the commit message with your `Signed-off-by:` line ([Sign-off](#sign-off)). |
 | Change the code | Follow the steps below. The [code map](spacemissionstudio/README.md) tells which folder holds what. |

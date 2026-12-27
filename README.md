@@ -75,7 +75,7 @@ tells what the app does not do.
 | Read everything about the app | [User Manual](SpaceMissionStudio/USER_MANUAL.md), also in the app (`F1`) |
 | Understand a word | [Glossary](SpaceMissionStudio/docs/glossary.md) |
 | Solve a problem | [Troubleshooting](SpaceMissionStudio/docs/troubleshooting.md), [FAQ](SpaceMissionStudio/docs/faq.md) |
-| Report a problem, share an idea or ask a question | [Use a form](https://github.com/0h3xn4/basilisk_space-mission-studio/issues/new/choose) |
+| Report a problem, suggest an idea or get help with a mission | [Use a form](https://github.com/0h3xn4/basilisk_space-mission-studio/issues/new/choose) |
 | See what changed | [Changelog](SpaceMissionStudio/CHANGELOG.md) |
 | Change the code | [Contributing](SpaceMissionStudio/CONTRIBUTING.md), [Code map](SpaceMissionStudio/spacemissionstudio/README.md) |
 

@@ -16,9 +16,10 @@
 #
 #
 
-"""The issue forms of the repository work (decisions ISS-1 to ISS-4):
-GitHub accepts each of them, they are the only templates, and the pages
-of this repository that they link to exist. GitHub shows no form at all
+"""The issue forms of the repository work (decisions ISS-1 to ISS-5):
+GitHub accepts each of them, they are the only templates, the pages of
+this repository that they link to exist, and they name the areas of the
+window and the groups of templates as the app does. GitHub shows no form at all
 for a file with an error, and says so only on the page of the file.
 """
 
@@ -28,13 +29,15 @@ from pathlib import Path
 import pytest
 import yaml
 
+from spacemissionstudio.scenarios import catalog
+
 _REPO = Path(__file__).resolve().parents[2]
 _FOLDER = _REPO / ".github" / "ISSUE_TEMPLATE"
 _BLOB = "https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/"
-_FORMS = ("1-problem.yml", "2-idea.yml", "3-documentation.yml", "4-question.yml")
-# GitHub gives these labels to each new repository; a form with a label
-# that does not exist opens an issue without it.
-_LABELS = {"bug", "documentation", "enhancement", "question"}
+_FORMS = ("1-problem.yml", "2-wrong-result.yml", "3-idea.yml", "4-guide.yml", "5-mission-help.yml")
+# The labels of the repository that the forms use: a form with a label that
+# does not exist opens an issue without it.
+_LABELS = {"bug", "wrong result", "enhancement", "documentation", "mission help"}
 # The keys of GitHub's form syntax that an element can have here.
 _ATTRIBUTES = {
     "markdown": {"value"},
@@ -107,3 +110,26 @@ def test_the_linked_pages_exist(name):
     pages = re.findall(re.escape(_BLOB) + r"([^)\s#]+)", text)
     assert pages
     assert [page for page in pages if not (_REPO / page).is_file()] == []
+
+
+def _options(name: str, element_id: str) -> list[str]:
+    """The options of the dropdown ``element_id`` of the form ``name``."""
+    return next(element["attributes"]["options"] for element in _load(name)["body"]
+                if element.get("id") == element_id)
+
+
+def test_the_problem_form_names_the_areas_of_the_window():
+    """Each area of the navigation rail is an option, under its name on the
+    rail and in the rail's order (ISS-5)."""
+    pytest.importorskip("PySide6")
+    from spacemissionstudio.gui.shell import RAIL_AREAS  # imported here: needs the GUI packages
+
+    areas = [slot.name for slot in RAIL_AREAS]
+    options = [option.split(" (")[0] for option in _options("1-problem.yml", "area")]
+    assert [option for option in options if option in areas] == areas
+
+
+def test_the_mission_form_names_the_groups_of_templates():
+    """The groups are the ones of Home, in the same order (ISS-5)."""
+    groups = _options("5-mission-help.yml", "template")
+    assert groups[1:] == [category.title for category in catalog.CATEGORIES]
