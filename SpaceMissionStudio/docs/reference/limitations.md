@@ -396,6 +396,13 @@ item was checked against Basilisk's own source.
   ground track closed within 2 km after a cycle of up to ten days, and
   within 4 km for a Tundra orbit. See [Orbit design](../models/orbit-design.md).
 
+## A TLE from a run
+
+* **A TLE follows a run within some kilometres for some days.** SGP4 does
+  not have the forces of the run, and it cannot follow a burn. The page
+  **Orbit › TLE from a run** shows the distance. It is for orbits around
+  the Earth. See [A TLE from a run](../models/tle-from-a-run.md).
+
 ## Sun outages
 
 * **The noise is that of the quiet Sun, through a Gaussian main lobe.** An

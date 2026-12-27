@@ -168,6 +168,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     spin(2.0)  # [s]
     save("events_tab.png")
     capture_radiation_dose(window, out, spin, wait)
+    capture_tle_from_run(window, out, spin, wait)
 
     # Compare: the same template again, two days long (the manual's caption).
     scenario = window.scenario_editor.to_scenario()
@@ -327,6 +328,18 @@ def capture_sun_outages(window, out: Path, spin, wait) -> None:
     spin(1.0)  # [s]
     window.grab().save(str(out / "sun_outages.png"))
     print(f"wrote {out / 'sun_outages.png'}")
+
+
+def capture_tle_from_run(window, out: Path, spin, wait) -> None:
+    """``tle_from_run.png``: Orbit › TLE from a run for the run of template
+    22, fitted to its first half."""
+    page = window.orbit_workspace.tle_page
+    window.show_view(page)
+    page.end_field.setValue(page.end_field.value() / 2.0)
+    wait(lambda: page.found is not None, 60.0, "the TLE of template 22")  # [s]
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "tle_from_run.png"))
+    print(f"wrote {out / 'tle_from_run.png'}")
 
 
 def capture_radiation_dose(window, out: Path, spin, wait) -> None:

@@ -28,6 +28,7 @@ import argparse
 import math
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 from .. import ccsds_files, output_provenance
 from ..schema import ScenarioValidationError, load_scenario
@@ -176,6 +177,31 @@ def _saved_runs(root):
 
     root = root or run_store.default_root()
     return root, run_store.load_index(root)
+
+
+class _Compared(NamedTuple):
+    """One side of ``compare``, or what ``make-tle`` reads: a saved run or an ephemeris file."""
+
+    label: str
+    scenario: dict
+    result: object
+    provenance: dict | None
+
+
+def _run_or_file(text: str) -> int | Path:
+    """``compare``'s and ``make-tle``'s argument: a saved run's number, else a file."""
+    return int(text) if text.isdecimal() else Path(text)
+
+
+def _compared(root: Path, by_number: dict, which: int | Path) -> _Compared:
+    """The saved run number ``which``, or the OEM at that path as a run."""
+    from ..engine import external_run, run_store
+
+    if isinstance(which, int):
+        run = by_number[which]
+        return _Compared(f"run {run.number}", run.scenario, run_store.load_result(root, run), run.provenance)
+    scenario, result = external_run.open_as_run(which)
+    return _Compared(which.name, scenario.to_dict(), result, None)
 
 
 def _finite_float_arg(text: str) -> float:

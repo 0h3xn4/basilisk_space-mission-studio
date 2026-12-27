@@ -24,8 +24,9 @@ the same orbit:
 - a TLE -> Cartesian state or classical elements at the scenario epoch
   (SGP4, TEME -> EME2000, as the run does: :mod:`engine.tle`).
 
-Nothing converts to a TLE: a TLE holds SGP4 mean elements fitted to
-tracking data, which an osculating state does not give.
+Nothing converts to a TLE here: a TLE holds SGP4 mean elements fitted to
+a stretch of an orbit, which one osculating state does not give
+(:mod:`engine.tle_fit` fits one to a run).
 
 The conversion uses Basilisk's own ``orbitalMotion`` (``elem2rv``,
 ``rv2elem``, ``M2E``/``E2f``/``f2E``/``E2M``) and the central body's

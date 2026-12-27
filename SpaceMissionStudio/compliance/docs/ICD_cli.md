@@ -611,6 +611,22 @@ when the Sun stands behind a spacecraft, as a ground station sees it, and its no
 | `--angle-deg` | an outage is below this angle [deg] between the spacecraft and the Sun instead |
 | `--csv` | also write the outages as CSV |
 
+## `make-tle`
+
+fit a TLE to a saved run or to a CCSDS OEM file, and show how far it is from it
+
+| Argument | Help |
+|---|---|
+| `run` | a saved run's number ('runs' lists them), or a CCSDS OEM file |
+| `--spacecraft` | spacecraft name (default: the first) |
+| `--from-day` | start of the part to fit, days after the run's epoch (default: 0) |
+| `--to-day` | end of the part to fit (default: 3 days after its start, or the end of the run) |
+| `--epoch {start,end}` | put the TLE's epoch at the start or the end of the part (default: start) |
+| `--number` | catalogue number (default: 99999) |
+| `--designator` | international designator, for example 98067A |
+| `--store` | the run store's folder (default: the app's) |
+| `--out` | also write the TLE to a file |
+
 ## `generate-constellation`
 
 generate a Walker-pattern constellation from a template scenario (no Basilisk needed)

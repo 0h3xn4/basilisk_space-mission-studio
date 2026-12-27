@@ -693,7 +693,8 @@ a satellite of Earth.
 
 **TLE (two-line element set):** the short text format of the published
 orbits of tracked satellites, for example from CelesTrak. You can use
-one to give the start orbit.
+one to give the start orbit, and make one from a run
+([A TLE from a run](models/tle-from-a-run.md)).
 
 **Torque rod (magnetic torquer, MTB):** an electromagnet that pushes
 against the magnetic field of Earth to turn the spacecraft. Here it

@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPus
 from ..analyses import sun_outage
 from .data_table import DataTable, Row
 from .feedback import report
+from .field_rows import labelled, together
 from .model_worker import SerialWorker
 from .theme import SPACE, set_role
 from .value_sheet import NoteList
@@ -128,11 +129,11 @@ class SunOutagePage(QWidget):
         self.loss_field.setToolTip("The loss of C/N that your link does not survive: its margin")
         self.angle_field = NumberField("deg", 0.01, 90.0, 2, 0.5, 2.0)
         self.angle_field.setToolTip("Between the spacecraft and the Sun's centre, as the station sees them")
-        self.geostationary_fields = [_labelled("Longitude", self.longitude_field),
-                                     _labelled("From", self.start_edit), _labelled("for", self.days_spin),
-                                     _labelled("Downlink", self.frequency_field)]
-        layout.addWidget(flow_row(_labelled("Look at", self.question_combo), *self.geostationary_fields,
-                                  _together(self.rule_combo, self.loss_field, self.angle_field), spacing=SPACE["md"]))
+        self.geostationary_fields = [labelled("Longitude", self.longitude_field),
+                                     labelled("From", self.start_edit), labelled("for", self.days_spin),
+                                     labelled("Downlink", self.frequency_field)]
+        layout.addWidget(flow_row(labelled("Look at", self.question_combo), *self.geostationary_fields,
+                                  together(self.rule_combo, self.loss_field, self.angle_field), spacing=SPACE["md"]))
         self.question_combo.currentIndexChanged.connect(self._on_question)
         self.rule_combo.currentIndexChanged.connect(self._on_question)
         for field in (self.longitude_field, self.days_spin, self.frequency_field, self.loss_field, self.angle_field):
@@ -273,21 +274,3 @@ def _summary(found: sun_outage.Found) -> str:
     return " ".join(f"{station}, {spacecraft}: {len(minutes)} outage{'s' if len(minutes) > 1 else ''}, "
                     f"{sum(minutes):.1f} min together, the longest {max(minutes):.1f} min."
                     for (station, spacecraft), minutes in totals.items())
-
-
-def _labelled(text: str, field: QWidget) -> QWidget:
-    """``field`` after its label, as one piece of a wrapping row."""
-    label = QLabel(text)
-    label.setBuddy(field)
-    return _together(label, field)
-
-
-def _together(*widgets: QWidget) -> QWidget:
-    """``widgets`` side by side, never parted by a line break."""
-    holder = QWidget()
-    row = QHBoxLayout(holder)
-    row.setContentsMargins(0, 0, 0, 0)
-    row.setSpacing(SPACE["sm"])
-    for widget in widgets:
-        row.addWidget(widget)
-    return holder

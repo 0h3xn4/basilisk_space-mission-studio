@@ -73,7 +73,6 @@ import sys
 import traceback
 from datetime import timedelta
 from pathlib import Path
-from typing import NamedTuple
 
 from .schema.epochs import parse_epoch_utc
 from . import __version__, ccsds_files, dependencies, network
@@ -95,13 +94,15 @@ from .commands.generators import cmd_generate_constellation, cmd_generate_phasin
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
 from .commands.orbit_design import add_orbit_design_command
 from .commands.sun_outages import add_sun_outages_command
+from .commands.tle_from_run import add_make_tle_command
 from .commands.planning import cmd_plan
 from .commands.sweep import add_sweep_command, cmd_sweep  # noqa: F401 -- cmd_sweep re-exported with the other commands
 from .commands.solve import add_solve_command, cmd_solve  # noqa: F401 -- cmd_solve re-exported with the other commands
 from .commands.views import _seconds_arg, _size_arg, cmd_snapshot
 from .commands.support import (EXIT_CHECK_FAILED, EXIT_INTERNAL_ERROR, EXIT_RESULTS_AFFECTED,  # noqa: F401
-                               _bounded_int, _copy_own_files, _finite_float_arg, _load_hashed, _output_folder_error,
-                               _print_table, _print_run_warnings, _save, _saved_runs, _write_run_outputs)
+                               _bounded_int, _Compared, _compared, _copy_own_files, _finite_float_arg, _load_hashed,
+                               _output_folder_error, _print_table, _print_run_warnings, _run_or_file, _save,
+                               _saved_runs, _write_run_outputs)
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
@@ -352,31 +353,6 @@ def cmd_compare(args: argparse.Namespace) -> int:
             return 1
         print(f"  written: {args.out}")
     return 0
-
-
-class _Compared(NamedTuple):
-    """One side of ``compare``: a saved run or an ephemeris file."""
-
-    label: str
-    scenario: dict
-    result: object
-    provenance: dict | None
-
-
-def _run_or_file(text: str) -> int | Path:
-    """``compare``'s argument: a saved run's number, else a file."""
-    return int(text) if text.isdecimal() else Path(text)
-
-
-def _compared(root: Path, by_number: dict, which: int | Path) -> _Compared:
-    """The saved run number ``which``, or the OEM at that path as a run."""
-    from .engine import external_run, run_store
-
-    if isinstance(which, int):
-        run = by_number[which]
-        return _Compared(f"run {run.number}", run.scenario, run_store.load_result(root, run), run.provenance)
-    scenario, result = external_run.open_as_run(which)
-    return _Compared(which.name, scenario.to_dict(), result, None)
 
 
 def _print_trajectories(args: argparse.Namespace, a: _Compared, b: _Compared) -> int:
@@ -2377,6 +2353,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_space_weather_commands(subparsers)
     add_orbit_design_command(subparsers)
     add_sun_outages_command(subparsers)
+    add_make_tle_command(subparsers)
     _add_generator_commands(subparsers)
     _add_gui_command(subparsers)
     return parser

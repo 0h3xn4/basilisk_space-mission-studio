@@ -33,6 +33,7 @@ Each rule is a named parameter.
 | Analyses built on the 3D model: fields of view, thrusters, mass budget, launcher, disturbance torques, blinding, shading, exposure, brightness | [Analyses built on the 3D model](model-analyses.md) | `analyses.*` |
 | The pointing jitter of the reaction wheels' imbalance: the model, the rigid-hub swing, the check run | [Wheel imbalance jitter](wheel-jitter.md) | none (the wheels' `U_s`, `U_d` and speeds) |
 | The flux of the trapped protons and electrons along a run: the AP8 and AE8 maps, the magnetic coordinates, the choices | [Trapped radiation belts](trapped-radiation.md) | none (the choices of the page) |
+| A TLE from a run: the fit, the drag term, how far the TLE is from the run | [A TLE from a run](tle-from-a-run.md) | none (the choices of the page) |
 | The dose of the trapped protons and electrons behind an aluminium shield: what it covers, the method, the accuracy | [Radiation dose behind a shield](radiation-dose.md) | none (the choices of the page) |
 | The preliminary re-entry casualty estimate: break-up, demise, casualty area, risk | [Preliminary re-entry casualty estimate](reentry.md) | `reentry.*` |
 | Firmware in the loop: the wheel bench and how each test metric is computed | [Firmware in the loop](firmware-in-the-loop.md) | none (the scenario's `firmware` section) |

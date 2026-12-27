@@ -3268,11 +3268,14 @@ app asks first:
   the scenario epoch.
 * **Use the page's values** takes the values that the other page has.
 
-The app never makes a TLE or a libration-point orbit from the other
-forms. It does not convert a libration-point orbit on this page either:
+This form never makes a TLE or a libration-point orbit from the other
+forms. It does not convert a libration-point orbit either:
 a run's position and velocity at t = 0 give its start state. A TLE holds
-SGP4 mean elements fitted to tracking data. Template 39 flies one orbit of each
-form. **Import CCSDS OPM/OMM...** sets the orbit from an orbit file
+SGP4 mean elements fitted to a part of an orbit.
+
+To get a TLE, run the scenario
+and open **Orbit › TLE from a run** ([A TLE from a run](#a-tle-from-a-run)).
+Template 39 flies one orbit of each form. **Import CCSDS OPM/OMM...** sets the orbit from an orbit file
 that another tool or an operator wrote
 ([Exchange orbits with other tools](docs/user-manual/orbit-files.md)).
 
@@ -4864,6 +4867,24 @@ radius of the Earth. Pick a row and press `Ctrl+Shift+I` to see how its
 lifetime was computed. When you change the scenario, the sweep shows as
 not current, as the estimate does. `examples/altitude_lifetime_sweep.py`
 does the same sweep in Python.
+
+### A TLE from a run
+
+Ground station software and pass predictors often read a TLE only.
+**Orbit › TLE from a run** makes one that stays close to the last run. It
+is for runs around the Earth only.
+
+1. Choose the **Spacecraft**.
+2. In **Fit from** and **to**, give the part of the run to fit, in days.
+   After a burn, start behind it.
+3. Choose where the TLE has its **Epoch**. The end of the part suits a
+   prediction.
+4. Click **Copy** or **Save TLE...**.
+
+The table gives how far the TLE is from the run, in the part fitted and
+after it. SGP4 is a simple theory: expect some kilometres after some
+days. On the command line: `spacemissionstudio make-tle`. The method and
+its accuracy are in [A TLE from a run](docs/models/tle-from-a-run.md).
 
 ### The radiation belts
 

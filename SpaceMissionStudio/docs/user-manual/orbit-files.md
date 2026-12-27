@@ -1,7 +1,7 @@
 # Exchange orbits with other tools (CCSDS and TLE)
 
-Bring a real orbit in (a TLE or a CCSDS message), and give your orbits
-to other tools as standard CCSDS files.
+Bring a real orbit in (a TLE or a CCSDS message). Give your orbits to
+other tools as standard CCSDS files or as a TLE.
 
 ## Start from a TLE
 
@@ -19,6 +19,29 @@ SGP4 becomes less accurate the further it propagates.
 Template **39** has one spacecraft for each orbit input: a TLE (a
 synthetic one, not a real satellite), a position and velocity, and
 classical elements.
+
+## Get a TLE from a run
+
+Ground station software and pass predictors often read a TLE only.
+
+1. Run the scenario.
+2. Click **Orbit › TLE from a run**, and choose the **Spacecraft**.
+   You should see the two lines, and how far they are from the run.
+3. In **Fit from** and **to**, give the part of the run to fit.
+4. Click **Copy** or **Save TLE...**.
+
+![Orbit › TLE from a run: the two lines and their distance from the run of template 22](../images/tle_from_run.png)
+
+The command does the same for a saved run, or for a CCSDS OEM file from
+another tool:
+
+```
+spacemissionstudio make-tle 12 --out sat.tle
+spacemissionstudio make-tle other_tool.oem --epoch end
+```
+
+The method and its accuracy are in
+[A TLE from a run](../models/tle-from-a-run.md).
 
 ## CCSDS orbit messages
 

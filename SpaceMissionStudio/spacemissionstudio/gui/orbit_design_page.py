@@ -31,11 +31,12 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import QTimer, Signal
-from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QStackedWidget,
+from PySide6.QtWidgets import (QCheckBox, QFrame, QLabel, QPushButton, QScrollArea, QStackedWidget,
                                QVBoxLayout, QWidget)
 
 from ..engine import orbit_finder as finder
 from .data_table import DataTable, Row
+from .field_rows import labelled
 from .model_worker import SerialWorker
 from .radiation_belts_page import BeltMapCanvas
 from .theme import SPACE, set_role
@@ -155,17 +156,17 @@ class OrbitDesignPage(QWidget):
         self.south_check = QCheckBox("Over the south")
         self.south_check.setToolTip("The apogee over the southern hemisphere")
         self.fields: dict[str, tuple[QWidget, tuple[str, ...]]] = {}
-        widgets = [_labelled("Orbit", self.kind_combo)]
+        widgets = [labelled("Orbit", self.kind_combo)]
         low, both, dwells = (finder.REPEAT,), (finder.REPEAT, finder.SUN_SYNC), ("molniya", "tundra")
         for key, widget, kinds in (
-                ("min_days", _labelled("Cycle from", self.min_days_spin), low),
-                ("max_days", _labelled("to", self.max_days_spin), low),
-                ("min_altitude", _labelled("Altitude from", self.min_altitude_field), low),
-                ("max_altitude", _labelled("to", self.max_altitude_field), low),
-                ("altitude", _labelled("Altitude", self.altitude_field), (finder.SUN_SYNC, finder.FROZEN)),
-                ("perigee", _labelled("Perigee altitude", self.perigee_field), dwells),
+                ("min_days", labelled("Cycle from", self.min_days_spin), low),
+                ("max_days", labelled("to", self.max_days_spin), low),
+                ("min_altitude", labelled("Altitude from", self.min_altitude_field), low),
+                ("max_altitude", labelled("to", self.max_altitude_field), low),
+                ("altitude", labelled("Altitude", self.altitude_field), (finder.SUN_SYNC, finder.FROZEN)),
+                ("perigee", labelled("Perigee altitude", self.perigee_field), dwells),
                 ("sun", self.sun_check, low),
-                ("inclination", _labelled("Inclination", self.inclination_field), (finder.REPEAT, finder.FROZEN)),
+                ("inclination", labelled("Inclination", self.inclination_field), (finder.REPEAT, finder.FROZEN)),
                 ("frozen", self.frozen_check, both),
                 ("south", self.south_check, dwells)):
             self.fields[key] = (widget, kinds)
@@ -203,10 +204,10 @@ class OrbitDesignPage(QWidget):
         self.use_button.setToolTip("Write the orbit into the scenario as the spacecraft's initial orbit, at the "
                                    "scenario's epoch. Undo: Ctrl+Z")
         self.use_button.clicked.connect(self._on_use)
-        self.ltan_row = _labelled("Local time of the ascending node", self.ltan_field)
-        self.longitude_row = _labelled("Longitude", self.longitude_field)
+        self.ltan_row = labelled("Local time of the ascending node", self.ltan_field)
+        self.longitude_row = labelled("Longitude", self.longitude_field)
         self.longitude_label = self.longitude_row.layout().itemAt(0).widget()
-        column.addWidget(flow_row(self.ltan_row, self.longitude_row, _labelled("Spacecraft", self.spacecraft_combo),
+        column.addWidget(flow_row(self.ltan_row, self.longitude_row, labelled("Spacecraft", self.spacecraft_combo),
                                   self.use_button, spacing=SPACE["md"]))
         self.map = BeltMapCanvas()
         column.addWidget(self.map, 3)
@@ -378,16 +379,3 @@ class OrbitDesignPage(QWidget):
             self.caption.setText(f"Not used: {error.partition(': ')[2] or error}.")
             return
         self.orbit_chosen.emit(*answer)
-
-
-def _labelled(text: str, field: QWidget) -> QWidget:
-    """``field`` after its label, as one piece of a wrapping row."""
-    holder = QWidget()
-    row = QHBoxLayout(holder)
-    row.setContentsMargins(0, 0, 0, 0)
-    row.setSpacing(SPACE["sm"])
-    label = QLabel(text)
-    label.setBuddy(field)
-    row.addWidget(label)
-    row.addWidget(field)
-    return holder

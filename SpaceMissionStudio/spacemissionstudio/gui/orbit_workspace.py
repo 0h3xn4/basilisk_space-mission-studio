@@ -40,6 +40,8 @@ the orbit work in one place, built from the workspace kit
 * **Radiation belts** (idea I42-15): the trapped protons and electrons
   along the last run's orbits, and their dose behind a shield
   (:mod:`gui.radiation_belts_page`).
+* **TLE from a run** (GMAT idea GM-06): the two-line element set closest
+  to the last run, and how far it is from it (:mod:`gui.tle_page`).
 * **Results** (O-4): the run's Orbit and Propellant plots (the Results
   Plots view, moved in) and its eclipses, burns and thruster firings, with
   links to Relative Motion and the 3D View.
@@ -66,6 +68,7 @@ from .feedback import show_toast
 from .orbit_design_page import OrbitDesignPage
 from .radiation_belts_page import RadiationBeltsPage
 from .theme import SPACE, set_role
+from .tle_page import TLEPage
 from .widgets import set_off_reason
 from .workspace_area import Workspace
 from .workspace_kit import BorrowedSectionPage, OverviewPage, SectionBorrower, SubjectResultsPage, add_plots_page
@@ -79,10 +82,11 @@ CONTROL_PAGE = "Orbit control and propulsion"  # the form's section of the same 
 LIFETIME_PAGE = "Lifetime and disposal"  # was Run › End of Life
 PROPELLANT_PAGE = "Delta-V and propellant"  # was Budgets › Propellant
 BELTS_PAGE = "Radiation belts"
+TLE_PAGE = "TLE from a run"
 RESULTS_PAGE = "Results"
 #: The page titles in the list's order.
 PAGES = (OVERVIEW_PAGE, ORBIT_PAGE, DESIGN_PAGE, GENERATORS_PAGE, CONTROL_PAGE, LIFETIME_PAGE, PROPELLANT_PAGE,
-         BELTS_PAGE, RESULTS_PAGE)
+         BELTS_PAGE, TLE_PAGE, RESULTS_PAGE)
 #: The Results page's plot groups (plot_categories.PLOT_GROUPS) and event kinds (engine.events).
 RESULT_GROUPS = ("Orbit", "Propellant")
 RESULT_KINDS = ("eclipse", "burn", "thruster firing")
@@ -438,6 +442,7 @@ class OrbitWorkspace(Workspace):
                                                "the eclipses, burns and thruster firings of the run shown.")
         self.lifetime_page, self.propellant_page = lifetime_page, propellant_page
         self.belts_page = RadiationBeltsPage()
+        self.tle_page = TLEPage()
         self.borrower = SectionBorrower(self, AREA_ID)
         self.overview_item = self.add_page(OVERVIEW_PAGE, self.overview_page)
         self.orbit_item = self.add_page(ORBIT_PAGE, self.borrower.add(self.orbit_page))
@@ -448,6 +453,7 @@ class OrbitWorkspace(Workspace):
         self.propellant_item = (self.add_page(PROPELLANT_PAGE, propellant_page) if propellant_page is not None
                                 else None)
         self.belts_item = self.add_tabs_page(BELTS_PAGE, self.belts_page, self.belts_page.tabs)
+        self.tle_item = self.add_page(TLE_PAGE, self.tle_page)
         self.results_item = self.add_tabs_page(RESULTS_PAGE, self.results_page, self.results_page.tabs,
                                                keys=self.results_page.keys())
         for page in (self.orbit_page, self.control_page):
@@ -466,6 +472,11 @@ class OrbitWorkspace(Workspace):
         self.generators_page.set_spacecraft_count(spacecraft_count)
         self.design_page.set_scenario(scenario, names)
         self.borrower.set_names(names)
+
+    def set_run(self, scenario, result, label: str = "") -> None:
+        """The run shown (None, None: none), for the pages that read it."""
+        self.belts_page.set_run(scenario, result, label)
+        self.tle_page.set_run(scenario, result, label)
 
     def show_orbit(self, name: str = "") -> None:
         """Orbit › Orbit for spacecraft ``name`` (the one picked when empty)."""
@@ -589,6 +600,7 @@ def install_orbit_area(window) -> OrbitWorkspace:
     window.shell.area_changed.connect(workspace.borrower.on_area_changed)
     workspace.belts_page.set_time_cursor(window.time_cursor)
     workspace.belts_page.run_requested.connect(window.on_run)
+    workspace.tle_page.run_requested.connect(window.on_run)
     workspace.belts_page.electrons_requested.connect(links.get_electron_maps)
     results = workspace.results_page
     add_plots_page(window.plots_share, results.plots_page)
