@@ -74,7 +74,8 @@ cursor and the exported files.
 | **Summary** | Delta-V, propellant, link margin, battery, passes, eclipses, data and more, with a **Δ** column for each run |
 | **Inputs** | What you changed, old to new |
 | **Events** | The number of each kind of event, with its total time |
-| **Plots** | One series of each ticked run, one over the other |
+| **Trajectory** | How far apart each spacecraft is in the two runs: radial, along-track, cross-track and the distance |
+| **Plots** | One series of each ticked run, one over the other, or a trajectory difference over time |
 
 The app keeps the newest 20 runs in `~/.spacemissionstudio/runs`. So you
 can compare with a run of an earlier session. When you open a scenario,
@@ -85,6 +86,13 @@ On **Results › Plots**, **Compare with:** draws the curves of an earlier
 run as dashed lines, and **Input differences...** lists what differs.
 
 ![Results › Compare with two runs of template 22, one day and two days long: the summary with a difference column](../images/compare_tab.png)
+
+To check a run against another tool or real data:
+
+1. Click **Add ephemeris...** under the list of runs.
+2. Choose the CCSDS OEM file.
+   You should see how far apart the two are on **Trajectory**.
+3. Click **Show plot** to see the difference over time.
 
 To save the comparison of two runs as a file:
 

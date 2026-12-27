@@ -57,9 +57,11 @@ two saved runs side by side: scenario differences, headline figures, events (Res
 
 | Argument | Help |
 |---|---|
-| `a` | a saved run's number ('runs' lists them) |
-| `b` | the other run's number |
+| `a` | a saved run's number ('runs' lists them), or a CCSDS OEM file |
+| `b` | the other run's number or OEM file |
 | `--store` | the run store's folder (default: the app's) |
+| `--trajectory` | how far apart each spacecraft is: radial, along-track, cross-track and distance |
+| `--csv` | also write that difference over time, a CSV per spacecraft in DIR |
 | `--out` | also write the comparison as JSON, with both runs' provenance |
 
 ## `assumptions`

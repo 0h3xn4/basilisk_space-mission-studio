@@ -160,6 +160,9 @@ cylindrical shadow of the Earth. The app reads the frames EME2000, ICRF
 and GCRF, and the time systems UTC, TAI, TT and TDB. Each object of the
 OEM is one spacecraft.
 
+To compare an ephemeris with a run, use **Add ephemeris...** in
+**Results › Compare** ([Compare two runs](read-the-results.md#compare-two-runs)).
+
 ## Results as CSV
 
 Each run also writes plain CSV files in SI units

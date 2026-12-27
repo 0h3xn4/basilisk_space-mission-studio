@@ -1670,7 +1670,24 @@ the app ticks it and the run before it. The oldest ticked run is the
 | **Inputs** | Each input that is different from the base, by its name on the form and its unit, old to new; "(same)" where a run matches the base. Point at an input to see its place in the scenario file |
 | **Environment** | What else is different from the base: the SpaceMissionStudio and Basilisk versions, the other libraries, each reference data file with a different SHA-256, the configuration file and its values, and the plugins |
 | **Events** | Each kind of event ("pass over berlin-gs", "eclipse (umbra)") counted, with its total time, and the difference |
-| **Plots** | One series of each ticked run on one plot, the base solid and the others dashed |
+| **Trajectory** | How far apart each spacecraft is: radial, along-track, cross-track and the distance, and the same for the velocity. For each, the largest value, the RMS and the value at the end |
+| **Plots** | One series of each ticked run on one plot, the base solid and the others dashed. The first entries of the list are the trajectory differences over time |
+
+On **Trajectory**, the axes are those of the orbit in the base run. Runs
+that start at different epochs are compared at the same dates.
+**Show plot** draws the difference of the row over time, and
+**Save CSV...** writes it. On the command line:
+`spacemissionstudio compare A B --trajectory`, with `--csv DIR` for the
+files.
+
+**Add ephemeris...** (under the list of runs) compares the run shown with
+a trajectory of another tool or of real data. The file is a CCSDS OEM. It
+becomes the base, and **Trajectory** opens. The file holds only states, so
+the other tabs say little about it.
+
+The app does not save an ephemeris file with the runs: **Delete run...** takes it off the list, and the file stays. On the
+command line, give the file in place of a run's number:
+`spacemissionstudio compare reference.oem 3 --trajectory`.
 
 When the run shown and one other run are ticked, **Results** draws that
 other run dashed. When you choose a run under **Compare with**, the app

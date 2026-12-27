@@ -748,6 +748,9 @@ result from the files that were exported with it
   each data file, and the values that it used that the file did not
   give. `run --bundle` makes a folder that `reproduce` runs again and
   compares.
+* **Trajectory differences:** how far apart a spacecraft is in two runs.
+  A CCSDS ephemeris of another tool can take the place of a run
+  ([How far apart two runs are](../models/reading-results.md#how-far-apart-two-runs-are)).
 * **A Python API,** `spacemissionstudio.api`, gives scripts the same
   numbers ([The Python API](../api.md)).
 

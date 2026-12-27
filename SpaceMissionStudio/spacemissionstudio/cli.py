@@ -73,6 +73,7 @@ import sys
 import traceback
 from datetime import timedelta
 from pathlib import Path
+from typing import NamedTuple
 
 from .schema.epochs import parse_epoch_utc
 from . import __version__, ccsds_files, dependencies, network
@@ -99,7 +100,7 @@ from .commands.solve import add_solve_command, cmd_solve  # noqa: F401 -- cmd_so
 from .commands.views import _seconds_arg, _size_arg, cmd_snapshot
 from .commands.support import (EXIT_CHECK_FAILED, EXIT_INTERNAL_ERROR, EXIT_RESULTS_AFFECTED,  # noqa: F401
                                _bounded_int, _copy_own_files, _finite_float_arg, _load_hashed, _output_folder_error,
-                               _print_run_warnings, _save, _saved_runs, _write_run_outputs)
+                               _print_table, _print_run_warnings, _save, _saved_runs, _write_run_outputs)
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
@@ -319,27 +320,29 @@ def cmd_runs(args: argparse.Namespace) -> int:
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
-    """Two saved runs side by side (Results > Compare): the scenario
-    differences, the headline figures and the events; --out writes JSON."""
+    """Two saved runs side by side (Results > Compare), or a run and a
+    CCSDS OEM file: the scenario differences, the headline figures and the
+    events; --out writes JSON."""
     from .engine import run_comparison, run_store
+    from .engine.external_run import ExternalRunError
 
     root, saved = _saved_runs(args.store)
     by_number = {run.number: run for run in saved}
-    missing = [n for n in (args.a, args.b) if n not in by_number]
+    missing = [n for n in (args.a, args.b) if isinstance(n, int) and n not in by_number]
     if missing:
         print(f"ERROR: no saved run {', '.join(map(str, missing))} in {root} ('spacemissionstudio runs' lists them)",
               file=sys.stderr)
         return 1
     try:
-        results = [run_store.load_result(root, by_number[n]) for n in (args.a, args.b)]
-    except run_store.RunStoreError as exc:
+        a, b = (_compared(root, by_number, which) for which in (args.a, args.b))
+    except (run_store.RunStoreError, ExternalRunError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
-    a, b = by_number[args.a], by_number[args.b]
-    found = run_comparison.compare(a.scenario, results[0], b.scenario, results[1], f"run {a.number}",
-                                   f"run {b.number}")
+    found = run_comparison.compare(a.scenario, a.result, b.scenario, b.result, a.label, b.label)
     for line in run_comparison.lines(found):
         print(line)
+    if (args.trajectory or args.csv is not None) and _print_trajectories(args, a, b):
+        return 1
     if args.out is not None:
         try:
             args.out.write_text(run_comparison.json_text(found, a.provenance, b.provenance), encoding="utf-8")
@@ -347,6 +350,62 @@ def cmd_compare(args: argparse.Namespace) -> int:
             print(f"ERROR: could not write {args.out}: {exc}", file=sys.stderr)
             return 1
         print(f"  written: {args.out}")
+    return 0
+
+
+class _Compared(NamedTuple):
+    """One side of ``compare``: a saved run or an ephemeris file."""
+
+    label: str
+    scenario: dict
+    result: object
+    provenance: dict | None
+
+
+def _run_or_file(text: str) -> int | Path:
+    """``compare``'s argument: a saved run's number, else a file."""
+    return int(text) if text.isdecimal() else Path(text)
+
+
+def _compared(root: Path, by_number: dict, which: int | Path) -> _Compared:
+    """The saved run number ``which``, or the OEM at that path as a run."""
+    from .engine import external_run, run_store
+
+    if isinstance(which, int):
+        run = by_number[which]
+        return _Compared(f"run {run.number}", run.scenario, run_store.load_result(root, run), run.provenance)
+    scenario, result = external_run.open_as_run(which)
+    return _Compared(which.name, scenario.to_dict(), result, None)
+
+
+def _print_trajectories(args: argparse.Namespace, a: _Compared, b: _Compared) -> int:
+    """How far apart each spacecraft is in the two runs; ``--csv`` writes
+    it over time, one file per spacecraft. 1 when nothing can be compared
+    or a file cannot be written."""
+    from .engine import trajectory_difference as trajectories
+
+    pairs = trajectories.pairs(a.result, b.result)
+    if not pairs:
+        print("ERROR: the runs have no spacecraft in common", file=sys.stderr)
+        return 1
+    if args.csv is not None and (problem := _output_folder_error(args.csv)):
+        print(f"ERROR: {problem}", file=sys.stderr)
+        return 1
+    for name, other in pairs:
+        try:
+            found = trajectories.difference(a.scenario, a.result, b.scenario, b.result, name, other)
+            print(f"{name}: {b.label} from {a.label}, on the orbit's axes in {a.label}")
+            _print_table(trajectories.HEADERS, trajectories.rows(found))
+            for note in found.notes:
+                print(f"NOTE: {note}")
+            if args.csv is not None:
+                args.csv.mkdir(parents=True, exist_ok=True)
+                path = args.csv / f"{name}.trajectory_difference.csv"
+                path.write_text(trajectories.csv_text(found), encoding="utf-8")
+                print(f"  written: {path}")
+        except (trajectories.TrajectoryDifferenceError, OSError) as exc:
+            print(f"ERROR: {name}: {exc}", file=sys.stderr)
+            return 1
     return 0
 
 
@@ -1498,9 +1557,14 @@ def _add_run_commands(subparsers) -> None:
 
     p_compare = subparsers.add_parser("compare", help="two saved runs side by side: scenario differences, headline "
                                                       "figures, events (Results > Compare)")
-    p_compare.add_argument("a", type=int, help="a saved run's number ('runs' lists them)")
-    p_compare.add_argument("b", type=int, help="the other run's number")
+    p_compare.add_argument("a", type=_run_or_file,
+                           help="a saved run's number ('runs' lists them), or a CCSDS OEM file")
+    p_compare.add_argument("b", type=_run_or_file, help="the other run's number or OEM file")
     p_compare.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")
+    p_compare.add_argument("--trajectory", action="store_true",
+                           help="how far apart each spacecraft is: radial, along-track, cross-track and distance")
+    p_compare.add_argument("--csv", type=Path, metavar="DIR", default=None,
+                           help="also write that difference over time, a CSV per spacecraft in DIR")
     p_compare.add_argument("--out", type=Path, metavar="FILE.json", default=None,
                            help="also write the comparison as JSON, with both runs' provenance")
     p_compare.set_defaults(func=cmd_compare)
