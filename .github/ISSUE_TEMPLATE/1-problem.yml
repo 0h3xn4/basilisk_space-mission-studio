@@ -1,0 +1,74 @@
+name: Report a problem
+description: The app stops, shows an error, or gives a result that looks wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. You do not have to know the cause. Only the fields with a star are necessary.
+
+        - [Troubleshooting](https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/docs/troubleshooting.md) explains the usual error messages.
+        - **Everybody can read this page.** Remove private data from files and pictures before you add them. A log can show your user name in the names of folders.
+        - Is it a security problem? Do not write it here. [Report it in private](https://github.com/0h3xn4/basilisk_space-mission-studio/security/advisories/new).
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem is it?
+      options:
+        - I cannot install or start the app
+        - The app closes or does not answer
+        - A run stops with an error
+        - A number or a plot looks wrong
+        - The window looks wrong
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Copy the full error message, if there is one. You can drop pictures into this field.
+      placeholder: "Example: I opened template 22 and clicked Run. The run stopped after one second with the message ..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      description: The steps from the start of the app. Write if it occurs each time.
+      placeholder: |
+        1. Open template 22 on Home.
+        2. Change the altitude to 300 km.
+        3. Click Run.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: "For a wrong number: the value that you expected, its unit, and where it comes from."
+  - type: input
+    id: version
+    attributes:
+      label: Version of the app
+      description: "You find it in Help › About SpaceMissionStudio, or with the command `spacemissionstudio --version`."
+      placeholder: "Example: 2.34.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system
+      options:
+        - Windows, setup program
+        - Linux, .deb package
+        - Linux, installed from source or with pip
+        - Windows, installed from source or with pip
+        - Another system
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Log and scenario file
+      description: "Drop the files into this field. The error dialog names the log. The logs are in the folder `.spacemissionstudio/logs` of your home folder. If GitHub refuses a file, put it into a .zip file."

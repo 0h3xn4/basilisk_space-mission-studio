@@ -1,0 +1,12 @@
+# The page "New issue" of GitHub: the forms of this folder, then these links.
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem in private
+    url: https://github.com/0h3xn4/basilisk_space-mission-studio/security/advisories/new
+    about: Do not write a security problem in an issue. Everybody can read issues.
+  - name: Solve an error message yourself
+    url: https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/docs/troubleshooting.md
+    about: The troubleshooting page explains the usual messages and what to do.
+  - name: Ask about Basilisk itself
+    url: https://github.com/AVSLab/basilisk/discussions
+    about: Basilisk is the simulation framework in the app. Its developers answer questions about it there.

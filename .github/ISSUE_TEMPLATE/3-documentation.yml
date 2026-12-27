@@ -1,0 +1,26 @@
+name: Report an unclear or wrong page
+description: A guide has an error, is hard to understand, or does not exist.
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A page that confuses you probably confuses other people too, so this report helps. You can also correct the page yourself: [Contributing](https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/CONTRIBUTING.md) tells how.
+  - type: input
+    id: page
+    attributes:
+      label: Which page?
+      description: The link, or the name of the page and its heading. If the page does not exist, write the subject.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or not clear?
+      placeholder: "Example: step 3 tells me to click a button that I do not see."
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What would help you?

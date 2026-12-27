@@ -75,6 +75,7 @@ detailed analyses of one subject each.
 | You do not know how to do a task | [How-to guides](user-manual/README.md) |
 | A number looks wrong | [Show how it was calculated](user-manual/trace-a-number.md) |
 | A general question | [FAQ](faq.md) |
+| None of these helps | [Ask a question](https://github.com/0h3xn4/basilisk_space-mission-studio/issues/new/choose) on GitHub |
 
 ---
 
