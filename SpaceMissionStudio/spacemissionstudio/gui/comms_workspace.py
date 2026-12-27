@@ -40,6 +40,8 @@ the communications work in one place, with the side list of
   an edit of the scenario. **Edit radio and data** opens it.
 * **Eb/N0 and attenuation**: the tables of the downlink and the entries
   its link budgets use (:mod:`gui.link_tables_page`, decision B-37).
+* **Sun outages**: when the Sun stands behind a spacecraft, as a ground
+  station sees it (:mod:`gui.sun_outage_page`, GMAT review GM-07).
 * **Results** (slice C-3): the run's Link and Data plots (the Results
   Plots view, moved in), its passes, downlinks and antenna obstructions on
   a Timeline, **Link margins** (every RF link's margin over the run,
@@ -55,6 +57,7 @@ from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from .data_table import DataTable, Row
 from .link_tables_page import LinkTablesPage
+from .sun_outage_page import SunOutagePage
 from .theme import SPACE, set_role
 from .value_sheet import ValueSheet
 from .widgets import connect_while_alive
@@ -76,12 +79,13 @@ RADIO_PAGE = "Spacecraft radio and data"
 RADIO_SECTION = "Communications"  # the spacecraft form's section (W0-1) that the radio page borrows
 LINK_TABLES_PAGE = "Eb/N0 and attenuation"
 LINK_BUDGET_PAGE = "Link budget"
+SUN_OUTAGE_PAGE = "Sun outages"
 RESULTS_PAGE = "Results"
 #: The page titles in the list's order: the order of the work.
 PAGES = (OVERVIEW_PAGE, GROUND_STATIONS_PAGE, LINKS_PAGE, RADIO_PAGE, LINK_TABLES_PAGE, LINK_BUDGET_PAGE,
-         RESULTS_PAGE)
+         SUN_OUTAGE_PAGE, RESULTS_PAGE)
 RESULT_GROUPS = ("Link", "Data")
-RESULT_KINDS = ("pass", "downlink", "obstruction")
+RESULT_KINDS = ("pass", "downlink", "obstruction", "Sun outage")
 MARGINS_TAB = "Link margins"
 OBSTRUCTION_TAB = "Antenna obstruction"
 MARGIN_HEADERS = ("Link", "Kind", "From", "To", "Passes", "In view [min]", "Lowest margin [dB]", "Mean margin [dB]",
@@ -321,8 +325,10 @@ class CommsWorkspace(Workspace):
                                                                  "shows")
         self.link_tables_page = LinkTablesPage()
         self.link_budget_page = link_budget
+        self.sun_outage_page = SunOutagePage()
         self.results_page = SubjectResultsPage(RESULT_GROUPS, RESULT_KINDS, "The link and data plots and the "
-                                               "passes, downlinks and antenna obstructions of the run shown.")
+                                               "passes, downlinks, antenna obstructions and Sun outages of the run "
+                                               "shown.")
         self.margins_page = LinkMarginsPage()
         self.results_page.add_tab(self.margins_page, MARGINS_TAB)
         self.obstruction_view = ModelAnalysesWidget(tables=("antenna_obstruction",), sizing=False, lazy=True)
@@ -337,6 +343,7 @@ class CommsWorkspace(Workspace):
         self.radio_item = self.add_page(RADIO_PAGE, self.borrower.add(self.radio_page))
         self.link_tables_item = self.add_page(LINK_TABLES_PAGE, self.link_tables_page)
         self.link_budget_item = self.add_page(LINK_BUDGET_PAGE, link_budget)
+        self.sun_outage_item = self.add_page(SUN_OUTAGE_PAGE, self.sun_outage_page)
         self.results_item = self.add_tabs_page(RESULTS_PAGE, self.results_page, self.results_page.tabs,
                                                keys=self.results_page.keys())
         self.tree.setCurrentItem(self.overview_item)
@@ -369,6 +376,7 @@ class CommsWorkspace(Workspace):
         self._scenario, self._problems = scenario, problems
         self.overview_page.set_scenario(scenario, problems)
         self.link_budget_page.set_scenario(scenario)
+        self.sun_outage_page.set_scenario(scenario)
         self.link_tables_page.set_scenario(draft if draft is not None else scenario)
         if names is None:
             names = [spacecraft.name for spacecraft in scenario.spacecraft] if scenario is not None else []
@@ -387,8 +395,9 @@ class CommsWorkspace(Workspace):
     # -- the run ---------------------------------------------------------------------------------------------------
 
     def set_run(self, scenario, result, label: str = "") -> None:
-        """The run shown (None, None: none) for Results › Link margins,
-        read when that tab shows."""
+        """The run shown (None, None: none) for Sun outages and for Results
+        › Link margins, read when each shows."""
+        self.sun_outage_page.set_run(scenario, result, label)
         self._run = (scenario, result, label) if result is not None and scenario is not None else None
         self._margins_stale = True
         self._fill_margins_if_shown()

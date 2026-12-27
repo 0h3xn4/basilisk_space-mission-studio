@@ -144,6 +144,9 @@ WINDOWS_QT_NOTICE = _LEGAL / "texts" / "msys2" / "QT_NOTICE.windows.txt"
 #: The libraries inside Basilisk's wheels, which carry no text for them
 #: (packaging/legal/texts/basilisk-2.12.0/README.md, decision LIC-1).
 BSK_LICENCE_TEXTS = _LEGAL / "texts" / "basilisk-2.12.0"
+#: Texts of what the Windows build of Basilisk does not hold: it has no Rust modules, and its
+#: CFITSIO is a library of its own, with its text, in the stack (packaging/windows/gcc/README.md).
+NOT_IN_WINDOWS_BSK = {"LICENSE.cfitsio.txt", "LICENSE.rust-std.txt"}
 
 
 def sha256_of(path: Path) -> str:
@@ -679,6 +682,12 @@ def leave_out_unclear_data(dest: Path) -> list[str]:
     return unclear
 
 
+def basilisk_texts(platform: str) -> list[Path]:
+    """The licence texts of the libraries inside Basilisk on ``platform``."""
+    return [text for text in sorted(BSK_LICENCE_TEXTS.glob("*.txt"))
+            if platform != "windows" or text.name not in NOT_IN_WINDOWS_BSK]
+
+
 def licence_gate(platform: str, dest: Path, mode: str) -> None:
     """Write the licence texts, the licence SBOM and THIRD_PARTY_NOTICES into the bundle, and run
     the gate (packaging/legal/licences.py check). ``mode`` is ``fail`` (a problem stops the build),
@@ -693,7 +702,7 @@ def licence_gate(platform: str, dest: Path, mode: str) -> None:
         shutil.copy2(text, target / text.name)
     if platform == "windows":  # other versions of Qt and PySide6, and other source archives
         shutil.copy2(WINDOWS_QT_NOTICE, target / "QT_NOTICE.txt")
-    for text in sorted(BSK_LICENCE_TEXTS.glob("*.txt")):
+    for text in basilisk_texts(platform):
         shutil.copy2(text, target / text.name)
     if platform == "linux":  # the Windows stack brings the texts of its libraries (licenses/msys2)
         for text in sorted(PBS_LICENCE_TEXTS.glob("LICENSE.*.txt")):

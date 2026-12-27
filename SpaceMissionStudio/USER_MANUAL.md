@@ -552,7 +552,8 @@ one place. Its list has these pages:
 | **Links** | The links between two terminals, the same page as **Scenario › Links** ([Links between two terminals](#links-between-two-terminals)) |
 | **Spacecraft radio and data** | The **Communications** section of the form of the spacecraft: the RF link, the data handling and the comms pointing |
 | **Link budget** | The downlink budget at a geometry that you choose ([The link budget at a geometry](#the-link-budget-at-a-geometry)) |
-| **Results** | **Plots** (the groups **Link** and **Data**), **Events** (the passes, downlinks and antenna obstructions on a timeline), **Link margins** and **Antenna obstruction** (from the model analyses of the run) |
+| **Sun outages** | When the Sun stands behind a spacecraft, as a ground station sees it ([Sun outages](#sun-outages)) |
+| **Results** | **Plots** (the groups **Link** and **Data**), **Events** (the passes, downlinks, antenna obstructions and Sun outages on a timeline), **Link margins** and **Antenna obstruction** (from the model analyses of the run) |
 
 **Ground stations**, **Links** and **Spacecraft radio and data** are
 pages of the Scenario area, shown here. An edit on them is an edit of
@@ -627,7 +628,7 @@ it.
 | **Firmware** | **C compiler**: the compiler for firmware in the loop. Type or browse to one, or leave it empty for automatic. **Find compilers** lists the C compilers of the computer and tests each one with a small C file. A compiler that fails tells why. The app builds your firmware with it on **Software › Firmware** |
 | **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. **At start**: **Show Home** or **Open the last scenario again**. **Home**: the **Learn** section on or off. Then **Reset layout** |
 | **Keyboard** | Each shortcut, by category. `Ctrl+C` copies the rows that you select |
-| **About** | The version and the licence. **Third-party licences...** shows the EUPL-1.2 text and the licences of all that the package contains |
+| **About** | The version and the licence. **Disclaimer and sources...** shows what the results are not for, and where the engine, the data and the methods come from. **Third-party licences...** shows the EUPL-1.2 text and the licences of all that the package contains |
 
 **Plot units** sets the units of the plots, of the run comparison and
 of the time axis of the Thermal plots:
@@ -737,7 +738,7 @@ The **menu bar** at the top holds every command:
 | **Go** | The areas of the navigation rail, each with its keys, and the **Time Cursor** commands of the **Results** area |
 | **Run** | **Run**, **Cancel run**, **Run Mode**, **Debug** ([Step and inspect a run](#step-and-inspect-a-run)), **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo results...** and **Run this case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
 | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link budget at a geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS file...**, **Reference Data...**, **Check reference data** and **Space-weather file of the run** ([Environment](#environment)) |
-| **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Template files** (the folder of the built-in templates and the sample files they use, such as the camera mesh of template 43), **Keyboard shortcuts**, **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
+| **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Template files** (the folder of the built-in templates and the sample files they use, such as the camera mesh of template 43), **Keyboard shortcuts**, **Disclaimer and sources...** (what the results are not for, and where the engine, the data and the methods come from), **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the disclaimer, the third-party licences and this manual) |
 
 ![The Help menu open on Home, with Template files highlighted between PDF documents and Keyboard shortcuts](docs/images/help_menu.png)
 
@@ -1082,6 +1083,31 @@ The computed elements of a Walker constellation, and an inclination that
 a template wizard computes again, have the same marks. **Scenario ›
 Overview** lists the values used instead of computed ones. When a run
 used one, the end of its provenance line in **Results** says so.
+
+### Find an orbit by what it has to do
+
+**Orbit › Orbit design** lists the Earth orbits that do what you ask:
+
+- the ground track repeats;
+- the local time stays the same (Sun-synchronous);
+- the perigee stays over the same latitude (frozen);
+- the spacecraft dwells over one hemisphere (Molniya, Tundra);
+- the spacecraft stays over one longitude (geostationary).
+
+1. Open **Orbit › Orbit design** and choose the **Orbit**.
+2. Set the fields. The list follows a moment after you stop typing.
+3. Click a row. The map shows its ground track. Of a cycle longer than three
+   days it shows the first day.
+4. Set the **Local time of the ascending node** or the longitude, choose
+   the **Spacecraft** and click **Use for spacecraft**.
+
+![The page Orbit design: the Sun-synchronous orbits that repeat their ground track in one to five days, and the ground track of the first on the map](docs/images/orbit_design.png)
+
+The orbit becomes the initial orbit of the spacecraft, at the scenario's
+epoch. **Undo** takes it back. The Sun, the Moon and drag move a real
+orbit away from its design, and orbit control holds it. The method is in
+[Orbit design](docs/models/orbit-design.md). `spacemissionstudio
+orbit-design` does the same on the command line.
 
 ### Edit the scenario as text: the JSON page
 
@@ -1645,7 +1671,24 @@ the app ticks it and the run before it. The oldest ticked run is the
 | **Inputs** | Each input that is different from the base, by its name on the form and its unit, old to new; "(same)" where a run matches the base. Point at an input to see its place in the scenario file |
 | **Environment** | What else is different from the base: the SpaceMissionStudio and Basilisk versions, the other libraries, each reference data file with a different SHA-256, the configuration file and its values, and the plugins |
 | **Events** | Each kind of event ("pass over berlin-gs", "eclipse (umbra)") counted, with its total time, and the difference |
-| **Plots** | One series of each ticked run on one plot, the base solid and the others dashed |
+| **Trajectory** | How far apart each spacecraft is: radial, along-track, cross-track and the distance, and the same for the velocity. For each, the largest value, the RMS and the value at the end |
+| **Plots** | One series of each ticked run on one plot, the base solid and the others dashed. The first entries of the list are the trajectory differences over time |
+
+On **Trajectory**, the axes are those of the orbit in the base run. Runs
+that start at different epochs are compared at the same dates.
+**Show plot** draws the difference of the row over time, and
+**Save CSV...** writes it. On the command line:
+`spacemissionstudio compare A B --trajectory`, with `--csv DIR` for the
+files.
+
+**Add ephemeris...** (under the list of runs) compares the run shown with
+a trajectory of another tool or of real data. The file is a CCSDS OEM. It
+becomes the base, and **Trajectory** opens. The file holds only states, so
+the other tabs say little about it.
+
+The app does not save an ephemeris file with the runs: **Delete run...** takes it off the list, and the file stays. On the
+command line, give the file in place of a run's number:
+`spacemissionstudio compare reference.oem 3 --trajectory`.
 
 When the run shown and one other run are ticked, **Results** draws that
 other run dashed. When you choose a run under **Compare with**, the app
@@ -3263,11 +3306,14 @@ app asks first:
   the scenario epoch.
 * **Use the page's values** takes the values that the other page has.
 
-The app never makes a TLE or a libration-point orbit from the other
-forms. It does not convert a libration-point orbit on this page either:
+This form never makes a TLE or a libration-point orbit from the other
+forms. It does not convert a libration-point orbit either:
 a run's position and velocity at t = 0 give its start state. A TLE holds
-SGP4 mean elements fitted to tracking data. Template 39 flies one orbit of each
-form. **Import CCSDS OPM/OMM...** sets the orbit from an orbit file
+SGP4 mean elements fitted to a part of an orbit.
+
+To get a TLE, run the scenario
+and open **Orbit › TLE from a run** ([A TLE from a run](#a-tle-from-a-run)).
+Template 39 flies one orbit of each form. **Import CCSDS OPM/OMM...** sets the orbit from an orbit file
 that another tool or an operator wrote
 ([Exchange orbits with other tools](docs/user-manual/orbit-files.md)).
 
@@ -3984,6 +4030,27 @@ Assumptions**.
 **Comms › Eb/N0 and attenuation** holds the Eb/N0 values and the path
 losses that the downlink can use instead of its own number
 ([Power, link and data](docs/user-manual/power-link-and-data.md#use-an-ebn0-table-and-an-attenuation-table)).
+
+### Sun outages
+
+When the Sun stands behind the spacecraft, the ground antenna receives
+the radio noise of the Sun too, and the downlink can be lost.
+**Comms › Sun outages** lists when. **Look at** has two choices:
+
+- **The run shown:** the spacecraft of the run. The outages also go on
+  the **Timeline**, with the box **model analyses**.
+- **A geostationary satellite:** a satellite over the **Longitude**, from
+  a day and for as many days as you give. A year has two seasons, near
+  the equinoxes.
+
+An outage counts from a loss of C/N, or below an angle between the
+spacecraft and the Sun. The loss comes from the **RX antenna gain** and
+the **System noise temperature** of the station. Each row gives the
+start, the length, the moment of the smallest angle, the elevation, the
+rise of the noise temperature and the loss.
+
+**Save CSV...** writes the rows. On the command line: `spacemissionstudio sun-outages`. The method
+and its limits are in [Sun outages](docs/models/sun-outages.md).
 
 ### Antenna pattern
 
@@ -4849,6 +4916,46 @@ radius of the Earth. Pick a row and press `Ctrl+Shift+I` to see how its
 lifetime was computed. When you change the scenario, the sweep shows as
 not current, as the estimate does. `examples/altitude_lifetime_sweep.py`
 does the same sweep in Python.
+
+### Coverage and revisit
+
+**Orbit › Coverage** shows how often the spacecraft of the last run see
+each place on the Earth, and how long the place waits in between. It is
+for runs around the Earth only.
+
+1. Choose the **Spacecraft**: one, or all of them.
+2. Choose the **Field of view**: everything above the elevation, a cone
+   straight down, or a camera or antenna.
+3. For a camera that needs daylight, tick **Sun at least**.
+4. For a part of the Earth, give the **Latitude** and the **Longitude**.
+5. In **Show**, choose what the colours of the map mean.
+
+Pause over the map to read one place. The table gives the numbers by
+latitude, and the sheet beside the map gives those of the whole region.
+**Save CSV...** writes a row for each place.
+
+The gaps depend on the length of the run. Run for some days, or for a
+whole cycle of a repeating orbit. On the command line:
+`spacemissionstudio coverage`. The method and its checks are in
+[Coverage and revisit](docs/models/coverage.md).
+
+### A TLE from a run
+
+Ground station software and pass predictors often read a TLE only.
+**Orbit › TLE from a run** makes one that stays close to the last run. It
+is for runs around the Earth only.
+
+1. Choose the **Spacecraft**.
+2. In **Fit from** and **to**, give the part of the run to fit, in days.
+   After a burn, start behind it.
+3. Choose where the TLE has its **Epoch**. The end of the part suits a
+   prediction.
+4. Click **Copy** or **Save TLE...**.
+
+The table gives how far the TLE is from the run, in the part fitted and
+after it. SGP4 is a simple theory: expect some kilometres after some
+days. On the command line: `spacemissionstudio make-tle`. The method and
+its accuracy are in [A TLE from a run](docs/models/tle-from-a-run.md).
 
 ### The radiation belts
 

@@ -1337,6 +1337,12 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
                                   tip="Find any command, area, page or object by typing part of its name.")
         self.about_action = add("help.about", "&About SpaceMissionStudio", self.on_about, category="Help",
                                 area="settings", tip="Shows the installed version and licensing information.")
+        self.disclaimer_action = add("help.disclaimer", "&Disclaimer and sources...", self.on_disclaimer,
+                                     category="Help", area="help",
+                                     keywords=("warranty", "affiliation", "trademark", "credits", "references",
+                                               "books", "papers", "data"),
+                                     tip="What the results are not for, and where the engine, the data and the "
+                                         "methods come from (two help pages).")
         self.licences_action = add("help.licences", "Third-party &licences...", self.on_licences, category="Help",
                                    area="settings",
                                    tip="Shows the app's licence (EUPL-1.2) and the licences of everything it bundles.")
@@ -1961,6 +1967,16 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         shown = self.open_model_page(HOW_COMPUTES_DOCS)
         if shown:
             self._model_dialog.setWindowTitle("How SpaceMissionStudio computes")
+        return shown
+
+    def on_disclaimer(self) -> bool:
+        """Help › Disclaimer and Sources (CRD-6): the disclaimer in a Help
+        window; its first lines link to the page of the sources."""
+        from .help_dialog import DISCLAIMER_DOCS
+
+        shown = self.open_model_page(DISCLAIMER_DOCS)
+        if shown:
+            self._model_dialog.setWindowTitle("Disclaimer and sources")
         return shown
 
     def open_model_page(self, docs: str) -> bool:
@@ -2662,7 +2678,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         from .about_dialog import AboutDialog
 
         if self._about_dialog is None:
-            self._about_dialog = AboutDialog(self, self.licences_action, self.manual_action)
+            self._about_dialog = AboutDialog(self, (self.disclaimer_action, self.licences_action, self.manual_action))
             self._about_dialog.adjustSize()  # as tall as its lines at its width
         show_window(self._about_dialog)
 

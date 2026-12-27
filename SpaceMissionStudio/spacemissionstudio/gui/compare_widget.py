@@ -28,9 +28,12 @@ The oldest ticked run is the base; every other is compared with it
 - **Environment**: what else differs from the base: the versions, the
   reference data files, the configuration and the plugins
   (:func:`engine.run_comparison.environment`, audit HF-10);
+- **Trajectory**: how far apart each spacecraft is
+  (:mod:`gui.trajectory_compare`, GMAT review GM-08);
 - **Events**: each kind of event counted, with its total time, and the
   difference;
-- **Plots**: one series of every ticked run, overlaid.
+- **Plots**: one series of every ticked run, overlaid, or a trajectory
+  difference from the base.
 
 After a run its run and the one before it are ticked. With exactly the
 shown run and one other ticked, Results draws that other dashed (and
@@ -64,10 +67,11 @@ from ..engine import run_comparison, run_summary, scenario_diff
 from ..engine.series_names import device_column_labels
 from ..schema.fields import readable
 from ..plot_categories import shown as _shown_in
-from . import copy_as_script, export_log, native_plots, plot_page, units
+from . import copy_as_script, export_log, native_plots, plot_page, trajectory_compare, units
 from .background_threads import wait_for_pandas
 from .data_table import DataTable, Row
 from .feedback import report
+from .model_worker import SerialWorker
 from .theme import SERIES_COLORS, TOKENS, on_change, set_role
 from .theme import plotly_template as pt
 from .widgets import ComboBox, EmptyState, set_off_reason
@@ -99,7 +103,7 @@ def _short(record) -> str:
 
 def comparison_label(record) -> str:
     """How the JSON names a run: "run 2", as ``compare 1 2 --out`` does."""
-    return getattr(record, "comparison_label", "") or f"run {record.number}"
+    return trajectory_compare.comparison_name(record)
 
 
 def run_provenance(record) -> dict | None:
@@ -139,6 +143,7 @@ class _ExportWorker(QThread):
         self.finished_ok.emit(str(self._path))
 
 
+ADD_EPHEMERIS = "Add ephemeris..."
 _EXPORTS: set = set()  # the export threads running, kept until each ends (not a widget's child)
 
 
@@ -164,6 +169,7 @@ class CompareWidget(QWidget):
                                       "Run")
         self.empty_run_button = self.empty_label.button  # secondary: the top bar's Run is the one accent (UI-03)
         self.empty_run_button.clicked.connect(self.run_requested)
+        self.empty_ephemeris_button = self.empty_label.add_action(ADD_EPHEMERIS)
         layout.addWidget(self.empty_label, 1)
         self.content = QSplitter(Qt.Orientation.Horizontal)
         layout.addWidget(self.content, 1)
@@ -184,6 +190,14 @@ class CompareWidget(QWidget):
         self.delete_button.setToolTip("Remove the selected run from disk.")
         self.delete_button.clicked.connect(self._on_delete)
         buttons.addWidget(self.delete_button)
+        self.ephemeris_button = QPushButton(ADD_EPHEMERIS)
+        for button in (self.ephemeris_button, self.empty_ephemeris_button):
+            button.setToolTip("Compare the run with an ephemeris of another tool or of real data: a CCSDS OEM file")
+            button.clicked.connect(self._on_add_ephemeris)
+        self._ephemeris_worker = SerialWorker(self)
+        self._ephemeris_worker.finished.connect(self._on_ephemeris_read)
+        self._ephemeris_count = 0
+        buttons.addWidget(self.ephemeris_button)
         buttons.addStretch(1)
         side_layout.addLayout(buttons)
         self.store_label = QLabel("")
@@ -224,6 +238,9 @@ class CompareWidget(QWidget):
         self.views.addTab(self.inputs_table, "Inputs")
         self.views.addTab(self.environment_table, "Environment")
         self.views.addTab(self.events_table, "Events")
+        self.trajectory_tab = trajectory_compare.TrajectoryTab()
+        self.trajectory_tab.plot_requested.connect(self.show_plot_of)
+        self.views.addTab(self.trajectory_tab, "Trajectory")
         plots = QWidget()
         plots_layout = QVBoxLayout(plots)
         plots_layout.setContentsMargins(0, 0, 0, 0)
@@ -247,6 +264,7 @@ class CompareWidget(QWidget):
         self.plot_view = self.web_view or self.native_plot.widget
         plots_layout.addWidget(self.plot_view, 1)
         on_change(self._on_theme_changed)
+        self.plots_page = plots
         self.views.addTab(plots, "Plots")
         main_layout.addWidget(self.views, 1)
         self.content.addWidget(main)
@@ -362,6 +380,7 @@ class CompareWidget(QWidget):
             self.run_list.addItem(item)
         self._updating = False
         self.empty_label.setVisible(len(self._runs) < 2)
+        self.empty_ephemeris_button.setVisible(current is not None)
         self.content.setVisible(len(self._runs) >= 2)
         if store_root is not None:
             self.store_label.setText(f"Saved in {_home_relative(Path(store_root))}")
@@ -371,8 +390,44 @@ class CompareWidget(QWidget):
     def set_extra_runs(self, records: list) -> None:
         """Runs listed before the session's, not from the run store: a
         reproduced bundle's own run (FA-14). Each has a number of its own
-        (below 1, so no saved run has it). Call :meth:`set_runs` after."""
-        self._extra_runs = list(records)
+        (below 1, so no saved run has it). The ephemeris files added stay.
+        Call :meth:`set_runs` after."""
+        self._extra_runs = list(records) + self._ephemerides()
+
+    # -- ephemeris files (decision TD-6) ------------------------------------
+
+    def _ephemerides(self) -> list:
+        return [r for r in self._extra_runs if isinstance(r, trajectory_compare.EphemerisRecord)]
+
+    def _on_add_ephemeris(self) -> None:
+        """Add ephemeris...: ask for the file, then :meth:`add_ephemeris`."""
+        from PySide6.QtWidgets import QFileDialog
+
+        path, _filter = QFileDialog.getOpenFileName(self, "Compare with an ephemeris", "",
+                                                    "CCSDS OEM (*.oem *.txt *.kvn);;All files (*)")
+        if path:
+            self.add_ephemeris(Path(path))
+
+    def add_ephemeris(self, path: Path) -> None:
+        """Read the OEM at ``path`` in a worker, list it and compare the
+        run shown with it, on the Trajectory tab."""
+        self._ephemeris_count += 1
+        number = -self._ephemeris_count
+        self._ephemeris_path = Path(path)
+        self._ephemeris_worker.request(lambda: trajectory_compare.read_ephemeris(number, Path(path)))
+
+    def _on_ephemeris_read(self, record, error: str) -> None:
+        if record is None:
+            report(self, f"Could not open {self._ephemeris_path.name}: {error.partition(': ')[2] or error}")
+            return
+        self._extra_runs = [r for r in self._extra_runs if getattr(r, "path", None) != record.path] + [record]
+        self._list_again()
+        self.views.setCurrentWidget(self.trajectory_tab)
+        self.set_checked([record.number] + ([self._current.number] if self._current is not None else []))
+
+    def _list_again(self) -> None:
+        """The same runs, after a change of the extra ones."""
+        self.set_runs([r for r in self._runs if r.number > 0], self._current)
 
     def follow_results_choice(self, number) -> None:
         """Results' "Compare with" changed: tick the shown run and ``number``
@@ -381,7 +436,7 @@ class CompareWidget(QWidget):
             return
         if number is not None:
             self.set_checked([self._current.number, number])
-        elif self.chosen_number() is not None:
+        elif self.chosen_number() is not None and self.chosen_number() > 0:  # an extra run is not in Results' list
             self.set_checked([self._current.number])
 
     def chosen_number(self):
@@ -421,11 +476,13 @@ class CompareWidget(QWidget):
     def _update_delete_button(self, *_args) -> None:
         record = self._selected_record()
         shown = record is not None and self._current is not None and record.number == self._current.number
-        extra = record is not None and record in self._extra_runs
+        ephemeris = isinstance(record, trajectory_compare.EphemerisRecord)
+        extra = record is not None and record in self._extra_runs and not ephemeris
         self.delete_button.setEnabled(record is not None and not shown and not extra)
         self.delete_button.setToolTip("The run shown cannot be deleted." if shown
                                       else "The bundle's run stays in its folder: it is not in the run store."
-                                      if extra else "Remove the selected run from disk.")
+                                      if extra else "Take the ephemeris off the list. Its file stays."
+                                      if ephemeris else "Remove the selected run from disk.")
 
     # -- Export JSON... (FA-11) ---------------------------------------------
 
@@ -463,6 +520,8 @@ class CompareWidget(QWidget):
             return f"Off: {len(runs)} run(s) are ticked. Tick two or more runs to compare them first."
         if any(r.result is None for r in runs):
             return "Off: a ticked run could not be read back (see the Log)."
+        if any(isinstance(r, trajectory_compare.EphemerisRecord) for r in runs):
+            return "Off: an ephemeris file is ticked. The script runs the scenarios again, and a file has none."
         return ""
 
     def script_text(self) -> str | None:
@@ -543,6 +602,10 @@ class CompareWidget(QWidget):
         record = self._selected_record()
         if record is None:
             return
+        if isinstance(record, trajectory_compare.EphemerisRecord):
+            self._extra_runs = [r for r in self._extra_runs if r is not record]
+            self._list_again()
+            return
         answer = QMessageBox.question(
             self, "Delete run", f"Delete {record.name}? Its saved series are removed from disk.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
@@ -574,6 +637,7 @@ class CompareWidget(QWidget):
         if len(runs) < 2:
             self.status_label.setText("Tick two or more runs to compare them; the oldest ticked is the base.")
             self._fill_series([])
+            self.trajectory_tab.set_runs(None, [])
             return
         unreadable = [r for r in runs if r.result is None]
         runs = [r for r in runs if r.result is not None]
@@ -581,6 +645,7 @@ class CompareWidget(QWidget):
         self.status_label.setText(
             f"Comparing with {base.name} (the oldest ticked): " + ", ".join(r.name for r in others) + "."
             + ("".join(f" {r.name} could not be read back (see the Log)." for r in unreadable)))
+        self.trajectory_tab.set_runs(base, others)
         if not others:
             self._fill_series([])
             return
@@ -693,13 +758,22 @@ class CompareWidget(QWidget):
                 names.setdefault(name, _series_label(name, series))
         self.series_combo.blockSignals(True)
         self.series_combo.clear()
+        if len(runs) >= 2:
+            for name, label in trajectory_compare.plot_choices(runs[0], runs[1:]).items():
+                self.series_combo.addItem(label, name)
+        first_series = self.series_combo.count()  # shown at first: a series, not a difference
         for name in sorted(names, key=lambda n: names[n].lower()):
             self.series_combo.addItem(names[name], name)
             self.series_combo.setItemData(self.series_combo.count() - 1, name, Qt.ItemDataRole.ToolTipRole)
         index = self.series_combo.findData(current) if current is not None else -1
-        self.series_combo.setCurrentIndex(index if index >= 0 else (0 if names else -1))
+        self.series_combo.setCurrentIndex(index if index >= 0 else (first_series if names else -1))
         self.series_combo.blockSignals(False)
         self._on_series_changed()
+
+    def show_plot_of(self, name: str) -> None:
+        """The Plots tab with the series (or the trajectory difference) ``name``."""
+        self.series_combo.setCurrentIndex(self.series_combo.findData(name))
+        self.views.setCurrentWidget(self.plots_page)
 
     def _on_series_changed(self, *_args) -> None:
         name = self.series_combo.currentData()
@@ -709,6 +783,10 @@ class CompareWidget(QWidget):
         current = self.column_combo.currentData()
         self.column_combo.blockSignals(True)
         self.column_combo.clear()
+        if name and name.startswith(trajectory_compare.PLOT_PREFIX):
+            for index, label in enumerate(trajectory_compare.columns(name)):
+                self.column_combo.addItem(label, index)
+            self.column_combo.setCurrentIndex(max(self.column_combo.findData(current), 0))
         if series is not None:
             display = _shown(name, series)
             # a wheel's name, not wheel_0 (SRelD K-46)
@@ -721,12 +799,34 @@ class CompareWidget(QWidget):
         self.column_combo.blockSignals(False)
         self._draw_plot()
 
+    def _plot_lines(self, name: str, column: int) -> tuple[str, list[tuple]]:
+        """``(axis title, [(place among the ticked runs, legend, time_s, values)])``
+        of the series ``name``, or of the difference it names (the base has no line then)."""
+        checked = [r for r in self.checked_runs() if r.result is not None]
+        if len(checked) < 2:
+            return "", []
+        if name.startswith(trajectory_compare.PLOT_PREFIX):
+            label, unit, found = trajectory_compare.plot_lines(checked[0], checked[1:], name, column)
+            return units.axis_title(label, unit), [(checked.index(record), f"{record.name} from {checked[0].name}",
+                                                    time_s, values) for record, time_s, values in found]
+        runs = [r for r in checked if name in r.result.series]
+        if len(runs) < 2:
+            return "", []
+        display = _shown(name, runs[0].result.series[name])
+        lines = []
+        for index, record in enumerate(runs):
+            series = record.result.series[name]
+            if column < series.data.shape[1]:
+                lines.append((index, record.name + (" (base)" if index == 0 else ""), series.time_s,
+                              series.data[:, column] * display.factor))
+        return units.axis_title(display.y_label, display.unit), lines
+
     def _draw_plot(self, *_args) -> None:
         from .results_widget import _display_indices, _page_style, _plotlyjs_path, _template_layout
 
         name, column = self.series_combo.currentData(), self.column_combo.currentData()
-        runs = [r for r in self.checked_runs() if r.result is not None and name in r.result.series] if name else []
-        if len(runs) < 2 or column is None:
+        y_title, lines = self._plot_lines(name, column) if name and column is not None else ("", [])
+        if not lines:
             self.figure = None
             empty = "Tick two or more runs to overlay a series."
             if self.native_plot is not None:
@@ -735,26 +835,18 @@ class CompareWidget(QWidget):
             self.web_view.setHtml(f"<html><head><style>{pt.page_css(TOKENS)}</style></head><body>"
                                   f"<div class='empty'>{empty}</div></body></html>", QUrl())
             return
-        sample = runs[0].result.series[name]
-        display = _shown(name, sample)
         recorded = units.plot_units() == "recorded"  # elapsed seconds, as the plots and the exports
         x_scale = 1.0 if recorded else _S_PER_H
         x_title = "Elapsed time since t0, TDB [s]" if recorded else "Elapsed time since t0, TDB [h]"
         wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
         fig = go.Figure()
-        for index, record in enumerate(runs):
-            series = record.result.series[name]
-            if column >= series.data.shape[1]:
-                continue
-            values = series.data[:, column] * display.factor
+        for index, label, time_s, values in lines:
             keep = _display_indices(values)
             fig.add_trace(go.Scatter(
-                x=np.asarray(series.time_s)[keep] / x_scale, y=values[keep], mode="lines",
-                name=record.name + (" (base)" if index == 0 else ""),
+                x=np.asarray(time_s)[keep] / x_scale, y=values[keep], mode="lines", name=label,
                 # the base solid, the others dashed: where runs agree, both still show
                 line=dict(color=SERIES_COLORS[index % len(SERIES_COLORS)], width=2,
-                          dash="solid" if index == 0 else "dash")))
-        y_title = units.axis_title(display.y_label, display.unit)
+                          dash="solid" if index == 0 or name.startswith(trajectory_compare.PLOT_PREFIX) else "dash")))
         axis = dict(pt.axis(TOKENS), exponentformat="none", separatethousands=True)
         fig.update_layout(
             **_template_layout(),

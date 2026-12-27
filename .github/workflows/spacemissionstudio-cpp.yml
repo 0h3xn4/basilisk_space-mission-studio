@@ -39,7 +39,7 @@ jobs:
   linux:
     name: Linux, GCC, inside PySide6 as well
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       QT_QPA_PLATFORM: offscreen
     defaults:

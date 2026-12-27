@@ -76,6 +76,8 @@ tells what the app does not do.
 | Solve a problem | [Troubleshooting](SpaceMissionStudio/docs/troubleshooting.md), [FAQ](SpaceMissionStudio/docs/faq.md) |
 | Report a problem, suggest an idea or get help with a mission | [Use a form](https://github.com/0h3xn4/basilisk_space-mission-studio/issues/new/choose) |
 | See what changed | [Changelog](SpaceMissionStudio/CHANGELOG.md) |
+| See where the data, methods and code come from | [Sources and credits](SpaceMissionStudio/docs/sources.md) |
+| Know what the results are not for | [Disclaimer](SpaceMissionStudio/docs/disclaimer.md) |
 | Change the code | [Contributing](SpaceMissionStudio/CONTRIBUTING.md), [Code map](SpaceMissionStudio/spacemissionstudio/README.md) |
 
 ## What is in this repository
@@ -103,7 +105,8 @@ are Basilisk's, and you do not need them to use the app.
 - **AI authorship:** Claude (Anthropic's AI model) wrote the code, the tests and the documentation, through Claude Code. A person reviewed the work, chose what to build and approved each merge.
 - **Copyright:** no copyright is claimed in the app's own code, which an AI model wrote. 0h3xn4 publishes it under the EUPL-1.2 as its licensor.
 - **Independence:** this is an independent personal project. It is not affiliated with the organisations that its documentation names, and they do not endorse it. Examples are NASA, ESA, the AVS Lab of the University of Colorado Boulder, CNES and The Qt Company.
-- **No warranty:** the app is free of charge and has no warranty (EUPL-1.2, Articles 7 and 8). Check its results independently before you use them for a real mission.
+- **No warranty:** the app is free of charge and has no warranty (EUPL-1.2, Articles 7 and 8). Check its results independently before you use them for a real mission. Read the full [disclaimer](SpaceMissionStudio/docs/disclaimer.md).
+- **Sources:** the app stands on the work of many others. [Sources and credits](SpaceMissionStudio/docs/sources.md) names the engine, the data, the methods, the books and the libraries.
 
 ---
 

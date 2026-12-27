@@ -17,16 +17,52 @@ orbit work in one list:
 |---|---|
 | **Overview** | Each spacecraft's orbit, period, lifetime and delta-V |
 | **Orbit** | The spacecraft's **Orbit** page, the same one as in the Scenario area |
+| **Orbit design** | Finds an orbit by what it has to do ([Find an orbit](#find-an-orbit)) |
 | **Constellations and formations** | The three generators |
+| **Coverage** | How often the last run's spacecraft see each place on the Earth ([See what a constellation covers](#see-what-a-constellation-covers)) |
 | **Orbit control and propulsion** | The spacecraft's page of that name, the same one as in the Scenario area |
 | **Lifetime and disposal** | The lifetime, deorbit and re-entry estimates (this was **Run › End of Life**) |
 | **Delta-V and propellant** | The delta-V and propellant budget (this was **Budgets › Propellant**) |
 | **Radiation belts** | The trapped protons and electrons along the last run, and their dose behind a shield ([Radiation belts](lifetime-and-budget.md#radiation-belts)) |
+| **TLE from a run** | The TLE closest to the last run, for tools that read nothing else ([Get a TLE from a run](orbit-files.md#get-a-tle-from-a-run)) |
 | **Results** | The orbit and propellant plots, and the eclipses, burns and thruster firings of the run |
 
 An edit on the **Orbit** or **Orbit control and propulsion** page is an
 edit of the scenario. **Undo** takes it back, and the **Problems** panel
 shows its problems. Choose the spacecraft at the top of the page.
+
+## Find an orbit
+
+**Orbit › Orbit design** finds an Earth orbit by what it has to do.
+
+1. Open **Orbit › Orbit design** and choose the **Orbit**: a repeating
+   ground track, Sun-synchronous, frozen, Molniya, Tundra or
+   geostationary.
+2. Set the fields. For a repeating ground track these are the shortest and
+   the longest cycle, and the lowest and the highest altitude. Keep
+   **Sun-synchronous** ticked, or clear it and type the inclination. Tick
+   **Frozen** to hold the perigee too.
+   You should see the orbits that fit, the shortest cycle first.
+3. Click a row to see its ground track on the map.
+4. Set where the orbit starts: the **Local time of the ascending node**,
+   or a longitude.
+5. Choose the **Spacecraft** and click **Use for spacecraft**.
+   The orbit is now the initial orbit of the spacecraft. **Undo** takes it
+   back.
+
+On the command line, the same search is:
+
+```bash
+spacemissionstudio orbit-design repeat --cycle-days 1 16 --altitude-km 600 800 --frozen
+```
+
+Add `--scenario in.json --out out.json --pick 3 --ltan 10.5` to give the
+third orbit of the list to a spacecraft.
+
+The Sun, the Moon and drag move a real orbit away from its design. Orbit
+control holds it. For a frozen orbit, set **Degree** of the gravity field
+to 20 or more. The method and its accuracy are in
+[Orbit design](../models/orbit-design.md).
 
 ## Hold a LEO altitude against drag
 
@@ -170,6 +206,29 @@ spacemissionstudio generate-constellation in.json --out walker.json \
 spacemissionstudio generate-phasing-formation in.json --out formation.json \
     --chief chief-1 --follower-name follower-1 --along-track-km 50
 ```
+
+## See what a constellation covers
+
+1. Run the scenario.
+2. Click **Orbit › Coverage**, and choose the **Spacecraft**.
+3. Choose the **Field of view**: everything above the elevation, a cone
+   straight down, or a camera or antenna.
+   You should see the map, with the longest gap of each place.
+4. In **Show**, choose another number, for example **Accesses**.
+5. Click **Save CSV...** to keep the numbers of each place.
+
+![Orbit › Coverage: the longest gap of each place for the six satellites of template 04](../images/coverage.png)
+
+Navigation needs four spacecraft at the same time: set
+**Spacecraft at once** to 4. For a camera that needs daylight, tick
+**Sun at least**. The command does the same:
+
+```bash
+spacemissionstudio coverage walker.json --cone-deg 40 --sun-elevation-deg 10 --csv places.csv
+```
+
+The method and its checks are in
+[Coverage and revisit](../models/coverage.md).
 
 ## Thrust all the time
 
