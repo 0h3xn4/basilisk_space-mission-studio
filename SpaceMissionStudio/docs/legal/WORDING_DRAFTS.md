@@ -1,7 +1,7 @@
 # Wording drafts for the owner's approval
 
-**Status: W1 to W3 decided by the owner on 2026-11-10; W4 to W6
-proposed on 2026-12-27.** W1 and W2 are approved
+**Status: W1 to W3 decided by the owner on 2026-11-10; W4 to W6 approved
+on 2026-12-27.** W1 and W2 are approved
 and used in the places below; W3 is rejected and used nowhere. Not legal
 advice. The brief (`docs/LEGAL_AND_WEBSITE.md` §2.3) asks for two short
 sentences, one on non-affiliation and one on no warranty, for the owner
@@ -75,7 +75,7 @@ unchanged, and so are its golden copies.
 Place: `docs/disclaimer.md`. The brief asks for such a notice
 (`docs/LEGAL_AND_WEBSITE.md`, "Liability for use of results").
 
-**Decision: proposed (2026-12-27).**
+**Decision: approved (2026-12-27), also for the app and the installers.**
 
 ## W5 Names and trademarks
 
@@ -85,7 +85,7 @@ Place: `docs/disclaimer.md`. The brief asks for such a notice
 
 Place: `docs/disclaimer.md`.
 
-**Decision: proposed (2026-12-27).**
+**Decision: approved (2026-12-27), also for the app and the installers.**
 
 ## W6 Data, standards and publications
 
@@ -95,7 +95,7 @@ Place: `docs/disclaimer.md`.
 
 Place: `docs/disclaimer.md`.
 
-**Decision: proposed (2026-12-27).**
+**Decision: approved (2026-12-27), also for the app and the installers.**
 
 ## What does not change
 

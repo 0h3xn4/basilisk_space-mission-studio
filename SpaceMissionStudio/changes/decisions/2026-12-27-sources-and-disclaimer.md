@@ -9,7 +9,8 @@ in the GitHub repository.
   records, which stay the authority on licences.
 - **SRC-2. One page for all disclaimers, `docs/disclaimer.md`.** It has the
   approved sentences W1 and W2 word for word. The sentences W4 to W6 are
-  new and need the owner's approval (`docs/legal/WORDING_DRAFTS.md`).
+  new, and the owner approved them on 2026-12-27, also for the app
+  (`docs/legal/WORDING_DRAFTS.md`).
 - **SRC-3. A test keeps the sources page complete.**
   `tests/test_sources_page.py` fails when a data set of
   `packaging/legal/components.json` or a declared library is not on the
