@@ -128,6 +128,9 @@ def test_refused_flags_say_why(tmp_path):
     embedded = compile_flags(False, FlagOptions())
     assert embedded[:5] == ["-std=c11", "-O2", "-g", "-ffp-contract=off", "-fno-common"] and "-Wconversion" in embedded
     assert compile_flags(True, FlagOptions(warnings="minimal", warnings_as_errors=True))[-2:] == ["/W3", "/WX"]
+    # MSVC knows c11 and c17 only, and has no gnu names
+    for standard, msvc in (("c99", "c11"), ("gnu99", "c11"), ("gnu11", "c11"), ("gnu17", "c17"), ("c17", "c17")):
+        assert f"/std:{msvc}" in compile_flags(True, FlagOptions(standard=standard)), standard
 
 
 def test_a_refused_flag_or_a_path_outside_stops_the_build_before_it_starts(compiler, tmp_path):

@@ -219,7 +219,7 @@ def readme_markdown(cap: FswCapture) -> str:
     return "\n".join([
         f"# Flight software of {cap.spacecraft}", "",
         f"Exported by SpaceMissionStudio {cap.exported_with.get('spacemissionstudio', '')} from the scenario "
-        f"\"{cap.scenario_name}\": the attitude flight software the simulation runs, as a standalone C project (C99 with the compiler's extensions). "
+        f"\"{cap.scenario_name}\": the attitude flight software the simulation runs, as a standalone C project (C11 with the compiler's extensions). "
         "It needs CMake and a C compiler only: no Python, no Basilisk installation.", "",
         "## Build and test", "", "```sh", "cmake -S . -B build", "cmake --build build", "ctest --test-dir build",
         "./build/fsw_host info", "```", "",

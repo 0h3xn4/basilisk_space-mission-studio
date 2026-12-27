@@ -204,10 +204,19 @@ CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
     "21_disturbance_torques": CROSS_LIBRARY_RELATIVE_TOLERANCE,
     "23_starter_complete_small_satellite": 2e-4,  # [-] 1.47e-5 measured (14 numbers beyond 1e-6)
     # torque rods on an ill-conditioned field-rod system (svdcmp), as 23: one wheel-speed sample near
-    # 0.06 rad/s moved by 2.36e-5 of scale on Windows when rkf78 took the mid-step environment (PR 532)
-    "34_microsat_flexible_thermal": 2e-4,
+    # 0.06 rad/s moved by 2.36e-5 of scale on Windows when rkf78 took the mid-step environment (PR 532).
+    # The steps without convergence come at other times on the two libraries: 4.47e-4 of a wheel speed's
+    # scale with Basilisk 2.13.0 (PR 613)
+    "34_microsat_flexible_thermal": 1e-3,
     "41_velocity_pointing_with_navigation_errors": CROSS_LIBRARY_RELATIVE_TOLERANCE,  # [-] 1.35e-3 measured
 }
+
+# Outputs held to more than their template on another library. The commanded
+# dipole of template 34 leaves its curve for a single step where Basilisk's
+# svdcmp does not converge; which step it is depends on the last bits. On
+# Linux that step now sets the smallest value (-15 A*m^2 at 28 s), on Windows
+# the curve does (-14.29 A*m^2): 0.0474 of the scale (PR 613).
+CROSS_LIBRARY_SERIES = {("34_microsat_flexible_thermal.json", "mtb_dipole_commanded"): 0.1}  # [-]
 
 # The long cases (audit CQ-06): a few templates run over their whole span,
 # so that effects that build up over days are seen (drag decay, station
@@ -540,6 +549,8 @@ def _series_rule(name: str, series: dict, column: str, other_library: bool, base
     units = series.get("units", "")
     floor = ANGLE_DERIVED_FLOORS.get(kind, ABSOLUTE_FLOORS.get(units, 0.0))
     relative = max(base.relative, AMPLIFIED_SERIES.get((base.template, kind), 0.0))
+    if other_library:
+        relative = max(relative, CROSS_LIBRARY_SERIES.get((base.template, kind), 0.0))
     wraps = units in ("rad", "deg") and (column in WRAPPING_COLUMNS or kind in WRAPPING_SERIES)
     return dataclasses.replace(base, relative=relative, floor=floor, wraps=wraps, period=360.0 if units == "deg" else 2.0 * math.pi,
                                noise_only_shape=other_library and (_is_noise(kind)

@@ -417,7 +417,7 @@ and [the operations model](../models/operations.md).
 
 The **Flight Software** page (**Software › Projects**) and
 `spacemissionstudio export-fsw` write the attitude flight software of a
-spacecraft as a standalone C99 project (`spacemissionstudio.fsw_export`).
+spacecraft as a standalone C11 project (`spacemissionstudio.fsw_export`).
 The project has these parts:
 
 - the Basilisk C modules that it runs, copied without change from

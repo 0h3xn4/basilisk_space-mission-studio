@@ -732,8 +732,8 @@ def _generate_cmake(ctx: _Context, basilisk_sources: list[str], types: list[str]
                                                    "fsw_log.c")]
     cm = [f"# Flight software of {_comment(cap.spacecraft)}, exported by SpaceMissionStudio (see README.md).",
           "cmake_minimum_required(VERSION 3.16)", f"project({project} C)", "",
-          "# Basilisk's C modules use M_PI: C99 with the compiler's extensions (gnu99 for GCC and Clang).",
-          "set(CMAKE_C_STANDARD 99)", "set(CMAKE_C_STANDARD_REQUIRED ON)", "set(CMAKE_C_EXTENSIONS ON)", "",
+          "# Basilisk's C code needs C11, and M_PI from the compiler's extensions (gnu11 for GCC and Clang).",
+          "set(CMAKE_C_STANDARD 11)", "set(CMAKE_C_STANDARD_REQUIRED ON)", "set(CMAKE_C_EXTENSIONS ON)", "",
           "# Comparing payloads, trace files and the SIL link: shared by the exported flight software and the adapter.",
           "add_library(fsw_support STATIC generated/fsw_compare.c generated/fsw_trace.c generated/fsw_leaves.c",
           "    generated/fsw_transport_socket.c generated/fsw_transport_pipe.c)",

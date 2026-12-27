@@ -75,6 +75,20 @@ def test_a_vectors_components_share_its_scale(tmp_path):
     assert found["time_s"].relative == 0.0
 
 
+def test_an_angle_that_goes_round_is_compared_the_shorter_way(tmp_path):
+    """0 and a full turn are one direction, and an angle that stays at zero
+    has a scale of 1 rad: its rounding noise agrees. A real difference of
+    an angle is still found."""
+    for name, angles in (("old.csv", (0.0, 0.0)), ("noisy.csv", (1.8e-11, 2.0 * math.pi - 1.0e-11)),
+                         ("other.csv", (0.0, 1.0e-3))):
+        with (tmp_path / name).open("w", newline="", encoding="utf-8") as stream:
+            csv.writer(stream).writerows([["time_s", "argp_rad"], [0.0, angles[0]], [10.0, angles[1]]])
+    noisy = reproduction.compare_series(tmp_path / "old.csv", tmp_path / "noisy.csv", "s")[1]
+    assert noisy.absolute == pytest.approx(1.8e-11, rel=1e-3) and noisy.relative < 1e-10
+    other = reproduction.compare_series(tmp_path / "old.csv", tmp_path / "other.csv", "s")[1]
+    assert other.relative == pytest.approx(1.0e-3)
+
+
 def test_a_folder_that_is_not_a_bundle_or_does_not_match_itself_is_refused(tmp_path):
     """No bundle.json, a copy whose SHA-256 changed: refused before
     anything runs."""
@@ -197,9 +211,11 @@ def test_a_bundle_made_on_another_computer_reproduces_here(tmp_path, capsys):
     exported file" (transparency audit, Section 9.4): a bundle made on Linux
     (tests/data/bundles/linux_two_body, ``run --bundle`` of this file's
     two-body scenario) reproduces within the default tolerance wherever the
-    suite runs, Linux and Windows in CI. It was made with the qualified
-    Basilisk: after a requalification, make it again with ``spacemissionstudio
-    run two_body.json --out-dir linux_two_body --bundle`` on Linux."""
+    suite runs, Linux and Windows in CI. It was made with 1.3.1 on Basilisk
+    2.12.0, so it also shows that a bundle outlives a new Basilisk. When a
+    requalification changes its results, make it again with
+    ``spacemissionstudio run two_body.json --out-dir linux_two_body
+    --bundle`` on Linux."""
     source = Path(__file__).resolve().parent / "data" / "bundles" / "linux_two_body"
     bundle = tmp_path / "linux_two_body"
     shutil.copytree(source, bundle)
