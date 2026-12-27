@@ -127,7 +127,7 @@ See SRS section 4 for the software overview.
 | ICD-04 | CCSDS OPM, OMM and OEM are read and written in KVN per AD2. The items supported are those in RD3. | SRS-I-04 |
 | ICD-05 | Space weather is read from CelesTrak SW-All files (CSV or legacy text, RD4) and from NASA MSFC prediction tables. Files are validated for coverage before use. | SRS-I-05 |
 | ICD-06 | SPICE kernels come from Basilisk's data fetcher. IERS-based NAIF Earth PCKs come from the user directory or the installation directory. | SRS-I-06 |
-| ICD-07 | Basilisk is used only through its public Python API (2.12.0). | SRS-I-07 |
+| ICD-07 | Basilisk is used only through its public Python API (2.13.0). | SRS-I-07 |
 | ICD-08 | Retired (2026-11-10), with SRS-I-08. | SRS-I-08 |
 | ICD-09 | A flight-software export is a folder holding a standalone C project for one spacecraft, its interface control document, its traceability table, a `manifest.json` with the configuration digest and the SHA-256 of every file, and the recorded run (`capture.json`, `tests/data/*.trace`). | SRS-F-18 |
 | ICD-10 | A software-in-the-loop run exchanges frames of the SIL transport contract, version 1 (`SIL_CONTRACT.md` in every export), between the tool and the flight-software program it started: HELLO with the program's ports and layout hashes, RESET, one STEP and OUTPUT per step, ERROR, BYE. | SRS-F-19 |
@@ -158,7 +158,7 @@ is data that it writes.
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
 | ICD-05 | Space-weather files | In | CelesTrak SW-All (CSV or text); NASA MSFC tables | CelesTrak format (RD4) | `spacemissionstudio.engine.spaceweather` |
 | ICD-06 | SPICE and Earth orientation kernels | In | SPICE kernels | NAIF SPICE | `spacemissionstudio.engine.kernels`, `spacemissionstudio.engine.earth_orientation` |
-| ICD-07 | Basilisk | Calls in the same process | Python API | Basilisk 2.12.0 | `spacemissionstudio.engine` |
+| ICD-07 | Basilisk | Calls in the same process | Python API | Basilisk 2.13.0 | `spacemissionstudio.engine` |
 | ICD-08 | Retired | - | - | - | - |
 | ICD-09 | Flight-software export | Out; `fsw-status` reads it | A folder: C project, JSON, binary traces | The app's own | `spacemissionstudio.fsw_export` |
 | ICD-10 | Software-in-the-loop link | In and out | Binary frames over a byte stream | SIL transport contract, version 1 | `spacemissionstudio.sil` |
@@ -1054,7 +1054,7 @@ and messages: `SimulationBaseClass`, `spacecraft`, `gravityEffector`,
   geodetic proxy) subscribe to Basilisk messages by Basilisk's messaging
   API.
 - Basilisk is not modified.
-- Version 2.12.0 is checked at start-up.
+- Version 2.13.0 is checked at start-up.
 
 #### 5.3.8 Retired (ICD-08)
 
@@ -1072,7 +1072,7 @@ The folder:
 
 ```text
 CMakeLists.txt
-basilisk/          the Basilisk 2.12.0 C sources that the modules need,
+basilisk/          the Basilisk 2.13.0 C sources that the modules need,
                    unchanged, with Basilisk's licence
 generated/         C message interface, fsw_config.[ch], scheduler,
                    port tables, layout checks
@@ -1420,7 +1420,7 @@ When the user chooses them:
 | ICD-04 | T | `tests/test_ccsds_odm.py` (Annex G examples, every rule, every ICS keyword), `tests/validation/test_v06_ccsds_oem.py` (exchange with GMAT) |
 | ICD-05 | T | `tests/test_spaceweather.py` |
 | ICD-06 | T | `tests/test_earth_orientation.py`, `tests/test_dependencies.py` |
-| ICD-07 | T, I | the test suite against Basilisk 2.12.0 (CI); `tests/test_dependencies.py` |
+| ICD-07 | T, I | the test suite against Basilisk 2.13.0 (CI); `tests/test_dependencies.py` |
 | ICD-08 | - | retired |
 | ICD-09 | T | `tests/test_fsw_export.py`, `tests/test_fsw_export_units.py`, `tests/test_fsw_vendored_sources.py` |
 | ICD-10 | T | `tests/test_sil_contract.py` (both sides of the frames, every refusal), `tests/test_sil.py` (the C harness against the Python side) |

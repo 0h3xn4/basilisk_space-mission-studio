@@ -58,7 +58,7 @@ This plan also uses these abbreviated terms:
 
 The software under test is the `spacemissionstudio` package (SDD 4.1):
 - `schema`, the scenario model;
-- `engine`, simulation, analyses and exchange, built on Basilisk 2.12.0;
+- `engine`, simulation, analyses and exchange, built on Basilisk 2.13.0;
 - `gui` and `cli`, the front ends.
 
 It runs on a PC with Python 3.14. It is configured by scenario files and
@@ -91,7 +91,7 @@ by the data files of SDD 4.1.
 - **Software:**
   - Python 3.14;
   - pytest 8 or later, pytest-qt, pytest-cov, pytest-xdist;
-  - Basilisk 2.12.0;
+  - Basilisk 2.13.0;
   - PySide6 with the offscreen platform plugin.
 
 ### 5.4 Responsibilities (K.2.1<5.4>)
@@ -303,7 +303,7 @@ and measures coverage.
 #### 10.2.3 Procedure steps (K.2.1<10.2.3>)
 
 1. **Prepare:**
-   - `pip install "bsk==2.12.0"`;
+   - `pip install "bsk==2.13.0"`;
    - `pip install -e ".[dev,gui]"`;
    - `export QT_QPA_PLATFORM=offscreen`.
 2. **Start:**

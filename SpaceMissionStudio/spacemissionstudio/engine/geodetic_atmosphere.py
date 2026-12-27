@@ -19,9 +19,9 @@
 (ECSS-E-ST-10-04C 7.2.1.1a; Phase 3 finding F-07, see
 ``compliance/phase3_log.md``).
 
-**Problem.** NRLMSISE-00 takes geodetic altitude and latitude. Basilisk
-2.12's atmosphere models compute them on a sphere (``PCI2LLA`` with the
-equatorial radius only, ``atmosphereBase``/``msisAtmosphere``): at
+**Problem.** NRLMSISE-00 takes geodetic altitude and latitude. Basilisk's
+atmosphere models compute them on a sphere by default (the equatorial
+radius only, ``atmosphereBase``/``msisAtmosphere``): at
 latitude phi the altitude is too low by about 21 km sin^2(phi), so the
 density is too high -- in a 400 km, 52.5 deg orbit the decay rate was 10 %
 above GMAT's (NRLMSISE-00 on the WGS-84 ellipsoid), 1.6 % with GMAT also on
@@ -31,7 +31,9 @@ a sphere.
 spacecraft position: the point at the same longitude whose spherical
 altitude and latitude, as Basilisk computes them, are the spacecraft's
 WGS-84 geodetic altitude and latitude. The drag force still uses the real
-state; only the density lookup sees the proxy.
+state; only the density lookup sees the proxy. Basilisk 2.13 can compute
+the geodetic values itself (``setPlanetPolarRadius``). The app does not use
+that yet (decision B213-6).
 """
 
 from __future__ import annotations

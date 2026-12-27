@@ -118,7 +118,7 @@ PYTHON_BUILDS = {
 
 #: The Basilisk the installers ship: the qualified version
 #: (spacemissionstudio.dependencies.QUALIFIED_BASILISK_VERSION).
-BASILISK_REQUIREMENT = "bsk[all]==2.12.0"
+BASILISK_REQUIREMENT = "bsk[all]==2.13.0"
 
 #: Written into the bundled Python: what it is and what was installed.
 MANIFEST_NAME = "SPACEMISSIONSTUDIO_RUNTIME.json"
@@ -137,8 +137,8 @@ PBS_LICENCE_TEXTS = _LEGAL / "texts" / "python-build-standalone-20261013"
 #: LGPL-3.0 and a notice for Qt (packaging/legal/texts/qt/README.md).
 QT_LICENCE_TEXTS = _LEGAL / "texts" / "qt"
 #: The libraries inside Basilisk's wheels, which carry no text for them
-#: (packaging/legal/texts/basilisk-2.12.0/README.md, decision LIC-1).
-BSK_LICENCE_TEXTS = _LEGAL / "texts" / "basilisk-2.12.0"
+#: (packaging/legal/texts/basilisk-2.13.0/README.md, decision LIC-1).
+BSK_LICENCE_TEXTS = _LEGAL / "texts" / "basilisk-2.13.0"
 
 
 def sha256_of(path: Path) -> str:

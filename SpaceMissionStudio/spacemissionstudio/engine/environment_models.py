@@ -22,13 +22,13 @@ remediation R06). Basilisk-free.
 * **Solar radiation:** total solar irradiance 1361 W/m^2 at 1 AU
   (ECSS-E-ST-10-04C Table 6-2), scaled by 1/r^2 with the Earth-Sun
   distance (1316 W/m^2 at aphelion, 1407 W/m^2 at perihelion).
-* **Thermal sensor (Basilisk 2.12 sensorThermal):** the module uses a
-  fixed 1366 W/m^2 at any Sun distance and a Stefan-Boltzmann value of
-  5.76051e-8 W/m^2/K^4 (1.6 % above the CODATA value), neither of which is
-  settable (both measured by ``tests/test_environment_models.py``).
-  :func:`sensor_thermal_inputs` corrects for both through the module's own
-  inputs: absorptivity, emissivity, power draw and mass are scaled so the
-  module's heat balance equals the one with the standard constants.
+* **Thermal sensor (Basilisk 2.13 sensorThermal):** the module uses a
+  fixed 1366 W/m^2 at any Sun distance, which is not settable (measured by
+  ``tests/test_environment_models.py``). :func:`sensor_thermal_inputs`
+  corrects for it through the module's own inputs: absorptivity, emissivity,
+  power draw and mass are scaled so the module's heat balance equals the one
+  with the real flux. Its Stefan-Boltzmann constant is the CODATA value;
+  Basilisk 2.12's was 1.6 % too large and was corrected here too.
 * **Gravity truncation:** :func:`gravity_truncation_acceleration` is an
   order-of-magnitude estimate (Kaula's rule, 1e-5/n^2 per normalised
   coefficient, and the actual J2 for degree 2) of the acceleration a field
@@ -52,13 +52,8 @@ STEFAN_BOLTZMANN_W_M2_K4 = 5.670374419e-8  # [W/m^2/K^4] CODATA 2018
 SPEED_OF_LIGHT_M_S = constants.SPEED_OF_LIGHT_M_S  # [m/s]
 ASTRONOMICAL_UNIT_M = constants.ASTRONOMICAL_UNIT_M  # [m] Basilisk's; IAU 2012's 149597870700 m until 2026-10-30
 
-# Basilisk 2.12 sensorThermal's built-in constants (sensorThermal.cpp).
+# Basilisk 2.13 sensorThermal's built-in solar flux (sensorThermal.cpp).
 BASILISK_SENSOR_THERMAL_FLUX_W_M2 = 1366.0  # [W/m^2] at any Sun distance
-BASILISK_SENSOR_THERMAL_SIGMA_W_M2_K4 = 5.76051e-8  # [W/m^2/K^4]
-# The solar flux at 1 AU compiled into bsk 2.12.0's facetSRPDynamicEffector: not astroConstants'
-# SOLAR_FLUX_EARTH (1361), which the cannonball radiationPressure uses (audit SIM-14). Measured by
-# tests/test_srp_flux.py: a black 1 m^2 plate facing the Sun at 1 AU feels 1368 / c N.
-BASILISK_FACET_SRP_FLUX_W_M2 = 1368.0  # [W/m^2] at 1 AU, times (1 AU / r)^2
 
 # The one set (spacemissionstudio.constants); GGM03S's GM, reference radius and J2 until 2026-10-30.
 _EARTH_GM_M3_S2 = constants.EARTH_GM_M3_S2  # [m^3/s^2]
@@ -109,16 +104,15 @@ def sensor_thermal_inputs(absorptivity: float, emissivity: float, power_draw_w: 
 
         m c dT/dt = alpha F A_proj + P - eps sigma A T^4
 
-    with the real solar flux ``F`` and the CODATA ``sigma``. The module
-    computes alpha' 1366 A_proj + P' - eps' 5.76051e-8 A T^4 over m' c, so
-    alpha' = k alpha F / 1366, eps' = k eps sigma / 5.76051e-8, P' = k P and
-    m' = k m reproduce it exactly for any k > 0; k is the largest value
-    <= 1 that keeps alpha' and eps' within the module's (0, 1] limit.
+    with the real solar flux ``F``. The module computes
+    alpha' 1366 A_proj + P' - eps' sigma A T^4 over m' c, so
+    alpha' = k alpha F / 1366, eps' = k eps, P' = k P and m' = k m
+    reproduce it exactly for any k > 0; k is the largest value <= 1 that
+    keeps alpha' within the module's (0, 1] limit.
     """
     alpha = absorptivity * solar_flux / BASILISK_SENSOR_THERMAL_FLUX_W_M2
-    eps = emissivity * STEFAN_BOLTZMANN_W_M2_K4 / BASILISK_SENSOR_THERMAL_SIGMA_W_M2_K4
-    scale = min(1.0, 1.0 / alpha if alpha > 0.0 else 1.0, 1.0 / eps if eps > 0.0 else 1.0)
-    return SensorThermalInputs(alpha * scale, eps * scale, power_draw_w * scale, mass_kg * scale, scale)
+    scale = min(1.0, 1.0 / alpha if alpha > 0.0 else 1.0)
+    return SensorThermalInputs(alpha * scale, emissivity * scale, power_draw_w * scale, mass_kg * scale, scale)
 
 
 def gravity_truncation_acceleration(degree: int, radius_m: float) -> float:

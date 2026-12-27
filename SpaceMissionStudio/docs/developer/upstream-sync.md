@@ -14,7 +14,7 @@ This page tells how to do three things:
   them.
 - **The Basilisk the tool runs** is the `bsk` wheel from PyPI, pinned to
   the verified version (`QUALIFIED_BASILISK_VERSION` in
-  `spacemissionstudio/dependencies.py`, currently 2.12.0).
+  `spacemissionstudio/dependencies.py`, currently 2.13.0).
 
 So merging upstream commits changes nothing the tool runs. Moving the
 tool to a new Basilisk is a separate, deliberate step.

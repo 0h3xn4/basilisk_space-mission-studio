@@ -268,15 +268,16 @@ def test_the_export_records_at_the_flight_software_rate():
 
 
 @pytest.mark.requires_basilisk
-def test_momentum_dumping_is_primed_one_flight_software_step_in():
-    """With a flight software rate of its own, the exported capture primes
-    the momentum dumping one flight software step in (TRATE-4)."""
+def test_momentum_dumping_runs_at_a_flight_software_rate_of_its_own():
+    """With a flight software rate of its own, the exported capture has the
+    momentum dumping at that rate (TRATE-4)."""
     from spacemissionstudio.fsw_export.capture import capture
 
     scenario = _template("12")
     scenario.sim_settings.fsw_task_rate_s = 2.0 * scenario.sim_settings.dynamics_task_rate_s
     c = capture(scenario, "sat-1", steps=3)
-    assert c.priming_resets == ["thrMomentumManagement"] and c.priming_time_ns == c.rate_ns
+    assert "thrMomentumManagement" in [m.name for m in c.modules]
+    assert list(np.diff(c.times_ns)) == [c.rate_ns] * 2
 
 
 def test_the_export_digest_changes_only_with_a_rate_of_its_own():

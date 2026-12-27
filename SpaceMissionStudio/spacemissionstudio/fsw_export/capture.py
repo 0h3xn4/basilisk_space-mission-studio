@@ -40,7 +40,7 @@ themselves:
   ``isSubscribedTo()`` each module output.
 
 It then adds a recorder at the end of the task, runs ``initialize()``
-(``InitializeSimulation()`` and the momentum-dumping priming re-Reset)
+(``InitializeSimulation()``)
 and a short run, and keeps, per step, the bytes each module read from the
 boundary and every module output. Constants are checked unchanged at
 every step.
@@ -197,7 +197,6 @@ class FswGraph:
     output_sizes: dict[str, tuple[int, int]]  # "<module>.<field>" -> (payload address, size)
     output_container: dict[str, object]  # "<module>.<field>" -> the output container
     not_exported: list[str]
-    priming: list[str]
 
     @property
     def last_tag(self) -> str:
@@ -425,13 +424,12 @@ def read_graph(service, spacecraft_name: str) -> FswGraph:
         if port.name in seen:
             raise CaptureError(f"{seen[port.name]} and {port.producer} would both be called {port.name} in the export")
         seen[port.name] = port.producer
-    priming = [names[id(m)] for m in service._desat_controls if id(m) in fsw_ids]
     output_sizes = {f"{names[id(p)]}.{fname}": (address, message_types[mtype].size)
                     for address, (p, fname, mtype) in output_at.items()}
     output_container = {f"{names[id(p)]}.{fname}": getattr(p, fname) for p, fname, _ in output_at.values()}
     return FswGraph(rate_ns, fsw_models, names, modules, message_types, list(inputs.values()), list(outputs.values()),
                     telemetry, constants, reads, input_source, input_read_from, input_container, output_sizes,
-                    output_container, not_exported, priming)
+                    output_container, not_exported)
 
 
 def _record(scenario, spacecraft_name, service, graph: FswGraph, steps, dt_s, sysModel, macros) -> FswCapture:
@@ -479,8 +477,7 @@ def _record(scenario, spacecraft_name, service, graph: FswGraph, steps, dt_s, sy
         spacecraft=spacecraft_name, scenario_name=scenario.name, basilisk_version=BASILISK_VERSION,
         basilisk_revision=BASILISK_REVISION, rate_ns=graph.rate_ns, modules=graph.modules,
         message_types=graph.message_types, inputs=graph.inputs, outputs=graph.outputs, telemetry=graph.telemetry,
-        constants=list(constants.values()), priming_resets=graph.priming,
-        priming_time_ns=int(macros.sec2nano(dt_s)) if graph.priming else 0, not_exported=graph.not_exported,
+        constants=list(constants.values()), not_exported=graph.not_exported,
         config_digest=fsw_config_digest(scenario, spacecraft_name),
         times_ns=recorded["times"], input_trace=recorded["inputs"], output_trace=recorded["outputs"],
         step0_reads=recorded["step0"], reset_inputs=recorded["reset_inputs"],

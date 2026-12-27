@@ -1,99 +1,23 @@
 # Known advisories CI's pip-audit step accepts (packaging/constraints.txt).
 #
-# pillow 12.2.0: the qualified Basilisk, bsk 2.12.0, requires
-# pillow<=12.2.0 (its own metadata), so no fixed pillow can be installed
-# with it. Every advisory below but one is about decoding a crafted image
-# file.
-# Neither SpaceMissionStudio nor the Basilisk modules it uses decodes an
-# image with pillow (no Image.open, imread or imsave in either); pillow
-# is loaded only because Basilisk imports matplotlib for its plots.
-# The one, PYSEC-2026-4363 (CVE-2026-112902, found 2026-11-11), is about
-# encoding instead: pillow's libtiff encoder can leak process memory into
-# a compressed TIFF it writes from crafted metadata. Neither
-# SpaceMissionStudio nor those Basilisk modules writes a TIFF, or any
-# image, with pillow: the app's plots are drawn and saved (PNG, SVG) by
-# plotly.js in Qt WebEngine.
-# Two more TIFF ones, found 2026-11-15: CVE-2026-128067 (GHSA-xcvg-w56q-
-# r89m), the libtiff encoder reading or writing past a heap buffer when
-# saving a compressed TIFF whose tags override the image size, and
-# CVE-2026-128066 (GHSA-wqgw-9xfh-qf2g), Image.open of a crafted TIFF or
-# EXIF block taking thousands of times its size in memory. The same holds:
-# no TIFF is read or written with pillow. The one pillow user in the
-# repository, scripts/prepare_mission_view_textures.py (a maintainer's
-# script, not shipped), opens two PNG textures after checking their
-# SHA-256 against the recorded values.
-# One more, found 2026-12-25 (pip-audit on PR 533's CI): CVE-2026-137940
-# (GHSA-rr9w-vmjp-9cg9), ImageMath's integer divide and modulo trapping
-# (SIGFPE, the process ends) on INT32_MIN divided by -1, from a mode "I"
-# image such as a crafted 32-bit signed TIFF. It is fixed in 13.1.0, which
-# is not yet on PyPI (13.0.0 is the latest), so no fixed pillow exists
-# even without Basilisk's cap. Only a call to ImageMath with a divide or
-# modulo reaches it: neither SpaceMissionStudio, nor Basilisk, nor any
-# other installed package (matplotlib, plotly, bokeh, fontTools,
-# pygments) calls ImageMath (searched the installed environment). Inside
-# pillow, only the GIF writer uses ImageMath, with max and multiply on
-# 8-bit frame differences, never divide or modulo, and nothing here writes
-# a GIF with pillow. A script block could call ImageMath, but it is the
-# user's own Python, run only after the script consent dialog.
-# Remove these lines with the Basilisk upgrade that allows pillow >= 13.0.0
-# (CVE-2026-137940: >= 13.1.0); tests/test_dependencies.py fails if pillow
-# is moved and they are not.
+# pillow 13.0.0 is the latest that the qualified Basilisk, bsk 2.13.0,
+# allows (pillow<=13.0.0, its own metadata). The 55 advisories that 12.2.0
+# had are fixed in it. One is left, found 2026-12-25 (pip-audit on PR
+# 533's CI): CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), ImageMath's integer
+# divide and modulo trapping (SIGFPE, the process ends) on INT32_MIN
+# divided by -1, from a mode "I" image such as a crafted 32-bit signed
+# TIFF. It is fixed in 13.1.0.
+# Only a call to ImageMath with a divide or modulo reaches it: neither
+# SpaceMissionStudio, nor Basilisk, nor any other installed package
+# (matplotlib, plotly, bokeh, fontTools, pygments) calls ImageMath
+# (searched the installed environment). Inside pillow, only the GIF writer
+# uses ImageMath, with max and multiply on 8-bit frame differences, never
+# divide or modulo, and nothing here writes a GIF with pillow. A script
+# block could call ImageMath, but it is the user's own Python, run only
+# after the script consent dialog.
+# Remove this line with the Basilisk upgrade that allows pillow >= 13.1.0;
+# tests/test_dependencies.py fails if pillow is moved and it is not.
 #
 # One advisory ID per line, then the package==version it applies to.
 
-CVE-2026-112390  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112391  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112393  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112395  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112399  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112400  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112401  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112404  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112406  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112891  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112892  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112893  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112894  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112895  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112897  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112899  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-112900  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-96638  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-96640  pillow==12.2.0  # fixed in 13.0.0
-CVE-2026-96778  pillow==12.2.0  # fixed in 13.0.0
-GHSA-78g4-xqwv-q3g8  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-2253  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-2254  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-2255  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-2256  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-2257  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-3451  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-3452  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-3453  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-3454  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-3493  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-3494  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-3495  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-3496  pillow==12.2.0  # fixed in 12.3.0
-PYSEC-2026-4326  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4327  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4328  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4329  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4330  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4331  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4332  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4333  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4334  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4335  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4336  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4337  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4338  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4339  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4340  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4341  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4342  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4343  pillow==12.2.0  # fixed in 13.0.0
-PYSEC-2026-4363  pillow==12.2.0  # fixed in 13.0.0; TIFF encoder, not reached
-CVE-2026-128066  pillow==12.2.0  # fixed in 13.0.0; TIFF/EXIF parsing, not reached
-CVE-2026-128067  pillow==12.2.0  # fixed in 13.0.0; TIFF encoder, not reached
-CVE-2026-137940  pillow==12.2.0  # fixed in 13.1.0 (not released); ImageMath divide/modulo, not reached
+CVE-2026-137940  pillow==13.0.0  # fixed in 13.1.0; ImageMath divide/modulo, not reached

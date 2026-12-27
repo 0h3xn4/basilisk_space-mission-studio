@@ -18,7 +18,7 @@
 """Capture the screenshots in ``docs/images/`` from the real GUI, offscreen.
 
 Run from the ``SpaceMissionStudio`` folder, in an environment with
-Basilisk 2.12.0, the ``gui`` extra and the reference data installed::
+Basilisk 2.13.0, the ``gui`` extra and the reference data installed::
 
     QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py docs/images
 

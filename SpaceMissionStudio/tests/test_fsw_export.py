@@ -77,13 +77,14 @@ def test_the_capture_reads_the_chain_basilisk_built():
     assert c.reset_inputs["reactionWheels_rwSpeedOutMsg"] is not None  # the wheels write their speeds in Reset
 
 
-def test_momentum_dumping_records_the_priming_reset():
-    """Template 12: thrMomentumManagement is reset again after the first
-    step, as SimulationService.initialize() does."""
+def test_momentum_dumping_is_exported_without_a_second_reset():
+    """Template 12: the scheduler resets thrMomentumManagement once, in
+    fsw_reset. Basilisk 2.12 needed a second reset after the first step."""
     from spacemissionstudio.fsw_export.capture import capture
 
     c = capture(_template("12"), "sat-1", steps=3)
-    assert c.priming_resets == ["thrMomentumManagement"] and c.priming_time_ns == c.rate_ns
+    assert "thrMomentumManagement" in [m.name for m in c.modules]
+    assert not hasattr(c, "priming_resets")
 
 
 @pytest.mark.parametrize("prefix, name, reason", [

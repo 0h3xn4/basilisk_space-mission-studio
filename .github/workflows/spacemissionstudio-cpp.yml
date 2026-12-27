@@ -53,7 +53,7 @@ jobs:
       - name: Install the tool and Basilisk
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt "bsk[all]==2.12.0" -e ".[dev,gui]"
+          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt "bsk[all]==2.13.0" -e ".[dev,gui]"
       # The Qt of PySide6's wheels, with its headers: the native plots run
       # inside PySide6's process, so both must be the same version.
       - name: Qt for C++, the version PySide6 brings
@@ -144,7 +144,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt "bsk[all]==2.12.0" -e ".[dev,gui]"
+          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt "bsk[all]==2.13.0" -e ".[dev,gui]"
       - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
         uses: ./.github/actions/sms-reference-data
       - name: GCC and Qt from MSYS2

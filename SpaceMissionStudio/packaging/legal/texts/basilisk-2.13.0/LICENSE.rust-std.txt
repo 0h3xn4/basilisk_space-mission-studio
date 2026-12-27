@@ -47,6 +47,14 @@ The following licenses cover the in-tree source files that were used in this rel
 
     Copyright: The Rust Project Developers (see https://thanks.rust-lang.org)
 
+        File/Directory:
+
+    License: Apache-2.0 WITH LLVM-exception AND (Apache-2.0 OR MIT)
+
+    Copyright: 2003-2019 University of Illinois at Urbana-Champaign
+
+    Copyright: The Rust Project Developers (see https://thanks.rust-lang.org)
+
     File/Directory: library/backtrace
 
     License: Apache-2.0 OR MIT
@@ -315,8 +323,8 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-Crate gimli-0.32.3
-    URL: https://crates.io/crates/gimli/0.32.3
+Crate gimli-0.34.0
+    URL: https://crates.io/crates/gimli/0.34.0
     Authors:
     License: MIT OR Apache-2.0
 
@@ -1724,9 +1732,9 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-Crate libc-0.2.185
-    URL: https://crates.io/crates/libc/0.2.185
-    Authors: The Rust Project Developers
+Crate libc-0.2.189
+    URL: https://crates.io/crates/libc/0.2.189
+    Authors:
     License: MIT OR Apache-2.0
 
         Notices:
@@ -1996,8 +2004,8 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <http://unlicense.org/>
 
-Crate rustc-demangle-0.1.27
-    URL: https://crates.io/crates/rustc-demangle/0.1.27
+Crate rustc-demangle-0.1.28
+    URL: https://crates.io/crates/rustc-demangle/0.1.28
     Authors: Alex Crichton <alex@alexcrichton.com>
     License: MIT/Apache-2.0
 

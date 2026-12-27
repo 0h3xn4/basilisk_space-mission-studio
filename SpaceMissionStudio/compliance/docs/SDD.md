@@ -39,7 +39,7 @@ generated part cannot show.
 | RD3 | `CSD.md`, coordinate systems and time |
 | RD4 | `SRF.md`, software reuse file (Basilisk and the third-party packages) |
 | RD5 | `compliance/phase3_log.md`, findings F-01 to F-08 |
-| RD6 | Basilisk 2.12.0 documentation, `https://avslab.github.io/basilisk/` |
+| RD6 | Basilisk 2.13.0 documentation, `https://avslab.github.io/basilisk/` |
 
 ## 3 Terms, definitions and abbreviated terms (F.2.1<3>)
 
@@ -231,7 +231,7 @@ The external interfaces are defined in the ICD (AD2). In context:
    +---+-----+---------+                           +----------------+
        |     |
        |     +-- space weather, Earth PCKs (ICD-05, ICD-06); downloaded only on consent
-       +-------- Basilisk 2.12.0 Python API (ICD-07)
+       +-------- Basilisk 2.13.0 Python API (ICD-07)
 ```
 
 ### 4.5 Long lifetime software (F.2.1<4.5>)
@@ -240,7 +240,7 @@ The external interfaces are defined in the ICD (AD2). In context:
   and PySide6 install (SRS-PO-01). It has no operating-system-specific
   code except the paths of the data directories, which follow each
   platform's convention.
-- **Version pinning:** the reused software is pinned (Basilisk 2.12.0,
+- **Version pinning:** the reused software is pinned (Basilisk 2.13.0,
   checked at start-up) and recorded in each run's provenance. Thus a
   result can be reproduced with the same versions.
 - **Workarounds:** those for Basilisk defects are isolated in their own
@@ -275,7 +275,7 @@ What is known from use:
 | Code documentation standard | Docstrings on every public module, class and function (coding standard AD3); units in names or trailing comments |
 | Naming conventions | PEP 8; units and frames as suffixes (AD3 rule C-3; RD3) |
 | Programming standard | AD3, rules C-1 to C-15; enforced by `ruff` in CI |
-| Reused components | Basilisk 2.12.0, numpy, sgp4, pyerfa, PySide6, plotly (RD4) |
+| Reused components | Basilisk 2.13.0, numpy, sgp4, pyerfa, PySide6, plotly (RD4) |
 | Main design trade-offs | The three below the table |
 
 **The main design trade-offs:**
@@ -385,7 +385,7 @@ From their environment, the components need:
 
 | Component | Needs |
 |---|---|
-| Simulation components (`engine/service`, `long_run`, `mission_engine`, `lifetime`, `monte_carlo`) | Basilisk 2.12.0; the SPICE kernels; for full accuracy, the Earth PCKs |
+| Simulation components (`engine/service`, `long_run`, `mission_engine`, `lifetime`, `monte_carlo`) | Basilisk 2.13.0; the SPICE kernels; for full accuracy, the Earth PCKs |
 | GUI components | PySide6 and a display (or `QT_QPA_PLATFORM=offscreen`) |
 | Everything else | numpy and the standard library; the bundled data files |
 

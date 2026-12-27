@@ -1228,15 +1228,12 @@ def build_momentum_dumping(scSim, task_name: str, tag: str, rw_config_msg, rw_sp
     ``schema.scenario.MomentumDumpingConfig``'s docstring for why mixing
     "reaction_wheel" and "thruster" actuators is otherwise rejected).
 
-    IMPORTANT -- caller must also re-``Reset()`` the returned
-    ``thrMomentumManagement`` module after the simulation has produced at
-    least one real dynamics tick (NOT at t=0, which is all
-    ``InitializeSimulation()`` itself does): confirmed by direct
-    experimentation against a real Basilisk build that without this,
-    ``thrMomentumManagement`` compares against a never-populated
-    ``rwSpeedsInMsg`` reading and desaturation never fires for the entire
-    run, with no error of any kind -- see ``engine.service.SimulationService
-    .build()``'s own handling of this.
+    ``thrMomentumManagement`` decides once per ``Reset()``, on its first
+    update with a wheel speed message to read: nothing else is needed.
+    Basilisk 2.12 read an empty message there, so the engine reset the
+    module a second time after the first step. Basilisk 2.13 corrected it,
+    and the second reset would request the same dump twice (decision
+    B213-2).
     ``sc_index`` is for the build journal only.
     """
     desat_control = thrMomentumManagement.thrMomentumManagement()
@@ -1718,10 +1715,10 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                 mod.T_0 = float(params["initial_temp_c"])
             if "power_draw_w" in params:
                 mod.sensorPowerDraw = float(params["power_draw_w"])
-            # sensorThermal's own constants (1366 W/m^2 at any distance,
-            # sigma 5.76051e-8) are not settable: scale its inputs so the
-            # heat balance uses the given solar flux and the CODATA sigma
-            # (ECSS-E-ST-10-04C 6.2.1a; engine.environment_models).
+            # sensorThermal's own solar flux (1366 W/m^2 at any distance)
+            # is not settable: scale its inputs so the heat balance uses
+            # the given one (ECSS-E-ST-10-04C 6.2.1a;
+            # engine.environment_models).
             thermal_model = (mod, (mod.sensorAbsorptivity, mod.sensorEmissivity, mod.sensorPowerDraw,
                                    mod.sensorMass))
             set_sensor_thermal_flux([thermal_model], solar_flux_w_m2)

@@ -27,7 +27,7 @@ they cannot drift apart. Without Basilisk, and without the GUI.
 
 Not here: the gravity field files' own reference values (GGM03S, GGM2B),
 which only the field's coefficients use, and the constants inside
-Basilisk's modules (for instance its faceted SRP's 1368 W/m^2), which this
+Basilisk's modules (for instance its ``sensorThermal``'s 1366 W/m^2), which this
 tool does not change (``docs/models/constants.md``).
 """
 

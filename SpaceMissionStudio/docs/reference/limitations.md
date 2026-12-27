@@ -9,7 +9,7 @@ item was checked against Basilisk's own source.
   `svIntegratorRK2`, `svIntegratorRKF45` and `svIntegratorRKF78`
   (`schema.scenario.SimSettings`, `engine.service._INTEGRATORS`). It
   also offers Prince-Dormand 8(7) (`"dp87"`), for orbit-only runs.
-  `"rkf78"` is the default. Basilisk 2.12.0 has more (RK4 and other
+  `"rkf78"` is the default. Basilisk 2.13.0 has more (RK4 and other
   Runge-Kutta variants). The app does not offer them.
 * **A run with thrusters that fire in pulses does not use `"rkf78"`.**
   It uses `"rkf45"` in its place, because rkf78 gives a short pulse the
@@ -193,7 +193,7 @@ item was checked against Basilisk's own source.
     Their batch did not keep them.
 * **`monte_carlo.thread_count > 1`** was run in the Linux environment of
   this project (template 25 and three-run batches with 3 threads,
-  Basilisk 2.12.0). The schema default stays `1`. A batch uses at most
+  Basilisk 2.13.0). The schema default stays `1`. A batch uses at most
   one process for each CPU. The validation refuses more than 256
   processes or 100 000 runs.
 * **Without a batch seed, two Monte Carlo batches of the same scenario
@@ -202,7 +202,7 @@ item was checked against Basilisk's own source.
   * For an independent batch, set **Scenario › Monte Carlo › Batch seed**
     (`monte_carlo.seed`). Each run then draws from the seed and its
     number, and the same seed gives the same batch again.
-  * The seed relies on the order in which Basilisk 2.12.0 seeds, builds
+  * The seed relies on the order in which Basilisk 2.13.0 seeds, builds
     and draws a run. With a Basilisk that uses a different order, each
     run of a seeded batch fails with a message (SRelD K-49).
 * **The node limits of a thermal Monte Carlo** count the runs in which
@@ -616,16 +616,16 @@ more data of each Monte Carlo run.
   page takes about 0.6 s, in blocks of up to 0.25 s. Opening a template
   takes up to 0.5 s. These were measured on one Linux computer on
   2026-12-25 (audit LIM-2).
-* **The installers ship pillow 12.2.0, which has published
-  advisories.** All of them are about decoding crafted image files,
-  which SpaceMissionStudio does not do (SRelD K-25). The qualified
-  Basilisk (2.12.0) allows no later version.
+* **The installers ship pillow 13.0.0, which has one published
+  advisory.** It is about a calculation on crafted images, which
+  SpaceMissionStudio does not do (SRelD K-25). The qualified
+  Basilisk (2.13.0) allows no later version.
 * **The last check of the definition of done is the team's.** An
   engineer who did not build the tool traces each number to its
   calculation, and the team measures the time
   ([the definition of done](../definition-of-done.md)).
 * **Python 3.14 only:** the app does not support 3.11 to 3.13. Basilisk
-  2.12.0 and PySide6 6.11 do not install on 3.15 yet.
+  2.13.0 and PySide6 6.11 do not install on 3.15 yet.
 
 ## Operations planning
 

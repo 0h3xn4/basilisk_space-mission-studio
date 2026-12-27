@@ -5,7 +5,8 @@ Document: SMS-SRF, issue 1 (draft), 2026-10-08. Remediation R14.
 
 **Status:** draft, written by the supplier.
 - The decisions in section 6 are the user's (decision D5: qualify
-  Basilisk 2.12.0, pin it and check it at start-up).
+  Basilisk, pin it and check it at start-up). On 2026-12-27 the user
+  decided to go from 2.12.0 to 2.13.0 (decision B213-1).
 - The user accepted the reused software and its licences as listed, and
   left the export status open (decision 13, 2026-10-08; section 6). The
   acceptance is recorded, not signed.
@@ -58,7 +59,7 @@ This section gives the information of N.2.1<4>b for each reused item:
 
 | Item | Version | Licence | Developer |
 |---|---|---|---|
-| **Basilisk** (PyPI `bsk`) | 2.12.0 (pinned; checked at start-up) | ISC | AVS Lab, University of Colorado Boulder |
+| **Basilisk** (PyPI `bsk`) | 2.13.0 (pinned; checked at start-up) | ISC | AVS Lab, University of Colorado Boulder |
 | numpy | ≥ 1.24.4 (2.4.6 tested) | BSD-3-Clause (with 0BSD, MIT, Zlib, CC0 parts) | NumPy developers |
 | sgp4 | ≥ 2.20 (2.25 tested) | MIT | Brandon Rhodes, after Vallado et al. |
 | pyerfa | ≥ 2.0.1 (2.0.1.5 tested) | BSD-3-Clause | Astropy project |
@@ -93,10 +94,10 @@ The flight-software export (SRS-F-18) also redistributes Basilisk C
 sources:
 - **What:** the include closure of the fifteen `fswAlgorithms` C modules
   above that can be exported. It includes the architecture utilities,
-  payload headers and C message templates that they need: 71 files and
+  payload headers and C message templates that they need: 90 files and
   Basilisk's `LICENSE`.
-- **From where:** copied unchanged from the 2.12.0 revision
-  (`611665f742999951453d4e128c8540c761de8a4f`) into
+- **From where:** copied unchanged from the 2.13.0 revision
+  (`c6470606cb74641eeec80c9bd4dae344cdaa9fd6`) into
   `spacemissionstudio/fsw_export/basilisk_fsw_sources.zip`.
 - **Check:** the git blob hash of every file is listed in
   `basilisk_fsw_sources.json` and checked on every read
@@ -148,7 +149,7 @@ These data files are reused through Basilisk or by the tool:
 
 **Availability and quality status of the information (Basilisk):**
 
-| Information (N.2.1<5>b) | Status for Basilisk 2.12.0 |
+| Information (N.2.1<5>b) | Status for Basilisk 2.13.0 |
 |---|---|
 | 1 Software requirements documentation | No ECSS SRS. Each module's documentation (RD4) states its purpose, inputs, outputs, assumptions and limitations. |
 | 2 Architectural and detailed design documentation | Architecture and module documentation online (RD4), generated from the source with Doxygen and Sphinx; no ECSS SDD |
@@ -165,8 +166,9 @@ These data files are reused through Basilisk or by the tool:
 - The models the tool's results depend on were validated by the tool
   itself (RD2). The results meet the SRS performance requirements
   SRS-P-01 to SRS-P-08 for the configurations tested.
-- Validation found two Basilisk accuracy defects. The tool corrects both
-  from outside (section 8):
+- Validation found two accuracy defects of Basilisk 2.12.0. The tool
+  corrects both from outside (section 8). Basilisk 2.13.0 fixes F-01 and
+  offers the geodetic values for F-07 (decision B213-6):
   - **F-01:** Basilisk extrapolates the Earth's orientation linearly
     across an integration step.
   - **F-07:** the atmosphere models use spherical altitude and latitude.
@@ -198,12 +200,13 @@ These data files are reused through Basilisk or by the tool:
 
 | Item | Decision | Estimated level of reuse | Basis |
 |---|---|---|---|
-| Basilisk 2.12.0 | Reuse, unmodified, pinned and checked at start-up (decision D5) | The whole simulation core: dynamics, environment, sensors, actuators, FSW. The tool adds configuration, two workarounds, analyses, data handling and the user interface. | Rebuilding an equivalent framework is not feasible for the tool; validation shows the results meet the SRS once F-01 and F-07 are corrected |
+| Basilisk 2.13.0 | Reuse, unmodified, pinned and checked at start-up (decision D5) | The whole simulation core: dynamics, environment, sensors, actuators, FSW. The tool adds configuration, two workarounds, analyses, data handling and the user interface. | Rebuilding an equivalent framework is not feasible for the tool; validation shows the results meet the SRS once F-01 and F-07 are corrected |
 | numpy, sgp4, pyerfa | Reuse, unmodified | Complete libraries, called through their public APIs | Reference implementations (SGP4, SOFA); checked against published values |
 | PySide6, plotly | Reuse, unmodified | User interface only; no effect on numerical results | Standard GUI toolkit; results are produced by the engine without them (CLI) |
 
 **Acceptance (H07, decision 13, 2026-10-08; recorded, not signed):**
-- **Basilisk 2.12.0:** accepted as-is by the user for every function the
+- **Basilisk:** accepted as-is by the user (2.12.0; the user chose 2.13.0
+  on 2026-12-27) for every function the
   tool uses. The functions not covered by V-01 to V-08 (for example the
   thermal and power models and the FSW algorithms) rest on Basilisk's own
   tests; the user accepted that.
@@ -230,7 +233,7 @@ validation in RD2:
 | V-04 propagation | `spacecraft`, `svIntegrators`, gravity, SPICE, `msisAtmosphere`, `radiationPressure` | Two-body 0.004 m/day; 20 × 20 field 0.126 m/day (after F-01 and the F-03 radius fix); third body 0.009 m in 7 days; SRP 1.135 m in 7 days; drag 0.78 km of 32 km (after F-07) |
 | V-05 passes | `groundLocation` geometry (tool's geodetic elevation) | 0.081 s against GMAT |
 | V-06 CCSDS OEM | – (the tool's own code) | 8.4 mm GMAT reading the tool's OEM |
-| V-07 | `msisAtmosphere`, `magneticFieldWMM`: Basilisk's own unit tests, run unchanged against the pinned release | 294 passed |
+| V-07 | `msisAtmosphere`, `magneticFieldWMM`: Basilisk's own unit tests, run unchanged against the pinned release | 347 passed (2.13.0); 294 passed (2.12.0) |
 | V-08 | sgp4 2.25: the package's tests, including Vallado's verification set | 49 passed |
 
 The findings F-01 to F-08 and their analyses are in RD2.
@@ -241,25 +244,25 @@ The findings F-01 to F-08 and their analyses are in RD2.
 |---|---|---|---|
 | Mid-step planet orientation | F-01 | `engine/planet_rotation.py`: a SysModel (priority 450) giving the gravity model the orientation at the middle of each step, from a copy of the SPICE message. Basilisk is not modified. | 20 × 20 field error against GMAT reduced to 0.116 m/day (V-04; 0.126 m/day after the F-03 radius fix) |
 | Geodetic proxy position for the atmosphere | F-07 | `engine/geodetic_atmosphere.py`: a SysModel (priority 395) giving the atmosphere a position whose spherical altitude and latitude equal the true geodetic ones | Drag displacement difference against GMAT 0.78 km of 32 km (V-04); the remaining 1.6 % is unexplained (`phase3_log.md`) |
-| Version pin and start-up check | Configuration of the reused baseline | `dependencies.py`: `QUALIFIED_BASILISK_VERSION = "2.12.0"`; warning on any other version; `basilisk_qualified` in every provenance | `tests/test_dependencies.py` |
+| Version pin and start-up check | Configuration of the reused baseline | `dependencies.py`: `QUALIFIED_BASILISK_VERSION = "2.13.0"`; warning on any other version; `basilisk_qualified` in every provenance | `tests/test_dependencies.py` |
 | Warning without EOP files | F-06 | `engine/service.py` warns: ~160 m/day at degree 20 | `tests/test_frames.py::test_a_gravity_field_without_iers_data_warns_of_its_accuracy` |
 | OEM version 1.0 and Lagrange for GMAT | F-08 | `--oem-interpolation lagrange`; GMAT reads only v1.0 OEMs | V-06 |
-| Report upstream | F-01, F-07 | **Not done yet:** the user reports them to the Basilisk developers (decision 16, H10). The workarounds are removed in the requalification of a Basilisk release that fixes the defects (SRS-M-02, SMP 8). | – |
+| Report upstream | F-01, F-07 | **No longer needed:** Basilisk 2.13.0 has both (decision B213-6). The workarounds are removed in a change of its own after the requalification (SRS-M-02, SMP 8). | – |
 
 ## 9 Configuration status (N.2.1<9>)
 
 **Reused baseline:**
-- **Basilisk:** `bsk==2.12.0` from PyPI. Uploaded 2026-09-21.
+- **Basilisk:** `bsk==2.13.0` from PyPI. Uploaded 2026-12-22.
   - SHA-256 of the published files (RD5):
-    - `bsk-2.12.0-cp39-abi3-manylinux_2_28_x86_64.whl`:
-      `f74936868949d58754dc7ef46e5c5fde05c33259c980ff1abd8ea9c1330816e2`
-      (the file the audit tested);
-    - `bsk-2.12.0-cp39-abi3-win_amd64.whl`:
-      `4e1d27a830e11a24e6ba5eab49ef63382de135e5fbbadf37ee6ef2a3236615cd`;
-    - `bsk-2.12.0-cp39-abi3-manylinux_2_28_aarch64.whl`:
-      `370ab731d4c44066290adc84708d53748e18cb08b331bb2d09b7f5d1f3c8bf8e`;
-    - `bsk-2.12.0.tar.gz`:
-      `d152f7177cfabcc780d63eaa5b316c70f821c98b781b670a8ec6ecccf9466bf1`.
+    - `bsk-2.13.0-cp39-abi3-manylinux_2_28_x86_64.whl`:
+      `43bd1cea4bdf7f52b98945571925924aecc7216fb442b7acae69089f0fcad640`
+      (the file that the requalification tested);
+    - `bsk-2.13.0-cp39-abi3-win_amd64.whl`:
+      `fedcc8e05b1417aa41c32b1fa992e17713081cab293566edc50625f402982973`;
+    - `bsk-2.13.0-cp39-abi3-manylinux_2_28_aarch64.whl`:
+      `da0ed9bb5aa50afc8f73ccd24a0eaeb8f66a346206b8f76d94787c354fdae9fd`;
+    - `bsk-2.13.0.tar.gz`:
+      `8b57df75ae66c98986dae7ec5467e5b65ad76c10332338ff96fe15562f484ac0`.
   - The tool and CI install the release, not the Basilisk source tree
     of the repository that contains the tool (`../src`). That tree is a
     fork of Basilisk's development branch.

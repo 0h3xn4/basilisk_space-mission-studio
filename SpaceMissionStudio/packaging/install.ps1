@@ -46,7 +46,7 @@
     Skip creating a Start Menu shortcut.
 
 .EXAMPLE
-    .\install.ps1 -BasiliskWheel "bsk[all]==2.12.0"
+    .\install.ps1 -BasiliskWheel "bsk[all]==2.13.0"
 
 .EXAMPLE
     .\install.ps1 -Prefix "C:\Tools\spacemissionstudio" -NoShortcut

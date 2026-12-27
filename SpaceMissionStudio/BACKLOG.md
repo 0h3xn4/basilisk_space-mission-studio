@@ -17,6 +17,12 @@ The rebuild of the app's own part in C++ starts after release 2.34.0.
 
 ### Not started
 
+- **Remove the workarounds that Basilisk 2.13.0 no longer needs**
+  (decision B213-6, SMP 8.1). For F-01, the planet turns inside a step:
+  without the app's copy of the orientation, a degree 10 orbit at a 60 s
+  step is 0.8 mm from its reference after 6 h, and with it 0.53 m. For
+  F-07, Basilisk computes geodetic altitudes itself. For F-16, it no
+  longer asks github.com at import. The first two move results a little.
 - **More of the radiation dose.** Solar protons, and the thickness in each
   direction from the 3D model. A review of clause 9 of
   ECSS-E-ST-10-04C, which the tailoring leaves out: it needs the
@@ -39,8 +45,8 @@ The rebuild of the app's own part in C++ starts after release 2.34.0.
   - Docking and contact between bodies
 
   Check Basilisk's MuJoCo dynamics (`Basilisk.simulation.mujoco`) first.
-  The bsk 2.12.0 package has it, with MuJoCo 3.11.0. A first trial on
-  Linux ran a hub with a hinged arm, and the hub moved in reaction. Its
+  The bsk 2.13.0 package has it, with MuJoCo 3.17.0. A first trial on
+  Linux, with bsk 2.12.0, ran a hub with a hinged arm, and the hub moved in reaction. Its
   licence, Apache-2.0, allows it. Not checked yet: Windows, contact, the
   accuracy, and how it works with the app's own effectors.
 

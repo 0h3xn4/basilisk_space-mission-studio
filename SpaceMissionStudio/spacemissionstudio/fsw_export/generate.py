@@ -400,10 +400,6 @@ def _generate_scheduler(ctx: _Context) -> None:
          " * One rate group: Basilisk ran these modules in one task, every step, in this order. */", "",
          "#include <string.h>", "", '#include "fsw_config.h"', '#include "fsw_scheduler.h"', "",
          f"const uint64_t fsw_rate_ns = {cap.rate_ns}ULL;"]
-    if cap.priming_resets:
-        s += ["", "/* SpaceMissionStudio re-Resets these modules once, after the step at this time, so that",
-              " * momentum management starts from real wheel speeds (engine.service.SimulationService.initialize). */",
-              f"static const uint64_t primingTimeNs = {cap.priming_time_ns}ULL;", "static int primed = 0;"]
     s += ["", "void fsw_init(void)", "{", "    memset(&fsw_modules, 0, sizeof fsw_modules);",
           "    memset(&fsw_inputs, 0, sizeof fsw_inputs);", "    memset(&fsw_constants, 0, sizeof fsw_constants);"]
     for m in cap.modules:
@@ -413,19 +409,10 @@ def _generate_scheduler(ctx: _Context) -> None:
     s += ["    fsw_write_constants();", "    fsw_connect();", "}", "", "void fsw_reset(uint64_t timeNs)", "{"]
     for m in cap.modules:
         s.append(f"    Reset_{MODULES[m.python_name].function_suffix}(&fsw_modules.{m.name}, timeNs, {m.module_id});")
-    if cap.priming_resets:
-        s.append("    primed = 0;")
     s += ["}", "", "static void rateGroup0(uint64_t timeNs)", "{"]
     for m in cap.modules:
         s.append(f"    Update_{MODULES[m.python_name].function_suffix}(&fsw_modules.{m.name}, timeNs, {m.module_id});")
     s += ["}", "", "void fsw_step(uint64_t timeNs)", "{", "    rateGroup0(timeNs);"]
-    if cap.priming_resets:
-        s += ["    if (!primed && timeNs >= primingTimeNs) {"]
-        for name in cap.priming_resets:
-            m = cap.module(name)
-            s.append(f"        Reset_{MODULES[m.python_name].function_suffix}(&fsw_modules.{m.name}, timeNs, "
-                     f"{m.module_id});")
-        s += ["        primed = 1;", "    }"]
     s += ["}", ""]
     ctx.write("generated/fsw_scheduler.c", "\n".join(s))
 

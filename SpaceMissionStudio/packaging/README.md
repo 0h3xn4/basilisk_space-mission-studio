@@ -11,7 +11,7 @@ checks by hand are in [`VERIFICATION_HISTORY.md`](VERIFICATION_HISTORY.md).
 | **Installer** | The Linux `.deb` (`build_deb.sh`); the Windows setup program (`windows/spacemissionstudio.iss`) | A private Python 3.14 with Basilisk, SpaceMissionStudio, every Python package and the reference data that we may pass on | No Python, no terminal; internet once, on the first start, for the data left out ([Data left out](#data-left-out-of-every-package)) |
 | **Install script** | `install.sh`, `install.ps1` (and `build_wheel.sh`, `build_wheel.ps1`) | A virtual environment made with the computer's Python 3.14; Basilisk and the packages from PyPI | Python 3.14 and internet. Use it for Linux on ARM (aarch64), which has no installer. |
 
-**Basilisk version:** the installers contain `bsk[all]==2.12.0`, the
+**Basilisk version:** the installers contain `bsk[all]==2.13.0`, the
 version that the app is qualified with. Two places set it:
 `spacemissionstudio/dependencies.py` and `BASILISK_REQUIREMENT` in
 `bundle_python.py`. Change them together. `tests/test_dependencies.py`
@@ -37,7 +37,7 @@ fails when they are different.
 | `constraints.txt` | The exact version of each package that the installers contain |
 | `constraints-hashes.txt`, `hash_constraints.py` | The same pins with the SHA-256 of their files, and the script that writes them |
 | `constraints-dev.txt` | The exact versions of the CI tools (pytest and its plugins, ruff, pip-audit, pre-commit) |
-| `audit-exceptions.txt` | The advisories that `pip-audit` accepts, each with its ID, version and reason (pillow 12.2.0, which the qualified Basilisk caps; SRelD K-25) |
+| `audit-exceptions.txt` | The advisories that `pip-audit` accepts, each with its ID, version and reason (pillow 13.0.0, which the qualified Basilisk caps; SRelD K-25) |
 | `release_notes.py`, `release_check.py` | The release notes from the CHANGELOG, and the checks before a release ([Releasing](../docs/developer/releasing.md)) |
 | `release_guard.py`, `withdrawn_releases.txt` | The release guard: the prepared releases that are not tagged or not published, and the ones withdrawn on purpose ([Releasing](../docs/developer/releasing.md), section 6) |
 | `gui_smoke.py` | The Windows job of the release workflow runs it after the silent install. The installed Python opens the main window, checks the version and the Inter font, and prints a marker. Then the script stops it from outside (decision F12-22) |
@@ -213,7 +213,7 @@ BLD-04, BLD-05).
 on the platform of the installer:
 
 1. **CPython 3.14.8** from python-build-standalone release 20261013, the relocatable `install_only_stripped` build (`PYTHON_BUILDS`). The script checks the archive against its pinned SHA-256 before it unpacks it.
-2. **Basilisk and the app:** `bsk[all]==2.12.0`, then the wheel with its `gui` extra. Both are hash-checked against `constraints-hashes.txt` (`--require-hashes --only-binary=:all:`), by the bundled pip, isolated (`-I`).
+2. **Basilisk and the app:** `bsk[all]==2.13.0`, then the wheel with its `gui` extra. Both are hash-checked against `constraints-hashes.txt` (`--require-hashes --only-binary=:all:`), by the bundled pip, isolated (`-I`).
 3. **The check of the packages:** each installed package must be one of the pins, at its version. If not, the build stops.
 4. **The reference data:** every file of `engine.kernels.ALL_SUPPORT_DATA_FILES` goes to `site-packages/supportData`. The Earth orientation files go to `share/spacemissionstudio/earth_orientation`. A download that fails runs again, four times in all, a minute apart; a failed step prints its own error output (audit 2026-12 BLD-08).
 5. **The data left out:** the script deletes each data file that it may not clearly pass on (`legal/components.json`). See `leave_out_unclear_data` and [below](#data-left-out-of-every-package). The runtime record lists them.
