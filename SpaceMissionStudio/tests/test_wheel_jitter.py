@@ -392,3 +392,126 @@ def test_bad_harmonics_are_refused_and_the_wheel_factory_never_sees_them():
             Scenario.from_dict(data).validate()
     params = {"gsHat_B": [0.0, 0.0, 1.0], "rw_type": "custom", "U_harmonics": [[2.0, 0.0, 1e-6]], "Js": 0.01}
     assert "U_harmonics" not in fsw._coerce_rw_kwargs(params)
+
+
+# -- rotor modes (second-pass review idea I42-38, decisions WJ-11 to WJ-14) ---------------------------------------
+
+_ROCKING = {"rocking_mode_hz": 10.0, "rocking_damping": 0.02, "rotor_inertia_ratio": 0.5}
+
+
+def test_the_radial_gain_is_one_far_below_its_mode_peaks_at_it_and_falls_above_it():
+    """G_r of a 10 Hz radial mode with 2 % damping: 1 at rest, sqrt(1 + 4 z^2) / (2 z) at the mode, and the
+    hand value (1 + 2iz r) / (1 - r^2 + 2iz r) at three times the mode."""
+    modes = wheel_jitter.RotorModes(radial_hz=10.0, radial_damping=0.02)
+    mode = 2.0 * math.pi * 10.0
+    assert modes.radial_gain(0.0) == pytest.approx(1.0)
+    assert abs(modes.radial_gain(mode)) == pytest.approx(math.sqrt(1.0 + 4.0 * 0.02 ** 2) / 0.04)
+    assert modes.radial_gain(3.0 * mode) == pytest.approx((1.0 + 0.12j) / (1.0 - 9.0 + 0.12j))
+    assert wheel_jitter.RotorModes(rocking_hz=10.0, rocking_damping=0.02).radial_gain(mode) == 1.0
+
+
+def test_the_rocking_gain_has_the_gyroscopic_term_of_the_whirl():
+    """The imbalance's forward whirl resonates at r = 1 / sqrt(1 - p) for a long rotor (p < 1) and not at all
+    for a flat disc (p = 2); a backward whirl softens instead."""
+    long_rotor = wheel_jitter.RotorModes(rocking_hz=10.0, rocking_damping=0.02, inertia_ratio=0.5)
+    mode = 2.0 * math.pi * 10.0
+    speed = mode / math.sqrt(0.5)
+    resonance = abs(long_rotor.rocking_gain(speed, speed))
+    assert resonance == pytest.approx(abs((1.0 + 0.04j * math.sqrt(2.0)) / (0.04j * math.sqrt(2.0))))
+    assert resonance > 15.0
+    disc = wheel_jitter.RotorModes(rocking_hz=10.0, rocking_damping=0.02, inertia_ratio=2.0)
+    assert max(abs(disc.rocking_gain(s, s)) for s in np.linspace(1.0, 10.0 * mode, 400)) <= 1.0 + 1e-9
+    r = 0.8
+    assert long_rotor.rocking_gain(r * mode, r * mode, whirl=-1) == pytest.approx(
+        (1.0 + 0.032j) / (1.0 - r * r - 0.5 * r * r + 0.032j))
+
+
+def test_rotor_modes_scale_the_rigid_swing_and_the_torque_by_the_gain():
+    """A wheel with only a dynamic imbalance at 600 rpm with a 10 Hz rocking mode (p 0.5): the swing and the
+    torque are |G_t| times those without the mode, and a note gives the factor."""
+    plain = wheel_jitter.wheel_jitter(_one_wheel({"U_d": 1e-6, "Omega": 600.0}))[0]
+    raised = wheel_jitter.wheel_jitter(_one_wheel({"U_d": 1e-6, "Omega": 600.0, **_ROCKING}))[0]
+    omega = 600.0 / wheel_jitter.RPM_PER_RAD_S
+    gain = abs(wheel_jitter.RotorModes(None, 0.0, 10.0, 0.02, 0.5).rocking_gain(omega, omega))
+    assert gain == pytest.approx(abs(1.0 / (0.5 + 0.04j) * (1.0 + 0.04j)))
+    assert raised.amplitude_rad == pytest.approx(tuple(gain * a for a in plain.amplitude_rad), rel=1e-12)
+    assert raised.torque_nm == pytest.approx(gain * plain.torque_nm, rel=1e-12)
+    assert any("rotor modes" in note and f"{gain:.3g} times" in note for note in raised.notes)
+
+
+def test_a_radial_mode_raises_the_static_imbalance_s_swing():
+    """A static imbalance 0.1 m off the centre of mass at 600 rpm on a 10 Hz radial mode: the rigid swing is
+    |G_r| times the one without it."""
+    params = {"U_s": 1e-5, "rWB_B": [0.1, 0.0, 0.0], "Omega": 600.0}
+    plain = wheel_jitter.wheel_jitter(_one_wheel(params))[0]
+    raised = wheel_jitter.wheel_jitter(_one_wheel({**params, "radial_mode_hz": 10.0, "radial_damping": 0.02}))[0]
+    gain = abs(wheel_jitter.RotorModes(radial_hz=10.0, radial_damping=0.02).radial_gain(2.0 * math.pi * 10.0))
+    assert raised.amplitude_rad == pytest.approx(tuple(gain * a for a in plain.amplitude_rad), rel=1e-12)
+
+
+def test_a_harmonic_takes_the_larger_swing_of_a_forward_and_a_backward_whirl():
+    """A second harmonic of a dynamic imbalance on a rocking mode: the swing is the larger of the two whirls'
+    (WJ-12), here the backward one, which softens towards the harmonic's frequency."""
+    params = {"Omega": 300.0, "U_harmonics": [[2.0, 0.0, 1e-6]], **_ROCKING}
+    jitter = wheel_jitter.wheel_jitter(_one_wheel(params))[0]
+    plain = wheel_jitter.wheel_jitter(_one_wheel({"Omega": 300.0, "U_harmonics": [[2.0, 0.0, 1e-6]]}))[0]
+    modes = wheel_jitter.RotorModes(None, 0.0, 10.0, 0.02, 0.5)
+    omega = 300.0 / wheel_jitter.RPM_PER_RAD_S
+    forward, backward = (abs(modes.rocking_gain(2.0 * omega, omega, whirl)) for whirl in (1, -1))
+    assert backward > forward
+    assert jitter.harmonics[0].amplitude_rad == pytest.approx(
+        tuple(backward * a for a in plain.harmonics[0].amplitude_rad), rel=1e-12)
+
+
+def test_without_a_speed_the_rotor_modes_are_left_out_with_a_note():
+    """No speed: the swing is the one without the modes, and a note says the modes are left out."""
+    plain = wheel_jitter.wheel_jitter(_one_wheel({"U_d": 1e-6}))[0]
+    jitter = wheel_jitter.wheel_jitter(_one_wheel({"U_d": 1e-6, **_ROCKING}))[0]
+    assert jitter.amplitude_rad == plain.amplitude_rad and jitter.torque_nm is None
+    assert any("rotor modes are left out" in note for note in jitter.notes)
+
+
+def test_rotor_modes_reach_the_contributor_s_source_and_the_report():
+    """The contributor's source and the report name the rotor modes when the swing includes them."""
+    sc = _one_wheel({"U_d": 1e-6, "Omega": 600.0, **_ROCKING})
+    added = wheel_jitter.jitter_contributors(sc, PointingConfig())
+    assert "with the rotor modes of rw-a (rocking mode 10 Hz at rest" in added[0].spread_arcsec["x"].source
+    assert any("rotor modes of the wheels that have them" in line for line in wheel_jitter.report_lines(sc))
+
+
+def test_bad_rotor_modes_are_refused_and_the_wheel_factory_never_sees_them():
+    """A mode without its damping, a damping out of (0, 1), an inertia ratio above 2, a damping without its
+    mode and a zero frequency are refused; the engine leaves the keys out of rwFactory.create()."""
+    from spacemissionstudio.engine import fsw
+
+    cases = (({"radial_mode_hz": 50.0}, "params\\['radial_damping'\\] is needed"),
+             ({"radial_mode_hz": 50.0, "radial_damping": 1.5}, "must be a damping ratio"),
+             ({**_ROCKING, "rotor_inertia_ratio": 2.5}, "at most 2"),
+             ({"rocking_damping": 0.02}, "params\\['rocking_damping'\\] needs params\\['rocking_mode_hz'\\]"),
+             ({"rocking_mode_hz": 0.0, "rocking_damping": 0.02, "rotor_inertia_ratio": 1.0}, "frequency > 0"))
+    for change, message in cases:
+        data = json.loads(TEMPLATE_12.read_text(encoding="utf-8"))
+        data["spacecraft"][0]["actuators"][0]["params"].update(change)
+        with pytest.raises(ScenarioValidationError, match=message):
+            Scenario.from_dict(data).validate()
+    data = json.loads(TEMPLATE_12.read_text(encoding="utf-8"))
+    data["spacecraft"][0]["actuators"][0]["params"].update({"radial_mode_hz": 50.0, "radial_damping": 0.03,
+                                                            **_ROCKING})
+    Scenario.from_dict(data).validate()
+    assert set(wheel_jitter.ROTOR_MODE_KEYS) <= set(fsw._RW_ESTIMATE_ONLY)
+    params = {"gsHat_B": [0.0, 0.0, 1.0], "rw_type": "custom", "Js": 0.01, "radial_mode_hz": 50.0,
+              "radial_damping": 0.03, **_ROCKING}
+    assert not set(wheel_jitter.ROTOR_MODE_KEYS) & set(fsw._coerce_rw_kwargs(params))
+
+
+def test_the_basilisk_run_leaves_the_rotor_modes_out_and_says_so():
+    """JitterSimple has no rotor modes: the run of a wheel with them measures the swing without them, matching
+    the estimate it prints beside it, and its report names the wheel."""
+    from spacemissionstudio.engine import wheel_jitter_run
+
+    result = wheel_jitter_run.run(_one_wheel({"U_d": 1e-6, "Omega": 600.0, **_ROCKING}), periods=20)
+    assert result.with_modes == ("rw-a",)
+    tone = result.tones[0]
+    assert tone.measured_rad == pytest.approx(tone.estimated_rad, rel=0.02, abs=1e-10)
+    assert any("rotor modes left out here" in line and "rw-a" in line
+               for line in wheel_jitter_run.report_lines(result))

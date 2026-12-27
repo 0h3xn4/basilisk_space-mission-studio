@@ -3080,6 +3080,15 @@ condition stops"). **Overview** shows the same.
 * Euler and RK2 use fixed steps. They are much less accurate for an
   orbit (see below).
 
+**Runs with thrusters use rkf45.** When you choose rkf78 and a spacecraft
+has thrusters that its flight software fires, the app runs with rkf45
+instead. Such thrusters fire in pulses, often much shorter than a dynamics
+step. rkf78 does not see these pulses and gives them the wrong strength.
+
+**Run › Log**, **Explain** and the provenance of the run name the
+integrator that ran. Your scenario keeps its setting. For RK2 with
+thrusters, **Problems** shows a warning.
+
 **Relative tolerance** and **Absolute tolerance**, under
 **Integrator**, show the tolerances of the integrator in effect. They
 are parameters of the project configuration. When the scenario names a
@@ -4660,6 +4669,11 @@ number has a source or reads **TBD**. The app guesses no number.
 - Harmonics of a wheel (params `U_harmonics`, a list of
   `[ratio, U_s, U_d]`) each add a contributor of their own, for example
   "rw-1 imbalance jitter at 2x speed".
+- A wheel's **Rotor radial mode** and **Rotor rocking mode** raise the
+  jitter near them. Each needs its damping, and the rocking mode also the
+  **Rotor inertia ratio**. They act only when the speed is known, and a
+  note says by how much. See "Rotor modes" in
+  [Wheel imbalance jitter](docs/models/wheel-jitter.md).
 - **Time between attitude fixes [s]** and its **Source** are under the
   title. Empty is TBD. **Add Scenario Sensors** reads the time when it
   adds a gyroscope. A contributor in the list keeps its value.

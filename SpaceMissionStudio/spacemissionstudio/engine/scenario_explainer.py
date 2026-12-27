@@ -830,8 +830,12 @@ def _simulation_settings(scenario) -> list[tuple[str, str, str]]:
     """The integrator, its step and tolerances, the recording interval and
     the random seed, as (name, value, unit) rows."""
     settings = scenario.sim_settings
-    integrator = settings.integrator
-    rows = [("Integrator", _INTEGRATOR_NAMES.get(integrator, integrator), ""),
+    integrator = scenario.run_integrator()
+    name = _INTEGRATOR_NAMES.get(integrator, integrator)
+    if integrator != settings.integrator:
+        name += (f" (instead of {_INTEGRATOR_NAMES.get(settings.integrator, settings.integrator)}: "
+                 "the thrusters fire in pulses shorter than a step)")
+    rows = [("Integrator", name, ""),
             ("Integration step", f"{settings.dynamics_task_rate_s:g}", "s")]
     tolerances = INTEGRATOR_TOLERANCE_PARAMETERS.get(integrator)  # the adaptive ones only
     if tolerances is not None:

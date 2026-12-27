@@ -87,6 +87,7 @@ class JitterRun:
     spectrum_hz: np.ndarray
     spectrum_rad: np.ndarray  # shape (n, 3)
     skipped: tuple  # tuple[str]: wheels with an imbalance and no speed
+    with_modes: tuple = ()  # tuple[str]: run wheels whose rotor modes the run and this estimate leave out (WJ-14)
 
     def spectrum_rows(self) -> list[tuple]:
         """The spectrum as CSV rows, angles in arcsec."""
@@ -220,8 +221,9 @@ def run(sc, speeds_rpm: dict | None = None, steps_per_period: int = STEPS_PER_PE
                                   tuple(float(v) for v in amplitudes[index]), tuple(float(v) for v in estimate)))
     hz, amplitude = spectrum(time_s, detrended)
     rms = np.sqrt(np.mean((detrended - detrended.mean(axis=0)) ** 2, axis=0))
+    with_modes = tuple(imbalance.wheel for imbalance, _ in imbalances if imbalance.modes is not None)
     return JitterRun(sc.name, step_ns * 1e-9, duration_s, tuple(tones), tuple(float(v) for v in rms), hz, amplitude,
-                     tuple(skipped))
+                     tuple(skipped), with_modes)
 
 
 def report_lines(result: JitterRun) -> list[str]:
@@ -241,4 +243,7 @@ def report_lines(result: JitterRun) -> list[str]:
                  + " / ".join(f"{v * arcsec:.4g}" for v in result.rms_rad))
     if result.skipped:
         lines.append("  not run (no speed): " + ", ".join(result.skipped))
+    if result.with_modes:
+        lines.append("  rotor modes left out here (JitterSimple has none; the estimate beside it leaves them out "
+                     "too): " + ", ".join(result.with_modes))
     return lines

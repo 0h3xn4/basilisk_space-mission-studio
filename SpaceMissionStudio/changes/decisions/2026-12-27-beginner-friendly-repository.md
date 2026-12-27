@@ -20,6 +20,7 @@ in for newcomers.
   file stays Basilisk's, and contributors to the app get the app's guide.
 - **NAV-5. No page sends a reader to GitHub Issues.** They are off by the
   owner's choice (2026-12-16). The guides say so and name the other ways.
+  ISS-1 replaces this later on the same day.
 - **NAV-6. The front page links straight to the files of a release.** A
   beginner does not have to pick one of eleven files. The record of each
   publication changes these links (`docs/developer/releasing.md`).

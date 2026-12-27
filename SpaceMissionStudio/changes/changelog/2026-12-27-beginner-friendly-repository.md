@@ -13,6 +13,5 @@
   folders of the code, the tests, the scripts, the reference pages and
   the interface records have a guide of their own.
 - **Correct directions.** The guides gave the number of templates as 47
-  or 48: there are 51. They sent problems to an issue tracker that this
-  repository does not have. Windows users now find the 2.33.0 setup
+  or 48: there are 51. Windows users now find the 2.33.0 setup
   program while 2.34.0 has none.

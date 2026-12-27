@@ -1,0 +1,81 @@
+name: The app does not work as it should
+description: An error message, a run that stops, a page or a button that does the wrong thing.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Is a **number or a plot** wrong, but the app works? Use the form "A result looks wrong".
+
+        [Troubleshooting](https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/docs/troubleshooting.md) lists the messages of the app and what to do for each. **Everybody can read an issue**: a log can show your user name in the names of folders.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where in the app?
+      description: The names are the ones on the rail at the left of the window.
+      options:
+        - Installation or first start
+        - Home
+        - Scenario
+        - Run
+        - Results
+        - Model (3D model, equipment, mass)
+        - Orbit
+        - Attitude
+        - Power
+        - Comms
+        - Thermal
+        - Software (flight software, firmware)
+        - Timeline
+        - Exports
+        - Settings, reference data or Help
+        - Command line or Python scripts
+    validations:
+      required: true
+  - type: input
+    id: mission
+    attributes:
+      label: Which mission was open?
+      description: The number of the template on Home, or "my own" and the template that you started from.
+      placeholder: "Template 22, with the altitude changed to 300 km"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do, and what happened?
+      description: Copy the message of the app word for word. The **Problems** panel (`Ctrl+J`) has the findings about the scenario.
+      placeholder: |
+        1. Opened template 22 on Home.
+        2. In Scenario, changed the altitude to 300 km.
+        3. Clicked Run. After 10 seconds the run stopped with "..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of SpaceMissionStudio
+      description: "**Help › About SpaceMissionStudio** shows it, or `spacemissionstudio --version`."
+      placeholder: "2.34.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your installation
+      options:
+        - Windows setup program
+        - Linux .deb package
+        - From source or with pip, on Linux
+        - From source or with pip, on Windows
+        - Another system
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Log and mission
+      description: |
+        Drop the files here. If GitHub refuses one, put it into a .zip file.
+        - The log: the error dialog names it. All logs are in the folder `.spacemissionstudio/logs` of your home folder.
+        - Your mission, if you can share it: **File › Export project...** puts the scenario and its 3D models into one `.smsproj` file.
