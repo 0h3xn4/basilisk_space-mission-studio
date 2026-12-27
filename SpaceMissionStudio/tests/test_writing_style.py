@@ -47,6 +47,8 @@ GROUP_1 = (
     "docs/tips.md",
     "docs/troubleshooting.md",
     "docs/glossary.md",
+    "docs/sources.md",
+    "docs/disclaimer.md",
     "docs/README.md",
     "docs/pdf/README.md",
     "docs/developer/writing-style.md",

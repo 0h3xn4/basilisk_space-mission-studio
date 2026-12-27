@@ -18,7 +18,8 @@
 """Copy the user manual and its images into the package, so installs carry
 the help the app shows offline (UX/UI guidelines, "help built in"). The
 model pages of ``docs/models/`` go with them: the Trace panel's **Open
-model page** shows them (slice TR-R1a-11).
+model page** shows them (slice TR-R1a-11). So do the disclaimer and the
+sources, for Help › Disclaimer and Sources (CRD-6).
 
 The help links to pages of the repository that are not bundled (the
 how-to guides, troubleshooting, the reference). ``help/page_map.json``
@@ -51,6 +52,7 @@ TOOL = Path(__file__).resolve().parent.parent
 MANUAL = TOOL / "USER_MANUAL.md"
 HELP = TOOL / "spacemissionstudio" / "help"
 MODELS = TOOL / "docs" / "models"
+SINGLE_PAGES = (TOOL / "docs" / "disclaimer.md", TOOL / "docs" / "sources.md")
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
 PAGE_MAP = HELP / "page_map.json"
 HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
@@ -106,9 +108,9 @@ def help_links() -> dict:
     """The files that the bundled help links to and that are not bundled, relative to the
     SpaceMissionStudio folder, each with the anchors its links name. A link
     is taken from where its page lives in the repository (the manual and
-    ``docs/models/``), as ``gui.help_dialog.link_target`` does."""
+    ``docs/models/`` and the two single pages), as ``gui.help_dialog.link_target`` does."""
     targets: dict = {}
-    for page in [MANUAL, *sorted(MODELS.glob("*.md"))]:
+    for page in [MANUAL, *sorted(MODELS.glob("*.md")), *SINGLE_PAGES]:
         source = page.relative_to(TOOL).as_posix()
         fenced = False
         for line in page.read_text(encoding="utf-8").splitlines():
@@ -121,7 +123,8 @@ def help_links() -> dict:
                 if not path or re.match(r"^[a-z]+:", link):
                     continue
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(source), path))
-                if target == MANUAL.name or posixpath.dirname(target) == "docs/models":
+                if (target == MANUAL.name or posixpath.dirname(target) == "docs/models"
+                        or TOOL / target in SINGLE_PAGES):
                     continue  # bundled: the window opens it
                 anchors = targets.setdefault(target, set())
                 if fragment:
@@ -176,6 +179,8 @@ def main() -> int:
     pages = sorted(MODELS.glob("*.md"))
     for page in pages:
         shutil.copyfile(page, HELP / "models" / page.name)
+    for page in SINGLE_PAGES:
+        shutil.copyfile(page, HELP / page.relative_to(TOOL))
     mapped = page_map()
     PAGE_MAP.write_text(json.dumps(mapped, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"copied {MANUAL.name}, {len(manual_images(text))} image(s) and {len(pages)} model page(s) to {HELP}; "

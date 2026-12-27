@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 272 |
+| OK | 273 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 291 |
+| All | 292 |
 
 The audit fixed these items:
 
@@ -367,6 +367,7 @@ targets from a CSV or GeoJSON file.
 | Keyboard shortcuts | Help › Keyboard shortcuts (`help.shortcuts`, `Ctrl+/`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_settings_page.py::test_the_keyboard_table_fills_the_width` | OK |
 | The command palette | View › Command palette... (`help.palette`, `Ctrl+K`) | [§4](../../USER_MANUAL.md#the-command-palette) | `tests/gui/test_command_palette.py` | OK |
 | About | Help › About SpaceMissionStudio (`help.about`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |
+| The disclaimer, and the sources of the engine, the data and the methods | Help › Disclaimer and sources... (`help.disclaimer`); Settings › About | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_licences_dialog.py::test_help_shows_the_disclaimer_and_its_link_to_the_sources` | OK |
 | Third-party licences | Help › Third-party licences... (`help.licences`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_licences_dialog.py` | OK |
 | A field's help | the Inspector; hover in **Scenario › JSON** | [§4](../../USER_MANUAL.md#fields-and-drop-down-lists) | `tests/gui/test_json_editor.py` | OK |
 

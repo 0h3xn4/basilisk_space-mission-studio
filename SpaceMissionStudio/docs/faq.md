@@ -174,6 +174,10 @@ Licence v. 1.2 (EUPL-1.2, [`LICENSE`](../LICENSE), German text
 ISC licence. Basilisk keeps its own ISC licence and its copyright
 holders.
 
+The page [Sources and credits](sources.md) names the work of others that
+the app uses. The [disclaimer](disclaimer.md) tells what the project does
+not claim.
+
 ## Why does every command show an INFO line?
 
 The line `INFO ... Logging to ~/.spacemissionstudio/logs/...log` gives
