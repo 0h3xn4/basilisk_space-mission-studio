@@ -1,0 +1,41 @@
+name: Suggest a model, a template or a feature
+description: A mission that the app cannot simulate yet, or work that could be easier.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [backlog](https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/BACKLOG.md) has the ideas that we know. [Capabilities](https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/docs/reference/capabilities.md) lists what the app simulates now. Basilisk does the simulation, and the app does not change it.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What do you miss?
+      options:
+        - A template mission
+        - A sensor, an actuator or other equipment
+        - An environment or force model
+        - An analysis, a plot or a budget
+        - A file format or a link to another tool
+        - Support for flight software or firmware
+        - A simpler way to do something in the window
+        - Something for the command line or Python
+    validations:
+      required: true
+  - type: textarea
+    id: mission
+    attributes:
+      label: Which mission do you need it for?
+      description: The orbit, the spacecraft, and the question that you want to answer.
+      placeholder: "A 6U CubeSat at 500 km. I want to know how many images it can send to two ground stations in one day."
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How far do you get with the app today?
+      description: The nearest template or page, and what is missing there.
+  - type: textarea
+    id: source
+    attributes:
+      label: Equations, data and values to test against
+      description: For a model, name the book, the paper, the ECSS or CCSDS standard or the data sheet. We build a model only from a source, and we test it against published values.

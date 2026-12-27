@@ -262,15 +262,19 @@ reason.
 
 ## Reporting a problem
 
-This repository has no issue tracker. If you know the correction,
-[propose it](../CONTRIBUTING.md). Report a security problem in private,
-as the [security policy](../../SECURITY.md) says. If you ask a colleague
-for help, give them:
+[Use the problem form](https://github.com/0h3xn4/basilisk_space-mission-studio/issues/new/choose)
+on GitHub. You need a GitHub account, and everybody can read your report.
+Report a security problem in private, as the
+[security policy](../../SECURITY.md) says. If you know the correction,
+[propose it](../CONTRIBUTING.md). The form asks for:
 
 - the log file that the error dialog names (in `~/.spacemissionstudio/logs/`);
 - the versions, from **Help › About SpaceMissionStudio** or
   `spacemissionstudio --version`;
 - the scenario file, if you can share it.
+
+Remove private data first. A log can show your user name in the names of
+folders.
 
 The [FAQ](faq.md) answers questions that are not errors.
 

@@ -1,0 +1,49 @@
+name: Help me model my mission
+description: You have a satellite or an orbit in mind and do not know how to build it in the app.
+labels: ["mission help"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Beginners are welcome. New to all this? [Start here](https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/docs/start-here.md) plans your first hour, and [Space basics](https://github.com/0h3xn4/basilisk_space-mission-studio/blob/develop/SpaceMissionStudio/docs/space-basics.md) explains the words.
+
+        Do not write confidential mission data: everybody can read an issue.
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you want to find out about your mission?
+      placeholder: "How long can my satellite speak to a ground station in Berlin each day?"
+    validations:
+      required: true
+  - type: textarea
+    id: mission
+    attributes:
+      label: Your orbit and spacecraft
+      description: What you know is enough. For example the altitude, the inclination, the mass, the ground stations and the duration.
+      placeholder: |
+        Orbit: circular, 550 km, 97.6 deg
+        Spacecraft: 150 kg, points at the Earth
+        Ground station: Berlin
+        Duration: 1 day
+    validations:
+      required: true
+  - type: dropdown
+    id: template
+    attributes:
+      label: Which group of templates on Home is the nearest?
+      options:
+        - I do not know
+        - Getting started
+        - Orbits and orbit keeping
+        - Maneuvers and Mission Sequence
+        - Attitude and control
+        - Power, communications and data
+        - Spacecraft model, thermal and budgets
+        - Operations planning
+        - Uncertainty (Monte Carlo)
+        - Deep space and navigation
+  - type: textarea
+    id: tried
+    attributes:
+      label: Where are you stuck?
+      description: The template that you opened, what you changed, and what you see. A picture of the window helps.

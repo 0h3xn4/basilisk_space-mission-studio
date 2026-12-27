@@ -1,0 +1,46 @@
+name: A guide or a word is hard to understand
+description: A page has an error, leaves out a step, or uses a word that nobody explained to you.
+labels: ["documentation"]
+body:
+  - type: dropdown
+    id: page
+    attributes:
+      label: Where did you read it?
+      options:
+        - The front page on GitHub
+        - Start here or Space basics
+        - Getting started (installation)
+        - A how-to guide
+        - The User Manual or Help in the app
+        - The description of a template
+        - A help text or a message in the window
+        - The pages about models and equations
+        - The pages for developers
+        - I looked for a page and found none
+    validations:
+      required: true
+  - type: input
+    id: heading
+    attributes:
+      label: Page and heading
+      description: The link or the title. If you found no page, write the words that you looked for.
+      placeholder: "Trace a number, step 3"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What stopped you?
+      placeholder: "The step tells me to open the Trace panel, but I see no calculator icon on the number."
+    validations:
+      required: true
+  - type: dropdown
+    id: reader
+    attributes:
+      label: How well do you know the subject?
+      description: This tells us how much the page must explain.
+      options:
+        - Satellites are new to me
+        - I know orbits, but not this app
+        - I use the app often
+        - I work on the code

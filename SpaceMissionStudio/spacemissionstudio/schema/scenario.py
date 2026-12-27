@@ -320,6 +320,35 @@ def _harmonic_errors(where: str, harmonics) -> list[str]:
     return []
 
 
+def _rotor_mode_errors(where: str, params: dict) -> list[str]:
+    """What is wrong with a wheel's rotor modes (decision WJ-11), for the
+    jitter estimate only: ``radial_mode_hz`` > 0 needs ``radial_damping``,
+    ``rocking_mode_hz`` > 0 needs ``rocking_damping`` and
+    ``rotor_inertia_ratio``; each damping ratio is in (0, 1), the inertia
+    ratio ``I_p / I_t`` in (0, 2] (an axisymmetric body's polar inertia is
+    at most twice its transverse one). A damping or ratio without its mode
+    is refused too."""
+    errors = []
+    for mode, others in (("radial_mode_hz", ("radial_damping",)),
+                         ("rocking_mode_hz", ("rocking_damping", "rotor_inertia_ratio"))):
+        if mode in params:
+            if not (_is_finite_number(params[mode]) and params[mode] > 0):
+                errors.append(f"{where}: params[{mode!r}] must be a frequency > 0 [Hz], got {params[mode]!r}")
+            for key in others:
+                if key not in params:
+                    errors.append(f"{where}: params[{key!r}] is needed with params[{mode!r}]")
+        else:
+            errors += [f"{where}: params[{key!r}] needs params[{mode!r}]" for key in others if key in params]
+    for key in ("radial_damping", "rocking_damping"):
+        if key in params and not (_is_finite_number(params[key]) and 0 < params[key] < 1):
+            errors.append(f"{where}: params[{key!r}] must be a damping ratio between 0 and 1, got {params[key]!r}")
+    ratio = params.get("rotor_inertia_ratio")
+    if "rotor_inertia_ratio" in params and not (_is_finite_number(ratio) and 0 < params["rotor_inertia_ratio"] <= 2):
+        errors.append(f"{where}: params['rotor_inertia_ratio'] must be the rotor's I_p / I_t, more than 0 and at "
+                      f"most 2, got {ratio!r}")
+    return errors
+
+
 def reaction_wheel_param_errors(where: str, params: dict) -> list:
     """What would make ``rwFactory.create()`` exit for these params."""
     errors = []
@@ -334,6 +363,7 @@ def reaction_wheel_param_errors(where: str, params: dict) -> list:
             errors.append(f"{where}: params[{key!r}] must be a finite number >= 0 [{unit}], got {params[key]!r}")
     if "U_harmonics" in params:  # the wheel's harmonics, for the jitter estimate only (WJ-10)
         errors += _harmonic_errors(where, params["U_harmonics"])
+    errors += _rotor_mode_errors(where, params)  # the rotor's modes, for the jitter estimate only (WJ-11)
     if _is_finite_number(params.get("betaStatic")) and params["betaStatic"] == 0:
         errors.append(f"{where}: params['betaStatic'] must not be 0 (positive turns Stribeck friction on, "
                       "negative off)")
@@ -3322,6 +3352,12 @@ class MonteCarloConfig:
 # LRI-1), for orbit-only runs only (LRI-4).
 SUPPORTED_INTEGRATORS = ("euler", "rk2", "rkf45", "rkf78", "dp87")
 ORBIT_ONLY_INTEGRATORS = ("dp87",)
+# The integrator that flies a run with thrusters when sim_settings.integrator
+# is the key (Scenario.run_integrator, decision TPI-1). rkf78 estimates its
+# error from derivatives at the start and the end of the step only. A pulse
+# that starts with the step and ends inside it cancels there: rkf78 sees no
+# error and counts the pulse as 41/840 of the step, whatever its length.
+PULSE_INTEGRATORS = {"rkf78": "rkf45"}
 # The dynamics.* parameters (config.parameters) holding each adaptive
 # integrator's (relative, absolute) error tolerance: dp87 has its own pair,
 # so tuning it for long runs leaves rkf45 and rkf78 runs as they were.
@@ -3598,6 +3634,20 @@ class Scenario:
                   f"this run goes from {start:%Y-%m-%d} to {end:%Y-%m-%d}")
         _require(not self.ground_stations,
                   f"gravity.central_body {body!r}: ground stations are only for planets, remove them")
+
+    def has_pulsed_thrusters(self) -> bool:
+        """True when the run simulates thrusters that a controller fires in
+        pulses: any ``thruster`` actuator of a full-attitude run."""
+        return self.simulation_mode == "full_attitude" and any(
+            actuator.kind == "thruster" for sc in self.spacecraft for actuator in sc.actuators)
+
+    def run_integrator(self) -> str:
+        """The integrator the run uses: ``sim_settings.integrator``, or for
+        a run with pulsed thrusters its stand-in in
+        :data:`PULSE_INTEGRATORS`, which resolves pulses shorter than a
+        step (decision TPI-1)."""
+        selected = self.sim_settings.integrator
+        return PULSE_INTEGRATORS.get(selected, selected) if self.has_pulsed_thrusters() else selected
 
     def _validate_planetary_ephemeris(self) -> None:
         """A run that asks SPICE for a body other than its central one stays

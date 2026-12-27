@@ -321,8 +321,7 @@ workflows, and each published release:
   label `release-unfinished`, assigned to the repository's owner, also
   names it. The issue closes itself when every release is finished or
   withdrawn. If someone closes it by hand, the next run opens a new one.
-  Where Issues are off, as in this fork, the summary says that there is
-  no issue. A failure to write the issue never fails the run (decisions
+  Where Issues are off, the summary says that there is no issue. A failure to write the issue never fails the run (decisions
   GUARD-6 and GUARD-7).
 - From the day after the heading's date (UTC), the release is overdue.
   Then the run fails with an error annotation that names the release.
