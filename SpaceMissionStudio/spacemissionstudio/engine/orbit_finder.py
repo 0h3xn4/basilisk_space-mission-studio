@@ -408,7 +408,8 @@ def node_crossings(state: tuple, count: int) -> list[tuple[float, float]]:
     """``(time [s], right ascension [rad])`` of the next ``count``
     ascending nodes of ``state`` (km, km/s, on the equator of date) in the
     Earth's zonal field."""
-    found, t = [], 0.0
+    found: list[tuple[float, float]] = []
+    t = 0.0
     limit = 20.0 * 2.0 * math.pi * _STEPS_PER_RADIAN * count
     steps = 0
     while len(found) < count:
