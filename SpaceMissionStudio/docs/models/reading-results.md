@@ -210,6 +210,9 @@ Two runs with different central bodies are not compared. A CCSDS OEM file
 (**Add ephemeris...**) compares as a run does. Its frame must be EME2000,
 ICRF or GCRF.
 
+The idea is from the ephemeris comparison of NASA's GMAT. The code is not
+GMAT's.
+
 ## Critical marks
 
 A card on **Results › Overview** is neutral unless the run crosses a limit

@@ -73,6 +73,7 @@ def test_the_run_shown_gives_the_map_the_table_and_the_csv(qtbot, page, tmp_path
     _looked(qtbot, page)
     assert len(page.found.spacecraft) == len(scenario.spacecraft) and page.caption.text().startswith("Run 1, 0.50 days")
     assert page.table.row_count() == 18 and page.sheet.value("Seen at least once").startswith("8")
+    assert "clouds, terrain" in page.notes.text()
     rect = page.map.map_rect()
     text = page.map.text_at(rect.center().x() + 1.0, rect.center().y() - 1.0)
     assert "° N" in text and "Longest gap" in text

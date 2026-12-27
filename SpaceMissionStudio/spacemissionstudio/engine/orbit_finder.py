@@ -341,6 +341,8 @@ def geostationary() -> Design:
     return Design(GEOSTATIONARY, r, 0.0, 0.0, 0.0, 0.0, 2.0 * math.pi / _EARTH_RATE, revolutions=1, days=1)
 
 
+#: What the numbers leave out, shown with them (docs/models).
+LIMITS = "The Sun, the Moon and drag move a real orbit away from its design: orbit control holds it."
 #: The table of the page and of ``orbit-design``; the first two and the last column are of a repeating track.
 HEADERS = ("Revolutions", "Days", "Mean altitude [km]", "Perigee altitude [km]", "Apogee altitude [km]",
            "Inclination [deg]", "Eccentricity", "Arg. of perigee [deg]", "Period [min]", "Track spacing [km]")

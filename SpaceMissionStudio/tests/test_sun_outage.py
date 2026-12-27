@@ -203,6 +203,7 @@ def test_the_command_lists_and_writes_them(tmp_path, capsys):
     printed = capsys.readouterr().out
     lines = out.read_text(encoding="utf-8").splitlines()
     assert len(lines) >= 4 and "GEO 19.2 deg E" in lines[1] and "C/N loss [dB]" in printed
+    assert outages.LIMITS in printed
     assert main(args) == 1 and "--from goes with --longitude-deg" in capsys.readouterr().err
 
 

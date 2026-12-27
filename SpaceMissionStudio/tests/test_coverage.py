@@ -232,7 +232,7 @@ def test_the_command_reads_a_saved_run(tmp_path, capsys):
     out = tmp_path / "places.csv"
     assert main([*args, "--run", "1", "--csv", str(out)]) == 0
     printed = capsys.readouterr().out
-    assert "Seen at least once" in printed and coverage.HEADERS[0] in printed
+    assert "Seen at least once" in printed and coverage.HEADERS[0] in printed and coverage.LIMITS in printed
     with open(out, encoding="utf-8", newline="") as file:
         table = list(csv.DictReader(file))
     assert len(table) == len(coverage.cells(coverage.Region(cell_deg=10.0)).area)

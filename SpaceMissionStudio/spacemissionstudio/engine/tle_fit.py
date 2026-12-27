@@ -393,6 +393,9 @@ def _cut(low: float, high: float, first: float, last: float) -> list[tuple[float
 
 
 HEADERS = ("From [d]", "To [d]", "Part", "RMS [km]", "Largest [km]", "Along-track [km]")
+#: What the numbers leave out, shown with them (docs/models).
+LIMITS = ("An estimate from a simulation, not a tracked orbit: SGP4 leaves out forces of the run, so the error grows "
+          "with the days after the part fitted.")
 NUMERIC = (0, 1, 3, 4, 5)
 
 

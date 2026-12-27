@@ -81,6 +81,7 @@ def test_the_run_shown_gives_a_tle_to_copy_and_save(qtbot, page, tmp_path, monke
     assert lines[0] == name and "27001A" in lines[1]
     assert np.degrees(tle.parse(*lines[1:]).inclo) == pytest.approx(50.0, abs=0.5)
     assert page.table.row_count() > 0 and "km from the run" in page.summary.text()
+    assert "not a tracked orbit" in page.notes.text()
     page.copy_button.click()
     assert QGuiApplication.clipboard().text() == page.found.text
     target = tmp_path / "sat.tle"

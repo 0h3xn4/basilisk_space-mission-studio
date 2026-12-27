@@ -396,6 +396,9 @@ def of_geostationary(stations, longitude_deg: float, epoch_utc: str, days: float
 
 HEADERS = ("Station", "Spacecraft", "Start (UTC)", "Length [min]", "Closest (UTC)", "Smallest angle [deg]",
            "Elevation [deg]", "Noise rise [K]", "C/N loss [dB]")
+#: What the numbers leave out, shown with them (docs/models).
+LIMITS = ("An estimate for a quiet Sun: near a solar maximum or in a flare the Sun is several times brighter. The side "
+          "lobes and the pointing error of the station's antenna are not in it.")
 NUMERIC = (3, 5, 6, 7, 8)
 
 

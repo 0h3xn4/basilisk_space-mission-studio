@@ -60,7 +60,7 @@ def cmd_sun_outages(args: argparse.Namespace) -> int:
         found = _look(args, load_scenario(args.scenario))
         for line in sun_outage.limit_lines(found):
             print(line)
-        for note in found.notes:
+        for note in [*found.notes, sun_outage.LIMITS]:
             print(f"NOTE: {note}")
         if found.outages:
             _print_table(sun_outage.HEADERS, sun_outage.rows(found), left=2)

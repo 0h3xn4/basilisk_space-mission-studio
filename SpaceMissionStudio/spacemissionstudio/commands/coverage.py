@@ -49,7 +49,7 @@ def cmd_coverage(args: argparse.Namespace) -> int:
         _print_table(("The whole region", "", ""), coverage.summary(found), left=1)
         print()
         _print_table(coverage.HEADERS, coverage.rows(found), left=1)
-        for note in found.notes:
+        for note in [*found.notes, coverage.LIMITS]:
             print(f"NOTE: {note}")
         if args.csv is not None:
             args.csv.write_text(coverage.csv_text(found), encoding="utf-8")

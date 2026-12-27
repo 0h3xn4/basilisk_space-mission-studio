@@ -122,7 +122,9 @@ def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
                "dcm": None if craft.dcm_BN is None else _rows(craft.dcm_BN[window].reshape(-1, 9), 6),
                "path": _rows(craft.path_km[window], 3),
                "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg[window], 3),
-               "tt": None if craft.ground_track_deg is None else _rows(scene.times_s[window], 3)}
+               "tt": None if craft.ground_track_deg is None else _rows(scene.times_s[window], 3),
+               "turns": [{key: None if turn[f"{key}_deg"] is None else _rows(turn[f"{key}_deg"][window], 3)
+                          for key in ("angle", "tip")} for turn in craft.turns]}
               for craft in scene.crafts]
     return {"times": _rows(scene.times_s[window], 3), "crafts": crafts,
             "rotation": None if scene.body_rotation_rad is None else _rows(scene.body_rotation_rad[window], 7),
@@ -131,9 +133,26 @@ def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
             "visible": scene.station_visible[:, :, window].astype(int).tolist(), "extent": scene.extent_km}
 
 
+def _turned_on(turn: dict, craft_name: str, feed: live_view.LiveFeed, samples: live_view.LiveSamples) -> dict:
+    """``turn`` (of ``scene3d.array_turns``) with its drive's angles of
+    ``samples`` added, as a new one: the scene before keeps its own."""
+    if (craft_name, turn["array"]) not in feed.drives:
+        return turn
+    drive_deg = np.degrees(samples.drive_rad[:, feed.drives.index((craft_name, turn["array"]))])
+    turn = dict(turn)
+    for column, key in enumerate(("angle_deg", "tip_deg")):
+        if key == "angle_deg" or turn["tip_axis"] is not None:
+            seen = np.zeros(0) if turn[key] is None else turn[key]
+            turn[key] = np.concatenate([seen, drive_deg[:, column]])
+    return turn
+
+
 def live_frames(scene: scene3d.Scene, feed: live_view.LiveFeed, samples: live_view.LiveSamples) -> scene3d.Scene:
     """``samples`` added to ``scene`` (``scene3d.extend_scene``): kilometres,
-    and each spacecraft's MRP as its DCM where the run records an attitude."""
+    each spacecraft's MRP as its DCM where the run records an attitude, and
+    each solar array drive's angle."""
+    for craft in scene.crafts:
+        craft.turns = [_turned_on(turn, craft.name, feed, samples) for turn in craft.turns]
     dcms = [scene3d.mrp_to_dcm(samples.sigma_BN[:, k]) if craft.dcm_BN is not None else None
             for k, craft in enumerate(scene.crafts)]
     return scene3d.extend_scene(scene, samples.times_s, samples.position_m / 1000.0, samples.velocity_m_s / 1000.0,

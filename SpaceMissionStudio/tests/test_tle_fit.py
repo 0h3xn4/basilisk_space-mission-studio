@@ -157,7 +157,7 @@ def test_the_command_fits_a_saved_run_and_an_ephemeris_file(tmp_path, capsys):
     assert name == "sat" and line1.startswith("1 25544U 98067A")
     assert tle.parse(line1, line2).no_kozai == pytest.approx(tle.parse(*ISS).no_kozai, rel=1e-4)
     printed = capsys.readouterr().out
-    assert line2 in printed and tle_fit.HEADERS[0] in printed
+    assert line2 in printed and tle_fit.HEADERS[0] in printed and tle_fit.LIMITS in printed
     path = tmp_path / "sat.oem"
     path.write_text(oem_from_result(result, scenario.epoch_utc, "earth", ["sat"])["sat"], encoding="utf-8")
     assert main(["make-tle", str(path), *store, "--epoch", "end"]) == 0

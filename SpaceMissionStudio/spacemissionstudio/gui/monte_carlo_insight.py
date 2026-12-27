@@ -352,6 +352,7 @@ class InsightPlot(QWidget):
         self.stack.addWidget(self.empty_label)
         self.web_view = None  # made by the first figure
         self.native_plot = None  # the same, where the installation has the C++ plots (decision CPP-8)
+        self.native_scene = None  # and its 3D view, for a figure with a 3D scene (decision CPP-10)
         self.figure = None  # the figure shown (Plotly's JSON form, a dict), for tests
         self._build: Callable | None = None
         self._page_dir = None
@@ -378,11 +379,21 @@ class InsightPlot(QWidget):
     def _draw(self) -> None:
         if self._build is None:
             return
-        from . import native_plots
+        from . import native_plots, native_view3d
         from .results_widget import _page_style, _plotlyjs_path
 
         self.figure = self._build()
-        if native_plots.library() and "scene" not in self.figure["layout"]:  # a 3D plot stays a web page
+        three_d = "scene" in self.figure["layout"]
+        if three_d and native_view3d.library():
+            from .native_model_view import NativeModelView, described
+
+            if self.native_scene is None:
+                self.native_scene = NativeModelView(self)
+                self.stack.addWidget(self.native_scene.widget)
+            self.native_scene.show(described(self.figure))
+            self.stack.setCurrentWidget(self.native_scene.widget)
+            return
+        if native_plots.library() and not three_d:
             if self.native_plot is None:
                 self.native_plot = native_plots.NativePlots(self)
                 self.stack.addWidget(self.native_plot.widget)

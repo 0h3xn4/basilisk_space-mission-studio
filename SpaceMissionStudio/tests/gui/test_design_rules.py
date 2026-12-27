@@ -47,6 +47,7 @@ _NAMED = re.compile(r"\bQt\.(?:GlobalColor\.)?(?!transparent\b)(?:red|green|blue
 _TEXT_TOKENS = {tokenize.STRING, tokenize.FSTRING_MIDDLE}
 _ALLOWED = {
     "model_view_widget.py": {"rgb("},  # a 3D part's own colour (data, picked by the user)
+    "native_model_view.py": {"rgb("},  # the same colours, handed to the C++ view
 }
 # Lines that may set a style sheet themselves, with why.
 _ALLOWED_CALLS = {

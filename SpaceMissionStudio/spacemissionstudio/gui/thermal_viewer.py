@@ -259,7 +259,7 @@ class ThermalViewer(QWidget):
         return min(self.time_slider.value(), len(self.case.time_s) - 1)
 
     def map_options(self) -> dict:
-        """The map's options from its controls (``thermal_map.map_figure``'s
+        """The map's options from its controls (``thermal_map.map_spec``'s
         keywords, without the case's own range)."""
         fixed = None
         if not self.auto_range_check.isChecked():

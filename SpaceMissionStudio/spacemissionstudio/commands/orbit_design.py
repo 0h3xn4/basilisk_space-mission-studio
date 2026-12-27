@@ -94,6 +94,7 @@ def cmd_orbit_design(args: argparse.Namespace) -> int:
             raise finder.OrbitDesignError("no ground track closes in these cycles and altitudes: widen one of them")
         rows = [(str(k + 1), *finder.table_row(design)) for k, design in enumerate(designs)]
         _print_table(("No.", *finder.HEADERS), rows, left=0)
+        print(f"NOTE: {finder.LIMITS}")
         if args.out is None:
             return 0
         if not 1 <= args.pick <= len(designs):

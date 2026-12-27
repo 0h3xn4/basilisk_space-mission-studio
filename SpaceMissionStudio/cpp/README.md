@@ -1,7 +1,7 @@
 # The C++ part
 
 This folder holds the C++ code of SpaceMissionStudio. It grows step by step, and it replaces the Python code
-that makes the app slow. Basilisk stays as it is. The decisions CPP-1 to CPP-8 say how the parts fit
+that makes the app slow. Basilisk stays as it is. The decisions CPP-1 to CPP-9 say how the parts fit
 together (`changes/decisions/` until the next release, then `docs/DECISIONS.md`).
 
 **What the app uses today:** the Linux package holds `sms_core`. The Python app runs its ray tracing and its
@@ -10,13 +10,20 @@ code, with the same results. To use your own build, name it in `SMS_CORE_LIBRARY
 
 The Linux package also holds `sms_plots`. It draws the plots of Results, Compare runs and the Monte Carlo
 statistics (`spacemissionstudio/gui/native_plots.py`, decision CPP-8). Elsewhere a web page draws them.
-`SMS_PLOTS_LIBRARY` names your own build. The window is in no installer yet.
+`SMS_PLOTS_LIBRARY` names your own build.
+
+`sms_view3d`, in the same package, draws **Results › 3D View** with OpenGL
+(`spacemissionstudio/gui/native_view3d.py`, decision CPP-9). It also draws the 3D view of the model editor and of
+the thermal pages (`spacemissionstudio/gui/native_model_view.py`, decision CPP-10). `SMS_VIEW3D_LIBRARY` names
+your own build. The window is in no installer yet.
 
 | Folder | What it holds | Needs |
 |---|---|---|
 | `core/` | The calculations, and `sms_core`: the same as a library with a C interface, which today's Python app can call | Standard C++20 |
 | `engine/` | The client of the Basilisk process (`spacemissionstudio/engine_host.py`) | Qt Core |
+| `text/` | The numbers in the texts under the pointer, for the plots and the 3D views | Qt Core |
 | `plots/` | The native plots, and `sms_plots`: the same for today's PySide6 window | Qt Widgets, Qt Svg |
+| `view3d/` | The native 3D views of a run and of a model, and `sms_view3d`: the same for today's PySide6 window | Qt Widgets, OpenGL 3.3 |
 | `app/` | `sms-run-window`: opens a scenario, runs it, draws the results while it runs | Qt Widgets |
 | `tests/` | The tests of all of these | Qt Test, a Python with SpaceMissionStudio and Basilisk |
 
@@ -43,11 +50,13 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir /tmp/sms-cpp --output-on-failure
 SMS_CPP_BIN=/tmp/sms-cpp/bin python -m pytest cpp/tests/test_hosting.py
 SMS_CORE_LIBRARY=/tmp/sms-cpp/bin/libsms_core.so python -m pytest cpp/tests/test_same_results.py
 SMS_PLOTS_LIBRARY=/tmp/sms-cpp/bin/libsms_plots.so python -m pytest cpp/tests/test_native_plots.py
+SMS_VIEW3D_LIBRARY=/tmp/sms-cpp/bin/libsms_view3d.so python -m pytest cpp/tests/test_native_view3d.py \
+  cpp/tests/test_native_model_view.py
 /tmp/sms-cpp/bin/sms-run-window               # try it
 ```
 
-For the calculations alone, without Qt, add `-DSMS_WINDOW=OFF`. `packaging/build_core.sh` builds both
-libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads.
+For the calculations alone, without Qt, add `-DSMS_WINDOW=OFF`. `packaging/build_core.sh` builds the
+three libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads.
 
 ## Build and test on Windows
 

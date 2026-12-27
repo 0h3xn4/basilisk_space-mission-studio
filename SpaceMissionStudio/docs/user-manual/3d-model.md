@@ -180,7 +180,8 @@ boom. The parts are placed as usual: that is the joint at 0°.
    Or take them from a solar array with **Solar array**. Its root hinge
    folds the panel. Its drive axis turns it to the Sun. The joint then
    names the array, and **Results › 3D View** turns the parts it carries
-   with the array's drive.
+   with the array's drive. Without a joint, the view turns the parts that
+   lie where the array is.
 4. Set the **Limits** and the **Deployed angle**.
 5. When the parts fold for launch, tick **Moves for launch** and set the
    **Stowed angle**.

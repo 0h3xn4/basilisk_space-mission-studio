@@ -276,7 +276,7 @@ class CoveragePage(QWidget):
             return
         self.found = found
         self.sheet.set_rows(coverage.summary(found))
-        self.notes.set_notes(found.notes)
+        self.notes.set_notes([*found.notes, coverage.LIMITS])
         self.table.set_table(coverage.HEADERS, [Row(row) for row in coverage.rows(found)], numeric=coverage.NUMERIC)
         label = self._run[2] if self._run else ""
         many = len(found.spacecraft)

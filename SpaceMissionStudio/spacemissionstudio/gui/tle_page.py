@@ -217,7 +217,7 @@ class TLEPage(QWidget):
             text += (f" At the end of the run, {days:.1f} days after the part, it is up to "
                      f"{after[-1].largest_km:.1f} km away.")
         self.summary.setText(text)
-        self.notes.set_notes(found.notes)
+        self.notes.set_notes([*found.notes, tle_fit.LIMITS])
         self.table.set_table(tle_fit.HEADERS, [Row(row) for row in tle_fit.rows(found)], numeric=tle_fit.NUMERIC,
                              stretch=2)
         self.stack.setCurrentIndex(1)

@@ -21,10 +21,10 @@ reach the page, with the LIVE badge), scrubbed back and taken live again,
 then replaced by its result in the same view; the choice and its pace
 remembered; Cancel prompt even while the run waits for its pace."""
 
-import json
 import time
 
 import pytest
+from run_view import state as _state, wait_until_ready
 
 pytestmark = pytest.mark.requires_gui
 
@@ -64,17 +64,6 @@ def _short_run(window, monkeypatch, days: float):
     return scenario
 
 
-def _js(qtbot, view, script):
-    out = []
-    view.web_view.page().runJavaScript(script, 0, out.append)
-    qtbot.waitUntil(lambda: bool(out), timeout=20000)
-    return out[0]
-
-
-def _state(qtbot, view):
-    return json.loads(_js(qtbot, view, "JSON.stringify(MV.state())"))
-
-
 def test_the_run_page_offers_the_live_view_and_remembers_it(window, qtbot):
     """The check box and its pace (As fast as possible, 1×, 10×, 100×,
     1000× real time), the pace off while the check box is; both kept for
@@ -107,12 +96,11 @@ def test_a_run_is_shown_live_in_the_3d_view_then_replaced_by_its_result(window, 
     view = window.mission_view_widget
     window.on_run()
     assert window._live_feed is not None and view.is_live() and view.isVisible()
-    qtbot.waitUntil(lambda: view.scene is not None and view._page_ready, timeout=60000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true") is True, timeout=60000)
+    wait_until_ready(qtbot, view)
     qtbot.waitUntil(lambda: _state(qtbot, view)["frames"] >= 20, timeout=30000)
     state = _state(qtbot, view)
     assert state["live"] is True and window._run_worker.isRunning()
-    assert _js(qtbot, view, "document.getElementById('live').style.display") == "inline-block"
+    assert state["badge"] == "LIVE"
     first = state["frames"]
     view.slider.setValue(5)  # scrub back
     assert not view.following
