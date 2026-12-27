@@ -113,7 +113,7 @@ def attach_command(pid: int, platform: str = sys.platform, ptrace_scope: str | N
     """The command (or the place) that attaches a debugger to process
     ``pid`` on ``platform`` (FSW-UX-16)."""
     if platform == "win32":
-        attach = f"Visual Studio (Debug > Attach to Process), or windbg -p {pid}"
+        attach = f"gdb -p {pid}, or lldb -p {pid}"
     elif platform == "darwin":
         attach = f"lldb -p {pid}"
     else:
