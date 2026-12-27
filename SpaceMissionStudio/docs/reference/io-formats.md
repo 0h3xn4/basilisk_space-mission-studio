@@ -87,7 +87,7 @@ inside SpaceMissionStudio.
 |---|---|---|
 | Orbit, initial state | CCSDS OPM (or a TLE-based OMM for a TLE) | KVN. The app reads version 3.0; it writes version 3.0. It writes an OMM with `SGP4` only. |
 | TLE | A TLE-based OMM, or the two lines | The app has no TLE file reader. Paste the two lines into the scenario, or import the OMM. |
-| Trajectory | CCSDS OEM | KVN, EME2000, UTC. For Lagrange interpolation, keep at least 8 states in each segment. GMAT R2026a reads only OEM version 1.0 with Lagrange interpolation (ICD-04). |
+| Trajectory | CCSDS OEM | KVN, EME2000, UTC. For Lagrange interpolation, keep at least 8 states in each segment. The release GMAT R2026a reads only OEM version 1.0 with Lagrange interpolation (ICD-04); newer GMAT source code also takes version 2.0. |
 | Attitude | CCSDS AEM 2.0 | The app writes it for the planned attitude only. For the attitude of a run, use the `<spacecraft>.attitude_sigma_BN` series CSV (MRP). The app reads back only its own AEM files; it cannot import an attitude into a scenario. |
 | Spacecraft design (equipment, masses, power modes) | IDM-CIC | The app reads it; it does not write it. |
 | Geometry | Wavefront OBJ | Agree on the unit and the up axis; the file does not contain them. |
