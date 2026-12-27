@@ -38,6 +38,10 @@ GROUP_1 = (
     "../README.md",
     "README.md",
     "GETTING_STARTED.md",
+    "../.github/CONTRIBUTING.md",
+    "../.github/SUPPORT.md",
+    "docs/start-here.md",
+    "docs/space-basics.md",
     "docs/getting-started.md",
     "docs/faq.md",
     "docs/tips.md",
@@ -124,6 +128,7 @@ GROUP_4 = (
 # Group 4, the rest: the reference pages and the API page (decision DOC-30).
 GROUP_4B = (
     "docs/api.md",
+    "docs/reference/README.md",
     "docs/reference/capabilities.md",
     "docs/reference/data-and-standards.md",
     "docs/reference/feature-access.md",
@@ -165,6 +170,10 @@ GROUP_5 = (
     "packaging/legal/README.md",
     "packaging/legal/texts/qt/README.md",
     "tests/data/ccsds/README.md",
+    "tests/README.md",
+    "scripts/README.md",
+    "docs/ui/README.md",
+    "spacemissionstudio/README.md",
 )
 # Group 6, the compliance documents rewritten for their PDF edition
 # (decisions PDF-7 and PDF-17). Their tables keep their own form; the

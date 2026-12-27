@@ -44,6 +44,10 @@ fork's choices:
   for it, give its jobs the condition
   `if: github.repository == 'AVSLab/basilisk'` (decision CI-11).
 
+`.github/CONTRIBUTING.md` and `.github/SUPPORT.md` are the fork's own.
+GitHub shows them before the `CONTRIBUTING.md` of the root, which stays
+Basilisk's.
+
 Then open a pull request. Merge it with a merge commit, not a
 squash. A squash loses the link to upstream's history, and the next sync
 would meet every conflict again.
@@ -58,6 +62,9 @@ README below it, between these two markers:
 ...
 <!-- END UPSTREAM README -->
 ```
+
+The markers are in a `<details>` block, so GitHub shows the text only
+after a click.
 
 An untouched copy of the same upstream text is kept in
 `docs/upstream/README.upstream.md` (in the repository root's `docs/`

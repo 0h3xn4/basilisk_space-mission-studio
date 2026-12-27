@@ -33,8 +33,8 @@ the forms, the plots, the templates and the checks.
 ## Do I need to know programming, or spaceflight?
 
 No. Start from a template and change it in the forms
-([Getting started](getting-started.md)). The [glossary](glossary.md)
-explains the terms. Python is optional: use it for scripts and batch
+([Start here](start-here.md)). [Space basics](space-basics.md) explains
+the ideas, and the [glossary](glossary.md) explains the terms. Python is optional: use it for scripts and batch
 runs.
 
 ## Which systems does it run on?
@@ -43,7 +43,7 @@ runs.
 |---|---|---|
 | Linux x86_64, glibc 2.34 or newer | The `.deb` | Yes, Python 3.14 |
 | Linux aarch64, glibc 2.34 or newer | No | Yes, Python 3.14 |
-| Windows 10 or 11, x86_64 | The setup program | Yes, Python 3.14 |
+| Windows 10 or 11, x86_64 | The setup program (2.33.0; the one of 2.34.0 comes later) | Yes, Python 3.14 |
 | macOS | No | Not supported |
 
 The installers contain Python 3.14. CI runs the tests on Linux and

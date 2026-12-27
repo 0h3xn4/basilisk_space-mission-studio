@@ -163,6 +163,9 @@ jobs:
       - name: The bundled Help copy matches the manual and its links resolve
         working-directory: SpaceMissionStudio
         run: python -m pytest tests/gui/test_help.py -q -p no:cacheprovider
+      - name: The links, index pages and folder guides are right (NAV-1)
+        working-directory: SpaceMissionStudio
+        run: python -m pytest tests/test_docs_navigation.py -q -p no:cacheprovider
 
   # The suite with coverage, split over four runners (pytest --shard K/N,
   # decisions CI-3, CI-5): the tests are shared out by their measured time

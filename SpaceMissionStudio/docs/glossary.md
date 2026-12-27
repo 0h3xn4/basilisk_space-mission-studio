@@ -1,7 +1,8 @@
 # Glossary
 
 The terms and abbreviations of the SpaceMissionStudio documentation, in
-plain words and in alphabetical order. The User Manual in the app has a
+plain words and in alphabetical order. For the main ideas, with a
+picture, read [Space basics](space-basics.md). The User Manual in the app has a
 shorter list (**Help**, `F1`, section 12).
 
 [A](#a) · [B](#b) · [C](#c) · [D](#d) · [E](#e) · [F](#f) · [G](#g) ·
@@ -660,7 +661,7 @@ satellites often use it.
 counts the seconds of Barycentric Dynamical Time since the epoch of the
 scenario (t0, in UTC). The comment lines at the top of the file name t0.
 
-**Template:** one of the 47 ready-made scenarios of the app, in nine
+**Template:** one of the 51 ready-made scenarios of the app, in nine
 categories. Each one shows one idea or a complete mission. See the
 [template catalog](../spacemissionstudio/scenarios/templates/README.md).
 
