@@ -12,4 +12,11 @@
 
 `tests/test_template_claims.py` gains two tests for template 52, which has
 a new golden file. `tests/data/scenario_hashes.json` is recorded again for
-schema 37. The existing tests are unchanged.
+schema 37.
+
+Some existing tests count the templates or list them, and they now count
+52: `tests/gui/test_home.py`, `tests/test_monte_carlo_statistics.py` and
+`tests/test_schema_fields.py`. `tests/test_fsw_export.py` leaves template
+52 out of its attitude templates, as the export refuses its detumble, and
+checks that refusal. `tests/gui/test_field_editability.py` claims the
+detumble's fields on template 52's spacecraft page. No test is weakened.

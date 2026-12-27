@@ -52,5 +52,7 @@ command.
   three small wheels and three 0.2 A·m² rods in a 550 km Sun-synchronous
   orbit, tumbling at 5.4 deg/s; it hands over at 75 min to `hillPoint`.
   The C export and SIL refuse a detumble, as they refuse comms pointing:
-  it runs in Python. Rationale: a common case that shows the whole
+  it runs in Python. The Python script export makes the controller with
+  the journal's values, as it makes a Sun-tracking array drive, so its
+  check finds every module. Rationale: a common case that shows the whole
   sequence in 2.5 hours.

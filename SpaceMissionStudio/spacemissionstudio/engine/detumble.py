@@ -246,7 +246,7 @@ def start_gain(mu_m3_s2: float, r_n_m, v_n_m_s, inertia_kg_m2) -> float:
 
 def attach(sim, task_name: str, dyn_task_name: str, tag: str, sc_object, field_model, rods: list, config,
            gain: float, nav_att_msg, command_module, rw_state_effector, mtb_effector=None, mtb_management=None,
-           record_interval_s: float = 0.0):
+           record_interval_s: float = 0.0, at: str = "", rod_indices: list[int] | None = None, nav_link: str = ""):
     """Build the detumble of one spacecraft (module docstring): a noise-free
     magnetometer on the field model (as magnetic momentum management's,
     decision BD-4), the :class:`DetumbleController` in ``task_name`` after
@@ -254,7 +254,10 @@ def attach(sim, task_name: str, dyn_task_name: str, tag: str, sc_object, field_m
     torque rods' effector unless ``mtb_effector`` exists (then it takes over
     that effector's command and passes on ``mtb_management``'s after the
     hand-over). Returns ``(controller, kept)``; ``kept`` must outlive the
-    build (Basilisk keeps no reference to Python-made messages)."""
+    build (Basilisk keeps no reference to Python-made messages). ``at``
+    (``"spacecraft[k]"``) and ``rod_indices`` (the rods' places in its
+    actuators) name the scenario's values in the build journal, and
+    ``nav_link`` (``"tag.attOutMsg"``) the message ``nav_att_msg``."""
     from Basilisk.architecture import messaging
     from Basilisk.fswAlgorithms import tamComm
     from Basilisk.simulation import MtbEffector, magnetometer
@@ -299,7 +302,80 @@ def attach(sim, task_name: str, dyn_task_name: str, tag: str, sc_object, field_m
         controller.mtbPassInMsg.subscribeTo(mtb_management.mtbCmdOutMsg)
     mtb_effector.mtbCmdInMsg.subscribeTo(controller.mtbCmdOutMsg)
     kept += [tam, tam_comm]
+    from . import build_journal
+
+    if build_journal.enabled():
+        _journal(sc_object, field_model, env_index, tam, tam_comm, controller, rw_state_effector,
+                 mtb_effector if mtb_management is None else None, axes, limits, at, rod_indices)
+        _journal_controller(controller, config, nav_link, command_module, tam_comm, mtb_management, at,
+                            rod_indices)
     return controller, kept
+
+
+def _journal(sc_object, field_model, env_index: int, tam, tam_comm, controller, rw_effector, own_effector,
+             axes: list, limits: list, at: str, rod_indices: list[int] | None) -> None:
+    """Record what :func:`attach` set on Basilisk's modules (the script
+    export and its check, ``engine.script_calls``)."""
+    from . import build_journal
+
+    record, default = build_journal.record, build_journal.ENGINE_DEFAULT
+    field_link = f"{field_model.ModelTag}.envOutMsgs[{env_index}]"
+    record(field_model, f"scStateInMsgs[{env_index}]", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.FIELD,
+           f"{at}.detumble (the field at the spacecraft, for its TAM)")
+    record(tam, "senNoiseStd", [0.0, 0.0, 0.0], default, "engine.detumble: 0, the detumble's own TAM has no noise "
+           "(decision BD-4)", unit="T")
+    record(tam, "stateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", default, "engine.detumble: the true state")
+    record(tam, "magInMsg", field_link, default, "engine.detumble: the field at the spacecraft")
+    record(tam_comm, "dcm_BS", [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], default,
+           "engine.detumble: identity, the TAM's frame is the body frame")
+    record(tam_comm, "tamInMsg", f"{tam.ModelTag}.tamDataOutMsg", default, "engine.detumble: the detumble's TAM")
+    record(rw_effector, "rwMotorCmdInMsg", f"{controller.ModelTag}.rwMotorTorqueOutMsg", build_journal.FIELD,
+           f"{at}.detumble (zero while detumbling, then the flight software's command)")
+    if own_effector is None:
+        return
+    paths = [f"{at}.actuators[{rod_indices[k] if rod_indices else k}]" for k in range(len(axes))]
+    record(own_effector, "mtbParamsInMsg.numMTB", len(axes), build_journal.FIELD, ", ".join(paths) + " (one per rod)")
+    record(own_effector, "mtbParamsInMsg.GtMatrix_B", [a[0] for a in axes] + [a[1] for a in axes] + [a[2] for a in axes],
+           build_journal.FIELD, ", ".join(f"{path}.params.gtHat_B" for path in paths)
+           + f" (3 x {len(axes)} by rows: the x of each rod, then y, then z; stand-alone MTBArrayConfigMsg)")
+    record(own_effector, "mtbParamsInMsg.maxMtbDipoles", list(limits), build_journal.FIELD,
+           ", ".join(f"{path}.params.max_dipole_a_m2" for path in paths) + " (stand-alone MTBArrayConfigMsg)",
+           "A*m^2")
+    record(own_effector, "mtbParamsInMsg", "stand-alone MTBArrayConfigMsg", default, "engine.detumble: the torque rods")
+    record(own_effector, "magInMsg", field_link, default, "engine.detumble: the field at the spacecraft")
+    record(own_effector, "mtbCmdInMsg", f"{controller.ModelTag}.mtbCmdOutMsg", default,
+           "engine.detumble: the B-dot dipoles")
+
+
+def _journal_controller(controller, config, nav_link: str, command_module, tam_comm, mtb_management, at: str,
+                        rod_indices: list[int] | None) -> None:
+    """Record the :class:`DetumbleController`'s values and inputs (the
+    script export makes it from them, ``engine.script_calls``)."""
+    from . import build_journal
+
+    record, default, field = build_journal.record, build_journal.ENGINE_DEFAULT, build_journal.FIELD
+    state = controller.state
+    if config.gain_n_m_s is None:
+        record(controller, "state.gain", state.gain, default, "engine.detumble.start_gain: 2 n (1 + sin i) J_min "
+               "for the start orbit (Avanzini and Giulietti, 2012)", unit="N*m*s")
+    else:
+        record(controller, "state.gain", state.gain, field, f"{at}.detumble.gain_n_m_s", unit="N*m*s")
+    record(controller, "state.untilRate", state.untilRate, field, f"{at}.detumble.until_rate_deg_s (deg/s to rad/s)",
+           unit="rad/s")
+    record(controller, "state.holdS", state.holdS, field, f"{at}.detumble.hold_s", unit="s")
+    record(controller, "state.active", True, default, "engine.detumble: the detumble starts active")
+    rods = [f"{at}.actuators[{k}]" for k in (rod_indices or range(len(controller.rodAxes)))]
+    record(controller, "rodAxes", [list(a) for a in controller.rodAxes], field,
+           ", ".join(f"{rod}.params.gtHat_B" for rod in rods) + " (unit)")
+    record(controller, "maxDipoles", list(controller.maxDipoles), field,
+           ", ".join(f"{rod}.params.max_dipole_a_m2" for rod in rods), "A*m^2")
+    record(controller, "tamInMsg", f"{tam_comm.ModelTag}.tamOutMsg", default, "engine.detumble: the detumble's TAM")
+    record(controller, "navAttInMsg", nav_link, default, "engine.detumble: the body rate")
+    record(controller, "rwMotorTorqueInMsg", f"{command_module.ModelTag}.rwMotorTorqueOutMsg", default,
+           "engine.detumble: the flight software's wheel command, passed on after the hand-over")
+    if mtb_management is not None:
+        record(controller, "mtbPassInMsg", f"{mtb_management.ModelTag}.mtbCmdOutMsg", default,
+               "engine.detumble: momentum management's dipoles, passed on after the hand-over")
 
 
 def unit(v) -> np.ndarray:

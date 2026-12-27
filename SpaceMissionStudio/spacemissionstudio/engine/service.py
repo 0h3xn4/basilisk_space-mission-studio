@@ -3533,7 +3533,8 @@ class SimulationService:
         controller, kept = detumble.attach(
             self.scSim, ctx.fsw_task_name, ctx.dyn_task_name, sc_config.name, craft.sc_object,
             self._mag_field_model, rods, config, gain, nav.attOutMsg, command_module, rw_state_effector,
-            mtb_effector, mtb_management, ctx.scenario.sim_settings.record_interval_s)
+            mtb_effector, mtb_management, ctx.scenario.sim_settings.record_interval_s, f"spacecraft[{craft.sc_index}]",
+            [k for k, a in enumerate(sc_config.actuators) if a.kind == "magnetic_torque_rod"], f"{nav.ModelTag}.attOutMsg")
         handle.detumble = controller
         handle.detumble_kept = kept
         handle.detumble_gain = gain
@@ -3541,11 +3542,6 @@ class SimulationService:
             handle.num_mtb = len(rods)
             handle.mtb_dipole_recorder = self._record(controller.mtbCmdOutMsg)
             self.scSim.AddModelToTask(ctx.fsw_task_name, handle.mtb_dipole_recorder)
-        if build_journal.enabled():
-            source = (f"spacecraft[{craft.sc_index}].detumble.gain_n_m_s" if config.gain_n_m_s is not None
-                      else "engine.detumble.start_gain: 2 n (1 + sin i) J_min (Avanzini and Giulietti, 2012)")
-            build_journal.record(controller, "gain", gain, build_journal.FIELD if config.gain_n_m_s is not None
-                                 else build_journal.ENGINE_DEFAULT, source, unit="N*m*s")
         return controller
 
     def _attach_wheel_plant(self, task_name: str, name: str, handle: _SpacecraftHandle, wheels: list, guid_msg,
