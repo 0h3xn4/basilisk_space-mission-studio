@@ -17,6 +17,7 @@ orbit work in one list:
 |---|---|
 | **Overview** | Each spacecraft's orbit, period, lifetime and delta-V |
 | **Orbit** | The spacecraft's **Orbit** page, the same one as in the Scenario area |
+| **Orbit design** | Finds an orbit by what it has to do ([Find an orbit](#find-an-orbit)) |
 | **Constellations and formations** | The three generators |
 | **Orbit control and propulsion** | The spacecraft's page of that name, the same one as in the Scenario area |
 | **Lifetime and disposal** | The lifetime, deorbit and re-entry estimates (this was **Run › End of Life**) |
@@ -27,6 +28,39 @@ orbit work in one list:
 An edit on the **Orbit** or **Orbit control and propulsion** page is an
 edit of the scenario. **Undo** takes it back, and the **Problems** panel
 shows its problems. Choose the spacecraft at the top of the page.
+
+## Find an orbit
+
+**Orbit › Orbit design** finds an Earth orbit by what it has to do.
+
+1. Open **Orbit › Orbit design** and choose the **Orbit**: a repeating
+   ground track, Sun-synchronous, frozen, Molniya, Tundra or
+   geostationary.
+2. Set the fields. For a repeating ground track these are the shortest and
+   the longest cycle, and the lowest and the highest altitude. Keep
+   **Sun-synchronous** ticked, or clear it and type the inclination. Tick
+   **Frozen** to hold the perigee too.
+   You should see the orbits that fit, the shortest cycle first.
+3. Click a row to see its ground track on the map.
+4. Set where the orbit starts: the **Local time of the ascending node**,
+   or a longitude.
+5. Choose the **Spacecraft** and click **Use for spacecraft**.
+   The orbit is now the initial orbit of the spacecraft. **Undo** takes it
+   back.
+
+On the command line, the same search is:
+
+```bash
+spacemissionstudio orbit-design repeat --cycle-days 1 16 --altitude-km 600 800 --frozen
+```
+
+Add `--scenario in.json --out out.json --pick 3 --ltan 10.5` to give the
+third orbit of the list to a spacecraft.
+
+The Sun, the Moon and drag move a real orbit away from its design. Orbit
+control holds it. For a frozen orbit, set **Degree** of the gravity field
+to 20 or more. The method and its accuracy are in
+[Orbit design](../models/orbit-design.md).
 
 ## Hold a LEO altitude against drag
 

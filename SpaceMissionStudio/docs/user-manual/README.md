@@ -32,6 +32,7 @@ the navigation rail, or press `F1`.
 
 | Task | Page |
 |---|---|
+| Find a repeating, Sun-synchronous, frozen, Molniya or geostationary orbit | [Find an orbit](orbit-keeping-and-formations.md#find-an-orbit) |
 | Keep an orbit, fly a formation or a constellation | [Orbit keeping and formations](orbit-keeping-and-formations.md) |
 | Fly a formation set by relative orbital elements, passively safe | [ROE formations](roe-formation.md) |
 | Plan burns and transfers in steps | [Mission Sequence](mission-sequence.md) |

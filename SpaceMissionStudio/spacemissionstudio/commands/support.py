@@ -25,6 +25,7 @@ Moved from ``cli.py``, which imports every command from here (audit CQ-08).
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 from pathlib import Path
 
@@ -175,6 +176,19 @@ def _saved_runs(root):
 
     root = root or run_store.default_root()
     return root, run_store.load_index(root)
+
+
+def _finite_float_arg(text: str) -> float:
+    """A number argument: ``nan`` and ``inf``, which ``float()`` accepts,
+    are refused here, before they reach Basilisk's element conversions
+    as a traceback."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r}: not a number") from None
+    if not math.isfinite(value):
+        raise argparse.ArgumentTypeError(f"{text!r}: a finite number")
+    return value
 
 
 def _print_table(header: tuple, rows: list, left: int = 1) -> None:

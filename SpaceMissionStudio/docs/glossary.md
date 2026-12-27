@@ -234,6 +234,10 @@ swing stops.
 **Fluence:** the number of particles that go through each square
 centimetre in a given time. It is the flux multiplied by the time.
 
+**Frozen orbit:** an orbit whose perigee stays over the same latitude, so
+that the height over a place is the same on each pass. **Orbit › Orbit
+design** finds it ([Orbit design](models/orbit-design.md)).
+
 **FSW (flight software):** the software on the spacecraft. In
 SpaceMissionStudio it is the attitude software: navigation, guidance and
 control, made from Basilisk's own modules.
@@ -389,6 +393,11 @@ spacecraft (**Spacecraft model › Results** and the areas of their subjects,
 `spacemissionstudio model-analyses`). They are disturbance torques,
 sensor blinding, antenna obstruction, array shading, atomic oxygen
 exposure and brightness.
+
+**Molniya orbit:** a long, narrow orbit with two revolutions in a day at
+63.4 deg, high over one hemisphere for most of its time. A **Tundra
+orbit** has one revolution in a day
+([Orbit design](models/orbit-design.md)).
 
 **Monte Carlo:** many runs of the same scenario with small random
 changes (mass, attitude, orbit, drag and more). The result is the range
@@ -565,6 +574,10 @@ of one spacecraft relative to another (D'Amico's quasi-nonsingular set).
 They are a relative semi-major axis (a drift), a relative mean longitude
 (the along-track offset) and the two [e/i vectors](#e). The app gives
 them in metres: the numbers times the semi-major axis of the chief.
+
+**Repeating ground track:** a ground track that closes after a whole number
+of revolutions and days, the cycle. The same places come back under the
+spacecraft ([Orbit design](models/orbit-design.md)).
 
 **Replanning:** a new plan from a given time. Activities that started
 before that time stay as flown. The app plans the rest of the horizon

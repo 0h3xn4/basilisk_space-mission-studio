@@ -62,6 +62,8 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .data_table import Row
+from .feedback import show_toast
+from .orbit_design_page import OrbitDesignPage
 from .radiation_belts_page import RadiationBeltsPage
 from .theme import SPACE, set_role
 from .widgets import set_off_reason
@@ -71,6 +73,7 @@ from .workspace_kit import BorrowedSectionPage, OverviewPage, SectionBorrower, S
 AREA_ID = "orbit"
 OVERVIEW_PAGE = "Overview"
 ORBIT_PAGE = "Orbit"  # the spacecraft form's section of the same title (W0-1), borrowed
+DESIGN_PAGE = "Orbit design"
 GENERATORS_PAGE = "Constellations and formations"
 CONTROL_PAGE = "Orbit control and propulsion"  # the form's section of the same title, borrowed
 LIFETIME_PAGE = "Lifetime and disposal"  # was Run › End of Life
@@ -78,8 +81,8 @@ PROPELLANT_PAGE = "Delta-V and propellant"  # was Budgets › Propellant
 BELTS_PAGE = "Radiation belts"
 RESULTS_PAGE = "Results"
 #: The page titles in the list's order.
-PAGES = (OVERVIEW_PAGE, ORBIT_PAGE, GENERATORS_PAGE, CONTROL_PAGE, LIFETIME_PAGE, PROPELLANT_PAGE, BELTS_PAGE,
-         RESULTS_PAGE)
+PAGES = (OVERVIEW_PAGE, ORBIT_PAGE, DESIGN_PAGE, GENERATORS_PAGE, CONTROL_PAGE, LIFETIME_PAGE, PROPELLANT_PAGE,
+         BELTS_PAGE, RESULTS_PAGE)
 #: The Results page's plot groups (plot_categories.PLOT_GROUPS) and event kinds (engine.events).
 RESULT_GROUPS = ("Orbit", "Propellant")
 RESULT_KINDS = ("eclipse", "burn", "thruster firing")
@@ -427,6 +430,7 @@ class OrbitWorkspace(Workspace):
         # Every page before the first add_page: it shows its page, and the borrower hears of it.
         self.overview_page = OrbitOverviewPage()
         self.orbit_page = BorrowedSectionPage(ORBIT_PAGE, tip="The spacecraft whose orbit this page edits")
+        self.design_page = OrbitDesignPage()
         self.generators_page = GeneratorsPage()
         self.control_page = BorrowedSectionPage(CONTROL_PAGE, tip="The spacecraft whose orbit control and "
                                                 "propulsion this page edits")
@@ -437,6 +441,7 @@ class OrbitWorkspace(Workspace):
         self.borrower = SectionBorrower(self, AREA_ID)
         self.overview_item = self.add_page(OVERVIEW_PAGE, self.overview_page)
         self.orbit_item = self.add_page(ORBIT_PAGE, self.borrower.add(self.orbit_page))
+        self.design_item = self.add_page(DESIGN_PAGE, self.design_page)
         self.generators_item = self.add_page(GENERATORS_PAGE, self.generators_page)
         self.control_item = self.add_page(CONTROL_PAGE, self.borrower.add(self.control_page))
         self.lifetime_item = self.add_page(LIFETIME_PAGE, lifetime_page) if lifetime_page is not None else None
@@ -459,6 +464,7 @@ class OrbitWorkspace(Workspace):
         if spacecraft_count is None:
             spacecraft_count = len(names)
         self.generators_page.set_spacecraft_count(spacecraft_count)
+        self.design_page.set_scenario(scenario, names)
         self.borrower.set_names(names)
 
     def show_orbit(self, name: str = "") -> None:
@@ -535,6 +541,16 @@ class _OrbitLinks(QObject):
         set_off_reason(button, window.results_views.indexOf(window.relative_motion_widget) >= 0,
                        "Off: Results has Relative Motion after a run of two or more spacecraft.")
 
+    def use_orbit(self, name: str, orbit) -> None:
+        """Orbit design's Use for spacecraft: ``orbit`` becomes spacecraft ``name``'s initial orbit, as one edit."""
+        window = self._window()
+        if window is None:
+            return
+        if window.scenario_editor.set_orbit(name, orbit):
+            show_toast(window, f"{name} has the new orbit. Undo: Ctrl+Z.")
+        else:
+            show_toast(window, f"Not used: the scenario has no spacecraft {name} now.", kind="warning")
+
     def open_monte_carlo(self) -> None:
         window = self._window()
         if window is not None:
@@ -566,6 +582,7 @@ def install_orbit_area(window) -> OrbitWorkspace:
     overview.delta_v_requested.connect(links.open_delta_v)
     overview.monte_carlo_requested.connect(links.open_monte_carlo)
     workspace.generators_page.generate_requested.connect(links.generate)
+    workspace.design_page.orbit_chosen.connect(links.use_orbit)
     workspace.add_spacecraft_requested.connect(links.add_spacecraft)
     editor = window.scenario_editor
     workspace.borrower.set_form_provider(editor.section_form)

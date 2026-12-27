@@ -23,7 +23,7 @@ Basilisk 2.12.0, the ``gui`` extra and the reference data installed::
     QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py docs/images
 
 It opens templates 22, 18 and 07 (22 also on its JSON page, a key
-misspelt), opens the Help menu at Template files, runs template 22 for
+misspelt, and on Orbit › Orbit design), opens the Help menu at Template files, runs template 22 for
 one day and then two (Compare), shows the radiation dose of the first
 run, fills Software › Modules and modes for template 07, runs the
 firmware tests of a wheel project on template 07, runs template 25's
@@ -160,6 +160,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     spin(4.0)  # [s]
     save("scenario_editor_tab.png")
     capture_json_page(window, out, spin)
+    capture_orbit_design(window, out, spin, wait)
 
     window.on_run()
     wait(lambda: window.event_timeline_widget.table.row_count() > 0, 300.0, "the run of template 22")  # [s]
@@ -301,6 +302,16 @@ def capture_help_menu(window, out: Path, spin) -> None:
     menu.close()
     bar.setActiveAction(None)
     spin(0.5)  # [s]
+
+
+def capture_orbit_design(window, out: Path, spin, wait) -> None:
+    """``orbit_design.png``: Orbit › Orbit design with its first search."""
+    page = window.orbit_workspace.design_page
+    window.show_view(page)
+    wait(lambda: page.designs, 60.0, "the orbits of Orbit design")  # [s]
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "orbit_design.png"))
+    print(f"wrote {out / 'orbit_design.png'}")
 
 
 def capture_radiation_dose(window, out: Path, spin, wait) -> None:

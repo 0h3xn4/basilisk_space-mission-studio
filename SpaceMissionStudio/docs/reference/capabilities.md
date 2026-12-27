@@ -488,6 +488,10 @@ and shows their output.
   (`link.atmospheric_loss`), and solar panels that degrade with time in
   orbit (`power.degradation`). See
   [RF link, data handling and power](../models/link-data-and-power.md).
+- **Orbit design:** finds Earth orbits by what they do, with their ground
+  track on a map. They can repeat their ground track, be Sun-synchronous
+  or frozen, or be Molniya, Tundra or geostationary orbits. See
+  [Orbit design](../models/orbit-design.md).
 - **Trapped radiation belts:** the flux and the fluence of the protons
   along the orbit (NASA AP8), on a map with the South Atlantic Anomaly.
   The electrons (AE8) need a download, because of their licence. See

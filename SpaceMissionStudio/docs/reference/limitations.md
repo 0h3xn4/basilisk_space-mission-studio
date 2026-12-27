@@ -388,6 +388,14 @@ item was checked against Basilisk's own source.
     eclipse waits for a different burn. The formation can move in that
     time (template 29's along-track offset slips 2 km this way).
 
+## Orbit design
+
+* **The orbits on Orbit › Orbit design are for the zonal field of the
+  Earth.** The Sun, the Moon, drag and the tesseral terms move a run away
+  from them. The check runs had the Sun and the Moon and no drag. Their
+  ground track closed within 2 km after a cycle of up to ten days, and
+  within 4 km for a Tundra orbit. See [Orbit design](../models/orbit-design.md).
+
 ## Trapped radiation belts
 
 * **The flux on Orbit › Radiation belts is a long-term average.** It

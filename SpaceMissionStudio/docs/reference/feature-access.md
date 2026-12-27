@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 261 |
+| OK | 263 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 280 |
+| All | 282 |
 
 The audit fixed these items:
 
@@ -149,6 +149,7 @@ targets from a CSV or GeoJSON file.
 | Phasing formation | Tools › Scenario › Generate phasing formation... (`scenario.generate_phasing_formation`) | [§13](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_phasing_formation_dialog.py` | Fixed (FA-3) |
 | ROE formation | Tools › Scenario › Generate ROE formation... (`scenario.generate_roe_formation`) | [§13](../../USER_MANUAL.md#formations-in-relative-orbital-elements) | `tests/gui/test_roe_formation_dialog.py` | Fixed (FA-3) |
 | The orbit area: each spacecraft's orbit, period, lifetime and delta-V | Go › Go to Orbit and lifetime (`go.orbit`, `Ctrl+Shift+2`) › Overview: Edit orbit, Open lifetime, Open propellant budget, Open Monte Carlo | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_orbit_workspace.py` | OK |
+| Orbit design: find an orbit by what it has to do | **Orbit › Orbit design**: Orbit, Cycle, Altitude, Sun-synchronous, Frozen, Inclination, Perigee altitude, Over the south; the table and the map; Local time of the ascending node or Longitude, Spacecraft, Use for spacecraft | [Find an orbit](../user-manual/orbit-keeping-and-formations.md#find-an-orbit) | `tests/gui/test_orbit_design_page.py` | OK |
 | The three generators on one page | **Orbit › Constellations and formations**: Generate Walker constellation..., Generate phasing formation..., Generate ROE formation... | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_orbit_workspace.py` | OK |
 | Orbit (Keplerian, Cartesian, TLE, mean elements, halo, Lyapunov, Lissajous or short-period orbit around L1 to L5) | **Scenario › Spacecraft › (name) › Orbit** | [§12](../../USER_MANUAL.md#spacecraft) | `tests/gui/test_orbit_ic_widget.py` | OK |
 | Orbit from a CCSDS OPM or OMM | **Orbit** › Import CCSDS OPM/OMM... | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_an_import_on_a_spacecraft_page_reaches_the_scenario` | OK |
@@ -447,6 +448,7 @@ result in another way. No command is CLI only (FA-15).
 | `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--wheel-firmware` `--trace-dir` `--tests` `--junit` `--summary-md` `--pace` `--also` `--telemetry-port` `--telemetry-interval` `--run-build-commands` | Run Mode › SIL; **Run › Run** (spacecraft, program, options, Pace, Telemetry to UDP port, Also fly: `--also`); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`); `--wheel-firmware`, with its `--run-build-commands`, only on the command line for now (slice FIL-19); the test files and their JUnit and Markdown outputs (`--tests`, `--junit`, `--summary-md`, slice SW-13) are for scripted checks in CI; **Run › Run** › Checks runs one test file after its own tick, and the SIL runs page shows the scenario's criteria verdicts and the checks' | `tests/gui/test_sil_widgets.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
+| `orbit-design` | `--cycle-days` `--altitude-km` `--inclination-deg` `--frozen` `--perigee-km` `--south` `--scenario` `--spacecraft` `--pick` `--ltan` `--longitude-deg` `--out` | **Orbit › Orbit design**: each option in the page; Use for spacecraft (`--scenario`, `--out`) | `tests/test_orbit_finder.py` | OK |
 | `generate-constellation` | `--out` `--template-spacecraft` `--total-satellites` `--planes` `--phasing-factor` `--altitude-km` `--inclination-deg` `--pattern` `--eccentricity` `--arg-periapsis-deg` `--raan-offset-deg` `--name-prefix` `--phasing-keeping` `--phasing-control-law` `--append` | Tools › Scenario › Generate Walker constellation...: each option in the dialog | `tests/gui/test_constellation_dialog.py` | OK |
 | `generate-phasing-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--radial-km` `--along-track-km` `--cross-track-km` `--reconfiguration-interval-days` `--tolerance-fraction` `--restore-tolerance-fraction` `--correction-window-days` `--max-drift-days` `--max-delta-semi-major-axis-km` `--station-keeping-target-altitude-km` `--station-keeping-deadband-km` `--thrust-n` `--isp-s` `--propellant-kg` `--eclipse-sunlit-threshold` `--min-on-time-s` `--eccentricity-neutral-burns` `--control-law` | Tools › Scenario › Generate phasing formation...: each option in the dialog | `tests/gui/test_phasing_formation_dialog.py` | OK |
 | `generate-roe-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--roe` `--safe` `--control-law` | Tools › Scenario › Generate ROE formation...: each option in the dialog | `tests/gui/test_roe_formation_dialog.py` | OK |

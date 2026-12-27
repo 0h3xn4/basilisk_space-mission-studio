@@ -1083,6 +1083,31 @@ a template wizard computes again, have the same marks. **Scenario ›
 Overview** lists the values used instead of computed ones. When a run
 used one, the end of its provenance line in **Results** says so.
 
+### Find an orbit by what it has to do
+
+**Orbit › Orbit design** lists the Earth orbits that do what you ask:
+
+- the ground track repeats;
+- the local time stays the same (Sun-synchronous);
+- the perigee stays over the same latitude (frozen);
+- the spacecraft dwells over one hemisphere (Molniya, Tundra);
+- the spacecraft stays over one longitude (geostationary).
+
+1. Open **Orbit › Orbit design** and choose the **Orbit**.
+2. Set the fields. The list follows a moment after you stop typing.
+3. Click a row. The map shows its ground track. Of a cycle longer than three
+   days it shows the first day.
+4. Set the **Local time of the ascending node** or the longitude, choose
+   the **Spacecraft** and click **Use for spacecraft**.
+
+![The page Orbit design: the Sun-synchronous orbits that repeat their ground track in one to five days, and the ground track of the first on the map](docs/images/orbit_design.png)
+
+The orbit becomes the initial orbit of the spacecraft, at the scenario's
+epoch. **Undo** takes it back. The Sun, the Moon and drag move a real
+orbit away from its design, and orbit control holds it. The method is in
+[Orbit design](docs/models/orbit-design.md). `spacemissionstudio
+orbit-design` does the same on the command line.
+
 ### Edit the scenario as text: the JSON page
 
 **Form · JSON**, at the top of the area, shows the scenario as it is

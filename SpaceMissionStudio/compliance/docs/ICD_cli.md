@@ -574,6 +574,26 @@ download CelesTrak's space-weather file (needs internet; running it is the conse
 |---|---|
 | `--dataset {SW-All,SW-Last5Years}` | the CelesTrak file (default: SW-All) |
 
+## `orbit-design`
+
+find an Earth orbit by what it has to do: a repeating ground track, Sun-synchronous, frozen, Molniya, Tundra or geostationary
+
+| Argument | Help |
+|---|---|
+| `kind {repeat,sun-synchronous,frozen,molniya,tundra,geostationary}` | what the orbit has to do |
+| `--cycle-days` | repeat: the length of the cycle, or the shortest and the longest (default: 1 5) |
+| `--altitude-km` | the mean altitude [km]; repeat: the lowest and the highest |
+| `--inclination-deg` | the mean inclination [deg]; repeat: Sun-synchronous without it |
+| `--frozen` | repeat, sun-synchronous: hold the perigee too |
+| `--perigee-km` | molniya, tundra: the perigee altitude [km] (default: 600 and 24000) |
+| `--south` | molniya, tundra: dwell over the southern hemisphere |
+| `--scenario` | give an orbit to a spacecraft of this scenario |
+| `--spacecraft` | spacecraft name (default: the first) |
+| `--pick` | which orbit of the list (default: 1) |
+| `--ltan` | Sun-synchronous: the local time of the ascending node [h] (default: 10.5) |
+| `--longitude-deg` | the others: the east longitude [deg] of the ascending node, of the apogee (molniya, tundra) or of the spacecraft (geostationary) (default: 0) |
+| `--out` | scenario file to write the result to |
+
 ## `generate-constellation`
 
 generate a Walker-pattern constellation from a template scenario (no Basilisk needed)

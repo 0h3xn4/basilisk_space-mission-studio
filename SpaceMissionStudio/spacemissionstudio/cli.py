@@ -68,7 +68,6 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import logging
-import math
 import signal
 import sys
 import traceback
@@ -93,13 +92,14 @@ from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model
 from .commands.firmware import add_fil_command
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
+from .commands.orbit_design import add_orbit_design_command
 from .commands.planning import cmd_plan
 from .commands.sweep import add_sweep_command, cmd_sweep  # noqa: F401 -- cmd_sweep re-exported with the other commands
 from .commands.solve import add_solve_command, cmd_solve  # noqa: F401 -- cmd_solve re-exported with the other commands
 from .commands.views import _seconds_arg, _size_arg, cmd_snapshot
 from .commands.support import (EXIT_CHECK_FAILED, EXIT_INTERNAL_ERROR, EXIT_RESULTS_AFFECTED,  # noqa: F401
-                               _bounded_int, _copy_own_files, _load_hashed, _output_folder_error, _print_run_warnings, _save,
-                               _saved_runs, _write_run_outputs)
+                               _bounded_int, _copy_own_files, _finite_float_arg, _load_hashed, _output_folder_error,
+                               _print_run_warnings, _save, _saved_runs, _write_run_outputs)
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
@@ -599,19 +599,6 @@ def cmd_import_script(args: argparse.Namespace) -> int:
         return 1
     print(f"wrote {out}" + (f" and {config_path}" if config_path is not None else ""))
     return 0
-
-
-def _finite_float_arg(text: str) -> float:
-    """A number argument: ``nan`` and ``inf``, which ``float()`` accepts,
-    are refused here, before they reach Basilisk's element conversions
-    as a traceback."""
-    try:
-        value = float(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"{text!r}: not a number") from None
-    if not math.isfinite(value):
-        raise argparse.ArgumentTypeError(f"{text!r}: a finite number")
-    return value
 
 
 def _max_years_arg(text: str) -> float:
@@ -2323,6 +2310,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_exchange_commands(subparsers)
     add_fil_command(subparsers)
     _add_space_weather_commands(subparsers)
+    add_orbit_design_command(subparsers)
     _add_generator_commands(subparsers)
     _add_gui_command(subparsers)
     return parser

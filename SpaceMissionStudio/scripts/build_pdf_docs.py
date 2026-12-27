@@ -233,7 +233,7 @@ DOCUMENTS = {
             "reading-results", "dynamics-run-control",
             "environment-and-data", "orbit-control", "roe-formation", "flight-software-and-navigation",
             "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "wheel-jitter",
-            "trapped-radiation", "radiation-dose", "reentry", "thermal", "firmware-in-the-loop", "operations", "materials",
+            "orbit-design", "trapped-radiation", "radiation-dose", "reentry", "thermal", "firmware-in-the-loop", "operations", "materials",
             "scenario-limits", "value-marks", "constants")),
     ),
     "reference": Document(
