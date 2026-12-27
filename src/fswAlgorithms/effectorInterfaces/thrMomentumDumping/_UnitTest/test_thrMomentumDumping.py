@@ -40,6 +40,82 @@ from Basilisk.utilities import fswSetupThrusters
 from Basilisk.utilities import simHelpers
 from Basilisk.architecture import messaging
 
+
+def make_dump_controller():
+    """Connect a single thruster and two initially unwritten request inputs."""
+    module = thrMomentumDumping.thrMomentumDumping()
+    module.maxCounterValue = 2
+    thruster = messaging.THRConfigMsgPayload()
+    thruster.maxThrust = 2.0  # [N]
+    array = messaging.THRArrayConfigMsgPayload()
+    array.numThrusters = 1
+    messaging.ThrustConfigArray_setitem(array.thrusters, 0, thruster)
+    config = messaging.THRArrayConfigMsg().write(array)
+    request = messaging.CmdTorqueBodyMsg()
+    impulse = messaging.THRArrayCmdForceMsg()
+    module.thrusterConfInMsg.subscribeTo(config)
+    module.deltaHInMsg.subscribeTo(request)
+    module.thrusterImpulseInMsg.subscribeTo(impulse)
+    module.SelfInit()
+    return module, request, impulse
+
+
+@pytest.mark.parametrize("epoch", [0, 2**53 + 1])  # [ns]
+def test_first_control_interval(epoch):
+    """Fire on the first positive interval even when the initial update was at zero."""
+    module, request, impulse = make_dump_controller()
+    module.Reset(epoch)
+    data = messaging.THRArrayCmdForceMsgPayload()
+    data.thrForce = [1.0]  # [N s]
+    request.write(messaging.CmdTorqueBodyMsgPayload(), epoch)
+    impulse.write(data, epoch)
+    step = 250_000_000  # [ns]
+    # Repeated calls at the same time must not consume the request or count down the wait.
+    for tick, expected in [(0, 0.0), (0, 0.0), (1, 0.25), (1, 0.25), (2, 0.0), (3, 0.0), (4, 0.25)]:  # [s]
+        module.UpdateState(epoch + tick * step)
+        assert module.thrusterOnTimeOutMsg.read().OnTimeRequest[0] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("request_tick, impulse_tick, before_reset", [(2, 0, False), (0, 2, False), (2, 2, True)])
+def test_future_dump_inputs(request_tick, impulse_tick, before_reset):
+    """Wait for both parts of a dump request, including a future write visible at reset."""
+    module, request, impulse = make_dump_controller()
+    step = 1_000_000_000  # [ns]
+    if not before_reset:
+        module.Reset(0)
+    data = messaging.THRArrayCmdForceMsgPayload()
+    data.thrForce = [1.0]  # [N s]
+    request.write(messaging.CmdTorqueBodyMsgPayload(), request_tick * step)
+    impulse.write(data, impulse_tick * step)
+    if before_reset:
+        module.Reset(0)
+    for tick, expected in enumerate([0.0, 0.0, 0.5, 0.0]):  # [s]
+        module.UpdateState(tick * step)
+        assert module.thrusterOnTimeOutMsg.read().OnTimeRequest[0] == expected
+
+
+def test_first_zero_time_request():
+    """Wait for a complete request, process it once and ignore preexisting requests on reset."""
+    module, request, impulse = make_dump_controller()
+    module.Reset(0)
+    step = 1_000_000_000  # [ns]
+    module.UpdateState(step)
+    request.write(messaging.CmdTorqueBodyMsgPayload(), 0)
+    module.UpdateState(2 * step)
+    assert module.thrusterOnTimeOutMsg.read().OnTimeRequest[0] == 0.0  # [s]
+    data = messaging.THRArrayCmdForceMsgPayload()
+    data.thrForce = [1.0]  # [N s]
+    impulse.write(data, 0)
+    module.UpdateState(3 * step)
+    assert module.thrusterOnTimeOutMsg.read().OnTimeRequest[0] == 0.5  # [s]
+    module.UpdateState(4 * step)
+    assert module.thrusterOnTimeOutMsg.read().OnTimeRequest[0] == 0.0  # [s]
+    module.Reset(4 * step)
+    module.UpdateState(5 * step)
+    module.UpdateState(6 * step)
+    assert module.thrusterOnTimeOutMsg.read().OnTimeRequest[0] == 0.0  # [s]
+
+
 # Uncomment this line is this test is to be skipped in the global unit test run, adjust message as needed.
 # @pytest.mark.skipif(conditionstring)
 # Uncomment this line if this test has an expected failure, adjust message as needed.

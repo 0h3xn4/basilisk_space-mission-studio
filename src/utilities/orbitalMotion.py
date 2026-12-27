@@ -950,7 +950,9 @@ def clMeanOscMapChecked(req: float, J2: float, oe: ClassicElements, oep: Classic
     """Apply the first-order J2 mean/osculating element mapping.
 
     The mapping follows Appendix F of *Analytical Mechanics of Space Systems*,
-    Schaub and Junkins, fourth edition. Inputs must be finite and elliptic,
+    Schaub and Junkins, fourth and fifth editions, including the short-period
+    longitude correction described in :ref:`meanOscShortPeriodCorrection`.
+    Inputs must be finite and elliptic,
     with inclination in [0, pi], and sufficiently far from the critical
     inclinations where ``1 - 5*cos(i)**2 = 0``. The perturbation must be small;
     applying the opposite mapping leaves errors of second order in J2.
@@ -1055,10 +1057,13 @@ def _cl_mean_osc_map(req, J2, oe, oep, sign):
            - gamma2p / 2 * math.cos(i) * (6 *(f - M + e * math.sin(f)) - 3 * math.sin(2 * omega + 2 * f) \
            - 3 * e * math.sin(2 * omega + f) - e * math.sin(2 * omega + 3 * f))  # (F.11)
 
-    edM = gamma2p / 8 * e * (eta ** 3) * inclination_factor * math.sin(2 * omega) \
-        - gamma2p / 4 * (eta ** 3) * (2 * (3 * ((math.cos(i)) ** 2) - 1) \
+    edM_lp = gamma2p / 8 * e * (eta ** 3) * inclination_factor * math.sin(2 * omega)
+    edM_sp = -gamma2p / 4 * (eta ** 3) * (2 * (3 * ((math.cos(i)) ** 2) - 1) \
         * ((a_r * eta) ** 2 + a_r + 1) * math.sin(f) + 3 *(1 - ((math.cos(i)) ** 2)) *((-(a_r * eta) ** 2 - a_r + 1) \
         * math.sin(2 * omega + f) + ((a_r * eta) ** 2 + a_r + 1 / 3) * math.sin(2 * omega + 3 * f)))  # (F.12)
+    edM = edM_lp + edM_sp
+    # Appendix F erratum: only the short-period part of e*delta(M) enters (F.11).
+    MpopOp -= e / (eta * (1 + eta)) * edM_sp
 
     dOmega = -gamma2p / 8 * (e ** 2) * math.cos(i) * (11 + 80 * ((math.cos(i)) ** 2) /(1 - 5 * ((math.cos(i)) ** 2)) \
            + 200 * ((math.cos(i)) ** 4) /((1 - 5 * ((math.cos(i)) ** 2)) ** 2)) * math.sin(2 * omega) \
@@ -1233,9 +1238,11 @@ def clMeanOscMap(req: float, J2: float, oe: ClassicElements, oep: ClassicElement
     """Map mean/osculating elements while preserving historical failure behavior.
 
     Parameters and supported-domain results are those of :func:`clMeanOscMapChecked`.
-    Inputs rejected by that function use the original formulas, including their
-    historical exceptions or nonfinite results. Use the checked function to opt
-    into explicit domain validation.
+    Inputs rejected by that function use a legacy fallback that preserves
+    historical domain/error handling, including exceptions or nonfinite results.
+    Numerical corrections, including the Eq. (F.11) short-period longitude term,
+    apply to both paths. Use the checked function to opt into explicit domain
+    validation.
     Inclination must be finite and in [0, pi], including on the legacy path.
     """
     _validate_inclination(oe.i)

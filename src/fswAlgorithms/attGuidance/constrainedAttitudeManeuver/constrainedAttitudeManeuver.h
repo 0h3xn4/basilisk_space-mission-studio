@@ -22,15 +22,23 @@
 
 #include "architecture/_GeneralModuleFiles/sys_model.h"
 #include "architecture/messaging/messaging.h"
+#include "architecture/msgPayloadDefC/AttRefMsgPayload.h"
 #include "architecture/msgPayloadDefC/SCStatesMsgPayload.h"
 #include "architecture/msgPayloadDefC/SpicePlanetStateMsgPayload.h"
 #include "architecture/msgPayloadDefC/VehicleConfigMsgPayload.h"
 #include "architecture/utilities/BSpline.h"
 #include "architecture/utilities/bskLogging.h"
 #include "cMsgCInterface/AttRefMsg_C.h"
+#include <climits>
+#include <cstddef>
 #include <fstream>
+#include <functional>
 #include <iostream>
+#include <limits>
 #include <map>
+#include <memory>
+#include <stdint.h>
+#include <vector>
 
 //! @brief The constraintStruc structure is used to store the inertial direction of the keep-in and keep-out zones
 struct constraintStruct
@@ -63,14 +71,14 @@ class Node
     Node(double sigma_BN[3], constraintStruct constraints, scBoresightStruct boresights);
     ~Node();
 
-    double sigma_BN[3];  //!< MRP set corresponding to the node
-    bool isBoundary;     //!< If true, the node lies on the |sigma| = 1 boundary surface
-    bool isFree;         //!< If true, the node is constraint-compliant
-    double heuristic;    //!< Heuristic value used by cartesian distance A*
-    double priority;     //!< Priority of the node in A*
-    Node* neighbors[52]; //!< Container of pointers to neighboring nodes
-    int neighborCount;   //!< Number of neighboring nodes
-    Node* backPointer;   //!< Pointer to the previous node in the path computer by A*
+    double sigma_BN[3]{};        //!< MRP set corresponding to the node
+    bool isBoundary = false;     //!< If true, the node lies on the |sigma| = 1 boundary surface
+    bool isFree = false;         //!< True once the attitude is classified as constraint-compliant
+    double heuristic = 0.0;      //!< Heuristic value used by Cartesian distance A*
+    double priority = 0.0;       //!< Priority of the node in A*
+    Node* neighbors[52]{};       //!< Container of pointers to neighboring nodes
+    int neighborCount = 0;       //!< Number of neighboring nodes
+    Node* backPointer = nullptr; //!< Pointer to the previous node in the path computed by A*
     void appendNeighbor(Node* node);
 };
 
@@ -79,16 +87,29 @@ class NodeList
 {
   public:
     NodeList();
+    //! @brief Copy a list whose active nodes all have retained owners.
+    //! @param source List to copy.
+    NodeList(const NodeList& source);
+    //! @brief Replace the list after checking ownership of all source entries.
+    //! @param source List to copy.
+    //! @return The destination list.
+    NodeList& operator=(const NodeList& source);
     ~NodeList();
 
-    Node* list[10000]; //!< Container of pointers to the nodes in the list
-    int N;             //!< Number of nodes in the list
-    void append(Node* node);
+    std::vector<Node*> list; //!< Dynamically sized pointers to the active nodes
+    int N;                   //!< Number of nodes in the list
+    void append(Node* node, std::shared_ptr<void> owner = nullptr);
     void pop(int M);
     void clear();
     void swap(int m, int n);
     void sort();
     bool contains(Node* node);
+
+  private:
+    friend class ConstrainedAttitudeManeuver;
+    void notifyChange() const;
+    std::function<void()> onChange;                //!< Invalidates waypoints when this list is the planner's path
+    std::map<Node*, std::shared_ptr<void>> owners; //!< Storage owners for nodes appended from Python
 };
 
 /*! @brief waypoint reference module class */
@@ -107,7 +128,6 @@ class ConstrainedAttitudeManeuver : public SysModel
     void appendKeepInDirection(double direction[3], double Fov);
     void AStar();
     void effortBasedAStar();
-    void backtrack(Node* p);
     void pathHandle();
     void spline();
     void computeTorque(int n, double I[9], double L[3]);
@@ -118,22 +138,24 @@ class ConstrainedAttitudeManeuver : public SysModel
     double returnPathCoord(int index, int nodeCoord);
 
   public:
-    int N;                        //!< Fineness level of discretization
-    int BSplineType;              //!< 0 for interpolation; 1 for LS approximation
-    int costFcnType;              //!< 0 for minimum distance path; 1 for minimum control effort path
-    double sigma_BN_goal[3];      //!< Initial S/C attitude
-    double omega_BN_B_goal[3];    //!< Initial S/C angular rate
-    double avgOmega;              //!< Average angular rate norm during the maneuver
-    double keepOutFov;            //!< Field of view of the sensitive instrument
-    double keepOutBore_B[3];      //!< Body-frame direction of the boresight of the sensitive instrument
-    constraintStruct constraints; //!< Structure containing the constraint directions in inertial coordinates
-    scBoresightStruct
-        boresights; //!< Structure containing the instrument boresight directions in body frame coordinates
+    int N = 0;            //!< Grid refinement level, zero until configured
+    int BSplineType = -1; //!< Unset until configured to 0 for interpolation or 1 for least-squares approximation
+    int costFcnType = -1; //!< Unset until configured to 0 for distance-based search or 1 for effort-based search
+    bool useShortestPath = false;      //!< Use the consistent rotation-angle lower bound in distance-based A*
+    std::size_t expandedNodeCount = 0; //!< Nodes expanded by the last search, excluding the selected goal
+    double sigma_BN_goal[3];           //!< [-] Required goal attitude in MRPs, initially NaN
+    double omega_BN_B_goal[3]{};       //!< [rad/s] Desired body-frame angular rate at the goal, initially zero
+    double avgOmega = 0.0;             //!< [rad/s] Positive rate used to set waypoint intervals from MRP distance
+    double keepOutFov;                 //!< Field of view of the sensitive instrument
+    double keepOutBore_B[3];           //!< Body-frame direction of the boresight of the sensitive instrument
+    constraintStruct constraints{};    //!< Constraint directions in inertial coordinates
+    scBoresightStruct boresights{};    //!< Instrument boresight directions in body-frame coordinates
     std::map<int, std::map<int, std::map<int, Node>>> NodesMap; //!< C++ map from node indices to Node class
-    int keyS[3];                                                //!< Key to Start node in NodesMap
-    int keyG[3];                                                //!< Key to Goal node in NodesMap
-    NodeList path;                                              //!< Path of nodes from start to goal
-    double pathCost;      //!< Cost of the path above, according to the cost function used
+    static constexpr int invalidGridIndex = INT_MAX; //!< Grid index used when an endpoint has not been selected
+    int keyS[3] = { invalidGridIndex, invalidGridIndex, invalidGridIndex }; //!< Start node key in NodesMap
+    int keyG[3] = { invalidGridIndex, invalidGridIndex, invalidGridIndex }; //!< Goal node key in NodesMap
+    NodeList path;                                                          //!< Path of nodes from start to goal
+    double pathCost = std::numeric_limits<double>::quiet_NaN(); //!< [N m s] Effort of the reference accepted by Reset
     InputDataSet Input;   //!< Input structure for the BSpline interpolation/approximation
     OutputDataSet Output; //!< Output structure of the BSpline interpolation/approximation
 
@@ -147,10 +169,26 @@ class ConstrainedAttitudeManeuver : public SysModel
     BSKLogger bskLogger; //!< BSK Logging
 
   private:
+    bool keepOutConfigured() { return boresights.keepOutBoresightCount != 0 && keepOutCelBodyInMsg.isLinked(); }
+    bool keepInConfigured() { return boresights.keepInBoresightCount != 0 && keepInCelBodyInMsg.isLinked(); }
+    void requireInputs();
+    void invalidateFit();
+    void invalidateWaypoints();
+    void clearPath();
+    void clearGrid();
+    Node* gridEndpoint(const int key[3]);
+    void backtrack(Node* p);
+    void validateManeuverRate();
+    const char* prepareWaypoints();
+    bool fitSpline();
+    void computeTorqueUnchecked(int n, double I[9], double L[3]) const;
     SCStatesMsgPayload scStateMsgBuffer;
     VehicleConfigMsgPayload vehicleConfigMsgBuffer;
     SpicePlanetStateMsgPayload keepOutCelBodyMsgBuffer;
     SpicePlanetStateMsgPayload keepInCelBodyMsgBuffer;
+    uint64_t resetTimeNanos = 0; //!< [ns] Simulation time at the start of the planned maneuver
+    bool referenceReady = false; //!< True once Reset has completed planning the attitude reference
+    bool inputsReady = false;    //!< True after the most recent ReadInputs() completes successfully
 };
 
 void mirrorFunction(int indices[3], int mirrorIndices[8][3]);

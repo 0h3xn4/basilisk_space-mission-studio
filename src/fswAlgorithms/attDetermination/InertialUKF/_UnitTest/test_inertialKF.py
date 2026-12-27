@@ -21,6 +21,7 @@ import os
 
 import matplotlib.pyplot as plt
 import numpy
+import pytest
 from Basilisk.architecture import messaging
 from Basilisk.fswAlgorithms import inertialUKF  # import the module that is to be tested
 from Basilisk.utilities import simHelpers
@@ -31,6 +32,24 @@ filename = inspect.getframeinfo(inspect.currentframe()).filename
 path = os.path.dirname(os.path.abspath(filename))
 textSnippetPassed = r'\textcolor{ForestGreen}{' + "PASSED" + '}'
 textSnippetFailed = r'\textcolor{Red}{' + "Failed" + '}'
+
+def test_star_tracker_write_history():
+    """Track first writes and timestamp changes independently of the payload measurement times."""
+    config = inertialUKF.InertialUKFConfig()
+    config.STDatasStruct.STMessages = [inertialUKF.STMessage(), inertialUKF.STMessage()]
+    config.STDatasStruct.numST = 2
+    sources = [messaging.STAttMsg(), messaging.STAttMsg()]
+    for index, source in enumerate(sources):
+        config.STDatasStruct.STMessages[index].stInMsg.subscribeTo(source)
+    inertialUKF.Read_STMessages(config)
+    assert config.isFreshST[:2] == [0, 0]
+    for index, written in [(0, 0), (1, 0), (1, 2**53), (1, 2**53 + 1), (1, 0)]:  # index, [ns]
+        sources[index].write(messaging.STAttMsgPayload(), written)
+        inertialUKF.Read_STMessages(config)
+        assert config.isFreshST[:2] == [int(index == 0), int(index == 1)]
+        inertialUKF.Read_STMessages(config)
+        assert config.isFreshST[:2] == [0, 0]
+
 
 def setupFilterData(filterObject):
 
@@ -70,6 +89,159 @@ def setupFilterData(filterObject):
     lpDataUse.hStep = 0.5
     lpDataUse.omegCutoff = 15.0/(2.0*math.pi)
     filterObject.gyroFilt = [lpDataUse, lpDataUse, lpDataUse]
+
+
+def make_tracker_filter():
+    """Connect two independent tracker publishers and return the filter before reset."""
+    module = inertialUKF.inertialUKF()
+    setupFilterData(module)
+    vehicle = messaging.VehicleConfigMsgPayload()
+    vehicle.ISCPntB_B = numpy.eye(3).ravel().tolist()  # [kg m^2]
+    module.massPropsInMsg.subscribeTo(messaging.VehicleConfigMsg().write(vehicle))
+    module.rwSpeedsInMsg.subscribeTo(messaging.RWSpeedMsg().write(messaging.RWSpeedMsgPayload()))
+    module.rwParamsInMsg.subscribeTo(messaging.RWArrayConfigMsg().write(messaging.RWArrayConfigMsgPayload()))
+    module.gyrBuffInMsg.subscribeTo(messaging.AccDataMsg().write(messaging.AccDataMsgPayload()))
+    sources = [messaging.STAttMsg(), messaging.STAttMsg()]
+    for index, source in enumerate(sources):
+        module.STDatasStruct.STMessages[index].stInMsg.subscribeTo(source)
+    module.SelfInit()
+    return module, sources
+
+
+@pytest.mark.parametrize("before_reset", [False, True])
+@pytest.mark.parametrize("written, tag", [(10, 0), (0, 10), (7, 10), (10, 7)])  # [ns]
+def test_future_tracker_measurement(written, tag, before_reset):
+    """Wait for both timestamps without consuming a pending sample at reset or during initialization."""
+    module, sources = make_tracker_filter()
+    data = messaging.STAttMsgPayload()
+    data.timeTag = tag
+    if not before_reset:
+        module.Reset(0)
+    sources[0].write(data, written)
+    if before_reset:
+        module.Reset(0)
+    due = max(written, tag)  # [ns]
+    module.UpdateState(due - 1)
+    assert not module.firstPassComplete
+    assert not module.hasReadST[0]
+    assert not messaging.InertialFilterMsg_C_isWritten(module.filtDataOutMsg)
+    module.UpdateState(due)
+    assert module.firstPassComplete
+    assert module.filtDataOutMsg.read().numObs == 1
+    assert module.filtDataOutMsg.read().timeTag == tag * macros.NANO2SEC
+    module.UpdateState(due + 1)
+    assert module.filtDataOutMsg.read().numObs == 0
+
+
+def test_pending_tracker_during_updates():
+    """A future write must neither block another tracker nor replace the last consumed write time."""
+    module, sources = make_tracker_filter()
+    data = messaging.STAttMsgPayload()
+    sources[0].write(data, 0)
+    module.Reset(0)
+    module.UpdateState(0)
+    assert not module.firstPassComplete
+    data.timeTag = 10  # [ns]
+    sources[0].write(data, 1)  # [ns]
+    data.timeTag = 1  # [ns]
+    sources[1].write(data, 1)  # [ns]
+    module.UpdateState(1)  # [ns]
+    assert module.ClockTimeST[:2] == [0, 1]  # [ns]
+    assert module.filtDataOutMsg.read().timeTag == macros.NANO2SEC
+    module.UpdateState(9)  # [ns]
+    assert module.filtDataOutMsg.read().numObs == 0
+    module.UpdateState(10)  # [ns]
+    assert module.filtDataOutMsg.read().numObs == 1
+    assert module.ClockTimeST[:2] == [1, 1]  # [ns]
+
+
+@pytest.mark.parametrize("written, tags", [
+    (0, [0, None]), (0, [0, 0]), (1_000_000_000, [None, 0]), (1_000_000_000, [1_000_000_000, 0]),
+    (2**53 + 1, [2**53, 2**53 + 1]), (2**53 + 1, [2**53 + 1, 2**53]),
+    (2**64 - 2, [2**64 - 2, 2**64 - 2]),
+])  # [ns] Header time and measurement times. None denotes an unwritten tracker.
+def test_first_tracker_measurement(written, tags):
+    """Initialize with the newest fresh payload epoch, including zero, and fuse each write once."""
+    module, sources = make_tracker_filter()
+    module.Reset(0)
+    module.UpdateState(0)
+    assert not module.firstPassComplete
+
+    for source, tag in zip(sources, tags):
+        if tag is not None:
+            data = messaging.STAttMsgPayload()
+            data.timeTag = tag
+            data.MRP_BdyInrtl = [0.3, 0.4, 0.5]  # [-]
+            source.write(data, written)
+    module.UpdateState(written)
+    assert module.firstPassComplete
+    newest = max(tag for tag in tags if tag is not None)  # [ns]
+    estimate = module.filtDataOutMsg.read()
+    assert module.timeTagNanos == newest
+    assert estimate.timeTag == pytest.approx(newest * macros.NANO2SEC)
+    assert estimate.numObs == tags.count(newest)
+    numpy.testing.assert_allclose(estimate.state[:3], [0.3, 0.4, 0.5], atol=1e-5)
+    module.UpdateState(written + 1)
+    assert module.filtDataOutMsg.read().numObs == 0
+
+
+@pytest.mark.parametrize("epoch", [2**53, 2**64 - 5])  # [ns]
+def test_tracker_epoch_order(epoch):
+    """Resolve adjacent epochs during propagation and reject a late write with an older measurement."""
+    module, sources = make_tracker_filter()
+    module.Reset(epoch)
+    data = messaging.STAttMsgPayload()
+    data.timeTag = epoch
+    sources[0].write(data, epoch)
+    module.UpdateState(epoch)
+    assert module.filtDataOutMsg.read().numObs == 1
+
+    data.timeTag = epoch + 1  # [ns]
+    sources[0].write(data, epoch + 1)
+    module.UpdateState(epoch + 1)
+    assert module.filtDataOutMsg.read().numObs == 1
+    assert module.dt == macros.NANO2SEC  # [s]
+    state = module.filtDataOutMsg.read()
+
+    data.timeTag = epoch
+    sources[1].write(data, epoch + 2)
+    module.UpdateState(epoch + 2)
+    retained = module.filtDataOutMsg.read()
+    assert retained.numObs == 0
+    numpy.testing.assert_array_equal(retained.state, state.state)
+    numpy.testing.assert_array_equal(retained.covar, state.covar)
+
+    # The jump limit bounds propagation without moving the accepted measurement epoch.
+    module.maxTimeJump = macros.NANO2SEC  # [s]
+    data.timeTag = epoch + 3  # [ns]
+    sources[1].write(data, epoch + 3)
+    module.UpdateState(epoch + 3)
+    assert module.filtDataOutMsg.read().numObs == 1
+    assert module.dt == macros.NANO2SEC  # [s]
+    data.timeTag = epoch + 2  # [ns]
+    sources[1].write(data, epoch + 4)
+    module.UpdateState(epoch + 4)
+    assert module.filtDataOutMsg.read().numObs == 0
+
+
+def test_direct_time_update():
+    """Keep the seconds-based time update consistent with the next scheduled tracker update."""
+    module, sources = make_tracker_filter()
+    module.Reset(0)
+    data = messaging.STAttMsgPayload()
+    sources[0].write(data, 0)
+    module.UpdateState(0)
+    config = module.getConfig()
+    assert inertialUKF.inertialUKFTimeUpdate(config, 0.5) == 0  # [s]
+    assert module.timeTagNanos == 500_000_000  # [ns]
+    data.timeTag = 500_000_001  # [ns]
+    sources[0].write(data, data.timeTag)
+    module.UpdateState(data.timeTag)
+    assert module.dt == macros.NANO2SEC  # [s]
+    for invalid in [-1.0, float("nan"), float("inf"), 2**35]:  # [s]
+        assert inertialUKF.inertialUKFTimeUpdate(config, invalid) == -1
+        assert module.timeTagNanos == data.timeTag
+
 
 # uncomment this line is this test is to be skipped in the global unit test run, adjust message as needed
 # @pytest.mark.skipif(conditionstring)

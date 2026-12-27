@@ -1,5 +1,5 @@
 /*
- Copyright (c) 2016, Autonomous Vehicle Systems Lab, Univeristy of Colorado at Boulder
+ Copyright (c) 2016, Autonomous Vehicle Systems Lab, University of Colorado at Boulder
 
  Permission to use, copy, modify, and/or distribute this software for any
  purpose with or without fee is hereby granted, provided that the above
@@ -15,26 +15,70 @@
 
  */
 
-#include <cassert>
+#include <algorithm>
+#include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fstream>
-#include <iostream>
 #include <limits>
 #include <memory>
 #include <string>
+#include <string_view>
 
+#include "architecture/messaging/msgHeader.h"
 #include "architecture/messaging/ownedMessage.h"
 #include "architecture/utilities/astroConstants.h"
 #include "architecture/utilities/linearAlgebra.h"
+#include "architecture/utilities/messageAge.h"
 #include "architecture/utilities/rigidBodyKinematics.h"
 #include "vizInterface.h"
 #include <google/protobuf/io/coded_stream.h>
-#include <google/protobuf/io/zero_copy_stream_impl.h>
 
 namespace {
+
+constexpr int startupFrames = 11; // Acknowledged scene updates used by Vizard to place the planets.
+
+bool imageDue(const CameraConfigMsgPayload& camera, uint64_t currentSimNanos)
+{
+    return camera.isOn == 1 && camera.renderRate > 0 && currentSimNanos % camera.renderRate == 0;
+}
+
+// Preserve the message address, subscriptions and any redirected storage.
+template<typename Payload>
+void clearOutput(Message<Payload>& output, int64_t moduleID)
+{
+    MsgHeader* header = nullptr;
+    auto* payload = output.getMsgPointers(&header);
+    if (!header->isWritten || header->moduleID != moduleID) {
+        return; // Another author may have written to a shared gateway.
+    }
+    *payload = {};
+    header->isWritten = 0;
+    header->timeWritten = 0; // [ns]
+    header->moduleID = 0;
+}
+
+// Keep the publication flag set until the next Vizard frame consumes it.
+template<typename Payload>
+bool updateMessageStatus(ReadFunctor<Payload>& reader, MsgCurrStatus& status)
+{
+    if (!reader.isWritten()) {
+        return false;
+    }
+    const uint64_t written = reader.timeWritten(); // [ns]
+    if (!hasMessageTimeChanged(written, status.lastTimeTag, status.hasRead)) {
+        return false;
+    }
+    status.lastTimeTag = written;
+    status.hasRead = true;
+    status.dataFresh = true;
+    return true;
+}
 
 /*! Scoped owner for an initialized ZeroMQ message. */
 class ZmqMessage
@@ -43,19 +87,6 @@ class ZmqMessage
     ZmqMessage()
         : initialized(zmq_msg_init(&this->message) == 0)
     {
-    }
-
-    explicit ZmqMessage(size_t size)
-        : initialized(zmq_msg_init_size(&this->message, size) == 0)
-    {
-    }
-
-    ZmqMessage(const void* data, size_t size)
-        : ZmqMessage(size)
-    {
-        if (this->initialized) {
-            std::memcpy(this->data(), data, size);
-        }
     }
 
     ~ZmqMessage()
@@ -71,6 +102,8 @@ class ZmqMessage
     bool isInitialized() const { return this->initialized; }
     void* data() { return zmq_msg_data(&this->message); }
     size_t size() const { return zmq_msg_size(&this->message); }
+    std::string_view text() { return { static_cast<const char*>(this->data()), this->size() }; }
+    bool hasMore() const { return zmq_msg_more(&this->message) != 0; }
     zmq_msg_t* get() { return &this->message; }
 
   private:
@@ -90,10 +123,8 @@ VizInterface::VizInterface()
     this->noDisplay = false;
     this->FrameNumber = -1;
 
-    this->lastSettingsSendTime = time(0); // current system time in seconds
-    this->broadcastSettingsSendDelay = 2; // real-time seconds
-
-    this->firstPass = 0;
+    this->lastSettingsSendTime = std::time(nullptr); // [s]
+    this->broadcastSettingsSendDelay = 2;            // real-time seconds
 
     this->reqComProtocol = "tcp";
     this->reqComAddress = "0.0.0.0";
@@ -110,6 +141,7 @@ VizInterface::VizInterface()
  */
 VizInterface::~VizInterface()
 {
+    this->closeConnection();
     for (size_t c = 0; c < this->bskImagePtrs.size(); c++) {
         free(this->bskImagePtrs.at(c));
         this->bskImagePtrs.at(c) = NULL;
@@ -118,69 +150,246 @@ VizInterface::~VizInterface()
     return;
 }
 
-/*! A Reset method to put the module back into a clean state
- @param CurrentSimNanos The current sim time in nanoseconds
+void VizInterface::closeConnection()
+{
+    if (this->context && this->outputStream.is_open()) {
+        this->outputStream.close();
+    }
+    if (this->disconnectMonitor) {
+        zmq_socket_monitor(this->requesterSocket, nullptr, 0);
+        zmq_close(this->disconnectMonitor);
+        this->disconnectMonitor = nullptr;
+    }
+    if (this->requesterSocket) {
+        zmq_close(this->requesterSocket);
+        this->requesterSocket = nullptr;
+    }
+    if (this->publisherSocket) {
+        zmq_close(this->publisherSocket);
+        this->publisherSocket = nullptr;
+    }
+    if (this->context) {
+        while (zmq_ctx_term(this->context) == -1 && zmq_errno() == EINTR) {
+            // Finish releasing the bound port even if a signal interrupted shutdown.
+        }
+        this->context = nullptr;
+    }
+    this->connectionPending = false;
+    this->pendingSceneChanges.Clear();
+    this->requestDeadline = Clock::time_point::max();
+    this->communicationDeadline = Clock::time_point::max();
+}
+
+void VizInterface::setCommunicationDeadline(int timeoutMs)
+{
+    if (timeoutMs < -1) {
+        bskLogger.bskError("Vizard communication deadline must be >= -1 ms.");
+    }
+    this->communicationDeadline =
+        timeoutMs == -1 ? Clock::time_point::max() : Clock::now() + std::chrono::milliseconds(timeoutMs);
+}
+
+void VizInterface::requestError(const char* reason)
+{
+    bskLogger.bskError("Vizard %s at %s: %s", this->requestName.c_str(), this->requestEndpoint.c_str(), reason);
+}
+
+// Bound all parts of a request by the same monotonic deadline, including both startup pings.
+bool VizInterface::pollSocket(short events, int timeoutMs)
+{
+    const auto deadline = std::min(this->requestDeadline, this->communicationDeadline);
+    if (deadline != Clock::time_point::max()) {
+        const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now());
+        if (remaining.count() <= 0) {
+            return false;
+        }
+        if (timeoutMs < 0 || remaining.count() < timeoutMs) {
+            timeoutMs = static_cast<int>(remaining.count());
+        }
+    }
+    // Startup has a deadline. Once acknowledged, a live viewer may pause indefinitely while connected.
+    const bool watchDisconnect = this->disconnectMonitor && this->startupFramesSent > 0;
+    zmq_pollitem_t items[] = { { this->requesterSocket, 0, events, 0 }, { this->disconnectMonitor, 0, ZMQ_POLLIN, 0 } };
+    const int ready = zmq_poll(items, watchDisconnect ? 2 : 1, timeoutMs);
+    if (ready < 0) {
+        this->requestError(zmq_strerror(zmq_errno()));
+    }
+    if (items[1].revents & ZMQ_POLLIN) {
+        // Only disconnect events are subscribed. The error path closes the monitor and its queued event.
+        this->requestError("Vizard disconnected");
+    }
+    return (items[0].revents & events) != 0;
+}
+
+void VizInterface::sendRequest(const std::string& name, const std::string* data)
+{
+    this->requestName = name;
+    if (this->startupFramesSent > 0 && this->noDisplay) {
+        this->requestDeadline = Clock::now() + std::chrono::milliseconds(this->headlessTimeoutMs);
+    }
+    auto send = [this](const char* bytes, size_t size, int flags) {
+        if (!this->pollSocket(ZMQ_POLLOUT)) {
+            this->requestError("Timed out waiting for Vizard to accept a request");
+        }
+        if (zmq_send(this->requesterSocket, bytes, size, flags | ZMQ_DONTWAIT) < 0) {
+            this->requestError(zmq_strerror(zmq_errno()));
+        }
+    };
+    send(name.data(), name.size(), data ? ZMQ_SNDMORE : 0);
+    if (data) {
+        // Vizard 2.4 expects two empty delimiters before the scene protobuf.
+        send("", 0, ZMQ_SNDMORE);
+        send("", 0, ZMQ_SNDMORE);
+        send(data->data(), data->size(), 0);
+    }
+}
+
+int VizInterface::receiveReply(zmq_msg_t* frame)
+{
+    if (!this->pollSocket(ZMQ_POLLIN)) {
+        this->requestError("Timed out waiting for Vizard to reply");
+    }
+    const int size = zmq_msg_recv(frame, this->requesterSocket, ZMQ_DONTWAIT);
+    if (size < 0) {
+        this->requestError(zmq_strerror(zmq_errno()));
+    }
+    return size;
+}
+
+void VizInterface::receivePong()
+{
+    ZmqMessage pong;
+    if (!pong.isInitialized()) {
+        this->requestError("Could not initialize the Vizard PONG response");
+    }
+    this->receiveReply(pong.get());
+    if (pong.text() != "PONG" || pong.hasMore()) {
+        this->requestError("Invalid Vizard reply. Expected a single PONG frame");
+    }
+}
+
+bool VizInterface::waitForConnection(int timeoutMs)
+try {
+    if (!this->requesterSocket || timeoutMs < -1) {
+        bskLogger.bskError("waitForConnection requires a two-way socket initialized by Reset and a timeout >= -1 ms.");
+    }
+    if (!this->connectionPending) {
+        return true;
+    }
+    if (!this->pollSocket(ZMQ_POLLIN, timeoutMs)) {
+        if (Clock::now() >= this->requestDeadline) {
+            this->requestError("Timed out waiting for Vizard PONG");
+        }
+        return false; // A short caller poll leaves the queued request intact.
+    }
+    this->receivePong();
+    if (this->liveStream) {
+        // Ignore early connection attempts, but arm the monitor before the first scene can be acknowledged.
+        constexpr const char* endpoint = "inproc://vizard-disconnect";
+        this->disconnectMonitor = zmq_socket(this->context, ZMQ_PAIR);
+        if (!this->disconnectMonitor ||
+            zmq_socket_monitor(this->requesterSocket, endpoint, ZMQ_EVENT_DISCONNECTED) != 0 ||
+            zmq_connect(this->disconnectMonitor, endpoint) != 0) {
+            bskLogger.bskError(
+                "Could not monitor Vizard at %s: %s", this->requestEndpoint.c_str(), zmq_strerror(zmq_errno()));
+        }
+    }
+    this->sendRequest("PING");
+    this->connectionPending = false;
+    return true;
+} catch (...) {
+    this->closeConnection();
+    throw;
+}
+
+void VizInterface::openConnections()
+{
+    if (!this->broadcastStream && !this->liveStream && !this->noDisplay) {
+        return;
+    }
+    this->requestEndpoint = this->reqComProtocol + "://" + this->reqComAddress + ":" + this->reqPortNumber;
+    this->broadcastEndpoint = this->pubComProtocol + "://" + this->pubComAddress + ":" + this->pubPortNumber;
+    this->context = zmq_ctx_new();
+    if (!this->context) {
+        bskLogger.bskError(
+            "Could not create Vizard context for %s: %s",
+            (this->liveStream || this->noDisplay ? this->requestEndpoint : this->broadcastEndpoint).c_str(),
+            zmq_strerror(zmq_errno()));
+    }
+    const int linger = 0; // [ms] Discard unsent frames on cancellation.
+    if (this->broadcastStream) {
+        this->publisherSocket = zmq_socket(this->context, ZMQ_PUB);
+        if (!this->publisherSocket || zmq_setsockopt(this->publisherSocket, ZMQ_LINGER, &linger, sizeof(linger)) != 0 ||
+            zmq_bind(this->publisherSocket, this->broadcastEndpoint.c_str()) != 0) {
+            bskLogger.bskError("Could not bind Vizard publisher at %s: %s",
+                               this->broadcastEndpoint.c_str(),
+                               zmq_strerror(zmq_errno()));
+        }
+        bskLogger.bskLog(BSK_INFORMATION, "Broadcasting at %s", this->broadcastEndpoint.c_str());
+    }
+    if (this->liveStream || this->noDisplay) {
+        this->requestDeadline = Clock::now() + std::chrono::milliseconds(this->startupTimeoutMs);
+        this->requesterSocket = zmq_socket(this->context, ZMQ_REQ);
+        const int reconnect = 25; // [ms] Leave room for a late bind within Vizard 2.4's 500 ms startup window.
+        if (!this->requesterSocket || zmq_setsockopt(this->requesterSocket, ZMQ_LINGER, &linger, sizeof(linger)) != 0 ||
+            zmq_setsockopt(this->requesterSocket, ZMQ_RECONNECT_IVL, &reconnect, sizeof(reconnect)) != 0 ||
+            zmq_connect(this->requesterSocket, this->requestEndpoint.c_str()) != 0) {
+            bskLogger.bskError(
+                "Could not connect to Vizard at %s: %s", this->requestEndpoint.c_str(), zmq_strerror(zmq_errno()));
+        }
+        bskLogger.bskLog(BSK_INFORMATION, "Waiting for Vizard at %s", this->requestEndpoint.c_str());
+        this->sendRequest("PING");
+        this->connectionPending = true;
+        if (!this->deferConnection && !this->waitForConnection(-1)) {
+            this->requestError("Timed out waiting for Vizard PONG");
+        }
+    }
+}
+
+void VizInterface::openRecording()
+{
+    this->outputStream.open(this->protoFilename, std::ios::out | std::ios::binary);
+    if (!this->outputStream.is_open()) {
+        bskLogger.bskError("VizInterface: Unable to open file %s for writing.", this->protoFilename.c_str());
+    }
+    bskLogger.bskLog(BSK_INFORMATION, "VizInterface: Writing data to %s", this->protoFilename.c_str());
+}
+
+/*! @brief Prepare a new Vizard session and clear the previous outputs.
+ *  @param CurrentSimNanos Current simulation time [ns].
  */
 void VizInterface::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
-{
-    if (this->broadcastStream) {
-        // Setup ZMQ for broadcast socket
-        this->publisher_context = zmq_ctx_new();
-        this->publisher_socket = zmq_socket(this->publisher_context, ZMQ_PUB);
-        assert(this->publisher_socket);
-        // Build address
-        std::string text = this->pubComProtocol + "://" + this->pubComAddress + ":" + this->pubPortNumber;
-        int broadcastConnect = zmq_bind(this->publisher_socket, text.c_str());
-        // Error if bind failure
-        if (broadcastConnect != 0) {
-            int error_code = zmq_errno();
-            text = "Broadcast socket did not connect correctly. ZMQ error code: " + std::to_string(error_code);
-            bskLogger.bskError("%s", text.c_str());
-        }
-        text = "Broadcasting at " + this->pubComProtocol + "://" + this->pubComAddress + ":" + this->pubPortNumber;
-        bskLogger.bskLog(BSK_INFORMATION, "%s", text.c_str());
+try {
+    if (this->context) {
+        this->closeConnection();
     }
-
-    if (this->liveStream || this->noDisplay) {
-        // Reset cameras
-        for (size_t camCounter = 0; camCounter < this->cameraConfInMsgs.size(); camCounter++) {
-            this->bskImagePtrs[camCounter] = NULL;
-        }
-        // Setup ZMQ for 2-way socket
-        this->requester_context = zmq_ctx_new();
-        this->requester_socket = zmq_socket(this->requester_context, ZMQ_REQ);
-        assert(this->requester_socket);
-        // Build address
-        std::string text = this->reqComProtocol + "://" + this->reqComAddress + ":" + this->reqPortNumber;
-        int twoWayConnect = zmq_connect(this->requester_socket, text.c_str());
-        // Error if connection failure
-        if (twoWayConnect != 0) {
-            int error_code = zmq_errno();
-            text = "2-way socket did not connect correctly. ZMQ error code: " + std::to_string(error_code);
-            bskLogger.bskError("%s", text.c_str());
-        }
-
-        text =
-            "Waiting for Vizard at " + this->reqComProtocol + "://" + this->reqComAddress + ":" + this->reqPortNumber;
-        bskLogger.bskLog(BSK_INFORMATION, "%s", text.c_str());
-
-        ZmqMessage request("PING", 4);
-        if (!request.isInitialized()) {
-            bskLogger.bskError("Failed to initialize the Vizard connection request.");
-        }
-        zmq_msg_send(request.get(), this->requester_socket, 0);
-        char buffer[4];
-        zmq_recv(this->requester_socket, buffer, 4, 0);
-        zmq_send(this->requester_socket, "PING", 4, 0);
-        bskLogger.bskLog(BSK_INFORMATION, "Basilisk-Vizard connection made");
+    if (this->outputStream.is_open()) {
+        this->outputStream.close();
+    }
+    this->outputStream.clear();
+    clearOutput(this->userInputMsg, this->moduleID);
+    for (size_t index = 0; index < this->ownedOpnavImageOutMsgs.size(); ++index) {
+        clearOutput(*this->ownedOpnavImageOutMsgs[index], this->moduleID);
+        std::free(this->bskImagePtrs[index]);
+        this->bskImagePtrs[index] = nullptr;
+    }
+    if ((this->liveStream || this->noDisplay) && this->startupTimeoutMs <= 0) {
+        bskLogger.bskError("vizInterface: startupTimeoutMs must be positive.");
+    }
+    if (this->noDisplay && (this->liveStream || this->cameraConfInMsgs.empty() || this->headlessTimeoutMs <= 0)) {
+        bskLogger.bskError("vizInterface: noDisplay requires a registered camera, liveStream off "
+                           "and a positive headlessTimeoutMs.");
+    }
+    if (this->cameraConfInMsgs.size() != this->cameraConfigBuffers.size() ||
+        this->cameraConfInMsgs.size() != this->opnavImageOutMsgs.size()) {
+        bskLogger.bskError("vizInterface: register each camera using addCamMsgToModule.");
     }
 
     std::vector<VizSpacecraftData>::iterator scIt;
     for (scIt = this->scData.begin(); scIt != this->scData.end(); scIt++) {
         /* Check spacecraft input message */
         if (scIt->scStateInMsg.isLinked()) {
-            scIt->scStateInMsgStatus.dataFresh = false;
-            scIt->scStateInMsgStatus.lastTimeTag = 0xFFFFFFFFFFFFFFFF;
+            scIt->scStateInMsgStatus = {};
         } else {
             bskLogger.bskError("vizInterface: spacecraft msg not linked.");
         }
@@ -188,8 +397,6 @@ void VizInterface::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
         /* Check CSS data input messages */
         {
             MsgCurrStatus cssStatus;
-            cssStatus.dataFresh = false;
-            cssStatus.lastTimeTag = 0xFFFFFFFFFFFFFFFF;
             scIt->cssConfLogInMsgStatus.clear();
             scIt->cssInMessage.clear();
             for (size_t idx = 0; idx < (size_t)scIt->cssInMsgs.size(); idx++) {
@@ -205,8 +412,6 @@ void VizInterface::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
         /* Check RW input message */
         {
             MsgCurrStatus rwStatus;
-            rwStatus.dataFresh = false;
-            rwStatus.lastTimeTag = 0xFFFFFFFFFFFFFFFF;
             scIt->rwInMsgStatus.clear();
             scIt->rwInMessage.clear();
             for (size_t idx = 0; idx < (size_t)scIt->rwInMsgs.size(); idx++) {
@@ -222,8 +427,8 @@ void VizInterface::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
         /* Check Thr input message */
         {
             MsgCurrStatus thrStatus;
-            thrStatus.dataFresh = false;
-            thrStatus.lastTimeTag = 0xFFFFFFFFFFFFFFFF;
+            scIt->thrMsgStatus.clear();
+            scIt->thrOutputMessage.clear();
             for (size_t thrCounter = 0; thrCounter < scIt->thrInMsgs.size(); thrCounter++) {
                 if (scIt->thrInMsgs.at(thrCounter).isLinked()) {
                     scIt->thrMsgStatus.push_back(thrStatus);
@@ -241,19 +446,19 @@ void VizInterface::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
         }
     }
 
-    /* Check Camera input messages */
-    for (size_t camCounter = 0; camCounter < this->cameraConfInMsgs.size(); camCounter++) {
-        if (this->cameraConfInMsgs[camCounter].isLinked()) {
-            this->cameraConfMsgStatus[camCounter].dataFresh = false;
-            this->cameraConfMsgStatus[camCounter].lastTimeTag = 0xFFFFFFFFFFFFFFFF;
+    for (size_t index = 0; index < this->cameraConfInMsgs.size(); ++index) {
+        if (this->noDisplay && !this->cameraConfInMsgs[index].isLinked()) {
+            bskLogger.bskError("vizInterface: noDisplay camera %zu is not linked.", index);
         }
+        this->cameraConfMsgStatus[index] = {};
+        this->cameraConfigBuffers[index] = {};
+        this->cameraConfigBuffers[index].cameraID = -1;
     }
 
     /* Check Spice input message */
     {
         MsgCurrStatus spiceStatus;
         spiceStatus.dataFresh = true; // this ensures that default planet states are also used
-        spiceStatus.lastTimeTag = 0xFFFFFFFFFFFFFFFF;
         this->spiceInMsgStatus.clear();
         this->spiceMessage.clear();
         for (long unsigned int c = 0; c < this->gravBodyInformation.size(); c++) {
@@ -275,22 +480,7 @@ void VizInterface::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
     }
 
     this->FrameNumber = -1;
-    if (this->outputStream.is_open()) {
-        this->outputStream.close();
-    }
-    this->outputStream.clear();
-    if (this->saveFile) {
-        this->outputStream.open(this->protoFilename, std::ios::out | std::ios::binary);
-
-        /* check if file could be opened */
-        if (!this->outputStream.is_open()) {
-            this->saveFile = false; // turn off save file flag
-            bskLogger.bskError("VizInterface: Unable to open file %s for writing.", this->protoFilename.c_str());
-        } else {
-            bskLogger.bskLog(BSK_INFORMATION, "VizInterface: Writing data to %s", this->protoFilename.c_str());
-        }
-    }
-
+    this->startupFramesSent = 0;
     this->settings.dataFresh = true; // reset flag to transmit Vizard settings
 
     this->epochMsgBuffer.year = EPOCH_YEAR;
@@ -299,9 +489,16 @@ void VizInterface::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
     this->epochMsgBuffer.hours = EPOCH_HOUR;
     this->epochMsgBuffer.minutes = EPOCH_MIN;
     this->epochMsgBuffer.seconds = EPOCH_SEC;
+    this->epochMsgStatus = {};
     this->epochMsgStatus.dataFresh = true;
 
-    return;
+    this->openConnections();
+    if (this->saveFile && !this->requesterSocket) {
+        this->openRecording();
+    }
+} catch (...) {
+    this->closeConnection();
+    throw;
 }
 
 /*! A method in which the module reads the content of all available bsk messages
@@ -313,29 +510,16 @@ void VizInterface::ReadBSKMessages()
     for (scIt = this->scData.begin(); scIt != this->scData.end(); scIt++) {
         /* Read BSK spacecraft state msg */
         if (scIt->scStateInMsg.isLinked()) {
-            SCStatesMsgPayload localSCStateArray;
-            localSCStateArray = scIt->scStateInMsg();
-            if (scIt->scStateInMsg.isWritten() &&
-                scIt->scStateInMsg.timeWritten() != scIt->scStateInMsgStatus.lastTimeTag) {
-                scIt->scStateInMsgStatus.lastTimeTag = scIt->scStateInMsg.timeWritten();
-                scIt->scStateInMsgStatus.dataFresh = true;
-            }
-            scIt->scStateMsgBuffer = localSCStateArray;
+            updateMessageStatus(scIt->scStateInMsg, scIt->scStateInMsgStatus);
+            scIt->scStateMsgBuffer = scIt->scStateInMsg();
         }
 
         /* Read BSK RW constellation msg */
         {
             for (size_t idx = 0; idx < (size_t)scIt->rwInMsgs.size(); idx++) {
-                if (scIt->rwInMsgs[idx].isLinked()) {
-                    RWConfigLogMsgPayload localRWArray;
-                    localRWArray = scIt->rwInMsgs.at(idx)();
-
-                    if (scIt->rwInMsgs.at(idx).isWritten() &&
-                        scIt->rwInMsgs.at(idx).timeWritten() != scIt->rwInMsgStatus[idx].lastTimeTag) {
-                        scIt->rwInMsgStatus[idx].lastTimeTag = scIt->rwInMsgs.at(idx).timeWritten();
-                        scIt->rwInMsgStatus[idx].dataFresh = true;
-                        scIt->rwInMessage[idx] = localRWArray;
-                    }
+                if (scIt->rwInMsgs[idx].isLinked() &&
+                    updateMessageStatus(scIt->rwInMsgs[idx], scIt->rwInMsgStatus[idx])) {
+                    scIt->rwInMessage[idx] = scIt->rwInMsgs[idx]();
                 }
             }
         }
@@ -343,15 +527,9 @@ void VizInterface::ReadBSKMessages()
         /* Read incoming Thruster constellation msg */
         {
             for (size_t idx = 0; idx < (size_t)scIt->thrInMsgs.size(); idx++) {
-                if (scIt->thrInMsgs[idx].isLinked()) {
-                    THROutputMsgPayload localThrusterArray;
-                    localThrusterArray = scIt->thrInMsgs.at(idx)();
-                    if (scIt->thrInMsgs.at(idx).isWritten() &&
-                        scIt->thrInMsgs.at(idx).timeWritten() != scIt->thrMsgStatus[idx].lastTimeTag) {
-                        scIt->thrMsgStatus[idx].lastTimeTag = scIt->thrInMsgs.at(idx).timeWritten();
-                        scIt->thrMsgStatus[idx].dataFresh = true;
-                        scIt->thrOutputMessage[idx] = localThrusterArray;
-                    }
+                if (scIt->thrInMsgs[idx].isLinked() &&
+                    updateMessageStatus(scIt->thrInMsgs[idx], scIt->thrMsgStatus[idx])) {
+                    scIt->thrOutputMessage[idx] = scIt->thrInMsgs[idx]();
                 }
             }
         }
@@ -359,15 +537,9 @@ void VizInterface::ReadBSKMessages()
         /* Read CSS constellation log msg */
         {
             for (size_t idx = 0; idx < (size_t)scIt->cssInMsgs.size(); idx++) {
-                if (scIt->cssInMsgs[idx].isLinked()) {
-                    CSSConfigLogMsgPayload localCSSMsg;
-                    localCSSMsg = scIt->cssInMsgs.at(idx)();
-                    if (scIt->cssInMsgs.at(idx).isWritten() &&
-                        scIt->cssInMsgs.at(idx).timeWritten() != scIt->cssConfLogInMsgStatus[idx].lastTimeTag) {
-                        scIt->cssConfLogInMsgStatus[idx].lastTimeTag = scIt->cssInMsgs.at(idx).timeWritten();
-                        scIt->cssConfLogInMsgStatus[idx].dataFresh = true;
-                        scIt->cssInMessage[idx] = localCSSMsg;
-                    }
+                if (scIt->cssInMsgs[idx].isLinked() &&
+                    updateMessageStatus(scIt->cssInMsgs[idx], scIt->cssConfLogInMsgStatus[idx])) {
+                    scIt->cssInMessage[idx] = scIt->cssInMsgs[idx]();
                 }
             }
         }
@@ -495,42 +667,23 @@ void VizInterface::ReadBSKMessages()
 
     /*! Read incoming camera config msg */
     for (size_t camCounter = 0; camCounter < this->cameraConfInMsgs.size(); camCounter++) {
-        if (this->cameraConfInMsgs[camCounter].isLinked()) {
-            CameraConfigMsgPayload localCameraConfigArray;
-            localCameraConfigArray = this->cameraConfInMsgs[camCounter]();
-            if (this->cameraConfInMsgs[camCounter].isWritten() &&
-                this->cameraConfInMsgs[camCounter].timeWritten() != this->cameraConfMsgStatus[camCounter].lastTimeTag) {
-                this->cameraConfMsgStatus[camCounter].lastTimeTag = this->cameraConfInMsgs[camCounter].timeWritten();
-                this->cameraConfMsgStatus[camCounter].dataFresh = true;
-            }
-            this->cameraConfigBuffers[camCounter] = localCameraConfigArray;
+        if (this->cameraConfInMsgs[camCounter].isLinked() && this->cameraConfInMsgs[camCounter].isWritten()) {
+            updateMessageStatus(this->cameraConfInMsgs[camCounter], this->cameraConfMsgStatus[camCounter]);
+            this->cameraConfigBuffers[camCounter] = this->cameraConfInMsgs[camCounter]();
         }
     }
 
     /*! Read incoming epoch msg */
-    if (this->epochInMsg.isLinked()) {
-        EpochMsgPayload epochMsg_Buffer;
-        epochMsg_Buffer = this->epochInMsg();
-        if (this->epochInMsg.isWritten() && this->epochInMsg.timeWritten() != this->epochMsgStatus.lastTimeTag) {
-            this->epochMsgStatus.lastTimeTag = this->epochInMsg.timeWritten();
-            this->epochMsgStatus.dataFresh = true;
-            this->epochMsgBuffer = epochMsg_Buffer;
-        }
+    if (this->epochInMsg.isLinked() && updateMessageStatus(this->epochInMsg, this->epochMsgStatus)) {
+        this->epochMsgBuffer = this->epochInMsg();
     }
 
     /*! Read BSK Spice constellation msg */
     {
         for (size_t i = 0; i < this->spiceInMsgs.size(); i++) {
-            if (this->spiceInMsgs.at(i).isLinked()) {
-                // If the spice msg is not linked then the default zero planet emphemeris is used
-                SpicePlanetStateMsgPayload localSpiceArray;
-                localSpiceArray = this->spiceInMsgs.at(i)();
-                if (this->spiceInMsgs.at(i).isWritten() &&
-                    this->spiceInMsgs.at(i).timeWritten() != this->spiceInMsgStatus[i].lastTimeTag) {
-                    this->spiceInMsgStatus[i].lastTimeTag = this->spiceInMsgs.at(i).timeWritten();
-                    this->spiceInMsgStatus[i].dataFresh = true;
-                    this->spiceMessage[i] = localSpiceArray;
-                }
+            if (this->spiceInMsgs.at(i).isLinked() &&
+                updateMessageStatus(this->spiceInMsgs.at(i), this->spiceInMsgStatus[i])) {
+                this->spiceMessage[i] = this->spiceInMsgs.at(i)();
             }
         }
     }
@@ -542,13 +695,23 @@ void VizInterface::ReadBSKMessages()
  @param CurrentSimNanos The current sim time in nanoseconds
  */
 void VizInterface::WriteProtobuffer(uint64_t CurrentSimNanos)
-{
+try {
+    const bool sendScene =
+        this->liveStream ||
+        (this->noDisplay && (this->startupFramesSent < startupFrames || this->liveSettings.terminateVizard ||
+                             std::any_of(
+                                 this->cameraConfigBuffers.begin(),
+                                 this->cameraConfigBuffers.end(),
+                                 [CurrentSimNanos](const auto& camera) { return imageDue(camera, CurrentSimNanos); })));
+    if (!sendScene && !this->broadcastStream && !this->saveFile) {
+        return; // Keep pending epoch, settings and dialogs until a frame consumes them.
+    }
     auto message = std::make_unique<vizProtobufferMessage::VizMessage>();
 
     /*! Send the Vizard settings according to interval set by broadcastSettingsSendDelay field */
-    this->now = time(0);
+    const auto now = std::time(nullptr); // [s]
     if (this->broadcastStream &&
-        static_cast<double>(this->now - this->lastSettingsSendTime) >= this->broadcastSettingsSendDelay) {
+        static_cast<double>(now - this->lastSettingsSendTime) >= this->broadcastSettingsSendDelay) {
         this->settings.dataFresh = true;
     }
     if (this->settings.dataFresh) {
@@ -876,6 +1039,7 @@ void VizInterface::WriteProtobuffer(uint64_t CurrentSimNanos)
         message->set_allocated_settings(vizSettings);
 
         this->lastSettingsSendTime = now;
+        this->settings.dataFresh = false;
     }
 
     /*! Send the Vizard live settings */
@@ -1213,8 +1377,9 @@ void VizInterface::WriteProtobuffer(uint64_t CurrentSimNanos)
                 camera->add_cameradir_b(unityCameraMRP[j]);
                 camera->add_camerapos_b(this->cameraConfigBuffers[camCounter].cameraPos_B[j]);
             }
-            camera->set_renderrate(
-                this->cameraConfigBuffers[camCounter].renderRate); // Unity expects nano-seconds between images
+            // Vizard uses the wire interval for screenshot files. DirectComm requests use the BSK interval.
+            camera->set_renderrate(this->saveCameraImagesInVizard ? this->cameraConfigBuffers[camCounter].renderRate
+                                                                  : 0);
             camera->set_cameraid(this->cameraConfigBuffers[camCounter].cameraID);
             camera->set_fieldofview(this->cameraConfigBuffers[camCounter].fieldOfView * R2D); // Unity expects degrees
             camera->set_skybox(this->cameraConfigBuffers[camCounter].skyBox);
@@ -1255,150 +1420,127 @@ void VizInterface::WriteProtobuffer(uint64_t CurrentSimNanos)
         }
     }
 
-    {
-
-        // Serialize message (as is). zmq_send() copies, so this buffer stays ours.
-        std::string serializedMessage;
-        message->SerializeToString(&serializedMessage);
-
-        // BROADCAST MODE
-        if (this->broadcastStream) {
-            // Send serialized message to BROADCAST (PUBLISHER) socket */
-            int sendStatus = zmq_send(this->publisher_socket, "SIM_UPDATE", 10, ZMQ_SNDMORE);
-            if (sendStatus == -1) {
-                bskLogger.bskError("Broadcast header did not send to socket.");
-            }
-            sendStatus = zmq_send(this->publisher_socket, serializedMessage.data(), serializedMessage.size(), 0);
-            if (sendStatus == -1) {
-                bskLogger.bskError("Broadcast protobuffer did not send to socket.");
-            }
+    std::string serializedMessage;
+    if (!message->SerializeToString(&serializedMessage)) {
+        bskLogger.bskError("Could not serialize Vizard SIM_UPDATE.");
+    }
+    if (this->broadcastStream) {
+        this->broadcast("SIM_UPDATE", serializedMessage);
+    }
+    auto& pending = this->pendingSceneChanges;
+    if (this->noDisplay && !sendScene) {
+        // A recording or broadcast consumed these changes before the next camera exposure.
+        if (message->has_settings()) {
+            pending.set_allocated_settings(message->release_settings());
         }
-
-        /* If settings were broadcast, remove from message before saving & sending to 2-way socket to reduce message
-           size. Message must be re-serialized here as its contents have changed. */
-        if ((this->liveStream && (this->firstPass != 0) && (this->lastSettingsSendTime == this->now)) ||
-            this->saveFile) {
-            // Zero-out settings to reduce message size if not at first timestep
-            if (this->settings.dataFresh == false) {
-                message->set_allocated_settings(nullptr);
-            }
-            this->settings.dataFresh = false;
-
-            // Re-serialize
-            google::protobuf::uint8 varIntBuffer[4];
-            uint32_t byteCount = (uint32_t)message->ByteSizeLong();
-            google::protobuf::uint8* end =
-                google::protobuf::io::CodedOutputStream::WriteVarint32ToArray(byteCount, varIntBuffer);
-            unsigned long varIntBytes = (unsigned long)(end - varIntBuffer);
-            // Save message to file if saveFile flag is true, and if Vizard is not being terminated
-            if (this->saveFile && !this->liveSettings.terminateVizard) {
-                this->outputStream.write(reinterpret_cast<char*>(varIntBuffer), static_cast<int>(varIntBytes));
-            }
-            message->SerializeToString(&serializedMessage);
+        if (message->has_epoch()) {
+            pending.set_allocated_epoch(message->release_epoch());
         }
-
-        // Check whether noDisplay mode should generate imagery from Vizard at this timestep
-        bool returnCamImgStatus = false;
-        if (this->noDisplay) {
-            for (size_t camCounter = 0; camCounter < this->cameraConfInMsgs.size(); camCounter++) {
-                if ((CurrentSimNanos % this->cameraConfigBuffers[camCounter].renderRate == 0 &&
-                     this->cameraConfigBuffers[camCounter].isOn == 1) ||
-                    this->firstPass < 11) {
-                    returnCamImgStatus = true;
-                }
-            }
+        pending.mutable_locations()->MergeFrom(message->locations());
+        pending.mutable_quadmaps()->MergeFrom(message->quadmaps());
+        pending.mutable_vizeventdialogs()->MergeFrom(message->vizeventdialogs());
+    } else if (sendScene && pending.ByteSizeLong() > 0) {
+        // New settings replace older ones. Repeated events must reach the viewer in order.
+        if (message->has_settings()) {
+            pending.clear_settings();
         }
-
-        if (this->liveStream || (this->noDisplay && returnCamImgStatus)) {
-            // Receive pong
-            // Viz needs 10 images before placing the planets, wait for 11 protobuffers to have been created before
-            // attempting to go into noDisplay mode
-            if (this->firstPass < 11) {
-                this->firstPass++;
-            }
-            ZmqMessage receiveBuffer;
-            if (!receiveBuffer.isInitialized()) {
-                bskLogger.bskError("Failed to initialize the Vizard receive buffer.");
-            }
-            zmq_msg_recv(receiveBuffer.get(), requester_socket, 0);
-
-            /*! - Normal sim step by sending protobuffers */
-            {
-                ZmqMessage requestHeader("SIM_UPDATE", 10);
-                if (!requestHeader.isInitialized()) {
-                    bskLogger.bskError("Failed to initialize the Vizard request header.");
-                }
-
-                ZmqMessage emptyFrame1;
-                ZmqMessage emptyFrame2;
-                if (!emptyFrame1.isInitialized() || !emptyFrame2.isInitialized()) {
-                    bskLogger.bskError("Failed to initialize the Vizard request delimiter frames.");
-                }
-
-                ZmqMessage requestBuffer(serializedMessage.data(), serializedMessage.size());
-                if (!requestBuffer.isInitialized()) {
-                    bskLogger.bskError("Failed to initialize the Vizard request buffer.");
-                }
-
-                // Send to 2-WAY (REQUESTER) socket
-                zmq_msg_send(requestHeader.get(), this->requester_socket, ZMQ_SNDMORE);
-                zmq_msg_send(emptyFrame1.get(), this->requester_socket, ZMQ_SNDMORE);
-                zmq_msg_send(emptyFrame2.get(), this->requester_socket, ZMQ_SNDMORE);
-                zmq_msg_send(requestBuffer.get(), this->requester_socket, 0);
-            }
-
-            // Receive status message from Vizard after SIM_UPDATE
-            if (this->liveSettings.terminateVizard) {
-                this->broadcastStream = false;
-                this->liveStream = false;
-                this->noDisplay = false;
-            } else {
-                ZmqMessage receiveOK;
-                if (!receiveOK.isInitialized()) {
-                    bskLogger.bskError("Failed to initialize the Vizard status response.");
-                }
-                int receive_status = zmq_msg_recv(receiveOK.get(), this->requester_socket, 0);
-                if (receive_status) {
-                    // Make sure "OK" was received from Vizard
-                    void* msgData = receiveOK.data();
-                    size_t msgSize = receiveOK.size();
-                    std::string receiveOKStr(static_cast<char*>(msgData), msgSize);
-                    std::string errStatusStr = "OK";
-                    if (receiveOKStr.compare(errStatusStr) != 0) {
-                        bskLogger.bskError("Vizard 2-way [0]: Error processing SIM_UPDATE.");
-                    }
-                } else {
-                    bskLogger.bskError("Vizard: Did not return a status (OK) message during SIM_UPDATE.");
-                }
-
-                // Only handle user input if in liveStream mode (and not in noDisplay mode)
-                if (this->liveStream) {
-                    this->receiveUserInput(CurrentSimNanos);
-                }
-
-                for (size_t camCounter = 0; camCounter < this->cameraConfInMsgs.size(); camCounter++) {
-                    /*! - If the camera is requesting periodic images, request them */
-                    if (CurrentSimNanos % this->cameraConfigBuffers[camCounter].renderRate == 0 &&
-                        this->cameraConfigBuffers[camCounter].isOn == 1) {
-                        this->requestImage(camCounter, CurrentSimNanos);
-                    }
-                }
-                if (returnCamImgStatus) {
-                    /*! -- Ping the Viz back to continue the lock-step */
-                    ZmqMessage requestLife("PING", 4);
-                    if (!requestLife.isInitialized()) {
-                        bskLogger.bskError("Failed to initialize the Vizard keep-alive request.");
-                    }
-                    zmq_msg_send(requestLife.get(), this->requester_socket, 0);
-                    return;
-                }
-            }
+        if (message->has_epoch()) {
+            pending.clear_epoch();
         }
-        /*!  Write protobuffer to file */
-        if (!this->saveFile || !message->SerializeToOstream(&this->outputStream)) {
-            return;
+        std::string scene;
+        if (!pending.SerializeToString(&scene)) {
+            bskLogger.bskError("Could not serialize Vizard SIM_UPDATE changes for %s.", this->requestEndpoint.c_str());
         }
-        this->outputStream.flush();
+        // Protobuf merges concatenated field streams. Reuse the frame without replaying events in the file.
+        scene.append(serializedMessage);
+        this->exchangeFrame(scene, CurrentSimNanos);
+        pending.Clear();
+    } else if (sendScene) {
+        this->exchangeFrame(serializedMessage, CurrentSimNanos);
+    }
+    if (this->saveFile && !this->liveSettings.terminateVizard) {
+        // Record this step's fields once, only after any required exchange succeeds.
+        if (!this->outputStream.is_open()) {
+            this->openRecording();
+        }
+        uint8_t prefix[5]; // A 32-bit varint occupies at most five bytes.
+        const auto* end = google::protobuf::io::CodedOutputStream::WriteVarint32ToArray(
+            static_cast<uint32_t>(serializedMessage.size()), prefix);
+        this->outputStream.write(reinterpret_cast<const char*>(prefix), end - prefix);
+        this->outputStream.write(serializedMessage.data(), static_cast<std::streamsize>(serializedMessage.size()));
+        if (!this->outputStream.flush()) {
+            bskLogger.bskError("Could not write Vizard recording to %s.", this->protoFilename.c_str());
+        }
+    }
+} catch (...) {
+    this->closeConnection();
+    throw;
+}
+
+void VizInterface::broadcast(const char* topic, const std::string& data)
+{
+    if (zmq_send(this->publisherSocket, topic, std::strlen(topic), ZMQ_SNDMORE | ZMQ_DONTWAIT) < 0 ||
+        zmq_send(this->publisherSocket, data.data(), data.size(), ZMQ_DONTWAIT) < 0) {
+        bskLogger.bskError(
+            "Could not broadcast %s at %s: %s", topic, this->broadcastEndpoint.c_str(), zmq_strerror(zmq_errno()));
+    }
+}
+
+void VizInterface::exchangeFrame(const std::string& data, uint64_t currentSimNanos)
+{
+    if (this->startupFramesSent == 0) {
+        this->receivePong(); // Second startup PING, queued by waitForConnection().
+    }
+    this->sendRequest("SIM_UPDATE", &data);
+    if (this->liveSettings.terminateVizard) {
+        this->broadcastStream = false;
+        this->liveStream = false;
+        this->noDisplay = false;
+        return;
+    }
+
+    ZmqMessage status;
+    if (!status.isInitialized()) {
+        this->requestError("Failed to initialize the Vizard status response");
+    }
+    this->receiveReply(status.get());
+    if (status.text() == "SCENE_MISMATCH" && status.hasMore()) {
+        ZmqMessage detail;
+        if (!detail.isInitialized()) {
+            this->requestError("Could not initialize the Vizard scene mismatch response");
+        }
+        this->receiveReply(detail.get());
+        const auto reason = detail.text();
+        // Only forward a short, single-line diagnostic from the remote viewer.
+        if (detail.hasMore() || reason.empty() || reason.size() > 256 ||
+            !std::all_of(reason.begin(), reason.end(), [](char c) { return c >= ' ' && c <= '~'; })) {
+            this->requestError("Invalid Vizard SCENE_MISMATCH diagnostic");
+        }
+        const std::string message = "SCENE_MISMATCH. " + std::string(reason) + " Restart Vizard to load this scene.";
+        this->requestError(message.c_str());
+    }
+    if (status.text() != "OK" || status.hasMore()) {
+        this->requestError("Invalid Vizard SIM_UPDATE reply. Expected OK or SCENE_MISMATCH with a diagnostic");
+    }
+    if (this->startupFramesSent == 0) {
+        this->requestDeadline = Clock::time_point::max(); // Interactive users can pause after startup.
+        bskLogger.bskLog(BSK_INFORMATION, "Vizard acknowledged the first scene at %s", this->requestEndpoint.c_str());
+    }
+    if (this->startupFramesSent < startupFrames) {
+        ++this->startupFramesSent;
+    }
+    if (this->liveStream) {
+        this->receiveUserInput(currentSimNanos);
+    }
+    for (size_t index = 0; index < this->cameraConfigBuffers.size(); ++index) {
+        if (imageDue(this->cameraConfigBuffers[index], currentSimNanos)) {
+            this->requestImage(index, currentSimNanos);
+        }
+    }
+    if (this->noDisplay) {
+        // Finish the keep-alive even if no further exposure is scheduled.
+        this->sendRequest("PING");
+        this->receivePong();
     }
 }
 
@@ -1406,13 +1548,22 @@ void VizInterface::WriteProtobuffer(uint64_t CurrentSimNanos)
  @param CurrentSimNanos The current sim time
  */
 void VizInterface::UpdateState(uint64_t CurrentSimNanos)
-{
-
+try {
+    if (((this->liveStream || this->noDisplay) && !this->requesterSocket) ||
+        (this->broadcastStream && !this->publisherSocket)) {
+        bskLogger.bskError("Reset the Vizard connection before advancing the simulation.");
+    }
+    if (this->connectionPending && !this->waitForConnection(0)) {
+        this->requestError("Call waitForConnection before advancing a simulation with a deferred Vizard handshake.");
+    }
     this->FrameNumber += 1;
     ReadBSKMessages();
     if (CurrentSimNanos > 0) {
         WriteProtobuffer(CurrentSimNanos);
     }
+} catch (...) {
+    this->closeConnection();
+    throw;
 }
 
 /*! Method to add a Vizard instrument camera module to vizInterface
@@ -1448,173 +1599,124 @@ void VizInterface::addCamMsgToModule(Message<CameraConfigMsgPayload>* tmpMsg)
 void VizInterface::receiveUserInput(uint64_t CurrentSimNanos)
 {
 
-    // Send "REQUEST_INPUT" to elicit a response from Vizard
-    ZmqMessage requestInput("REQUEST_INPUT", 13);
-    if (!requestInput.isInitialized()) {
-        bskLogger.bskError("Failed to initialize the Vizard user-input request.");
-    }
-    zmq_msg_send(requestInput.get(), this->requester_socket, 0);
+    this->sendRequest("REQUEST_INPUT");
 
     /* Expect Vizard to send a status string on the socket, then the protobuffer
             Status string can be: "VIZARD_INPUT" or "ERROR" */
     ZmqMessage vizResponse;
     if (!vizResponse.isInitialized()) {
-        bskLogger.bskError("Failed to initialize the Vizard user-input response.");
+        this->requestError("Failed to initialize the Vizard user-input response.");
     }
-    int receive_status = zmq_msg_recv(vizResponse.get(), this->requester_socket, 0);
-
-    // If socket was empty, throw an error and exit
-    if (receive_status == -1) {
-        bskLogger.bskError("Vizard 2-way [1]: Communication error. No data on socket.");
+    this->receiveReply(vizResponse.get());
+    if (vizResponse.text() == "ERROR") {
+        this->requestError("Vizard rejected REQUEST_INPUT.");
     }
-    // Else, parse the status string and ensure Vizard did not send "ERROR"
-    else {
-        void* msgData = vizResponse.data();
-        size_t msgSize = vizResponse.size();
-        std::string receive_status_str(static_cast<char*>(msgData), msgSize);
-        std::string err_status_str = "ERROR";
-        if (receive_status_str.compare(err_status_str) == 0) {
-            bskLogger.bskError("Vizard 2-way [2]: Invalid request string.");
-        }
+    if (vizResponse.text() != "VIZARD_INPUT" || !vizResponse.hasMore()) {
+        this->requestError("Invalid Vizard input reply. Expected VIZARD_INPUT followed by a protobuf.");
     }
 
-    // Retrieve protobuffer from socket
-    receive_status = zmq_msg_recv(vizResponse.get(), this->requester_socket, 0);
-
-    if (receive_status != -1) {
-        // Extract message size and data pointer from socket
-        int vizPointSize = (int)vizResponse.size();
-        void* vizPoint = vizResponse.data();
-
-        // Set up and fill VizInput message
-        vizProtobufferMessage::VizInput msgRecv;
-        msgRecv.ParseFromArray(vizPoint, vizPointSize);
-
-        // Set up output VizUserInputMsgPayload message
-        VizUserInputMsgPayload outMsgBuffer;
-        outMsgBuffer = this->userInputMsg.zeroMsgPayload;
-        outMsgBuffer.frameNumber = static_cast<int>(msgRecv.framenumber());
-
-        // Parse keyboard inputs
-        const std::string& keys = msgRecv.keyinputs().keys();
-        if (keys.length() > 0) {
-            outMsgBuffer.keyboardInput = keys;
-        }
-
-        // Receive VizBroadcastSyncSettings
-        vizProtobufferMessage::VizBroadcastSyncSettings* broadcastSyncSettings =
-            msgRecv.mutable_broadcastsyncsettings();
-
-        // Iterate through VizEventReply objects
-        for (int i = 0; i < msgRecv.replies_size(); i++) {
-            const vizProtobufferMessage::VizEventReply& reply = msgRecv.replies(i);
-
-            // Create EventReply containers and pack into userInputMsg
-            VizEventReply eventReply;
-            eventReply.eventHandlerID = reply.eventhandlerid();
-            eventReply.reply = reply.reply();
-            eventReply.eventHandlerDestroyed = reply.eventhandlerdestroyed();
-            outMsgBuffer.vizEventReplies.push_back(eventReply);
-
-            // Populate VizEventReply in VizBroadcastSyncSettings
-            vizProtobufferMessage::VizEventReply* broadcastReply = broadcastSyncSettings->add_dialogevents();
-            broadcastReply->set_eventhandlerid(eventReply.eventHandlerID);
-            broadcastReply->set_reply(eventReply.reply);
-            broadcastReply->set_eventhandlerdestroyed(eventReply.eventHandlerDestroyed);
-        }
-
-        // Serialize and send broadcast synchronization settings
-        const size_t syncByteCount = broadcastSyncSettings->ByteSizeLong();
-
-        // Serialize if in broadcastStream mode
-        if (syncByteCount > 0 && this->broadcastStream) {
-            std::string serializedSyncSettings;
-            broadcastSyncSettings->SerializeToString(&serializedSyncSettings);
-
-            // Send sync settings message to BROADCAST (PUBLISHER) socket
-            int sendStatus = zmq_send(this->publisher_socket, "SYNC_SETTINGS", 13, ZMQ_SNDMORE);
-            if (sendStatus == -1) {
-                bskLogger.bskError("Broadcast header did not send to socket.");
-            }
-            sendStatus =
-                zmq_send(this->publisher_socket, serializedSyncSettings.data(), serializedSyncSettings.size(), 0);
-            if (sendStatus == -1) {
-                bskLogger.bskError("Broadcast protobuffer did not send to socket.");
-            }
-        }
-
-        this->userInputMsg.write(&outMsgBuffer, this->moduleID, CurrentSimNanos);
-    } else {
-        bskLogger.bskError("Vizard 2-way [2]: Did not return a user input message.");
+    // An empty protobuf is valid when Vizard has no input events.
+    const int inputSize = this->receiveReply(vizResponse.get());
+    vizProtobufferMessage::VizInput msgRecv;
+    if (vizResponse.hasMore() || !msgRecv.ParseFromArray(vizResponse.data(), inputSize)) {
+        this->requestError("Invalid Vizard input reply. Expected a single valid VizInput protobuf.");
     }
+
+    // Set up output VizUserInputMsgPayload message
+    VizUserInputMsgPayload outMsgBuffer;
+    outMsgBuffer = this->userInputMsg.zeroMsgPayload;
+    outMsgBuffer.frameNumber = static_cast<int>(msgRecv.framenumber());
+
+    // Parse keyboard inputs
+    const std::string& keys = msgRecv.keyinputs().keys();
+    if (keys.length() > 0) {
+        outMsgBuffer.keyboardInput = keys;
+    }
+
+    // Receive VizBroadcastSyncSettings
+    vizProtobufferMessage::VizBroadcastSyncSettings* broadcastSyncSettings = msgRecv.mutable_broadcastsyncsettings();
+
+    // Iterate through VizEventReply objects
+    for (int i = 0; i < msgRecv.replies_size(); i++) {
+        const vizProtobufferMessage::VizEventReply& reply = msgRecv.replies(i);
+
+        // Create EventReply containers and pack into userInputMsg
+        VizEventReply eventReply;
+        eventReply.eventHandlerID = reply.eventhandlerid();
+        eventReply.reply = reply.reply();
+        eventReply.eventHandlerDestroyed = reply.eventhandlerdestroyed();
+        outMsgBuffer.vizEventReplies.push_back(eventReply);
+
+        // Populate VizEventReply in VizBroadcastSyncSettings
+        vizProtobufferMessage::VizEventReply* broadcastReply = broadcastSyncSettings->add_dialogevents();
+        broadcastReply->set_eventhandlerid(eventReply.eventHandlerID);
+        broadcastReply->set_reply(eventReply.reply);
+        broadcastReply->set_eventhandlerdestroyed(eventReply.eventHandlerDestroyed);
+    }
+
+    // Serialize and send broadcast synchronization settings
+    const size_t syncByteCount = broadcastSyncSettings->ByteSizeLong();
+
+    // Serialize if in broadcastStream mode
+    if (syncByteCount > 0 && this->broadcastStream) {
+        std::string serializedSyncSettings;
+        if (!broadcastSyncSettings->SerializeToString(&serializedSyncSettings)) {
+            bskLogger.bskError("Could not serialize Vizard SYNC_SETTINGS for %s.", this->broadcastEndpoint.c_str());
+        }
+        this->broadcast("SYNC_SETTINGS", serializedSyncSettings);
+    }
+
+    this->userInputMsg.write(&outMsgBuffer, this->moduleID, CurrentSimNanos);
 }
 
 /*! Requests an image from Vizard and stores it in the image output message
  */
 void VizInterface::requestImage(size_t camCounter, uint64_t CurrentSimNanos)
 {
-    /*! -- Send request */
-    std::string cmdMsg = "REQUEST_IMAGE_";
-    cmdMsg += std::to_string(this->cameraConfigBuffers[camCounter].cameraID);
-    ZmqMessage imageRequest(cmdMsg.data(), cmdMsg.size());
-    if (!imageRequest.isInitialized()) {
-        bskLogger.bskError("Failed to initialize the Vizard image request.");
-    }
-    zmq_msg_send(imageRequest.get(), this->requester_socket, 0);
+    this->sendRequest("REQUEST_IMAGE_" + std::to_string(this->cameraConfigBuffers[camCounter].cameraID));
 
     ZmqMessage length;
     ZmqMessage image;
     if (!length.isInitialized() || !image.isInitialized()) {
-        bskLogger.bskError("Failed to initialize the Vizard image response.");
+        this->requestError("Failed to initialize the Vizard image response.");
     }
-    if (this->bskImagePtrs[camCounter] != NULL) {
-        /*! If the permanent image buffer is not populated, it will be equal to null*/
-        free(this->bskImagePtrs[camCounter]);
-        this->bskImagePtrs[camCounter] = NULL;
+    this->receiveReply(length.get());
+    if (length.size() != sizeof(uint32_t) || !length.hasMore()) {
+        this->requestError("Invalid Vizard image reply. Expected a four-byte length followed by image data.");
     }
-    if (zmq_msg_recv(length.get(), this->requester_socket, 0) == -1 ||
-        zmq_msg_recv(image.get(), this->requester_socket, 0) == -1) {
-        bskLogger.bskError("Vizard image response was not received.");
-    }
-    if (length.size() < sizeof(int32_t)) {
-        bskLogger.bskError("Vizard image response length field is invalid.");
+    this->receiveReply(image.get());
+    if (image.hasMore()) {
+        this->requestError("Invalid Vizard image reply. Unexpected frame after the image data.");
     }
 
-    int32_t* lengthPoint = (int32_t*)length.data();
-    void* imagePoint = image.data();
-    const uint32_t lengthUnswapped = static_cast<uint32_t>(*lengthPoint);
-    /*! --  Endianness switch for the length of the buffer */
-    const uint32_t imageBufferLengthUnsigned = ((lengthUnswapped >> 24) & 0xffU) |      // move byte 3 to byte 0
-                                               ((lengthUnswapped << 8) & 0xff0000U) |   // move byte 1 to byte 2
-                                               ((lengthUnswapped >> 8) & 0xff00U) |     // move byte 2 to byte 1
-                                               ((lengthUnswapped << 24) & 0xff000000U); // byte 0 to byte 3
-
-    if (imageBufferLengthUnsigned > static_cast<uint32_t>(std::numeric_limits<int32_t>::max()) ||
+    const auto* bytes = static_cast<const uint8_t*>(length.data());
+    const uint32_t imageBufferLengthUnsigned = (static_cast<uint32_t>(bytes[0]) << 24) |
+                                               (static_cast<uint32_t>(bytes[1]) << 16) |
+                                               (static_cast<uint32_t>(bytes[2]) << 8) | bytes[3];
+    if (imageBufferLengthUnsigned == 0 ||
+        imageBufferLengthUnsigned > static_cast<uint32_t>(std::numeric_limits<int32_t>::max()) ||
         static_cast<size_t>(imageBufferLengthUnsigned) != image.size()) {
-        bskLogger.bskError("Vizard image response buffer length is invalid.");
+        this->requestError("Invalid Vizard image response buffer length.");
     }
     const int32_t imageBufferLength = static_cast<int32_t>(imageBufferLengthUnsigned);
     const size_t imageBufferSize = static_cast<size_t>(imageBufferLengthUnsigned);
 
-    /*!-Copy the image buffer pointer, so that it does not get freed by ZMQ*/
-    if (imageBufferLength > 0) {
-        this->bskImagePtrs[camCounter] = malloc(imageBufferSize * sizeof(char));
-        if (this->bskImagePtrs[camCounter] == NULL) {
-            bskLogger.bskError("Vizard image response buffer allocation failed.");
-        }
-        memcpy(this->bskImagePtrs[camCounter], imagePoint, imageBufferSize * sizeof(char));
+    // Keep the published frame alive until its replacement has been received, copied and published.
+    std::unique_ptr<void, decltype(&std::free)> replacement(std::malloc(imageBufferSize), &std::free);
+    if (!replacement) {
+        this->requestError("Vizard image response buffer allocation failed.");
     }
+    std::memcpy(replacement.get(), image.data(), imageBufferSize);
 
     /*! -- Write out the image information to the Image message */
     CameraImageMsgPayload imageData = {};
     imageData.timeTag = CurrentSimNanos;
-    imageData.valid = 0;
-    imageData.imagePointer = this->bskImagePtrs[camCounter];
+    imageData.valid = 1;
+    imageData.imagePointer = replacement.get();
     imageData.imageBufferLength = imageBufferLength;
     imageData.cameraID = this->cameraConfigBuffers[camCounter].cameraID;
     imageData.imageType = 4;
-    if (imageBufferLength > 0) {
-        imageData.valid = 1;
-    }
     this->opnavImageOutMsgs[camCounter]->write(&imageData, this->moduleID, CurrentSimNanos);
+    std::free(this->bskImagePtrs[camCounter]);
+    this->bskImagePtrs[camCounter] = replacement.release();
 }

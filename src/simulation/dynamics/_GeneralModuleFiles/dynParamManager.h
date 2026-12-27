@@ -31,8 +31,10 @@
 #include <Eigen/Core>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -144,6 +146,41 @@ class DynParamManager
      * @throws BasiliskError If the property does not exist.
      */
     Eigen::MatrixXd* getPropertyReference(std::string propName);
+#ifndef SWIG
+    /** @brief Measure the change in center-of-mass rate across a nozzle's first mount match. */
+    struct InitialMountFlow
+    {
+        std::function<Eigen::Vector3d()> sampleRate;             //!< [m/s] Sample the rate before enabling the nozzle.
+        std::function<void(const Eigen::Vector3d&)> applyChange; //!< Apply the change from the sampled rate.
+    };
+    /** @brief Epoch and integration origin shared by the spacecraft and its attached effectors. */
+    struct InertialFrame
+    {
+        bool originReady = false; //!< True when the integration origin can be located in inertial coordinates.
+        std::optional<uint64_t> acceptedTimeNanos;   //!< [ns] Empty while the endpoint holds a trial pose.
+        std::optional<uint64_t> scheduledEndNanos;   //!< [ns] Target of the current forward spacecraft step.
+        std::optional<uint64_t> exactStageTimeNanos; //!< [ns] Reset or stage tick, if available.
+        Eigen::Vector3d originPosition = Eigen::Vector3d::Zero(); //!< [m] Integration origin in inertial coordinates.
+        Eigen::Vector3d originVelocity = Eigen::Vector3d::Zero(); //!< [m/s] Integration origin in inertial coordinates.
+        std::optional<InitialMountFlow> initialMountFlow;         //!< Active until the first step advances time.
+    };
+    InertialFrame inertialFrame; //!< Integration origin and publication epoch for this spacecraft's effectors.
+    //! Callback that samples an external pose at the accepted parent epoch.
+    using ExternalPoseReader = std::function<void()>;
+    //! Linked effectors own their readers. Relinking or removing an effector invalidates its previous reader.
+    std::vector<std::weak_ptr<ExternalPoseReader>> externalPoseReaders;
+
+    /** @brief Sample external poses while the hub and articulated parents hold accepted states. */
+    void sampleExternalPoses() const
+    {
+        for (const auto& reader : this->externalPoseReaders) {
+            if (const auto sample = reader.lock()) {
+                (*sample)();
+            }
+        }
+    }
+    bool hasConstraint = false; //!< Coupled loads require all endpoints to be refreshed before each stage.
+#endif
     /**
      * @brief Update an existing property without changing its shape.
      * @param propName Previously created property name.

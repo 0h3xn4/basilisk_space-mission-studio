@@ -17,48 +17,219 @@
 
  */
 #include "fswAlgorithms/attGuidance/constrainedAttitudeManeuver/constrainedAttitudeManeuver.h"
+#include "architecture/utilities/astroConstants.h"
 #include "architecture/utilities/avsEigenSupport.h"
 #include "architecture/utilities/linearAlgebra.h"
 #include "architecture/utilities/macroDefinitions.h"
 #include "architecture/utilities/rigidBodyKinematics.h"
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <limits>
 #include <map>
 #include <math.h>
+#include <queue>
+#include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
 
-/*! This is the constructor for the Node class.  It sets default variable
-    values and initializes the various parts of the model */
-Node::Node()
+namespace {
+bool validListIndex(const NodeList& nodes, int index)
 {
-    return;
+    return index >= 0 && index < nodes.N && nodes.N == static_cast<int>(nodes.list.size());
 }
+
+//! @brief Immutable frontier priorities, with insertion order breaking ties deterministically.
+struct DistanceSearchEntry
+{
+    double priority; // [-] Accumulated MRP distance plus the lower bound
+    std::size_t order;
+    Node* node;
+
+    bool operator<(const DistanceSearchEntry& other) const
+    {
+        return priority == other.priority ? order > other.order : priority > other.priority;
+    }
+};
+
+void validateCone(const Eigen::Vector3d& boresight, double halfAngle, const char* category)
+{
+    if (!(std::abs(boresight.squaredNorm() - 1.0) <= 1e-12)) { // [-] Allow roundoff in a unit vector.
+        BSKLogger().bskError("ConstrainedAttitudeManeuver: %s boresight must be a finite unit vector.", category);
+    }
+    if (!(halfAngle >= 0.0 && halfAngle <= MPI)) {
+        BSKLogger().bskError("ConstrainedAttitudeManeuver: %s cone half-angle must be in [0, pi] radians.", category);
+    }
+}
+
+void normalizeDirection(double direction[3], const char* source, const char* quantity)
+{
+    Eigen::Map<Eigen::Vector3d> axis(direction);
+    const double scale = axis.cwiseAbs().maxCoeff();
+    if (!axis.allFinite() || scale == 0.0) {
+        BSKLogger().bskError("ConstrainedAttitudeManeuver: %s %s must be finite and nonzero.", source, quantity);
+    }
+    axis = (axis / scale).normalized();
+}
+
+void setBoresight(double direction[3], double halfAngle, const char* category, double output[3])
+{
+    Eigen::Vector3d axis = cArray2EigenVector3d(direction);
+    normalizeDirection(axis.data(), category, "boresight");
+    validateCone(axis, halfAngle, category);
+    eigenVector3d2CArray(axis, output);
+}
+
+void validateActiveCones(const scBoresightStruct& boresights, bool keepOut, bool keepIn)
+{
+    const auto check = [](const auto& axes, const auto& angles, int count, const char* category) {
+        if (count < 0 || count > static_cast<int>(std::size(angles))) {
+            BSKLogger().bskError("ConstrainedAttitudeManeuver: invalid %s boresight count.", category);
+        }
+        for (int i = 0; i < count; ++i) {
+            validateCone(Eigen::Map<const Eigen::Vector3d>(axes[i]), angles[i], category);
+        }
+    };
+    if (keepOut) {
+        check(boresights.keepOutBoresight_B, boresights.keepOutFov, boresights.keepOutBoresightCount, "keep-out");
+    }
+    if (keepIn) {
+        check(boresights.keepInBoresight_B, boresights.keepInFov, boresights.keepInBoresightCount, "keep-in");
+    }
+}
+
+// Peak MRP norm at an interior closest approach to the pole (Euler parameters [-1, 0, 0, 0]).
+// The caller scores both endpoints using the supplied MRP norms.
+double interiorPeakNorm(const Eigen::Vector4d& from, const Eigen::Vector4d& to)
+{
+    const auto a = from.tail<3>();
+    const auto b = to.tail<3>();
+    const Eigen::Vector3d tangent = from[0] * b - to[0] * a;
+    if (a.dot(tangent) <= 0.0 || b.dot(tangent) >= 0.0) {
+        return 0.0; // The scalar Euler parameter has no interior minimum on this short arc.
+    }
+    // Distance of the pole from the plane of the unit quaternion great circle.
+    const double cross = a.cross(b).norm();
+    const double sine = cross / std::hypot(cross, tangent.norm());
+    if (sine <= 4 * std::numeric_limits<double>::epsilon()) {
+        return std::numeric_limits<double>::infinity();
+    }
+    return (1.0 + std::sqrt(std::max(0.0, 1.0 - sine * sine))) / sine;
+}
+
+struct SplineSample
+{
+    Eigen::MRPd attitude;
+    Eigen::Vector3d rate;         // [1/s] MRP derivative
+    Eigen::Vector3d acceleration; // [1/s^2] MRP second derivative
+};
+
+SplineSample sampleFit(OutputDataSet& fit, double time)
+{
+    SplineSample point;
+    fit.getData(time, point.attitude.coeffs().data(), point.rate.data(), point.acceleration.data());
+    return point;
+}
+
+// On one knot span the fit has degree at most five. Its endpoint values and first two derivatives
+// determine its six quintic Bezier control points, whose polygon bounds the curve's MRP length.
+double angularTravelBound(const SplineSample& a, const SplineSample& b, double dt)
+{
+    const Eigen::Vector3d v0 = dt / 5 * a.rate;
+    const Eigen::Vector3d v1 = dt / 5 * b.rate;
+    const Eigen::Vector3d a0 = dt * dt / 20 * a.acceleration;
+    const Eigen::Vector3d a1 = dt * dt / 20 * b.acceleration;
+    const Eigen::Vector3d middle = b.attitude.coeffs() - a.attitude.coeffs() - 2 * (v0 + v1) + a1 - a0;
+    const double length = v0.norm() + (v0 + a0).norm() + middle.norm() + (v1 - a1).norm() + v1.norm();
+    // ||omega|| = 4 ||sigmaDot|| / (1 + ||sigma||^2). The triangle inequality gives a lower
+    // bound for ||sigma|| at any point between the two endpoint attitudes in MRP coordinates.
+    const double minNorm = std::max(0.0, (a.attitude.norm() + b.attitude.norm() - length) / 2);
+    return 4 * length / (1 + minNorm * minNorm);
+}
+
+bool withinTurnLimit(const InputDataSet& input, OutputDataSet& fit)
+{
+    const auto waypoint = [&input](Eigen::Index i) { return Eigen::MRPd(input.X1[i], input.X2[i], input.X3[i]); };
+    Eigen::VectorXd times = input.T;
+    if (!input.T_flag) {
+        // Without timestamps the fitter spaces waypoints by MRP chord length. Only the fractions matter here.
+        times.resize(input.X1.size());
+        times[0] = 0.0;
+        for (Eigen::Index i = 1; i < times.size(); ++i) {
+            times[i] = times[i - 1] + (waypoint(i).coeffs() - waypoint(i - 1).coeffs()).norm();
+        }
+    }
+    const double duration = fit.T[fit.T.size() - 1]; // [s]
+    if (!std::isfinite(duration) || duration <= 0 || times.size() != input.X1.size() || times[0] != 0.0 ||
+        !times.allFinite() || (times.tail(times.size() - 1).array() <= times.head(times.size() - 1).array()).any()) {
+        return false;
+    }
+    times /= times[times.size() - 1];
+    for (Eigen::Index i = 1; i < times.size(); ++i) {
+        const Eigen::Quaterniond from(waypoint(i - 1).toRotationMatrix());
+        const Eigen::Quaterniond to(waypoint(i).toRotationMatrix());
+        const double limit = from.angularDistance(to) + 2 * MPI; // [rad] One extra revolution.
+        const auto first = std::upper_bound(fit.U.data(), fit.U.data() + fit.U.size(), times[i - 1]) - fit.U.data() - 1;
+        // Most fits pass on their original knot spans. Subdivide only to tighten a conservative bound.
+        bool accepted = false;
+        for (int parts = 1; !accepted && parts <= 64; parts *= 4) {
+            double travel = 0.0; // [rad]
+            double start = times[i - 1] * duration;
+            SplineSample left = sampleFit(fit, start);
+            for (auto span = first; fit.U[span] < times[i] && travel < limit; ++span) {
+                const double end = std::min(times[i], fit.U[span + 1]) * duration;
+                const double step = (end - start) / parts; // [s]
+                for (int k = 1; k <= parts && travel < limit; ++k) {
+                    const SplineSample right = sampleFit(fit, k == parts ? end : start + k * step);
+                    travel += angularTravelBound(left, right, step);
+                    left = right;
+                }
+                start = end;
+            }
+            accepted = travel < limit;
+        }
+        if (!accepted) {
+            return false;
+        }
+    }
+    return true;
+}
+} // namespace
+
+/*! @brief Construct an unclassified grid node. */
+Node::Node() = default;
 
 /*! The constructor requires the MRP set, the constraint structure and the sc boresight structure */
 Node::Node(double sigma_BN[3], constraintStruct constraints, scBoresightStruct boresights)
 {
+    validateActiveCones(boresights, constraints.keepOut, constraints.keepIn);
+    if (constraints.keepOut) {
+        normalizeDirection(constraints.keepOutDir_N, "keep-out", "inertial axis");
+    }
+    if (constraints.keepIn) {
+        normalizeDirection(constraints.keepInDir_N, "keep-in", "inertial axis");
+    }
     // MRPswitch(sigma_BN, 1, this->sigma_BN);
     v3Copy(sigma_BN, this->sigma_BN);
-    this->isBoundary = false;
-    if (abs(v3Norm(this->sigma_BN) - 1) < 1e-5) {
-        this->isBoundary = true;
-    }
-    this->heuristic = 0;
-    this->priority = 0;
-    this->neighborCount = 0;
+    this->isBoundary = abs(v3Norm(this->sigma_BN) - 1) < 1e-5;
 
     // check constraint compliance
     this->isFree = true;
     double BN[3][3];
     MRP2C(this->sigma_BN, BN);
-    double boresight_B[3], boresight_N[3];
-    int N;
+    const auto inCone = [&BN](double boresight_B[3], double direction_N[3], double halfAngle) {
+        double boresight_N[3], cross[3];
+        v3tMultM33(boresight_B, BN, boresight_N);
+        v3Cross(boresight_N, direction_N, cross);
+        const double separation = std::atan2(v3Norm(cross), v3Dot(boresight_N, direction_N));
+        constexpr double angularRoundoff = 8.0 * std::numeric_limits<double>::epsilon(); // [rad]
+        return separation <= halfAngle + angularRoundoff;
+    };
     // keep-out
     if (constraints.keepOut) {
-        N = boresights.keepOutBoresightCount;
-        for (int n = 0; n < N; n++) {
-            for (int j = 0; j < 3; j++) {
-                boresight_B[j] = boresights.keepOutBoresight_B[n][j];
-            }
-            v3tMultM33(boresight_B, BN, boresight_N);
-            if (v3Dot(boresight_N, constraints.keepOutDir_N) >= cos(boresights.keepOutFov[n])) {
+        for (int n = 0; n < boresights.keepOutBoresightCount; n++) {
+            if (inCone(boresights.keepOutBoresight_B[n], constraints.keepOutDir_N, boresights.keepOutFov[n])) {
                 this->isFree = false;
                 return;
             }
@@ -66,20 +237,12 @@ Node::Node(double sigma_BN[3], constraintStruct constraints, scBoresightStruct b
     }
     // keep-in
     if (constraints.keepIn) {
-        N = boresights.keepInBoresightCount;
-        bool isIn = false;
-        for (int n = 0; n < N; n++) {
-            for (int j = 0; j < 3; j++) {
-                boresight_B[j] = boresights.keepInBoresight_B[n][j];
-            }
-            v3tMultM33(boresight_B, BN, boresight_N);
-            if (v3Dot(boresight_N, constraints.keepInDir_N) >= cos(boresights.keepInFov[n])) {
-                isIn = true;
+        for (int n = 0; n < boresights.keepInBoresightCount; n++) {
+            if (inCone(boresights.keepInBoresight_B[n], constraints.keepInDir_N, boresights.keepInFov[n])) {
+                return;
             }
         }
-        if (!isIn) {
-            this->isFree = false;
-        }
+        this->isFree = false;
     }
 
     return;
@@ -94,6 +257,9 @@ Node::~Node()
 /*! This method appends a pointer to neighboring node to the neighbors class variable */
 void Node::appendNeighbor(Node* node)
 {
+    if (this->neighborCount < 0 || this->neighborCount >= static_cast<int>(std::size(this->neighbors))) {
+        BSKLogger().bskError("ConstrainedAttitudeManeuver: node neighbor capacity exceeded.");
+    }
     this->neighbors[this->neighborCount] = node;
     this->neighborCount += 1;
     return;
@@ -106,58 +272,118 @@ NodeList::NodeList()
     return;
 }
 
+NodeList::NodeList(const NodeList& source)
+    : NodeList()
+{
+    *this = source;
+}
+
+NodeList& NodeList::operator=(const NodeList& source)
+{
+    if (this == &source) {
+        return *this;
+    }
+    if (source.N < 0 || source.N != static_cast<int>(source.list.size())) {
+        BSKLogger().bskError("ConstrainedAttitudeManeuver: invalid source node count.");
+    }
+    for (int i = 0; i < source.N; ++i) {
+        if (source.owners.count(source.list[static_cast<std::size_t>(i)]) == 0) {
+            BSKLogger().bskError(
+                "ConstrainedAttitudeManeuver: cannot copy a list containing grid-backed or borrowed nodes.");
+        }
+    }
+    auto newOwners = source.owners;
+    auto newList = source.list;
+    const bool changed = list != newList;
+    list.swap(newList);
+    N = source.N;
+    owners.swap(newOwners);
+    if (changed) {
+        notifyChange();
+    }
+    return *this;
+}
+
 /*! Class Destructor. */
 NodeList::~NodeList()
 {
     return;
 }
 
-/*! This method appends a pointer to the node list. */
-void NodeList::append(Node* node)
+void NodeList::notifyChange() const
 {
-    this->list[this->N] = node;
+    if (onChange) {
+        onChange();
+    }
+}
+
+/*! @brief Append a node and retain its optional storage owner until its last entry is removed.
+ @param node Pointer to the node to append.
+ @param owner Optional handle keeping the node alive.
+ */
+void NodeList::append(Node* node, std::shared_ptr<void> owner)
+{
+    if (this->N < 0 || this->N != static_cast<int>(this->list.size()) || this->N == INT_MAX) {
+        BSKLogger().bskError("ConstrainedAttitudeManeuver: invalid node list size.");
+    }
+    if (owner) {
+        owners.try_emplace(node, std::move(owner));
+    }
+    this->list.push_back(node);
     this->N += 1;
+    notifyChange();
 }
 
 /*! This method removes the pointer at index M from the node list. */
 void NodeList::pop(int M)
 {
-    for (int m = M; m < this->N - 1; m++) {
-        this->list[m] = this->list[m + 1];
+    if (!validListIndex(*this, M)) {
+        BSKLogger().bskError("ConstrainedAttitudeManeuver: node list index %d is out of range.", M);
     }
+    Node* removed = this->list[static_cast<std::size_t>(M)];
+    this->list.erase(this->list.begin() + M);
     this->N -= 1;
+    notifyChange();
+    if (!owners.empty() && !contains(removed)) {
+        owners.erase(removed);
+    }
 }
 
 /*! This method resets the list counter to 0, effectively clearing the list. */
 void NodeList::clear()
 {
-    this->N = 0;
+    if (this->N != 0) {
+        this->list.clear();
+        this->N = 0;
+        notifyChange();
+    }
+    owners.clear();
 }
 
 /*! This method swaps the two pointers at indices m and n. */
 void NodeList::swap(int m, int n)
 {
-    Node* p1 = this->list[m];
-    Node* p2 = this->list[n];
-    this->list[m] = p2;
-    this->list[n] = p1;
+    if (!validListIndex(*this, m) || !validListIndex(*this, n)) {
+        BSKLogger().bskError("ConstrainedAttitudeManeuver: node list swap indices (%d, %d) are out of range.", m, n);
+    }
+    if (this->list[static_cast<std::size_t>(m)] != this->list[static_cast<std::size_t>(n)]) {
+        std::swap(this->list[static_cast<std::size_t>(m)], this->list[static_cast<std::size_t>(n)]);
+        notifyChange();
+    }
 }
 
 /*! This method sorts the nodes in the list according to their priority. */
 void NodeList::sort()
 {
-    int M;
-    double p;
-    for (int n = 0; n < this->N; n++) {
-        p = 1e5;
-        M = this->N;
-        for (int m = n; m < this->N; m++) {
-            if (this->list[m]->priority < p) {
-                p = this->list[m]->priority;
-                M = m;
+    for (int n = 0; n + 1 < this->N; n++) {
+        int best = n;
+        for (int m = n + 1; m < this->N; m++) {
+            if (this->list[static_cast<std::size_t>(m)]->priority <
+                this->list[static_cast<std::size_t>(best)]->priority) {
+                best = m;
             }
         }
-        swap(n, M);
+        swap(n, best);
     }
 }
 
@@ -166,7 +392,7 @@ bool NodeList::contains(Node* node)
 {
     bool flag = false;
     for (int n = 0; n < this->N; n++) {
-        if (node == this->list[n]) {
+        if (node == this->list[static_cast<std::size_t>(n)]) {
             flag = true;
         }
     }
@@ -177,12 +403,14 @@ bool NodeList::contains(Node* node)
     values and initializes the various parts of the model */
 ConstrainedAttitudeManeuver::ConstrainedAttitudeManeuver()
 {
-    return;
+    path.onChange = [this] { invalidateWaypoints(); };
+    std::fill(std::begin(sigma_BN_goal), std::end(sigma_BN_goal), std::numeric_limits<double>::quiet_NaN());
 }
 
 /*! This is the constructor for the module class. It sets default variable
     values and initializes the various parts of the model */
 ConstrainedAttitudeManeuver::ConstrainedAttitudeManeuver(int N)
+    : ConstrainedAttitudeManeuver()
 {
     this->N = N;
     this->scStateMsgBuffer = this->scStateInMsg.zeroMsgPayload;
@@ -208,7 +436,10 @@ void ConstrainedAttitudeManeuver::SelfInit()
 void ConstrainedAttitudeManeuver::appendKeepOutDirection(double direction[3], double Fov)
 {
     int N = this->boresights.keepOutBoresightCount;
-    v3Normalize(direction, this->boresights.keepOutBoresight_B[N]);
+    if (N < 0 || N >= static_cast<int>(std::size(this->boresights.keepOutFov))) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: cannot append a keep-out boresight at index %d.", N);
+    }
+    setBoresight(direction, Fov, "keep-out", this->boresights.keepOutBoresight_B[N]);
     this->boresights.keepOutFov[N] = Fov;
     this->boresights.keepOutBoresightCount += 1;
 }
@@ -217,27 +448,23 @@ void ConstrainedAttitudeManeuver::appendKeepOutDirection(double direction[3], do
 void ConstrainedAttitudeManeuver::appendKeepInDirection(double direction[3], double Fov)
 {
     int N = this->boresights.keepInBoresightCount;
-    v3Normalize(direction, this->boresights.keepInBoresight_B[N]);
+    if (N < 0 || N >= static_cast<int>(std::size(this->boresights.keepInFov))) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: cannot append a keep-in boresight at index %d.", N);
+    }
+    setBoresight(direction, Fov, "keep-in", this->boresights.keepInBoresight_B[N]);
     this->boresights.keepInFov[N] = Fov;
     this->boresights.keepInBoresightCount += 1;
 }
 
 /*! This method is used to reset the module. The input messages are read here,
 the grid is generated and the graph search is performed. */
-void ConstrainedAttitudeManeuver::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
+void ConstrainedAttitudeManeuver::Reset(uint64_t CurrentSimNanos)
 {
     ReadInputs();
 
-    Node startNode = Node(this->scStateMsgBuffer.sigma_BN, this->constraints, this->boresights);
-    Node goalNode = Node(this->sigma_BN_goal, this->constraints, this->boresights);
-    if (!startNode.isFree) {
-        bskLogger.bskLog(BSK_WARNING,
-                         "ConstraintAttitudeManeuver: the initial attitude of the S/C is not constraint-compliant.");
-    }
-    if (!goalNode.isFree) {
-        bskLogger.bskLog(BSK_WARNING,
-                         "ConstraintAttitudeManeuver: the target attitude of the S/C is not constraint-compliant.");
-    }
+    Node startNode, goalNode;
+    v3Copy(this->scStateMsgBuffer.sigma_BN, startNode.sigma_BN);
+    v3Copy(this->sigma_BN_goal, goalNode.sigma_BN);
     GenerateGrid(startNode, goalNode);
     if (this->costFcnType == 0) {
         AStar();
@@ -249,6 +476,12 @@ void ConstrainedAttitudeManeuver::Reset(uint64_t CurrentSimNanos [[maybe_unused]
     pathHandle();
     spline();
     this->pathCost = effortEvaluation();
+    if (!std::isfinite(this->pathCost)) {
+        invalidateFit();
+        bskLogger.bskError("ConstrainedAttitudeManeuver: the fitted trajectory has nonfinite control effort.");
+    }
+    this->resetTimeNanos = CurrentSimNanos;
+    this->referenceReady = true;
     return;
 }
 
@@ -259,7 +492,11 @@ trajectory and writes the output message.
  */
 void ConstrainedAttitudeManeuver::UpdateState(uint64_t CurrentSimNanos)
 {
-    double t = static_cast<double>(CurrentSimNanos) * NANO2SEC;
+    if (!this->referenceReady) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: UpdateState requires a successful reset.");
+    }
+    const uint64_t elapsed = CurrentSimNanos > resetTimeNanos ? CurrentSimNanos - resetTimeNanos : 0;
+    const double t = static_cast<double>(elapsed) * NANO2SEC;
     double sigma_RN[3], sigmaDot_RN[3], sigmaDDot_RN[3], omega_RN_R[3], omegaDot_RN_R[3];
     this->Output.getData(t, sigma_RN, sigmaDot_RN, sigmaDDot_RN);
 
@@ -294,45 +531,118 @@ void ConstrainedAttitudeManeuver::UpdateState(uint64_t CurrentSimNanos)
  */
 void ConstrainedAttitudeManeuver::ReadInputs()
 {
-    double relPosVector[3];
+    this->inputsReady = false;
+    clearGrid();
+    this->constraints = {};
 
-    //! - Read the input messages into the correct pointer
-    if (this->scStateInMsg.isWritten()) {
-        this->scStateMsgBuffer = this->scStateInMsg();
+    if (!this->scStateInMsg.isLinked() || !this->scStateInMsg.isWritten()) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: scStateInMsg must be linked and written before reset.");
     }
-    if (this->vehicleConfigInMsg.isWritten()) {
-        this->vehicleConfigMsgBuffer = this->vehicleConfigInMsg();
+    if (!this->vehicleConfigInMsg.isLinked() || !this->vehicleConfigInMsg.isWritten()) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: vehicleConfigInMsg must be linked and written before reset.");
     }
-    if (this->keepOutCelBodyInMsg.isWritten()) {
+    this->scStateMsgBuffer = this->scStateInMsg();
+    this->vehicleConfigMsgBuffer = this->vehicleConfigInMsg();
+    const bool useOut = this->keepOutConfigured();
+    const bool useIn = this->keepInConfigured();
+    validateActiveCones(this->boresights, useOut, useIn);
+    if (useOut && !this->keepOutCelBodyInMsg.isWritten()) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: keepOutCelBodyInMsg has not been written.");
+    }
+    if (useIn && !this->keepInCelBodyInMsg.isWritten()) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: keepInCelBodyInMsg has not been written.");
+    }
+    const auto setDirection = [this](double bodyPosition[3], double direction[3], const char* name) {
+        double relative[3]; // [m]
+        v3Subtract(bodyPosition, this->scStateMsgBuffer.r_BN_N, relative);
+        normalizeDirection(relative, name, "line of sight");
+        v3Copy(relative, direction);
+    };
+    if (useOut) {
         this->keepOutCelBodyMsgBuffer = this->keepOutCelBodyInMsg();
-
-        //! - Compute the inertial direction of the object w.r.t. the S/C
-        v3Subtract(this->keepOutCelBodyMsgBuffer.PositionVector, this->scStateMsgBuffer.r_BN_N, relPosVector);
-        v3Normalize(relPosVector, this->constraints.keepOutDir_N);
-        this->constraints.keepOut = true;
+        setDirection(
+            this->keepOutCelBodyMsgBuffer.PositionVector, this->constraints.keepOutDir_N, "keepOutCelBodyInMsg");
     }
-    if (this->keepInCelBodyInMsg.isWritten()) {
+    if (useIn) {
         this->keepInCelBodyMsgBuffer = this->keepInCelBodyInMsg();
-
-        //! - Compute the inertial direction of the object w.r.t. the S/C
-        v3Subtract(this->keepInCelBodyMsgBuffer.PositionVector, this->scStateMsgBuffer.r_BN_N, relPosVector);
-        v3Normalize(relPosVector, this->constraints.keepInDir_N);
-        this->constraints.keepIn = true;
+        setDirection(this->keepInCelBodyMsgBuffer.PositionVector, this->constraints.keepInDir_N, "keepInCelBodyInMsg");
     }
-    if (!this->keepOutCelBodyInMsg.isWritten() && !this->keepInCelBodyInMsg.isWritten()) {
-        bskLogger.bskLog(
-            BSK_WARNING,
-            "ConstraintAttitudeManeuver: no celBodyMsgs are connected. There are no rotational constraints. \n");
+    this->constraints.keepOut = useOut;
+    this->constraints.keepIn = useIn;
+    if (!useOut && !useIn) {
+        bskLogger.bskLog(BSK_WARNING, "ConstrainedAttitudeManeuver: no pointing constraints are active.");
+    }
+    this->inputsReady = true;
+}
+
+void ConstrainedAttitudeManeuver::requireInputs()
+{
+    if (!this->inputsReady) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: a successful ReadInputs() is required.");
     }
 }
 
-/*! This method generates the MRP grid and connects the free neighboring nodes
+void ConstrainedAttitudeManeuver::invalidateFit()
+{
+    static const OutputDataSet emptyOutput;
+    this->Output = emptyOutput;
+    this->pathCost = std::numeric_limits<double>::quiet_NaN();
+    this->referenceReady = false;
+}
 
+void ConstrainedAttitudeManeuver::invalidateWaypoints()
+{
+    static const InputDataSet emptyInput;
+    this->Input = emptyInput;
+    invalidateFit();
+}
+
+void ConstrainedAttitudeManeuver::clearPath()
+{
+    if (this->path.N == 0) {
+        // An empty list can still have manually supplied spline inputs.
+        invalidateWaypoints();
+    }
+    this->path.clear();
+}
+
+void ConstrainedAttitudeManeuver::clearGrid()
+{
+    clearPath();
+    this->expandedNodeCount = 0;
+    this->NodesMap.clear();
+    std::fill(std::begin(this->keyS), std::end(this->keyS), invalidGridIndex);
+    std::fill(std::begin(this->keyG), std::end(this->keyG), invalidGridIndex);
+}
+
+/*! @brief Rebuild the MRP grid and connect the free neighboring nodes.
+ @param startNode Node supplying the initial attitude.
+ @param goalNode Node supplying the target attitude.
+ @note Requires a refinement level from 2 through 20, distinct endpoint nodes and a constraint-compliant goal.
  */
 void ConstrainedAttitudeManeuver::GenerateGrid(Node startNode, Node goalNode)
 {
+    clearGrid();
+    if (this->constraints.keepOut != this->keepOutConfigured() ||
+        this->constraints.keepIn != this->keepInConfigured()) {
+        bskLogger.bskError(
+            "ConstrainedAttitudeManeuver: constraint activation changed. Call ReadInputs() before GenerateGrid().");
+    }
     int N = this->N;
     double u[20];
+    if (N < 2 || N > static_cast<int>(std::size(u))) {
+        bskLogger.bskError(
+            "ConstrainedAttitudeManeuver: grid refinement N must be between 2 and %zu (received %d).", std::size(u), N);
+    }
+    if (!cArray2EigenMRPd(goalNode.sigma_BN).coeffs().allFinite()) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: a finite goal attitude is required (sigma_BN_goal at reset).");
+    }
+    Node start(startNode.sigma_BN, this->constraints, this->boresights);
+    Node goal(goalNode.sigma_BN, this->constraints, this->boresights);
+    if (!start.isFree) {
+        bskLogger.bskLog(BSK_WARNING,
+                         "ConstrainedAttitudeManeuver: the initial attitude of the S/C is not constraint-compliant.");
+    }
     for (int n = 0; n < N; n++) {
         u[n] = n / ((double)N - 1);
     }
@@ -506,19 +816,21 @@ void ConstrainedAttitudeManeuver::GenerateGrid(Node startNode, Node goalNode)
     }
 
     // add start and goal node to grid and connecting them to the neighboring nodes:
-    double ds = 10;
-    double dg = 10;
+    double ds = std::numeric_limits<double>::infinity(); // [-] MRP distance
+    double dg = std::numeric_limits<double>::infinity(); // [-] MRP distance
     double d1, d2;
-    int keyS[3];
-    int keyG[3];
+    int keyS[3] = {};
+    int keyG[3] = {};
+    bool foundStart = false;
+    bool foundGoal = false;
     for (std::map<int, std::map<int, std::map<int, Node>>>::iterator it1 = this->NodesMap.begin();
          it1 != this->NodesMap.end();
          it1++) {
         for (std::map<int, std::map<int, Node>>::iterator it2 = it1->second.begin(); it2 != it1->second.end(); it2++) {
             for (std::map<int, Node>::iterator it3 = it2->second.begin(); it3 != it2->second.end(); it3++) {
                 if (it3->second.isFree) {
-                    d1 = distance(startNode, it3->second);
-                    if (abs(d1 - ds) < 1e-6) {
+                    d1 = distance(start, it3->second);
+                    if (foundStart && abs(d1 - ds) < 1e-6) {
                         if (v3Norm(it3->second.sigma_BN) < v3Norm(NodesMap[keyS[0]][keyS[1]][keyS[2]].sigma_BN)) {
                             ds = d1;
                             keyS[0] = it1->first;
@@ -527,14 +839,15 @@ void ConstrainedAttitudeManeuver::GenerateGrid(Node startNode, Node goalNode)
                         }
                     } else {
                         if (d1 < ds) {
+                            foundStart = true;
                             ds = d1;
                             keyS[0] = it1->first;
                             keyS[1] = it2->first;
                             keyS[2] = it3->first;
                         }
                     }
-                    d2 = distance(goalNode, it3->second);
-                    if (abs(d2 - dg) < 1e-6) {
+                    d2 = distance(goal, it3->second);
+                    if (foundGoal && abs(d2 - dg) < 1e-6) {
                         if (v3Norm(it3->second.sigma_BN) < v3Norm(NodesMap[keyG[0]][keyG[1]][keyG[2]].sigma_BN)) {
                             dg = d2;
                             keyG[0] = it1->first;
@@ -543,6 +856,7 @@ void ConstrainedAttitudeManeuver::GenerateGrid(Node startNode, Node goalNode)
                         }
                     } else {
                         if (d2 < dg) {
+                            foundGoal = true;
                             dg = d2;
                             keyG[0] = it1->first;
                             keyG[1] = it2->first;
@@ -553,28 +867,53 @@ void ConstrainedAttitudeManeuver::GenerateGrid(Node startNode, Node goalNode)
             }
         }
     }
-    if (startNode.isBoundary) {
-        for (int n = 0; n < 3; n++) {
-            if (keyS[n] * startNode.sigma_BN[n] < 0) {
-                keyS[n] = -keyS[n];
+    if (!foundStart || !foundGoal) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: no constraint-free grid node could be selected for the start "
+                           "and goal attitudes.");
+    }
+    if (!goal.isFree) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: the target attitude violates a pointing constraint.");
+    }
+    // Only antipodal boundary samples represent the same grid attitude.
+    const auto alignBoundaryKey = [this](Node& endpoint, int (&key)[3]) {
+        if (!endpoint.isBoundary) {
+            return;
+        }
+        Node* sample = gridEndpoint(key);
+        if (sample->isBoundary && v3Dot(sample->sigma_BN, endpoint.sigma_BN) < 0.0) {
+            const int oppositeKey[3] = { -key[0], -key[1], -key[2] };
+            const Node* opposite = gridEndpoint(oppositeKey);
+            if (opposite->isBoundary && opposite->isFree) {
+                std::copy(std::begin(oppositeKey), std::end(oppositeKey), key);
             }
         }
+    };
+    alignBoundaryKey(start, keyS);
+    alignBoundaryKey(goal, keyG);
+    Node& gridStart = *gridEndpoint(keyS);
+    Node& gridGoal = *gridEndpoint(keyG);
+    const bool sameNode = &gridStart == &gridGoal;
+    if (!sameNode && distance(start, goal) <= 4 * std::numeric_limits<double>::epsilon()) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: start and goal represent the same attitude.");
     }
-    if (goalNode.isBoundary) {
-        for (int n = 0; n < 3; n++) {
-            if (keyG[n] * goalNode.sigma_BN[n] < 0) {
-                keyG[n] = -keyG[n];
-            }
+    const bool antipodalBoundary = gridStart.isBoundary && gridGoal.isBoundary && keyS[0] == -keyG[0] &&
+                                   keyS[1] == -keyG[1] && keyS[2] == -keyG[2];
+    if (sameNode || antipodalBoundary) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: start and goal attitudes map to the same grid node. "
+                           "For distinct attitudes, try a finer grid.");
+    }
+    for (int n = 0; n < gridStart.neighborCount; n++) {
+        start.appendNeighbor(gridStart.neighbors[n]);
+    }
+    gridStart = start;
+    for (int n = 0; n < gridGoal.neighborCount; n++) {
+        Node* neighbor = gridGoal.neighbors[n];
+        auto end = neighbor->neighbors + neighbor->neighborCount;
+        if (std::find(neighbor->neighbors, end, &gridGoal) == end) {
+            neighbor->appendNeighbor(&gridGoal);
         }
     }
-    for (int n = 0; n < this->NodesMap[keyS[0]][keyS[1]][keyS[2]].neighborCount; n++) {
-        startNode.appendNeighbor(this->NodesMap[keyS[0]][keyS[1]][keyS[2]].neighbors[n]);
-    }
-    for (int n = 0; n < this->NodesMap[keyG[0]][keyG[1]][keyG[2]].neighborCount; n++) {
-        this->NodesMap[keyG[0]][keyG[1]][keyG[2]].neighbors[n]->appendNeighbor(&goalNode);
-    }
-    this->NodesMap[keyS[0]][keyS[1]][keyS[2]] = startNode;
-    this->NodesMap[keyG[0]][keyG[1]][keyG[2]] = goalNode;
+    gridGoal = goal;
     this->keyS[0] = keyS[0];
     this->keyS[1] = keyS[1];
     this->keyS[2] = keyS[2];
@@ -583,76 +922,157 @@ void ConstrainedAttitudeManeuver::GenerateGrid(Node startNode, Node goalNode)
     this->keyG[2] = keyG[2];
 }
 
-/*! This method is used inside A* to track the path from goal to start, order it from start to goal and store in class
-   variable path
-
+/*! @brief Append the predecessor chain in start-to-goal order without recursive calls.
+ *  @param p Last node of the path to reconstruct.
  */
 void ConstrainedAttitudeManeuver::backtrack(Node* p)
 {
-    if (p == &NodesMap[this->keyS[0]][this->keyS[1]][this->keyS[2]]) {
-        this->path.append(p);
-        return;
-    } else {
-        backtrack(p->backPointer);
-        this->path.append(p);
-        return;
+    Node* const start = gridEndpoint(this->keyS);
+    std::vector<Node*> reversed;
+    while (p != start) {
+        if (p == nullptr) {
+            bskLogger.bskError("ConstrainedAttitudeManeuver: incomplete predecessor chain.");
+        }
+        reversed.push_back(p);
+        p = p->backPointer;
+    }
+    this->path.append(start);
+    for (auto node = reversed.rbegin(); node != reversed.rend(); ++node) {
+        this->path.append(*node);
     }
 }
 
-/*! This method applies standard distance-based A* to find a valid path
+/*! @brief Look up an endpoint in the generated grid.
+ @param key Three grid indices identifying the endpoint.
+ @return Pointer to the stored endpoint node.
+ */
+Node* ConstrainedAttitudeManeuver::gridEndpoint(const int key[3])
+{
+    try {
+        return &this->NodesMap.at(key[0]).at(key[1]).at(key[2]);
+    } catch (const std::out_of_range&) {
+        bskLogger.bskError(
+            "ConstrainedAttitudeManeuver: A* requires a generated grid with valid start and goal nodes.");
+    }
+}
 
+/*! @brief Search the generated graph using accumulated MRP edge distance.
+ *  @note With useShortestPath, the heuristic is one quarter of the principal rotation angle
+ *  to the goal. This consistent lower bound guarantees a shortest grid path on completion.
+ *  Otherwise, the legacy heuristic, ordering and expansion budget are retained.
  */
 void ConstrainedAttitudeManeuver::AStar()
 {
-    for (std::map<int, std::map<int, std::map<int, Node>>>::iterator it1 = NodesMap.begin(); it1 != NodesMap.end();
-         it1++) {
-        for (std::map<int, std::map<int, Node>>::iterator it2 = it1->second.begin(); it2 != it1->second.end(); it2++) {
-            for (std::map<int, Node>::iterator it3 = it2->second.begin(); it3 != it2->second.end(); it3++) {
-                it3->second.heuristic = distance(it3->second, NodesMap[this->keyG[0]][this->keyG[1]][this->keyG[2]]);
+    clearPath();
+    this->expandedNodeCount = 0;
+    Node* const start = gridEndpoint(this->keyS);
+    Node* const goal = gridEndpoint(this->keyG);
+    const Eigen::Quaterniond goalRotation(cArray2EigenMRPd(goal->sigma_BN).toRotationMatrix());
+    std::size_t nodeCount = 0;
+    for (auto& plane : NodesMap) {
+        for (auto& row : plane.second) {
+            for (auto& entry : row.second) {
+                Node& node = entry.second;
+                node.priority = 0.0; // [-] Preserve the legacy start-priority offset.
+                node.backPointer = nullptr;
+                if (this->useShortestPath) {
+                    const Eigen::MRPd attitude = cArray2EigenMRPd(node.sigma_BN);
+                    const double angle =
+                        Eigen::Quaterniond(attitude.toRotationMatrix()).angularDistance(goalRotation); // [rad]
+                    node.heuristic = angle / 4.0;
+                } else {
+                    node.heuristic = distance(node, *goal);
+                }
+                ++nodeCount;
             }
         }
     }
-    int Nmax = 4 * this->N * this->N;
-    int n = 0;
-    double p;
-    Node* key;
-    NodeList O, C;
-    O.append(&NodesMap[this->keyS[0]][this->keyS[1]][this->keyS[2]]);
+    const std::size_t legacyBudget = static_cast<std::size_t>(4 * this->N * this->N);
+    std::unordered_map<Node*, double> costs;
+    std::unordered_set<Node*> closed;
+    costs.reserve(nodeCount);
+    closed.reserve(nodeCount);
+    costs.emplace(start, 0.0);
+    NodeList legacyOpen;
+    std::vector<DistanceSearchEntry> storage;
+    if (this->useShortestPath) {
+        storage.reserve(nodeCount);
+    }
+    std::priority_queue<DistanceSearchEntry> open(std::less<DistanceSearchEntry>(), std::move(storage));
+    std::size_t order = 0;
+    if (this->useShortestPath) {
+        start->priority = start->heuristic;
+        open.push({ start->priority, order++, start });
+    } else {
+        legacyOpen.append(start);
+    }
 
-    while (O.list[0] != &NodesMap[this->keyG[0]][this->keyG[1]][this->keyG[2]] && n < Nmax) {
-        n += 1;
-        C.append(O.list[0]);
-
-        for (int k = 0; k < O.list[0]->neighborCount; k++) {
-            key = O.list[0]->neighbors[k];
-
-            if (C.contains(key) == false) {
-                p = key->heuristic + distance(*O.list[0], *key) + O.list[0]->priority - O.list[0]->heuristic;
-                if (O.contains(key)) {
-                    if (p < key->priority) {
-                        key->priority = p;
-                        key->backPointer = O.list[0];
-                    }
-                } else {
-                    key->priority = p;
-                    key->backPointer = O.list[0];
-                    O.append(key);
+    while (true) {
+        Node* current = nullptr;
+        if (this->useShortestPath) {
+            // Decreasing a cost adds a new immutable entry. Discard the superseded entries.
+            while (!open.empty() &&
+                   (closed.count(open.top().node) || open.top().priority != open.top().node->priority)) {
+                open.pop();
+            }
+            if (!open.empty()) {
+                current = open.top().node;
+                open.pop();
+            }
+        } else if (legacyOpen.N > 0) {
+            current = legacyOpen.list[0];
+        }
+        if (current == nullptr) {
+            bskLogger.bskError(
+                "ConstrainedAttitudeManeuver: distance-based A* did not reach the goal (open list exhausted).");
+        }
+        if (current == goal) {
+            backtrack(goal);
+            return;
+        }
+        if (!this->useShortestPath && this->expandedNodeCount >= legacyBudget) {
+            bskLogger.bskError(
+                "ConstrainedAttitudeManeuver: distance-based A* did not reach the goal (iteration limit reached).");
+        }
+        ++this->expandedNodeCount;
+        closed.insert(current);
+        for (int i = 0; i < current->neighborCount; ++i) {
+            Node* neighbor = current->neighbors[i];
+            if (closed.count(neighbor)) {
+                continue;
+            }
+            const double edgeCost = distance(*current, *neighbor);
+            const double candidate = costs.at(current) + edgeCost;
+            // Retain the legacy arithmetic as well as its tie ordering in the default mode.
+            const double priority = this->useShortestPath
+                                        ? candidate + neighbor->heuristic
+                                        : neighbor->heuristic + edgeCost + current->priority - current->heuristic;
+            const bool discovered = costs.count(neighbor) != 0;
+            if (!discovered ||
+                (this->useShortestPath ? candidate < costs.at(neighbor) : priority < neighbor->priority)) {
+                costs[neighbor] = candidate;
+                neighbor->priority = priority;
+                neighbor->backPointer = current;
+                if (this->useShortestPath) {
+                    open.push({ priority, order++, neighbor });
+                } else if (!discovered) {
+                    legacyOpen.append(neighbor);
                 }
             }
         }
-
-        O.pop(0);
-        O.sort();
+        if (!this->useShortestPath) {
+            legacyOpen.pop(0);
+            legacyOpen.sort();
+        }
     }
+}
 
-    backtrack(O.list[0]);
-
-    // Uncomment to print path node coordinates
-    /*
-    for (int n = 0; n < this->path.N; n++) {
-        std::cout << this->path.list[n]->sigma_BN[0] << " " << this->path.list[n]->sigma_BN[1] << " " <<
-    this->path.list[n]->sigma_BN[2] << "\n";
-    }*/
+/*! @brief Require a finite, positive rate for maneuver timing. */
+void ConstrainedAttitudeManeuver::validateManeuverRate()
+{
+    if (!std::isfinite(this->avgOmega) || this->avgOmega <= 0.0) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: avgOmega must be finite and positive.");
+    }
 }
 
 /*! This method applies the effort-based A* to find a valid path
@@ -660,15 +1080,22 @@ void ConstrainedAttitudeManeuver::AStar()
  */
 void ConstrainedAttitudeManeuver::effortBasedAStar()
 {
+    clearPath();
+    this->expandedNodeCount = 0;
+    Node* const start = gridEndpoint(this->keyS);
+    Node* const goal = gridEndpoint(this->keyG);
+    requireInputs();
+    validateManeuverRate();
     int Nmax = 100;
     int n = 0;
     double p;
     Node* key;
     NodeList O, C;
-    O.append(&NodesMap[this->keyS[0]][this->keyS[1]][this->keyS[2]]);
+    O.append(start);
 
-    while (O.list[0] != &NodesMap[this->keyG[0]][this->keyG[1]][this->keyG[2]] && n < Nmax) {
+    while (O.N > 0 && O.list[0] != goal && n < Nmax) {
         n += 1;
+        ++this->expandedNodeCount;
         // std::cout << "N = " << n << "\n"; // uncomment to show the number of nodes explored
         C.append(O.list[0]);
 
@@ -677,15 +1104,25 @@ void ConstrainedAttitudeManeuver::effortBasedAStar()
             key = O.list[0]->neighbors[k];
 
             if (C.contains(key) == false) {
-                backtrack(O.list[0]);
-                this->path.append(key);
-                if (key != &NodesMap[this->keyG[0]][this->keyG[1]][this->keyG[2]]) {
-                    this->path.append(&NodesMap[this->keyG[0]][this->keyG[1]][this->keyG[2]]);
+                try {
+                    backtrack(O.list[0]);
+                    this->path.append(key);
+                    if (key != goal) {
+                        this->path.append(goal);
+                    }
+                    if (prepareWaypoints() != nullptr || !fitSpline()) {
+                        clearPath();
+                        continue;
+                    }
+                    p = effortEvaluation();
+                } catch (...) {
+                    clearPath();
+                    throw;
                 }
-                pathHandle();
-                spline();
-                p = effortEvaluation();
-                this->path.clear();
+                clearPath();
+                if (!std::isfinite(p)) {
+                    continue;
+                }
                 if (O.contains(key)) {
                     if (p < key->priority) {
                         key->priority = p;
@@ -703,7 +1140,11 @@ void ConstrainedAttitudeManeuver::effortBasedAStar()
         O.sort();
     }
 
-    backtrack(O.list[0]);
+    if (O.N == 0 || O.list[0] != goal) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: effort-based A* did not reach the goal (%s).",
+                           O.N == 0 ? "open list exhausted" : "iteration limit reached");
+    }
+    backtrack(goal);
 
     // Uncomment to print path node coordinates
     /*
@@ -714,62 +1155,96 @@ void ConstrainedAttitudeManeuver::effortBasedAStar()
     } */
 }
 
-/*! This method takes a path of waypoints and returns an Input structure suitable for BSpline
-   interpolation/approximation
-
- */
+/*! @brief Prepare the current path for spline fitting. */
 void ConstrainedAttitudeManeuver::pathHandle()
 {
-    double S = 0;
+    if (const char* error = prepareWaypoints()) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: %s", error);
+    }
+}
+
+/*! @brief Convert the path to time-tagged MRP waypoints.
+ *  @return Null on success, or a description of why the path cannot be fitted.
+ */
+const char* ConstrainedAttitudeManeuver::prepareWaypoints()
+{
+    invalidateWaypoints();
+    validateManeuverRate();
+    if (this->path.N < 2) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: a trajectory requires at least two waypoints.");
+    }
     Eigen::VectorXd T(this->path.N);
+    Node* const* nodes = this->path.list.data();
     T[0] = 0;
     for (int n = 0; n < this->path.N - 1; n++) {
-        T[n + 1] = T[n] + distance(*path.list[n], *path.list[n + 1]);
-        S += T[n + 1] - T[n];
+        T[n + 1] = T[n] + 4.0 * distance(*nodes[n], *nodes[n + 1]) / this->avgOmega;
+        if (!std::isfinite(T[n + 1]) || T[n + 1] <= T[n]) {
+            return "path waypoint times must be finite and strictly increasing.";
+        }
+    }
+
+    // For each of the two MRP sets, retain the smallest possible peak over the remaining path.
+    // Ordinarily only one successor follows the short arc. At 180 degrees both signs are feasible.
+    constexpr double roundoff = 4 * std::numeric_limits<double>::epsilon();
+    Eigen::Array<bool, Eigen::Dynamic, 2> nextShadow(this->path.N, 2);
+    Eigen::Vector2d peaks;
+    Eigen::Vector4d nextEP;
+    for (int n = this->path.N - 1; n >= 0; --n) {
+        Eigen::Vector4d ep;
+        MRP2EP(nodes[n]->sigma_BN, ep.data());
+        const double norm = v3Norm(nodes[n]->sigma_BN);
+        Eigen::Vector2d scores(norm, norm == 0.0 ? std::numeric_limits<double>::infinity() : 1.0 / norm);
+        if (n + 1 < this->path.N) {
+            for (int set = 0; set < 2; ++set) {
+                const Eigen::Vector4d from = set ? -ep : ep;
+                double best = std::numeric_limits<double>::infinity();
+                for (int next = 0; next < 2; ++next) {
+                    const Eigen::Vector4d to = next ? -nextEP : nextEP;
+                    if (from.dot(to) < -roundoff) {
+                        continue;
+                    }
+                    const double score = std::max({ scores[set], interiorPeakNorm(from, to), peaks[next] });
+                    if (score < best) {
+                        best = score;
+                        nextShadow(n, set) = next != 0;
+                    }
+                }
+                scores[set] = best;
+            }
+        }
+        nextEP = ep;
+        peaks = scores;
+    }
+    if (std::isinf(peaks.minCoeff())) {
+        return "the path crosses the singularities of both MRP sets. Split the maneuver.";
+    }
+    // Favor a principal start on tied peaks, including equivalent inputs on the unit sphere.
+    Eigen::Index largest;
+    nextEP.cwiseAbs().maxCoeff(&largest);
+    bool shadow = (std::abs(nextEP[0]) <= roundoff ? nextEP[largest] : nextEP[0]) < 0.0;
+    if (peaks[!shadow] * (1.0 + roundoff) < peaks[shadow]) {
+        shadow = !shadow;
     }
     Eigen::VectorXd X1(this->path.N);
     Eigen::VectorXd X2(this->path.N);
     Eigen::VectorXd X3(this->path.N);
 
-    bool shadowSet = false;
-    double sigma[3], delSigma[3];
-
-    for (int n = 0; n < this->path.N - 1; n++) {
-        if (!shadowSet) {
-            v3Copy(path.list[n]->sigma_BN, sigma);
-        } else {
-            if (path.list[n] == &NodesMap[0][0][0]) {
-                for (int m = n - 1; m > -1; m--) {
-                    sigma[0] = X1[m];
-                    sigma[1] = X2[m];
-                    sigma[2] = X3[m];
-                    X1[m] = -X1[m] / v3Dot(sigma, sigma);
-                    X2[m] = -X2[m] / v3Dot(sigma, sigma);
-                    X3[m] = -X3[m] / v3Dot(sigma, sigma);
-                }
-                shadowSet = !shadowSet;
-            }
-            MRPshadow(path.list[n]->sigma_BN, sigma);
+    for (int n = 0; n < this->path.N; ++n) {
+        Eigen::MRPd attitude = cArray2EigenMRPd(nodes[n]->sigma_BN);
+        if (shadow) {
+            attitude = attitude.shadow();
         }
-        v3Subtract(path.list[n]->sigma_BN, path.list[n + 1]->sigma_BN, delSigma);
-        if (v3Norm(delSigma) > 1) {
-            shadowSet = !shadowSet;
+        X1[n] = attitude.x();
+        X2[n] = attitude.y();
+        X3[n] = attitude.z();
+        if (n + 1 < this->path.N) {
+            shadow = nextShadow(n, shadow);
         }
-        X1[n] = sigma[0];
-        X2[n] = sigma[1];
-        X3[n] = sigma[2];
     }
-    if (!shadowSet) {
-        v3Copy(path.list[path.N - 1]->sigma_BN, sigma);
-    } else {
-        MRPshadow(path.list[path.N - 1]->sigma_BN, sigma);
-    }
-    X1[path.N - 1] = sigma[0];
-    X2[path.N - 1] = sigma[1];
-    X3[path.N - 1] = sigma[2];
 
     this->Input = InputDataSet(X1, X2, X3);
-    this->Input.setT(T * 4 * S / (T[this->path.N - 1] * this->avgOmega));
+    this->Input.setT(T);
+    return nullptr;
 }
 
 /*! This method performs the BSpline interpolation/approximation and outputs an Output structure
@@ -777,23 +1252,50 @@ void ConstrainedAttitudeManeuver::pathHandle()
  */
 void ConstrainedAttitudeManeuver::spline()
 {
-    double sigmaDot_start[3], sigmaDot_goal[3];
-    dMRP(this->scStateMsgBuffer.sigma_BN, this->scStateMsgBuffer.omega_BN_B, sigmaDot_start);
-    dMRP(this->sigma_BN_goal, this->omega_BN_B_goal, sigmaDot_goal);
-    Eigen::Vector3d sDot_s, sDot_g;
-    for (int i = 0; i < 3; i++) {
-        sDot_s[i] = sigmaDot_start[i];
-        sDot_g[i] = sigmaDot_goal[i];
+    if (!fitSpline()) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: the spline has nonfinite motion or may add a full turn "
+                           "within a waypoint interval. Split the maneuver.");
     }
+}
 
-    this->Input.setXDot_0(sDot_s);
-    this->Input.setXDot_N(sDot_g);
-    if (this->BSplineType == 0) {
-        interpolate(this->Input, 100, 4, &this->Output);
-    } else if (this->BSplineType == 1) {
-        approximate(this->Input, 100, (int)this->Input.X1.size(), 4, &this->Output); // review
-    } else {
-        bskLogger.bskError("ConstraintAttitudeManeuver: BSplineType has not been specified.");
+bool ConstrainedAttitudeManeuver::fitSpline()
+{
+    invalidateFit();
+    const int numWaypoints = static_cast<int>(this->Input.X1.size());
+    if (numWaypoints < 2) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: a spline requires at least two prepared waypoints. "
+                           "Call pathHandle() after computing the path.");
+    }
+    requireInputs();
+    if (this->Input.X2.size() != numWaypoints || this->Input.X3.size() != numWaypoints) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: spline coordinates must have one entry per waypoint.");
+    }
+    // pathHandle may have selected the shadow MRP set for either endpoint.
+    const int last = numWaypoints - 1;
+    const Eigen::MRPd start(this->Input.X1[0], this->Input.X2[0], this->Input.X3[0]);
+    const Eigen::MRPd goal(this->Input.X1[last], this->Input.X2[last], this->Input.X3[last]);
+    this->Input.setXDot_0(0.25 * start.Bmat() * cArray2EigenVector3d(this->scStateMsgBuffer.omega_BN_B));
+    this->Input.setXDot_N(0.25 * goal.Bmat() * cArray2EigenVector3d(this->omega_BN_B_goal));
+    if (this->BSplineType != 0 && this->BSplineType != 1) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: BSplineType has not been specified.");
+    }
+    try {
+        // Two attitudes and rates determine a cubic. Each prescribed MRP acceleration adds one condition.
+        const int degree = numWaypoints == 2 ? 3 + this->Input.XDDot_0_flag + this->Input.XDDot_N_flag : 4;
+        if (this->BSplineType == 0) {
+            interpolate(this->Input, 100, degree, &this->Output);
+        } else {
+            // The last control-point index must be at least the polynomial degree.
+            approximate(this->Input, 100, std::max(degree, numWaypoints), degree, &this->Output);
+        }
+        if (!withinTurnLimit(this->Input, this->Output)) {
+            invalidateFit();
+            return false;
+        }
+        return true;
+    } catch (...) {
+        invalidateFit();
+        throw;
     }
 }
 
@@ -801,6 +1303,21 @@ void ConstrainedAttitudeManeuver::spline()
 
  */
 void ConstrainedAttitudeManeuver::computeTorque(int n, double I[9], double L[3])
+{
+    const auto& output = this->Output;
+    const auto numSamples = output.T.size();
+    if (n < 0 || n >= numSamples) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: torque sample index %d is outside the fitted samples.", n);
+    }
+    if (output.X1.size() != numSamples || output.X2.size() != numSamples || output.X3.size() != numSamples ||
+        output.XD1.size() != numSamples || output.XD2.size() != numSamples || output.XD3.size() != numSamples ||
+        output.XDD1.size() != numSamples || output.XDD2.size() != numSamples || output.XDD3.size() != numSamples) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: fitted sample array lengths must match the time array.");
+    }
+    computeTorqueUnchecked(n, I, L);
+}
+
+void ConstrainedAttitudeManeuver::computeTorqueUnchecked(int n, double I[9], double L[3]) const
 {
     double sigma[3], sigmaDot[3], sigmaDDot[3], omega[3], omegaDot[3], L1[3], L2[3], H[3];
 
@@ -821,13 +1338,15 @@ void ConstrainedAttitudeManeuver::computeTorque(int n, double I[9], double L[3])
     v3Add(L1, L2, L);
 }
 
-/*! This method computes the torque vector required at time step with index n
-
+/*! @brief Compute the torque norm at a fitted sample using the supplied inertia.
+ @param n Fitted sample index.
+ @param I Body-frame inertia tensor in row-major order [kg m^2].
+ @return Torque norm [N m].
  */
-double ConstrainedAttitudeManeuver::computeTorqueNorm(int n, double I [[maybe_unused]][9])
+double ConstrainedAttitudeManeuver::computeTorqueNorm(int n, double I[9])
 {
     double L[3];
-    computeTorque(n, this->vehicleConfigMsgBuffer.ISCPntB_B, L);
+    computeTorque(n, I, L);
 
     return v3Norm(L);
 }
@@ -837,14 +1356,22 @@ double ConstrainedAttitudeManeuver::computeTorqueNorm(int n, double I [[maybe_un
  */
 double ConstrainedAttitudeManeuver::effortEvaluation()
 {
+    const auto numSamples = this->Output.T.size();
+    if (numSamples < 2) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: effort evaluation requires at least two fitted samples.");
+    }
+    requireInputs();
+    if (numSamples - 1 > std::numeric_limits<int>::max()) {
+        bskLogger.bskError("ConstrainedAttitudeManeuver: fitted sample index exceeds the range of computeTorque().");
+    }
     double effort = 0;
     double l_a, l_b;
     double L_a[3], L_b[3];
+    // The first query validates all component lengths for the integration loop.
     computeTorque(0, this->vehicleConfigMsgBuffer.ISCPntB_B, L_a);
 
-    N = (int)this->Output.T.size();
-    for (int n = 0; n < N - 1; n++) {
-        computeTorque(n + 1, this->vehicleConfigMsgBuffer.ISCPntB_B, L_b);
+    for (int n = 0; n < numSamples - 1; n++) {
+        computeTorqueUnchecked(n + 1, this->vehicleConfigMsgBuffer.ISCPntB_B, L_b);
         l_a = v3Norm(L_a);
         l_b = v3Norm(L_b);
         effort += (l_a + l_b) * (Output.T[n + 1] - Output.T[n]) / 2;
@@ -887,10 +1414,10 @@ bool ConstrainedAttitudeManeuver::returnNodeState(int key[3])
  */
 double ConstrainedAttitudeManeuver::returnPathCoord(int index, int nodeCoord)
 {
-    if (index < 0 || index > this->path.N - 1) {
+    if (!validListIndex(this->path, index) || nodeCoord < 0 || nodeCoord > 2) {
         return 1000; // random large number that will cause the UnitTest comparison to fail
     } else {
-        return this->path.list[index]->sigma_BN[nodeCoord];
+        return this->path.list[static_cast<std::size_t>(index)]->sigma_BN[nodeCoord];
     }
 }
 

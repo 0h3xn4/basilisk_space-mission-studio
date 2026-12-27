@@ -1092,7 +1092,8 @@ def createCameraConfigMsg(
     This method configures camera settings.
 
     :param viz: copy of the vizInterface module
-    :return: camera instance
+    :return: Tuple containing the camera configuration payload and its registered
+        input message.
 
     Keyword Args
     ------------
@@ -1105,8 +1106,10 @@ def createCameraConfigMsg(
         [rad] Camera FOV, edge-to-edge along camera y-axis.
     resolution: 2-element int-list
         Camera resolution, width/height in pixels.
-    renderRate: int
-        [ns] Frame time interval at which to capture images.
+    renderRate: float
+        [s] Interval between image requests, stored in nanoseconds in the payload.
+        Set ``viz.saveCameraImagesInVizard = True`` to also request periodic
+        screenshots at this interval. Zero (the default) disables both.
     cameraPos_B: 3-element double-list
         [m] Camera position in body frame.
     sigma_CB: 3-element double-list

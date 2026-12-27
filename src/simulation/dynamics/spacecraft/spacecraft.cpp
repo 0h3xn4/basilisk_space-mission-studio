@@ -22,9 +22,37 @@
 #include "architecture/utilities/avsEigenMRP.h"
 #include "architecture/utilities/avsEigenSupport.h"
 #include "architecture/utilities/macroDefinitions.h"
+#include <cmath>
+#include <limits>
+#include <optional>
+
+namespace {
+constexpr double unavailableEnergy = std::numeric_limits<double>::quiet_NaN();
+constexpr double initialDerivativeTimeStep = 1.0; // [s] Nominal step supplied to effectors during initialization.
+
+// Share the stage tick with gravity only for this evaluation. Reset and zero-duration
+// updates can already have an exact epoch when the integrator supplies no tick.
+struct ScopedStageTick
+{
+    ScopedStageTick(DynParamManager::InertialFrame& frame, std::optional<uint64_t> tick)
+        : epoch(frame.exactStageTimeNanos)
+        , previous(epoch)
+    {
+        if (tick) {
+            epoch = tick;
+        }
+    }
+    ~ScopedStageTick() { epoch = previous; }
+
+    std::optional<uint64_t>& epoch;
+    const std::optional<uint64_t> previous;
+};
+} // namespace
 
 /*! This is the constructor, setting variables to default values */
 Spacecraft::Spacecraft()
+    : totOrbEnergy(unavailableEnergy)
+    , orbPotentialEnergyContr(unavailableEnergy)
 {
     // - Set default propery names
     this->sysTimePropertyName = "systemTime";
@@ -61,23 +89,19 @@ void Spacecraft::Reset(uint64_t CurrentSimNanos)
         bskLogger.bskError("spacecraft: pointMassTranslationalOnly does not support attached state effectors.");
     }
 
+    this->timeBefore = epochSeconds(CurrentSimNanos);
+    this->timeBeforeNanos = CurrentSimNanos;
+    this->dynManager.inertialFrame.scheduledEndNanos.reset();
+    this->dynManager.inertialFrame.initialMountFlow.reset();
+    this->initialVelocityChanged = false;
+    this->dynManager.externalPoseReaders.clear();
     this->gravField.Reset(CurrentSimNanos);
-    // - Call method for initializing the dynamics of spacecraft
+    this->dynManager.inertialFrame.originReady = this->gravField.originReady;
     this->registerDynamics();
 
-    // compute initial spacecraft states relative to inertial frame, taking into account initial sc states might be
-    // defined relative to a planet
-    this->gravField.updateInertialPosAndVel(this->hubR_N->stateView(), this->hubV_N->stateView());
-    this->writeOutputStateMessages(CurrentSimNanos);
-    // - Loop over stateEffectors to call writeOutputStateMessages and write initial state output messages
-    std::vector<StateEffector*>::iterator it;
-    for (it = this->states.begin(); it != this->states.end(); it++) {
-        // - Call writeOutputStateMessages for stateEffectors
-        (*it)->writeOutputStateMessages(CurrentSimNanos);
-    }
+    this->updateAcceptedInertialState();
+    this->writeAcceptedStateMessages();
 
-    this->timeBefore = static_cast<double>(CurrentSimNanos) * NANO2SEC;
-    this->timeBeforeNanos = CurrentSimNanos;
     for (StateEffector* stateEffector : this->states) {
         stateEffector->freezeTopology();
     }
@@ -97,12 +121,76 @@ void Spacecraft::addDynamicEffector(DynamicEffector* newDynamicEffector)
 {
     this->assignStateParamNames<DynamicEffector*>(newDynamicEffector);
 
-    this->dynEffectors.push_back(newDynamicEffector);
+    this->dynEffectors.push_back(newDynamicEffector->forAttachment(true));
+}
+
+void Spacecraft::updateAcceptedInertialState()
+{
+    auto& frame = this->dynManager.inertialFrame;
+    frame.originReady = this->gravField.originReady;
+    frame.acceptedTimeNanos = this->timeBeforeNanos;
+    if (frame.originReady) {
+        this->gravField.updateInertialPosAndVel(
+            this->hubR_N->stateView(), this->hubV_N->stateView(), this->timeBeforeNanos);
+    }
+    this->refreshArticulatedEndpoints(this->timeBefore);
+    // Capture a pose published before the spacecraft, while the parent is at the same epoch.
+    this->dynManager.sampleExternalPoses();
+}
+
+void Spacecraft::updateSystemTime(double stageTime)
+{
+    const auto& tick = this->dynManager.inertialFrame.exactStageTimeNanos;
+    const double nanos = tick ? static_cast<double>(*tick) : std::round(stageTime * SEC2NANO); // [ns]
+    *this->sysTime << nanos, stageTime;
+}
+
+void Spacecraft::prepareConstraintEndpoints(double time)
+{
+    this->dynManager.inertialFrame.acceptedTimeNanos.reset();
+    if (!this->dynManager.hasConstraint) {
+        return;
+    }
+    this->dynManager.inertialFrame.originReady = this->gravField.originReady;
+    if (this->gravField.originReady) {
+        const ScopedStageTick stage(this->dynManager.inertialFrame, this->getFixedStageTick());
+        this->updateSystemTime(time);
+        this->gravField.updateInertialPosAndVel(this->hubR_N->stateView(), this->hubV_N->stateView());
+        this->refreshArticulatedEndpoints(time);
+    }
+}
+
+void Spacecraft::refreshArticulatedEndpoints(double time)
+{
+    if (!this->states.empty()) {
+        const Eigen::MRPd sigma_BN(this->hubSigma->stateView().data());
+        const Eigen::Vector3d omega_BN_B = this->hubOmega_BN_B->stateView();
+        for (StateEffector* effector : this->states) {
+            effector->updateInertialState(time, this->dynManager.inertialFrame, sigma_BN, omega_BN_B);
+        }
+    }
 }
 
 /*! This is the method where the messages of the state of vehicle are written */
 void Spacecraft::writeOutputStateMessages(uint64_t clockTime)
 {
+    if (!this->dynManager.inertialFrame.acceptedTimeNanos) {
+        return;
+    }
+    // Translation-only mode publishes the fixed hub properties initialized at reset.
+    if (!this->pointMassTranslationalOnly) {
+        this->sumMassProps();
+    }
+    SCMassPropsMsgPayload massStateOut = this->scMassOutMsg.zeroMsgPayload;
+    massStateOut.massSC = (*this->m_SC)(0, 0);
+    eigenMatrixXd2CArray(*this->c_B, massStateOut.c_B);
+    eigenMatrixXd2CArray(*this->ISCPntB_B, (double*)massStateOut.ISC_PntB_B);
+    this->scMassOutMsg.write(&massStateOut, this->moduleID, clockTime);
+
+    if (!this->dynManager.inertialFrame.originReady) {
+        return;
+    }
+
     // - Populate state output message
     SCStatesMsgPayload stateOut;
     stateOut = this->scStateOutMsg.zeroMsgPayload;
@@ -133,25 +221,20 @@ void Spacecraft::writeOutputStateMessages(uint64_t clockTime)
     eigenVector3d2CArray(this->nonConservativeAccelpntB_B, stateOut.nonConservativeAccelpntB_B);
     eigenVector3d2CArray(this->omegaDot_BN_B, stateOut.omegaDot_BN_B);
     this->scStateOutMsg.write(&stateOut, this->moduleID, clockTime);
-
-    // - Populate mass state output message
-    SCMassPropsMsgPayload massStateOut;
-    massStateOut = this->scMassOutMsg.zeroMsgPayload;
-    massStateOut.massSC = (*this->m_SC)(0, 0);
-    eigenMatrixXd2CArray(*this->c_B, massStateOut.c_B);
-    eigenMatrixXd2CArray(*this->ISCPntB_B, (double*)massStateOut.ISC_PntB_B);
-    this->scMassOutMsg.write(&massStateOut, this->moduleID, clockTime);
 }
 
-/*! If the optional attitude reference input message is set, then read in the reference attitude and set it for the
- * hub*/
-void Spacecraft::readOptionalRefMsg()
+void Spacecraft::validateAttitudeReference()
 {
-    if (this->attRefInMsg.isLinked()) {
-        if (this->pointMassTranslationalOnly) {
-            bskLogger.bskError(
-                "spacecraft: pointMassTranslationalOnly does not support attitude reference input messages.");
-        }
+    if (this->pointMassTranslationalOnly && this->attRefInMsg.isLinked()) {
+        bskLogger.bskError(
+            "spacecraft: pointMassTranslationalOnly does not support attitude reference input messages.");
+    }
+}
+
+void Spacecraft::applyPrescribedMotion()
+{
+    this->validateAttitudeReference();
+    if (this->attRefInMsg.isLinked() && this->attRefInMsg.isWritten()) {
         Eigen::Vector3d omega_BN_B;
         AttRefMsgPayload attRefMsgBuffer;
         attRefMsgBuffer = this->attRefInMsg();
@@ -162,9 +245,10 @@ void Spacecraft::readOptionalRefMsg()
 
         this->hubSigma->setState(sigma_BN.coeffs());
         this->hubOmega_BN_B->setState(omega_BN_B);
+        *this->cDot_B = *this->cPrime_B + omega_BN_B.cross(Eigen::Vector3d(*this->c_B));
     }
 
-    if (this->transRefInMsg.isLinked()) {
+    if (this->transRefInMsg.isLinked() && this->transRefInMsg.isWritten()) {
         Eigen::Vector3d r_RN_N;
         Eigen::Vector3d v_RN_N;
         TransRefMsgPayload transRefMsgBuffer;
@@ -181,26 +265,32 @@ void Spacecraft::readOptionalRefMsg()
 /*! This method is a part of sysModel and is used to integrate the state and update the state in the messaging system */
 void Spacecraft::UpdateState(uint64_t CurrentSimNanos)
 {
-    // - Get access to the spice bodies
-    this->gravField.UpdateState(CurrentSimNanos);
+    if (this->getIntegrationOwner()) {
+        this->gravField.writeOutputMessages(CurrentSimNanos);
+        // A synchronized secondary can also publish between integration steps.
+        if (this->dynManager.inertialFrame.initialMountFlow && this->dynManager.inertialFrame.originReady) {
+            this->resolveInitialMountFlow(false);
+        }
+        this->writeAcceptedStateMessages();
+    } else {
+        this->integrateState(CurrentSimNanos);
+    }
+}
 
-    // - Integrate the state forward in time
-    this->integrateState(CurrentSimNanos);
+void Spacecraft::publishIntegratedState(uint64_t tick)
+{
+    this->postIntegration(tick);
+    this->writeAcceptedStateMessages();
+}
 
-    // If set, read in and prescribe attitude reference motion
-    readOptionalRefMsg();
-
-    Eigen::Vector3d rLocal_BN_N = this->hubR_N->stateView();
-    Eigen::Vector3d vLocal_BN_N = this->hubV_N->stateView();
-    this->gravField.updateInertialPosAndVel(rLocal_BN_N, vLocal_BN_N);
-
-    // - Write the state of the vehicle into messages
-    this->writeOutputStateMessages(CurrentSimNanos);
-    // - Loop over stateEffectors to call writeOutputStateMessages
-    std::vector<StateEffector*>::iterator it;
-    for (it = this->states.begin(); it != this->states.end(); it++) {
-        // - Call writeOutputStateMessages for stateEffectors
-        (*it)->writeOutputStateMessages(CurrentSimNanos);
+void Spacecraft::writeAcceptedStateMessages()
+{
+    if (!this->dynManager.inertialFrame.acceptedTimeNanos) {
+        return; // A failed trial left the state-engine properties at an intermediate stage.
+    }
+    this->writeOutputStateMessages(this->timeBeforeNanos);
+    for (StateEffector* effector : this->states) {
+        effector->writeOutputStateMessages(this->timeBeforeNanos);
     }
 }
 
@@ -239,6 +329,9 @@ void Spacecraft::linkInStates(DynParamManager& statesIn)
  for the simulation */
 void Spacecraft::registerDynamics()
 {
+    // The tank can preview the initial nozzle commands before the first force evaluation.
+    const ScopedStageTick initial(this->dynManager.inertialFrame, this->timeBeforeNanos);
+
     // - Spacecraft initiates all of the spaceCraft mass properties
     Eigen::MatrixXd initM_SC(1, 1);
     Eigen::MatrixXd initMDot_SC(1, 1);
@@ -291,18 +384,24 @@ void Spacecraft::registerDynamics()
     this->linkInStates(this->dynManager);
     this->gravField.linkInStates(this->dynManager);
     this->hub.linkInStates(this->dynManager);
+    // The center-of-mass offset and its inertial velocity depend on the initial hub attitude and rate.
+    this->applyPrescribedMotion();
 
     // - Update the mass properties of the spacecraft to retrieve c_B and cDot_B to update r_BN_N and v_BN_N
     if (this->pointMassTranslationalOnly) {
         (*this->m_SC)(0, 0) = this->hub.mHub;
         (*this->ISCPntB_B) = this->hub.IHubPntBc_B;
     } else {
-        this->updateSCMassProps(0.0);
+        // Use the prescribed pose and rates at reset when converting the initial center-of-mass state to the hub state.
+        for (StateEffector* effector : this->states) {
+            effector->applyPrescribedCommands(this->timeBeforeNanos);
+        }
+        this->updateSCMassProps(this->timeBefore);
     }
 
-    if (!this->pointMassTranslationalOnly) {
-        // - Edit r_BN_N and v_BN_N to take into account that point B and point C are not coincident
-        // - Pulling the state from the hub at this time gives us r_CN_N
+    // A written translation reference already specifies point B. Otherwise the initial state specifies point C.
+    const bool hubTranslationPrescribed = this->transRefInMsg.isLinked() && this->transRefInMsg.isWritten();
+    if (!this->pointMassTranslationalOnly && !hubTranslationPrescribed) {
         Eigen::Vector3d rInit_BN_N = this->hubR_N->stateView();
         Eigen::MRPd sigma_BN(this->hubSigma->stateView().data());
         Eigen::Matrix3d dcm_NB = sigma_BN.toRotationMatrix();
@@ -327,67 +426,114 @@ void Spacecraft::registerDynamics()
         (*dynIt)->linkInStates(this->dynManager);
     }
 
-    // If set, read in and prescribe attitude reference motion as initial states
-    readOptionalRefMsg();
+    auto& frame = this->dynManager.inertialFrame;
+    if (!this->states.empty() && !this->dynManager.externalPoseReaders.empty()) {
+        // Sample the same inputs on both sides of the first match. This isolates the new
+        // nozzles even when a leak changes at the same tick or flow is shared with slosh.
+        auto& initialFlow = frame.initialMountFlow.emplace();
+        initialFlow.sampleRate = [this]() -> Eigen::Vector3d {
+            this->sumMassProps();
+            return *this->cPrime_B;
+        };
+        initialFlow.applyChange = [this](const Eigen::Vector3d& previousRate_B) {
+            this->sumMassProps();
+            if (this->transRefInMsg.isLinked() && this->transRefInMsg.isWritten()) {
+                return;
+            }
+            const Eigen::Vector3d rateChange_B = *this->cPrime_B - previousRate_B;
+            if (!rateChange_B.isZero(0.0)) {
+                // A diagnostic or a synchronized secondary can read this state before preIntegration.
+                const Eigen::MRPd sigma_BN(this->hubSigma->stateView().data());
+                const Eigen::Vector3d correction_N = sigma_BN.toRotationMatrix() * rateChange_B;
+                this->hubV_N->stateView() -= correction_N;
+                *this->inertialVelocityProperty -= correction_N;
+                this->initialVelocityChanged = true;
+            }
+        };
+    }
+    this->updateAcceptedInertialState();
+    if (frame.initialMountFlow && frame.originReady) {
+        this->resolveInitialMountFlow(true);
+    }
+    this->refreshInitialDerivatives();
+}
 
-    // - Call equations of motion at time zero
-    this->equationsOfMotion(0.0, 1.0);
+void Spacecraft::resolveInitialMountFlow(bool publishPoses)
+{
+    if (publishPoses) {
+        this->writeAcceptedStateMessages();
+    }
+    // Sample after all platforms have published, independent of their registration order.
+    this->dynManager.sampleExternalPoses();
+    if (!this->initialVelocityChanged) {
+        return;
+    }
+    // Refresh both ends of the velocity difference used for expelled momentum.
+    this->initialVelocityChanged = false;
+    this->refreshArticulatedEndpoints(this->timeBefore);
+    this->writeAcceptedStateMessages();
+    this->dynManager.sampleExternalPoses();
+}
+
+void Spacecraft::refreshInitialDerivatives()
+{
+    this->equationsOfMotion(this->timeBefore, initialDerivativeTimeStep);
 }
 
 /*! This method is used to update the mass properties of the entire spacecraft using contributions from stateEffectors
  */
 void Spacecraft::updateSCMassProps(double time)
 {
-    // - Zero the properties which will get populated in this method
-    (*this->m_SC).setZero();
-    (*this->mDot_SC).setZero();
-    (*this->c_B).setZero();
-    (*this->ISCPntB_B).setZero();
-    (*this->cPrime_B).setZero();
-    (*this->cDot_B).setZero();
-    (*this->ISCPntBPrime_B).setZero();
-    this->mDotDynamics = 0.0;
+    this->hub.updateEffectorMassProps(time);
+    for (StateEffector* effector : this->states) {
+        effector->effProps.hasMassPropertyRateDynamics = false;
+        effector->updateEffectorMassProps(time);
+    }
+    this->sumMassProps();
+}
+
+void Spacecraft::sumMassProps()
+{
+    // Accumulate in fixed-size locals before writing the shared, dynamically sized properties.
+    const auto& hubProps = this->hub.effProps;
+    double mass = hubProps.mEff;
+    double massRate = 0.0; // [kg/s]
+    Eigen::Matrix3d inertia_B = hubProps.IEffPntB_B;
+    Eigen::Matrix3d inertiaRate_B = Eigen::Matrix3d::Zero();
+    Eigen::Vector3d firstMoment_B = mass * hubProps.rEff_CB_B;
+    Eigen::Vector3d firstMomentPrime_B = Eigen::Vector3d::Zero();
+    this->mDotDynamics = 0.0; // [kg/s]
     this->cPrimeEffectorDynamics_B.setZero();
     this->ISCPntBPrimeDynamics_B.setZero();
 
-    // Add in hubs mass props to the spacecraft mass props
-    this->hub.updateEffectorMassProps(time);
-    (*this->m_SC)(0, 0) += this->hub.effProps.mEff;
-    (*this->ISCPntB_B) += this->hub.effProps.IEffPntB_B;
-    (*this->c_B) += this->hub.effProps.mEff * this->hub.effProps.rEff_CB_B;
+    for (const StateEffector* effector : this->states) {
+        const auto& props = effector->effProps;
+        mass += props.mEff;
+        massRate += props.mEffDot;
+        inertia_B += props.IEffPntB_B;
+        inertiaRate_B += props.IEffPrimePntB_B;
+        firstMoment_B += props.mEff * props.rEff_CB_B;
+        firstMomentPrime_B += props.mEff * props.rEffPrime_CB_B + props.mEffDot * props.rEff_CB_B;
 
-    // - Loop through state effectors to get mass props
-    std::vector<StateEffector*>::iterator it;
-    for (it = this->states.begin(); it != this->states.end(); it++) {
-        (*it)->effProps.hasMassPropertyRateDynamics = false;
-        (*it)->updateEffectorMassProps(time);
-        // - Add in effectors mass props into mass props of spacecraft
-        (*this->m_SC)(0, 0) += (*it)->effProps.mEff;
-        (*this->ISCPntB_B) += (*it)->effProps.IEffPntB_B;
-        (*this->c_B) += (*it)->effProps.mEff * (*it)->effProps.rEff_CB_B;
-        (*this->mDot_SC)(0, 0) += (*it)->effProps.mEffDot;
-        (*this->ISCPntBPrime_B) += (*it)->effProps.IEffPrimePntB_B;
-        (*this->cPrime_B) +=
-            (*it)->effProps.mEff * (*it)->effProps.rEffPrime_CB_B + (*it)->effProps.mEffDot * (*it)->effProps.rEff_CB_B;
-        const bool hasDynamicsRates = (*it)->effProps.hasMassPropertyRateDynamics;
-        const double effectorMassRateDynamics =
-            hasDynamicsRates ? (*it)->effProps.mEffDotDynamics : (*it)->effProps.mEffDot;
-        this->mDotDynamics += effectorMassRateDynamics;
+        // Dynamics may omit mass-flow terms that still belong in the reported properties.
+        const bool useDynamicsRates = props.hasMassPropertyRateDynamics;
+        this->mDotDynamics += useDynamicsRates ? props.mEffDotDynamics : props.mEffDot;
         this->cPrimeEffectorDynamics_B +=
-            (*it)->effProps.mEff *
-            (hasDynamicsRates ? (*it)->effProps.rEffPrime_CB_BDynamics : (*it)->effProps.rEffPrime_CB_B);
-        this->ISCPntBPrimeDynamics_B +=
-            hasDynamicsRates ? (*it)->effProps.IEffPrimePntB_BDynamics : (*it)->effProps.IEffPrimePntB_B;
+            props.mEff * (useDynamicsRates ? props.rEffPrime_CB_BDynamics : props.rEffPrime_CB_B);
+        this->ISCPntBPrimeDynamics_B += useDynamicsRates ? props.IEffPrimePntB_BDynamics : props.IEffPrimePntB_B;
     }
 
-    // Divide c_B and cPrime_B by the total mass of the spaceCraft to finalize c_B and cPrime_B
-    (*this->c_B) = (*this->c_B) / (*this->m_SC)(0, 0);
-    (*this->cPrime_B) =
-        (*this->cPrime_B) / (*this->m_SC)(0, 0) - (*this->mDot_SC)(0, 0) * (*this->c_B) / (*this->m_SC)(0, 0);
-    this->cPrimeEffectorDynamics_B /= (*this->m_SC)(0, 0);
-    Eigen::Vector3d omegaLocal_BN_B = hubOmega_BN_B->stateView();
-    Eigen::Vector3d cLocal_B = (*this->c_B);
-    (*this->cDot_B) = (*this->cPrime_B) + omegaLocal_BN_B.cross(cLocal_B);
+    const Eigen::Vector3d center_B = firstMoment_B / mass;
+    const Eigen::Vector3d centerPrime_B = firstMomentPrime_B / mass - massRate * center_B / mass;
+    const Eigen::Vector3d omega_BN_B = this->hubOmega_BN_B->stateView();
+    (*this->m_SC)(0, 0) = mass;
+    (*this->mDot_SC)(0, 0) = massRate;
+    *this->ISCPntB_B = inertia_B;
+    *this->ISCPntBPrime_B = inertiaRate_B;
+    *this->c_B = center_B;
+    *this->cPrime_B = centerPrime_B;
+    *this->cDot_B = centerPrime_B + omega_BN_B.cross(center_B);
+    this->cPrimeEffectorDynamics_B /= mass;
 }
 
 /*! Return true if the spacecraft can use direct rigid-hub equations instead of
@@ -403,10 +549,19 @@ bool Spacecraft::useHubOnlyFastPath() const
  dynParam Manager thus solving for Xdot*/
 void Spacecraft::equationsOfMotion(double integTimeSeconds, double timeStep)
 {
-    // - Update time to the current time
-    uint64_t integTimeNanos = secToNano(integTimeSeconds);
+    this->stateEffectorDerivativesReady = false;
+    const ScopedStageTick stage(this->dynManager.inertialFrame, this->getFixedStageTick());
+    this->updateSystemTime(integTimeSeconds);
+    // A planet publisher may run after the spacecraft at reset or on the zero-duration initial tick.
+    if (!this->gravField.ephemeridesReady()) {
+        return;
+    }
+    this->dynManager.inertialFrame.acceptedTimeNanos.reset();
 
-    (*this->sysTime) << (double)integTimeNanos, integTimeSeconds;
+    const bool hubOnly = this->useHubOnlyFastPath();
+    if (!hubOnly || !this->dynEffectors.empty()) {
+        this->gravField.updateInertialPosAndVel(this->hubR_N->stateView(), this->hubV_N->stateView());
+    }
 
     if (this->pointMassTranslationalOnly) {
         Eigen::Vector3d rLocal_BN_N = this->hubR_N->stateView();
@@ -441,7 +596,7 @@ void Spacecraft::equationsOfMotion(double integTimeSeconds, double timeStep)
         return;
     }
 
-    if (this->useHubOnlyFastPath()) {
+    if (hubOnly) {
         Eigen::Vector3d rLocal_BN_N = this->hubR_N->stateView();
         Eigen::Vector3d vLocal_BN_N = this->hubV_N->stateView();
 
@@ -477,21 +632,14 @@ void Spacecraft::equationsOfMotion(double integTimeSeconds, double timeStep)
     // - Update the mass properties of the spacecraft
     this->updateSCMassProps(integTimeSeconds);
 
-    // - This is where gravity is computed (gravity needs to know c_B to calculated gravity about r_CN_N)
+    // Evaluate gravity at the current center of mass.
     Eigen::MRPd sigmaBNLoc(this->hubSigma->stateView().data());
-    Eigen::Matrix3d dcm_NB;
-    Eigen::Vector3d cLocal_N;
-
+    const Eigen::Matrix3d dcm_NB = sigmaBNLoc.toRotationMatrix();
     Eigen::Vector3d omegaState = this->hubOmega_BN_B->stateView();
-    dcm_NB = sigmaBNLoc.toRotationMatrix();
-    cLocal_N = dcm_NB * (*this->c_B);
-    Eigen::Vector3d rLocal_CN_N = this->hubR_N->stateView() + dcm_NB * (*this->c_B);
-    Eigen::Vector3d vLocal_CN_N = this->hubV_N->stateView() + dcm_NB * (*this->cDot_B);
+    Eigen::Vector3d rLocal_CN_N = this->hubR_N->stateView() + dcm_NB * Eigen::Vector3d(*this->c_B);
+    Eigen::Vector3d vLocal_CN_N = this->hubV_N->stateView() + dcm_NB * Eigen::Vector3d(*this->cDot_B);
 
     this->gravField.computeGravityField(rLocal_CN_N, vLocal_CN_N);
-
-    // - refresh so effectors publish inertial properties at the current substep
-    this->gravField.updateInertialPosAndVel(this->hubR_N->stateView(), this->hubV_N->stateView());
 
     // - Loop through dynEffectors to compute force and torque on the s/c
     std::vector<DynamicEffector*>::iterator dynIt;
@@ -579,6 +727,7 @@ void Spacecraft::equationsOfMotion(double integTimeSeconds, double timeStep)
     for (it = states.begin(); it != states.end(); it++) {
         (*it)->computeDerivatives(integTimeSeconds, hubVDeriv, hubOmegaDeriv, sigmaBNLoc);
     }
+    this->stateEffectorDerivativesReady = !this->states.empty();
 }
 
 void Spacecraft::equationsOfMotionDiffusion(double integTimeSeconds, double timeStep)
@@ -586,12 +735,61 @@ void Spacecraft::equationsOfMotionDiffusion(double integTimeSeconds, double time
     this->equationsOfMotion(integTimeSeconds, timeStep);
 }
 
-/*! Prepare for integration process
- @param integrateToThisTimeNanos Time to integrate to
+void Spacecraft::prepareIntegrationInputs(uint64_t integrateToThisTimeNanos)
+{
+    this->validateAttitudeReference();
+    const auto* unwrittenBody = this->gravField.loadEphemerides(false);
+    if (!this->gravField.originReady) {
+        this->dynManager.inertialFrame.originReady = false;
+    }
+    if (unwrittenBody && integrateToThisTimeNanos != this->timeBeforeNanos) {
+        this->bskLogger.bskError(
+            "spacecraft '%s', planet '%s': the linked ephemeris must be written before advancing the dynamics.",
+            this->ModelTag.c_str(),
+            unwrittenBody->planetName.c_str());
+    }
+    if (!this->getIntegrationOwner()) {
+        // The primary samples first so that secondaries can read its forwarded ephemeris.
+        this->gravField.writeOutputMessages(integrateToThisTimeNanos);
+    }
+}
+
+/*! @brief Prepare the spacecraft state after the group has sampled its inputs.
+ * @param integrateToThisTimeNanos [ns] Requested end of the step.
  */
 void Spacecraft::preIntegration(uint64_t integrateToThisTimeNanos)
 {
+    auto& end = this->dynManager.inertialFrame.scheduledEndNanos;
+    end.reset();
     this->timeStep = diffNanoToSec(integrateToThisTimeNanos, this->timeBeforeNanos); // - Find the time step in seconds
+    // Complete the deferred publication at the accepted start tick. Mounted thrusters
+    // need both the hub and the articulated poses before sampling the first interval.
+    const bool originAvailable = !this->dynManager.inertialFrame.originReady && this->gravField.originReady;
+    if (this->dynManager.inertialFrame.initialMountFlow && this->gravField.originReady) {
+        if (originAvailable) {
+            this->updateAcceptedInertialState();
+        }
+        this->resolveInitialMountFlow(originAvailable);
+    } else if (originAvailable && integrateToThisTimeNanos != this->timeBeforeNanos) {
+        this->updateAcceptedInertialState();
+        this->writeAcceptedStateMessages();
+    }
+    if (integrateToThisTimeNanos > this->timeBeforeNanos) {
+        end = integrateToThisTimeNanos;
+        // A publisher scheduled after the last spacecraft update may have supplied the start pose.
+        this->dynManager.sampleExternalPoses();
+    }
+    if (!this->pointMassTranslationalOnly && !this->useHubOnlyFastPath()) {
+        // Sample current effector motion and mass flow at the start of the delta-v interval.
+        for (StateEffector* effector : this->states) {
+            effector->applyPrescribedCommands(this->timeBeforeNanos);
+        }
+        this->updateSCMassProps(this->timeBefore);
+    }
+    if (integrateToThisTimeNanos == this->timeBeforeNanos) {
+        this->applyPrescribedMotion();
+        this->updateAcceptedInertialState();
+    }
     if (this->pointMassTranslationalOnly) {
         return;
     }
@@ -617,14 +815,20 @@ void Spacecraft::preIntegration(uint64_t integrateToThisTimeNanos)
  */
 void Spacecraft::postIntegration(uint64_t integrateToThisTimeNanos)
 {
+    this->dynManager.inertialFrame.scheduledEndNanos.reset();
+    if (integrateToThisTimeNanos != this->timeBeforeNanos) {
+        this->dynManager.inertialFrame.initialMountFlow.reset();
+    }
     this->timeBeforeNanos =
         integrateToThisTimeNanos; // - copy the current time into previous time for next integrate state call
-    this->timeBefore = static_cast<double>(integrateToThisTimeNanos) * NANO2SEC;
+    this->timeBefore = epochSeconds(integrateToThisTimeNanos);
     if (this->pointMassTranslationalOnly) {
+        this->applyPrescribedMotion();
+        this->updateAcceptedInertialState();
         return;
     }
 
-    double integrateToThisTime = static_cast<double>(integrateToThisTimeNanos) * NANO2SEC; // - convert to seconds
+    const double integrateToThisTime = this->timeBefore; // [s]
 
     // - Call mass properties to get current info on the mass props of the spacecraft
     this->updateSCMassProps(integrateToThisTime);
@@ -664,11 +868,16 @@ void Spacecraft::postIntegration(uint64_t integrateToThisTimeNanos)
         this->omegaDot_BN_B = { 0., 0., .0 };
     }
 
-    // - Compute Energy and Momentum
-    this->computeEnergyMomentum(integrateToThisTime);
-
-    // - Call hubs modify states to allow for switching of MRPs
     this->hub.modifyStates(integrateToThisTime);
+    this->applyPrescribedMotion();
+    this->updateAcceptedInertialState();
+    // A command stamped at the endpoint sets up the next interval, after the completed step's delta-v.
+    for (StateEffector* effector : this->states) {
+        effector->applyPrescribedCommands(integrateToThisTimeNanos);
+    }
+
+    // - Compute Energy and Momentum
+    this->computeAcceptedStateEnergyMomentum();
 
     // - Loop over stateEffectors to call modifyStates
     std::vector<StateEffector*>::iterator it;
@@ -677,14 +886,29 @@ void Spacecraft::postIntegration(uint64_t integrateToThisTimeNanos)
         (*it)->modifyStates(integrateToThisTime);
     }
     // - Compute force and torque on the body due to stateEffectors
-    this->calcForceTorqueFromStateEffectors(integrateToThisTime, newOmega_BN_B);
+    this->calcForceTorqueFromStateEffectors(integrateToThisTime, this->hubOmega_BN_B->stateView());
 }
 
-/*! This method is used to find the total energy and momentum of the spacecraft. It finds the total orbital energy,
- total orbital angular momentum, total rotational energy and total rotational angular momentum. These values are used
- for validation purposes. */
-void Spacecraft::computeEnergyMomentum(double time)
+void Spacecraft::computeEnergyMomentum(double time [[maybe_unused]])
 {
+    if (this->pointMassTranslationalOnly) {
+        this->bskLogger.bskError(
+            "spacecraft: computeEnergyMomentum is unavailable in pointMassTranslationalOnly mode.");
+    }
+    if (this->hubR_N == nullptr || !this->gravField.ephemeridesReady()) {
+        this->bskLogger.bskError("spacecraft: orbital energy requires initialized dynamics and a sample from every "
+                                 "linked planet ephemeris.");
+    }
+    if (!this->dynManager.inertialFrame.acceptedTimeNanos) {
+        this->bskLogger.bskError("spacecraft: energy and momentum require an accepted spacecraft state.");
+    }
+    this->computeAcceptedStateEnergyMomentum();
+}
+
+void Spacecraft::computeAcceptedStateEnergyMomentum()
+{
+    this->sumMassProps();
+
     // - Grab values from state Manager
     Eigen::Vector3d rLocal_BN_N = hubR_N->stateView();
     Eigen::Vector3d rDotLocal_BN_N = hubV_N->stateView();
@@ -712,9 +936,9 @@ void Spacecraft::computeEnergyMomentum(double time)
     this->totRotEnergy = 0.0;
     this->rotEnergyContr = 0.0;
 
-    // - Get the hubs contribution
+    // Use the same accepted epoch for the hub, state effectors and gravity.
     this->hub.updateEnergyMomContributions(
-        time, this->rotAngMomPntCContr_B, this->rotEnergyContr, this->hubOmega_BN_B->stateView());
+        this->timeBefore, this->rotAngMomPntCContr_B, this->rotEnergyContr, this->hubOmega_BN_B->stateView());
     totRotAngMomPntC_B += this->rotAngMomPntCContr_B;
     this->totRotEnergy += this->rotEnergyContr;
 
@@ -727,7 +951,7 @@ void Spacecraft::computeEnergyMomentum(double time)
 
         // - Call energy and momentum calulations for stateEffectors
         (*it)->updateEnergyMomContributions(
-            time, this->rotAngMomPntCContr_B, this->rotEnergyContr, this->hubOmega_BN_B->stateView());
+            this->timeBefore, this->rotAngMomPntCContr_B, this->rotEnergyContr, this->hubOmega_BN_B->stateView());
         totRotAngMomPntC_B += this->rotAngMomPntCContr_B;
         this->totRotEnergy += this->rotEnergyContr;
     }
@@ -743,7 +967,12 @@ void Spacecraft::computeEnergyMomentum(double time)
     // - Call gravity effector and add in its potential contributions to the total orbital energy calculations
     this->orbPotentialEnergyContr = 0.0;
     Eigen::Vector3d rLocal_CN_N = this->hubR_N->stateView() + dcmLocal_NB * (*this->c_B);
-    gravField.updateEnergyContributions(rLocal_CN_N, this->orbPotentialEnergyContr);
+    if (!this->gravField.ephemeridesReady()) {
+        // A scheduled update at reset can precede the first ephemeris sample.
+        this->orbPotentialEnergyContr = unavailableEnergy;
+    } else {
+        this->gravField.updateEnergyContributions(rLocal_CN_N, this->orbPotentialEnergyContr, this->timeBeforeNanos);
+    }
     this->totOrbEnergy += (*this->m_SC)(0, 0) * this->orbPotentialEnergyContr;
 
     // - Find total rotational energy
@@ -761,12 +990,18 @@ void Spacecraft::computeEnergyMomentum(double time)
     this->totRotAngMomPntC_N = dcmLocal_NB * totRotAngMomPntC_B;
 }
 
-/*! This method is used to find the force and torque that each stateEffector is applying to the spacecraft. These values
- are held in the stateEffector class. Additionally, the stateDerivative value is behind the state values because they
- are calculated in the intergrator calls */
+/*! @brief Update state-effector reaction loads using the last evaluated derivatives.
+ * @param time Accepted spacecraft time [s].
+ * @param omega_BN_B Hub angular velocity relative to the inertial frame, expressed in body coordinates [rad/s].
+ */
 void Spacecraft::calcForceTorqueFromStateEffectors(double time, Eigen::Vector3d omega_BN_B)
 {
-    // - Loop over stateEffectors to get their contributions to energy and momentum
+    // Scheduled loads run only after integration succeeds. A direct call can arrive during a trial
+    // or after the first ephemeris is sampled but before the hinge derivatives have been evaluated.
+    if (!this->dynManager.inertialFrame.acceptedTimeNanos || !this->stateEffectorDerivativesReady ||
+        !this->gravField.ephemeridesReady()) {
+        return;
+    }
     std::vector<StateEffector*>::iterator it;
     for (it = this->states.begin(); it != this->states.end(); it++) {
         (*it)->calcForceTorqueOnBody(time, omega_BN_B);

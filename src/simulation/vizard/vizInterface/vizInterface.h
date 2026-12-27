@@ -1,5 +1,5 @@
 /*
- Copyright (c) 2016, Autonomous Vehicle Systems Lab, Univeristy of Colorado at Boulder
+ Copyright (c) 2016, Autonomous Vehicle Systems Lab, University of Colorado at Boulder
 
  Permission to use, copy, modify, and/or distribute this software for any
  purpose with or without fee is hereby granted, provided that the above
@@ -19,11 +19,10 @@
 #define VIZ_INTERFACE_H
 
 #include "utilities/vizProtobuffer/vizMessage.pb.h"
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <ctime>
 #include <fstream>
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -51,9 +50,21 @@ class VizInterface : public SysModel
 {
   public:
     VizInterface();
-    ~VizInterface();
-    void Reset(uint64_t CurrentSimNanos);
-    void UpdateState(uint64_t CurrentSimNanos);
+    ~VizInterface() override;
+    void Reset(uint64_t CurrentSimNanos) override;
+    void UpdateState(uint64_t CurrentSimNanos) override;
+    /** @brief Validate the first PONG and queue the next PING for the first simulation exchange.
+     *  @param timeoutMs Maximum wait in milliseconds. Zero polls and -1 waits up to the active deadlines.
+     *  @return True after the first valid PONG, or false when the poll or caller deadline expires.
+     *  @throws BasiliskError If startup times out or the peer returns an invalid reply.
+     */
+    bool waitForConnection(int timeoutMs);
+    /** @brief Set a shared deadline for the pending handshake and subsequent two-way simulation messages.
+     *  @param timeoutMs Wall-clock milliseconds from this call. Use -1 to remove this additional limit.
+     */
+    void setCommunicationDeadline(int timeoutMs);
+    /** @brief Release all sockets and discard any pending handshake. Safe to call repeatedly. */
+    void closeConnection();
     void ReadBSKMessages();
     void WriteProtobuffer(uint64_t CurrentSimNanos);
     void addCamMsgToModule(Message<CameraConfigMsgPayload>* tmpMsg);
@@ -68,9 +79,13 @@ class VizInterface : public SysModel
         opnavImageOutMsgs; //!< vector of vizard instrument camera output messages
     bool saveFile;         //!< [Bool] Set True if Vizard should save a file of the data.
 
-    bool liveStream;      //!< [Bool] Set True if Vizard should receive a live stream of BSK data.
-    bool broadcastStream; //!< [Bool] Set True if messages should be broadcast for listener Vizards to pick up.
-    bool noDisplay;       //!< [Bool] Set True if Vizard should run performance opNav (no Vizard display)
+    bool liveStream;               //!< [Bool] Set True if Vizard should receive a live stream of BSK data.
+    bool broadcastStream;          //!< [Bool] Set True if messages should be broadcast for listener Vizards to pick up.
+    bool noDisplay;                //!< [Bool] Set True if Vizard should run performance opNav (no Vizard display)
+    bool deferConnection = false;  //!< Let the caller finish the handshake with waitForConnection() after Reset.
+    int startupTimeoutMs = 30000;  //!< [ms] Maximum time from connection setup through the first acknowledged scene.
+    int headlessTimeoutMs = 30000; //!< [ms] Maximum time per subsequent headless request and reply.
+    bool saveCameraImagesInVizard = false; //!< Forward instrument camera intervals for periodic Vizard screenshots.
 
     std::vector<void*> bskImagePtrs; /*!< [RUN] vector of permanent pointers for the images to be used in BSK
                                           without relying on ZMQ because ZMQ will free it (whenever, who knows) */
@@ -101,17 +116,33 @@ class VizInterface : public SysModel
     BSKLogger bskLogger; //!< BSK Logging object
 
   private:
-    // ZeroMQ State
-    void* requester_context; //!< 2-way context pointer (container for socket management)
-    void* requester_socket;  //!< 2-way socket pointer (ZMQ_REQ)
-    void* publisher_context; //!< Broadcast context pointer (container for socket management)
-    void* publisher_socket;  //!< Broadcast socket pointer (ZMQ_PUB)
-    int firstPass;           //!< Flag to intialize the viz at first timestep
+    using Clock = std::chrono::steady_clock;
+    void* context = nullptr;
+    void* requesterSocket = nullptr;
+    void* disconnectMonitor = nullptr;
+    void* publisherSocket = nullptr;
+    std::string requestEndpoint;
+    std::string broadcastEndpoint;
+    std::string requestName;
+    bool connectionPending = false;                        //!< The initial PING is awaiting a reply.
+    int startupFramesSent = 0;                             //!< Number of acknowledged startup scenes in this session.
+    vizProtobufferMessage::VizMessage pendingSceneChanges; //!< Changes recorded between headless exposures.
+    Clock::time_point requestDeadline = Clock::time_point::max();
+    Clock::time_point communicationDeadline = Clock::time_point::max();
+
+    void openConnections();
+    void openRecording();
+    void broadcast(const char* topic, const std::string& data);
+    void exchangeFrame(const std::string& data, uint64_t currentSimNanos);
+    bool pollSocket(short events, int timeoutMs = -1);
+    void sendRequest(const std::string& name, const std::string* data = nullptr);
+    int receiveReply(zmq_msg_t* frame);
+    void receivePong();
+    void requestError(const char* reason);
 
     std::vector<MsgCurrStatus> spiceInMsgStatus;          //!< status of the incoming planets' spice data messages
     std::vector<SpicePlanetStateMsgPayload> spiceMessage; //!< Spice message copies
     std::ofstream outputStream;                           //!< Output file stream owned by this module
-    int64_t now;                                          //!< Current system time stamp
     int64_t lastSettingsSendTime; //!< System time stamp when settings message was last sent to broadcast socket
 
     void receiveUserInput(uint64_t CurrentSimNanos); //!< request user input from Vizard, save as

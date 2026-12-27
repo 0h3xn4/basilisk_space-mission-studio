@@ -21,47 +21,66 @@
 #define POLY_GRAVITY_MODEL_H
 
 #include "simulation/dynamics/_GeneralModuleFiles/gravityModel.h"
+#include <Eigen/Dense>
+#include <optional>
+#include <string>
 #include <vector>
 
-/** The Polyhedral gravity model.
+class GravBodyData;
+
+/** @brief Constant-density polyhedral gravity model.
  *
  * In this class, a polyhedron is defined by its triangular facets.
  * Each facet is defined by three vertices (they are triangles), and
  * each vertex is defined by its position relative to the center of
- * mass of the body.
+ * mass of the body. The mesh must be closed and consistently outward oriented.
+ * Signed tetrahedral volumes support bodies that are not star-shaped about
+ * their center of mass.
  */
 class PolyhedralGravityModel : public GravityModel
 {
   public:
-    /** Initialize all parameters necessary for the computation of gravity.
+    /** @brief Initialize all parameters necessary for the computation of gravity.
      *
      * The attribute `muBody` must be set separately.
+     * Previous facet and edge dyads are discarded on every call, including retries.
      *
-     * Will return an error message (string) if `xyzVertex` or `orderFacet` were not set.
-     * Otherwise, returns an empty optional.
+     * @return An empty optional on success, or an error message if vertex or facet
+     * data is missing, a vertex index is out of range, an edge is not shared by exactly
+     * two distinct facets, or the total signed volume is non-positive or non-finite.
+     * @note These checks do not validate non-degenerate geometry or local facet winding.
      */
     std::optional<std::string> initializeParameters() override;
 
-    /** Initialize all parameters necessary for the computation of gravity.
+    /** @brief Initialize all parameters using the body's gravitational parameter.
      *
      * The attribute `muBody` is read from the given `GravBodyData`.
+     * Previous facet and edge dyads are discarded on every call, including retries.
      *
-     * Will return an error message (string) if `xyzVertex` or `orderFacet` were not set.
-     * Otherwise, returns an empty optional.
+     * @param body Body supplying the gravitational parameter.
+     * @return An empty optional on success, or an error message if vertex or facet
+     * data is missing, a vertex index is out of range, an edge is not shared by exactly
+     * two distinct facets, or the total signed volume is non-positive or non-finite.
+     * @note These checks do not validate non-degenerate geometry or local facet winding.
      */
-    std::optional<std::string> initializeParameters(const GravBodyData&) override;
+    std::optional<std::string> initializeParameters(const GravBodyData& body) override;
 
-    /** Returns the gravity acceleration at a position around this body.
+    /** @brief Compute polyhedral gravity acceleration.
      *
-     * The position is given in the gravity body-centred rotating reference frame.
-     * Likewise, the resulting acceleration is obtained in the
-     * gravity body-centred rotating reference frame
+     * @param pos_BP_P Position relative to the body in its body-fixed frame [m].
+     * @return Acceleration in the body-fixed frame [m/s^2].
+     * @throw BasiliskError If initialization has not succeeded, mesh dimensions changed,
+     * or a facet references a vertex outside the vertex table.
      */
     Eigen::Vector3d computeField(const Eigen::Vector3d& pos_BP_P) const override;
 
-    /** Returns the gravitational potential energy at a position around this body.
+    /** @brief Compute polyhedral specific gravitational potential energy.
      *
-     * The position is given in the body-centred rotating reference frame.
+     * @param pos_BP_P Position relative to the body in its body-fixed frame [m].
+     * @return Specific potential energy, approaching `-muBody/r` at infinity [m^2/s^2].
+     * @throw BasiliskError If initialization has not succeeded, mesh dimensions changed,
+     * or a facet references a vertex outside the vertex table.
+     * @note This is the negative of the positive potential in the Werner and Scheeres formulation.
      */
     double computePotentialEnergy(const Eigen::Vector3d& pos_BP_P) const override;
 
@@ -75,10 +94,31 @@ class PolyhedralGravityModel : public GravityModel
      */
     bool dependsOnOrientation() const override { return true; }
 
+    /** @brief Check the gravitational parameter copied during body initialization.
+     * @param mu Current gravitational parameter of the body [m^3/s^2].
+     * @return True if @c muBody equals @c mu exactly.
+     */
+    bool matchesBodyMu(double mu) const override { return this->muBody == mu; }
+
   private:
-    void initializeFacets();
+    /** @brief Check that the last initialization succeeded and mesh indices are safe to use.
+     * @throw BasiliskError If the mesh is uninitialized, resized, or has invalid vertex indices.
+     */
+    void checkInitialized() const;
+
+    /** @brief Build facet data and validate vertex indices and edge connectivity.
+     * @return An empty optional on success, or an error message for invalid mesh connectivity.
+     */
+    std::optional<std::string> initializeFacets();
     void initializeEdges();
-    bool addEdge(Eigen::Vector2i edge, Eigen::Index idx_edge, int idx_facet);
+
+    /** @brief Record an edge without exceeding storage or overwriting a second facet.
+     * @param edge Zero-based vertex indices of the edge.
+     * @param[in,out] idxEdge Number of unique edges stored; incremented for a new edge.
+     * @param idxFacet Zero-based index of the facet containing the edge.
+     * @return An empty optional on success, or an error message for invalid edge connectivity.
+     */
+    std::optional<std::string> addEdge(Eigen::Vector2i edge, Eigen::Index& idxEdge, int idxFacet);
 
   public:
     double muBody = 0; /**< [m^3/s^2] Gravitation parameter for the planet */
@@ -90,18 +130,21 @@ class PolyhedralGravityModel : public GravityModel
      */
     Eigen::MatrixX3d xyzVertex;
 
-    /**
-     * This matrix defines the facets of the matrix. Each row
-     * contains three numbers, each of them corresponding to the
+    /** @brief One-based vertex indices of the triangular facets.
+     *
+     * Each row contains three numbers, each corresponding to the
      * index of a vertex, as defined in xyzVertex. These three
      * vertices define a single facet of the polyhedron.
      *
      * Note that the order of the vertex index is important: the facets
-     * must all be outward pointing.
+     * must all be outward pointing and form a closed surface. Individual signed
+     * tetrahedral volumes may be negative, but their total must be positive.
      */
     Eigen::MatrixX3i orderFacet;
 
   private:
+    Eigen::Index initializedVertexCount = 0; ///< Zero until all facet and edge data are ready.
+
     double volPoly = 0; /**< [m^3] Volume of the polyhedral */
 
     /**

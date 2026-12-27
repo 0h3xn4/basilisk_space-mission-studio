@@ -83,6 +83,21 @@ A thruster effector can be attached to a tank effector to simulate fuel mass dep
 
     fuelTankEffector.addThrusterSet(thrustersEffector)
 
+For :ref:`thrusterStateEffector`, the analytical mean flow determines fuel
+consumption over each spacecraft step. For :ref:`thrusterDynamicEffector`,
+the tank evaluates flow at each stage using that stage's ramp factors
+and total fuel mass, including slosh particles, for blowdown.
+
+For both models the tank reports the instantaneous mass rate in
+``fuelTankOutMsg.fuelMassDot``. When a nozzle first acquires
+a matching external mount pose, the tank refreshes the rate without
+changing the mass consumed over the preceding interval. Schedule the
+tank after the pose publisher and thruster set for same-tick telemetry.
+For a nozzle already firing at reset, supply its matching mount pose
+before the first step advances time. The spacecraft accounts for
+:ref:`flow from an offset tank <spacecraft-initial-mount-flow>`
+when converting the initial center-of-mass velocity to the hub velocity.
+
 When attaching fuel-slosh particles, add the tank to :ref:`spacecraft` before
 the particles. During each integration stage, the tank reads the current
 particle masses and allocates the total propellant outflow; the particles then

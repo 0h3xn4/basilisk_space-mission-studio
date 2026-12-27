@@ -157,6 +157,7 @@ void FuelTank::addThrusterSet(ThrusterDynamicEffector* dynEff)
     }
     thrDynEffectors.push_back(dynEff);
     dynEff->fuelMass = this->fuelTankModel->propMassInit;
+    dynEff->tankFlowCallbacks.push_back(this->mountedFlowCallback());
 }
 
 /*! @brief Attach a thruster state effector to the tank.
@@ -171,6 +172,29 @@ void FuelTank::addThrusterSet(ThrusterStateEffector* stateEff)
         this->bskLogger.bskError("FuelTank: thruster connections require a non-null effector");
     }
     thrStateEffectors.push_back(stateEff);
+    stateEff->tankFlowCallbacks.push_back(this->mountedFlowCallback());
+}
+
+/*! @brief Provide both thruster models with a way to refresh instantaneous flow at a first pose match.
+ * @return A callback that expires with this tank.
+ */
+std::weak_ptr<std::function<void(double)>> FuelTank::mountedFlowCallback()
+{
+    if (!this->refreshMountedFlow) {
+        this->refreshMountedFlow = std::make_shared<std::function<void(double)>>([this](double time) {
+            if (this->massState) {
+                this->updateEffectorMassProps(time);
+                // A mount can match between spacecraft updates. Refresh the particles that
+                // share this flow without applying pending commands on unrelated effectors.
+                for (auto* particle : this->fuelSloshParticles) {
+                    if (auto* effector = dynamic_cast<StateEffector*>(particle)) {
+                        effector->updateEffectorMassProps(time);
+                    }
+                }
+            }
+        });
+    }
+    return this->refreshMountedFlow;
 }
 
 /*! Link states that the module accesses
@@ -205,6 +229,10 @@ void FuelTank::registerStates(DynParamManager& states)
     massMatrix(0, 0) = this->fuelTankModel->propMassInit;
     this->massState->setState(massMatrix);
     this->emptyTankWarningPrinted = false;
+    // The first mass-property evaluation precedes dynamic effector linking and the hub velocity correction.
+    for (auto* thrusters : this->thrDynEffectors) {
+        thrusters->prepareInitialFlow(states.inertialFrame);
+    }
 }
 
 /*! Update derivatives of the retained tank mass properties.
@@ -252,6 +280,14 @@ void FuelTank::updateEffectorMassProps(double integTime)
         ITankPntT_B + massLocal * (r_TcB_B.dot(r_TcB_B) * Eigen::Matrix3d::Identity() - r_TcB_B * r_TcB_B.transpose());
     this->effProps.rEff_CB_B = this->r_TcB_B;
 
+    // Evaluate blowdown and nozzle flow at the same stage mass as the applied thrust.
+    double totalMass = massLocal; // [kg]
+    for (auto* particle : this->fuelSloshParticles) {
+        particle->retrieveMassValue(integTime);
+        particle->omitMassRateDynamics = this->getUpdateOnly();
+        totalMass += particle->fuelMass;
+    }
+
     // Mass depletion (call thrusters attached to this tank to get their mDot, and contributions)
     this->fuelConsumption = 0.0;
     double fuelLeakRateLocal = this->getFuelLeakRate();
@@ -261,6 +297,7 @@ void FuelTank::updateEffectorMassProps(double integTime)
     }
     this->fuelConsumption += fuelLeakRateLocal;
     for (auto& dynEffector : this->thrDynEffectors) {
+        dynEffector->fuelMass = std::max(0.0, totalMass); // [kg]
         dynEffector->computeStateContribution(integTime);
         this->fuelConsumption += dynEffector->stateDerivContribution(0);
     }
@@ -270,16 +307,6 @@ void FuelTank::updateEffectorMassProps(double integTime)
         this->fuelConsumption += stateEffector->stateDerivContribution(0);
     }
 
-    // Mass depletion (finding total mass in tank)
-    double totalMass = massLocal;
-    for (auto fuelSloshInt = this->fuelSloshParticles.begin(); fuelSloshInt < this->fuelSloshParticles.end();
-         fuelSloshInt++) {
-        // Retrieve current mass value of fuelSlosh particle
-        (*fuelSloshInt)->retrieveMassValue(integTime);
-        (*fuelSloshInt)->omitMassRateDynamics = this->getUpdateOnly();
-        // Add fuelSlosh mass to total mass of tank
-        totalMass += (*fuelSloshInt)->fuelMass;
-    }
     if (totalMass <= 0.0) {
         if (this->fuelConsumption > 0.0 && !this->emptyTankWarningPrinted) {
             this->bskLogger.bskLog(BSK_WARNING,
@@ -291,9 +318,6 @@ void FuelTank::updateEffectorMassProps(double integTime)
              fuelSloshInt++) {
             (*fuelSloshInt)->massToTotalTankMassRatio = 0.0;
             (*fuelSloshInt)->fuelMassDot = 0.0; // [kg/s]
-        }
-        for (auto& dynEffector : this->thrDynEffectors) {
-            dynEffector->fuelMass = 0.0; // [kg]
         }
         this->tankFuelConsumption = 0.0;      // [kg/s]
         this->effProps.mEffDot = 0.0;         // [kg/s]
@@ -311,10 +335,6 @@ void FuelTank::updateEffectorMassProps(double integTime)
         (*fuelSloshInt)->fuelMassDot = (*fuelSloshInt)->massToTotalTankMassRatio * (-this->fuelConsumption);
     }
 
-    // Set total fuel mass parameter for thruster dynamic effectors experiencing blow down effects
-    for (auto& dynEffector : this->thrDynEffectors) {
-        dynEffector->fuelMass = totalMass;
-    }
     // Set fuel consumption rate of fuelTank (not negative because the negative sign is in the computeDerivatives call
     this->tankFuelConsumption = massLocal / totalMass * (this->fuelConsumption);
     this->effProps.mEffDot = -this->tankFuelConsumption;

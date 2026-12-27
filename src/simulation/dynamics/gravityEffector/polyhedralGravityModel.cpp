@@ -18,7 +18,10 @@
  */
 
 #include "polyhedralGravityModel.h"
+#include "architecture/utilities/bskLogging.h"
 #include "simulation/dynamics/_GeneralModuleFiles/gravityEffector.h"
+
+#include <cmath>
 
 namespace {
 // Computes the facet solid angle.
@@ -37,18 +40,30 @@ inline double computeSolidangle(const Eigen::Vector3d ri, const Eigen::Vector3d 
 
 std::optional<std::string> PolyhedralGravityModel::initializeParameters()
 {
+    // Discard dyads from previous attempts, including partially initialized rejected meshes.
+    this->initializedVertexCount = 0;
+    this->FfDyad.clear();
+    this->EeDyad.clear();
+
     // If data hasn't been loaded, quit and return failure
     if (this->xyzVertex.size() == 0 || this->orderFacet.size() == 0) {
         return "Could not initialize polyhedral data: the vertex (xyzVertex) or facet (orderFacet) "
                "were not provided.";
-        ;
     }
 
     // Initializes facet parameters
-    this->initializeFacets();
+    if (auto error = this->initializeFacets()) {
+        return error;
+    }
+
+    if (!std::isfinite(this->volPoly) || this->volPoly <= 0.0) {
+        return "Could not initialize polyhedral data: signed volume must be finite and positive. "
+               "Provide a closed mesh with consistently outward-pointing facets.";
+    }
 
     // Initializes edges parameters
     this->initializeEdges();
+    this->initializedVertexCount = this->xyzVertex.rows();
 
     return {};
 }
@@ -59,8 +74,24 @@ std::optional<std::string> PolyhedralGravityModel::initializeParameters(const Gr
     return this->initializeParameters();
 }
 
+void PolyhedralGravityModel::checkInitialized() const
+{
+    // A standalone model may have no gravity body to supply a logger.
+    if (this->initializedVertexCount == 0) {
+        BSKLogger{}.bskError("Polyhedral gravity parameters are not initialized. "
+                             "Call initializeParameters() or initBody() successfully before evaluation.");
+    }
+    // Both mesh arrays are public and can change after the dyads are built.
+    if (this->xyzVertex.rows() != this->initializedVertexCount || this->orderFacet.rows() != this->xyzFacet.rows() ||
+        this->orderFacet.minCoeff() < 1 || this->orderFacet.maxCoeff() > this->initializedVertexCount) {
+        BSKLogger{}.bskError("Polyhedral mesh dimensions changed or a vertex index is out of range. "
+                             "Check the mesh and call initializeParameters() again.");
+    }
+}
+
 Eigen::Vector3d PolyhedralGravityModel::computeField(const Eigen::Vector3d& pos_BP_P) const
 {
+    this->checkInitialized();
     const Eigen::Index nFacet = this->orderFacet.rows();
     const Eigen::Index nEdge = 3 * nFacet / 2;
 
@@ -141,6 +172,7 @@ Eigen::Vector3d PolyhedralGravityModel::computeField(const Eigen::Vector3d& pos_
 
 double PolyhedralGravityModel::computePotentialEnergy(const Eigen::Vector3d& pos_BP_P) const
 {
+    this->checkInitialized();
     const Eigen::Index nFacet = this->orderFacet.rows();
     const Eigen::Index nEdge = 3 * nFacet / 2;
 
@@ -216,11 +248,13 @@ double PolyhedralGravityModel::computePotentialEnergy(const Eigen::Vector3d& pos
     double U;
     U = (this->muBody / this->volPoly) * (Ue - Uf) / 2;
 
-    return U;
+    // Specific potential energy uses zero at infinity and acceleration = -gradient(potential).
+    return -U;
 }
 
-void PolyhedralGravityModel::initializeFacets()
+std::optional<std::string> PolyhedralGravityModel::initializeFacets()
 {
+    const Eigen::Index nVertex = this->xyzVertex.rows();
     const Eigen::Index nFacet = this->orderFacet.rows();
     const Eigen::Index nEdge = 3 * nFacet / 2;
 
@@ -231,11 +265,11 @@ void PolyhedralGravityModel::initializeFacets()
 
     // Preallocate facet and vertex indexes
     // per each edge
-    this->edgeFacet.setZero(nEdge, 2);
+    this->edgeFacet.setConstant(nEdge, 2, -1);
     this->edgeVertex.setZero(nEdge, 2);
 
     // Initialize polyhedron volume
-    this->volPoly = 0.0;
+    this->volPoly = 0.0; // [m^3]
 
     // For the facet in loop: declare vertex indexes,
     // positions and lines between vertexes
@@ -247,15 +281,18 @@ void PolyhedralGravityModel::initializeFacets()
     Eigen::MatrixXi edgeCurrentFacet;
     edgeCurrentFacet.setZero(3, 2);
 
-    // Declare flag telling if an edge has been already
-    // stored. Initialize non-repeated edges index
-    bool isEdgeRepeat;
+    // Initialize the number of stored unique edges.
     Eigen::Index idxEdge = 0;
 
     // Loop through each facet
     for (Eigen::Index m = 0; m < nFacet; m++) {
         // Obtain vertex indexes of the facet
         v = this->orderFacet.row(m);
+        // Check one-based indices before subtraction or any vertex access.
+        if (v.minCoeff() < 1 || v.maxCoeff() > nVertex) {
+            return "Could not initialize polyhedral data: facet " + std::to_string(m + 1) +
+                   " has a vertex index outside [1, " + std::to_string(nVertex) + "].";
+        }
         i = v[0] - 1;
         j = v[1] - 1;
         k = v[2] - 1;
@@ -272,8 +309,8 @@ void PolyhedralGravityModel::initializeFacets()
         this->normalFacet.row(m) = nf.transpose();
         this->xyzFacet.row(m) = (xyz3 + xyz2 + xyz1) / 3;
 
-        // Add facet contribution to volume
-        this->volPoly += abs(xyz1.cross(xyz2).transpose() * xyz3) / 6;
+        // Keep signed tetrahedra so overlapping contributions cancel for non-star-shaped bodies.
+        this->volPoly += xyz1.dot(xyz2.cross(xyz3)) / 6.0;
 
         // Store facet dyad product
         this->FfDyad.push_back(nf * nf.transpose());
@@ -283,15 +320,17 @@ void PolyhedralGravityModel::initializeFacets()
 
         // Loop through each facet edge
         for (Eigen::Index n = 0; n < 3; n++) {
-            // Add edge if non-repeated */
-            isEdgeRepeat = this->addEdge(edgeCurrentFacet.row(n), idxEdge, static_cast<int>(m));
-
-            // If not repeated, advance edge index
-            if (isEdgeRepeat == false) {
-                idxEdge += 1;
+            if (auto error = this->addEdge(edgeCurrentFacet.row(n), idxEdge, static_cast<int>(m))) {
+                return error;
             }
         }
     }
+
+    if (idxEdge != nEdge || (this->edgeFacet.col(1).array() < 0).any()) {
+        return "Could not initialize polyhedral data: mesh is not closed; "
+               "each edge must be shared by exactly two distinct facets.";
+    }
+    return {};
 }
 
 void PolyhedralGravityModel::initializeEdges()
@@ -328,27 +367,34 @@ void PolyhedralGravityModel::initializeEdges()
     }
 }
 
-bool PolyhedralGravityModel::addEdge(Eigen::Vector2i edge, Eigen::Index idxEdge, int idxFacet)
+std::optional<std::string> PolyhedralGravityModel::addEdge(Eigen::Vector2i edge, Eigen::Index& idxEdge, int idxFacet)
 {
-    // Flag telling if an edge is already stored
-    bool isEdgeRepeat = false;
-
     // Loop through previously stored edges
     for (Eigen::Index i = 0; i < idxEdge; i++) {
         // Check if the edge is already stored
         if ((this->edgeVertex(i, 0) == edge(0) && this->edgeVertex(i, 1) == edge(1)) ||
             (this->edgeVertex(i, 1) == edge(0) && this->edgeVertex(i, 0) == edge(1))) {
-            // If edge is repeated set flag to true and just store the other facet
-            isEdgeRepeat = true;
+            if (this->edgeFacet(i, 0) == idxFacet || this->edgeFacet(i, 1) != -1) {
+                return "Could not initialize polyhedral data: "
+                       "each edge must be shared by exactly two distinct facets.";
+            }
+            // Store the second facet only once.
             this->edgeFacet(i, 1) = idxFacet;
 
-            return isEdgeRepeat;
+            return {};
         }
     }
 
-    // If edge is not stored, store edge vertexes and facet */
+    // A closed triangular surface has exactly 3*nFacet/2 unique edges.
+    if (idxEdge >= this->edgeVertex.rows() || idxEdge >= this->edgeFacet.rows()) {
+        return "Could not initialize polyhedral data: mesh is not closed; "
+               "the number of edges exceeds the closed-mesh capacity.";
+    }
+
+    // Store the new edge and its first facet only after checking capacity.
     this->edgeVertex.row(idxEdge) = edge;
     this->edgeFacet(idxEdge, 0) = idxFacet;
+    idxEdge += 1;
 
-    return isEdgeRepeat;
+    return {};
 }
