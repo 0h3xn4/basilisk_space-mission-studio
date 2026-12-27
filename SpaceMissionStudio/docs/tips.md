@@ -128,6 +128,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Lifetime | JSON with the inputs, the traces and the provenance | **Orbit › Lifetime and disposal › Export JSON...**; `lifetime --out` |
 | Propellant budget | CSV on the clipboard | **Orbit › Delta-V and propellant › Copy as CSV**; `budget --out` (JSON) |
 | Power and mass budgets, equipment list | CSV on the clipboard | **Power › Power budget**, **Spacecraft model › Mass budget** or **Equipment list**, **Copy as CSV** (`Ctrl+Shift+C`) |
+| Budget report | PDF, Markdown or CSV | **File › Export budget report...** |
 | Design checks | JSON, and a CSV file for each table | **Spacecraft model › Design checks › Save...**; `check-design --out --tables` |
 | Model analyses | JSON, and a CSV file for each table | **Spacecraft model › Results › Save...**; `model-analyses --out --tables` |
 | Thermal analysis | JSON, CSV tables and series, SVG and PNG plots | **Thermal › Results › Save...** |
@@ -138,7 +139,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Monte Carlo batch | `batch_results.npz` and `.json`, and Basilisk's archive | A run in **Monte Carlo** mode; `monte-carlo --archive-dir` |
 | Monte Carlo table and report | CSV; Markdown or JSON | **Results › Monte Carlo › Export table CSV...**, **Export report...** |
 | 3D model | Wavefront OBJ and `.mtl`, or glTF | 3D model editor, **Export mesh...**; `model --export-obj`, `model --export-gltf` |
-| Flight software | A C project with CMake, `ICD.md`, `TRACEABILITY.md`, `manifest.json` | **Software › Projects › Export...**; `export-fsw` |
+| Flight software | A C project with CMake and starters in C, C++ and Python; `ICD.md`, `icd.json`, `icd.xtce.xml`, `TRACEABILITY.md`, `manifest.json` | **Software › Projects › Export...**; `export-fsw` |
 | SIL report | JSON and CSV | **Software › SIL runs › Save report...**; `sil --report` |
 | Logs | Text | `~/.spacemissionstudio/logs/` |
 | Network log | Text, one line for each network use that the app allowed or refused | `~/.spacemissionstudio/logs/network.log` |

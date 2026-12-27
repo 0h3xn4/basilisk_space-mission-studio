@@ -211,7 +211,8 @@ code. If you trust it, add `--allow-scripts`. The GUI asks you instead.
 ### `RESULTS AFFECTED: ...`, exit status 6
 
 The run wrote its files, but a finding makes its results invalid or
-partial: a spacecraft re-entered, or hit a small body. In the app, the
+partial. A spacecraft re-entered, or hit the Moon, Mercury or a small
+body. In the app, the
 run is **Done with problems** and a banner names the finding. Check the
 initial orbit (for example, an altitude typed as the semi-major axis),
 the duration and the drag inputs. See

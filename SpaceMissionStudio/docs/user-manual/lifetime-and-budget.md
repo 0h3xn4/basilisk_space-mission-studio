@@ -154,6 +154,8 @@ Earth only.
    Set **Aluminium** and **Mission**, or click in the chart to set the
    thickness. **Save dose...** writes its record.
 
+   ![The tab Dose of the radiation belts for template 22: the dose of the protons behind 2 mm of aluminium in a year, the chart of the dose against the thickness and the table; the electrons are missing until their maps are downloaded](../images/radiation_dose.png)
+
 | Choice | What it does |
 |---|---|
 | **Solar activity**: **Worst case** | Takes the map with more flux: solar minimum for protons, solar maximum for electrons |

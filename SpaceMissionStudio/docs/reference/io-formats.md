@@ -19,7 +19,7 @@ row names its ICD section.
 | Spacecraft frame | The body frame B. The 3D model is in metres, with +z up. |
 | Text | UTF-8. A CSV file uses a comma as separator, a point as decimal mark and a header row. |
 | Comment lines in a series CSV | A series CSV that the app exports from a run starts with lines that begin with `# `: the series and its unit, `time_s: TDB seconds since t0; t0 = <epoch> UTC`, and the frame when the series has one (for example `frame: N = EME2000 (SPICE J2000), centred on earth`). The header row comes after them. A program that reads these files must skip the lines that start with `#`. `events.csv` has no comment lines. |
-| Versions | A scenario file has `schema_version` (now 10). A spacecraft's `budgets` section has its own `version` (now 3). Other JSON files have `format`. The app opens older files and migrates them. |
+| Versions | A scenario file has `schema_version` (now 36). A spacecraft's `budgets` section has its own `version` (now 4), and so has its `thermal` section (up to 12). Other JSON files have `format`. The app opens older files and migrates them. |
 | Provenance | Each result file, or a `.provenance.json` file next to it, records the app version, the scenario's SHA-256 and the data files used. |
 
 ### UTC text in the files

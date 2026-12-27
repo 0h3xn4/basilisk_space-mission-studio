@@ -60,9 +60,11 @@ REPOSITORY_URL = "https://github.com/0h3xn4/basilisk_space-mission-studio"
 #: Subsections of a CHANGELOG entry that get a section of their own.
 OWN_SECTIONS = ("Who should update", "Known limits")
 
+#: Limit of every release that has the Windows setup program.
+SMARTSCREEN_LIMIT = "**Windows SmartScreen:** the setup program is not code-signed, so Windows warns before running it."
+
 #: Limits every release has until they are removed here.
 STANDING_LIMITS = [
-    "**Windows SmartScreen:** the setup program is not code-signed, so Windows warns before running it.",
     "**Linux on ARM (aarch64):** no installer; use the wheel and `packaging/install.sh`.",
 ]
 
@@ -183,13 +185,24 @@ def _installed_size(deb: Path) -> int | None:
     return int(value) * 1024 if result.returncode == 0 and value.isdigit() else None
 
 
-def _release_files(files: Path, version: str) -> dict[str, Path]:
+def windows_setup_reason(version: str, root: Path = ROOT) -> str | None:
+    """Why the release has no Windows setup program, ``None`` when it has
+    one (``packaging/release_platforms.py``)."""
+    spec = importlib.util.spec_from_file_location("release_platforms", root / "packaging" / "release_platforms.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.without_windows(root).get(version)
+
+
+def _release_files(files: Path, version: str, windows: bool = True) -> dict[str, Path]:
     names = {
         "deb": f"spacemissionstudio_{version}_amd64.deb",
         "setup": f"spacemissionstudio-{version}-setup.exe",
         "wheel": f"spacemissionstudio-{version}-py3-none-any.whl",
         "sdist": f"spacemissionstudio-{version}.tar.gz",
     }
+    if not windows:
+        del names["setup"]
     found = {key: files / name for key, name in names.items()}
     missing = [path.name for path in found.values() if not path.is_file()]
     if missing:
@@ -247,13 +260,15 @@ def space_weather_end(root: Path = ROOT) -> str:
 
 def render(version: str, files: Path, run_url: str, changelog: str, root: Path = ROOT) -> str:
     """The notes, as Markdown."""
+    no_setup = windows_setup_reason(version, root)
+    windows = no_setup is None
     section = {key: absolute_links(text, version) for key, text in changelog_section(changelog, version).items()}
-    paths = _release_files(files, version)
+    paths = _release_files(files, version, windows)
     sizes = {key: path.stat().st_size for key, path in paths.items()}
-    hashes = {key: _sha256(paths[key]) for key in ("deb", "setup")}
+    hashes = {key: _sha256(paths[key]) for key in ("deb", "setup") if key in paths}
     installed = _installed_size(paths["deb"])
     versions = bundled_versions(root)
-    deb, setup = paths["deb"].name, paths["setup"].name
+    deb, setup = paths["deb"].name, paths["setup"].name if windows else ""
     sboms = sbom_files(files, version)
 
     out: list[str] = []
@@ -273,12 +288,16 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
     add("| System | File | Size |")
     add("|---|---|---|")
     add(f"| Linux x86_64 (Ubuntu 22.04, Debian 12 or later) | `{deb}` | {deb_size} |")
-    add(f"| Windows 10 or 11, x64 | `{setup}` | {_size(sizes['setup'])} |")
+    if windows:
+        add(f"| Windows 10 or 11, x64 | `{setup}` | {_size(sizes['setup'])} |")
+    else:
+        add("| Windows 10 or 11, x64 | No setup program yet | |")
     add(f"| Python developers (Linux, Windows) | `{paths['wheel'].name}`, `{paths['sdist'].name}` "
         f"| {_size(sizes['wheel'])}, {_size(sizes['sdist'])} |")
     if sboms:
         add("| Software bill of materials (CycloneDX 1.6) | " + ", ".join(f"`{name}`" for name in sboms) + " | |")
-    add("| Checksums | `SHA256SUMS-linux`, `SHA256SUMS-windows` | |")
+    add("| Checksums | `SHA256SUMS-linux`, `SHA256SUMS-windows` | |" if windows else
+        "| Checksums | `SHA256SUMS-linux` | |")
     add("")
 
     add("## Install or upgrade")
@@ -291,10 +310,13 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
     add("")
     add("A final `N: Download is performed unsandboxed as root ...` line from apt is harmless.")
     add("")
-    add(f"**Windows:** run `{setup}`.")
-    add("- The program is not signed, so Windows asks first: choose **More info**, then **Run anyway**.")
-    add("- It installs for your user only, under `%LOCALAPPDATA%\\SpaceMissionStudio`, without administrator "
-        "rights.")
+    if windows:
+        add(f"**Windows:** run `{setup}`.")
+        add("- The program is not signed, so Windows asks first: choose **More info**, then **Run anyway**.")
+        add("- It installs for your user only, under `%LOCALAPPDATA%\\SpaceMissionStudio`, without administrator "
+            "rights.")
+    else:
+        add(f"**Windows:** this release has no setup program yet. {no_setup}")
     add("")
     add("Then start **SpaceMissionStudio** from the application menu or the Start Menu.")
     add("")
@@ -305,14 +327,16 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
     add("sha256sum -c SHA256SUMS-linux --ignore-missing          # Linux")
     add("```")
     add("")
-    add("```powershell")
-    add(f"Get-FileHash .\\{setup}       # Windows: compare with SHA256SUMS-windows")
-    add("```")
-    add("")
+    if windows:
+        add("```powershell")
+        add(f"Get-FileHash .\\{setup}       # Windows: compare with SHA256SUMS-windows")
+        add("```")
+        add("")
     add("| File | SHA-256 |")
     add("|---|---|")
     add(f"| `{deb}` | `{hashes['deb']}` |")
-    add(f"| `{setup}` | `{hashes['setup']}` |")
+    if windows:
+        add(f"| `{setup}` | `{hashes['setup']}` |")
     add("")
 
     if section["new"]:
@@ -321,7 +345,7 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
         add(section["new"])
         add("")
 
-    add("## What the installers contain")
+    add("## What the installers contain" if windows else "## What the installer contains")
     add("")
     add("- **Software:**")
     add(f"  - Python {versions['python']} (python-build-standalone);")
@@ -340,34 +364,39 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
     add(f"- **Bundled space weather:** CelesTrak observations to {space_weather_end(root)}.")
     pdfs = pdf_editions(root)
     add(f"- **Documents:** the {len(pdfs)} PDF editions, from the User Manual to the ECSS documents; the "
-        "release has no separate PDF files. Linux: `/usr/share/doc/spacemissionstudio/pdf/`. Windows: the "
-        "`docs` folder of the installation, Start Menu › **SpaceMissionStudio Documents (PDF)**. In the app: "
-        "Help › **PDF documents**.")
+        "release has no separate PDF files. Linux: `/usr/share/doc/spacemissionstudio/pdf/`. "
+        + ("Windows: the `docs` folder of the installation, Start Menu › **SpaceMissionStudio Documents (PDF)**. "
+           if windows else "") + "In the app: Help › **PDF documents**.")
     add("- **Still downloaded on request:** the asteroid Eros files (Reference data, **Small bodies**) and newer "
         "space weather. The app asks before any download.")
     add("")
 
     add("## How this release was checked")
     add("")
-    add(f"The release workflow ([run]({run_url})) built every file and installed it on its own platform:")
+    add(f"The release workflow ([run]({run_url})) built every file and installed "
+        + ("it on its own platform:" if windows else "the `.deb`:"))
     add("")
     add("- **Linux:** it installed the `.deb` with the network cut off and an empty data cache, then:")
     add("  - checked the version and every reference-data file;")
     add("  - validated every template and ran template 01 from the bundled data;")
     add("  - found the Earth orientation files;")
     add("  - opened the main window.")
-    add("- **Windows:** it installed the setup silently with an empty data cache, then:")
-    add("  - checked the reference data;")
-    add("  - validated and ran template 01;")
-    add("  - opened the main window.")
+    if windows:
+        add("- **Windows:** it installed the setup silently with an empty data cache, then:")
+        add("  - checked the reference data;")
+        add("  - validated and ran template 01;")
+        add("  - opened the main window.")
     add("- **Tests:** the whole test suite passed on the tagged commit on Linux and Windows, with lint, the "
         "document checks and a check of every pinned package against the known-vulnerability databases "
         "(pip-audit).")
-    add("- **Checksums:** every attached file was checked against `SHA256SUMS-linux` and `SHA256SUMS-windows`.")
+    add("- **Checksums:** every attached file was checked against "
+        + ("`SHA256SUMS-linux` and `SHA256SUMS-windows`." if windows else "`SHA256SUMS-linux`."))
     add("")
 
     add("## Known limits")
     add("")
+    if windows:
+        add(f"- {SMARTSCREEN_LIMIT}")
     for limit in STANDING_LIMITS:
         add(f"- {limit}")
     if section.get("Known limits"):

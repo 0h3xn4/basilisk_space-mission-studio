@@ -139,6 +139,20 @@ def test_a_missing_release_file_is_named(tmp_path):
         release_notes.render("2.0.0", tmp_path, "https://example.invalid/runs/7", _CHANGELOG)
 
 
+def test_the_notes_of_a_release_without_the_windows_setup(tmp_path, monkeypatch):
+    """Decision WIN-1: the notes of a listed version need no setup program,
+    name none, and give the reason of the list."""
+    files = _files(tmp_path)
+    files["setup"].unlink()
+    monkeypatch.setattr(release_notes, "windows_setup_reason", lambda version, root: "It comes later.")
+    notes = release_notes.render("2.0.0", tmp_path, "https://example.invalid/runs/7", _CHANGELOG)
+    assert "| Windows 10 or 11, x64 | No setup program yet | |" in notes
+    assert "**Windows:** this release has no setup program yet. It comes later." in notes
+    assert "| Checksums | `SHA256SUMS-linux` | |" in notes
+    for text in ("setup.exe", "SHA256SUMS-windows", "SmartScreen", "Get-FileHash", "installed the setup"):
+        assert text not in notes
+
+
 def test_the_command_writes_the_notes_or_says_what_is_missing(tmp_path, capsys):
     """Exit status 0 with the notes on standard output; 1 with the reason."""
     _files(tmp_path)

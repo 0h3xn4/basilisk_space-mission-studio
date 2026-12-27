@@ -3,8 +3,8 @@
 ## Next release
 
 Nothing waits here. Transparency R1a to R6, Monte Carlo phase C and the
-firmware section's form are done (in "Done"). Release 2.33.0 was prepared
-on 2026-12-26. The items of release 2.34.0 are in "Later".
+firmware section's form are done (in "Done"), and so are the items of
+release 2.34.0, which was prepared on 2026-12-27.
 
 ## Later
 
@@ -13,10 +13,7 @@ compared the backlog, the known limitations and the December 2026
 reviews with the code. It found no other item that is not built than
 those here and in "Next release".
 
-### In progress for release 2.34.0
-
-Nothing. The planned items of the release are done (in "Done"). The
-rebuild of the app's own part in C++ starts after that release.
+The rebuild of the app's own part in C++ starts after release 2.34.0.
 
 ### Not started
 

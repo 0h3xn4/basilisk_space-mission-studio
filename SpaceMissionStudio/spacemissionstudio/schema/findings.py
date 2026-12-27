@@ -420,6 +420,10 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("run.small_body_impact", "A spacecraft inside the small body's shape has hit it.",
          "The run integrates on through the body, so its results after the impact are not physical.",
          "Check the initial orbit and the maneuvers, or end the run before the impact.", override=_RESULT),
+    Rule("run.surface_impact", "A spacecraft below the surface of the Moon or Mercury has hit it.",
+         "They have no atmosphere, so an orbit is valid down to the surface. The run integrates on through the "
+         "body, so its results after the impact are not physical.",
+         "Raise the lowest point of the orbit, or end the run before the impact.", override=_RESULT),
     Rule("run.propellant_depleted", "Station keeping whose propellant runs out makes no more burns.",
          "From then on the orbit is not controlled.", "Carry more propellant, or shorten the run.",
          override=_RESULT),
@@ -595,7 +599,8 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
 # the GUI, and ``spacemissionstudio run`` ends with exit status 6
 # (cli.EXIT_RESULTS_AFFECTED). The other findings say how to read results
 # that are valid.
-RESULTS_AFFECTED_RULES = frozenset({"run.reentry_stopped", "run.reentry_after", "run.small_body_impact"})
+RESULTS_AFFECTED_RULES = frozenset({"run.reentry_stopped", "run.reentry_after", "run.small_body_impact",
+                                    "run.surface_impact"})
 
 # Initial states that cannot be flown (audit 2026-12 HF-01, decision (b)):
 # the GUI asks "Run anyway?" before a run starts, and

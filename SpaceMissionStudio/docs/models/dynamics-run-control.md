@@ -485,7 +485,7 @@ Each rule is a named parameter, `dynamics.<name>`.
 | `rkf45_absolute_tolerance` | 1e-8 | [m, m/s, rad] | Its absolute tolerance, one value for every state | Basilisk's default |
 | `prince_dormand_relative_tolerance` | 1e-12 | [-] | The relative tolerance of dp87 (Prince-Dormand 8(7)) | SpaceMissionStudio's measurement (decision LRI-3): ten two-body days at a 600 s step were 24 m off Kepler at 1e-10 and 0.40 m at 1e-12, for about 1.5 times the work |
 | `prince_dormand_absolute_tolerance` | 1e-8 | [m, m/s] | Its absolute tolerance, one value for every state | Basilisk's default |
-| `reentry_altitude_km` | 100 | [km] | The altitude below which a run counts a spacecraft as re-entered | SpaceMissionStudio's own choice |
+| `reentry_altitude_km` | 100 | [km] | The altitude below which a run counts a spacecraft as re-entered. The Moon and Mercury have no atmosphere: there a run looks for an impact on the surface | SpaceMissionStudio's own choice |
 | `shadowing_bodies` | `central_body` | [-] | The bodies that shadow a spacecraft from the Sun (above) | SpaceMissionStudio's own choice |
 | `reentry_check_s` | 21 600 | [s] | The re-entry check's interval while perigees are high | SpaceMissionStudio's own choice |
 | `reentry_near_perigee_km` | 200 | [km] | The perigee below which the checks come often | SpaceMissionStudio's own choice |

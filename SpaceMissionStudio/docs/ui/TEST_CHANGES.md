@@ -6021,3 +6021,124 @@ slice. Both tests are in `tests/test_transparency_records.py`.
   and is 39 px wider. The Scenario tree was measured in that moment:
   85 px from the window's edge against 46 px for the other lists. Once
   the rail settles, every list is flush with the area's edge.
+
+## Commands and events between simulation and flight software (SW-19)
+
+- `tests/test_sil_contract.py`: contract version 3 now exists, so the two
+  checks of an unknown version use version 4.
+- `tests/test_fil_schema.py`: an empty `firmware.sil` entry is refused
+  with "give at least one criterion, fault or command".
+
+## Earth albedo and infrared pressure (ERP-1 to ERP-9, 2026-12-26)
+
+- New `tests/test_earth_radiation_pressure.py` (19 tests). A patch sum
+  of the Knocke model checks the net flux factor at four altitudes for
+  the infrared. It checks it at three Sun angles for the albedo. The infrared is
+  also checked against the analytic `F (R / r)^2`.
+- With Basilisk: the module's fluxes are the plain patch sums and point
+  away from the Earth. Template 22: the push is 28 % to 48 % of the mean
+  solar pressure (published: 38 %), points away from the Earth, and
+  moves the orbit; with it off nothing of it is built.
+- The force laws of the area and of a plate, and the area and
+  coefficient read at Reset. The schema's refusals, round trip and step
+  to 34, the lineage and the plot titles.
+- New `tests/gui/test_earth_radiation_editor.py`: the editor's switch
+  shows and gives back the value.
+- `tests/gui/test_field_editability.py`: the field is claimed on template
+  26's spacecraft page.
+- `tests/test_scenario_explainer.py` (decision ERP-9): a new test checks
+  that the force is **Off** and under **Not modelled** until it is on. It
+  failed before the fix. The list of what no run models no longer has to
+  name the albedo pressure, as a spacecraft can now turn it on.
+
+## Gravity and magnetic fields beyond the Earth (GF-1 to GF-7)
+
+- `tests/test_scenario_schema.py`: the refusal of harmonics on a body
+  without a field now uses the Sun, because the Moon has a field.
+  The two refusals of magnetic devices around Mars are the same, with new
+  names (`..._around_a_body_without_a_magnetic_field_is_rejected`).
+- `tests/gui/test_propagation_setup_dialog.py`:
+  `test_a_central_body_without_a_field_disables_and_clears_harmonics` uses
+  the Sun instead of the Moon, for the same reason.
+- `tests/test_constellation.py`: the generators use the Moon's J2 with a
+  field of degree 2 or more; the case of a body without a field is the Sun.
+- `tests/test_constants.py`: the J2 of the Earth and Mars is compared with
+  Basilisk's constant as before. A new test compares each body's with the
+  field that the run loads.
+- `tests/test_gravity_field.py`: the comparison with the independent
+  evaluation covers all six fields, and the node-rate run also flies
+  around Jupiter. New tests: the axes of the Moon's and Mercury's fields, the
+  files' hashes and the build script. One more (GF-7): an orbit 50 km
+  above the Moon or Mercury has no finding, and one that goes under the
+  surface has hit it. It failed before the correction.
+- New: `tests/test_magnetic_dipole.py`, a test of the script of a run
+  around the Moon and Mercury in `tests/test_script_export.py`, and one of
+  Explain's words in `tests/test_gravity_order.py`.
+
+## Radiation dose behind a shield (2026-12-26)
+
+- New: `tests/test_shielding_dose.py`, `tests/test_radiation_dose.py` and
+  `tests/gui/test_radiation_dose_view.py`. The first one holds the output
+  of NIST's own program for two spectra. No test has data of the electron
+  maps (AE8): the spectra are made up, or AP8 is in their place.
+
+## System Budget Studio merge, phases 2 to 7 (B-27 to B-40, 2026-12-26)
+
+- New `tests/test_power_modes.py`: the load of each system mode with and
+  without margins, the hold power, a mode change in the Mission Sequence,
+  the battery of such a run, unknown loads, loads counted twice, renamed
+  modes. New `tests/test_link_tables.py`: the published Eb/N0 values
+  against calculations of their own, the loss between and below the rows,
+  the margin of a run, the gate of the data downlink, refusals and
+  findings. New `tests/test_budget_report.py`: the figures against the
+  budgets' modules, unknown numbers, the three formats and the command.
+- `tests/test_operations_flight.py`: the planner's load with hold powers
+  equals the resource model's load of the finished plan.
+- `tests/gui/test_power_workspace.py`, `test_mission_sequence_editor.py`,
+  `test_comms_workspace.py`, `test_ccsds_gui.py`: new tests for the bus
+  load panel, the mode step, the Eb/N0 and attenuation page, and the
+  report's menu command.
+- `tests/budgets_fixtures.py`, `tests/test_budgets_schema.py` and
+  `tests/test_pointing_budget_schema.py` name version 4 of the `budgets`
+  section where they named version 3. The refused newer version is now 5.
+- `tests/data/scenario_hashes.json`: the hashes of templates 03, 23, 26
+  and 38, whose `budgets` section saves as version 4. The golden files
+  are unchanged.
+- `tests/gui/test_reports_and_settings.py`: the page of the exports has
+  one more row, "Budget report", so the test expects 27 rows, not 26.
+- `tests/gui/test_field_editability.py`: two pages more, Power › Power
+  modes and Comms › Eb/N0 and attenuation, change each new field through
+  its widget. The list of the fields without a form has three new fields,
+  each with the test that proves it.
+
+## Telemetry packets from a SIL run (SW-21, 2026-12-26)
+
+- `tests/test_network.py`: the list of reviewed modules has
+  `sil/telemetry_link.py`, which sends to 127.0.0.1 only.
+
+## Driven arrays in the traced scene (2026-12-26)
+
+- New `tests/test_thermal_moving_arrays.py` (8 tests, decisions MA-01 to
+  MA-04). It covers shading, planet shading and the averaged exchange
+  at recorded poses, and pose grouping. It also covers the solve's poses
+  from the run or the initial angles, the drawn parts giving way, and the
+  section version. All failed before the change.
+- `tests/test_thermal_schema.py`: the refusal of a newer section now
+  uses version 13, as 12 is read.
+- `tests/gui/test_field_editability.py`: the ray-traced radiation of
+  `_thermal_wave2` turns **Arrays** on, so that the editor can turn
+  **Driven arrays** on through its widget (it needs **Arrays**).
+- `tests/test_thermal_moving_arrays.py::test_a_wing_drawn_without_a_joint_gives_way_to_a_fixed_arrays_panel`
+  (decision MA-05) failed before the fix: the drawn wing stayed in the
+  scene and hid the fixed array's cells.
+
+## A release without the Windows setup program (WIN-1 and WIN-2, 2026-12-27)
+
+- `tests/test_release_platforms.py` is new: the list, its errors, the
+  output for the workflow, and the condition of the attach job.
+- `tests/test_release_workflow.py`: the check of the attached files also
+  runs without the setup program, and refuses one that is there.
+- `tests/test_release_notes.py`: the notes of a listed version name no
+  setup program and give the reason.
+- `tests/test_bundle_build.py`: pip's Windows launchers leave the Linux
+  bundle and stay in the Windows one.

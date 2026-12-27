@@ -174,6 +174,20 @@ workflow `.github/workflows/spacemissionstudio-release.yml`
   you tag, run
   `python3 packaging/release_notes.py --version X.Y.Z --files <folder with the four packages> --run-url <any URL>`.
 
+**A release without the Windows setup program** (decision WIN-1). List
+the version in `packaging/releases_without_windows.txt` with the reason,
+before you tag. The release workflow then skips the Windows build. It
+attaches 8 files: the wheel, the sdist, the `.deb` with its bill of
+materials, `SHA256SUMS-linux`, and the Qt sources with their checksums.
+The notes give the reason. The tests still run on Windows.
+
+To add the setup program later, use **Actions** › "SpaceMissionStudio
+Windows installer" › **Run workflow** on `develop`, with the tag and
+**attach** ticked. It bundles the wheel of the release, checked against
+`SHA256SUMS-linux`. It attaches the setup program and
+`SHA256SUMS-windows`. The version files on `develop` must still name that
+release. Then correct the notes of the release by hand.
+
 To run the workflow again for an existing tag, use **Actions** ›
 "SpaceMissionStudio release" › **Run workflow**, with the tag. A pull
 request that changes the workflow runs the tests, the build and the
@@ -1386,6 +1400,16 @@ published the release at 22:27:20. The record of the publication sets the
 front-page `README.md` to 2.33.0 and replaces six pictures of the
 documentation. Capture the pictures before the last head of the release
 branch: they show faults that the tests miss.
+
+2.34.0 was prepared on 2026-12-27 by this checklist, on the release
+pull request's branch from `develop`: the work since the 2.33.0 tag.
+#581, #583, #584, #585, #588 and #589 landed together with the
+integration pull request #592, and #594 brought the documents and
+pictures up to date. It is a minor release because it adds features. The
+scenario file goes from schema version 33 to 36, the budgets section to 4
+and the thermal section to 12. One result changes: ray-traced **Arrays**
+on a 3D model with drawn fixed wings (SRelD K-57, corrected). The space
+weather is not refreshed: no package carries it since #440.
 
 <!-- check-writing: on -->
 

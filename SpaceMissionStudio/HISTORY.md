@@ -26019,3 +26019,53 @@ downlink stopped when an attenuation table was chosen. Both are corrected.
 
 No golden file changed. The decisions are B-27 to B-40
 (`docs/developer/system-budget-decisions.md`).
+
+## Release 2.34.0 prepared (2026-12-27)
+
+A minor release: it adds features. The scenario file goes from schema
+version 33 to 36. The owner decided on 2026-12-26 that the planned items
+that nobody had started go into this release. The rebuild of the app's
+own part in C++ follows it.
+
+Contents since 2.33.0 (`git log 4ee1a22..develop`):
+- the integration pull request #592, with six pull requests:
+  - the later flight software items SW-17 to SW-25 (#581);
+  - the radiation dose behind a shield (#583, DOSE-1 to DOSE-10);
+  - gravity and magnetic fields beyond the Earth (#584, GF-1 to GF-6);
+  - the Earth's albedo and infrared pressure (#585, ERP-1 to ERP-9);
+  - the System Budget Studio merge, phases 2 to 5 and 7 (#588, B-27 to
+    B-40);
+  - Sun-tracking arrays in the ray-traced thermal model (#589, MA-01 to
+    MA-05);
+- in #592 too, the notices of the libraries inside Basilisk (LIC-1) and
+  the backlog entry for multi-body simulation;
+- the documents and pictures of 2.34.0 (#594);
+- the record of the 2.33.0 publication (#593).
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.34.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.34.0` moved the waiting entries under
+2.34.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. The section has an introduction, Who should
+update and Known limits. SRelD issue 91 records the release. The SDP,
+SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.34.0. The PDF editions are rebuilt.
+
+One result changes. Ray-traced **Arrays** on a 3D model that draws the
+same fixed solar wings gave wrong temperatures in 2.32.0 and 2.33.0
+(SRelD K-57). #589 corrects it (MA-05). The notes tell the user to solve
+such a model again. The golden files are byte for byte those of 2.33.0.
+
+The test of the installer found one fault, corrected in the release pull
+request. A run around the Moon or Mercury said "re-entered" below 100 km,
+although they have no atmosphere (GF-7).
+
+`docs/reference/io-formats.md` still named schema version 10 and budgets
+version 3. It now names 36, 4 and the thermal section's 12.
+
+The space weather is not refreshed: no package carries it since #440,
+and the app fetches it on its first start.
+
+2.34.0 is published for Linux first (decision WIN-1, SRelD K-58). The
+Windows setup program follows when it holds no proprietary Microsoft
+files.

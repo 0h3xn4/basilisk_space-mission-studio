@@ -25,7 +25,7 @@ changed: its README is [below](#original-basilisk-readme).
 | System | Get | Install |
 |---|---|---|
 | Linux x86_64 | The `.deb` from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | `sudo apt install ./spacemissionstudio_<version>_amd64.deb` |
-| Windows 10 or 11 | The setup program from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | Double-click `spacemissionstudio-<version>-setup.exe` |
+| Windows 10 or 11 | The setup program from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | Double-click `spacemissionstudio-<version>-setup.exe`. 2.34.0 has none yet: it comes later |
 | From source, Python 3.14 | A clone of this repository, in its `SpaceMissionStudio` folder | `pip install -c packaging/constraints.txt "bsk[all]==2.12.0" -e ".[gui]"` |
 
 The installers contain Python, Basilisk and most of the reference data.
@@ -48,19 +48,20 @@ The **Timeline** (`Ctrl+6`) shows four passes over Berlin. The next steps are in
 | Area | What | How-to |
 |---|---|---|
 | Scenarios | Build a mission in forms or as JSON; start from 51 templates | [Build your own scenario](SpaceMissionStudio/docs/user-manual/build-your-own-scenario.md) |
-| Orbits | Gravity, Sun and Moon, drag, station keeping, formations, constellations | [Orbit keeping and formations](SpaceMissionStudio/docs/user-manual/orbit-keeping-and-formations.md) |
+| Orbits | Gravity, Sun and Moon, drag, solar and Earth radiation pressure, station keeping, formations, constellations | [Orbit keeping and formations](SpaceMissionStudio/docs/user-manual/orbit-keeping-and-formations.md) |
 | Maneuvers | Burns, Lambert transfers and conditions in a Mission Sequence | [Mission Sequence](SpaceMissionStudio/docs/user-manual/mission-sequence.md) |
 | Attitude | Pointing modes, sensors, actuators, momentum unloading | [Attitude and hardware](SpaceMissionStudio/docs/user-manual/attitude-and-hardware.md) |
-| Power, link, data | Battery, link margin, onboard data | [Power, link and data](SpaceMissionStudio/docs/user-manual/power-link-and-data.md) |
-| Budgets | Equipment list, power, mass, pointing and propellant budgets | [Budgets](SpaceMissionStudio/docs/user-manual/budgets.md) |
+| Power, link, data | Battery, power modes, link margin, onboard data | [Power, link and data](SpaceMissionStudio/docs/user-manual/power-link-and-data.md) |
+| Budgets | Equipment list, power, mass, pointing and propellant budgets; one report as PDF, Markdown or CSV | [Budgets](SpaceMissionStudio/docs/user-manual/budgets.md) |
 | Lifetime | Orbital lifetime and an ESA AD10-style propellant budget | [Lifetime and propellant](SpaceMissionStudio/docs/user-manual/lifetime-and-budget.md) |
+| Radiation | Trapped protons and electrons along the orbit, and their dose behind a shield | [Radiation belts](SpaceMissionStudio/docs/user-manual/lifetime-and-budget.md#radiation-belts) |
 | 3D model | Shapes, meshes or an IDM-CIC model; design checks and analyses | [3D model](SpaceMissionStudio/docs/user-manual/3d-model.md) |
 | Thermal | A thermal model on the 3D model: hot, cold and nominal cases | [Thermal analysis](SpaceMissionStudio/docs/user-manual/thermal.md) |
 | Operations | Plan images and passes within battery, memory and slews | [Operations planning](SpaceMissionStudio/docs/user-manual/operations.md) |
 | Monte Carlo | Many runs with dispersed inputs; requirements with a confidence bound | [Monte Carlo](SpaceMissionStudio/docs/user-manual/monte-carlo.md) |
 | Results | Plots, Timeline, 3D View, run comparison, CSV, PNG and SVG | [Read the results](SpaceMissionStudio/docs/user-manual/read-the-results.md) |
 | Exchange | CCSDS OPM, OMM and OEM files, TLEs | [Orbit files](SpaceMissionStudio/docs/user-manual/orbit-files.md) |
-| Flight software | Export as a C project; software-in-the-loop tests | [Flight software and SIL](SpaceMissionStudio/docs/user-manual/flight-software-and-sil.md) |
+| Flight software | Export as a C project, with starters in C, C++ and Python; tests of your own flight software and device firmware in the loop | [Flight software and SIL](SpaceMissionStudio/docs/user-manual/flight-software-and-sil.md) |
 | Automation | A command line for every analysis, and a Python API | [Command line](SpaceMissionStudio/docs/user-manual/command-line.md) |
 | Offline | Nothing downloads without your consent | [Reference data](SpaceMissionStudio/docs/user-manual/reference-data.md) |
 

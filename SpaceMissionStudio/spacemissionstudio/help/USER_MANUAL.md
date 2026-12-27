@@ -475,7 +475,7 @@ top to bottom:
 | **Power** | Each spacecraft's power system, power modes and power budget, the energy balance of the run and the power results ([Equipment list and power budget](docs/user-manual/budgets.md)) | `Ctrl+Shift+4` |
 | **Comms** | Communications: the radio of each spacecraft, the ground stations, the links, the link budget and the margin of each link in the run ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
-| **Software** | The flight software: its export and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
+| **Software** | The flight software: its modules and pointing modes, its export, tests of your own firmware and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
 | **Exports** | Where each export is made | `Ctrl+7` |
 | **Settings** | The look of the app, the reference data, the network, the layout and the keys ([Settings](#settings)) | `Ctrl+,` |
@@ -624,7 +624,7 @@ it.
 | **Reference data** | The reference data files |
 | **Network** | **Work offline: no downloads**: no download can start. It is locked, with the reason, when your administrator or the `SPACEMISSIONSTUDIO_OFFLINE` environment variable sets it. The hosts that each download can contact. **Open the network log**: each network use, allowed or refused ([Network use and offline mode](docs/reference/network.md)) |
 | **Change history** | **Author**: the name that each save records in the change history of the scenario. The command line uses it too. Empty: your user name |
-| **Firmware** | **C compiler**: the compiler for firmware in the loop. Type or browse to one, or leave it empty for automatic. **Find compilers** lists the C compilers of the computer and tests each one with a small C file. A compiler that fails tells why. Firmware in the loop is not finished: the app does not build your firmware yet |
+| **Firmware** | **C compiler**: the compiler for firmware in the loop. Type or browse to one, or leave it empty for automatic. **Find compilers** lists the C compilers of the computer and tests each one with a small C file. A compiler that fails tells why. The app builds your firmware with it on **Software › Firmware** |
 | **Layout** | Check boxes: **Panels** (the menu bar, the **Inspector** and **Problems** panels), **Status bar** (all details), **Navigation rail** (icons only). Each does what its **View** menu item and shortcut do. **At start**: **Show Home** or **Open the last scenario again**. **Home**: the **Learn** section on or off. Then **Reset layout** |
 | **Keyboard** | Each shortcut, by category. `Ctrl+C` copies the rows that you select |
 | **About** | The version and the licence. **Third-party licences...** shows the EUPL-1.2 text and the licences of all that the package contains |
@@ -734,7 +734,7 @@ The **menu bar** at the top holds every command:
 | **File** | **New scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Continue last scenario** (`Ctrl+Shift+O`), **Save**, **Save as...**, **Change History...**, **Export orbits as CCSDS...**, **Export budget report...** (the budgets of every spacecraft as PDF, Markdown or CSV), **Export ephemeris as CCSDS OEM...** and **Export reproduction bundle...** (of the run shown, as **Results › Plots › Export... › Export all** does), **Export run comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
 | **Edit** | **Undo**, **Redo** and **Settings...** (`Ctrl+,`) |
 | **View** | The **Inspector**, **Trace** and **Problems** panels, **How was this computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show globe**, **Show map**, **Show globe and map**), **Menu bar**, **Status bar: all details**, **Navigation: icons only**, the four theme choices, **Reset layout** and **Command palette...** |
-| **Go** | The nine areas (`Ctrl+1` to `Ctrl+9`) and the **Time Cursor** commands of the **Results** area |
+| **Go** | The areas of the navigation rail, each with its keys, and the **Time Cursor** commands of the **Results** area |
 | **Run** | **Run**, **Cancel run**, **Run Mode**, **Debug** ([Step and inspect a run](#step-and-inspect-a-run)), **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo results...** and **Run this case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
 | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link budget at a geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS file...**, **Reference Data...**, **Check reference data** and **Space-weather file of the run** ([Environment](#environment)) |
 | **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Template files** (the folder of the built-in templates and the sample files they use, such as the camera mesh of template 43), **Keyboard shortcuts**, **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
@@ -3047,16 +3047,16 @@ tolerance.
 **Force model.** The **Force model** part of the page lists each force
 of the run. First come the gravity of the central body and of the third
 bodies, for all spacecraft. Then, for each spacecraft, come drag, solar
-radiation pressure and, with attitude, the gravity-gradient torque.
+radiation pressure, the Earth's albedo and infrared pressure and, with
+attitude, the gravity-gradient torque.
 Each row gives the model as you set it (for example "GGM03S, degree and
 order 8" or "NRLMSISE-00, cannonball, Cd 2.2, 1 m²"). **Go to** opens
 the field that sets it.
 
 **Not modelled** lists the forces that the scenario switches off. Then
 it lists what no run of the app models. These are general relativity,
-tides, albedo and infrared pressure on the orbit, thermal re-radiation,
-outgassing and thermospheric winds. **Explain** shows
-the same lists in its Simulation section.
+tides, thermal re-radiation, outgassing and thermospheric winds.
+**Explain** shows the same lists in its Simulation section.
 
 With rkf78 (the default), keep the dynamics step at 60 s or less. Above
 60 s the orbit loses accuracy, and **Problems** says so. A test ran one
@@ -4857,6 +4857,8 @@ table show the dose behind each thickness. The dose of the protons, the
 electrons and the X-rays are apart. The X-rays come from the electrons
 that stop in the shield.
 
+![The tab Dose of the radiation belts for template 22: the dose of the protons behind 2 mm of aluminium in a year, the chart of the dose against the thickness and the table; the electrons are missing until their maps are downloaded](docs/images/radiation_dose.png)
+
 **The dose is of the trapped particles only.** Solar particle events and
 cosmic rays are not in it. In high and polar orbits they can add a large
 part. **Without the electron maps there is no total dose**, because the
@@ -4999,6 +5001,8 @@ To change the pointing mode during the run:
 2. In **Changes of mode**, add a change. Pick the two modes, the signal,
    the limit and the time that the signal must stay past it.
 3. Select **Apply**.
+
+![Software › Modules and modes for template 07: a steering law with its rate servo, a safe mode that points at the Sun, and the change to it when the body rate stays above 2 deg/s for 30 s](docs/images/modules_and_modes.png)
 
 The spacecraft's own mode is called `nominal`, and `any` is every mode.
 The order of the changes counts: the run makes the first one that applies.
@@ -5494,9 +5498,14 @@ torque rods need
 ### Testing your own firmware
 
 **Software › Firmware** tests the C code of a device against a model of
-that device (firmware in the loop). The first device is the reaction
-wheel. Your code reads the wheel's command and sensors each step and
-sets its motor drive. The app runs it in its own process, next to the
+that device (firmware in the loop). The devices are:
+
+- the reaction wheels, the torque rods and the thruster valves;
+- the Sun sensors, the magnetometer, the IMU and the star tracker;
+- the battery charger, the heaters and the data store.
+
+For example, the code of a wheel reads the wheel's command and sensors
+each step and sets its motor drive. The app runs it in its own process, next to the
 simulation, and judges it with test cases.
 
 1. Open **Software › Firmware** (`Ctrl+9`, then **Firmware**).
@@ -5516,8 +5525,11 @@ simulation, and judges it with test cases.
    The first build with zig takes about 40 s, as zig builds its C
    library once. Later builds and the 15 standard cases take seconds.
 
-A project without cases runs the standard bench cases RW-01 to RW-11
-and the fault cases RW-13 to RW-16.
+To build with your own Makefile or CMake project, write its commands in
+**Own build commands** on the **Setup** tab.
+
+A project without cases runs the standard bench cases of its device. For
+a wheel, these are RW-01 to RW-11 and the fault cases RW-13 to RW-16.
 They put one wheel on a hub that cannot turn, and send commands from a
 profile. Case RW-12 instead flies the scenario with your firmware on the
 wheels. It passes when the pointing error at the end is at most 1.1

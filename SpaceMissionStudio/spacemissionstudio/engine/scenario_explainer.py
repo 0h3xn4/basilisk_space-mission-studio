@@ -446,6 +446,8 @@ def _environment_section(scenario) -> ExplanationSection | None:
         badges.append(Badge("Drag", "accent"))
     if any(sc.enable_srp for sc in scenario.spacecraft):
         badges.append(Badge("Solar radiation pressure", "accent"))
+    if any(sc.earth_radiation_pressure for sc in scenario.spacecraft):
+        badges.append(Badge(EARTH_RADIATION, "accent"))
     if any(sc.enable_gravity_gradient for sc in scenario.spacecraft):
         badges.append(Badge("Gravity gradient", "accent"))
     if any(sc.facets and (sc.enable_drag or sc.enable_srp) for sc in scenario.spacecraft):
@@ -905,10 +907,15 @@ def _not_modelled(scenario) -> list[str]:
     if not gravity.third_body_perturbers:
         lines.append("Third-body gravity (Sun, Moon, planets)")
     count = len(spacecraft)
-    for label, off in (("Atmospheric drag", [sc.name for sc in spacecraft if not sc.enable_drag]),
-                       ("Solar radiation pressure", [sc.name for sc in spacecraft if not sc.enable_srp])):
+    switched = [("Atmospheric drag", [sc.name for sc in spacecraft if not sc.enable_drag]),
+                ("Solar radiation pressure", [sc.name for sc in spacecraft if not sc.enable_srp])]
+    if gravity.central_body == "earth":  # the app has this force around the Earth only (decision ERP-6)
+        switched.append((EARTH_RADIATION, [sc.name for sc in spacecraft if not sc.earth_radiation_pressure]))
+    for label, off in switched:
         if off:
             lines.append(label + _spacecraft_list(off, count))
+    if gravity.central_body not in ("earth", "sun"):
+        lines.append("Albedo and infrared pressure of the central body")
     if scenario.simulation_mode != "full_attitude":
         lines.append("Attitude dynamics: orbit only")
         return lines
@@ -922,14 +929,14 @@ def _not_modelled(scenario) -> list[str]:
     return lines
 
 
+EARTH_RADIATION = "Earth albedo and infrared pressure"  # the force of spacecraft[].earth_radiation_pressure
 FORCE_HEADERS = ["Spacecraft", "Force", "Model"]
 EVERY_SPACECRAFT = "All"  # the Spacecraft column of a force every spacecraft shares
-# What no run of this app models, whatever the scenario (slice TR-R4-03). Checked against
-# engine.service: Basilisk's albedo module feeds the coarse sun sensors only.
+# What no run of this app models, whatever the scenario (slice TR-R4-03). The albedo and infrared
+# pressure of the Earth is a choice of each spacecraft (schema 34), so _not_modelled lists it when off.
 NEVER_MODELLED = (
     "General relativity (the Schwarzschild, Lense-Thirring and de Sitter terms)",
     "Solid Earth, ocean and pole tides: the gravity field is static",
-    "Albedo and infrared radiation pressure on the orbit",
     "Thermal re-radiation, outgassing and other small spacecraft forces",
     "Thermospheric winds: in drag the air only turns with the planet",
 )
@@ -990,8 +997,9 @@ def _gravity_model(gravity) -> str:
 def force_model(scenario) -> list[ForceTerm]:
     """Each force term of ``scenario``'s dynamics, in the order a reader
     meets them: the central body's gravity and the third bodies for every
-    spacecraft, then per spacecraft drag, solar radiation pressure and, with
-    attitude, the gravity-gradient torque. A force switched off is listed
+    spacecraft, then per spacecraft drag, solar radiation pressure, around the
+    Earth its albedo and infrared pressure and, with attitude, the
+    gravity-gradient torque. A force switched off is listed
     as "Off" (it is also in the Not modelled list)."""
     gravity = scenario.gravity
     body = small_bodies.body(gravity.central_body)
@@ -1014,6 +1022,11 @@ def force_model(scenario) -> list[ForceTerm]:
                + ("" if faceted else f", Cr {sc.srp_coeff:g}, {sc.srp_area_m2:g} m²") if sc.enable_srp else "Off")
         terms += [ForceTerm(sc.name, "Atmospheric drag", drag, f"spacecraft[{sc.name}].enable_drag"),
                   ForceTerm(sc.name, "Solar radiation pressure", srp, f"spacecraft[{sc.name}].enable_srp")]
+        if gravity.central_body == "earth":
+            radiation = (f"{shape}, on the area and coefficient of the solar pressure" if not faceted
+                         else f"{shape}, with the solar pressure's optical properties")
+            terms.append(ForceTerm(sc.name, EARTH_RADIATION, radiation if sc.earth_radiation_pressure else "Off",
+                                   f"spacecraft[{sc.name}].earth_radiation_pressure"))
         if attitude:
             terms.append(ForceTerm(sc.name, "Gravity-gradient torque", "On" if sc.enable_gravity_gradient else "Off",
                                    f"spacecraft[{sc.name}].enable_gravity_gradient"))

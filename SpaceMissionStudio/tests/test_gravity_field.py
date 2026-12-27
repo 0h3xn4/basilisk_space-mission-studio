@@ -230,6 +230,30 @@ def test_a_run_turns_the_node_about_the_bodys_pole_at_the_fields_j2_rate(body, o
     assert node_rate == pytest.approx(expected, rel=tolerance)
 
 
+@pytest.mark.requires_basilisk
+@pytest.mark.parametrize("body, radius_km", [("moon", 1737.4), ("mercury", 2439.7)])
+def test_a_low_orbit_without_an_atmosphere_does_not_re_enter(body, radius_km):
+    """The Moon and Mercury have no atmosphere (decision GF-7). An orbit 50 km
+    above the surface has no finding. One whose lowest point is under the
+    surface has hit it, and its results are affected."""
+    from spacemissionstudio.engine.service import SimulationService
+    from spacemissionstudio.schema.findings import RESULTS_AFFECTED_RULES
+
+    def warnings(eccentricity: float) -> list:
+        scenario = _scenario(body, 0, radius_km + 50.0, 90.0, 0.0)  # [km]
+        scenario.spacecraft[0].orbit.eccentricity = eccentricity
+        scenario.sim_settings.duration_days = 0.1  # [day]
+        service = SimulationService(scenario)
+        service.build()
+        return service.run().warnings
+
+    assert warnings(0.0) == []
+    (impact,) = warnings(0.05)
+    assert impact.startswith("sat-1 hit the surface: below 0 km from")
+    assert impact.rule_id == "run.surface_impact"
+    assert impact.rule_id in RESULTS_AFFECTED_RULES
+
+
 # -- the axes of the Moon's and Mercury's fields (decision GF-2) -----------
 
 

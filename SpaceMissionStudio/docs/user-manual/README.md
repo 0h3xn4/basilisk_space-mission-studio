@@ -44,6 +44,9 @@ the navigation rail, or press `F1`. New to the app? Read
 | Check fields of view, thrusters, mass and launcher fit; analyse disturbances, blinding, shading and re-entry | [Analyses built on the 3D model](model-analyses.md) |
 | Model the power, the radio link and the data | [Power, link and data](power-link-and-data.md) |
 | Keep an equipment list and get the power budget of each system mode | [Equipment list and power budget](budgets.md) |
+| Fly the system modes as the load of a run | [Use the system modes in a run](budgets.md#use-the-system-modes-in-a-run) |
+| Give an Eb/N0 table and an attenuation table to a radio link | [Eb/N0 and attenuation tables](power-link-and-data.md#use-an-ebn0-table-and-an-attenuation-table) |
+| Write all the budgets to one PDF, Markdown or CSV report | [Export one budget report](budgets.md#export-one-budget-report) |
 | Find the temperatures, heater power and radiator heat on the 3D model | [Thermal analysis](thermal.md) |
 | Plan a week of operations: images, passes, calibrations | [Plan a week of operations](operations.md#plan-a-week-of-operations) |
 | Fly a plan in the simulation and compare it with the plan | [Fly and verify a plan](operations.md#fly-and-verify-a-plan) |
@@ -54,9 +57,13 @@ the navigation rail, or press `F1`. New to the app? Read
 | Stop a run at a time or an event, step it and read its messages and states | [Step and inspect a run](step-and-inspect.md) |
 | Run many variations at once | [Monte Carlo](monte-carlo.md) |
 | Find when the spacecraft comes down, and how much propellant it needs | [Lifetime and propellant budget](lifetime-and-budget.md) |
+| Find the trapped radiation along the orbit, and its dose behind a shield | [Radiation belts](lifetime-and-budget.md#radiation-belts) |
 | See the run in 3D | [3D View](3d-view.md) |
-| Export the flight software, or fly your own in the loop | [Flight software and SIL](flight-software-and-sil.md) |
+| Add flight-software modules, or change the pointing mode during a run | [Choose the modules and pointing modes](flight-software-and-sil.md#choose-the-modules-and-pointing-modes) |
+| Export the flight software, or fly your own in C, C++ or Python in the loop | [Flight software and SIL](flight-software-and-sil.md) |
+| Send the messages of a run to ground software | [Watch the run in ground software](flight-software-and-sil.md#watch-the-run-in-ground-software) |
 | Test your own device firmware, such as a wheel's, the torque rods', the thruster valves', a Sun sensor's, magnetometer's, IMU's or star tracker's, the battery charger's, the heaters' or the data store's | [Test your own firmware](firmware-in-the-loop.md) |
+| Build that firmware with your own Makefile or CMake project | [Your own build](firmware-in-the-loop.md#build-with-your-own-makefile-or-cmake-project) |
 | Exchange orbits with other tools (CCSDS, TLE) | [Orbit files](orbit-files.md) |
 | Manage the reference data, or work offline | [Reference data](reference-data.md) |
 

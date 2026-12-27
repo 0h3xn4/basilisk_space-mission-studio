@@ -538,11 +538,14 @@ PRUNE_PYTHON = re.compile(
 #: QTranslator; Qt WebEngine's own locales in ``qtwebengine_locales/`` stay), Basilisk's static libraries
 #: (only a C++ build links them), and bokeh with tornado, its web server: Basilisk requires bokeh only for
 #: ``utilities/MonteCarlo/AnalysisBaseClass``, which the app does not import
-#: (tests/test_bundle_build.py checks that no module of the app imports them).
+#: (tests/test_bundle_build.py checks that no module of the app imports them). In the Linux bundle, also the
+#: Windows launchers inside pip (``distlib/*.exe``): pip uses them on Windows only, and Microsoft's compiler
+#: linked parts of its runtime library into them.
 PRUNE_SIZE = re.compile(
     r"site-packages/PySide6/(Qt/)?translations/[^/]+\.qm$"
     r"|site-packages/Basilisk/.*\.a$"
-    r"|site-packages/(bokeh|tornado)/", re.IGNORECASE)
+    r"|site-packages/(bokeh|tornado)/"
+    r"|^(?-i:lib)/python3\.\d+/site-packages/pip/_vendor/distlib/[^/]+\.exe$", re.IGNORECASE)
 
 #: The texts of the libraries that :data:`PRUNE_PYTHON` removes with ``_tkinter`` and
 #: ``_dbm`` (Tcl/Tk, Tix, the X11 client libraries, Berkeley DB): not copied into the bundle.

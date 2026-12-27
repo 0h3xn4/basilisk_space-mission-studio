@@ -27,6 +27,9 @@
 #                    scripts/build_pdf_docs.py --list names, byte for byte.
 #   Windows (x64):   the Inno Setup program (SHA256SUMS-windows, unsigned);
 #                    installed silently and the tool run.
+#                    A version that packaging/releases_without_windows.txt
+#                    lists has no setup program: the windows job is skipped,
+#                    and the Linux files alone are attached.
 #   Both installers are self-contained: a private Python with Basilisk,
 #   that wheel, every package and the support data
 #   (SpaceMissionStudio/packaging/bundle_python.py), every package
@@ -69,6 +72,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       version: ${{ steps.version.outputs.version }}
+      windows: ${{ steps.version.outputs.windows }}  # false: a release without the Windows setup
     defaults:
       run:
         working-directory: SpaceMissionStudio
@@ -111,6 +115,8 @@ jobs:
           grep -q "^## $version (" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section $version"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          windows=$(python3 packaging/release_platforms.py "$version")  # windows=true or windows=false
+          echo "$windows" | tee -a "$GITHUB_OUTPUT"
       - name: Qt runtime libraries
         timeout-minutes: 15  # [min] each apt-get command has its own limit and retries (CI-8)
         run: |
@@ -245,6 +251,7 @@ jobs:
 
   windows:
     needs: linux
+    if: needs.linux.outputs.windows == 'true'
     env:
       VERSION: ${{ needs.linux.outputs.version }}
     runs-on: windows-latest
@@ -411,7 +418,12 @@ jobs:
 
   attach:
     needs: [linux, windows, tests]
-    if: github.event_name != 'pull_request'
+    # A skipped windows job counts only when the version is listed as released without the setup.
+    if: >-
+      ${{ !cancelled() && github.event_name != 'pull_request'
+      && needs.linux.result == 'success' && needs.tests.result == 'success'
+      && (needs.windows.result == 'success'
+      || (needs.windows.result == 'skipped' && needs.linux.outputs.windows == 'false')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60  # the Qt source archive is about 1 GB
     # One attach per tag at a time. Only this job is queued per tag: when
@@ -428,6 +440,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.linux.outputs.version }}
+      WINDOWS: ${{ needs.linux.outputs.windows }}
     defaults:
       run:
         working-directory: SpaceMissionStudio
@@ -471,12 +484,16 @@ jobs:
           cd ../release
           ls -l
           sha256sum -c SHA256SUMS-linux
-          sha256sum -c SHA256SUMS-windows
+          expected_packages=3 expected_sboms=1  # the wheel, the sdist and the .deb; the .deb's bill of materials
+          if [ "$WINDOWS" != false ]; then
+            sha256sum -c SHA256SUMS-windows
+            expected_packages=4 expected_sboms=2
+          fi
           shopt -s nullglob
           packages=(./*.whl ./*.tar.gz ./*.deb ./*-setup.exe)
-          test "${#packages[@]}" = 4
+          test "${#packages[@]}" = "$expected_packages"
           sboms=(./*.cdx.json)
-          test "${#sboms[@]}" = 2
+          test "${#sboms[@]}" = "$expected_sboms"
           pdfs=(./*.pdf)
           test "${#pdfs[@]}" = 0 || { echo "::error::${#pdfs[@]} PDF files: the release attaches none (decision PDF-29)"; exit 1; }
       - name: Signed build provenance of every release file (Sigstore)
@@ -504,9 +521,11 @@ jobs:
       - name: Attach to the release (a missing release is created as a draft)
         run: |
           version="$VERSION"
-          files=(../release/*.whl ../release/*.tar.gz ../release/*.deb ../release/*-setup.exe ../release/*.cdx.json \
-            ../release/SHA256SUMS-linux ../release/SHA256SUMS-windows \
-            ../sources/*.tar.xz ../sources/SHA256SUMS-sources)
+          files=(../release/*.whl ../release/*.tar.gz ../release/*.deb ../release/*.cdx.json \
+            ../release/SHA256SUMS-linux ../sources/*.tar.xz ../sources/SHA256SUMS-sources)
+          if [ "$WINDOWS" != false ]; then
+            files+=(../release/*-setup.exe ../release/SHA256SUMS-windows)
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber
             if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
@@ -523,8 +542,8 @@ jobs:
         # and attached by the steps above (any failure stops before this).
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
         run: |
-          expected=$(ls ../release/*.whl ../release/*.tar.gz ../release/*.deb ../release/*-setup.exe ../release/*.cdx.json \
-            ../release/SHA256SUMS-linux ../release/SHA256SUMS-windows ../sources/*.tar.xz ../sources/SHA256SUMS-sources | wc -l)
+          # The files checked above, and the source archives with their checksums (11; 8 without the Windows setup).
+          expected=$(ls ../release/* ../sources/* | wc -l)
           attached=$(gh release view "$TAG" --json assets --jq '.assets | length')
           if [ "$attached" -lt "$expected" ]; then
             echo "::error::$attached files attached, $expected expected: the release stays a draft."

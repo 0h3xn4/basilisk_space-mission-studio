@@ -221,6 +221,9 @@ _logger = logging.getLogger(__name__)
 # How often a run with drag checks for re-entry: dynamics.reentry_check_s (6 h), and
 # dynamics.reentry_near_check_s (300 s) once a perigee is below dynamics.reentry_near_perigee_km (200 km).
 
+# Central bodies without an atmosphere: nothing re-enters there, and an orbit is valid down to the surface (GF-7).
+_AIRLESS_BODIES = frozenset({"moon", "mercury"})
+
 
 def raise_clear_execution_error(exc: Exception) -> None:
     """Re-raises a ``RuntimeError`` out of ``scSim.ExecuteSimulation()`` as
@@ -4456,13 +4459,21 @@ class SimulationService:
                                       np.array([burn[index] for burn in burns]).reshape(-1, 3), units=unit))
         altitude_m = np.linalg.norm(np.asarray(handle.recorder.r_BN_N).reshape(-1, 3), axis=1) - self.central_radius_m
         reentry_km = rule("reentry_altitude_km", self.scenario)  # [km]
-        below = np.nonzero(altitude_m < reentry_km * 1000.0)[0] if self.small_body is None else []
+        airless = self.scenario.gravity.central_body in _AIRLESS_BODIES
+        floor_m = 0.0 if airless else reentry_km * 1000.0  # [m]
+        below = np.nonzero(altitude_m < floor_m)[0] if self.small_body is None else []
         if self.small_body is not None:
             self._add_small_body_results(result, name, handle, t_s)
         elif self.reentry is not None and self.reentry[0] == name:
             result.warnings.append(Finding(f"{name} re-entered: below {reentry_km:g} km at "
                                            f"t = {self.reentry[1] / 86400.0:.2f} days -- the run stopped there",
                                            "run.reentry_stopped", limit=f"{reentry_km:g} km"))
+        elif len(below) and airless:
+            result.warnings.append(Finding(f"{name} hit the surface: below 0 km from "
+                                           f"t = {t_s[below[0]] / 86400.0:.2f} days -- later results are not "
+                                           "physical", "run.surface_impact",
+                                           actual=f"{float(np.min(altitude_m)) / 1000.0:.1f} km lowest",
+                                           limit="0 km"))
         elif len(below):
             result.warnings.append(Finding(f"{name} re-entered: below {reentry_km:g} km from "
                                            f"t = {t_s[below[0]] / 86400.0:.2f} days -- later results are not "

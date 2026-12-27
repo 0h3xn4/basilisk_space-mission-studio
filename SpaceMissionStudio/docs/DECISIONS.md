@@ -19776,3 +19776,406 @@ the error is raised as before.
 **Consequence.** A file held for a moment reads after a short wait. A
 file that stays refused still gives "does not read" after about a
 second.
+
+## The libraries inside Basilisk's wheels (LIC-1, 2026-12-26)
+
+- **LIC-1 Each library inside `bsk` and `bsk-opnav` is a component of its
+  own.** The licence gate gave these files to Basilisk, because the
+  wheel's list of files names them. So MuJoCo and ten more libraries had
+  no entry and no text in the installers. `packaging/legal/components.json` now names
+  them, with the texts of the versions shipped. The IJG and libpng
+  licences are new on the allowlist: both only ask for their notice. A
+  test fails when `bsk` changes its version, or has a library file that
+  no entry names.
+
+## Commands to the flight software and events back (SW-19, 2026-12-26)
+
+- **CMD-1 Contract version 3, chosen by the program.** A program speaks
+  version 3 only when it calls `fsw_set_commands` (or fills `COMMANDS` in
+  Python). Every other program keeps its version 1 or 2 session, frame
+  for frame.
+- **CMD-2 A command is a frame of its own, not a port.** Ports are
+  compared with the simulation's own modules at each step. A command has
+  no such reference and comes rarely.
+- **CMD-3 A command arrives before the step it is due at.** The program
+  answers it before the step runs, so a run repeats exactly.
+- **CMD-4 Wrong commands stop the run before its first step.** An unknown
+  name or a wrong count of numbers is a mistake in the scenario. A
+  refusal by the program is a result, so the run goes on.
+- **CMD-5 The export's own program leaves the commands out.** It repeats
+  the simulation's modules, which take none. A warning says how many were
+  left out, so the scenario still runs with it.
+- **CMD-6 Commands act in software-in-the-loop runs only.** A normal run
+  has no external program, and its results do not change.
+- **CMD-7 `fsw_init` now runs before the `HELLO`.** The program declares
+  its commands there, and the `HELLO` carries them. The simulation sends
+  nothing earlier than before.
+
+## Earth albedo and infrared pressure (ERP-1 to ERP-9, 2026-12-26)
+
+The owner asked for it on 2026-12-26, for release 2.34.0. It was left
+out before because Basilisk has no module that turns the flux into a
+force (`docs/reference/limitations.md`, earlier text).
+
+- **ERP-1 Basilisk's `earthRadiationModel` gives the fluxes.** It is the
+  Knocke, Ries and Tapley (1988) patch model. It sums the albedo of each
+  sunlit patch and the infrared of each patch that the spacecraft sees,
+  each with a flux-weighted direction. **Why:** it is the module Basilisk's
+  developers made for this; the app does not compute the fluxes itself.
+- **ERP-2 Its defaults are kept.** The albedo is 0.3, the infrared flux
+  237 W/m^2 and the grid 180 x 360 patches. The per-patch eclipse is off:
+  a patch on the night side gives no albedo either way. **Why:** they
+  are the values the module ships with. An albedo map stays future work.
+  The grid costs about 0.7 ms per dynamics step; a coarser one would
+  change the module's own resolution.
+- **ERP-3 The force uses the net flux, not the summed flux.** The
+  module's `albedoFlux` and `irFlux` are the plain sums of the patch
+  fluxes, whose pushes partly cancel. For a uniform Lambertian sphere
+  the net flux is the sum times `(1 + cos(rho)) / 2`, with
+  `sin(rho) = R / r`. The force uses that factor times the module's
+  flux, along the module's direction. **Why:** with the sum the push
+  would be 1.4 to 1.5 times too large in a low orbit.
+- **ERP-3a How exact the factor is.** It is exact for the infrared. For
+  the albedo it is within 1 % with the Sun up to 60 deg from the zenith,
+  where the albedo is large. `tests/test_earth_radiation_pressure.py`
+  checks both against a patch sum.
+- **ERP-4 A Python module writes the force.** It reads the module's
+  output each step and writes an `extForceTorque` effector of its own,
+  like `engine.facet_shadowing`. **Why:** the effector that Basilisk's
+  documentation names, `facetERPDynamicEffector`, is not in Basilisk
+  2.12, nor in its 2.14 development documentation.
+- **ERP-5 It uses the solar pressure's optical properties, so it needs
+  `enable_srp`.** Without facets, the force is `Cr A F / c` on
+  `srp_area_m2` and `srp_coeff`. Both are read from the
+  `radiationPressure` effector when the run starts, so a Monte Carlo
+  draw of the coefficient applies to both pressures. With facets it uses the equations of
+  `facetSRPDynamicEffector` (`facet_shadowing.radiation_force_torque`),
+  with the facets' lit parts when `facet_shadowing` is on. **Why:** one
+  set of surface properties for both kinds of light, as Knocke's model
+  assumes.
+- **ERP-6 Only around the Earth.** The schema refuses it for another
+  central body. **Why:** the module's constants are the Earth's.
+- **ERP-7 Off by default and written only when set.** **Why:** saved
+  scenarios run as before; the field adds schema step 34.
+- **ERP-8 The size was checked against published values.** Template 22
+  (550 km, area to mass 0.01 m^2/kg) gives a mean of 1.34e-8 m/s^2, 36 %
+  of its mean solar pressure. Vielberg and Kusche (2020, J. Geodesy 94:43)
+  give about 1.4e-8 against 3.7e-8 m/s^2 (38 %) for GRACE in January
+  2010. **Why:** the user asked for a check of the effect's size.
+- **ERP-9 The Force model lists it as each spacecraft's choice.** The
+  Environment page and Explain show a row for it around the Earth, and
+  **Not modelled** names the spacecraft without it. Around the other
+  planets, the Moon and the small bodies, **Not modelled** says that
+  their albedo and infrared are left out. **Why:** the list of what no
+  run models still named it, which was wrong once a spacecraft could
+  turn it on.
+
+## Gravity and magnetic fields beyond the Earth (GF-1 to GF-7)
+
+- **GF-1 (the gravity fields):** the Moon has GRGM900C cut to degree 180,
+  Mercury HgM008 with all of its 100 degrees, Venus MGNP180U to degree 70
+  (all that GMAT's file has), and Jupiter the zonal terms J2 to J10 of
+  NAIF's JUP365. The Moon and Venus come from GMAT under Apache-2.0.
+  Mercury's file comes from NASA's Planetary Data System, whose data are in
+  the public domain. All are bundled (rule Q-02; `docs/legal/DATA_TERMS.md`
+  item 15). HgM008 is NASA's last field from MESSENGER. JPL's MESS160A
+  has 160 degrees in the same archive, but JPL's data policy sets conditions.
+  As before, the GM of a run is Basilisk's (D-07) and each field keeps its
+  own reference radius (K-04).
+- **GF-2 (the axes of the Moon's and Mercury's fields):** the gravity model
+  reads the body's orientation turned by a constant rotation. SPICE's
+  orientation stays for all else, so no kernel is added.
+  - **The Moon:** from the mean-Earth to the principal axes of DE421
+    (67.92, 78.56 and 0.30 arcsec, NAIF's `moon_080317.tf`). Measured
+    against DE421's lunar orientation, one day of a polar orbit at 100 km
+    with degree 60: 68 m off without the rotation, 4.2 m with it. NAIF's
+    binary orientation kernel would remove the rest. It is a 12 MB
+    download, and was left out for that size.
+  - **Mercury:** 777.4 arcsec (0.216 deg) about the pole, from the prime
+    meridian of `IAU_MERCURY` to that of HgM008's label, on 2013-04-09.
+    Checked with the planet's 3:2 spin resonance: at the 17 perihelia of
+    MESSENGER's orbits, DE430's Sun is 0.005 deg from HgM008's meridian
+    and 0.211 deg from SPICE's. Without the rotation, one day of a polar
+    orbit at 200 km moves by 332 m. The two spin rates differ by 2.9e-6
+    deg a day. The rotation does not follow that: JPL's own rate differs
+    from HgM008's by three times as much.
+- **GF-3 (the magnetic fields):** Mercury and Jupiter use Basilisk's
+  `magneticFieldCenteredDipole`. Mercury has Basilisk's own values.
+  Jupiter has the dipole of JRM33, set through the module's public fields,
+  because Basilisk's helper gives Jupiter the Earth's polarity. No field
+  model was written, so the Moon, Venus, Mars and the Sun stay refused.
+- **GF-4 (who reads the field):** all four users of the Earth's field are
+  open around Mercury and Jupiter: the magnetometer, magnetic momentum
+  management, the residual dipole and momentum-bias torque rods. None of
+  them assumes the Earth: each reads the field message only.
+- **GF-5 (J2 of the generators):** the Walker and formation generators
+  use the J2 of the field that the run flies. For the four new bodies
+  that is the file's J2. Basilisk's `J2_MERCURY`, 60e-6, is 19 % above
+  the measured value.
+- **GF-6 (schema step 35):** an older app refuses a gravity degree around
+  the Moon, Venus, Mercury or Jupiter, and a magnetic device around
+  Mercury or Jupiter. So version 35 marks the files that it cannot read.
+  The step only sets the version, as step 21 did.
+- **GF-7 (no re-entry at the Moon and Mercury, 2026-12-27):** they have no
+  atmosphere, so an orbit is valid down to the surface. A run there no
+  longer says "re-entered" below 100 km. It has the finding
+  `run.surface_impact` when a recorded altitude is below the surface.
+  **Why:** the test of the 2.34.0 installer showed it. A lunar polar
+  orbit at 100 km dips to 93 km in the new field. The run then ended with
+  exit status 6 and "later results are not physical", which was wrong.
+
+## Modules and pointing modes of a spacecraft's flight software (SW-22, 2026-12-26)
+
+- **FCM-1 One optional section, `flight_software`, on the spacecraft.** It
+  is written only when it says something. An absent or empty section gives
+  the same run, bit for bit.
+- **FCM-2 The order of the list is the wiring.** Each input takes the
+  newest earlier message of its type. This covers each chain that the
+  catalogue can make, and needs no editor for connections.
+- **FCM-3 Eight modules of Basilisk, unchanged.** `inertial3DSpin` is left
+  out: its first-order integration drifts. The attitude estimators are
+  left out: the app does not build the sensor chains that they need.
+- **FCM-4 The mode manager is a Python module of the app.** All guidance
+  runs, and the manager passes on the one in force. Such a spacecraft has
+  no C export and does not fly in SIL, and both say so. The alternative, a
+  C module, would need a build step for each installation.
+- **FCM-5 Reference modules act on the spacecraft's own mode only.** A
+  further mode has its own settings for its attitude.
+- **FCM-6 The read-outs use the loop that flies.** Control margins, the
+  wheel jitter and the slew planner work out K and P of the steering law
+  and its servo near zero error, with the feed-forward. A test compares
+  them with Basilisk's modules.
+- **FCM-7 The page is in the Software area, not in the spacecraft's form.**
+  The form gives the pointing mode. The page needs three tables, and the
+  form has no room for them.
+- **FCM-8 One schema step, 36, for the three new optional parts.** They
+  are `flight_software`, the commands of a SIL run and a firmware
+  project's own build commands. An older app refuses a file with any of
+  them, so the version tells which files it cannot read. The step only
+  sets the version. The `firmware` section's own version stays 1.
+
+## Flight software starters and machine-readable interfaces (SW-17, SW-18, 2026-12-26)
+
+- **FSX-1 The Python starter speaks the contract itself.** `sms_sil.py`
+  uses the standard library only and follows `SIL_CONTRACT.md` version 1.
+  It is a third implementation of the contract, and the loop tests run it
+  over TCP and the pipe. A binding to the C harness would need a compiler,
+  which the starter is there to avoid.
+- **FSX-2 A `.py` program runs with the app's own Python** (`sil.program`),
+  unbuffered and without `__pycache__`. The user needs no Python
+  installation and gets NumPy. The SHA-256 the user confirms is of the
+  chosen file. The manual says that it does not cover the files it imports.
+- **FSX-3 C++ is off until asked for.** `FSW_BUILD_CPP` defaults to off, so
+  an export still builds on a computer with a C compiler only.
+- **FSX-4 The export format number stays 1.** The new files change no
+  existing file's meaning. A higher number would mark every export stale.
+- **FSX-5 XTCE describes packets, not C structs.** A C payload is
+  little-endian with padding, which ground software does not read. One
+  packet per port, big-endian and packed, is what the telemetry link of
+  SW-21 will send. The root container is named `CCSDSPacket`, the name
+  XTCE readers look for first.
+
+## A firmware project's own build commands (SW-20, 2026-12-26)
+
+- **OBC-1 The commands run only after the user agrees to the exact
+  commands and folder, on that computer.** The project's coordinator picked
+  this, not the owner. It can still change before release 2.34.0. The
+  scenario file can come from someone else, so opening or validating it
+  must never run a program.
+- **OBC-2 The agreement stays on the computer.** It is in
+  `~/.spacemissionstudio/fil/build-commands.json`, never in the scenario
+  file. A file that carried its own agreement would protect nobody.
+- **OBC-3 A change asks again.** The agreement is for the folder, each
+  command and the program. A changed Makefile does not ask again: it
+  changes with each edit of the firmware, as the C files do.
+- **OBC-4 The commands work on a copy of the sources.** The user's folder
+  keeps its state, and the record's hashes are those of the files built.
+  Hidden folders and folders whose name starts with `build` are left out.
+- **OBC-5 No shell.** Each command is an argument list, so the text shown
+  is what runs. A script of the project can hold pipes.
+- **OBC-6 The app gives its own files as lists.** `sms_firmware.cmake` and
+  `sms_firmware.mk` name the sources, include folders, defines and
+  libraries. The user's build system keeps its own flags and structure.
+- **OBC-7 A build with own commands is never reused.** The app cannot see
+  each tool and file that they depend on. The user's build system starts
+  from an empty copy each time.
+- **OBC-8 The flag `--run-build-commands` on the command line.** Without
+  it, and without an agreement from the app, the command ends with exit
+  status 1 and names the commands. A CI job then says openly that it runs
+  them.
+- **OBC-9 The 32-bit comparison needs the app's own build.** The app cannot
+  tell another build system which word size to use.
+
+## Radiation dose behind a shield (2026-12-26)
+
+These decisions replace RAD-9, which left the dose out.
+
+- **DOSE-1. The dose uses the method and the tables of NIST's
+  SHIELDOSE-2** (NISTIR 5477, 1994), the usual tool for this estimate and
+  the one in SPENVIS. NIST's works are not subject to copyright in the
+  USA and may be distributed elsewhere (`docs/legal/DATA_TERMS.md` item
+  14). Alternatives: a fit of our own (an approximation without a
+  source), or a Monte Carlo transport code (large, and slow).
+- **DOSE-2. The numbers come from the source package of SpacePy 0.8.0.**
+  NIST's two data files are not online. The IRBEM library in that package
+  has their numbers. `scripts/build_shielding_data.py` takes the numbers
+  only, from a file with a pinned SHA-256. No code of IRBEM or NIST is in
+  the app: `engine/shielding_dose.py` is written from the report.
+- **DOSE-3. The known error of NIST's file is corrected.** For the ten
+  materials that are not aluminium, the X-ray tables of the thick and the
+  finite slab are in each other's place (NASA/TM-20230010640, 7.1.4).
+- **DOSE-4. The dose in a sphere is that of the whole sphere.** NIST's
+  program prints one half. A user who compares the two sees a factor of 2,
+  so the model page says it.
+- **DOSE-5. The nuclear reactions of the protons are left out.** NIST's
+  report recommends not to rely on its own approximation. The page gives
+  the size of what is left out.
+- **DOSE-6. The spectrum is followed as the map has it**, in 1200 cells of
+  the fluence above each energy. NIST's program needs a spectrum per MeV,
+  which is a derivative that the map does not have.
+- **DOSE-7. No total without the electrons.** The page, the command and
+  the record then have the dose of the protons only, and the first note
+  says that it is not the total. Rationale: a number with the name "total"
+  would be too small by a factor of 10 or more behind a thin shield.
+- **DOSE-8. The dose is a tab of Orbit › Radiation belts**, beside
+  **Flux**. The two use the same run, maps and choices.
+- **DOSE-9. The screen shows krad, and the record has Gy.** Lists of
+  electronic parts use krad. The record keeps SI units.
+- **DOSE-10. Solar particle events are not in it, and the notes say so on
+  the page.** They need a model of their own (ESP or SAPPHIRE in SPENVIS).
+  This is a follow-up in `BACKLOG.md`.
+
+## Firmware on an emulated processor: the trial (SW-23, 2026-12-26)
+
+- **RNT-1 The app stays without a target emulator.** The wheel reference
+  firmware ran in Renode on a Cortex-M4, at about 2 ms per step. It gave
+  the values of the build for the computer, bit for bit. The trial needed
+  no change to the app. Its files and findings are in
+  `docs/developer/renode-trial/`.
+- **RNT-2 No setting for the network of a firmware program yet.** The
+  process guard blocks it, and Renode needs a local socket. A setting
+  would weaken the guard, so it waits for a project that needs it.
+
+## Several programs in one run, and in Monte Carlo batches (SW-25, SW-24, 2026-12-26)
+
+- **SSC-1 One link and one process per program.** Each program keeps the
+  contract as it is and knows one spacecraft. A single program for a
+  constellation is then only several copies of it.
+- **SSC-2 The first program's report holds the others.** `sil --report`
+  gains `others` only with several programs, so every other report file is
+  unchanged.
+- **SSC-3 One failure stops the run.** The spacecraft can depend on each
+  other, so the rest of the run would show nothing reliable.
+- **SMC-1 A batch draws the simulated world only.** The program keeps the
+  settings it was built with, as on a real spacecraft.
+- **SMC-2 The same draws with and without a program.** The bridge between
+  the simulation and the program takes no random seed. Case 7 then has the
+  same world in both batches.
+- **SMC-3 Results of the loop are outcomes of the batch.** The statistics,
+  requirements, plots and tables of a batch then work on them without a
+  second kind of report.
+- **SMC-4 The program's SHA-256 is fixed when the batch starts.** A new
+  build during the batch fails the cases after it. One batch then never
+  mixes two programs.
+- **SMC-5 No cases added to such a batch.** The program can have changed
+  since. A new batch is the safe way.
+- **SMC-6 No Mission Sequence.** A SIL run has none either, so the app
+  refuses the batch and names the reason.
+
+## System Budget Studio merge, phases 2 to 7 (B-27 to B-40, 2026-12-26)
+
+Burki asked for the rest of the accepted merge plan on 2026-12-26. The
+decisions are in `docs/developer/system-budget-decisions.md`, B-27 to
+B-40. The plan is `docs/developer/system-budget-merge-design.md`. The main
+ones:
+
+- **The run's use of the budgets is a choice (B-27, B-36).** The system
+  modes as the bus load, and the Eb/N0 and attenuation tables, are off
+  until the scenario sets them. No existing scenario changes a result.
+  The `budgets` section goes to version 4; the scenario schema does not
+  step.
+- **An unknown load stops the run (B-29).** It is never counted as zero.
+- **The published Eb/N0 values are checked by calculations in the tests
+  (B-34).** The reference cases of the old tool are lost.
+- **The report is in CSV, Markdown and PDF (B-39).** The project's
+  coordinator (an assistant) chose the formats, not Burki. Qt writes the
+  PDF, so there is no new dependency. Other formats can come later.
+- **The import of System Budget Studio projects is dropped (B-40).** Burki
+  deleted the old repository and said that nothing is left of it. There is
+  no project to test an import with, and its file format is not
+  documented here.
+
+## Telemetry packets from a SIL run (SW-21, 2026-12-26)
+
+- **TLM-1 The packets are those of the export's XTCE file.** One
+  definition then serves the file and the link, and a ground tool needs
+  nothing else.
+- **TLM-2 This computer only.** The packets go to 127.0.0.1, so the rule
+  that only downloads leave the computer still holds. A relay can send
+  them on.
+- **TLM-3 Out only.** Commands from ground software would make a run
+  depend on when they come. Timed commands of the scenario (SW-19) keep a
+  run repeatable.
+- **TLM-4 One set per simulated second by default.** A run without a pace
+  has thousands of steps per second, more than a display shows or a UDP
+  buffer holds. 0 sends each step.
+- **TLM-5 A lost packet never stops the run.** The run counts packets that
+  it could not send, and its results do not depend on them.
+- **TLM-6 The next port for each other spacecraft.** Their packets have
+  the same identifiers, so only the port tells them apart.
+- **TLM-7 A Monte Carlo batch sends none.** Its cases run side by side, so
+  their packets would mix.
+
+## Driven solar arrays in the traced thermal scene (MA-01 to MA-05, 2026-12-26)
+
+Backlog item for 2.34.0. A Sun-tracking array's own faces already took
+their sunlight and infrared at the recorded drive angle (SAD-6). The
+ray-traced scene left driven arrays out (RT-02), so they shaded nothing
+and saw nothing.
+
+- **MA-01 Opt-in, at the recorded pose.** `radiation.driven_arrays`
+  (thermal section version 12, needs `arrays`) traces each driven array
+  as the thin panel of RT-02. The panel turns about its deploy direction
+  by the recorded drive angle. It turns about its hinge by the recorded
+  deflection and a two-axis drive's tip. An angle that was
+  not recorded is the initial one. **Why:** off by default, so no saved
+  model changes its results (TW-01).
+- **MA-02 One scene per pose.** The times are grouped by pose, the angles
+  rounded to 1 deg for the Sun and 2 deg for the planet. Each pose's
+  scene casts the Sun or nadir directions of its own times only.
+  **Why:** a tracking array follows the Sun, so the pose changes about as
+  often as the Sun direction, and the cost stays close to RT-01's.
+- **MA-03 The exchange is averaged over the pass.** The view factors are
+  found for each pose rounded to 30 deg and averaged by the share of the
+  recorded times spent there. **Why:** the solver's radiative links are
+  fixed over a pass. Time-varying links would change the solver, and
+  each array's own sunlight already follows the drive.
+- **MA-04 The traced panel replaces the parts drawn for it.** The 3D
+  model's parts that a joint naming a traced driven array carries leave
+  the scene. **Why:** they stay at their drawn angle, so they would hide
+  the panel inside them and shade the bus where the array no longer is.
+  MA-05 does the same for a fixed array.
+- **MA-05 Drawn parts give way to every traced array.** With `arrays`,
+  the parts drawn for a fixed array leave the scene too. A joint naming
+  the array carries them, or they count toward no mass and overlap its
+  panel, like template 27's wings. The coordinator chose this under
+  Burki's standing permission. **Why:** the panels sat inside the drawn
+  wings, at -256 deg C in template 27 with all ray tracing on. They now
+  reach -72 to +90 deg C, and no shipped scenario traces arrays.
+
+## A release without the Windows setup program (WIN-1 and WIN-2, 2026-12-27)
+
+- **WIN-1 (Linux only at first):** the owner wants no proprietary file of
+  a large technology company in the product. The Windows setup program
+  holds Microsoft's C++ runtime, inside CPython and several wheels. Thus
+  2.34.0 is published for Linux, and the setup program follows when it
+  holds no such file. The version stands in
+  `packaging/releases_without_windows.txt`. The release workflow and the
+  notes read it from there. **Why:** a line in a reviewed file stays with
+  the tag. An input of the workflow would be lost, and a forgotten one
+  would publish the wrong files. To go back, delete the line. A Windows
+  job that fails still stops a release that is not in the list.
+- **WIN-2 (the launchers inside pip):** the Linux bundle no longer holds
+  the six `.exe` files of `pip/_vendor/distlib`. pip uses them on Windows
+  only. Their code is open source, but Microsoft's compiler linked parts
+  of its runtime library into them.
