@@ -181,6 +181,12 @@ jobs:
           # The setup's own C compiler builds the reference wheel firmware and passes two bench cases (FIL-22).
           & $env:INSTALLED_PYTHON -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\check_bundled_compiler.py") (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\tests\data\fil\rw_reference\rw_firmware.c")
           if ($LASTEXITCODE -ne 0) { throw "the bundled compiler did not build or pass the reference firmware" }
+          # The installed Python opens the main window, as in the release workflow (decision F12-22).
+          $env:QT_FORCE_STDERR_LOGGING = "1"
+          $iss = Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\windows\spacemissionstudio.iss"
+          $version = (Select-String -Path $iss -Pattern '#define MyAppVersion "([^"]+)"').Matches[0].Groups[1].Value
+          python -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\gui_smoke.py") $env:INSTALLED_PYTHON $version
+          if ($LASTEXITCODE -ne 0) { throw "GUI smoke test failed (exit code $LASTEXITCODE): see the child's output above" }
       # The setup of a published release gives the numbers of that release (decision WIN-8).
       - name: The records of the release's tests, and the space weather they were made with
         if: github.event_name != 'push'

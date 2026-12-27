@@ -109,7 +109,9 @@ jobs:
     # minutes on #440's runs, 63 to 78 on #442's with its added tests, and
     # one #442 suite was stopped at 90 minutes with 95 % done and no test
     # hung (decision F12-14). A hung test still ends at faulthandler's 600 s.
-    timeout-minutes: 120
+    # On 2026-12-27 (#612) three suites took 89 to 114 minutes for 11,552 tests
+    # and three were stopped at 120: the longest templates run last.
+    timeout-minutes: 180
     defaults:
       run:
         working-directory: SpaceMissionStudio
