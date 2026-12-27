@@ -248,7 +248,8 @@ class SunOutagePage(QWidget):
             self._show_empty("No Sun outage", "The Sun is never close enough behind the spacecraft in this time.", None)
         set_off_reason(self.save_button, bool(found.outages), "Off: there is no outage to write.")
         self.summary.setText(_summary(found) if found.outages else "")
-        self.notes.set_notes(sun_outage.limit_lines(found) + [f"{note}." for note in found.notes])
+        self.notes.set_notes([*sun_outage.limit_lines(found), *(f"{note}." for note in found.notes),
+                              sun_outage.LIMITS])
         if question == RUN:
             self.events_changed.emit(sun_outage.events(found))
 

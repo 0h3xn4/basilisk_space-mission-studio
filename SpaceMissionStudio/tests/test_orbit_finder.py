@@ -212,6 +212,7 @@ def test_the_command_lists_orbits_and_writes_a_scenario(tmp_path, capsys):
                  "--scenario", str(source), "--out", str(out)]) == 0
     printed = capsys.readouterr().out
     assert "Track spacing [km]" in printed and "719.96" in printed and "at 22.5 h local time" in printed
+    assert "orbit control holds it" in printed
     orbit = load_scenario(out).spacecraft[0].orbit
     assert orbit.semi_major_axis_km == pytest.approx(7098.1, abs=15.0)  # osculating
     assert orbit.inclination_deg == pytest.approx(98.3, abs=0.3)
@@ -221,9 +222,10 @@ def test_the_command_lists_orbits_and_writes_a_scenario(tmp_path, capsys):
                                          ("frozen", ["--altitude-km", "800", "--inclination-deg", "98"]),
                                          ("tundra", ["--south", "--perigee-km", "25000"]), ("geostationary", [])])
 def test_the_command_does_each_kind(kind, extra, capsys):
-    """Every kind prints its one orbit."""
+    """Every kind prints its one orbit and what the numbers leave out."""
     assert _run([kind, *extra]) == 0
-    assert len(capsys.readouterr().out.splitlines()) == 2
+    printed = capsys.readouterr().out.splitlines()
+    assert len(printed) == 3 and printed[-1].startswith("NOTE: The Sun, the Moon and drag")
 
 
 def test_the_command_says_what_is_wrong(tmp_path, capsys):

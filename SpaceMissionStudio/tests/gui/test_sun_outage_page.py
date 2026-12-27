@@ -84,6 +84,7 @@ def test_the_run_shown_gives_its_outages_to_the_timeline(qtbot, page):
     assert page.table.row_count() == 1 and page.table.cell(0, 0) == "berlin"
     assert [event.kind for event in sent[-1]] == ["Sun outage"]
     assert "1 outage" in page.summary.text() and "beam" in page.notes.text()
+    assert "quiet Sun" in page.notes.text()
     page.set_run(None, None)
     assert sent[-1] == []
 

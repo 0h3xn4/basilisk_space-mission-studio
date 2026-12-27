@@ -56,7 +56,7 @@ def cmd_make_tle(args: argparse.Namespace) -> int:
         print(found.text, end="")
         print()
         _print_table(tle_fit.HEADERS, tle_fit.rows(found), left=0)
-        for note in found.notes:
+        for note in [*found.notes, tle_fit.LIMITS]:
             print(f"NOTE: {note}")
         if args.out is not None:
             args.out.write_text(found.text, encoding="ascii", errors="replace")

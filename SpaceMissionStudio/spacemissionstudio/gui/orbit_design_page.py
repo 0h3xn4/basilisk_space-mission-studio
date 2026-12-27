@@ -335,8 +335,7 @@ class OrbitDesignPage(QWidget):
             text = f"The whole cycle, {design.days} d from the scenario's epoch. The dot is the start."
         else:
             text = "The first day from the scenario's epoch. The dot is the start."
-        self.caption.setText(f"{text} The Sun, the Moon and drag move a real orbit away from its design: orbit "
-                             "control holds it.")
+        self.caption.setText(f"{text} {finder.LIMITS}")
 
     # -- the scenario --------------------------------------------------------------------------
 

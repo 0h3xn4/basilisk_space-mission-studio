@@ -515,6 +515,9 @@ def of_run(result, scenario, look: Look = Look(), region: Region = Region(),
 # -- as text -----------------------------------------------------------------
 
 HEADERS = ("Latitude [°]", "Seen [%]", "Accesses [1/d]", "In view [min/d]", "Mean gap [h]", "Longest gap [h]")
+#: What the numbers leave out, shown with them (docs/models).
+LIMITS = ("A calculation on a clear, smooth Earth: clouds, terrain and the refraction of the air are not in it, and "
+          "neither is what a camera can do in a day.")
 NUMERIC = (1, 2, 3, 4, 5)
 
 
