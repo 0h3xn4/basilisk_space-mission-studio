@@ -135,7 +135,7 @@ class CoveragePage(QWidget):
             field.valueChanged.connect(self._ask)
         self.cell_combo = ComboBox()
         for size in CELL_SIZES_DEG:
-            self.cell_combo.addItem(f"{size:g} deg", size)
+            self.cell_combo.addItem(f"{size:g}°", size)
         self.cell_combo.setCurrentIndex(CELL_SIZES_DEG.index(coverage.DEFAULT_CELL_DEG))
         self.cell_combo.setToolTip("The distance between two places. One degree is 111 km. Small cells take longer: "
                                    "choose a smaller region for them")

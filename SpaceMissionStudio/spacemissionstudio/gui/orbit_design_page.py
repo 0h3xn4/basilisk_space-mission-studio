@@ -40,7 +40,8 @@ from .field_rows import labelled
 from .model_worker import SerialWorker
 from .radiation_belts_page import BeltMapCanvas
 from .theme import SPACE, set_role
-from .widgets import ComboBox, EmptyState, NumberField, SpinBox, flow_row, set_off_reason
+from .widgets import (ComboBox, EmptyState, NumberField, SpinBox, flow_row, layout_item_widget,
+                      set_off_reason)
 
 TABLE_HEIGHT_PX = 170  # [px] its header and some rows, at least
 ONE_ROW_HEIGHT_PX = 70  # [px] its header and one row
@@ -105,6 +106,7 @@ class OrbitDesignPage(QWidget):
         self._timer.timeout.connect(self.search_now)
         content = QWidget()
         column = QVBoxLayout(content)
+        column.setContentsMargins(0, 0, 0, 0)  # the area gives the inset
         column.setSpacing(SPACE["sm"])
         self._build_fields(column)
         self.stack = QStackedWidget()
@@ -206,7 +208,7 @@ class OrbitDesignPage(QWidget):
         self.use_button.clicked.connect(self._on_use)
         self.ltan_row = labelled("Local time of the ascending node", self.ltan_field)
         self.longitude_row = labelled("Longitude", self.longitude_field)
-        self.longitude_label = self.longitude_row.layout().itemAt(0).widget()
+        self.longitude_label = layout_item_widget(self.longitude_row.layout(), 0)
         column.addWidget(flow_row(self.ltan_row, self.longitude_row, labelled("Spacecraft", self.spacecraft_combo),
                                   self.use_button, spacing=SPACE["md"]))
         self.map = BeltMapCanvas()
