@@ -1411,6 +1411,19 @@ and the thermal section to 12. One result changes: ray-traced **Arrays**
 on a 3D model with drawn fixed wings (SRelD K-57, corrected). The space
 weather is not refreshed: no package carries it since #440.
 
+2.34.0 was published on 2026-12-27 for Linux only, by the owner's
+choice (decision WIN-1). Its release pull request #595 was merged at
+01:56:46 UTC on 2026-12-27 as `8de74d5`, and #594 landed with it. CI on
+`8de74d5` ([run 52041085980](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52041085980)) passed at 02:39. The tag
+workflow ([run 52046090097](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52046090097)) passed the release check and tagged
+`8de74d5` at 02:44:49. The release workflow
+([run 52046181081](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52046181081)) passed at the first attempt, attached the 8 files and
+published the release at 03:28:17. The Windows setup program is still
+to be added. The record of the publication sets the front-page
+`README.md` to 2.34.0. Run the installed `.deb` on more than template 01
+before the last head: a run around the Moon showed a fault that the
+tests missed.
+
 <!-- check-writing: on -->
 
 ---
