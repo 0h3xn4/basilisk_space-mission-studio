@@ -111,3 +111,16 @@ def test_what_cannot_be_opened_is_refused_with_the_reason(tmp_path):
                             encoding="utf-8")
     with pytest.raises(external_run.ExternalRunError, match="sat-9"):
         external_run.open_as_run(oem, other_object)
+
+
+def test_a_start_between_two_milliseconds_is_kept(tmp_path):
+    """The scenario's epoch holds milliseconds. The rest of the first time
+    tag is in the sample times: 0.6 ms are 4.5 m along the orbit."""
+    _scenario, oem, _aem = _files(tmp_path, attitude=False)
+    text = oem.read_text(encoding="utf-8")
+    first = next(line.split()[0] for line in text.splitlines() if line[:2] == "20" and len(line.split()) >= 7)
+    text = text.replace(first, first.rstrip("Z").partition(".")[0] + ".000600")
+    oem.write_text(text, encoding="utf-8")
+    scenario, result = external_run.open_as_run(oem)
+    name = scenario.spacecraft[0].name
+    assert result.series[f"{name}.position_N"].time_s[0] == pytest.approx(6e-4, abs=1e-9)

@@ -1970,7 +1970,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         return shown
 
     def on_disclaimer(self) -> bool:
-        """Help › Disclaimer and Sources (SRC-6): the disclaimer in a Help
+        """Help › Disclaimer and Sources (CRD-6): the disclaimer in a Help
         window; its first lines link to the page of the sources."""
         from .help_dialog import DISCLAIMER_DOCS
 

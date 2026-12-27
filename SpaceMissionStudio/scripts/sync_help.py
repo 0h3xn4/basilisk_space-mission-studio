@@ -19,7 +19,7 @@
 the help the app shows offline (UX/UI guidelines, "help built in"). The
 model pages of ``docs/models/`` go with them: the Trace panel's **Open
 model page** shows them (slice TR-R1a-11). So do the disclaimer and the
-sources, for Help › Disclaimer and Sources (SRC-6).
+sources, for Help › Disclaimer and Sources (CRD-6).
 
 The help links to pages of the repository that are not bundled (the
 how-to guides, troubleshooting, the reference). ``help/page_map.json``

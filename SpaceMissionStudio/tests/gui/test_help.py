@@ -48,7 +48,7 @@ def test_the_bundled_model_pages_are_the_current_pages():
 
 
 def test_the_bundled_disclaimer_and_sources_are_the_current_pages():
-    """The same for the two pages of Help › Disclaimer and Sources (SRC-6)."""
+    """The same for the two pages of Help › Disclaimer and Sources (CRD-6)."""
     from spacemissionstudio.gui.help_dialog import HELP_DIR
 
     for name in ("docs/disclaimer.md", "docs/sources.md"):

@@ -334,7 +334,7 @@ def cmd_control_margins(args: argparse.Namespace) -> int:
     return 0
 
 
-def _result_for_belts(args: argparse.Namespace, scenario):
+def _run_or_saved(args: argparse.Namespace, scenario):
     """The run to use: saved run ``--run``, else the scenario run now; or
     the exit status, the reason printed."""
     if args.run is not None:
@@ -380,7 +380,7 @@ def _belts_of(args: argparse.Namespace):
     if scenario.gravity.central_body != "earth":  # before a run that would be for nothing
         print("ERROR: the radiation belt maps are of the Earth only", file=sys.stderr)
         return 1
-    result = _result_for_belts(args, scenario)
+    result = _run_or_saved(args, scenario)
     if isinstance(result, int):
         return result
     try:

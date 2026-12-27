@@ -156,6 +156,8 @@ def open_as_run(oem_path, aem_path=None) -> tuple[object, ResultSet]:
         raise ExternalRunError(f"the AEM's object {unknown[0]!r} is not in the OEM (its objects: "
                                f"{', '.join(sorted(tracks))})")
     epoch = min(track.times[0] for track in tracks.values())
+    # epoch_utc holds milliseconds: the rest goes into the sample times (1 ms is 7.5 m along a low orbit).
+    epoch = epoch.replace(microsecond=epoch.microsecond // 1000 * 1000)
     end = max(track.times[-1] for track in tracks.values())
     data = _base_scenario()
     data["name"] = f"{oem_path.stem} (opened ephemeris)"

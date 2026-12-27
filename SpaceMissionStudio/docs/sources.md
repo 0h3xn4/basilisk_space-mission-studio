@@ -62,12 +62,15 @@ The tests also use the results and data of others as references:
 
 ## Ideas from other tools
 
-These tools gave ideas for features. The app contains no code of them.
+These tools gave ideas for features. The code of these features is not
+theirs.
 
 | Tool | Ideas |
 |---|---|
 | [42](https://github.com/ericstoneking/42), a spacecraft simulator from NASA | Links with a Doppler shift, runs in step with real time, wheel jitter, solar array drives, libration point orbits |
 | GMAT and FreeFlyer | A scenario in two parts: the resources and the mission sequence |
+| GMAT | Orbits that repeat their ground track and frozen orbits, Sun outages, a TLE from a run, the difference between two runs |
+| TAT-C, a coverage library beside GMAT | Coverage and revisit times |
 | STK | The display of data as text on the 3D view, and an export of 3D models for STK |
 
 ## Reference data
@@ -113,6 +116,7 @@ The standards belong to their publishers. Get their text from them.
 | NASA | NASA-STD-8719.14B | Orbital debris |
 | ISO | 24113, 8601 | Orbital debris; dates and times |
 | ITU-R | P.676, P.618, P.835 | Radio links through the atmosphere |
+| ITU-R | S.1525-1, BO.1506 | Noise of the Sun in radio links |
 | W3C | WCAG 2.2 | Contrast of the colours |
 | AIAA | S-120-2006 | Mass margins |
 | IETF | RFC 5545, RFC 7946 | Calendar files; GeoJSON |
@@ -125,8 +129,10 @@ contains no software of CNES.
 | Subject | Sources |
 |---|---|
 | Orbits | Vallado, *Fundamentals of Astrodynamics and Applications*; Curtis, *Orbital Mechanics for Engineering Students*; Schaub and Junkins, *Analytical Mechanics of Space Systems* |
+| Orbit design | Brouwer, The Astronomical Journal 64, 1959; Capderou, *Handbook of Satellite Orbits*, 2014 |
+| Coverage and revisit | Wertz, *Mission Geometry; Orbit and Constellation Design and Management*, 2001; Januszewski, Annual of Navigation 23, 2016; Copernicus SentiWiki, *S2 Mission* |
 | Mission design | Wertz and Larson, *Space Mission Analysis and Design*, 3rd ed. |
-| SGP4 | Vallado et al., 2006, AIAA 2006-6753 |
+| SGP4, and a TLE from a run | Vallado et al., *Revisiting Spacetrack Report #3*, 2006, AIAA 2006-6753; Hoots and Roehrich, *Spacetrack Report No. 3*, 1980 |
 | Numerical integration | Prince and Dormand, J. Comput. Appl. Math. 7(1), 1981; Dormand and Prince, 1980 |
 | Atmosphere | Roberts, Celestial Mechanics 4, 1971, on the model of Jacchia, 1970 |
 | Light from the Earth | Knocke, Ries and Tapley, 1988; Vielberg and Kusche, 2020 |

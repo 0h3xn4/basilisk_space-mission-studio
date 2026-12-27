@@ -16,7 +16,7 @@
 #
 #
 
-"""The pages Sources and credits and Disclaimer (decisions SRC-1 to SRC-7):
+"""The pages Sources and credits and Disclaimer (decisions CRD-1 to CRD-7):
 the front pages link to both, the sources page has each source of data and
 each library that the package declares, and the disclaimer has the owner's
 approved sentences word for word, here, in the app and in the installers.

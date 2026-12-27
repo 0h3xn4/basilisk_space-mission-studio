@@ -57,9 +57,11 @@ two saved runs side by side: scenario differences, headline figures, events (Res
 
 | Argument | Help |
 |---|---|
-| `a` | a saved run's number ('runs' lists them) |
-| `b` | the other run's number |
+| `a` | a saved run's number ('runs' lists them), or a CCSDS OEM file |
+| `b` | the other run's number or OEM file |
 | `--store` | the run store's folder (default: the app's) |
+| `--trajectory` | how far apart each spacecraft is: radial, along-track, cross-track and distance |
+| `--csv` | also write that difference over time, a CSV per spacecraft in DIR |
 | `--out` | also write the comparison as JSON, with both runs' provenance |
 
 ## `assumptions`
@@ -573,6 +575,77 @@ download CelesTrak's space-weather file (needs internet; running it is the conse
 | Argument | Help |
 |---|---|
 | `--dataset {SW-All,SW-Last5Years}` | the CelesTrak file (default: SW-All) |
+
+## `orbit-design`
+
+find an Earth orbit by what it has to do: a repeating ground track, Sun-synchronous, frozen, Molniya, Tundra or geostationary
+
+| Argument | Help |
+|---|---|
+| `kind {repeat,sun-synchronous,frozen,molniya,tundra,geostationary}` | what the orbit has to do |
+| `--cycle-days` | repeat: the length of the cycle, or the shortest and the longest (default: 1 5) |
+| `--altitude-km` | the mean altitude [km]; repeat: the lowest and the highest |
+| `--inclination-deg` | the mean inclination [deg]; repeat: Sun-synchronous without it |
+| `--frozen` | repeat, sun-synchronous: hold the perigee too |
+| `--perigee-km` | molniya, tundra: the perigee altitude [km] (default: 600 and 24000) |
+| `--south` | molniya, tundra: dwell over the southern hemisphere |
+| `--scenario` | give an orbit to a spacecraft of this scenario |
+| `--spacecraft` | spacecraft name (default: the first) |
+| `--pick` | which orbit of the list (default: 1) |
+| `--ltan` | Sun-synchronous: the local time of the ascending node [h] (default: 10.5) |
+| `--longitude-deg` | the others: the east longitude [deg] of the ascending node, of the apogee (molniya, tundra) or of the spacecraft (geostationary) (default: 0) |
+| `--out` | scenario file to write the result to |
+
+## `sun-outages`
+
+when the Sun stands behind a spacecraft, as a ground station sees it, and its noise takes the downlink
+
+| Argument | Help |
+|---|---|
+| `scenario` | scenario file: its ground stations, and its spacecraft without --longitude-deg |
+| `--longitude-deg` | look at a geostationary satellite over this east longitude [deg] instead |
+| `--from` | with --longitude-deg: the first day (default: the scenario's epoch) |
+| `--days` | how long to look [d] (default: 365 with --longitude-deg, else the scenario's length) |
+| `--frequency-ghz` | the downlink [GHz] of a geostationary satellite or of a spacecraft without a radio (default: 12) |
+| `--loss-db` | an outage takes at least this much of C/N [dB] (default: 1) |
+| `--angle-deg` | an outage is below this angle [deg] between the spacecraft and the Sun instead |
+| `--csv` | also write the outages as CSV |
+
+## `make-tle`
+
+fit a TLE to a saved run or to a CCSDS OEM file, and show how far it is from it
+
+| Argument | Help |
+|---|---|
+| `run` | a saved run's number ('runs' lists them), or a CCSDS OEM file |
+| `--spacecraft` | spacecraft name (default: the first) |
+| `--from-day` | start of the part to fit, days after the run's epoch (default: 0) |
+| `--to-day` | end of the part to fit (default: 3 days after its start, or the end of the run) |
+| `--epoch {start,end}` | put the TLE's epoch at the start or the end of the part (default: start) |
+| `--number` | catalogue number (default: 99999) |
+| `--designator` | international designator, for example 98067A |
+| `--store` | the run store's folder (default: the app's) |
+| `--out` | also write the TLE to a file |
+
+## `coverage`
+
+how often the spacecraft of a run see each place on the Earth, and how long the place waits in between
+
+| Argument | Help |
+|---|---|
+| `scenario` | scenario file |
+| `--run` | read saved run N instead of running the scenario |
+| `--store` | the run store's folder (default: the app's) |
+| `--spacecraft` | the spacecraft that look (default: all) |
+| `--elevation-deg` | the spacecraft is at least this high above the place's horizon (default: 10) |
+| `--cone-deg` | and the place is inside a cone straight down of this full angle |
+| `--item` | and the place is in the field of view of this camera or antenna, as it points in the run |
+| `--at-least` | spacecraft that see the place at once (default: 1) |
+| `--sun-elevation-deg` | count a place only while the Sun is this high there (default: day and night) |
+| `--latitude-deg` | the region (default: -90 90) |
+| `--longitude-deg` | the region (default: -180 180) |
+| `--cell-deg` | the distance between two places (default: 2) |
+| `--csv` | also write the numbers of each place |
 
 ## `generate-constellation`
 

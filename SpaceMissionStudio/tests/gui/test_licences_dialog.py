@@ -57,7 +57,7 @@ def test_the_checkout_files_open_in_the_window(qtbot):
 
 
 def test_help_shows_the_disclaimer_and_its_link_to_the_sources(qtbot):
-    """Help › Disclaimer and Sources (SRC-6) opens the disclaimer in the Help
+    """Help › Disclaimer and Sources (CRD-6) opens the disclaimer in the Help
     window, with the owner's sentences; its link opens the sources there too."""
     from PySide6.QtCore import QUrl
 
