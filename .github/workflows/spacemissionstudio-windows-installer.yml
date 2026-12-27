@@ -116,6 +116,8 @@ jobs:
             SpaceMissionStudio/spacemissionstudio/data/spaceweather
       - name: The app's C++ libraries (decision WIN-9)
         id: cpp
+        # Releases up to 2.34.0 have no C++ parts.
+        if: github.event_name == 'push' || hashFiles('release-tests/SpaceMissionStudio/cpp/CMakeLists.txt') != ''
         uses: ./.github/actions/sms-windows-cpp
         with:
           source: ${{ github.event_name == 'push' && 'SpaceMissionStudio/cpp' || 'release-tests/SpaceMissionStudio/cpp' }}
@@ -132,7 +134,8 @@ jobs:
           # The licence gate's full list of problems (docs/legal/OBLIGATIONS.md, Windows), kept as an artifact.
           $env:SMS_LICENCE_REPORT = Join-Path $PWD "packaging\windows\Output\licence-gate.txt"
           New-Item -ItemType Directory -Force packaging\windows\Output | Out-Null
-          python packaging\bundle_python.py --platform windows --dest $dest --wheel $wheel.FullName --native $env:NATIVE
+          $native = if ($env:NATIVE) { @("--native", $env:NATIVE) } else { @() }
+          python packaging\bundle_python.py --platform windows --dest $dest --wheel $wheel.FullName @native
           if ($LASTEXITCODE -ne 0) { throw "bundle_python.py failed" }
           "PYTHON_DIR=$dest" >> $env:GITHUB_ENV
       - name: The bundled C compiler (zig, cut to MinGW-w64)
@@ -205,6 +208,10 @@ jobs:
           $version = (Select-String -Path $iss -Pattern '#define MyAppVersion "([^"]+)"').Matches[0].Groups[1].Value
           python -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\gui_smoke.py") $env:INSTALLED_PYTHON $version
           if ($LASTEXITCODE -ne 0) { throw "GUI smoke test failed (exit code $LASTEXITCODE): see the child's output above" }
+          # Again with Windows' own window system, which is what a user gets (decision WIN-9).
+          $env:QT_QPA_PLATFORM = "windows"
+          python -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\gui_smoke.py") $env:INSTALLED_PYTHON $version
+          if ($LASTEXITCODE -ne 0) { throw "GUI smoke test failed with Windows' window system (exit code $LASTEXITCODE)" }
       # The setup of a published release gives the numbers of that release (decision WIN-8).
       - name: Every template of the installed app gives the release's recorded results
         if: github.event_name != 'push'

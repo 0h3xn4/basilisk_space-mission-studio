@@ -244,4 +244,5 @@ def test_both_setup_builds_give_the_bundle_the_cpp_libraries(workflow):
     text = (_PACKAGING.parents[1] / ".github" / "workflows" / f"spacemissionstudio-{workflow}.yml").read_text(encoding="utf-8")
     assert "uses: ./.github/actions/sms-windows-cpp" in text
     assert "NATIVE: ${{ steps.cpp.outputs.folder }}" in text
-    assert re.search(r"bundle_python\.py --platform windows .*--native \$env:NATIVE$", text, re.M)
+    given = {"release": r"--native \$env:NATIVE$", "windows-installer": r"@native$"}  # an older release has none
+    assert re.search(r"bundle_python\.py --platform windows .*" + given[workflow], text, re.M)

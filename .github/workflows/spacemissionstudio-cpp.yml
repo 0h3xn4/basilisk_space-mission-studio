@@ -163,6 +163,16 @@ jobs:
           install: "true"
       - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
         uses: ./.github/actions/sms-reference-data
+      # The other test jobs have no screen; a user does.
+      - name: The app's window with Windows' own window system
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: windows
+          QT_FORCE_STDERR_LOGGING: "1"
+        run: |
+          $version = python -c "import spacemissionstudio; print(spacemissionstudio.__version__)"
+          python -I packaging\gui_smoke.py C:\sms\bin\python.exe $version
+          exit $LASTEXITCODE
       - name: The pinned GCC and Qt
         env: &msys
           MSYSTEM: UCRT64
@@ -237,8 +247,10 @@ jobs:
           SMS_VIEW3D_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_view3d.dll
           QT_QPA_PLATFORM: windows
           QT_OPENGL: software
+          QT_FORCE_STDERR_LOGGING: "1"  # without it, Windows gets Qt's messages for a debugger only
         run: |
-          python -m pytest cpp/tests/test_native_view3d.py cpp/tests/test_native_model_view.py cpp/tests/test_native_scenes.py -q -p no:cacheprovider
+          python -m pytest cpp/tests/test_native_view3d.py cpp/tests/test_native_model_view.py cpp/tests/test_native_scenes.py -v -p no:cacheprovider
+          "exit code $LASTEXITCODE"
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: ${{ !cancelled() }}

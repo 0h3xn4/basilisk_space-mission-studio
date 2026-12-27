@@ -247,6 +247,13 @@ def _shown(qtbot, make) -> tuple[tuple[int, int], np.ndarray]:
     return size, pixels
 
 
+def _moved(pixels: np.ndarray, wanted: np.ndarray) -> tuple[int, int, int]:
+    """The move (right, down) in pixels that brings one picture closest to the other, and what still differs."""
+    steps = [(x, y) for x in range(-3, 4) for y in range(-3, 4)]
+    left = [int((np.abs(np.roll(pixels, (y, x), (0, 1)) - wanted).max(axis=2) > 40).sum()) for x, y in steps]
+    return *steps[int(np.argmin(left))], min(left)
+
+
 @pytest.mark.parametrize("mode", ("light", "dark", "dim"))
 def test_the_whole_style_sheet_is_read(qapp, look, mode, caplog):
     """The C++ style knows every selector and property of the app's sheet."""
@@ -268,7 +275,7 @@ def test_every_control_looks_as_qt_draws_it(qtbot, look, mode):
         size, pixels = _shown(qtbot, make)
         different = int((np.abs(pixels - wanted[name][1]).max(axis=2) > 40).sum())
         if size != wanted[name][0] or different > 40:
-            wrong[name] = (size, wanted[name][0], different)
+            wrong[name] = (size, wanted[name][0], different, _moved(pixels, wanted[name][1]))
     assert wrong == {}
 
 

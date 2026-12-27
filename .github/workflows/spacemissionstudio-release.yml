@@ -404,6 +404,10 @@ jobs:
           $env:QT_FORCE_STDERR_LOGGING = "1"
           python -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\gui_smoke.py") $env:INSTALLED_PYTHON $version
           if ($LASTEXITCODE -ne 0) { throw "GUI smoke test failed (exit code $LASTEXITCODE): see the child's output above" }
+          # Again with Windows' own window system, which is what a user gets (decision WIN-9).
+          $env:QT_QPA_PLATFORM = "windows"
+          python -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\gui_smoke.py") $env:INSTALLED_PYTHON $version
+          if ($LASTEXITCODE -ne 0) { throw "GUI smoke test failed with Windows' window system (exit code $LASTEXITCODE)" }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: packages-windows
