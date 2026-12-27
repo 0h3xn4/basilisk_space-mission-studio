@@ -19,6 +19,7 @@
 
 #include "simulation/environment/dentonFluxModel/dentonFluxModel.h"
 #include "architecture/utilities/linearAlgebra.h"
+#include <cctype>
 #include <cmath>
 #include <fstream>
 
@@ -48,15 +49,11 @@ void DentonFluxModel::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
         bskLogger.bskError("DentonFluxModel.sunStateInMsg was not linked.");
     }
     // Check that required parameters are set
-    if (this->numOutputEnergies < 0) {
-        bskLogger.bskError("DentonFluxModel.numEnergies was not set.");
+    if (this->numOutputEnergies <= 0 || this->numOutputEnergies > MAX_PLASMA_FLUX_SIZE) {
+        bskLogger.bskError("DentonFluxModel.numOutputEnergies must be between 1 and %d.", MAX_PLASMA_FLUX_SIZE);
     }
     if (this->kpIndex == "") {
         bskLogger.bskError("DentonFluxModel.kpIndex was not set.");
-    }
-    // Check the desired array size is not larger than the maximum value
-    if (this->numOutputEnergies > MAX_PLASMA_FLUX_SIZE) {
-        bskLogger.bskError("DentonFluxModel: Maximum denton space weather array size exceeded.");
     }
     // Check that the Kp index is a string of length 2
     if (!(this->kpIndex.length() == 2)) {
@@ -202,6 +199,8 @@ void DentonFluxModel::UpdateState(uint64_t CurrentSimNanos)
 
         int localTimeFloor = static_cast<int>(floor(this->localTime));
         int localTimeCeil = static_cast<int>(ceil(this->localTime));
+        // Keep 24 h as the interpolation coordinate, but read the periodic 0 h column.
+        int localTimeCeilIndex = localTimeCeil % MAX_NUM_LOCAL_TIMES;
 
         // Initialize flux variables
         double flux11 = 0.0;
@@ -212,8 +211,8 @@ void DentonFluxModel::UpdateState(uint64_t CurrentSimNanos)
         // ELECTRON: Gather four nearest *MEAN* flux values
         flux11 = this->mean_e_flux[this->kpIndexCounter][eLowerIndex][localTimeFloor];
         flux12 = this->mean_e_flux[this->kpIndexCounter][eHigherIndex][localTimeFloor];
-        flux13 = this->mean_e_flux[this->kpIndexCounter][eLowerIndex][localTimeCeil];
-        flux14 = this->mean_e_flux[this->kpIndexCounter][eHigherIndex][localTimeCeil];
+        flux13 = this->mean_e_flux[this->kpIndexCounter][eLowerIndex][localTimeCeilIndex];
+        flux14 = this->mean_e_flux[this->kpIndexCounter][eHigherIndex][localTimeCeilIndex];
 
         // ELECTRON: Find flux (differential flux in units of [cm^-2 s^-1 sr^-2 eV^-1])
         finalElec = bilinear(localTimeFloor,
@@ -230,8 +229,8 @@ void DentonFluxModel::UpdateState(uint64_t CurrentSimNanos)
         // ION: Gather four nearest *MEAN* flux values
         flux11 = this->mean_i_flux[this->kpIndexCounter][iLowerIndex][localTimeFloor];
         flux12 = this->mean_i_flux[this->kpIndexCounter][iHigherIndex][localTimeFloor];
-        flux13 = this->mean_i_flux[this->kpIndexCounter][iLowerIndex][localTimeCeil];
-        flux14 = this->mean_i_flux[this->kpIndexCounter][iHigherIndex][localTimeCeil];
+        flux13 = this->mean_i_flux[this->kpIndexCounter][iLowerIndex][localTimeCeilIndex];
+        flux14 = this->mean_i_flux[this->kpIndexCounter][iHigherIndex][localTimeCeilIndex];
 
         // ION: Find flux (differential flux in units of [cm^-2 s^-1 sr^-2 eV^-1])
         finalIon = bilinear(localTimeFloor,
@@ -274,11 +273,8 @@ void DentonFluxModel::calcLocalTime(double r_SE_N[3], double r_BE_N[3])
     double y = r_BE_N_hat[0] * r_SE_N_hat[1] - r_BE_N_hat[1] * r_SE_N_hat[0];
     double theta = atan2(y, x);
 
-    if (x <= -1.0) {
-        this->localTime = 0.0; //!<  Data files are from 0-23 LT, this results in 24h being 0h
-    } else {
-        this->localTime = 12.00 + (theta / (2. * M_PI)) * 24;
-    }
+    // Map local time to [0, 24) h, including exactly midnight.
+    this->localTime = fmod(12.0 + (theta / (2.0 * M_PI)) * 24.0, 24.0); // [h]
 
     return;
 }
@@ -305,7 +301,7 @@ double DentonFluxModel::bilinear(int x1,
         R2 = ((x2 - x) / (x2 - x1)) * f12 + ((x - x1) / (x2 - x1)) * f14;
         bilinear = ((y2 - y) / (y2 - y1)) * R1 + ((y - y1) / (y2 - y1)) * R2;
     } else {
-        bilinear = ((y2 - y) / (y2 - y1)) * f11 + ((y - y1) / (y2 - y1)) * f13;
+        bilinear = ((y2 - y) / (y2 - y1)) * f11 + ((y - y1) / (y2 - y1)) * f12;
     }
     return bilinear;
 }
@@ -324,11 +320,19 @@ void DentonFluxModel::readDentonDataFile(const std::string& fullPath,
         for (int i = 0; i < MAX_NUM_KPS * MAX_NUM_VALUE_TYPES; i++) {
             for (int j = 0; j < MAX_NUM_ENERGIES; j++) {
                 for (int k = 0; k < MAX_NUM_LOCAL_TIMES; k++) {
+                    // Capture extraction success before peek(), which can set failbit at a valid EOF.
+                    const bool valueRead = static_cast<bool>(inputFile >> temp);
+                    const int nextChar = inputFile.peek();
+                    if (!valueRead || !std::isfinite(temp) ||
+                        (nextChar != std::ifstream::traits_type::eof() &&
+                         !std::isspace(static_cast<unsigned char>(nextChar)))) {
+                        bskLogger.bskError("DentonFluxModel: Could not read a finite value %d from %s.",
+                                           (i * MAX_NUM_ENERGIES + j) * MAX_NUM_LOCAL_TIMES + k + 1,
+                                           fullPath.c_str());
+                    }
                     // MEAN corresponds to every 7th index
                     if (i % MAX_NUM_VALUE_TYPES == 0) {
-                        inputFile >> data[i / MAX_NUM_VALUE_TYPES][j][k];
-                    } else {
-                        inputFile >> temp;
+                        data[i / MAX_NUM_VALUE_TYPES][j][k] = temp;
                     }
                 }
             }

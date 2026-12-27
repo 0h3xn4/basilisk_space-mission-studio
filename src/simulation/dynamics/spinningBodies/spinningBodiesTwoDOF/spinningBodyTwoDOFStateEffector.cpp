@@ -186,6 +186,7 @@ void SpinningBodyTwoDOFStateEffector::validateConfiguration()
  */
 void SpinningBodyTwoDOFStateEffector::writeOutputStateMessages(uint64_t CurrentClock)
 {
+    const auto epoch = this->inertialOutputEpoch(CurrentClock);
     this->computeSpinningBodyInertialStates();
 
     // Write out the spinning body output messages
@@ -204,7 +205,7 @@ void SpinningBodyTwoDOFStateEffector::writeOutputStateMessages(uint64_t CurrentC
     }
 
     // Write out the spinning body state config log message
-    if (this->spinningBodyConfigLogOutMsgs[0]->isLinked()) {
+    if (epoch && this->spinningBodyConfigLogOutMsgs[0]->isLinked()) {
         SCStatesMsgPayload configLogMsg;
         configLogMsg = this->spinningBodyConfigLogOutMsgs[0]->zeroMsgPayload;
 
@@ -213,10 +214,10 @@ void SpinningBodyTwoDOFStateEffector::writeOutputStateMessages(uint64_t CurrentC
         eigenVector3d2CArray((this->v_Sc1N_N), configLogMsg.v_BN_N);
         eigenMatrixXd2CArray((*this->sigma_S1N), configLogMsg.sigma_BN);
         eigenMatrixXd2CArray((*this->omega_S1N_S1), configLogMsg.omega_BN_B);
-        this->spinningBodyConfigLogOutMsgs[0]->write(&configLogMsg, this->moduleID, CurrentClock);
+        this->spinningBodyConfigLogOutMsgs[0]->write(&configLogMsg, this->moduleID, *epoch);
     }
 
-    if (this->spinningBodyConfigLogOutMsgs[1]->isLinked()) {
+    if (epoch && this->spinningBodyConfigLogOutMsgs[1]->isLinked()) {
         SCStatesMsgPayload configLogMsg;
         configLogMsg = this->spinningBodyConfigLogOutMsgs[1]->zeroMsgPayload;
 
@@ -225,7 +226,7 @@ void SpinningBodyTwoDOFStateEffector::writeOutputStateMessages(uint64_t CurrentC
         eigenVector3d2CArray(this->v_Sc2N_N, configLogMsg.v_BN_N);
         eigenMatrixXd2CArray(*this->sigma_S2N, configLogMsg.sigma_BN);
         eigenMatrixXd2CArray(*this->omega_S2N_S2, configLogMsg.omega_BN_B);
-        this->spinningBodyConfigLogOutMsgs[1]->write(&configLogMsg, this->moduleID, CurrentClock);
+        this->spinningBodyConfigLogOutMsgs[1]->write(&configLogMsg, this->moduleID, *epoch);
     }
 }
 
@@ -297,7 +298,7 @@ void SpinningBodyTwoDOFStateEffector::addDynamicEffector(DynamicEffector* newDyn
 {
     this->assignStateParamNames<DynamicEffector*>(newDynamicEffector, segment);
 
-    this->dynEffectors.push_back(newDynamicEffector);
+    this->dynEffectors.push_back(newDynamicEffector->forAttachment(false));
 }
 
 /*! This method registers the SB inertial properties with the dynamic parameter manager and links
@@ -447,10 +448,6 @@ void SpinningBodyTwoDOFStateEffector::updateContributions(double integTime,
     this->omega_S2N_B = this->omega_S2B_B + this->omega_BN_B;
 
     if (!this->dynEffectors.empty()) {
-        this->rDot_S1B_B = this->omega_BN_B.cross(this->r_S1B_B);
-        this->rDot_S2B_B = this->rDot_S1B_B + this->rPrime_S2S1_B + this->omega_BN_B.cross(this->r_S2S1_B);
-        this->rDot_Sc1B_B = this->rPrime_Sc1B_B + this->omega_BN_B.cross(this->r_Sc1B_B);
-        this->rDot_Sc2B_B = this->rPrime_Sc2B_B + this->omega_BN_B.cross(this->r_Sc2B_B);
         this->computeSpinningBodyInertialStates();
     }
 
@@ -613,7 +610,12 @@ void SpinningBodyTwoDOFStateEffector::updateContributions(double integTime,
         (this->r_S2S1_B + this->r_S1B_B).cross(this->dcm_BS2 * attBodyForce_S2);
 }
 
-/*! @brief Add prescribed-motion coupling terms.
+/*! @brief This method adds the required coupling terms for attachment of this effector to a prescribed motion
+ * effector. Note that because the parent body for all effectors was originally restricted to the spacecraft hub
+ * effector with frame B, the member variables for this effector are explicitly named using the hub frame B. If this
+ * effector is attached instead to a prescribed motion effector, the member variables of the effector are actually
+ * expressed in the parent prescribed effector frame P. Local variables are used in this method to indicate more
+ * clearly which frames variables are expressed in.
  *
  * @param[in,out] backSubContr Backsubstitution contributions.
  */
@@ -812,6 +814,20 @@ void SpinningBodyTwoDOFStateEffector::updateEnergyMomContributions(double integT
                      1.0 / 2.0 * this->k2 * (this->theta2 - this->theta2Ref) * (this->theta2 - this->theta2Ref);
 }
 
+void SpinningBodyTwoDOFStateEffector::refreshInertialKinematics(double time,
+                                                                const Eigen::MRPd& sigma_BN,
+                                                                const Eigen::Vector3d& omega_BN_B)
+{
+    // A prescribed parent can refresh its pose after this joint reads a lock at the same tick.
+    // Updating the accepted joint properties here would zero the rate before the next dynamics step.
+    if (!this->inertialFrame->acceptedTimeNanos) {
+        this->updateEffectorMassProps(time);
+    }
+    this->dcm_BN = sigma_BN.toRotationMatrix().transpose();
+    this->omega_BN_B = omega_BN_B;
+    this->computeSpinningBodyInertialStates();
+}
+
 /*! This method computes the spinning body states relative to the inertial frame */
 void SpinningBodyTwoDOFStateEffector::computeSpinningBodyInertialStates()
 {
@@ -820,6 +836,13 @@ void SpinningBodyTwoDOFStateEffector::computeSpinningBodyInertialStates()
         const Eigen::MRPd sigmaHub_BN(this->hubSigmaState->stateView().data());
         this->dcm_BN = sigmaHub_BN.toRotationMatrix().transpose();
     }
+
+    this->omega_S1N_B = this->omega_S1B_B + this->omega_BN_B;
+    this->omega_S2N_B = this->omega_S2B_B + this->omega_BN_B;
+    this->rDot_S1B_B = this->omega_BN_B.cross(this->r_S1B_B);
+    this->rDot_S2B_B = this->rDot_S1B_B + this->rPrime_S2S1_B + this->omega_BN_B.cross(this->r_S2S1_B);
+    this->rDot_Sc1B_B = this->rPrime_Sc1B_B + this->omega_BN_B.cross(this->r_Sc1B_B);
+    this->rDot_Sc2B_B = this->rPrime_Sc2B_B + this->omega_BN_B.cross(this->r_Sc2B_B);
 
     // Compute the inertial attitude
     Eigen::Matrix3d dcm_S1N;

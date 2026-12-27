@@ -28,8 +28,16 @@
 #include "cMsgCInterface/STAttMsg_C.h"
 #include "cMsgCInterface/VehicleConfigMsg_C.h"
 
+#include "architecture/msgPayloadDefC/AccDataMsgPayload.h"
+#include "architecture/msgPayloadDefC/InertialFilterMsgPayload.h"
+#include "architecture/msgPayloadDefC/RWArrayConfigMsgPayload.h"
+#include "architecture/msgPayloadDefC/RWSpeedMsgPayload.h"
+#include "architecture/msgPayloadDefC/STAttMsgPayload.h"
+#include "architecture/msgPayloadDefC/VehicleConfigMsgPayload.h"
 #include "architecture/utilities/bskLogging.h"
+#include "architecture/utilities/macroDefinitions.h"
 #include "architecture/utilities/signalCondition.h"
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -71,7 +79,8 @@ typedef struct
     double switchMag;    //!< [-] Threshold for where we switch MRP set
 
     double dt;                       //!< [s] seconds since last data epoch
-    double timeTag;                  //!< [s]  Time tag for statecovar/etc
+    double timeTag;                  //!< [s] State and covariance epoch for the output messages.
+    uint64_t timeTagNanos;           //!< [ns] State and covariance epoch for tracker comparisons and propagation.
     double gyrAggTimeTag;            //!< [s] Time-tag for aggregated gyro data
     double aggSigma_b2b1[3];         //!< [-] Aggregated attitude motion from gyros
     double dcm_BdyGyrpltf[3][3];     //!< [-] DCM for converting gyro data to body frame
@@ -107,8 +116,9 @@ typedef struct
 
     STAttMsgPayload stSensorIn[MAX_ST_VEH_COUNT]; //!< [-] ST sensor data read in from message bus
     int stSensorOrder[MAX_ST_VEH_COUNT];          //!< [-] ST sensor data read in from message bus
-    uint64_t ClockTimeST[MAX_ST_VEH_COUNT];       //!< [-] All of the ClockTimes for the STs
-    int isFreshST[MAX_ST_VEH_COUNT];              //!< [-] isWritten flag for STs
+    uint64_t ClockTimeST[MAX_ST_VEH_COUNT];       //!< [ns] Last write time for each star tracker.
+    int hasReadST[MAX_ST_VEH_COUNT];              //!< Whether each tracker has supplied a sample.
+    int isFreshST[MAX_ST_VEH_COUNT];              //!< Whether each tracker has a changed write time.
     RWArrayConfigMsgPayload
         rwConfigParams;            //!< [-] struct to store message containing RW config parameters in body B frame
     RWSpeedMsgPayload rwSpeeds;    //!< [-] Local reaction wheel speeds

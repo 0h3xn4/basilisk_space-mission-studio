@@ -209,7 +209,7 @@ void LinearTranslationOneDOFStateEffector::addDynamicEffector(DynamicEffector* n
 
     this->assignStateParamNames<DynamicEffector*>(newDynamicEffector);
 
-    this->dynEffectors.push_back(newDynamicEffector);
+    this->dynEffectors.push_back(newDynamicEffector->forAttachment(false));
 }
 
 /*! This method registers the SB inertial properties with the dynamic parameter manager and links
@@ -259,6 +259,7 @@ void LinearTranslationOneDOFStateEffector::readInputMessages()
  */
 void LinearTranslationOneDOFStateEffector::writeOutputStateMessages(uint64_t CurrentSimNanos)
 {
+    const auto epoch = this->inertialOutputEpoch(CurrentSimNanos);
     this->computeTranslatingBodyInertialStates();
 
     if (this->translatingBodyOutMsg.isLinked()) {
@@ -269,7 +270,7 @@ void LinearTranslationOneDOFStateEffector::writeOutputStateMessages(uint64_t Cur
         this->translatingBodyOutMsg.write(&translatingBodyBuffer, this->moduleID, CurrentSimNanos);
     }
 
-    if (this->translatingBodyConfigLogOutMsg.isLinked()) {
+    if (epoch && this->translatingBodyConfigLogOutMsg.isLinked()) {
         SCStatesMsgPayload configLogMsg;
         configLogMsg = this->translatingBodyConfigLogOutMsg.zeroMsgPayload;
 
@@ -278,7 +279,7 @@ void LinearTranslationOneDOFStateEffector::writeOutputStateMessages(uint64_t Cur
         eigenVector3d2CArray(this->v_FcN_N, configLogMsg.v_BN_N);
         eigenMatrixXd2CArray(*this->sigma_FN, configLogMsg.sigma_BN);
         eigenMatrixXd2CArray(*this->omega_FN_F, configLogMsg.omega_BN_B);
-        this->translatingBodyConfigLogOutMsg.write(&configLogMsg, this->moduleID, CurrentSimNanos);
+        this->translatingBodyConfigLogOutMsg.write(&configLogMsg, this->moduleID, *epoch);
     }
 }
 
@@ -288,14 +289,13 @@ void LinearTranslationOneDOFStateEffector::writeOutputStateMessages(uint64_t Cur
  */
 void LinearTranslationOneDOFStateEffector::updateEffectorMassProps(double integTime [[maybe_unused]])
 {
-    this->rho = this->rhoState->stateView()(0, 0);
-    this->rhoDot = this->rhoDotState->stateView()(0, 0);
-
     if (this->isAxisLocked) {
         Eigen::MatrixXd zeroMatrix = Eigen::MatrixXd::Constant(1, 1, 0.0);
         this->rhoDotState->setState(zeroMatrix);
     }
 
+    this->rho = this->rhoState->stateView()(0, 0);
+    this->rhoDot = this->rhoDotState->stateView()(0, 0);
     this->r_FcF0_B = this->dcm_FB.transpose() * this->r_FcF_F + this->rho * this->fHat_B;
     this->r_FcB_B = this->r_F0B_B + this->r_FcF0_B;
     this->rTilde_FcB_B = eigenTilde(this->r_FcB_B);
@@ -396,7 +396,12 @@ void LinearTranslationOneDOFStateEffector::computeBackSubContributions(BackSubMa
                           (this->r_F0B_B + this->rho * this->fHat_B).cross(this->dcm_FB.transpose() * attBodyForce_F);
 }
 
-/*! @brief Add prescribed-motion coupling terms.
+/*! @brief This method adds the required coupling terms for attachment of this effector to a prescribed motion
+ * effector. Note that because the parent body for all effectors was originally restricted to the spacecraft hub
+ * effector with frame B, the member variables for this effector are explicitly named using the hub frame B. If this
+ * effector is attached instead to a prescribed motion effector, the member variables of the effector are actually
+ * expressed in the parent prescribed effector frame P. Local variables are used in this method to indicate more
+ * clearly which frames variables are expressed in.
  *
  * @param[in,out] backSubContr Backsubstitution contributions.
  */
@@ -453,8 +458,8 @@ void LinearTranslationOneDOFStateEffector::addPrescribedMotionCouplingContributi
     Eigen::Vector3d vecRotTerm1 = -IPntFc_P * omegaPrime_PB_P - omegaTilde_PN_P * IPntFc_P * omega_PB_P;
     Eigen::Vector3d vecRotTerm2 = -this->mass * rTilde_FcB_P * term1;
     Eigen::Vector3d vecRotTerm3 =
-        -this->mass * (omegaTilde_BN_P * rTilde_PB_P - omegaTilde_PB_P * rTilde_FcP_P) * rPPrime_FcP_P;
-    -this->mass * omegaTilde_BN_P * rTilde_FcB_P*(omegaTilde_PB_P * r_FcP_P + rPrime_PB_P);
+        -this->mass * (omegaTilde_BN_P * rTilde_PB_P - omegaTilde_PB_P * rTilde_FcP_P) * rPPrime_FcP_P -
+        this->mass * omegaTilde_BN_P * rTilde_FcB_P * (omegaTilde_PB_P * r_FcP_P + rPrime_PB_P);
     Eigen::Vector3d vecRotTerm4 = -this->mass * this->cRho * rTilde_PB_P * fHat_P;
     Eigen::Vector3d vecRotTerm5 = -this->mass * rTilde_FcB_P * fHat_P * (this->aRho.transpose() * term2) -
                                   this->mass * rTilde_FcB_P * fHat_P * (this->bRho.transpose() * term3);
@@ -482,6 +487,19 @@ void LinearTranslationOneDOFStateEffector::computeDerivatives(double integTime [
     rhoDDot(0, 0) = this->aRho.dot(rDDot_BN_B) + this->bRho.dot(omegaDot_BN_B) + this->cRho;
     this->rhoDotState->setDerivative(rhoDDot);
     this->rhoState->setDerivative(this->rhoDotState->stateView());
+}
+
+void LinearTranslationOneDOFStateEffector::refreshInertialKinematics(double time,
+                                                                     const Eigen::MRPd& sigma_BN,
+                                                                     const Eigen::Vector3d& omega_BN_B)
+{
+    // Accepted joint properties were sampled by the spacecraft. A parent pose update must not apply a pending lock.
+    if (!this->inertialFrame->acceptedTimeNanos) {
+        this->updateEffectorMassProps(time);
+    }
+    this->dcm_BN = sigma_BN.toRotationMatrix().transpose();
+    this->omega_BN_B = omega_BN_B;
+    this->computeTranslatingBodyInertialStates();
 }
 
 /*! @brief Update the effector energy and momentum contributions.

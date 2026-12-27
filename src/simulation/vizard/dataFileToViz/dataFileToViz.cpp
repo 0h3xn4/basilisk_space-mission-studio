@@ -169,17 +169,27 @@ void DataFileToViz::appendThrForceMax(double forceMax)
     this->thrForceMaxList.push_back(forceMax);
 }
 
-/*!
- Add a thruster cluster map for each spacecraft
-*/
+/*! @brief Add a thruster cluster map for one spacecraft.
+ @param thrMsgData Thruster cluster configurations in data-file order.
+ @param numThrPerCluster Nonnegative thruster counts, one per cluster.
+ */
 void DataFileToViz::appendThrClusterMap(std::vector<ThrClusterMap> thrMsgData, std::vector<int> numThrPerCluster)
 {
+    if (thrMsgData.size() != numThrPerCluster.size()) {
+        bskLogger.bskError("DataFileToViz: each thruster cluster must have one thruster count.");
+    }
+    for (int count : numThrPerCluster) {
+        if (count < 0) {
+            bskLogger.bskError("DataFileToViz: thruster counts must be nonnegative.");
+        }
+    }
+
     this->thrMsgDataSC.push_back(thrMsgData);
+    this->numThrPerCluster.push_back(numThrPerCluster);
 
     std::vector<Message<THROutputMsgPayload>*> vecMsgs;
     // loop over the number of thruster clusters for this spacecraft
     if (thrMsgData.size() > 0) {
-        this->numThrPerCluster.push_back(numThrPerCluster);
         for (long unsigned int thrClusterCount = 0; thrClusterCount < thrMsgData.size(); thrClusterCount++) {
             // loop over the number of thrusters in this cluster and create an output message
             for (int i = 0; i < numThrPerCluster[thrClusterCount]; i++) {
@@ -261,6 +271,10 @@ void DataFileToViz::UpdateState(uint64_t CurrentSimNanos)
             /* pull time, this is not used in the BSK msg */
             pullScalar(&iss);
 
+            // Configuration lists span all spacecraft; output-message indices are local to each spacecraft.
+            size_t thrConfigIndex = 0;
+            size_t rwConfigIndex = 0;
+
             // create all the state output messages for each spacecraft
             for (long unsigned int scCounter = 0; scCounter < this->scStateOutMsgs.size(); scCounter++) {
                 SCStatesMsgPayload scMsg;
@@ -325,15 +339,16 @@ void DataFileToViz::UpdateState(uint64_t CurrentSimNanos)
                                 thrMsg = this->thrScOutMsgs[scCounter].at(thrCounter)->zeroMsgPayload;
 
                                 /* fill out the thruster state message */
-                                thrMsg.maxThrust = this->thrForceMaxList[thrCounter];
+                                thrMsg.maxThrust = this->thrForceMaxList[thrConfigIndex];
                                 thrMsg.thrustForce = pullScalar(&iss);
-                                eigenVector3d2CArray(this->thrPosList[thrCounter], thrMsg.thrusterLocation);
-                                eigenVector3d2CArray(this->thrDirList[thrCounter], thrMsg.thrusterDirection);
+                                eigenVector3d2CArray(this->thrPosList[thrConfigIndex], thrMsg.thrusterLocation);
+                                eigenVector3d2CArray(this->thrDirList[thrConfigIndex], thrMsg.thrusterDirection);
 
                                 this->thrScOutMsgs[scCounter]
                                     .at(thrCounter)
                                     ->write(&thrMsg, this->moduleID, CurrentSimNanos);
                                 thrCounter++;
+                                thrConfigIndex++;
                             }
                             thrClusterCounter++;
                         }
@@ -351,14 +366,15 @@ void DataFileToViz::UpdateState(uint64_t CurrentSimNanos)
 
                             /* create RW message */
                             rwOutMsg.Omega = pullScalar(&iss);
-                            rwOutMsg.Omega_max = this->rwOmegaMaxList[rwCounter];
+                            rwOutMsg.Omega_max = this->rwOmegaMaxList[rwConfigIndex];
                             rwOutMsg.u_current = pullScalar(&iss);
-                            rwOutMsg.u_max = this->rwUMaxList[rwCounter];
-                            eigenVector3d2CArray(this->rwPosList[rwCounter], rwOutMsg.rWB_B);
-                            eigenVector3d2CArray(this->rwDirList[rwCounter], rwOutMsg.gsHat_B);
+                            rwOutMsg.u_max = this->rwUMaxList[rwConfigIndex];
+                            eigenVector3d2CArray(this->rwPosList[rwConfigIndex], rwOutMsg.rWB_B);
+                            eigenVector3d2CArray(this->rwDirList[rwConfigIndex], rwOutMsg.gsHat_B);
 
                             this->rwScOutMsgs[scCounter].at(rwCounter)->write(
                                 &rwOutMsg, this->moduleID, CurrentSimNanos);
+                            rwConfigIndex++;
                         }
                     }
                 }

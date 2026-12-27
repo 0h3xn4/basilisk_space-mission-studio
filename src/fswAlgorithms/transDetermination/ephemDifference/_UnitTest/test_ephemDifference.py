@@ -7,6 +7,8 @@
 
 import inspect
 import os
+
+import numpy as np
 import pytest
 
 filename = inspect.getframeinfo(inspect.currentframe()).filename
@@ -51,10 +53,13 @@ def ephemDifferenceTestFunction(ephBdyCount):
 
     # Create the input message.
     inputEphemBase = messaging.EphemerisMsgPayload() # The clock correlation message ?
-    # Get the Earth's position and velocity
-    position, velocity = astroFunctions.Earth_RV(astroFunctions.JulianDate([2018, 10, 16]))
-    inputEphemBase.r_BdyZero_N = position
-    inputEphemBase.v_BdyZero_N = velocity
+    jd = astroFunctions.JulianDate([2018, 10, 16])
+    km_to_m = 1000.0  # [m/km]
+    earth_position_km, earth_velocity_km_s = astroFunctions.Earth_RV(jd)
+    inputEphemBase.r_BdyZero_N = earth_position_km * km_to_m
+    inputEphemBase.v_BdyZero_N = earth_velocity_km_s * km_to_m
+    assert 1.4e11 < np.linalg.norm(inputEphemBase.r_BdyZero_N) < 1.6e11  # [m]
+    assert 2.8e4 < np.linalg.norm(inputEphemBase.v_BdyZero_N) < 3.2e4  # [m/s]
     inputEphemBase.timeTag = 1234.0
     ephBaseInMsg = messaging.EphemerisMsg().write(inputEphemBase)
     ephemDiff.ephBaseInMsg.subscribeTo(ephBaseInMsg)
@@ -62,6 +67,8 @@ def ephemDifferenceTestFunction(ephBdyCount):
 
     changeBodyList = list()
     ephInMsgList = list()
+    trueRVector = []
+    trueVVector = []
     if ephBdyCount == 3:
         for i in range(ephBdyCount):
             # Create the change body message
@@ -71,10 +78,13 @@ def ephemDifferenceTestFunction(ephBdyCount):
 
             # Create the input message to the change body config
             inputMsg = messaging.EphemerisMsgPayload()
-            position, velocity = functions[i](astroFunctions.JulianDate([2018, 10, 16]))
-            inputMsg.r_BdyZero_N = position
-            inputMsg.v_BdyZero_N = velocity
+            position_km, velocity_km_s = functions[i](jd)
+            inputMsg.r_BdyZero_N = position_km * km_to_m
+            inputMsg.v_BdyZero_N = velocity_km_s * km_to_m
             inputMsg.timeTag = 321.0
+
+            trueRVector.append((position_km - earth_position_km) * km_to_m)
+            trueVVector.append((velocity_km_s - earth_velocity_km_s) * km_to_m)
 
             # Set this message
             ephInMsgList.append(messaging.EphemerisMsg().write(inputMsg))
@@ -98,17 +108,8 @@ def ephemDifferenceTestFunction(ephBdyCount):
     unitTestSim.ExecuteSimulation()
 
     if ephBdyCount == 3:
-        trueRVector = [[69313607.6209608,  -75620898.04028425,   -5443274.17030424],
-                       [-5.33462105e+08,  -7.56888610e+08,   1.17556184e+07],
-                       [9.94135029e+07,  -1.54721593e+09,   1.65081472e+07]]
-
-        trueVVector = [[15.04232523,  -1.13359121,   0.47668898],
-                       [23.2531093,  -33.17628299,  -0.22550391],
-                       [21.02793499, -25.86425597,  -0.38273815]]
-
-
-        posAcc = 1e1
-        velAcc = 1e-4
+        posAcc = 1e1  # [m]
+        velAcc = 1e-4  # [m/s]
         simHelpers.writeTeXSnippet("toleranceValuePos", str(posAcc), path)
         simHelpers.writeTeXSnippet("toleranceValueVel", str(velAcc), path)
 
@@ -124,11 +125,11 @@ def ephemDifferenceTestFunction(ephBdyCount):
             testFailCount, testMessages = unitTestSupport.compareArrayND([trueRVector[i]], outputData_R,
                                                                          posAcc,
                                                                          "ephemDifference position output body " + str(i),
-                                                                         2, testFailCount, testMessages)
+                                                                         3, testFailCount, testMessages)
             testFailCount, testMessages = unitTestSupport.compareArrayND([trueVVector[i]], outputData_V,
                                                                          velAcc,
                                                                          "ephemDifference velocity output body " + str(i),
-                                                                         2, testFailCount, testMessages)
+                                                                         3, testFailCount, testMessages)
             if timeTag[0] != 321.0:
                 testFailCount += 1
                 testMessages.append("ephemDifference timeTag output body " + str(i))

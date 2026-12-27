@@ -19,7 +19,17 @@
 
 #include "NBodyGravity.h"
 
+#include <algorithm>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "architecture/utilities/avsEigenSupport.h"
 #include "architecture/utilities/rigidBodyKinematics.h"
+#include "architecture/utilities/stateExtrapolation.h"
 #include "simulation/dynamics/_GeneralModuleFiles/gravityEffector.h"
 
 namespace {
@@ -33,22 +43,121 @@ bool isCentral(const GravitySource& source)
     return source.gravBody ? source.gravBody->isCentralBody : source.isCentralBody;
 }
 
-bool isStateLinked(GravitySource& source)
+ReadFunctor<SpicePlanetStateMsgPayload>* stateReader(GravitySource& source)
 {
-    return source.stateInMsg.isLinked() || (source.gravBody && source.gravBody->planetBodyInMsg.isLinked());
+    // A linked override takes precedence even before its first write.
+    if (source.stateInMsg.isLinked()) {
+        return &source.stateInMsg;
+    }
+    return source.gravBody && source.gravBody->planetBodyInMsg.isLinked() ? &source.gravBody->planetBodyInMsg : nullptr;
 }
 
-SpicePlanetStateMsgPayload readState(GravitySource& source, BSKLogger& bskLogger)
+[[noreturn]] void missingEphemeris(BSKLogger& logger, const std::string& tag, const std::string& name)
 {
-    if (source.stateInMsg.isLinked()) {
-        return source.stateInMsg();
-    }
-    if (source.gravBody && source.gravBody->planetBodyInMsg.isLinked()) {
-        return source.gravBody->planetBodyInMsg();
-    }
-    bskLogger.bskError("Cannot read an unlinked NBodyGravity source ephemeris message.");
+    logger.bskError("Source has no ephemeris input in a multiple-source configuration. "
+                    "NBodyGravity '%s', source '%s'.",
+                    tag.c_str(),
+                    name.c_str());
 }
 } // namespace
+
+Eigen::Vector3d NBodyGravity::SourcePose::acceleration(const Eigen::Vector3d& displacement_N) const
+{
+    return dcm_PN.transpose() * model->computeField(dcm_PN * displacement_N);
+}
+
+NBodyGravity::SourcePose::SourcePose(NBodyGravity& gravity, GravitySource& source, std::optional<uint64_t> taskTick)
+    : model(getGravityModel(source))
+    , central(isCentral(source))
+{
+    auto* reader = gravity.checkedStateReader(source);
+    if (!model) {
+        gravity.bskLogger.bskError("Cannot compute acceleration without a gravity model in NBodyGravity '%s'.",
+                                   gravity.ModelTag.c_str());
+    }
+    if (source.gravBody && !model->matchesBodyMu(source.gravBody->mu)) {
+        gravity.bskLogger.bskError("Gravity model is not initialized for this body. Model muBody differs from body mu. "
+                                   "Call initBody() for a standalone body or Reset() for registered sources. "
+                                   "NBodyGravity '%s', body '%s'.",
+                                   gravity.ModelTag.c_str(),
+                                   source.gravBody->planetName.c_str());
+    }
+    if (!reader) {
+        return;
+    }
+    auto sample = (*reader)();
+    const double dt = taskTick ? MJScene::getDynamicsTimeOffset(*taskTick, reader->timeWritten()) : 0.0; // [s]
+    position = Eigen::Vector3d(sample.PositionVector);
+    dcm_PN = c2DArray2EigenMatrix3d(sample.J20002Pfix);
+    if (dcm_PN.isZero()) { // Position-only ephemerides are inertially aligned.
+        dcm_PN.setIdentity();
+    }
+    if (dt != 0.0) {
+        position += dt * Eigen::Vector3d(sample.VelocityVector);
+        const Eigen::Matrix3d dcm_NP = dcm_PN.transpose();
+        const auto spin = planetSpin(dcm_NP, c2DArray2EigenMatrix3d(sample.J20002Pfix_dot).transpose());
+        dcm_PN = advanceDcm(dcm_NP, spin, dt).transpose();
+    }
+}
+
+const NBodyGravity::SourcePose* NBodyGravity::sampleSources(std::vector<SourcePose>& poses,
+                                                            std::optional<uint64_t> taskTick)
+{
+    // Trial stages can share a timestamp. Reuse storage, but read every source again.
+    poses.clear();
+    poses.reserve(sources.size()); // Keep the central pose pointer stable during insertion.
+    const SourcePose* central = nullptr;
+    for (auto& [_, source] : sources) {
+        const auto& pose = poses.emplace_back(*this, source, taskTick);
+        if (pose.central && !central) {
+            central = &pose;
+        }
+    }
+    return central;
+}
+
+Eigen::Vector3d NBodyGravity::targetAcceleration(const std::vector<SourcePose>& poses,
+                                                 const SourcePose* central,
+                                                 const SCStatesMsgPayload& target)
+{
+    const Eigen::Vector3d origin = central ? central->position : Eigen::Vector3d::Zero();
+    const Eigen::Vector3d targetPosition(target.r_BN_N);
+    Eigen::Vector3d acceleration = Eigen::Vector3d::Zero();
+    for (const auto& source : poses) {
+        const Eigen::Vector3d sourceToOrigin = origin - source.position;
+        acceleration += source.acceleration(sourceToOrigin + targetPosition);
+        if (central && !source.central) {
+            // Subtract this source's acceleration on the moving central body at the same stage.
+            acceleration -= source.acceleration(sourceToOrigin);
+        }
+    }
+    return acceleration;
+}
+
+ReadFunctor<SpicePlanetStateMsgPayload>* NBodyGravity::checkedStateReader(GravitySource& source)
+{
+    auto* reader = stateReader(source);
+    if (!reader && sources.size() <= 1) {
+        return nullptr;
+    }
+    if (reader && reader->isWritten()) {
+        return reader;
+    }
+
+    // The multiple-source connection requirement applies only to registered sources.
+    const auto entry =
+        std::find_if(sources.begin(), sources.end(), [&source](const auto& item) { return &item.second == &source; });
+    if (!reader && entry == sources.end()) {
+        return nullptr;
+    }
+    if (!reader) {
+        missingEphemeris(bskLogger, ModelTag, entry->first);
+    }
+    const char* name = entry == sources.end() ? "<unregistered>" : entry->first.c_str();
+    const char* input = reader == &source.stateInMsg ? "stateInMsg" : "planetBodyInMsg";
+    bskLogger.bskError(
+        "Linked %s has not been written. NBodyGravity '%s', source '%s'.", input, ModelTag.c_str(), name);
+}
 
 void NBodyGravity::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
 {
@@ -64,20 +173,33 @@ void NBodyGravity::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
         }
     }
 
-    bool foundCentralSource = false;
-
+    // Check ownership before initializing any model. Initializing a shared instance
+    // from a second body would overwrite the first body's parameters.
+    std::map<const GravityModel*, std::string> firstSource;
     for (auto&& [name, source] : sources) {
-        if (sources.size() > 1 && !isStateLinked(source)) {
-            bskLogger.bskError("%sSource '%s' has no ephemeris input but there are multiple gravity sources!",
-                               errorPrefix.c_str(),
-                               name.c_str());
+        if (sources.size() > 1 && !stateReader(source)) {
+            missingEphemeris(bskLogger, ModelTag, name);
         }
 
-        auto gravityModel = getGravityModel(source);
+        const auto gravityModel = getGravityModel(source);
         if (!gravityModel) {
             bskLogger.bskError("%sSource '%s' has no gravity model!", errorPrefix.c_str(), name.c_str());
         }
+        if (source.gravBody) {
+            const auto [first, inserted] = firstSource.emplace(gravityModel.get(), name);
+            if (!inserted && sources.at(first->second).gravBody != source.gravBody) {
+                bskLogger.bskError("Distinct bodies cannot share a gravity model. "
+                                   "NBodyGravity '%s', sources '%s' and '%s'.",
+                                   ModelTag.c_str(),
+                                   first->second.c_str(),
+                                   name.c_str());
+            }
+        }
+    }
 
+    bool foundCentralSource = false;
+    for (auto&& [name, source] : sources) {
+        const auto gravityModel = getGravityModel(source);
         auto error = source.gravBody ? gravityModel->initializeParameters(*source.gravBody)
                                      : gravityModel->initializeParameters();
         if (error) {
@@ -87,7 +209,7 @@ void NBodyGravity::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
                                error->c_str());
         }
 
-        if (gravityModel->dependsOnOrientation() && !isStateLinked(source)) {
+        if (gravityModel->dependsOnOrientation() && !stateReader(source)) {
             bskLogger.bskLog(BSK_WARNING,
                              "%sSource '%s' uses an orientation-dependent gravity model, but no "
                              "ephemeris input is connected. The body will be treated as non-rotating.",
@@ -106,6 +228,11 @@ void NBodyGravity::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
 
 void NBodyGravity::UpdateState(uint64_t CurrentSimNanos)
 {
+    if (targets.empty()) {
+        return;
+    }
+    // Validate and sample every source before publishing a force for any target.
+    const auto* central = sampleSources(sourcePoses, CurrentSimNanos);
     for (auto&& [_, target] : targets) {
         auto targetStatePayload = target.centerOfMassStateInMsg();
         Eigen::Matrix3d dcm_BN = std::invoke([&]() {
@@ -114,7 +241,7 @@ void NBodyGravity::UpdateState(uint64_t CurrentSimNanos)
             return cArray2EigenMatrix3d(*dcm_BN);
         });
 
-        auto gravity_N = computeAccelerationOnTarget(target);
+        auto gravity_N = targetAcceleration(sourcePoses, central, targetStatePayload);
         auto gravity_B = dcm_BN * gravity_N;
 
         auto massPropPayload = target.massPropertiesInMsg();
@@ -196,93 +323,13 @@ GravityTarget& NBodyGravity::addGravityTarget(std::string name, MJBody& body)
 
 Eigen::Vector3d NBodyGravity::computeAccelerationFromSource(GravitySource& source, Eigen::Vector3d r_J2000)
 {
-    // Orientation and position of the gravity source in J2000
-    Eigen::Matrix3d dcm_sourceFixedJ2000 = Eigen::Matrix3d::Identity();
-    Eigen::Vector3d r_sourceJ2000 = Eigen::Vector3d::Zero();
-    if (isStateLinked(source)) {
-        auto spicePayload = readState(source, bskLogger);
-        dcm_sourceFixedJ2000 = c2DArray2EigenMatrix3d(spicePayload.J20002Pfix);
-        // Position-only ephemeris messages leave the source DCM at its zero
-        // default. Match GravityEffector by treating that source as inertially
-        // aligned instead of collapsing every transformed position to zero.
-        if (dcm_sourceFixedJ2000.isZero()) {
-            dcm_sourceFixedJ2000 = Eigen::Matrix3d::Identity();
-        }
-        r_sourceJ2000 = cArray2EigenVector3d(spicePayload.PositionVector);
-    }
-
-    // Transform position in J2000 reference frame to source-fixed reference frame
-    Eigen::Vector3d r_sourceFix = dcm_sourceFixedJ2000 * (r_J2000 - r_sourceJ2000);
-
-    // Compute the gravity acceleration on the source-fixed reference frame
-    Eigen::Vector3d grav_sourceFix = getGravityModel(source)->computeField(r_sourceFix);
-
-    // Convert gravity to J2000 reference frame
-    return dcm_sourceFixedJ2000.transpose() * grav_sourceFix;
+    const SourcePose pose(*this, source, std::nullopt);
+    return pose.acceleration(r_J2000 - pose.position);
 }
 
 Eigen::Vector3d NBodyGravity::computeAccelerationOnTarget(GravityTarget& target)
 {
-    /* List of points and frames of interest in this function:
-
-        - SpiceRef: Spice messages report body positions and orientations
-            w.r.t this frame. Typically, this is the J2000 frame centered
-            at the solar system barycenter, but might be different if
-            `zeroBase` or `referenceBase` were updated in `SpiceInterface`
-        - N: inertial reference frame of the simulation. If there is a
-            central body, then the center of this reference frame is the
-            center of the central body. Otherwise, the center coincides
-            with J2000. The orientation always coincides with J2000.
-        - target: a position corresponding to the target
-    */
-
-    auto targetStatePayload = target.centerOfMassStateInMsg();
-
-    /* Position of the target w.r.t the inertial center of the simulation,
-    given in the inertial reference frame of the simulation.
-    This might be body-centered if this simulation has a central body. */
-    Eigen::Vector3d r_targetN_N = cArray2EigenVector3d(targetStatePayload.r_BN_N);
-
-    /* Position of the central body w.r.t the Spice reference frame.
-    The following loop will update this IF there is a central body whose state
-    inMsg is connected, otherwise assume central source is at center of integration. */
-    Eigen::Vector3d r_centralSourceSpiceRef_N = Eigen::Vector3d::Zero();
-    bool centralSourceExists = false;
-
-    for (auto&& [_, source] : sources) {
-        if (!isCentral(source))
-            continue;
-
-        centralSourceExists = true;
-
-        if (!isStateLinked(source))
-            break;
-
-        auto spicePayload = readState(source, bskLogger);
-        r_centralSourceSpiceRef_N = cArray2EigenVector3d(spicePayload.PositionVector);
-    }
-
-    /* Position of the target w.r.t the Spice center and reference frame.
-    If there is a central body, and this central body does not correspond to
-    the SpiceRef center, then this is the position of the target w.r.t the central
-    body (r_targetN_N) + the position of the central w.r.t SpiceRef (r_centralSourceSpiceRef_N). */
-    Eigen::Vector3d r_targetSpiceRef_N = r_targetN_N + r_centralSourceSpiceRef_N;
-
-    // Gravity acceleration acting on the target in the inertial reference frame
-    Eigen::Vector3d grav_N = Eigen::Vector3d::Zero();
-
-    // Total acceleration is the sum of accelerations produced by each source
-    // But also taking into account the relative acceleration of the central body
-    for (auto&& [_, source] : sources) {
-        grav_N += computeAccelerationFromSource(source, r_targetSpiceRef_N);
-
-        // If there is a central body, and 'source' is not this one,
-        // then we need to take into account the acceleration of the central
-        // body due to the effect of this other source.
-        if (centralSourceExists && !isCentral(source)) {
-            grav_N -= computeAccelerationFromSource(source, r_centralSourceSpiceRef_N);
-        }
-    }
-
-    return grav_N;
+    std::vector<SourcePose> poses;
+    const auto* central = sampleSources(poses, std::nullopt);
+    return targetAcceleration(poses, central, target.centerOfMassStateInMsg());
 }

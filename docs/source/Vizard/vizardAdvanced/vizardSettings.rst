@@ -224,24 +224,24 @@ default setting for that behavior.
         to use viz default.
     * - ``spacecraftSizeMultiplier``
       - double
-      - Control the display size of spacecraft in the Planet View, values greater than 0,
-        use negative value to use viz default.
+      - Absolute display scale for spacecraft in Planet View only. The factory default is ``5.0``.
+        See :ref:`vizardSizeMultipliers`.
     * - ``scViewToPlanetViewBoundaryMultiplier``
       - int
       - Multiplier x 1000m to set the boundary at which the spacecraft local view transitions to planet view.
         Valid range from 1 to 10 or 0 to use viz default.
     * - ``spacecraftHelioViewSizeMultiplier``
       - double
-      - Control the display size of spacecraft in the Solar System View, values greater than 0, use negative
-        value to use viz default.
+      - Absolute display scale for spacecraft in Solar System View. The factory default is ``5.0``.
+        See :ref:`vizardSizeMultipliers`.
     * - ``planetViewToHelioViewBoundaryMultiplier``
       - int
       - Multiplier x (10000 * current planet local scale) at which the planet view transitions to the solar
         system view. Valid range from 1 to 10 or 0 to use viz default.
     * - ``celestialBodyHelioViewSizeMultiplier``
       - double
-      - Control the display size of celestial bodies in the Solar System View,
-        values greater than 0, use negative value to use viz default.
+      - Absolute display scale for celestial bodies in Solar System View. The factory default is ``10.0``.
+        See :ref:`vizardSizeMultipliers`.
     * - ``spacecraftOrbitLineWidth``
       - double
       - Values greater than 0 to scale spacecraft orbit line width, value of 0 (protobuffer default) to use viz default.
@@ -357,6 +357,29 @@ with every message being sent.  The following live settings can be set directly 
     * - ``playbackMultiplier``
       - int
       - Sets playback speed (either frame rate or real time) to 2^playbackMultiplier
+
+.. _vizardSizeMultipliers:
+
+Model Size Multipliers
+~~~~~~~~~~~~~~~~~~~~~~
+
+Each positive size multiplier sets the display scale directly, overriding any saved
+preference for that object type and view. For example, the factory scale for
+spacecraft in Planet View is ``5.0``. Setting ``viz.settings.spacecraftSizeMultiplier = 2.0``
+therefore displays the model at 40% of its factory size at the same zoom.
+
+To keep the user's saved Vizard scale, omit the setting or use zero or any negative
+value. Basilisk defaults to ``-1`` for all three settings. If the user has no saved
+preference, Vizard uses the factory default for that view.
+
+To double each model's size relative to its factory setting, use the following values.
+These settings leave Spacecraft View unchanged.
+
+.. code-block:: python
+
+    viz.settings.spacecraftSizeMultiplier = 10.0  # [-] Planet View
+    viz.settings.spacecraftHelioViewSizeMultiplier = 10.0  # [-] Solar System View
+    viz.settings.celestialBodyHelioViewSizeMultiplier = 20.0  # [-] Solar System View
 
 Setting Actuator GUI Options
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -671,25 +694,38 @@ the arguments for the ``createStandardCamera`` method.
    :align: center
    :width: 90 %
 
-It is also possible to create one or more custom instrument camera view for ``opNav`` mode which points in an
-arbitrary direction as illustrate in the image above. Such a camera can be created first creating the camera
-configuration message ``camMsg`` of type :ref:`CameraConfigMsgPayload` and then adding this to :ref:`vizInterface`
-through the command::
+An instrument camera can point in any direction relative to its parent spacecraft.
+Given a :ref:`vizInterface` instance ``viz`` returned by ``enableUnityVisualization``,
+register an existing camera configuration message ``camMsg`` with::
 
-    viz = vizSupport.enableUnityVisualization(scSim, simTaskName, scObject)
     viz.addCamMsgToModule(camMsg)
 
-If ``addCamMsgToModule()`` is called multiple times then multiple Vizard instrument cameras are created.
+Alternatively, ``vizSupport.createCameraConfigMsg`` creates and registers the
+message in one call. Use a distinct ``cameraID`` for each instrument camera.
+The helper accepts ``renderRate`` in seconds and stores it in nanoseconds in
+the :ref:`CameraConfigMsgPayload`. For a ten-second interval, use::
 
-The following helper method is an example of how such an instrument camera message can be
-created directly and added to :ref:`vizInterface` directly::
+    cameraConfig, cameraMsg = vizSupport.createCameraConfigMsg(
+        viz, cameraID=1,
+        fieldOfView=10.0 * macros.D2R,  # [rad]
+        resolution=[1024, 1024],  # [pixel]
+        renderRate=10.0,  # [s]
+        cameraPos_B=[0.2, 0.1, 0.3],  # [m]
+        sigma_CB=[-1.0 / 3.0, 1.0 / 3.0, -1.0 / 3.0],  # [-]
+    )
 
-   vizSupport.createCameraConfigMsg(viz, cameraID=1, fieldOfView=10 * macros.D2R,
-                                        resolution=[1024, 1024], renderRate=macros.sec2nano(10),
-                                        cameraPos_B=[0.2, 0.1, 0.3], sigma_CB=[-1./3., 1./3., -1./3.])
+To request images from Vizard over DirectComm, create ``viz`` with
+``liveStream=True`` or ``noDisplay=True``. The helper leaves requests off.
+Enable them before initializing the simulation by updating the message::
 
-Note that with this instrument camera Vizard will save off images at the user home folder at the rate
-specified in ``renderRate``.  To avoid saving off images just make ``renderRate`` zero.
+    cameraConfig.isOn = 1
+    cameraMsg.write(cameraConfig)
+
+Periodic screenshots are independent of DirectComm requests. To have Vizard
+save them, set ``viz.saveCameraImagesInVizard = True`` before initializing
+the simulation. This option defaults to ``False`` and applies to all instrument
+cameras on that interface, including broadcasts and newly saved replays.
+Each camera uses its own positive interval. See :ref:`vizardCameraCadence` for details.
 
 The camera frame is illustrated in the following image.  It uses classical image image coordinates where ``x`` points
 to the right, ``y`` point downwards and ``z`` points outward.  More information is availabe in section 2.4.1 of
@@ -733,9 +769,9 @@ The following table illustrates the possible variables for the
       - image sensor pixels
     * - ``renderRate``
       - float
-      - [ns]
-      - yes
-      - time between image grabs. 0 turns this off (default).
+      - s
+      - No
+      - Interval between captures. Zero (default) disables periodic screenshots and image requests.
     * - ``cameraPos_B``
       - float(3)
       - m

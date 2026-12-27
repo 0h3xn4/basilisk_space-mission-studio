@@ -92,6 +92,7 @@ HingedRigidBodyStateEffector::~HingedRigidBodyStateEffector()
  */
 void HingedRigidBodyStateEffector::writeOutputStateMessages(uint64_t CurrentClock)
 {
+    const auto epoch = this->inertialOutputEpoch(CurrentClock);
     this->computePanelInertialStates();
 
     if (this->hingedRigidBodyOutMsg.isLinked()) {
@@ -102,7 +103,7 @@ void HingedRigidBodyStateEffector::writeOutputStateMessages(uint64_t CurrentCloc
     }
 
     // write out the panel state config log message
-    if (this->hingedRigidBodyConfigLogOutMsg.isLinked()) {
+    if (epoch && this->hingedRigidBodyConfigLogOutMsg.isLinked()) {
         SCStatesMsgPayload configLogMsg;
         configLogMsg = this->hingedRigidBodyConfigLogOutMsg.zeroMsgPayload;
         // Note, logging the hinge frame S is the body frame B of that object
@@ -110,7 +111,7 @@ void HingedRigidBodyStateEffector::writeOutputStateMessages(uint64_t CurrentCloc
         eigenVector3d2CArray(this->v_SN_N, configLogMsg.v_BN_N);
         eigenMatrixXd2CArray(*this->sigma_SN, configLogMsg.sigma_BN);
         eigenMatrixXd2CArray(*this->omega_SN_S, configLogMsg.omega_BN_B);
-        this->hingedRigidBodyConfigLogOutMsg.write(&configLogMsg, this->moduleID, CurrentClock);
+        this->hingedRigidBodyConfigLogOutMsg.write(&configLogMsg, this->moduleID, *epoch);
     }
 }
 
@@ -142,7 +143,7 @@ void HingedRigidBodyStateEffector::addDynamicEffector(DynamicEffector* newDynami
 
     this->assignStateParamNames<DynamicEffector*>(newDynamicEffector);
 
-    this->dynEffectors.push_back(newDynamicEffector);
+    this->dynEffectors.push_back(newDynamicEffector->forAttachment(false));
 }
 
 /*! This method allows the HRB state effector to register its states: theta and thetaDot with the dyn param manager
@@ -225,9 +226,9 @@ void HingedRigidBodyStateEffector::updateEffectorMassProps(double integTime [[ma
     // - Find body time derivative of IPntS_B
     this->ISPrimePntS_P = this->thetaDot * (this->IPntS_S(2, 2) - this->IPntS_S(0, 0)) *
                           (this->sHat1_P * this->sHat3_P.transpose() + this->sHat3_P * this->sHat1_P.transpose());
-    // - Find body time derivative of IPntB_B
-    this->effProps.IEffPrimePntB_B = this->ISPrimePntS_P - this->mass * (this->rPrimeTilde_SP_P * this->rTilde_SP_P +
-                                                                         this->rTilde_SP_P * this->rPrimeTilde_SP_P);
+    // Both tilde matrices are skew-symmetric, so reversing their product gives its transpose.
+    const Eigen::Matrix3d product = this->rPrimeTilde_SP_P * this->rTilde_SP_P;
+    this->effProps.IEffPrimePntB_B = this->ISPrimePntS_P - this->mass * (product + product.transpose());
 
     return;
 }
@@ -350,13 +351,10 @@ void HingedRigidBodyStateEffector::computeDerivatives(double integTime [[maybe_u
     dcm_PN = (sigmaLocal_PN.toRotationMatrix()).transpose();
     rDDotLoc_PN_P = dcm_PN * rDDotLoc_PN_N;
 
-    // - Compute Derivatives
-    // - First is trivial
+    // Write the scalar acceleration directly into the registered derivative storage.
     this->thetaState->setDerivative(thetaDotState->stateView());
-    // - Second, a little more involved
-    Eigen::MatrixXd thetaDDot(1, 1);
-    thetaDDot(0, 0) = this->aTheta.dot(rDDotLoc_PN_P) + this->bTheta.dot(omegaDot_BN_B) + this->cTheta;
-    this->thetaDotState->setDerivative(thetaDDot);
+    this->thetaDotState->derivativeView()(0, 0) =
+        this->aTheta.dot(rDDotLoc_PN_P) + this->bTheta.dot(omegaDot_BN_B) + this->cTheta;
 
     return;
 }
@@ -438,7 +436,7 @@ void HingedRigidBodyStateEffector::calcForceTorqueOnBody(double integTime [[mayb
     // - Calculate force that the HRB is applying to the spacecraft
     this->forceOnBody_B = -(this->mass * this->d * this->sHat3_P * thetaDDotLocal +
                             this->mass * this->d * this->thetaDot * this->thetaDot * this->sHat1_P +
-                            2.0 * this->mass * this->d * this->thetaDot * this->omegaLoc_PN_P.cross(this->sHat3_P));
+                            2.0 * this->mass * this->d * this->thetaDot * omegaLocal_PN_P.cross(this->sHat3_P));
 
     // - Calculate torque that the HRB is applying about point B
     Eigen::Vector3d torqueFactorPntB_P =
@@ -449,7 +447,7 @@ void HingedRigidBodyStateEffector::calcForceTorqueOnBody(double integTime [[mayb
                       this->r_SP_P.cross(this->rPrime_SP_P.cross(omegaLocal_PN_P)));
     this->torqueOnBodyPntB_B =
         -(torqueFactorPntB_P * thetaDDotLocal + inertiaPrimeOmegaPntB_P +
-          this->thetaDot * this->omegaLoc_PN_P.cross(torqueFactorPntB_P) +
+          this->thetaDot * omegaLocal_PN_P.cross(torqueFactorPntB_P) +
           this->mass * this->d * this->thetaDot * this->thetaDot * this->r_SP_P.cross(this->sHat1_P));
 
     // - Define values needed to get the torque about point C
@@ -465,10 +463,20 @@ void HingedRigidBodyStateEffector::calcForceTorqueOnBody(double integTime [[mayb
         this->ISPrimePntS_P * omegaLocal_PN_P - this->mass * (rPrime_SC_B.cross(r_SC_B.cross(omegaLocal_PN_P)) +
                                                               r_SC_B.cross(rPrime_SC_B.cross(omegaLocal_PN_P)));
     this->torqueOnBodyPntC_B = -(torqueFactorPntC_P * thetaDDotLocal + inertiaPrimeOmegaPntC_P +
-                                 this->thetaDot * this->omegaLoc_PN_P.cross(torqueFactorPntC_P) +
+                                 this->thetaDot * omegaLocal_PN_P.cross(torqueFactorPntC_P) +
                                  this->mass * this->d * this->thetaDot * this->thetaDot * r_SC_B.cross(this->sHat1_P));
 
     return;
+}
+
+void HingedRigidBodyStateEffector::refreshInertialKinematics(double time,
+                                                             const Eigen::MRPd& sigma_BN,
+                                                             const Eigen::Vector3d& omega_BN_B)
+{
+    this->updateEffectorMassProps(time);
+    this->sigma_BN = sigma_BN;
+    this->omega_BN_B = omega_BN_B;
+    this->computePanelInertialStates();
 }
 
 /*! This method computes the panel states relative to the inertial frame
@@ -492,16 +500,14 @@ void HingedRigidBodyStateEffector::computePanelInertialStates()
     omega_BN_B = this->omega_BN_B;
     *this->omega_SN_S = this->dcm_SP * (omega_BN_B + this->thetaDot * this->sHat2_P);
 
-    // inertial position vector
-    this->r_SN_N = (dcm_NP * this->r_SP_P) + (Eigen::Vector3d)(*this->inertialPositionProperty);
+    // The panel center and hinge point share the same parent pose.
+    const Eigen::Vector3d position_N = *this->inertialPositionProperty;
+    const Eigen::Vector3d velocity_N = *this->inertialVelocityProperty;
+    this->r_SN_N = (dcm_NP * this->r_SP_P) + position_N;
+    *this->r_HN_N = (dcm_NP * this->r_HB_B) + position_N;
 
-    *this->r_HN_N = (dcm_NP * this->r_HB_B) + (Eigen::Vector3d)(*this->inertialPositionProperty);
-
-    // inertial velocity vector
-    this->v_SN_N = (Eigen::Vector3d)(*this->inertialVelocityProperty) +
-                   dcm_NP * (this->rPrime_SP_P + omega_BN_B.cross(this->r_SP_P));
-
-    *this->v_HN_N = (Eigen::Vector3d)(*this->inertialVelocityProperty) + dcm_NP * omega_BN_B.cross(this->r_HB_B);
+    this->v_SN_N = velocity_N + dcm_NP * (this->rPrime_SP_P + omega_BN_B.cross(this->r_SP_P));
+    *this->v_HN_N = velocity_N + dcm_NP * omega_BN_B.cross(this->r_HB_B);
 
     return;
 }

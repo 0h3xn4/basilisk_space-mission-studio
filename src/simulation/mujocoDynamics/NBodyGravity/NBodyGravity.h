@@ -20,19 +20,27 @@
 #ifndef N_BODY_GRAVITY_FORCE
 #define N_BODY_GRAVITY_FORCE
 
+#include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include <Eigen/Dense>
 
 #include "architecture/_GeneralModuleFiles/sys_model.h"
 #include "architecture/messaging/messaging.h"
+#include "architecture/msgPayloadDefC/ForceAtSiteMsgPayload.h"
+#include "architecture/msgPayloadDefC/SCMassPropsMsgPayload.h"
+#include "architecture/msgPayloadDefC/SCStatesMsgPayload.h"
 #include "architecture/msgPayloadDefC/SpicePlanetStateMsgPayload.h"
 #include "architecture/utilities/bskLogging.h"
 #include "simulation/dynamics/_GeneralModuleFiles/gravityModel.h"
 
+#include "simulation/mujocoDynamics/_GeneralModuleFiles/MJBody.h"
 #include "simulation/mujocoDynamics/_GeneralModuleFiles/MJScene.h"
+#include "simulation/mujocoDynamics/_GeneralModuleFiles/MJSite.h"
 
 class GravBodyData;
 
@@ -46,7 +54,7 @@ struct GravitySource
 {
     std::shared_ptr<GravityModel> model;                ///< The gravity model associated with the source.
     ReadFunctor<SpicePlanetStateMsgPayload> stateInMsg; ///< Input message providing the state of the source.
-    bool isCentralBody;                                 ///< Flag indicating whether this source is the central body.
+    bool isCentralBody = false;                         ///< Flag indicating whether this source is the central body.
     std::shared_ptr<GravBodyData> gravBody;             ///< Optional canonical gravity-body descriptor.
 };
 
@@ -75,12 +83,13 @@ class NBodyGravity : public SysModel
     /**
      * @brief Resets the N-body gravity simulation.
      *
-     * Ensures all sources and targets input messages are linked,
-     * that at most one central source is defined, and initializes
-     * the source gravity model parameters.
+     * Checks target connections, requires ephemeris connections for multiple sources,
+     * permits at most one central source and initializes the gravity models.
+     * Distinct body descriptors must have separate gravity model instances.
+     * Linked ephemerides may receive their first sample after reset.
      *
      * @param CurrentSimNanos The current simulation time in nanoseconds.
-     * @throw std::runtime_error If there are configuration errors.
+     * @throw BasiliskError If there are configuration errors.
      */
     void Reset(uint64_t CurrentSimNanos);
 
@@ -88,6 +97,7 @@ class NBodyGravity : public SysModel
      * @brief Updates the gravitational force of all targets.
      *
      * @param CurrentSimNanos The current simulation time in nanoseconds.
+     * @throw BasiliskError If a gravity model or required ephemeris fails validation.
      */
     void UpdateState(uint64_t CurrentSimNanos);
 
@@ -96,27 +106,30 @@ class NBodyGravity : public SysModel
      *
      * A gravity source is a celestial body or point mass that generates a gravitational field.
      *
-     * Remember to link the `stateInMsg` of the returned source.
+     * A single unlinked source is stationary at the origin. Write any linked
+     * @c stateInMsg before the first gravity evaluation.
      *
      * @param name The name of the gravity source.
      * @param gravityModel The gravity model associated with the source.
      * @param isCentralBody Indicates if this is the central body (only one per simulation).
      * @return A reference to the newly added `GravitySource`.
-     * @throw std::invalid_argument If the source name is duplicated.
+     * @throw BasiliskError If the source name is duplicated.
      */
     GravitySource& addGravitySource(std::string name, std::shared_ptr<GravityModel> gravityModel, bool isCentralBody);
 
     /**
-     * @brief Adds a gravity source described by a ``GravBodyData`` object.
+     * @brief Adds a gravity source described by a GravBodyData object.
      *
      * The source retains the shared descriptor and reads its gravity model,
-     * central-body flag, and ephemeris input live. During ``Reset()``, the
-     * gravity model is initialized from the descriptor.
+     * central-body flag, and ephemeris input live. A linked @c stateInMsg overrides
+     * the descriptor's @c planetBodyInMsg even before the first write.
+     * During @c Reset(), the gravity model is initialized from the descriptor.
+     * Assign a separate model to each distinct body.
      *
      * @param name The name of the gravity source.
      * @param gravBody The canonical gravity-body descriptor.
-     * @return A reference to the newly added ``GravitySource``.
-     * @throw BasiliskError If ``gravBody`` is null or the source name is duplicated.
+     * @return A reference to the newly added GravitySource.
+     * @throw BasiliskError If @c gravBody is null or the source name is duplicated.
      */
     GravitySource& addGravitySource(std::string name, std::shared_ptr<GravBodyData> gravBody);
 
@@ -183,9 +196,19 @@ class NBodyGravity : public SysModel
     /**
      * @brief Computes the gravitational acceleration from a source at a position.
      *
+     * @c Reset() initializes registered sources only. For a standalone source,
+     * configure and initialize its model before the first query. For a factory
+     * body, call @c initBody(moduleID) after configuring the body.
+     *
+     * @note An unlinked standalone source is stationary at the origin regardless
+     * of how many sources are registered with this module.
+     *
      * @param source The gravity source.
-     * @param r_J2000 The position vector in the J2000 frame.
-     * @return The gravitational acceleration vector.
+     * @param r_J2000 The position vector in the J2000 frame [m].
+     * @return The gravitational acceleration vector in the J2000 frame [m/s^2].
+     * @throw BasiliskError If the gravity model is missing or reports an initialization error,
+     * a built-in model's @c muBody differs from its body's @c mu, or a required ephemeris is
+     * missing or unwritten.
      */
     Eigen::Vector3d computeAccelerationFromSource(GravitySource& source, Eigen::Vector3d r_J2000);
 
@@ -194,6 +217,7 @@ class NBodyGravity : public SysModel
      *
      * @param target The gravity target.
      * @return The gravitational acceleration vector.
+     * @throw BasiliskError If a gravity model or required ephemeris fails validation.
      */
     Eigen::Vector3d computeAccelerationOnTarget(GravityTarget& target);
 
@@ -206,6 +230,32 @@ class NBodyGravity : public SysModel
 
     std::map<std::string, GravitySource> sources; ///< Map of gravity sources by name.
     std::map<std::string, GravityTarget> targets; ///< Map of gravity targets by name.
+
+  private:
+    struct SourcePose
+    {
+        SourcePose(NBodyGravity& gravity, GravitySource& source, std::optional<uint64_t> taskTick);
+        Eigen::Vector3d acceleration(const Eigen::Vector3d& displacement_N) const;
+
+        std::shared_ptr<GravityModel> model;
+        bool central;
+        Eigen::Vector3d position = Eigen::Vector3d::Zero(); //!< [m] Position in the ephemeris frame.
+        Eigen::Matrix3d dcm_PN = Eigen::Matrix3d::Identity();
+    };
+
+    const SourcePose* sampleSources(std::vector<SourcePose>& poses, std::optional<uint64_t> taskTick);
+    static Eigen::Vector3d targetAcceleration(const std::vector<SourcePose>& poses,
+                                              const SourcePose* central,
+                                              const SCStatesMsgPayload& target);
+    std::vector<SourcePose> sourcePoses; //!< Reusable storage for one dynamics evaluation.
+
+    /**
+     * @brief Selects and validates the ephemeris for a gravity evaluation.
+     * @param source The source to evaluate.
+     * @return The selected reader or nullptr for an unlinked standalone or sole registered source.
+     * @throw BasiliskError If a required ephemeris is missing or unwritten.
+     */
+    ReadFunctor<SpicePlanetStateMsgPayload>* checkedStateReader(GravitySource& source);
 };
 
 #endif

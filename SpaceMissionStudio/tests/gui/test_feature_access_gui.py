@@ -113,14 +113,15 @@ def _open(window, qapp, name):
 
 # -- every command, from the palette ------------------------------------------------------------------------------
 
-def test_every_command_is_in_the_palette_and_runs_from_it(window, qapp, quiet_dialogs):
+def test_every_command_is_in_the_palette_and_runs_from_it(restored_theme, window, qapp, quiet_dialogs):
     """Each command of the registry has its palette entry ("Category >
     Label"), the palette says why one is off, and running each enabled
     entry raises nothing (pytest-qt fails the test on an exception in a
     slot); one that is off says why, but Undo and Redo with nothing to
     undo. A command that changes a view's state runs twice, so the next
     starts where it did. The few not run here are listed with the test
-    that runs them."""
+    that runs them. View > Theme's commands run too, the last one Dim:
+    ``restored_theme`` puts the light theme back for the next test."""
     entries = {entry.label: entry for entry in window.palette_entries()}
     ran = []
     for command in window.commands:

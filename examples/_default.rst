@@ -160,6 +160,7 @@ Instrument Cameras
    :maxdepth: 1
 
    Independent Moving Camera Platforms <scenarioMovingCamera>
+   Nearby Satellite Camera Demo <scenarioCameraDemo>
 
 Coarse Sun Sensors
 ^^^^^^^^^^^^^^^^^^
@@ -380,6 +381,15 @@ Small Body Navigation Simulations
     Proximity Operations Hybrid EKF <scenarioSmallBodyNav>
     Non-Keplerian Acceleration Estimation using UKF <scenarioSmallBodyNavUKF>
     Landmarks-based Navigation <scenarioSmallBodyLandmarks>
+
+
+Ground Telescope Simulation
+---------------------------
+
+.. toctree::
+   :maxdepth: 1
+
+   Tracking a LEO Target During an Optical Visibility Window <scenarioGroundTelescope>
 
 
 ``bskSim()`` Architecture
