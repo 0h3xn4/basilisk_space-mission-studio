@@ -59,6 +59,7 @@ for watching those on Windows.
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import json
 import os
 import re
@@ -71,6 +72,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACED = "connect,sendto,sendmsg,bind,execve"
+LOG_TAIL_LINES = 60  # of a failed session's log, in the report
 _EXECVE = re.compile(r'^(?P<pid>\d+)\s+execve\("(?P<program>[^"]+)".*\)\s+=\s+0\s*$')
 # What the local endpoints seen in practice are; listed in the report.
 KNOWN_LOCAL = (
@@ -234,6 +236,9 @@ def session_gui(work: Path) -> None:
 
     network.install_guard()  # as gui.app.main does
     app = QApplication(sys.argv[:1])
+    from spacemissionstudio.gui import background_threads
+
+    background_threads.install(app)  # as gui.app.main does: no worker collects garbage (K-44)
     apply_theme(app)
     from spacemissionstudio.gui.main_window import MainWindow
 
@@ -397,6 +402,11 @@ def write_report(results: list[dict], out: Path) -> bool:
         lines.append(f"| {r['session']} | {method} | {r['status']} | {r['processes_traced']} | {len(r['calls'])} | {local} | "
                      f"{len(r['external'])} | {r['seconds']} s |")
     for r in results:
+        log = out / f"session.{r['session']}.log"
+        if r["status"] != 0 and log.is_file():
+            tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-LOG_TAIL_LINES:]
+            lines += ["", f"## The end of the {r['session']} session's log", "", "```text", *tail, "```"]
+    for r in results:
         if r.get("method") == "guard":
             lines += ["", f"## {r['session']}", "", "Read from the guard's log: "
                       + ("nothing logged." if not r["external"] else "")]
@@ -431,6 +441,7 @@ def main() -> int:
     parser.add_argument("--session", help=argparse.SUPPRESS)  # internal: run one session (under strace)
     args = parser.parse_args()
     if args.session:
+        faulthandler.enable()  # a crash writes each thread's Python stack to the session's log
         with tempfile.TemporaryDirectory(prefix="sms-audit-") as folder:
             {"cli": session_cli, "gui": session_gui, "selftest": session_selftest}[args.session](Path(folder))
         return 0

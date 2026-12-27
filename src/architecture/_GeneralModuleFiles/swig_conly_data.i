@@ -152,39 +152,51 @@ static int _bsk_remember_message_parent(PyObject* proxy, PyObject* parent) {
     Py_DECREF(storageOwner);
 }
 
-%define ARRAYASLIST(type, fromfunc, asfunc)
-%typemap(in) type [ANY] (type temp[$1_dim0]) {
-    int i;
+// Use > for zero-padded arrays and != for fields that require every component.
+%define BSK_ARRAY_INPUT(type, asfunc, array, sizeMismatchOp)
+%typemap(in) type array (type temp[$1_dim0]) {
+    Py_ssize_t i;
     void *blankPtr = 0 ;
     int resOut = 0 ;
     if (!PySequence_Check($input)) {
         PyErr_SetString(PyExc_ValueError,"Expected a sequence");
-        return NULL;
+        SWIG_fail;
     }
-    if (PySequence_Length($input) > $1_dim0) {
-        printf("Value: %d\n", $1_dim0);
+    Py_ssize_t length = PySequence_Length($input);
+    if (length < 0) {
+        SWIG_fail;
+    }
+    if (length sizeMismatchOp $1_dim0) {
         PyErr_SetString(PyExc_ValueError,"Size mismatch. Expected $1_dim0 elements");
-        return NULL;
+        SWIG_fail;
     }
     memset(temp, 0x0, $1_dim0*sizeof(type));
-    for (i = 0; i < PySequence_Length($input); i++) {
+    for (i = 0; i < length; i++) {
         PyObject *o = PySequence_GetItem($input,i);
+        if (!o) {
+            SWIG_fail;
+        }
         if (PyNumber_Check(o)) {
             temp[i] = (type)asfunc(o);
         } else {
             resOut = SWIG_ConvertPtr(o, &blankPtr,$1_descriptor, 0 |  0 );
-            if (!SWIG_IsOK(resOut)) {
-                SWIG_exception_fail(SWIG_ArgError(resOut), "Could not convert that type into a pointer for some reason.  This is an ugly SWIG failure.  Good luck.\n");
+            if (!SWIG_IsOK(resOut) || !blankPtr) {
                 Py_DECREF(o);
-                return NULL;
+                SWIG_exception_fail(SWIG_TypeError, "Expected a number or a non-null type pointer");
             }
             memcpy(&(temp[i]), blankPtr, sizeof(type));
         }
         Py_DECREF(o);
+        if (PyErr_Occurred()) {
+            SWIG_fail;
+        }
     }
     $1 = temp;
 }
+%enddef
 
+%define ARRAYASLIST(type, fromfunc, asfunc)
+BSK_ARRAY_INPUT(type, asfunc, [ANY], >)
 %typemap(memberin) type [ANY] {
     int i;
     for (i = 0; i < $1_dim0; i++) {
@@ -242,30 +254,60 @@ ARRAYASLIST(bool, PyBool_FromLong, PyObject_IsTrue)
     Py_ssize_t i;
     if(!PySequence_Check($input)) {
         PyErr_SetString(PyExc_ValueError,"Expected a list of lists!  Does not appear to be that.");
-        return NULL;
+        SWIG_fail;
     }
+    Py_ssize_t rowCount = PySequence_Length($input);
+    if(rowCount < 0) {
+        SWIG_fail;
+    }
+    if(rowCount > $1_dim0) {
+        PyErr_SetString(PyExc_ValueError,"Too many rows. Expected at most $1_dim0 rows");
+        SWIG_fail;
+    }
+    memset(temp, 0, sizeof(temp));
     Py_ssize_t rowLength = 0;
-    for(i=0; i<PySequence_Length($input); i++){
+    for(i=0; i<rowCount; i++){
         PyObject *obj = PySequence_GetItem($input, i);
+        if(!obj) {
+            SWIG_fail;
+        }
         if(!PySequence_Check(obj)) {
-            printf("Row bad in matrix: %zd\n", i);
+            Py_DECREF(obj);
             PyErr_SetString(PyExc_ValueError,"Need a list for each row");
+            SWIG_fail;
         }
-        if(!rowLength)
-        {
-            rowLength = PySequence_Length(obj);
+        Py_ssize_t currentRowLength = PySequence_Length(obj);
+        if(currentRowLength < 0) {
+            Py_DECREF(obj);
+            SWIG_fail;
         }
-        if(!rowLength || rowLength != PySequence_Length(obj))
-        {
-            printf("Row bad in matrix: %zd\n", i);
+        if(currentRowLength > $1_dim1) {
+            Py_DECREF(obj);
+            PyErr_SetString(PyExc_ValueError,"Too many columns. Expected at most $1_dim1 columns");
+            SWIG_fail;
+        }
+        if(i == 0) {
+            rowLength = currentRowLength;
+        }
+        if(rowLength != currentRowLength) {
+            Py_DECREF(obj);
             PyErr_SetString(PyExc_ValueError,"All rows must be the same length!");
+            SWIG_fail;
         }
-        int j;
+        Py_ssize_t j;
         for(j=0; j<rowLength; j++)
         {
             PyObject *o = PySequence_GetItem(obj, j);
+            if(!o) {
+                Py_DECREF(obj);
+                SWIG_fail;
+            }
             temp[i][j] = (type)asfunc(o);
             Py_DECREF(o);
+            if(PyErr_Occurred()) {
+                Py_DECREF(obj);
+                SWIG_fail;
+            }
         }
         Py_DECREF(obj);
     }
@@ -323,26 +365,31 @@ ARRAY2ASLIST(bool, PyBool_FromLong, PyObject_IsTrue)
 
 %define STRUCTASLIST(type)
 %typemap(in) type [ANY] (type temp[$1_dim0]) {
-    int i;
+    Py_ssize_t i;
     void *blankPtr = 0 ;
     int resOut = 0 ;
     if (!PySequence_Check($input)) {
         PyErr_SetString(PyExc_ValueError,"Expected a sequence");
-        return NULL;
+        SWIG_fail;
     }
-    if (PySequence_Length($input) > $1_dim0) {
-        printf("Value: %d\n", $1_dim0);
+    Py_ssize_t length = PySequence_Length($input);
+    if (length < 0) {
+        SWIG_fail;
+    }
+    if (length > $1_dim0) {
         PyErr_SetString(PyExc_ValueError,"Size mismatch. Expected $1_dim0 elements");
-        return NULL;
+        SWIG_fail;
     }
     memset(temp, 0x0, $1_dim0*sizeof(type));
-    for (i = 0; i < PySequence_Length($input); i++) {
+    for (i = 0; i < length; i++) {
         PyObject *o = PySequence_GetItem($input,i);
+        if (!o) {
+            SWIG_fail;
+        }
         resOut = SWIG_ConvertPtr(o, &blankPtr,$1_descriptor, 0 |  0 );
-        if (!SWIG_IsOK(resOut)) {
-            SWIG_exception_fail(SWIG_ArgError(resOut), "Could not convert that type into a pointer for some reason.  This is an ugly SWIG failur Good luck.\n");
+        if (!SWIG_IsOK(resOut) || !blankPtr) {
             Py_DECREF(o);
-            return NULL;
+            SWIG_exception_fail(SWIG_TypeError, "Expected a non-null type pointer");
         }
         memcpy(&(temp[i]), blankPtr, sizeof(type));
         Py_DECREF(o);

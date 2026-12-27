@@ -21,6 +21,7 @@
 #define THRUSTER_STATE_EFFECTOR_H
 
 #include "architecture/_GeneralModuleFiles/sys_model.h"
+#include "simulation/dynamics/Thrusters/thrusterCommand.h"
 #include "simulation/dynamics/_GeneralModuleFiles/BodyToHubInfo.h"
 #include "simulation/dynamics/_GeneralModuleFiles/THROperation.h"
 #include "simulation/dynamics/_GeneralModuleFiles/THRSimConfig.h"
@@ -38,6 +39,7 @@
 #include <Eigen/Dense>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -53,7 +55,7 @@ class ThrusterStateEffector final
     ThrusterStateEffector();
     ~ThrusterStateEffector();
     void Reset(uint64_t CurrentSimNanos);
-    bool ReadInputs();
+    bool ReadInputs(uint64_t currentSimNanos = UINT64_MAX);
     void writeOutputStateMessages(uint64_t CurrentClock);
     void registerStates(DynParamManager& states); //!< Method for the effector to register its states
     void linkInStates(DynParamManager& states);   //!< Method for the effector to get access of other states
@@ -127,7 +129,7 @@ class ThrusterStateEffector final
     std::string nameOfKappaState;  //!< Identifier for the kappa state data container
 
     // State structures
-    StateData* hubSigma;                       //!< pointer to hub attitude states
+    StateData* hubSigma = nullptr;             //!< pointer to hub attitude states
     StateData* hubOmega;                       //!< pointer to hub angular velocity states
     StateData* kappaState = nullptr;           //!< Registered thrust-factor state, absent for an empty effector.
     Eigen::MatrixXd* inertialPositionProperty; //!< [m] r_N inertial position relative to system spice zeroBase/refBase
@@ -143,18 +145,61 @@ class ThrusterStateEffector final
     std::vector<std::shared_ptr<THRSimConfig>> thrusterData; //!< Thruster information
     void validateConfiguration();   //!< Validate dimensions before accessing thruster data or commands
     void validateRegisteredCount(); //!< Reject changes to the number of registered thrust-factor states
+    void applyPrescribedCommands(uint64_t epoch);
+    void prepareStep(uint64_t start, uint64_t end);
+    double thrustFactor(size_t index) const;
+    double loadFactor(size_t index) const;
+    enum class LoadEvaluation
+    {
+        Stage,
+        Accepted
+    };
+    void evaluateThrusterLoads(const Eigen::Vector3d& omega_BN_B,
+                               Eigen::Vector3d& force_B,
+                               Eigen::Vector3d& torquePntB_B,
+                               LoadEvaluation evaluation);
+    void updateThrusterLoads(const Eigen::Vector3d& omega_BN_B);
     std::optional<std::size_t> registeredThrusterCount; //!< Thruster count after successful state registration
-    std::vector<THROutputMsgPayload> thrusterOutBuffer; //!< Message buffer for thruster data
-
-    THRArrayOnTimeCmdMsgPayload incomingCmdBuffer; //!< One-time allocation for savings
 
     std::vector<ReadFunctor<SCStatesMsgPayload>>
         attachedBodyInMsgs; //!< vector of body states message where the thrusters attach to
-    SCStatesMsgPayload attachedBodyBuffer;
-    std::vector<BodyToHubInfo> bodyToHubInfo;
+    // An external mount has no transform until the hub and platform poses share an epoch.
+    std::vector<std::optional<BodyToHubInfo>> bodyToHubInfo;
+    bool hasExternalMounts = false;
+    std::shared_ptr<DynParamManager::ExternalPoseReader> externalPoseReader;
+    const Eigen::MatrixXd* inertialVelocityProperty = nullptr; //!< [m/s] Inertial velocity of the hub origin.
+    // Tanks own their callbacks so destroying a tank cannot leave a dangling observer.
+    friend class FuelTank;
+    std::vector<std::weak_ptr<std::function<void(double)>>> tankFlowCallbacks;
 
-    double prevCommandTime;     //!< [s] Time for previous valid thruster firing
-    static uint64_t effectorID; //!< [] ID number of this panel
+    struct Firing
+    {
+        uint64_t cutoff = 0;   //!< [ns] Exclusive end of this firing.
+        double duration = 0.0; //!< [s] Accepted on-time request.
+        uint64_t count = 0;    //!< Number of firings from idle.
+    };
+    struct Command
+    {
+        uint64_t epoch;               //!< [ns] Message write time.
+        std::vector<double> requests; //!< [s] Requested on-times.
+        bool reset = false;           //!< Clear schedule and counters at this tick, preserving earlier impulse.
+    };
+    struct NozzleStep
+    {
+        Firing firing;
+        double finalFactor;   //!< [-] Analytical endpoint of the thrust response.
+        double averageFactor; //!< [-] Factor for loads and propellant use during the step.
+        double rate;          //!< [1/s] Equivalent rate for the registered state.
+    };
+    void applyRequest(size_t index, uint64_t epoch, double request, double factor, Firing& firing) const;
+    void acceptCommand(uint64_t epoch, const std::vector<double>& requests);
+    void publishFirings();
+    thrusterCommand::Input commandInput;
+    std::vector<Command> pendingCommands; //!< Messages ahead of the accepted spacecraft time.
+    std::vector<Firing> acceptedFirings;
+    std::vector<NozzleStep> steps;
+    std::optional<uint64_t> stepEnd; //!< [ns] Target for the prepared nozzle responses.
+    static uint64_t effectorID;      //!< [] ID number of this panel
 
     // Public output-message vectors are borrowed views; only these smart pointers own the messages.
     std::vector<std::unique_ptr<Message<THROutputMsgPayload>>> ownedThrusterOutMsgs; //!< Storage for thrusterOutMsgs.

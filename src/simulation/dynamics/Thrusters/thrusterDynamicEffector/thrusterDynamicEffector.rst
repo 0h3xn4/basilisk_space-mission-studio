@@ -55,6 +55,108 @@ data. Direct calls to ``ConfigureThrustRequests()`` may supply partial ``NewThru
 cannot exceed the thruster count. Schedule
 the effector to read commands and publish thruster outputs.
 
+Command Timing and Propellant Use
+---------------------------------
+
+The effector accepts the first eligible command and each later write.
+It distinguishes writes one nanosecond apart and ignores repeated or
+older timestamps, so a retained command cannot restart a burn.
+The thruster task defers a future write until its timestamp arrives.
+A command that is already due can remain queued while the spacecraft
+catches up. For manual reads, pass the current time in nanoseconds to
+``ReadInputs()`` to apply the same cutoff. Omitting the argument removes
+only the upper time limit.
+
+Run the publisher before the thruster task and stamp each request with
+its write time. A request read at a spacecraft step boundary affects
+the following interval. This holds in either task order. If a firing
+ends at a step boundary, the final stage of that step includes the
+firing and the next step starts in shutdown. For example, a 100 ms
+request with no ramps delivers one full step of thrust when the
+spacecraft period is 100 ms.
+
+An unlinked input supplies zero on-time at the actuator tick. After a
+disconnect or reset the input accepts a write at that tick and ignores
+older messages. Observe each command before the spacecraft advances
+past its write time.
+
+At each integration stage, the tank uses the same ramp and blowdown
+factors as the nozzle load. Sampling flow leaves the ramp clocks
+unchanged. The effector finishes the ramp calculation at the accepted
+endpoint even if the integrator evaluates forces only at the start.
+Schedule the thruster set after the spacecraft for endpoint telemetry.
+At a command boundary the nozzle and tank report the completed ramp
+before the new command takes effect, even if the first matching mount
+pose arrives at the same tick.
+
+If thrust and specific impulse both decrease linearly to zero, their
+ratio stays constant over the final ramp segment. When shutdown coincides
+with the end of a step, the last integration stage uses the flow just
+before shutdown for both tank depletion and the exhaust reaction. At the
+accepted endpoint, thrust and reported flow are zero. For example, a
+100 ms burn at full thrust followed by a 200 ms proportional shutdown
+ramp consumes 300 ms of nominal flow.
+
+Use a fixed step that resolves the ramps and command boundaries.
+A pulse entirely between stage evaluations can be missed. For a
+first-order response with arbitrary pulse timing, see the
+:ref:`analytical averaging model <thrusterStateEffector>`.
+
+Momentum Carried by the Exhaust
+-------------------------------
+
+Set ``updateOnly = False`` on a nozzle to include the additional force and
+torque from :ref:`momentum carried by the exhaust <thrusterExpelledMomentum>`. These loads use the same
+nominal mass flow calculation as tank depletion, including the ramp and
+blowdown factors. Magnitude dispersion affects the applied thrust only.
+The individual nozzle messages omit the additional loads.
+
+External Mount Timing
+---------------------
+
+For a nozzle added with an external pose message, supply the inertial
+position and velocity of the same mount reference point, together with its
+attitude and angular rate. Stamp the message with the time of the pose.
+Rotation about the mount origin moves the exit center only through the
+local nozzle offset.
+
+The spacecraft samples external poses when it accepts the parent state and
+again before advancing from that state. A publisher can run before or
+after the spacecraft. If it computes the mount pose from the spacecraft
+output, run the spacecraft first so both poses describe the same epoch.
+The matching relative geometry and motion apply over the following step.
+
+Schedule the thruster set after both the spacecraft and the mount publisher
+for same-tick telemetry. When the set publishes, it uses the latest matched
+pose and the current ramp and blowdown factors to compute the nozzle force
+and torque. This includes the first matching pose. Publishing leaves the
+ramp clocks and the loads applied during the completed step unchanged.
+
+Until the first matching pose, the external nozzle contributes no load or
+propellant flow and its output remains unwritten. Its firing and ramp clocks
+continue to advance. A late initial pose cannot recover missed impulse.
+The first match refreshes instantaneous nozzle and tank flow without
+changing the propellant already consumed. If the nozzle is firing at
+reset, supply its pose with the reset timestamp before the first step
+advances time. This lets the spacecraft account for
+:ref:`flow from an offset tank <spacecraft-initial-mount-flow>`
+when initializing the hub velocity. A command accepted by the thruster
+before spacecraft reset contributes the same initial flow for a hub nozzle
+and a nozzle on a fixed platform. Sampling this flow leaves the ramp clocks
+unchanged.
+Hub-mounted nozzles in the same set operate independently.
+
+Resetting the spacecraft clears the previous external nozzle samples
+while keeping existing subscribers connected. A subscriber reports
+``isWritten() == False`` until the nozzle publishes again with a matching
+mount pose.
+
+Between matching samples the effector holds the last relative geometry.
+A missing initial pose or a new pose with a mismatched timestamp at the
+start of a step produces a warning. A successful match clears the warning
+condition. Sample moving mounts at the spacecraft rate to resolve their
+motion.
+
 Attaching to a State Effector
 -----------------------------
 This effector supports the branching described in :ref:`bskPrinciples-11`, so its load can be

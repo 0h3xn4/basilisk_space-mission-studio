@@ -18,9 +18,13 @@
 */
 
 #include "fswAlgorithms/smallBodyNavigation/smallBodyNavEKF/smallBodyNavEKF.h"
+#include "architecture/utilities/astroConstants.h"
 #include "architecture/utilities/linearAlgebra.h"
 #include "architecture/utilities/macroDefinitions.h"
+#include "architecture/utilities/messageAge.h"
 #include "architecture/utilities/rigidBodyKinematics.h"
+#include <cmath>
+#include <cstddef>
 #include <math.h>
 
 /*! This is the constructor for the module class.  It sets default variable
@@ -34,9 +38,9 @@ SmallBodyNavEKF::SmallBodyNavEKF()
     this->o_hat_1 << 1, 0, 0;
     this->I.setIdentity();
     this->I_full.setIdentity();
-    this->C_SRP = 1.0;
-    this->P_0 = 4.56e-6;
-    this->rho = 0.4;
+    this->C_SRP = 1.0;   // [-]
+    this->P_0 = 4.56e-6; // [N/m^2] at 1 AU
+    this->rho = 0.4;     // [-]
     this->x_hat_dot_k.setZero();
     this->x_hat_k1_.setZero();
     this->x_hat_k1.setZero();
@@ -45,7 +49,6 @@ SmallBodyNavEKF::SmallBodyNavEKF()
     this->P_k1_.setZero();
     this->P_k1.setZero();
     this->A_k.setIdentity();
-    this->Phi_k.setIdentity();
     this->Phi_dot_k.setZero();
     this->L.setIdentity();
     this->M.setIdentity();
@@ -58,7 +61,6 @@ SmallBodyNavEKF::SmallBodyNavEKF()
     this->k2_phi.setZero();
     this->k3_phi.setZero();
     this->k4_phi.setZero();
-    this->prevTime = 0;
     return;
 }
 
@@ -78,6 +80,7 @@ void SmallBodyNavEKF::SelfInit()
 */
 void SmallBodyNavEKF::Reset(uint64_t CurrentSimNanos [[maybe_unused]])
 {
+    this->prevTime.reset();
     this->validateStateDimensions();
 
     /* check that required input messages are connected */
@@ -125,48 +128,53 @@ void SmallBodyNavEKF::addThrusterToFilter(ReadFunctor<THROutputMsgPayload> reade
     this->thrusterInMsgs.push_back(reader);
 }
 
-/*! This method is used to read the input messages.
-    @param CurrentSimNanos
-
-*/
-void SmallBodyNavEKF::readMessages(uint64_t CurrentSimNanos)
+/*! @brief Read available filter inputs and check the three measurement epochs independently.
+ *  @param CurrentSimNanos [ns] Current simulation time.
+ *  @return True when all required inputs are available for prediction.
+ */
+bool SmallBodyNavEKF::readMessages(uint64_t CurrentSimNanos)
 {
-    /* Read in the input messages */
-    if ((this->navTransInMsg.timeWritten() + this->navAttInMsg.timeWritten() +
-         this->asteroidEphemerisInMsg.timeWritten() - 3 * CurrentSimNanos) == 0) {
-        this->newMeasurements = true;
-    } else {
-        this->newMeasurements = false;
+    // A future write can replace the source payload before it is due. Only a completed
+    // update since reset guarantees that the retained buffers are usable.
+    const auto readAvailable = [this, CurrentSimNanos](auto& input, auto& buffer) {
+        if (!input.isLinked() || !input.isWritten()) {
+            return false;
+        }
+        if (input.timeWritten() > CurrentSimNanos) {
+            return this->prevTime.has_value();
+        }
+        buffer = input();
+        return true;
+    };
+    if (!readAvailable(this->navTransInMsg, this->navTransInMsgBuffer) ||
+        !readAvailable(this->navAttInMsg, this->navAttInMsgBuffer) ||
+        !readAvailable(this->asteroidEphemerisInMsg, this->asteroidEphemerisInMsgBuffer) ||
+        !readAvailable(this->sunEphemerisInMsg, this->sunEphemerisInMsgBuffer)) {
+        return false;
     }
-    this->navTransInMsgBuffer = this->navTransInMsg();
-    this->navAttInMsgBuffer = this->navAttInMsg();
-    this->asteroidEphemerisInMsgBuffer = this->asteroidEphemerisInMsg();
-    this->sunEphemerisInMsgBuffer = this->sunEphemerisInMsg();
-
-    if (this->cmdForceBodyInMsg.isLinked()) {
-        this->cmdForceBodyInMsgBuffer = this->cmdForceBodyInMsg();
-    } else {
+    this->newMeasurements = isMessageTimeMatched(CurrentSimNanos, this->navTransInMsg.timeWritten()) &&
+                            isMessageTimeMatched(CurrentSimNanos, this->navAttInMsg.timeWritten()) &&
+                            isMessageTimeMatched(CurrentSimNanos, this->asteroidEphemerisInMsg.timeWritten());
+    if (!readAvailable(this->cmdForceBodyInMsg, this->cmdForceBodyInMsgBuffer)) {
         this->cmdForceBodyInMsgBuffer = this->cmdForceBodyInMsg.zeroMsgPayload;
     }
 
-    /* Read the thruster messages */
-    THROutputMsgPayload thrusterMsg;
-    this->thrusterInMsgBuffer.clear();
-    if (this->thrusterInMsgs.size() > 0) {
-        for (long unsigned int c = 0; c < this->thrusterInMsgs.size(); c++) {
-            thrusterMsg = this->thrusterInMsgs.at(c)();
-            this->thrusterInMsgBuffer.push_back(thrusterMsg);
-        }
-    } else {
+    this->thrusterInMsgBuffer.resize(this->thrusterInMsgs.size());
+    if (this->thrusterInMsgs.empty()) {
         bskLogger.bskLog(BSK_WARNING, "Small Body Nav EKF has no thruster messages to read.");
     }
+    for (std::size_t i = 0; i < this->thrusterInMsgs.size(); ++i) {
+        if (!readAvailable(this->thrusterInMsgs[i], this->thrusterInMsgBuffer[i])) {
+            this->thrusterInMsgBuffer[i] = {};
+        }
+    }
+    return true;
 }
 
-/*! This method performs the KF prediction step
-    @param CurrentSimNanos
-
-*/
-void SmallBodyNavEKF::predict(uint64_t CurrentSimNanos)
+/*! @brief Predict the state and covariance using the available inputs.
+ *  @param timeStep [s] Propagation interval since the last completed update.
+ */
+void SmallBodyNavEKF::predict(double timeStep)
 {
     /* Get the orbital elements of the asteroid, we assume the uncertainty on the pos. and vel. of the body are low
      * enough to consider them known apriori */
@@ -196,26 +204,24 @@ void SmallBodyNavEKF::predict(uint64_t CurrentSimNanos)
         thrust_B += cArray2EigenVector3d(thrusterInMsgBuffer[c].thrustForce_B);
     }
 
-    /* Add the commanded force */
-    if (this->cmdForceBodyInMsg.isLinked()) {
-        cmdForce_B = cArray2EigenVector3d(cmdForceBodyInMsgBuffer.forceRequestBody);
-    }
+    // The input buffer supplies zero force when no command source is connected.
+    cmdForce_B = cArray2EigenVector3d(cmdForceBodyInMsgBuffer.forceRequestBody);
 
     /* Compute aprior state estimate */
-    aprioriState(CurrentSimNanos);
+    aprioriState(timeStep);
 
     /* Compute apriori covariance */
-    aprioriCovar(CurrentSimNanos);
+    aprioriCovar();
 }
 
-/*! This method computes the apriori state estimate using RK4 integration
-    @param CurrentSimNanos
-
-*/
-void SmallBodyNavEKF::aprioriState(uint64_t CurrentSimNanos)
+/*! @brief Integrate the state and transition matrix using RK4.
+ *  @param timeStep [s] Propagation interval since the last completed update.
+ */
+void SmallBodyNavEKF::aprioriState(double timeStep)
 {
     const StateVector currentState = x_hat_k;
-    const double timeStep = diffNanoToSec(CurrentSimNanos, prevTime);
+    // P_k already includes earlier propagation. Integrate only this interval's transition.
+    Phi_k.setIdentity();
 
     /* First RK4 step */
     computeEquationsOfMotion(currentState, Phi_k);
@@ -242,23 +248,18 @@ void SmallBodyNavEKF::aprioriState(uint64_t CurrentSimNanos)
     Phi_k = Phi_k + (k1_phi + 2 * k2_phi + 2 * k3_phi + k4_phi) / 6;
 }
 
-/*! This method calculates the EOMs of the state vector and state transition matrix
-    @param x_hat
-    @param Phi
-
-*/
+/*! @brief Compute the state and state transition matrix derivatives at an RK4 stage.
+ *  @param x_hat State estimate at this stage.
+ *  @param Phi State transition matrix at this stage.
+ */
 void SmallBodyNavEKF::computeEquationsOfMotion(const StateVector& x_hat, const StateMatrix& Phi)
 {
     /* Create temporary state vectors for readability */
     Eigen::Vector3d x_1;
     Eigen::Vector3d x_2;
-    Eigen::Vector3d x_3;
-    Eigen::Vector3d x_4;
 
     x_1 << x_hat.segment(0, 3);
     x_2 << x_hat.segment(3, 3);
-    x_3 << x_hat.segment(6, 3);
-    x_4 << x_hat.segment(9, 3);
 
     /* x1_dot */
     x_hat_dot_k.segment(0, 3) = x_2;
@@ -269,32 +270,31 @@ void SmallBodyNavEKF::computeEquationsOfMotion(const StateVector& x_hat, const S
     MRP2C(this->navAttInMsgBuffer.sigma_BN, dcm_BN_meas);
     Eigen::Matrix3d dcm_OB;
     dcm_OB = dcm_ON * cArray2EigenMatrix3d(*dcm_BN_meas).transpose();
+    const double srpDistanceFactor = std::pow(AU2M / r_SO_O.norm(), 2); // [-]
     /* Now compute x2_dot */
     x_hat_dot_k.segment(3, 3) = -F_ddot * o_hat_3_tilde * x_1 - 2 * F_dot * o_hat_3_tilde * x_2 -
                                 pow(F_dot, 2) * o_hat_3_tilde * o_hat_3_tilde * x_1 -
                                 mu_ast * x_1 / pow(x_1.norm(), 3) +
                                 mu_sun * (3 * (r_SO_O / r_SO_O.norm()) * (r_SO_O / r_SO_O.norm()).transpose() - I) *
                                     x_1 / pow(r_SO_O.norm(), 3) +
-                                C_SRP * P_0 * (1 + rho) * (A_sc / M_sc) * o_hat_1 / pow(r_SO_O.norm(), 2) +
+                                C_SRP * P_0 * (1 + rho) * (A_sc / M_sc) * srpDistanceFactor * o_hat_1 +
                                 dcm_OB * thrust_B / M_sc + dcm_OB * cmdForce_B / M_sc;
 
     /* x3_dot */
-    x_hat_dot_k.segment(6, 3) =
-        0.25 * ((1 - pow(x_3.norm(), 2)) * I + 2 * eigenTilde(x_3) + 2 * x_3 * x_3.transpose()) * x_4;
+    const Eigen::MRPd sigma_AN(x_hat.segment<3>(6));
+    const Eigen::Vector3d omega_AN_A = x_hat.segment<3>(9);
+    x_hat_dot_k.segment(6, 3) = 0.25 * sigma_AN.Bmat() * omega_AN_A;
 
     /* x4_dot */
     x_hat_dot_k.segment(9, 3) << 0, 0, 0;
 
     /* Re-compute the dynamics matrix and compute Phi_dot */
-    computeDynamicsMatrix(x_hat);
+    computeDynamicsMatrix(x_1, sigma_AN, omega_AN_A);
     Phi_dot_k = A_k * Phi;
 }
 
-/*! This method compute the apriori estimation error covariance through euler integration
-    @param CurrentSimNanos
-
-*/
-void SmallBodyNavEKF::aprioriCovar(uint64_t CurrentSimNanos [[maybe_unused]])
+/*! @brief Propagate the covariance with the integrated transition matrix and process noise. */
+void SmallBodyNavEKF::aprioriCovar()
 {
     const StateMatrix currentCovariance = P_k;
     const StateMatrix processNoise = Q;
@@ -385,22 +385,15 @@ void SmallBodyNavEKF::measurementUpdate()
     P_k = P_k1;
 }
 
-/*! This method computes the state dynamics matrix, A, for the next iteration
-
-*/
-void SmallBodyNavEKF::computeDynamicsMatrix(const StateVector& x_hat)
+/*! @brief Linearize the state dynamics at the current RK4 stage.
+ *  @param x_1 [m] Spacecraft position relative to the small body in the Hill frame.
+ *  @param sigma_AN [-] Small body attitude relative to the inertial frame.
+ *  @param omega_AN_A [rad/s] Small body angular velocity in the small body's frame.
+ */
+void SmallBodyNavEKF::computeDynamicsMatrix(const Eigen::Vector3d& x_1,
+                                            const Eigen::MRPd& sigma_AN,
+                                            const Eigen::Vector3d& omega_AN_A)
 {
-    /* Create temporary state vectors for readability */
-    Eigen::Vector3d x_1;
-    Eigen::Vector3d x_2;
-    Eigen::Vector3d x_3;
-    Eigen::Vector3d x_4;
-
-    x_1 << x_hat.segment(0, 3);
-    x_2 << x_hat.segment(3, 3);
-    x_3 << x_hat.segment(6, 3);
-    x_4 << x_hat.segment(9, 3);
-
     /* First set the matrix to zero (many indices are zero) */
     A_k.setZero();
 
@@ -417,8 +410,9 @@ void SmallBodyNavEKF::computeDynamicsMatrix(const StateVector& x_hat)
 
     /* x_3 partial */
     A_k.block(6, 6, 3, 3) =
-        0.5 * (x_3 * x_4.transpose() - x_4 * x_3.transpose() - eigenTilde(x_4) + (x_4.transpose() * x_3) * I);
-    A_k.block(6, 9, 3, 3) = 0.25 * ((1 - pow(x_3.norm(), 2)) * I + 2 * eigenTilde(x_3) + 3 * x_3 * x_3.transpose());
+        0.5 * (sigma_AN.coeffs() * omega_AN_A.transpose() - omega_AN_A * sigma_AN.coeffs().transpose() -
+               eigenTilde(omega_AN_A) + omega_AN_A.dot(sigma_AN.coeffs()) * I);
+    A_k.block(6, 9, 3, 3) = 0.25 * sigma_AN.Bmat();
 }
 
 /*! This is the main method that gets called every time the module is updated.
@@ -427,8 +421,19 @@ void SmallBodyNavEKF::computeDynamicsMatrix(const StateVector& x_hat)
 void SmallBodyNavEKF::UpdateState(uint64_t CurrentSimNanos)
 {
     this->validateStateDimensions();
-    this->readMessages(CurrentSimNanos);
-    this->predict(CurrentSimNanos);
+    if (this->prevTime == CurrentSimNanos) {
+        return;
+    }
+    // The initial state belongs to the first update with all required inputs.
+    const double timeStep = diffNanoToSec(CurrentSimNanos, this->prevTime.value_or(CurrentSimNanos)); // [s]
+    if (!std::isfinite(timeStep)) {
+        this->bskLogger.bskError("SmallBodyNavEKF propagation interval exceeds 2^53 ns. "
+                                 "Use shorter intervals or reset with an estimate at the new epoch.");
+    }
+    if (!this->readMessages(CurrentSimNanos)) {
+        return;
+    }
+    this->predict(timeStep);
     this->checkMRPSwitching();
     if (this->newMeasurements) {
         /* Run the measurement update */
@@ -436,6 +441,7 @@ void SmallBodyNavEKF::UpdateState(uint64_t CurrentSimNanos)
     } else {
         /* Assign the apriori state estimate and covariance to k for the next iteration */
         x_hat_k = x_hat_k1_;
+        P_k = P_k1_;
     }
     this->writeMessages(CurrentSimNanos);
     prevTime = CurrentSimNanos;
@@ -464,24 +470,18 @@ void SmallBodyNavEKF::writeMessages(uint64_t CurrentSimNanos)
     eigenMatrixXd2CArray(cArray2EigenVector3d(asteroidEphemerisInMsgBuffer.v_BdyZero_N) +
                              dcm_ON.transpose() * x_hat_k.segment(3, 3),
                          navTransOutMsgBuffer.v_BN_N);
-    v3Copy(navTransOutMsgBuffer.vehAccumDV, navTransInMsgBuffer.vehAccumDV); // Not an estimated parameter, pass through
+    v3Copy(navTransInMsgBuffer.vehAccumDV, navTransOutMsgBuffer.vehAccumDV);
 
     /* Assign values to the asteroid ephemeris output message */
-    v3Copy(asteroidEphemerisOutMsgBuffer.r_BdyZero_N,
-           asteroidEphemerisInMsgBuffer.r_BdyZero_N); // Not an estimated parameter
-    v3Copy(asteroidEphemerisOutMsgBuffer.v_BdyZero_N,
-           asteroidEphemerisInMsgBuffer.v_BdyZero_N); // Not an estimated parameter
+    v3Copy(asteroidEphemerisInMsgBuffer.r_BdyZero_N, asteroidEphemerisOutMsgBuffer.r_BdyZero_N);
+    v3Copy(asteroidEphemerisInMsgBuffer.v_BdyZero_N, asteroidEphemerisOutMsgBuffer.v_BdyZero_N);
     eigenMatrixXd2CArray(x_hat_k.segment(6, 3), asteroidEphemerisOutMsgBuffer.sigma_BN);
     eigenMatrixXd2CArray(x_hat_k.segment(9, 3), asteroidEphemerisOutMsgBuffer.omega_BN_B);
     asteroidEphemerisOutMsgBuffer.timeTag = asteroidEphemerisInMsgBuffer.timeTag;
 
     /* Assign values to the small body navigation output message */
     eigenMatrixXd2CArray(x_hat_k, smallBodyNavOutMsgBuffer.state);
-    if (this->newMeasurements) {
-        eigenMatrixXd2CArray(P_k, *smallBodyNavOutMsgBuffer.covar);
-    } else {
-        eigenMatrixXd2CArray(P_k1_, *smallBodyNavOutMsgBuffer.covar);
-    }
+    eigenMatrixXd2CArray(P_k, *smallBodyNavOutMsgBuffer.covar);
 
     /* Write to the C++-wrapped output messages */
     this->navTransOutMsg.write(&navTransOutMsgBuffer, this->moduleID, CurrentSimNanos);

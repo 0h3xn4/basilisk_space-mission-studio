@@ -18,6 +18,7 @@
  */
 
 #include "pixelLineConverter.h"
+#include "architecture/utilities/messageAge.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -78,9 +79,11 @@ void Update_pixelLineConverter(PixelLineConvertData* configData, uint64_t callTi
     opNavMsgOut = OpNavMsg_C_zeroMsgPayload();
 
     /* Consume each input write once, including invalid measurements. */
-    uint64_t writeTime = OpNavCirclesMsg_C_timeWritten(&configData->circlesInMsg);
-    if (!OpNavCirclesMsg_C_isWritten(&configData->circlesInMsg) ||
-        (configData->hasReadMessage && writeTime <= configData->lastWriteTime)) {
+    if (!OpNavCirclesMsg_C_isWritten(&configData->circlesInMsg)) {
+        return;
+    }
+    const uint64_t writeTime = OpNavCirclesMsg_C_timeWritten(&configData->circlesInMsg); // [ns]
+    if (writeTime > callTime || !isMessageNew(writeTime, configData->lastWriteTime, configData->hasReadMessage)) {
         return;
     }
     configData->lastWriteTime = writeTime;
@@ -96,8 +99,8 @@ void Update_pixelLineConverter(PixelLineConvertData* configData, uint64_t callTi
         OpNavMsg_C_write(&opNavMsgOut, &configData->opNavOutMsg, moduleID, callTime);
         return;
     }
-    reCentered[0] = circlesIn.circlesCenters[0] - cameraSpecs.resolution[0] / 2 + 0.5;
-    reCentered[1] = circlesIn.circlesCenters[1] - cameraSpecs.resolution[1] / 2 + 0.5;
+    reCentered[0] = circlesIn.circlesCenters[0] - cameraSpecs.resolution[0] / 2.0 + 0.5;
+    reCentered[1] = circlesIn.circlesCenters[1] - cameraSpecs.resolution[1] / 2.0 + 0.5;
     if (circlesIn.planetIds[0] != 1.0 && circlesIn.planetIds[0] != 2.0 && circlesIn.planetIds[0] != 3.0) {
         _bskError(configData->bskLogger, "pixelLineConverter: unsupported circle planet ID.");
     }

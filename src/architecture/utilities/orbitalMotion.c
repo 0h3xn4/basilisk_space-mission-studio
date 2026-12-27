@@ -1155,12 +1155,15 @@ static void clMeanOscMapImpl(double req,
             (6.0 * (f - M + e * sin(f)) - 3.0 * sin(2.0 * omega + 2.0 * f) - 3.0 * e * sin(2.0 * omega + f) -
              e * sin(2.0 * omega + 3.0 * f)); // (F.11)
 
-    double edM = gamma2p / 8.0 * e * pow(eta, 3.0) * inclinationFactor * sin(2.0 * omega) -
-                 gamma2p / 4.0 * pow(eta, 3.0) *
-                     (2.0 * (3.0 * pow(cos(i), 2.0) - 1.0) * (pow(a_r * eta, 2.0) + a_r + 1.0) * sin(f) +
-                      3.0 * (1.0 - pow(cos(i), 2.0)) *
-                          ((-pow(a_r * eta, 2.0) - a_r + 1.0) * sin(2.0 * omega + f) +
-                           (pow(a_r * eta, 2.0) + a_r + 1.0 / 3.0) * sin(2.0 * omega + 3.0 * f))); // (F.12)
+    const double edMLp = gamma2p / 8.0 * e * pow(eta, 3.0) * inclinationFactor * sin(2.0 * omega);
+    const double edMSp = -gamma2p / 4.0 * pow(eta, 3.0) *
+                         (2.0 * (3.0 * pow(cos(i), 2.0) - 1.0) * (pow(a_r * eta, 2.0) + a_r + 1.0) * sin(f) +
+                          3.0 * (1.0 - pow(cos(i), 2.0)) *
+                              ((-pow(a_r * eta, 2.0) - a_r + 1.0) * sin(2.0 * omega + f) +
+                               (pow(a_r * eta, 2.0) + a_r + 1.0 / 3.0) * sin(2.0 * omega + 3.0 * f))); // (F.12)
+    const double edM = edMLp + edMSp;
+    // Appendix F erratum: only the short-period part of e*delta(M) enters (F.11).
+    MpopOp -= e / (eta * (1.0 + eta)) * edMSp;
 
     double dOmega = -gamma2p / 8.0 * pow(e, 2.0) * cos(i) *
                         (11.0 + 80.0 * pow(cos(i), 2.0) / (1.0 - 5.0 * pow(cos(i), 2.0)) +
@@ -1388,14 +1391,17 @@ static void legacyClMeanOscMap(double req,
             (6.0 * (f - M + e * sin(f)) - 3.0 * sin(2.0 * omega + 2.0 * f) - 3.0 * e * sin(2.0 * omega + f) -
              e * sin(2.0 * omega + 3.0 * f)); // (F.11)
 
-    double edM = gamma2p / 8.0 * e * pow(eta, 3.0) *
-                     (1.0 - 11.0 * pow(cos(i), 2.0) - 40.0 * pow(cos(i), 4.0) / (1.0 - 5.0 * pow(cos(i), 2.0))) *
-                     sin(2.0 * omega) -
-                 gamma2p / 4.0 * pow(eta, 3.0) *
-                     (2.0 * (3.0 * pow(cos(i), 2.0) - 1.0) * (pow(a_r * eta, 2.0) + a_r + 1.0) * sin(f) +
-                      3.0 * (1.0 - pow(cos(i), 2.0)) *
-                          ((-pow(a_r * eta, 2.0) - a_r + 1.0) * sin(2.0 * omega + f) +
-                           (pow(a_r * eta, 2.0) + a_r + 1.0 / 3.0) * sin(2.0 * omega + 3.0 * f))); // (F.12)
+    const double edMLp = gamma2p / 8.0 * e * pow(eta, 3.0) *
+                         (1.0 - 11.0 * pow(cos(i), 2.0) - 40.0 * pow(cos(i), 4.0) / (1.0 - 5.0 * pow(cos(i), 2.0))) *
+                         sin(2.0 * omega);
+    const double edMSp = -gamma2p / 4.0 * pow(eta, 3.0) *
+                         (2.0 * (3.0 * pow(cos(i), 2.0) - 1.0) * (pow(a_r * eta, 2.0) + a_r + 1.0) * sin(f) +
+                          3.0 * (1.0 - pow(cos(i), 2.0)) *
+                              ((-pow(a_r * eta, 2.0) - a_r + 1.0) * sin(2.0 * omega + f) +
+                               (pow(a_r * eta, 2.0) + a_r + 1.0 / 3.0) * sin(2.0 * omega + 3.0 * f))); // (F.12)
+    const double edM = edMLp + edMSp;
+    // Appendix F erratum: only the short-period part of e*delta(M) enters (F.11).
+    MpopOp -= e / (eta * (1.0 + eta)) * edMSp;
 
     double dOmega = -gamma2p / 8.0 * pow(e, 2.0) * cos(i) *
                         (11.0 + 80.0 * pow(cos(i), 2.0) / (1.0 - 5.0 * pow(cos(i), 2.0)) +
@@ -1496,7 +1502,9 @@ void rv2hillChecked(double* rc_N, double* vc_N, double* rd_N, double* vd_N, doub
  * @param elements_p Output classical elements, with the same units as the input.
  * @param sgn +1 for mean to osculating, -1 for osculating to mean.
  * @note Follows Appendix F of Analytical Mechanics of Space Systems, Schaub and
- * Junkins, fourth edition. Inputs must be finite and elliptic with inclination
+ * Junkins, fourth and fifth editions, with the Eq. (F.11) short-period correction
+ * -e/(eta*(1+eta)) times the short-period part of e*delta(M) in Eq. (F.12).
+ * Inputs must be finite and elliptic with inclination
  * in [0, pi], away from the critical inclinations where 1 - 5*cos(i)^2 = 0.
  * The perturbation must be small; opposite mappings leave second-order J2 errors.
  * @note Both equatorial limits are supported. Whole revolutions in true anomaly
@@ -1594,8 +1602,10 @@ void rv2hill(double* rc_N, double* vc_N, double* rd_N, double* vd_N, double* rho
  * @param elements Input classical elements, with angles in radians.
  * @param elements_p Output classical elements, with the same units as the input.
  * @param sgn +1 for mean to osculating, -1 for osculating to mean.
- * @note See clMeanOscMapChecked() for the supported domain. Rejected domains
- * retain historical results. Checked calls provide explicit domain validation.
+ * @note See clMeanOscMapChecked() for the supported domain. Rejected inputs use
+ * a legacy fallback that preserves historical domain/error handling. Numerical
+ * corrections, including the Eq. (F.11) short-period longitude term, apply to
+ * both paths. Checked calls provide explicit domain validation.
  * Invalid inclinations are always rejected; use 0 <= i <= pi.
  */
 void clMeanOscMap(double req, double J2, ClassicElements* elements, ClassicElements* elements_p, double sgn)

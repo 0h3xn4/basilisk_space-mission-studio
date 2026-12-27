@@ -19,8 +19,10 @@
 
 #include "spacecraftReconfig.h"
 #include "architecture/utilities/linearAlgebra.h"
+#include "architecture/utilities/macroDefinitions.h"
 #include "architecture/utilities/rigidBodyKinematics.h"
 #include <math.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -49,7 +51,6 @@ void SelfInit_spacecraftReconfig(spacecraftReconfigConfig* configData, int64_t m
  */
 void Reset_spacecraftReconfig(spacecraftReconfigConfig* configData, uint64_t callTime, int64_t moduleID)
 {
-    (void)callTime;
     (void)moduleID;
     // check if the required input messages are included
     if (!NavTransMsg_C_isLinked(&configData->chiefTransInMsg)) {
@@ -68,7 +69,8 @@ void Reset_spacecraftReconfig(spacecraftReconfigConfig* configData, uint64_t cal
     // zero the burn info buffer
     configData->burnArrayInfoOutMsgBuffer = ReconfigBurnArrayInfoMsg_C_zeroMsgPayload();
 
-    configData->prevCallTime = 0;
+    configData->prevCallTime = callTime;
+    configData->planStartTime = callTime;
     configData->tCurrent = 0.0;
     configData->thrustOnFlag = 0;
 
@@ -105,12 +107,15 @@ void Update_spacecraftReconfig(spacecraftReconfigConfig* configData, uint64_t ca
         attRefInMsgBuffer = AttRefMsg_C_read(&configData->attRefInMsg);
     }
 
-    if (configData->prevCallTime == 0) {
-        configData->prevCallTime = callTime; // initialize
+    if (configData->burnArrayInfoOutMsgBuffer.burnArray[0].flag != 0) {
+        // Measure from the integer plan epoch so repeated fractional task intervals cannot delay ignition.
+        const uint64_t nanosPerSecond = 1000000000; // [ns/s]
+        const uint64_t start = configData->planStartTime;
+        const bool forward = callTime >= start;
+        const uint64_t gap = forward ? callTime - start : start - callTime;
+        const double seconds = (double)(gap / nanosPerSecond) + nanoToSec(gap % nanosPerSecond);
+        configData->tCurrent = forward ? seconds : -seconds;
     }
-    // calculate elapsed time from last module updated time
-    double elapsed_time = diffNanoToSec(callTime, configData->prevCallTime);
-    configData->tCurrent = configData->tCurrent + elapsed_time;
     configData->prevCallTime = callTime;
 
     /* zero output messages */
@@ -164,6 +169,18 @@ void UpdateManeuver(spacecraftReconfigConfig* configData,
                     uint64_t callTime,
                     int64_t moduleID)
 {
+    // Later burns assume every earlier impulse was applied. Replan if an entire burn window was missed.
+    for (int i = 0; i < MAX_BURN_CNT; ++i) {
+        const ReconfigBurnInfoMsgPayload* burn = &configData->burnArrayInfoOutMsgBuffer.burnArray[i];
+        if (burn->flag == 1 &&
+            configData->tCurrent >= burn->t + burn->thrustOnTime / (2 * thrustConfigMsgBuffer.numThrusters)) {
+            *attRefOutMsgBuffer =
+                configData->attRefInIsLinked ? attRefInMsgBuffer : AttRefMsg_C_read(&configData->attRefOutMsg);
+            Reset_spacecraftReconfig(configData, callTime, moduleID);
+            return;
+        }
+    }
+
     /* conversion from r,v to classical orbital elements */
     ClassicElements oe_c, oe_d;
     rv2elem(configData->mu, chiefTransMsgBuffer.r_BN_N, chiefTransMsgBuffer.v_BN_N, &oe_c);
@@ -173,6 +190,8 @@ void UpdateManeuver(spacecraftReconfigConfig* configData,
     if (configData->burnArrayInfoOutMsgBuffer.burnArray[0].flag == 0) {
         configData->resetPeriod = 2 * M_PI / sqrt(configData->mu / pow(oe_c.a, 3)); // one orbital period
         ScheduleDV(configData, oe_c, oe_d, thrustConfigMsgBuffer, vehicleConfigMsgBuffer);
+        configData->planStartTime = callTime;
+        configData->tCurrent = 0.0; // [s] Burn times are relative to this navigation sample.
         // sort three burns (dvArray structures) in ascending order
         qsort(configData->burnArrayInfoOutMsgBuffer.burnArray,
               sizeof(configData->burnArrayInfoOutMsgBuffer) /
@@ -194,8 +213,8 @@ void UpdateManeuver(spacecraftReconfigConfig* configData,
             v3Copy(configData->burnArrayInfoOutMsgBuffer.burnArray[0].sigma_RN, attRefOutMsgBuffer->sigma_RN);
         }
         // middle of thruster burn duration time is located at the expected exact timing of impulsive control
-        if (t_left < (int)configData->burnArrayInfoOutMsgBuffer.burnArray[0].thrustOnTime /
-                         (2 * thrustConfigMsgBuffer.numThrusters) &&
+        if (t_left <= configData->burnArrayInfoOutMsgBuffer.burnArray[0].thrustOnTime /
+                          (2 * thrustConfigMsgBuffer.numThrusters) &&
             configData->burnArrayInfoOutMsgBuffer.burnArray[0].flag == 1) {
             configData->thrustOnFlag = 1; // thrustOnFlag is ON
             configData->burnArrayInfoOutMsgBuffer.burnArray[0].flag =
@@ -224,8 +243,8 @@ void UpdateManeuver(spacecraftReconfigConfig* configData,
             // in this case, second burn attitude is set at target
             v3Copy(configData->burnArrayInfoOutMsgBuffer.burnArray[1].sigma_RN, attRefOutMsgBuffer->sigma_RN);
         }
-        if (t_left < (int)configData->burnArrayInfoOutMsgBuffer.burnArray[1].thrustOnTime /
-                         (2 * thrustConfigMsgBuffer.numThrusters) &&
+        if (t_left <= configData->burnArrayInfoOutMsgBuffer.burnArray[1].thrustOnTime /
+                          (2 * thrustConfigMsgBuffer.numThrusters) &&
             configData->burnArrayInfoOutMsgBuffer.burnArray[1].flag == 1) {
             configData->thrustOnFlag = 1;
             configData->burnArrayInfoOutMsgBuffer.burnArray[1].flag = 2;
@@ -259,8 +278,8 @@ void UpdateManeuver(spacecraftReconfigConfig* configData,
             // in this case, third burn attitude is set at target
             v3Copy(configData->burnArrayInfoOutMsgBuffer.burnArray[2].sigma_RN, attRefOutMsgBuffer->sigma_RN);
         }
-        if (t_left < (int)configData->burnArrayInfoOutMsgBuffer.burnArray[2].thrustOnTime /
-                         (2 * thrustConfigMsgBuffer.numThrusters) &&
+        if (t_left <= configData->burnArrayInfoOutMsgBuffer.burnArray[2].thrustOnTime /
+                          (2 * thrustConfigMsgBuffer.numThrusters) &&
             configData->burnArrayInfoOutMsgBuffer.burnArray[2].flag == 1) {
             configData->thrustOnFlag = 1;
             configData->burnArrayInfoOutMsgBuffer.burnArray[2].flag = 2;
@@ -398,7 +417,7 @@ void ScheduleDV(spacecraftReconfigConfig* configData,
     double rp = oe_c.a * (1.0 - oe_c.e);
     double ra = oe_c.a * (1.0 + oe_c.e);
 
-    da = da - configData->targetClassicOED[0];
+    da -= oe_c.a * configData->targetClassicOED[0]; // [m] error relative to the commanded separation
     di = di - configData->targetClassicOED[2];
     de = de - configData->targetClassicOED[1];
     dOmega = dOmega - configData->targetClassicOED[3];
@@ -453,7 +472,9 @@ void ScheduleDV(spacecraftReconfigConfig* configData,
     // 4. calculate dvrp_mag, dvtp_mag, dvra_mag, dvta_mag, dvn_mag
     double dvtp_mag = n * oe_c.a * eta / 4.0 * ((-da) / oe_c.a + (-de) / (1.0 + oe_c.e));
     double dvta_mag = n * oe_c.a * eta / 4.0 * ((-da) / oe_c.a - (-de) / (1.0 - oe_c.e));
-    // compensate drift of dM caused by initial da
+    // A commanded separation drifts by -(3/2) n (delta a/a) T over one chief orbit, with n T = 2 pi.
+    dM -= 3.0 * M_PI * configData->targetClassicOED[0];
+    // Compensate the additional drift from the semimajor-axis error until the two in-plane burns remove it.
     if (configData->burnArrayInfoOutMsgBuffer.burnArray[0].t < configData->burnArrayInfoOutMsgBuffer.burnArray[1].t) {
         dM = dM - 3.0 / 2.0 * n / oe_c.a * da * configData->burnArrayInfoOutMsgBuffer.burnArray[0].t -
              3.0 / 2.0 * n / oe_c.a * (da + 2.0 * oe_c.a * oe_c.a / h * p / rp * dvtp_mag) *

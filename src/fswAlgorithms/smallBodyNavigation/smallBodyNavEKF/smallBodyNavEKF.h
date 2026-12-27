@@ -22,7 +22,13 @@
 
 #include "architecture/_GeneralModuleFiles/sys_model.h"
 #include "architecture/messaging/messaging.h"
+#include "architecture/msgPayloadDefC/CmdForceBodyMsgPayload.h"
+#include "architecture/msgPayloadDefC/EphemerisMsgPayload.h"
+#include "architecture/msgPayloadDefC/NavAttMsgPayload.h"
+#include "architecture/msgPayloadDefC/NavTransMsgPayload.h"
+#include "architecture/msgPayloadDefC/SmallBodyNavMsgPayload.h"
 #include "architecture/msgPayloadDefCpp/THROutputMsgPayload.h"
+#include "architecture/utilities/avsEigenMRP.h"
 #include "architecture/utilities/avsEigenSupport.h"
 #include "architecture/utilities/bskLogging.h"
 #include "architecture/utilities/orbitalMotion.h"
@@ -33,6 +39,7 @@
 #include "cMsgCInterface/SmallBodyNavMsg_C.h"
 #include <Eigen/Dense>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 /*! @brief This module estimates relative spacecraft position and velocity with respect to the body and attitude and
@@ -59,14 +66,16 @@ class SmallBodyNavEKF : public SysModel
     using StateMatrix = Eigen::Matrix<double, stateSize, stateSize>;
 
     void validateStateDimensions(); //!< Reject state and covariance dimensions incompatible with the filter.
-    void readMessages(uint64_t CurrentSimNanos);          //!< Reads input messages
-    void writeMessages(uint64_t CurrentSimNanos);         //!< Writes output messages
-    void predict(uint64_t CurrentSimNanos);               //!< Prediction step of Kalman filter
-    void aprioriState(uint64_t CurrentSimNanos);          //!< Computes the apriori state
-    void aprioriCovar(uint64_t CurrentSimNanos);          //!< Computes the apriori covariance
-    void checkMRPSwitching();                             //!< Checks the MRPs for switching
-    void computeDynamicsMatrix(const StateVector& x_hat); //!< Computes the new dynamics matrix, A_k
-    void measurementUpdate();                             //!< Computes the measurement update for the EKF
+    bool readMessages(uint64_t CurrentSimNanos);  //!< Whether prediction has all required inputs.
+    void writeMessages(uint64_t CurrentSimNanos); //!< Writes output messages
+    void predict(double timeStep);                //!< Predict the state and covariance.
+    void aprioriState(double timeStep);           //!< Integrate the state and transition matrix.
+    void aprioriCovar();                          //!< Propagate the error covariance.
+    void checkMRPSwitching();                     //!< Checks the MRPs for switching
+    void computeDynamicsMatrix(const Eigen::Vector3d& x_1,
+                               const Eigen::MRPd& sigma_AN,
+                               const Eigen::Vector3d& omega_AN_A);
+    void measurementUpdate(); //!< Computes the measurement update for the EKF
     void computeEquationsOfMotion(
         const StateVector& x_hat,
         const StateMatrix& Phi); //!< Computes the EOMs of the state and state transition matrix
@@ -88,11 +97,11 @@ class SmallBodyNavEKF : public SysModel
 
     BSKLogger bskLogger; //!< -- BSK Logging
 
-    double C_SRP;            //!< SRP scaling coefficient
-    double P_0;              //!< SRP at 1 AU
-    double rho;              //!< Surface reflectivity
-    double A_sc;             //!< Surface area of the spacecraft
-    double M_sc;             //!< Mass of the spacecraft
+    double C_SRP;            //!< [-] Solar radiation pressure scaling coefficient
+    double P_0;              //!< [N/m^2] Solar radiation pressure at 1 AU
+    double rho;              //!< [-] Surface reflectivity
+    double A_sc;             //!< [m^2] Spacecraft surface area
+    double M_sc;             //!< [kg] Spacecraft mass
     double mu_ast;           //!< Gravitational constant of the asteroid
     Eigen::MatrixXd Q;       //!< Process Noise
     Eigen::MatrixXd R;       //!< Measurement Noise
@@ -108,7 +117,8 @@ class SmallBodyNavEKF : public SysModel
     std::vector<THROutputMsgPayload> thrusterInMsgBuffer;         //!< Buffer for thruster force and torques
     CmdForceBodyMsgPayload cmdForceBodyInMsgBuffer;               //!< Buffer for the commanded force input
 
-    uint64_t prevTime;          //!< Previous time, ns
+    std::optional<uint64_t> prevTime; //!< [ns] Last completed filter update since reset.
+
     Eigen::Vector3d thrust_B;   //!< Thrust expressed in body-frame components
     Eigen::Vector3d cmdForce_B; //!< External force expressed in body-frame components
     StateVector x_hat_dot_k;    //!< Rate of change of state estimate
@@ -142,8 +152,7 @@ class SmallBodyNavEKF : public SysModel
     double F_dot;                  //!< Time rate of change of true anomaly
     double F_ddot;                 //!< Second time derivative of true anomaly
     Eigen::Matrix3d dcm_ON;        //!< DCM from the inertial frame to the small-body's hill frame
-    Eigen::Vector3d
-        r_SO_O; //!< Vector from the small body's origin to the inertial frame origin in small-body hill frame components
+    Eigen::Vector3d r_SO_O;        //!< [m] Position of the Sun relative to the small body in the Hill frame
 };
 
 #endif

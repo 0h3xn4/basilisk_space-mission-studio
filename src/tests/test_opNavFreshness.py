@@ -16,9 +16,12 @@
 
 """Regression tests for optical navigation measurement freshness."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
+from Basilisk import hasBuildFeature
 from Basilisk.architecture import messaging
 from Basilisk.fswAlgorithms import faultDetection, horizonOpNav, opNavPoint, pixelLineConverter
 from Basilisk.utilities import macros
@@ -98,6 +101,101 @@ def setup_guidance(module, camera_msg, attitude_msg, time_out):
     return point
 
 
+def make_image_reader(name, image_dir):
+    """Configure a camera or detector and return its output and a matching test image."""
+    from Basilisk.fswAlgorithms import centerRadiusCNN, houghCircles, limbFinding
+    from Basilisk.simulation import camera
+
+    if name == "camera":
+        reader = camera.Camera()
+        reader.cameraIsOn = 1
+        return reader, reader.imageOutMsg, "houghCircles/_UnitTest/mars.png"
+    if name == "limbFinding":
+        reader = limbFinding.LimbFinding()
+        reader.cannyThreshLow = 50
+        reader.cannyThreshHigh = 100
+        reader.blurrSize = 5  # [pixel]
+        reader.limbNumThresh = 0
+        return reader, reader.opnavLimbOutMsg, "limbFinding/_UnitTest/MarsBright.jpg"
+    if name == "centerRadiusCNN":
+        reader = centerRadiusCNN.CenterRadiusCNN()
+        reader.pathToNetwork = str(image_dir / "centerRadiusCNN/CAD.onnx")
+        reader.pixelNoise = [5, 5, 5]  # [pixel^2]
+        return reader, reader.opnavCirclesOutMsg, "centerRadiusCNN/_UnitTest/mars.jpg"
+    reader = houghCircles.HoughCircles()
+    reader.expectedCircles = 1
+    reader.voteThresh = 25
+    reader.houghMinRadius = 20  # [pixel]
+    reader.blurrSize = 9  # [pixel]
+    reader.noiseSF = 1  # [-]
+    return reader, reader.opnavCirclesOutMsg, "houghCircles/_UnitTest/mars.png"
+
+
+@pytest.mark.skipif(not hasBuildFeature("opNav"), reason="Requires the OpNav image processing modules")
+@pytest.mark.parametrize("name", ["camera", "limbFinding", "houghCircles", "centerRadiusCNN"])
+@pytest.mark.parametrize("future_header, future_tag", [(True, False), (False, True), (True, True)])
+def test_image_timestamps(name, future_header, future_tag):
+    """Defer future image headers and capture times before decoding or publishing a measurement."""
+    from Basilisk.simulation import camera
+
+    image_dir = Path(__file__).resolve().parents[1] / "fswAlgorithms" / "imageProcessing"
+    reader, output, filename = make_image_reader(name, image_dir)
+    source = messaging.CameraImageMsg()
+    reader.imageInMsg.subscribeTo(source)
+    reader.SelfInit()
+    reader.Reset(0)
+    reader.UpdateState(0)
+    assert not output.read().valid
+    if name != "camera":
+        converter = "horizonOpNav" if name == "limbFinding" else "pixelLineConverter"
+        module, _, _, config, attitude = setup_module_inputs(converter)
+        port = module.limbInMsg if name == "limbFinding" else module.circlesInMsg
+        port.subscribeTo(output)
+        point = setup_guidance(module, config, attitude, 2.0)  # [s]
+
+    # The file camera owns the image bytes for the entire test.
+    owner = camera.Camera()
+    owner.cameraIsOn = 1
+    owner.filename = str(image_dir / filename)
+    owner.cameraID = 1
+    owner.resolution = [512, 512]  # [pixel]
+    owner.fieldOfView = 0.8  # [rad]
+    owner.SelfInit()
+    owner.Reset(0)
+    now = 2**53  # [ns]
+    due = now + 1  # [ns]
+    owner.UpdateState(due if future_tag else now)
+    image = owner.imageOutMsg.read()
+    assert image.valid
+    source.write(image, due if future_header else now)
+    reader.UpdateState(now)
+    assert not output.read().valid
+    assert output.addSubscriber().timeWritten() == 0
+    if name == "camera":
+        assert reader.cameraConfigOutMsg.addSubscriber().timeWritten() == now
+    else:
+        module.UpdateState(now)
+        point.UpdateState(now)
+        assert not point.hasReceivedMeasurement
+
+    # A future header on an older image cannot make the stale capture current.
+    if not future_tag:
+        reader.UpdateState(due)
+        assert not output.read().valid
+        image.timeTag = due
+        source.write(image, due)
+    reader.UpdateState(due)
+    assert output.read().valid
+    assert output.addSubscriber().timeWritten() == due
+    if name != "camera":
+        module.UpdateState(due)
+        point.UpdateState(due)
+        assert point.hasReceivedMeasurement
+        assert point.lastTime == due
+    reader.UpdateState(due + 1)
+    assert not output.read().valid
+
+
 @pytest.mark.parametrize("module_name, fault_mode", [
     ("pixelLineConverter", 0), ("horizonOpNav", 0),
     ("faultDetection", 0), ("faultDetection", 1), ("faultDetection", 2),
@@ -174,6 +272,64 @@ def test_retained_measurement_timeout(module_name, fault_mode):
     module.UpdateState(macros.sec2nano(1.0))  # [ns]
     assert module.opNavOutMsg.read().valid == 1
     assert messaging.OpNavMsg_C_timeWritten(module.opNavOutMsg) == 0  # [ns]
+
+
+@pytest.mark.parametrize("module_name", ["pixelLineConverter", "horizonOpNav", "faultDetection"])
+def test_future_measurement_delivery(module_name):
+    """Defer future inputs without refreshing guidance or advancing the write history."""
+    module, inputs, payloads, camera, attitude = setup_module_inputs(module_name)
+    point = setup_guidance(module, camera, attitude, 2.0)  # [s]
+    epoch = 2**53 + 1  # [ns]
+    for source, payload in zip(inputs, payloads):
+        source.write(payload, epoch)
+    module.UpdateState(epoch - 1)
+    point.UpdateState(epoch - 1)
+    assert not messaging.OpNavMsg_C_isWritten(module.opNavOutMsg)
+    assert not point.hasReceivedMeasurement
+
+    module.UpdateState(epoch)
+    point.UpdateState(epoch)
+    assert module.opNavOutMsg.read().valid == 1
+    assert point.lastTime == epoch
+
+    # A future invalid image must leave the last valid result in place.
+    for source, payload in zip(inputs, payloads):
+        payload.valid = 0
+        source.write(payload, epoch + 3)
+    module.UpdateState(epoch + 1)
+    assert messaging.OpNavMsg_C_timeWritten(module.opNavOutMsg) == epoch
+    assert module.opNavOutMsg.read().valid == 1
+
+    # A replacement arriving before the future timestamp is still eligible.
+    for source, payload in zip(inputs, payloads):
+        payload.valid = 1
+        source.write(payload, epoch + 2)
+    module.UpdateState(epoch + 2)
+    point.UpdateState(epoch + 2)
+    assert point.lastTime == epoch + 2
+    module.UpdateState(epoch + 3)
+    assert messaging.OpNavMsg_C_timeWritten(module.opNavOutMsg) == epoch + 2
+
+
+@pytest.mark.parametrize("fault_mode", [0, 1, 2])
+@pytest.mark.parametrize("first", [0, 1])
+def test_fault_detection_staggered_delivery(fault_mode, first):
+    """Apply the fault mode to each due source without pairing it with a future or retained write."""
+    module, inputs, payloads, camera, attitude = setup_module_inputs("faultDetection", fault_mode)
+    reader = messaging.OpNavMsg_C()
+    reader.subscribeTo(module.opNavOutMsg)
+    order = (first, 1 - first)
+    for now, index in enumerate(order):  # [ns]
+        inputs[index].write(payloads[index], now)
+    for now, index in enumerate(order):  # [ns]
+        module.UpdateState(now)
+        assert messaging.OpNavMsg_C_isWritten(reader)
+        assert messaging.OpNavMsg_C_timeWritten(reader) == now
+        output = reader.read()
+        valid = fault_mode == 0 or (fault_mode == 1 and index == 0)
+        assert output.valid == int(valid)
+        if valid:
+            np.testing.assert_array_equal(output.r_BN_C, payloads[index].r_BN_C)
 
 
 @pytest.mark.parametrize("module_name", ["pixelLineConverter", "horizonOpNav", "faultDetection"])

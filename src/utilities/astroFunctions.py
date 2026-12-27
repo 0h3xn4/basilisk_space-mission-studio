@@ -17,6 +17,10 @@
 #
 
 
+from calendar import monthrange
+from datetime import date
+from fractions import Fraction
+
 import matplotlib.pyplot as plt
 import numpy as np
 from numpy import linalg as la
@@ -127,54 +131,78 @@ def quadrant4(x):
 
 
 def RV2OE(mu, r_IJK, v_IJK):
-    """(r,v) to OE conversion"""
-    r = r_IJK
-    v = v_IJK
-    K = np.array([0, 0, 1])
-    h = np.cross(r, v)
-    n = np.cross(K, h)
-    hm = np.linalg.norm(h)
-    nm = np.linalg.norm(n)
-    vm = np.linalg.norm(v)
+    """Convert an inertial Cartesian state to classical orbital elements.
+
+    :param mu: positive gravitational parameter (L^3/s^2)
+    :param r_IJK: nonzero inertial position vector (L)
+    :param v_IJK: inertial velocity vector (L/s)
+    :return: tuple ``(a, e, i, Omega, omega, nu)`` with ``a`` in L and angles in radians
+
+    Zero angular momentum gives ``i = 0``. A zero node vector defaults
+    ``Omega`` and ``omega`` to zero, and zero eccentricity defaults ``omega``
+    and ``nu`` to zero. Legacy quadrant adjustments can express zero as ``2*pi``.
+    These placeholders can discard orientation information for singular orbits.
+    Outside the radial case, the node and eccentricity tests use exact zeros.
+
+    Motion is radial when the transverse speed is at most eight machine epsilons
+    of the working precision times the total speed. Radial states have unit
+    eccentricity and ``nu = pi``. Their semimajor axis is positive below escape
+    speed and negative above it. For any state whose
+    specific orbital energy is zero to roundoff, the parabolic convention
+    is ``a = 0``, ``e = 1``. ``OE2RV`` does not reconstruct unit-eccentricity states.
+    All inputs use a common working precision of at least ``float64``.
+    """
+    r = np.asarray(r_IJK)
+    v = np.asarray(v_IJK)
+    dtype = np.result_type(r.dtype, v.dtype, np.asarray(mu).dtype, np.float64)
+    r = r.astype(dtype, copy=False)
+    v = v.astype(dtype, copy=False)
+    mu = dtype.type(mu)
     rm = np.linalg.norm(r)
+    vm = np.linalg.norm(v)
+    mu_over_r = mu/rm
+    kinetic = np.dot(0.5*v, v)
+    energy = kinetic - mu_over_r
+    roundoff = 8*np.finfo(dtype).eps
+    parabolic = abs(energy) <= roundoff*max(kinetic, mu_over_r)
+    a = 0.0 if parabolic else -0.5*mu/energy  # [L]
 
-    e_vec = 1./mu * ((vm*vm - mu/rm)*r - np.dot(r, v)*v)
+    h = np.cross(r, v)
+    hm = np.linalg.norm(h)
+    if hm <= roundoff*rm*vm:
+        # The radial eccentricity vector points opposite r. Preserve the legacy quadrant convention.
+        omega = 2*astroConstants.MPI if r[2] > 0 else 0.0  # [rad]
+        return (a, 1.0, 0.0, 0.0, omega, astroConstants.MPI)
+
+    n = np.cross([0, 0, 1], h)
+    nm = np.linalg.norm(n)
+    e_vec = 1./mu * ((vm*vm - mu_over_r)*r - np.dot(r, v)*v)
     e = np.linalg.norm(e_vec)
-    eta = 0.5*vm*vm - mu/rm
-    if (e != 1.0):
-        a = -0.5*mu/eta
-        p = a*(1-e*e)
+    i = np.arccos(np.clip(h[2]/hm, -1.0, 1.0))
+    if nm == 0:
+        Omega = 0.0  # [rad]
     else:
-        a = 0.
-        p = h*h/mu
-
-    if h[2] == 0:
-        i = 0.0
-    else:
-        i = np.arccos(h[2]/hm)
-    if n[0] == 0:
-        Omega = 0.0
-    else:
-        Omega = np.arccos(n[0]/nm)
+        Omega = np.arccos(np.clip(n[0]/nm, -1.0, 1.0))
     if n[1] < 0:
         Omega = quadrant4(Omega)
 
     dotProd = np.dot(n, e_vec)
-    if dotProd == 0:
-        omega = 0.0
+    if nm == 0 or e == 0:
+        omega = 0.0  # [rad]
     else:
-        omega = np.arccos(np.dot(n, e_vec) / (nm * e))
+        omega = np.arccos(np.clip(dotProd/(nm*e), -1.0, 1.0))
     if e_vec[2] < 0:
         omega = quadrant4(omega)
 
     dotProd = np.dot(e_vec, r)
-    if dotProd == 0:
-        nu = 0.0
+    if e == 0:
+        nu = 0.0  # [rad]
     else:
-        nu = np.arccos(np.dot(e_vec, r)/(e*rm))
+        nu = np.arccos(np.clip(dotProd/(e*rm), -1.0, 1.0))
     if np.dot(r, v) < 0:
         nu = quadrant4(nu)
-    return (a, e, i, Omega, omega, nu)
+
+    return (a, 1.0 if parabolic else e, i, Omega, omega, nu)
 
 
 def PQW2IJK(Omega, i, w, r_PQW, v_PQW):
@@ -206,10 +234,21 @@ def PQW2IJK(Omega, i, w, r_PQW, v_PQW):
 
 
 def ephemeridesMeeus(JDE, celestialBody):
-    T = (JDE - 2451545.0)/36525
+    """Approximate heliocentric orbital elements in the mean ecliptic and equinox of J2000.0.
+
+    The planetary ``*_RV`` helpers use these elements to return positions in km
+    and velocities in km/s.
+
+    :param JDE: Julian Ephemeris Day (TT), with J2000.0 at 2451545.0 days
+    :param celestialBody: uppercase planet name (VENUS, EARTH, MARS, JUPITER,
+        SATURN, URANUS, NEPTUNE, or PLUTO)
+    :return: tuple ``(a, e, i, Omega, omega, nu)`` with semimajor axis in km,
+        dimensionless eccentricity and angles in radians
+    """
+    T = (JDE - 2451545.0)/36525  # [Julian centuries since J2000.0]
 
     def ephem(vec, T):
-        val = vec[0] + vec[1]*T + vec[2]*T + vec[3]*T*T*T
+        val = vec[0] + vec[1]*T + vec[2]*T*T + vec[3]*T*T*T
         return val
 
     if celestialBody == 'EARTH':
@@ -276,13 +315,14 @@ def ephemeridesMeeus(JDE, celestialBody):
         Omega = ephem(Omega_vec, T)
         Pi = ephem(Pi_vec, T)
     elif celestialBody == 'URANUS':
-        L_vec = np.array([314.055005, 429.8640561, 0.00030434, 0.000000026])
+        # Angular polynomials for Uranus and Neptune are in degrees (Meeus, 1st ed., Table 30.B).
+        L_vec = np.array([314.055005, 428.4669983, -0.00000486, 0.000000006])
         a_vec = np.array([19.218446062, -0.0000000372, 0.00000000098, 0.0])
         e_vec = np.array(
             [0.04629590, -0.000027337, 0.0000000790, 0.00000000025])
-        i_vec = np.array([0.773196,	0.0007744, 0.00003749, -0.000000092])
-        Omega_vec = np.array([74.005947, 0.5211258,	0.00133982,	0.000018516])
-        Pi_vec = np.array([173.005159, 1.4863784, 0.0021450, 0.000000433])
+        i_vec = np.array([0.773196, -0.0016869, 0.00000349, 0.000000016])
+        Omega_vec = np.array([74.005947, 0.0741461, 0.00040540, 0.000000104])
+        Pi_vec = np.array([173.005159, 0.0893206, -0.00009470, 0.000000413])
         L = ephem(L_vec, T)
         a = ephem(a_vec, T)
         e = ephem(e_vec, T)
@@ -290,13 +330,13 @@ def ephemeridesMeeus(JDE, celestialBody):
         Omega = ephem(Omega_vec, T)
         Pi = ephem(Pi_vec, T)
     elif celestialBody == 'NEPTUNE':
-        L_vec = np.array([304.348665, 219.8833092, 0.00030926, 0.000000018])
+        L_vec = np.array([304.348665, 218.4862002, 0.00000059, -0.000000002])
         a_vec = np.array([30.110386869,	-0.0000001663, 0.00000000069, 0.0])
         e_vec = np.array([0.00898809, 0.000006408, -
                          0.0000000008, -0.00000000005])
-        i_vec = np.array([1.769952, -0.0093082, -0.00000708, 0.000000028])
-        Omega_vec = np.array([131.784057, 1.1022057, 0.00026006, -0.000000636])
-        Pi_vec = np.array([48.123691, 1.4262677, 0.00037918, -0.000000003])
+        i_vec = np.array([1.769952, 0.0002257, 0.00000023, 0.0])
+        Omega_vec = np.array([131.784057, -0.0061651, -0.00000219, -0.000000078])
+        Pi_vec = np.array([48.123691, 0.0291587, 0.00007051, -0.000000023])
         L = ephem(L_vec, T)
         a = ephem(a_vec, T)
         e = ephem(e_vec, T)
@@ -316,7 +356,18 @@ def ephemeridesMeeus(JDE, celestialBody):
 
 
 def computeCOE(L, a, e, i, Omega, Pi):
-    # Units:
+    """Convert mean planetary elements using the fifth-order equation of center.
+
+    :param L: mean longitude in degrees
+    :param a: semimajor axis in astronomical units
+    :param e: dimensionless eccentricity
+    :param i: inclination in degrees
+    :param Omega: longitude of the ascending node in degrees
+    :param Pi: longitude of perihelion in degrees
+    :return: tuple ``(a, e, i, Omega, omega, nu)`` in the input reference frame,
+        with semimajor axis in km and angles in radians. The last two angles
+        are the argument of perihelion and the approximate true anomaly.
+    """
     L = L*astroConstants.D2R
     a = a*astroConstants.AU
     i = i*astroConstants.D2R
@@ -325,86 +376,83 @@ def computeCOE(L, a, e, i, Omega, Pi):
 
     w = Pi - Omega
     M = L - Pi
-    C_cen = (2*e - 1//4 * np.power(e, 3) + 5//96 * np.power(e, 5)) * np.sin(M) +\
-            (5//4 * np.power(e, 2) - 11//24 * np.power(e, 4)) * np.sin(2*M) +\
-            (13//12 * np.power(e, 3) - 43//64 * np.power(e, 5)) * np.sin(3*M) +\
-        103//96 * np.power(e, 4) * np.sin(4*M) +\
-        1097//960 * np.power(e, 5) * np.sin(5*M)
+    # Equation of center through fifth order in eccentricity.
+    C_cen = (2*e - 1/4 * np.power(e, 3) + 5/96 * np.power(e, 5)) * np.sin(M) +\
+            (5/4 * np.power(e, 2) - 11/24 * np.power(e, 4)) * np.sin(2*M) +\
+            (13/12 * np.power(e, 3) - 43/64 * np.power(e, 5)) * np.sin(3*M) +\
+        103/96 * np.power(e, 4) * np.sin(4*M) +\
+        1097/960 * np.power(e, 5) * np.sin(5*M)
     nu = M + C_cen
     return (a, e, i, Omega, w, nu)
 
 # ------------------------------------------------------------------------------------------------------------------- #
 #                                             DATES CONVERSION
-# From GD to JD
+
+_JD_ORDINAL_OFFSET = 1721424.5  # [day] Gregorian ordinal 1 starts at JD 1721425.5.
 
 
 def JulianDate(GDE):
-    yr = GDE[0]
-    mo = GDE[1]
-    d = GDE[2]
-    JD = 367*yr - int(7*(yr + int((mo+9)/12))/4) + \
-        int(275*mo/9) + d + 1721013.5
-    return np.ceil(JD)
+    """Convert a proleptic Gregorian calendar date to a Julian date.
+
+    :param GDE: ``[year, month, day]`` with integer year (1 through 9999) and
+        month (1 through 12). The day may be a scalar or an array, with its
+        fractional part measured from midnight.
+    :return: Julian date in days, as a scalar or an array matching the shape
+        of the input days. Integer Julian dates denote noon.
+    """
+    year, month, day = GDE[:3]
+    if int(year) != year or int(month) != month:
+        raise ValueError("year and month must be integers")
+    first_day = date(int(year), int(month), 1)
+    days_in_month = monthrange(first_day.year, first_day.month)[1]
+    day = np.asanyarray(day)
+    if np.iscomplexobj(day) or (day.dtype == object and any(map(np.iscomplexobj, day.flat))):
+        raise TypeError("day must be real")
+    dtype = np.result_type(day.dtype, np.float64) if day.dtype.kind == "f" else np.float64
+    day = day.astype(dtype, copy=False)
+    valid_days = (day >= 1) & (day < days_in_month + 1)
+    if np.any(~valid_days):
+        raise ValueError("day is out of range for month")
+    return _JD_ORDINAL_OFFSET + first_day.toordinal() + (day - 1)
 
 
-# From JD to GD
+def _gregorian_day(jd):
+    """Return the Gregorian date and whole seconds since midnight."""
+    jd = np.asarray(jd).item()
+    if isinstance(jd, (float, np.floating)):
+        ordinal, fraction = divmod(jd - _JD_ORDINAL_OFFSET, 1)
+        # Recover whole seconds rounded down at the precision of the Julian date.
+        fraction += np.spacing(jd) / 2
+    else:
+        ordinal, fraction = divmod(Fraction(jd) - Fraction(_JD_ORDINAL_OFFSET), 1)
+    return date.fromordinal(int(ordinal)), int(fraction * 86400)
+
+
 def GregorianDate(JDE):
-    LMonth = np.array([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
-    T = (JDE - 2415019.5) / 365.25
-    Yr = 1900 + np.trunc(T)
-    LeapYrs = np.trunc((Yr - 1900 - 1)*0.25)
-    Days = JDE - 2415019.5 - ((Yr-1900)*365.0 + LeapYrs)
-    if Days < 1.0:
-        Yr = Yr - 1
-        LeapYrs = np.trunc((Yr - 1900 - 1)*0.25)
-        Days = JDE - 2415019.5 - ((Yr-1900)*365.0 + LeapYrs)
-    if Yr % 4 == 0:
-        LMonth[1] = 29
-    DayOfYr = np.trunc(Days)
-    sum = 0
-    i = 0
-    for month in LMonth:
-        if (sum + month <= DayOfYr):
-            sum += month
-            i += 1
-    Mo = i + 1
-    Day = DayOfYr - sum
-    GD = np.array([int(Yr), int(Mo), int(Day)])
-    return GD
+    """Return the proleptic Gregorian calendar date containing a Julian date.
+
+    :param JDE: Julian date in days within Gregorian years 1 through 9999
+    :return: NumPy integer array ``[year, month, day]``
+    """
+    day, _ = _gregorian_day(JDE)
+    return np.array([day.year, day.month, day.day])
 
 
 def exactGregorianDate(JD):
-    L_month = np.array([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
-    T_1900 = (JD - 2415019.5)/365.25
-    Year = 1900 + np.trunc(T_1900)
-    LeapYrs = np.trunc(0.25*(Year - 1900 - 1))
-    Days = (JD - 2415019.5) - (365.0*(Year - 1900) + LeapYrs)
-    if Days < 1.0:
-        Year = Year - 1
-        LeapYrs = np.trunc(0.25*(Year - 1900 - 1))
-        Days = (JD - 2415019.5) - (365.0*(Year - 1900) + LeapYrs)
-    if Year % 4 == 0:
-        L_month[1] = 29
-    DOY = np.trunc(Days)  # Day of the year
-    monthDays = 0  # summation of days in months
-    m = 0  # months counter
-    while True:
-        if monthDays + L_month[m] >= DOY:
-            break
-        else:
-            monthDays += L_month[m]
-            m += 1
-    Month = m
-    Day = DOY - monthDays
-    time = (Days - DOY)*24
-    h = np.trunc(time)
-    min = np.trunc(60*(time - h))
-    s = 3600 * (time - h - min/60.0)
+    """Format the proleptic Gregorian date and time to whole seconds.
 
-    GD = '[' + str(int(Year)) + ', ' + str(int(Month) + 1) + ', ' + str(int(Day)) + ', ' + \
-         str(int(h)) + ':' + str(int(min)) + ':' + str(int(s)) + ']'
+    Fractional seconds are discarded. To recover a whole second that rounded
+    down in a binary floating-point Julian date, the conversion allows a
+    tolerance of half the spacing at the working precision (at least binary64).
+    Decimal and rational inputs are treated as exact.
 
-    return GD
+    :param JD: Julian date in days within Gregorian years 1 through 9999
+    :return: String ``[year, month, day, hour:minute:second]``
+    """
+    day, seconds = _gregorian_day(JD)
+    hour, remainder = divmod(seconds, 3600)
+    minute, second = divmod(remainder, 60)
+    return f"[{day.year}, {day.month}, {day.day}, {hour}:{minute}:{second}]"
 
 
 def optimalDate(GD0, DaysPastDeparture, TOF):
@@ -609,11 +657,12 @@ def V_circular(r, mu):
 
 
 def rotationMatrix(alpha):
+    """Return the active rotation matrix about the positive z axis for ``alpha`` radians."""
     M = np.identity(3)
     M[0, 0] = np.cos(alpha)
     M[0, 1] = -np.sin(alpha)
     M[1, 0] = np.sin(alpha)
-    M[0, 1] = np.cos(alpha)
+    M[1, 1] = np.cos(alpha)
     return M
 
 

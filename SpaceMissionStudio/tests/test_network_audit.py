@@ -22,9 +22,13 @@ are as strace 6 writes them, taken from audits of this tool (the
 addresses of the ones to another computer from a deliberate attempt)."""
 
 import importlib.util
+import os
+import sys
 from pathlib import Path
 
 import pytest
+
+from marker_child import WAIT_TO_BE_STOPPED, run_until_marker
 
 _SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "network_audit.py"
 
@@ -103,3 +107,41 @@ def test_a_record_per_process_is_read_whole(audit, tmp_path):
     assert result["programs_started"] == {"python3": 1, "QtWebEngineProcess": 1}
     assert result["processes_traced"] == 2 and len(result["calls"]) == 2
     assert [c["pid"] for c in result["external"]] == [101]
+
+
+def test_a_failed_session_shows_the_end_of_its_log_in_the_report(audit, tmp_path):
+    """The report is all that CI keeps and prints: a session that crashed
+    showed its exit code only (Windows, 2026-12-27). A session that ended
+    well shows no log."""
+    results = []
+    for name, status in (("cli", 0), ("gui", 3221225477)):
+        (tmp_path / f"session.{name}.log").write_text(f"{name}: started\nlast line of {name}\n", encoding="utf-8")
+        results.append({"session": name, "status": status, "seconds": 7, "isolated": False, "calls": [], "external": [],
+                        "processes_traced": 0, "programs_started": {}, "by_family": {}, "method": "guard"})
+    assert not audit.write_report(results, tmp_path)
+    report = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert "last line of gui" in report and "last line of cli" not in report
+
+
+@pytest.mark.requires_gui
+def test_the_gui_session_collects_garbage_on_the_gui_thread_only():
+    """As the app does from its start (SRelD K-44): when the session makes
+    its window, Python's automatic collection, which runs in any thread, is
+    off."""
+    code = (
+        "import gc, importlib.util, os, sys\n"
+        "from pathlib import Path\n"
+        f"spec = importlib.util.spec_from_file_location('network_audit', {str(_SCRIPT)!r})\n"
+        "audit = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(audit)\n"
+        "from spacemissionstudio.gui import main_window\n"
+        "class Window:\n"
+        "    def __init__(self, **_kwargs):\n"
+        "        print('window made, automatic collection', gc.isenabled(), flush=True)\n"
+        + "".join(f"        {line}\n" for line in WAIT_TO_BE_STOPPED.strip().splitlines())
+        + "main_window.MainWindow = Window\n"
+        "audit.session_gui(Path('.'))\n")
+    run = run_until_marker([sys.executable, "-c", code], "window made", timeout=180,
+                           env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+    assert run.marker_seen, run.describe()
+    assert "automatic collection False" in run.stdout, run.describe()

@@ -23,6 +23,7 @@ import weakref
 
 from Basilisk import hasBuildFeature
 from Basilisk.architecture import messaging
+from Basilisk.architecture.bskLogging import BasiliskError
 
 mujocoEnabled = hasBuildFeature("mujoco")
 pytestmark = pytest.mark.skipif(
@@ -62,6 +63,621 @@ path = os.path.dirname(os.path.abspath(filename))
 TEST_FOLDER = os.path.dirname(__file__)
 XML_PATH_BALL = f"{TEST_FOLDER}/test_ball.xml"
 XML_PATH_DUMBBELL = f"{TEST_FOLDER}/test_dumbbell.xml"
+EPHEMERIS_TEST_MU = 1.0e6  # [m^3/s^2]
+
+
+def _point_mass():
+    """Create the point mass used by the ephemeris tests."""
+    model = pointMassGravityModel.PointMassGravityModel()
+    model.muBody = EPHEMERIS_TEST_MU
+    return model
+
+
+@pytest.mark.parametrize("connection", ["direct", "factory", "override"])
+def test_first_ephemeris_write(connection):
+    """Reject an unwritten selected input, then accept its first sample at time zero."""
+    gravity = NBodyGravity.NBodyGravity()
+    gravity.ModelTag = "testGravity"
+    ephemeris = messaging.SpicePlanetStateMsg()
+    if connection == "direct":
+        source = gravity.addGravitySource("source", _point_mass(), False)
+    else:
+        factory = simIncludeGravBody.gravBodyFactory()
+        body = factory.createCustomGravObject("planet", EPHEMERIS_TEST_MU)
+        source = gravity.addGravitySourceFromBody("source", body)
+        if connection == "factory":
+            body.planetBodyInMsg.subscribeTo(ephemeris)
+        else:
+            # A valid body sample at the origin must not mask an unwritten override.
+            origin = messaging.SpicePlanetStateMsgPayload()
+            body.planetBodyInMsg.subscribeTo(messaging.SpicePlanetStateMsg().write(origin))
+    if connection != "factory":
+        source.stateInMsg.subscribeTo(ephemeris)
+
+    position = [1000.0, 0.0, 0.0]  # [m]
+    target = _unit_mass_target(gravity, position)
+    force = target.massFixedForceOutMsg.addSubscriber()
+    gravity.Reset(0)
+    input_name = "planetBodyInMsg" if connection == "factory" else "stateInMsg"
+    error = f"{input_name}.*not been written.*testGravity.*'source'"
+    with pytest.raises(BasiliskError, match=error):
+        gravity.UpdateState(0)
+    assert not force.isWritten()
+    with pytest.raises(BasiliskError, match=error):
+        gravity.computeAccelerationFromSource(source, position)
+    with pytest.raises(BasiliskError, match=error):
+        gravity.computeAccelerationOnTarget(target)
+
+    sample = messaging.SpicePlanetStateMsgPayload()
+    sample.PositionVector = [2000.0, 0.0, 0.0]  # [m]
+    ephemeris.write(sample, 0)  # [ns]
+    gravity.UpdateState(0)
+    assert force.isWritten()
+    np.testing.assert_allclose(force().force_S, [1.0, 0.0, 0.0])  # [N]
+    expected = [1.0, 0.0, 0.0]  # [m/s^2]
+    from_source = gravity.computeAccelerationFromSource(source, position)
+    on_target = gravity.computeAccelerationOnTarget(target)
+    np.testing.assert_allclose(np.ravel(from_source), expected)
+    np.testing.assert_allclose(np.ravel(on_target), expected)
+
+
+@pytest.mark.parametrize("identifier", ["long%name" * 40, "天" * 100])
+def test_long_ephemeris_diagnostic(identifier):
+    """Preserve the failure reason and complete model and source names in Python.
+
+    :param identifier: Long ASCII or UTF-8 text used in both identifiers.
+    """
+    gravity = NBodyGravity.NBodyGravity()
+    gravity.ModelTag = "module_" + identifier
+    name = "source_" + identifier
+    source = gravity.addGravitySource(name, _point_mass(), False)
+    source.stateInMsg.subscribeTo(messaging.SpicePlanetStateMsg())
+    position = [1000.0, 0.0, 0.0]  # [m]
+    with pytest.raises(BasiliskError, match="stateInMsg has not been written") as error:
+        gravity.computeAccelerationFromSource(source, position)
+    assert gravity.ModelTag in str(error.value)
+    assert name in str(error.value)
+
+    source.stateInMsg.unsubscribe()
+    other = gravity.addGravitySource("second", _point_mass(), False)
+    other.stateInMsg.subscribeTo(messaging.SpicePlanetStateMsg())
+    with pytest.raises(BasiliskError, match="no ephemeris input") as error:
+        gravity.Reset(0)
+    assert gravity.ModelTag in str(error.value)
+    assert name in str(error.value)
+
+
+def test_source_at_origin():
+    """Accept a single unlinked source and a written all-zero ephemeris at the origin."""
+    gravity = NBodyGravity.NBodyGravity()
+    source = gravity.addGravitySource("source", _point_mass(), False)
+    position = [1000.0, 0.0, 0.0]  # [m]
+    target = _unit_mass_target(gravity, position)
+    force = target.massFixedForceOutMsg.addSubscriber()
+    gravity.Reset(0)
+    gravity.UpdateState(0)
+    expected = [-1.0, 0.0, 0.0]  # [N]
+    np.testing.assert_allclose(force().force_S, expected)
+
+    # Recheck the live connection without overwriting the last valid output on failure.
+    ephemeris = messaging.SpicePlanetStateMsg()
+    source.stateInMsg.subscribeTo(ephemeris)
+    tick = macros.sec2nano(1.0)  # [ns]
+    with pytest.raises(BasiliskError, match="not been written.*'source'"):
+        gravity.UpdateState(tick)
+    assert force.timeWritten() == 0  # [ns]
+    np.testing.assert_allclose(force().force_S, expected)
+    ephemeris.write(messaging.SpicePlanetStateMsgPayload(), tick)
+    gravity.UpdateState(tick)
+    assert force.timeWritten() == tick
+    np.testing.assert_allclose(force().force_S, expected)
+
+
+@pytest.mark.parametrize("registered_count", [0, 1, 2])
+def test_standalone_source_query(registered_count):
+    """Evaluate a standalone source independently of the registered gravity sources."""
+    gravity = NBodyGravity.NBodyGravity()
+    for i in range(registered_count):
+        registered = gravity.addGravitySource(str(i), _point_mass(), False)
+        sample = messaging.SpicePlanetStateMsgPayload()
+        sample.PositionVector = [3000.0, 0.0, 0.0]  # [m]
+        registered.stateInMsg.subscribeTo(messaging.SpicePlanetStateMsg().write(sample))
+    gravity.Reset(0)
+
+    source = NBodyGravity.GravitySource()
+    source.model = _point_mass()
+    assert not source.isCentralBody
+    position = [1000.0, 0.0, 0.0]  # [m]
+    acceleration = gravity.computeAccelerationFromSource(source, position)
+    np.testing.assert_allclose(np.ravel(acceleration), [-1.0, 0.0, 0.0])  # [m/s^2]
+
+    ephemeris = messaging.SpicePlanetStateMsg()
+    source.stateInMsg.subscribeTo(ephemeris)
+    with pytest.raises(BasiliskError, match="stateInMsg.*not been written"):
+        gravity.computeAccelerationFromSource(source, position)
+    sample = messaging.SpicePlanetStateMsgPayload()
+    sample.PositionVector = [2000.0, 0.0, 0.0]  # [m]
+    ephemeris.write(sample, 0)  # [ns]
+    acceleration = gravity.computeAccelerationFromSource(source, position)
+    np.testing.assert_allclose(np.ravel(acceleration), [1.0, 0.0, 0.0])  # [m/s^2]
+
+
+@pytest.mark.parametrize("from_body", [False, True], ids=["manual", "factory"])
+def test_standalone_source_without_model(from_body):
+    """Reject a missing model on the selected source before evaluating its field."""
+    gravity = NBodyGravity.NBodyGravity()
+    source = NBodyGravity.GravitySource()
+    if from_body:
+        factory = simIncludeGravBody.gravBodyFactory()
+        body = factory.createCustomGravObject("planet", EPHEMERIS_TEST_MU)
+        body.gravityModel = None
+        source.gravBody = body
+        source.model = _point_mass()  # The body's model takes precedence.
+
+    position = [1000.0, 0.0, 0.0]  # [m]
+    with pytest.raises(BasiliskError, match="without a gravity model"):
+        gravity.computeAccelerationFromSource(source, position)
+
+
+def test_standalone_factory_source_initialization():
+    """Require explicit initialization of a standalone factory point mass with nonzero GM."""
+    gravity = NBodyGravity.NBodyGravity()
+    factory = simIncludeGravBody.gravBodyFactory()
+    body = factory.createCustomGravObject("planet", EPHEMERIS_TEST_MU)
+    source = NBodyGravity.GravitySource()
+    source.gravBody = body
+    position = [1000.0, 0.0, 0.0]  # [m]
+    gravity.Reset(0)  # Only registered sources are initialized.
+    with pytest.raises(BasiliskError, match="initBody"):
+        gravity.computeAccelerationFromSource(source, position)
+
+    body.initBody(gravity.moduleID)
+    acceleration = gravity.computeAccelerationFromSource(source, position)
+    np.testing.assert_allclose(np.ravel(acceleration), [-1.0, 0.0, 0.0])  # [m/s^2]
+
+    # A deliberately disabled point mass is a valid configuration.
+    body.mu = 0.0  # [m^3/s^2]
+    body.initBody(gravity.moduleID)
+    acceleration = gravity.computeAccelerationFromSource(source, position)
+    np.testing.assert_array_equal(np.ravel(acceleration), np.zeros(3))
+
+
+def test_standalone_polyhedral_source_initialization():
+    """Reject a loaded polyhedral mesh until body initialization prepares it for evaluation."""
+    gravity = NBodyGravity.NBodyGravity()
+    factory = simIncludeGravBody.gravBodyFactory()
+    body = factory.createCustomGravObject("eros", EPHEMERIS_TEST_MU)
+    body.usePolyhedralGravityModel(str(get_path(DataFile.LocalGravData.eros007790)))
+    source = NBodyGravity.GravitySource()
+    source.gravBody = body
+    position = [40000.0, 30000.0, 10000.0]  # [m]
+    with pytest.raises(BasiliskError, match="not initialized"):
+        gravity.computeAccelerationFromSource(source, position)
+
+    body.initBody(gravity.moduleID)
+    acceleration = gravity.computeAccelerationFromSource(source, position)
+    assert np.dot(np.ravel(acceleration), position) < 0.0
+    np.testing.assert_allclose(acceleration, body.poly.computeField(position))
+
+
+def test_disabled_source_at_central_body():
+    """A disabled source at the central body must contribute zero indirect acceleration."""
+    gravity = NBodyGravity.NBodyGravity()
+    factory = simIncludeGravBody.gravBodyFactory()
+    central = factory.createCustomGravObject("central", EPHEMERIS_TEST_MU)
+    central.isCentralBody = True
+    disabled = factory.createCustomGravObject("disabled", 0.0)  # [m^3/s^2]
+    origin = messaging.SpicePlanetStateMsg().write(messaging.SpicePlanetStateMsgPayload())
+    for body in (central, disabled):
+        source = gravity.addGravitySourceFromBody(body.planetName, body)
+        source.stateInMsg.subscribeTo(origin)
+    position = [1000.0, 0.0, 0.0]  # [m]
+    target = _unit_mass_target(gravity, position)
+    gravity.Reset(0)
+    gravity.UpdateState(0)
+    acceleration = gravity.computeAccelerationOnTarget(target)
+    np.testing.assert_allclose(np.ravel(acceleration), [-1.0, 0.0, 0.0])  # [m/s^2]
+    np.testing.assert_allclose(target.massFixedForceOutMsg.read().force_S, [-1.0, 0.0, 0.0])  # [N]
+
+
+@pytest.mark.parametrize("model_type", ["point_mass", "spherical_harmonics", "polyhedral"])
+def test_shared_gravity_model(model_type):
+    """Reject conflicting model ownership before reset mutates the model.
+
+    :param model_type: Built-in gravity model shared by two distinct bodies.
+    """
+    gravity = NBodyGravity.NBodyGravity()
+    factory = simIncludeGravBody.gravBodyFactory()
+    first = factory.createCustomGravObject("first", EPHEMERIS_TEST_MU)
+    second = factory.createCustomGravObject("second", 2 * EPHEMERIS_TEST_MU)  # [m^3/s^2]
+    if model_type == "spherical_harmonics":
+        first.useSphericalHarmonicsGravityModel(str(get_path(DataFile.LocalGravData.GGM03S)), 0)
+    elif model_type == "polyhedral":
+        first.usePolyhedralGravityModel(str(get_path(DataFile.LocalGravData.eros007790)))
+    second.gravityModel = first.gravityModel
+    original_mu = first.gravityModel.muBody
+    source = gravity.addGravitySourceFromBody("first", first)
+    other = gravity.addGravitySourceFromBody("second", second)
+    origin = messaging.SpicePlanetStateMsgPayload()
+    source.stateInMsg.subscribeTo(messaging.SpicePlanetStateMsg().write(origin))
+    sample = messaging.SpicePlanetStateMsgPayload()
+    sample.PositionVector = [3000.0, 0.0, 0.0]  # [m]
+    other.stateInMsg.subscribeTo(messaging.SpicePlanetStateMsg().write(sample))
+    with pytest.raises(BasiliskError, match="cannot share.*first.*second"):
+        gravity.Reset(0)
+    assert first.gravityModel.muBody == original_mu
+
+    # Direct queries must catch a different body's parameters outside the reset path.
+    standalone = NBodyGravity.GravitySource()
+    standalone.gravBody = first
+    second.initBody(gravity.moduleID)
+    position = [40000.0, 30000.0, 10000.0]  # [m]
+    for entry in (standalone, source):
+        with pytest.raises(BasiliskError, match="muBody.*first"):
+            gravity.computeAccelerationFromSource(entry, position)
+
+    second.usePointMassGravityModel()
+    gravity.Reset(0)
+    assert first.gravityModel.muBody == first.mu
+    assert second.gravityModel.muBody == second.mu
+    acceleration = gravity.computeAccelerationFromSource(source, position)
+    np.testing.assert_allclose(acceleration, first.gravityModel.computeField(position))
+    relative = np.subtract(position, sample.PositionVector)
+    expected = -second.mu * relative / np.linalg.norm(relative)**3
+    np.testing.assert_allclose(np.ravel(gravity.computeAccelerationFromSource(other, position)), expected)
+
+    first.mu = 3 * EPHEMERIS_TEST_MU  # [m^3/s^2]
+    with pytest.raises(BasiliskError, match="muBody.*first"):
+        gravity.computeAccelerationFromSource(source, position)
+
+
+@pytest.mark.parametrize("from_body", [False, True], ids=["manual", "same_body"])
+def test_shared_model_without_conflicting_bodies(from_body):
+    """Allow reuse when no second body can overwrite the model's parameters.
+
+    :param from_body: Register one body twice or use one manually configured model.
+    """
+    gravity = NBodyGravity.NBodyGravity()
+    if from_body:
+        factory = simIncludeGravBody.gravBodyFactory()
+        body = factory.createCustomGravObject("planet", EPHEMERIS_TEST_MU)
+    else:
+        model = _point_mass()
+
+    origin = messaging.SpicePlanetStateMsg().write(messaging.SpicePlanetStateMsgPayload())
+    for name in ("first", "second"):
+        if from_body:
+            source = gravity.addGravitySourceFromBody(name, body)
+        else:
+            source = gravity.addGravitySource(name, model, False)
+        source.stateInMsg.subscribeTo(origin)
+    gravity.Reset(0)
+    position = [1000.0, 0.0, 0.0]  # [m]
+    acceleration = gravity.computeAccelerationFromSource(gravity.getGravitySource("first"), position)
+    np.testing.assert_allclose(np.ravel(acceleration), [-1.0, 0.0, 0.0])  # [m/s^2]
+
+
+@pytest.mark.parametrize("change", ["missing", "replacement", "changed_mu", "zero_mu"])
+def test_registered_model_change(change):
+    """Preserve the last force after a model error and resume publication after reset.
+
+    :param change: Change to the registered body after its first successful evaluation.
+    """
+    gravity = NBodyGravity.NBodyGravity()
+    factory = simIncludeGravBody.gravBodyFactory()
+    body = factory.createCustomGravObject("planet", EPHEMERIS_TEST_MU)
+    source = gravity.addGravitySourceFromBody("source", body)
+    position = [1000.0, 0.0, 0.0]  # [m]
+    target = _unit_mass_target(gravity, position)
+    force = target.massFixedForceOutMsg.addSubscriber()
+    gravity.Reset(0)
+    tick = macros.sec2nano(1.0)  # [ns]
+    gravity.UpdateState(tick)
+    expected = [-1.0, 0.0, 0.0]  # [N]
+    np.testing.assert_allclose(force().force_S, expected)
+
+    if change == "missing":
+        body.gravityModel = None
+    elif change == "replacement":
+        body.usePointMassGravityModel()
+    elif change == "changed_mu":
+        body.mu = 2 * EPHEMERIS_TEST_MU  # [m^3/s^2]
+    else:
+        body.mu = 0.0  # [m^3/s^2]
+    error = "without a gravity model" if change == "missing" else "muBody.*planet"
+    with pytest.raises(BasiliskError, match=error):
+        gravity.computeAccelerationFromSource(source, position)
+    with pytest.raises(BasiliskError, match=error):
+        gravity.computeAccelerationOnTarget(target)
+    with pytest.raises(BasiliskError, match=error):
+        gravity.UpdateState(2 * tick)
+    assert force.timeWritten() == tick
+    np.testing.assert_allclose(force().force_S, expected)
+
+    if change == "missing":
+        body.usePointMassGravityModel()
+    gravity.Reset(2 * tick)
+    gravity.UpdateState(2 * tick)
+    assert force.timeWritten() == 2 * tick
+    np.testing.assert_allclose(force().force_S, np.array(expected) * (body.mu / EPHEMERIS_TEST_MU))
+
+
+@pytest.mark.parametrize("missing_central", [False, True])
+def test_missing_source_ephemeris(missing_central):
+    """A missing central or perturbing source must prevent every force write."""
+    gravity = NBodyGravity.NBodyGravity()
+    ready = gravity.addGravitySource("first", _point_mass(), not missing_central)
+    sample = messaging.SpicePlanetStateMsgPayload()
+    sample.PositionVector = [3000.0, 0.0, 0.0]  # [m]
+    ready.stateInMsg.subscribeTo(messaging.SpicePlanetStateMsg().write(sample))
+    missing = gravity.addGravitySource("second", _point_mass(), missing_central)
+    positions = [[1000.0, 0.0, 0.0], [1500.0, 0.0, 0.0]]  # [m]
+    targets = [
+        _unit_mass_target(gravity, position, str(i)) for i, position in enumerate(positions)
+    ]
+    forces = [target.massFixedForceOutMsg.addSubscriber() for target in targets]
+
+    with pytest.raises(BasiliskError, match="no ephemeris input.*second"):
+        gravity.Reset(0)
+    missing.stateInMsg.subscribeTo(messaging.SpicePlanetStateMsg())
+    gravity.Reset(0)
+    with pytest.raises(BasiliskError, match="not been written.*second"):
+        gravity.UpdateState(0)
+    assert all(not force.isWritten() for force in forces)
+    with pytest.raises(BasiliskError, match="not been written.*second"):
+        gravity.computeAccelerationOnTarget(targets[0])
+    missing.stateInMsg.unsubscribe()
+    with pytest.raises(BasiliskError, match="no ephemeris input.*second"):
+        gravity.computeAccelerationFromSource(missing, positions[0])
+    with pytest.raises(BasiliskError, match="no ephemeris input.*second"):
+        gravity.UpdateState(0)
+    assert all(not force.isWritten() for force in forces)
+
+    # A query for just the first source does not need the second sample.
+    acceleration = gravity.computeAccelerationFromSource(ready, positions[0])
+    np.testing.assert_allclose(np.ravel(acceleration), [0.25, 0.0, 0.0])  # [m/s^2]
+
+
+def test_unwritten_ephemeris_stops_scene():
+    """Verify that a missing ephemeris stops the first MuJoCo integration step.
+
+    Validation Test Description
+    ---------------------------
+    Register a free body and a point mass with a linked, unwritten ephemeris.
+    Attempt to advance the scene by one second.
+
+    Test Parameter Discussion
+    -------------------------
+    The body starts at rest one kilometer from the origin with built-in gravity disabled.
+
+    Description of Variables Being Tested
+    ---------------------------------------
+    The scene time, position and velocity must remain at their initial values,
+    and the gravity module must leave the target force unwritten.
+    """
+    scene = mujoco.MJScene.fromFile(XML_PATH_BALL)
+    gravity = NBodyGravity.NBodyGravity()
+    scene.AddModelToDynamicsTask(gravity)
+    source = gravity.addGravitySource("source", _point_mass(), False)
+    source.stateInMsg.subscribeTo(messaging.SpicePlanetStateMsg())
+    body = scene.getBody("ball")
+    target = gravity.addGravityTarget("ball", body)
+    force = target.massFixedForceOutMsg.addSubscriber()
+    scene.Reset(0)
+    position = [1000.0, 0.0, 0.0]  # [m]
+    body.setPosition(position)
+    step = 1.0  # [s]
+    with pytest.raises(BasiliskError, match="not been written.*'source'"):
+        scene.UpdateState(macros.sec2nano(step))
+    assert not force.isWritten()
+    assert scene.timeBeforeNanos == 0  # [ns]
+    joint = body.getFreeJoint()
+    final_position = joint.getTranslationPositionState().getState()
+    final_velocity = joint.getTranslationVelocityState().getState()
+    np.testing.assert_array_equal(np.ravel(final_position), position)
+    np.testing.assert_array_equal(np.ravel(final_velocity), np.zeros(3))
+
+
+def _unit_mass_target(gravity, position, name="target"):
+    """Add an inertially aligned, unit-mass target at the given position in meters."""
+    target = gravity.addGravityTarget(name)
+    mass = messaging.SCMassPropsMsgPayload()
+    mass.massSC = 1.0  # [kg]
+    state = messaging.SCStatesMsgPayload()
+    state.r_BN_N = position
+    target.massPropertiesInMsg.subscribeTo(messaging.SCMassPropsMsg().write(mass))
+    target.centerOfMassStateInMsg.subscribeTo(messaging.SCStatesMsg().write(state))
+    return target
+
+
+def _moving_source(position, velocity, tick):
+    """Write a position-only ephemeris with x in meters and x velocity in meters per second."""
+    state = messaging.SpicePlanetStateMsgPayload()
+    state.PositionVector = [position, 0.0, 0.0]
+    state.VelocityVector = [velocity, 0.0, 0.0]
+    return messaging.SpicePlanetStateMsg().write(state, tick)
+
+
+def test_moving_central_and_third_body():
+    """Both terms of differential gravity use the source and origin at the evaluation epoch."""
+    gravity = NBodyGravity.NBodyGravity()
+    mu_c, mu_p = 1.0e6, 4.0e6  # [m^3/s^2]
+    central = simIncludeGravBody.gravBodyFactory().createCustomGravObject("central", mu_c)
+    central.isCentralBody = True
+    central.planetBodyInMsg.subscribeTo(_moving_source(100.0, 7.0, macros.sec2nano(3.0)))
+    gravity.addGravitySourceFromBody("central", central)
+    model = pointMassGravityModel.PointMassGravityModel()
+    model.muBody = mu_p
+    other = gravity.addGravitySource("perturber", model, False)
+    other.stateInMsg.subscribeTo(_moving_source(2300.0, -11.0, macros.sec2nano(5.0)))
+    radius = 500.0  # [m] relative to the central body
+    target = _unit_mass_target(gravity, [radius, 0.0, 0.0])
+    force = target.massFixedForceOutMsg.addSubscriber()
+    gravity.Reset(0)
+
+    def expected(separation):
+        return [-mu_c / radius**2 + mu_p / (separation - radius)**2 - mu_p / separation**2, 0.0, 0.0]
+
+    for time in (8.0, 1.0, 8.0):  # [s] stages can run backward and repeat
+        tick = macros.sec2nano(time)
+        gravity.UpdateState(tick)
+        separation = (2300.0 - 11.0 * (time - 5.0)) - (100.0 + 7.0 * (time - 3.0))  # [m]
+        np.testing.assert_allclose(force().force_S, expected(separation), rtol=1e-13)
+        assert force.timeWritten() == tick
+    # The untimed public queries still use the messages as written.
+    np.testing.assert_allclose(np.ravel(gravity.computeAccelerationOnTarget(target)), expected(2200.0), rtol=1e-13)
+    direct = gravity.computeAccelerationFromSource(other, [0.0, 0.0, 0.0])
+    np.testing.assert_allclose(np.ravel(direct), [mu_p / 2300.0**2, 0.0, 0.0], rtol=1e-13)
+
+
+def test_same_tick_source_rewrite():
+    """Retry a failed stage and refresh both target forces when the same sample tick is rewritten."""
+    gravity = NBodyGravity.NBodyGravity()
+    model = pointMassGravityModel.PointMassGravityModel()
+    model.muBody = 1.0e6  # [m^3/s^2]
+    source = gravity.addGravitySource("moving", model, False)
+    ephemeris = messaging.SpicePlanetStateMsg()
+    source.stateInMsg.subscribeTo(ephemeris)
+    radii = (1000.0, 2000.0)  # [m]
+    targets = [_unit_mass_target(gravity, [r, 0.0, 0.0], str(i)) for i, r in enumerate(radii)]
+    gravity.Reset(0)
+
+    state = messaging.SpicePlanetStateMsgPayload()
+    speed = 10.0  # [m/s]
+    dt = 1.0  # [s]
+    state.VelocityVector = [speed, 0.0, 0.0]
+    tick = macros.sec2nano(dt)  # [ns]
+    forces = [target.massFixedForceOutMsg.addSubscriber() for target in targets]
+    with pytest.raises(BasiliskError, match="stateInMsg.*not been written.*moving"):
+        gravity.UpdateState(tick)
+    assert all(not force.isWritten() for force in forces)
+
+    for x in (0.0, 100.0):  # [m]
+        state.PositionVector = [x, 0.0, 0.0]
+        ephemeris.write(state, 0)
+        gravity.UpdateState(tick)
+        for target, force, radius in zip(targets, forces, radii):
+            expected = -model.muBody / (radius - x - speed * dt)**2  # [N] for a unit mass
+            assert force.timeWritten() == tick
+            np.testing.assert_allclose(force().force_S, [expected, 0.0, 0.0], rtol=1e-13)
+
+            # Untimed queries must use the written position even after a timed evaluation.
+            raw = -model.muBody / (radius - x)**2  # [m/s^2]
+            direct = gravity.computeAccelerationFromSource(source, [radius, 0.0, 0.0])
+            total = gravity.computeAccelerationOnTarget(target)
+            for acceleration in (direct, total):
+                np.testing.assert_allclose(np.ravel(acceleration), [raw, 0.0, 0.0], rtol=1e-13)
+
+
+def test_rotating_harmonic_source():
+    """A held tesseral field rotates forward and backward from its non-identity sampled attitude."""
+    gravity = NBodyGravity.NBodyGravity()
+    model = sphericalHarmonicsGravityModel.SphericalHarmonicsGravityModel()
+    model.muBody = 1.0e6  # [m^3/s^2]
+    model.radEquator = 500.0  # [m]
+    model.maxDeg = 2
+    model.cBar = [[1.0], [0.0, 0.0], [0.0, 0.0, 0.02]]  # [-]
+    model.sBar = [[0.0], [0.0, 0.0], [0.0, 0.0, 0.0]]
+    source = gravity.addGravitySource("rotating", model, False)
+    theta0, omega = 0.31, 0.12  # [rad], [rad/s]
+    sample_time = 5.0  # [s]
+
+    # Tilt the fixed frame so advancing the rotation on the wrong side changes the field.
+    tilt = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]])  # [-]
+
+    def dcm(theta):
+        c, s = np.cos(theta), np.sin(theta)
+        return tilt @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+
+    state = messaging.SpicePlanetStateMsgPayload()
+    state.J20002Pfix = dcm(theta0).tolist()
+    state.J20002Pfix_dot = (dcm(theta0) @ (omega * np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 0]]))).tolist()
+    source.stateInMsg.subscribeTo(messaging.SpicePlanetStateMsg().write(state, macros.sec2nano(sample_time)))
+    position = np.array([1000.0, 200.0, 50.0])  # [m]
+    target = _unit_mass_target(gravity, position.tolist())
+    force = target.massFixedForceOutMsg.addSubscriber()
+    gravity.Reset(0)
+
+    for time in (9.0, 1.0, sample_time):  # [s]
+        gravity.UpdateState(macros.sec2nano(time))
+        rotation = dcm(theta0 + omega * (time - sample_time))
+        expected = rotation.T @ np.ravel(model.computeField((rotation @ position).tolist()))
+        np.testing.assert_allclose(force().force_S, expected, rtol=1e-13)
+
+
+@pytest.mark.parametrize(
+    "solver, start, step",  # start and step in [ns]
+    [
+        ("SOSRI", 0, macros.sec2nano(1.0)),
+        ("RK4", 126_230_400_000_000_003, 6),
+        ("RK4", 0, 5),
+        ("RK4", 126_230_400_000_000_003, 5),
+        ("custom", 0, 5),
+        ("custom", 126_230_400_000_000_003, 5),
+        ("custom", 126_230_400_000_000_003, -5),
+    ],
+)
+def test_gravity_at_scene_stages(solver, start, step):
+    """Check gravity and callback ticks for signed, fractional, and out-of-step stages."""
+    from Basilisk.architecture import sysModel
+
+    scene = mujoco.MJScene("<mujoco/>")
+    gravity = NBodyGravity.NBodyGravity()
+    model = pointMassGravityModel.PointMassGravityModel()
+    model.muBody = 1.0e6  # [m^3/s^2]
+    source = gravity.addGravitySource("moving", model, False)
+    speed = 10.0  # [m/s]
+    radius = 1000.0  # [m]
+    source.stateInMsg.subscribeTo(_moving_source(0.0, speed, start))
+    target = _unit_mass_target(gravity, [radius, 0.0, 0.0])
+    force = target.massFixedForceOutMsg.addSubscriber()
+    samples = []
+
+    class ForceProbe(sysModel.SysModel):
+        def UpdateState(self, tick):
+            assert force.timeWritten() == tick
+            samples.append((tick, scene.getEvaluationTime(), list(force().force_S)))
+
+    probe = ForceProbe()
+    scene.AddModelToDynamicsTask(gravity, 2)
+    scene.AddModelToDynamicsTask(probe, 1)
+    if solver == "SOSRI":
+        scene.AddModelToDiffusionDynamicsTask(gravity)
+        scene.setIntegrator(svIntegrators.svStochasticIntegratorSOSRI(scene))
+    elif solver == "custom":
+        # Include stages on both sides of the interval as allowed by the public RK interface.
+        fractions = (0.0, -0.25, 0.75, 1.25)
+        scene.setIntegrator(svIntegrators.svIntegratorRungeKutta(
+            scene, [[0, 0, 0, 0], [-0.25, 0, 0, 0], [0.75, 0, 0, 0], [1.25, 0, 0, 0]],
+            [1, 0, 0, 0], fractions
+        ))
+    else:
+        fractions = (0.0, 0.5, 0.5, 1.0)
+    scene.Reset(start)
+    scene.UpdateState(start + step)
+    if solver == "SOSRI":
+        assert any(tick == 0 and seconds < 0 for tick, seconds, _ in samples)
+        offsets = [seconds for _, seconds, _ in samples]  # [s] start is zero
+    else:
+        assert len(samples) == len(fractions)
+        offsets = []
+        for fraction, (tick, seconds, _) in zip(fractions, samples):
+            offset = fraction * step  # [ns]
+            stage_tick = start + int(np.floor(offset))  # [ns]
+            assert tick == max(0, stage_tick)
+            assert seconds == start / 10**9 + fraction * (step * macros.NANO2SEC)
+            # Gravity uses the whole tick when representable and signed stage time before launch.
+            offsets.append((stage_tick - start if stage_tick >= 0 else offset) * macros.NANO2SEC)
+    for dt, (_, _, actual) in zip(offsets, samples):
+        expected = [-model.muBody / (radius - speed * dt)**2, 0.0, 0.0]  # [N]
+        np.testing.assert_allclose(actual, expected, atol=0, rtol=3e-14)
+
+    if solver == "SOSRI":
+        scene.equationsOfMotionDiffusion(-0.25, 1.0)  # [s] diffusion callbacks also receive tick zero
+        expected = -model.muBody / (radius + 0.25 * speed)**2  # [N]
+        assert force().force_S[0] == pytest.approx(expected, rel=3e-14)
+        gravity.UpdateState(0)
+        assert force().force_S[0] == pytest.approx(-model.muBody / radius**2, rel=3e-14)
 
 
 def test_borrowed_gravity_entries_retain_owner():

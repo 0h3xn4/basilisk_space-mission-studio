@@ -1,0 +1,966 @@
+/*
+ ISC License
+
+ Copyright (c) 2026, Autonomous Vehicle Systems Lab, University of Colorado at Boulder
+
+ Permission to use, copy, modify, and/or distribute this software for any
+ purpose with or without fee is hereby granted, provided that the above
+ copyright notice and this permission notice appear in all copies.
+
+ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ */
+
+#include "simulation/vizard/vizInterface/vizInterface.h"
+#include <google/protobuf/io/coded_stream.h>
+#include <gtest/gtest.h>
+#include <zmq.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <exception>
+#include <fstream>
+#include <future>
+#include <iostream>
+#include <iterator>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+namespace {
+
+TEST(VizInterfaceMessages, FirstWriteAndRetainedFrame)
+{
+    Message<CameraConfigMsgPayload> camera;
+    VizInterface viz;
+    viz.addCamMsgToModule(&camera);
+    auto& status = viz.cameraConfMsgStatus.at(0);
+    viz.ReadBSKMessages();
+    EXPECT_FALSE(status.hasRead);
+    CameraConfigMsgPayload payload{};
+    camera.write(&payload, 0, UINT64_MAX);
+    viz.ReadBSKMessages();
+    EXPECT_TRUE(status.dataFresh);
+    viz.ReadBSKMessages();
+    EXPECT_TRUE(status.dataFresh);
+    status.dataFresh = false;
+    viz.ReadBSKMessages();
+    EXPECT_FALSE(status.dataFresh);
+    camera.write(&payload, 0, 0);
+    viz.ReadBSKMessages();
+    EXPECT_TRUE(status.dataFresh);
+}
+
+constexpr uint64_t stepDuration = 1000000000; // [ns]
+constexpr int lastStep = 21;
+constexpr int64_t cameraId = 7;
+const std::string imageRequest = "REQUEST_IMAGE_" + std::to_string(cameraId);
+const std::string imageBytes("BSK\0", 4);
+const std::string imageLength("\0\0\0\4", 4); // Network-order byte count.
+
+/*! @brief Throw on a malformed request so a protocol failure cannot look like a successful exchange.
+ *  @param condition Expected protocol condition.
+ *  @param description Error reported if the condition is false.
+ */
+void require(bool condition, const char* description)
+{
+    if (!condition) {
+        throw std::runtime_error(description);
+    }
+}
+
+/*! @brief Substitute a reply on the specified request. An empty frame list disconnects the peer. */
+struct ReplyFault
+{
+    std::string request;
+    std::size_t occurrence;
+    std::vector<std::string> frames;
+};
+
+/*! @brief Minimal Vizard peer; its socket is created, used, and destroyed on the worker thread.
+ *  @note Read the captured exchanges only after stop() joins the worker. CTest's process timeout
+ *        bounds failures that leave VizInterface waiting for a response.
+ */
+class MockVizard
+{
+  public:
+    explicit MockVizard(ReplyFault fault = {})
+        : fault(std::move(fault))
+    {
+        auto ready = this->addressPromise.get_future();
+        this->worker = std::thread([this] { this->serve(); });
+        try {
+            this->address = ready.get();
+        } catch (...) {
+            this->worker.join();
+            throw;
+        }
+    }
+
+    ~MockVizard() { this->stop(); }
+
+    void stop()
+    {
+        this->stopRequested = true;
+        if (this->worker.joinable()) {
+            this->worker.join();
+        }
+    }
+
+    std::string address;
+    std::string error;
+    std::vector<std::string> requests;
+    std::vector<std::string> scenes;
+    std::vector<uint64_t> updateTimes;                       // [ns]
+    std::vector<uint64_t> inputTimes;                        // [ns]
+    std::vector<uint64_t> screenshotIntervals;               // [ns] Intervals sent for the configured camera.
+    std::vector<std::pair<uint64_t, int64_t>> imageRequests; // [ns, camera ID]
+
+  private:
+    void serve()
+    {
+        bool ready = false;
+        try {
+            zmq::context_t context(1);
+            zmq::socket_t socket(context, zmq::socket_type::rep);
+            const int receiveTimeout = 10; // [ms] Poll for stop between requests.
+            const int sendTimeout = 1000;  // [ms]
+            const int linger = 0;          // [ms]
+            socket.set(zmq::sockopt::rcvtimeo, receiveTimeout);
+            socket.set(zmq::sockopt::sndtimeo, sendTimeout);
+            socket.set(zmq::sockopt::linger, linger);
+            socket.bind("tcp://127.0.0.1:*");
+            this->addressPromise.set_value(socket.get(zmq::sockopt::last_endpoint));
+            ready = true;
+
+            uint64_t currentTime = 0; // [ns]
+            std::size_t matchingRequests = 0;
+            while (!this->stopRequested) {
+                std::vector<std::string> frames;
+                do {
+                    zmq::message_t frame;
+                    if (!socket.recv(frame)) {
+                        require(frames.empty(), "Incomplete request from VizInterface");
+                        break;
+                    }
+                    frames.push_back(frame.to_string());
+                } while (socket.get(zmq::sockopt::rcvmore));
+                if (frames.empty()) {
+                    continue;
+                }
+
+                this->requests.push_back(frames[0]);
+                std::vector<std::string> reply;
+                if (frames[0] == "SIM_UPDATE") {
+                    require(frames.size() == 4 && frames[1].empty() && frames[2].empty(), "Invalid SIM_UPDATE framing");
+                    vizProtobufferMessage::VizMessage update;
+                    require(update.ParseFromString(frames[3]), "Invalid SIM_UPDATE protobuf");
+                    currentTime = static_cast<uint64_t>(update.currenttime().simtimeelapsed());
+                    this->scenes.push_back(frames[3]);
+                    this->updateTimes.push_back(currentTime);
+                    for (const auto& camera : update.cameras()) {
+                        if (camera.cameraid() == cameraId) {
+                            this->screenshotIntervals.push_back(camera.renderrate());
+                        }
+                    }
+                    reply = { "OK" };
+                } else {
+                    require(frames.size() == 1, "Unexpected multipart request");
+                    if (frames[0] == "PING") {
+                        reply = { "PONG" };
+                    } else if (frames[0] == "REQUEST_INPUT") {
+                        this->inputTimes.push_back(currentTime);
+                        // An empty protobuf is a valid VizInput with no user events.
+                        reply = { "VIZARD_INPUT", "" };
+                    } else {
+                        const std::string prefix = "REQUEST_IMAGE_";
+                        require(frames[0].compare(0, prefix.size(), prefix) == 0, "Unknown VizInterface request");
+                        const int64_t requestedId = std::stoll(frames[0].substr(prefix.size()));
+                        this->imageRequests.emplace_back(currentTime, requestedId);
+                        reply = { imageLength, imageBytes };
+                    }
+                }
+                if (frames[0] == this->fault.request && ++matchingRequests == this->fault.occurrence) {
+                    reply = this->fault.frames;
+                    if (reply.empty()) {
+                        return;
+                    }
+                }
+                for (std::size_t i = 0; i < reply.size(); ++i) {
+                    const auto flags = i + 1 < reply.size() ? zmq::send_flags::sndmore : zmq::send_flags::none;
+                    require(socket.send(zmq::buffer(reply[i]), flags).has_value(), "Mock response timed out");
+                }
+            }
+        } catch (const std::exception& exception) {
+            if (!ready) {
+                this->addressPromise.set_exception(std::current_exception());
+            } else {
+                this->error = exception.what();
+                // Preserve the reason even if the module blocks until CTest terminates it.
+                std::cerr << "Mock Vizard: " << this->error << std::endl;
+            }
+        }
+    }
+
+    const ReplyFault fault;
+    std::atomic<bool> stopRequested{ false };
+    std::promise<std::string> addressPromise;
+    std::thread worker;
+};
+
+enum class CameraSetup
+{
+    Unwritten,
+    ZeroOff,
+    ZeroOn,
+    Configured,
+    Disabled,
+    Delayed,
+    MixedActiveFirst,
+    MixedUnwrittenFirst,
+    PauseResume
+};
+
+/*! @brief Check public input/output messages and wire requests in headless and live-stream modes. */
+class VizInterfaceCadence : public testing::TestWithParam<bool>
+{
+  protected:
+    /*! @brief Run past startup and compare against explicit expected image times, not a copy of the cadence predicate.
+     *  @param setup Camera configuration, registration order, and publication schedule.
+     *  @param imageSteps Simulation steps at which the configured camera should produce a new image.
+     */
+    void checkScenario(CameraSetup setup, const std::vector<int>& imageSteps)
+    {
+        MockVizard peer;
+        Message<CameraConfigMsgPayload> camera;
+        Message<CameraConfigMsgPayload> unwrittenCamera;
+        VizInterface viz;
+        const bool mixedCameras = setup == CameraSetup::MixedActiveFirst || setup == CameraSetup::MixedUnwrittenFirst;
+        if (setup == CameraSetup::MixedUnwrittenFirst) {
+            viz.addCamMsgToModule(&unwrittenCamera);
+        }
+        const std::size_t cameraIndex = viz.opnavImageOutMsgs.size();
+        viz.addCamMsgToModule(&camera);
+        if (setup == CameraSetup::MixedActiveFirst) {
+            viz.addCamMsgToModule(&unwrittenCamera);
+        }
+        auto imageReader = viz.opnavImageOutMsgs[cameraIndex]->addSubscriber();
+
+        CameraConfigMsgPayload payload = {};
+        payload.cameraID = cameraId;
+        payload.isOn = setup != CameraSetup::Disabled && setup != CameraSetup::ZeroOff;
+        payload.renderRate = 3 * stepDuration; // [ns]
+        payload.fieldOfView = 0.5;             // [rad]
+        payload.resolution[0] = 8;
+        payload.resolution[1] = 8;
+        std::snprintf(payload.parentName, sizeof(payload.parentName), "%s", "spacecraft");
+        if (setup == CameraSetup::ZeroOn || setup == CameraSetup::ZeroOff) {
+            payload.renderRate = 0; // [ns]
+        }
+        if (setup != CameraSetup::Unwritten && setup != CameraSetup::Delayed) {
+            camera.write(&payload, 0, 0);
+        }
+
+        const bool liveStream = GetParam();
+        viz.liveStream = liveStream;
+        viz.noDisplay = !liveStream;
+        // Exercise the default and the screenshot opt-in in both streaming modes.
+        if (mixedCameras) {
+            viz.saveCameraImagesInVizard = true;
+        }
+        viz.reqComAddress = "127.0.0.1";
+        viz.reqPortNumber = peer.address.substr(peer.address.rfind(':') + 1);
+        viz.Reset(0);
+        if (setup == CameraSetup::Configured) {
+            viz.setCommunicationDeadline(5000); // [ms] Exercise bounded transfers in both streaming modes.
+        }
+
+        uint64_t lastImageTime = 0; // [ns]
+        for (int step = 0; step <= lastStep; ++step) {
+            SCOPED_TRACE(step);
+            const uint64_t currentTime = static_cast<uint64_t>(step) * stepDuration; // [ns]
+            if (setup == CameraSetup::PauseResume && step == 8) {
+                payload.renderRate = 0; // [ns]
+                camera.write(&payload, 0, currentTime);
+            }
+            // Publish after the 11 startup updates, at a time between image deadlines.
+            if ((setup == CameraSetup::Delayed || setup == CameraSetup::PauseResume) && step == 14) {
+                payload.renderRate = 3 * stepDuration; // [ns]
+                camera.write(&payload, 0, currentTime);
+            }
+            viz.UpdateState(currentTime);
+
+            if (std::find(imageSteps.begin(), imageSteps.end(), step) != imageSteps.end()) {
+                lastImageTime = currentTime;
+            }
+            ASSERT_EQ(imageReader.isWritten(), lastImageTime != 0);
+            if (lastImageTime != 0) {
+                const auto image = imageReader();
+                EXPECT_EQ(imageReader.timeWritten(), lastImageTime);
+                EXPECT_EQ(image.timeTag, lastImageTime);
+                EXPECT_EQ(image.cameraID, cameraId);
+                EXPECT_EQ(image.valid, 1);
+                ASSERT_EQ(image.imageBufferLength, static_cast<int>(imageBytes.size()));
+                ASSERT_NE(image.imagePointer, nullptr);
+                EXPECT_EQ(std::memcmp(image.imagePointer, imageBytes.data(), imageBytes.size()), 0);
+            }
+            if (mixedCameras) {
+                const std::size_t unwrittenCameraIndex = cameraIndex == 0 ? 1 : 0;
+                EXPECT_FALSE(viz.opnavImageOutMsgs[unwrittenCameraIndex]->addSubscriber().isWritten());
+            }
+        }
+
+        peer.stop();
+        EXPECT_TRUE(peer.error.empty()) << peer.error;
+        std::vector<std::pair<uint64_t, int64_t>> expectedImages;
+        for (const int step : imageSteps) {
+            expectedImages.emplace_back(static_cast<uint64_t>(step) * stepDuration, cameraId);
+        }
+        EXPECT_EQ(peer.imageRequests, expectedImages);
+        if (setup == CameraSetup::Configured || mixedCameras) {
+            const uint64_t expectedInterval = mixedCameras ? payload.renderRate : 0; // [ns]
+            EXPECT_EQ(peer.screenshotIntervals, std::vector<uint64_t>(peer.updateTimes.size(), expectedInterval));
+        }
+
+        std::vector<uint64_t> expectedUpdates; // [ns]
+        for (int step = 1; step <= lastStep; ++step) {
+            if (liveStream || step <= 11 || std::find(imageSteps.begin(), imageSteps.end(), step) != imageSteps.end()) {
+                expectedUpdates.push_back(static_cast<uint64_t>(step) * stepDuration);
+            }
+        }
+        EXPECT_EQ(peer.updateTimes, expectedUpdates);
+        EXPECT_EQ(peer.inputTimes, liveStream ? expectedUpdates : std::vector<uint64_t>{});
+    }
+};
+
+void configurePeer(VizInterface& viz, const MockVizard& peer)
+{
+    viz.reqComAddress = "127.0.0.1";
+    viz.reqPortNumber = peer.address.substr(peer.address.rfind(':') + 1);
+}
+
+void configureCamera(VizInterface& viz, Message<CameraConfigMsgPayload>& camera, uint64_t interval)
+{
+    CameraConfigMsgPayload payload{};
+    payload.cameraID = cameraId;
+    payload.isOn = 1;
+    payload.renderRate = interval;
+    camera.write(&payload, 0, 0);
+    viz.addCamMsgToModule(&camera);
+}
+
+class VizInterfaceMissingReply : public testing::TestWithParam<ReplyFault>
+{};
+
+/*! @brief Drop one reply without a caller deadline. Bound each fault in its own CTest process. */
+TEST_P(VizInterfaceMissingReply, BoundMissingReplies)
+{
+    const auto& failure = GetParam();
+    MockVizard peer(failure);
+    Message<CameraConfigMsgPayload> camera;
+    VizInterface viz;
+    configurePeer(viz, peer);
+    configureCamera(viz, camera, stepDuration);
+    viz.noDisplay = true;
+    viz.startupTimeoutMs = 4000;  // [ms] Allow loopback connection setup under parallel load.
+    viz.headlessTimeoutMs = 1000; // [ms]
+    try {
+        viz.Reset(0);
+        viz.UpdateState(stepDuration);
+        viz.UpdateState(2 * stepDuration);
+        FAIL() << "Expected a timeout";
+    } catch (const BasiliskError& error) {
+        const std::string reason = error.what();
+        EXPECT_NE(reason.find("Timed out"), std::string::npos) << reason;
+        EXPECT_NE(reason.find(failure.request), std::string::npos) << reason;
+        EXPECT_NE(reason.find(peer.address), std::string::npos) << reason;
+    }
+    EXPECT_THROW(viz.waitForConnection(0), BasiliskError);
+    peer.stop();
+    EXPECT_TRUE(peer.error.empty()) << peer.error;
+    EXPECT_EQ(static_cast<size_t>(std::count(peer.requests.begin(), peer.requests.end(), failure.request)),
+              failure.occurrence);
+}
+
+INSTANTIATE_TEST_SUITE_P(VizInterfaceConnection,
+                         VizInterfaceMissingReply,
+                         testing::Values(ReplyFault{ "PING", 1, {} },
+                                         ReplyFault{ "PING", 2, {} },
+                                         ReplyFault{ "SIM_UPDATE", 1, {} },
+                                         ReplyFault{ "SIM_UPDATE", 2, {} },
+                                         ReplyFault{ imageRequest, 1, {} },
+                                         ReplyFault{ "PING", 3, {} }),
+                         [](const testing::TestParamInfo<ReplyFault>& info) {
+                             return info.param.request + "_" + std::to_string(info.param.occurrence);
+                         });
+
+/*! @brief A live viewer can disconnect during any request after the first scene acknowledgement. */
+TEST(VizInterfaceConnection, LiveDisconnectAfterFirstAcknowledgement)
+{
+    Message<CameraConfigMsgPayload> camera;
+    VizInterface viz;
+    viz.liveStream = true;
+    configureCamera(viz, camera, stepDuration);
+    for (const auto& fault : { ReplyFault{ "SIM_UPDATE", 2, {} },
+                               ReplyFault{ "REQUEST_INPUT", 1, {} },
+                               ReplyFault{ imageRequest, 1, {} } }) {
+        SCOPED_TRACE(fault.request);
+        MockVizard peer(fault);
+        configurePeer(viz, peer);
+        viz.Reset(0);
+        // Leave interactive waits unlimited. CTest bounds the process if a disconnect goes unnoticed.
+        try {
+            viz.UpdateState(stepDuration);
+            viz.UpdateState(2 * stepDuration);
+            FAIL() << "Expected a live viewer disconnect";
+        } catch (const BasiliskError& error) {
+            const std::string reason = error.what();
+            EXPECT_NE(reason.find("disconnected"), std::string::npos) << reason;
+            EXPECT_NE(reason.find(fault.request), std::string::npos) << reason;
+            EXPECT_NE(reason.find(peer.address), std::string::npos) << reason;
+        }
+        EXPECT_THROW(viz.waitForConnection(0), BasiliskError);
+        peer.stop();
+        ASSERT_TRUE(peer.error.empty()) << peer.error;
+        ASSERT_FALSE(peer.requests.empty());
+        EXPECT_EQ(peer.requests.back(), fault.request);
+        EXPECT_EQ(static_cast<size_t>(std::count(peer.requests.begin(), peer.requests.end(), fault.request)),
+                  fault.occurrence);
+    }
+
+    MockVizard replacement;
+    configurePeer(viz, replacement);
+    viz.Reset(0);
+    EXPECT_NO_THROW(viz.UpdateState(stepDuration));
+}
+
+/*! @brief The initial PONG does not end the startup deadline. Later interactive pauses are unrestricted. */
+TEST(VizInterfaceConnection, InteractiveDeadlineEndsAtFirstAcknowledgement)
+{
+    MockVizard runningPeer;
+    MockVizard startingPeer;
+    VizInterface running;
+    VizInterface starting;
+    configurePeer(running, runningPeer);
+    configurePeer(starting, startingPeer);
+    running.liveStream = true;
+    starting.liveStream = true;
+    running.startupTimeoutMs = 4000; // [ms]
+    starting.startupTimeoutMs = running.startupTimeoutMs;
+    running.Reset(0);
+    running.UpdateState(stepDuration);
+    starting.Reset(0);
+
+    // Pause both sessions across the same interval, with only one first frame acknowledged.
+    std::this_thread::sleep_for(std::chrono::milliseconds(starting.startupTimeoutMs + 20)); // [ms]
+    EXPECT_THROW(starting.UpdateState(stepDuration), BasiliskError);
+    EXPECT_NO_THROW(running.UpdateState(2 * stepDuration));
+    startingPeer.stop();
+    runningPeer.stop();
+    EXPECT_TRUE(startingPeer.error.empty()) << startingPeer.error;
+    EXPECT_TRUE(runningPeer.error.empty()) << runningPeer.error;
+    EXPECT_TRUE(startingPeer.updateTimes.empty());
+    EXPECT_EQ(runningPeer.updateTimes.size(), 2U);
+}
+
+/*! @brief Validate cameras before attempting to connect, allowing delayed first writes. */
+TEST(VizInterfaceConnection, RejectUnusableHeadlessConfiguration)
+{
+    Message<CameraConfigMsgPayload> camera;
+    VizInterface viz;
+    viz.noDisplay = true;
+    viz.reqComProtocol = "invalid";
+    auto expectConfigurationError = [&viz]() {
+        try {
+            viz.Reset(0);
+            FAIL() << "Expected a headless configuration error";
+        } catch (const BasiliskError& error) {
+            EXPECT_NE(std::string(error.what()).find("noDisplay"), std::string::npos) << error.what();
+        }
+    };
+    expectConfigurationError();
+    viz.addCamMsgToModule(&camera);
+    viz.cameraConfInMsgs[0].unsubscribe();
+    expectConfigurationError();
+}
+
+/*! @brief The publisher must release its port on reset, explicit close, partial startup and destruction. */
+TEST(VizInterfaceConnection, ReuseBroadcastPort)
+{
+    std::string endpoint;
+    {
+        zmq::context_t context;
+        zmq::socket_t probe(context, zmq::socket_type::pub);
+        probe.bind("tcp://127.0.0.1:*");
+        endpoint = probe.get(zmq::sockopt::last_endpoint);
+        probe.unbind(endpoint);
+    }
+    {
+        VizInterface viz;
+        viz.broadcastStream = true;
+        viz.pubComAddress = "127.0.0.1";
+        viz.pubPortNumber = endpoint.substr(endpoint.rfind(':') + 1);
+        viz.Reset(0);
+        viz.Reset(0);
+        viz.closeConnection();
+        viz.closeConnection();
+        viz.liveStream = true;
+        viz.reqComProtocol = "invalid";
+        EXPECT_THROW(viz.Reset(0), BasiliskError);
+        {
+            zmq::context_t context;
+            zmq::socket_t probe(context, zmq::socket_type::pub);
+            probe.bind(endpoint);
+        }
+        viz.liveStream = false;
+        viz.Reset(0);
+    }
+    zmq::context_t context;
+    zmq::socket_t probe(context, zmq::socket_type::pub);
+    EXPECT_NO_THROW(probe.bind(endpoint));
+}
+
+/*! @brief Reuse subscribed outputs and read a new epoch even if its timestamp did not change. */
+TEST(VizInterfaceMessages, ClearSessionData)
+{
+    vizProtobufferMessage::VizInput input;
+    input.mutable_keyinputs()->set_keys("a");
+    MockVizard peer({ "REQUEST_INPUT", 1, { "VIZARD_INPUT", input.SerializeAsString() } });
+    Message<CameraConfigMsgPayload> camera;
+    Message<EpochMsgPayload> epoch;
+    VizInterface viz;
+    configurePeer(viz, peer);
+    configureCamera(viz, camera, stepDuration);
+    viz.liveStream = true;
+    viz.epochInMsg.subscribeTo(&epoch);
+    EpochMsgPayload date{};
+    date.year = 2041; // [year]
+    epoch.write(&date, 0, 0);
+    auto image = viz.opnavImageOutMsgs[0]->addSubscriber();
+    auto user = viz.userInputMsg.addSubscriber();
+    viz.Reset(0);
+    viz.UpdateState(stepDuration);
+    ASSERT_TRUE(image().valid);
+    ASSERT_EQ(user().keyboardInput, "a");
+    date.year += 1; // [year]
+    epoch.write(&date, 0, 0);
+    viz.Reset(0);
+    EXPECT_FALSE(image.isWritten());
+    EXPECT_FALSE(user.isWritten());
+    EXPECT_TRUE(viz.opnavImageOutMsgs[0]->isLinked());
+    EXPECT_TRUE(viz.userInputMsg.isLinked());
+    EXPECT_EQ(image().imagePointer, nullptr);
+    EXPECT_FALSE(image().valid);
+    EXPECT_TRUE(user().keyboardInput.empty());
+    viz.UpdateState(stepDuration);
+    EXPECT_TRUE(image().valid);
+    EXPECT_TRUE(user.isWritten());
+    peer.stop();
+    ASSERT_EQ(peer.scenes.size(), 2U);
+    vizProtobufferMessage::VizMessage scene;
+    ASSERT_TRUE(scene.ParseFromString(peer.scenes.back()));
+    EXPECT_EQ(scene.epoch().year(), date.year);
+}
+
+/*! @brief The next exposure receives changes published on an unsent headless step. */
+TEST(VizInterfaceMessages, RetainPendingConfiguration)
+{
+    MockVizard peer;
+    Message<CameraConfigMsgPayload> camera;
+    Message<EpochMsgPayload> epoch;
+    VizInterface viz;
+    configurePeer(viz, peer);
+    configureCamera(viz, camera, 15 * stepDuration);
+    viz.noDisplay = true;
+    viz.epochInMsg.subscribeTo(&epoch);
+    viz.Reset(0);
+    for (uint64_t step = 1; step <= 11; ++step) {
+        viz.UpdateState(step * stepDuration);
+    }
+    EpochMsgPayload date{};
+    date.year = 2050; // [year]
+    epoch.write(&date, 0, 12 * stepDuration);
+    VizEventDialog dialog;
+    dialog.displayString = "Ready";
+    viz.vizEventDialogs.push_back(&dialog);
+    viz.settings.dataFresh = true;
+    viz.UpdateState(12 * stepDuration);
+    ASSERT_TRUE(viz.settings.dataFresh);
+    ASSERT_TRUE(viz.epochMsgStatus.dataFresh);
+    ASSERT_EQ(viz.vizEventDialogs.size(), 1U);
+    viz.UpdateState(15 * stepDuration);
+    peer.stop();
+    ASSERT_EQ(peer.scenes.size(), 12U);
+    vizProtobufferMessage::VizMessage scene;
+    ASSERT_TRUE(scene.ParseFromString(peer.scenes.back()));
+    EXPECT_EQ(scene.epoch().year(), date.year);
+    EXPECT_TRUE(scene.has_settings());
+    ASSERT_EQ(scene.vizeventdialogs_size(), 1);
+    EXPECT_EQ(scene.vizeventdialogs(0).displaystring(), "Ready");
+}
+
+/*! @brief Preserve the previous file on failure and record every task step without consuming viewer changes. */
+TEST(VizInterfaceMessages, HeadlessRecording)
+{
+    for (bool reject : { true, false }) {
+        MockVizard peer(reject ? ReplyFault{ "SIM_UPDATE", 1, { "ERROR" } } : ReplyFault{});
+        Message<CameraConfigMsgPayload> camera;
+        VizInterface viz;
+        configurePeer(viz, peer);
+        configureCamera(viz, camera, 15 * stepDuration);
+        Message<EpochMsgPayload> epoch;
+        viz.epochInMsg.subscribeTo(&epoch);
+        VizEventDialog dialog;
+        dialog.displayString = "Ready";
+        viz.noDisplay = true;
+        viz.saveFile = true;
+        viz.protoFilename = "headless-" + viz.reqPortNumber + ".bin";
+        const std::string original = "previous recording";
+        std::ofstream(viz.protoFilename, std::ios::binary) << original;
+        viz.Reset(0);
+        if (reject) {
+            EXPECT_THROW(viz.UpdateState(stepDuration), BasiliskError);
+        } else {
+            for (uint64_t step = 1; step <= 30; ++step) {
+                if (step == 12) {
+                    EpochMsgPayload date{};
+                    date.year = 2050; // [year]
+                    epoch.write(&date, 0, step * stepDuration);
+                    viz.settings.dataFresh = true;
+                    viz.vizEventDialogs.push_back(&dialog);
+                }
+                viz.UpdateState(step * stepDuration);
+            }
+        }
+        peer.stop();
+        viz.noDisplay = false;
+        viz.saveFile = false;
+        viz.Reset(0);
+        std::ifstream file(viz.protoFilename, std::ios::binary);
+        const std::string recording(std::istreambuf_iterator<char>(file), {});
+        file.close();
+        std::remove(viz.protoFilename.c_str());
+        if (reject) {
+            EXPECT_EQ(recording, original);
+            continue;
+        }
+        google::protobuf::io::CodedInputStream stream(reinterpret_cast<const uint8_t*>(recording.data()),
+                                                      static_cast<int>(recording.size()));
+        size_t sent = 0;
+        for (uint64_t step = 1; step <= 30; ++step) {
+            uint32_t size;
+            ASSERT_TRUE(stream.ReadVarint32(&size));
+            std::string frame;
+            ASSERT_TRUE(stream.ReadString(&frame, static_cast<int>(size)));
+            vizProtobufferMessage::VizMessage parsed;
+            ASSERT_TRUE(parsed.ParseFromString(frame));
+            EXPECT_EQ(parsed.currenttime().simtimeelapsed(), step * stepDuration);
+            EXPECT_EQ(parsed.vizeventdialogs_size(), step == 12 ? 1 : 0);
+            EXPECT_EQ(parsed.has_settings(), step == 1 || step == 12);
+            EXPECT_EQ(parsed.has_epoch(), step == 1 || step == 12);
+            if (step == 15) {
+                ASSERT_LT(sent, peer.scenes.size());
+                vizProtobufferMessage::VizMessage scene;
+                ASSERT_TRUE(scene.ParseFromString(peer.scenes[sent++]));
+                EXPECT_EQ(scene.epoch().year(), 2050); // [year]
+                EXPECT_TRUE(scene.has_settings());
+                ASSERT_EQ(scene.vizeventdialogs_size(), 1);
+                EXPECT_EQ(scene.vizeventdialogs(0).displaystring(), "Ready");
+            } else if (step <= 11 || step == 30) {
+                ASSERT_LT(sent, peer.scenes.size());
+                EXPECT_EQ(frame, peer.scenes[sent++]);
+            }
+        }
+        EXPECT_EQ(sent, peer.scenes.size());
+        EXPECT_EQ(stream.CurrentPosition(), recording.size());
+    }
+}
+
+/*! @brief Reject malformed replies to either PING before sending any simulation data. */
+TEST(VizInterfaceConnection, RejectInvalidPong)
+{
+    const std::vector<ReplyFault> faults = { { "PING", 1, { "NOPE" } }, { "PING", 2, { "PONG!" } } };
+    for (const auto& fault : faults) {
+        MockVizard peer(fault);
+        VizInterface viz;
+        viz.liveStream = true;
+        viz.deferConnection = true;
+        viz.reqComAddress = "127.0.0.1";
+        viz.reqPortNumber = peer.address.substr(peer.address.rfind(':') + 1);
+        viz.Reset(0);
+        if (fault.occurrence == 2) {
+            ASSERT_TRUE(viz.waitForConnection(-1));
+        }
+        try {
+            if (fault.occurrence == 1) {
+                viz.waitForConnection(-1);
+            } else {
+                viz.UpdateState(stepDuration);
+            }
+            FAIL() << "Expected vizInterface to reject a malformed PONG";
+        } catch (const BasiliskError& error) {
+            EXPECT_NE(std::string(error.what()).find("Expected a single PONG"), std::string::npos);
+        }
+        peer.stop();
+        EXPECT_TRUE(peer.error.empty()) << peer.error;
+        EXPECT_TRUE(peer.updateTimes.empty());
+    }
+}
+
+/*! @brief Reject an incompatible scene before requesting input or images, including after a good frame. */
+TEST(VizInterfaceConnection, ReportSceneMismatch)
+{
+    const std::string reason = "Expected 10 spacecraft, received 100.";
+    for (std::size_t rejected : { 1u, 2u }) {
+        SCOPED_TRACE(rejected);
+        MockVizard peer({ "SIM_UPDATE", rejected, { "SCENE_MISMATCH", reason } });
+        Message<CameraConfigMsgPayload> camera;
+        VizInterface viz;
+        configurePeer(viz, peer);
+        configureCamera(viz, camera, stepDuration);
+        viz.liveStream = true;
+        viz.Reset(0);
+        viz.setCommunicationDeadline(2000); // [ms]
+        if (rejected == 2) {
+            viz.UpdateState(stepDuration);
+        }
+        try {
+            viz.UpdateState(rejected * stepDuration);
+            FAIL() << "Expected an incompatible live scene to stop the exchange";
+        } catch (const BasiliskError& error) {
+            const std::string message = error.what();
+            EXPECT_NE(message.find("SIM_UPDATE"), std::string::npos);
+            EXPECT_NE(message.find(peer.address), std::string::npos);
+            EXPECT_NE(message.find(reason), std::string::npos);
+            EXPECT_NE(message.find("Restart Vizard"), std::string::npos);
+        }
+        EXPECT_THROW(viz.waitForConnection(0), BasiliskError);
+        peer.stop();
+        EXPECT_TRUE(peer.error.empty()) << peer.error;
+        EXPECT_EQ(peer.updateTimes.size(), rejected);
+        EXPECT_EQ(peer.inputTimes.size(), rejected - 1);
+        EXPECT_EQ(peer.imageRequests.size(), rejected - 1);
+    }
+}
+
+/*! @brief A malformed second reply must not overwrite the previous message on the affected stream. */
+TEST(VizInterfaceConnection, RejectMalformedReplies)
+{
+    const std::vector<ReplyFault> faults = {
+        { "SIM_UPDATE", 2, { "OK", "extra" } },
+        { "SIM_UPDATE", 2, { "OK!" } },
+        { "SIM_UPDATE", 2, { "SCENE_MISMATCH" } },
+        { "SIM_UPDATE", 2, { "SCENE_MISMATCH", "" } },
+        { "SIM_UPDATE", 2, { "SCENE_MISMATCH", std::string(257, 'x') } },
+        { "SIM_UPDATE", 2, { "SCENE_MISMATCH", "reason", "extra" } },
+        { "SIM_UPDATE", 2, { "SCENE_MISMATCH", "invalid\nreason" } },
+        { imageRequest, 2, { imageLength, "short" } },
+        { imageRequest, 2, { std::string(4, '\0'), "" } },
+        { imageRequest, 2, { std::string(4, '\xff'), imageBytes } },
+        { "REQUEST_INPUT", 2, { "UNKNOWN", "" } },
+        { "REQUEST_INPUT", 2, { "VIZARD_INPUT" } },
+        { "REQUEST_INPUT", 2, { "VIZARD_INPUT", "\xff" } },
+        { "REQUEST_INPUT", 2, { "VIZARD_INPUT", "", "extra" } },
+        { imageRequest, 2, { imageLength + "!", imageBytes } },
+        { imageRequest, 2, { imageLength } },
+        { imageRequest, 2, { imageLength, imageBytes, "extra" } },
+    };
+    for (const auto& fault : faults) {
+        SCOPED_TRACE(testing::PrintToString(fault.frames));
+        MockVizard peer(fault);
+        Message<CameraConfigMsgPayload> camera;
+        CameraConfigMsgPayload payload = {};
+        payload.cameraID = cameraId;
+        payload.isOn = 1;
+        payload.renderRate = stepDuration; // [ns]
+        camera.write(&payload, 0, 0);
+        VizInterface viz;
+        viz.addCamMsgToModule(&camera);
+        auto reader = viz.opnavImageOutMsgs[0]->addSubscriber();
+        auto input = viz.userInputMsg.addSubscriber();
+        viz.liveStream = true;
+        viz.reqComAddress = "127.0.0.1";
+        viz.reqPortNumber = peer.address.substr(peer.address.rfind(':') + 1);
+        viz.Reset(0);
+        viz.setCommunicationDeadline(2000); // [ms]
+        viz.UpdateState(stepDuration);
+        const auto first = reader();
+        ASSERT_TRUE(first.valid);
+        ASSERT_EQ(input.timeWritten(), stepDuration);
+        try {
+            viz.UpdateState(2 * stepDuration);
+            FAIL() << "Expected vizInterface to reject the malformed reply";
+        } catch (const BasiliskError& error) {
+            EXPECT_NE(std::string(error.what()).find("Invalid Vizard"), std::string::npos);
+            EXPECT_NE(std::string(error.what()).find(fault.request), std::string::npos);
+            EXPECT_NE(std::string(error.what()).find(peer.address), std::string::npos);
+        }
+        peer.stop();
+        ASSERT_TRUE(peer.error.empty()) << peer.error;
+        if (fault.request != imageRequest) {
+            EXPECT_EQ(input.timeWritten(), stepDuration);
+        }
+        EXPECT_EQ(reader().timeTag, stepDuration);
+        EXPECT_EQ(reader().imagePointer, first.imagePointer);
+    }
+}
+
+/*! @brief Each new headless peer needs startup updates even when the camera is paused. */
+TEST(VizInterfaceConnection, ResetRestartsSceneUpdates)
+{
+    Message<CameraConfigMsgPayload> camera;
+    CameraConfigMsgPayload payload = {};
+    payload.isOn = 1;
+    payload.renderRate = 0; // [ns]
+    camera.write(&payload, 0, 0);
+    VizInterface viz;
+    viz.addCamMsgToModule(&camera);
+    viz.noDisplay = true;
+    viz.reqComAddress = "127.0.0.1";
+    for (int session = 0; session < 2; ++session) {
+        MockVizard peer;
+        viz.reqPortNumber = peer.address.substr(peer.address.rfind(':') + 1);
+        viz.Reset(0);
+        viz.setCommunicationDeadline(2000); // [ms]
+        for (uint64_t step = 0; step <= 12; ++step) {
+            viz.UpdateState(step * stepDuration);
+        }
+        peer.stop();
+        EXPECT_TRUE(peer.error.empty()) << peer.error;
+        EXPECT_EQ(peer.updateTimes.size(), 11U);
+        EXPECT_TRUE(peer.imageRequests.empty());
+    }
+}
+
+/*! @brief Losing the peer after the handshake must not block the first simulation update. */
+TEST(VizInterfaceConnection, RendererExitsBeforeFirstFrame)
+{
+    MockVizard peer;
+    VizInterface viz;
+    viz.liveStream = true;
+    viz.deferConnection = true;
+    viz.reqComAddress = "127.0.0.1";
+    viz.reqPortNumber = peer.address.substr(peer.address.rfind(':') + 1);
+    viz.Reset(0);
+    viz.setCommunicationDeadline(0);           // [ms] Expire this handshake, then retry the queued request.
+    EXPECT_FALSE(viz.waitForConnection(2000)); // [ms]
+    viz.setCommunicationDeadline(5000);        // [ms]
+    ASSERT_TRUE(viz.waitForConnection(-1));
+    peer.stop();
+    viz.setCommunicationDeadline(50); // [ms]
+    try {
+        viz.UpdateState(stepDuration);
+        FAIL() << "Expected the first frame exchange to time out";
+    } catch (const BasiliskError& error) {
+        EXPECT_NE(std::string(error.what()).find("Timed out waiting for Vizard"), std::string::npos);
+    }
+    viz.Reset(0);                     // The peer has closed its socket.
+    viz.setCommunicationDeadline(10); // [ms]
+    EXPECT_FALSE(viz.waitForConnection(-1));
+}
+
+/*! @brief A timeout during the second camera reply preserves the first published image. */
+TEST(VizInterfaceConnection, ImageTimeoutPreservesPublishedFrame)
+{
+    MockVizard peer({ imageRequest, 2, {} });
+    VizInterface viz;
+    Message<CameraConfigMsgPayload> camera;
+    CameraConfigMsgPayload payload = {};
+    payload.cameraID = cameraId;
+    payload.isOn = 1;
+    payload.renderRate = stepDuration; // [ns]
+    camera.write(&payload, 0, 0);
+    viz.addCamMsgToModule(&camera);
+    auto reader = viz.opnavImageOutMsgs[0]->addSubscriber();
+    viz.noDisplay = true;
+    viz.reqComAddress = "127.0.0.1";
+    viz.reqPortNumber = peer.address.substr(peer.address.rfind(':') + 1);
+    viz.Reset(0);
+    viz.UpdateState(stepDuration);
+    const auto first = reader();
+    ASSERT_TRUE(first.valid);
+    ASSERT_NE(first.imagePointer, nullptr);
+    viz.setCommunicationDeadline(100); // [ms]
+    EXPECT_THROW(viz.UpdateState(2 * stepDuration), BasiliskError);
+    peer.stop();
+    ASSERT_EQ(peer.imageRequests.size(), 2U);
+    const auto current = reader();
+    EXPECT_TRUE(current.valid);
+    EXPECT_EQ(current.timeTag, first.timeTag);
+    ASSERT_EQ(current.imagePointer, first.imagePointer);
+    ASSERT_EQ(viz.bskImagePtrs[0], current.imagePointer);
+    ASSERT_EQ(current.imageBufferLength, static_cast<int>(imageBytes.size()));
+    EXPECT_EQ(std::memcmp(current.imagePointer, imageBytes.data(), imageBytes.size()), 0);
+}
+
+/*! @brief An unwritten input must not cause division by zero or produce image messages. */
+TEST_P(VizInterfaceCadence, UnwrittenConfiguration)
+{
+    this->checkScenario(CameraSetup::Unwritten, {});
+}
+
+/*! @brief Zero cadence is safe even when an explicitly configured camera is disabled. */
+TEST_P(VizInterfaceCadence, ZeroCadenceCameraOff)
+{
+    this->checkScenario(CameraSetup::ZeroOff, {});
+}
+
+/*! @brief Zero cadence suppresses requests even when an explicitly configured camera is enabled. */
+TEST_P(VizInterfaceCadence, ZeroCadenceCameraOn)
+{
+    this->checkScenario(CameraSetup::ZeroOn, {});
+}
+
+/*! @brief Positive cadence keeps its timing through and beyond the startup exchange. */
+TEST_P(VizInterfaceCadence, PositiveCadence)
+{
+    this->checkScenario(CameraSetup::Configured, { 3, 6, 9, 12, 15, 18, 21 });
+}
+
+/*! @brief A disabled camera does not request images even with a positive cadence. */
+TEST_P(VizInterfaceCadence, DisabledCamera)
+{
+    this->checkScenario(CameraSetup::Disabled, {});
+}
+
+/*! @brief A late first configuration starts images at the next matching simulation timestamp. */
+TEST_P(VizInterfaceCadence, DelayedConfiguration)
+{
+    this->checkScenario(CameraSetup::Delayed, { 15, 18, 21 });
+}
+
+/*! @brief An unwritten second camera neither divides by zero nor suppresses an active camera. */
+TEST_P(VizInterfaceCadence, MixedCamerasActiveFirst)
+{
+    this->checkScenario(CameraSetup::MixedActiveFirst, { 3, 6, 9, 12, 15, 18, 21 });
+}
+
+/*! @brief An unwritten first camera must not prevent a later active camera from producing images. */
+TEST_P(VizInterfaceCadence, MixedCamerasUnwrittenFirst)
+{
+    this->checkScenario(CameraSetup::MixedUnwrittenFirst, { 3, 6, 9, 12, 15, 18, 21 });
+}
+
+/*! @brief Zero cadence pauses output writes without clearing the last image; positive cadence resumes them. */
+TEST_P(VizInterfaceCadence, PauseAndResume)
+{
+    this->checkScenario(CameraSetup::PauseResume, { 3, 6, 15, 18, 21 });
+}
+
+INSTANTIATE_TEST_SUITE_P(Modes, VizInterfaceCadence, testing::Bool(), [](const testing::TestParamInfo<bool>& info) {
+    return info.param ? "LiveStream" : "Headless";
+});
+
+} // namespace

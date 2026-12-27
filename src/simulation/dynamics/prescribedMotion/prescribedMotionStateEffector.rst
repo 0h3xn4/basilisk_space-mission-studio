@@ -1,25 +1,19 @@
 
 Executive Summary
 -----------------
-The prescribed motion state effector class is an instantiation of the state effector abstract class. This module
-is used to connect a prescribed motion component to the spacecraft hub. The states of the prescribed component are
-purely prescribed, meaning there are no free degrees of freedom associated with its motion and hence there are no
-states integrated in this module. Instead, the states of the prescribed component are externally profiled using
-a kinematic profiler module and are provided as input messages to the prescribed state effector class.
+This state effector connects a component with prescribed motion to the spacecraft hub.
+It extrapolates the component's relative position and angular velocity from the prescribed
+rates and accelerations and integrates its relative attitude from the angular velocity.
 
 The body frame for the prescribed body is designated by the frame :math:`\mathcal{P}`. The prescribed body is attached
 to the hub through a hub-fixed mount interface described by the mount frame :math:`\mathcal{M}`. The prescribed body
 hub-relative motion is profiled with respect to the mount frame :math:`\mathcal{M}`. The prescribed states are:
 ``r_PM_M``, ``rPrime_PM_M``, ``rPrimePrime_PM_M``, ``omega_PM_P``, ``omegaPrime_PM_P``, and ``sigma_PM``.
 
-The states of the prescribed body are not defined in this module. Therefore, separate kinematic profiler modules must
-be connected to this module's :ref:`PrescribedTranslationMsgPayload` and :ref:`PrescribedRotationMsgPayload`
-input messages to profile the prescribed body's states as a function of time. If neither message is connected to the
-module, the prescribed body will not move with respect to the hub. If the prescribed body should only rotate, then only
-the rotational message needs to be subscribed to the module and the translational message can be ignored. Similarly,
-if the prescribed component should only translate, the rotational message can be ignored. Note that either a single
-profiler module can be used to connect both messages to this module, or two separate profiler modules can be used;
-where one profiles the translational states and the other profiles the rotational states.
+Translation and rotation can be configured independently. Without input messages the component
+propagates from its configured initial state. With the default zero rates and accelerations it
+remains fixed relative to the hub. One or more kinematic profilers can supply updated states
+through the :ref:`PrescribedTranslationMsgPayload` and :ref:`PrescribedRotationMsgPayload` inputs.
 See the example script :ref:`scenarioDeployingSolarArrays` for more information about how to set up hub-relative
 multi-body prescribed motion using this state effector module and the associated kinematic profiler modules.
 
@@ -57,6 +51,33 @@ Mass is also validated before state registration during spacecraft initializatio
 does not restore initial states or clear prescribed motion values, and it does not access
 parent states. See :ref:`effectorInitialization`.
 
+At spacecraft reset, each written command stamped at or before the reset tick supplies that
+component's initial motion. Other components use their configured initial values. The spacecraft
+uses this motion and the hub's initial attitude and angular rate (from ``attRefInMsg`` when written)
+to convert its initial center-of-mass position and velocity to the hub state. A written
+``transRefInMsg`` supplies the hub position and velocity directly.
+
+The effector tracks the last applied timestamp separately for translation and rotation.
+On either input, it ignores a command with the same timestamp as the last one applied,
+even if the payload or message source changes. The effector extrapolates position and rates
+from the corresponding write time using the commanded accelerations. Motion continues between
+writes, so the publisher can run more slowly than the dynamics task.
+
+In Python, ``write(payload)`` defaults to time zero. When updating a command between
+``ExecuteSimulation()`` calls, stamp it with the current simulation time in nanoseconds,
+as in :ref:`scenarioDeployingSolarArrays`::
+
+    payload.r_PM_M = [4.0, 0.0, 0.0]  # [m]
+    translationMsg.write(payload, scSim.TotalSim.CurrentNanos)
+
+At the start of each integration interval, the spacecraft reads commands stamped at or before
+the start tick. After accepting the step, it also reads commands through the end tick before
+publishing telemetry. A command stamped at the end therefore sets the attitude (``sigma_PM``)
+for the following interval. A command stamped between dynamics ticks takes effect at the first
+eligible boundary at which it is available. Position and rates still use the message write time.
+If the effector runs before the spacecraft reaches the task tick, its relative and inertial
+messages retain their previous values and timestamps.
+
 
 Module Overview
 ---------------
@@ -87,9 +108,10 @@ capability is provided in the following conference paper
     L. Kiner, and H. Schaub, `“Backsubstitution Method For Prescribed Motion Actuators With Attached Dynamic Sub-Components”  <https://www.researchgate.net/publication/394150919_Backsubstitution_Method_for_Prescribed_Motion_Actuators_with_Attached_Dynamic_Sub-Components>`_,
     AAS Astrodynamics Specialist Conference, Boston, Massachusetts, August 10–14, 2025
 
-Currently, this branching capability has only been configured for the spinningBodyOneDOF, spinningBodyTwoDOF, and
-linearTranslationOneDOF state effectors. See the User Guide section for how to connect these effectors to the
-prescribed motion effector. The scenario scripts :ref:`scenarioPrescribedMotionWithRotationBranching`
+This branching capability supports :ref:`spinningBodyOneDOFStateEffector`,
+:ref:`spinningBodyTwoDOFStateEffector`, :ref:`linearTranslationOneDOFStateEffector`, and
+:ref:`linearSpringMassDamper`. See the User Guide section for attachment instructions. The scenario
+scripts :ref:`scenarioPrescribedMotionWithRotationBranching`
 and :ref:`scenarioPrescribedMotionWithTranslationBranching` are more complex examples demonstrating how to connect
 multiple state effectors to the prescribed motion effector. Nested
 variable-mass state effectors are not supported and must instead be attached
@@ -112,13 +134,14 @@ are conserved for the duration of the simulation to verify the module dynamics.
 
 Branching Test
 ^^^^^^^^^^^^^^
-The branching test script for this module has three separate test functions. All tests configure an identical spacecraft
+The branching test script for this module has four separate test functions. All tests configure an identical spacecraft
 hub an actuating prescribed motion component. The first test connects a free :ref:`spinningBodyOneDOFStateEffector`
 to the prescribed component. The second test connects a free :ref:`spinningBodyTwoDOFStateEffector` to the
 prescribed component. The third test connects a free :ref:`linearTranslationOneDOFStateEffector` to the prescribed
-component. All tests check that the quantities of spacecraft orbital energy, orbital angular momentum, rotational
-angular momentum are conserved for the duration of the simulation.
-
+component. The fourth test connects a free :ref:`linearSpringMassDamper` to the prescribed component.
+All tests check that the quantities of spacecraft orbital energy, orbital angular momentum, rotational
+angular momentum are conserved for the duration of the simulation. The spacecraft rotational energy is not checked
+for conservation because the prescribed component does work.
 
 User Guide
 ----------
@@ -154,9 +177,13 @@ This section outlines how to set up the prescribed motion module in python using
 
    See :ref:`spacecraft` documentation on how to set up a spacecraft object.
 
-#. Make sure to connect the required messages for this module.
+#. Both motion inputs are optional. Connect ``prescribedTranslationInMsg`` for a translation profile and
+   ``prescribedRotationInMsg`` for a rotation profile. Each unconnected component propagates from its initial state.
 
-#. Add the module to the task list::
+#. Attaching the effector is sufficient for the spacecraft to read commands and publish its outputs.
+   A command published after the spacecraft runs is available at the start of its next interval.
+   To see the correction in effector telemetry on the publication tick as well, add the effector
+   to the spacecraft task after the publisher and before the recorder::
 
     unitTestSim.AddModelToTask(unitTaskName, prescribed_body)
 

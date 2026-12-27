@@ -1274,6 +1274,11 @@ The rebuild of the app's own part in C++ starts after release 2.34.0.
     on and the worker freed widgets that earlier tests had dropped.
     Fixed by decision K44-14 (every test in `tests/gui` collects on the
     GUI thread).
+  - 2026-12-27, job 161109664197 (Windows, #602): the GUI session of
+    `scripts/network_audit.py`, 7 s after its start; 0xC0000005; no stack
+    (the report did not show the session's log). The session left the
+    automatic collection on, so its workers collected. Fixed by decision
+    K44-16.
   The other crashes of the audit's list (jobs 148774233369,
   148358077206, 148148334279, 147444611898) are in
   `docs/audit/2026-12/AUDIT.md`. From 2026-12-11 the log has a section

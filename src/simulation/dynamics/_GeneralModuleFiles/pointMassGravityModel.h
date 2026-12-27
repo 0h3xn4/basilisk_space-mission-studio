@@ -23,6 +23,12 @@
 
 #include "gravityModel.h"
 
+#include <Eigen/Dense>
+#include <optional>
+#include <string>
+
+class GravBodyData;
+
 /**
  * The point mass gravity model
  */
@@ -36,20 +42,29 @@ class PointMassGravityModel : public GravityModel
     /** Reads the only necessary parameter (`muBody`) from the given `GravBodyData`*/
     std::optional<std::string> initializeParameters(const GravBodyData&) override;
 
-    /** Returns the gravity acceleration at a position around this body.
+    /** @brief Compute point-mass gravity acceleration.
      *
-     * The position is given in the body-fixed reference frame.
-     * Likewise, the resulting acceleration should be given in the
-     * body-fixed reference frame.
+     * @param position_planetFixed Position relative to the body in its body-fixed frame [m].
+     * @return Acceleration in the body-fixed frame [m/s^2]. A zero gravitational parameter
+     * gives zero acceleration even at the origin.
      */
     Eigen::Vector3d computeField(const Eigen::Vector3d& position_planetFixed) const override;
 
-    /** Returns the gravitational potential energy at a position around this body.
+    /** @brief Compute point-mass specific potential energy.
      *
-     * The position is given relative to the body and in the inertial
-     * reference frame.
+     * @param positionWrtPlanet_N Position relative to the body in its body-fixed frame [m].
+     * @return Specific potential energy `-muBody/r`, with zero at infinity [m^2/s^2].
+     * A zero gravitational parameter gives zero potential energy even at the origin.
+     * @note The historical parameter name is retained for Python keyword compatibility.
+     *       This radial potential is independent of the position frame's orientation.
      */
     double computePotentialEnergy(const Eigen::Vector3d& positionWrtPlanet_N) const override;
+
+    /** @brief Check the gravitational parameter copied during body initialization.
+     * @param mu Current gravitational parameter of the body [m^3/s^2].
+     * @return True if @c muBody equals @c mu exactly.
+     */
+    bool matchesBodyMu(double mu) const override { return this->muBody == mu; }
 
   public:
     double muBody = 0; /**< [m^3/s^2] Gravitation parameter for the planet */

@@ -133,8 +133,35 @@ The apriori estimation error covariance :math:`P_{k+1}^-` is then computed by pr
 
     P_{k+1}^- = \Phi(k+1, k) P_k^+ \Phi(k+1, k)^T + L_kQ_kL_k^T
 
-The measurements are read into the module and the state and covariance are updated using the equation below. If no
-new measurements are present, the filter skips this step and writes out the apriori state estimate and covariance.
+After reset, the filter waits until all four required inputs have been
+written at or before the current simulation time. A write at time zero
+counts. The filter treats the initial state as valid at
+the first complete update and uses a zero propagation interval for that update.
+Subsequent predictions use the elapsed time since the last completed update.
+Calling the filter again at the same time leaves the estimate, covariance
+and outputs unchanged. An initial call waiting for required inputs can be
+retried at the same time because it has not completed an update.
+
+An interval greater than :math:`2^{53}` nanoseconds between completed
+updates exceeds the precision limit of ``diffNanoToSec()``. The filter
+reports ``BSK_ERROR`` before changing its input history, state, covariance
+or outputs. Use a step appropriate for the dynamics or reset the filter
+with an estimate at the new epoch. The limit applies to the interval
+between updates. The initial epoch can be any simulation time.
+
+The filter defers future writes until their message-header time. During
+prediction it keeps the last usable value of each input, including the Sun
+and asteroid ephemerides, while a future write is pending. The optional
+commanded force and thruster inputs contribute zero until they supply
+usable data. Reset clears the retained input history.
+
+The filter applies the measurement correction below only when the write
+times of ``navTransInMsg``, ``navAttInMsg`` and ``asteroidEphemerisInMsg``
+each match the current simulation time. Otherwise it publishes the predicted
+state and covariance without a measurement correction. Both become the
+starting values for the next update. Each prediction starts the state
+transition matrix at the identity and adds process noise once, including
+when several consecutive updates have no synchronized measurements.
 
 .. math::
     :label: eq:kalman_gain
@@ -192,6 +219,9 @@ The module assumptions and limitations are listed below:
 
  - The spacecraft's attitude and rate are perfectly known
  - The small body's position and velocity in the inertial frame are perfectly known
+ - The inertial frame is heliocentric, with the Sun at the origin. The first
+   Hill basis vector :math:`\hat{\mathbf{o}}_1` therefore points away from
+   the Sun, in the direction of the solar radiation pressure acceleration.
  - Please refer to the cited works for specific assumptions about the filter dynamics
  - The matrix :math:`H_{k+1}` is identity
 
@@ -205,7 +235,15 @@ The user then must set the following module variables:
 - ``Q``, the process noise covariances
 - ``R``, the measurement noise covariance
 - ``x_hat_k`` to initialize :math:`x_0`
-- ``P_k`` to initialize :math:`P_0`
+- ``P_k`` to initialize the state covariance
 
+The filter models solar radiation pressure (SRP) along the outward radial
+direction :math:`\hat{\mathbf{o}}_1` of the Hill frame. The pressure at 1 AU,
+``P_0``, defaults to :math:`4.56 \times 10^{-6}\,\mathrm{N/m^2}`.
+The filter scales this pressure by :math:`(1\,\mathrm{AU}/d)^2`, where
+:math:`d` is the distance between the Sun and the small body. The surface
+reflectivity ``rho`` defaults to 0.4 and the scaling coefficient ``C_SRP``
+defaults to 1. Set ``C_SRP`` to zero to disable SRP.
 
-The user must connect to each input message described in Table 1.
+Connect the translational navigation, attitude, asteroid ephemeris and Sun
+ephemeris inputs. The force command and thruster inputs are optional.

@@ -4,9 +4,7 @@ description: Run pre-commit on changed files with Python 3.11
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
-      with:
-        python-version: 3.11
+    - uses: ./.github/actions/setup-pre-commit
 
     - name: Set up Rust formatter
       shell: bash
@@ -14,8 +12,16 @@ runs:
         rustup toolchain install stable --profile minimal --component rustfmt
         rustup default stable
 
-    - id: file_changes
-      uses: tj-actions/changed-files@v44
-    - uses: pre-commit/action@v3.0.1
+    - name: List changed files
+      uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
       with:
-        extra_args: --files ${{ steps.file_changes.outputs.all_changed_files }}
+        json: true
+        safe_output: false
+        quotepath: false
+        write_output_files: true
+        output_dir: ${{ runner.temp }}/pre-commit-changed-files
+    - name: Check changed files
+      shell: bash
+      run: |
+        jq --raw-output0 '.[] | "./" + .' "$RUNNER_TEMP/pre-commit-changed-files/all_changed_files.json" |
+          xargs -0 -r pre-commit run --show-diff-on-failure --color=always --files
