@@ -52,6 +52,7 @@ from .feedback import row_label
 from . import trace_affordance
 from .calculation_panel import value_text, quantity_row
 from .field_paths import path_of
+from .native_pages import is_number, number
 from .problem_location import JSON_VIEW, MISSION_SEQUENCE, PROPAGATION, SCENARIO, SPACECRAFT, locate
 from .theme import SPACE, TOKENS, icon, mono_font
 from .value_sheet import ValueSheet, ValueTable
@@ -117,11 +118,13 @@ def inspected_field(widget: QWidget | None) -> QWidget | None:
     parent = widget.parentWidget()
     if isinstance(widget, QLineEdit) and isinstance(parent, (QAbstractSpinBox, QComboBox)):
         widget = parent
+    if is_number(widget):
+        return number(widget)
     return widget if isinstance(widget, _FIELD_TYPES) else None
 
 
 def field_range(widget: QWidget) -> str:
-    if isinstance(widget, (QSpinBox, QDoubleSpinBox)):
+    if isinstance(widget, (QSpinBox, QDoubleSpinBox)) or is_number(widget):
         suffix = widget.suffix().strip()
         unit = f" {suffix}" if suffix else ""
         return f"{widget.minimum():g} to {widget.maximum():g}{unit}"
@@ -150,7 +153,7 @@ def scenario_field_rows(found: FieldAt, widget: QWidget) -> list[tuple[str, str,
         default = "required" if info.required else info.default or "-"
     allowed = ", ".join(info.choices) if info is not None and info.choices and not found.key else ""
     allowed = allowed or field_range(widget)
-    if allowed and widget is not None and isinstance(widget, (QSpinBox, QDoubleSpinBox)):
+    if allowed and widget is not None and (isinstance(widget, (QSpinBox, QDoubleSpinBox)) or is_number(widget)):
         allowed = f"{widget.minimum():g} to {widget.maximum():g}"  # the unit is in its column
     help_text = (info.help if info is not None and not found.key else "") or _plain(widget.toolTip())
     component = f" [{found.index}]" if found.index is not None else ""

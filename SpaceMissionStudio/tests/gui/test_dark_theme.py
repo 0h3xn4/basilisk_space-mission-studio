@@ -115,6 +115,7 @@ def test_a_live_switch_restyles_every_open_view(qtbot, restored_theme):
     from spacemissionstudio.gui import results_widget
     from spacemissionstudio.gui.main_window import MainWindow
     from spacemissionstudio.gui.theme import TOKENS, apply_theme, signals
+    from spacemissionstudio.gui.theme.apply import style_sheet_in_use
 
     apply_theme(restored_theme, "light")
     window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
@@ -133,7 +134,7 @@ def test_a_live_switch_restyles_every_open_view(qtbot, restored_theme):
         signals.changed.disconnect(seen.append)
     restored_theme.processEvents()
     assert seen == ["dark"]
-    assert _colours(restored_theme.styleSheet()) & _light_only() == set()
+    assert _colours(style_sheet_in_use(restored_theme)) & _light_only() == set()
     own = [type(w).__name__ for w in [window, *window.findChildren(object)]
            if hasattr(w, "styleSheet") and w.styleSheet() and w.objectName() != "qt_scrollarea_viewport"]
     assert own == []

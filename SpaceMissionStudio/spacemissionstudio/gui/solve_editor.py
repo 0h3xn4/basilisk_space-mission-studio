@@ -60,11 +60,12 @@ from ..schema.solve import (
     SolveVariableConfig,
 )
 from ..schema.sweep import SWEEPABLE_VALUES
+from . import native_pages
 from .feedback import show_toast
 from .field_paths import scope, tag, tag_fields
 from .field_text import field_title, labelled
 from .inline_form import InlineForm
-from .sweep_editor import value_title
+from .sweep_editor import value_offers, value_title
 from .theme import set_role
 from .widgets import ComboBox, SpinBox, finish_form, precise_spin
 
@@ -129,6 +130,19 @@ class _VariableForm(QDialog):
         self.setWindowTitle("Solve variable")
         self._targets = targets  # {"spacecraft": [names], "command": [(label, kind)]}
         layout = QVBoxLayout(self)
+        numbers = {f"{name}_check": f"{name}?" for name, _title, _tip in _OPTIONAL} | {
+            f"{name}_spin": name for name, _title, _tip in _OPTIONAL}
+        self.page = native_pages.fill(self, "scenario.solve_variable", item,
+                                      {"value_combo": "value", "target_combo": "target"} | numbers,
+                                      {"values": value_offers(SOLVABLE_VALUES, targets)})
+        if self.page is not None:
+            layout.addWidget(self.page)
+            self.target_label = self.page.row_of(self.target_combo).labelForField(self.target_combo)
+        else:
+            layout.addLayout(self._fields(item))
+
+    def _fields(self, item: SolveVariableConfig) -> QFormLayout:
+        """The fields in Python, where this installation has no C++ page (``cpp/pages/study_pages.cpp``)."""
         form = QFormLayout()
         self.value_combo = ComboBox()
         for key in SOLVABLE_VALUES:
@@ -153,9 +167,15 @@ class _VariableForm(QDialog):
             check.toggled.connect(spin.setEnabled)
             setattr(self, f"{name}_check", check)
             setattr(self, f"{name}_spin", spin)
-        layout.addLayout(form)
         self._load(item)
-        self.value_combo.currentIndexChanged.connect(lambda _index: self._fill_targets(None))
+        self.value_combo.currentIndexChanged.connect(lambda _index: self._keep_target())
+        return form
+
+    def _keep_target(self) -> None:
+        """Another value: its target stays where the new one can have it, too."""
+        target = self.target_combo.currentData()
+        self._fill_targets(None)
+        self.target_combo.setCurrentIndex(max(0, self.target_combo.findData(target) if target else 0))
 
     def _load(self, item: SolveVariableConfig) -> None:
         self.value_combo.setCurrentIndex(max(0, self.value_combo.findData(item.value)))
@@ -203,6 +223,20 @@ class _GoalForm(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Solve goal")
         layout = QVBoxLayout(self)
+        self.page = native_pages.fill(
+            self, "scenario.solve_goal", item,
+            {"command_combo": "command", "spacecraft_combo": "spacecraft", "quantity_combo": "quantity",
+             "target_spin": "target", "tolerance_spin": "tolerance"},
+            {"otherSpacecraft": targets.get("spacecraft", []),
+             "commands": [label for label, _kind in targets.get("command", [])],
+             "quantities": [{"value": key, "text": quantity_title(key)} for key in GOAL_QUANTITIES]})
+        if self.page is not None:
+            layout.addWidget(self.page)
+        else:
+            layout.addLayout(self._fields(targets, item))
+
+    def _fields(self, targets: dict, item: SolveGoalConfig) -> QFormLayout:
+        """The fields in Python, where this installation has no C++ page (``cpp/pages/study_pages.cpp``)."""
         form = QFormLayout()
         self.command_combo = ComboBox()
         self.command_combo.setToolTip("The labelled Mission Sequence command: the goal is judged on the state "
@@ -224,12 +258,12 @@ class _GoalForm(QDialog):
         self.tolerance_spin.setToolTip("The goal is met when the quantity is within this of its target, in its "
                                        "unit. An angle counts the short way round.")
         form.addRow("Tolerance", self.tolerance_spin)
-        layout.addLayout(form)
         _fill(self.command_combo, [label for label, _kind in targets.get("command", [])], item.command)
         _fill(self.spacecraft_combo, targets.get("spacecraft", []), item.spacecraft)
         self.quantity_combo.setCurrentIndex(max(0, self.quantity_combo.findData(item.quantity)))
         self.target_spin.setValue(float(item.target))
         self.tolerance_spin.setValue(float(item.tolerance))
+        return form
 
     def to_dataclass(self) -> SolveGoalConfig:
         command, spacecraft = self.command_combo.currentData(), self.spacecraft_combo.currentData()

@@ -181,11 +181,11 @@ class BudgetInputsGroup(QGroupBox):
         eol.addRow("Controlled re-entry: earlier burns", self.controlled_dv)
         eol.addRow("Controlled re-entry: last burn", self.controlled_last)
         layout.addWidget(_titled("End of life", eol))
-        for name, attribute in self._FIELD_WIDGETS.items():  # their fields (gui.field_paths)
+        for name, attribute in self.FIELD_WIDGETS.items():  # their fields (gui.field_paths)
             tag(getattr(self, attribute), name)
 
     # Where a PropellantBudgetConfig field's widget is (a message's field).
-    _FIELD_WIDGETS = {"mission_years": "mission_years", "dry_mass_includes_margin": "dry_includes_margin",
+    FIELD_WIDGETS = {"mission_years": "mission_years", "dry_mass_includes_margin": "dry_includes_margin",
                       "system_margin_fraction": "system_margin", "tank_capacity_kg": "tank_capacity",
                       "isp_s": "isp", "thrust_angle_deg": "thrust_angle", "misalignment_deg": "misalignment",
                       "plume_efficiency": "plume", "modulation_efficiency": "modulation",
@@ -202,7 +202,7 @@ class BudgetInputsGroup(QGroupBox):
 
     def field_widget(self, name: str) -> QWidget | None:
         """The widget for the budget field ``name`` ("mission_years"), or None."""
-        attribute = self._FIELD_WIDGETS.get(name)
+        attribute = self.FIELD_WIDGETS.get(name)
         return getattr(self, attribute, None) if attribute else None
 
     def to_config(self) -> PropellantBudgetConfig | None:

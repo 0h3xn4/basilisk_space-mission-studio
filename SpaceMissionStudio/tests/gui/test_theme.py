@@ -189,6 +189,7 @@ def test_apply_theme_sets_the_palette_and_one_sheet(restored_theme):
     from PySide6.QtGui import QPalette
 
     from spacemissionstudio.gui.theme import TOKENS, apply_theme
+    from spacemissionstudio.gui.theme.apply import style_sheet_in_use
 
     for mode in ("light", "dark"):
         apply_theme(restored_theme, mode)
@@ -196,9 +197,9 @@ def test_apply_theme_sets_the_palette_and_one_sheet(restored_theme):
         assert palette.color(QPalette.ColorRole.Window).name().upper() == TOKENS["bg.canvas"]
         assert palette.color(QPalette.ColorRole.Base).name().upper() == TOKENS["bg.surface"]
         assert palette.color(QPalette.ColorRole.Mid).name().upper() == TOKENS["text.secondary"]
-        sheet = restored_theme.styleSheet()
+        sheet = style_sheet_in_use(restored_theme)
         apply_theme(restored_theme, mode)
-        assert restored_theme.styleSheet() == sheet != ""
+        assert style_sheet_in_use(restored_theme) == sheet != ""
 
 
 def test_a_link_button_has_the_focus_ring_of_every_button(qtbot, restored_theme):
@@ -237,9 +238,10 @@ def test_a_live_switch_restyles_once(restored_theme, monkeypatch):
     from PySide6.QtWidgets import QApplication
 
     from spacemissionstudio.gui.theme import apply_theme
+    from spacemissionstudio.gui.theme.apply import style_sheet_in_use
 
     apply_theme(restored_theme, "light")
-    assert restored_theme.styleSheet()
+    assert style_sheet_in_use(restored_theme)
     calls = []
     original = QApplication.setStyle
     monkeypatch.setattr(QApplication, "setStyle", staticmethod(lambda style: calls.append(style) or original(style)))
@@ -252,10 +254,11 @@ def test_every_file_the_style_sheet_references_exists(restored_theme):
     """The combo and spin arrows and the tick are tinted icon files: a
     missing one would silently bring back arrow-less combo boxes."""
     from spacemissionstudio.gui.theme import apply_theme
+    from spacemissionstudio.gui.theme.apply import style_sheet_in_use
 
     for mode in ("light", "dark"):
         apply_theme(restored_theme, mode)
-        referenced = re.findall(r"url\(([^)]+)\)", restored_theme.styleSheet())
+        referenced = re.findall(r"url\(([^)]+)\)", style_sheet_in_use(restored_theme))
         assert referenced
         assert [path for path in referenced if not Path(path).is_file()] == []
 
