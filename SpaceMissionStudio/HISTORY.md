@@ -26069,3 +26069,34 @@ and the app fetches it on its first start.
 2.34.0 is published for Linux first (decision WIN-1, SRelD K-58). The
 Windows setup program follows when it holds no proprietary Microsoft
 files.
+
+## Release 2.34.0 published for Linux (2026-12-27)
+
+2.34.0 is published:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.34.0>.
+
+- The release pull request #595 was merged at 01:56:46 UTC as `8de74d5`,
+  with a merge commit and the tree of its last head `cc64795`. On that
+  head, the pull request's run of "SpaceMissionStudio" (run
+  52034570413) passed. #594 (the documents and pictures) landed with it.
+- CI on `8de74d5` (run 52041085980) passed at 02:39 UTC at its first attempt.
+- The tag workflow (run 52046090097) passed the release check and
+  tagged `spacemissionstudio-v2.34.0` on `8de74d5` at 02:44:49 UTC. The
+  tag is annotated and not signed (tag object `19889e1`).
+- The release workflow (run 52046181081) passed at the first attempt.
+  It attached the 8 files and published the release at 03:28:17 UTC.
+  It was never public without its files.
+
+The release has no Windows setup program, by the owner's choice
+(decision WIN-1, SRelD K-58). It is added when it holds no proprietary
+Microsoft files.
+
+The release was checked after the publication: all 8 files were
+downloaded into an empty folder, their sizes and SHA-256 equal GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux` (4 files) and
+`SHA256SUMS-sources` (2).
+
+The records: SRelD issue 92 ("How 2.34.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md` and the front-page `README.md` (2.34.0). The pictures were
+checked before the merge, and none needed a change.
