@@ -125,7 +125,7 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | **Go** | **Go to Home** to **Go to Software** (`Ctrl+1` to `Ctrl+9`), **Time Cursor** |
 | **Run** | **Run** (`Ctrl+R`), **Cancel Run** (`Esc`), **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo Results...**, **Run This Case** (`Ctrl+Shift+R`) |
 | **Tools** | **3D Model...**, **Flight Software**, **Scenario** (add a spacecraft or a ground station, the generators, add an operations section, an activity type, a target, a request or a what-if event), **Budgets**, **Pointing Budget**, **Link Budget at a Geometry...**, **Check a CCSDS File...**, **Reference Data...**, **Check Reference Data**, **Space-Weather File of the Run** |
-| **Help** | **User Manual** (`F1`), **Keyboard Shortcuts** (`Ctrl+/`), **Third-Party Licences...**, **About SpaceMissionStudio** |
+| **Help** | **User Manual** (`F1`), **Keyboard Shortcuts** (`Ctrl+/`), **Disclaimer and Sources...**, **Third-Party Licences...**, **About SpaceMissionStudio** |
 
 ### Things and files
 
