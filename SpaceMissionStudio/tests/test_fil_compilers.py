@@ -20,20 +20,17 @@
 """The compiler finder of firmware in the loop (slice FIL-02, decision
 FIL-1; design section 10.1).
 
-Fake compilers stand in for GCC, Clang, MSVC and zig: small Python
+Fake compilers stand in for GCC, Clang, clang-cl and zig: small Python
 programs on a temporary ``PATH`` that print the recorded version text of
 each and write a program when asked to compile. The real compilers of the
-machine are tested too: the system compiler on Linux, and MSVC through
-``vswhere.exe`` on the Windows runner. Its detection time goes into the
-test report (``record_property``) and, as a warning, into the job's log,
-which the decisions quote (slice FIL-02, "Done when")."""
+machine are tested too. The app does not look for Visual Studio and does
+not build with its compiler (decision WIN-6)."""
 
 import json
 import os
 import sys
 import textwrap
 import time
-import warnings
 from pathlib import Path
 
 import pytest
@@ -69,7 +66,7 @@ _FAKE = textwrap.dedent('''\
         args = args[1:]
     if spec.get("zig") and args == ["version"]:
         print(spec["version"]); sys.exit(0)
-    if args == ["--version"] or (spec.get("msvc") and not args):
+    if args == ["--version"]:
         print(spec["version"]); sys.exit(0)
     if args == ["-dumpmachine"]:
         print(spec["machine"]); sys.exit(0)
@@ -128,7 +125,7 @@ def linux_search(folder: Path, chosen: str = "", cc: str = "", bundled: str | No
     ("Apple clang version 15.0.0 (clang-1500.3.9.4)\nTarget: arm64-apple-darwin23.4.0", "/usr/bin/cc", "clang",
      "15.0.0"),
     (CLANG_CL_VERSION, "C:/LLVM/bin/clang-cl.exe", "clang-cl", "19.1.5"),
-    (MSVC_BANNER, "C:/VS/bin/cl.exe", "msvc", "19.44.35211"),
+    (MSVC_BANNER, "C:/VS/bin/cl.exe", "unknown", ""),
     (ZIG_VERSION, "/opt/spacemissionstudio/compiler/zig/zig", "zig", "0.17.1"),
     ("tcc version 0.9.27 (x86_64 Linux)", "/usr/bin/tcc", "unknown", ""),
 ])
@@ -188,173 +185,50 @@ def test_cc_with_a_launcher_keeps_its_words_and_a_missing_cc_is_a_note(tmp_path)
                      "$CC names no-such-cc, which does not exist or is not on the PATH."]
 
 
-def test_on_windows_the_order_is_msvc_then_clang_cl_clang_gcc(tmp_path):
+def test_on_windows_the_order_is_gcc_clang_clang_cl_and_no_visual_studio(tmp_path):
+    """Decision WIN-6: cl.exe on the PATH is not a candidate, and no program of Visual Studio's installer runs."""
     tools = tmp_path / "bin"
-    for name, text in (("gcc", MINGW_VERSION), ("clang", CLANG_VERSION), ("clang-cl", CLANG_CL_VERSION)):
+    for name, text in (("gcc", MINGW_VERSION), ("clang", CLANG_VERSION), ("clang-cl", CLANG_CL_VERSION),
+                       ("cl", MSVC_BANNER)):
         fake(tools, name, text)
-    cl = fake(tmp_path / "vs", "cl", MSVC_BANNER, msvc=True)
-    studio = compilers.Candidate((str(cl),), compilers.SOURCE_VISUAL_STUDIO, {"PATH": str(cl.parent)})
-    found, _notes = compilers.candidates("", environ={"PATH": str(tools), "CC": "gcc"}, windows=True,
-                                         visual_studio=lambda: studio, bundled=lambda: None)
+    zig = fake(tmp_path / "zig", "zig", ZIG_VERSION, zig=True)
+    found, notes = compilers.candidates("", environ={"PATH": str(tools), "CC": "gcc",
+                                                     "ProgramFiles(x86)": str(tmp_path)}, windows=True,
+                                        bundled=lambda: str(zig))
     assert [(Path(c.command[0]).stem, c.source) for c in found] == [
-        ("cl", "visual-studio"), ("clang-cl", "path"), ("clang", "path"), ("gcc", "path")]
-    assert found[0].environment == {"PATH": str(cl.parent)}  # vcvars64.bat's environment goes with it
+        ("gcc", "path"), ("clang", "path"), ("clang-cl", "path"), ("zig", "bundled")]
+    assert notes == []
 
 
-def test_the_environment_that_vcvars_prints_is_read():
-    text = "PATH=C:\\VS\\bin;C:\\Windows\nINCLUDE=C:\\VS\\include\n=C:=C:\\work\n  not a variable\nLIB=\n"
-    assert compilers._parse_set_output(text) == {"PATH": "C:\\VS\\bin;C:\\Windows", "INCLUDE": "C:\\VS\\include",
-                                                 "LIB": ""}
-
-
-# ---- the Visual Studio lookup says which way it went (decision MSVC-1) ----------------------------------------
-
-def _studio(tmp_path, *, vcvars=True):
-    """A Visual Studio installer and installation under ``tmp_path``: the environment that points at them,
-    and the installation folder."""
-    installer = tmp_path / "x86" / "Microsoft Visual Studio" / "Installer"
-    installer.mkdir(parents=True)
-    (installer / "vswhere.exe").write_text("")
-    installation = tmp_path / "VS"
-    build = installation / "VC" / "Auxiliary" / "Build"
-    build.mkdir(parents=True)
-    if vcvars:
-        (build / "vcvars64.bat").write_text("")
-    return {"ProgramFiles(x86)": str(tmp_path / "x86"), "ComSpec": "cmd.exe"}, installation
-
-
-def _fake_run(vswhere, vcvars=None):
-    """A stand-in for ``compilers._run``: ``vswhere`` and ``vcvars`` are a ``_Ran`` or an exception for each
-    program (``vcvars64.bat`` runs as one command line, a string), and the calls are kept."""
-    calls = []
-
-    def run(command, *, timeout, cancelled=None):
-        calls.append((command, timeout))
-        answer = vcvars if isinstance(command, str) else vswhere
-        if isinstance(answer, BaseException):
-            raise answer
-        return answer
-
-    run.calls = calls
-    return run
-
-
-def _lookup(environ, run):
-    return compilers.visual_studio_lookup(windows=True, environ=environ, run=run)
-
-
-def test_the_lookup_finds_cl_and_keeps_the_environment_of_vcvars(tmp_path):
-    """vswhere.exe names the installation, vcvars64.bat prints its banner, the mark and the environment:
-    cl.exe is found on that PATH, and the banner is kept apart as the step's output."""
-    environ, installation = _studio(tmp_path)
-    cl = fake(tmp_path / "msvc", "cl", MSVC_BANNER, msvc=True)
-    banner = "** Visual Studio 2026 Developer Command Prompt v18.0\n[vcvarsall.bat] Environment initialized for: 'x64'"
-    run = _fake_run(compilers._Ran(0, f"{installation}\n"),
-                    compilers._Ran(0, f"{banner}\nSMS-VCVARS64-ENVIRONMENT\nPATH={cl.parent}\nINCLUDE=C:\\VS\n"))
-    lookup = _lookup(environ, run)
-    assert lookup.outcome == compilers.VS_FOUND and not lookup.failed, lookup.describe()
-    # Windows' which() spells the extension as PATHEXT does (cl.CMD): compare as the file system does.
-    assert [os.path.normcase(word) for word in lookup.candidate.command] == [os.path.normcase(str(cl.absolute()))]
-    assert lookup.candidate.environment == {"PATH": str(cl.parent), "INCLUDE": "C:\\VS"}  # not the banner
-    assert [step.program for step in lookup.steps] == ["vswhere.exe", "vcvars64.bat"]
-    assert lookup.steps[1].output_tail == banner  # the batch file's own output, without the environment
-    command_line, timeout = run.calls[1]
-    assert str(installation / "VC" / "Auxiliary" / "Build" / "vcvars64.bat") in command_line
-    assert timeout == compilers.VISUAL_STUDIO_TIMEOUT_S == 180.0
-
-
-@pytest.mark.parametrize(("vswhere", "vcvars", "outcome", "words"), [
-    (compilers._Ran(0, "\n"), None, compilers.VS_NO_CPP_TOOLS, "no Visual Studio has the C++ x64 tools"),
-    (compilers._Ran(87, "Error 0x57: bad argument"), None, compilers.VS_VSWHERE_FAILED, "exit 87"),
-    (OSError("access denied"), None, compilers.VS_VSWHERE_FAILED, "OSError: access denied"),
-    (compilers.subprocess.TimeoutExpired("vswhere", 180.0), None, compilers.VS_VSWHERE_TIMEOUT, "no exit (stopped)"),
-    (None, compilers._Ran(1, "[ERROR:vcvars64.bat] Invalid command line argument"), compilers.VS_VCVARS_FAILED,
-     "exit 1"),
-    (None, compilers._Ran(0, "no mark: the && chain stopped"), compilers.VS_VCVARS_FAILED, "no mark"),
-    (None, compilers.subprocess.TimeoutExpired("cmd", 180.0), compilers.VS_VCVARS_TIMEOUT,
-     "did not finish in 180 s"),
-    (None, OSError("no cmd.exe"), compilers.VS_VCVARS_FAILED, "OSError: no cmd.exe"),
-    (None, compilers._Ran(0, "SMS-VCVARS64-ENVIRONMENT\nPATH=C:\\nowhere\n"), compilers.VS_NO_CL, "no cl.exe"),
-])
-def test_each_way_the_lookup_fails_is_named_with_the_program_its_exit_and_its_output(
-        tmp_path, vswhere, vcvars, outcome, words):
-    """A lookup that finds no compiler says which step stopped it, with the exit code (or that the step was
-    stopped), the end of the output and the time, so a failed CI job explains itself (decision MSVC-1)."""
-    environ, installation = _studio(tmp_path)
-    lookup = _lookup(environ, _fake_run(compilers._Ran(0, f"{installation}\n") if vswhere is None else vswhere,
-                                        vcvars))
-    text = lookup.describe()
-    assert lookup.candidate is None
-    assert lookup.outcome == outcome, text
-    assert words in text
-    assert lookup.failed == (outcome != compilers.VS_NO_CPP_TOOLS)
-    assert text.startswith(f"Visual Studio lookup: {outcome} after ")
-
-
-def test_the_lookup_names_a_missing_installer_or_vcvars(tmp_path):
-    """No Visual Studio is not a failure; an installation without vcvars64.bat is one."""
-    assert compilers.visual_studio_lookup(windows=False).outcome == compilers.VS_NOT_WINDOWS
-    lookup = _lookup({"ProgramFiles(x86)": str(tmp_path / "none")}, _fake_run(None))
-    assert lookup.outcome == compilers.VS_NO_INSTALLER and not lookup.failed and lookup.steps == ()
-    environ, installation = _studio(tmp_path / "b", vcvars=False)
-    lookup = _lookup(environ, _fake_run(compilers._Ran(0, f"{installation}\n")))
-    assert lookup.outcome == compilers.VS_NO_VCVARS and lookup.failed
-    assert "vcvars64.bat does not exist" in lookup.describe()
-
-
-def test_a_long_output_is_kept_from_its_end():
-    """The end of an output holds the error: that end is kept."""
-    tail = compilers._tail("x" * 5000 + "the error")
-    assert tail.endswith("the error") and len(tail) == compilers._TAIL_CHARS + 3
-
-
-def test_a_visual_studio_that_could_not_be_set_up_is_a_note_of_the_search(tmp_path, monkeypatch):
-    """Settings › Firmware shows why an installed Visual Studio is not in the list."""
-    environ, installation = _studio(tmp_path)
-    run = _fake_run(compilers._Ran(0, f"{installation}\n"), compilers.subprocess.TimeoutExpired("cmd", 180.0))
-    real = compilers.visual_studio_lookup
-    monkeypatch.setattr(compilers, "visual_studio_lookup",
-                        lambda cancelled=None: real(windows=True, environ=environ, run=run))
-    _found, notes = compilers.candidates("", environ={"PATH": ""}, windows=True, bundled=lambda: None)
-    assert notes == ["Visual Studio's C++ compiler could not be set up: vcvars64.bat did not finish in 180 s"]
-
-
-def test_cancel_reaches_the_visual_studio_lookup(monkeypatch):
-    """Cancel can stop the Visual Studio step too (its limit is now 180 s)."""
-    seen = []
-
-    def lookup(cancelled=None):
-        seen.append(cancelled)
-        raise compilers.Cancelled
-
-    monkeypatch.setattr(compilers, "visual_studio_lookup", lookup)
-    monkeypatch.setattr(compilers.sys, "platform", "win32")
-    stop = lambda: False  # noqa: E731 -- the same object must arrive; the lookup itself raises Cancelled
-    with pytest.raises(compilers.Cancelled):
-        compilers.find_compilers("", probe=False, cancelled=stop)
-    assert seen == [stop]
+def test_visual_cs_compiler_is_not_used_when_it_was_the_choice(tmp_path):
+    """A choice kept from an earlier version: the finding says why the app does not build with it."""
+    cl = fake(tmp_path / "vs", "cl", MSVC_BANNER)
+    finding = compilers.find_compilers(str(cl), candidate_list=([compilers.Candidate((str(cl),), "chosen")], []))
+    assert finding.selected is None and finding.compilers[0].kind == "unknown"
+    assert finding.summary == "Your chosen compiler failed the probe: it is not GCC, Clang or zig."
 
 
 # ---- identify, probe and select ---------------------------------------------------------------------------------
 
-def test_fake_gcc_clang_msvc_and_zig_are_identified_and_probed(tmp_path):
+def test_fake_gcc_clang_clang_cl_and_zig_are_identified_and_probed(tmp_path):
+    """Each family is read, probed with its own flags, and the first usable one builds."""
     gcc = fake(tmp_path / "a", "gcc", GCC_VERSION)
     clang = fake(tmp_path / "b", "clang", CLANG_VERSION, machine="x86_64-pc-linux-gnu")
-    cl = fake(tmp_path / "c", "cl", MSVC_BANNER, msvc=True)
+    clang_cl = fake(tmp_path / "c", "clang-cl", CLANG_CL_VERSION)
     zig = fake(tmp_path / "d", "zig", ZIG_VERSION, machine="x86_64-linux-musl", zig=True)
     found = [compilers.Candidate((str(gcc),), "path"), compilers.Candidate((str(clang),), "path"),
-             compilers.Candidate((str(cl),), "visual-studio", dict(os.environ)),
+             compilers.Candidate((str(clang_cl),), "path"),
              compilers.Candidate((str(zig), "cc"), "bundled")]
     finding = compilers.find_compilers("", candidate_list=(found, []))
     assert [(c.kind, c.version, c.target) for c in finding.compilers] == [
         ("gcc", "13.3.0", "x86_64-linux-gnu"), ("clang", "18.1.3", "x86_64-pc-linux-gnu"),
-        ("msvc", "19.44.35211", "x64"), ("zig", "0.17.1", "x86_64-linux-musl")]
+        ("clang-cl", "19.1.5", "x86_64-pc-windows-msvc"), ("zig", "0.17.1", "x86_64-linux-musl")]
     assert all(c.usable for c in finding.compilers)
     assert finding.selected.command == (str(gcc),)
     assert finding.summary == "Builds use GCC 13.3.0 (PATH)."
-    # MSVC got its own flags; zig builds a static musl program on Linux (the owner's answer to Q3).
-    cl_args = json.loads(cl.with_name("cl.args").read_text())
-    assert cl_args[:5] == list(compilers.MSVC_PROBE_FLAGS) and any(a.startswith("/Fe") for a in cl_args)
+    # clang-cl got its own flags; zig builds a static musl program on Linux (the owner's answer to Q3).
+    cl_args = json.loads(clang_cl.with_name("clang-cl.args").read_text())
+    assert cl_args[:5] == list(compilers.CLANG_CL_PROBE_FLAGS) and any(a.startswith("/Fe") for a in cl_args)
     zig_args = json.loads(zig.with_name("zig.args").read_text())
     if WINDOWS:
         assert "-target" not in zig_args
@@ -389,14 +263,13 @@ def test_a_program_that_is_no_known_compiler_is_listed_but_never_used(tmp_path):
     finding = compilers.find_compilers(str(odd), candidate_list=([compilers.Candidate((str(odd),), "chosen")], []))
     assert finding.compilers[0].kind == "unknown" and finding.compilers[0].probe is None
     assert finding.selected is None
-    assert finding.summary == "Your chosen compiler failed the probe: it is not GCC, Clang, MSVC or zig."
+    assert finding.summary == "Your chosen compiler failed the probe: it is not GCC, Clang or zig."
 
 
 def test_with_no_compiler_the_finding_says_what_to_install():
     finding = compilers.find_compilers("", candidate_list=([], []))
     assert finding.selected is None and finding.compilers == ()
-    assert finding.summary == ("No C compiler was found. Install GCC or Clang (Linux), or Visual Studio "
-                               "(Windows).")
+    assert finding.summary == "No C compiler was found. Install GCC or Clang."
 
 
 def test_a_probe_with_no_answer_stops_at_its_time_limit(tmp_path, monkeypatch):
@@ -448,7 +321,7 @@ def test_identification_is_kept_per_executable_and_done_again_when_it_changes(tm
     compilers.find_compilers("", probe=False, candidate_list=search)
     assert calls(gcc) == ["--version", "-dumpmachine"] * 2
     kept = json.loads((compilers.data_dir() / "compilers.json").read_text())
-    assert kept["version"] == 1 and list(kept["entries"].values())[0]["kind"] == "gcc"
+    assert kept["version"] == compilers._CACHE_VERSION and list(kept["entries"].values())[0]["kind"] == "gcc"
 
 
 def test_the_choice_is_kept_and_an_empty_one_means_automatic(tmp_path):
@@ -495,34 +368,12 @@ def test_zig_builds_static_musl_programs_on_linux(machine, windows, target):
 
 # ---- the real compilers of this machine ------------------------------------------------------------------------
 
-@pytest.mark.skipif(WINDOWS, reason="the Windows runner's compiler is MSVC, tested below")
 def test_the_system_compiler_passes_the_probe():
     finding = compilers.find_compilers("")
     if not finding.compilers:
         pytest.skip("this machine has no C compiler")
     assert finding.selected is not None, compilers.record(finding)
     assert finding.selected.kind in ("gcc", "clang")
-
-
-@pytest.mark.skipif(not WINDOWS, reason="MSVC is on Windows only")
-def test_msvc_is_found_through_vswhere_and_passes_the_probe(record_property):
-    if not compilers.vswhere_path().is_file():
-        pytest.skip("no Visual Studio installer on this machine")
-    start = time.perf_counter()
-    lookup = compilers.visual_studio_lookup()
-    detection = time.perf_counter() - start  # [s]
-    record_property("msvc_detection_s", f"{detection:.2f}")
-    record_property("msvc_lookup", lookup.describe())
-    studio = lookup.candidate
-    assert studio is not None, lookup.describe()  # which step failed, its exit code, output and time (MSVC-1)
-    compiler = compilers.identify(studio)
-    assert not isinstance(compiler, str), compiler
-    assert compiler.kind == "msvc" and compiler.target == "x64"
-    probe = compilers.run_probe(compiler)
-    record_property("msvc_probe_s", f"{probe.seconds:.2f}")
-    assert probe.passed, probe
-    warnings.warn(f"FIL-02 measurement: MSVC {compiler.version} detection {detection:.2f} s "  # [s]
-                  f"(vswhere.exe and vcvars64.bat), probe {probe.seconds:.2f} s", UserWarning, stacklevel=1)
 
 
 def test_the_probe_of_zig_with_an_empty_cache_says_it_is_its_first_use(tmp_path, monkeypatch):

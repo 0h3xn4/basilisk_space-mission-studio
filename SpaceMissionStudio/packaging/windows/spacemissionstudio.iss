@@ -3,11 +3,12 @@
 ; A setup wizard: Welcome -> License -> Disclaimer -> install location -> Install, then a
 ; Start Menu (and optional Desktop) shortcut that starts the GUI.
 ;
-; Self-contained: the setup program carries a private CPython 3.14
-; (python-build-standalone) with Basilisk, SpaceMissionStudio and every
-; Python package installed, plus the support data (SPICE kernels, magnetic
-; field model) and the Earth orientation files -- the folder
-; packaging/bundle_python.py builds. Installing needs no Python on the
+; Self-contained: the setup program carries a private CPython 3.14 with
+; Basilisk, SpaceMissionStudio and every Python package installed, plus the
+; support data (SPICE kernels, magnetic field model) and the Earth
+; orientation files -- the folder packaging/bundle_python.py builds. All of
+; it is compiled with GCC: no file of Microsoft's Visual C++ runtime is in
+; it or needed (decision WIN-3, packaging/windows/gcc/README.md). Installing needs no Python on the
 ; machine and no internet. Data whose redistribution terms are unclear
 ; (two gravity fields, the albedo maps, the atmosphere tables, the space
 ; weather files) are left out; the app fetches them on first start, with
@@ -135,11 +136,11 @@ Type: files; Name: "{app}\constraints.txt"
 [Icons]
 ; pythonw.exe, the windowless interpreter, so no console window opens;
 ; -I isolates it from any PYTHONPATH or user site-packages.
-Name: "{group}\SpaceMissionStudio"; Filename: "{app}\python\pythonw.exe"; Parameters: "-I -m spacemissionstudio.cli gui"; WorkingDir: "{app}"; IconFilename: "{app}\spacemissionstudio.ico"
+Name: "{group}\SpaceMissionStudio"; Filename: "{app}\python\bin\pythonw.exe"; Parameters: "-I -m spacemissionstudio.cli gui"; WorkingDir: "{app}"; IconFilename: "{app}\spacemissionstudio.ico"
 ; The folder of the PDF editions, opened in Explorer.
 Name: "{group}\SpaceMissionStudio Documents (PDF)"; Filename: "{app}\docs"
 Name: "{group}\Uninstall SpaceMissionStudio"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\SpaceMissionStudio"; Filename: "{app}\python\pythonw.exe"; Parameters: "-I -m spacemissionstudio.cli gui"; WorkingDir: "{app}"; IconFilename: "{app}\spacemissionstudio.ico"; Tasks: desktopicon
+Name: "{autodesktop}\SpaceMissionStudio"; Filename: "{app}\python\bin\pythonw.exe"; Parameters: "-I -m spacemissionstudio.cli gui"; WorkingDir: "{app}"; IconFilename: "{app}\spacemissionstudio.ico"; Tasks: desktopicon
 
 [Registry]
 ; "Open with > SpaceMissionStudio" for scenario files (.json), for this
@@ -148,7 +149,7 @@ Name: "{autodesktop}\SpaceMissionStudio"; Filename: "{app}\python\pythonw.exe"; 
 ; uninstall.
 Root: HKCU; Subkey: "Software\Classes\SpaceMissionStudio.Scenario"; ValueType: string; ValueName: ""; ValueData: "SpaceMissionStudio scenario"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\SpaceMissionStudio.Scenario\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\spacemissionstudio.ico"
-Root: HKCU; Subkey: "Software\Classes\SpaceMissionStudio.Scenario\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\python\pythonw.exe"" -I -m spacemissionstudio.cli gui ""%1"""
+Root: HKCU; Subkey: "Software\Classes\SpaceMissionStudio.Scenario\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\python\bin\pythonw.exe"" -I -m spacemissionstudio.cli gui ""%1"""
 Root: HKCU; Subkey: "Software\Classes\.json\OpenWithProgids"; ValueType: string; ValueName: "SpaceMissionStudio.Scenario"; ValueData: ""; Flags: uninsdeletevalue
 
 [Run]
@@ -156,12 +157,12 @@ Root: HKCU; Subkey: "Software\Classes\.json\OpenWithProgids"; ValueType: string;
 ; files rather than the build machine's (the setup program does not know
 ; the folder when it is built). Unchecked hashes: valid whatever times the
 ; files get. Nothing is downloaded.
-Filename: "{app}\python\python.exe"; Parameters: "-I -m compileall -q -f -j 0 -x \.tmpl\.py$ --invalidation-mode unchecked-hash ""{app}\python"""; StatusMsg: "Preparing the Python files..."; Flags: runhidden waituntilterminated
+Filename: "{app}\python\bin\python.exe"; Parameters: "-I -m compileall -q -f -j 0 -x \.tmpl\.py$ --invalidation-mode unchecked-hash ""{app}\python"""; StatusMsg: "Preparing the Python files..."; Flags: runhidden waituntilterminated
 ; The Earth orientation files' manifest records absolute paths; point
 ; them at the folder chosen here (the .deb gets this at build time,
 ; packaging\bundle_python.py's relocate_earth_orientation).
-Filename: "{app}\python\python.exe"; Parameters: "-I -c ""import json, pathlib, sys; d = pathlib.Path(sys.prefix, 'share', 'spacemissionstudio', 'earth_orientation'); m = d / 'manifest.json'; e = json.loads(m.read_text(encoding='utf-8')); m.write_text(json.dumps([dict(k, path=str(d / pathlib.Path(k['path']).name)) for k in e], indent=2), encoding='utf-8')"""; StatusMsg: "Preparing the Python files..."; Flags: runhidden waituntilterminated
-Filename: "{app}\python\pythonw.exe"; Parameters: "-I -m spacemissionstudio.cli gui"; WorkingDir: "{app}"; Description: "Launch SpaceMissionStudio now"; Flags: postinstall skipifsilent nowait unchecked
+Filename: "{app}\python\bin\python.exe"; Parameters: "-I -c ""import json, pathlib, sys; d = pathlib.Path(sys.prefix, 'share', 'spacemissionstudio', 'earth_orientation'); m = d / 'manifest.json'; e = json.loads(m.read_text(encoding='utf-8')); m.write_text(json.dumps([dict(k, path=str(d / pathlib.Path(k['path']).name)) for k in e], indent=2), encoding='utf-8')"""; StatusMsg: "Preparing the Python files..."; Flags: runhidden waituntilterminated
+Filename: "{app}\python\bin\pythonw.exe"; Parameters: "-I -m spacemissionstudio.cli gui"; WorkingDir: "{app}"; Description: "Launch SpaceMissionStudio now"; Flags: postinstall skipifsilent nowait unchecked
 
 [UninstallDelete]
 ; Bytecode written by the step above is not in [Files]; zig's cache is

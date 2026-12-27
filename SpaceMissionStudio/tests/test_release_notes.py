@@ -221,6 +221,8 @@ def test_the_notes_list_no_pdf_download_and_say_the_installers_carry_them(tmp_pa
     assert "PDF" not in downloads and "SMS-" not in downloads
     assert "| Checksums | `SHA256SUMS-linux`, `SHA256SUMS-windows` | |" in downloads
     contents = notes.split("## What the installers contain", 1)[1].split("\n## ", 1)[0]
+    versions = release_notes.bundled_versions()
+    assert f"Windows: Python {versions['windows_python']}, PySide6 {versions['windows_pyside6']}" in contents
     assert len(release_notes.pdf_editions()) == 22
     assert "- **Documents:** the 22 PDF editions, from the User Manual to the ECSS documents" in contents
     assert "`/usr/share/doc/spacemissionstudio/pdf/`" in contents

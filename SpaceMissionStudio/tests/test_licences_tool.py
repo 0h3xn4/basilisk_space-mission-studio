@@ -172,11 +172,59 @@ def test_the_committed_data_files_are_consistent(licences):
     for entry in licences.load_json("components.json")["components"]:
         assert licences.spdx_allowed(entry["licence"], allowed), entry["name"]
     texts = {path.name for path in (TOOL.parent / "texts").rglob("*.txt")}
+    # The build of the Windows stack takes this one from the library's source archive.
+    assert "LICENSE.libtiff.txt" in (TOOL.parents[1] / "windows/gcc/build_wheels.sh").read_text("utf-8")
+    texts.add("LICENSE.libtiff.txt")
     for entry in licences.load_json("components.json")["components"]:
         for pattern in entry.get("licence_match", []):
             if pattern.startswith("licenses/"):
                 assert Path(pattern).name in texts, pattern
     json.loads((TOOL.parent / "overrides.json").read_text())
+
+
+def test_every_windows_library_has_an_allowed_licence(licences):
+    """packaging/legal/msys2.json: each licence is on the allowlist, and says what was read."""
+    allowed = licences.load_allowlist()
+    packages = licences.load_json("msys2.json")["packages"]
+    assert len(packages) > 50
+    for name, entry in packages.items():
+        assert licences.spdx_allowed(entry["licence"], allowed), name
+        assert entry["evidence"], name
+
+
+def test_gccs_exception_does_not_allow_the_gpl_alone(licences):
+    """GCC's runtime libraries may go with any program; other GPL-3.0 code may not (decision WIN-5)."""
+    allowed = licences.load_allowlist()
+    assert licences.spdx_allowed("GPL-3.0-or-later WITH GCC-exception-3.1", allowed)
+    assert not licences.spdx_allowed("GPL-3.0-or-later", allowed)
+    assert not licences.spdx_allowed("GPL-3.0-or-later WITH Classpath-exception-2.0", allowed)
+
+
+def test_a_windows_library_without_an_entry_fails_the_gate(licences, tmp_path):
+    """The gate reads STACK.json: a library in msys2.json passes, an unknown one has no known licence."""
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "licenses/msys2/zlib").mkdir(parents=True)
+    records = []
+    for name in ("zlib", "brand-new"):
+        (tmp_path / "bin" / f"{name}.dll").write_bytes(b"MZ")
+        (tmp_path / "licenses/msys2" / name).mkdir(exist_ok=True)
+        (tmp_path / "licenses/msys2" / name / "LICENSE").write_text("text", encoding="utf-8")
+        records.append({"name": licences.MSYS2_PREFIX + name, "version": "1-1", "licence": "spdx:Zlib", "url": "",
+                        "files": [f"bin/{name}.dll"], "licence_files": [f"licenses/msys2/{name}/LICENSE"]})
+    (tmp_path / "STACK.json").write_text(json.dumps({"packages": records, "python": []}), encoding="utf-8")
+    sbom = licences.build_sbom(tmp_path, "t")
+    problems = licences.check(sbom, tmp_path, None)
+    assert [p for p in problems if "brand-new" in p and "no known licence" in p]
+    assert not [p for p in problems if "zlib" in p or "STACK.json" in p]
+
+
+def test_the_sources_to_offer_are_those_of_the_lgpl_libraries(licences, tmp_path):
+    """The LGPL asks for the source of the library with the binary: each source package once."""
+    packages = [{"name": licences.MSYS2_PREFIX + name, "source": source} for name, source in
+                (("qt6-base", "qt.src.tar.zst"), ("pyside6", "pyside.src.tar.zst"), ("shiboken6", "pyside.src.tar.zst"),
+                 ("zlib", "zlib.src.tar.zst"))]
+    (tmp_path / "STACK.json").write_text(json.dumps({"packages": packages}), encoding="utf-8")
+    assert licences.stack_sources(tmp_path) == ["pyside.src.tar.zst", "qt.src.tar.zst"]
 
 
 def test_a_file_replaced_by_a_link_stays_claimed_by_its_distribution(licences, tmp_path):
@@ -199,33 +247,43 @@ BSK_TEXTS = TOOL.parent / "texts" / "basilisk-2.12.0"
 #: What the Linux and the Windows wheels of bsk and bsk-opnav 2.12.0 hold of other projects
 #: (opened 2026-12-26): MuJoCo's own files, and the modules that the other libraries are linked into.
 _BSK_TREES = {
-    "linux": ["bsk.libs/libmujoco-7b47f06a.so.3.11.0", "Basilisk/libarchitectureLib.so",
+    "linux": ["bsk.libs/libmujoco-7b47f06a.so.3.11.0", "Basilisk/simulation/_spacecraft.so",
               "Basilisk/simulation/_vizInterface.so", "Basilisk/simulation/_spiceInterface.so",
               "Basilisk/simulation/_camera.so", "Basilisk/simulation/_simpleAntenna.so",
               "Basilisk/fswAlgorithms/_mrpPDRust.so"],
-    "windows": ["Basilisk/mujoco.dll", "Basilisk/mujoco_plugin/sensor.dll", "Basilisk/architecturelib.dll",
+    "windows": ["Basilisk/mujoco.dll", "Basilisk/mujoco_plugin/sensor.dll", "Basilisk/simulation/_spacecraft.pyd",
                 "Basilisk/simulation/_vizInterface.pyd", "Basilisk/simulation/_spiceInterface.pyd",
                 "Basilisk/simulation/_camera.pyd", "Basilisk/simulation/_simpleAntenna.pyd",
                 "Basilisk/fswAlgorithms/_mrpPDRust.pyd"],
+    "windows, GCC": ["Basilisk/libmujoco.dll", "Basilisk/mujoco_plugin/libsensor.dll",
+                     "Basilisk/simulation/_spacecraft.pyd", "Basilisk/simulation/_vizInterface.pyd",
+                     "Basilisk/simulation/_spiceInterface.pyd", "Basilisk/simulation/_camera.pyd",
+                     "Basilisk/simulation/_simpleAntenna.pyd"],
 }
 
 
 @pytest.mark.parametrize("system", sorted(_BSK_TREES))
-def test_the_libraries_inside_basilisk_have_their_notices(licences, tmp_path, system):
+def test_the_libraries_inside_basilisk_have_their_notices(licences, monkeypatch, tmp_path, system):
     """Basilisk's wheels list these files as their own, so the gate alone does not miss them
-    (decision LIC-1): each library is a component, and each text of the folder belongs to one."""
+    (decision LIC-1): each library is a component, and each text of the bundle belongs to one. The
+    build with GCC has no Rust modules, and its CFITSIO is a package of the stack (LIC-2)."""
+    monkeypatch.syspath_prepend(str(TOOL.parents[1]))
+    import bundle_python
+    gcc = system == "windows, GCC"
+    if gcc:
+        (tmp_path / licences.STACK_FILE).write_text('{"packages": []}', encoding="utf-8")
     for name in _BSK_TREES[system]:
         path = tmp_path / "site-packages" / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x")
     (tmp_path / "licenses").mkdir()
-    for text in BSK_TEXTS.glob("*.txt"):
+    for text in bundle_python.basilisk_texts("windows" if gcc else "linux"):
         (tmp_path / "licenses" / text.name).write_bytes(text.read_bytes())
     sbom = licences.build_sbom(tmp_path, "t")
     names = {component["name"].split(" (")[0] for component in sbom["components"]}
     assert names == {"MuJoCo", "CSPICE toolkit", "Eigen", "Protocol Buffers for C++", "ZeroMQ libzmq", "cppzmq",
-                     "OpenCV", "FlatBuffers", "libjpeg", "libpng", "zlib", "CFITSIO",
-                     "Rust standard library and crates"}
+                     "OpenCV", "FlatBuffers", "libjpeg", "libpng", "zlib"} | (
+                         {"Windows build record"} if gcc else {"CFITSIO", "Rust standard library and crates"})
     unclaimed = {p["value"] for p in sbom["properties"] if p["name"] == "smstudio:unclaimed"}
     assert not [name for name in unclaimed if name.startswith("licenses/")]
     licences.write_notices(sbom, tmp_path, tmp_path / "NOTICES.txt")

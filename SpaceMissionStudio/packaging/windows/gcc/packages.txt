@@ -1,0 +1,37 @@
+# The MSYS2 UCRT64 packages that the Windows stack is made of or built with, without the prefix
+# mingw-w64-ucrt-x86_64-. packages.lock pins these and everything they need, with their SHA-256.
+#
+# In the stack
+python
+pyside6
+qt6-svg
+qt6-webengine
+qt6-pdf
+openblas
+cfitsio
+libyaml
+freetype
+lcms2
+libwebp
+# Build tools
+gcc
+ccache
+clang
+cmake
+python-cppy
+cython
+meson
+meson-python
+ninja
+pkgconf
+make
+pybind11
+python-jinja
+python-numpy
+python-pip
+python-requests
+python-setuptools
+python-setuptools-scm
+python-versioneer
+python-wheel
+swig
