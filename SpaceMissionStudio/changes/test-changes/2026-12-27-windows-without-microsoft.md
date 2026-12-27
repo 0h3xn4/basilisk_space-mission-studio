@@ -2,7 +2,8 @@
 
 - New: `tests/test_windows_stack.py`. It checks the reader of a program's
   imports, the search for Microsoft files, the choice of libraries and the
-  pins of the Windows build.
+  pins of the Windows build, and that `install.ps1` installs the same
+  Basilisk requirement as the setup program.
 - New in `tests/test_licences_tool.py`: each Windows library has an allowed
   licence; GCC's exception does not allow the GPL alone; a library without
   an entry fails the gate; the sources to offer are those of the LGPL

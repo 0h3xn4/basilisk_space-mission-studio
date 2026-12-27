@@ -49,6 +49,9 @@ $Entry = [regex]::Match($Builds, '(?s)"windows": \(\s*((?:"[^"]*"\s*)+),\s*"([0-
 if (-not $Entry.Success) { throw "packaging\bundle_python.py names no Windows archive" }
 $StackUrl = -join ([regex]::Matches($Entry.Groups[1].Value, '"([^"]*)"') | ForEach-Object { $_.Groups[1].Value })
 $StackSha256 = $Entry.Groups[2].Value
+# Basilisk is in the archive; most of the packages that it needs are not.
+$Basilisk = [regex]::Match($Builds, '(?m)^BASILISK_REQUIREMENT = "([^"]+)"').Groups[1].Value
+if (-not $Basilisk) { throw "packaging\bundle_python.py names no Basilisk version" }
 
 $PythonDir = Join-Path $Prefix "python"
 # A failed install removes what this run created, so a second attempt
@@ -104,7 +107,7 @@ $WheelItem = Get-Item $SpaceMissionStudioWheel
 $WheelUri = ([System.Uri]$WheelItem.FullName).AbsoluteUri
 $WheelSha256 = (Get-FileHash $WheelItem.FullName -Algorithm SHA256).Hash.ToLower()
 $RequirementFile = Join-Path $Prefix "spacemissionstudio-requirement.txt"
-Set-Content -Encoding ascii -Path $RequirementFile -Value "spacemissionstudio[gui] @ $WheelUri --hash=sha256:$WheelSha256"
+Set-Content -Encoding ascii -Path $RequirementFile -Value $Basilisk, "spacemissionstudio[gui] @ $WheelUri --hash=sha256:$WheelSha256"
 $Pins = Join-Path $Prefix "constraints-hashes.txt"
 Get-Content (Join-Path $ScriptDir "constraints-hashes.txt") | Where-Object { $_ -notmatch '^(PySide6|shiboken6)' } |
     Set-Content -Encoding ascii $Pins

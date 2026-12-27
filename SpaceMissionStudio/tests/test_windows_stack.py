@@ -188,3 +188,16 @@ def test_pip_finds_qt_for_python_in_the_stack(stack, tmp_path):
     found, = metadata.distributions(path=[str(tmp_path)])
     assert (found.metadata["Name"], found.version) == ("PySide6", "6.12.1")
     assert [path.name for path in written] == ["INSTALLER", "METADATA"]
+
+
+def test_the_install_script_installs_what_the_setup_program_does(bundle):
+    """``install.ps1`` reads the archive and Basilisk's requirement from ``bundle_python.py``. The archive has
+    Basilisk without the packages it needs: the script left them out, and the app did not start (no pooch)."""
+    script = (_PACKAGING / "install.ps1").read_text(encoding="utf-8")
+    builds = (_PACKAGING / "bundle_python.py").read_text(encoding="utf-8")
+    patterns = re.findall(r"\[regex\]::Match\(\$Builds, '([^']+)'\)", script)
+    archive, basilisk = (re.search(pattern, builds) for pattern in patterns)
+    url, sha256 = bundle.PYTHON_BUILDS["windows"]
+    assert ("".join(re.findall('"([^"]*)"', archive.group(1))), archive.group(2)) == (url, sha256)
+    assert basilisk.group(1) == bundle.BASILISK_REQUIREMENT
+    assert re.search(r"-Path \$RequirementFile -Value \$Basilisk, ", script)
