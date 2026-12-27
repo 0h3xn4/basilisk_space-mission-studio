@@ -625,6 +625,8 @@ Also K-41 to K-45 (K-44 partly fixed), K-47 to K-51, K-56 and K-58.
 |  | It needs a fixed (not driven) solar array that the 3D model also draws. The panel and the drawn part then shaded each other and exchanged heat with each other. 2.32.0 added the option with the problem. |  |  |
 |  | If you solved such a model with 2.32.0 or 2.33.0, solve it again |  |  |
 | K-58 | Open (2026-12-27): 2.34.0 has no Windows setup program at first. The setup programs up to 2.33.0 hold proprietary files of Microsoft (its C++ runtime), and the owner wants none. | Windows users install from source with `packaging/install.ps1`; the setup program is added to the release when it holds no such file | `packaging/releases_without_windows.txt`; `docs/DECISIONS.md` WIN-1 |
+| K-59 | Closed: corrected for 2.35.0 (2026-12-27, #609, decisions TPI-1 to TPI-3). A run with pulsed thrusters uses rkf45 when the scenario chooses rkf78. Was: rkf78 gave a thruster pulse shorter than a dynamics step the strength of 41/840 of a step, whatever its length. | 2.34.0 and earlier: wrong attitude for thruster control (template 11: 37.6° instead of 20.2° at 60 s), and small errors for wheel momentum dumping and for the propellant of a tank (template 17: 16.4 g instead of 17.5 g) | `CHANGELOG.md` 2.35.0, Fixed; `docs/changes.md`, 2026-12-27; `docs/DECISIONS.md` TPI-1 |
+|  | In an earlier release, choose rkf45 in **Propagation setup**. |  |  |
 
 **Waivers and deviations:** D-01 to D-13 (RD4). D-08 to D-13 are signed; D-01 to D-07
 are not (decision 14, H08).

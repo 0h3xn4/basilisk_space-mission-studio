@@ -421,7 +421,7 @@ One JSON object per run. Its keys:
 | `qualified_basilisk_version` | string | - | The Basilisk version that the app is qualified with. |
 | `basilisk_qualified` | boolean | - | Whether the run used the qualified version. |
 | `run_started_utc` | string | ISO 8601, UTC | When the run started. |
-| `integrator` | string | - | The integrator. |
+| `integrator` | string | - | The integrator that ran: `rkf45` in place of `rkf78` when the run has thrusters that fire in pulses. |
 | `dynamics_task_rate_s` | number | s | The dynamics step. |
 | `dependency_versions` | object | - | The version of each runtime dependency. |
 | `data_files` | object | - | Each reference data file that the run used (table below). |
