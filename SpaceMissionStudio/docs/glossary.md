@@ -234,6 +234,10 @@ swing stops.
 **Fluence:** the number of particles that go through each square
 centimetre in a given time. It is the flux multiplied by the time.
 
+**Frozen orbit:** an orbit whose perigee stays over the same latitude, so
+that the height over a place is the same on each pass. **Orbit › Orbit
+design** finds it ([Orbit design](models/orbit-design.md)).
+
 **FSW (flight software):** the software on the spacecraft. In
 SpaceMissionStudio it is the attitude software: navigation, guidance and
 control, made from Basilisk's own modules.
@@ -251,6 +255,10 @@ imported [OPM](#o) files.
 **GEO (geostationary orbit):** a circular orbit about 35,786 km above
 the equator. A satellite in it goes around once a day, so it stays above
 the same point on the ground.
+
+**Gap (revisit time):** the time that a place on the ground waits between
+two views of a spacecraft
+([Coverage and revisit](models/coverage.md)).
 
 **Ground station:** an antenna at a fixed point on Earth.
 SpaceMissionStudio calculates when each spacecraft can see each station
@@ -389,6 +397,11 @@ spacecraft (**Spacecraft model › Results** and the areas of their subjects,
 `spacemissionstudio model-analyses`). They are disturbance torques,
 sensor blinding, antenna obstruction, array shading, atomic oxygen
 exposure and brightness.
+
+**Molniya orbit:** a long, narrow orbit with two revolutions in a day at
+63.4 deg, high over one hemisphere for most of its time. A **Tundra
+orbit** has one revolution in a day
+([Orbit design](models/orbit-design.md)).
 
 **Monte Carlo:** many runs of the same scenario with small random
 changes (mass, attitude, orbit, drag and more). The result is the range
@@ -566,6 +579,10 @@ They are a relative semi-major axis (a drift), a relative mean longitude
 (the along-track offset) and the two [e/i vectors](#e). The app gives
 them in metres: the numbers times the semi-major axis of the chief.
 
+**Repeating ground track:** a ground track that closes after a whole number
+of revolutions and days, the cycle. The same places come back under the
+spacecraft ([Orbit design](models/orbit-design.md)).
+
 **Replanning:** a new plan from a given time. Activities that started
 before that time stay as flown. The app plans the rest of the horizon
 again, for example after a lost pass.
@@ -641,6 +658,10 @@ its position when drag and gravity move it away.
 **Stowed configuration:** the positions of the deployable parts (arrays,
 booms, antennas) during launch, folded against the bus.
 
+**Sun outage:** the time when the Sun stands behind a satellite, as a
+ground station sees it, and its radio noise can take the downlink
+([Sun outages](models/sun-outages.md)).
+
 **Sun-synchronous orbit (SSO):** a near-polar orbit whose plane turns
 once a year, in step with the Sun. The satellite flies over each
 latitude at the same local solar time every day. Earth observation
@@ -676,7 +697,8 @@ a satellite of Earth.
 
 **TLE (two-line element set):** the short text format of the published
 orbits of tracked satellites, for example from CelesTrak. You can use
-one to give the start orbit.
+one to give the start orbit, and make one from a run
+([A TLE from a run](models/tle-from-a-run.md)).
 
 **Torque rod (magnetic torquer, MTB):** an electromagnet that pushes
 against the magnetic field of Earth to turn the spacecraft. Here it

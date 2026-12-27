@@ -23,7 +23,7 @@ Basilisk 2.12.0, the ``gui`` extra and the reference data installed::
     QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py docs/images
 
 It opens templates 22, 18 and 07 (22 also on its JSON page, a key
-misspelt), opens the Help menu at Template files, runs template 22 for
+misspelt, and on Orbit › Orbit design), opens the Help menu at Template files, runs template 22 for
 one day and then two (Compare), shows the radiation dose of the first
 run, fills Software › Modules and modes for template 07, runs the
 firmware tests of a wheel project on template 07, runs template 25's
@@ -160,6 +160,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     spin(4.0)  # [s]
     save("scenario_editor_tab.png")
     capture_json_page(window, out, spin)
+    capture_orbit_design(window, out, spin, wait)
 
     window.on_run()
     wait(lambda: window.event_timeline_widget.table.row_count() > 0, 300.0, "the run of template 22")  # [s]
@@ -167,6 +168,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     spin(2.0)  # [s]
     save("events_tab.png")
     capture_radiation_dose(window, out, spin, wait)
+    capture_tle_from_run(window, out, spin, wait)
 
     # Compare: the same template again, two days long (the manual's caption).
     scenario = window.scenario_editor.to_scenario()
@@ -211,12 +213,17 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     spin(4.0)  # [s]
     save("monte_carlo_tab.png")
 
+    open_template("04_walker_constellation.json")
+    capture_coverage(window, out, spin, wait)
+
     open_template("07_attitude_pointing_with_adcs_hardware.json")
     window.show_view(window.flight_software_widget)
     spin(1.5)  # [s]
     save("flight_software_tab.png")
     capture_modules_and_modes(window, out, spin)
     capture_firmware(window, out, spin, wait)
+    open_template("19_sun_pointing_comms_link.json")
+    capture_sun_outages(window, out, spin, wait)
     capture_thermal(window, out, spin, wait, open_template)
 
     from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
@@ -301,6 +308,54 @@ def capture_help_menu(window, out: Path, spin) -> None:
     menu.close()
     bar.setActiveAction(None)
     spin(0.5)  # [s]
+
+
+def capture_orbit_design(window, out: Path, spin, wait) -> None:
+    """``orbit_design.png``: Orbit › Orbit design with its first search."""
+    page = window.orbit_workspace.design_page
+    window.show_view(page)
+    wait(lambda: page.designs, 60.0, "the orbits of Orbit design")  # [s]
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "orbit_design.png"))
+    print(f"wrote {out / 'orbit_design.png'}")
+
+
+def capture_sun_outages(window, out: Path, spin, wait) -> None:
+    """``sun_outages.png``: Comms › Sun outages for a satellite over 19.2
+    deg east at the station of template 19, a year ahead."""
+    page = window.comms_workspace.sun_outage_page
+    window.show_view(page)
+    page.question_combo.setCurrentIndex(1)
+    page.longitude_field.setValue(19.2)  # [deg]
+    wait(lambda: page.table.row_count() > 0, 60.0, "the Sun outages")  # [s]
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "sun_outages.png"))
+    print(f"wrote {out / 'sun_outages.png'}")
+
+
+def capture_coverage(window, out: Path, spin, wait) -> None:
+    """``coverage.png``: Orbit › Coverage for the run of template 04, a
+    Walker constellation of six."""
+    page = window.orbit_workspace.coverage_page
+    window.on_run()
+    wait(lambda: page.spacecraft_combo.count() == 7, 300.0, "the run of template 04")  # [s] all and each of the six
+    window.show_view(page)
+    wait(lambda: page.found is not None, 120.0, "the coverage of template 04")  # [s]
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "coverage.png"))
+    print(f"wrote {out / 'coverage.png'}")
+
+
+def capture_tle_from_run(window, out: Path, spin, wait) -> None:
+    """``tle_from_run.png``: Orbit › TLE from a run for the run of template
+    22, fitted to its first half."""
+    page = window.orbit_workspace.tle_page
+    window.show_view(page)
+    page.end_field.setValue(page.end_field.value() / 2.0)
+    wait(lambda: page.found is not None, 60.0, "the TLE of template 22")  # [s]
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "tle_from_run.png"))
+    print(f"wrote {out / 'tle_from_run.png'}")
 
 
 def capture_radiation_dose(window, out: Path, spin, wait) -> None:

@@ -691,6 +691,20 @@ class ScenarioEditorWidget(QWidget):
         self.changed.emit()
         return len(config.variables)
 
+    def set_orbit(self, name: str, orbit) -> bool:
+        """Make ``orbit`` (an ``OrbitIC``) the initial orbit of spacecraft
+        ``name`` as one edit, which Undo takes back (decision OD-6); False
+        without that spacecraft."""
+        self.flush_forms()
+        scenario = self._draft_scenario()
+        config = next((sc for sc in scenario.spacecraft if sc.name == name), None)
+        if config is None:
+            return False
+        config.orbit = orbit
+        self.from_scenario(scenario)
+        self.changed.emit()
+        return True
+
     def _refresh_sweep_targets(self) -> None:
         """What a sweep variable can name: the spacecraft, the stations and
         the labelled commands as they are now."""

@@ -71,7 +71,8 @@ KINDS = (ACCESS, ECLIPSE, BURN, THRUSTER, MODE, DOWNLINK, PROXIMITY, LINK_CONTAC
 BLINDING = "blinding"
 OBSTRUCTION = "obstruction"
 VISIBLE = "visible"
-MODEL_KINDS = (BLINDING, OBSTRUCTION, VISIBLE)
+SUN_OUTAGE = "Sun outage"  # Comms › Sun outages (analyses.sun_outage), added when its page has looked at the run
+MODEL_KINDS = (BLINDING, OBSTRUCTION, VISIBLE, SUN_OUTAGE)
 # The thermal analysis's events (thermal.results): a node outside its limits, added when a case is solved.
 THERMAL_LIMIT = "thermal limit"
 THERMAL_KINDS = (THERMAL_LIMIT,)
