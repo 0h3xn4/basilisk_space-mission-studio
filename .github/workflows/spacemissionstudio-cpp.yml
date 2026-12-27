@@ -1,5 +1,5 @@
 # SpaceMissionStudio's C++ part (SpaceMissionStudio/cpp, decisions CPP-1 to
-# CPP-8): built with GCC on Linux and on Windows, with its tests. Each test
+# CPP-9): built with GCC on Linux and on Windows, with its tests. Each test
 # job runs Basilisk in its own process, as the C++ window does.
 name: "SpaceMissionStudio C++"
 
@@ -12,8 +12,9 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/native.py"
       - "SpaceMissionStudio/spacemissionstudio/model3d/raycast.py"
       - "SpaceMissionStudio/spacemissionstudio/thermal/**"
-      - "SpaceMissionStudio/spacemissionstudio/gui/native_plots.py"
-      - "SpaceMissionStudio/spacemissionstudio/gui/native_widgets.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/native_*.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/mission_view_*.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/model_view_widget.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/results_widget.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/compare_widget.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/monte_carlo_insight.py"
@@ -92,6 +93,21 @@ jobs:
           python -m pytest cpp/tests/test_native_plots.py tests/gui/test_plot*.py tests/gui/test_results_*.py \
             tests/gui/test_compare_tab.py tests/gui/test_monte_carlo_results_widget.py \
             tests/gui/test_trace_affordance.py tests/gui/test_relative_motion_widget.py -q -n auto -p no:cacheprovider
+      # Results › 3D View, its own tests as well: all but those that look into the web page (decision CPP-9).
+      - name: The C++ 3D view in today's pages
+        run: |
+          export SMS_VIEW3D_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_view3d.so"
+          python -m pytest cpp/tests/test_native_view3d.py tests/gui/test_mission_view.py tests/gui/test_ground_map.py \
+            tests/gui/test_live_run_3d.py tests/gui/test_breakout.py tests/gui/test_thermal_views.py \
+            tests/gui/test_value_sheets.py -q -n auto -p no:cacheprovider
+      # The 3D view of the model editor, the thermal pages and the 3D plots of Results, in the same library (CPP-10).
+      - name: The C++ model view in today's pages
+        run: |
+          export SMS_VIEW3D_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_view3d.so"
+          python -m pytest cpp/tests/test_native_model_view.py cpp/tests/test_native_scenes.py tests/gui/test_model_view_*.py \
+            tests/gui/test_model_editor*.py tests/gui/test_thermal_generate_dialog.py tests/gui/test_thermal_map.py \
+            tests/gui/test_thermal_mesh_tab.py tests/gui/test_thermal_viewer.py \
+            tests/gui/test_relative_motion_widget.py tests/gui/test_libration_view_widget.py -q -n auto -p no:cacheprovider
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: ${{ !cancelled() }}
         with:

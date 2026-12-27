@@ -35,6 +35,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from run_view import ask_page as _js, wait_until_ready
 
 pytestmark = pytest.mark.requires_gui
 
@@ -275,13 +276,6 @@ def test_a_run_warning_lives_in_problems_not_on_the_plots_page(window, qtbot):
 
 # -- UI-51: the 3D View ---------------------------------------------------------------------------
 
-def _js(qtbot, view, script):
-    out = []
-    view.web_view.page().runJavaScript(script, 0, out.append)
-    qtbot.waitUntil(lambda: bool(out), timeout=20000)
-    return out[0]
-
-
 def test_the_3d_view_fills_its_width_and_its_note_is_one_line_where_it_helps(app_look, qtbot):
     """The canvas was 16 px narrower than its page (a dark strip on the
     right); the scale note was two lines under the controls in every view.
@@ -299,12 +293,13 @@ def test_the_3d_view_fills_its_width_and_its_note_is_one_line_where_it_helps(app
     view.resize(900, 600)
     view.show()
     view.set_run(scenario, _circle(scenario.spacecraft[0].name))
-    qtbot.waitUntil(lambda: view.scene is not None, timeout=30000)
-    qtbot.waitUntil(lambda: view._page_ready, timeout=60000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true && MV.style !== null") is True, timeout=60000)
+    wait_until_ready(qtbot, view)
     qtbot.wait(500)
-    widths = json.loads(_js(qtbot, view, "JSON.stringify([document.getElementById('view').clientWidth, "
-                                         "MV.renderer.domElement.clientWidth, window.innerWidth])"))
+    if view.web_view is not None:
+        widths = json.loads(_js(qtbot, view, "JSON.stringify([document.getElementById('view').clientWidth, "
+                                             "MV.renderer.domElement.clientWidth, window.innerWidth])"))
+    else:
+        widths = [view.native.state()["picture"][0], view.globe.width(), view.stack.width()]
     assert widths[0] == widths[1] == widths[2], widths
     note = view.scale_note
     assert note.isVisibleTo(view) and not note.wordWrap()

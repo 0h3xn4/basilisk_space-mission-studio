@@ -15,8 +15,8 @@
 #
 #
 #
-"""The look of Results › 3D View's page (``gui/assets/mission_view/``),
-as data the page applies with ``MV.setStyle``: the colours of what it
+"""The look of Results › 3D View (the page ``gui/assets/mission_view/`` or
+the C++ view), as data it applies with ``setStyle``: the colours of what it
 depicts (the same in every theme), each spacecraft's colour (the
 categorical palette's dark steps in order, in every theme: they are drawn
 on black space), and the CSS of its overlays (the
@@ -30,7 +30,8 @@ from .palettes import (ATMOSPHERE_COLOUR, AXIS_COLOURS, LINE_OF_SIGHT_COLOUR, NA
                        SPACE_COLOUR, STATION_COLOUR, STATION_OUTLINE_COLOUR, SUN_COLOUR, VELOCITY_COLOUR, depicted)
 from .plotly_template import font_faces
 from .tokens import tokens
-from .typography import BORDER, RADIUS, SIZE, SPACE, WEB_FONT_STACK, WEB_MONO_STACK, WEIGHT
+from .typography import (BORDER, MONO_FONT_FAMILY, RADIUS, SIZE, SPACE, UI_FONT_FAMILY, WEB_FONT_STACK, WEB_MONO_STACK,
+                         WEIGHT)
 
 _CONE_OPACITY = 0.22  # [-] a field of view or a plume
 _PATH_OPACITY = 0.45  # [-] the whole path, under the trail
@@ -77,11 +78,21 @@ def overlay_css(t: dict[str, str]) -> str:
             f"top: -{_STATION_MARKER_PX + SPACE['xs']}px; {panel} padding: 0 {SPACE['xs']}px; }}")
 
 
+def overlay_look(t: dict[str, str]) -> dict:
+    """The same look as :func:`overlay_css`, for the C++ view."""
+    return {
+        "back": t["bg.raised"], "border": t["border.subtle"], "text": t["text.primary"],
+        "muted": t["text.secondary"], "live": t["status.critical.soft"],
+        "font": UI_FONT_FAMILY, "mono": MONO_FONT_FAMILY, "small": SIZE["small"], "caption": SIZE["caption"],
+        "gap": SPACE["xs"], "corner": RADIUS["panel"], "corner_small": RADIUS["control"],
+    }
+
+
 def mission_view_style(mode: str) -> dict:
     """Everything ``MV.setStyle`` takes for theme ``mode``."""
     t = tokens(mode)
     return {
-        "mode": mode, "css": overlay_css(t), "space": SPACE_COLOUR, "crafts": depicted(),
+        "mode": mode, "css": overlay_css(t), "panel": overlay_look(t), "space": SPACE_COLOUR, "crafts": depicted(),
         "sun": SUN_COLOUR, "plain": PLAIN_BODY_COLOUR, "atmosphere": ATMOSPHERE_COLOUR,
         "axes": list(AXIS_COLOURS), "nadir": NADIR_COLOUR, "velocity": VELOCITY_COLOUR,
         "station": STATION_COLOUR, "link": LINE_OF_SIGHT_COLOUR, "fov": t["accent"], "plume": t["status.caution"],

@@ -33,6 +33,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from run_view import ask_page as _js, state as _state, wait_until_drawn, wait_until_ready
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -120,20 +121,8 @@ def _run():
     return scenario, result
 
 
-def _js(qtbot, view, script):
-    out = []
-    view.web_view.page().runJavaScript(script, 0, out.append)
-    qtbot.waitUntil(lambda: bool(out), timeout=20000)
-    return out[0]
-
-
-def _state(qtbot, view):
-    return json.loads(_js(qtbot, view, "JSON.stringify(MV.state())"))
-
-
 def _drawn(qtbot, view) -> None:
-    qtbot.waitUntil(lambda: view.scene is not None and view._page_ready, timeout=60000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true && MV.style !== null") is True, timeout=60000)
+    wait_until_ready(qtbot, view)
 
 
 def _with_run(window, qtbot):
@@ -202,14 +191,14 @@ def test_the_commands_need_an_open_scenario(unopened):
 # -- detach and attach ------------------------------------------------------------------------------------
 
 def test_detach_and_attach_keep_the_same_3d_view_its_page_and_its_state(window, qtbot):
-    """The same widget, web view and scene in the window and back; the
+    """The same widget, globe and scene in the window and back; the
     slider, the camera's view and the page's frame as they were; the tab
     keeps its index and text and shows the placeholder meanwhile."""
     view = _with_run(window, qtbot)
-    web_view, scene = view.web_view, view.scene
+    globe, scene = view.globe, view.scene
     view.slider.setValue(42)
     view.view_combo.setCurrentIndex(1)  # Follow the spacecraft
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 42, timeout=10000)
+    wait_until_drawn(qtbot, view, 42)
     tabs = window.results_views
     index = tabs.indexOf(view)
     count = tabs.count()
@@ -222,19 +211,20 @@ def test_detach_and_attach_keep_the_same_3d_view_its_page_and_its_state(window, 
     assert tabs.currentIndex() == index and placeholder.isVisible()
     assert placeholder.title_label.text() == "3D View is in its own window"
     assert placeholder.button.text() == "Bring back" and placeholder.button.property("variant") != "primary"
-    assert view.web_view is web_view and view.scene is scene and view.slider.value() == 42
+    assert view.globe is globe and view.scene is scene and view.slider.value() == 42
     view.slider.setValue(100)  # the page keeps drawing in the window
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 100, timeout=10000)
+    wait_until_drawn(qtbot, view, 100)
     state = _state(qtbot, view)
-    assert state["view"]["mode"] == "follow" and state["contextAlive"] is True
+    assert state["view"]["mode"] == "follow" and state.get("contextAlive", True)
 
     placeholder.button.click()
     assert not window.breakouts.is_detached("3d_view") and not view.isWindow()
     assert tabs.widget(index) is view and tabs.currentIndex() == index and placeholder.isHidden()
-    assert view.isVisible() and view.web_view is web_view and view.scene is scene
+    assert view.isVisible() and view.globe is globe and view.scene is scene
     assert view.slider.value() == 100 and view.view_combo.currentIndex() == 1
     qtbot.waitUntil(lambda: _state(qtbot, view)["frame"] == 100, timeout=10000)
-    assert _js(qtbot, view, "JSON.stringify(MV_ERRORS)") == "[]"
+    if view.web_view is not None:
+        assert _js(qtbot, view, "JSON.stringify(MV_ERRORS)") == "[]"
 
 
 def test_closing_the_window_brings_the_view_back(window, qtbot):
@@ -501,6 +491,7 @@ def _try_js(qtbot, view, code: str) -> str:
                             "catch (e) { return String(e && e.stack || e); } })()")
 
 
+@pytest.mark.web_3d
 def test_the_3d_view_recovers_a_webgl_context_given_back(qtbot):
     """webglcontextlost stops drawing; webglcontextrestored makes a new
     renderer and keeps the same scene, camera, frame and time shown.
@@ -516,11 +507,11 @@ def test_the_3d_view_recovers_a_webgl_context_given_back(qtbot):
     view.set_run(*_run())
     _drawn(qtbot, view)
     view.slider.setValue(77)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 77, timeout=10000)
+    wait_until_drawn(qtbot, view, 77)
     _js(qtbot, view, "MV.camera.position.set(9000, 1000, 2000); MV.dirty = true; "
                      "window.KEEP = [MV.scene, MV.body, MV.body.material, MV.body.material.map, MV.crafts[0].mesh]; 1")
     # The frame drawn (the overlay follows MV.frame on the next animation frame, not at once).
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+    wait_until_drawn(qtbot, view)
     clock = _js(qtbot, view, "document.getElementById('hud-time').textContent")
     before = _lose_context(qtbot, view)
     assert _try_js(qtbot, view, "LOSE.restoreContext();") == "ok"
@@ -537,10 +528,11 @@ def test_the_3d_view_recovers_a_webgl_context_given_back(qtbot):
         == clock
     view.slider.setValue(120)  # it draws again
     qtbot.waitUntil(lambda: _state(qtbot, view)["frame"] == 120, timeout=10000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+    wait_until_drawn(qtbot, view)
     assert _js(qtbot, view, "JSON.stringify(MV_ERRORS)") == "[]"
 
 
+@pytest.mark.web_3d
 def test_the_3d_view_recovers_a_webgl_context_never_given_back(qtbot):
     """A context the browser does not give back: a new renderer of its own
     after RECOVER_AFTER_MS. Meanwhile the overlay follows the frame: only
@@ -556,10 +548,10 @@ def test_the_3d_view_recovers_a_webgl_context_never_given_back(qtbot):
     before = _lose_context(qtbot, view)
     # The page's own timer waits while the overlay is checked (a slow runner can take RECOVER_AFTER_MS for it).
     assert _try_js(qtbot, view, "clearTimeout(MV.recoverTimer);") == "ok"
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)  # the frame drawn
+    wait_until_drawn(qtbot, view)  # the frame drawn
     shown = _js(qtbot, view, "document.getElementById('hud-time').textContent").split("\n")[0]
     view.slider.setValue(120)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 120, timeout=10000)
+    wait_until_drawn(qtbot, view, 120)
     qtbot.waitUntil(lambda: _js(qtbot, view, "document.getElementById('hud-time').textContent")
                     .split("\n")[0] != shown, timeout=10000)
     # Still lost: the overlay was drawn without a context.
@@ -573,6 +565,7 @@ def test_the_3d_view_recovers_a_webgl_context_never_given_back(qtbot):
 
 
 
+@pytest.mark.web_3d
 def test_the_3d_view_tries_again_while_no_new_context_can_start(qtbot):
     """No new WebGL context yet (the GPU process starting again, as on
     Windows after a move to another window): the view tries again
@@ -815,6 +808,7 @@ def test_no_thread_that_draws_the_3d_view_outranks_the_gui_thread(window, qtbot)
     assert not above, f"the GUI thread's priority is {gui}; threads that worked (name, priority, ms): {above}"
 
 
+@pytest.mark.web_3d
 def test_the_3d_view_draws_each_new_size_of_its_page_once(window, qtbot):
     """SRelD K-40: the window's 'resize' and the page's ResizeObserver both
     report a move's new size. The page draws a frame for the first only;
@@ -872,8 +866,7 @@ def test_a_live_run_goes_on_in_the_3d_view_s_own_window(window, qtbot, monkeypat
     window.shell.show_area("run")
     window.on_run()
     assert view.is_live() and view.isWindow() and view.isVisible() and window.shell.current_area() == "run"
-    qtbot.waitUntil(lambda: view.scene is not None and view._page_ready, timeout=60000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.ready === true") is True, timeout=60000)
+    wait_until_ready(qtbot, view)
     window.run_page.pacing_combo.setCurrentIndex(window.run_page.pacing_combo.findData(100.0))
     qtbot.waitUntil(lambda: _state(qtbot, view)["frames"] >= 20, timeout=30000)
     assert _state(qtbot, view)["live"] is True

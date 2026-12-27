@@ -1460,6 +1460,10 @@ MV.append = function (f, follow) {
       if (c.tt && n.tt) push(c.tt, n.tt);
       craft.trackDirty = true;
     }
+    (n.turns || []).forEach(function (turn, i) {
+      if (c.turns[i].angle && turn.angle) push(c.turns[i].angle, turn.angle);
+      if (c.turns[i].tip && turn.tip) push(c.turns[i].tip, turn.tip);
+    });
   });
   d.stations.forEach(function (s, k) {
     s.visible.forEach(function (row, n) { push(row, f.visible[k][n]); });

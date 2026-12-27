@@ -44,8 +44,9 @@ is geometry for display.
   ``drive_angle``; a two-axis array's parts first tip about its hinge
   line by the recorded ``drive_elevation`` (:func:`array_turns`,
   :func:`turned_vertices`). The model shows the array at drive angle 0
-  (as ``normal_b``); its flexing is not drawn. A live run has no drive
-  angles yet: its arrays keep their initial angles.
+  (as ``normal_b``); its flexing is not drawn. Without such a joint, the
+  parts that lie where the array is are found by their place
+  (:func:`array_parts`, decision SAD-12).
 * **Ground stations:** each one's line of sight to each spacecraft, frame
   by frame: the spacecraft's elevation above the station's horizon at or
   above the station's ``min_elevation_deg`` (:func:`elevation_deg`).
@@ -74,6 +75,7 @@ from ..schema.epochs import parse_epoch_utc
 #: run); the path line keeps up to ``MAX_PATH_POINTS``.
 MAX_FRAMES = 1500  # [-]
 MAX_PATH_POINTS = 4000  # [-]
+ARRAY_MARGIN = 0.1  # [-] of a solar array's smaller side: how far a part may reach out of it (array_parts)
 CREASE_DEG = 30.0  # [deg] faces meeting at a sharper angle than this keep a hard edge
 _J2000_JD = 2451545.0  # [day] Julian date of J2000.0
 _UNIX_EPOCH_JD = 2440587.5  # [day] Julian date of 1970-01-01T00:00:00
@@ -429,40 +431,74 @@ def _unit(vector) -> np.ndarray:
     return vector / np.linalg.norm(vector)
 
 
-def array_turns(sc, part_names: list[str]) -> tuple[list[dict], list[str]]:
+def _array_axes(array) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The unit deploy direction, hinge line (deploy direction x cell
+    normal) and cell normal of ``array``, in the body frame."""
+    e = _unit(array.deploy_direction_b)
+    n = np.asarray(array.normal_b, dtype=float)
+    n = _unit(n - e * float(e @ n))
+    return e, np.cross(e, n), n
+
+
+def array_parts(array, corners_m: dict[int, np.ndarray]) -> list[int]:
+    """The parts (keys of ``corners_m``, each with its corners (n, 3) [m]
+    in the body frame) that are ``array`` by their place: every corner
+    lies in the array's panel, from its hinge to its tip and over its
+    width, with :data:`ARRAY_MARGIN` of its size to spare and as much out
+    of its plane. Empty unless they cover half the panel's length and
+    width, so that a bracket at the hinge is not taken for the array."""
+    axes = np.column_stack(_array_axes(array))
+    margin = ARRAY_MARGIN * min(array.span_m, array.width_m)  # [m]
+    low = np.array([-margin, -0.5 * array.width_m - margin, -margin])
+    high = np.array([array.span_m + margin, 0.5 * array.width_m + margin, margin])
+    hinge = np.asarray(array.hinge_position_b, dtype=float)
+    inside = {k: placed for k, corners in corners_m.items() if len(corners)
+              for placed in [(corners - hinge) @ axes] if np.all((placed >= low) & (placed <= high))}
+    if not inside:
+        return []
+    covered = np.ptp(np.concatenate(list(inside.values())), axis=0)
+    return sorted(inside) if covered[0] >= 0.5 * array.span_m and covered[1] >= 0.5 * array.width_m else []
+
+
+def array_turns(sc, part_names: list[str], corners_m: dict[int, np.ndarray]) -> tuple[list[dict], list[str]]:
     """The driven solar arrays of ``sc`` whose parts turn in the view
     (decision SAD-11), and notes. Each: ``array`` (its name), ``parts``
     (indices into ``part_names``: the visible parts the joints naming it
-    carry), ``origin_km`` (its hinge), ``axis`` (its deploy direction, the
+    carry; without such a joint, those of :func:`array_parts` in
+    ``corners_m`` that no other array's joint carries), ``origin_km`` (its hinge), ``axis`` (its deploy direction, the
     drive's axis), ``tip_axis`` (a two-axis drive's hinge line, deploy
     direction x cell normal, else None), ``initial_deg`` and
     ``initial_tip_deg`` (the drive's start), and ``angle_deg`` and
     ``tip_deg`` (per frame, from :func:`build_scene`; None until then).
-    A driven array that no joint names is drawn as built, with a note."""
+    A driven array without a part in the model is drawn as built, with a
+    note."""
     model = getattr(sc, "model", None)
     if model is None or not part_names:
         return [], []
     index = {name: k for k, name in enumerate(part_names)}
     turns, notes = [], []
+    named: dict[str, set[int]] = {}  # the parts of each array that a joint names
+    for joint in getattr(model, "joints", None) or []:
+        if joint.solar_array:
+            named.setdefault(joint.solar_array, set()).update(
+                index[name] for name in model.joint_parts(joint) if name in index)
+    taken = set().union(*named.values())
     for array in getattr(sc, "solar_arrays", None) or []:
         if not array.has_drive:
             continue
-        carried: set = set()
-        for joint in getattr(model, "joints", None) or []:
-            if joint.solar_array == array.name:
-                carried |= model.joint_parts(joint)
-        parts = sorted(index[name] for name in carried if name in index)
+        parts = sorted(named.get(array.name, ()))
         if not parts:
-            notes.append(f"{sc.name}: solar array {array.name} turns with its drive, but no joint of the 3D "
-                         "model names it: its parts are drawn as built")
+            parts = array_parts(array, {k: corners for k, corners in corners_m.items() if k not in taken})
+            taken.update(parts)
+        if not parts:
+            notes.append(f"{sc.name}: solar array {array.name} turns with its drive, but the 3D model has no part "
+                         "where it is, and no joint names it: the model is drawn as built")
             continue
-        e = _unit(array.deploy_direction_b)
-        n = np.asarray(array.normal_b, dtype=float)
-        n = _unit(n - e * float(e @ n))
+        e, hinge_line, _n = _array_axes(array)
         two_axis = array.drive == "sun_tracking_two_axis"
         turns.append({"array": array.name, "parts": parts,
                       "origin_km": np.asarray(array.hinge_position_b, dtype=float) / 1000.0, "axis": e,
-                      "tip_axis": np.cross(e, n) if two_axis else None,
+                      "tip_axis": hinge_line if two_axis else None,
                       "initial_deg": float(array.drive_initial_angle_deg),
                       "initial_tip_deg": float(array.drive_initial_elevation_deg) if two_axis else 0.0,
                       "angle_deg": None, "tip_deg": None})
@@ -572,7 +608,9 @@ def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -
         if not has_attitude:
             craft_notes.append(f"{sc.name}: no attitude in this run; drawn aligned with the inertial axes")
         size_km = float(np.max(np.ptp(vertices_m, axis=0))) / 1000.0
-        turns, turn_notes = array_turns(sc, part_names)
+        owner = np.asarray(part_of_triangle)
+        turns, turn_notes = array_turns(sc, part_names, {
+            k: vertices_m[np.unique(np.asarray(triangles)[owner == k])] for k in range(len(part_names))})
         craft_notes += turn_notes
         built.append(Craft(
             name=sc.name, position_km=np.zeros((0, 3)), path_km=np.zeros((0, 3)),

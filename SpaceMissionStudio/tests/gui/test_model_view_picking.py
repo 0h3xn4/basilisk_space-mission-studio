@@ -26,6 +26,8 @@ import json
 import numpy as np
 import pytest
 
+from model_view import click, click_beside, shown_camera, turn, wait_until_shown
+
 pytestmark = pytest.mark.requires_gui
 
 
@@ -171,13 +173,6 @@ def test_the_page_messages_are_read():
     assert parse_message(PICK_MESSAGE + "{not json|3") is None
 
 
-def _js(qtbot, view, script):
-    out = []
-    view.web_view.page().runJavaScript(script, 0, out.append)
-    qtbot.waitUntil(lambda: bool(out), timeout=20000)
-    return out[0]
-
-
 def _shown_view(qtbot, derived=None):
     from spacemissionstudio.gui.model_view_widget import ModelViewWidget
 
@@ -186,28 +181,19 @@ def _shown_view(qtbot, derived=None):
     view.resize(640, 480)
     view.show()
     view.show_model(derived or _derived())
-    qtbot.waitUntil(lambda: view._ready, timeout=30000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "!!(document.getElementById('model-view').data || []).length"),
-                    timeout=30000)
+    wait_until_shown(qtbot, view)
     return view
-
-
-def _shown_camera(qtbot, view):
-    return json.loads(_js(qtbot, view, "JSON.stringify(document.getElementById('model-view')"
-                                       "._fullLayout.scene.camera)"))
 
 
 def test_a_click_on_a_part_names_the_part(qtbot):
     """ME-05: a click on a part's mesh in the view emits part_picked with
-    its name; a click on anything else (an axis) emits nothing."""
+    its name; a click on anything else emits nothing."""
     view = _shown_view(qtbot)
     picked = []
     view.part_picked.connect(picked.append)
-    click = "var gd = document.getElementById('model-view'); gd.emit('plotly_click', {points: [{data: gd.data[%d]}]}); 1"
-    names = [trace.name for trace in view.figure.data]
-    _js(qtbot, view, click % names.index("x axis"))
+    click_beside(qtbot, view)
     with qtbot.waitSignal(view.part_picked, timeout=10000) as signal:
-        _js(qtbot, view, click % names.index("mast"))
+        click(qtbot, view, "mast")
     assert signal.args == ["mast"] and picked == ["mast"]
 
 
@@ -222,25 +208,21 @@ def test_the_view_bar_sets_the_camera_and_fit_keeps_the_turned_direction(qtbot):
 
     view = _shown_view(qtbot)
     view.view_actions["+z"].trigger()
-    qtbot.waitUntil(lambda: abs(_shown_camera(qtbot, view)["eye"]["z"] - FIT_DISTANCE) < 1e-6, timeout=20000)
-    turned = {"eye": {"x": 0.0, "y": -0.5, "z": 0.2}, "up": {"x": 0.0, "y": 0.0, "z": 1.0},
-              "center": {"x": 0.1, "y": 0.0, "z": 0.0}}
-    _js(qtbot, view, "Plotly.relayout(document.getElementById('model-view'), "
-                     f"{{'scene.camera': {json.dumps(turned)}}}); 1")
-    qtbot.waitUntil(lambda: view.camera() is not None and view.camera()["eye"]["y"] == -0.5, timeout=20000)
+    qtbot.waitUntil(lambda: abs(shown_camera(qtbot, view)["eye"]["z"] - FIT_DISTANCE) < 1e-6, timeout=20000)
+    turned = turn(qtbot, view)["eye"]
     view.activateWindow()
     qtbot.waitActive(view)
-    view.web_view.setFocus()
+    view.view.setFocus()
     qtbot.waitUntil(lambda: view.isAncestorOf(QApplication.focusWidget()), timeout=10000)
     qtbot.keyClick(QApplication.focusWidget(), "f")
 
     def fitted():
-        eye = _shown_camera(qtbot, view)["eye"]
-        return (abs(np.linalg.norm([eye["x"], eye["y"], eye["z"]]) - FIT_DISTANCE) < 1e-6 and eye["y"] < 0
-                and abs(eye["x"]) < 1e-9)
+        eye = shown_camera(qtbot, view)["eye"]
+        length = np.linalg.norm([turned[axis] for axis in "xyz"])
+        return all(abs(eye[axis] - turned[axis] * FIT_DISTANCE / length) < 1e-6 for axis in "xyz")
     qtbot.waitUntil(fitted, timeout=20000)
     qtbot.keyClick(QApplication.focusWidget(), "2")  # the second view, -x
-    qtbot.waitUntil(lambda: _shown_camera(qtbot, view)["eye"]["x"] == pytest.approx(-FIT_DISTANCE), timeout=20000)
+    qtbot.waitUntil(lambda: shown_camera(qtbot, view)["eye"]["x"] == pytest.approx(-FIT_DISTANCE), timeout=20000)
 
 
 def test_the_display_menu_switches_projection_wireframe_and_normals(qtbot):
@@ -251,7 +233,7 @@ def test_the_display_menu_switches_projection_wireframe_and_normals(qtbot):
                                                                           "Facet normals"]
     view.orthographic_action.trigger()
     assert view.figure.layout.scene.camera.projection.type == "orthographic"
-    qtbot.waitUntil(lambda: _shown_camera(qtbot, view)["projection"]["type"] == "orthographic", timeout=20000)
+    qtbot.waitUntil(lambda: shown_camera(qtbot, view)["projection"]["type"] == "orthographic", timeout=20000)
     view.wireframe_action.trigger()
     view.set_normals(True)
     assert view.normals_action.isChecked()
@@ -271,11 +253,6 @@ def test_a_part_picked_in_the_editors_view_is_selected_in_its_list(qtbot):
     dialog.show()
     dialog.parts_list.setCurrentRow(0)
     view = dialog.view
-    qtbot.waitUntil(lambda: view._ready, timeout=30000)
-    qtbot.waitUntil(lambda: _js(qtbot, view, "!!(document.getElementById('model-view').data || []).length"),
-                    timeout=30000)
-    index = [trace.name for trace in view.figure.data].index("mast")
-    _js(qtbot, view, "var gd = document.getElementById('model-view'); "
-                     f"gd.emit('plotly_click', {{points: [{{data: gd.data[{index}]}}]}}); 1")
+    click(qtbot, view, "mast")
     qtbot.waitUntil(lambda: dialog.selected_part() is not None and dialog.selected_part().name == "mast",
                     timeout=10000)
