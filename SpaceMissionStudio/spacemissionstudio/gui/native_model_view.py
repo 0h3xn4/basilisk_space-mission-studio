@@ -83,6 +83,14 @@ def _triangles(surface: dict) -> dict:
         "j": np.concatenate([b, c]), "k": np.concatenate([c, d])}
 
 
+def nice_step(size_m: float, lines: int = 10) -> float:
+    """A grid spacing of 1, 2 or 5 times a power of ten that gives about
+    ``lines`` lines across ``size_m``."""
+    raw = max(float(size_m), 1e-6) / max(lines, 1)
+    power = 10.0 ** np.floor(np.log10(raw))
+    return float(next(m for m in (1.0, 2.0, 5.0, 10.0) if m * power >= raw * 0.999) * power)
+
+
 def _bar(marker: dict) -> dict:
     """The colour bar of a trace's ``marker``."""
     import plotly.colors
@@ -91,8 +99,6 @@ def _bar(marker: dict) -> dict:
     if "tickvals" in bar:
         marks = zip(bar["tickvals"], bar["ticktext"], strict=True)
     else:
-        from .model_view_widget import nice_step
-
         step = nice_step(high - low, _MARKS)
         digits = max(0, -math.floor(math.log10(step) + 1e-9))
         marks = ((k * step, f"{k * step:.{digits}f}") for k in range(math.ceil(low / step), math.floor(high / step) + 1))

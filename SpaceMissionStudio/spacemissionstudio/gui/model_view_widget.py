@@ -73,6 +73,7 @@ from . import native_view3d
 from .background_threads import wait_for_pandas
 from .flow_layout import FlowLayout
 from .model_worker import BACKGROUND_TRIANGLES, SerialWorker, triangle_count
+from .native_model_view import nice_step
 from .widgets import precise_spin
 from .results_widget import _plotlyjs_path
 from .theme import SPACE, TOKENS, on_change, set_role
@@ -105,7 +106,6 @@ _HANDLE_GAP = 0.12  # [-] between a part's box and its move handle, as a fractio
 _HANDLE_LENGTH = 0.1  # [-] a move handle's cone, as a fraction of the model's largest size
 _HANDLE_HALF_ANGLE_DEG = 20.0  # [deg]
 _TURN_RING_SEGMENTS = 48  # [-] around a turn handle's ring
-_GRID_LINES = 10  # [-] about this many grid lines across the model
 _LABEL_LIFT = 0.04  # [-] a part's label above its box, as a fraction of the model's largest size
 HANDLES = tuple(f"{what} {sign}{axis}" for what in ("move", "turn") for axis in "xyz" for sign in "+-")
 
@@ -309,14 +309,6 @@ def _normal_traces(faces, length_m: float) -> list:
     traces.append(_mesh(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
                         name="facet normal heads", color=color, flatshading=True, hoverinfo="skip"))
     return traces
-
-
-def nice_step(size_m: float, lines: int = _GRID_LINES) -> float:
-    """A grid spacing of 1, 2 or 5 times a power of ten that gives about
-    ``lines`` lines across ``size_m``."""
-    raw = max(float(size_m), 1e-6) / max(lines, 1)
-    power = 10.0 ** np.floor(np.log10(raw))
-    return float(next(m for m in (1.0, 2.0, 5.0, 10.0) if m * power >= raw * 0.999) * power)
 
 
 def _grid_traces(box, size_m: float) -> list:
