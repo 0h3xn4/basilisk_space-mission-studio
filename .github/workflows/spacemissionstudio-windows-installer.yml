@@ -182,20 +182,22 @@ jobs:
           & $env:INSTALLED_PYTHON -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\check_bundled_compiler.py") (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\tests\data\fil\rw_reference\rw_firmware.c")
           if ($LASTEXITCODE -ne 0) { throw "the bundled compiler did not build or pass the reference firmware" }
       # The setup of a published release gives the numbers of that release (decision WIN-8).
-      - name: The records of the release's tests
+      - name: The records of the release's tests, and the space weather they were made with
         if: github.event_name != 'push'
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           ref: ${{ env.RELEASE }}
           path: release-tests
-          sparse-checkout: SpaceMissionStudio/tests/golden
+          sparse-checkout: |
+            SpaceMissionStudio/tests/golden
+            SpaceMissionStudio/spacemissionstudio/data/spaceweather
       - name: Every template of the installed app gives the release's recorded results
         if: github.event_name != 'push'
         env:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
         run: |
-          & $env:INSTALLED_PYTHON -I packaging\check_installed_results.py (Join-Path $env:GITHUB_WORKSPACE "release-tests\SpaceMissionStudio\tests\golden")
+          & $env:INSTALLED_PYTHON -I packaging\check_installed_results.py (Join-Path $env:GITHUB_WORKSPACE "release-tests\SpaceMissionStudio")
           if ($LASTEXITCODE -ne 0) { throw "the installed app does not give the results of $env:RELEASE" }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: always()

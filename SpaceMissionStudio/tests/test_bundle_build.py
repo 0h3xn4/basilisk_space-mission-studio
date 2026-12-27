@@ -197,6 +197,24 @@ def test_the_check_of_the_installed_results_pairs_each_template_with_its_record(
     assert check.pairs(tmp_path / "none", tmp_path / "none") == ([], [f"no template in {tmp_path / 'none'}"])
 
 
+def test_the_check_of_the_installed_results_reads_the_releases_space_weather(tmp_path, monkeypatch):
+    """A package has no space weather (Q-02), and 26 templates stopped without it. The check gives the app the
+    files of the release's sources, and stops when one is missing."""
+    from spacemissionstudio.engine import spaceweather
+
+    spec = importlib.util.spec_from_file_location("check_installed_results", _PACKAGING / "check_installed_results.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    release = _PACKAGING.parent
+    for name in ("BUNDLED_DATA_PATH", "MSFC_BUNDLED_PATH"):
+        monkeypatch.setattr(spaceweather, name, tmp_path / getattr(spaceweather, name).name)
+    with pytest.raises(FileNotFoundError):
+        check.use_space_weather_of(tmp_path)
+    check.use_space_weather_of(release)
+    folder = release / "spacemissionstudio" / "data" / "spaceweather"
+    assert (spaceweather.BUNDLED_DATA_PATH.parent, spaceweather.MSFC_BUNDLED_PATH.parent) == (folder, folder)
+
+
 def _support_data_root() -> Path:
     from Basilisk.utilities.supportDataTools import dataFetcher
 
