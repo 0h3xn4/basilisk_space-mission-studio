@@ -29,8 +29,10 @@ namespace {
 
 constexpr int kSpace = 4;             // [px] between two cells
 constexpr int kBorder = 2;            // [px] around the grid
+// The footer as on the web page's pictures (results_widget.py), so that a picture has the same size from both.
 constexpr double kFooterText = 10.0;  // [px]
-constexpr double kFooterRoom = 8.0;   // [px]
+constexpr double kFooterLine = 14.0;  // [px]
+constexpr double kFooterRoom = 12.0;  // [px] left of the lines and below them
 constexpr double kPictureScale = 2.0; // pixels of a picture for each of the plot's
 
 } // namespace
@@ -172,16 +174,19 @@ FigureGrid::picture(int index, bool svg, QSize size, const QString& footer) cons
     }
     QFont small(font());
     small.setPixelSize(static_cast<int>(kFooterText));
-    const double line = QFontMetricsF(small).height();
-    const double band = footer.isEmpty() ? 0.0 : line * static_cast<double>(footer.count(u'\n') + 1) + kFooterRoom;
+    const QStringList lines = footer.isEmpty() ? QStringList() : footer.split(u'\n');
+    const double band = lines.isEmpty() ? 0.0 : kFooterLine * static_cast<double>(lines.size()) + kFooterRoom;
     const QSizeF whole(size.width(), size.height() + band);
     const auto draw = [&](QPainter& painter, double scale) {
         painter.setFont(font());
         drawFigure(painter, shown->figure(), shown->shown(), QSizeF(size), scale);
         painter.setFont(small);
         painter.setPen(shown->figure().text);
-        painter.drawText(QRectF(kFooterRoom, size.height(), whole.width() - 2.0 * kFooterRoom, band),
-                         Qt::AlignLeft | Qt::AlignTop, footer);
+        for (qsizetype k = 0; k < lines.size(); ++k) {
+            const double top = size.height() + kFooterLine * static_cast<double>(k);
+            painter.drawText(QRectF(kFooterRoom, top, whole.width() - 2.0 * kFooterRoom, kFooterLine),
+                             Qt::AlignLeft | Qt::AlignVCenter | Qt::TextDontClip, lines[k]);
+        }
     };
     QByteArray bytes;
     QBuffer buffer(&bytes);

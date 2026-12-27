@@ -177,7 +177,7 @@ def test_the_pictures_are_of_the_plot_and_hold_the_footer(page):
     widget, _cursor = page
     plots = widget.native_plots
     png = QImage.fromData(plots.picture(0, "png", ["scenario 01234567", "made by a test"]))
-    assert (png.width(), png.height()) == (1400, 900 + 2 * 32)  # twice the size, the footer below
+    assert (png.width(), png.height()) == (1400, 900 + 2 * (2 * 14 + 12))  # twice the size, with the footer
     svg = plots.picture(1, "svg", ["scenario 01234567"]).decode()
     assert svg.startswith("<svg") and "scenario 01234567" in svg and "Battery" not in svg
     colours = [png.pixelColor(x, y) for x in range(0, 1400, 7) for y in range(0, 900, 7)]
