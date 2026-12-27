@@ -3040,6 +3040,7 @@ condition stops"). **Overview** shows the same.
 has thrusters that its flight software fires, the app runs with rkf45
 instead. Such thrusters fire in pulses, often much shorter than a dynamics
 step. rkf78 does not see these pulses and gives them the wrong strength.
+
 **Run › Log**, **Explain** and the provenance of the run name the
 integrator that ran. Your scenario keeps its setting. For RK2 with
 thrusters, **Problems** shows a warning.

@@ -62,6 +62,7 @@ Basilisk's:
   the two at the end are zero. The estimate is then zero for any pulse
   length, and the pulse counts as 41/840 of the step. RKF45 weighs the
   start of the step on its own, so it sees the pulse and splits the step.
+
   Measured on template 11 at a 0.5 s step: the attitude error at 60 s was
   37.56° with RKF78 and 20.21° with RKF45. A run with a 0.05 s step gave
   20.20°.

@@ -10,10 +10,10 @@ item was checked against Basilisk's own source.
   (`schema.scenario.SimSettings`, `engine.service._INTEGRATORS`). It
   also offers Prince-Dormand 8(7) (`"dp87"`), for orbit-only runs.
   `"rkf78"` is the default. Basilisk 2.12.0 has more (RK4 and other
-  Runge-Kutta variants). The app does not offer them. A run with
-  thrusters that fire in pulses uses `"rkf45"` when the scenario chooses
-  `"rkf78"`, because rkf78 gives a short pulse the wrong strength
-  (decision TPI-1).
+  Runge-Kutta variants). The app does not offer them.
+* **A run with thrusters that fire in pulses does not use `"rkf78"`.**
+  It uses `"rkf45"` in its place, because rkf78 gives a short pulse the
+  wrong strength (decision TPI-1).
 * **Spherical-harmonics gravity has a field for each central body but
   the Sun and Eros** (`engine.gravity_field`). Eros can use its shape
   model instead. The GM of the field is Basilisk's GM for the body, not
