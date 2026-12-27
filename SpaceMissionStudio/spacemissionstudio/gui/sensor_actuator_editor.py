@@ -543,17 +543,20 @@ def _readable_param_names(kind: str, text: str) -> str:
     return text
 
 
+def _status_tone(entry) -> str:
+    """The tone of a catalog device's procurement status."""
+    return next((tone for prefix, tone in _STATUS_TONES.items() if entry.procurement_status.startswith(prefix)), "off")
+
+
 def _device_card_html(entry) -> str:
     """A catalog device as a structured card: name, summary, labelled facts
     and small-print conversion notes (real user feedback: the old plain-text
     dump looked "unclear, confusing, all over the place and not
     professional")."""
     esc = html.escape
-    status_tone = next((tone for prefix, tone in _STATUS_TONES.items()
-                        if entry.procurement_status.startswith(prefix)), "off")
     rows = [
         ("Heritage", esc(entry.heritage)),
-        ("Procurement", f"<span style='{status_css(status_tone)}'>{esc(entry.procurement_status)}</span>"),
+        ("Procurement", f"<span style='{status_css(_status_tone(entry))}'>{esc(entry.procurement_status)}</span>"),
         ("Export control", esc(entry.itar_free_note)),
         ("Source", f"<a href='{esc(entry.source_url)}'>{esc(entry.source_url)}</a>"),
     ]
@@ -819,10 +822,12 @@ class _ItemEditorDialog(QDialog):
         entry = entries[index - 1]
         params = {**self._default_params(entry.kind), **entry.params}
         self._build_form(entry.kind, params)
+        self.param_form.changed.emit()  # the new values are an edit, as typed ones are
 
     def _on_reset_template(self) -> None:
         kind = self.kind()
         self._build_form(kind, self._default_params(kind))
+        self.param_form.changed.emit()
 
     # -- result --------------------------------------------------------
     def _on_name_changed(self, text: str) -> None:

@@ -9,7 +9,7 @@ checks by hand are in [`VERIFICATION_HISTORY.md`](VERIFICATION_HISTORY.md).
 | Way | Files | What it contains | Needs |
 |---|---|---|---|
 | **Installer** | The Linux `.deb` (`build_deb.sh`); the Windows setup program (`windows/spacemissionstudio.iss`) | A private Python 3.14 with Basilisk, SpaceMissionStudio, every Python package and the reference data that we may pass on | No Python, no terminal; internet once, on the first start, for the data left out ([Data left out](#data-left-out-of-every-package)) |
-| **Install script** | `install.sh`, `install.ps1` (and `build_wheel.sh`, `build_wheel.ps1`) | A virtual environment made with the computer's Python 3.14; Basilisk and the packages from PyPI | Python 3.14 and internet. Use it for Linux on ARM (aarch64), which has no installer. |
+| **Install script** | `install.sh`, `install.ps1` (and `build_wheel.sh`, `build_wheel.ps1`) | Linux: a virtual environment made with the computer's Python 3.14; Basilisk and the packages from PyPI. Windows: the Python and Basilisk of the setup program | Internet; on Linux, Python 3.14. Use it for Linux on ARM (aarch64), which has no installer. |
 
 **Basilisk version:** the installers contain `bsk[all]==2.12.0`, the
 version that the app is qualified with. Two places set it:
@@ -22,16 +22,17 @@ fails when they are different.
 | File | What it does |
 |---|---|
 | `bundle_python.py` | Builds the private Python of the two installers ([The bundled Python](#the-bundled-python)) |
+| `windows_stack.py`, `windows/gcc/`, `check_windows_stack.py` | Build, collect and check Python, Qt and Basilisk for Windows with GCC, without Microsoft's runtime files ([the guide](windows/gcc/README.md)) |
 | `bundle_zig.py` | Builds the C compiler of the two installers: zig from its pinned PyPI wheel, cut to the host, with its licence texts (firmware in the loop, slice FIL-22) |
 | `check_bundled_compiler.py` | After an install, builds the reference wheel firmware with the installer's own compiler and runs two bench cases |
 | `build_deb.sh` | Builds the Linux `.deb` |
-| `build_core.sh` | Builds the C++ calculations, plots and 3D view into the `.deb`'s Python (needs GCC, CMake and `libgl-dev`, decisions CPP-7 to CPP-9) |
+| `build_core.sh` | Builds the C++ calculations, plots, 3D views, look and forms into the `.deb`'s Python (needs GCC, CMake and `libgl-dev`, decisions CPP-7 to CPP-12) |
 | `qt_for_cpp.sh` | Downloads Qt with its headers, in the version of the pinned PySide6, for `build_core.sh` |
 | `windows/spacemissionstudio.iss` | The Inno Setup script of the Windows setup program |
 | `windows/spacemissionstudio.ico` | The icon of the setup program and its shortcuts. `make_ico.py` makes it from `gui/icons.py`. |
 | `build_wheel.sh`, `build_wheel.ps1` | Build the wheel and the sdist (`python -m build`) with the pinned build tools, in a private environment |
 | `constraints-build.txt`, `constraints-build-hashes.txt` | The build tools (`build`, `setuptools` and what they need) with the SHA-256 of their files (`hash_constraints.py --build-tools`) |
-| `install.sh`, `install.ps1` | Install from a clone into a virtual environment, with a launcher |
+| `install.sh`, `install.ps1` | Install from a clone into a private folder, with a launcher |
 | `spacemissionstudio.desktop.in` | The desktop entry template of `install.sh` |
 | `linux/io.github._0h3xn4.SpaceMissionStudio.metainfo.xml.in`, `metainfo.py` | The AppStream metadata of the `.deb` |
 | `constraints.txt` | The exact version of each package that the installers contain |
@@ -40,6 +41,7 @@ fails when they are different.
 | `audit-exceptions.txt` | The advisories that `pip-audit` accepts, each with its ID, version and reason (pillow 12.2.0, which the qualified Basilisk caps; SRelD K-25) |
 | `release_notes.py`, `release_check.py` | The release notes from the CHANGELOG, and the checks before a release ([Releasing](../docs/developer/releasing.md)) |
 | `release_guard.py`, `withdrawn_releases.txt` | The release guard: the prepared releases that are not tagged or not published, and the ones withdrawn on purpose ([Releasing](../docs/developer/releasing.md), section 6) |
+| `check_installed_results.py` | The Windows installer workflow runs it with the installed app of a published release. It compares every template with the results that the tests of that release keep (decision WIN-8) |
 | `gui_smoke.py` | The Windows job of the release workflow runs it after the silent install. The installed Python opens the main window, checks the version and the Inter font, and prints a marker. Then the script stops it from outside (decision F12-22) |
 | `legal/` | The licence texts and notices that the packages contain |
 
@@ -193,9 +195,11 @@ Before anything else, the script checks the Python: 3.14 or later
 `PATH`, else `python3`; `--python PATH` gives another one. A failed run
 removes the environment and the wheel folder that it made.
 
-`install.ps1` and `build_wheel.ps1` do the same steps on Windows, with
-the flags `-Prefix`, `-Python` (default `py -3.14`, else `python`),
-`-BasiliskWheel`, `-SpaceMissionStudioWheel` and `-NoShortcut`. The shortcut is
+`install.ps1` does the same on Windows and needs no Python on the
+computer. It downloads the archive that `PYTHON_BUILDS` names for
+Windows, checks its SHA-256, and installs the app into it. Its flags are `-Prefix`,
+`-Stack` (the archive on disk), `-SpaceMissionStudioWheel` and
+`-NoShortcut`. The shortcut is
 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\SpaceMissionStudio.lnk`,
 with the icon `windows/spacemissionstudio.ico`.
 
@@ -212,7 +216,7 @@ BLD-04, BLD-05).
 `bundle_python.py` builds the same kind of folder for each installer,
 on the platform of the installer:
 
-1. **CPython 3.14.8** from python-build-standalone release 20261013, the relocatable `install_only_stripped` build (`PYTHON_BUILDS`). The script checks the archive against its pinned SHA-256 before it unpacks it.
+1. **CPython 3.14.8** from python-build-standalone release 20261013, the relocatable `install_only_stripped` build (`PYTHON_BUILDS`). On Windows: the project's own archive, built with GCC ([the guide](windows/gcc/README.md)). The script checks the archive against its pinned SHA-256 before it unpacks it.
 2. **Basilisk and the app:** `bsk[all]==2.12.0`, then the wheel with its `gui` extra. Both are hash-checked against `constraints-hashes.txt` (`--require-hashes --only-binary=:all:`), by the bundled pip, isolated (`-I`).
 3. **The check of the packages:** each installed package must be one of the pins, at its version. If not, the build stops.
 4. **The reference data:** every file of `engine.kernels.ALL_SUPPORT_DATA_FILES` goes to `site-packages/supportData`. The Earth orientation files go to `share/spacemissionstudio/earth_orientation`. A download that fails runs again, four times in all, a minute apart; a failed step prints its own error output (audit 2026-12 BLD-08).

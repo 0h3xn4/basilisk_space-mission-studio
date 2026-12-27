@@ -20,9 +20,9 @@
 design ``docs/developer/firmware-in-the-loop-design.md`` section 11.3).
 
 * **Base flags**, always: the C standard, ``-O2 -g -ffp-contract=off
-  -fno-common`` (MSVC: ``/O2 /Z7 /fp:precise``).
+  -fno-common`` (clang-cl: ``/O2 /Z7 /fp:precise``).
 * **Warning profiles**: "embedded" (the default, the strict list of the
-  design), "minimal" (``-Wall``, MSVC ``/W3``) and "none". Warnings as
+  design), "minimal" (``-Wall``, clang-cl ``/W3``) and "none". Warnings as
   errors is an option, off by default.
 * **The user's own**: defines, include folders inside the source folder,
   and extra flags.
@@ -31,7 +31,7 @@ design ``docs/developer/firmware-in-the-loop-design.md`` section 11.3).
 files outside the snapshot is refused with the reason
 (:func:`refusal`): ``-fplugin``, ``-load``, ``-Xclang``, ``-specs``,
 response files ``@file``, ``-B``, ``--sysroot``, ``-isystem``, ``-I``
-outside the source folder, and MSVC's ``/analyze:plugin``.
+outside the source folder, and ``/analyze:plugin`` of Visual C++.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ from ..schema.c_flags import (DEFAULT_PROFILE, DEFAULT_STANDARD, PROFILES, STAND
                               refusal, stays_inside)
 
 GNU_BASE = ("-O2", "-g", "-ffp-contract=off", "-fno-common")
-MSVC_BASE = ("/nologo", "/O2", "/Z7", "/fp:precise")
+CLANG_CL_BASE = ("/nologo", "/O2", "/Z7", "/fp:precise")
 
 GNU_WARNINGS = {
     "embedded": ("-Wall", "-Wextra", "-Wpedantic", "-Wshadow", "-Wconversion", "-Wdouble-promotion",
@@ -53,7 +53,7 @@ GNU_WARNINGS = {
     "minimal": ("-Wall",),
     "none": (),
 }
-MSVC_WARNINGS = {"embedded": ("/W4",), "minimal": ("/W3",), "none": ("/W0",)}
+CLANG_CL_WARNINGS = {"embedded": ("/W4",), "minimal": ("/W3",), "none": ("/W0",)}
 
 
 @dataclass(frozen=True)
@@ -102,7 +102,7 @@ def compile_flags(msvc_style: bool, options: FlagOptions, include_roots: Sequenc
     (``include_roots``: absolute folders, the snapshot's)."""
     if msvc_style:
         standard = options.standard.removeprefix("gnu")
-        flags = [*MSVC_BASE, "/std:c11" if standard == "c99" else f"/std:{standard}", *MSVC_WARNINGS[options.warnings]]
+        flags = [*CLANG_CL_BASE, "/std:c11" if standard == "c99" else f"/std:{standard}", *CLANG_CL_WARNINGS[options.warnings]]
         if options.warnings_as_errors:
             flags.append("/WX")
         flags += [f"/D{d}" for d in options.defines]

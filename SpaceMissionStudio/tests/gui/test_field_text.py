@@ -82,7 +82,8 @@ def test_a_spacecraft_message_uses_the_spacecraft_form_labels(qtbot):
         == "Orbit (Classical elements): True anomaly [deg] must be a finite number"
     assert text("navigation_error.attitude_bound_deg must be >= 0") \
         == "Navigation error: Attitude bound must be >= 0"
-    assert text("propellant_budget.mission_years must be > 0").endswith("Mission duration must be > 0")
+    # The label of the C++ page also says the unit, as those above do.
+    assert text("propellant_budget.mission_years must be > 0").replace(" [y]", "").endswith("Mission duration must be > 0")
     assert text("fuel_tank.propellant_mass_kg must be between 0 and fuel_tank.max_propellant_mass_kg") \
         == "Fuel tank: Propellant mass [kg] must be between 0 and Tank capacity [kg]"
     assert "sim_settings.duration_days" in text("phasing_keeping runs at most 100 days (sim_settings.duration_days)")

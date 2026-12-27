@@ -566,8 +566,7 @@ class SettingsPage(QScrollArea):
     def stop_compiler_search(self, timeout_ms: int = 30000) -> None:
         """Cancel a running search and wait for it (the window closes). The
         compiler that runs is stopped, so this takes about
-        ``fil.compilers.CANCEL_POLL_S``; on Windows the Visual Studio step
-        (about 7 s) ends first."""
+        ``fil.compilers.CANCEL_POLL_S``."""
         if self._compiler_search is not None:
             self._compiler_search.cancel()
             self._compiler_search.wait(timeout_ms)
@@ -579,7 +578,7 @@ class SettingsPage(QScrollArea):
         rows = []
         for compiler in finding.compilers:
             if compiler.probe is None:
-                state, text = "none", "Not probed: not GCC, Clang, MSVC or zig"
+                state, text = "none", "Not probed: not GCC, Clang or zig"
             elif compiler.probe.passed:
                 state, text = "passed", f"Passed in {compiler.probe.seconds:.2f} s"
             else:

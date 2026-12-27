@@ -1,16 +1,16 @@
 {
  "date": "2026-12-27",
  "size": {
-  "sloc_total": 207066,
+  "sloc_total": 208755,
   "sloc_by_package": {
-   "(top level)": 8098,
+   "(top level)": 8352,
    "analyses": 5094,
    "commands": 2974,
    "config": 1733,
-   "engine": 50799,
-   "fil": 10243,
+   "engine": 50913,
+   "fil": 10046,
    "fsw_export": 2957,
-   "gui": 90765,
+   "gui": 92283,
    "idm": 1477,
    "model3d": 4541,
    "operations": 3732,
@@ -19,11 +19,11 @@
    "sil": 3479,
    "thermal": 7897
   },
-  "test_sloc": 132599
+  "test_sloc": 132802
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 12644,
+  "functions": 12850,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -177,7 +177,7 @@
     17
    ],
    [
-    "spacemissionstudio/gui/monte_carlo_editor.py::_DispersionEditorDialog.__init__",
+    "spacemissionstudio/gui/monte_carlo_editor.py::_DispersionEditorDialog._add_fields",
     17
    ],
    [
@@ -223,11 +223,11 @@
   ]
  },
  "tests": {
-  "test_functions": 6813,
+  "test_functions": 6832,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 123,
+  "corrective_commits": 124,
   "per_ksloc": 0.59,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }

@@ -174,3 +174,14 @@ sources and the changes.
 * **Mercury (HgM008, NASA GSFC).** Source: `ggmes_100v08_sha.tab` of the MESSENGER radio science archive (data set MESS-H-RSS/MLA-5-SDP-V1.0) at the Geosciences Node of NASA's Planetary Data System, <https://pds-geosciences.wustl.edu/messenger/mess-h-rss_mla-5-sdp-v1/messrs_1001/data/shadr/>. Terms: "Data sets archived in the PDS are in the public domain." (<https://pds-geosciences.wustl.edu/faq.html>, read 2026-12-26). The same page asks for a citation: Genova et al., 2019, Geophys. Res. Lett., doi:10.1029/2018GL081135. The label of the file has no terms of its own, and names NASA Goddard Space Flight Center as the producer.
 * **Jupiter (JUP365, JPL).** Nine terms, the GM and the reference radius, from the comments of NAIF's kernel `jup365.bsp` (`jup365.cmt`, item 1). They are normalised, and the README names the change.
 * **What the project does:** `scripts/build_gravity_data.py` checks the source files by SHA-256 and writes the four files. The **Reference data** window checks them against their SHA-256.
+
+## 16. Maps of the planets and the Moon in the 3D View: VERIFIED
+
+Used: `mars_*.jpg`, `mercury_*.jpg`, `venus_*.jpg`, `moon_*.jpg` and
+`jupiter_*.jpg` in `gui/assets/mission_view/`, in the repository, the wheel
+and the installers.
+
+* **Mars, Mercury, Venus and the Moon.** Source: mosaics of the USGS Astrogeology Science Center. The page of each map has the access constraint "public domain" (read 2026-12-27). Mars: <https://astrogeology.usgs.gov/search/map/mars_viking_global_color_mosaic_925m>. Mercury: <https://astrogeology.usgs.gov/search/map/mercury_messenger_mdis_global_color_mosaic_665m>. Venus: <https://astrogeology.usgs.gov/search/map/venus_magellan_global_c3_mdir_mosaic_2025m>. Moon: <https://astrogeology.usgs.gov/search/map/moon_lro_lroc_wac_global_morphology_mosaic_100m>.
+* The pages of Mercury and the Moon ask to cite the authors (Arizona State University). The other two have no use constraint. The colourised Venus map of the same site has no page with terms, so the project does not use it.
+* **Jupiter.** Source: PIA07782, <https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/>, credit "NASA/JPL/Space Science Institute". JPL's image use policy, <https://www.jpl.nasa.gov/jpl-image-use-policy/> (read 2026-12-27), allows any purpose without prior permission. It asks for the credit line. It does not allow the insignia or a suggestion of endorsement.
+* **What the project does:** ships resized JPEG copies made by `scripts/prepare_mission_view_textures.py` from originals checked by SHA-256 (`docs/THIRD_PARTY_ASSETS.md`). The credits and the changes are in `PLANET_IMAGES.txt` beside the images and in `THIRD_PARTY_NOTICES`.

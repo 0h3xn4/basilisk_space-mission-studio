@@ -1,0 +1,48 @@
+Maps of the planets and the Moon in this folder
+===============================================
+
+mars_4k.jpg, mars_2k.jpg
+  From "Mars Viking Global Color Mosaic 925m", U.S. Geological Survey
+  (USGS), Astrogeology Science Center
+  (https://astrogeology.usgs.gov/search/map/mars_viking_global_color_mosaic_925m),
+  file Mars_Viking_ClrMosaic_global_925m.tif, resized.
+
+mercury_4k.jpg, mercury_2k.jpg
+  From "Mercury MESSENGER MDIS Global Color Mosaic 665m"
+  (https://astrogeology.usgs.gov/search/map/mercury_messenger_mdis_global_color_mosaic_665m),
+  file Mercury_MESSENGER_ClrMosaic_global_665m_v3.tif: the mean of its
+  three bands, its gaps filled from what is around them, resized.
+  Credit: MESSENGER Team, Arizona State University; USGS Astrogeology.
+
+venus_4k.jpg, venus_2k.jpg
+  From "Venus Magellan Global C3-MDIR Mosaic 2025m"
+  (https://astrogeology.usgs.gov/search/map/venus_magellan_global_c3_mdir_mosaic_2025m),
+  file Venus_Magellan_C3-MDIR_Global_Mosaic_2025m.tif: a radar map,
+  tinted, its gaps filled from what is around them, resized. The eye would
+  see clouds.
+  Credit: USGS Astrogeology.
+
+moon_4k.jpg, moon_2k.jpg
+  From "Moon LRO LROC WAC Global Morphology Mosaic 100m"
+  (https://astrogeology.usgs.gov/search/map/moon_lro_lroc_wac_global_morphology_mosaic_100m),
+  file Lunar_LRO_LROC-WAC_Mosaic_global_100m_June2013.tif, resized.
+  Credit: LROC Team, Arizona State University; USGS Astrogeology.
+
+jupiter_4k.jpg, jupiter_2k.jpg
+  From PIA07782, "Cassini's Best Maps of Jupiter (Cylindrical Map)"
+  (https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/),
+  resized. Credit: NASA/JPL/Space Science Institute.
+
+Terms of the four USGS maps: the page of each map says "public domain"
+under its access constraints (read 2026-12-27). Those of Mercury and the
+Moon ask to cite the authors, as above.
+Terms of the map of Jupiter: JPL's image use policy
+(https://www.jpl.nasa.gov/jpl-image-use-policy/, read 2026-12-27) allows
+any use without permission, with the credit line above. The insignia of
+NASA and the logo of JPL are not used.
+Neither NASA, JPL, the USGS, Arizona State University nor the Space
+Science Institute endorses SpaceMissionStudio.
+
+How the files were made: scripts/prepare_mission_view_textures.py in the
+SpaceMissionStudio sources (the SHA-256 of each original and of each file
+here are in docs/THIRD_PARTY_ASSETS.md).

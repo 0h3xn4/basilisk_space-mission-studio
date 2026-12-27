@@ -200,6 +200,8 @@ jobs:
           "$python" -I -c "from spacemissionstudio import native; assert native.core(), 'the C++ calculations do not load'"
           "$python" -I -c "from spacemissionstudio.gui import native_plots as p; assert p.library(), 'the C++ plots do not load'"
           "$python" -I -c "from spacemissionstudio.gui import native_view3d as v; assert v.library(), 'the C++ 3D view does not load'"
+          "$python" -I -c "from spacemissionstudio.gui.theme import native_style as s; assert s.library(), 'the C++ look does not load'"
+          "$python" -I -c "from spacemissionstudio.gui import native_pages as p; assert p.library(), 'the C++ pages do not load'"
           # The package's own C compiler builds the reference wheel firmware and passes two bench cases (FIL-22).
           "$python" -I "$RUNNER_TEMP/check_bundled_compiler.py" "$RUNNER_TEMP/rw_firmware.c"
           "$python" -I - "$VERSION" <<'EOF'
@@ -350,7 +352,7 @@ jobs:
           $log = Join-Path $PWD "packaging\windows\Output\install.log"
           $p = Start-Process $exe.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"", "/LOG=`"$log`"" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "setup exited with $($p.ExitCode)" }
-          $python = Join-Path $dir "python\python.exe"
+          $python = Join-Path $dir "python\bin\python.exe"
           if (-not (Test-Path $python)) { throw "no Python at $($python); see install.log" }
           "INSTALLED_PYTHON=$python" >> $env:GITHUB_ENV
           "INSTALLED_DIR=$dir" >> $env:GITHUB_ENV

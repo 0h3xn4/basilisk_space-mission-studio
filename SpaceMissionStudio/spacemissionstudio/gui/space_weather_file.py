@@ -43,9 +43,10 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
 
-from PySide6.QtCore import QThread, QTimer, Signal
+from PySide6.QtCore import QObject, QThread, QTimer, Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from .native_pages import Readout
 from .theme import SPACE
 from .value_sheet import NoteList, ValueSheet
 from .widgets import layout_item_widget
@@ -139,11 +140,100 @@ class _Worker(QThread):
         self.done.emit(self.inputs, found)
 
 
-class SpaceWeatherFileView(QWidget):
-    """The sheet of :func:`resolve` (module docstring). ``inputs`` gives
-    :func:`resolve`'s arguments now (``(space_weather, epoch_utc,
+class _Finder:
+    """Finds the file again after a change (module docstring). ``inputs``
+    gives :func:`resolve`'s arguments now (``(space_weather, epoch_utc,
     duration_days, config_file, base_dir, drag)``), or None while they are
     not known; :meth:`refresh` asks again."""
+
+    def _start_up(self) -> None:
+        self._inputs = None  # a callable: the inputs now
+        self._shown_for = None  # the inputs of the answer shown
+        self._worker: _Worker | None = None
+        self._stale = True
+        self.resolution: Resolution | None = None
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(DEBOUNCE_MS)
+        self._timer.timeout.connect(self._start)
+
+    def _on_screen(self) -> bool:
+        raise NotImplementedError
+
+    def _show(self, found: Resolution | None) -> None:
+        """What was found; None: a first answer is on its way."""
+        raise NotImplementedError
+
+    def set_inputs(self, inputs) -> None:
+        """``inputs()`` gives what the run would use (module docstring)."""
+        self._inputs = inputs
+        self.refresh()
+
+    def refresh(self, *_args) -> None:
+        """A change: the file is found again 250 ms after the last one, while
+        the view is shown (else when it is next shown)."""
+        self._stale = True
+        if self._on_screen():
+            self._timer.start()
+
+    def _shown(self) -> None:
+        """The view is on the screen now."""
+        if self._stale:
+            self._timer.start()
+
+    def _start(self) -> None:
+        if self._inputs is None:
+            return
+        try:
+            inputs = self._inputs()
+        except Exception:  # noqa: BLE001 -- a field not valid yet: the Problems panel says why
+            inputs = None
+        if inputs is None:
+            return
+        if self._worker is not None:  # one at a time: the next starts when it ends
+            self._timer.start()
+            return
+        self._stale = False
+        if inputs == self._shown_for:
+            return
+        if self.resolution is None:
+            self._show(None)
+        worker = self._worker = _Worker(inputs)
+        worker.done.connect(self._on_done)
+        _WORKERS.add(worker)
+        worker.finished.connect(lambda: _WORKERS.discard(worker))
+        worker.start()
+
+    def _on_done(self, inputs, found: Resolution) -> None:
+        worker, self._worker = self._worker, None
+        if worker is not None:
+            worker.wait()
+        self._shown_for, self.resolution = inputs, found
+        self._show(found)
+        self.resolved.emit()
+
+    @property
+    def busy(self) -> bool:
+        """A change waits for its answer (the debounce, or the worker)."""
+        return self._timer.isActive() or self._worker is not None
+
+    def wait(self, timeout_ms: int = 30000) -> None:
+        """Wait for the answer of the last change (for tests)."""
+        from PySide6.QtCore import QCoreApplication, QElapsedTimer
+
+        clock = QElapsedTimer()
+        clock.start()
+        while self.busy and clock.elapsed() < timeout_ms:
+            if self._timer.isActive():
+                self._timer.stop()
+                self._start()
+            if self._worker is not None:
+                self._worker.wait(100)
+            QCoreApplication.processEvents()
+
+
+class SpaceWeatherFileView(_Finder, QWidget):
+    """The sheet of :func:`resolve` (module docstring)."""
 
     resolved = Signal()  # a new answer is shown (for tests)
 
@@ -164,69 +254,33 @@ class SpaceWeatherFileView(QWidget):
         layout.addWidget(self.notes)
         self.problems = NoteList("warning")
         layout.addWidget(self.problems)
-        self._inputs = None  # a callable: the inputs now
-        self._shown_for = None  # the inputs of the answer shown
-        self._worker: _Worker | None = None
-        self._stale = True
-        self.resolution: Resolution | None = None
-        self._timer = QTimer(self)
-        self._timer.setSingleShot(True)
-        self._timer.setInterval(DEBOUNCE_MS)
-        self._timer.timeout.connect(self._start)
+        self._start_up()
         self.setVisible(False)  # until it is given its inputs
 
     def set_inputs(self, inputs) -> None:
-        """``inputs()`` gives what the run would use (module docstring)."""
-        self._inputs = inputs
         self.setVisible(inputs is not None)
-        self.refresh()
+        super().set_inputs(inputs)
 
-    def refresh(self, *_args) -> None:
-        """A change: the file is found again 250 ms after the last one, while
-        the view is shown (else when it is next shown)."""
-        self._stale = True
-        if self.isVisibleTo(self.window()) and self.window().isVisible():
-            self._timer.start()
+    def place(self) -> QWidget:
+        """What is on the page."""
+        return self
+
+    def _on_screen(self) -> bool:
+        return self.isVisibleTo(self.window()) and self.window().isVisible()
 
     def showEvent(self, event) -> None:  # noqa: N802 -- Qt API name
         super().showEvent(event)
-        if self._stale:
-            self._timer.start()
+        self._shown()
 
-    def _start(self) -> None:
-        if self._inputs is None:
-            return
-        try:
-            inputs = self._inputs()
-        except Exception:  # noqa: BLE001 -- a field not valid yet: the Problems panel says why
-            inputs = None
-        if inputs is None:
-            return
-        if self._worker is not None:  # one at a time: the next starts when it ends
-            self._timer.start()
-            return
-        self._stale = False
-        if inputs == self._shown_for:
-            return
-        if self.resolution is None:
+    def _show(self, found: Resolution | None) -> None:
+        if found is None:
             self.sheet.set_rows([])
-        worker = self._worker = _Worker(inputs)
-        worker.done.connect(self._on_done)
-        _WORKERS.add(worker)
-        worker.finished.connect(lambda: _WORKERS.discard(worker))
-        worker.start()
-
-    def _on_done(self, inputs, found: Resolution) -> None:
-        worker, self._worker = self._worker, None
-        if worker is not None:
-            worker.wait()
-        self._shown_for, self.resolution = inputs, found
+            return
         self.sheet.set_rows(found.rows, found.tips)
         self._elide_names()
         self.sheet.empty_label.setVisible(False)
         self.notes.set_notes(found.notes)
         self.problems.set_notes(found.problems)
-        self.resolved.emit()
 
     def _elide_names(self) -> None:
         """A file name longer than :data:`NAME_WIDTH_PX` is cut in its middle
@@ -240,21 +294,38 @@ class SpaceWeatherFileView(QWidget):
             if label is not None:
                 label.setText(QFontMetrics(label.font()).elidedText(value, Qt.TextElideMode.ElideMiddle, NAME_WIDTH_PX))
 
-    @property
-    def busy(self) -> bool:
-        """A change waits for its answer (the debounce, or the worker)."""
-        return self._timer.isActive() or self._worker is not None
 
-    def wait(self, timeout_ms: int = 30000) -> None:
-        """Wait for the answer of the last change (for tests)."""
-        from PySide6.QtCore import QCoreApplication, QElapsedTimer
+class NativeSpaceWeatherFile(_Finder, QObject):
+    """The same on the C++ page Environment, ``page`` (a
+    :class:`native_pages.NativePage`)."""
 
-        clock = QElapsedTimer()
-        clock.start()
-        while self.busy and clock.elapsed() < timeout_ms:
-            if self._timer.isActive():
-                self._timer.stop()
-                self._start()
-            if self._worker is not None:
-                self._worker.wait(100)
-            QCoreApplication.processEvents()
+    resolved = Signal()  # a new answer is shown (for tests)
+
+    def __init__(self, page) -> None:
+        super().__init__(page)
+        self._page = page
+        self.sheet = Readout(page, "space-weather file")
+        self.notes, self.problems = Readout(page, "space-weather notes"), Readout(page, "space-weather problems")
+        self._start_up()
+        page.shown.connect(self._shown)
+        self.place().hide()  # until it is given its inputs
+
+    def set_inputs(self, inputs) -> None:
+        self.place().setVisible(inputs is not None)
+        super().set_inputs(inputs)
+
+    def isVisible(self) -> bool:  # noqa: N802 -- as the widget above
+        return self.place().isVisible()
+
+    def place(self) -> QWidget:
+        """What is on the page."""
+        return self._page.field("space-weather file")
+
+    def _on_screen(self) -> bool:
+        return self._page.isVisible()
+
+    def _show(self, found: Resolution | None) -> None:
+        if found is not None:
+            self._page.tell({
+                "space-weather file": [[*row, tip] for row, tip in zip(found.rows, found.tips, strict=True)],
+                "space-weather notes": found.notes, "space-weather problems": found.problems})

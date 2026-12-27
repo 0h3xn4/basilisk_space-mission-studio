@@ -23,6 +23,7 @@
 #include <QJsonObject>
 #include <QString>
 
+#include <cstdint>
 #include <vector>
 
 namespace sms {
@@ -72,6 +73,7 @@ struct CraftData
     double size = 1.0;
     Table positions{{}, 3}, velocities{{}, 3}, altitudes, attitudes{{}, 9}, path{{}, 3};
     Table believed{{}, 9}, estimatedSun{{}, 3}, track{{}, 2}, trackTimes;
+    Table sunlight; ///< the part of the Sun's light that reaches it: 1 in full light, 0 in the umbra; none: always lit
     Table points{{}, 3}, normals{{}, 3}, colours{{}, 3}; ///< the model's triangles in the body frame
     std::vector<Equipment> equipment;
     std::vector<ArrayDrive> drives;
@@ -99,6 +101,10 @@ struct MissionData
     double bodyRadius = 0.0;
     double flattening = 0.0;
     bool earth = false;
+    QString bodyPicture;            ///< its map: `<name>_4k.jpg` and `<name>_2k.jpg`; empty: a plain colour
+    Table bodyPoints{{}, 3}, bodyNormals{{}, 3}; ///< a small body's own shape, in the frame it turns with
+    std::vector<std::uint32_t> bodyTriangles;
+    Table bodyAxes{{}, 9};          ///< [PN] of another body than the Earth
     Table rotation, sun{{}, 3}, moon{{}, 3};
     double moonRadius = 0.0;
     std::vector<CraftData> crafts;
