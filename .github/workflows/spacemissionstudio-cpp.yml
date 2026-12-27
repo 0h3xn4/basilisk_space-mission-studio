@@ -191,6 +191,7 @@ jobs:
           cat C:/b/cpp/test_*.txt  # Qt Test prints nothing here without a console window
           exit $code
       - name: The C++ libraries, as the setup program gets them
+        id: native
         env: *msys
         run: |
           mkdir -p C:/sms-native/spacemissionstudio
@@ -201,7 +202,9 @@ jobs:
         run: |
           pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
           python cpp/tests/mesa_for_tests.py C:/msys64/ucrt64/bin C:/sms/bin
+      # Each of the next steps also runs when the one before it failed: one run then shows every failure.
       - name: The C++ calculations give the results of the Python ones
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
         shell: pwsh
         env:
           SMS_CORE_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_core.dll
@@ -209,11 +212,13 @@ jobs:
         run: |
           python -m pytest cpp/tests/test_hosting.py -q -p no:cacheprovider
           if ($LASTEXITCODE -ne 0) { throw "the hosting tests failed" }
-          python -m pytest cpp/tests/test_same_results.py tests/test_thermal_solver*.py tests/test_model_raycast.py -q -n auto -p no:cacheprovider
+          # pwsh does not expand a "*" for pytest
+          python -m pytest cpp/tests/test_same_results.py tests/test_thermal_solver.py tests/test_model_raycast.py -q -n auto -p no:cacheprovider
           exit $LASTEXITCODE
       # The widgets inside PySide6's process: the comparison of each with what it replaces, and the app's own tests of
       # the pages that hold them. The Linux job runs more of those.
       - name: The C++ plots, look and pages in today's window
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
         shell: pwsh
         env:
           SMS_PLOTS_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_plots.dll
@@ -224,6 +229,7 @@ jobs:
           exit $LASTEXITCODE
       # With Windows' own window system: Qt's offscreen one has no OpenGL on Windows.
       - name: The C++ 3D views in today's window
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
         shell: pwsh
         env:
           SMS_PLOTS_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_plots.dll
