@@ -1,5 +1,5 @@
 # SpaceMissionStudio's C++ part (SpaceMissionStudio/cpp, decisions CPP-1 to
-# CPP-6): built with GCC on Linux and on Windows, with its tests. Each test
+# CPP-7): built with GCC on Linux and on Windows, with its tests. Each test
 # job runs Basilisk in its own process, as the C++ window does.
 name: "SpaceMissionStudio C++"
 
@@ -9,6 +9,10 @@ on:
     paths: &paths
       - "SpaceMissionStudio/cpp/**"
       - "SpaceMissionStudio/spacemissionstudio/engine_host.py"
+      - "SpaceMissionStudio/spacemissionstudio/native.py"
+      - "SpaceMissionStudio/spacemissionstudio/model3d/raycast.py"
+      - "SpaceMissionStudio/spacemissionstudio/thermal/**"
+      - "SpaceMissionStudio/packaging/build_core.sh"
       - ".github/workflows/spacemissionstudio-cpp.yml"
   pull_request:
     paths: *paths
@@ -67,6 +71,15 @@ jobs:
         env:
           SMS_CPP_BIN: ${{ runner.temp }}/build/bin
         run: python -m pytest cpp/tests/test_hosting.py -q -p no:cacheprovider
+      # The numpy code and the C++ code side by side, then the tests of the
+      # two calculations with the library in use (decision CPP-7).
+      - name: The C++ calculations give the results of the Python ones
+        run: |
+          mkdir -p "$RUNNER_TEMP/site/spacemissionstudio"
+          packaging/build_core.sh "$RUNNER_TEMP/site"  # as the .deb gets it
+          export SMS_CORE_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_core.so"
+          python -m pytest cpp/tests/test_same_results.py tests/test_thermal_*.py tests/test_model_raycast.py \
+            -q -n auto -p no:cacheprovider
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: ${{ !cancelled() }}
         with:
@@ -134,6 +147,11 @@ jobs:
           ctest --test-dir C:/b/cpp --output-on-failure || code=$?
           cat C:/b/cpp/test_*.txt  # Qt Test prints nothing here without a console window
           exit $code
+      - name: The C++ calculations give the results of the Python ones
+        shell: bash
+        env:
+          SMS_CORE_LIBRARY: C:/b/cpp/bin/libsms_core.dll
+        run: python -m pytest cpp/tests/test_same_results.py tests/test_thermal_solver*.py -q -n auto -p no:cacheprovider
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: ${{ !cancelled() }}
         with:

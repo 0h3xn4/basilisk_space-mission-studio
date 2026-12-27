@@ -39,7 +39,9 @@ node's facets and ``E_i = sum eps sigma A`` over them.
   trapezoidal integral of the net heat in); the step check solves again
   with half the step and reports the largest difference.
 
-Temperatures are kelvin inside, degC at the edges. Numpy only.
+Temperatures are kelvin inside, degC at the edges. The time steps run in C++
+where the installation has the library (``in_cpp``, decision CPP-7), else in
+the numpy code here.
 """
 
 from __future__ import annotations
@@ -48,7 +50,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import progress, sparse
+from .. import native
+from . import in_cpp, progress, sparse
 from .network import ZERO_C_K, Network
 
 SIGMA = 5.670374419e-8  # [W/(m^2*K^4)] Stefan-Boltzmann, CODATA 2018
@@ -360,6 +363,12 @@ def integrate(network: Network, loads_: Loads, times: np.ndarray, start_k: np.nd
     ``fixed_heaters`` maps a heater's name to a constant power (sizing).
     ``before`` is ``(temperatures, step)`` one step before the start, so a
     continued integration keeps second order from its first step."""
+    if native.core():
+        try:
+            return Integration(times, *in_cpp.integrate(network, loads_, times, start_k, heaters_on, fixed_heaters,
+                                                        before))
+        except in_cpp.NotSolved as exc:
+            raise ThermalSolveError(f"step to t = {times[exc.step]:.0f} s: {exc}") from exc
     m = len(network.names)
     absorbed = loads_.at(times)
     temperature = np.empty((len(times), m))

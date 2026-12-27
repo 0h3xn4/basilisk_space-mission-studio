@@ -31,10 +31,10 @@
 # Usage:
 #   ./build_deb.sh [OUTPUT_DIR]
 #
-# Needs dpkg-deb, python3 (3.14 or later, to run bundle_python.py) and
-# internet access while it builds (the CPython archive, Basilisk and the
-# packages from PyPI, the support data). SMS_PYTHON_ARCHIVE=<file> uses a
-# CPython archive already downloaded (its SHA-256 is still checked);
+# Needs dpkg-deb, GCC and CMake (build_core.sh), python3 (3.14 or later, to
+# run bundle_python.py) and internet access while it builds (the CPython
+# archive, Basilisk and the packages from PyPI, the support data).
+# SMS_PYTHON_ARCHIVE=<file> uses a CPython archive already downloaded (its SHA-256 is still checked);
 # SMS_ZIG_WHEEL=<file> a ziglang wheel already downloaded (checked too).
 
 set -euo pipefail
@@ -73,6 +73,8 @@ fi
 python3 "$script_dir/bundle_python.py" --platform linux --dest "$staging$install_dir/python" \
     --wheel "$wheel" --prefix "$install_dir/python" "${archive_args[@]}"
 bundled_python="$staging$install_dir/python/bin/python3"
+# The C++ calculations (decision CPP-7).
+"$script_dir/build_core.sh" "$staging$install_dir/python/lib/python3.14/site-packages"
 zig_args=()
 if [ -n "${SMS_ZIG_WHEEL:-}" ]; then
     zig_args=(--wheel "$SMS_ZIG_WHEEL")

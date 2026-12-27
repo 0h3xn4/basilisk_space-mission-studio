@@ -42,7 +42,9 @@ binomial standard error of the fraction they find, ``sqrt(p (1 - p) / n)``
 for ``n`` samples. Faces are sampled on their true (curved) surfaces, with
 the names :func:`.shapes.faces` gives them.
 
-Pure numpy, Basilisk-free and GUI-free.
+The rays run in C++ where the installation has the library
+(:mod:`spacemissionstudio.native`, decision CPP-7), else in the numpy code
+here, with the same hits. Basilisk-free and GUI-free.
 """
 
 from __future__ import annotations
@@ -52,12 +54,14 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .. import native
 from . import shapes
 from .geometry import Mesh
 
 # A ray's own start is not a hit: distances below this (relative to the
 # model's size) are ignored, so a ray leaving a surface does not hit it.
 _EPSILON_RELATIVE = 1.0e-9  # [-] of the scene's size
+_FLAT_SIDED = ("box", "panel", "prism")
 _LEAF_TRIANGLES = 8  # [-] triangles per leaf of a mesh's hierarchy
 
 
@@ -374,7 +378,7 @@ class Scene:
         for part in self.parts:
             _place_bounds(part)
             if part.shape == "mesh" and part._bvh is None:  # a part another scene holds keeps its hierarchy
-                part._bvh = _build_hierarchy(part.mesh)
+                part._bvh = native.Mesh(*part.mesh.corners()) if native.core() else _build_hierarchy(part.mesh)
         self.names = [p.name for p in self.parts]
         if self.parts:
             low = np.min([p.bounds_min for p in self.parts], axis=0)
@@ -384,6 +388,22 @@ class Scene:
             self.size_m = 1.0
         self.epsilon_m = _EPSILON_RELATIVE * self.size_m
         self._face_samples: dict = {}
+        self._native = self._in_cpp() if native.core() else None
+
+    def _in_cpp(self) -> native.Scene:
+        """The same scene in the C++ library."""
+        scene = native.Scene(self.epsilon_m)
+        for part in self.parts:
+            bounds = (part.bounds_min, part.bounds_max)
+            if part.shape == "mesh":
+                scene.add_mesh(bounds, part._bvh)
+            elif part.shape in _FLAT_SIDED:
+                scene.add_planes(bounds, part.rotation, part.position, *_planes(part))
+            else:
+                diameter = part.dims["base_diameter" if part.shape == "cone" else "diameter"]
+                scene.add_curved(bounds, part.rotation, part.position, part.shape, 0.5 * diameter,
+                                 part.dims.get("height", 0.0))
+        return scene
 
     def index(self, name: str) -> int:
         return self.names.index(name)
@@ -397,9 +417,11 @@ class Scene:
         d = np.atleast_2d(np.asarray(directions, dtype=float))
         o, d = np.broadcast_arrays(o, d)
         o, d = np.ascontiguousarray(o), np.ascontiguousarray(d)
+        skip = set(exclude)
+        if self._native is not None:
+            return self._native.nearest(o, d, [k for k, name in enumerate(self.names) if name in skip])
         best = np.full(len(o), np.inf)
         which = np.full(len(o), -1, dtype=np.int64)
-        skip = set(exclude)
         for k, part in enumerate(self.parts):
             if part.name in skip:
                 continue
@@ -418,7 +440,7 @@ class Scene:
             return _mesh_nearest(part._bvh, o, d, self.epsilon_m)
         local_o = (o - part.position) @ part.rotation
         local_d = d @ part.rotation
-        if part.shape in ("box", "panel", "prism"):
+        if part.shape in _FLAT_SIDED:
             normals, offsets = _planes(part)
             t_enter, t_exit = _convex_planes_interval(local_o, local_d, normals, offsets)
         else:

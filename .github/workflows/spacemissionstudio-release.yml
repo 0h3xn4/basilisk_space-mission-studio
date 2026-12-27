@@ -196,6 +196,7 @@ jobs:
           grep -q "/opt/spacemissionstudio/python/lib/python3.14/site-packages/supportData/EphemerisData/de430.bsp" \
             "$RUNNER_TEMP"/run01/*provenance.json
           "$python" -I -c "from spacemissionstudio.engine import earth_orientation as e; assert e.installed(), 'no Earth orientation files'"
+          "$python" -I -c "from spacemissionstudio import native; assert native.core(), 'the C++ calculations do not load'"
           # The package's own C compiler builds the reference wheel firmware and passes two bench cases (FIL-22).
           "$python" -I "$RUNNER_TEMP/check_bundled_compiler.py" "$RUNNER_TEMP/rw_firmware.c"
           "$python" -I - "$VERSION" <<'EOF'

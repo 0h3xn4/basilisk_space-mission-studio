@@ -1,10 +1,13 @@
 # The C++ part
 
 This folder holds the C++ code of SpaceMissionStudio. It grows step by step, and it replaces the Python code
-that makes the app slow. Basilisk stays as it is. The decisions CPP-1 to CPP-6 say how the parts fit
+that makes the app slow. Basilisk stays as it is. The decisions CPP-1 to CPP-7 say how the parts fit
 together (`changes/decisions/` until the next release, then `docs/DECISIONS.md`).
 
-**No installer holds this code yet.** The app you start is still the Python one.
+**What the app uses today:** the Linux package holds `sms_core`. The Python app runs its ray tracing and its
+thermal solver there (`spacemissionstudio/native.py`, decision CPP-7). An install from source uses the numpy
+code, with the same results. To use your own build, name it in `SMS_CORE_LIBRARY`. The window and the plots are
+in no installer yet.
 
 | Folder | What it holds | Needs |
 |---|---|---|
@@ -35,8 +38,12 @@ cmake --build /tmp/sms-cpp
 export SMS_ENGINE_PYTHON=/path/to/python      # the one with SpaceMissionStudio and Basilisk
 QT_QPA_PLATFORM=offscreen ctest --test-dir /tmp/sms-cpp --output-on-failure
 SMS_CPP_BIN=/tmp/sms-cpp/bin python -m pytest cpp/tests/test_hosting.py
+SMS_CORE_LIBRARY=/tmp/sms-cpp/bin/libsms_core.so python -m pytest cpp/tests/test_same_results.py
 /tmp/sms-cpp/bin/sms-run-window               # try it
 ```
+
+For the calculations alone, without Qt, add `-DSMS_WINDOW=OFF`. `packaging/build_core.sh` does that for the
+Linux package.
 
 ## Build and test on Windows
 
