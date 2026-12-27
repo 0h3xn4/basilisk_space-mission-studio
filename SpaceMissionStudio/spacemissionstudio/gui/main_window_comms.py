@@ -36,6 +36,7 @@ module gets one line.
 
 from __future__ import annotations
 
+import functools
 import weakref
 
 import shiboken6
@@ -146,6 +147,10 @@ def add_comms_area(window) -> CommsWorkspace:
     results.events_page.set_time_cursor(window.time_cursor)
     results.events_page.calculation_requested.connect(window.show_calculation)
     results.events_page.run_requested.connect(window.on_run)
+    # partial of the Timeline's method, not a lambda holding the window (test_a_closed_window_is_freed)
+    workspace.sun_outage_page.events_changed.connect(functools.partial(window.event_timeline_widget.set_extra_events,
+                                                                       source="sun outage"))
+    workspace.sun_outage_page.run_requested.connect(window.on_run)
     window.model_analyses_views.append(workspace.obstruction_view)
     workspace.obstruction_view.calculation_requested.connect(window.show_calculation)
     workspace.tree.currentItemChanged.connect(window._refresh_breadcrumbs)

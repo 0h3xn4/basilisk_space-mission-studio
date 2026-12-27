@@ -51,8 +51,8 @@ from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QPushBu
 from ..analyses import trapped_radiation as belts
 from ..engine import radiation_belts
 from .data_table import DataTable, Row
+from .earth_map_canvas import RASTER_WIDTH, EarthMapCanvas, banded_image
 from .feedback import show_toast
-from .ground_map_widget import GRID_STEP_DEG, TEXTURE_2K, to_pixels, wrap_segments
 from .model_worker import SerialWorker
 from .radiation_dose_view import DoseView
 from .theme import SPACE, current_theme, on_change, set_role, ui_font
@@ -65,8 +65,6 @@ FIELD_LABELS = (("The maps' own", "map"), ("The run's date", "date"))
 PARTICLE_LABELS = {"proton": "Protons", "electron": "Electrons"}
 DEFAULT_ENERGY_MEV = {"proton": 10.0, "electron": 1.0}  # [MeV] shown at first
 MAX_BANDS = 8  # [-] decades of flux the map and the chart show, down from the highest
-_BAR_STEP_PX = 72  # [px] a decade's widest swatch in the colour bar
-RASTER_WIDTH = 720  # [px] of the flux image, drawn larger smoothly
 MAX_CHART_POINTS = 4000  # [-] of the chart's line
 UNIT = "1/(cm² s)"
 FLUX_TAB, DOSE_TAB = "Flux", "Dose"
@@ -91,46 +89,25 @@ def flux_text(power: int) -> str:
     return f"{10 ** power:g}" if power < 4 else f"1e{power}"
 
 
-class BeltMapCanvas(QWidget):
+class BeltMapCanvas(EarthMapCanvas):
     """The map. Its owner calls :meth:`set_data` and :meth:`set_index`."""
 
+    unit = UNIT
+
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
         self.grid: belts.BeltMapGrid | None = None
         self.column = 0
-        self.track_deg = np.zeros((0, 2))
-        self.index = -1
         self.range = (0, 0)
-        self.style = radiation_belts_style(current_theme())
-        self._image: QImage | None = None
-        self._key = None
-        self._texture: QImage | None = None
-        self.setMinimumHeight(220)  # [px] the map stays readable in a short window
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        on_change(self._on_theme)
+        super().__init__(parent)
 
-    def _on_theme(self, mode: str) -> None:
-        self.style = radiation_belts_style(mode, self.range[1] - self.range[0])
-        self._key = None
-        self.update()
+    def style_now(self, mode: str) -> dict:
+        return radiation_belts_style(mode, self.range[1] - self.range[0])
 
     def set_data(self, grid, column: int, track_deg: np.ndarray) -> None:
         """The flux map (None: none), the energy's column, and the ground track (n, 2) [deg]."""
         self.grid, self.column, self.track_deg = grid, column, track_deg
         self.range = decades(grid.flux[:, :, column]) if grid is not None else (0, 0)
-        self._on_theme(current_theme())
-
-    def set_index(self, index: int) -> None:
-        """The sample of the track to mark (-1: none)."""
-        self.index = index
-        self.update()
-
-    def map_rect(self) -> QRectF:
-        """[px] the map: 2 : 1, above the colour bar."""
-        legend = self.fontMetrics().height() + self.style["swatch_px"] + 2 * self.style["gap_px"]
-        width, height = max(self.width(), 2), max(self.height() - legend, 1)
-        w = min(width, 2.0 * height)
-        return QRectF((self.width() - w) / 2.0, 0.0, w, w / 2.0)
+        self.redraw()
 
     def flux_image(self) -> QImage | None:
         """The bands, clear where there is no flux of 1 or more."""
@@ -147,101 +124,22 @@ class BeltMapCanvas(QWidget):
         value = ((1 - u) * ((1 - v) * logs[np.ix_(i, j)] + v * logs[np.ix_(i, j + 1)])
                  + u * ((1 - v) * logs[np.ix_(i + 1, j)] + v * logs[np.ix_(i + 1, j + 1)]))
         band = np.clip(np.floor(value).astype(int) - low, -1, high - low - 1)
-        colours = np.zeros((high - low + 1, 4), dtype=np.uint8)  # the last row: clear, for band -1
-        for k, name in enumerate(self.style["bands"]):
-            c = QColor(name)
-            colours[k] = (c.red(), c.green(), c.blue(), round(255 * self.style["band_alpha"]))
-        rgba = colours[band]
-        return QImage(rgba.tobytes(), w, h, 4 * w, QImage.Format.Format_RGBA8888).copy()
+        return banded_image(band, self.style)
 
-    def paintEvent(self, _event) -> None:  # noqa: N802 -- Qt's name
-        painter = QPainter(self)
-        try:
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.fillRect(self.rect(), QColor(self.style["margin"]))
-            rect = self.map_rect()
-            ratio = self.devicePixelRatioF()
-            key = (rect.width(), ratio, self.style["mode"])
-            if self._image is None or self._key != key:
-                self._image, self._key = self._paint_image(rect, ratio), key
-            painter.drawImage(rect.topLeft(), self._image)
-            self._paint_marker(painter, rect)
-            self._paint_legend(painter, rect)
-        finally:
-            painter.end()
-
-    def _paint_image(self, rect: QRectF, ratio: float) -> QImage:
-        style = self.style
-        image = QImage(max(1, round(rect.width() * ratio)), max(1, round(rect.height() * ratio)),
-                       QImage.Format.Format_ARGB32_Premultiplied)
-        image.setDevicePixelRatio(ratio)
-        image.fill(QColor(style["shade"]))
-        painter = QPainter(image)
-        try:
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-            area = QRectF(0.0, 0.0, rect.width(), rect.height())
-            if self._texture is None:
-                self._texture = QImage(str(TEXTURE_2K))
-            if not self._texture.isNull():
-                painter.drawImage(area, self._texture)
-            painter.fillRect(area, _colour(style["shade"], style["shade_alpha"]))
-            flux = self.flux_image()
-            if flux is not None:
-                painter.drawImage(area, flux)
-            painter.setPen(QPen(_colour(style["grid"], style["grid_alpha"]), 1.0))
-            for latitude in range(-90 + GRID_STEP_DEG, 90, GRID_STEP_DEG):
-                y = (90.0 - latitude) / 180.0 * area.height()
-                painter.drawLine(QPointF(0.0, y), QPointF(area.width(), y))
-            for longitude in range(-180 + GRID_STEP_DEG, 180, GRID_STEP_DEG):
-                x = (longitude + 180.0) / 360.0 * area.width()
-                painter.drawLine(QPointF(x, 0.0), QPointF(x, area.height()))
-            painter.setPen(QPen(_colour(style["track"], style["track_alpha"]), style["track_px"]))
-            for piece in wrap_segments(self.track_deg[:, 0], self.track_deg[:, 1]):
-                x, y = to_pixels(piece[:, 0], piece[:, 1], area.width(), area.height())
-                painter.drawPolyline(QPolygonF([QPointF(a, b) for a, b in zip(x, y)]))
-        finally:
-            painter.end()
-        return image
-
-    def _paint_marker(self, painter: QPainter, rect: QRectF) -> None:
-        if not 0 <= self.index < len(self.track_deg):
-            return
-        x, y = to_pixels(self.track_deg[self.index, 0], self.track_deg[self.index, 1], rect.width(), rect.height())
-        radius = self.style["marker_px"] / 2.0
-        painter.setPen(QPen(QColor(self.style["marker_outline"]), 2.0))
-        painter.setBrush(QColor(self.style["track"]))
-        painter.drawEllipse(QPointF(rect.left() + float(x), rect.top() + float(y)), radius, radius)
+    def overlay_image(self) -> QImage | None:
+        return self.flux_image()
 
     def legend(self) -> list[tuple[str, str]]:
         """(colour, text) of each band, lowest first."""
         low, high = self.range
         return [(self.style["bands"][k], f"{flux_text(low + k)} to {flux_text(low + k + 1)}") for k in range(high - low)]
 
-    def _paint_legend(self, painter: QPainter, rect: QRectF) -> None:
-        style, metrics = self.style, painter.fontMetrics()
-        x, top = rect.left(), rect.bottom() + style["gap_px"]
-        height = metrics.height()
-        entries = self.legend()
-        if not entries:
-            painter.setPen(QColor(style["text_secondary"]))
-            painter.drawText(QRectF(x, top, rect.width(), height), Qt.AlignmentFlag.AlignLeft,
-                             "No flux above this energy at this altitude." if self.grid is not None else "")
-            return
-        # A colour bar: a swatch per decade, side by side, with the flux at each edge.
-        width = min(rect.width() - metrics.horizontalAdvance(UNIT) - 2 * style["gap_px"], len(entries) * _BAR_STEP_PX)
-        step, bar = width / len(entries), style["swatch_px"]
-        for k, (colour, _text) in enumerate(entries):
-            painter.fillRect(QRectF(x + k * step, top, step, bar), QColor(colour))
-        painter.setPen(QColor(style["text_secondary"]))
-        low = self.range[0]
-        for k in range(len(entries) + 1):
-            text = flux_text(low + k)
-            room = metrics.horizontalAdvance(text)
-            at = min(max(x + k * step - room / 2.0, x), x + width - room / 2.0)
-            painter.drawText(QRectF(at, top + bar, room + 1.0, height), Qt.AlignmentFlag.AlignVCenter, text)
-        painter.drawText(QRectF(x + width + 2 * style["gap_px"], top + bar, metrics.horizontalAdvance(UNIT) + 1.0, height),
-                         Qt.AlignmentFlag.AlignVCenter, UNIT)
+    def edge_texts(self) -> list[str]:
+        low, high = self.range
+        return [flux_text(power) for power in range(low, high + 1)] if high > low else []
+
+    def empty_text(self) -> str:
+        return "No flux above this energy at this altitude." if self.grid is not None else ""
 
 
 class FluxChart(QWidget):
@@ -357,12 +255,6 @@ def _ticks(low: float, high: float, about: int = 6) -> list[float]:
     power = 10.0 ** math.floor(math.log10(raw))
     step = next(s * power for s in (1.0, 2.0, 3.0, 6.0, 12.0) if s * power >= raw)
     return [k * step for k in range(math.ceil(low / step - 1e-9), math.floor(high / step + 1e-9) + 1)]
-
-
-def _colour(name: str, alpha: float) -> QColor:
-    colour = QColor(name)
-    colour.setAlphaF(alpha)
-    return colour
 
 
 def compute(result, scenario, name: str, solar: str, field_choice: str) -> tuple:

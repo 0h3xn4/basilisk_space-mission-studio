@@ -68,7 +68,6 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import logging
-import math
 import signal
 import sys
 import traceback
@@ -93,12 +92,17 @@ from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model
 from .commands.firmware import add_fil_command
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
+from .commands.orbit_design import add_orbit_design_command
+from .commands.coverage import add_coverage_command
+from .commands.sun_outages import add_sun_outages_command
+from .commands.tle_from_run import add_make_tle_command
 from .commands.planning import cmd_plan
 from .commands.sweep import add_sweep_command, cmd_sweep  # noqa: F401 -- cmd_sweep re-exported with the other commands
 from .commands.solve import add_solve_command, cmd_solve  # noqa: F401 -- cmd_solve re-exported with the other commands
 from .commands.views import _seconds_arg, _size_arg, cmd_snapshot
 from .commands.support import (EXIT_CHECK_FAILED, EXIT_INTERNAL_ERROR, EXIT_RESULTS_AFFECTED,  # noqa: F401
-                               _bounded_int, _copy_own_files, _load_hashed, _output_folder_error, _print_run_warnings, _save,
+                               _bounded_int, _Compared, _compared, _copy_own_files, _finite_float_arg, _load_hashed,
+                               _output_folder_error, _print_table, _print_run_warnings, _run_or_file, _save,
                                _saved_runs, _write_run_outputs)
 
 
@@ -319,27 +323,29 @@ def cmd_runs(args: argparse.Namespace) -> int:
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
-    """Two saved runs side by side (Results > Compare): the scenario
-    differences, the headline figures and the events; --out writes JSON."""
+    """Two saved runs side by side (Results > Compare), or a run and a
+    CCSDS OEM file: the scenario differences, the headline figures and the
+    events; --out writes JSON."""
     from .engine import run_comparison, run_store
+    from .engine.external_run import ExternalRunError
 
     root, saved = _saved_runs(args.store)
     by_number = {run.number: run for run in saved}
-    missing = [n for n in (args.a, args.b) if n not in by_number]
+    missing = [n for n in (args.a, args.b) if isinstance(n, int) and n not in by_number]
     if missing:
         print(f"ERROR: no saved run {', '.join(map(str, missing))} in {root} ('spacemissionstudio runs' lists them)",
               file=sys.stderr)
         return 1
     try:
-        results = [run_store.load_result(root, by_number[n]) for n in (args.a, args.b)]
-    except run_store.RunStoreError as exc:
+        a, b = (_compared(root, by_number, which) for which in (args.a, args.b))
+    except (run_store.RunStoreError, ExternalRunError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
-    a, b = by_number[args.a], by_number[args.b]
-    found = run_comparison.compare(a.scenario, results[0], b.scenario, results[1], f"run {a.number}",
-                                   f"run {b.number}")
+    found = run_comparison.compare(a.scenario, a.result, b.scenario, b.result, a.label, b.label)
     for line in run_comparison.lines(found):
         print(line)
+    if (args.trajectory or args.csv is not None) and _print_trajectories(args, a, b):
+        return 1
     if args.out is not None:
         try:
             args.out.write_text(run_comparison.json_text(found, a.provenance, b.provenance), encoding="utf-8")
@@ -347,6 +353,37 @@ def cmd_compare(args: argparse.Namespace) -> int:
             print(f"ERROR: could not write {args.out}: {exc}", file=sys.stderr)
             return 1
         print(f"  written: {args.out}")
+    return 0
+
+
+def _print_trajectories(args: argparse.Namespace, a: _Compared, b: _Compared) -> int:
+    """How far apart each spacecraft is in the two runs; ``--csv`` writes
+    it over time, one file per spacecraft. 1 when nothing can be compared
+    or a file cannot be written."""
+    from .engine import trajectory_difference as trajectories
+
+    pairs = trajectories.pairs(a.result, b.result)
+    if not pairs:
+        print("ERROR: the runs have no spacecraft in common", file=sys.stderr)
+        return 1
+    if args.csv is not None and (problem := _output_folder_error(args.csv)):
+        print(f"ERROR: {problem}", file=sys.stderr)
+        return 1
+    for name, other in pairs:
+        try:
+            found = trajectories.difference(a.scenario, a.result, b.scenario, b.result, name, other)
+            print(f"{name}: {b.label} from {a.label}, on the orbit's axes in {a.label}")
+            _print_table(trajectories.HEADERS, trajectories.rows(found))
+            for note in found.notes:
+                print(f"NOTE: {note}")
+            if args.csv is not None:
+                args.csv.mkdir(parents=True, exist_ok=True)
+                path = args.csv / f"{name}.trajectory_difference.csv"
+                path.write_text(trajectories.csv_text(found), encoding="utf-8")
+                print(f"  written: {path}")
+        except (trajectories.TrajectoryDifferenceError, OSError) as exc:
+            print(f"ERROR: {name}: {exc}", file=sys.stderr)
+            return 1
     return 0
 
 
@@ -599,19 +636,6 @@ def cmd_import_script(args: argparse.Namespace) -> int:
         return 1
     print(f"wrote {out}" + (f" and {config_path}" if config_path is not None else ""))
     return 0
-
-
-def _finite_float_arg(text: str) -> float:
-    """A number argument: ``nan`` and ``inf``, which ``float()`` accepts,
-    are refused here, before they reach Basilisk's element conversions
-    as a traceback."""
-    try:
-        value = float(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"{text!r}: not a number") from None
-    if not math.isfinite(value):
-        raise argparse.ArgumentTypeError(f"{text!r}: a finite number")
-    return value
 
 
 def _max_years_arg(text: str) -> float:
@@ -1511,9 +1535,14 @@ def _add_run_commands(subparsers) -> None:
 
     p_compare = subparsers.add_parser("compare", help="two saved runs side by side: scenario differences, headline "
                                                       "figures, events (Results > Compare)")
-    p_compare.add_argument("a", type=int, help="a saved run's number ('runs' lists them)")
-    p_compare.add_argument("b", type=int, help="the other run's number")
+    p_compare.add_argument("a", type=_run_or_file,
+                           help="a saved run's number ('runs' lists them), or a CCSDS OEM file")
+    p_compare.add_argument("b", type=_run_or_file, help="the other run's number or OEM file")
     p_compare.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")
+    p_compare.add_argument("--trajectory", action="store_true",
+                           help="how far apart each spacecraft is: radial, along-track, cross-track and distance")
+    p_compare.add_argument("--csv", type=Path, metavar="DIR", default=None,
+                           help="also write that difference over time, a CSV per spacecraft in DIR")
     p_compare.add_argument("--out", type=Path, metavar="FILE.json", default=None,
                            help="also write the comparison as JSON, with both runs' provenance")
     p_compare.set_defaults(func=cmd_compare)
@@ -2323,6 +2352,10 @@ def build_parser() -> argparse.ArgumentParser:
     _add_exchange_commands(subparsers)
     add_fil_command(subparsers)
     _add_space_weather_commands(subparsers)
+    add_orbit_design_command(subparsers)
+    add_sun_outages_command(subparsers)
+    add_make_tle_command(subparsers)
+    add_coverage_command(subparsers)
     _add_generator_commands(subparsers)
     _add_gui_command(subparsers)
     return parser

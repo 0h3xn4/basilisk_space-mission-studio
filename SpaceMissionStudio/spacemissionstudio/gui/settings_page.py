@@ -653,4 +653,4 @@ class SettingsPage(QScrollArea):
 
         self.version_label = set_role(QLabel(f"SpaceMissionStudio {spacemissionstudio.__version__}"), role="strong")
         self._layout.addWidget(self.version_label)
-        self._row(("help.about", "help.licences", "help.manual"))
+        self._row(("help.about", "help.disclaimer", "help.licences", "help.manual"))

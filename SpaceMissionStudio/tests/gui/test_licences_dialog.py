@@ -54,3 +54,21 @@ def test_the_checkout_files_open_in_the_window(qtbot):
     texts = [dialog.tabs.widget(i).toPlainText() for i in range(dialog.tabs.count())]
     assert texts[0].startswith("EUROPEAN UNION PUBLIC LICENCE v. 1.2")
     assert any(text.startswith("THIRD-PARTY NOTICES") for text in texts)
+
+
+def test_help_shows_the_disclaimer_and_its_link_to_the_sources(qtbot):
+    """Help › Disclaimer and Sources (CRD-6) opens the disclaimer in the Help
+    window, with the owner's sentences; its link opens the sources there too."""
+    from PySide6.QtCore import QUrl
+
+    from spacemissionstudio.gui.help_dialog import HELP_DIR
+    from spacemissionstudio.gui.main_window import MainWindow
+
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.commands.action("help.disclaimer").trigger()
+    dialog = window._model_dialog
+    assert dialog.path == HELP_DIR / "docs" / "disclaimer.md" and dialog.windowTitle() == "Disclaimer and sources"
+    dialog.browser.anchorClicked.emit(QUrl("sources.md"))
+    assert dialog.path == HELP_DIR / "docs" / "sources.md"
+    window._mark_clean()

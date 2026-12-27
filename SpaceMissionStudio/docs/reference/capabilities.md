@@ -71,6 +71,7 @@ does not support the OCM and the XML form.
 | Set the orbit of a spacecraft from an OPM or a TLE-based OMM | **Import CCSDS OPM/OMM...** on its **Orbit** page | `ccsds-import` |
 | Write the starting orbits as OPMs (OMMs for TLE spacecraft) | **Export orbits as CCSDS...** | `ccsds-export` |
 | Write the trajectory of a run, one OEM for each spacecraft | **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...** | `run --oem` |
+| Make a TLE that stays close to a run, with its distance from the run ([A TLE from a run](../models/tle-from-a-run.md)) | **Orbit › TLE from a run** | `make-tle` |
 | Check an OPM, OMM or OEM against the standard, each issue with its line and clause | **Check a CCSDS file...** | `ccsds-validate` |
 
 See [Exchange orbits with other tools](../user-manual/orbit-files.md).
@@ -360,6 +361,9 @@ zero. The section gives these results:
   mode, with a hold power for each attitude mode;
 - **an Eb/N0 value and an attenuation table for the downlink**, when you
   choose them, with published values for the common codes;
+- **Sun outages:** when the Sun behind a spacecraft takes the downlink,
+  in a run or for a geostationary satellite a year ahead
+  ([Sun outages](../models/sun-outages.md));
 - **one budget report** of the mass, power, pointing and link budgets, as
   PDF, Markdown or CSV (`budgets --report`, `api.budget_report`).
 
@@ -489,6 +493,13 @@ and shows their output.
   (`link.atmospheric_loss`), and solar panels that degrade with time in
   orbit (`power.degradation`). See
   [RF link, data handling and power](../models/link-data-and-power.md).
+- **Orbit design:** finds Earth orbits by what they do, with their ground
+  track on a map. They can repeat their ground track, be Sun-synchronous
+  or frozen, or be Molniya, Tundra or geostationary orbits. See
+  [Orbit design](../models/orbit-design.md).
+- **Coverage and revisit:** how often one spacecraft or a constellation
+  sees each place on the Earth. A map and a table show the mean and the
+  longest gap. See [Coverage and revisit](../models/coverage.md).
 - **Trapped radiation belts:** the flux and the fluence of the protons
   along the orbit (NASA AP8), on a map with the South Atlantic Anomaly.
   The electrons (AE8) need a download, because of their licence. See
@@ -745,6 +756,9 @@ result from the files that were exported with it
   each data file, and the values that it used that the file did not
   give. `run --bundle` makes a folder that `reproduce` runs again and
   compares.
+* **Trajectory differences:** how far apart a spacecraft is in two runs.
+  A CCSDS ephemeris of another tool can take the place of a run
+  ([How far apart two runs are](../models/reading-results.md#how-far-apart-two-runs-are)).
 * **A Python API,** `spacemissionstudio.api`, gives scripts the same
   numbers ([The Python API](../api.md)).
 

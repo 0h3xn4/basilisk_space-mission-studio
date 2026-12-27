@@ -23,6 +23,8 @@ Each rule is a named parameter.
 | The integrator's tolerances, the re-entry checks, the shadows, the conservation check | [Dynamics: integration and run control](dynamics-run-control.md) | `dynamics.*` |
 | The atmosphere models and tables, space weather past the prediction, Earth orientation, TLEs, mean elements | [Environment data](environment-and-data.md) | `space_weather.*`, `tle.*` |
 | Altitude station keeping, the thruster's firing model, phasing keeping, GEO station keeping, libration station keeping | [Orbit control](orbit-control.md) | `orbit_control.*`, `geo_station_keeping.*`, `libration_station_keeping.*` |
+| The orbits that repeat their ground track, are Sun-synchronous or frozen, dwell or are geostationary: the rates, the start of a run, the accuracy | [Orbit design](orbit-design.md) | none (the choices of the page) |
+| Sun outages: the noise of the Sun at a ground station, the limit angle, the two seasons of a geostationary satellite | [Sun outages](sun-outages.md) | none (the choices of the page) |
 | ROE formation guidance: decisions, drifts, eclipse retries, differential drag | [ROE formation guidance](roe-formation.md) | `roe_formation.*` |
 | The attitude thrusters' Schmitt trigger, optical and landmark navigation's filters | [Flight software and navigation](flight-software-and-navigation.md) | `flight_software.*`, `navigation.*` |
 | The pre-run checks: pass prediction, recording, step, late pass, sun sensor | [Pre-run checks](pre-run-checks.md) | `checks.*` |
@@ -32,6 +34,8 @@ Each rule is a named parameter.
 | The pointing jitter of the reaction wheels' imbalance: the model, the rigid-hub swing, the check run | [Wheel imbalance jitter](wheel-jitter.md) | none (the wheels' `U_s`, `U_d` and speeds) |
 | The B-dot detumble with the torque rods: the law, its gain, the discrete step, the hand-over to the wheels | [B-dot detumble](detumble.md) | none (the spacecraft's `detumble` section) |
 | The flux of the trapped protons and electrons along a run: the AP8 and AE8 maps, the magnetic coordinates, the choices | [Trapped radiation belts](trapped-radiation.md) | none (the choices of the page) |
+| Coverage and revisit: what sees a place, the gaps, the checks against known constellations | [Coverage and revisit](coverage.md) | none (the choices of the page) |
+| A TLE from a run: the fit, the drag term, how far the TLE is from the run | [A TLE from a run](tle-from-a-run.md) | none (the choices of the page) |
 | The dose of the trapped protons and electrons behind an aluminium shield: what it covers, the method, the accuracy | [Radiation dose behind a shield](radiation-dose.md) | none (the choices of the page) |
 | The preliminary re-entry casualty estimate: break-up, demise, casualty area, risk | [Preliminary re-entry casualty estimate](reentry.md) | `reentry.*` |
 | Firmware in the loop: the wheel bench and how each test metric is computed | [Firmware in the loop](firmware-in-the-loop.md) | none (the scenario's `firmware` section) |

@@ -185,6 +185,34 @@ The extraction and the trace use the same rules (`_BURN_SOURCES`,
 - In the app, select an event in the **Timeline** area and click **Show
   calculation**.
 
+## How far apart two runs are
+
+**Results › Compare › Trajectory** and `compare --trajectory` give the
+position and the velocity of a spacecraft in a run less those in the base
+run. Code: `engine/trajectory_difference.py`. Decisions: TD-1 to TD-6.
+
+- **The axes** are those of the orbit in the base run. Radial points away
+  from the central body, cross-track points along the angular momentum,
+  and along-track completes them.
+- **The velocity difference** is the inertial one, shown on these axes. A
+  spacecraft that is 7 km ahead on the same circular orbit thus has a
+  radial velocity difference of about 7.5 m/s.
+- **The times** are the samples of the base run, matched by date. When the
+  other run has different sample times, the app interpolates it. It uses the
+  position and the velocity of the four nearest samples (Hermite
+  polynomial of degree 7). For a low orbit with a sample each minute, the
+  error is below 0.1 mm. A burn between these samples adds an error near
+  the burn.
+- **The spacecraft** are those with the same name. When each run has only
+  one spacecraft, the names can differ.
+
+Two runs with different central bodies are not compared. A CCSDS OEM file
+(**Add ephemeris...**) compares as a run does. Its frame must be EME2000,
+ICRF or GCRF.
+
+The idea is from the ephemeris comparison of NASA's GMAT. The code is not
+GMAT's.
+
 ## Critical marks
 
 A card on **Results › Overview** is neutral unless the run crosses a limit

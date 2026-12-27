@@ -145,6 +145,21 @@ To point the antenna at the station during the passes, use the
 **Comms pointing: Sun-pointing, ground station when in view** there
 (template **19**).
 
+### Find the Sun outages
+
+1. Click **Comms › Sun outages**.
+2. In **Look at**, choose **The run shown** or
+   **A geostationary satellite**. For a satellite, give its
+   **Longitude**, the first day and the number of days.
+3. Choose what counts: a loss of C/N, or an angle to the Sun.
+   You should see one row for each outage, with its start and its length.
+4. Click **Save CSV...** to keep the list.
+
+![Comms › Sun outages: the two seasons of a satellite over 19.2 deg east, at the station of template 19](../images/sun_outages.png)
+
+The outages of a run also show on its **Timeline**. The method and its
+limits are in [Sun outages](../models/sun-outages.md).
+
 ## Instruments and memory
 
 1. Tick **Data handling: instruments, memory and downlink**.
