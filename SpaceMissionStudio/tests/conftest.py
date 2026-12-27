@@ -160,6 +160,10 @@ def pytest_configure(config):
         "markers", "slow: takes about a minute or more (a full Basilisk run); CI runs it, "
                    "`pytest -m 'not slow'` leaves it out of a quick local run"
     )
+    config.addinivalue_line(
+        "markers", "web_plots: looks into the web page that draws the plots (auto-skipped where SMS_PLOTS_LIBRARY "
+                   "names the C++ ones, decision CPP-8)"
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -349,6 +353,7 @@ def pytest_collection_modifyitems(config, items):
     skip_basilisk = pytest.mark.skip(reason="Basilisk is not installed/built in this environment")
     skip_gui = pytest.mark.skip(reason="PySide6 is not installed (pip install -e '.[gui]')")
     skip_c = pytest.mark.skip(reason="CMake and a C compiler are needed to build the exported flight software")
+    skip_web = pytest.mark.skip(reason="SMS_PLOTS_LIBRARY names the C++ plots: no web page to look into")
     for item in items:
         if not BASILISK_AVAILABLE and "requires_basilisk" in item.keywords:
             item.add_marker(skip_basilisk)
@@ -356,6 +361,8 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip_gui)
         if not C_TOOLCHAIN_AVAILABLE and "requires_c_toolchain" in item.keywords:
             item.add_marker(skip_c)
+        if os.environ.get("SMS_PLOTS_LIBRARY") and "web_plots" in item.keywords:
+            item.add_marker(skip_web)
     # With --shard K/N, only the tests of shard K, shared out by their
     # measured time, the long ones first; the timing tests, which CI runs in
     # a step of its own, are shared out on their own, so each shard has some

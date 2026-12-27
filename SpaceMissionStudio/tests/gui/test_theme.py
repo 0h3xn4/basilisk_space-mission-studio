@@ -534,3 +534,27 @@ def test_a_long_plain_tooltip_wraps_like_a_rich_one(qtbot, app_look):
         assert tip.height() >= 2 * tip.fontMetrics().height()  # two lines or more
     finally:
         QToolTip.hideText()
+
+
+def test_a_widget_that_goes_during_a_theme_change_is_not_told(qapp):
+    """A page that builds itself again for the new theme deletes widgets
+    that would be told after it: they are left out."""
+    from PySide6.QtWidgets import QWidget
+    from shiboken6 import delete
+
+    from spacemissionstudio.gui import theme
+
+    told = []
+
+    class _Listener(QWidget):
+        def hear(self, mode):
+            told.append((self.objectName(), mode))
+            if self is first:
+                delete(second)
+
+    first, second = _Listener(objectName="first"), _Listener(objectName="second")
+    theme.on_change(first.hear)
+    theme.on_change(second.hear)
+    theme._notify("light")
+    assert told == [("first", "light")]
+    delete(first)

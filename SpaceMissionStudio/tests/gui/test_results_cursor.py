@@ -62,6 +62,7 @@ def _cursor_shapes(qtbot, widget):
     return answer["x"]
 
 
+@pytest.mark.web_plots
 def test_the_cursor_is_drawn_and_moved_on_the_loaded_plot(qtbot, plot):
     """The time cursor is drawn on the plot at its time in hours and removed
     when cleared."""
@@ -73,6 +74,7 @@ def test_the_cursor_is_drawn_and_moved_on_the_loaded_plot(qtbot, plot):
     qtbot.waitUntil(lambda: _cursor_shapes(qtbot, widget) == "[]", timeout=10000)
 
 
+@pytest.mark.web_plots
 def test_a_click_on_the_plot_sets_the_cursor(qtbot, plot):
     """The page's own plotly_click handler logs the x value; the page passes it on."""
     widget, cursor = plot

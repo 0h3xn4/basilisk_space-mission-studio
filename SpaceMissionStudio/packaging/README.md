@@ -25,7 +25,8 @@ fails when they are different.
 | `bundle_zig.py` | Builds the C compiler of the two installers: zig from its pinned PyPI wheel, cut to the host, with its licence texts (firmware in the loop, slice FIL-22) |
 | `check_bundled_compiler.py` | After an install, builds the reference wheel firmware with the installer's own compiler and runs two bench cases |
 | `build_deb.sh` | Builds the Linux `.deb` |
-| `build_core.sh` | Builds the C++ calculations into the `.deb`'s Python (needs GCC and CMake, decision CPP-7) |
+| `build_core.sh` | Builds the C++ calculations and plots into the `.deb`'s Python (needs GCC, CMake and `libgl-dev`, decisions CPP-7 and CPP-8) |
+| `qt_for_cpp.sh` | Downloads Qt with its headers, in the version of the pinned PySide6, for `build_core.sh` |
 | `windows/spacemissionstudio.iss` | The Inno Setup script of the Windows setup program |
 | `windows/spacemissionstudio.ico` | The icon of the setup program and its shortcuts. `make_ico.py` makes it from `gui/icons.py`. |
 | `build_wheel.sh`, `build_wheel.ps1` | Build the wheel and the sdist (`python -m build`) with the pinned build tools, in a private environment |
