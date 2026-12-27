@@ -310,7 +310,8 @@ settings(Form& form, const QJsonObject& offers)
                 "methods – accurate to centimetres at 10 s, the right choice for an orbit (rkf78 is this app's own "
                 "default). 'dp87' (Prince-Dormand 8(7), orbit-only runs) keeps the orbit at a 300 s step, for runs of "
                 "months to years: thirty days in a 700 km orbit were 380 m off at 300 s, and 8.6 m with rkf78 at "
-                "60 s.");
+                "60 s. A run with thrusters uses rkf45 when rkf78 is chosen: rkf78 gives a pulse shorter than a step "
+                "the wrong strength.");
     form.told("integrator note", "caution");
     tolerances(form);
     form.number("sim_settings.seed",
