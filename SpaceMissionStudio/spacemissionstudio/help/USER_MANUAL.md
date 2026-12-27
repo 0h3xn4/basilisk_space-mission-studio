@@ -4585,6 +4585,11 @@ number has a source or reads **TBD**. The app guesses no number.
 - Harmonics of a wheel (params `U_harmonics`, a list of
   `[ratio, U_s, U_d]`) each add a contributor of their own, for example
   "rw-1 imbalance jitter at 2x speed".
+- A wheel's **Rotor radial mode** and **Rotor rocking mode** raise the
+  jitter near them. Each needs its damping, and the rocking mode also the
+  **Rotor inertia ratio**. They act only when the speed is known, and a
+  note says by how much. See "Rotor modes" in
+  [Wheel imbalance jitter](docs/models/wheel-jitter.md).
 - **Time between attitude fixes [s]** and its **Source** are under the
   title. Empty is TBD. **Add Scenario Sensors** reads the time when it
   adds a gyroscope. A contributor in the list keeps its value.

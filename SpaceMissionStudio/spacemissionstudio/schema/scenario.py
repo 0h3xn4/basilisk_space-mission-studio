@@ -320,6 +320,35 @@ def _harmonic_errors(where: str, harmonics) -> list[str]:
     return []
 
 
+def _rotor_mode_errors(where: str, params: dict) -> list[str]:
+    """What is wrong with a wheel's rotor modes (decision WJ-11), for the
+    jitter estimate only: ``radial_mode_hz`` > 0 needs ``radial_damping``,
+    ``rocking_mode_hz`` > 0 needs ``rocking_damping`` and
+    ``rotor_inertia_ratio``; each damping ratio is in (0, 1), the inertia
+    ratio ``I_p / I_t`` in (0, 2] (an axisymmetric body's polar inertia is
+    at most twice its transverse one). A damping or ratio without its mode
+    is refused too."""
+    errors = []
+    for mode, others in (("radial_mode_hz", ("radial_damping",)),
+                         ("rocking_mode_hz", ("rocking_damping", "rotor_inertia_ratio"))):
+        if mode in params:
+            if not (_is_finite_number(params[mode]) and params[mode] > 0):
+                errors.append(f"{where}: params[{mode!r}] must be a frequency > 0 [Hz], got {params[mode]!r}")
+            for key in others:
+                if key not in params:
+                    errors.append(f"{where}: params[{key!r}] is needed with params[{mode!r}]")
+        else:
+            errors += [f"{where}: params[{key!r}] needs params[{mode!r}]" for key in others if key in params]
+    for key in ("radial_damping", "rocking_damping"):
+        if key in params and not (_is_finite_number(params[key]) and 0 < params[key] < 1):
+            errors.append(f"{where}: params[{key!r}] must be a damping ratio between 0 and 1, got {params[key]!r}")
+    ratio = params.get("rotor_inertia_ratio")
+    if "rotor_inertia_ratio" in params and not (_is_finite_number(ratio) and 0 < params["rotor_inertia_ratio"] <= 2):
+        errors.append(f"{where}: params['rotor_inertia_ratio'] must be the rotor's I_p / I_t, more than 0 and at "
+                      f"most 2, got {ratio!r}")
+    return errors
+
+
 def reaction_wheel_param_errors(where: str, params: dict) -> list:
     """What would make ``rwFactory.create()`` exit for these params."""
     errors = []
@@ -334,6 +363,7 @@ def reaction_wheel_param_errors(where: str, params: dict) -> list:
             errors.append(f"{where}: params[{key!r}] must be a finite number >= 0 [{unit}], got {params[key]!r}")
     if "U_harmonics" in params:  # the wheel's harmonics, for the jitter estimate only (WJ-10)
         errors += _harmonic_errors(where, params["U_harmonics"])
+    errors += _rotor_mode_errors(where, params)  # the rotor's modes, for the jitter estimate only (WJ-11)
     if _is_finite_number(params.get("betaStatic")) and params["betaStatic"] == 0:
         errors.append(f"{where}: params['betaStatic'] must not be 0 (positive turns Stribeck friction on, "
                       "negative off)")

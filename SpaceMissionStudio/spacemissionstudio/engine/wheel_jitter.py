@@ -81,6 +81,34 @@ whatever the speed; with flexible arrays the frequency ``h`` times the
 speed sets it. Basilisk's ``JitterSimple`` has the fundamental only, so
 ``engine.wheel_jitter_run`` measures that alone.
 
+**Rotor modes** (second-pass review idea I42-38, decisions WJ-11 to
+WJ-14). A wheel's rotor sits on bearings that give it a radial
+(translation) mode and a rocking (tilt) mode. Near either, the force and
+torque that reach the spacecraft are larger than ``U_s Omega^2`` and
+``U_d Omega^2``. This is the published model of Masterson, Miller and
+Grogan (J. Sound Vib. 249(3), 2002), in this project's own words: the
+rotor on a spring and a damper, its mount held fixed. At the frequency
+``w`` of the torque, the static part is multiplied by
+
+    G_r(w) = (1 + 2 i z r) / (1 - r^2 + 2 i z r),   r = w / w_r,
+
+with ``w_r`` the radial mode and ``z`` its damping ratio, and the dynamic
+part by
+
+    G_t(w) = (1 + 2 i z r) / (1 - r^2 + s p (Omega / w_t) r + 2 i z r),   r = w / w_t,
+
+with ``w_t`` the rocking mode at rest, ``p = I_p / I_t`` the rotor's
+inertia about its spin axis over that across it, and ``s`` +1 for a
+forward whirl, -1 for a backward one (the gyroscopic term). The
+imbalance itself is a forward whirl. A harmonic's direction is not known,
+so the larger swing of the two is taken (on the safe side). The params
+``radial_mode_hz`` with ``radial_damping``, and ``rocking_mode_hz`` with
+``rocking_damping`` and ``rotor_inertia_ratio``, turn the modes on
+(:data:`ROTOR_MODE_KEYS`). Without a speed the frequency is not known,
+and the modes are left out with a note. Basilisk's ``JitterSimple`` has
+no rotor modes, so ``engine.wheel_jitter_run`` compares its run with the
+estimate without them.
+
 **The imbalance** of a wheel (:func:`wheel_imbalance`): its params
 ``U_s`` and ``U_d`` when given (WJ-1), else the values that Basilisk's
 ``rwFactory`` gives its named wheel type (:data:`FACTORY_IMBALANCE`,
@@ -118,6 +146,11 @@ RPM_PER_RAD_S = 30.0 / math.pi
 STATIC_KEY, DYNAMIC_KEY = "U_s", "U_d"
 #: The params key of a wheel's harmonics (WJ-10): ``[[ratio to the speed, U_s [kg*m], U_d [kg*m^2]], ...]``.
 HARMONICS_KEY = "U_harmonics"
+#: The params keys of a wheel's rotor modes (WJ-11), for the estimate only: the radial mode [Hz] and its damping
+#: ratio [-], the rocking mode at rest [Hz], its damping ratio [-] and the rotor's polar over transverse inertia [-].
+RADIAL_HZ_KEY, RADIAL_DAMPING_KEY = "radial_mode_hz", "radial_damping"
+ROCKING_HZ_KEY, ROCKING_DAMPING_KEY, INERTIA_RATIO_KEY = "rocking_mode_hz", "rocking_damping", "rotor_inertia_ratio"
+ROTOR_MODE_KEYS = (RADIAL_HZ_KEY, RADIAL_DAMPING_KEY, ROCKING_HZ_KEY, ROCKING_DAMPING_KEY, INERTIA_RATIO_KEY)
 #: [-] A wheel frequency below this many times the attitude loop's natural frequency gets a note (WJ-3).
 LOOP_FACTOR = 10.0
 
@@ -141,6 +174,49 @@ FACTORY_ESTIMATES = ("BCT_RWP015", "NanoAvionics_RW0")
 
 
 @dataclass(frozen=True)
+class RotorModes:
+    """A wheel's rotor modes on a fixed mount (module docstring, WJ-11):
+    the radial mode [Hz] and the rocking mode at rest [Hz], each None when
+    not given, with their damping ratios and the rotor's ``I_p / I_t``."""
+
+    radial_hz: float | None = None
+    radial_damping: float = 0.0
+    rocking_hz: float | None = None
+    rocking_damping: float = 0.0
+    inertia_ratio: float = 0.0
+
+    def radial_gain(self, frequency_rad_s: float) -> complex:
+        """``G_r``: how much more force the static imbalance puts on the
+        mount at ``frequency_rad_s`` than ``U_s Omega^2``."""
+        if self.radial_hz is None:
+            return 1.0 + 0.0j
+        r = frequency_rad_s / (2.0 * math.pi * self.radial_hz)
+        lead = 2j * self.radial_damping * r
+        return (1.0 + lead) / (1.0 - r * r + lead)
+
+    def rocking_gain(self, frequency_rad_s: float, speed_rad_s: float, whirl: int = 1) -> complex:
+        """``G_t``: the same for the dynamic imbalance's torque, with the
+        gyroscopic term of a rotor turning at ``speed_rad_s``; ``whirl`` +1
+        forward, -1 backward."""
+        if self.rocking_hz is None:
+            return 1.0 + 0.0j
+        mode = 2.0 * math.pi * self.rocking_hz
+        r = frequency_rad_s / mode
+        lead = 2j * self.rocking_damping * r
+        return (1.0 + lead) / (1.0 - r * r + whirl * self.inertia_ratio * (speed_rad_s / mode) * r + lead)
+
+    def words(self) -> str:
+        """The modes as text, for sources and notes."""
+        parts = []
+        if self.radial_hz is not None:
+            parts.append(f"radial mode {self.radial_hz:g} Hz, damping {self.radial_damping:g}")
+        if self.rocking_hz is not None:
+            parts.append(f"rocking mode {self.rocking_hz:g} Hz at rest, damping {self.rocking_damping:g}, "
+                         f"I_p/I_t {self.inertia_ratio:g}")
+        return "; ".join(parts)
+
+
+@dataclass(frozen=True)
 class WheelImbalance:
     """One reaction wheel's imbalance, where it sits and how fast it turns.
     ``speed_rpm`` None: not known."""
@@ -155,6 +231,7 @@ class WheelImbalance:
     speed_source: str
 
     harmonics: tuple = ()  # ((ratio, U_s [kg*m], U_d [kg*m^2]), ...) from params U_harmonics (WJ-10)
+    modes: RotorModes | None = None  # the rotor's modes from params (WJ-11), None: not given
 
     @property
     def has_imbalance(self) -> bool:
@@ -234,6 +311,17 @@ def factory_imbalance(params: dict) -> tuple | None:
     return FACTORY_IMBALANCE.get((rw_type, momentum)) if momentum is not None else None
 
 
+def rotor_modes(params: dict) -> RotorModes | None:
+    """The :class:`RotorModes` of a wheel's params, or None when they give
+    neither mode (the schema checks the values)."""
+    radial = _number(params.get(RADIAL_HZ_KEY))
+    rocking = _number(params.get(ROCKING_HZ_KEY))
+    if radial is None and rocking is None:
+        return None
+    return RotorModes(radial, _number(params.get(RADIAL_DAMPING_KEY)) or 0.0, rocking,
+                      _number(params.get(ROCKING_DAMPING_KEY)) or 0.0, _number(params.get(INERTIA_RATIO_KEY)) or 0.0)
+
+
 def _speeds(sc) -> list:
     """``(rpm or None, source)`` of each reaction wheel of ``sc``, in order (WJ-4)."""
     wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
@@ -283,7 +371,7 @@ def wheel_imbalance(sc) -> list[WheelImbalance]:
         harmonics = tuple((float(h), float(cs), float(cd)) for h, cs, cd in params.get(HARMONICS_KEY, ()))
         found.append(WheelImbalance(wheel.name, tuple(float(v) for v in _unit(params["gsHat_B"])),
                                     tuple(float(v) for v in position), values[0], values[1], source, rpm,
-                                    speed_source, harmonics))
+                                    speed_source, harmonics, rotor_modes(params)))
     return found
 
 
@@ -298,6 +386,35 @@ def torque_vectors(imbalance: WheelImbalance, center_of_mass_m, coefficients: tu
     u = static * np.cross(arm, w2) + dynamic * w2
     v = static * np.cross(arm, w3) + dynamic * w3
     return u, v
+
+
+def torque_phasor(imbalance: WheelImbalance, center_of_mass_m, coefficients: tuple | None = None,
+                  ratio: float = 1.0, speed_rad_s: float | None = None, whirl: int = 1) -> np.ndarray:
+    """[N*m per (rad/s)^2] The complex torque ``P`` about the centre of
+    mass: the torque is ``Omega^2 Re(P e^(i ratio Omega t))``. Without
+    rotor modes or a speed ``P = u - i v`` (:func:`torque_vectors`); with
+    them the static part is multiplied by ``G_r`` and the dynamic part by
+    ``G_t`` at ``ratio`` times the speed (module docstring)."""
+    static, dynamic = coefficients if coefficients is not None else (imbalance.static_kg_m,
+                                                                     imbalance.dynamic_kg_m2)
+    w2, w3 = across(imbalance.spin_axis)
+    turning = w2 - 1j * w3
+    arm = np.asarray(imbalance.position_m, dtype=float) - np.asarray(center_of_mass_m, dtype=float)
+    force_part = static * (np.cross(arm, w2) - 1j * np.cross(arm, w3))
+    torque_part = dynamic * turning
+    modes = imbalance.modes
+    if modes is None or speed_rad_s is None:
+        return force_part + torque_part
+    frequency = ratio * speed_rad_s
+    return (modes.radial_gain(frequency) * force_part
+            + modes.rocking_gain(frequency, speed_rad_s, whirl) * torque_part)
+
+
+def peak(phasor) -> float:
+    """The largest length of ``Re(phasor e^(i theta))`` over a turn."""
+    u, v = np.real(phasor), -np.imag(phasor)
+    a, b, c = float(u @ u), float(v @ v), float(u @ v)
+    return math.sqrt(max(0.0, 0.5 * (a + b) + math.sqrt(0.25 * (a - b) ** 2 + c * c)))
 
 
 def amplitude_rad(imbalance: WheelImbalance, inertia_kg_m2, center_of_mass_m) -> tuple:
@@ -356,6 +473,13 @@ def flexible_amplitude_rad(sc, u, v, omega_rad_s: float) -> tuple:
     return tuple(float(x) for x in np.abs(np.linalg.solve(matrix, load)[:3]))
 
 
+def flexible_phasor_amplitude_rad(sc, phasor, omega_rad_s: float) -> tuple:
+    """[rad] :func:`flexible_amplitude_rad` for the torque
+    ``Re(phasor e^(i w t))`` [N*m]."""
+    phasor = np.asarray(phasor, dtype=complex)
+    return flexible_amplitude_rad(sc, np.real(phasor), -np.imag(phasor), omega_rad_s)
+
+
 def loop_frequency_hz(sc) -> float | None:
     """[Hz] The attitude loop's natural frequency ``sqrt(K / (4 I)) / 2 pi``
     with the gains the engine applies and the mean inertia, or None
@@ -389,14 +513,21 @@ def wheel_jitter(sc) -> list[WheelJitter]:
         if imbalance.speed_rpm is not None:
             period = 60.0 / imbalance.speed_rpm
             omega = imbalance.speed_rpm / RPM_PER_RAD_S
-            u, v = torque_vectors(imbalance, sc.center_of_mass_b_m)
-            torque = float(omega * omega * max(np.linalg.norm(u), np.linalg.norm(v)))
+            if imbalance.modes is None:
+                u, v = torque_vectors(imbalance, sc.center_of_mass_b_m)
+                torque = float(omega * omega * max(np.linalg.norm(u), np.linalg.norm(v)))
+            else:
+                torque = float(omega * omega * peak(torque_phasor(imbalance, sc.center_of_mass_b_m,
+                                                                  speed_rad_s=omega)))
+                notes.append(_mode_note(sc, imbalance, omega))
             if loop is not None and 1.0 / period < LOOP_FACTOR * loop:
                 notes.append(f"{imbalance.wheel} turns at {1.0 / period:.3g} Hz, less than {LOOP_FACTOR:g} times the "
                              f"attitude loop's natural frequency ({loop:.3g} Hz): the loop reduces this jitter, so "
                              "the value is on the safe side")
         else:
             notes.append(f"the speed of {imbalance.wheel} is not known, so its period is TBD")
+            if imbalance.modes is not None:
+                notes.append(f"{imbalance.wheel}: without a speed its rotor modes are left out")
         flexible = bool(sc.solar_arrays) and period is not None
         if imbalance.static_kg_m > 0.0 or imbalance.dynamic_kg_m2 > 0.0:
             swing = _swing(sc, imbalance, None, 1.0, period)
@@ -406,7 +537,7 @@ def wheel_jitter(sc) -> list[WheelJitter]:
                                          None if period is None else period / ratio)
                           for ratio, static, dynamic in imbalance.harmonics)
         if flexible and period is not None:  # (flexible already says the period is known)
-            rigid = amplitude_rad(imbalance, sc.inertia_kg_m2, sc.center_of_mass_b_m)
+            rigid = _rigid_swing(sc, imbalance, 2.0 * math.pi / period)
             if max(swing) > max(rigid) * 1.0001:
                 notes.append(f"{imbalance.wheel}: the solar arrays' flexing raises the swing to "
                              f"{max(swing) / max(rigid):.3g} times the hub's alone at {1.0 / period:.3g} Hz")
@@ -421,15 +552,41 @@ def _swing(sc, imbalance: WheelImbalance, coefficients: tuple | None, ratio: flo
     """[rad] The swing about each axis of the wheel's fundamental
     (``coefficients`` None, ``ratio`` 1) or of one harmonic: with the
     solar arrays flexing when ``sc`` has them and the speed is known, else
-    the rigid hub's, ``|I^-1 (u - i v)| / ratio^2``."""
-    u, v = torque_vectors(imbalance, sc.center_of_mass_b_m, coefficients)
-    if sc.solar_arrays and period is not None:
-        omega = 2.0 * math.pi / period  # [rad/s] the wheel's speed
-        frequency = ratio * omega  # [rad/s] the torque's
-        return flexible_amplitude_rad(sc, omega * omega * u, omega * omega * v, frequency)
+    the rigid hub's, ``|I^-1 P| / ratio^2``. With rotor modes and a speed,
+    a harmonic takes the larger swing of a forward and a backward whirl
+    (WJ-12)."""
+    speed = None if period is None else 2.0 * math.pi / period  # [rad/s] the wheel's
+    whirls = (1, -1) if coefficients is not None and imbalance.modes is not None and speed is not None else (1,)
+    swings = [_one_swing(sc, torque_phasor(imbalance, sc.center_of_mass_b_m, coefficients, ratio, speed, whirl),
+                         ratio, speed) for whirl in whirls]
+    return tuple(max(values) for values in zip(*swings))
+
+
+def _one_swing(sc, phasor, ratio: float, speed: float | None) -> tuple:
+    if sc.solar_arrays and speed is not None:
+        return flexible_phasor_amplitude_rad(sc, speed * speed * phasor, ratio * speed)
     inertia = np.asarray(sc.inertia_kg_m2, dtype=float).reshape(3, 3)
-    a, b = np.linalg.solve(inertia, u), np.linalg.solve(inertia, v)
-    return tuple(float(x) / (ratio * ratio) for x in np.hypot(a, b))
+    return tuple(float(x) / (ratio * ratio) for x in np.abs(np.linalg.solve(inertia, phasor)))
+
+
+def _rigid_swing(sc, imbalance: WheelImbalance, speed: float) -> tuple:
+    """[rad] The rigid hub's swing under the fundamental, with the rotor
+    modes when the wheel has them (the reference of the arrays' note)."""
+    inertia = np.asarray(sc.inertia_kg_m2, dtype=float).reshape(3, 3)
+    phasor = torque_phasor(imbalance, sc.center_of_mass_b_m, speed_rad_s=speed)
+    return tuple(float(x) for x in np.abs(np.linalg.solve(inertia, phasor)))
+
+
+def _mode_note(sc, imbalance: WheelImbalance, omega: float) -> str:
+    """The note on how much a wheel's rotor modes raise its swing at its
+    speed (WJ-13)."""
+    plain = torque_phasor(imbalance, sc.center_of_mass_b_m)
+    raised = torque_phasor(imbalance, sc.center_of_mass_b_m, speed_rad_s=omega)
+    base = peak(plain)
+    factor = peak(raised) / base if base > 0.0 else 1.0
+    words = imbalance.modes.words() if imbalance.modes is not None else ""
+    return (f"{imbalance.wheel}: its rotor modes ({words}) change the imbalance torque to "
+            f"{factor:.3g} times its value at {omega / (2.0 * math.pi):.3g} Hz")
 
 
 def contributor_name(wheel: str, ratio: float | None = None) -> str:
@@ -453,6 +610,7 @@ def contributor(sc, jitter: WheelJitter):
         source = (f"computed: rigid-hub swing under the imbalance of {imbalance.wheel} (U_s "
                   f"{imbalance.static_kg_m:g} kg*m, U_d {imbalance.dynamic_kg_m2:g} kg*m^2; {imbalance.source}), "
                   f"hub inertia {sc.name}.inertia_kg_m2, above the attitude loop's bandwidth (engine.wheel_jitter)")
+    source += _modes_words(jitter)
     spread = {axis: SourcedValue(float(f"{value:.6g}"), source) for axis, value in zip(POINTING_AXES,
                                                                                  jitter.amplitude_arcsec)}
     if jitter.period_s is not None:
@@ -469,7 +627,8 @@ def harmonic_contributor(sc, jitter: WheelJitter, harmonic: HarmonicJitter):
 
     imbalance = jitter.imbalance
     source = (f"computed: {_hub_words(jitter)} under harmonic {harmonic.ratio:g} of {imbalance.wheel} "
-              f"({sc.name}.actuators[{imbalance.wheel}].params.{HARMONICS_KEY}) (engine.wheel_jitter)")
+              f"({sc.name}.actuators[{imbalance.wheel}].params.{HARMONICS_KEY}) (engine.wheel_jitter)"
+              + _modes_words(jitter))
     spread = {axis: SourcedValue(float(f"{value:.6g}"), source) for axis, value in zip(POINTING_AXES,
                                                                                  harmonic.amplitude_arcsec)}
     if harmonic.period_s is not None:
@@ -480,6 +639,15 @@ def harmonic_contributor(sc, jitter: WheelJitter, harmonic: HarmonicJitter):
     return PointingContributorConfig(contributor_name(imbalance.wheel, harmonic.ratio), kind="performance",
                                      behaviour="periodic", distribution="sinusoidal", spread_arcsec=spread,
                                      period_s=period)
+
+
+def _modes_words(jitter: WheelJitter) -> str:
+    """``"; with rotor modes ..."`` when the swing includes the wheel's
+    rotor modes (a speed is known), else nothing."""
+    modes = jitter.imbalance.modes
+    if modes is None or jitter.period_s is None:
+        return ""
+    return f"; with the rotor modes of {jitter.wheel} ({modes.words()})"
 
 
 def _hub_words(jitter: WheelJitter) -> str:
@@ -530,6 +698,8 @@ def report_lines(sc) -> list[str]:
         lines.append("  amplitude of the swing about each body axis, rigid hub above the attitude loop's bandwidth")
     if any(jitter.harmonics for jitter in jitters):
         lines.append("  rows x<h>: the wheel's harmonic at h times its speed (params U_harmonics)")
+    if any(jitter.imbalance.modes is not None and jitter.period_s is not None for jitter in jitters):
+        lines.append("  with the rotor modes of the wheels that have them (params radial_mode_hz, rocking_mode_hz)")
     for jitter in jitters:
         lines.append(f"  {jitter.wheel}: imbalance from {jitter.imbalance.source}; speed from "
                      f"{jitter.imbalance.speed_source}")
