@@ -84,7 +84,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 25, Equipment list and power budget",
-   "sections": {}
+   "sections": {
+    "use-the-system-modes-in-a-run": "Use the system modes in a run"
+   }
   },
   "docs/user-manual/change-history.md": {
    "pdf": "SMS-HOWTO.pdf",
@@ -146,7 +148,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 24, Model power, the radio link and onboard data",
-   "sections": {}
+   "sections": {
+    "use-an-ebn0-table-and-an-attenuation-table": "Use an Eb/N0 table and an attenuation table"
+   }
   },
   "docs/user-manual/project-configuration.md": {
    "pdf": "SMS-HOWTO.pdf",

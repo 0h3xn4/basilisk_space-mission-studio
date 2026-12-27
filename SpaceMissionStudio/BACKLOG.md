@@ -15,51 +15,37 @@ those here and in "Next release".
 
 ### In progress for release 2.34.0
 
-The owner decided on 2026-12-26 that these planned items go into release
-2.34.0. The rebuild of the app's own part in C++ starts after that
-release.
-
-- **Magnetometers and gravity beyond Earth (LIM-1).** In progress.
-  Magnetometers work around Earth only. Spherical-harmonics gravity is
-  for Earth and Mars only.
-- **System Budget Studio merge, phases 2 to 7.** In progress. The owner
-  accepted the plan on 2026-11-17
-  (`docs/developer/system-budget-merge-design.md`). Phase 1 is in 2.11.0.
-  The phases left:
-  - phase 2: the power modes become a load in the run, switched by the
-    mission sequence;
-  - phase 3: Eb/N0 and attenuation tables for the link budget;
-  - phase 4: the hold power of each attitude mode in its power mode;
-  - phase 5: one budget report in CSV and Markdown (PDF and XLSX are
-    decided then);
-  - phase 6: the import of a System Budget Studio project;
-  - phase 7: a last System Budget Studio release, then its repository is
-    archived.
-- **Flight software and SIL, SW-17 to SW-25.** In progress. Later ideas of
-  the December 2026 review. SW-16, a flight software period of its own,
-  is done (TR-R4-06 and TR-R4-07).
-  - SW-17: C++ and Python starters for the SIL contract
-  - SW-18: a machine-readable interface document (JSON, XTCE)
-  - SW-19: timed commands to the program, and events back
-  - SW-20: your own build system (Make, CMake); needs a security decision
-  - SW-21: telemetry to COSMOS, Yamcs or Open MCT
-  - SW-22: a composer for the flight software chain, with a mode manager
-  - SW-23: a trial of firmware in the Renode emulator
-  - SW-24: SIL in Monte Carlo batches
-  - SW-25: several spacecraft in one SIL run
-- **Earth albedo and infrared pressure on the orbit.** In progress.
-  Basilisk computes the flux, but has no force model for it
-  (`docs/reference/limitations.md`).
-- **Solar arrays that a drive turns, in the thermal model.** In progress.
-  Today neither their heat nor their shading follows the drive.
-- **Dose behind a shield** from the trapped radiation belts. In progress.
-  It needs the shielding and a transport model.
+Nothing. The planned items of the release are done (in "Done"). The
+rebuild of the app's own part in C++ starts after that release.
 
 ### Not started
 
+- **More of the radiation dose.** Solar protons, and the thickness in each
+  direction from the 3D model. A review of clause 9 of
+  ECSS-E-ST-10-04C, which the tailoring leaves out: it needs the
+  standard's text.
 - **More integrators, and more data of each Monte Carlo run.** The other
   Runge-Kutta variants of Basilisk, and a choice of the series that a
   batch keeps for each run.
+
+### After the rebuild in C++
+
+- **Multi-body simulation.** The owner asked on 2026-12-26 for all four
+  cases. Today a spacecraft is one rigid body with certain moving parts:
+  flexible and Sun-tracking arrays, wheels, control moment gyros and
+  propellant slosh.
+  - Freely jointed bodies: robotic arms and booms of several stages,
+    with the user's own joints
+  - Deployment during a run: the mass properties change from the stowed
+    to the deployed ones
+  - Separation: one spacecraft becomes two in a run
+  - Docking and contact between bodies
+
+  Check Basilisk's MuJoCo dynamics (`Basilisk.simulation.mujoco`) first.
+  The bsk 2.12.0 package has it, with MuJoCo 3.11.0. A first trial on
+  Linux ran a hub with a hinged arm, and the hub moved in reaction. Its
+  licence, Apache-2.0, allows it. Not checked yet: Windows, contact, the
+  accuracy, and how it works with the app's own effectors.
 
 ### Drop unless a user asks
 
@@ -111,6 +97,55 @@ release.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **Flight software and SIL, SW-17 to SW-25.** Done in pull request #581
+  (2026-12-26, for release 2.34.0, scenario schema 36, decisions FSX,
+  CMD, OBC, TLM, FCM, SSC, SMC and RNT). Starters in C++ and Python, the
+  interfaces as JSON and XTCE, commands and events, your own build
+  commands, telemetry packets, modules and pointing modes, a trial of
+  the Renode emulator, Monte Carlo batches and several spacecraft in one
+  run. SW-16, a flight software period of its own, was done before
+  (TR-R4-06 and TR-R4-07). Golden files unchanged.
+
+- **Magnetometers and gravity beyond Earth (LIM-1).** Done in pull
+  request #584 (2026-12-26, for release 2.34.0, scenario schema 35,
+  decisions GF-1 to GF-6). The Moon, Venus, Mercury and Jupiter have a
+  gravity field, and Mercury and Jupiter a magnetic dipole. Tests:
+  `tests/test_gravity_field.py`, `tests/test_magnetic_dipole.py`. Golden
+  files unchanged.
+
+- **Earth albedo and infrared pressure on the orbit.** Done in pull
+  request #585 (2026-12-26, for release 2.34.0, scenario schema 34,
+  decisions ERP-1 to ERP-8). Off by default. Basilisk computes the flux,
+  and the app turns it into a force
+  (`docs/models/environment-and-data.md`). Tests:
+  `tests/test_earth_radiation_pressure.py`. Golden files unchanged.
+
+- **System Budget Studio merge, phases 2 to 7.** Done for release 2.34.0
+  (2026-12-26). Decisions B-27 to B-40
+  (`docs/developer/system-budget-decisions.md`). Tests:
+  `tests/test_power_modes.py`, `tests/test_link_tables.py`,
+  `tests/test_budget_report.py`. Golden files unchanged.
+  - phase 2: the power modes are the bus load of a run, when the scenario
+    says so, and a Mission Sequence step switches them;
+  - phase 3: Eb/N0 values and attenuation tables for the downlink;
+  - phase 4: the hold power of each attitude mode;
+  - phase 5: one budget report in CSV, Markdown and PDF. XLSX and DOCX
+    are left out;
+  - phase 6, the import of a System Budget Studio project, is dropped.
+    The repository of the old tool is deleted, and no project is left;
+  - phase 7: the documents say that the old tool no longer exists.
+
+- **Solar arrays that a drive turns, in the thermal model.** Done in pull
+  request #589 (2026-12-26, for release 2.34.0, thermal section 12,
+  decisions MA-01 to MA-04). With **Driven arrays** on, the heat and the
+  shading of an array follow its drive. Off by default. Golden files
+  unchanged.
+
+- **Dose behind a shield.** Done in pull request #583 (2026-12-26, for
+  release 2.34.0, decisions DOSE-1 to DOSE-10). **Orbit › Radiation
+  belts** gives the dose of the trapped particles behind an aluminium
+  shield (`docs/models/radiation-dose.md`). Golden files unchanged.
 
 - **FIL-09b: The firmware section's form.** Done in pull request #587
   (2026-12-26, in release 2.33.0, decisions FE-1 to FE-6). **Software ›

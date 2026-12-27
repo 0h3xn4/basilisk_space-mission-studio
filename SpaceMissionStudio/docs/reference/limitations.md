@@ -11,13 +11,29 @@ item was checked against Basilisk's own source.
   also offers Prince-Dormand 8(7) (`"dp87"`), for orbit-only runs.
   `"rkf78"` is the default. Basilisk 2.12.0 has more (RK4 and other
   Runge-Kutta variants). The app does not offer them.
-* **Spherical-harmonics gravity for Earth and Mars only**
-  (`engine.gravity_field`: GGM03S, GGM2B). The other central bodies are
-  point masses (`central_body_degree=0`). Eros can use its shape model
-  instead. The GM of the field is Basilisk's GM for the body, not the
-  file's (1.4e-8 apart for Earth, 1.4e-6 for Mars; deviation D-07). Mean
-  elements are for Earth only: they need the elements on the equator of
-  the body, and the frame of the run is Earth's.
+* **Spherical-harmonics gravity has a field for each central body but
+  the Sun and Eros** (`engine.gravity_field`). Eros can use its shape
+  model instead. The GM of the field is Basilisk's GM for the body, not
+  the file's (1.4e-8 apart for Earth, 1.4e-6 for Mars; deviation D-07).
+  Mean elements are for Earth only: they need the elements on the equator
+  of the body, and the frame of the run is Earth's. What each field
+  leaves out:
+  * **Moon** (GRGM900C): degree 180 of 900, which is about 30 km on the
+    surface. Very low orbits feel finer terms. The app turns the field
+    to the principal axes of the Moon. But SPICE's `IAU_MOON` leaves out
+    a part of the Moon's librations, up to 137 m on the surface between
+    2000 and 2050. For this reason, a polar orbit at 100 km is 4 m off
+    after one day. That is with degree 60, against the lunar orientation
+    of DE421.
+  * **Venus** (MGNP180U): degree 70 of 180.
+  * **Mercury** (HgM008): degree 100, all that the field has. The app
+    turns the field by 0.216 deg about the pole, because SPICE's
+    `IAU_MERCURY` follows a crater and not the long axis of the planet.
+    The turn is right for the years of MESSENGER. The spin rate of the
+    field is not the one of SPICE, so the difference grows. In 2026, it
+    moves a polar orbit at 200 km by 23 m in one day, and in 2050 by 61 m.
+  * **Jupiter** (JUP365): the zonal terms J2 to J10. The planet's field
+    is centred on the Jupiter barycentre (see below).
 * **Small bodies and landmark navigation (`engine.small_bodies`,
   `engine.polyhedron`, `engine.landmarks`, `engine.landmark_navigation`).**
   * 433 Eros only, and only as the central body. One run of at most 100
@@ -58,10 +74,20 @@ item was checked against Basilisk's own source.
 
 ## Sensors, actuators and attitude control
 
-* **Magnetometer sensors are for Earth only** (`magneticFieldWMM`, for
-  the same reason as spherical-harmonics gravity). For a magnetometer on
-  a different central body, `engine.fsw` gives a clear error. It does not
-  make a sensor that has no field to read.
+* **A magnetic field for the Earth, Mercury and Jupiter only.** The
+  Earth's is the World Magnetic Model. Mercury's and Jupiter's are a
+  dipole at the centre of the planet (`engine.magnetic_dipole`). Basilisk
+  has no field for the Moon, Venus, Mars or the Sun. There, the app
+  refuses a magnetometer, magnetic momentum management, a residual dipole
+  and momentum-bias torque rods. What a dipole leaves out:
+  * Mercury's dipole is in truth 479 km north of the planet's centre.
+    400 km above the north pole the real field is about 1.7 times the
+    app's.
+  * The field at Jupiter's surface goes from about 2 to 22 gauss, the
+    dipole's from 4.2 to 8.4. The higher terms fall off faster than the
+    dipole, so the difference shrinks with the distance.
+  * The currents of the magnetosphere. At Jupiter they add about 100 nT,
+    as much as the dipole gives at the equator 16 radii out.
 * **Each actuator kind other than `"reaction_wheel"` has a specific
   role.**
   * `"thruster"` is either the primary attitude control (real
@@ -219,18 +245,20 @@ item was checked against Basilisk's own source.
 
 ## Environment models
 
-* **No Earth-albedo or IR radiation pressure on the orbit.** This was
-  checked against Basilisk's own source:
-  * Basilisk's `earthRadiationModel` module computes the Earth albedo
-    and IR flux. Its payload comment names `facetERPDynamicEffector` as
-    the module that turns that flux into an orbital force. That module is
-    not in this Basilisk build (checked in the source tree and the
-    installed package).
-  * To add this force, the app needs a new force effector, written from
-    the beginning. It would use the same `extForceTorque` pattern as the
-    thrust controllers of this project, and the flux/c * area * Cr
-    formula of the solar SRP. This is not done: it is a decision, not a
-    gap that nobody saw.
+* **The Earth's albedo and infrared pressure is simple.** Since schema
+  34 a spacecraft can feel the Earth's albedo and infrared
+  (`earth_radiation_pressure`; see
+  [Environment data](../models/environment-and-data.md#earth-albedo-and-infrared-pressure)).
+  * Basilisk's `earthRadiationModel` gives the fluxes at its defaults: a
+    constant albedo of 0.3 and infrared of 237 W/m^2, with no albedo map,
+    clouds or seasons.
+  * The infrared pushes with the visible-light coefficients of the
+    surfaces. Facets see each source from one direction, not from the
+    whole visible cap.
+  * The force module is the app's own: the effector that Basilisk's
+    documentation names, `facetERPDynamicEffector`, is not in this
+    Basilisk build. An exported script does not rebuild that module (the
+    check lists it as not shown). It costs about 0.7 ms per dynamics step.
 * **The tabular atmosphere depends on the altitude only**
   (`space_weather.atmosphere_model: tabular`). This is so for the three
   published profiles and for your own table. It has no latitude, local
@@ -352,13 +380,24 @@ item was checked against Basilisk's own source.
 * **The flux on Orbit › Radiation belts is a long-term average.** It
   is good to about a factor of 2. At the edges of the belts and in low
   orbits, the error can be larger.
-  * There are no storms, no solar particles, no cosmic rays and no dose.
+  * There are no storms, no solar particles and no cosmic rays.
   * The electron maps (AE8) are not in the app. The user downloads them,
     because their licence does not let the app contain them.
   * The maps are read in the magnetic field that they were made with. So
     the South Atlantic Anomaly shows where it was in 1960 or 1970.
   * For the Earth only.
     See [Trapped radiation belts](../models/trapped-radiation.md).
+* **The dose on Orbit › Radiation belts › Dose is of the trapped
+  particles only.** It has the accuracy of the flux.
+  * Solar particle events and cosmic rays are not in it. In high and
+    polar orbits they can add a large part.
+  * Without the electron maps, it is the dose of the protons only. The
+    app then shows no total.
+  * The shield is aluminium, with one thickness on all sides. The other
+    parts of the spacecraft are not counted.
+  * The nuclear reactions of the protons are left out. That is a few
+    percent up to 40 mm, and more than 10 % behind 100 mm.
+    See [Radiation dose behind a shield](../models/radiation-dose.md).
 
 ## Analyses built on the 3D model
 
@@ -369,10 +408,10 @@ item was checked against Basilisk's own source.
     of Basilisk's facet effectors. It holds the force over each dynamics
     step and keeps moving parts in their deployed state. It leaves out
     light reflected from part to part and the flow's thermal spread.
-  * Radiation doses and effects. **Orbit › Radiation belts** gives the
-    flux of the trapped particles
-    ([Trapped radiation belts](../models/trapped-radiation.md)). A dose
-    needs the shielding and a transport model.
+  * Radiation effects, and a dose with the shielding of the 3D model.
+    **Orbit › Radiation belts › Dose** gives the dose behind aluminium
+    of one thickness
+    ([Radiation dose behind a shield](../models/radiation-dose.md)).
   * Structural analysis (the stiffness and the fundamental frequencies
     are not checked against a launcher).
   * Plume physics (the plume check is a cone of the user's half-angle).
@@ -383,8 +422,8 @@ item was checked against Basilisk's own source.
   * Model parts do not move during a run. A joint of the model gives only
     its stowed and its deployed angle. The checks use both
     configurations, and the run analyses use the deployed one. Only the
-    3D View turns the solar arrays that a drive turns. The
-    analyses do not follow the deflection of a flexible array (decision
+    3D View and the ray-traced thermal model turn the solar arrays that
+    a drive turns. The analyses do not follow the deflection of a flexible array (decision
     D-04). There is no mass-property switch at a deployment in the
     Mission Sequence (D-05).
   * Ray-cast results are sampled, and each has its standard error. To
@@ -516,8 +555,8 @@ item was checked against Basilisk's own source.
 ## Planned, not yet built
 
 The project's [backlog](../../BACKLOG.md) lists the planned work.
-Examples from the lists above: magnetometers away from Earth, and
-spherical-harmonics gravity for bodies other than Earth and Mars.
+Examples from the lists above: solar protons in the radiation dose, and
+more data of each Monte Carlo run.
 
 ## Known limits of this version
 
@@ -632,12 +671,10 @@ items:
   direct sunlight. The view factors carry Monte Carlo noise (a fixed
   seed).
 
-  Section version 11 adds three options:
+  Section versions 11 and 12 add these options:
   * **Planet shading** also lowers the albedo and the planetary infrared.
   * **Arrays** traces the solar arrays without a drive.
-    **Known problem:** the 3D model must not also draw such an array as
-    a part. If it does, the wings come out near absolute zero, and the
-    body about 20 K too cold. Leave **Arrays** off for such a model.
+    **Driven arrays** (version 12) traces the Sun-tracking ones too.
   * **Inner ε** adds the exchange inside a bus.
 * **Specular and spectral radiation.** Surfaces are diffuse and grey
   (one solar absorptance, one infrared emissivity).
@@ -663,8 +700,10 @@ items:
 * **Flexible arrays.** Their faces turn with the hinge angle that the run
   records. But their albedo is taken at the initial angle. Without the
   option **Arrays**, they do not shade and are not shaded. The analysis does not subtract the
-  electrical power that the cells take from the sunlight. Arrays that a
-  drive turns are not modelled.
+  electrical power that the cells take from the sunlight.
+* **Arrays that a drive turns.** They turn only in the ray-traced model
+  with the option **Driven arrays**. Their exchange with other faces is
+  an average over the pass.
 * **Thermostat cycles longer than an orbit** have no orbit-periodic
   state. The start then reports that it did not converge.
 

@@ -4,6 +4,22 @@ Export a spacecraft's attitude flight software as a C project. Or fly
 the simulation with a flight-software program of your own (software in
 the loop, SIL).
 
+## Choose the modules and pointing modes
+
+By default, a spacecraft flies the app's own chain. **Software › Modules
+and modes** changes it:
+
+- **Modules** adds modules of Basilisk's flight software, such as a
+  steering law with a rate servo, or a filter on the torque.
+- **Further pointing modes** and **Changes of mode** switch the pointing
+  during the run. For example, the spacecraft goes to Sun pointing when
+  the battery is below 30 %.
+
+Pick the spacecraft, edit the tables and select **Apply**. The export and
+SIL below take the modules, but not further pointing modes. **More
+detail:** User Manual chapter 16,
+[Choosing modules and pointing modes](../../USER_MANUAL.md#choosing-modules-and-pointing-modes).
+
 ## Export the flight software
 
 **Before you start:** the spacecraft needs an **FSW mode**
@@ -36,7 +52,10 @@ The folder holds:
 - the configuration that the app makes from your scenario;
 - a scheduler and a host program;
 - unit tests and a replay of a recorded run;
-- `ICD.md`, which lists every message;
+- a starter for flight software of your own in C (`adapter/`), Python
+  (`python/`) and C++ (`cpp/`);
+- `ICD.md`, which lists every message, with `icd.json` for scripts and
+  `icd.xtce.xml` (XTCE 1.2) for ground software;
 - `TRACEABILITY.md`, from each GUI field to its line of C source.
 
 After the export, the card tells whether the export still agrees with
@@ -60,8 +79,8 @@ The export does not include:
 1. Export and build the project (above).
    The program is `fsw_host`: the form finds it after **Build**, or in
    `<folder>/build` after CMake. For flight software of your
-   own, build `fsw_adapter_host` from the folder `adapter/` of the
-   export. Its `ADAPTER_GUIDE.md` tells how.
+   own, start from `python/fsw_starter.py` (no build), `adapter/` (C) or
+   `cpp/` (C++) of the export. Its `ADAPTER_GUIDE.md` tells how.
 2. Set the run mode beside **Run** in the top bar to
    **SIL (flight software in the loop)**.
 3. Click **Run** on the navigation rail, then the tab **Run**.
@@ -155,6 +174,43 @@ spacemissionstudio sil scenario.json --spacecraft sat-1 --binary build/fsw_adapt
     --wrapper "gdb --args"
 ```
 
+To fly the programs of several spacecraft in one run, tick them at **Also
+fly** on the form, or add `--also sat-2=<program>`. Each spacecraft gets
+its own comparison in **Software › SIL runs**.
+
+## Watch the run in ground software
+
+Give a UDP port at **Telemetry to UDP port**, or `--telemetry-port
+10015`. The run then sends each message as a CCSDS space packet to that
+port of this computer. Load `icd.xtce.xml` of the export in your
+telemetry tool (Yamcs, COSMOS, Open MCT) to read them. With **Pace** at
+1, you watch the run at its real speed.
+
+## In a Monte Carlo batch
+
+A batch can fly each case with your program in the loop. In the run mode
+**Monte Carlo**, tick **Fly every case with your flight software in the
+loop**. The program is the one that you chose in SIL mode. From the
+command line:
+
+```sh
+spacemissionstudio monte-carlo scenario.json --archive-dir mc \
+    --sil sat-1=fsw_out/build/fsw_host
+```
+
+The **Monte Carlo** view then has the largest residual, the dropped steps
+and your requirement criteria for each case. A case whose program crashed
+is a failed case, and `run<N>.flight-software.txt` says why.
+
+## Commands and events
+
+A scenario can send commands to your program at given times: the
+`commands` list of its `firmware.sil` entry. Your program declares the
+commands it takes, and can report events back. After the run, the tab
+**Commands and events** of the comparison lists both. User Manual
+chapter 16 shows an example, and `ADAPTER_GUIDE.md` in the export shows
+the code.
+
 ## Replay a run offline
 
 The app records each SIL run, also a failed one. It keeps the newest 10
@@ -172,9 +228,10 @@ a run with `--trace-dir DIR`.
 
 ## Limits
 
+- SIL does not run the Mission Sequence. It runs in a Monte Carlo batch
+  of a scenario without one.
 - One rate group: the dynamics step, or **Flight software every [s]** of
   **Scenario › Environment**.
-- SIL does not run the mission sequence or Monte Carlo.
 - The payloads are in the byte order of the host.
 - The link is a Unix-domain socket on Linux, and TCP on 127.0.0.1 on
   Windows.

@@ -199,7 +199,7 @@ from Basilisk.simulation import (
 from Basilisk.utilities import macros, simIncludeRW, simIncludeThruster
 
 from ..config import registry
-from ..schema.scenario import SUPPORTED_FSW_MODES
+from ..schema.scenario import MAGNETIC_FIELDS, SUPPORTED_FSW_MODES
 from . import build_journal, control_gains, environment_models, geodesy
 from . import sensor_models as sms_sensors
 from .orbit_maintenance import LogThinner
@@ -314,7 +314,8 @@ def guidance_link(tag: str, fsw_mode: str) -> str:
     return f"{tag}_attTrackingError.attGuidOutMsg"
 
 
-def _wrap_with_att_tracking_error(scSim, task_name: str, tag: str, att_ref_out_msg, nav, reference=None):
+def _wrap_with_att_tracking_error(scSim, task_name: str, tag: str, att_ref_out_msg, nav, reference=None,
+                                  references=None):
     """``inertial3D``/``hillPoint``/``velocityPoint`` only produce an
     ``AttRefMsg`` (a reference, not yet an error relative to the actual
     spacecraft attitude) -- ``mrpFeedback`` needs an ``AttGuidMsg``, so
@@ -322,8 +323,11 @@ def _wrap_with_att_tracking_error(scSim, task_name: str, tag: str, att_ref_out_m
     ``attTrackingError`` step. ``sunSafePoint``/``locationPointing``
     produce ``AttGuidMsg`` directly and skip this (see ``build_guidance``).
     ``reference`` (the module of ``att_ref_out_msg``) names the link in
-    the build journal.
+    the build journal. ``references``, called with both, puts the user's own
+    reference modules after them (engine.fsw_chain) and returns the last pair.
     """
+    if references is not None:
+        att_ref_out_msg, reference = references(att_ref_out_msg, reference)
     err = attTrackingError.attTrackingError()
     err.ModelTag = f"{tag}_attTrackingError"
     err.attNavInMsg.subscribeTo(nav.attOutMsg)
@@ -603,7 +607,7 @@ def build_ephemeris_converter(scSim, task_name: str, tag: str, body_name: str, p
 
 def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: dict, nav, mu: float,
                     ground_locations: dict[str, object], sun_direction_override_msg=None,
-                    target_body_eph_msg=None, sc_index: int = 0, param_paths: dict | None = None):
+                    target_body_eph_msg=None, sc_index: int = 0, param_paths: dict | None = None, references=None):
     """Builds the guidance mode named by ``fsw_mode`` (one of
     :data:`schema.scenario.SUPPORTED_FSW_MODES`) and returns its
     ``AttGuidMsg``-typed output message, ready for :func:`build_mrp_feedback`.
@@ -632,6 +636,7 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
             each key of ``fsw_params`` to its field path (``None``: an
             engine default), for keys that do not come from
             ``spacecraft[sc_index].fsw_params``.
+        references: see :func:`_wrap_with_att_tracking_error`.
     """
     if fsw_mode not in SUPPORTED_FSW_MODES:
         raise FswError(f"fsw_mode {fsw_mode!r} must be one of {SUPPORTED_FSW_MODES}")  # unreachable if validated
@@ -643,7 +648,7 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
         if build_journal.enabled():
             _journal_guidance(mod, fsw_mode, fsw_params, nav, tag, sc_index, param_paths, sun_direction_override_msg)
         scSim.AddModelToTask(task_name, mod)
-        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod)
+        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod, references)
 
     if fsw_mode == "hillPoint":
         mod = hillPoint.hillPoint()
@@ -652,7 +657,7 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
         if build_journal.enabled():
             _journal_guidance(mod, fsw_mode, fsw_params, nav, tag, sc_index, param_paths, sun_direction_override_msg)
         scSim.AddModelToTask(task_name, mod)
-        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod)
+        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod, references)
 
     if fsw_mode == "velocityPoint":
         mod = velocityPoint.velocityPoint()
@@ -662,7 +667,7 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
         if build_journal.enabled():
             _journal_guidance(mod, fsw_mode, fsw_params, nav, tag, sc_index, param_paths, sun_direction_override_msg)
         scSim.AddModelToTask(task_name, mod)
-        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod)
+        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod, references)
 
     if fsw_mode == "sunSafePoint":
         mod = sunSafePoint.sunSafePoint()
@@ -762,6 +767,7 @@ class _CommsPointingArbitrator(sysModel.SysModel):
         # means "model the attitude switch only, no extra power draw").
         self.commsPowerSink = None
         self.commsPowerW = comms_power_w  # [W]
+        self.activeComms = False  # whether the station is tracked now (engine.power_modes reads it)
 
         # Python-side telemetry -- same convention as
         # engine.orbit_maintenance's controllers (see class docstring).
@@ -778,6 +784,7 @@ class _CommsPointingArbitrator(sysModel.SysModel):
         t = CurrentSimNanos * macros.NANO2SEC  # [s]
         access_payload = self.accessInMsg()
         active_comms = bool(access_payload.hasAccess)
+        self.activeComms = active_comms
 
         guid = self.commsGuidInMsg() if active_comms else self.sunGuidInMsg()
         self.attGuidOutMsg.write(guid, CurrentSimNanos, self.moduleID)
@@ -1474,7 +1481,7 @@ def add_access_analysis(ground_location, sc_objects: list) -> None:
 def build_magnetic_field_wmm(scSim, task_name: str, planet_state_out_msg, central_body_radius_m: float,
                              epoch_in_msg=None):
     """One shared ``magneticFieldWMM`` environment model for the whole
-    scenario's central body (Earth only -- see module docstring); every
+    Earth as the central body (Mercury and Jupiter: ``engine.magnetic_dipole``); every
     spacecraft with a ``magnetometer`` sensor calls
     ``addSpacecraftToModel`` on this SAME instance and reads back its own
     indexed ``envOutMsgs[i]`` entry (index == call order, verified via
@@ -1523,7 +1530,8 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
     :class:`~spacemissionstudio.engine.results.ResultSet` recording.
     ``sun_state_out_msg``/``mag_field_model`` are ``None`` unless the
     scenario actually provides them (see ``engine.service`` for the
-    preconditions -- "sun" SPICE-tracked, Earth central body respectively);
+    preconditions -- "sun" SPICE-tracked, a central body with a magnetic
+    field model respectively);
     a ``coarse_sun_sensor``/``magnetometer``/``thermal`` entry without the
     matching precondition raises :class:`FswError` with a specific message
     rather than silently building a sensor that would output nothing.
@@ -2438,12 +2446,13 @@ def _journal_imu(mod, params: dict, at: str, sc_object) -> None:
 
 def _attach_magnetometer(scSim, task_name: str, tag: str, sc_object, sensor, params: dict, at: str, journal_on: bool,
                          mag_field_model, sensor_models):
-    """A ``magnetometer``: Basilisk's ``magnetometer`` reading the WMM
-    field at the spacecraft. Returns its output message."""
+    """A ``magnetometer``: Basilisk's ``magnetometer`` reading the central
+    body's field model (the Earth's WMM, or the dipole of Mercury or
+    Jupiter) at the spacecraft. Returns its output message."""
     if mag_field_model is None:
         raise FswError(
-            f"{tag}: magnetometer {sensor.name!r} needs an Earth central body in Phase 2 "
-            "(magneticFieldWMM is only wired up for gravity.central_body == 'earth')"
+            f"{tag}: magnetometer {sensor.name!r} needs a central body with a magnetic field model "
+            f"(gravity.central_body one of {', '.join(MAGNETIC_FIELDS)})"
         )
     mod = magnetometer.Magnetometer()
     mod.ModelTag = f"{tag}_{sensor.name}"

@@ -30,12 +30,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..schema.flight_software import CHAIN_MODULES
+
 _EDITOR = "Scenario > Spacecraft > (name)"  # the spacecraft's page, as the window names it
+_CHAIN = "Software > Modules and modes"
 _POINTING = f"{_EDITOR} > Attitude > Pointing parameters"
 _GAINS = f"{_EDITOR} > Attitude > Control gains (MRP feedback)"
 _DUMPING = f"{_EDITOR} > Attitude > Momentum dumping"
 _MTB = f"{_EDITOR} > Attitude > Magnetic momentum management"
-
 
 @dataclass(frozen=True)
 class Source:
@@ -91,4 +93,8 @@ CONSTANT_MESSAGES: dict[str, Source] = {
 
 
 def module_field_source(python_name: str, field: str) -> Source | None:
+    spec = CHAIN_MODULES.get(python_name)
+    if spec is not None and any(p.name == field for p in spec.parameters):  # a module of the user's chain (SW-22)
+        return Source(f"flight_software.chain[module={python_name}].params.{field}", _CHAIN,
+                      "when unset: the default of schema.flight_software")
     return MODULE_FIELDS.get((python_name, field))

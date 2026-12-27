@@ -195,17 +195,25 @@ def srp_force_torque(facets: FacetArrays, lit: np.ndarray, r_sun_b_m, illuminati
     area times its lit fraction. ``r_sun_b_m`` is the Sun from point B."""
     r = np.asarray(r_sun_b_m, dtype=float)
     distance = float(np.linalg.norm(r))
-    s = r / distance
     pressure = SOLAR_FLUX_EARTH / SPEED_LIGHT * (AU_M / distance) ** 2  # [N/m^2]
+    force, torque = radiation_force_torque(facets, lit, r / distance, pressure)
+    return force * illumination, torque * illumination
+
+
+def radiation_force_torque(facets: FacetArrays, lit: np.ndarray, toward_b, pressure_n_m2: float):
+    """``(force [N], torque about B [N*m])``, body frame, of light of
+    pressure ``pressure_n_m2`` (flux / c) coming from the unit direction
+    ``toward_b`` (toward the source): ``facetSRPDynamicEffector``'s
+    equations, with each facet's area times its lit fraction. The Earth's
+    radiation pressure uses it too (engine.earth_radiation_pressure)."""
+    s = np.asarray(toward_b, dtype=float)
     cosines = facets.normals @ s
     projected = facets.areas * lit * cosines
     on = projected > 0.0
-    forces = -pressure * projected[on, None] * (
+    forces = -pressure_n_m2 * projected[on, None] * (
         (1.0 - facets.specular[on])[:, None] * s
         + 2.0 * (facets.diffuse[on] / 3.0 + facets.specular[on] * cosines[on])[:, None] * facets.normals[on])
-    force = forces.sum(axis=0) * illumination
-    torque = np.cross(facets.locations[on], forces).sum(axis=0) * illumination
-    return force, torque
+    return forces.sum(axis=0), np.cross(facets.locations[on], forces).sum(axis=0)
 
 
 def drag_force_torque(facets: FacetArrays, lit: np.ndarray, v_rel_b_m_s, density_kg_m3: float):

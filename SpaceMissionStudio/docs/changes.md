@@ -17,6 +17,92 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-26: ray-traced arrays without the wings drawn for them (known problem K-57, decision MA-05)
+
+**Results change only for a thermal model with ray-traced Arrays whose 3D
+model draws the same fixed solar wings.**
+The panel of the array was inside the drawn wing. It got no sunlight and
+saw no space. The parts drawn for a traced array now leave the scene.
+
+- Template 27 with all ray tracing on: the wings were at about -256 °C,
+  and are now between -72 °C and +90 °C.
+- No template uses the option, so the golden files are byte for byte the
+  same. The option is off by default.
+- Checked with `tests/test_thermal_moving_arrays.py`.
+
+## 2026-12-26: schema version 36, a spacecraft's own flight software modules and modes (decisions FCM-1 to FCM-8)
+
+**No number changes for an existing scenario.** Schema version 36 marks the
+scenarios that use one of three new optional parts: a spacecraft's
+`flight_software`, the `commands` of a software-in-the-loop run, and a
+firmware project's own build commands.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of the templates are byte for byte the
+  same.
+- Checked with `tests/test_fsw_chain.py`, `tests/test_sil_commands.py`,
+  `tests/test_fil_own_build.py` and the full suite.
+
+## 2026-12-26: schema version 35, gravity and magnetic fields beyond the Earth (decisions GF-1 to GF-6)
+
+**No number changes for an existing scenario around the Earth or Mars.**
+Schema version 35 marks the scenarios that use what an older app refuses:
+a gravity degree above 0 around the Moon, Venus, Mercury or Jupiter, and
+magnetic devices around Mercury or Jupiter. The file has no new field.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of the templates are byte for byte the
+  same.
+- The Walker and formation generators use the J2 of the field that the
+  run flies (decision GF-5). For the Moon, Venus, Mercury and Jupiter that is
+  the J2 of the new files.
+- **Copy as script** now also passes the order of the gravity field. A
+  script of a scenario with an order below its degree flew the full
+  field; it now flies what the app flies.
+- Checked with `tests/test_gravity_field.py`,
+  `tests/test_magnetic_dipole.py` and the full suite.
+
+## 2026-12-26: schema version 34, Earth albedo and infrared pressure (decisions ERP-1 to ERP-8)
+
+**No number changes for an existing scenario.** Schema version 34 adds a
+spacecraft's `earth_radiation_pressure`, the push of the sunlight the
+Earth reflects and of the infrared it emits. It is off unless set, and a
+scenario without it saves and runs as before.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of the templates are byte for byte the
+  same.
+- The facets' radiation-pressure law moved into its own function
+  (`facet_shadowing.radiation_force_torque`), shared with the new force.
+  The arithmetic is the same, so the shadowed facets' results are the
+  same.
+- With it on, template 22 (550 km) gets a mean acceleration of
+  1.34e-8 m/s^2 (at most 2.33e-8), 36 % of its mean solar pressure. After
+  its one day the position differs by 0.53 m from the run without it.
+- Checked with `tests/test_earth_radiation_pressure.py` and the full
+  suite.
+## 2026-12-26: budgets section version 4, the run's use of the budgets (decisions B-27, B-36)
+
+**No number changes for an existing scenario.** Version 4 of the
+`budgets` section adds two optional parts: `run` (the system modes as the
+run's bus load) and `link_tables` (an Eb/N0 value and an attenuation table
+for the downlink). A section without them runs as before. The scenario's
+own schema version does not change.
+
+- Templates 03, 23, 26 and 38 have a `budgets` section. They change only
+  on its `version` line, and `tests/data/scenario_hashes.json` has their
+  new hashes. The golden files of all templates are byte for byte the
+  same.
+- An older app refuses a version 4 section.
+- The operations planner's battery prediction counts the hold power of
+  each activity, but only for a spacecraft whose run draws the system
+  modes.
+- Checked with `tests/test_power_modes.py`, `tests/test_link_tables.py`,
+  `tests/test_scenario_hashes.py`, the golden files and the full suite.
+
 ## 2026-12-26: schema version 31, solving for values (UXR-S6, decision TG-1)
 
 **No number changes for an existing scenario.** Schema version 31 adds

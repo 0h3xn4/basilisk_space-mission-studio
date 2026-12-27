@@ -424,6 +424,37 @@ def _migrate_32_to_33(data: dict) -> dict:
     return data
 
 
+def _migrate_33_to_34(data: dict) -> dict:
+    """v33 -> v34: a spacecraft can have ``earth_radiation_pressure``, the
+    push of the Earth's albedo and infrared (decisions ERP-1 to ERP-8). A
+    version 33 file never holds it, and without it nothing changes. Version
+    34 marks the files that the versions before it cannot read."""
+    data["schema_version"] = 34
+    return data
+
+
+def _migrate_34_to_35(data: dict) -> dict:
+    """v34 -> v35: ``gravity.central_body_degree`` can be above 0 around the
+    Moon, Venus, Mercury and Jupiter, and magnetic devices work around
+    Mercury and Jupiter (decisions GF-1 to GF-6). A version 34 file has
+    none of it, and nothing else changes: the step only sets the version.
+    Version 35 marks the files that the versions before it cannot read."""
+    data["schema_version"] = 35
+    return data
+
+
+def _migrate_35_to_36(data: dict) -> dict:
+    """v35 -> v36: optional parts of a spacecraft's flight software: its
+    ``flight_software`` section (modules, pointing modes and the changes
+    between them), the ``commands`` of a ``firmware.sil`` entry and the
+    ``source.build`` of a firmware project (decisions FCM-1, CMD-1, OBC-1
+    and FCM-8). A version 35 file has none of them, and nothing else
+    changes: the step only sets the version. Version 36 marks the files
+    that the versions before it cannot read."""
+    data["schema_version"] = 36
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -491,6 +522,9 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     30: _migrate_30_to_31,
     31: _migrate_31_to_32,
     32: _migrate_32_to_33,
+    33: _migrate_33_to_34,
+    34: _migrate_34_to_35,
+    35: _migrate_35_to_36,
 }
 
 

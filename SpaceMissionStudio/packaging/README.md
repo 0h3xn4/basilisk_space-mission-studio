@@ -68,6 +68,7 @@ with the installation:
   (`docs/legal/DATA_TERMS.md`, item 13). A user downloads them with
   `spacemissionstudio radiation-maps --fetch` or in the **Reference
   data** window. The proton maps AP8 are in the installers.
+  So are NIST's depth-dose tables (item 14).
 - **The install scripts** download the support data and the Earth
   orientation files one time, after the installation, when you give
   `--basilisk-wheel` (`-BasiliskWheel`). A failure does not stop the

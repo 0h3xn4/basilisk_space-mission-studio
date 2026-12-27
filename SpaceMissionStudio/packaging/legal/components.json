@@ -172,6 +172,79 @@
       ]
     },
     {
+      "name": "NIST depth-dose tables of SHIELDOSE-2",
+      "version": "2.10 (1994)",
+      "licence": "LicenseRef-NIST-public-work",
+      "copyright": "None claimed in the USA: a work of NIST. Seltzer, S.M., 1994, Updated calculations for routine space-shielding radiation dose estimates: SHIELDOSE-2, NISTIR 5477. Changes: NIST_TABLES.txt",
+      "holder": "National Institute of Standards and Technology (NIST)",
+      "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir5477.pdf",
+      "type": "data",
+      "licence_basis": "NISTIR 5477: 'The software for SHIELDOSE-2 should be considered as open'; https://www.nist.gov/open/license, read 2026-12-26; docs/legal/DATA_TERMS.md item 14; NIST_TABLES.txt beside the files",
+      "redistribution": "NIST: works of its employees are not subject to copyright in the USA, and may be used, copied, changed and distributed elsewhere with an acknowledgement and a note of changes",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/data/radiation/protbas2.txt",
+        "*spacemissionstudio/data/radiation/elbrbas2.txt",
+        "*spacemissionstudio/data/radiation/NIST_TABLES.txt"
+      ],
+      "licence_match": [
+        "*spacemissionstudio/data/radiation/NIST_TABLES.txt"
+      ]
+    },
+    {
+      "name": "Gravity fields GRGM900C (Moon) and MGNP180U (Venus), from GMAT",
+      "version": "GMAT R2026a, 0h3xn4/GMAT_forked cecc225",
+      "licence": "Apache-2.0",
+      "copyright": "GMAT: 2002-2026 United States Government as represented by the Administrator of the National Aeronautics and Space Administration. GRGM900C: Lemoine et al. 2014, NASA GSFC, doi:10.1002/2014GL060027. MGNP180U: Konopliv, Banerdt and Sjogren 1999, JPL, doi:10.1006/icar.1999.6086. Changed: Basilisk's file format, cut to degree 180 and 70 (scripts/build_gravity_data.py); no number is changed.",
+      "holder": "NASA",
+      "url": "https://github.com/0h3xn4/GMAT_forked/tree/cecc225/application/data/gravity",
+      "type": "data",
+      "licence_basis": "GMAT's License.txt (Apache License 2.0), read 2026-12-26; docs/legal/DATA_TERMS.md item 15",
+      "redistribution": "Apache-2.0: permitted with the licence and a note of the changes",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/data/gravity/grgm900c.txt",
+        "*spacemissionstudio/data/gravity/mgnp180u.txt"
+      ],
+      "licence_match": [
+        "*spacemissionstudio/engine/GMAT_LICENSE.txt"
+      ]
+    },
+    {
+      "name": "Gravity field HgM008 of Mercury, from NASA's Planetary Data System",
+      "version": "ggmes_100v08, 2019",
+      "licence": "LicenseRef-NASA-public-work",
+      "copyright": "NASA Goddard Space Flight Center, MESSENGER radio science: Genova et al. 2019, doi:10.1029/2018GL081135. Changed: Basilisk's file format, without the uncertainties (scripts/build_gravity_data.py); no coefficient is changed.",
+      "holder": "NASA",
+      "url": "https://pds-geosciences.wustl.edu/messenger/mess-h-rss_mla-5-sdp-v1/messrs_1001/data/shadr/",
+      "type": "data",
+      "licence_basis": "PDS Geosciences Node, FAQ: 'Data sets archived in the PDS are in the public domain', https://pds-geosciences.wustl.edu/faq.html, read 2026-12-26; docs/legal/DATA_TERMS.md item 15",
+      "redistribution": "Public domain; a citation is asked for",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/data/gravity/hgm008.txt"
+      ]
+    },
+    {
+      "name": "Jupiter's zonal gravity terms, from the comments of NAIF's kernel jup365.bsp",
+      "version": "JUP365, 2021",
+      "licence": "LicenseRef-NAIF-terms",
+      "copyright": "NASA/JPL Solar System Dynamics, distributed by NAIF. Changed: normalised and written in Basilisk's file format (scripts/build_gravity_data.py).",
+      "holder": "NASA/JPL Navigation and Ancillary Information Facility",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.cmt",
+      "type": "data",
+      "licence_basis": "https://naif.jpl.nasa.gov/naif/rules.html, read 2026-11-09; docs/legal/DATA_TERMS.md items 1 and 15",
+      "redistribution": "NAIF rules: redistribution is permitted; a changed file names who changed it",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/data/gravity/jup365.txt"
+      ]
+    },
+    {
       "name": "CPython",
       "version": "3.14.8",
       "licence": "PSF-2.0 AND Python-2.0 AND CNRI-Python",
@@ -496,6 +569,182 @@
         "licenses/LICENSE.libX11.txt",
         "licenses/LICENSE.libXau.txt",
         "licenses/LICENSE.libxcb.txt"
+      ]
+    },
+    {
+      "name": "MuJoCo (in bsk)",
+      "version": "3.11.0",
+      "licence": "Apache-2.0",
+      "holder": "DeepMind Technologies Limited",
+      "url": "https://github.com/google-deepmind/mujoco",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); the Windows libraries are byte for byte those of MuJoCo's own 3.11.0 release; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/. NOTICES.mujoco.txt is the release's own file for the libraries inside MuJoCo",
+      "match": [
+        "*bsk.libs/libmujoco*",
+        "*Basilisk/mujoco.dll",
+        "*Basilisk/mujoco_plugin/*.dll"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.mujoco.txt",
+        "licenses/NOTICES.mujoco.txt"
+      ]
+    },
+    {
+      "name": "CSPICE toolkit (in bsk)",
+      "version": "N0067",
+      "licence": "LicenseRef-NAIF-terms",
+      "holder": "NASA/JPL Navigation and Ancillary Information Facility",
+      "url": "https://naif.jpl.nasa.gov/naif/rules.html",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "redistribution_status": "verified",
+      "redistribution": "NAIF rules, \"Toolkit Redistribution\": including the SPICE Toolkit modules in a package that supports a SPICE-based tool is appropriate; the unmodified Toolkit on its own is not redistributed here",
+      "present_if": [
+        "*Basilisk/simulation/_spiceInterface.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.cspice.txt"
+      ]
+    },
+    {
+      "name": "Eigen (in bsk and bsk-opnav)",
+      "version": "3.4.0",
+      "licence": "MPL-2.0",
+      "holder": "The Eigen authors",
+      "url": "https://gitlab.com/libeigen/eigen",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "redistribution": "MPL-2.0: the source of this version is at https://gitlab.com/libeigen/eigen/-/tree/3.4.0",
+      "present_if": [
+        "*Basilisk/libarchitectureLib.so",
+        "*Basilisk/architecturelib.dll"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.eigen.txt"
+      ]
+    },
+    {
+      "name": "Protocol Buffers for C++ (in bsk and bsk-opnav)",
+      "version": "3.21.12",
+      "licence": "BSD-3-Clause",
+      "holder": "Google Inc.",
+      "url": "https://github.com/protocolbuffers/protobuf",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "present_if": [
+        "*Basilisk/simulation/_vizInterface.*",
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.protobuf.txt"
+      ]
+    },
+    {
+      "name": "ZeroMQ libzmq (in bsk)",
+      "version": "4.3.5",
+      "licence": "MPL-2.0",
+      "holder": "The ZeroMQ authors",
+      "url": "https://github.com/zeromq/libzmq",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); the version that Conan's cppzmq 4.11.0 recipe requires; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "redistribution": "MPL-2.0: the source of this version is at https://github.com/zeromq/libzmq/tree/v4.3.5",
+      "present_if": [
+        "*Basilisk/simulation/_vizInterface.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.libzmq.txt"
+      ]
+    },
+    {
+      "name": "cppzmq (in bsk)",
+      "version": "4.11.0",
+      "licence": "MIT",
+      "holder": "ZeroMQ community and others",
+      "url": "https://github.com/zeromq/cppzmq",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "present_if": [
+        "*Basilisk/simulation/_vizInterface.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.cppzmq.txt"
+      ]
+    },
+    {
+      "name": "OpenCV (in bsk-opnav)",
+      "version": "4.13.0",
+      "licence": "Apache-2.0 AND BSD-3-Clause",
+      "holder": "OpenCV Foundation and others (list in the licence text)",
+      "url": "https://github.com/opencv/opencv",
+      "type": "library",
+      "licence_basis": "bsk-opnav 2.12.0 (Linux and Windows wheels opened 2026-12-26; OpenCV's build information is in the modules); licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/. BSD-3-Clause is Berkeley SoftFloat 3c in OpenCV's core module",
+      "present_if": [
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.opencv.txt",
+        "licenses/LICENSE.softfloat.txt"
+      ]
+    },
+    {
+      "name": "FlatBuffers (in bsk-opnav)",
+      "version": "25.9.23",
+      "licence": "Apache-2.0",
+      "holder": "Google Inc.",
+      "url": "https://github.com/google/flatbuffers",
+      "type": "library",
+      "licence_basis": "named in OpenCV's build information in bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "present_if": [
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.flatbuffers.txt"
+      ]
+    },
+    {
+      "name": "libjpeg (in bsk-opnav)",
+      "version": "9f",
+      "licence": "IJG",
+      "holder": "Thomas G. Lane, Guido Vollbeding (Independent JPEG Group)",
+      "url": "https://ijg.org/",
+      "type": "library",
+      "licence_basis": "version text in the modules of bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "redistribution": "This software is based in part on the work of the Independent JPEG Group",
+      "present_if": [
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.libjpeg.txt"
+      ]
+    },
+    {
+      "name": "libpng (in bsk-opnav)",
+      "version": "1.6.58",
+      "licence": "libpng-2.0",
+      "holder": "The PNG Reference Library Authors",
+      "url": "http://www.libpng.org/pub/png/libpng.html",
+      "type": "library",
+      "licence_basis": "version text in the modules of bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "present_if": [
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.libpng.txt"
+      ]
+    },
+    {
+      "name": "zlib (in bsk-opnav)",
+      "version": "1.3.2",
+      "licence": "Zlib",
+      "holder": "Jean-loup Gailly and Mark Adler",
+      "url": "https://zlib.net/",
+      "type": "library",
+      "licence_basis": "version text in the modules of bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "present_if": [
+        "*Basilisk/simulation/_camera.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.zlib-1.3.2.txt"
       ]
     },
     {

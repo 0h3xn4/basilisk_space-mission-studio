@@ -38,6 +38,10 @@ values from the model:
 
 The file does not give the panel efficiency. Set it yourself.
 
+The run can draw the load of the system modes of the power budget
+instead of the constant **Bus idle power**
+([Use the system modes in a run](budgets.md#use-the-system-modes-in-a-run)).
+
 ### Degradation of the cells
 
 The panel efficiency is the beginning-of-life value. By default it does
@@ -86,6 +90,37 @@ sources and flight data to choose a rate from are in
 The link closes when the station sees the spacecraft and the margin is
 0 dB or more. A project configuration can ask for more margin
 (`link.required_margin_db`, [the link model](../models/link-data-and-power.md)).
+
+### Use an Eb/N0 table and an attenuation table
+
+The page **Comms › Eb/N0 and attenuation** keeps the Eb/N0 values and the
+path losses of your project, each with its source. The downlink uses one
+of each.
+
+1. Click **Comms › Eb/N0 and attenuation**.
+2. Click **Add published values**.
+   You should see rows for uncoded BPSK and QPSK, for the codes of
+   ECSS-E-ST-50-01C and for JPL's LDPC codes. For a value of your own,
+   click **Add Eb/N0 row**.
+3. In **Required Eb/N0**, choose the row that the downlink uses.
+   **RF link** is the number of the spacecraft's Communications page.
+4. To add a loss, click the add button of **Attenuation tables**. Type
+   the source, the frequency, and the loss at each elevation.
+5. In **Path attenuation**, choose the table.
+
+The run, the data downlink, the operations plan, **Comms › Link budget**
+and **Results › Dashboard** then use both choices. A link between two
+terminals (**Comms › Links**) keeps its own Eb/N0.
+
+- **Data rate [Mbit/s]** must be the information rate, without the bits
+  that the code adds. The Eb/N0 is per information bit.
+- The published values are for an ideal decoder in white noise. Put the
+  loss of the real receiver in the implementation loss.
+- Between two rows, the loss is linear in the elevation. Below the first
+  row, it grows as 1 / sin(elevation). Above the last row, it is the loss
+  of the last row.
+- If the table includes the gases, set `link.atmospheric_loss` to `none`.
+- The page does not offer an entry whose number or source is TBD.
 
 To size the link before a run:
 

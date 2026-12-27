@@ -48,6 +48,7 @@ API_VERSION = 1
 
 __all__ = ["API_VERSION", "template", "load", "validate", "assumptions", "run", "summary", "lifetime", "budget",
            "launch_delays", "altitude_trade", "monte_carlo", "monte_carlo_case", "compare", "design_checks", "power_budget", "pointing_budget",
+           "budget_report",
            "model_analyses",
            "reentry",
            "thermal", "thermal_model", "thermal_sweep", "thermal_sensitivity", "thermal_monte_carlo",
@@ -276,6 +277,19 @@ def pointing_budget(scenario, spacecraft: str | None = None):
     from .engine import pointing_budget as budget
 
     return budget.pointing_budget(common.spacecraft(scenario, spacecraft))
+
+
+def budget_report(scenario, path, spacecraft: str | None = None):
+    """Write the mass, power, pointing and link budgets of every spacecraft
+    (or of ``spacecraft``) to ``path``, as CSV, Markdown or PDF by its
+    ending (``.csv``, ``.md``, ``.pdf``); returns the path. The figures are
+    those of :func:`power_budget`, :func:`pointing_budget`, the mass budget
+    of :func:`design_checks` and the link budget at each station's minimum
+    elevation. Needs no Basilisk; a PDF needs PySide6.
+    """
+    from .analyses import budget_report as report
+
+    return report.write(report.build(scenario, spacecraft), path)
 
 
 def model_analyses(scenario, result, spacecraft: str | None = None, base_dir=None):

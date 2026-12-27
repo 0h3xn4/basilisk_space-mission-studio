@@ -78,15 +78,27 @@ See [Exchange orbits with other tools](../user-manual/orbit-files.md).
 ### Orbital dynamics & propagation
 
 - **Gravity of the central body:** a point mass, or spherical
-  harmonics. Earth uses GGM03S to degree 180, and Mars uses GGM2B to
-  degree 80. Each uses the reference radius of its own file
-  (`engine.gravity_field`).
+  harmonics. The fields and their highest degrees:
+  - Earth: GGM03S, 180;
+  - Moon: GRGM900C, 180;
+  - Mars: GGM2B, 80;
+  - Mercury: HgM008, 100;
+  - Venus: MGNP180U, 70;
+  - Jupiter: JUP365, 10.
+
+  Each uses the reference radius of its own file (`engine.gravity_field`).
+- **Magnetic field:** the World Magnetic Model for Earth, and a centred
+  dipole for Mercury and Jupiter (`engine.magnetic_dipole`).
 - **Third bodies:** point-mass perturbers.
 - **Atmospheric drag,** for Earth only. You select NRLMSISE-00, a simple
   exponential model, a published density table, your own table, one
   constant density or Jacchia-Roberts. Basilisk has no Jacchia-Roberts,
   so SMS ports GMAT's (schema 21).
 - **SRP,** for each spacecraft, on its own **Mass and drag** page.
+- **Earth albedo and infrared pressure,** for each spacecraft with SRP
+  around the Earth (schema 34, off by default). Basilisk's
+  `earthRadiationModel` gives the fluxes; see
+  [Environment data](../models/environment-and-data.md#earth-albedo-and-infrared-pressure).
 - **The integrator:** `euler`, `rk2`, `rkf45`, `rkf78`, or
   `dp87` for orbit-only runs.
 - **Osculating Keplerian elements,** computed and exported with the
@@ -334,17 +346,23 @@ zero. The section gives these results:
   `api.power_budget`). It gives the duty-cycle average. For each item,
   subsystem and bus, it gives the load, the load with unit and system
   margins, the power at the source and the peak. This is the
-  calculation of System Budget Studio, checked against its 17 reference
-  cases and its 250 kg example;
+  calculation of System Budget Studio, the tool that came before, checked
+  against its 17 reference cases and its 250 kg example;
 - **the mass budget** (**Spacecraft model › Design checks**): each item whose mass
   is not in the 3D model is a line. The line has the S-120 growth
   allowance of its maturity;
 - **the IDM-CIC import** fills it from the power modes and system modes
   of the model (`idm-import --budgets`);
 - **findings** for placeholders, items that a mode leaves out, missing
-  margins, duty cycles that do not add up, and unknown masses.
+  margins, duty cycles that do not add up, and unknown masses;
+- **the bus load of a run**, when you choose it: the load of the system
+  mode, with a hold power for each attitude mode;
+- **an Eb/N0 value and an attenuation table for the downlink**, when you
+  choose them, with published values for the common codes;
+- **one budget report** of the mass, power, pointing and link budgets, as
+  PDF, Markdown or CSV (`budgets --report`, `api.budget_report`).
 
-No run uses the section yet. Template 38 has a complete section to try.
+Without those choices, no run uses the section. Template 38 has a complete section to try.
 See [Equipment list and power budget](../user-manual/budgets.md).
 
 ### Operations planning
@@ -406,7 +424,8 @@ The project has these parts:
 - each parameter, traced to its scenario field and GUI control;
 - a scheduler;
 - a CMake build of a static library and a host program;
-- an interface control document;
+- an interface control document, also as JSON and as XTCE 1.2 (CCSDS
+  packets, for ground software);
 - unit and replay tests, recorded from the simulation.
 
 The export of each attitude template builds and reproduces the flight
@@ -426,8 +445,14 @@ flight-software program in lock-step (`spacemissionstudio.sil`):
 - The run compares each command with the modules of the simulation:
   residuals for each signal, round-trip and execution time, jitter,
   dropped steps.
-- Each export includes the host harness and an adapter template for
-  third-party C flight software.
+- The run can send its messages live as CCSDS space packets to ground
+  software on the same computer (`sil --telemetry-port`).
+- One run can hold the programs of several spacecraft, each with its own
+  comparison (`sil --also`).
+- A Monte Carlo batch can fly each case with the programs, and gives the
+  residuals and the criteria as outcomes (`monte-carlo --sil`).
+- Each export includes the host harness and starters for third-party
+  flight software in C, C++ and Python. The Python one needs no build.
 - The exported flight software in the loop reproduces the normal run bit
   for bit.
 
@@ -465,9 +490,13 @@ and shows their output.
   [RF link, data handling and power](../models/link-data-and-power.md).
 - **Trapped radiation belts:** the flux and the fluence of the protons
   along the orbit (NASA AP8), on a map with the South Atlantic Anomaly.
-  The electrons (AE8) need a download, because of their licence. Flux
-  only, no dose. See
+  The electrons (AE8) need a download, because of their licence. See
   [Trapped radiation belts](../models/trapped-radiation.md).
+- **Radiation dose behind a shield:** the dose of these trapped
+  particles behind aluminium, for each thickness, in silicon and ten
+  other materials (NIST SHIELDOSE-2). Solar particles and cosmic rays
+  are not in it. See
+  [Radiation dose behind a shield](../models/radiation-dose.md).
 - **Onboard data handling:** instruments fill a memory, and a
   transmitter empties it while the link to a station is closed. The gain
   pattern of a patch antenna applies to the real attitude (template 26,

@@ -79,6 +79,10 @@ Other checks have no threshold. Each has its rule:
   - the 3D model: `model.problem`, `model.stale`;
   - attitude gains that no longer match the bandwidth and damping they
     were worked out from: `attitude.design_stale`;
+  - control gains that no module reads, because the spacecraft's own
+    flight software chain has a controller: `attitude.gains_unused`;
+  - a steering law that is too fast for its rate servo, so the attitude
+    does not settle: `attitude.steering_too_fast`;
   - the design checks: `design.fov_obstructed`,
     `design.plume_impingement`, `design.mass_over_limit`,
     `design.envelope_protrusion`, `design.launcher_limit`

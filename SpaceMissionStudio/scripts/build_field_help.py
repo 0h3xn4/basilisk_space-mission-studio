@@ -18,7 +18,7 @@
 
 """Write ``spacemissionstudio/schema/field_help.json``: for each scenario
 record (the dataclasses of ``spacemissionstudio/schema/scenario.py``,
-``thermal.py``, ``budgets.py``, ``operations.py`` and ``firmware.py``), the
+``thermal.py``, ``budgets.py``, ``operations.py``, ``firmware.py`` and ``flight_software.py``), the
 comment its source gives each field (unit, range, meaning): the comment
 at the end of the field's line, with the comment lines under it that go
 on in lower case, else the comment lines just above it; for a mission
@@ -46,7 +46,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from spacemissionstudio.schema import (  # noqa: E402
-    budgets, command, firmware, formations, links, model, operations, scenario, thermal)
+    budgets, command, firmware, flight_software, formations, links, model, operations, scenario, thermal)
 from spacemissionstudio.schema import records as records_schema  # noqa: E402
 
 OUTPUT = ROOT / "spacemissionstudio" / "schema" / "field_help.json"
@@ -105,9 +105,10 @@ def _docstring_args(cls) -> dict[str, str]:
 def build() -> dict:
     """``{record class name: {field: comment}}``, sorted."""
     records = {name: cls for module in (scenario, model, formations, links, records_schema, thermal, budgets, operations,
-                                                   firmware)
+                                                   firmware, flight_software)
                for name, cls in vars(module).items()
-               if inspect.isclass(cls) and dataclasses.is_dataclass(cls) and cls.__module__ == module.__name__}
+               if inspect.isclass(cls) and dataclasses.is_dataclass(cls) and cls.__module__ == module.__name__
+               and (module is not flight_software or not cls.__dataclass_params__.frozen)}  # its catalogue is not in a file
     found = {name: dict(sorted(_help(cls).items())) for name, cls in sorted(records.items())}
     found["Command"] = dict(sorted(_docstring_args(command.Command).items()))
     return dict(sorted(found.items()))

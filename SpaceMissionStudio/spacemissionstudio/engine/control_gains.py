@@ -120,6 +120,47 @@ def applied_gains(control_params: dict | None, inertia_kg_m2: list[float] | None
     return {key: float(params.get(key, defaults[key])) for key in ("K", "P")}
 
 
+def loop_gains(sc, inertia_kg_m2: list[float] | None, moment_kg_m2: float | None = None) -> tuple[dict, list[str]]:
+    """K [N*m] and P [N*m*s] of the attitude loop that ``sc`` flies, for the
+    small-angle read-outs about an axis of ``moment_kg_m2`` (None: the mean
+    moment), and notes on what they leave out. Without a flight software
+    chain of the spacecraft's own they are :func:`applied_gains`.
+
+    A steering law asks for the rate ``omega* = -k theta`` near zero error,
+    with ``k`` = K1 / 4 (mrpSteering: ``-K1 sigma``) or K1 (prvSteering).
+    The rate servo's torque is ``-P (omega - omega*) + I omega*'``, with
+    ``omega*' = k^2 theta`` from the law's feed-forward. So
+    ``I theta'' = -P theta' - (P k - I k^2) theta``: the loop of
+    ``K = 4 (P k - I k^2)``, which is stable only for ``k < P / I``."""
+    gains = applied_gains(sc.control_params, inertia_kg_m2)
+    moment = moment_kg_m2 if moment_kg_m2 is not None else mean_inertia(inertia_kg_m2) or 0.0
+    section = getattr(sc, "flight_software", None)
+    notes: list[str] = []
+    steering = None  # [1/s] k of the newest steering law
+    for module in section.modules("control") if section is not None else ():
+        values = module.values(default_mrp_gains_for_inertia(inertia_kg_m2))
+        if module.module == "mrpPD":
+            gains = {key: float(values[key]) for key in ("K", "P")}
+        elif module.module in ("mrpSteering", "prvSteering"):
+            steering = float(values["K1"]) / (4.0 if module.module == "mrpSteering" else 1.0)
+        elif module.module == "rateServoFullNonlinear" and steering is not None:
+            rate_gain = float(values["P"])
+            gains = {"K": 4.0 * (rate_gain * steering - moment * steering**2), "P": rate_gain}
+            notes.append("K and P are those of the steering law and the rate servo near zero error")
+        else:
+            notes.append(f"{module.module} is not in the predicted values; the runs have it")
+    return gains, notes
+
+
+def chain_rate_limit_rad_s(sc) -> float | None:
+    """[rad/s] The largest rate that the steering law of ``sc``'s own chain
+    asks for about an axis; None without one."""
+    section = getattr(sc, "flight_software", None)
+    limits = [float(m.values({})["omega_max"]) for m in (section.modules("control") if section is not None else ())
+              if m.module in ("mrpSteering", "prvSteering")]
+    return limits[-1] if limits else None
+
+
 def free_response(t_s, natural_frequency_rad_s: float, damping: float):
     """The error of the small-angle loop released from a unit error at
     rest, at the times ``t_s`` (a NumPy array) [-]."""
@@ -200,8 +241,21 @@ def gain_response(control_params: dict | None, inertia_kg_m2: list[float] | None
     if not inertia_kg_m2:
         return []
     gains = applied_gains(control_params, inertia_kg_m2)
-    responses = [axis_response(axis, gains["K"], gains["P"], float(inertia_kg_m2[k]))
-                 for axis, k in (("x", 0), ("y", 4), ("z", 8))]
+    return _axis_responses(inertia_kg_m2, lambda _moment: gains)
+
+
+def loop_response(sc, inertia_kg_m2: list[float]) -> list[AxisResponse]:
+    """:func:`gain_response` with the gains of the loop that ``sc`` flies
+    about each axis (:func:`loop_gains`)."""
+    return _axis_responses(inertia_kg_m2, lambda moment: loop_gains(sc, inertia_kg_m2, moment)[0])
+
+
+def _axis_responses(inertia_kg_m2: list[float], gains_of) -> list[AxisResponse]:
+    responses = []
+    for axis, k in (("x", 0), ("y", 4), ("z", 8)):
+        moment = float(inertia_kg_m2[k])
+        gains = gains_of(moment)
+        responses.append(axis_response(axis, gains["K"], gains["P"], moment))
     return [r for r in responses if r is not None]
 
 

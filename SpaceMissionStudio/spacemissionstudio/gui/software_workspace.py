@@ -31,6 +31,9 @@ features in one place, with the side list of :mod:`gui.workspace_area`
   as review SW-10 changed it).
 * **SIL criteria**: what each spacecraft's SIL runs are judged on and the
   faults they run with (:class:`.firmware_editor.SilEditor`, decision FE-5).
+* **Modules and modes**: each spacecraft's own flight software modules and
+  pointing modes (:class:`.flight_software_editor.FlightSoftwareEditor`,
+  slice SW-22).
 """
 
 from __future__ import annotations
@@ -49,6 +52,7 @@ PROJECTS_PAGE = "Projects"
 FIRMWARE_PAGE = "Firmware"
 SIL_RUNS_PAGE = "SIL runs"
 SIL_CRITERIA_PAGE = "SIL criteria"
+MODULES_PAGE = "Modules and modes"
 _HEADERS = ("Finished (UTC)", "Spacecraft", "Outcome", "Steps", "Dropped steps")
 _NUMERIC = (3, 4)
 _LISTED_ROWS = 6  # the run list's height in rows before it scrolls
@@ -172,7 +176,7 @@ class SilRunsPage(QWidget):
 
 
 class SoftwareWorkspace(Workspace):
-    """The Software area's pages: Projects, Firmware, SIL runs and SIL criteria (Control
+    """The Software area's pages: Projects, Firmware, SIL runs, SIL criteria and Modules and modes (Control
     margins are in the Attitude area, decision AW-6)."""
 
     def __init__(self, flight_software_widget, parent: QWidget | None = None) -> None:
@@ -190,3 +194,7 @@ class SoftwareWorkspace(Workspace):
 
         self.sil_criteria_page = SilEditor()  # what the SIL runs are judged on (decision FE-5)
         self.sil_criteria_item = self.add_page(SIL_CRITERIA_PAGE, self.sil_criteria_page)
+        from .flight_software_editor import FlightSoftwareEditor
+
+        self.modules_page = FlightSoftwareEditor()
+        self.modules_item = self.add_page(MODULES_PAGE, self.modules_page)

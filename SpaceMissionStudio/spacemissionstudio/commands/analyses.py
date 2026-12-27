@@ -17,7 +17,7 @@
 #
 
 """The analysis commands: ``reentry``, ``lifetime``, ``budget`` (propellant), ``link-budget``,
-``control-margins``, ``radiation-belts``.
+``control-margins``, ``radiation-belts``, ``radiation-dose``.
 
 Moved from ``cli.py``, which imports every command from here (audit CQ-08).
 """
@@ -365,11 +365,10 @@ def _result_for_belts(args: argparse.Namespace, scenario):
     return result
 
 
-def cmd_radiation_belts(args: argparse.Namespace) -> int:
-    """The trapped protons and electrons along a spacecraft's orbit
-    (analyses.trapped_radiation): per energy the mean and the peak flux,
-    the share of the time with flux, and the fluence of the run and of a
-    year. Runs the scenario, or reads saved run ``--run``."""
+def _belts_of(args: argparse.Namespace):
+    """``(scenario, its file record, the run, the belts along the orbit)``
+    for ``radiation-belts`` and ``radiation-dose``; or the exit status,
+    the reason printed."""
     loaded = _load_hashed(args.scenario)
     if isinstance(loaded, int):
         return loaded
@@ -389,7 +388,21 @@ def cmd_radiation_belts(args: argparse.Namespace) -> int:
     except (belts.TrappedRadiationError, RadiationDataError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
-    print(f"{name}: trapped radiation, mean altitude {found.mean_altitude_km:.0f} km")
+    return scenario, file_record, result, found
+
+
+def cmd_radiation_belts(args: argparse.Namespace) -> int:
+    """The trapped protons and electrons along a spacecraft's orbit
+    (analyses.trapped_radiation): per energy the mean and the peak flux,
+    the share of the time with flux, and the fluence of the run and of a
+    year. Runs the scenario, or reads saved run ``--run``."""
+    answer = _belts_of(args)
+    if isinstance(answer, int):
+        return answer
+    from ..analyses import trapped_radiation as belts
+
+    scenario, file_record, result, found = answer
+    print(f"{found.spacecraft}: trapped radiation, mean altitude {found.mean_altitude_km:.0f} km")
     for belt in found.belts.values():
         print(f"{belt.particle}s ({belt.label}, {belt.field_name}):")
         _print_table(belts.SPECTRUM_HEADERS, belts.spectrum_rows(belt), left=0)
@@ -397,4 +410,36 @@ def cmd_radiation_belts(args: argparse.Namespace) -> int:
         print(f"NOTE: {note}")
     if args.out is not None:
         return _write_record(args, belts.record(found, scenario, result), file_record)
+    return 0
+
+
+def cmd_radiation_dose(args: argparse.Namespace) -> int:
+    """The dose of the trapped protons and electrons behind an aluminium
+    shield (analyses.radiation_dose), per thickness, for ``--years`` at the
+    mean flux of the run."""
+    from ..analyses import radiation_dose
+    from ..engine.shielding_dose import GEOMETRIES, MATERIALS, ShieldingDoseError
+
+    try:  # before a run that would be for nothing
+        radiation_dose.checked_years(args.years)
+        thickness = radiation_dose.checked_thickness(args.shield or radiation_dose.TABLE_THICKNESS_MM)
+    except ShieldingDoseError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    answer = _belts_of(args)
+    if isinstance(answer, int):
+        return answer
+    scenario, file_record, result, found = answer
+    try:
+        dose = radiation_dose.dose(found, args.material.replace("-", "_"), args.shape, args.years)
+    except ShieldingDoseError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    print(f"{dose.spacecraft}: dose of the trapped radiation in {dose.years:g} yr, in "
+          f"{MATERIALS[dose.material].label.lower()}, {GEOMETRIES[dose.geometry][0].lower()} of aluminium")
+    _print_table(radiation_dose.table_headers(dose), radiation_dose.table_rows(dose, thickness), left=0)
+    for note in dose.notes:
+        print(f"NOTE: {note}")
+    if args.out is not None:
+        return _write_record(args, radiation_dose.record(dose, found, scenario, result, thickness), file_record)
     return 0

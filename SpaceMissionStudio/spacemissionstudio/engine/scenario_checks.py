@@ -601,6 +601,18 @@ def _control_design_warnings(scenario) -> list[str]:
         message = control_gains.design_mismatch(sc.control_design, sc.control_params, sc.inertia_kg_m2)
         if message:
             warnings.append(Finding(f"{sc.name}: {message}", "attitude.design_stale"))
+        section = sc.flight_software
+        own = [m.module for m in section.modules("control")] if section is not None else []
+        if sc.control_params and own and own[0] != "lowPassFilterTorqueCommand":
+            warnings.append(Finding(
+                f"{sc.name}: the control gains {', '.join(sorted(sc.control_params))} are not used: the flight software "
+                f"chain has its own controller ({' and '.join(own)})", "attitude.gains_unused"))
+        if "rateServoFullNonlinear" in own and sc.inertia_kg_m2 and any(
+                control_gains.loop_gains(sc, sc.inertia_kg_m2, float(sc.inertia_kg_m2[k]))[0]["K"] <= 0.0
+                for k in (0, 4, 8)):
+            warnings.append(Finding(
+                f"{sc.name}: the steering law is too fast for the rate servo, so the attitude does not settle: make "
+                "the steering law's K1 smaller or the rate servo's P larger", "attitude.steering_too_fast"))
     return warnings
 
 
@@ -608,16 +620,22 @@ def _budget_warnings(scenario) -> list[str]:
     """The findings of each spacecraft's ``budgets`` section
     (``analyses.power_budget.findings``): placeholders and missing numbers
     the power budget uses, items without a power margin or left out of a
-    system mode, duty cycles that do not add up to one, placeholder masses.
+    system mode, duty cycles that do not add up to one, placeholder masses;
+    and what a run that follows the budget needs or counts twice
+    (``engine.power_modes.findings``), and the attenuation table a downlink
+    uses (``engine.link_tables.findings``).
     Nothing when no spacecraft has a section, so the warnings of a scenario
     without one are as before."""
     if not any(getattr(sc, "budgets", None) is not None for sc in scenario.spacecraft):
         return []
     from ..analyses import power_budget
+    from . import link_tables, power_modes
 
     warnings: list[str] = []
     for sc in scenario.spacecraft:
         warnings += power_budget.findings(sc)
+    warnings += power_modes.findings(scenario)
+    warnings += link_tables.findings(scenario)
     return warnings
 
 

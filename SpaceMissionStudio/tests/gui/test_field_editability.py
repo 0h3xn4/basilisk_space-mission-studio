@@ -47,6 +47,8 @@ from pathlib import Path
 import pytest
 
 from spacemissionstudio.schema import firmware as firmware_schema
+from spacemissionstudio.schema.flight_software import (FlightSoftwareConfig, FswModeConfig, FswModuleConfig,
+                                                      ModeTransitionConfig)
 from spacemissionstudio.schema.scenario import DispersionConfig, SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
@@ -232,30 +234,44 @@ class ModelPage(EditorPage):
 
 class BudgetsPage(EditorPage):
     """"equipment": Spacecraft model › Equipment list (the Budgets area's tab 0 until the workspaces
-    review's slice M-1) or "pointing": Attitude › Pointing budget (its tab 3 until slice A-1), wired to a
+    review's slice M-1), "pointing": Attitude › Pointing budget (its tab 3 until slice A-1), "run_load":
+    Power › Power modes (decision B-33) or "link_tables": Comms › Eb/N0 and attenuation (B-37), wired to a
     Scenario editor as the window wires it (``MainWindow._on_budgets_edited``)."""
 
     def __init__(self, name: str, scenario, tab: str) -> None:
         from spacemissionstudio.gui.attitude_workspace import PointingBudgetPage
+        from spacemissionstudio.gui.link_tables_page import LinkTablesPage
         from spacemissionstudio.gui.model_workspace import EquipmentListPage
+        from spacemissionstudio.gui.power_workspace import PowerModesPage
         from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
 
         self.name, self.scenario, self.tab = name, scenario, tab
         self.editor = ScenarioEditorWidget()
         # Spacecraft model › Equipment list (slice M-1) and Attitude › Pointing budget (slice A-1): pages of
         # their own, with the same signals.
-        self.views = EquipmentListPage() if tab == "equipment" else PointingBudgetPage()
+        self.views = {"equipment": EquipmentListPage, "pointing": PointingBudgetPage, "run_load": PowerModesPage,
+                      "link_tables": LinkTablesPage}[tab]()
         self.views.resize(1400, 900)  # [px]
         self.views.show()
         self.views.budgets_edited.connect(self.editor.set_budgets)
-        self.editor.changed.connect(lambda: self.views.set_scenario(None, self.editor.draft_scenario()))
+        self.editor.changed.connect(self._show)
+
+    def _show(self) -> None:
+        draft = self.editor.draft_scenario()
+        if self.tab == "run_load":
+            self.views.set_spacecraft(next(iter(draft.spacecraft), None), draft)
+        elif self.tab == "link_tables":
+            self.views.set_scenario(draft)
+        else:
+            self.views.set_scenario(None, draft)
 
     def load(self) -> None:
         self.editor.from_scenario(copy.deepcopy(self.scenario))
-        self.views.set_scenario(None, self.editor.draft_scenario())
+        self._show()
 
     def root(self):
-        return self.views.page
+        return {"run_load": lambda: self.views.run_panel, "link_tables": lambda: self.views.editor}.get(
+            self.tab, lambda: self.views.page)()
 
     def read(self):
         return self.editor.draft_scenario()
@@ -498,7 +514,7 @@ def _thermal_wave2(scenario) -> None:
     thermal.cases[1].beta_extreme = "highest"
     thermal.cases[2].beta_target_deg = 10.0
     thermal.margins = ThermalMarginsConfig(2.0, 5.0, 3.0)
-    thermal.radiation = ThermalRadiationConfig(True, True, 32, 1000)
+    thermal.radiation = ThermalRadiationConfig(True, True, 32, 1000, arrays=True)  # driven_arrays needs arrays
 
 
 def _thermal_tables(scenario) -> None:
@@ -619,9 +635,33 @@ def _no_pointing_budget(scenario) -> None:
     scenario.spacecraft[0].budgets.pointing = None
 
 
+def _run_load(scenario) -> None:
+    """A run that draws the system modes, with a hold power on the first of two buses."""
+    from spacemissionstudio.schema.budgets import PointingLoadConfig, RunPowerConfig, SourcedValue
+
+    spacecraft = scenario.spacecraft[0]
+    section = spacecraft.budgets
+    if len(section.buses) == 1:
+        section.buses.append(dataclasses.replace(section.buses[0], name="second bus"))
+    section.run = RunPowerConfig(section.modes[0].name, False, [
+        PointingLoadConfig(spacecraft.fsw_mode, SourcedValue(3.0, "a data sheet"), section.buses[0].name)])
+
+
+def _link_tables(scenario) -> None:
+    """Two entries of each link table, the first of each used by the downlink."""
+    from spacemissionstudio.engine.link_tables import reference_rows
+    from spacemissionstudio.schema.budgets import AttenuationTableConfig, LinkTablesConfig
+
+    ebn0 = reference_rows()[:2]
+    tables = [AttenuationTableConfig(name, "a study", rows=[[10.0, 3.0], [90.0, 1.0]], frequency_hz=8.2e9)
+              for name in ("clear", "rain")]
+    scenario.spacecraft[0].budgets.link_tables = LinkTablesConfig(ebn0, tables, ebn0[0].name, "clear")
+
+
 # name: (kind, template, where, mutate, claims). The kind is "editor" (the Scenario editor: "where" lists
 # its pages), "model" (the 3D model editor of spacecraft "where") or "budgets" ("where": "equipment",
-# Spacecraft model › Equipment list, slice M-1; "pointing", Attitude › Pointing budget, slice A-1). A claim is "Record" (each field of it) or "Record.field".
+# Spacecraft model › Equipment list, slice M-1; "pointing", Attitude › Pointing budget, slice A-1; "run_load",
+# Power › Power modes; "link_tables", Comms › Eb/N0 and attenuation). A claim is "Record" (each field of it) or "Record.field".
 PAGES: dict[str, tuple] = {
     "general": ("editor", "23", ("general", "environment", "spacecraft", "stations", "station 0"), None,
          ("Scenario.name", "Scenario.epoch_utc", "Scenario.simulation_mode", "Scenario.spacecraft",
@@ -702,7 +742,8 @@ PAGES: dict[str, tuple] = {
          ("RFLinkConfig.antenna_pattern", "RFLinkConfig.antenna_gain_table", "SpacecraftConfig.comms_pointing",
           "CommsPointingConfig")),
     "spacecraft_26": ("editor", "26", ("spacecraft 0",), _no_thermal,
-         ("DataHandlingConfig.instruments", "SpacecraftConfig.facet_shadowing")),
+         ("DataHandlingConfig.instruments", "SpacecraftConfig.facet_shadowing",
+          "SpacecraftConfig.earth_radiation_pressure")),
     "spacecraft_27": ("editor", "27", ("spacecraft 0",), _tracking_arrays_and_slosh,
          ("SpacecraftConfig.solar_arrays", "SolarArrayConfig", "SpacecraftConfig.slosh", "SloshConfig")),
     "spacecraft_32": ("editor", "32", ("spacecraft 0",), _observer,
@@ -788,6 +829,10 @@ PAGES: dict[str, tuple] = {
          ("SpacecraftConfig.budgets",)),
     "budgets_add_pointing": ("budgets", "38", "pointing", _no_pointing_budget,
          ("BudgetsConfig.pointing",)),
+    "budgets_run_load": ("budgets", "23", "run_load", _run_load,
+         ("BudgetsConfig.run", "RunPowerConfig", "PointingLoadConfig")),
+    "budgets_link_tables": ("budgets", "26", "link_tables", _link_tables,
+         ("LinkTablesConfig", "EbnoRequirementConfig", "AttenuationTableConfig")),
 }
 
 # Fields no page proves, each with its reason (the page's table "Scenario fields without a form" says the
@@ -897,6 +942,13 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     ("BudgetsConfig", "power_margins"): "a category's row: a value adds its margin, and clearing the value and the "
                                         "source takes it away (two cells; tests/gui/test_field_editability.py::"
                                         "test_a_power_margin_is_added_and_removed_in_its_row)",
+    ("RunPowerConfig", "pointing_loads"): "a row per attitude mode: a power adds its entry, and clearing it takes the "
+                                          "entry away (tests/gui/test_power_workspace.py::"
+                                          "test_power_modes_puts_the_system_modes_into_the_run)",
+    ("PointingLoadConfig", "attitude_mode"): "the attitude mode of the row: the table has a row per mode the run holds",
+    ("BudgetsConfig", "link_tables"): "the first entry of a table adds the section, and removing the last takes it away "
+                                      "(tests/gui/test_comms_workspace.py::"
+                                      "test_the_downlink_takes_a_published_eb_n0_and_an_attenuation_table)",
     ("BudgetsConfig", "buses"): "Add Bus adds one; Remove Bus removes the bus row picked (tests/gui/"
                                 "test_budgets_area.py::test_add_and_remove_items_modes_and_buses)",
     ("MassBudgetConfig", "policy"): "the library has one policy (aiaa_s120_2006): the choice offers it",
@@ -950,6 +1002,12 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     **{(record, f.name): _firmware_reason(record, f.name)
        for record, cls in _FIRMWARE_RECORDS for f in dataclasses.fields(cls)},
     ("Scenario", "firmware"): _FIRMWARE_SETUP,
+    # A spacecraft's own flight software modules and modes (slice SW-22): a page of the Software area.
+    **{(record, f): ("Software › Modules and modes (tests/gui/test_flight_software_editor.py::"
+                     "test_modules_modes_and_changes_are_edited_and_applied)")
+       for record, f in [("SpacecraftConfig", "flight_software")] + [
+           (cls.__name__, f.name) for cls in (FlightSoftwareConfig, FswModuleConfig, FswModeConfig,
+                                              ModeTransitionConfig) for f in dataclasses.fields(cls)]},
 }
 
 

@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `33` |  |
+| `schema_version` | int | `36` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -44,6 +44,18 @@ One actuator instance. ``kind`` is one of :data:`SUPPORTED_ACTUATOR_KINDS`. See 
 | `name` | str | `required` |  |
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
+
+## AttenuationTableConfig
+
+What the path takes from a link at each elevation (decision B-35): gases, rain, clouds or all, whatever its source states.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `source` | str | `required` | where the rows come from; "TBD" marks a placeholder |
+| `rows` | list | `[]` | [[elevation deg, loss dB], ...], elevations rising |
+| `frequency_hz` | float / None | `None` | [Hz] the frequency the rows are for; absent: not stated |
+| `includes_gases` | bool | `False` | the rows hold the gases' loss: link.atmospheric_loss would count it twice |
 
 ## AttitudeEntryConfig
 
@@ -136,7 +148,7 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `3` |  |
+| `version` | int | `4` |  |
 | `buses` | list | `[]` | list[BudgetBusConfig] |
 | `distribution_loss` | SourcedValue / None | `None` | [-] ratio in [0, 1), lost between source and loads |
 | `power_margins` | list | `[]` | list[PowerMarginConfig] |
@@ -144,6 +156,17 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 | `equipment` | list | `[]` | list[BudgetEquipmentConfig] |
 | `modes` | list | `[]` | list[BudgetModeConfig] |
 | `pointing` | PointingConfig / None | `None` | the pointing error budget (version 2 on); absent: none |
+| `run` | RunPowerConfig / None | `None` | the run draws the system modes' loads (version 4 on); absent: it does not |
+| `link_tables` | LinkTablesConfig / None | `None` | the downlink's Eb/N0 and attenuation tables (version 4 on) |
+
+## BuildCommands
+
+The project's own build system (FSW review slice SW-20): commands that make the program, in place of the app's own compile and link. They run on a copy of the source folder, without a shell, and only after the user has agreed to them on the computer they run on.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `commands` | list | `required` | each a command line, such as "cmake --build out"; run in order in the source folder |
+| `program` | str | `required` | the program they make, relative to the source folder |
 
 ## BusConfig
 
@@ -339,6 +362,19 @@ The plant parameters of design section 8.4, with their defaults (a small wheel l
 | `encoder_counts_per_rev` | int | `1024` | [counts] |
 | `temperature_degC` | float | `20.0` |  |
 
+## EbnoRequirementConfig
+
+One row of the Eb/N0 table (decision B-34): the Eb/N0 a modulation and coding need for an error rate, ``Eb`` the energy per information bit.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `modulation` | str | `required` | for the reader, e.g. "BPSK" |
+| `coding` | str | `required` | for the reader, e.g. "convolutional 1/2, K=7"; "none" for uncoded |
+| `error_rate` | float | `required` | [-] the error rate the value is for, above 0 and below 1 |
+| `required_ebno_db` | SourcedValue | `required` | [dB] energy per information bit over the noise density |
+| `error_kind` | str | `'ber'` | "ber" (bits) or "fer" (frames, codewords) |
+
 ## EntryConfig
 
 The user's entry functions; "" is the interface's own name (``fil_rw_init`` and so on, design section 5.2).
@@ -404,6 +440,16 @@ One firmware project (design section 13.2).
 | `last_build` | LastBuild / None | `None` | written only when there is one |
 | `bus` | BusConfig / None | `None` | the inputs arrive as frames of this bus (slice FIL-43); None: as a struct |
 
+## FlightSoftwareConfig
+
+A spacecraft's own chain and pointing modes (module docstring).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `chain` | list | `[]` | list[FswModuleConfig], in the order they run |
+| `modes` | list | `[]` | list[FswModeConfig], beside the spacecraft's own fsw_mode |
+| `transitions` | list | `[]` | list[ModeTransitionConfig]; the first that applies is made |
+
 ## FswExportRecord
 
 Where a spacecraft's flight software was last exported (``spacemissionstudio.fsw_export``): the folder, and the configuration hash it was exported with, so the GUI can say when the scenario's flight-software settings have changed since (a stale export). ``parts`` holds one short hash per setting group, to name what changed. The export folder's own ``manifest.json`` holds the full provenance.
@@ -416,6 +462,25 @@ Where a spacecraft's flight software was last exported (``spacemissionstudio.fsw
 | `exported_utc` | str | `''` |  |
 | `basilisk_revision` | str | `''` |  |
 | `parts` | dict | `{}` | setting group -> 16 hex digits |
+
+## FswModeConfig
+
+A further pointing mode: ``fsw_mode`` and ``fsw_params`` as the spacecraft's own.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` | the mode's name, for the changes of mode |
+| `fsw_mode` | str | `required` | the pointing mode |
+| `fsw_params` | dict | `{}` | its settings, as the spacecraft's fsw_params |
+
+## FswModuleConfig
+
+One module of the chain; ``params`` holds the values that differ from the catalogue's defaults.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `module` | str | `required` | the Basilisk module (CHAIN_MODULES) |
+| `params` | dict | `{}` | its values by name; one left out has its default |
 
 ## FuelTankConfig
 
@@ -615,9 +680,20 @@ Station keeping on a libration-point orbit (``engine.libration_station_keeping``
 | `min_delta_v_m_s` | float | `0.0` | [m/s] smaller planned burns are skipped |
 | `maneuver_interval_days` | float / None | `None` |  |
 
+## LinkTablesConfig
+
+The Eb/N0 and attenuation tables of the spacecraft's downlink, and the entry of each that its ``rf_link`` uses (merge phase 3, decisions B-34 to B-37). With neither chosen the link is as without the tables.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `ebn0` | list | `[]` | list[EbnoRequirementConfig] |
+| `attenuation` | list | `[]` | list[AttenuationTableConfig] |
+| `use_ebn0` | str | `''` | the row in place of rf_link.required_ebno_db; "": that number |
+| `use_attenuation` | str | `''` | the table whose loss the downlink takes; "": none |
+
 ## MagneticMomentumManagementConfig
 
-Continuous reaction-wheel momentum management via this spacecraft's ``"magnetic_torque_rod"`` actuators -- Basilisk's ``mtbMomentumManagement``, a materially different strategy from :class:`MomentumDumpingConfig`'s thruster-based threshold-and-burst approach: rather than waiting for total momentum to cross a threshold and firing a discrete pulse, this continuously biases the commanded RW motor torque (sitting between ``rwMotorTorque`` and the RW hardware) so each wheel's speed is driven toward its own entry in ``wheel_speed_biases_rad_s``, using whatever magnetic torque the real geomagnetic field (Basilisk's WMM model) allows at the spacecraft's current position -- see ``examples/scenarioMtbMomentumManagement.py``, the real, shipped example this is built from.
+Continuous reaction-wheel momentum management via this spacecraft's ``"magnetic_torque_rod"`` actuators -- Basilisk's ``mtbMomentumManagement``, a materially different strategy from :class:`MomentumDumpingConfig`'s thruster-based threshold-and-burst approach: rather than waiting for total momentum to cross a threshold and firing a discrete pulse, this continuously biases the commanded RW motor torque (sitting between ``rwMotorTorque`` and the RW hardware) so each wheel's speed is driven toward its own entry in ``wheel_speed_biases_rad_s``, using whatever magnetic torque the central body's magnetic field (:data:`MAGNETIC_FIELDS`) allows at the spacecraft's current position -- see ``examples/scenarioMtbMomentumManagement.py``, the real, shipped example this is built from.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -682,6 +758,19 @@ The project material library file a model's materials come from (thermal review 
 |---|---|---|---|
 | `path` | str | `required` | absolute, or relative to the scenario file |
 | `sha256` | str | `''` | [-] of the file when its materials were copied |
+
+## ModeTransitionConfig
+
+Go to ``to_mode`` when ``signal`` has been ``test`` ``value`` for ``hold_s`` while ``from_mode`` is in force.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `from_mode` | str | `required` | the mode in force before: "nominal" (the spacecraft's own), a mode's name or "any" |
+| `to_mode` | str | `required` | the mode after: "nominal" or a mode's name |
+| `signal` | str | `required` | what the change looks at (MODE_SIGNALS) |
+| `test` | str | `required` | "above" or "below" the value |
+| `value` | float | `required` | the limit, in the signal's unit |
+| `hold_s` | float | `0.0` | [s] how long the signal must stay past the limit |
 
 ## ModelAnalysesConfig
 
@@ -1003,6 +1092,16 @@ A source of pointing error: its ``kind`` (the indices of performance, of knowled
 | `equipment` | str | `''` | the equipment item it comes from (budgets.equipment); "" another source |
 | `sensor` | str | `''` | the scenario sensor it was made from (Add Scenario Sensors); "" none |
 
+## PointingLoadConfig
+
+The power the attitude control draws while it holds one attitude mode (merge phase 4, decision B-31), on top of the system mode's load.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `attitude_mode` | str | `required` | an fsw_mode, or "sun", "nadir", "target", "station", "inertial" (a plan's, comms pointing's) |
+| `power_w` | SourcedValue | `required` | [W] at least 0, at the loads: the bus converter and the losses are added |
+| `bus` | str | `''` | the name of an entry of buses it draws from |
+
 ## PointingRequirementConfig
 
 A pointing requirement: the error ``index`` of the pointing (or of its knowledge) about one ``axis`` must stay within ``limit_arcsec`` with the ``probability`` given. The windows are the observation period (mean, relative, drift and reproducibility) and, for relative, the shorter stability time. ``modes`` names the system modes it applies to (a record: the budget does not depend on them).
@@ -1151,6 +1250,16 @@ One ROE target of a :class:`RoeFormationConfig`: from ``start_day`` (days after 
 | `start_day` | float | `0.0` | [day] from the epoch |
 | `roe_m` | list | `[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]` |  |
 
+## RunPowerConfig
+
+How the run uses the power budget (merge phase 2, decision B-27): its bus load is the source power of the system mode it is in, in place of ``power.bus_idle_power_w``. It starts in ``initial_mode``; an ``assignment`` step of the Mission Sequence to ``<spacecraft>.power.mode`` changes it.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `initial_mode` | str | `required` | the system mode of budgets.modes the run starts in |
+| `margins` | bool | `False` | true: the source power with the unit and system margins; false: without them |
+| `pointing_loads` | list | `[]` | list[PointingLoadConfig], the hold power per attitude mode |
+
 ## SegmentConfig
 
 One piece of a test profile for one input signal (design section 8.5): from ``start_s`` to ``end_s`` (None: to the case's end).
@@ -1179,6 +1288,16 @@ One sensor instance. ``kind`` is one of :data:`SUPPORTED_SENSOR_KINDS` (see the 
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
 
+## SilCommand
+
+One command to the program of a SIL run (FSW review slice SW-19): ``name`` with its ``arguments``, sent right before the first flight-software step at or after ``time_s``. The program declares the commands it takes; the run checks them before it starts.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `time_s` | float | `required` | [s] from the scenario's start |
+| `name` | str | `required` |  |
+| `arguments` | list | `[]` | [-] numbers, in the units the program expects |
+
 ## SilFault
 
 One fault at the SIL boundary on a schedule (FSW review slice SW-14): ``kind`` on ``signal`` from ``start_s`` to ``end_s`` (None: to the end), in seconds from the scenario's start. ``signal`` names an input port, a field or one element of it (an output port for ``stuck_command``; "" for ``dropped_step``). ``value`` is the bias or the noise's 1-sigma, in the field's unit; ``steps`` the delay in program steps; ``seed`` the noise's.
@@ -1195,7 +1314,7 @@ One fault at the SIL boundary on a schedule (FSW review slice SW-14): ``kind`` o
 
 ## SilSetup
 
-What a SIL run of one spacecraft is judged on and the faults it is run with (FSW review slices SW-11 and SW-14). Each criterion is ``metric(signal) comparator limit`` on a series of :data:`SIL_SIGNALS`, its window in seconds from the scenario's start. Each fault is a :class:`SilFault`.
+What a SIL run of one spacecraft is judged on, the faults it is run with and the commands its program gets (FSW review slices SW-11, SW-14 and SW-19). Each criterion is ``metric(signal) comparator limit`` on a series of :data:`SIL_SIGNALS`, its window in seconds from the scenario's start. Each fault is a :class:`SilFault`, each command a :class:`SilCommand`.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -1203,6 +1322,7 @@ What a SIL run of one spacecraft is judged on and the faults it is run with (FSW
 | `criteria` | list | `[]` | list[CriterionConfig] |
 | `requirement` | str | `''` | the user's own requirement ID or text |
 | `faults` | list | `[]` | list[SilFault] |
+| `commands` | list | `[]` | list[SilCommand] |
 
 ## SimSettings
 
@@ -1315,6 +1435,7 @@ The user's code and how to build it (design section 11).
 | `warnings` | str | `'embedded'` | one of WARNING_PROFILES |
 | `warnings_as_errors` | bool | `False` |  |
 | `extra_flags` | list | `[]` | each checked by c_flags.refusal |
+| `build` | BuildCommands / None | `None` | the project's own build system; None: the app compiles and links |
 
 ## SourcedValue
 
@@ -1362,6 +1483,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `srp_area_m2` | float | `1.0` |  |
 | `facets` | list | `[]` |  |
 | `facet_shadowing` | bool | `False` |  |
+| `earth_radiation_pressure` | bool | `False` |  |
 | `enable_gravity_gradient` | bool | `False` |  |
 | `sensors` | list | `[]` | list[SensorConfig] |
 | `actuators` | list | `[]` | list[ActuatorConfig] |
@@ -1370,6 +1492,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `control_params` | dict | `{}` |  |
 | `control_design` | ControlDesignConfig / None | `None` |  |
 | `attitude_timeline` | list | `[]` |  |
+| `flight_software` | flight_software_schema.FlightSoftwareConfig / None | `None` |  |
 | `power` | PowerConfig / None | `None` |  |
 | `rf_link` | RFLinkConfig / None | `None` |  |
 | `comms_pointing` | CommsPointingConfig / None | `None` |  |
@@ -1517,7 +1640,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `11` |  |
+| `version` | int | `12` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -1743,7 +1866,7 @@ How a dissipation's power changes over time (version 8, thermal review R7): the 
 
 ## ThermalRadiationConfig
 
-Ray-traced radiation (thermal review R8, decision TW-10), each off by default so a model keeps the results of version 3: ``shading`` lowers each face's direct sunlight by the part of it other parts block (rays from ``shading_samples`` points per face toward the Sun); ``exchange`` finds the view factors between the outer faces by Monte Carlo ray tracing (``view_factor_rays`` per face) and solves the grey exchange between them, so a face radiates to space only through what it sees of space and the faces that see one another exchange heat. Version 11 (thermal review R8, decisions RT-01 to RT-04): ``planet_shading`` lowers each face's albedo and planetary infrared by the part of the planet's disc other parts hide; ``arrays`` puts the flexible solar arrays without a drive in the traced scene, at their initial deflection; ``inner_emissivity``, the emissivity of the inside of the parts that hold others, links each part inside one to it by the radiation of a small body in an enclosure. Without ``arrays`` the flexible arrays neither shade nor are shaded and radiate to space as before.
+Ray-traced radiation (thermal review R8, decision TW-10), each off by default so a model keeps the results of version 3: ``shading`` lowers each face's direct sunlight by the part of it other parts block (rays from ``shading_samples`` points per face toward the Sun); ``exchange`` finds the view factors between the outer faces by Monte Carlo ray tracing (``view_factor_rays`` per face) and solves the grey exchange between them, so a face radiates to space only through what it sees of space and the faces that see one another exchange heat. Version 11 (thermal review R8, decisions RT-01 to RT-04): ``planet_shading`` lowers each face's albedo and planetary infrared by the part of the planet's disc other parts hide; ``arrays`` puts the flexible solar arrays without a drive in the traced scene, at their initial deflection; ``inner_emissivity``, the emissivity of the inside of the parts that hold others, links each part inside one to it by the radiation of a small body in an enclosure. Without ``arrays`` the flexible arrays neither shade nor are shaded and radiate to space as before. Version 12 (decisions MA-01 to MA-04): ``driven_arrays`` puts the Sun-tracking arrays in the traced scene too, at the drive and hinge angles the run recorded; it needs ``arrays``.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -1754,6 +1877,7 @@ Ray-traced radiation (thermal review R8, decision TW-10), each off by default so
 | `planet_shading` | bool | `False` | albedo and planetary infrared shaded too (version 11) |
 | `arrays` | bool | `False` | flexible arrays without a drive traced too (version 11) |
 | `inner_emissivity` | float / None | `None` | [-] of the holders' inner walls; None: no inner exchange (version 11) |
+| `driven_arrays` | bool | `False` | Sun-tracking arrays traced at their recorded pose, with arrays (version 12) |
 
 ## ThermalRadiativeLinkConfig
 

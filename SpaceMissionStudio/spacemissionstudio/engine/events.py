@@ -123,6 +123,9 @@ _MODE_SOURCES: dict[str, tuple[str, tuple[str, float], str]] = {
 # The attitude timeline (engine.attitude_timeline): one mode event per span of one entry in force.
 _ATTITUDE_ENTRY = ".attitude_timeline.entry"
 _ATTITUDE_LABEL = "attitude entry "
+# The pointing modes (engine.mode_manager): one mode event per span of one of the further modes.
+_POINTING_MODE = ".pointing_modes.mode"
+_POINTING_LABEL = "pointing mode "
 _REFERENCE = "SpaceMissionStudio's events (docs/models/reading-results.md)"
 
 
@@ -332,21 +335,23 @@ def _modes(result: ResultSet) -> list[Event]:
             events += _spans(series, _on_rule(series, rule), lambda f, la, s=series, sc=spacecraft, lb=label,
                              d=detail: Event(MODE, sc, *edge_times(s.time_s, f, la), lb, d, note=d))
         if name.endswith(_ATTITUDE_ENTRY):
-            events += _attitude_entries(series, name[:-len(_ATTITUDE_ENTRY)])
+            events += _numbered_modes(series, name[:-len(_ATTITUDE_ENTRY)], _ATTITUDE_LABEL, "attitude timeline")
+        if name.endswith(_POINTING_MODE):
+            events += _numbered_modes(series, name[:-len(_POINTING_MODE)], _POINTING_LABEL, "mode manager")
     return events
 
 
-def _attitude_entries(series: TimeSeries, spacecraft: str) -> list[Event]:
-    """Each span in which one entry of the attitude timeline is in force
-    (the series holds its number, 1 for the first; 0 before any)."""
+def _numbered_modes(series: TimeSeries, spacecraft: str, name: str, source: str) -> list[Event]:
+    """Each span in which one entry of the attitude timeline, or one of the
+    further pointing modes, is in force (the series holds its number, 1 for
+    the first; 0 before any, or in the spacecraft's own mode)."""
     values = _column(series)
     events = []
     for number in sorted({int(round(v)) for v in values if np.isfinite(v) and v >= 0.5}):
-        label = f"{_ATTITUDE_LABEL}{number}"
+        label = f"{name}{number}"
 
         def entry_event(first: int, last: int, label: str = label) -> Event:
-            return Event(MODE, spacecraft, *edge_times(series.time_s, first, last), label, "attitude timeline",
-                         note="attitude timeline")
+            return Event(MODE, spacecraft, *edge_times(series.time_s, first, last), label, source, note=source)
 
         events += _spans(series, np.rint(values) == number, entry_event)
     return events

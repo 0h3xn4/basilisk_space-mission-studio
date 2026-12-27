@@ -391,7 +391,7 @@ def test_sil_criteria_need_a_known_spacecraft_and_one_entry_each():
     _refused(_sil_section("nobody"), "no spacecraft 'nobody'")
     section = _sil_section(name)
     section["sil"][0]["criteria"] = []
-    _refused(section, "at least one criterion or fault")
+    _refused(section, "at least one criterion, fault or command")
     section = _sil_section(name)
     section["sil"].append(copy.deepcopy(section["sil"][0]))
     _refused(section, "more than one entry")

@@ -881,8 +881,8 @@ def sensor_contributors(sc, pointing) -> list:
 # -- the indices measured from a run (scope C) ---------------------------------------------------------------------
 
 #: The recorded series of a spacecraft's attitude error, in the order they are read: the Mission Plan's executor,
-#: then the comms pointing. Each is the angle of the flight software's attitude error [deg] (PE-27).
-ERROR_SERIES = ("plan.pointing_error_deg", "comms_pointing.pointing_error_deg")
+#: then the comms pointing and the pointing modes. Each is the angle of the flight software's attitude error [deg] (PE-27).
+ERROR_SERIES = ("plan.pointing_error_deg", "comms_pointing.pointing_error_deg", "pointing_modes.pointing_error_deg")
 #: The indices measured from a run.
 MEASURED_INDICES = ("absolute", "mean", "relative")
 #: The status of a requirement that a run does not measure.

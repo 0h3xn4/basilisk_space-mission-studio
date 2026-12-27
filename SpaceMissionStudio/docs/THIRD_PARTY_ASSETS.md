@@ -21,6 +21,10 @@ recorded here and in `docs/DECISIONS.md`.
 | NASA Deep Star Maps 2020 (SVS 4851) | 2020 release | public domain (NASA SVS; credit in `NASA_IMAGES.txt`) | `gui/assets/mission_view/stars_4k.jpg`, `stars_2k.jpg`, `NASA_IMAGES.txt` | <https://svs.gsfc.nasa.gov/4851>: `starmap_2020_4k.exr` (same script) |
 | NASA trapped proton maps AP8 MIN and MAX | 1976 | public domain, CC0-1.0 (`CC0-1.0.txt`) | `data/radiation/ap8min.txt`, `ap8max.txt` | NASA SPDF, tape DC019260 (`scripts/build_radiation_data.py`; `docs/legal/DATA_TERMS.md` item 11) |
 | IGRF-14 coefficients (IAGA V-MOD) | 14, 2024 | CC-BY-4.0 (`CC-BY-4.0.txt`) | `data/radiation/igrf14coeffs.txt` | <https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt>, doi:10.5281/zenodo.14012303 (item 12) |
+| NIST depth-dose tables of SHIELDOSE-2 | 1994 | NIST, not subject to copyright in the USA (`NIST_TABLES.txt`) | `data/radiation/protbas2.txt`, `elbrbas2.txt` | NISTIR 5477; the numbers are taken from the source package of SpacePy 0.8.0 (`scripts/build_shielding_data.py`; item 14) |
+| Gravity fields GRGM900C (Moon) and MGNP180U (Venus) from GMAT | GMAT R2026a | Apache-2.0 (`engine/GMAT_LICENSE.txt`) | `data/gravity/grgm900c.txt`, `mgnp180u.txt` | GMAT, `application/data/gravity` (`scripts/build_gravity_data.py`; item 15) |
+| Gravity field HgM008 of Mercury (NASA GSFC) | 2019 | public domain (NASA's Planetary Data System) | `data/gravity/hgm008.txt` | `ggmes_100v08_sha.tab`, PDS Geosciences Node (same script; item 15) |
+| Zonal gravity terms of Jupiter (JUP365) | 2021 | NAIF's rules | `data/gravity/jup365.txt` | NAIF `jup365.cmt` (same script; item 15) |
 
 - **Unmodified.** The font files are the release's own TTFs (the one
   change to a licence text: a trailing space on line 21 of JetBrains Mono's
@@ -173,6 +177,8 @@ which also lists every data file with its SHA-256.
 | CPython | 3.14.8 | PSF-2.0 (text: `lib/python3.14/LICENSE.txt`, `Lib\LICENSE.txt` on Windows) | python-build-standalone 20261013, `install_only_stripped`, SHA-256 pinned in `bundle_python.py` |
 | Libraries CPython is built with (OpenSSL, SQLite, libffi, XZ, zlib, ...) | as in that build | as documented by python-build-standalone ("Licensing" in its `docs/running.rst`): it builds against libedit, not readline, and leaves out `_gdbm`, so no GPL library is linked | same archive |
 | Basilisk (`bsk`, `bsk-opnav`) | 2.12.0 | ISC | PyPI wheel |
+| Libraries inside `bsk`: MuJoCo, CSPICE, Eigen, Protocol Buffers, libzmq, cppzmq | 3.11.0, N0067, 3.4.0, 3.21.12, 4.3.5, 4.11.0 | Apache-2.0, NAIF rules, MPL-2.0, BSD-3-Clause, MPL-2.0, MIT | in the same wheels, unmodified; texts in `packaging/legal/texts/basilisk-2.12.0/` |
+| Libraries inside `bsk-opnav`: OpenCV, FlatBuffers, libjpeg, libpng, zlib (and Eigen, Protocol Buffers) | 4.13.0, 25.9.23, 9f, 1.6.58, 1.3.2 | Apache-2.0 (with BSD-3-Clause parts), Apache-2.0, IJG, libpng-2.0, Zlib | in the same wheels, unmodified; texts in the same folder |
 | PySide6, PySide6-Essentials, PySide6-Addons, shiboken6 (Qt 6.11.2) | 6.11.2 | LGPL-3.0-only (offered also under GPL-2.0/3.0) | PyPI wheels, unmodified; Qt stays in separate shared libraries in `site-packages/PySide6`, which a user can replace |
 | numpy | 2.4.6 | BSD-3-Clause (with 0BSD, MIT, Zlib, CC0-1.0 parts) | PyPI |
 | pandas, matplotlib, contourpy, kiwisolver, cycler, pyparsing, fonttools, pillow, python-dateutil, six, bokeh, Jinja2, MarkupSafe, tornado, xyzservices, narwhals, PyYAML | from `constraints.txt` or as resolved | BSD, MIT, PSF (matplotlib), MIT-CMU (pillow), Apache-2.0 (tornado; dateutil partly) | PyPI (dependencies of `bsk[all]`) |

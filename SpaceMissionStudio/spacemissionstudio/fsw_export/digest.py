@@ -77,6 +77,8 @@ def fsw_config_parts(scenario, spacecraft_name: str) -> dict:
         # stays current.
         content["flight software rate"] = _plain(float(scenario.sim_settings.fsw_task_rate_s))
     content.update({name: _plain(getattr(spacecraft, name)) for name in _SPACECRAFT_FIELDS})
+    if spacecraft.flight_software is not None and not spacecraft.flight_software.empty:
+        content["flight software modules"] = _plain(spacecraft.flight_software)  # only when set, as the rate
     return {name: hashlib.sha256(_canonical(value).encode()).hexdigest()[:16] for name, value in content.items()}
 
 

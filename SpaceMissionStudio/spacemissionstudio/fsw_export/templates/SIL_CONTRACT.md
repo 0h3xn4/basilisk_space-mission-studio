@@ -1,4 +1,4 @@
-# SIL transport contract, versions 1 and 2
+# SIL transport contract, versions 1 to 3
 
 How SpaceMissionStudio (the **simulation**) runs a flight software (the
 **flight software**: this export's `fsw_host`, the adapter's
@@ -21,6 +21,8 @@ tested against each other: `spacemissionstudio/sil/contract.py` and
    `ERROR` with the reason, then closes.
 4. The simulation sends `RESET` once, then one `STEP` per simulation
    step. The flight software answers each with `RESET_ACK` or `OUTPUT`.
+   In a version 3 session, `COMMAND` and `EVENT` come between them
+   (section 10).
 5. At the end the simulation sends `BYE`; the flight software answers
    `BYE` and exits with status 0.
 
@@ -69,7 +71,7 @@ payload:
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 4 | magic, the ASCII bytes `SMSL` |
-| 4 | 2 | contract version: `1` |
+| 4 | 2 | contract version: `1`, `2` or `3` |
 | 6 | 2 | frame type (table below) |
 | 8 | 4 | sequence number |
 | 12 | 4 | payload length in bytes, at most 16 777 216 |
@@ -86,10 +88,14 @@ payload:
 | 6 | `OUTPUT` | flight software | section 6 |
 | 7 | `ERROR` | either | UTF-8 text, the reason |
 | 8 | `BYE` | simulation, then flight software | empty |
+| 9 | `COMMAND` | simulation | section 10, version 3 only |
+| 10 | `COMMAND_ACK` | flight software | section 10, version 3 only |
+| 11 | `EVENT` | flight software | section 10, version 3 only |
 
 **Sequence numbers.** Each side numbers the frames it starts from 0 up,
-by one. A reply (`HELLO_ACK`, `RESET_ACK`, `OUTPUT`, the flight software's
-`BYE`) carries the sequence number and the time of the frame it answers.
+by one. A reply (`HELLO_ACK`, `RESET_ACK`, `OUTPUT`, `COMMAND_ACK`, the
+flight software's `BYE`) carries the sequence number and the time of the
+frame it answers.
 
 **Errors.** A receiver that finds a wrong magic, an unknown version or
 type, a length over the limit, a failing CRC, a payload of the wrong size
@@ -98,12 +104,13 @@ and closes the link. Either side may send `ERROR` at any time, for
 instance when a flight-software module reports an error; the other side
 reports the text and closes. There is no recovery inside a session.
 
-**Versions.** The flight software chooses the version: 1, or 2 when one
-of its ports has a variable length (section 9). Its `HELLO` carries that
+**Versions.** The flight software chooses the version. It is 1, or 2 when
+one of its ports has a variable length (section 9), or 3 when it takes
+commands or reports events (section 10). Its `HELLO` carries that
 version, and from then on every frame of the session, both ways, carries
 the same one. A receiver refuses any other version with `ERROR`. A
-simulation that speaks versions 1 and 2 runs every version 1 program as
-before.
+simulation that speaks versions 1 to 3 runs every version 1 and 2 program
+as before.
 
 ## 4 HELLO and the port check
 
@@ -209,3 +216,47 @@ rule of version 1 stays, with three changes:
 In the generated harness, a variable port has `variable` 1 in its
 `FswPort` row. Its `write` gets a uint32 length and then the port's size
 in bytes, zeros after the payload. Its `read` fills the same layout.
+
+## 10 Version 3: commands and events
+
+Version 3 adds messages from the simulation to the flight software and
+back that belong to no port. An example is a mode change and the note
+that it happened. Every rule of version 2 stays, with these additions.
+
+**`HELLO`** ends with the commands the flight software takes:
+
+| Size | Field |
+|---|---|
+| 2 | number of commands, at most 1024 |
+| per command | 1 + name (a length byte, then UTF-8), 1 how many numbers it needs (at most 16), 1 + description |
+
+A flight software that only reports events gives no commands. The
+simulation checks its own commands against this list before the first
+step.
+
+**`COMMAND`** comes between two answers: after `RESET_ACK` or `OUTPUT`,
+and before the `STEP` it is due at. It carries that step's time.
+
+| Size | Field |
+|---|---|
+| 1 + *n* | the command's name |
+| 1 | how many numbers follow |
+| 8 each | the numbers, as doubles |
+
+The flight software runs the command and answers **`COMMAND_ACK`** before
+it reads the next frame. The answer is one byte (0 taken, 1 refused) and
+a UTF-8 text for the user, which may be empty. A refused command does not
+end the run. The step timeout (section 8) holds for the answer.
+
+**`EVENT`** is not answered. The flight software may send it whenever it
+owes an answer, before that answer. Its header carries the simulation
+time of the event and a sequence number of the flight software's own.
+
+| Size | Field |
+|---|---|
+| 1 | severity: 0 debug, 1 info, 2 warning, 3 error |
+| 1 + *n* | the event's name |
+| the rest | UTF-8 text, at most 2000 bytes are kept |
+
+The simulation keeps the first 10 000 events of a run and counts the
+rest. An `EVENT` changes nothing in the run.

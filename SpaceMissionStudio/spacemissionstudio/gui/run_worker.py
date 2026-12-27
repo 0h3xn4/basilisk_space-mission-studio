@@ -320,6 +320,7 @@ class RunWorker(QThread):
 
     def _run_sil(self) -> None:
         from ..sil.contract import SilError
+        from ..engine.monte_carlo import MonteCarloCaseRefused
         from ..sil.runner import SilCancelled, SilRunError, run_sil
 
         name, options = self.sil
@@ -346,7 +347,10 @@ class RunWorker(QThread):
         try:
             result, report = run_sil(self.scenario, name, options, model_base_dir=self.model_base_dir,
                                      on_progress=on_progress, should_cancel=self._should_cancel,
-                                     on_started=on_started, on_live=self.sil_live.emit)
+                                     on_started=on_started, on_live=self.sil_live.emit, case=self.case)
+        except MonteCarloCaseRefused as exc:
+            self.refused.emit(str(exc))
+            return
         except SilCancelled as exc:
             self.sil_report.emit(exc.report, "")
             self.cancelled.emit(exc.partial_result, None)
@@ -359,7 +363,8 @@ class RunWorker(QThread):
         except SilError as exc:
             self.failed.emit(f"SIL run failed: {exc}")
             return
-        self._judge(report, result)
+        for flown in (report, *report.others):
+            self._judge(flown, result)
         self._run_checks(report, result, name, options.test_files)
         self.sil_report.emit(report, "")
         self.finished_ok.emit(result, None)
@@ -399,8 +404,10 @@ class MonteCarloWorker(QThread):
 
     def __init__(self, scenario: Scenario, mc_config: MonteCarloConfig, archive_dir: Path, parent=None,
                  allow_scripts: bool = False, overwrite: bool = False, scenario_file: dict | None = None,
-                 add_count: int | None = None):
+                 add_count: int | None = None, flight_software=None):
         super().__init__(parent)
+        # A sil.batch.BatchFlightSoftware: every case flies with external programs in the loop (slice SW-24).
+        self.flight_software = flight_software
         # Add cases... (backlog item MC-L2, decision MC-55): add this many cases to the batch in archive_dir
         # (gui.monte_carlo_process.run_addition) instead of running a new batch.
         self.add_count = add_count
@@ -443,7 +450,8 @@ class MonteCarloWorker(QThread):
             else:
                 failures = run_batch(self.scenario, self.mc_config, self.archive_dir,
                                      allow_scripts=self.allow_scripts, overwrite=self.overwrite,
-                                     should_cancel=lambda: self._cancel, scenario_file=self.scenario_file)
+                                     should_cancel=lambda: self._cancel, scenario_file=self.scenario_file,
+                                     flight_software=self.flight_software)
         except BatchCancelled as exc:
             self.cancelled.emit(exc.finished)
             return

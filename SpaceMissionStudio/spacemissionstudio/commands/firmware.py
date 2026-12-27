@@ -26,7 +26,8 @@ design sections 9.5 and 12.1, decisions FC-1 to FC-8).
   writes its offline page.
 
 The command line is the user's consent to build and run the code
-(design section 12.1, rule 4). ``--expect-sources build.json`` refuses
+(design section 12.1, rule 4). A project's own build commands need
+``--run-build-commands`` too (slice SW-20). ``--expect-sources build.json`` refuses
 a snapshot whose files differ from that build record, before anything
 is compiled. Exit status 5 when a case fails or ends in an error, or
 when the sources differ.
@@ -62,6 +63,9 @@ def add_fil_command(subparsers) -> None:
         parser.add_argument("--expect-sources", type=Path, metavar="BUILD_JSON",
                             help="refuse the build, before compiling, when the source files differ from those of "
                                  "this build record (exit status 5)")
+        parser.add_argument("--run-build-commands", action="store_true",
+                            help="run the project's own build commands (source.build), if it has any, with your "
+                                 "rights; without it they run only when you agreed to them in the app")
     p_test.add_argument("--case", action="append", default=[], metavar="ID",
                         help="run only this case (repeat for more); default: every case of the project, or the "
                              "interface's standard cases when it has none")
@@ -242,7 +246,7 @@ def _build(args: argparse.Namespace, where, interface, run_build=None, word_bits
     """The build result, or an exit status. ``run_build(compiler, expect)``
     builds something else than ``where``'s device firmware; ``word_bits``
     32 a 32-bit program (slice FIL-40)."""
-    from ..fil.build import BuildError
+    from ..fil.build import BuildError, NotAgreed
     from ..fil.flags import FlagError
     from ..fil.project import ProjectError, build_project, expected_sources
 
@@ -256,8 +260,9 @@ def _build(args: argparse.Namespace, where, interface, run_build=None, word_bits
         return _MISSING
     try:
         result = (run_build(compiler, expect) if run_build is not None
-                  else build_project(where, args.scenario, interface, compiler, expect=expect, word_bits=word_bits))
-    except (ProjectError, FlagError) as exc:
+                  else build_project(where, args.scenario, interface, compiler, expect=expect, word_bits=word_bits,
+                                     run_commands=args.run_build_commands))
+    except (ProjectError, FlagError, NotAgreed) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return _INVALID
     except BuildError as exc:
@@ -313,7 +318,7 @@ def _attitude(args: argparse.Namespace, scenario, project) -> int:
         print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
         return _MISSING
     result = _build(args, None, None, lambda compiler, expect: attitude.build_attitude(
-        scenario, project, args.scenario, compiler, expect=expect))
+        scenario, project, args.scenario, compiler, expect=expect, run_commands=args.run_build_commands))
     if isinstance(result, int):
         return result
     program = result.programs[attitude.PROGRAM]
@@ -348,6 +353,7 @@ def wheel_sil_runner(args: argparse.Namespace, scenario):
     """``run_sil`` with the wheel firmware of ``--wheel-firmware`` on the
     spacecraft's wheels (slice FIL-19, owner answer Q4): the same call and
     the same errors. It builds the firmware for each wheel first."""
+    from ..fil.build import BuildError
     from ..fil.closed_loop import ClosedLoopError, ClosedLoopSetup, Firmware, run_with_flight_software
     from ..fil.frames import project_interface
     from ..fil.interfaces import get
@@ -366,7 +372,8 @@ def wheel_sil_runner(args: argparse.Namespace, scenario):
                 raise SilError("the wheel firmware needs a C compiler")
             firmware, rate_ns = [], None
             for where in device_targets(scenario, project):
-                built = build_project(where, args.scenario, interface, compiler)
+                built = build_project(where, args.scenario, interface, compiler,
+                                      run_commands=args.run_build_commands)
                 if not built.succeeded:
                     raise SilError(f"the firmware for {where.device} did not build: {built.error}")
                 print(f"{'reused' if built.reused else 'built'} {project.id} for {where.device}: build key {built.key}")
@@ -377,7 +384,7 @@ def wheel_sil_runner(args: argparse.Namespace, scenario):
                                     model_base_dir=str(Path(args.scenario).resolve().parent), plant_path=plant_path,
                                     plant_keys=plant_keys)
             result, report = run_with_flight_software(setup, options)
-        except (ProjectError, ClosedLoopError) as exc:
+        except (ProjectError, BuildError, ClosedLoopError) as exc:
             raise SilError(str(exc)) from None
         if result.error is not None:
             if report is not None:

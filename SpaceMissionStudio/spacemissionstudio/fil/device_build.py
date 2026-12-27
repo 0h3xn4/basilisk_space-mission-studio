@@ -35,6 +35,7 @@ from .build import BuildSpec, Target
 from .codegen import EntryPoints
 from .flags import FlagOptions
 from .interfaces import Interface
+from .recipe import Recipe, with_recipe
 
 #: POSIX's clock_gettime for the harness's step timer (fsw_sil.c), on Linux and macOS.
 _POSIX = ("_POSIX_C_SOURCE=200809L",)
@@ -42,14 +43,17 @@ _POSIX = ("_POSIX_C_SOURCE=200809L",)
 
 def device_spec(source_folder: Path, interface: Interface, sources: Sequence[str], *,
                 entry: EntryPoints | None = None, rate_ns: int | None = None, device: str = "device",
-                options: FlagOptions | None = None, include_dirs: Sequence[str] = ()) -> BuildSpec:
+                options: FlagOptions | None = None, include_dirs: Sequence[str] = (),
+                recipe: Recipe | None = None) -> BuildSpec:
     """The build of ``fil_host`` from ``sources`` (paths relative to
-    ``source_folder``) for ``interface``."""
+    ``source_folder``) for ``interface``. With ``recipe``, the project's own
+    build system makes it from its sources and the app's files."""
     folder = codegen.GENERATED_FOLDER
     defines = ("_CRT_SECURE_NO_WARNINGS",) if sys.platform == "win32" else _POSIX
     target = Target(codegen.HOST_PROGRAM, tuple(sources) + codegen.device_sources(interface, folder),
                     defines=defines, include_dirs=(folder, *include_dirs), probe=("info",))
     files = tuple(codegen.device_files(interface, entry, rate_ns, device, folder))
-    return BuildSpec(Path(source_folder), (target,), options or FlagOptions(), generated=(f"{folder}/",),
+    spec = BuildSpec(Path(source_folder), (target,), options or FlagOptions(), generated=(f"{folder}/",),
                      interface={"name": interface.title, "kind": interface.kind, "version": interface.version},
                      extra_files=files)
+    return with_recipe(spec, recipe) if recipe is not None else spec

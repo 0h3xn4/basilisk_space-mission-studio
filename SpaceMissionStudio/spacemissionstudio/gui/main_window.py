@@ -539,6 +539,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         # Setup's and SIL criteria's Apply: the section as edited, one Undo step (decision FE-1).
         self.firmware_page.section_changed.connect(self.scenario_editor.set_firmware)
         self.software_workspace.sil_criteria_page.section_changed.connect(self.scenario_editor.set_firmware)
+        self.software_workspace.modules_page.section_changed.connect(self.scenario_editor.set_flight_software)
         yield
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor as pages. The spacecraft
         # list still owns the editors; Tools › 3D Model... still opens one in a window of its own.
@@ -751,6 +752,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.monte_carlo_results_widget.batch_shown.connect(self.attitude_workspace.pointing_page.set_batch)
         yield
         self.power_workspace = build_power_area(self)  # its Power budget was Budgets › Power (P-1, X-1)
+        self.power_workspace.budgets_edited.connect(self._on_budgets_edited)  # the bus load in the run (B-33)
         yield
         # Views that can open in a window of their own (gui.breakout; 2.12.0, decision "Breakout windows"):
         # the same widget moves, so nothing is built twice. They open docked ("Calm by default").
@@ -1140,6 +1142,11 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             area="scenario", keywords=("OPM", "OMM", "orbit file"),
             tip="Write each spacecraft's starting orbit as a CCSDS OPM (an OMM for a TLE spacecraft), for another "
                 "flight-dynamics tool.")
+        self.budget_report_action = add(
+            "file.export_budget_report", "Export bu&dget report...", self.on_export_budget_report, category="File",
+            area="scenario", keywords=("mass", "power", "pointing", "link", "PDF", "Markdown", "CSV"),
+            tip="Write the mass, power, pointing and link budgets of every spacecraft to one file: PDF, Markdown or "
+                "CSV.")
         self.ccsds_check_action = add(
             "tools.ccsds_check", "Check a CCSDS &file...", self.on_check_ccsds_file, category="Tools",
             area="reports", keywords=("OPM", "OMM", "OEM", "validate"),
@@ -1590,7 +1597,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
                           "run.mode.monte_carlo", "run.mode.sweep", "run.mode.solve", "run.mode.sil", "run.mode.debug",
                           "run.live_plot",
                           "run.open_monte_carlo",
-                          "tools.model_3d", "tools.ccsds_export",
+                          "tools.model_3d", "tools.ccsds_export", "file.export_budget_report",
                           "analyses.end_of_life", "analyses.budget", "analyses.design_checks",
                           "tools.flight_software", "view.explain", "budgets.add_item", "budgets.remove_item",
                           "budgets.copy_csv", "view.window.3d_view", "view.window.thermal",
@@ -2768,6 +2775,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.flight_software_widget.set_scenario(scenario)
         self.software_workspace.firmware_page.set_scenario(scenario, None)
         self.software_workspace.sil_criteria_page.set_scenario(scenario)
+        self.software_workspace.modules_page.set_scenario(scenario)
         # Thermal › Overview's table, Model's spacecraft and the workflow strip (thermal coherence S2).
         self.thermal_workspace.set_scenario(scenario, problems=scenario is None and self._scenario_open)
         self._thermal_strip_later()

@@ -65,7 +65,9 @@ def checks(args: argparse.Namespace, scenario, result, report) -> list[TestCase]
     """The run's checks as test cases; runs and prints the test files."""
     from ..sil.testing import criteria_cases, run_test_files, sil_run
 
-    cases = _max_error_case(args, report) + criteria_cases(report)
+    cases = []
+    for flown in (report, *report.others):
+        cases += _max_error_case(args, flown) + criteria_cases(flown)
     if getattr(args, "tests", None):
         tests = run_test_files(args.tests, sil_run(scenario, report.spacecraft, result, report))
         for case in tests:

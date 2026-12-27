@@ -30,6 +30,8 @@ the workspace kit's pieces (:mod:`gui.workspace_kit`).
   list, read only: each powered item's power modes and the system modes
   that use each one. The list is edited on Spacecraft model › Equipment
   list (**Edit equipment list**), so there is one editor (decision PWR-2).
+  Under it, whether the run draws the constant bus load or the system
+  modes' loads, and the hold powers (:mod:`.run_load_panel`, B-33).
 * **Power budget**: the power budget per system mode
   (:class:`.budgets_area.PowerPage`). It was the Budgets area's Power page,
   shared with that area until slice X-1 folded the Budgets area in
@@ -70,10 +72,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..engine import power_modes
 from ..schema.budgets import powered
 from .budgets_area import PLACEHOLDER_TEXT, UNKNOWN_TEXT, PowerPage
 from .data_table import DataTable, Row
 from .feedback import show_toast
+from .run_load_panel import RunLoadPanel
 from .theme import PAGE_TREE_WIDTH, SPACE, icon, set_role
 from .value_sheet import NoteList
 from .widgets import EmptyState, set_off_reason
@@ -103,6 +107,7 @@ RESULT_KINDS = ("eclipse",)
 SHADING_TAB = "Array shading"
 ORBIT_HEADERS = ("Orbit", "Start", "Generation [W]", "Load [W]", "Net [W]", "Energy [W*h]", "Lowest charge [%]")
 MODE_HEADERS = ("System mode", "Duty cycle", "Budget need [W]", "Generation [W]", "Balance [W]")
+RUN_MODE_HEADERS = ("Time in run [%]", "Bus energy [W·h]")  # after them, when the run follows the budget
 
 # The states of a spacecraft's power, as the Overview says them.
 SIMULATED = "Simulated"
@@ -236,7 +241,8 @@ def overview_rows(scenario, run=None) -> list[Row]:
         if power is not None:
             tooltips[2] = f"Body-fixed panel, efficiency {power.panel_efficiency:g}"
             tooltips[4] = f"Capacity; charged to {power.battery_initial_soc * 100:.0f} % at the start"
-            tooltips[5] = "The constant housekeeping load the run simulates"
+            tooltips[5] = ("The constant housekeeping load the run simulates" if not power_modes.follows_budget(spacecraft)
+                           else f"The load of system mode {spacecraft.budgets.run.initial_mode} the run starts with")
         if label:
             tooltips[7] = f"{label}: the battery's lowest stored energy, of its capacity"
             tooltips[8] = f"{label}: the share of the run's time in the Earth's (or a body's) shadow"
@@ -244,10 +250,21 @@ def overview_rows(scenario, run=None) -> list[Row]:
                          _number(power.panel_area_m2, 2) if power is not None else "",
                          arrays,
                          _number(power.battery_capacity_wh, 1) if power is not None else "",
-                         _number(power.bus_idle_power_w, 2) if power is not None else "",
+                         bus_load_text(spacecraft),
                          budget, _number(lowest, 1), _number(eclipse, 1)],
                         tooltips=tooltips, muted=frozenset({1} if state != SIMULATED else ())))
     return rows
+
+
+def bus_load_text(spacecraft) -> str:
+    """The bus load the run starts with [W]; the unknown mark for a system
+    mode whose load is unknown, "" without a power system."""
+    if spacecraft.power is None:
+        return ""
+    try:
+        return _number(power_modes.constant_load_w(spacecraft), 2)
+    except (power_modes.PowerModeError, KeyError):  # an unknown load; a half-edited section
+        return UNKNOWN_TEXT
 
 
 def modes_rows(spacecraft) -> list[Row]:
@@ -314,9 +331,13 @@ class PowerOverviewPage(OverviewPage):
 class PowerModesPage(QWidget):
     """The power side of the picked spacecraft's equipment list, read only
     (decision PWR-2): a row per power mode of each powered item.
-    **Edit equipment list** asks for Spacecraft model › Equipment list."""
+    **Edit equipment list** asks for Spacecraft model › Equipment list.
+    Below it, what the run draws for the bus (:class:`.RunLoadPanel`);
+    :attr:`budgets_edited` carries (spacecraft, section) after an edit
+    there."""
 
     equipment_requested = Signal(str)  # the spacecraft whose equipment list to edit
+    budgets_edited = Signal(str, object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -347,10 +368,15 @@ class PowerModesPage(QWidget):
         self.note_label = set_role(QLabel(), role="caption")
         self.note_label.setWordWrap(True)
         layout.addWidget(self.note_label)
+        self.run_panel = RunLoadPanel()
+        self.run_panel.edited.connect(lambda section: self.budgets_edited.emit(self._name, section))
+        layout.addWidget(self.run_panel)
         self.set_spacecraft(None)
 
-    def set_spacecraft(self, spacecraft) -> None:
-        """Show ``spacecraft``'s power modes (None: no spacecraft)."""
+    def set_spacecraft(self, spacecraft, scenario=None) -> None:
+        """Show ``spacecraft``'s power modes (None: no spacecraft);
+        ``scenario``: which attitude modes its run holds."""
+        self.run_panel.set_spacecraft(spacecraft, scenario)
         self._name = spacecraft.name if spacecraft is not None else ""
         section = spacecraft.budgets if spacecraft is not None else None
         self.title_label.setText(f"Power modes of {self._name}" if self._name else "Power modes")
@@ -403,15 +429,20 @@ def orbit_rows(balance) -> list[Row]:
 
 
 def mode_rows(balance) -> list[Row]:
-    """A row per system mode of the budget: its need against the generation."""
+    """A row per system mode of the budget: its need against the generation;
+    when the run follows the budget, also its share of the run and the
+    energy the bus took in it (:data:`RUN_MODE_HEADERS`)."""
     rows = []
+    flown = {mode.mode: mode for mode in balance.run_modes}
     for mode in balance.modes:
         marks = {4: ("octagon-alert", "status.critical", "status.critical.text")} \
             if mode.balance_w is not None and mode.balance_w < 0.0 else {}
         rows.append(Row([mode.mode, "" if mode.duty_cycle is None else f"{mode.duty_cycle:g}",
                          PLACEHOLDER_TEXT if mode.budget_w is None else f"{mode.budget_w:.2f}",
                          "" if mode.generation_w is None else f"{mode.generation_w:.2f}",
-                         "" if mode.balance_w is None else f"{mode.balance_w:+.2f}"],
+                         "" if mode.balance_w is None else f"{mode.balance_w:+.2f}",
+                         *(() if not flown else (f"{flown[mode.mode].share * 100.0:.1f}",
+                                                 f"{flown[mode.mode].energy_wh:.2f}"))],
                         tooltips={2: "A value the budget needs is TBD: Power budget says which."}
                         if mode.budget_w is None else {}, marks=marks))
     return rows
@@ -468,7 +499,8 @@ class EnergyBalancePage(QWidget):
             self.summary_label.setText("No run yet: run the scenario to compare it with the budget.")
         self.findings.set_notes(balance.findings)
         self.orbit_table.set_table(ORBIT_HEADERS, orbit_rows(balance), numeric=range(2, 7))
-        self.mode_table.set_table(MODE_HEADERS, mode_rows(balance), numeric=range(1, 5))
+        headers = MODE_HEADERS + (RUN_MODE_HEADERS if balance.run_modes else ())
+        self.mode_table.set_table(headers, mode_rows(balance), numeric=range(1, len(headers)))
         self.notes.set_notes(balance.notes)
 
 
@@ -481,6 +513,7 @@ class PowerWorkspace(Workspace):
     equipment_requested = Signal(str)  # Edit equipment list for a spacecraft
     add_spacecraft_requested = Signal()  # Power system's empty state
     calculation_requested = Signal(object)  # Power budget's "How was this computed?"
+    budgets_edited = Signal(str, object)  # (spacecraft, section): Power modes' bus load in the run
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("Power", parent)
@@ -526,6 +559,7 @@ class PowerWorkspace(Workspace):
         self.overview_page.open_requested.connect(self.show_budget)
         self.overview_page.edit_requested.connect(self.show_system)  # in the area since P-2
         self.modes_page.equipment_requested.connect(self._on_equipment_requested)
+        self.modes_page.budgets_edited.connect(self.budgets_edited)
         self.system_page.empty_state.button.clicked.connect(self.add_spacecraft_requested)
         self.page_shown.connect(self._on_power_page_shown)
         # The list as narrow as its titles allow: Power budget's twelve-column items table fits beside the
@@ -567,7 +601,7 @@ class PowerWorkspace(Workspace):
         self._stale = False
         self.overview_page.set_scenario(self._scenario if self._scenario is not None else self._draft)
         self.overview_page.pick(self.picker.picked())
-        self.modes_page.set_spacecraft(self._named(self._draft, self.picker.picked()))
+        self.modes_page.set_spacecraft(self._named(self._draft, self.picker.picked()), self._draft)
         self._fill_budget()
         self._fill_balance()
 
@@ -594,7 +628,7 @@ class PowerWorkspace(Workspace):
         if self.overview_page.picked() != name:
             self.overview_page.pick(name)
         if self.isVisibleTo(self.window()):
-            self.modes_page.set_spacecraft(self._named(self._draft, name))
+            self.modes_page.set_spacecraft(self._named(self._draft, name), self._draft)
             self._fill_budget()
             self._fill_balance()
         else:

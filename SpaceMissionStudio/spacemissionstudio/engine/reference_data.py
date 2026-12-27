@@ -354,13 +354,43 @@ def belt_files() -> list[ReferenceFile]:
     return files
 
 
+GRAVITY_DIR = Path(__file__).resolve().parents[1] / "data" / "gravity"
+#: The gravity fields of the package (engine.gravity_field): the file, what it holds, its SHA-256.
+GRAVITY_FILES = {
+    "grgm900c.txt": ("Moon, GRGM900C to degree 180 (NASA GSFC, from GMAT's data)",
+                     "699363aa3281894b0b95a9c82a9f11d3805f3609087e7f667da69fc7b1f1c69b"),
+    "mgnp180u.txt": ("Venus, MGNP180U to degree 70 (JPL, from GMAT's data)",
+                     "4ee0c1b9fb24d5109ac2f47a9fb2e43bb9b76fdc8ac19535883662054e594a90"),
+    "hgm008.txt": ("Mercury, HgM008 to degree 100 (NASA GSFC, Planetary Data System)",
+                   "fab279faddc9fe3ea8fab4a301bd9df23333b45a918dc4d500cbe472ea5cfb06"),
+    "jup365.txt": ("Jupiter, the zonal terms J2 to J10 of JUP365 (JPL, NAIF)",
+                   "8093b424e709b1388a303357d8a5ca71e2eaa25e301a549ad10e1329eae88c96"),
+}
+
+
+def gravity_files() -> list[ReferenceFile]:
+    """The gravity fields that are in the package (the Earth's and Mars's
+    are support data)."""
+    files = []
+    for name, (label, expected) in GRAVITY_FILES.items():
+        path = GRAVITY_DIR / name
+        sha256 = _sha256(path)
+        matches = sha256 == expected
+        files.append(ReferenceFile("gravity field", name, "ok" if matches else "missing", "in SpaceMissionStudio",
+                                   str(path), path.stat().st_size if path.is_file() else 0, sha256,
+                                   note=f"{label}, checksum checked" if matches
+                                   else f"not the file of this version ({label}): install SpaceMissionStudio again"))
+    return files
+
+
 def inventory(now: datetime | None = None) -> list[ReferenceFile]:
     """Every reference data file, local reads only. Never raises: a part
     that cannot be read is listed as missing with the reason."""
     now = now or datetime.now(UTC).replace(tzinfo=None)
     files: list[ReferenceFile] = []
     for part, args in ((_support_files, ()), (_space_weather_files, (now.date(),)), (_earth_orientation_files, (now,)),
-                       (_small_body_files, ()), (_ephemeris_files, ()), (_itu_files, ()), (belt_files, ())):
+                       (_small_body_files, ()), (_ephemeris_files, ()), (_itu_files, ()), (belt_files, ()),
+                       (gravity_files, ())):
         try:
             files += part(*args)
         except Exception as exc:  # noqa: BLE001 -- the panel must show the rest

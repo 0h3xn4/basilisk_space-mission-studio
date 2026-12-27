@@ -297,6 +297,8 @@ def _spacecraft_control_summary(sc) -> str:
     parts = []
     if sc.fsw_mode:
         parts.append(_mode_name(sc.fsw_mode))
+    if sc.flight_software is not None:
+        parts += _own_flight_software(sc.flight_software)
     if sc.station_keeping is not None:
         parts.append("station-keeping")
     if sc.geo_station_keeping is not None:
@@ -316,6 +318,14 @@ def _spacecraft_control_summary(sc) -> str:
     if not parts:
         return "none"
     return ", ".join(parts)
+
+
+def _own_flight_software(section) -> list[str]:
+    """The user's own flight software chain and pointing modes in words."""
+    parts = [f"modules {' > '.join(m.module for m in section.chain)}"] if section.chain else []
+    if section.modes:
+        parts.append("switches to " + ", ".join(f"{m.name} ({_mode_name(m.fsw_mode)})" for m in section.modes))
+    return parts
 
 
 def _spacecraft_propellant_kg(sc) -> float:
@@ -960,7 +970,7 @@ def _atmosphere_name(space_weather) -> str:
 
 def _gravity_model(gravity) -> str:
     """The central body's gravity model, as set."""
-    from ..schema.scenario import GRAVITY_FIELDS
+    from ..schema.scenario import GRAVITY_FIELDS, ZONAL_ABOVE_DEGREE
 
     if small_bodies.body(gravity.central_body) is not None:
         return "Polyhedron of the shape model" if gravity.polyhedral_gravity else "Point mass"
@@ -969,6 +979,10 @@ def _gravity_model(gravity) -> str:
         order = getattr(gravity, "central_body_order", None)
         if order is not None and order < gravity.central_body_degree:  # decision GO-1
             return f"{name}, degree {gravity.central_body_degree}, order {order}"
+        full = ZONAL_ABOVE_DEGREE.get(gravity.central_body, gravity.central_body_degree)
+        if full < gravity.central_body_degree:
+            return f"{name}, degree {gravity.central_body_degree}, zonal terms only" + (
+                f" above degree {full}" if full > 1 else "")
         return f"{name}, degree and order {gravity.central_body_degree}"
     return "Point mass"
 

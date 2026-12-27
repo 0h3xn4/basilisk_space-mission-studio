@@ -46,12 +46,31 @@ def test_the_constants_are_basilisks():
     for body, radius_km in constants.CENTRAL_BODY_EQUATORIAL_RADIUS_KM.items():
         name = {"mars barycenter": "MARS", "jupiter barycenter": "JUPITER"}.get(body, body.upper())
         assert radius_km == getattr(om, f"REQ_{name}"), body
-    for body, j2 in constants.CENTRAL_BODY_J2.items():
-        name = {"mars barycenter": "MARS"}.get(body, body.upper())
-        assert j2 == getattr(om, f"J2_{name}"), body
+    assert constants.CENTRAL_BODY_J2["earth"] == om.J2_EARTH
+    assert constants.CENTRAL_BODY_J2["mars barycenter"] == om.J2_MARS
     from spacemissionstudio.engine.geo_station_keeping import _OMEGA_EARTH  # needs Basilisk
 
     assert _OMEGA_EARTH == constants.EARTH_ROTATION_RAD_S
+
+
+@pytest.mark.requires_basilisk
+def test_every_body_with_a_gravity_field_has_that_fields_j2():
+    """The J2 that the generators use is the one the run simulates: for the
+    fields of the package (the Moon, Venus, Mercury, Jupiter) the file's,
+    moved from the file's reference radius to the body's; for the Earth
+    and Mars Basilisk's constant, within 0.3 % of the field's."""
+    from Basilisk.simulation.gravityEffector import loadGravFromFileToList
+
+    from spacemissionstudio.engine import gravity_field
+    from spacemissionstudio.schema.scenario import GRAVITY_FIELDS
+
+    assert set(constants.CENTRAL_BODY_J2) == set(GRAVITY_FIELDS) == set(gravity_field.FIELD_FILES)
+    for body, j2 in constants.CENTRAL_BODY_J2.items():
+        c_bar, _, _, radius = loadGravFromFileToList(str(gravity_field.field_path(body)), 2)
+        of_the_field = -math.sqrt(5.0) * c_bar[2][0] * (
+            radius / (constants.CENTRAL_BODY_EQUATORIAL_RADIUS_KM[body] * 1e3)) ** 2
+        own_file = gravity_field.field_path(body).parent == gravity_field.DATA_DIR
+        assert j2 == pytest.approx(of_the_field, rel=1e-6 if own_file else 3e-3), body
 
 
 def test_the_c_header_defines_what_the_python_binding_rounds():

@@ -145,6 +145,21 @@ def _believed_display(name: str) -> SeriesDisplay | None:
     return None
 
 
+# The series of a spacecraft's battery and of its bus load (engine.service).
+_POWER_ENDINGS = (".battery_charge", ".battery_net_power", ".power.bus_load", ".power.mode")
+
+
+def _power_display(name: str) -> SeriesDisplay:
+    """The display of a series that ends in one of :data:`_POWER_ENDINGS`."""
+    if name.endswith(".battery_charge"):
+        return SeriesDisplay("Battery State of Charge", "Charge", "W*hr", 1.0, {"charge": "Charge"})
+    if name.endswith(".battery_net_power"):
+        return SeriesDisplay("Battery Net Power", "Net power", "W", 1.0, {"net_power": "Net power"})
+    if name.endswith(".power.bus_load"):
+        return SeriesDisplay("Bus Load (Power Modes)", "Bus load", "W", 1.0, {"bus_load": "Bus load"})
+    return SeriesDisplay("System Mode (0 the first of the budget)", "Mode", "-", 1.0, {"mode": "System mode"})
+
+
 def _vector_display(name: str) -> SeriesDisplay | None:
     """State-vector and attitude/actuator vector series -- every one of
     these already has ("x","y","z") or equivalent columns in
@@ -194,10 +209,8 @@ def _vector_display(name: str) -> SeriesDisplay | None:
                               {"fuel_mass_remaining": "Remaining"})
     if name.endswith(".mtb_dipole_commanded"):
         return SeriesDisplay("Magnetic Torque Rod Commanded Dipole", "Dipole moment", "A*m^2")
-    if name.endswith(".battery_charge"):
-        return SeriesDisplay("Battery State of Charge", "Charge", "W*hr", 1.0, {"charge": "Charge"})
-    if name.endswith(".battery_net_power"):
-        return SeriesDisplay("Battery Net Power", "Net power", "W", 1.0, {"net_power": "Net power"})
+    if name.endswith(_POWER_ENDINGS):
+        return _power_display(name)
     if name.endswith(".eclipse.illumination_factor"):
         return SeriesDisplay("Sunlight (Eclipse)", "Fraction of full Sun", "-", 1.0,
                               {"illumination_factor": "Sunlight"})
@@ -241,6 +254,17 @@ def _libration_display(name: str) -> SeriesDisplay | None:
     if name.endswith(".libration.distance"):
         return SeriesDisplay("Distance from the Libration Point", "Distance", "km", 1e-3,
                              {"distance": "Distance"})
+    return None
+
+
+def _earth_radiation_display(name: str) -> SeriesDisplay | None:
+    """The Earth's albedo and infrared on the spacecraft
+    (engine.earth_radiation_pressure): the fluxes and the force."""
+    if name.endswith(".earth_radiation.flux"):
+        return SeriesDisplay("Earth Albedo and Infrared Flux", "Flux", "W/m^2",
+                             columns={"albedo": "Albedo", "infrared": "Infrared"})
+    if name.endswith(".earth_radiation.force_N"):
+        return SeriesDisplay("Earth Radiation Pressure Force (EME2000)", "Force", "N", 1.0, dict(_XYZ_LABELS))
     return None
 
 
@@ -395,6 +419,11 @@ def _comms_and_thermal_display(name: str) -> SeriesDisplay | None:
     if name.endswith(".comms_pointing.active_mode"):
         return SeriesDisplay("Pointing Mode (0 Sun, 1 ground station)", "Mode", "-", 1.0,
                               {"active_mode": "Mode"})
+    if name.endswith(".pointing_modes.mode"):
+        return SeriesDisplay("Pointing Mode (0 is the spacecraft's own)", "Mode", "-", 1.0, {"mode": "Mode"})
+    if name.endswith(".pointing_modes.pointing_error_deg"):
+        return SeriesDisplay("Pointing Error of the Mode in Force", "Pointing error", "deg", 1.0,
+                             {"pointing_error": "Pointing error"})
     if name.endswith(".comms_pointing.pointing_error_deg"):
         return SeriesDisplay("Pointing Error", "Pointing error", "deg", 1.0,
                               {"pointing_error_deg": "Pointing error"})
@@ -606,7 +635,8 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
     series still renders reasonably -- exactly as it would have before
     this feature existed -- rather than erroring or looking unfinished.
     """
-    for fn in (_believed_display, _vector_display, _frame_view_display, _libration_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
+    for fn in (_believed_display, _vector_display, _frame_view_display, _libration_display, _earth_radiation_display,
+               _orbit_element_display, _controller_display, _comms_and_thermal_display,
                _access_pair_display, _monte_carlo_display, _data_handling_display, _solar_array_display,
                _optical_navigation_display, _landmark_navigation_display, _link_display):
         result = fn(name)
@@ -697,15 +727,15 @@ def plot_group(name: str, series: TimeSeries) -> str:
         return "Sensors"
     if ".solar_array." in name:
         return "Power" if name.endswith(".power") else "Attitude"
-    if name.endswith((".battery_charge", ".battery_net_power")):
+    if name.endswith(_POWER_ENDINGS):
         return "Power"
-    if name.endswith(_ATTITUDE_ENDINGS) or ".comms_pointing." in name:
+    if name.endswith(_ATTITUDE_ENDINGS) or ".comms_pointing." in name or ".pointing_modes." in name:
         return "Attitude"
     navigation = re.search(r"\.navigation_error\.(\w+)$", name)
     if navigation is not None:
         return "Orbit" if navigation.group(1) in ("position", "velocity") else "Attitude"
     if (name.endswith((".position_N", ".velocity_N", ".position_P", ".eclipse.illumination_factor"))
-            or ".small_body." in name or ".libration." in name
+            or ".small_body." in name or ".libration." in name or ".earth_radiation." in name
             or ".orbit_elements" in name or any(f".{key}." in name for key in _CONTROLLER_TITLES)):
         return "Orbit"
     return "Other"
@@ -746,6 +776,7 @@ _SUBGROUPS = (  # (part of the series name, subgroup title, prefix the plot titl
     (".orbit_elements.", "Osculating elements", "Osculating "),
     (".station_keeping.", "Station keeping", "Station-Keeping "),
     (".disturbance.", "Disturbances", ""),
+    (".earth_radiation.", "Earth radiation pressure", "Earth "),
     (".shading.", "Array shading", ""),
     (".sensor.", "Sensors", ""),
     (_BLINDING, "Blinding", "Blinding of "),

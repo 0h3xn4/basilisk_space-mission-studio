@@ -54,6 +54,7 @@ in it when the child ends; elsewhere a process group, which
 
 from __future__ import annotations
 
+import functools
 import logging
 import logging.handlers
 import multiprocessing
@@ -203,7 +204,7 @@ class _ToLocalLoggers(logging.Handler):
 
 
 def _child(scenario, mc_config, archive_dir: str, allow_scripts: bool, overwrite: bool, log_queue,
-           result_queue, cancel_event=None, scenario_file: dict | None = None) -> None:
+           result_queue, cancel_event=None, scenario_file: dict | None = None, flight_software=None) -> None:
     """The child process: the batch, then one ``(kind, value)`` result."""
     root = logging.getLogger()
     root.handlers[:] = [logging.handlers.QueueHandler(log_queue)]
@@ -214,7 +215,8 @@ def _child(scenario, mc_config, archive_dir: str, allow_scripts: bool, overwrite
         from ..engine.monte_carlo import MonteCarloError, run_monte_carlo
 
         failures = run_monte_carlo(scenario, mc_config, archive_dir, allow_scripts=allow_scripts,
-                                   overwrite=overwrite, scenario_file=scenario_file)
+                                   overwrite=overwrite, scenario_file=scenario_file,
+                                   flight_software=flight_software)
     except MonteCarloError as exc:
         result_queue.put(("error", str(exc)))
     except (Exception, SystemExit) as exc:  # noqa: BLE001 -- report ANY failure (Basilisk's exit() too) to the GUI
@@ -321,9 +323,10 @@ def _outcome(result, process):
 
 
 def run_batch(scenario, mc_config, archive_dir: str | Path, allow_scripts: bool = False,
-              overwrite: bool = False, should_cancel=None, scenario_file: dict | None = None) -> list[int]:
+              overwrite: bool = False, should_cancel=None, scenario_file: dict | None = None,
+              flight_software=None) -> list[int]:
     """:func:`engine.monte_carlo.run_monte_carlo` in a child process: the
-    indices of the failed runs (``scenario_file`` as there). Raises
+    indices of the failed runs (``scenario_file`` and ``flight_software`` as there). Raises
     ``MonteCarloError`` with the batch's own message, or
     :class:`BatchProcessError`; :class:`BatchCancelled` when
     ``should_cancel()`` turned True (checked every 0.2 s). Blocks until the
@@ -334,8 +337,9 @@ def run_batch(scenario, mc_config, archive_dir: str | Path, allow_scripts: bool 
     cancel_event = context.Event()
     listener = logging.handlers.QueueListener(log_queue, _ToLocalLoggers())
     listener.start()
+    child = functools.partial(_child, flight_software=flight_software) if flight_software is not None else _child
     process = context.Process(target=_batch_main, name="spacemissionstudio-monte-carlo",
-                              args=(_child, scenario, mc_config, str(archive_dir), allow_scripts, overwrite,
+                              args=(child, scenario, mc_config, str(archive_dir), allow_scripts, overwrite,
                                     log_queue, result_queue, cancel_event, scenario_file))
     try:
         result, cancelled = _supervise(process, result_queue, cancel_event, should_cancel)

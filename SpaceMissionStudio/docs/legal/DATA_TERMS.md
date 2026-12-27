@@ -148,3 +148,29 @@ repository, the wheel and the installers. The file is not changed.
 * SPDF's public catalogue does not have them (its whole file list was searched on 2026-12-25). The folders beside AP8 have older maps only.
 * NASA's package `radbelt` 0.1.8 (<https://pypi.org/project/radbelt/>) contains them, under the NASA Open Source Agreement 1.3. That agreement keeps its own terms on each copy, which do not agree with the EUPL. So the files are in no package and not in the repository, tests included.
 * **What the project does:** the app downloads the two files, and none of the package's code, when the user asks. It shows the source and the licence first, and accepts only files with the pinned SHA-256. Without them the analysis works for protons and says that the electrons are missing. `ELECTRON_SOURCE` in `engine/radiation_belts.py` is the one place that names the source.
+
+## 14. NIST depth-dose tables of SHIELDOSE-2: VERIFIED
+
+Used: `spacemissionstudio/data/radiation/protbas2.txt` and `elbrbas2.txt`,
+in the repository, the wheel and the installers. They are the numbers of
+the two data files of NIST's program SHIELDOSE-2. No code of the program is
+used.
+
+* Source: S. M. Seltzer, *Updated calculations for routine space-shielding radiation dose estimates: SHIELDOSE-2*, NISTIR 5477, National Institute of Standards and Technology, December 1994, <https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir5477.pdf>. The author was an employee of NIST. The work was done for NASA.
+* Terms of the report (read 2026-12-26): "The software for SHIELDOSE-2 should be considered as open" (quotation).
+* Terms of NIST for its data and works: <https://www.nist.gov/open/license>, read 2026-12-26 from a stored copy of the page. Works of NIST employees are "not subject to copyright protection in the United States" (17 U.S.C. 105). For other countries, NIST gives a royalty-free right to use, copy, change and distribute them. It asks for an acknowledgement of NIST and a note of changes, and gives no warranty. Both are in `NIST_TABLES.txt` beside the files and in `THIRD_PARTY_NOTICES`.
+* The page makes one exception, NIST's Standard Reference Data (15 U.S.C. 290e). Neither the page nor the report says that SHIELDOSE-2 is part of it.
+* The path of the numbers: NIST does not have the two files online. The IRBEM library (LGPL) has their numbers in its file `prot_and_elbr_bas2.f`, and the source package of SpacePy 0.8.0 on PyPI contains that file. The project takes the numbers only, and no code, comments or text of IRBEM or SpacePy. A number of NIST in a different file stays a number of NIST.
+* **What the project does:** `scripts/build_shielding_data.py` checks the package by SHA-256, reads the numbers and writes them in the order of NIST's files. It changes no number. Two tables of the bremsstrahlung have their places exchanged for ten materials, because NIST's file has them in the wrong order (NASA/TM-20230010640, section 7.1.4).
+* **Open (small):** a comparison with NIST's original files, if somebody has them.
+
+## 15. Gravity fields of the Moon, Venus, Mercury and Jupiter: VERIFIED
+
+Used: the four files of `spacemissionstudio/data/gravity/`, in the
+repository, the wheel and the installers. The README beside them has the
+sources and the changes.
+
+* **Moon (GRGM900C, NASA GSFC) and Venus (MGNP180U, JPL).** Source: `application/data/gravity/luna/grgm900c.cof` and `venus/MGNP180U.cof` of NASA's General Mission Analysis Tool, <https://github.com/0h3xn4/GMAT_forked> at `cecc225`. Terms: GMAT's `License.txt`, the Apache License 2.0, read 2026-12-26. GMAT's repository states no other terms for its data folder, and the two files have no terms of their own. Apache-2.0 permits redistribution with the licence and a note of the changes: the text is `spacemissionstudio/engine/GMAT_LICENSE.txt`, and the changes are in the README.
+* **Mercury (HgM008, NASA GSFC).** Source: `ggmes_100v08_sha.tab` of the MESSENGER radio science archive (data set MESS-H-RSS/MLA-5-SDP-V1.0) at the Geosciences Node of NASA's Planetary Data System, <https://pds-geosciences.wustl.edu/messenger/mess-h-rss_mla-5-sdp-v1/messrs_1001/data/shadr/>. Terms: "Data sets archived in the PDS are in the public domain." (<https://pds-geosciences.wustl.edu/faq.html>, read 2026-12-26). The same page asks for a citation: Genova et al., 2019, Geophys. Res. Lett., doi:10.1029/2018GL081135. The label of the file has no terms of its own, and names NASA Goddard Space Flight Center as the producer.
+* **Jupiter (JUP365, JPL).** Nine terms, the GM and the reference radius, from the comments of NAIF's kernel `jup365.bsp` (`jup365.cmt`, item 1). They are normalised, and the README names the change.
+* **What the project does:** `scripts/build_gravity_data.py` checks the source files by SHA-256 and writes the four files. The **Reference data** window checks them against their SHA-256.

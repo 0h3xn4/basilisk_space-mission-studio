@@ -21,8 +21,8 @@ they are written. Thus the examples work with this version.
   part of the API. The fields whose names start with `_` are not.
 
 Without Basilisk, these functions work: `template`, `load`, `validate`,
-`assumptions`, `compare`, `design_checks`, `power_budget` and
-`pointing_budget`. The other functions need Basilisk.
+`assumptions`, `compare`, `design_checks`, `power_budget`,
+`pointing_budget` and `budget_report`. The other functions need Basilisk.
 
 ## The functions
 
@@ -44,6 +44,7 @@ Without Basilisk, these functions work: `template`, `load`, `validate`,
 | `design_checks(scenario, spacecraft=None, samples=None, base_dir=None)` | `DesignReport` | The 3D model's design checks: field-of-view obstruction, thruster authority and plumes, mass budget, launcher envelope, and their `findings()` |
 | `power_budget(scenario, spacecraft=None)` | `PowerBudget` | The static power budget of the spacecraft's `budgets` section per system mode: each mode's items, subsystems, buses and totals (load, with margins, at the source; `None` for unknown), the numbers used with their sources, the findings and `duty_cycle_average()` |
 | `pointing_budget(scenario, spacecraft=None)` | `PointingBudget` | The pointing error budget of the spacecraft's `budgets.pointing` section: per requirement the value at its probability, the limit and the margin (radians in `results`, arcsec in `rows()`; `None` for "TBD"), its status, and the contributors that enter it with their share (`term_rows()`) |
+| `budget_report(scenario, path, spacecraft=None)` | `Path` | Writes the mass, power, pointing and link budgets of every spacecraft (or of one) to `path`: `.csv`, `.md` or `.pdf` by its ending. A PDF needs PySide6 |
 | `model_analyses(scenario, result, spacecraft=None, base_dir=None)` | `RunReport` | A run's model analyses: the disturbance-torque budget, blinding, antenna obstruction, array shading, exposure and brightness; `base_dir` resolves the model's relative mesh paths (default: the scenario file's folder) |
 | `reentry(scenario, spacecraft=None, population_density_per_km2=None, base_dir=None)` | `ReentryEstimate` | The preliminary re-entry casualty estimate from the 3D model |
 | `thermal(scenario, result, spacecraft=None, cases=None, base_dir=None, size_heaters=True)` | `ThermalAnalysis` | The thermal analysis after a run, for a spacecraft with a `thermal` section: per case the node temperatures, heat flows, the summary against the limits, heaters with their sized power, radiators, limit events and the energy balance |

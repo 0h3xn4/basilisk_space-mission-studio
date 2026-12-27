@@ -124,6 +124,8 @@ class Environment:
     _shading: dict = field(default_factory=dict)  # samples -> radiation.Shading (ray-traced, R8)
     nadir_b: np.ndarray | None = None  # (n, 3) [-] unit direction to the planet's centre in the body frame
     planet_half_angle_rad: np.ndarray | None = None  # (n,) [rad] the planet's angular radius (top of atmosphere)
+    drive_rad: dict = field(default_factory=dict)  # array name -> (n,) [rad] recorded drive angle (MA-01)
+    hinge_rad: dict = field(default_factory=dict)  # array name -> (n,) [rad] recorded hinge angle, with a tip (MA-01)
 
     @property
     def band(self) -> str:
@@ -331,4 +333,5 @@ def build(result, sc_name: str, central_body: str, facets, map_path=None, arrays
                   sun_n=geometry.sun_n, planet_n=geometry.central_n, dcm_pn=dcm_pn, map_path=map_path)
     return Environment(sc_name, central_body, t, solar_factor, view, geometry.sunlight, sun_distance, beta,
                        inclination, period, normals, inverse.ravel(), distinct, inputs, warnings=warnings,
-                       sun_b=sun_b, nadir_b=nadir_b, planet_half_angle_rad=np.arcsin(1.0 / h))
+                       sun_b=sun_b, nadir_b=nadir_b, planet_half_angle_rad=np.arcsin(1.0 / h), drive_rad=drives,
+                       hinge_rad=deflections)

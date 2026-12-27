@@ -30,9 +30,11 @@ nothing new in the run.
 Net power              ``battery_net_power`` as recorded [W]: the panels'
                        and arrays' power less every simulated load
 Simulated load         ``power.bus_idle_power_w`` [W], the constant
-                       housekeeping load of the run (a comms pointing load,
-                       when the run has one, is not recorded apart, so it
-                       stays inside the net power)
+                       housekeeping load of the run; when the run follows
+                       the power budget (``budgets.run``), its recorded bus
+                       load ``power.bus_load``, averaged (a comms pointing
+                       load, when the run has one, is not recorded apart, so
+                       it stays inside the net power)
 Generation             ``net + simulated load`` [W], averaged
 Per orbit              the samples of each whole period from the start
                        (``period_s``; none: one row for the whole run);
@@ -40,6 +42,10 @@ Per orbit              the samples of each whole period from the start
 Energy                 ``mean net * duration`` [W*h]
 Budget                 each system mode's average source power with margins
                        and the duty-cycle average (:class:`.power_budget.Flow`)
+Modes in the run       the time in each system mode and its energy, the bus
+                       load over that time [W*h] (each sample's value until
+                       the next one, as the run applies it), when the run
+                       follows the budget
 =====================  =====================================================
 
 The findings flag what does not agree: a run whose battery loses energy
@@ -84,6 +90,17 @@ class ModeBalance:
     balance_w: float | None  # [W] generation less budget; None when either is unknown
 
 
+@dataclass(frozen=True)
+class RunMode:
+    """One system mode as the run flew it."""
+
+    mode: str
+    time_s: float  # [s] in this mode
+    share: float  # [-] of the run
+    load_w: float | None  # [W] the mean bus load in it, hold powers included; None: never in it
+    energy_wh: float  # [W*h] the bus load over that time
+
+
 @dataclass
 class EnergyBalance:
     """The comparison for one spacecraft (module docstring)."""
@@ -92,8 +109,11 @@ class EnergyBalance:
     simulated: bool  # the run recorded a battery for it
     orbits: list = field(default_factory=list)  # list[OrbitBalance]
     modes: list = field(default_factory=list)  # list[ModeBalance]
+    run_modes: list = field(default_factory=list)  # list[RunMode], only when the run follows the budget
     budget_average_w: float | None = None  # [W] the duty-cycle average source power with margins
-    budget_load_w: float | None = None  # [W] the duty-cycle average load (no margins, no losses)
+    # [W] what the simulated load is compared with: the duty-cycle average load (no margins, no losses), or when
+    # the run follows the budget the average source power, with margins when the run has them
+    budget_load_w: float | None = None
     findings: list = field(default_factory=list)  # list[str]: what does not agree
     notes: list = field(default_factory=list)  # list[str]: how it was read
 
@@ -162,23 +182,51 @@ def _add_orbits(balance: EnergyBalance, result, spacecraft, period_s: float | No
     values = np.asarray(net.data[:, 0], dtype=float)  # [W]
     finite = np.isfinite(values)
     time_s, values = time_s[finite], values[finite]
-    load = float(power.bus_idle_power_w)  # [W]
+    bus_load = result.series.get(f"{name}.power.bus_load")  # recorded when the run follows the budget
+    constant = float(power.bus_idle_power_w)  # [W]
+    loads = (np.full(time_s.shape, constant) if bus_load is None
+             else np.interp(time_s, bus_load.time_s, bus_load.data[:, 0]))
     for number, start, end in _windows(time_s, period_s):
         inside = (time_s >= start) & (time_s <= end)
         if np.count_nonzero(inside) < 2:
             continue
         mean_net = _mean(time_s[inside], values[inside])  # [W]
+        load = constant if bus_load is None else _mean(time_s[inside], loads[inside])  # [W]
         balance.orbits.append(OrbitBalance(number, start, end, mean_net + load, load, mean_net,
                                            mean_net * (end - start) / _S_PER_H,
                                            _lowest_charge(charge, power.battery_capacity_wh, start, end)))
-    balance.notes.append("Generation is the recorded net power plus the simulated housekeeping load "
-                         f"({load:g} W, power.bus_idle_power_w).")
+    if bus_load is None:
+        balance.notes.append("Generation is the recorded net power plus the simulated housekeeping load "
+                             f"({constant:g} W, power.bus_idle_power_w).")
+    else:
+        balance.notes.append("Generation is the recorded net power plus the recorded bus load of the system modes "
+                             f"({name}.power.bus_load).")
+        balance.run_modes = _run_modes(spacecraft, bus_load, result.series.get(f"{name}.power.mode"))
     if spacecraft.comms_pointing is not None:
         balance.notes.append("The comms pointing load is not recorded apart: it stays inside the net power, "
                              "so the generation shown is lower by it.")
     if balance.orbits and balance.orbits[0].number == 0:
         balance.notes.append("The run is shorter than one orbit, or the orbit has no period: one row for "
                              "the whole run.")
+
+
+def _run_modes(spacecraft, bus_load, mode_series) -> list:
+    """The time and energy in each system mode of the budget, from the
+    run's bus load and mode series: a sample holds until the next one."""
+    if mode_series is None or bus_load.time_s.size < 2 or spacecraft.budgets is None:
+        return []
+    steps = np.diff(np.asarray(bus_load.time_s, dtype=float))  # [s]
+    index = np.asarray(mode_series.data[:-1, 0])
+    load = np.asarray(bus_load.data[:-1, 0], dtype=float)  # [W]
+    total = float(steps.sum())
+    found = []
+    for place, mode in enumerate(spacecraft.budgets.modes):
+        inside = index == place
+        duration = float(steps[inside].sum())  # [s]
+        energy = float(np.dot(steps[inside], load[inside])) / _S_PER_H  # [W*h]
+        found.append(RunMode(mode.name, duration, duration / total if total > 0.0 else 0.0,
+                             energy * _S_PER_H / duration if duration > 0.0 else None, energy))
+    return found
 
 
 def _lowest_charge(charge, capacity, start: float, end: float) -> float | None:
@@ -204,7 +252,12 @@ def _add_modes(balance: EnergyBalance, spacecraft, whole) -> None:
         return
     average = budget.duty_cycle_average()
     balance.budget_average_w = average.source_margined_w if average is not None else None
-    balance.budget_load_w = average.load_w if average is not None else None
+    if average is None:
+        balance.budget_load_w = None
+    elif section.run is None:
+        balance.budget_load_w = average.load_w
+    else:  # the run draws the modes' source power
+        balance.budget_load_w = average.source_margined_w if section.run.margins else average.source_w
     generation = whole.generation_w if whole is not None else None
     for mode in budget.modes:
         need = mode.average.source_margined_w
@@ -228,7 +281,12 @@ def _add_findings(balance: EnergyBalance, whole) -> None:
                                 f"{'s' if len(short) > 1 else ''} {', '.join(short)}.")
     if balance.budget_load_w is not None and balance.budget_load_w > 0.0:
         difference = (whole.load_w - balance.budget_load_w) / balance.budget_load_w
-        if abs(difference) > LOAD_TOLERANCE:
+        if abs(difference) > LOAD_TOLERANCE and balance.run_modes:
+            balance.findings.append(
+                f"The simulated load ({whole.load_w:.2f} W) differs from the budget's duty-cycle average "
+                f"({balance.budget_load_w:.2f} W) by {difference * 100:+.0f} %: the run's time in each system mode is "
+                "not the budget's duty cycle, or hold powers add to it.")
+        elif abs(difference) > LOAD_TOLERANCE:
             balance.findings.append(
                 f"The simulated load ({whole.load_w:.2f} W) differs from the budget's duty-cycle average load "
                 f"({balance.budget_load_w:.2f} W) by {difference * 100:+.0f} %: the run and the budget describe "

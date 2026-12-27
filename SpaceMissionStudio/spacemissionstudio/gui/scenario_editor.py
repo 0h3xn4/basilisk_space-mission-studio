@@ -56,6 +56,7 @@ from ..engine.findings import explanation_lines
 from ..engine.value_consequences import consequences
 from ..engine.scenario_checks import plausibility_warnings
 from ..engine.series_names import expected_series_names
+from ..schema import power_modes
 from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import (
     GravityConfig,
@@ -619,6 +620,7 @@ class ScenarioEditorWidget(QWidget):
             lambda: [gs.name for gs in self.ground_station_list.to_list()]
         )
         self.mission_sequence_editor.set_series_names_provider(self._expected_series_names)
+        self.mission_sequence_editor.set_power_modes_provider(self._run_power_modes)
         self.mission_sequence_editor.changed.connect(self.changed)
         self.mission_sequence_editor.changed.connect(self._show_sequence_length)
         self.epoch_edit.textChanged.connect(self._show_sequence_length)  # an epoch stop counts from it
@@ -1585,22 +1587,56 @@ class ScenarioEditorWidget(QWidget):
         if hasattr(self, "operations_editor"):
             self.operations_editor.set_section(self._operations)
 
+    def set_flight_software(self, spacecraft: str, section) -> bool:
+        """Replaces the ``flight_software`` section of the spacecraft named
+        ``spacecraft`` (Software › Modules and modes, slice SW-22; None
+        removes it), as :meth:`set_budgets`."""
+        return self._set_spacecraft_section(spacecraft, "flight_software", section)
+
     def set_budgets(self, spacecraft: str, section) -> bool:
         """Replaces the ``budgets`` section of the spacecraft named
         ``spacecraft`` (the Budgets area's Equipment page; None removes it).
-        The spacecraft's form has no field for it: its page is built again
-        from the new config, as after an edit of its 3D model. The edit is
-        checked, saved and undone as any other. False when there is no
-        such spacecraft."""
+        False when there is no such spacecraft."""
+        return self._set_spacecraft_section(spacecraft, "budgets", section)
+
+    def _set_spacecraft_section(self, spacecraft: str, name: str, section) -> bool:
+        """Replace a section that the spacecraft's form has no field for:
+        its page is built again from the new config, as after an edit of its
+        3D model. The edit is checked, saved and undone as any other. False
+        when there is no such spacecraft."""
         self.flush_forms()  # an edit still waiting in the spacecraft's form goes in first
         configs = self.spacecraft_list.to_list()
         row = next((index for index, config in enumerate(configs) if config.name == spacecraft), None)
         if row is None:
             return False
         config = copy.copy(configs[row])
-        config.budgets = copy.deepcopy(section)
+        if name == "budgets":
+            self._follow_renamed_mode(spacecraft, config.budgets, section)
+        setattr(config, name, copy.deepcopy(section))
         self.spacecraft_list.replace_config(row, config)
         return True
+
+    def _follow_renamed_mode(self, spacecraft: str, before, after) -> None:
+        """A system mode renamed between the sections ``before`` and
+        ``after``: the Mission Sequence's steps that set it follow, in the
+        same edit."""
+        renamed = power_modes.renamed_mode(before, after)
+        if renamed is None:
+            return
+        commands = self.mission_sequence_editor.to_command_list()
+        if not power_modes.rename_mode(commands, spacecraft, *renamed):
+            return
+        blocked = self.mission_sequence_editor.blockSignals(True)  # one edit: replace_config tells of it
+        try:
+            self.mission_sequence_editor.from_command_list(commands)
+        finally:
+            self.mission_sequence_editor.blockSignals(blocked)
+
+    def _run_power_modes(self) -> dict:
+        """spacecraft -> its system modes, of those whose run follows the
+        power budget (a power mode step sets one)."""
+        return {sc.name: [mode.name for mode in sc.budgets.modes] for sc in self.spacecraft_list.to_list()
+                if sc.budgets is not None and sc.budgets.run is not None}
 
     def _expected_series_names(self) -> list[str]:
         try:

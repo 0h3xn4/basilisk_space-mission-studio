@@ -90,14 +90,14 @@ class CommsWiring(QObject):
         window = self.window()
         if window is None:
             return
-        scenario, problems, names = None, False, []
+        scenario, problems, names, draft = None, False, [], None
         if window.scenario_open:
             try:
                 scenario = window.scenario_editor.to_scenario()
             except ScenarioValidationError:
-                problems = True
+                problems, draft = True, window.scenario_editor.draft_scenario()
             names = [config.name for config in window.scenario_editor.spacecraft_list.to_list()]
-        self.workspace.set_scenario(scenario, problems, names)
+        self.workspace.set_scenario(scenario, problems, names, draft)
 
     def add_spacecraft(self) -> None:
         """Scenario › Spacecraft, where a spacecraft is added (the radio page's empty state)."""
@@ -130,6 +130,7 @@ def add_comms_area(window) -> CommsWorkspace:
     workspace = CommsWorkspace(editor.ground_station_page, editor.links_page, link_budget)
     wiring = CommsWiring(window, workspace)
     workspace.wiring = wiring
+    workspace.budgets_edited.connect(window._on_budgets_edited)
     window.comms_workspace = workspace
     window._link_budget_window = link_budget  # Tools › Link budget at a geometry... (FA-13) shows it
     window.add_workspace_area(AREA_ID, workspace)

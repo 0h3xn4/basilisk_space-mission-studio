@@ -55,6 +55,7 @@ from types import NoneType, UnionType
 from . import budgets as _budgets
 from . import command as _command
 from . import firmware as _firmware
+from . import flight_software as _flight_software
 from . import operations as _operations
 from . import scenario as _scenario
 from . import solve as _solve
@@ -86,6 +87,9 @@ LIST_ITEMS = {
     ("BudgetEquipmentConfig", "power_modes"): "BudgetPowerModeConfig",
     ("PointingConfig", "requirements"): "PointingRequirementConfig",
     ("PointingConfig", "contributors"): "PointingContributorConfig",
+    ("RunPowerConfig", "pointing_loads"): "PointingLoadConfig",
+    ("LinkTablesConfig", "ebn0"): "EbnoRequirementConfig",
+    ("LinkTablesConfig", "attenuation"): "AttenuationTableConfig",
     ("Scenario", "spacecraft"): "SpacecraftConfig",
     ("Scenario", "ground_stations"): "GroundStationConfig",
     ("Scenario", "fsw_exports"): "FswExportRecord",
@@ -124,10 +128,14 @@ LIST_ITEMS = {
     ("SweepConfig", "variables"): "SweepVariableConfig",
     ("SolveConfig", "variables"): "SolveVariableConfig",
     ("SolveConfig", "goals"): "SolveGoalConfig",
+    ("FlightSoftwareConfig", "chain"): "FswModuleConfig",
+    ("FlightSoftwareConfig", "modes"): "FswModeConfig",
+    ("FlightSoftwareConfig", "transitions"): "ModeTransitionConfig",
     ("FirmwareConfig", "projects"): "FirmwareProject",
     ("FirmwareConfig", "sil"): "SilSetup",
     ("SilSetup", "criteria"): "CriterionConfig",
     ("SilSetup", "faults"): "SilFault",
+    ("SilSetup", "commands"): "SilCommand",
     ("FirmwareProject", "cases"): "CaseConfig",
     ("CaseConfig", "criteria"): "CriterionConfig",
     ("CaseConfig", "profile"): "SegmentConfig",
@@ -153,6 +161,8 @@ CHOICES = {
     ("SolarArrayConfig", "drive"): "SOLAR_ARRAY_DRIVES",
     ("ActuatorConfig", "kind"): "SUPPORTED_ACTUATOR_KINDS",
     ("SpacecraftConfig", "fsw_mode"): "SUPPORTED_FSW_MODES",
+    ("PointingLoadConfig", "attitude_mode"): "HOLD_MODES",
+    ("EbnoRequirementConfig", "error_kind"): "ERROR_KINDS",
     ("RFLinkConfig", "antenna_pattern"): "SUPPORTED_ANTENNA_PATTERNS",
     ("ConstantThrustConfig", "frame"): "SUPPORTED_THRUST_FRAMES",
     ("PhasingKeepingConfig", "control_law"): "PHASING_CONTROL_LAWS",
@@ -201,6 +211,23 @@ CHOICES = {
     ("AgilityConfig", "source"): "AGILITY_SOURCES",
     ("SchedulerConfig", "objective"): "OBJECTIVES",
     ("WhatIfConfig", "kind"): "WHAT_IF_KINDS",
+    ("SilFault", "kind"): "SIL_FAULT_KINDS",
+    ("BenchFault", "kind"): "BENCH_FAULT_KINDS",
+    ("BenchFault", "signal"): "BIT_FLIP_INPUTS",
+    ("BusConfig", "kind"): "BUS_KINDS",
+    ("SourceConfig", "c_standard"): "C_STANDARDS",
+    ("SourceConfig", "warnings"): "WARNING_PROFILES",
+    ("CaseConfig", "kind"): "CASE_KINDS",
+    ("CaseConfig", "between_runs"): "BETWEEN_RUNS",
+    ("SegmentConfig", "kind"): "SEGMENT_KINDS",
+    ("SegmentConfig", "scale"): "SCALES",
+    ("CriterionConfig", "metric"): "METRICS",
+    ("CriterionConfig", "comparator"): "COMPARATORS",
+    ("DispersionSpec", "kind"): "DISPERSION_KINDS",
+    ("FswModuleConfig", "module"): "CHAIN_MODULE_KINDS",
+    ("FswModeConfig", "fsw_mode"): "SWITCHED_FSW_MODES",
+    ("ModeTransitionConfig", "signal"): "MODE_SIGNAL_NAMES",
+    ("ModeTransitionConfig", "test"): "MODE_TESTS",
 }
 #: What kind of name a field refers to: "spacecraft", "ground_station", "part" or "material".
 REFERENCES = {
@@ -229,19 +256,6 @@ REFERENCES = {
     ("WhatIfConfig", "spacecraft"): "spacecraft",
     ("FirmwareProject", "spacecraft"): "spacecraft",
     ("SilSetup", "spacecraft"): "spacecraft",
-    ("SilFault", "kind"): "SIL_FAULT_KINDS",
-    ("BenchFault", "kind"): "BENCH_FAULT_KINDS",
-    ("BenchFault", "signal"): "BIT_FLIP_INPUTS",
-    ("BusConfig", "kind"): "BUS_KINDS",
-    ("SourceConfig", "c_standard"): "C_STANDARDS",
-    ("SourceConfig", "warnings"): "WARNING_PROFILES",
-    ("CaseConfig", "kind"): "CASE_KINDS",
-    ("CaseConfig", "between_runs"): "BETWEEN_RUNS",
-    ("SegmentConfig", "kind"): "SEGMENT_KINDS",
-    ("SegmentConfig", "scale"): "SCALES",
-    ("CriterionConfig", "metric"): "METRICS",
-    ("CriterionConfig", "comparator"): "COMPARATORS",
-    ("DispersionSpec", "kind"): "DISPERSION_KINDS",
 }
 
 
@@ -250,7 +264,7 @@ def record(name: str) -> type | None:
     ``schema/command.py``'s ``Command``), or None."""
     cls = (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
            or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None)
-           or getattr(_sweep, name, None)
+           or getattr(_sweep, name, None) or getattr(_flight_software, name, None)
            or getattr(_solve, name, None))
     return cls if isinstance(cls, type) and dataclasses.is_dataclass(cls) else None
 
@@ -259,7 +273,7 @@ def constant(name: str):
     """The constant ``name`` of ``schema/scenario.py`` or ``schema/command.py``."""
     return (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
             or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None)
-            or getattr(_sweep, name, None)
+            or getattr(_sweep, name, None) or getattr(_flight_software, name, None)
             or getattr(_solve, name, ()))
 
 
@@ -471,8 +485,10 @@ COMMAND_PARAMS = {
                "check)."),
     ),
     "assignment": (
-        _param("target", "string", "", "A dotted path, e.g. \"sat-1.station_keeping.thrust_n\".", required=True),
-        _param("value", "any", "", "The value to set.", required=True),
+        _param("target", "string", "", "A dotted path, e.g. \"sat-1.station_keeping.thrust_n\", or "
+               "\"sat-1.power.mode\" for the system mode the run's bus load follows.", required=True),
+        _param("value", "any", "", "The value to set: a number, or the system mode's name for power.mode.",
+               required=True),
     ),
     "report": (
         _param("series", "array", "[]", "The series to record (names); empty: everything."),

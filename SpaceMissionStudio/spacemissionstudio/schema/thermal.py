@@ -65,7 +65,7 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 11
+THERMAL_VERSION = 12
 #: What each section version added (:func:`required_version`).
 VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
                     4: "radiation (ray-traced shading and exchange)", 5: "a node's mesh (meshed thermal model)",
@@ -74,7 +74,8 @@ VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_tar
                     8: "a dissipation's profile or a heater's control",
                     9: "named parameters or a face's area_scale",
                     10: "the mission age of the optics (environment.age_years)",
-                    11: "element moves, a mesh's element type imported, or planet shading, arrays or inner exchange"}
+                    11: "element moves, a mesh's element type imported, or planet shading, arrays or inner exchange",
+                    12: "driven solar arrays in the ray-traced scene (radiation driven_arrays)"}
 #: The path of the mission age the optics are taken at (version 10, thermal review R10).
 AGE_PATH = "environment.age_years"
 #: The shapes of a mesh's elements (version 6, decision MW-02): quadrilaterals (version 5's) or triangles.
@@ -813,7 +814,9 @@ class ThermalRadiationConfig:
     of the parts that hold others, links each part inside one to it by
     the radiation of a small body in an enclosure. Without ``arrays`` the
     flexible arrays neither shade nor are shaded and radiate to space as
-    before."""
+    before. Version 12 (decisions MA-01 to MA-04): ``driven_arrays`` puts
+    the Sun-tracking arrays in the traced scene too, at the drive and
+    hinge angles the run recorded; it needs ``arrays``."""
 
     shading: bool = False
     exchange: bool = False
@@ -822,11 +825,14 @@ class ThermalRadiationConfig:
     planet_shading: bool = False  # albedo and planetary infrared shaded too (version 11)
     arrays: bool = False  # flexible arrays without a drive traced too (version 11)
     inner_emissivity: float | None = None  # [-] of the holders' inner walls; None: no inner exchange (version 11)
+    driven_arrays: bool = False  # Sun-tracking arrays traced at their recorded pose, with arrays (version 12)
 
     def validate(self, where: str) -> None:
         where = f"{where}: radiation"
-        for name in ("shading", "exchange", "planet_shading", "arrays"):
+        for name in ("shading", "exchange", "planet_shading", "arrays", "driven_arrays"):
             _require(isinstance(getattr(self, name), bool), f"{where}: {name} must be true or false")
+        _require(self.arrays or not self.driven_arrays,
+                 f"{where}: driven_arrays needs arrays (the driven arrays join the arrays in the traced scene)")
         for name, (low, high) in (("shading_samples", SHADING_SAMPLES_RANGE),
                                   ("view_factor_rays", VIEW_FACTOR_RAYS_RANGE)):
             value = getattr(self, name)
@@ -1221,7 +1227,8 @@ _USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_
          11: lambda section: bool(section.get("element_moves")) or any(
              (node.get("mesh") or {}).get("element_type") == "imported" for node in section.get("nodes") or [])
          or any((section.get("radiation") or {}).get(name) for name in ("planet_shading", "arrays"))
-         or (section.get("radiation") or {}).get("inner_emissivity") is not None}
+         or (section.get("radiation") or {}).get("inner_emissivity") is not None,
+         12: lambda section: bool((section.get("radiation") or {}).get("driven_arrays"))}
 
 
 def _names_age(section: dict) -> bool:

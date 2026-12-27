@@ -271,12 +271,14 @@ def has_summary(folder: str | Path) -> bool:
 # drew, decision MC-44: spacemissionstudio_burn_errors.data). Cases added
 # to a batch keep their own message files beside these, named
 # <stem>.added-<first case>.data (engine.monte_carlo.add_cases, audit
-# 2026-12 BLD-01).
+# 2026-12 BLD-01). A case whose external flight software failed keeps why,
+# with the end of the program's output, in run<N>.flight-software.txt
+# (sil.batch, slice SW-24).
 BATCH_FILE_PATTERNS = ("MonteCarlo.data", "archive.provenance.json", SUMMARY_JSON, SUMMARY_NPZ,
                        "run*.data", "run*.json", "*.scState.*.data", "spacemissionstudio_outcome*.data",
                        "spacemissionstudio_data_files.data", "spacemissionstudio_burn_errors.data",
                        "spacemissionstudio_pointing_errors.data",
-                       "*.added-*.data")
+                       "*.added-*.data", "run*.flight-software.txt")
 
 
 def batch_files(folder: str | Path) -> list[Path]:

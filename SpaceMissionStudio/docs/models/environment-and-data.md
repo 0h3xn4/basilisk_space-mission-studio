@@ -147,6 +147,40 @@ the span that it propagates over. Thus the scenario checks give a warning
 when the TLE's epoch is more than `age_warning_days` (3 days,
 `tle.age_warning_days`) from the scenario's epoch.
 
+## Earth albedo and infrared pressure
+
+With `earth_radiation_pressure` (schema 34), a spacecraft feels the
+sunlight that the Earth reflects and the infrared that it emits. Its
+switch is in the Spacecraft editor, under Atmospheric drag / solar
+radiation pressure. It needs
+`enable_srp` and the Earth as the central body, and it is off unless set.
+
+- **The fluxes.** Basilisk's `earthRadiationModel` (Knocke, Ries and
+  Tapley 1988) splits the Earth into 180 x 360 patches. It adds up the
+  albedo of each sunlit patch that the spacecraft sees, and the infrared
+  of each patch that it sees. Each sum has a flux-weighted direction,
+  from the Earth toward the spacecraft. The app keeps the module's defaults: an
+  albedo of 0.3 and an infrared flux of 237 W/m^2 (decision ERP-2).
+- **The net flux.** The module's fluxes are the plain sums of the patch
+  fluxes. The patches lie in a cone around the direction to the Earth,
+  so their pushes partly cancel. The force uses the sum times
+  `(1 + cos(rho)) / 2`, with `sin(rho) = R / r`: 0.67 at 400 km, 0.72 at
+  700 km (decision ERP-3). This is exact for the infrared of a uniform
+  sphere and within 1 % for the albedo wherever the albedo is large.
+- **The force.** Without facets, `Cr A F / c` along each direction, with
+  `srp_area_m2` and `srp_coeff`. With facets, the solar pressure's facet
+  equations for light from each direction, with the facets' lit parts
+  when `facet_shadowing` is on. An `extForceTorque` effector of the
+  spacecraft applies it (`{sc}EarthRadiationPressureForce`).
+- **The series.** `{sc}.earth_radiation.flux` gives the module's albedo
+  and infrared fluxes [W/m^2], and `{sc}.earth_radiation.force_N` the
+  force applied [N], inertial frame. Results › Orbit › Earth radiation
+  pressure plots both.
+- **The size.** Template 22 (550 km, an area to mass ratio of
+  0.01 m^2/kg) gets a mean of 1.34e-8 m/s^2, 36 % of its mean solar
+  pressure. Vielberg and Kusche (2020) give about 1.4e-8 against
+  3.7e-8 m/s^2 (38 %) for GRACE (`tests/test_earth_radiation_pressure.py`).
+
 ## Fixed rules, and why
 
 These rules are properties of the data or of the mathematics. A project
@@ -178,6 +212,12 @@ does not choose them.
   **Open** beside its source. `run --explain` prints the trace.
 - **The magnetic field model (WMM) is valid for 5 years** from its epoch,
   by its release rule. After that, a run gives a warning.
+- **Mercury and Jupiter have a dipole field** at the centre of the planet
+  (`engine/magnetic_dipole.py`). Mercury's is 200 nT along the spin axis.
+  Jupiter's is the dipole of JRM33: 4.177 gauss, tilted by 10.25 deg.
+  Jupiter's field has the opposite polarity to the Earth's.
+  [Limitations](../reference/limitations.md) says what a dipole leaves
+  out.
 - **Space weather older than 60 days is out of date.** The **Reference
   data** window shows it as **Out of date**. This applies to the whole
   app, not to one scenario.

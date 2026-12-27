@@ -75,15 +75,17 @@ from .findings import Finding
 from .base import (CURRENT_SCHEMA_VERSION, MAX_NAME_CHARS, ScenarioValidationError, _NAME_FORBIDDEN,  # noqa: F401
                    _StructureError, _WINDOWS_RESERVED, _finite_vector, _is_direction_vector, _is_finite_number,
                    _prefixed, _require, name_error, problem_text)
+from .attitude_names import SCHEMA_18_FSW_MODES, SUPPORTED_FSW_MODES
 from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
 from . import firmware as firmware_schema
+from . import flight_software as flight_software_schema
 from . import operations as operations_schema
 from . import solve as solve_schema
 from . import sweep as sweep_schema
 from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
-from .budgets import PointingConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
+from .budgets import LinkTablesConfig, PointingConfig, RunPowerConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
 from .thermal import ThermalConfig
 from .model import (EQUIPMENT_KINDS, FacePropertyConfig, JOINT_ANGLE_LIMIT_DEG, LAUNCHER_SHAPES,  # noqa: F401
                     LauncherConfig, MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS,
@@ -384,11 +386,6 @@ def thruster_param_errors(where: str, params: dict) -> list:
 # params set the motor_thermal_* group below -- a reaction wheel's spin
 # losses/friction generate real heat, independent of whether this
 # spacecraft has any "thermal" sensor configured at all.
-SUPPORTED_FSW_MODES = ("inertial3D", "hillPoint", "velocityPoint", "sunSafePoint", "locationPointing",
-                       "attitudeTimeline", "spinStabilised", "momentumBias")
-# Schema 19 (42 review I42-09, engine.attitude_modes): the two modes whose
-# controller is SMS's own instead of mrpFeedback.
-SCHEMA_18_FSW_MODES = ("spinStabilised", "momentumBias")
 SUPPORTED_ANTENNA_PATTERNS = ("fixed", "cosine", "table")
 _MIN_COSINE_GAIN_DBI = 10.0 * math.log10(2.0) - 1e-9  # [dBi] cos^0 over a hemisphere, the least a "cosine" pattern can have
 
@@ -812,6 +809,17 @@ def _validate_facet_shadowing(sc) -> None:
              "the shadows")
     _require(sc.enable_drag or sc.enable_srp, f"{sc.name}: facet_shadowing shades the drag and the solar "
              "radiation pressure: enable at least one of them")
+
+
+def _validate_earth_radiation_pressure(sc) -> None:
+    """``earth_radiation_pressure`` (schema 34, decision ERP-5): the
+    optical properties it pushes on are the solar radiation pressure's."""
+    if not sc.earth_radiation_pressure:
+        return
+    _require(isinstance(sc.earth_radiation_pressure, bool),
+             f"{sc.name}: earth_radiation_pressure must be true or false")
+    _require(sc.enable_srp, f"{sc.name}: earth_radiation_pressure pushes on the solar radiation pressure's area "
+             "and coefficient (or its facets): set enable_srp too")
 
 
 def _validate_slosh(sc) -> None:
@@ -1582,7 +1590,7 @@ class MagneticMomentumManagementConfig:
     commanded RW motor torque (sitting between ``rwMotorTorque`` and the
     RW hardware) so each wheel's speed is driven toward its own entry in
     ``wheel_speed_biases_rad_s``, using whatever magnetic torque the
-    real geomagnetic field (Basilisk's WMM model) allows at the
+    central body's magnetic field (:data:`MAGNETIC_FIELDS`) allows at the
     spacecraft's current position -- see ``examples/scenarioMtbMomentumManagement.py``,
     the real, shipped example this is built from.
 
@@ -1593,9 +1601,8 @@ class MagneticMomentumManagementConfig:
     Requires BOTH ``"reaction_wheel"`` actuators AND
     ``"magnetic_torque_rod"`` actuators configured on this same
     spacecraft (mirroring :class:`MomentumDumpingConfig`'s own
-    requirement), and ``gravity.central_body == "earth"`` (Basilisk's
-    WMM magnetic field model is Earth-only, same restriction as a
-    ``"magnetometer"`` sensor -- see ``engine.fsw``'s module docstring).
+    requirement), and a ``gravity.central_body`` of
+    :data:`MAGNETIC_FIELDS`, as a ``"magnetometer"`` sensor does.
     That central-body check is enforced twice: once here for immediate,
     in-dialog feedback, and once more at the engine layer
     (``engine.service.SimulationService.build()``) when the scenario
@@ -2148,6 +2155,12 @@ class SpacecraftConfig:
     # part that the model's other parts leave open to the Sun or the flow
     # (engine.facet_shadowing; schema 22). Written only when set.
     facet_shadowing: bool = False
+    # The push of the sunlight the Earth reflects and of the infrared it
+    # emits (engine.earth_radiation_pressure; schema 34): Basilisk's
+    # earthRadiationModel, with the SRP area and coefficient or the facets
+    # above. Needs enable_srp and the Earth as the central body. Written
+    # only when set.
+    earth_radiation_pressure: bool = False
 
     # Torque from the central body's (and, if present, any third-body
     # perturber's) gravity gradient across the spacecraft's own mass
@@ -2186,6 +2199,11 @@ class SpacecraftConfig:
     # their start time or event (list[AttitudeEntryConfig]; schema 13,
     # decision AT-1). Written only when set.
     attitude_timeline: list = field(default_factory=list)
+    # Modules of the user's in the attitude chain, and further pointing
+    # modes with the conditions that switch between them
+    # (schema.flight_software.FlightSoftwareConfig, slice SW-22). Written
+    # only when set.
+    flight_software: flight_software_schema.FlightSoftwareConfig | None = None
 
     power: PowerConfig | None = None
     rf_link: RFLinkConfig | None = None
@@ -2370,6 +2388,7 @@ class SpacecraftConfig:
                       "fsw_params['target_ground_station'] or fsw_params['target_body']")
         timeline_errors = attitude_timeline_errors(self)
         _require(not timeline_errors, timeline_errors[0] if timeline_errors else "")
+        flight_software_schema.validate_spacecraft(self)
         if self.fsw_mode == "sunSafePoint" and self.fsw_params.get("use_css_estimation"):
             _require(any(s.kind == "coarse_sun_sensor" for s in self.sensors),
                       f"{self.name}: fsw_params['use_css_estimation'] is set but this spacecraft has no "
@@ -2592,6 +2611,7 @@ class SpacecraftConfig:
                   "whole dry spacecraft, arrays included")
         _validate_slosh(self)
         _validate_facet_shadowing(self)
+        _validate_earth_radiation_pressure(self)
         if self.data_handling is not None:
             self.data_handling.validate(self.name)
             _require(self.power is not None or not self.data_handling.needs_power,
@@ -2743,8 +2763,15 @@ class GroundStationConfig:
 
 
 #: Central body -> (gravity field, its maximum degree and order); the files are
-#: Basilisk's support data (engine.gravity_field).
-GRAVITY_FIELDS = {"earth": ("GGM03S", 180), "mars barycenter": ("GGM2B", 80)}
+#: Basilisk's support data and the package's data/gravity (engine.gravity_field).
+GRAVITY_FIELDS = {"earth": ("GGM03S", 180), "mars barycenter": ("GGM2B", 80), "moon": ("GRGM900C", 180),
+                  "venus": ("MGNP180U", 70), "mercury": ("HgM008", 100), "jupiter barycenter": ("JUP365", 10)}
+#: Central body -> the highest degree with tesseral terms, where its field has the zonal terms only above it.
+ZONAL_ABOVE_DEGREE = {"jupiter barycenter": 1}
+#: Central body -> its magnetic field model: Basilisk's World Magnetic Model of the Earth, or its centred dipole
+#: (engine.magnetic_dipole). A magnetometer, magnetic momentum management, a residual dipole and momentum-bias torque
+#: rods need one.
+MAGNETIC_FIELDS = {"earth": "WMM", "mercury": "centred dipole", "jupiter barycenter": "centred dipole"}
 MAX_GRAVITY_DEGREE = max(degree for _name, degree in GRAVITY_FIELDS.values())
 SUPPORTED_SPACE_WEATHER_SOURCES = ("bundled", "local_file")
 SUPPORTED_FORECAST_PERCENTILES = (95.0, 50.0, 5.0)  # [%] MSFC's published columns
@@ -3725,7 +3752,8 @@ class Scenario:
                           f"{sc.name}: comms_pointing.target_ground_station "
                           f"{sc.comms_pointing.target_ground_station!r} is not one of this scenario's "
                           f"ground_stations {gs_names}")
-        problems = [p for sc in self.spacecraft for p in attitude_timeline_reference_errors(self, sc)]
+        problems = [p for sc in self.spacecraft for p in (*attitude_timeline_reference_errors(self, sc),
+                                                          *flight_software_schema.reference_problems(self, sc))]
         _require(not problems, problems[0] if problems else "")
         for sc in self.spacecraft:
             target_body = sc.fsw_params.get("target_body") if sc.fsw_mode == "locationPointing" else None
@@ -3873,28 +3901,27 @@ class Scenario:
                 _require(sc.orbit.type != "tle",
                           f"{sc.name}: a TLE orbit describes an Earth orbit, but gravity.central_body is "
                           f"{self.gravity.central_body!r} -- give the orbit as cartesian or classical elements")
-                _require(not any(sensor.kind == "magnetometer" for sensor in sc.sensors),
+                _require(not sc.earth_radiation_pressure,
+                          f"{sc.name}: earth_radiation_pressure is the Earth's albedo and infrared, but "
+                          f"gravity.central_body is {self.gravity.central_body!r} -- set it to 'earth', or turn "
+                          "earth_radiation_pressure off")
+                field = self.gravity.central_body in MAGNETIC_FIELDS
+                bodies = " or ".join(repr(name) for name in MAGNETIC_FIELDS)
+                _require(field or not any(sensor.kind == "magnetometer" for sensor in sc.sensors),
                           f"{sc.name}: has a 'magnetometer' sensor, but gravity.central_body is "
-                          f"{self.gravity.central_body!r}, not 'earth' -- magneticFieldWMM (the only "
-                          "magnetic-field model this app wires up) is Earth-only. Remove the magnetometer "
-                          "sensor, or set gravity.central_body to 'earth'")
-                # Same Earth-only WMM restriction, same mirroring reasoning
-                # -- engine.service.SimulationService.build() raises this
-                # exact condition (central_body != "earth" ->
-                # self._mag_field_model stays None) as a
-                # SimulationServiceError at run time (see that module's
-                # own "needs an Earth central body" message); mirrored
-                # here, same as magnetic_momentum_management's own
-                # docstring already said it SHOULD be (it previously
-                # pointed at this exact gap as deferred-to-engine-layer).
-                _require(sc.model_analyses is None or not sc.model_analyses.disturbance_torques
+                          f"{self.gravity.central_body!r}, which has no magnetic field model. Remove the "
+                          f"magnetometer sensor, or set gravity.central_body to {bodies}")
+                # The same field, the same refusal: engine.service raises it
+                # too when it builds a run without a field model.
+                _require(field or sc.model_analyses is None or not sc.model_analyses.disturbance_torques
                           or not any(sc.model_analyses.residual_dipole_a_m2),
-                          f"{sc.name}: model_analyses.residual_dipole_a_m2 needs the Earth's magnetic field (WMM), "
-                          f"but gravity.central_body is {self.gravity.central_body!r} -- set the dipole to zero")
-                _require(sc.magnetic_momentum_management is None,
+                          f"{sc.name}: model_analyses.residual_dipole_a_m2 needs a magnetic field model, but "
+                          f"gravity.central_body {self.gravity.central_body!r} has none -- set the dipole to zero, or "
+                          f"set gravity.central_body to {bodies}")
+                _require(field or sc.magnetic_momentum_management is None,
                           f"{sc.name}: has magnetic_momentum_management configured, but gravity.central_body "
-                          f"is {self.gravity.central_body!r}, not 'earth' -- magneticFieldWMM is Earth-only. "
-                          "Remove magnetic_momentum_management, or set gravity.central_body to 'earth'")
+                          f"is {self.gravity.central_body!r}, which has no magnetic field model. Remove "
+                          f"magnetic_momentum_management, or set gravity.central_body to {bodies}")
                 _require(sc.geo_station_keeping is None,
                           f"{sc.name}: geo_station_keeping is Earth-only (it plans east-west burns from "
                           f"Earth's J22 term), but gravity.central_body is {self.gravity.central_body!r}")
@@ -3984,6 +4011,7 @@ class Scenario:
         # load_scenario()'s own "from . import migrations" precedent, so
         # a future change to that TYPE_CHECKING guard can't silently
         # create one here.
+        from .power_modes import power_mode_errors
         from .references import _PLURAL, _command_references
 
         for ref in _command_references(self.mission_sequence, "mission_sequence"):
@@ -3991,6 +4019,8 @@ class Scenario:
             _require(ref.name in known,
                       f"{ref.path}: {ref.resource_kind} {ref.name!r} is not one of this scenario's "
                       f"{_PLURAL[ref.resource_kind]} {sorted(known)}")
+        mode_errors = power_mode_errors(self)
+        _require(not mode_errors, "; ".join(mode_errors))
 
     def _validate_dispersion_of_no_spacecraft(self, dispersion) -> bool:
         """Check a dispersion of the atmosphere or of a module attribute;
@@ -4063,7 +4093,7 @@ class Scenario:
     def _validate_schema_18_modes(self, sun_tracked: bool) -> None:
         """The scenario-wide needs of ``spinStabilised`` and ``momentumBias``
         (schema 19): no operations plan (its guidance arbitration needs
-        mrpFeedback), the Sun for a spin axis pointed at it, and the Earth's
+        mrpFeedback), the Sun for a spin axis pointed at it, and a magnetic
         field for momentum-bias torque rods."""
         operations = getattr(self, "operations", None)
         for sc in self.spacecraft:
@@ -4076,9 +4106,9 @@ class Scenario:
                 _require(sun_tracked, f"{sc.name}: fsw_params['point_spin_axis_at_sun'] needs the Sun's position "
                          "-- add 'sun' to gravity.third_body_perturbers")
             if sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators):
-                _require(self.gravity.central_body == "earth",
-                         f"{sc.name}: momentum-bias torque rods need the Earth's magnetic field (WMM): the Earth "
-                         "as the central body")
+                _require(self.gravity.central_body in MAGNETIC_FIELDS,
+                         f"{sc.name}: momentum-bias torque rods need a central body with a magnetic field model: "
+                         + " or ".join(repr(name) for name in MAGNETIC_FIELDS))
 
     def _validate_libration_orbits(self) -> None:
         """A libration-point orbit starts on the real Sun's and Moon's geometry around the Earth and needs the
@@ -4174,6 +4204,8 @@ class Scenario:
                               ("solar_arrays", SolarArrayConfig), ("slosh", SloshConfig)):
                 sc[name] = _records(cls, sc.pop(name, []), f"{where}.{name}")
             sc["attitude_timeline"] = _attitude_timeline(sc.pop("attitude_timeline", []), f"{where}.attitude_timeline")
+            sc["flight_software"] = flight_software_schema.from_dict(
+                sc.pop("flight_software", None), f"{where}.flight_software", _record, _records, _fields_of)
             for name in ("sensors", "actuators"):
                 for k, item in enumerate(sc[name]):
                     if item.mount is not None:
@@ -4407,10 +4439,15 @@ def _compact_spacecraft(sc: dict) -> None:
     and the sections the helpers below name."""
     _compact_orbit(sc["orbit"])
     _compact_solar_arrays(sc)
+    section = flight_software_schema.compact(sc.pop("flight_software", None) or {})
+    if section:  # written only when set (slice SW-22)
+        sc["flight_software"] = section
     if not sc.get("slosh"):  # written only when set (schema 20)
         sc.pop("slosh", None)
     if not sc.get("facet_shadowing"):  # written only when set (schema 22)
         sc.pop("facet_shadowing", None)
+    if not sc.get("earth_radiation_pressure"):  # written only when set (schema 34)
+        sc.pop("earth_radiation_pressure", None)
     mass = (sc.get("model") or {}).get("mass_properties")
     if mass is not None and not mass.get("source_path"):
         mass.pop("source_path", None)

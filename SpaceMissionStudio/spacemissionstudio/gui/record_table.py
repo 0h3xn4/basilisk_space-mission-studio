@@ -17,7 +17,7 @@
 """The editable record table of the thermal editor and the material
 library window (decision TE-1): a list of records of one dataclass, a
 row each, each cell text read by its column's kind (a number, an
-optional number, a list of names "a, b", a range "low, high", JSON).
+optional number, a list of names "a, b" or numbers, a range "low, high", JSON, named values "K=0.5, axis=0 0 1").
 
 It is the model/view grid of the GUI (a ``QAbstractTableModel`` with
 ``ItemIsEditable``): no grid lines, numbers right-aligned in tabular
@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 from collections.abc import Callable
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, Signal
@@ -95,10 +96,12 @@ def _text(value, kind: str) -> str:
         return ""
     if kind == "b":
         return "yes" if value else "no"
-    if kind in ("L", "R", "R?"):
+    if kind in ("L", "A", "R", "R?"):
         return ", ".join(_number(v) for v in value)
     if kind == "N":
         return _ranges(value)
+    if kind == "W":
+        return _named_text(value)
     if kind in ("J", "H"):
         return "" if value in ({}, []) else json.dumps(value)
     if kind == "D":
@@ -129,14 +132,15 @@ def _read(text: str, kind: str, where: str, section: str = "thermal"):
             if text.lower() in ("", "no", "false", "0", "off"):
                 return False
             raise ValueError(f"'{text}' is not yes or no")
-        if kind == "L":
-            return [name.strip() for name in text.split(",") if name.strip()]
+        if kind in ("L", "A"):
+            parts = [part.strip() for part in text.split(",") if part.strip()]
+            return parts if kind == "L" else [float(part) for part in parts]
         if kind == "N":
             return _numbers(text)
         if kind in ("J", "H"):
             return json.loads(text) if text else None
-        if kind in ("D", "P", "M"):
-            return _pairs(text, kind) if text else None
+        if kind in ("D", "P", "M", "W"):
+            return _READERS.get(kind, _pairs)(text, kind) if text else None
         if not text:
             if kind.endswith("?"):
                 return None
@@ -209,6 +213,49 @@ def _pairs(text: str, kind: str):
         else:
             out[key.strip()] = float(value)
     return out
+
+
+def _named_values(text: str, _kind: str = "W") -> dict:
+    """A "W" cell read: "K=0.5, axis=0 0 1, station=Svalbard, damp=yes". A
+    value of numbers is a number, or a list with spaces between; any other
+    is text, in double quotes where it holds a comma or looks like a number."""
+    out: dict = {}
+    for item in re.findall(r'(?:[^,"]|"[^"]*")+', text):
+        key, sep, value = item.partition("=")
+        key, value = key.strip(), value.strip()
+        if not sep or not key or not value:
+            raise ValueError(f"'{item.strip()}' is not 'name=value'")
+        if value[0] == '"' and value[-1] == '"' and len(value) > 1:
+            out[key] = value[1:-1]
+        elif value in ("yes", "no"):
+            out[key] = value == "yes"
+        else:
+            try:
+                numbers = [float(part) for part in value.split()]
+                out[key] = numbers if len(numbers) > 1 else numbers[0]
+            except ValueError:
+                out[key] = value
+    return out
+
+
+def _named_text(values: dict) -> str:
+    """The text of a "W" cell (:func:`_named_values` reads it back)."""
+    parts = []
+    for key, value in values.items():
+        if isinstance(value, bool):
+            text = "yes" if value else "no"
+        elif isinstance(value, (list, tuple)):
+            text = " ".join(_number(float(v)) for v in value)
+        elif isinstance(value, str):
+            plain = "," not in value and value.strip() == value and _named_values(f"v={value or 0}")["v"] == value
+            text = value if plain else f'"{value}"'
+        else:
+            text = _number(value)
+        parts.append(f"{key}={text}")
+    return ", ".join(parts)
+
+
+_READERS = {"W": _named_values}
 
 
 class RecordModel(QAbstractTableModel):

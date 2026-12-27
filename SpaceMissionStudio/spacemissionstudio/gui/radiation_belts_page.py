@@ -16,7 +16,9 @@
 #
 #
 """Orbit › Radiation belts (idea I42-15): the trapped protons and
-electrons along the last run's orbit (``analyses.trapped_radiation``).
+electrons along the last run's orbit (``analyses.trapped_radiation``),
+in two tabs, **Flux** and **Dose** (:mod:`gui.radiation_dose_view`: the
+dose behind an aluminium shield). The Flux tab:
 
 * **The map**: the flux above the chosen energy at the orbit's mean
   altitude, in bands of a decade over the Earth's image, with the ground
@@ -52,10 +54,11 @@ from .data_table import DataTable, Row
 from .feedback import show_toast
 from .ground_map_widget import GRID_STEP_DEG, TEXTURE_2K, to_pixels, wrap_segments
 from .model_worker import SerialWorker
+from .radiation_dose_view import DoseView
 from .theme import SPACE, current_theme, on_change, set_role, ui_font
 from .theme.radiation_belts_style import radiation_belts_style
 from .value_sheet import NoteList
-from .widgets import ComboBox, EmptyState
+from .widgets import ComboBox, EmptyState, TabWidget
 
 SOLAR_LABELS = (("Worst case", "worst"), ("Solar minimum", "minimum"), ("Solar maximum", "maximum"))
 FIELD_LABELS = (("The maps' own", "map"), ("The run's date", "date"))
@@ -66,6 +69,7 @@ _BAR_STEP_PX = 72  # [px] a decade's widest swatch in the colour bar
 RASTER_WIDTH = 720  # [px] of the flux image, drawn larger smoothly
 MAX_CHART_POINTS = 4000  # [-] of the chart's line
 UNIT = "1/(cm² s)"
+FLUX_TAB, DOSE_TAB = "Flux", "Dose"
 _NO_RUN = ("No run yet", "Run a scenario around the Earth: the trapped protons and electrons along its orbits are "
            "shown here.")
 _NOT_EARTH = ("No belts for this run", "NASA's belt maps are of the Earth only, and need the positions of a run "
@@ -449,6 +453,18 @@ class RadiationBeltsPage(QWidget):
         self.electrons_button.clicked.connect(self.electrons_requested)
         missing.addWidget(self.electrons_button)
         column.addWidget(self.missing)
+        self.tabs = TabWidget()
+        self.tabs.addTab(self._build_flux(), FLUX_TAB)
+        self.dose_view = DoseView()
+        self.tabs.addTab(self.dose_view, DOSE_TAB)
+        column.addWidget(self.tabs, 1)
+        return content
+
+    def _build_flux(self) -> QWidget:
+        flux = QWidget()
+        column = QVBoxLayout(flux)
+        column.setContentsMargins(0, SPACE["sm"], 0, 0)
+        column.setSpacing(SPACE["sm"])
         picks = QHBoxLayout()
         picks.setSpacing(SPACE["sm"])
         self.particle_combo = ComboBox()
@@ -475,7 +491,7 @@ class RadiationBeltsPage(QWidget):
         column.addWidget(self.table, 2)
         self.notes = NoteList("note")
         column.addWidget(self.notes)
-        return content
+        return flux
 
     # -- the run ----------------------------------------------------------------
 
@@ -498,6 +514,7 @@ class RadiationBeltsPage(QWidget):
     def _forget(self) -> None:
         self.worker.cancel()
         self.found, self.maps = None, {}
+        self.dose_view.set_belts(None)
         self._refresh_enabled()
 
     def _ask(self) -> None:
@@ -554,6 +571,7 @@ class RadiationBeltsPage(QWidget):
         self.particle_combo.setCurrentIndex(max(self.particle_combo.findData(current), 0))
         self.particle_combo.blockSignals(False)
         self._on_particle()
+        self.dose_view.set_belts(self.found, self._scenario, self._result)
         self.stack.setCurrentIndex(1)
         self._refresh_enabled()
         self._on_cursor_moved()

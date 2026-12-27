@@ -39,11 +39,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
+from ..engine.power_modes import constant_load_w, follows_budget
 from ..schema import firmware as firmware_schema
 from .build import BuildError, BuildResult, build, left_out
 from .codegen import GENERATED_FOLDER, EntryPoints
 from .compilers import data_dir
 from .flags import FlagOptions
+from .recipe import Recipe
 
 
 class ProjectError(ValueError):
@@ -136,6 +138,16 @@ def _group_bench(kind: str) -> tuple[Callable, Callable]:
     return (lambda sensors: sensors_of(group.actuator, group.maximum, sensors)), run_sensor_case
 
 
+def _group_source(group, spacecraft):
+    """``group.source(spacecraft)``; for the power bench with the bus load the
+    run starts with (``engine.power_modes``), which its power section holds
+    unless the run follows the power budget."""
+    source = group.source(spacecraft)
+    if group.collection == "power" and follows_budget(spacecraft):
+        return replace(source, bus_idle_power_w=constant_load_w(spacecraft))
+    return source
+
+
 def _group_target(project, spacecraft, device: str | None) -> Target:
     group = project.group()
     if device not in (None, group.device):
@@ -143,7 +155,7 @@ def _group_target(project, spacecraft, device: str | None) -> Target:
                            f"{group.device!r}, not {device!r}")
     units_of, _ = _group_bench(project.interface.kind)
     try:
-        units = units_of(group.source(spacecraft))
+        units = units_of(_group_source(group, spacecraft))
     except ValueError as exc:
         raise ProjectError(f"project {project.id!r}: {exc}") from None
     return Target(project, spacecraft, None, 0, units)
@@ -194,9 +206,10 @@ def build_spec(where: Target, scenario_path: str | Path | None, interface):
 
     project = where.project
     folder = firmware_schema.source_folder(project, scenario_path)
-    sources = selected_sources(folder, project.source)
+    recipe = Recipe.of(project.source)
+    sources = selected_sources(folder, project.source) if recipe is None else ()
     return device_spec(folder, interface, sources, entry=entry_points(project, interface), rate_ns=where.rate_ns,
-                       device=where.device, options=flag_options(project.source))
+                       device=where.device, options=flag_options(project.source), recipe=recipe)
 
 
 def builds_root(project, scenario_path: str | Path | None) -> Path:
@@ -231,16 +244,21 @@ def expected_sources(path: str | Path) -> dict[str, str]:
 def build_project(where: Target, scenario_path: str | Path | None, interface, compiler, *,
                   expect: dict[str, str] | None = None, root: Path | None = None,
                   progress: Callable[[str, float], None] | None = None,
-                  cancelled: Callable[[], bool] | None = None, word_bits: int = 0) -> BuildResult:
+                  cancelled: Callable[[], bool] | None = None, word_bits: int = 0,
+                  run_commands: bool = False) -> BuildResult:
     """Build the firmware of ``where``. With ``expect``, the build stops
     before it compiles when the snapshot's sources differ from it
     (:class:`.build.BuildError`). ``word_bits`` 32: a 32-bit program
-    (slice FIL-40)."""
+    (slice FIL-40). ``run_commands``: the user agreed to the project's own
+    build commands for this build (slice SW-20)."""
     spec = build_spec(where, scenario_path, interface)
     if word_bits:
+        if spec.recipe is not None:
+            raise ProjectError(f"project {where.project.id!r} has its own build commands, so the app cannot build it "
+                               "for 32 bits")
         spec = replace(spec, options=replace(spec.options, word_bits=word_bits))
     return build(spec, compiler, root or builds_root(where.project, scenario_path), progress=progress,
-                 cancelled=cancelled, expected_sources=expect)
+                 cancelled=cancelled, expected_sources=expect, run_commands=run_commands)
 
 
 def device_targets(scenario, project) -> list[Target]:

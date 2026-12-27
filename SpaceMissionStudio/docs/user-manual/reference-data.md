@@ -9,7 +9,8 @@ disk on a computer without internet, and undo an update.
 |---|---|---|---|
 | SPICE kernels (leap seconds, planet positions, masses, orientations) | Time, Sun and Moon positions | NAIF | about 116 MB with the next three |
 | Gravity fields (GGM03S, GGM2B) | The detailed gravity of Earth and Mars | the Basilisk repository | |
-| Magnetic model (WMM2025) | Torque rods, magnetometers | the Basilisk repository | |
+| Gravity fields of the Moon, Venus, Mercury and Jupiter | The detailed gravity of these bodies | in the app (NASA's GMAT and Planetary Data System, NAIF) | about 1.3 MB |
+| Magnetic model (WMM2025) | Torque rods, magnetometers around the Earth | the Basilisk repository | |
 | Albedo maps (Earth CERES, Mars TES) | Reflected sunlight on the sun sensors | the Basilisk repository | |
 | Atmosphere profiles (U.S. Standard Atmosphere 1976, Earth-GRAM 2016 and NRLMSISE-00 nominal profiles) | The tabular atmosphere (`atmosphere_model` "tabular") | the Basilisk repository | |
 | Space weather (observed F10.7 and Ap) | Atmospheric density, and so drag | CelesTrak | about 3 MB |
@@ -18,6 +19,7 @@ disk on a computer without internet, and undo an update.
 | 433 Eros ephemeris and shape model | A run around Eros ([small bodies](small-body-navigation.md)) | NAIF and the Basilisk repository; downloaded when you ask | about 5 MB |
 | ITU-R P.676-13, data file Part 1 | The attenuation of the radio link by the gases of the atmosphere, when a project chooses it (`link.atmospheric_loss`) | the ITU; downloaded when you ask | 44 kB |
 | Trapped proton maps AP8 and magnetic field IGRF-14 | The protons of **Orbit › Radiation belts** | in the app (NASA, IAGA) | |
+| Depth-dose tables of SHIELDOSE-2 | **Orbit › Radiation belts › Dose** | in the app (NIST) | |
 | Trapped electron maps AE8 | The electrons of **Orbit › Radiation belts** | NASA's package `radbelt` on PyPI; downloaded when you ask | 29 kB |
 
 A run never downloads data. The space weather is always real data: the
@@ -27,7 +29,7 @@ profile.
 The installers do not include the ITU file: the ITU permits its
 reproduction only with permission. They also leave out the files whose
 providers do not state that we may pass them on (owner decision Q-02).
-These are the gravity fields, the albedo maps, the atmosphere profiles,
+These are the gravity fields of Earth and Mars, the albedo maps, the atmosphere profiles,
 the space weather and the solar-activity prediction. Download them once,
 on the first start. A run that needs one of them before then stops and
 tells you how to get it.

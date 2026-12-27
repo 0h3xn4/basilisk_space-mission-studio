@@ -65,6 +65,7 @@ import dataclasses
 import weakref
 from dataclasses import dataclass, replace
 
+from ..schema.flight_software import torque_label
 from . import build_journal
 from .trace import Ref
 
@@ -311,6 +312,17 @@ RULES: tuple[Rule, ...] = (
          "facet_shadowing.ShadowedFacetForce", "{sc}Drag / {sc}Srp", function="engine.facet_shadowing",
          docs="docs/user-manual/3d-model.md", note="the facets' area toward the flow or the Sun that the 3D model shades, from the "
          "lit-fraction table; stamped with the time of the state it read"),
+    Rule(rf"^{_SC}\.earth_radiation\.flux$", "sms_module", "earth_radiation_pressure.EarthRadiationForce",
+         "{sc}EarthRadiationPressure", configured_from=("{sc}EarthRadiation",),
+         function="engine.earth_radiation_pressure", docs=_DOCS_ENV,
+         note="albedoFlux and irFlux of Basilisk's earthRadiationModel ({sc}EarthRadiation, its "
+         "earthRadiationOutMsg), as the force read them: the sum of the patch fluxes; stamped with the time of "
+         "the state it read"),
+    Rule(rf"^{_SC}\.earth_radiation\.force_N$", "sms_module", "earth_radiation_pressure.EarthRadiationForce",
+         "{sc}EarthRadiationPressure", configured_from=("{sc}EarthRadiation",),
+         function="engine.earth_radiation_pressure", docs=_DOCS_ENV,
+         note="the force it writes into {sc}EarthRadiationPressureForce, inertial frame: the net flux factor "
+         "times each flux, along its direction (decision ERP-3)"),
     Rule(rf"^{_SC}\.solar_array\.(?P<name>[^.]+)\.power$", "basilisk_message", "simpleSolarPanel.SimpleSolarPanel",
          "{sc}ArrayPower_{name}", "nodePowerOutMsg", "netPower", docs=_DOCS_LINK,
          note="stamped with the time of the state it read, one step before the tick (audit 2026-12 SIM-06)"),
@@ -320,6 +332,12 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_SC}\.blinding\.[^.]+$", "python_post", function="analyses.run_analyses.add_to",
          derived_from=("{sc}.attitude_sigma_BN", "{sc}.position_N"),
          docs=_DOCS_ANALYSES, note="the Sun and Moon from the run's ephemeris (analyses.blinding)"),
+    Rule(rf"^{_SC}\.power\.bus_load$", "basilisk_message", "simplePowerSink.SimplePowerSink", "{sc}BusPowerSink",
+         "nodePowerOutMsg", "netPower", function="engine.power_modes", docs="docs/user-manual/budgets.md",
+         note="the load of the system mode and the hold power (budgets.run), positive for a load; stamped like "
+         "battery_net_power, one step before the tick"),
+    Rule(rf"^{_SC}\.power\.mode$", "sms_module", "power_modes.RunPower", function="engine.power_modes",
+         docs="docs/user-manual/budgets.md", note="the place of the system mode in budgets.modes, 0 the first"),
     # Orbit control and formations: SpaceMissionStudio's own modules.
     Rule(rf"^{_SC}\.station_keeping\.[a-z_]+$", "sms_module", "orbit_maintenance.StationKeepingController",
          "{sc}StationKeeping", function="engine.orbit_maintenance",
@@ -343,6 +361,8 @@ RULES: tuple[Rule, ...] = (
          function="engine.fsw", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.attitude_timeline\.[a-z_]+$", "sms_module", "attitude_timeline.AttitudeTimelineReference",
          "{sc}_attitudeTimeline", function="engine.attitude_timeline", docs=_DOCS_FSW),
+    Rule(rf"^{_SC}\.pointing_modes\.[a-z_]+$", "sms_module", "mode_manager.ModeManager", "{sc}_modeManager",
+         function="engine.mode_manager", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.optical_navigation\.[a-z_0-9]+$", "basilisk_message", "relativeODuKF.RelativeODuKF",
          "{sc}RelativeODuKF", "filtDataOutMsg", "state", function="engine.optical_navigation.result_series", docs=_DOCS_FSW,
          note="result_series combines the filter's navStateOutMsg and filtDataOutMsg with pixelLine's opNavOutMsg"),
@@ -556,6 +576,18 @@ def _link_sources(scenario, link_name: str) -> tuple[str, ...]:
     return tuple(sources)
 
 
+def _own_chain(rule: Rule, scenario, spacecraft: str) -> Rule:
+    """The rule of the control torque with the module of the spacecraft's
+    own flight software chain that writes it, if one does (slice SW-22)."""
+    config = next((sc for sc in getattr(scenario, "spacecraft", []) if sc.name == spacecraft), None)
+    label = torque_label(getattr(config, "flight_software", None))
+    if not label:
+        return rule
+    kind = label.split("_")[0]
+    return replace(rule, model_tag=f"{{sc}}_{label}", module_class=f"{kind}.{kind}Config",
+                   note="the last controller or filter of the spacecraft's flight software chain (engine.fsw_chain)")
+
+
 def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journal=None,
                task: str = "") -> SeriesLineage | None:
     """The lineage of the series ``name``, or None when no rule matches.
@@ -568,6 +600,8 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journ
         if match is None:
             continue
         groups = {key: value for key, value in match.groupdict().items() if value is not None}
+        if name.endswith(".control_torque"):
+            rule = _own_chain(rule, scenario, groups.get("sc", ""))
         central = getattr(getattr(scenario, "gravity", None), "central_body", "") or ""
         fill = lambda text: text.format(central=central, **groups)  # noqa: E731
         module_class, message, field_name = rule.module_class, rule.message, rule.field

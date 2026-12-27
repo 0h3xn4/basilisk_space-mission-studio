@@ -624,7 +624,7 @@ def _attribute(target="sat-1_mrpFeedback.K", **fields) -> DispersionConfig:
 
 def test_an_attribute_dispersion_saves_its_target_and_a_version_32_file_opens():
     """The target is saved for an attribute dispersion only; a version 32
-    file opens as version 33 with its dispersions as they were."""
+    file opens as the current version with its dispersions as they were."""
     scenario = _template("07_")
     scenario.monte_carlo.dispersions = [_attribute()]
     scenario.validate()
@@ -634,7 +634,7 @@ def test_an_attribute_dispersion_saves_its_target_and_a_version_32_file_opens():
     plain = json.loads(scenario_text(_template("37_")))
     assert all("target" not in d for d in plain["monte_carlo"]["dispersions"])
     plain["schema_version"] = 32
-    assert migrate(plain)["schema_version"] == 33
+    assert migrate(plain)["schema_version"] == CURRENT_SCHEMA_VERSION
 
 
 @pytest.mark.parametrize("dispersion, words", [

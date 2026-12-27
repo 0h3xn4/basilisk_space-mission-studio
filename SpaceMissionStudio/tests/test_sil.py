@@ -94,6 +94,27 @@ def test_the_exported_flight_software_in_the_loop_reproduces_the_simulation_exac
         assert np.array_equal(series.data, result.series[name].data, equal_nan=True), name
 
 
+def test_a_spacecrafts_own_chain_flies_in_the_loop_exactly_and_modes_are_refused(tmp_path):
+    """SW-22: the modules a user adds are part of the exported program and
+    of the comparison; further pointing modes have no C code, so the run
+    says so before it starts."""
+    from spacemissionstudio.schema import flight_software as fs
+    from spacemissionstudio.sil.runner import SilError, SilOptions, run_sil
+
+    scenario = _template("07", 3)
+    craft = scenario.spacecraft[0]
+    craft.flight_software = fs.FlightSoftwareConfig(chain=[
+        fs.FswModuleConfig("mrpSteering"), fs.FswModuleConfig("rateServoFullNonlinear"),
+        fs.FswModuleConfig("lowPassFilterTorqueCommand", {"wc": 0.5})])
+    program = str(_program(_export_and_build(scenario, craft.name, tmp_path), "fsw_host"))
+    _result, report = run_sil(scenario, craft.name, SilOptions(program))
+    assert report.completed and report.max_abs_error == 0.0 and report.signals_missing == 0 and not report.warnings
+    craft.flight_software.modes = [fs.FswModeConfig("safe", "sunSafePoint")]
+    craft.flight_software.transitions = [fs.ModeTransitionConfig("any", "safe", "time_s", "above", 60.0)]
+    with pytest.raises(SilError, match="further pointing modes"):
+        run_sil(scenario, craft.name, SilOptions(program))
+
+
 def test_the_adapter_template_runs_and_is_reported_as_writing_nothing(built_07):
     """As generated, the adapter answers every step without commands: the
     run completes, the wheels get no motor torque, and every signal is

@@ -335,6 +335,9 @@ _FIELD_WIDGETS = {"name": "name_edit", "libration_station_keeping.maneuver_inter
                   "facets": "facet_table", "solar_arrays": "solar_array_table", "slosh": "slosh_table", "sensors": "sensor_list",
                   "actuators": "actuator_list", "model": "open_model_button", "fsw_params": "fsw_param_form",
                   "control_params": "control_param_form",
+                  # Edited in Software › Modules and modes, which is off while the scenario does not validate: a
+                  # problem of the section leads to the pointing mode that it builds on.
+                  "flight_software": "fsw_mode_combo",
                   "power.panel_normal_b": "panel_normal_x", "rf_link.frequency_hz": "frequency_ghz",
                   "rf_link.data_rate_bps": "data_rate_mbps", "rf_link.tx_power_w": "tx_power_w",
                   "rf_link.tx_antenna_gain_dbi": "tx_antenna_gain_dbi",
@@ -556,6 +559,7 @@ _FIELD_PATHS = {
     "srp_coeff": "srp_coeff",
     "srp_area_m2": "srp_area_m2",
     "facet_shadowing_check": "facet_shadowing",
+    "earth_radiation_pressure_check": "earth_radiation_pressure",
     "gravity_gradient_check": "enable_gravity_gradient",
     "power_group": "power",
     "panel_area_m2": "power.panel_area_m2",
@@ -657,6 +661,8 @@ class SpacecraftEditorDialog(QDialog):
         # The budgets section (equipment list, system modes): no form edits it
         # here, so a re-edit keeps it as it was.
         self._budgets = copy.deepcopy(config.budgets) if config is not None else None
+        # The flight software chain and the pointing modes: edited in Software › Modules and modes (slice SW-22).
+        self._flight_software = copy.deepcopy(config.flight_software) if config is not None else None
         self._full_inertia = list(config.inertia_kg_m2) if config is not None else list(
             self._fresh["inertia_kg_m2"])
         self._other_spacecraft_names = other_spacecraft_names or []
@@ -918,6 +924,14 @@ class SpacecraftEditorDialog(QDialog):
             "drag area above but for sunlight pressure instead of atmosphere."
         )
         drag_srp_form.addRow("SRP cross-section area [m^2]", self.srp_area_m2)
+        self.earth_radiation_pressure_check = QCheckBox("Add the Earth's albedo and infrared pressure")
+        self.earth_radiation_pressure_check.setToolTip(
+            "Adds the push of the sunlight that the Earth reflects and of the infrared it emits, on the same "
+            "area and coefficient (or facets) as the solar pressure (Basilisk's Earth radiation model). About a "
+            "third of the solar pressure in a low orbit. Needs solar radiation pressure and the Earth as the "
+            "central body.")
+        self.earth_radiation_pressure_check.setChecked(bool(config.earth_radiation_pressure) if config else False)
+        drag_srp_form.addRow(self.earth_radiation_pressure_check)
         layout.addWidget(drag_srp_group)
 
         facet_group = self.facet_group = QGroupBox("Surface facets (attitude-dependent drag / SRP)")
@@ -1163,11 +1177,11 @@ class SpacecraftEditorDialog(QDialog):
         self.magnetic_momentum_management_group.setToolTip(
             "Checking this ON continuously (not in discrete bursts, unlike 'Momentum dumping' "
             "above) biases the reaction wheels' commanded motor torque to drive each wheel's "
-            "speed toward a target bias, using whatever magnetic torque Earth's real geomagnetic "
-            "field (the WMM model) allows at the spacecraft's current position. The alternative "
+            "speed toward a target bias, using whatever magnetic torque the central body's magnetic "
+            "field allows at the spacecraft's current position. The alternative "
             "desaturation strategy to 'Momentum dumping' – use ONE or the other, never both. "
             "REQUIRES both 'reaction_wheel' and 'magnetic_torque_rod' actuators on this "
-            "spacecraft, and an Earth-centered scenario (the WMM field model is Earth-only)."
+            "spacecraft, and Earth, Mercury or Jupiter as the central body."
         )
         self.magnetic_momentum_management_group.setChecked(mmm0 is not None)
         mmm_form = QFormLayout(self.magnetic_momentum_management_group)
@@ -2619,6 +2633,7 @@ class SpacecraftEditorDialog(QDialog):
             fsw_mode=fsw_mode,
             fsw_params=fsw_params,
             attitude_timeline=attitude_timeline,
+            flight_software=copy.deepcopy(self._flight_software) if fsw_mode is not None else None,
             control_params=self._form_params(self.control_param_form, "Control gains"),
             control_design=self.control_design_group.to_config(),
             power=power,
@@ -2649,6 +2664,7 @@ class SpacecraftEditorDialog(QDialog):
             srp_area_m2=self.srp_area_m2.value(),
             facets=[] if self._orbit_only else self.facet_table.to_list(),
             facet_shadowing=not self._orbit_only and self.facet_shadowing_check.isChecked(),
+            earth_radiation_pressure=self.earth_radiation_pressure_check.isChecked(),
             solar_arrays=[] if self._orbit_only else self.solar_array_table.to_list(),
             slosh=[] if self._orbit_only else self.slosh_table.to_list(),
             enable_gravity_gradient=self.gravity_gradient_check.isChecked(),

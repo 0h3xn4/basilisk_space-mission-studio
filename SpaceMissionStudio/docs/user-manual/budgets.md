@@ -4,13 +4,20 @@ Give a spacecraft an equipment list and system modes. Then get its
 static power budget for each mode: the load, the load with margins, and
 the power that the source must supply.
 
-The calculation is the static budget of System Budget Studio, with the
-same reference numbers
+The calculation is the static budget of System Budget Studio, an earlier
+tool that this app replaced, with the same reference numbers
 ([design note](../developer/system-budget-phase1-design.md)).
 
-The budget is a design check. It does not change a run: the run still
-uses the `dry_mass_kg` of the spacecraft and the bus load of its power
-budget.
+The budget is a design check, and by default it does not change a run.
+Two parts of it can go into a run when you choose them:
+
+- the power of the system modes as the load on the battery
+  ([Use the system modes in a run](#use-the-system-modes-in-a-run));
+- an Eb/N0 value and an attenuation table for the downlink
+  ([Power, link and data](power-link-and-data.md#use-an-ebn0-table-and-an-attenuation-table)).
+
+The run always uses the `dry_mass_kg` of the spacecraft, not the masses
+of the equipment list.
 
 You can edit the section in three ways:
 
@@ -132,7 +139,7 @@ The **Power** area shows the power work of each spacecraft in one place.
 |---|---|
 | **Overview** | One row for each spacecraft: what describes its power (**Simulated**, **Budget only**, **No power model** or **Needs Full attitude**), the area of the body-fixed panel, the flexible arrays that make power and their drive, the battery capacity, the bus load that the run simulates, and the duty-cycle average of the power budget. The last two columns come from the last run: the lowest battery charge as a percentage of the capacity, and the percentage of the run time in eclipse |
 | **Power system** | The **Power** section of the spacecraft's form in the Scenario area. It is the same section: an edit here is an edit of the scenario, and **Edit › Undo** undoes it |
-| **Power modes** | The power modes of each item of the equipment list that has power modes, and the system modes that use each power mode. You cannot edit it here: **Edit equipment list** opens **Spacecraft model › Equipment list** |
+| **Power modes** | The power modes of each item of the equipment list that has power modes, and the system modes that use each power mode. **Edit equipment list** opens **Spacecraft model › Equipment list**, where you edit them. At the top, **Bus load in the run** chooses what the run draws from the battery ([Use the system modes in a run](#use-the-system-modes-in-a-run)) |
 | **Power budget** | The power budget of each system mode ([Read the budgets](#read-the-budgets)), with its own **Copy as CSV** |
 | **Energy balance** | The power of the last run, one row for each whole orbit and a mean: the generation, the load, the net power into the battery, the energy and the lowest charge. Under it, each system mode of the power budget against the mean generation. The list above the tables says what does not agree (see below) |
 | **Results** | **Plots** (the plots of the **Power** group: battery charge, array power, drive angles), **Events** (the eclipses on a timeline) and **Array shading** (from the model analyses of the run) |
@@ -140,11 +147,11 @@ The **Power** area shows the power work of each spacecraft in one place.
 On **Overview**, pick a spacecraft. **Open power budget** opens its
 power budget. **Edit power system** opens its **Power system** page.
 
-The run uses only the power system of the spacecraft. It does not use
-the equipment list or the power budget. **Energy balance** puts the two
-side by side, so you can see when they describe different spacecraft.
-It computes nothing new: the generation is the net power that the run
-recorded plus the housekeeping load of the power system. It says when:
+Unless you choose the system modes as its load, the run uses only the
+power system of the spacecraft. **Energy balance** puts the run and the
+power budget side by side, so you can see when they describe different
+spacecraft. It computes nothing new: the generation is the net power
+that the run recorded plus the load that it drew. It says when:
 
 - the battery loses energy over the whole orbits,
 - the generation is below the duty-cycle average of the power budget
@@ -152,13 +159,49 @@ recorded plus the housekeeping load of the power system. It says when:
 - the load of the run differs from the duty-cycle average load of the
   power budget by more than 10 %.
 
+### Use the system modes in a run
+
+By default, the run draws one constant load for the bus: **Bus idle
+power** of the power system. It can draw the load of the system mode
+instead.
+
+1. Click **Power › Power modes**.
+2. In **Bus load in the run**, choose **System modes, starting in** and
+   the mode that the run starts in.
+   You should see the load of each mode under the list. It is the
+   average power at the source, from the power budget.
+3. To draw the power with the unit and system margins, tick **With
+   margins**.
+4. In **Hold power per attitude mode**, type the power of attitude
+   control in each mode. Give its source and its bus. An empty cell adds
+   nothing.
+5. Click **Run**.
+   You should see two more plots in the **Power** group of **Results ›
+   Plots**: the bus load and the system mode.
+
+The Mission Sequence changes the mode. Add an **Assignment** step,
+choose the controller **power** and the parameter **mode**, and pick the
+system mode. The step reads "Put (spacecraft) in system mode (mode)".
+When you rename a system mode, the steps follow.
+
+The operations planner, the thermal model and the firmware bench use the
+same load. The thermal model and the bench take one number for the run:
+the load that the run starts with.
+
+- **An unknown load stops the run.** A mode that needs a placeholder has
+  no known load. The app never counts it as zero.
+- **Count each load once.** The run also draws the instruments, the
+  transmitter, comms pointing, the array drives and the planned
+  activities. When one of them has a power, leave it out of the system
+  modes. The **Problems** panel lists them.
+
 ## The budgets section
 
 Each spacecraft can have a `budgets` section:
 
 ```json
 "budgets": {
-  "version": 2,
+  "version": 4,
   "buses": [
     {"name": "main", "converter_efficiency": {"value": 0.9, "source": "PCDU data sheet"}}
   ],
@@ -216,10 +259,47 @@ The names in each list are unique. The section has its own `version`.
 
 **Older versions:** a scenario file with a `budgets` section is at
 schema version 5. SpaceMissionStudio 2.10.0 and earlier cannot open it.
-The section's own version is 2 since the pointing error budget, and 3
-since the time between attitude fixes. A version 1 or 2 section opens as
-before, and the app saves it as version 3. Version 2.15.0 and earlier
-cannot read version 2. Version 2.17.0 and earlier cannot read version 3.
+The section's own version is 2 since the pointing error budget, 3 since
+the time between attitude fixes, and 4 since `run` and `link_tables`. An
+older section opens as before, and the app saves it as version 4.
+Version 2.15.0 and earlier cannot read version 2, 2.17.0 and earlier
+cannot read version 3, and 2.33.0 and earlier cannot read version 4.
+
+### The load of the run and the link tables
+
+Both parts are optional. A section without them changes no run.
+
+```json
+"run": {
+  "initial_mode": "nominal",
+  "margins": true,
+  "pointing_loads": [
+    {"attitude_mode": "nadir", "bus": "main", "power_w": {"value": 6.0, "source": "wheel data sheet"}}
+  ]
+},
+"link_tables": {
+  "ebn0": [
+    {"name": "conv", "modulation": "QPSK", "coding": "convolutional 1/2, K=7",
+     "error_rate": 1e-4, "error_kind": "fer",
+     "required_ebno_db": {"value": 5.8, "source": "ECSS-E-ST-50-01C Table D-2"}}
+  ],
+  "attenuation": [
+    {"name": "Berlin", "source": "station survey 2026", "frequency_hz": 2.2e9, "includes_gases": true,
+     "rows": [[5, 1.2], [10, 0.7], [30, 0.3], [90, 0.1]]}
+  ],
+  "use_ebn0": "conv",
+  "use_attenuation": "Berlin"
+}
+```
+
+| Field | What it holds |
+|---|---|
+| `run.initial_mode` | The system mode that the run starts in |
+| `run.margins` | `true`: the load with the unit and system margins |
+| `run.pointing_loads` | The hold power of an attitude mode, on a bus |
+| `link_tables.ebn0` | The Eb/N0 that a modulation and coding need for an error rate. `error_kind` is `ber` (bits) or `fer` (frames) |
+| `link_tables.attenuation` | Tables of the loss on the path. Each row is an elevation in degrees and a loss in dB |
+| `use_ebn0`, `use_attenuation` | The entries that the downlink uses. Empty: the **Required Eb/N0** of the RF link, and no table |
 
 ## How the budget is computed
 
@@ -275,8 +355,35 @@ my-sat: power budget, 2 system mode(s), 1 item(s) with power modes
 | `--spacecraft NAME` | Chooses a spacecraft (default: the first) |
 | `--csv` | Prints the totals of each mode as CSV |
 | `--explain` | Prints the rule of each finding |
+| `--report FILE` | Writes the budget report (below) instead |
 
 From Python: `api.power_budget(scenario)` ([The Python API](../api.md)).
+
+## Export one budget report
+
+The report holds the mass, power, pointing and link budgets of every
+spacecraft. A summary comes first: each figure with its limit, margin and
+status. The findings and the provenance come last. The link budget is at
+the minimum elevation of each ground station.
+
+1. Choose **File › Export budget report...**.
+2. Choose the format in the dialog: **PDF**, **Markdown** or **CSV**.
+3. Type a file name and click **Save**.
+   You should see "Wrote the budget report to" and the file.
+
+The PDF and the Markdown round the numbers. The CSV has them as
+computed, one table after another. An unknown number reads "unknown",
+and in the CSV its cell is empty.
+
+On the command line, the ending of the file gives the format. Repeat the
+option for more formats:
+
+```console
+$ spacemissionstudio budgets scenario.json --report budgets.pdf --report budgets.csv
+```
+
+`--spacecraft` limits the report to one spacecraft. From Python:
+`api.budget_report(scenario, "budgets.pdf")`.
 
 ## The pointing error budget
 
@@ -448,6 +555,12 @@ The **Problems** panel lists what the section leaves unknown:
 | `budget.no_margin` | An item has no maturity, or its maturity has no power margin |
 | `budget.mode_duty_sum` | Each mode has a duty cycle, and they do not add up to 1 |
 | `budget.mass_unknown` | The mass of an item is a placeholder: the mass budget leaves it out |
+| `budget.run_unknown_load` | The run draws the system modes, and the load of a mode that it uses is unknown: the run does not start |
+| `budget.run_counted_twice` | The run draws the system modes and also another load, for example the transmitter: leave it out of the modes |
+| `budget.run_no_hold_power` | One attitude mode has a hold power, and another one that the run holds has none |
+| `budget.link_table_frequency` | The attenuation table is for a frequency more than 10 % from the downlink's |
+| `budget.link_table_gases` | The attenuation table includes the gases, and `link.atmospheric_loss` adds them again |
+| `budget.link_table_range` | The minimum elevation of a station is below the first row of the table |
 
 ---
 

@@ -318,3 +318,78 @@ def test_the_palette_goes_to_each_page_of_the_comms_area(window, qtbot):
     labels["Go to > Communications > Spacecraft radio and data"].run()
     workspace = window.comms_workspace
     assert window.shell.current_area() == "comms" and workspace.current_page() is workspace.radio_page
+
+
+# -- Eb/N0 and attenuation (System Budget Studio merge phase 3, B-37) ----------------------------------------------
+
+def _go_tables(window, qtbot):
+    window.open_path(_T26)
+    _go_comms(window, qtbot)
+    workspace = window.comms_workspace
+    workspace.tree.setCurrentItem(workspace.link_tables_item)
+    qtbot.waitUntil(lambda: workspace.link_tables_page.stack.currentWidget() is workspace.link_tables_page.editor,
+                    timeout=3000)
+    return workspace.link_tables_page
+
+
+def _budgets(window):
+    return window.scenario_editor.draft_scenario().spacecraft[0].budgets
+
+
+def test_the_downlink_takes_a_published_eb_n0_and_an_attenuation_table(window, qtbot):
+    """Add published values fills the table once; choosing a row and a table
+    puts them in the scenario, and the RF link's own number stays; a renamed
+    row stays chosen, a removed one is no longer. Without an entry the
+    scenario has no tables."""
+    page = _go_tables(window, qtbot)
+    before = window.scenario_editor.to_scenario().spacecraft[0].rf_link.required_ebno_db
+    assert page.ebn0_combo.currentText() == f"RF link: {before:g} dB" and page.attenuation_combo.currentText() == "None"
+
+    page.published_action.trigger()
+    qtbot.waitUntil(lambda: page.ebn0_table.model.rowCount() > 10, timeout=3000)
+    count = page.ebn0_table.model.rowCount()
+    page.published_action.trigger()  # nothing new
+    assert page.ebn0_table.model.rowCount() == count
+
+    page.ebn0_combo.setCurrentIndex(page.ebn0_combo.findData("convolutional 1/2"))
+    qtbot.waitUntil(lambda: _budgets(window).link_tables.use_ebn0 == "convolutional 1/2", timeout=3000)
+    assert window.scenario_editor.to_scenario().spacecraft[0].rf_link.required_ebno_db == before
+    row = next(r for r in range(count) if page.ebn0_table.cell(r, 0) == "convolutional 1/2")
+    assert page.ebn0_table.edit_cell(row, 0, "conv")
+    qtbot.waitUntil(lambda: _budgets(window).link_tables.use_ebn0 == "conv", timeout=3000)
+
+    page.add_table_action.trigger()
+    qtbot.waitUntil(lambda: page.tables_table.model.rowCount() == 1, timeout=3000)
+    assert page.attenuation_combo.count() == 1  # a table without rows and source cannot be chosen
+    page.add_row_action.trigger()
+    page.add_row_action.trigger()
+    assert page.rows_table.edit_cell(0, 1, "4")
+    assert page.tables_table.edit_cell(0, 3, "station survey")
+    qtbot.waitUntil(lambda: page.attenuation_combo.count() == 2, timeout=3000)
+    page.attenuation_combo.setCurrentIndex(1)
+    qtbot.waitUntil(lambda: _budgets(window).link_tables.use_attenuation == "attenuation 1", timeout=3000)
+    assert [list(r) for r in _budgets(window).link_tables.attenuation[0].rows] == [[10.0, 4.0], [50.0, 0.0]]
+    assert window.scenario_editor.to_scenario() is not None  # it validates
+
+    page.ebn0_table.select_row(row)
+    page.remove_ebn0_action.trigger()
+    qtbot.waitUntil(lambda: _budgets(window).link_tables.use_ebn0 == "", timeout=3000)
+    assert page.ebn0_combo.currentIndex() == 0
+
+    page.remove_table_action.trigger()
+    while page.ebn0_table.model.rowCount():
+        page.ebn0_table.select_row(0)
+        page.remove_ebn0_action.trigger()
+    qtbot.waitUntil(lambda: _budgets(window) is None or _budgets(window).link_tables is None, timeout=3000)
+
+
+def test_a_spacecraft_without_a_downlink_has_no_tables_to_choose(window, qtbot):
+    """The page says so, and its button opens the spacecraft's radio."""
+    window.open_path(_T49)
+    _go_comms(window, qtbot)
+    workspace = window.comms_workspace
+    workspace.tree.setCurrentItem(workspace.link_tables_item)
+    page = workspace.link_tables_page
+    qtbot.waitUntil(lambda: "No downlink" in page.empty_state.text(), timeout=3000)
+    page.empty_state.button.click()
+    qtbot.waitUntil(lambda: workspace.current_page() is workspace.radio_page, timeout=3000)

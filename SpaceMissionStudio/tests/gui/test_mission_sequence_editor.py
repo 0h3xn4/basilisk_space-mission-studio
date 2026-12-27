@@ -467,3 +467,32 @@ def test_command_editor_dialog_resizes_to_its_own_sizehint_on_construction(qtbot
     qtbot.addWidget(dialog)
 
     assert dialog.size() == dialog.sizeHint()
+
+
+def test_a_power_mode_step_picks_a_system_mode_and_round_trips(qtbot):
+    """The controller "power" offers the spacecraft's system modes in place
+    of a number; an old step's own mode stays offered; without a mode the
+    step is refused with the page to go to."""
+    from spacemissionstudio.gui.mission_sequence_editor import _CommandEditorDialog, step_sentence
+
+    modes = {"sat-1": ["nominal", "imaging"]}
+    dialog = _CommandEditorDialog(spacecraft_names=["sat-1", "sat-2"], power_modes_of=modes)
+    qtbot.addWidget(dialog)
+    dialog.kind_combo.setCurrentText("assignment")
+    dialog.assignment_controller_combo.setCurrentText("power")
+    assert dialog.assignment_parameter_combo.currentText() == "mode"
+    assert dialog._assignment_form.isRowVisible(dialog.assignment_mode_combo)
+    assert not dialog._assignment_form.isRowVisible(dialog.assignment_value_spin)
+    dialog.assignment_mode_combo.setCurrentText("imaging")
+    command = dialog.to_dataclass()
+    assert command.params == {"target": "sat-1.power.mode", "value": "imaging"}
+    assert step_sentence(command) == "Put sat-1 in system mode imaging"
+    dialog.assignment_spacecraft_combo.setCurrentText("sat-2")
+    with pytest.raises(ValueError, match="Power › Power modes"):
+        dialog.to_dataclass()
+    dialog.assignment_controller_combo.setCurrentText("station_keeping")
+    assert dialog._assignment_form.isRowVisible(dialog.assignment_value_spin)
+
+    again = _CommandEditorDialog(command=command, spacecraft_names=["sat-1"], power_modes_of={"sat-1": ["nominal"]})
+    qtbot.addWidget(again)
+    assert again.to_dataclass().params == command.params

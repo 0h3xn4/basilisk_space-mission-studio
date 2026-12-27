@@ -33,8 +33,10 @@ from __future__ import annotations
 import re
 
 
+from ..schema import flight_software
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
-from . import attitude_modes, cmg, facet_shadowing, libration_series, link_budget, slosh
+from . import attitude_modes, cmg, earth_radiation_pressure, facet_shadowing, libration_series, link_budget, slosh
+from .power_modes import follows_budget
 
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
 
@@ -90,6 +92,15 @@ def _schema_18_series(name: str, sc) -> list[str]:
         names.append(f"{name}.mtb_dipole_commanded")
     if any(a.kind == cmg.KIND for a in sc.actuators):
         names += [f"{name}.{suffix}" for suffix in cmg.SERIES_SUFFIXES]
+    return names
+
+
+def _power_series(name: str, sc) -> list[str]:
+    if sc.power is None:
+        return []
+    names = [f"{name}.battery_charge", f"{name}.battery_net_power"]
+    if follows_budget(sc):
+        names += [f"{name}.power.bus_load", f"{name}.power.mode"]
     return names
 
 
@@ -156,8 +167,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     tracked = {gravity.central_body, *gravity.third_body_perturbers}
     if "sun" in tracked and gravity.central_body != "sun":  # engine.service records every eclipse then
         names.append(f"{name}.eclipse.illumination_factor")
-    if sc.power is not None:
-        names += [f"{name}.battery_charge", f"{name}.battery_net_power"]
+    names += _power_series(name, sc)
     if sc.station_keeping is not None:
         names += [f"{name}.station_keeping.{part}"
                   for part in ("altitude", "burn_on", "propellant_remaining", "delta_v")]
@@ -191,9 +201,11 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
         names += [f"{name}.constant_thrust.propellant_remaining", f"{name}.constant_thrust.delta_v"]
     if sc.comms_pointing is not None:
         names += [f"{name}.comms_pointing.active_mode", f"{name}.comms_pointing.pointing_error_deg"]
+    names += flight_software.series_names(name, sc.flight_software)  # further pointing modes (engine.mode_manager)
     names += _solar_array_series(sc)
     names += slosh.series_names(name, sc)  # propellant slosh (engine.slosh)
     names += facet_shadowing.series_names(name, sc)  # the shaded facets (engine.facet_shadowing)
+    names += earth_radiation_pressure.series_names(name, sc)  # albedo and infrared (engine.earth_radiation_pressure)
     if sc.data_handling is not None:
         names += [f"{name}.data_handling.{part}"
                   for part in ("stored", "downlink_rate", "data_generated", "data_downlinked", "data_lost")]

@@ -49,6 +49,7 @@ The app writes UTC text in five forms:
 | Orbit, TLE | The two lines in the scenario (`tle_line1`, `tle_line2`), typed or pasted. There is no TLE file reader. | Two-line element set (SGP4) | ICD-01 |
 | Orbit files, check only | CCSDS OPM, OMM and OEM (KVN text). The app checks an OEM, and an OMM of another theory (for example `SGP4-XP`), but does not import them. | CCSDS 502.0-B-3 (version 3.0) | ICD-04 |
 | Spacecraft design model | IDM-CIC model (ZIP with `model.xml`) | IDM-CIC 3.4 and 3.5 (© CNES); read only | ICD-12 |
+| Flight software interfaces | JSON (`icd.json`); XTCE XML (`icd.xtce.xml`), one CCSDS space packet for each message | The app's own; XTCE 1.2 (CCSDS 660.0-B-2); CCSDS 133.0-B | ICD-09 |
 | 3D shape | Wavefront OBJ, optional MTL colours | OBJ; you give the unit (m, mm, cm or in) and the up axis | ICD-11 |
 | Mass properties | JSON or CSV | The app's own: mass, centre of mass, inertia in SI units | ICD-11 |
 | Operations targets | CSV or GeoJSON | GeoJSON (RFC 7946) points and polygons | Operations model |

@@ -57,10 +57,11 @@ All SpaceMissionStudio documents, in groups. If you are new, start with
 | [UI overhaul brief](ui/UI_OVERHAUL.md), [plan](ui/UI_OVERHAUL_PLAN.md), [before and after](ui/BEFORE_AFTER.md) | See the 1.3.0 interface work |
 | [Decisions](DECISIONS.md) | See the choices made where a brief or a plan said nothing, each with its reason |
 | [Third-party assets](THIRD_PARTY_ASSETS.md) | See the fonts, icons and libraries of the GUI, with their licences |
+| [Firmware in Renode: trial](developer/renode-trial/README.md) | See what a trial of firmware on an emulated processor found |
 | [IDM-CIC import: design](developer/idm-cic-integration.md) | See how the IDM-CIC reader and import work |
 | [The JSON page as a code editor](developer/json-editor.md) | See how the JSON page marks, completes, explains and changes the text |
 | [Analyses built on the 3D model: design](developer/model-analyses-design.md) | See the design of the equipment, design checks and model analyses ([decisions](developer/model-analyses-decisions.md), [progress](developer/model-analyses-progress.md), [sources](developer/model-analyses-sources.md)) |
-| [System budgets: merge plan](developer/system-budget-merge-design.md) and [phase 1 design](developer/system-budget-phase1-design.md) | See how the budgets of System Budget Studio came into the app ([decisions](developer/system-budget-decisions.md)) |
+| [System budgets: merge plan](developer/system-budget-merge-design.md) and [phase 1 design](developer/system-budget-phase1-design.md) | See how the budgets of System Budget Studio, an earlier tool that no longer exists, came into the app ([decisions](developer/system-budget-decisions.md)) |
 | [Monte Carlo: plan](developer/monte-carlo-plan.md) | See what a Monte Carlo batch does, its gaps, and phases A, B and C |
 | [Releasing](developer/releasing.md) | Make a release: version numbers, checks, packages |
 | [Keeping up with upstream Basilisk](developer/upstream-sync.md) | Merge upstream Basilisk; update the upstream part of the root README |

@@ -386,3 +386,96 @@ def test_the_palette_goes_to_each_page_of_the_power_area(window, qtbot):
         assert f"Go to > Power > {title}" in labels
     labels["Go to > Power > Energy balance"].run()
     assert window.shell.current_area() == "power" and workspace.current_page() is workspace.balance_page
+
+
+# -- the bus load in the run (System Budget Studio merge, B-33) ------------------------------------------------------
+
+def _pick_mode(panel, name) -> None:
+    panel.mode_combo.setCurrentIndex(panel.mode_combo.findData(name))
+
+
+def test_power_modes_puts_the_system_modes_into_the_run(window, qtbot):
+    """The choice of a starting mode, the margins and a hold power each go
+    into the scenario's budgets section; back to the constant load, the
+    section has no ``run`` again."""
+    scenario = _scenario("23")
+    _shown(window, qtbot)
+    assert window.open_path(next(_TEMPLATES.glob("23_*.json")))
+    window.shell.show_area("power")
+    window.power_workspace.show_modes()
+    panel = window.power_workspace.modes_page.run_panel
+    qtbot.waitUntil(lambda: panel.mode_combo.count() > 1)
+    first, second = [mode.name for mode in scenario.spacecraft[0].budgets.modes[:2]]
+
+    def run():
+        return window.scenario_editor.spacecraft_list.to_list()[0].budgets.run
+
+    assert run() is None and panel.mode_combo.currentData() is None and not panel.holds_table.isVisibleTo(panel)
+    _pick_mode(panel, second)
+    assert run().initial_mode == second and "average source power" in panel.load_label.text()
+    panel.margins_check.setChecked(True)
+    assert run().margins is True and "with margins" in panel.load_label.text()
+    table = panel.holds_table
+    assert table.cell(0, 0) == scenario.spacecraft[0].fsw_mode and table.cell(0, 1) == "not given"
+    assert table.edit_cell(0, 1, "3.5") and table.edit_cell(0, 2, "wheel data sheet")
+    load = run().pointing_loads[0]
+    assert (load.power_w.value, load.power_w.source) == (3.5, "wheel data sheet")
+    assert load.bus == scenario.spacecraft[0].budgets.buses[0].name
+    assert panel.holds_table.edit_cell(0, 1, "") and run().pointing_loads == []
+    _pick_mode(panel, None)
+    assert run() is None
+    assert first != second
+
+
+def test_a_renamed_system_mode_is_followed_by_the_run_and_its_sequence_steps(window, qtbot, tmp_path):
+    """Renamed in the equipment list, the starting mode and the Mission
+    Sequence's power mode steps keep naming it."""
+    from spacemissionstudio.schema.command import Command
+
+    from spacemissionstudio.schema.budgets import RunPowerConfig
+    from spacemissionstudio.schema.scenario import scenario_text
+
+    scenario = _scenario("23")
+    name = scenario.spacecraft[0].name
+    first = scenario.spacecraft[0].budgets.modes[0].name
+    scenario.spacecraft[0].budgets.run = RunPowerConfig(first)
+    scenario.mission_sequence = [
+        Command(kind="propagate", params={"stop_condition": "duration", "duration_days": 0.01}),
+        Command(kind="assignment", params={"target": f"{name}.power.mode", "value": first})]
+    path = tmp_path / "modes.json"
+    path.write_text(scenario_text(scenario), encoding="utf-8")
+    _shown(window, qtbot)
+    assert window.open_path(path)
+    window.shell.show_area("model")
+    window.model_workspace.show_equipment(name)
+    table = window.model_workspace.equipment_list_page.page.system_modes_table
+    qtbot.waitUntil(lambda: table.model.rowCount() > 0)
+    assert table.edit_cell(0, 0, "cruise")
+    draft = window.scenario_editor.to_scenario()
+    assert draft.spacecraft[0].budgets.run.initial_mode == "cruise"
+    assert draft.mission_sequence[1].params["value"] == "cruise"
+
+
+def test_the_overview_and_the_energy_balance_read_the_loads_of_the_run():
+    """The Overview's bus load is the one the run starts with; the energy
+    balance's table has the time and the energy in each mode."""
+    from spacemissionstudio.engine import power_modes
+    from spacemissionstudio.engine.results import TimeSeries
+    from spacemissionstudio.analyses.energy_balance import energy_balance
+    from spacemissionstudio.gui.power_workspace import mode_rows, overview_rows
+    from spacemissionstudio.schema.budgets import RunPowerConfig
+
+    scenario = _scenario("23")
+    spacecraft = scenario.spacecraft[0]
+    first = spacecraft.budgets.modes[0].name
+    spacecraft.budgets.run = RunPowerConfig(first)
+    load = power_modes.constant_load_w(spacecraft)
+    assert overview_rows(scenario)[0].cells[5] == f"{load:.2f}"
+    result = _result(spacecraft.name, [0.0, 1800.0, 3600.0], charge=[50.0, 49.0, 48.0])
+    for part, values in (("battery_net_power", [-load] * 3), ("power.bus_load", [load] * 3),
+                         ("power.mode", [0.0, 0.0, 1.0])):
+        name = f"{spacecraft.name}.{part}"
+        result.series[name] = TimeSeries(name, np.array([0.0, 1800.0, 3600.0]), ("value",),
+                                         np.asarray(values)[:, None], "-")
+    row = mode_rows(energy_balance(result, spacecraft))[0]
+    assert row.cells[-2:] == ["100.0", f"{load:.2f}"]

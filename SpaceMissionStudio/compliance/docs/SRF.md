@@ -86,7 +86,7 @@ The tool uses these Basilisk modules (from its imports):
 |---|---|
 | `architecture` | `messaging`, `sysModel` |
 | `simulation` | `spacecraft`, `svIntegrators`, `GravityGradientEffector`, `dragDynamicEffector`, `facetDragDynamicEffector`, `facetSRPDynamicEffector`, `radiationPressure`, `extForceTorque`, `thrusterDynamicEffector`, `reactionWheelStateEffector`, `hingedRigidBodyStateEffector`, `MtbEffector`, `fuelTank`, `msisAtmosphere`, `exponentialAtmosphere`, `zeroWindModel`, `spaceWeatherData`, `magneticFieldWMM`, `eclipse`, `ephemerisConverter`, `groundLocation`, `simpleNav`, `starTracker`, `imuSensor`, `coarseSunSensor`, `magnetometer`, `sensorThermal`, `motorThermal`, `tempMeasurement`, `simpleSolarPanel`, `simpleBattery`, `simplePowerSink`, `simpleInstrument`, `partitionedStorageUnit`, `spaceToGroundTransmitter` |
-| `fswAlgorithms` | `inertial3D`, `hillPoint`, `velocityPoint`, `sunSafePoint`, `locationPointing`, `attTrackingError`, `mrpFeedback`, `rwMotorTorque`, `cssWlsEst`, `tamComm`, `mtbMomentumManagement`, `thrForceMapping`, `thrFiringSchmitt`, `thrMomentumManagement`, `thrMomentumDumping`, `lambertPlanner`, `lambertSolver`, `lambertValidator`, `meanOEFeedback`, `hillFrameRelativeControl` |
+| `fswAlgorithms` | `inertial3D`, `hillPoint`, `velocityPoint`, `sunSafePoint`, `locationPointing`, `attTrackingError`, `mrpFeedback`, `rwMotorTorque`, `cssWlsEst`, `tamComm`, `mtbMomentumManagement`, `thrForceMapping`, `thrFiringSchmitt`, `thrMomentumManagement`, `thrMomentumDumping`, `eulerRotation`, `mrpRotation`, `attRefCorrection`, `mrpPD`, `mrpSteering`, `prvSteering`, `rateServoFullNonlinear`, `lowPassFilterTorqueCommand`, `lambertPlanner`, `lambertSolver`, `lambertValidator`, `meanOEFeedback`, `hillFrameRelativeControl` |
 | `utilities` | `SimulationBaseClass`, `macros`, `orbitalMotion`, `RigidBodyKinematics`, `simIncludeGravBody` (gravity bodies and the SPICE interface), `simIncludeRW`, `simIncludeThruster`, `simSetPlanetEnvironment`, `simHelpers`, the Monte Carlo `Controller` and dispersions, `DataFile`, `get_path` |
 
 The flight-software export (SRS-F-18) also redistributes Basilisk C
@@ -112,6 +112,9 @@ These data files are reused through Basilisk or by the tool:
 |---|---|---|
 | DE430 ephemerides, `naif0012.tls`, `pck00010.tpc`, `de-403-masses.tpc` | NAIF, via Basilisk's data fetcher | Planet positions, time, rotation models, GM values (D-07) |
 | GGM03S gravity field | University of Texas CSR, shipped with Basilisk | Spherical harmonics |
+| GRGM900C and MGNP180U gravity fields | NASA GSFC and JPL, from GMAT (Apache-2.0), in `data/gravity` | Spherical harmonics of the Moon and Venus |
+| HgM008 gravity field and JUP365 zonal terms | NASA GSFC, from the Planetary Data System; JPL, from NAIF; in `data/gravity` | Spherical harmonics of Mercury and Jupiter |
+| JRM33 dipole | Connerney et al. 2022 | Jupiter's magnetic field |
 | NRLMSISE-00 | US Naval Research Laboratory, implemented in Basilisk | Atmospheric density |
 | WMM2025 coefficients | NOAA NCEI and BGS, shipped with Basilisk | Magnetic field (D-04) |
 | IERS-based Earth PCKs | NAIF, downloaded only on the user's consent | ITRF93 Earth orientation |

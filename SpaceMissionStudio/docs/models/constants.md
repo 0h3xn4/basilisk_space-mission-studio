@@ -58,7 +58,8 @@ set ("one set of physical constants", 2026-10-30).
 
 ## Not in the set, and why
 
-- **The reference values of the gravity field files** (GGM03S, GGM2B):
+- **The reference values of the gravity field files** (GGM03S, GGM2B
+  and the fields in `data/gravity`):
   the coefficients of a field are defined with them.
   `engine.gravity_field` rescales the coefficients to Basilisk's radius.
 - **The WGS-84 ellipsoid** (6 378 137 m, 1/298.257223563): it defines

@@ -168,6 +168,10 @@ def check_exportable(scenario, spacecraft_name: str):
         raise CaptureError(f"{spacecraft_name}: comms pointing switches the attitude guidance with a Python module "
                            "(engine.fsw's arbitrator), which cannot be exported as C. Turn comms pointing off to "
                            "export the attitude chain.")
+    if spacecraft.flight_software is not None and spacecraft.flight_software.modes:
+        raise CaptureError(f"{spacecraft_name}: its further pointing modes are switched by a Python module "
+                           "(engine.mode_manager), which cannot be exported as C. Remove the modes in Software › "
+                           "Modules and modes to export the flight software or to fly it in the loop.")
     if scenario.simulation_mode == "orbit_only" or spacecraft.fsw_mode is None:
         raise CaptureError(f"{spacecraft_name} has no attitude flight software (fsw_mode is not set)")
     return spacecraft

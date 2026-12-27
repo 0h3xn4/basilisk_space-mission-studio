@@ -158,6 +158,49 @@ def test_build_then_run_tests_fill_the_tabs_and_the_evidence_reads_back(qtbot, h
     assert page.verdicts.row_count() == len(project.cases[0].criteria) and not page.export_button.isEnabled()
 
 
+def test_own_build_commands_ask_before_they_run_and_ask_again_when_they_change(qtbot, home, tmp_path, monkeypatch):
+    """Build shows the exact commands and the folder. Cancel, the default,
+    runs nothing. With the tick, the same commands do not ask again; other
+    commands do."""
+    from PySide6.QtWidgets import QDialog
+
+    from spacemissionstudio.gui import build_commands_dialog as own, firmware_page
+    from spacemissionstudio.schema.firmware import BuildCommands
+
+    path, scenario = _scenario(tmp_path, _WHEEL)
+    scenario.firmware.projects[0].source.build = BuildCommands(["make all"], "out/firmware")
+    page = _page(qtbot, scenario, path)
+    asked, started = [], []
+
+    class NoJob:
+        """Stands in for the worker: only whether it starts matters here."""
+
+        def __init__(self, *args) -> None:
+            started.append(args)
+            raise RuntimeError("started")
+
+    monkeypatch.setattr(firmware_page, "_Job", NoJob)
+
+    def answer(code):
+        def shown(dialog):
+            asked.append((dialog.commands.toPlainText(), dialog.place.text(), dialog.run_button.isDefault()))
+            return code
+        monkeypatch.setattr(own.BuildCommandsDialog, "exec", shown)
+
+    answer(QDialog.DialogCode.Rejected)
+    page.start(tests=False)
+    assert not started and "not agreed" in page.job_line.text()
+    folder = str((tmp_path / "fw").resolve())
+    assert asked[0][0] == "make all" and folder in asked[0][1] and "out/firmware" in asked[0][1] and not asked[0][2]
+    answer(QDialog.DialogCode.Accepted)
+    for commands, questions in ((["make all"], 2), (["make all"], 2), (["make all install"], 3)):
+        scenario.firmware.projects[0].source.build = BuildCommands(commands, "out/firmware")
+        with pytest.raises(RuntimeError, match="started"):
+            page.start(tests=False)
+        assert len(asked) == questions
+    assert len(started) == 3
+
+
 def test_the_attitude_flight_software_has_no_bench_cases(qtbot, home, tmp_path):
     """The attitude project builds from the page, but its tests are a
     closed loop: Run Tests is off and the tab says how to fly it."""

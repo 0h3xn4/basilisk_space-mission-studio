@@ -325,11 +325,13 @@ class Scheduler:
         k0 = model.index(entry["point_from_s"])
         k1 = model.index(activity.occupied[1])
         cosine, load = state.cosine.copy(), state.load.copy()
+        load += model.hold_change(activity, entry)
         rate_in, rate_out = state.rate_in.copy(), state.rate_out.copy()
         segment = model.panel_cosine([activity], [entry])
         cosine[k0:k1 + 1] = segment[k0:k1 + 1]
         if following is not None and following_entry is not None:
             old = state.timeline[state.activities.index(following)]
+            load += model.hold_change(following, following_entry) - model.hold_change(following, old)
             f0 = min(model.index(old["point_from_s"]), model.index(following_entry["point_from_s"]))
             f1 = model.index(following.occupied[1])
             base = self._base_cosine(model)
@@ -883,9 +885,10 @@ class Scheduler:
         state.starts = [a.occupied[0] for a in activities]
         state.cosine = model.panel_cosine(activities, timeline)
         handling, rf = model.sc.data_handling, model.sc.rf_link
-        for activity in activities:
+        for activity, entry in zip(activities, timeline):
             kind = self.section.activity_type(activity.type)
             share = overlap(self.t, self.step, activity.start_s, activity.end_s)
+            state.load += model.hold_change(activity, entry)
             state.load += share * kind.power_w
             for name in kind.instruments:
                 instrument = model.instruments[name]

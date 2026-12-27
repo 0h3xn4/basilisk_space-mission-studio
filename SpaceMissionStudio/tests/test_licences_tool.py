@@ -19,6 +19,7 @@ small tree, and each way the check fails (milestone M1 of docs/legal/PHASE1_PLAN
 
 from __future__ import annotations
 
+import importlib.metadata
 import importlib.util
 import json
 from pathlib import Path
@@ -170,11 +171,11 @@ def test_the_committed_data_files_are_consistent(licences):
     allowed = licences.load_allowlist()
     for entry in licences.load_json("components.json")["components"]:
         assert licences.spdx_allowed(entry["licence"], allowed), entry["name"]
-    texts = TOOL.parent / "texts" / "python-build-standalone-20261013"
+    texts = {path.name for path in (TOOL.parent / "texts").rglob("*.txt")}
     for entry in licences.load_json("components.json")["components"]:
         for pattern in entry.get("licence_match", []):
             if pattern.startswith("licenses/"):
-                assert (texts / Path(pattern).name).is_file(), pattern
+                assert Path(pattern).name in texts, pattern
     json.loads((TOOL.parent / "overrides.json").read_text())
 
 
@@ -192,3 +193,56 @@ def test_a_file_replaced_by_a_link_stays_claimed_by_its_distribution(licences, t
                                 encoding="utf-8")
     sbom = licences.build_sbom(tmp_path, "t")
     assert not [p for p in sbom["properties"] if p["name"] == "smstudio:unclaimed"]
+
+
+BSK_TEXTS = TOOL.parent / "texts" / "basilisk-2.12.0"
+#: What the Linux and the Windows wheels of bsk and bsk-opnav 2.12.0 hold of other projects
+#: (opened 2026-12-26): MuJoCo's own files, and the modules that the other libraries are linked into.
+_BSK_TREES = {
+    "linux": ["bsk.libs/libmujoco-7b47f06a.so.3.11.0", "Basilisk/libarchitectureLib.so",
+              "Basilisk/simulation/_vizInterface.so", "Basilisk/simulation/_spiceInterface.so",
+              "Basilisk/simulation/_camera.so"],
+    "windows": ["Basilisk/mujoco.dll", "Basilisk/mujoco_plugin/sensor.dll", "Basilisk/architecturelib.dll",
+                "Basilisk/simulation/_vizInterface.pyd", "Basilisk/simulation/_spiceInterface.pyd",
+                "Basilisk/simulation/_camera.pyd"],
+}
+
+
+@pytest.mark.parametrize("system", sorted(_BSK_TREES))
+def test_the_libraries_inside_basilisk_have_their_notices(licences, tmp_path, system):
+    """Basilisk's wheels list these files as their own, so the gate alone does not miss them
+    (decision LIC-1): each library is a component, and each text of the folder belongs to one."""
+    for name in _BSK_TREES[system]:
+        path = tmp_path / "site-packages" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x")
+    (tmp_path / "licenses").mkdir()
+    for text in BSK_TEXTS.glob("*.txt"):
+        (tmp_path / "licenses" / text.name).write_bytes(text.read_bytes())
+    sbom = licences.build_sbom(tmp_path, "t")
+    names = {component["name"].split(" (")[0] for component in sbom["components"]}
+    assert names == {"MuJoCo", "CSPICE toolkit", "Eigen", "Protocol Buffers for C++", "ZeroMQ libzmq", "cppzmq",
+                     "OpenCV", "FlatBuffers", "libjpeg", "libpng", "zlib"}
+    unclaimed = {p["value"] for p in sbom["properties"] if p["name"] == "smstudio:unclaimed"}
+    assert not [name for name in unclaimed if name.startswith("licenses/")]
+    licences.write_notices(sbom, tmp_path, tmp_path / "NOTICES.txt")
+    notices = (tmp_path / "NOTICES.txt").read_text(encoding="utf-8")
+    assert "based in part on the work of the Independent JPEG Group" in notices and "TINYXML2" in notices
+
+
+def test_the_basilisk_texts_are_of_the_pinned_version():
+    """Another version of bsk can hold other libraries: its wheels are read again, then the folder renamed."""
+    pins = (TOOL.parents[1] / "constraints.txt").read_text(encoding="utf-8").splitlines()
+    version = BSK_TEXTS.name.removeprefix("basilisk-")
+    assert BSK_TEXTS.is_dir() and f"bsk=={version}" in pins and f"bsk-opnav=={version}" in pins
+
+
+@pytest.mark.requires_basilisk
+def test_no_library_file_of_the_installed_basilisk_is_without_an_entry(licences):
+    """Each file that the wheel tool put into ``bsk.libs`` belongs to a declared component. Microsoft's
+    C++ runtime in the Windows wheels is left out: decision D10 names only ``vcruntime140*.dll``."""
+    distribution = importlib.metadata.distribution("bsk")
+    files = [f.as_posix() for f in distribution.files or [] if f.parts[0] == "bsk.libs"]
+    files = [f for f in files if not Path(f).name.startswith(("msvcp140", "concrt140", "vcruntime140", ".load-order"))]
+    claimed = {f for component in licences.declared_components(files) for f in component["claims"]}
+    assert set(files) == claimed

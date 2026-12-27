@@ -33,7 +33,7 @@ bodies have no such map.
 - the flux on a grid around the globe at one height (:func:`belt_map`),
   where the South Atlantic Anomaly shows.
 
-It gives **no dose**: that needs the shielding and a transport model.
+The dose behind a shield, from this flux: :mod:`.radiation_dose`.
 
 **The magnetic field.** A map is read at B/B0 and L
 (:mod:`..engine.magnetic_shell`). The default field is the map's own:
@@ -74,6 +74,8 @@ YEAR_S = 365.25 * 86400.0  # [s] a Julian year
 DAY_S = 86400.0  # [s]
 MAP_STEP_DEG = 5.0  # [deg] of the world map's grid
 _COARSE_DEG = 9.0  # [deg] samples farther apart than this step over the anomaly's edges
+MAP_LIMITS = ("The maps are long-term averages, good to about a factor of 2. They have no storms, no solar particles and "
+              "no cosmic rays.")
 _GOLDEN = 0.5 * (math.sqrt(5.0) - 1.0)  # [-]
 
 
@@ -288,8 +290,7 @@ def _notes(time_s: np.ndarray, position_km: np.ndarray, duration_s: float, field
             notes.append(f"The run has a sample every {duration_s / (len(time_s) - 1) / 60.0:.3g} min, {turn:.0f}° "
                          "around the Earth: a pass through a belt's edge can fall between two. Use a smaller output "
                          "interval.")
-    notes.append("The maps are long-term averages, good to about a factor of 2. They have no storms, no solar "
-                 "particles and no cosmic rays, and this is flux, not dose.")
+    notes.append(MAP_LIMITS)
     return notes
 
 

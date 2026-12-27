@@ -140,6 +140,14 @@ def _firmware_wizard(tmp_path):
     return FirmwareWizard(_template("07"), str(tmp_path / "scenario.json"))
 
 
+def _build_commands(tmp_path):
+    from spacemissionstudio.fil.recipe import Recipe
+    from spacemissionstudio.gui.build_commands_dialog import BuildCommandsDialog
+
+    return BuildCommandsDialog("Wheel controller", Recipe(("cmake -S . -B out", "cmake --build out"), "out/fsw"),
+                               tmp_path)
+
+
 def _project_report(tmp_path):
     from spacemissionstudio.gui.project_file_dialogs import ProjectImportReport
     from spacemissionstudio.project_file import ImportReport
@@ -210,6 +218,7 @@ _FACTORIES = {
     "roe_formation_dialog.RoeFormationDialog": _formation("roe_formation_dialog", "RoeFormationDialog"),
     "template_wizard.TemplateCustomizeWizard": _wizard("33"),
     "firmware_wizard.FirmwareWizard": _firmware_wizard,
+    "build_commands_dialog.BuildCommandsDialog": _build_commands,
     "thermal_generate_dialog.GenerateThermalDialog": _thermal_generate,
     "material_library_dialog.MaterialLibraryDialog": _simple("material_library_dialog", "MaterialLibraryDialog"),
     "spacecraft_editor.SpacecraftEditorDialog": _spacecraft_editor,

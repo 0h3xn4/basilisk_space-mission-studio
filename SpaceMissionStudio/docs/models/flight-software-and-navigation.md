@@ -4,6 +4,7 @@ This page gives the rules inside the run's flight software and
 navigation filters that a scenario does not set:
 
 - the reference attitude of the attitude timeline;
+- the modules and pointing modes that you add to a spacecraft;
 - the Schmitt trigger of the attitude thrusters;
 - the filter of optical navigation (Basilisk's `relativeODuKF`);
 - the filter of landmark navigation (the tool's own filter);
@@ -169,6 +170,97 @@ the sensor noise.
 P 0.7, 0.1 s step). The measured delay margin (1.4 s) is within one step
 of the predicted 1.47 s, and 1.5 s is unstable. On template 07 (reaction
 wheels, 1 s step) the test finds 22 s against the predicted 21.7 s.
+
+## A spacecraft's own modules and pointing modes
+
+**Software › Modules and modes** sets the optional `flight_software`
+section of a spacecraft. It adds modules of Basilisk's flight software to
+the attitude chain, and further pointing modes. A spacecraft without the
+section flies exactly as before.
+
+**Code:** `spacemissionstudio/schema/flight_software.py`,
+`engine/fsw_chain.py`, `engine/mode_manager.py`.
+
+### The modules
+
+Each module is Basilisk's own, unchanged. The app connects the messages
+by their type: a module reads the newest message of the type that it
+needs, from the modules before it. Thus the order in the list is the
+whole wiring.
+
+- The first three modules change the reference attitude, before the app
+  takes the pointing error. They need a pointing mode that writes a
+  reference: `inertial3D`, `hillPoint`, `velocityPoint` or
+  `attitudeTimeline`.
+- The others follow the pointing error. A chain with its own controller
+  replaces `mrpFeedback`, and the control gains of the spacecraft's form
+  are then not used.
+- A chain without a controller keeps `mrpFeedback`. A low-pass filter
+  then follows it.
+
+| Module | What it does | Values (unit, default) |
+|---|---|---|
+| `eulerRotation` | Turn the reference by yaw, pitch and roll, at constant angle rates | `angleSet`: yaw, pitch and roll (3-2-1) from the reference (rad, 0 0 0); `angleRates`: their rates (rad/s, 0 0 0) |
+| `mrpRotation` | Turn the reference about a fixed axis, at a constant rate | `mrpSet`: start rotation from the reference (MRP) (no unit, 0 0 0); `omega_RR0_R`: rate of the turn, in the turned frame (rad/s, 0 0 0) |
+| `attRefCorrection` | Point another body frame at the reference | `sigma_BcB`: that frame from the body frame (MRP) (no unit, 0 0 0) |
+| `mrpPD` | Attitude controller without an integral term | `K`: attitude gain (N·m, from the inertia); `P`: rate gain (N·m·s, from the inertia); `knownTorquePntB_B`: known outside torque in the body frame (N·m, 0 0 0) |
+| `mrpSteering` | Steering law: a rate command from the attitude error (MRP) | `K1`: gain on the error (rad/s, 0.05); `K3`: gain on the cube of the error (rad/s, 0.75); `omega_max`: largest rate the law asks for about an axis (rad/s, 0.0174533) |
+| `prvSteering` | Steering law: a rate command along the shortest turn | `K1`: gain on the angle (1/s, 0.0125); `K3`: gain on the cube of the angle (1/s, 0.0117); `omega_max`: largest rate the law asks for about an axis (rad/s, 0.0174533) |
+| `rateServoFullNonlinear` | Rate servo: a torque that follows the rate command | `P`: rate gain (N·m·s, from the inertia); `Ki`: integral gain (0 or less: off) (N·m, -1); `integralLimit`: largest integral of the rate error (rad, 0); `knownTorquePntB_B`: known outside torque in the body frame (N·m, 0 0 0) |
+| `lowPassFilterTorqueCommand` | Low-pass filter on the torque command | `wc`: cut-off frequency (rad/s, you give it) |
+
+"From the inertia" is the same scaling as the
+[default gains](#the-attitude-controllers-gains-their-units) of
+`mrpFeedback`.
+
+The catalogue leaves out `inertial3DSpin`: it integrates its attitude
+with first-order steps, and the reference drifts in a long run. It leaves
+out the attitude estimators too. They need sensor chains that the app
+does not build.
+
+### A steering law and its rate servo
+
+`mrpSteering` and `prvSteering` ask for a rate. `rateServoFullNonlinear`
+turns it into a torque. Near zero error the rate is -k theta, where k is
+K1 / 4 for `mrpSteering` and K1 for `prvSteering`. The feed-forward of
+the law adds I k^2 theta to the torque. The loop is then
+
+I theta'' = -P theta' - (P k - I k^2) theta
+
+This is the loop of [`mrpFeedback`](#what-the-gains-give-frequency-damping-and-settling)
+with a gain K of 4 (P k - I k^2). Control margins and the slew planner
+use it.
+
+The loop settles only for k below P / I. A faster law gets the warning
+`attitude.steering_too_fast` before the run.
+
+The slew planner also keeps to `omega_max`. It leaves out `K3`, so it
+gives a longer time than the run for a large slew.
+
+### The pointing modes
+
+The spacecraft's own pointing mode is the mode `nominal`. It is in force
+at the start. The guidance of each mode runs all the time, and the mode
+manager (`ModeManager`) passes on the one in force. Thus a change of mode
+changes the attitude that the controller follows, not the attitude itself.
+
+At each step the manager looks at the changes that start from the mode in
+force, or from `any`, in the order of the list. It makes the first one
+whose signal has been past its value for the hold time. The signals are:
+
+- the pointing error of the mode in force, and the body's rate;
+- the fastest wheel's speed over its largest;
+- the battery's charge over its capacity;
+- the visible part of the Sun;
+- the time in the mode, and the time since the start.
+
+The run records `<sc>.pointing_modes.mode` (0 for `nominal`, then the
+place in the list) and `<sc>.pointing_modes.pointing_error_deg`. Each
+further mode in force is an event.
+
+The reference modules act on the spacecraft's own mode only. The mode
+manager is a Python module of the app. Thus a spacecraft with further
+modes has no C export, and does not fly in SIL.
 
 ## The attitude timeline's reference
 
@@ -515,6 +607,12 @@ From the [transparency audit](../transparency_audit.md), Section 2:
     - the filter that the run builds for template 30;
     - the steps of the landmark filter;
   - each parameter at its default leaves that as it was.
+- `tests/test_fsw_chain.py`: each controller settles template 07; the
+  gains near zero error are those of Basilisk's modules, within 1 part in
+  a million; the modes change at their times; an empty section changes no
+  value.
+- `tests/test_fsw_export.py`: chains with each module export, build and
+  give the outputs of the run.
 - `tests/test_attitude_timeline.py`: the TRIAD attitude and the rate;
   the events that start the entries; a run with nadir and the orbit
   normal flies as `hillPoint`; over one orbit, the eclipse entries

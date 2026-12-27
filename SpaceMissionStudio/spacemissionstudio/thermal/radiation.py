@@ -57,14 +57,29 @@ TW-10), opt-in through ``thermal.radiation``:
   (Gilmore, ch. 5; Incropera, ch. 13, the small body in an enclosure for
   one part). The wall's link is spread over the holder's faces by area.
 
+- **driven arrays** (:class:`Poses`, version 12, decisions MA-01 to
+  MA-04): with ``driven_arrays`` each Sun-tracking array is in the scene
+  at the drive angle and hinge angle the run recorded. The times are
+  grouped by pose, the angles rounded to :data:`POSE_STEP_DEG` for the
+  Sun and to :data:`PLANET_STEP_DEG` for the planet, and each pose gets a
+  scene of its own. The exchange takes the view factors of each pose
+  rounded to :data:`VIEW_POSE_STEP_DEG`, averaged by the share of the
+  time the array spends there: the solver's radiative links stay fixed
+  over a pass (MA-03).
+- **drawn parts** (:func:`drawn_for`, decisions MA-04 and MA-05): the 3D
+  model's parts drawn for a traced array leave the scene, and its panel
+  stands for them. These are the parts a joint naming the array carries,
+  and the parts that count toward no mass and overlap its panel.
+
 Only the outer faces of the 3D model are ray traced: what lies inside
 has typed radiative links, or inner exchange (RT-04). Flexible solar arrays are in the
 ray-cast scene only with ``arrays`` (version 11, RT-02): each array
-without a drive as a thin panel at its initial deflection. A driven
-(Sun-tracking) array and every array without ``arrays`` shade nothing, are
-not shaded and radiate to space as before (T-37). A ray that meets a face
-that is in no node is taken as lost to space, like that face's own heat
-(the model leaves the face out).
+without a drive as a thin panel at its initial deflection, and with
+``driven_arrays`` each driven one at its recorded pose. A driven array
+without ``driven_arrays``, and every array without ``arrays``, shade
+nothing, are not shaded and radiate to space as before (T-37). A ray that
+meets a face that is in no node is taken as lost to space, like that
+face's own heat (the model leaves the face out).
 """
 
 from __future__ import annotations
@@ -83,6 +98,10 @@ DIRECTION_STEP_DEG = 1.0
 PLANET_STEP_DEG = 2.0
 #: Directions over the planet's disc per sample point (RT-01).
 PLANET_DIRECTIONS = 16
+#: [deg] A driven array's angles closer than this share one scene for the Sun (MA-02).
+POSE_STEP_DEG = 1.0
+#: [deg] A driven array's poses for the view factors, averaged over the pass (MA-03).
+VIEW_POSE_STEP_DEG = 30.0
 #: [m] A traced array panel's thickness (RT-02): thin, but a solid the rays can meet.
 ARRAY_THICKNESS_M = 0.002
 #: The view factors' random seed: the same model gives the same factors.
@@ -122,32 +141,69 @@ class Shading:
     worst: dict = field(default_factory=dict)  # facet index -> largest blocked fraction while the face is lit
 
 
-def _scene(model, geometry, arrays: bool = False):
+@dataclass(frozen=True)
+class Poses:
+    """The driven arrays' recorded poses on an environment's times
+    (MA-01): per array, the drive angle about its deploy direction and the
+    hinge angle (deflection, with a two-axis drive's tip) [rad]."""
+
+    drive_rad: dict  # array name -> (n,) [rad]
+    hinge_rad: dict  # array name -> (n,) [rad]
+
+    def grouped(self, step_deg: float) -> tuple[np.ndarray, list[dict]]:
+        """``(index, poses)``: ``index`` (n,) each time's pose, ``poses``
+        the distinct ones (name -> (drive, hinge) [rad]), the angles
+        rounded to ``step_deg``, a drive angle taken in [-180, 180) deg."""
+        names = sorted(self.drive_rad)
+        step = math.radians(step_deg)
+        columns = []
+        for name in names:
+            drive = np.mod(np.asarray(self.drive_rad[name], float) + math.pi, 2.0 * math.pi) - math.pi
+            columns += [np.round(drive / step), np.round(np.asarray(self.hinge_rad[name], float) / step)]
+        keys = np.column_stack(columns).astype(np.int64)
+        distinct, index = np.unique(keys, axis=0, return_inverse=True)
+        found = [{name: (float(row[2 * k]) * step, float(row[2 * k + 1]) * step) for k, name in enumerate(names)}
+                 for row in distinct]
+        return index.ravel(), found
+
+
+def _scene(model, geometry, arrays: bool = False, driven: bool = False):
     """The ray-cast scene of the model's parts, and with ``arrays`` its
-    flexible arrays without a drive (RT-02)."""
+    flexible arrays without a drive (RT-02), less the parts drawn for the
+    traced arrays (:func:`drawn_for`, MA-05). ``driven``: the driven
+    arrays will be added at each pose (MA-01), so the parts drawn for
+    them leave too."""
     try:
         scene = raycast.scene_from_model(model, derived=geometry.derived)
     except (ValueError, KeyError, AttributeError) as exc:
         raise RadiationError(f"the 3D model cannot be ray traced: {exc}") from exc
     if not arrays:
         return scene
-    extra = [array_scene_part(a) for a in (getattr(geometry, "arrays", None) or {}).values() if traced_array(a)]
-    return raycast.Scene(list(scene.parts) + extra) if extra else scene
+    found = list((getattr(geometry, "arrays", None) or {}).values())
+    traced = [a for a in found if traced_array(a) or driven]
+    if not traced:
+        return scene
+    hidden = drawn_for(model, traced, scene)
+    extra = [array_scene_part(a) for a in traced if traced_array(a)]
+    return raycast.Scene([p for p in scene.parts if p.name not in hidden] + extra)
 
 
 def traced_array(array) -> bool:
-    """Whether a flexible array goes in the scene with ``arrays`` (RT-02):
-    one without a drive (a Sun-tracking array turns all the time)."""
+    """Whether a flexible array goes in the scene with ``arrays`` at a
+    fixed pose (RT-02): one without a drive. A driven array goes in only
+    with ``driven_arrays``, at each recorded pose (MA-01)."""
     return getattr(array, "drive", "fixed") in ("", "fixed")
 
 
-def array_scene_part(array) -> raycast.ScenePart:
-    """A flexible array as a thin panel at its initial deflection (RT-02):
-    local y along the span, local z (its +z face) the cells' normal."""
+def array_scene_part(array, drive_rad: float | None = None, hinge_rad: float | None = None) -> raycast.ScenePart:
+    """A flexible array as a thin panel (RT-02): local y along the span,
+    local z (its +z face) the cells' normal; turned about its deploy
+    direction by ``drive_rad`` and about its hinge by ``hinge_rad``, by
+    default its initial drive angle and its initial hinge angle."""
     from . import geometry as geometry_module
 
-    e, n = geometry_module.array_axes(array)
-    theta = math.radians(float(array.initial_deflection_deg))
+    e, n = geometry_module.array_axes(array, drive_rad)
+    theta = math.radians(geometry_module.hinge_angle_deg(array)) if hinge_rad is None else float(hinge_rad)
     tip = math.cos(theta) * e + math.sin(theta) * n
     normal = math.cos(theta) * n - math.sin(theta) * e
     rotation = np.column_stack([np.cross(tip, normal), tip, normal])
@@ -223,6 +279,63 @@ def _whole_face_samples(chosen: dict, scene, count: int) -> dict:
     return found
 
 
+def drawn_for(model, arrays, scene=None) -> set:
+    """The 3D model's parts drawn for the flexible ``arrays``, which the
+    traced panels take the place of (MA-04, MA-05): those a joint naming
+    one of them carries, and, given the model's ``scene``, each part that
+    does not count toward the mass and overlaps an array's panel at its
+    initial pose (a wing drawn without a joint). Left in, they would hide
+    the panel inside them and shade where the array is not."""
+    names = {a.name for a in arrays}
+    found: set = set()
+    for joint in getattr(model, "joints", None) or ():
+        if getattr(joint, "solar_array", "") in names:
+            found |= model.joint_parts(joint)
+    uncounted = {p.name for p in getattr(model, "parts", ()) if not getattr(p, "counts_toward_mass", True)}
+    if scene is None or not uncounted or not arrays:
+        return found
+    panels = raycast.Scene([array_scene_part(a) for a in arrays]).parts
+    margin = ARRAY_THICKNESS_M
+    for part in scene.parts:
+        if part.name in uncounted and any(np.all(part.bounds_min <= panel.bounds_max + margin)
+                                          and np.all(panel.bounds_min <= part.bounds_max + margin) for panel in panels):
+            found.add(part.name)
+    return found
+
+
+def _posed(base, geometry, pose: dict):
+    """``base`` (the scene with ``arrays``, the parts drawn for the arrays
+    left out) with each driven array of ``pose`` added at its pose
+    (MA-01)."""
+    found = getattr(geometry, "arrays", None) or {}
+    extra = [array_scene_part(found[name], drive, hinge) for name, (drive, hinge) in pose.items() if name in found]
+    return raycast.Scene(list(base.parts) + extra)
+
+
+def _posed_samples(base_sampled: dict, scene, facets, count: int, names) -> dict:
+    """The samples of ``base_sampled`` (of the scene without the driven
+    arrays) with those of the driven arrays ``names`` from ``scene``."""
+    sampled = dict(base_sampled)
+    sampled.update(_whole_face_samples({k: f for k, f in enumerate(facets) if f.array in names}, scene, count))
+    return sampled
+
+
+def _cast_arrays(scene, facets, sampled: dict) -> tuple:
+    """``(order, normals, weights, owner, own part, convex, ray starts)``
+    of the sampled facets in ``scene``, per sample point: the facet it
+    belongs to (an index of ``order``), its part and whether that part is
+    convex."""
+    order = list(sampled)
+    points = np.concatenate([sampled[k][0] for k in order])
+    normals = np.concatenate([sampled[k][1] for k in order])
+    weights = np.concatenate([sampled[k][2] for k in order])
+    owner = np.concatenate([np.full(len(sampled[k][0]), j) for j, k in enumerate(order)])
+    own_part = np.array([scene.index(facets[k].part) for k in order])[owner]
+    convex = np.array([scene.parts[scene.index(facets[k].part)].shape != "mesh" for k in order])[owner]
+    start_base = points + normals * (_OFFSET * scene.epsilon_m)
+    return order, normals, weights, owner, own_part, convex, start_base
+
+
 def _direction_keys(directions: np.ndarray) -> np.ndarray:
     """A key per unit direction: the cell of a grid of about
     :data:`DIRECTION_STEP_DEG` on each axis."""
@@ -231,35 +344,49 @@ def _direction_keys(directions: np.ndarray) -> np.ndarray:
 
 
 def lit_fractions(model, geometry, sun_b: np.ndarray, sunlit: np.ndarray, samples: int = 64,
-                  arrays: bool = False) -> Shading:
+                  arrays: bool = False, poses: Poses | None = None) -> Shading:
     """The :class:`Shading` of ``geometry``'s facets (of 3D model ``model``) for Sun directions
     ``sun_b`` ((n, 3) unit, body frame) at the times where ``sunlit`` (n,)
     is positive (in eclipse the lit fraction stays 1: there is no direct
     sunlight to shade). ``arrays``: the flexible arrays without a drive
-    are in the scene (RT-02)."""
+    are in the scene (RT-02); ``poses``: the driven arrays too, at their
+    recorded poses (MA-01)."""
     facets = geometry.facets
     n = len(sun_b)
     lit = np.ones((n, len(facets)))
-    scene = _scene(model, geometry, arrays)
-    if len(scene.parts) < 2:
+    posed = arrays and poses is not None and bool(poses.drive_rad)
+    scene = _scene(model, geometry, arrays, posed)
+    if len(scene.parts) < 2 and not posed:
         return Shading(lit, 0, samples)
     sampled = _samples(scene, facets, samples)
-    order = list(sampled)
-    if not order:
-        return Shading(lit, 0, samples)
-    points = np.concatenate([sampled[k][0] for k in order])
-    normals = np.concatenate([sampled[k][1] for k in order])
-    weights = np.concatenate([sampled[k][2] for k in order])
-    owner = np.concatenate([np.full(len(sampled[k][0]), j) for j, k in enumerate(order)])
-    own_part = np.array([scene.index(facets[k].part) for k in order])[owner]
-    convex = np.array([scene.parts[scene.index(facets[k].part)].shape != "mesh" for k in order])[owner]
-    start_base = points + normals * (_OFFSET * scene.epsilon_m)
     sun = np.asarray(sun_b, float)
     sun = sun / np.linalg.norm(sun, axis=1)[:, None]
     lit_times = np.nonzero(np.asarray(sunlit, float) > 0.0)[0]
     worst: dict = {}
     if not len(lit_times):
         return Shading(lit, 0, samples)
+    if not posed:
+        if not sampled:
+            return Shading(lit, 0, samples)
+        directions = _shade(scene, facets, sampled, sun, lit_times, lit, worst)
+        return Shading(lit, directions, samples, worst)
+    index, found = poses.grouped(POSE_STEP_DEG)
+    directions = 0
+    for p, pose in enumerate(found):
+        times = lit_times[index[lit_times] == p]
+        posed = _posed(scene, geometry, pose)
+        posed_sampled = _posed_samples(sampled, posed, facets, samples, set(pose))
+        if len(times) and posed_sampled:
+            directions += _shade(posed, facets, posed_sampled, sun, times, lit, worst)
+    return Shading(lit, directions, samples, worst)
+
+
+def _shade(scene, facets, sampled: dict, sun: np.ndarray, lit_times: np.ndarray, lit: np.ndarray,
+           worst: dict) -> int:
+    """Fill ``lit`` and ``worst`` at ``lit_times`` (:func:`lit_fractions`)
+    by casting from ``sampled`` in ``scene``; the number of Sun directions
+    cast."""
+    order, normals, weights, owner, own_part, convex, start_base = _cast_arrays(scene, facets, sampled)
     keys = _direction_keys(sun[lit_times])
     _, group, inverse = np.unique(keys, axis=0, return_index=True, return_inverse=True)
     inverse = inverse.ravel()
@@ -286,46 +413,62 @@ def lit_fractions(model, geometry, sun_b: np.ndarray, sunlit: np.ndarray, sample
                 lit[times, k] = fraction[j]
                 if fraction[j] < 1.0:
                     worst[k] = max(worst.get(k, 0.0), 1.0 - float(fraction[j]))
-    return Shading(lit, len(group), samples, worst)
+    return len(group)
 
 
 def planet_fractions(model, geometry, nadir_b: np.ndarray, half_angle_rad: np.ndarray, samples: int = 64,
-                     arrays: bool = False) -> Shading:
+                     arrays: bool = False, poses: Poses | None = None) -> Shading:
     """The part of the planet's disc each of ``geometry``'s facets sees
     past other parts (RT-01), per recorded time: ``nadir_b`` (n, 3) the
     unit direction to the planet's centre in the body frame,
     ``half_angle_rad`` (n,) its angular radius. Each sample point casts
     :data:`PLANET_DIRECTIONS` rays spread evenly over the disc; a ray
     counts by its cosine on the face. 1 where nothing hides the planet
-    (and for a face that does not see it)."""
+    (and for a face that does not see it). ``poses``: the driven arrays at
+    their recorded poses, to :data:`PLANET_STEP_DEG` (MA-01)."""
     facets = geometry.facets
     n = len(nadir_b)
     visible = np.ones((n, len(facets)))
-    scene = _scene(model, geometry, arrays)
+    posed = arrays and poses is not None and bool(poses.drive_rad)
+    scene = _scene(model, geometry, arrays, posed)
     count = max(8, samples // 4)  # fewer points than for the Sun: each casts PLANET_DIRECTIONS rays
-    if len(scene.parts) < 2 or not n:
+    if (len(scene.parts) < 2 and not posed) or not n:
         return Shading(visible, 0, count)
     sampled = _samples(scene, facets, count)
-    order = list(sampled)
-    if not order:
-        return Shading(visible, 0, count)
-    points = np.concatenate([sampled[k][0] for k in order])
-    normals = np.concatenate([sampled[k][1] for k in order])
-    weights = np.concatenate([sampled[k][2] for k in order])
-    owner = np.concatenate([np.full(len(sampled[k][0]), j) for j, k in enumerate(order)])
-    own_part = np.array([scene.index(facets[k].part) for k in order])[owner]
-    convex = np.array([scene.parts[scene.index(facets[k].part)].shape != "mesh" for k in order])[owner]
-    start_base = points + normals * (_OFFSET * scene.epsilon_m)
     nadir = np.asarray(nadir_b, float)
     nadir = nadir / np.linalg.norm(nadir, axis=1)[:, None]
-    keys = np.round(nadir / math.radians(PLANET_STEP_DEG)).astype(np.int64)
+    half = np.asarray(half_angle_rad, float)
+    worst: dict = {}
+    if not posed:
+        if not sampled:
+            return Shading(visible, 0, count)
+        directions = _hide(scene, facets, sampled, nadir, half, np.arange(n), visible, worst)
+        return Shading(visible, directions, count, worst)
+    index, found = poses.grouped(PLANET_STEP_DEG)
+    directions = 0
+    for p, pose in enumerate(found):
+        times = np.nonzero(index == p)[0]
+        scene_p = _posed(scene, geometry, pose)
+        sampled_p = _posed_samples(sampled, scene_p, facets, count, set(pose))
+        if len(times) and sampled_p:
+            directions += _hide(scene_p, facets, sampled_p, nadir, half, times, visible, worst)
+    return Shading(visible, directions, count, worst)
+
+
+def _hide(scene, facets, sampled: dict, nadir: np.ndarray, half: np.ndarray, times_in: np.ndarray,
+          visible: np.ndarray, worst: dict) -> int:
+    """Fill ``visible`` and ``worst`` at ``times_in``
+    (:func:`planet_fractions`) by casting from ``sampled`` in ``scene``;
+    the number of nadir directions cast."""
+    order, normals, weights, owner, own_part, convex, start_base = _cast_arrays(scene, facets, sampled)
+    keys = np.round(nadir[times_in] / math.radians(PLANET_STEP_DEG)).astype(np.int64)
     _, group, inverse = np.unique(keys, axis=0, return_index=True, return_inverse=True)
     inverse = inverse.ravel()
-    worst: dict = {}
     for g, first in enumerate(group):
         total = np.zeros(len(order))
         shaded = np.zeros(len(order))
-        for d in raycast.cone_directions(nadir[first], float(half_angle_rad[first]), PLANET_DIRECTIONS):
+        at = times_in[first]
+        for d in raycast.cone_directions(nadir[at], float(half[at]), PLANET_DIRECTIONS):
             cos = normals @ d
             facing = cos > 0.0
             if not facing.any():
@@ -339,13 +482,13 @@ def planet_fractions(model, geometry, nadir_b: np.ndarray, half_angle_rad: np.nd
         has = total > 0.0
         fraction = np.ones(len(order))
         fraction[has] = 1.0 - shaded[has] / total[has]
-        times = np.nonzero(inverse == g)[0]
+        times = times_in[inverse == g]
         for j, k in enumerate(order):
             if has[j]:
                 visible[times, k] = fraction[j]
                 if fraction[j] < 1.0:
                     worst[k] = max(worst.get(k, 0.0), 1.0 - float(fraction[j]))
-    return Shading(visible, len(group), count, worst)
+    return len(group)
 
 
 def _cosine_directions(normals: np.ndarray, rng: np.random.Generator) -> np.ndarray:
@@ -376,24 +519,53 @@ def _hit_facets(hits: np.ndarray, part_samples: tuple) -> np.ndarray:
     return out
 
 
-def view_factors(model, geometry, rays: int = 4000, seed: int = SEED, arrays: bool = False) -> ViewFactors:
+def view_factors(model, geometry, rays: int = 4000, seed: int = SEED, arrays: bool = False,
+                 poses: Poses | None = None) -> ViewFactors:
     """The facet-to-facet :class:`ViewFactors` of ``geometry`` (of 3D
     model ``model``) with about
     ``rays`` rays per facet (module docstring); ``arrays`` as for
-    :func:`lit_fractions`."""
+    :func:`lit_fractions`. ``poses``: the driven arrays too, the factors
+    of each pose (to :data:`VIEW_POSE_STEP_DEG`) averaged by the share of
+    the recorded times the arrays spend there (MA-03)."""
     facets = geometry.facets
     if getattr(geometry, "mesh", None) is not None:
         raise RadiationError("ray-traced exchange works on whole faces: it is not available for a meshed model "
                              "(turn exchange off, or make the nodes lumped); ray-traced shading works per element")
     f = len(facets)
+    posed = arrays and poses is not None and bool(poses.drive_rad)
+    scene = _scene(model, geometry, arrays, posed)
+    count = max(16, rays // _PER_POINT)
+    sampled = _samples(scene, facets, count)
+    if not posed:
+        if not sampled:
+            return ViewFactors(np.zeros((f, f)), np.zeros(f, dtype=bool), rays, 0.0)
+        matrix, traced, error = _factors(scene, facets, sampled, np.random.default_rng(seed))
+        return ViewFactors(matrix, traced, rays, error)
+    index, found = poses.grouped(VIEW_POSE_STEP_DEG)
+    share = np.bincount(index, minlength=len(found)) / max(len(index), 1)
+    matrix, traced, error = np.zeros((f, f)), np.zeros(f, dtype=bool), 0.0
+    for p, pose in enumerate(found):
+        scene_p = _posed(scene, geometry, pose)
+        sampled_p = _posed_samples(sampled, scene_p, facets, count, set(pose))
+        if not sampled_p or share[p] <= 0.0:
+            continue
+        m, t, e = _factors(scene_p, facets, sampled_p, np.random.default_rng(seed))
+        matrix += share[p] * m
+        traced |= t
+        error = max(error, e)
+    return ViewFactors(matrix, traced, rays, error)
+
+
+_PER_POINT = 4  # view-factor rays per sample point
+
+
+def _factors(scene, facets, sampled: dict, rng: np.random.Generator) -> tuple:
+    """``(matrix, traced, standard error)`` of the view factors from the
+    ``sampled`` facets in ``scene`` (:func:`view_factors`)."""
+    f = len(facets)
     matrix = np.zeros((f, f))
     traced = np.zeros(f, dtype=bool)
-    scene = _scene(model, geometry, arrays)
-    rng = np.random.default_rng(seed)
-    per_point = 4
-    sampled = _samples(scene, facets, max(16, rays // per_point))
-    if not sampled:
-        return ViewFactors(matrix, traced, rays, 0.0)
+    per_point = _PER_POINT
     by_part: dict = {}
     for k, (points, _normals, _weights) in sampled.items():
         by_part.setdefault(scene.index(facets[k].part), []).append((points, np.full(len(points), k)))
@@ -419,7 +591,7 @@ def view_factors(model, geometry, rays: int = 4000, seed: int = SEED, arrays: bo
             np.add.at(matrix[k], targets, share[mask])
         space = 1.0 - float(matrix[k].sum())
         worst_error = max(worst_error, math.sqrt(max(space * (1.0 - space), 0.0) / len(origins)))
-    return ViewFactors(matrix, traced, rays, worst_error)
+    return matrix, traced, worst_error
 
 
 @dataclass

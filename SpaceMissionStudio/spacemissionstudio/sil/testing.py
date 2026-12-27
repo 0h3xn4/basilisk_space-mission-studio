@@ -33,6 +33,10 @@ A test file is a Python file with functions ``test_<name>(sil)``. ``sil
 For pytest, ``spacemissionstudio.sil.pytest_plugin`` gives the fixture
 ``sil_run``.
 
+* :meth:`SilRun.await_event`: the first time the program reported an
+  event (slice SW-19), within a time; :meth:`SilRun.assert_no_event`: it
+  reported none.
+
 The signals are those of the scenario's requirement criteria
 (``pointing_error_deg``, ``rate_error_deg_s``, ...), every result
 series column as ``result:<series>.<column>`` without the spacecraft's
@@ -51,6 +55,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+
+from .contract import SEVERITIES
 
 COMPARATORS = {"<=": np.less_equal, "<": np.less, ">=": np.greater_equal, ">": np.greater, "==": np.equal}
 MODES = ("always", "eventually", "final")
@@ -129,6 +135,46 @@ class SilRun:
             raise SignalError(f"{name} did not reach {comparator} {limit:g} {span} (from t = {start:g} s; last "
                               f"{y[-1]:.6g})")
         return float(t[hit[0]])
+
+    def other(self, spacecraft: str) -> SilRun:
+        """The same run seen from another spacecraft whose program flew in
+        it (slice SW-25)."""
+        report = next((r for r in self.report.others if r.spacecraft == spacecraft), None)
+        if report is None:
+            raise ValueError(f"no program flew {spacecraft} in this run")
+        return sil_run(self.scenario, spacecraft, self.result, report)
+
+    def _events(self, name: str | None, severity: str | None, after_s: float | None, before_s: float | None) -> list:
+        levels = {s: k for k, s in enumerate(SEVERITIES)}
+        if severity is not None and severity not in levels:
+            raise ValueError(f"severity must be one of {', '.join(SEVERITIES)}")
+        return [e for e in self.report.events if (name is None or e["name"] == name)
+                and (severity is None or levels[e["severity"]] >= levels[severity])
+                and (after_s is None or e["time_s"] >= after_s) and (before_s is None or e["time_s"] <= before_s)]
+
+    def await_event(self, name: str, *, after_s: float | None = None, within_s: float | None = None) -> float:
+        """The first time [s] at which the program reported the event
+        ``name``, from ``after_s`` on; :class:`SignalError` when it did not
+        within ``within_s`` seconds of that (or of the run's start)."""
+        start = after_s if after_s is not None else 0.0
+        found = self._events(name, None, start, start + within_s if within_s is not None else None)
+        if not found:
+            span = f"within {within_s:g} s" if within_s is not None else "by the end of the run"
+            there = sorted({e["name"] for e in self.report.events})
+            raise SignalError(f"no event {name} {span} (from t = {start:g} s); the program reported "
+                              f"{', '.join(there[:8]) or 'none'}")
+        return float(found[0]["time_s"])
+
+    def assert_no_event(self, name: str | None = None, *, severity: str | None = None, after_s: float | None = None,
+                        before_s: float | None = None) -> None:
+        """No event ``name`` (None: any), of ``severity`` or worse, in the
+        window; :class:`SignalError` names the first one."""
+        found = self._events(name, severity, after_s, before_s)
+        if found:
+            first = found[0]
+            raise SignalError(f"event {first['severity']} {first['name']} at t = {first['time_s']:.6g} s"
+                              + (f": {first['text']}" if first["text"] else "")
+                              + (f" (and {len(found) - 1} more)" if len(found) > 1 else ""))
 
 
 def _signals(scenario, spacecraft: str, result, report) -> dict[str, tuple[np.ndarray, np.ndarray]]:
