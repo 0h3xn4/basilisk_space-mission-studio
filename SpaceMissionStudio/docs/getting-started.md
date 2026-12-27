@@ -80,6 +80,7 @@ normal apt notice
 ([Troubleshooting](troubleshooting.md#messages-that-are-normal)).
 
 **Windows 10 or 11** (x64): run `spacemissionstudio-<version>-setup.exe`.
+2.34.0 has no setup program yet; use [path B](#4-path-b-the-install-script).
 The setup program has no signature, so Windows asks before it runs it.
 Click **More info**, then **Run anyway**. The program installs for your
 user only, without administrator rights, in

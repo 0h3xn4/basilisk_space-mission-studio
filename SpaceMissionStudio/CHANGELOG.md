@@ -227,13 +227,18 @@ still opens.
   file saved with an earlier version opens. A team that shares files
   updates together.
 - **The installers:** on Linux, `apt install
-  ./spacemissionstudio_2.34.0_amd64.deb` replaces 2.33.0; on Windows, run
-  the 2.34.0 setup over 2.33.0. Check each file against `SHA256SUMS-linux`
-  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
-  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+  ./spacemissionstudio_2.34.0_amd64.deb` replaces 2.33.0. The Windows
+  setup program comes later. Check each file against `SHA256SUMS-linux`,
+  or its signed provenance with `gh attestation verify <file> --repo
+  0h3xn4/basilisk_space-mission-studio`.
 
 ### Known limits
 
+- **No Windows setup program yet.** The setup programs up to 2.33.0 hold
+  files of Microsoft that are not open source. The one of 2.34.0 will be
+  added to the release when it holds none. The app itself runs on Windows:
+  install it from source with `packaging/install.ps1`
+  (`docs/getting-started.md`, section 4).
 - **The radiation dose is of the trapped particles only.** Solar
   particles and cosmic rays are not in it. The shield is aluminium, with
   one thickness on all sides. The electron maps need a download, because

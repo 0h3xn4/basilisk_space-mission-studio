@@ -26065,3 +26065,7 @@ version 3. It now names 36, 4 and the thermal section's 12.
 
 The space weather is not refreshed: no package carries it since #440,
 and the app fetches it on its first start.
+
+2.34.0 is published for Linux first (decision WIN-1, SRelD K-58). The
+Windows setup program follows when it holds no proprietary Microsoft
+files.

@@ -25,7 +25,7 @@ changed: its README is [below](#original-basilisk-readme).
 | System | Get | Install |
 |---|---|---|
 | Linux x86_64 | The `.deb` from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | `sudo apt install ./spacemissionstudio_<version>_amd64.deb` |
-| Windows 10 or 11 | The setup program from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | Double-click `spacemissionstudio-<version>-setup.exe` |
+| Windows 10 or 11 | The setup program from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | Double-click `spacemissionstudio-<version>-setup.exe`. 2.34.0 has none yet: it comes later |
 | From source, Python 3.14 | A clone of this repository, in its `SpaceMissionStudio` folder | `pip install -c packaging/constraints.txt "bsk[all]==2.12.0" -e ".[gui]"` |
 
 The installers contain Python, Basilisk and most of the reference data.

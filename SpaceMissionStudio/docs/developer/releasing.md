@@ -174,6 +174,20 @@ workflow `.github/workflows/spacemissionstudio-release.yml`
   you tag, run
   `python3 packaging/release_notes.py --version X.Y.Z --files <folder with the four packages> --run-url <any URL>`.
 
+**A release without the Windows setup program** (decision WIN-1). List
+the version in `packaging/releases_without_windows.txt` with the reason,
+before you tag. The release workflow then skips the Windows build. It
+attaches 8 files: the wheel, the sdist, the `.deb` with its bill of
+materials, `SHA256SUMS-linux`, and the Qt sources with their checksums.
+The notes give the reason. The tests still run on Windows.
+
+To add the setup program later, use **Actions** › "SpaceMissionStudio
+Windows installer" › **Run workflow** on `develop`, with the tag and
+**attach** ticked. It bundles the wheel of the release, checked against
+`SHA256SUMS-linux`. It attaches the setup program and
+`SHA256SUMS-windows`. The version files on `develop` must still name that
+release. Then correct the notes of the release by hand.
+
 To run the workflow again for an existing tag, use **Actions** ›
 "SpaceMissionStudio release" › **Run workflow**, with the tag. A pull
 request that changes the workflow runs the tests, the build and the

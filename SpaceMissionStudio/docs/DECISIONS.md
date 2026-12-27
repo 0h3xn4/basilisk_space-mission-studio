@@ -20162,3 +20162,20 @@ and saw nothing.
   Burki's standing permission. **Why:** the panels sat inside the drawn
   wings, at -256 deg C in template 27 with all ray tracing on. They now
   reach -72 to +90 deg C, and no shipped scenario traces arrays.
+
+## A release without the Windows setup program (WIN-1 and WIN-2, 2026-12-27)
+
+- **WIN-1 (Linux only at first):** the owner wants no proprietary file of
+  a large technology company in the product. The Windows setup program
+  holds Microsoft's C++ runtime, inside CPython and several wheels. Thus
+  2.34.0 is published for Linux, and the setup program follows when it
+  holds no such file. The version stands in
+  `packaging/releases_without_windows.txt`. The release workflow and the
+  notes read it from there. **Why:** a line in a reviewed file stays with
+  the tag. An input of the workflow would be lost, and a forgotten one
+  would publish the wrong files. To go back, delete the line. A Windows
+  job that fails still stops a release that is not in the list.
+- **WIN-2 (the launchers inside pip):** the Linux bundle no longer holds
+  the six `.exe` files of `pip/_vendor/distlib`. pip uses them on Windows
+  only. Their code is open source, but Microsoft's compiler linked parts
+  of its runtime library into them.

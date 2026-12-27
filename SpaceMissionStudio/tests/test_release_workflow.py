@@ -236,6 +236,30 @@ def test_the_release_attaches_no_pdf():
 
 
 @needs_bash
+def test_the_attach_check_of_a_release_without_the_windows_setup(tmp_path):
+    """Decision WIN-1: with WINDOWS=false the Linux files alone pass, and
+    a setup program among them fails; without it, a missing setup fails."""
+    release, work = tmp_path / "release", tmp_path / "SpaceMissionStudio"
+    release.mkdir()
+    work.mkdir()
+    names = ["spacemissionstudio-9.9.9-py3-none-any.whl", "spacemissionstudio-9.9.9.tar.gz",
+             "spacemissionstudio_9.9.9_amd64.deb", "spacemissionstudio_9.9.9_amd64.cdx.json"]
+    for name in names:
+        (release / name).write_bytes(name.encode())
+    subprocess.run(f"sha256sum {' '.join(names)} > SHA256SUMS-linux", shell=True, check=True, cwd=release, timeout=600)
+
+    def run(windows):
+        return subprocess.run(["bash", "-eo", "pipefail", "-c", _step("attach", CHECK_STEP)["run"]], cwd=work,
+                              env=dict(os.environ, WINDOWS=windows), capture_output=True, text=True, timeout=600)
+
+    result = run("false")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert run("true").returncode != 0
+    (release / "spacemissionstudio-9.9.9-setup.exe").write_bytes(b"MZ")
+    assert run("false").returncode != 0
+
+
+@needs_bash
 def test_the_attach_check_refuses_a_pdf_among_the_release_files(tmp_path):
     """The attach job's count, run with bash on the eleven files: it
     passes, and one PDF more fails it."""

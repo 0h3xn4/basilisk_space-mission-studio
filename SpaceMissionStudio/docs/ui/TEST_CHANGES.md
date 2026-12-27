@@ -6131,3 +6131,14 @@ slice. Both tests are in `tests/test_transparency_records.py`.
 - `tests/test_thermal_moving_arrays.py::test_a_wing_drawn_without_a_joint_gives_way_to_a_fixed_arrays_panel`
   (decision MA-05) failed before the fix: the drawn wing stayed in the
   scene and hid the fixed array's cells.
+
+## A release without the Windows setup program (WIN-1 and WIN-2, 2026-12-27)
+
+- `tests/test_release_platforms.py` is new: the list, its errors, the
+  output for the workflow, and the condition of the attach job.
+- `tests/test_release_workflow.py`: the check of the attached files also
+  runs without the setup program, and refuses one that is there.
+- `tests/test_release_notes.py`: the notes of a listed version name no
+  setup program and give the reason.
+- `tests/test_bundle_build.py`: pip's Windows launchers leave the Linux
+  bundle and stay in the Windows one.

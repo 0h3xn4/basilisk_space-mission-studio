@@ -118,7 +118,7 @@ be wrong, and how to use it.
 |  | Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 58 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. |
 |  | The installers also carry CPython 3.14.8 (python-build-standalone 20261013, SHA-256 pinned) with every installed package and the reference data; each build lists them in its `SPACEMISSIONSTUDIO_RUNTIME.json`, and `docs/THIRD_PARTY_ASSETS.md` ("In the installers") gives their licences |
 | Platform | The installers: Linux x86_64 with glibc 2.34 or newer (`.deb`), Windows 10/11 x64; no Python needed. From source: Python 3.14 (3.11 to 3.13 are no longer supported; Basilisk 2.12.0 and PySide6 6.11 do not install on 3.15 yet) |
-| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.34.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.34.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.34.0_amd64.cdx.json`, `spacemissionstudio-2.34.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); 11 files in all. From 2.21.0 to 2.24.0 the release also attached the 22 PDF editions of `docs/pdf/` (decisions PDF-23 to PDF-25), 33 files in all. From 2.25.0 no PDF is attached (decision PDF-29, the owner, 2026-12-09): the installers carry the 22 PDF editions (the `.deb` in `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in the `docs` folder of the installation), and the release workflow stops when an installer lacks one or holds one that differs from `docs/pdf/` |
+| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.34.0_amd64.deb`, its bill of materials (`spacemissionstudio_2.34.0_amd64.cdx.json`, CycloneDX 1.6) and `SHA256SUMS-linux`. The Windows setup program (not signed, D-13), its bill of materials and `SHA256SUMS-windows` are not in this release at first (K-58, decision WIN-1); since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); 8 files in all. From 2.21.0 to 2.24.0 the release also attached the 22 PDF editions of `docs/pdf/` (decisions PDF-23 to PDF-25), 33 files in all. From 2.25.0 no PDF is attached (decision PDF-29, the owner, 2026-12-09): the installers carry the 22 PDF editions (the `.deb` in `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in the `docs` folder of the installation), and the release workflow stops when an installer lacks one or holds one that differs from `docs/pdf/` |
 | Documentation | SUM and `USER_MANUAL.md`; the documents in `compliance/docs/` |
 | Basilisk framework | No Basilisk source, module or test changed. |
 |  | Since 2.24.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 12cc900`): `.github/workflows/spacemissionstudio.yml`, which runs once per commit of a branch, runs pre-commit and splits the tests into shards (#401, decisions CI-1 and CI-3); `spacemissionstudio-licences.yml`, whose push runs are on `develop` only (CI-1); `spacemissionstudio-release.yml` and `spacemissionstudio-windows-installer.yml`, which check that each installer holds the PDF editions and attach no PDF (#419, PDF-29); and the front-page `README.md`, whose version badge and Version line the record of the 2.24.0 publication (#408) set to 2.24.0. Basilisk's own "Pull Request" workflow is turned off in the repository settings, not in its file (CI-2); "Nightly Wheels" stays on. |
@@ -318,7 +318,7 @@ Coverage was not measured again for this release.
 
 **Still open:** K-19 (about 0.4 s), K-22, K-23 (smaller), K-24 (fixed
 when a seed is set). Also K-25 to K-28, K-30, K-31 and K-34 to K-39.
-Also K-41 to K-45 (K-44 partly fixed), K-47 to K-51 and K-56.
+Also K-41 to K-45 (K-44 partly fixed), K-47 to K-51, K-56 and K-58.
 
 **Changes users notice:**
 - Run › Pipeline with its table, graph, module inspector and build
@@ -624,6 +624,7 @@ Also K-41 to K-45 (K-44 partly fixed), K-47 to K-51 and K-56.
 | K-57 | Closed: corrected for 2.34.0 (2026-12-26, #589, decision MA-05). The parts drawn for a traced array leave the traced scene. Was: ray-traced thermal radiation with **Arrays** on (`thermal.radiation.arrays`) also traced the parts of the 3D model that draw the same fixed solar wing. | 2.32.0 and 2.33.0: wrong temperatures for such a model: the wings come out near absolute zero and the body about 20 K too cold. No template uses the option, and it is off by default | `CHANGELOG.md` 2.34.0, Fixed; `CHANGELOG.md` 2.33.0, Known limits; `docs/changes.md`, 2026-12-26; `docs/DECISIONS.md` MA-05 |
 |  | It needs a fixed (not driven) solar array that the 3D model also draws. The panel and the drawn part then shaded each other and exchanged heat with each other. 2.32.0 added the option with the problem. |  |  |
 |  | If you solved such a model with 2.32.0 or 2.33.0, solve it again |  |  |
+| K-58 | Open (2026-12-27): 2.34.0 has no Windows setup program at first. The setup programs up to 2.33.0 hold proprietary files of Microsoft (its C++ runtime), and the owner wants none. | Windows users install from source with `packaging/install.ps1`; the setup program is added to the release when it holds no such file | `packaging/releases_without_windows.txt`; `docs/DECISIONS.md` WIN-1 |
 
 **Waivers and deviations:** D-01 to D-13 (RD4). D-08 to D-13 are signed; D-01 to D-07
 are not (decision 14, H08).
@@ -720,6 +721,9 @@ version 4 and the thermal section to 12. The firmware section stays at 1.
 Basilisk is unchanged, and `packaging/constraints.txt` and
 `packaging/constraints-dev.txt` are unchanged since 2.33.0. NEPTUNE
 stays parked and is not in this release.
+
+**Linux only at first** (K-58, decision WIN-1): the release has no
+Windows setup program until one holds no proprietary Microsoft files.
 
 ### Release 2.33.0
 
