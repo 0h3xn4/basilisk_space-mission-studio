@@ -1,0 +1,21 @@
+## Sources page and disclaimer page (2026-12-27)
+
+The owner asked to credit all sources and to disclaim everything, clearly
+in the GitHub repository.
+
+- **SRC-1. One page for all sources, `docs/sources.md`.** The licence
+  records cover what the package contains. They do not cover ideas, books,
+  papers and standards. The new page is a summary with links to the
+  records, which stay the authority on licences.
+- **SRC-2. One page for all disclaimers, `docs/disclaimer.md`.** It has the
+  approved sentences W1 and W2 word for word. The sentences W4 to W6 are
+  new and need the owner's approval (`docs/legal/WORDING_DRAFTS.md`).
+- **SRC-3. A test keeps the sources page complete.**
+  `tests/test_sources_page.py` fails when a data set of
+  `packaging/legal/components.json` or a declared library is not on the
+  page.
+- **SRC-4. The forms warn about the change history.** A project file has
+  the user name of its author and can have paths (risk R7). GitHub Issues
+  are public.
+- **SRC-5. The app itself is not changed here.** `BACKLOG.md` lists what
+  the About window and the installers lack.

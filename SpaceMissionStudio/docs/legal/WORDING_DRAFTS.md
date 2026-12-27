@@ -1,6 +1,7 @@
 # Wording drafts for the owner's approval
 
-**Status: decided by the owner on 2026-11-10.** W1 and W2 are approved
+**Status: W1 to W3 decided by the owner on 2026-11-10; W4 to W6
+proposed on 2026-12-27.** W1 and W2 are approved
 and used in the places below; W3 is rejected and used nowhere. Not legal
 advice. The brief (`docs/LEGAL_AND_WEBSITE.md` §2.3) asks for two short
 sentences, one on non-affiliation and one on no warranty, for the owner
@@ -64,6 +65,37 @@ it is) is not affected.
 
 **Decision: rejected (2026-11-10).** The generated project's README is
 unchanged, and so are its golden copies.
+
+## W4 No flight or operational use
+
+> SpaceMissionStudio is not intended for flight or operational use
+> without independent verification. This applies to its results, its
+> plans and the flight software that it exports.
+
+Place: `docs/disclaimer.md`. The brief asks for such a notice
+(`docs/LEGAL_AND_WEBSITE.md`, "Liability for use of results").
+
+**Decision: proposed (2026-12-27).**
+
+## W5 Names and trademarks
+
+> Product names, company names and trademarks belong to their owners.
+> The app and its documentation use them only to identify products,
+> formats, data and sources.
+
+Place: `docs/disclaimer.md`.
+
+**Decision: proposed (2026-12-27).**
+
+## W6 Data, standards and publications
+
+> The data, the standards and the publications that the app uses belong
+> to their providers and authors. They did not check or approve the app.
+> An error in how the app uses them is an error of the app.
+
+Place: `docs/disclaimer.md`.
+
+**Decision: proposed (2026-12-27).**
 
 ## What does not change
 
