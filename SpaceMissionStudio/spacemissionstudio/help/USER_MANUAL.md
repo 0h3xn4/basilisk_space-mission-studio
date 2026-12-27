@@ -2273,6 +2273,26 @@ On a computer without a graphics card (a software renderer such as
 SwiftShader or llvmpipe), the view starts in reduced quality. A choice
 in **Show** stays, and the view does not change it.
 
+**Sources of the 3D view.** The credits and the terms in full are in
+`THIRD_PARTY_NOTICES`.
+
+| Part of the view | Source |
+|---|---|
+| The Earth and the stars | "Blue Marble" (data courtesy of Reto Stockli, NASA/GSFC) and "Deep Star Maps 2020", NASA Goddard Space Flight Center Scientific Visualization Studio |
+| Mars and Venus | Mosaics of the Viking and Magellan missions, USGS Astrogeology Science Center |
+| Mercury | MESSENGER mosaic, MESSENGER Team, Arizona State University; USGS Astrogeology |
+| The Moon as the central body | LRO LROC WAC mosaic, LROC Team, Arizona State University; USGS Astrogeology |
+| Jupiter | Cassini's map PIA07782, NASA/JPL/Space Science Institute |
+| The shape of Eros | R. W. Gaskell, *Gaskell Eros Shape Model V1.0*, NEAR-A-MSI-5-EROSSHAPE-V1.0, NASA Planetary Data System, 2008 |
+| How the bodies turn | NAIF's kernel `pck00010`: B. A. Archinal et al., *Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2009*, 2011, [doi:10.1007/s10569-010-9320-4](https://doi.org/10.1007/s10569-010-9320-4) |
+| The planets, and the direction to the Sun from them | E. M. Standish, *Keplerian Elements for Approximate Positions of the Major Planets*, JPL Solar System Dynamics |
+
+The view is for display only. The directions to the Sun, the maps and
+the colours are approximate, so do not measure from the picture. Use the
+results of the run. The app changed the maps: it made them smaller, filled
+gaps, and gave Venus its colours. None of the organisations above endorses
+the app.
+
 ### The 2D map
 
 **Globe**, **Map** and **Both** show the globe, a flat map of the run,
