@@ -1,73 +1,104 @@
 # SpaceMissionStudio documentation
 
-All SpaceMissionStudio documents, in groups. If you are new, start with
-[Getting started](getting-started.md).
+All SpaceMissionStudio documents, in groups. If you are new, read
+[Start here](start-here.md). You can skip the last two groups: they are
+for people who change the app or examine its records.
 
-## Start here
+| Group | For |
+|---|---|
+| [1. Start here](#1-start-here) | Your first hour |
+| [2. Do a task](#2-do-a-task) | Daily use of the app |
+| [3. Find a detail](#3-find-a-detail) | How it calculates, what it can do, formats, commands |
+| [4. Change the app](#4-change-the-app) | Developers |
+| [5. Project records](#5-project-records) | Reviewers: decisions, audits, compliance |
+
+## 1. Start here
 
 | Page | Use it to |
 |---|---|
+| [Start here](start-here.md) | Pick your path, and plan your first hour |
+| [Space basics](space-basics.md) | Learn the ideas: orbit, pass, eclipse, delta-V, attitude, budgets |
 | [Getting started](getting-started.md) | Install on Linux or Windows, check the installation, do a first run |
 | [FAQ](faq.md) | Get short answers: systems, internet, accuracy, data exchange, licence |
 | [Troubleshooting](troubleshooting.md) | Find what to do for each error message |
 | [Glossary](glossary.md) | Find the meaning of a term or an abbreviation |
 
-## Use the app
+## 2. Do a task
 
 | Page | Use it to |
 |---|---|
 | [How-to guides](user-manual/README.md) | Do one task: one short page for each task and each feature |
 | [User Manual](../USER_MANUAL.md) | Learn the full app. It is also in the app (**Help**, `F1`). |
-| [Template catalog](../spacemissionstudio/scenarios/templates/README.md) | Select a template: 47 missions in nine categories, from simple to advanced |
+| [Template catalog](../spacemissionstudio/scenarios/templates/README.md) | Select a template: 51 missions in nine categories, from simple to advanced |
 | [Tips](tips.md) | Learn the shortcuts and good habits; see each file that the app reads and writes |
 | [Python examples](../examples/README.md) | Use the engine from Python: five scripts |
+| [PDF editions](pdf/README.md) | Read or print the documents as 22 PDF files. They match the last release. |
 
-## Reference
+## 3. Find a detail
 
 | Page | Use it to |
 |---|---|
+| [Models, rules and assumptions](models/README.md) | See how each model calculates, each rule with its value, unit and source, and its assumptions |
 | [Use the command line](user-manual/command-line.md) | See each `spacemissionstudio` command |
 | [The Python API](api.md) | Use `spacemissionstudio.api` from a script: load, check, run, lifetime, budgets, Monte Carlo and more |
-| [Models, rules and assumptions](models/README.md) | See how each model calculates, each rule with its value, unit and source, and its assumptions |
-| [Feature access](reference/feature-access.md) | See where each feature is in the app (menu, palette, keys), its manual section, its test, and what is still hidden |
-| [Input and output formats](reference/io-formats.md) | See each file the app reads and writes, its format and standard, and the formats to use with other tools |
 | [Capabilities and verification](reference/capabilities.md) | See what the app can do, which Basilisk module does it, and what is verified |
-| [Template coverage](reference/template-coverage.md) | See which templates show each feature |
 | [Known limitations](reference/limitations.md) | See what the app does not do, and why |
-| [Network use, offline mode and telemetry](reference/network.md) | See what can use the network, offline mode, and how the app enforces and logs it |
+| [Feature access](reference/feature-access.md) | See where each feature is in the app (menu, palette, keys), its manual section, its test, and what is still hidden |
+| [Template coverage](reference/template-coverage.md) | See which templates show each feature |
+| [Input and output formats](reference/io-formats.md) | See each file the app reads and writes, its format and standard, and the formats to use with other tools |
 | [Data, standards and the offline policy](reference/data-and-standards.md) | See the qualified Basilisk version, CCSDS, Earth orientation and space weather |
-| [The definition of done](definition-of-done.md) | See how each transparency criterion is checked |
-| [Transparency audit](transparency_audit.md) | See each hard-coded value and hidden assumption, with file and line ([all numeric literals](transparency_audit_constants.csv)) |
-| [Packaging](../packaging/README.md) | See how the installers are built and checked |
-| [Compliance records](../compliance/README.md) | See the ECSS and CCSDS requirements, design, verification and compliance matrix |
-| [PDF editions](pdf/README.md) | Read or print the documents as PDF files: the User Manual, the How-to Guide, the Models and Methods Reference, the Reference Guide, Input and Output Formats, the Developer Guide and the 16 ECSS documents of `compliance/docs` (the ICD, the SRS and the others). They match the last release. To build them from the current text, see the [developer guide](developer/README.md#4-generated-files-regenerate-never-edit). |
+| [Network use, offline mode and telemetry](reference/network.md) | See what can use the network, offline mode, and how the app enforces and logs it |
 | [Changelog](../CHANGELOG.md) | See what changed in each release |
 | [Changes to results](changes.md) | See each fix that changed a calculated value, with the values before and after |
 
-## Develop the app
+## 4. Change the app
 
 | Page | Use it to |
 |---|---|
 | [Contributing](../CONTRIBUTING.md) | Propose a change |
 | [Developer guide](developer/README.md) | Prepare a development environment, run the tests and the linter, make the generated files |
-| [Writing style](developer/writing-style.md) | Write documentation: the rules (ASD-STE100 principles), the term list, the check |
+| [Code map](../spacemissionstudio/README.md) | Find the folder that holds a feature |
 | [Architecture](developer/architecture.md) | See the layers, the flow of a run, and where things are |
-| [Design system](DESIGN.md) | See the colour tokens, type, layout, components and the rules for GUI code |
-| [UX/UI standard](ux-standard.md) and [UX audit](ux-audit.md) | See the goals for the interface, and the findings and changes |
-| [UI overhaul brief](ui/UI_OVERHAUL.md), [plan](ui/UI_OVERHAUL_PLAN.md), [before and after](ui/BEFORE_AFTER.md) | See the 1.3.0 interface work |
-| [Decisions](DECISIONS.md) | See the choices made where a brief or a plan said nothing, each with its reason |
-| [Third-party assets](THIRD_PARTY_ASSETS.md) | See the fonts, icons and libraries of the GUI, with their licences |
-| [Firmware in Renode: trial](developer/renode-trial/README.md) | See what a trial of firmware on an emulated processor found |
-| [IDM-CIC import: design](developer/idm-cic-integration.md) | See how the IDM-CIC reader and import work |
-| [The JSON page as a code editor](developer/json-editor.md) | See how the JSON page marks, completes, explains and changes the text |
-| [Analyses built on the 3D model: design](developer/model-analyses-design.md) | See the design of the equipment, design checks and model analyses ([decisions](developer/model-analyses-decisions.md), [progress](developer/model-analyses-progress.md), [sources](developer/model-analyses-sources.md)) |
-| [System budgets: merge plan](developer/system-budget-merge-design.md) and [phase 1 design](developer/system-budget-phase1-design.md) | See how the budgets of System Budget Studio, an earlier tool that no longer exists, came into the app ([decisions](developer/system-budget-decisions.md)) |
-| [Monte Carlo: plan](developer/monte-carlo-plan.md) | See what a Monte Carlo batch does, its gaps, and phases A, B and C |
+| [Tests](../tests/README.md) and [scripts](../scripts/README.md) | See what is in these folders |
+| [Writing style](developer/writing-style.md) | Write documentation: the rules (ASD-STE100 principles), the term list, the check |
+| [Design system](DESIGN.md) and [UX/UI standard](ux-standard.md) | See the rules for the interface: colours, type, layout, components, goals |
+| [Packaging](../packaging/README.md) | See how the installers are built and checked |
 | [Releasing](developer/releasing.md) | Make a release: version numbers, checks, packages |
 | [Keeping up with upstream Basilisk](developer/upstream-sync.md) | Merge upstream Basilisk; update the upstream part of the root README |
-| [Development log](../HISTORY.md) | See why each change was made |
-| [Documentation audit](DOCS_AUDIT.md) | See the audit of this documentation set, and what changed |
-| [Audits](audit/README.md) | See the December 2026 audit and the superseded October 2026 pre-release audit |
+| [Third-party assets](THIRD_PARTY_ASSETS.md) | See the fonts, icons and libraries of the GUI, with their licences |
+
+The design of each large feature:
+
+| Feature | Documents |
+|---|---|
+| Analyses on the 3D model | [Design](developer/model-analyses-design.md), [decisions](developer/model-analyses-decisions.md), [progress](developer/model-analyses-progress.md), [sources](developer/model-analyses-sources.md) |
+| Firmware in the loop | [Design](developer/firmware-in-the-loop-design.md), [trial in Renode](developer/renode-trial/README.md) |
+| IDM-CIC import | [Design](developer/idm-cic-integration.md) |
+| JSON page | [Design](developer/json-editor.md) |
+| Monte Carlo | [Plan](developer/monte-carlo-plan.md) |
+| Operations planning | [Design](developer/operations-planning-design.md), [decisions](developer/operations-planning-decisions.md), [progress](developer/operations-planning-progress.md) |
+| Pointing error budget | [Design](developer/pointing-error-budget-design.md) |
+| System budgets | [Merge plan](developer/system-budget-merge-design.md), [phase 1 design](developer/system-budget-phase1-design.md), [decisions](developer/system-budget-decisions.md) |
+| Thermal analysis | [Design](developer/thermal-design.md), [decisions](developer/thermal-decisions.md), [progress](developer/thermal-progress.md) |
+| Transparency (**Show calculation**, parameters, history) | [Design](developer/transparency-design.md), [definition of done](definition-of-done.md) |
+| Views in their own windows | [Design](developer/windows-views-design.md) |
+
+## 5. Project records
+
+These pages tell how the app came to be. They are not guides, and they
+are not always current.
+
+| Page | What it records |
+|---|---|
+| [Decisions](DECISIONS.md) | The choices made where a brief or a plan said nothing, each with its reason |
+| [Development log](../HISTORY.md) | Why each change was made |
+| [Compliance records](../compliance/README.md) | The ECSS and CCSDS requirements, design, verification and compliance matrix |
+| [Audits](audit/README.md) | The December 2026 audit and the superseded October 2026 pre-release audit |
+| [Transparency audit](transparency_audit.md) | Each hard-coded value and hidden assumption, with file and line ([all numeric literals](transparency_audit_constants.csv)) |
+| [Documentation audit](DOCS_AUDIT.md) | The audit of this documentation set, and what changed |
+| [Interface work](ui/README.md) | The briefs, plans, audits and pictures of the interface |
+| [Legal notes](legal/OBLIGATIONS.md) | The licence duties, with the [data terms](legal/DATA_TERMS.md), the [risks](legal/RISK_REGISTER.md), the [origin of the files](legal/PROVENANCE.md) and the [plan](LEGAL_AND_WEBSITE.md) |
+| [NEPTUNE plan](neptune/NEPTUNE_PLAN.md) | A plan to add a second propagator. It is parked: nothing of it is in the app ([brief](neptune/NEPTUNE_BRIEF.md)). |
 
 ## Upstream Basilisk documentation
 
@@ -84,5 +115,5 @@ documentation is not changed:
 
 ---
 
-**Next:** [Getting started](getting-started.md) ·
+**Next:** [Start here](start-here.md) ·
 [How-to guides](user-manual/README.md)

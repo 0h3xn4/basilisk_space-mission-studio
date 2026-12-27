@@ -1,25 +1,21 @@
 # Contributing to SpaceMissionStudio
 
-This page tells how to report a problem, propose a change, and get a pull
-request merged. It is for SpaceMissionStudio, the tool in this folder.
+This page tells how to propose a change and get a pull request merged. It is for SpaceMissionStudio, the tool in this folder.
 Basilisk's own guide is the repository root's
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
-## Report a problem
+## Where to start
 
-Open an issue on
-[GitHub](https://github.com/0h3xn4/basilisk_space-mission-studio/issues).
-Give this information:
+| You want to | Do this |
+|---|---|
+| Report a problem | Read [Troubleshooting](docs/troubleshooting.md) first. This repository has no issue tracker. If you know the fix, propose it as a change (below). |
+| Report a security problem | Use the private report of the [security policy](../SECURITY.md) |
+| Correct a document | Click the pencil on the page on GitHub, and propose the change. You need no development environment. End the commit message with your `Signed-off-by:` line ([Sign-off](#sign-off)). |
+| Change the code | Follow the steps below. The [code map](spacemissionstudio/README.md) tells which folder holds what. |
+| See what is planned | [`BACKLOG.md`](BACKLOG.md) |
+| Ask about Basilisk itself | [Basilisk's discussions](https://github.com/AVSLab/basilisk/discussions) |
 
-- what you did, what you expected and what happened;
-- the log file that the error dialog names (`~/.spacemissionstudio/logs/`);
-- the output of `spacemissionstudio --version` (or **Settings › About** ›
-  **About SpaceMissionStudio**) and your operating system;
-- the scenario file, if you can share it.
-
-[Troubleshooting](docs/troubleshooting.md) can have the answer.
-
-## Propose a change
+## Propose a change, step by step
 
 1. Prepare a development environment and run the tests:
    [Developer guide](docs/developer/README.md).

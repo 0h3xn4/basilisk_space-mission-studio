@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" role="img" aria-labelledby="t d" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+  <title id="t">One orbit of a satellite in low Earth orbit</title>
+  <desc id="d">The Sun lights the Earth from the left. A satellite moves around the Earth. In the shadow of the Earth, at the right, it is in eclipse. Above a ground station, inside a cone, it makes a pass. The altitude is the distance from the ground to the orbit. The drawing is not to scale.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e8b339"/></marker>
+    <marker id="w" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffffff"/></marker>
+    <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#4c9be8"/><stop offset="0.5" stop-color="#2f6fb3"/><stop offset="0.52" stop-color="#1c3f66"/><stop offset="1" stop-color="#132c49"/></linearGradient>
+  </defs>
+  <rect width="960" height="440" rx="8" fill="#161a22"/>
+  <!-- shadow of the Earth -->
+  <rect x="480" y="125" width="480" height="190" fill="#05070b"/>
+  <!-- sunlight -->
+  <g stroke="#e8b339" stroke-width="2"><path d="M40 150H200" marker-end="url(#a)"/><path d="M40 220H200" marker-end="url(#a)"/><path d="M40 290H200" marker-end="url(#a)"/></g>
+  <text x="40" y="128" fill="#e8b339" font-size="18" font-weight="600">Sunlight</text>
+  <!-- cone of the ground station -->
+  <path d="M431 138L366 24L489 4z" fill="#3fb27f" fill-opacity="0.30"/>
+  <!-- Earth -->
+  <circle cx="480" cy="220" r="95" fill="url(#g)"/>
+  <text x="480" y="227" fill="#ffffff" font-size="20" font-weight="600" text-anchor="middle">Earth</text>
+  <!-- orbit: grey in the light, blue dashes in the shadow -->
+  <circle cx="480" cy="220" r="160" fill="none" stroke="#c9d1dc" stroke-width="2.5"/>
+  <path d="M608.7 125A160 160 0 0 1 608.7 315" fill="none" stroke="#161a22" stroke-width="5"/>
+  <path d="M608.7 125A160 160 0 0 1 608.7 315" fill="none" stroke="#6ea8ff" stroke-width="4" stroke-dasharray="9 6"/>
+  <!-- ground station -->
+  <circle cx="431" cy="138" r="7" fill="#3fb27f" stroke="#ffffff" stroke-width="1.5"/>
+  <!-- satellite -->
+  <g transform="translate(424.6 70.2) rotate(-20)"><rect x="-9" y="-9" width="18" height="18" fill="#f2d7a0" stroke="#ffffff"/><rect x="-37" y="-7" width="24" height="14" fill="#6ea8ff" stroke="#ffffff"/><rect x="13" y="-7" width="24" height="14" fill="#6ea8ff" stroke="#ffffff"/></g>
+  <!-- direction of motion -->
+  <path d="M530 68A160 160 0 0 1 580 95" fill="none" stroke="#ffffff" stroke-width="3" marker-end="url(#w)"/>
+  <!-- altitude -->
+  <path d="M480 317V378" stroke="#ffffff" stroke-width="2" marker-start="url(#w)" marker-end="url(#w)"/>
+  <!-- labels -->
+  <g fill="#ffffff" font-size="18">
+    <text x="300" y="40" text-anchor="end" font-weight="600" fill="#7fd9b0">Pass</text>
+    <text x="300" y="62" text-anchor="end" font-size="15">the station sees the satellite</text>
+    <text x="654" y="196" font-weight="600" fill="#9cc3ff">Eclipse</text>
+    <text x="654" y="220" font-size="15">no sunlight on the solar panels</text>
+    <text x="600" y="78" font-size="15">direction of flight</text>
+    <text x="494" y="353" font-weight="600">Altitude</text>
+    <text x="40" y="410" font-size="14" fill="#aab4c2">Not to scale</text>
+    <text x="306" y="170" text-anchor="end" font-size="15" fill="#7fd9b0">ground station</text>
+    <path d="M312 164L420 141" stroke="#7fd9b0" stroke-width="1.5"/>
+  </g>
+</svg>

@@ -71,8 +71,11 @@ The `.deb` reads `spacemissionstudio.__version__`, so it needs no change.
     section of its own. The known limits follow the standing ones (the
     unsigned Windows setup, no installer for ARM Linux).
 - [`HISTORY.md`](../../HISTORY.md): a short entry for the release.
-- [`README.md`](../../README.md): the version badge and the "Version" and
-  "Platforms" lines of its status section (they name the release).
+- [`README.md`](../../README.md): the version badge and the "Install"
+  table. Also the "Version" and "Platforms" lines of its status section
+  (they name the release). After the
+  publication, the root `README.md` gets the same changes. Its "Install"
+  table links straight to the files of the release.
 - The Software Release Document,
   [`compliance/docs/SRelD.md`](../../compliance/docs/SRelD.md): the
   release's contents, known problems and dependency versions. Its status

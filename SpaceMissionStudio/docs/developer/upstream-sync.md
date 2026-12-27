@@ -32,6 +32,9 @@ git merge upstream/develop
 Conflicts can only occur in the few files that the fork changed outside
 `SpaceMissionStudio/`: `README.md`, `.gitignore`,
 `.github/pull_request_template.md` and `.github/workflows/`. Resolve them, then open a pull request.
+`.github/CONTRIBUTING.md` and `.github/SUPPORT.md` are the fork's own.
+GitHub shows them before the `CONTRIBUTING.md` of the root, which stays
+Basilisk's.
 
 ## Refresh the upstream README
 
@@ -43,6 +46,9 @@ README below it, between these two markers:
 ...
 <!-- END UPSTREAM README -->
 ```
+
+The markers are in a `<details>` block, so GitHub shows the text only
+after a click.
 
 An untouched copy of the same upstream text is kept in
 `docs/upstream/README.upstream.md` (in the repository root's `docs/`

@@ -49,7 +49,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 
 ## Working habits
 
-- **Save As first.** The templates never change on disk. Your edits stay
+- **Save as... first.** The templates never change on disk. Your edits stay
   only after you save them under your own name.
 - **Read Overview before you run** (**Scenario › Overview**, also
   **View › Explain**). It predicts the ground passes. It warns about a

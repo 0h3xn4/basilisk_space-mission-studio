@@ -12,14 +12,17 @@ framework of the AVS Lab (University of Colorado Boulder), calculates
 every number. SpaceMissionStudio adds the windows, the scenario files,
 the plots, the checks and the analyses.
 
+**New here?** Read [Start here](docs/start-here.md). New to satellites
+too? Read [Space basics](docs/space-basics.md) first.
+
 ![The Scenario area with template 22 open](docs/images/scenario_editor_tab.png)
 
 ## Install
 
 | System | Get | Install |
 |---|---|---|
+| Windows 10 or 11, x86_64 | [Setup program 2.33.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/spacemissionstudio-v2.33.0/spacemissionstudio-2.33.0-setup.exe). 2.34.0 has none yet: it comes later | Double-click it |
 | Linux x86_64 | The `.deb` from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | `sudo apt install ./spacemissionstudio_<version>_amd64.deb` |
-| Windows 10 or 11, x86_64 | The setup program from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | Double-click `spacemissionstudio-<version>-setup.exe`. 2.34.0 has none yet: it comes later |
 | From source, Python 3.14 | A clone of this repository | The commands below |
 
 The installers contain Python 3.14, Basilisk 2.12.0 and most of the
@@ -101,15 +104,33 @@ installers and the install scripts are in [`packaging/`](packaging/README.md).
 
 | To | Read |
 |---|---|
+| Learn the app, step by step | [Start here](docs/start-here.md) |
 | Install, step by step | [Getting started](docs/getting-started.md) |
-| Learn the app | [User Manual](USER_MANUAL.md), also in the app (**Help**, `F1`) |
 | Do a task | [How-to guides](docs/user-manual/README.md) |
+| Read everything about the app | [User Manual](USER_MANUAL.md), also in the app (**Help**, `F1`) |
 | Learn from examples | [Template catalog](spacemissionstudio/scenarios/templates/README.md), [Python examples](examples/README.md) |
 | Solve a problem | [Troubleshooting](docs/troubleshooting.md), [FAQ](docs/faq.md) |
 | Find a term | [Glossary](docs/glossary.md) |
 | See all documents | [Documentation index](docs/README.md) |
 | Read or print a document as a PDF | [PDF editions](docs/pdf/README.md): 22 PDFs, from the User Manual to the ECSS documents |
-| Contribute | [Contributing](CONTRIBUTING.md), [Developer guide](docs/developer/README.md) |
+
+## What is in this folder
+
+| Path | What it holds |
+|---|---|
+| [`docs/`](docs/README.md) | The documents, in groups |
+| [`examples/`](examples/README.md) | Python scripts that use the engine |
+| [`spacemissionstudio/`](spacemissionstudio/README.md) | The code of the app |
+| [`tests/`](tests/README.md) | The tests |
+| [`cpp/`](cpp/README.md) | The parts in C++ |
+| [`scripts/`](scripts/README.md) | Tools for developers: generated files, screenshots, measurements |
+| [`packaging/`](packaging/README.md) | The installers, the install scripts and the release tools |
+| [`compliance/`](compliance/README.md) | The ECSS and CCSDS records |
+| [`changes/`](changes/README.md) | The records of the next release, one file for each change |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to propose a change |
+| [`BACKLOG.md`](BACKLOG.md), [`HISTORY.md`](HISTORY.md) | The planned work, and the development log |
+| [`CLAUDE.md`](CLAUDE.md) | The rules for the AI model that writes the code |
 
 ## Status and licence
 
