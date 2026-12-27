@@ -87,6 +87,7 @@ def test_the_disclaimer_is_the_same_everywhere():
 
 @pytest.mark.parametrize("page", ["../README.md", "README.md", "docs/README.md"])
 def test_the_front_pages_link_to_both_pages(page):
+    """A reader finds the sources and the disclaimer from each front page."""
     if not (_APP / page).is_file():
         pytest.skip("needs the repository, not only the SpaceMissionStudio folder")
     text = (_APP / page).read_text(encoding="utf-8")
