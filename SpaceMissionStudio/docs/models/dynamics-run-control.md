@@ -54,6 +54,19 @@ Basilisk's:
   (1e-12) and `rkf45_absolute_tolerance` (1e-8), since 2026-12-25
   (decision RKT-1).
 
+  **A run with pulsed thrusters uses RKF45 when the scenario chooses
+  RKF78** (`Scenario.run_integrator`, decision TPI-1). RKF78 estimates its
+  error from four derivatives: two at the start of the step and two at its
+  end. The flight software opens a valve at the start of a step. When the
+  pulse ends inside the step, the two derivatives at the start cancel, and
+  the two at the end are zero. The estimate is then zero for any pulse
+  length, and the pulse counts as 41/840 of the step. RKF45 weighs the
+  start of the step on its own, so it sees the pulse and splits the step.
+
+  Measured on template 11 at a 0.5 s step: the attitude error at 60 s was
+  37.56° with RKF78 and 20.21° with RKF45. A run with a 0.05 s step gave
+  20.20°.
+
 - **Prince-Dormand 8(7) (`dp87`, orbit-only runs, schema 16)** is the
   integrator for long runs. It is the 13-stage embedded pair RK8(7)13M
   of Prince and Dormand (Journal of Computational and Applied
