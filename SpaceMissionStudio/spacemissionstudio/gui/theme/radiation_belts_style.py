@@ -47,7 +47,7 @@ def radiation_belts_style(mode: str, bands: int = 1) -> dict:
         "mode": mode, "shade": NIGHT_COLOUR, "shade_alpha": _SHADE_ALPHA, "bands": contour_band_colours(max(bands, 1)),
         "band_alpha": _BAND_ALPHA, "grid": MAP_GRID_COLOUR, "grid_alpha": _GRID_ALPHA, "track": STATION_COLOUR,
         "track_alpha": _TRACK_ALPHA, "track_px": _TRACK_PX, "marker_px": _MARKER_PX, "marker_outline": NIGHT_COLOUR,
-        "line": categorical(mode)[0], "line_px": _LINE_PX, "cursor_px": _CURSOR_PX, "swatch_px": _SWATCH_PX,
+        "lines": categorical(mode)[:1], "line_px": _LINE_PX, "cursor_px": _CURSOR_PX, "swatch_px": _SWATCH_PX,
         "margin": t["bg.canvas"], "surface": t["bg.surface"], "border": t["border.subtle"],
         "text": t["text.primary"], "text_secondary": t["text.secondary"], "border_px": BORDER,
         "pad_px": SPACE["xs"], "gap_px": SPACE["sm"],
@@ -62,3 +62,8 @@ def radiation_dose_style(mode: str) -> dict:
     style["parts"] = {"proton": colours[0], "electron": colours[1], "x_ray": colours[2], "total": style["text"]}
     style["total_px"] = 2.0 * _LINE_PX
     return style
+
+
+def orbit_knowledge_style(mode: str) -> dict:
+    """The chart of Orbit › Orbit knowledge: the chart above with three lines, in the first categorical colours."""
+    return {**radiation_belts_style(mode), "lines": categorical(mode)[:3]}

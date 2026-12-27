@@ -4922,6 +4922,26 @@ after it. SGP4 is a simple theory: expect some kilometres after some
 days. On the command line: `spacemissionstudio make-tle`. The method and
 its accuracy are in [A TLE from a run](docs/models/tle-from-a-run.md).
 
+### How well the orbit can be known
+
+A run gives the orbit exactly. A real mission knows its orbit from
+measurements. **Orbit › Orbit knowledge** shows how well, for the last
+run. It is for runs around the Earth only.
+
+1. Choose the **Spacecraft** and the station that tracks it.
+2. Tick what is measured, and give the noise of one measurement.
+3. Tick **Stop after** to end the tracking. The rest of the run is a
+   prediction.
+4. Give what is known at the start, and how good the orbit model is.
+
+The chart and the table give three standard deviations of the position.
+**Save CSV...** writes one standard deviation at each step.
+
+The numbers are an estimate of what is possible, from noise and geometry.
+They are not an orbit determination. On the command line:
+`spacemissionstudio orbit-knowledge`. The method, its sources and its
+limits are in [Orbit knowledge](docs/models/orbit-knowledge.md).
+
 ### The radiation belts
 
 **Orbit › Radiation belts** shows how many trapped protons and electrons

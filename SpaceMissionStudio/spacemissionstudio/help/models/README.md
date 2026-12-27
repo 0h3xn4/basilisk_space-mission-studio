@@ -35,6 +35,7 @@ Each rule is a named parameter.
 | The pointing jitter of the reaction wheels' imbalance: the model, the rigid-hub swing, the check run | [Wheel imbalance jitter](wheel-jitter.md) | none (the wheels' `U_s`, `U_d` and speeds) |
 | The flux of the trapped protons and electrons along a run: the AP8 and AE8 maps, the magnetic coordinates, the choices | [Trapped radiation belts](trapped-radiation.md) | none (the choices of the page) |
 | Coverage and revisit: what sees a place, the gaps, the checks against known constellations | [Coverage and revisit](coverage.md) | none (the choices of the page) |
+| Orbit knowledge: how well tracking gives the orbit, how fast it is lost, the noise and the drag error | [Orbit knowledge](orbit-knowledge.md) | none (the choices of the page) |
 | A TLE from a run: the fit, the drag term, how far the TLE is from the run | [A TLE from a run](tle-from-a-run.md) | none (the choices of the page) |
 | The dose of the trapped protons and electrons behind an aluminium shield: what it covers, the method, the accuracy | [Radiation dose behind a shield](radiation-dose.md) | none (the choices of the page) |
 | The preliminary re-entry casualty estimate: break-up, demise, casualty area, risk | [Preliminary re-entry casualty estimate](reentry.md) | `reentry.*` |

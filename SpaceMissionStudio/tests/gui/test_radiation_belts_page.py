@@ -189,13 +189,14 @@ def test_the_views_draw_in_each_theme_and_without_flux(qtbot, page, restored_the
 def test_the_scales_show_whole_decades():
     """The bands go from a decade below to the one above the highest flux, at
     most eight; the axis ticks are round and inside the span."""
-    from spacemissionstudio.gui.radiation_belts_page import _ticks, _time_unit, decades, flux_text
+    from spacemissionstudio.gui.log_time_chart import ticks, time_unit
+    from spacemissionstudio.gui.radiation_belts_page import decades, flux_text
 
     assert decades(np.array([0.0, 0.0])) == (0, 0) and decades(np.array([350.0])) == (0, 3)
     assert decades(np.array([2e9])) == (2, 10) and decades(np.array([])) == (0, 0)
     assert [flux_text(k) for k in (0, 3, 4)] == ["1", "1000", "1e4"]
-    assert _ticks(0.0, 24.0) == [0.0, 6.0, 12.0, 18.0, 24.0]
-    assert [_time_unit(s)[1] for s in (600.0, 86400.0, 10 * 86400.0)] == ["min", "h", "d"]
+    assert ticks(0.0, 24.0) == [0.0, 6.0, 12.0, 18.0, 24.0]
+    assert [time_unit(s)[1] for s in (600.0, 86400.0, 10 * 86400.0)] == ["min", "h", "d"]
 
 
 # -- in the window ------------------------------------------------------------------------------------------
