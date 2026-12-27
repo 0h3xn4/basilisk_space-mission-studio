@@ -409,7 +409,7 @@ category, or choose the template that you need:
 | Getting started | 22, 23, 01, 02 | A realistic satellite with drag and a ground station; a complete small satellite with hardware, a radio link and a Mission Sequence; an ideal orbit; what Earth's shape, the Sun and the Moon do to it |
 | Orbits and orbit keeping | 39, 42, 45, 18, 03, 40, 04, 05, 24, 29 | An orbit from a TLE or a state vector; drag from a tabular atmosphere and the lifetime; the Sun at the 95th percentile over a run past 104 days; station keeping against drag (low orbit) and drift (geostationary); continuous low thrust; a Walker constellation; a formation held by two different control laws; a passively safe formation in relative orbital elements |
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
-| Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
+| Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 52, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; a CubeSat detumbled by its torque rods after separation; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
 | Power, communications and data | 19, 26, 49 | Power and a radio link working together; data from instrument to ground; links through a relay, with Doppler |
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 51, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; wings on Sun-tracking drives, one with two axes and end stops; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
@@ -4982,7 +4982,8 @@ an export stale: the flight software does not use them.
 - sun-heading estimation from sun sensors.
 
 The app refuses these, with the reason: comms pointing (its mode switch
-is Python), and a spacecraft without attitude flight software. Station
+is Python), the detumble (Python too), and a spacecraft without attitude
+flight software. Station
 keeping, phasing, formation control and the data-handling gate run in
 Python in the tool. The ICD lists them as not exported.
 
@@ -5023,6 +5024,29 @@ The C export and SIL take the modules. They do not take further pointing
 modes, because the app switches these in Python. The method and each
 module's values are in
 [A spacecraft's own modules and pointing modes](docs/models/flight-software-and-navigation.md#a-spacecrafts-own-modules-and-pointing-modes).
+
+### Detumbling after separation
+
+A spacecraft can start the run tumbling, as after separation from the
+launcher. The **Detumble** group in the spacecraft's **Attitude** section
+takes out that rate with the torque rods first. Then the reaction wheels
+and the pointing mode take over.
+
+- **End below rate** is the body rate at which the detumble ends.
+- **Hold time** is how long the rate must stay below it.
+- **Gain** is the gain of the B-dot law. At its lowest value, the field
+  shows **Published gain**: the run computes it from the orbit and the
+  inertia.
+
+While the detumble runs, the wheels get no torque. The spacecraft needs
+torque rods, reaction wheels and a pointing **FSW mode**. The central body
+must be Earth, Mercury or Jupiter.
+
+**Results** shows `<name>.detumble.active`, the body rate and the dipole.
+If the rate never stays below the limit, the run gives a warning. The C
+export and SIL do not take a spacecraft with a detumble, because the app
+runs it in Python. The law, the gain and its limits are in
+[B-dot detumble](docs/models/detumble.md).
 
 ### Running the flight software in the loop
 
@@ -5615,7 +5639,7 @@ document works in this way:
 
 | To do this | Read |
 |---|---|
-| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 51 templates teaches |
+| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 52 templates teaches |
 | Use the app from Python | [The Python API](docs/api.md) (`spacemissionstudio.api`) loads, checks and runs a scenario, and computes lifetimes, budgets and comparisons from a script. [`examples/`](examples/README.md) builds a scenario in code, runs templates, writes a Mission Sequence, sweeps a parameter and reads the summary of a Monte Carlo batch |
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |

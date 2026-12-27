@@ -419,6 +419,14 @@ def _comms_and_thermal_display(name: str) -> SeriesDisplay | None:
     if name.endswith(".comms_pointing.active_mode"):
         return SeriesDisplay("Pointing Mode (0 Sun, 1 ground station)", "Mode", "-", 1.0,
                               {"active_mode": "Mode"})
+    if name.endswith(".detumble.active"):
+        return SeriesDisplay("Detumble Active (1 while the torque rods detumble)", "Active", "-", 1.0,
+                             {"active": "Active"})
+    if name.endswith(".detumble.body_rate"):
+        return SeriesDisplay("Body Rate Seen by the Detumble", "Body rate", "deg/s", 1.0, {"rate": "Body rate"})
+    if name.endswith(".detumble.dipole"):
+        return SeriesDisplay("Detumble Dipole (size the B-dot law asks for)", "Dipole moment", "A*m^2", 1.0,
+                             {"dipole": "Dipole"})
     if name.endswith(".pointing_modes.mode"):
         return SeriesDisplay("Pointing Mode (0 is the spacecraft's own)", "Mode", "-", 1.0, {"mode": "Mode"})
     if name.endswith(".pointing_modes.pointing_error_deg"):

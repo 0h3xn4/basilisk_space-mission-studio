@@ -30,6 +30,7 @@ Each rule is a named parameter.
 | A Monte Carlo batch's offsets, the statistic of its spread, the bound on the probability of not meeting a requirement, its outcome statistics and its sensitivity | [Monte Carlo statistics](monte-carlo-statistics.md) | `monte_carlo.*` |
 | Analyses built on the 3D model: fields of view, thrusters, mass budget, launcher, disturbance torques, blinding, shading, exposure, brightness | [Analyses built on the 3D model](model-analyses.md) | `analyses.*` |
 | The pointing jitter of the reaction wheels' imbalance: the model, the rigid-hub swing, the check run | [Wheel imbalance jitter](wheel-jitter.md) | none (the wheels' `U_s`, `U_d` and speeds) |
+| The B-dot detumble with the torque rods: the law, its gain, the discrete step, the hand-over to the wheels | [B-dot detumble](detumble.md) | none (the spacecraft's `detumble` section) |
 | The flux of the trapped protons and electrons along a run: the AP8 and AE8 maps, the magnetic coordinates, the choices | [Trapped radiation belts](trapped-radiation.md) | none (the choices of the page) |
 | The dose of the trapped protons and electrons behind an aluminium shield: what it covers, the method, the accuracy | [Radiation dose behind a shield](radiation-dose.md) | none (the choices of the page) |
 | The preliminary re-entry casualty estimate: break-up, demise, casualty area, risk | [Preliminary re-entry casualty estimate](reentry.md) | `reentry.*` |

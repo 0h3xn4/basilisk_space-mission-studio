@@ -191,7 +191,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 36,
+  "schema_version": 37,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -250,6 +250,7 @@ The scenario file's `schema_version` is currently 36.
 | 34 | A spacecraft's `earth_radiation_pressure`: the push of the sunlight the Earth reflects and of the infrared it emits, from Basilisk's `earthRadiationModel`, on the solar radiation pressure's area and coefficient or facets. Needs `enable_srp` and the Earth as `gravity.central_body`; written only when set (decisions ERP-1 to ERP-8) | 2.33.0 or earlier |
 | 35 | `gravity.central_body_degree` and `central_body_order` around the Moon (up to 180), Mercury (100), Venus (70) and Jupiter (10); and around Mercury and Jupiter a magnetometer, `magnetic_momentum_management`, `residual_dipole_a_m2` and momentum-bias torque rods. No new field; the versions before refuse these values (the step only sets the version, decisions GF-1 to GF-6) | 2.33.0 or earlier |
 | 36 | A spacecraft's optional `flight_software`: `chain` (modules of Basilisk's flight software library in the order they run, each a `module` of `schema.flight_software.CHAIN_MODULE_KINDS` and its `params`), `modes` (further pointing modes: `name`, `fsw_mode`, `fsw_params`) and `transitions` (`from_mode`, `to_mode`, `signal` of `MODE_SIGNAL_NAMES`, `test` `above` or `below`, `value` in the signal's unit, `hold_s` [s]) (decisions FCM-1 to FCM-8). In the `firmware` section, a `sil` entry's optional `commands` to the program (`time_s` [s], `name`, `arguments`; decisions CMD-1 to CMD-7), and a project `source`'s optional `build` with `commands` and `program`, the project's own build system (decisions OBC-1 to OBC-9). Each written only when set | 2.33.0 or earlier |
+| 37 | A spacecraft's optional `detumble`: `until_rate_deg_s` [deg/s], `hold_s` [s] (default 60) and `gain_n_m_s` [N·m·s] (null: the published gain). From the start of the run its torque rods take out the body rate with the B-dot law while its wheels rest; then its pointing mode takes over (decisions BD-1 to BD-8). Written only when set | 2.34.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 4.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1, 2 or 3

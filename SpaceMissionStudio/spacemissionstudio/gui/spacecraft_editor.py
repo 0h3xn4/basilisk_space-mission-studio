@@ -80,6 +80,7 @@ from ..schema.scenario import (
     CommsPointingConfig,
     ConstantThrustConfig,
     DataHandlingConfig,
+    DetumbleConfig,
     FuelTankConfig,
     GeoStationKeepingConfig,
     LibrationStationKeepingConfig,
@@ -328,7 +329,7 @@ _SECTION_PREFIXES = {"station_keeping": "sk_", "geo_station_keeping": "geo_", "l
                      "comms_pointing": "cp_",
                      "constant_thrust": "ct_", "phasing_keeping": "pk_", "roe_formation": "roe_", "momentum_dumping": "md_",
                      "optical_navigation": "on_", "landmark_navigation": "ln_",
-                     "magnetic_momentum_management": "mmm_", "fuel_tank": "ft_", "rf_link": "rf_",
+                     "magnetic_momentum_management": "mmm_", "detumble": "det_", "fuel_tank": "ft_", "rf_link": "rf_",
                      "data_handling": "dh_", "budgets": "budgets_", "control_design": "gd_"}
 _FIELD_WIDGETS = {"name": "name_edit", "libration_station_keeping.maneuver_interval_days": "lsk_interval_days", "attitude_timeline": "timeline_editor", "propellant_budget": "budget_group", "inertia_kg_m2": "ixx", "center_of_mass_b_m": "com_x", "sigma_bn_init": "sigma1",
                   "omega_bn_b_init_rad_s": "omega1", "enable_gravity_gradient": "gravity_gradient_check",
@@ -541,6 +542,10 @@ _FIELD_PATHS = {
     "md_max_counter_value": "momentum_dumping.max_counter_value",
     "magnetic_momentum_management_group": "magnetic_momentum_management",
     "mmm_c_gain": "magnetic_momentum_management.c_gain",
+    "detumble_group": "detumble",
+    "det_until_rate_deg_s": "detumble.until_rate_deg_s",
+    "det_hold_s": "detumble.hold_s",
+    "det_gain_n_m_s": "detumble.gain_n_m_s",
     "navigation_error_group": "navigation_error",
     "control_design_group": "control_design",
     "gd_natural_frequency_hz": "control_design.natural_frequency_hz",
@@ -1209,6 +1214,35 @@ class SpacecraftEditorDialog(QDialog):
         )
         mmm_form.addRow("Control gain [1/s]", self.mmm_c_gain)
         layout.addWidget(self.magnetic_momentum_management_group)
+
+        # B-dot detumble with the torque rods, then the attitude control (I42-32, decisions BD-1 to BD-8).
+        det0 = config.detumble if config else None
+        self.detumble_group = QGroupBox("Detumble (B-dot with the torque rods)")
+        self.detumble_group.setCheckable(True)
+        self.detumble_group.setToolTip(
+            "From the start of the run the torque rods take out the body rate (B-dot law) while the reaction "
+            "wheels rest. When the rate stays below the limit for the hold time, the wheels and the pointing "
+            "mode take over. Needs 'magnetic_torque_rod' and 'reaction_wheel' actuators and Earth, Mercury or "
+            "Jupiter as the central body."
+        )
+        self.detumble_group.setChecked(det0 is not None)
+        det_form = QFormLayout(self.detumble_group)
+        self.det_until_rate_deg_s = precise_spin(1.0e-4, 1.0e3, det0.until_rate_deg_s if det0 else 0.5,
+                                           decimals=3, step=0.1, suffix="deg/s")
+        self.det_until_rate_deg_s.setToolTip("The body rate below which the detumble ends.")
+        det_form.addRow("End below rate", self.det_until_rate_deg_s)
+        self.det_hold_s = precise_spin(0.0, 1.0e6, det0.hold_s if det0 else 60.0, decimals=1, step=10.0, suffix="s")
+        self.det_hold_s.setToolTip("How long the rate must stay below the limit before the wheels take over.")
+        det_form.addRow("Hold time", self.det_hold_s)
+        self.det_gain_n_m_s = precise_spin(0.0, 1.0e6, det0.gain_n_m_s if det0 and det0.gain_n_m_s is not None else 0.0,
+                                     decimals=6, step=0.001, suffix="N*m*s")
+        self.det_gain_n_m_s.setSpecialValueText("Published gain")
+        self.det_gain_n_m_s.setToolTip(
+            "The B-dot gain k of m = -(k / |B|^2) dB/dt. At its lowest, the run takes the published gain "
+            "2 n (1 + sin i) J_min (Avanzini and Giulietti, 2012) from the orbit and the inertia."
+        )
+        det_form.addRow("Gain", self.det_gain_n_m_s)
+        layout.addWidget(self.detumble_group)
         self._refresh_fsw_hint()
         layout.addStretch(1)
 
@@ -2234,7 +2268,8 @@ class SpacecraftEditorDialog(QDialog):
     # section; the presets bring them along since the template detail wave
     # 1 (decision TD-W1-1).
     _ORBIT_ONLY_GROUPS = (("power_group", True, True), ("momentum_dumping_group", True, True),
-                          ("magnetic_momentum_management_group", True, True), ("fuel_tank_group", True, True),
+                          ("magnetic_momentum_management_group", True, True), ("detumble_group", True, True),
+                          ("fuel_tank_group", True, True),
                           ("comms_pointing_group", True, True), ("navigation_error_group", True, True),
                           ("solar_array_group", False, True), ("slosh_group", False, True),
                           ("facet_group", False, True), ("model_analyses_group", True, True),
@@ -2650,6 +2685,7 @@ class SpacecraftEditorDialog(QDialog):
             constant_thrust=self._constant_thrust_to_dataclass(),
             momentum_dumping=self._momentum_dumping_to_dataclass(),
             magnetic_momentum_management=self._magnetic_momentum_management_to_dataclass(),
+            detumble=None if self._orbit_only else self._detumble_to_dataclass(),
             navigation_error=None if self._orbit_only else self._navigation_error_to_dataclass(),
             fuel_tank=self._fuel_tank_to_dataclass(),
             propellant_budget=self.budget_group.to_config(),
@@ -3213,6 +3249,13 @@ class SpacecraftEditorDialog(QDialog):
         seed = self.nav_seed.value()
         return NavigationErrorConfig(seed=None if seed < 0 else seed, blinded_drift_deg_h=self.nav_blinded_drift.value(),
                                      **values)
+
+    def _detumble_to_dataclass(self) -> DetumbleConfig | None:
+        if not self.detumble_group.isChecked():
+            return None
+        gain = self.det_gain_n_m_s.value()
+        return DetumbleConfig(until_rate_deg_s=self.det_until_rate_deg_s.value(), hold_s=self.det_hold_s.value(),
+                              gain_n_m_s=gain if gain > 0.0 else None)
 
     def _magnetic_momentum_management_to_dataclass(self) -> MagneticMomentumManagementConfig | None:
         if not self.magnetic_momentum_management_group.isChecked():
