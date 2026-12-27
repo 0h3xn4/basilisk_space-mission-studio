@@ -957,15 +957,15 @@ Try changing:
 - wing-2's end stops to -180 and 180 deg: it still turns back once an orbit, as the stops never let it cross.
 - wing-2's elevation limit to 10 deg: it then stays 7 deg off the Sun.""",
     "52": """\
-A 20 kg 12U CubeSat leaves its dispenser tumbling at 5.4 deg/s. Its three 0.2 A*m^2 torque rods take the rate \
-out with the B-dot law while its three wheels rest. When the rate stays below 0.5 deg/s for 2 minutes, the \
+A 150 kg microsatellite leaves its launcher tumbling at 5.4 deg/s. Its three 15 A*m^2 torque rods take the \
+rate out with the B-dot law while its three wheels rest. When the rate stays below 0.5 deg/s for 2 minutes, the \
 wheels take over and hold it in the orbit frame. 2.5 hours.
 
 What to look at:
-- cube-1.detumble.body_rate: from 5.4 deg/s down to 0.5 deg/s in about 75 min, less than one orbit.
-- cube-1.detumble.active: 1 while the rods detumble, then 0.
-- cube-1.mtb_dipole_commanded: the rods at their 0.2 A*m^2 limit at first, then less as the rate falls.
-- cube-1.rw_speeds: the wheels get no torque while the rods detumble. Then they hold the CubeSat within \
+- sat-1.detumble.body_rate: from 5.4 deg/s down to 0.5 deg/s in about 73 min, less than one orbit.
+- sat-1.detumble.active: 1 while the rods detumble, then 0.
+- sat-1.mtb_dipole_commanded: the rods at their 15 A*m^2 limit at first, then less as the rate falls.
+- sat-1.rw_speeds: the wheels get no torque while the rods detumble. Then they hold the spacecraft within \
 0.02 deg of the orbit frame after 10 minutes.
 
 Try changing:

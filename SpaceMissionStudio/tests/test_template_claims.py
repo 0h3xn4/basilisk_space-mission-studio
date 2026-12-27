@@ -1521,34 +1521,34 @@ def test_51_try_changing_the_stops_and_the_elevation_limit():
     assert np.median(np.degrees(sun.data[sun.time_s > 600.0, 0])) == pytest.approx(7.0, abs=0.3)
 
 
-def _detumble_end_s(result, name="cube-1"):
+def _detumble_end_s(result, name="sat-1"):
     """[s] When the detumble of ``name`` ended (its ``detumble.active`` fell to 0)."""
     active = result.series[f"{name}.detumble.active"]
     assert (active.data[:, 0] < 0.5).any(), "the detumble did not end"
     return float(active.time_s[np.argmax(active.data[:, 0] < 0.5)])
 
 
-def test_52_cubesat_detumbles_then_points_as_the_description_says():
-    """Template 52 (decision BD-8): the CubeSat starts at 5.4 deg/s, the rods
-    start at their 0.2 A*m^2 limit, the detumble ends at about 75 min, below
+def test_52_microsat_detumbles_then_points_as_the_description_says():
+    """Template 52 (decision BD-8): the microsatellite starts at 5.4 deg/s, the rods
+    start at their 15 A*m^2 limit, the detumble ends at about 73 min, below
     0.5 deg/s, and 10 minutes later the wheels hold it within 0.02 deg of the
     orbit frame (+x up, +z along the orbit normal)."""
     from Basilisk.utilities import RigidBodyKinematics as rbk
 
     result = _run(_template("52"))
-    rate = result.series["cube-1.detumble.body_rate"]
+    rate = result.series["sat-1.detumble.body_rate"]
     assert rate.data[0, 0] == pytest.approx(5.4, abs=0.05)
-    dipoles = result.series["cube-1.mtb_dipole_commanded"]
-    assert np.abs(dipoles.data[dipoles.time_s < 600.0]).max() == pytest.approx(0.2, rel=1e-9)
+    dipoles = result.series["sat-1.mtb_dipole_commanded"]
+    assert np.abs(dipoles.data[dipoles.time_s < 600.0]).max() == pytest.approx(15.0, rel=1e-9)
     end_s = _detumble_end_s(result)
-    assert end_s / 60.0 == pytest.approx(75.0, abs=3.0)
+    assert end_s / 60.0 == pytest.approx(73.0, abs=3.0)
     assert _at(rate, end_s - 1.0) < 0.5
     t_s = end_s + 600.0  # [s]
-    sigma = result.series["cube-1.attitude_sigma_BN"]
+    sigma = result.series["sat-1.attitude_sigma_BN"]
     k = int(np.searchsorted(sigma.time_s, t_s))
     dcm = rbk.MRP2C(sigma.data[k])
-    r_n = result.series["cube-1.position_N"].data[k]
-    h_n = np.cross(r_n, result.series["cube-1.velocity_N"].data[k])
+    r_n = result.series["sat-1.position_N"].data[k]
+    h_n = np.cross(r_n, result.series["sat-1.velocity_N"].data[k])
     up = np.degrees(np.arccos(np.clip(dcm[0] @ r_n / np.linalg.norm(r_n), -1.0, 1.0)))
     normal = np.degrees(np.arccos(np.clip(dcm[2] @ h_n / np.linalg.norm(h_n), -1.0, 1.0)))
     assert up < 0.02 and normal < 0.02
@@ -1561,5 +1561,5 @@ def test_52_try_changing_smaller_torque_rods():
     smaller = _template("52")
     for rod in smaller.spacecraft[0].actuators:
         if rod.kind == "magnetic_torque_rod":
-            rod.params["max_dipole_a_m2"] = 0.1  # [A*m^2]
+            rod.params["max_dipole_a_m2"] = 7.5  # [A*m^2]
     assert _detumble_end_s(_run(smaller)) > _detumble_end_s(_run(_template("52"))) + 600.0

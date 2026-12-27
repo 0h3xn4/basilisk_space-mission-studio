@@ -2598,8 +2598,8 @@ _SPECS: dict[str, TemplateWizardSpec] = {
             _duration_page("wing-2 turns back from its stop about once an orbit.", SimSettings._MAX_SINGLE_RUN_DAYS),
         ],
     ),
-    "52_cubesat_detumble_after_separation.json": TemplateWizardSpec(
-        template_filename="52_cubesat_detumble_after_separation.json",
+    "52_microsat_detumble_after_separation.json": TemplateWizardSpec(
+        template_filename="52_microsat_detumble_after_separation.json",
         pages=[
             WizardPageSpec(
                 title="Detumble",
@@ -2621,11 +2621,11 @@ _SPECS: dict[str, TemplateWizardSpec] = {
                         "Torque rod dipole", "The largest dipole of each of the three torque rods.",
                         lambda s: _rods(s)[0].params["max_dipole_a_m2"],
                         lambda s, v: [rod.params.__setitem__("max_dipole_a_m2", v) for rod in _rods(s)],
-                        0.01, 10.0, decimals=2, step=0.05, suffix=" A·m²", hint="Smaller: a longer detumble",
+                        0.5, 50.0, decimals=1, step=1.0, suffix=" A·m²", hint="Smaller: a longer detumble",
                     ),
                 ],
             ),
-            _duration_page("The detumble ends at about 75 min.", SimSettings._MAX_SINGLE_RUN_DAYS),
+            _duration_page("The detumble ends at about 73 min.", SimSettings._MAX_SINGLE_RUN_DAYS),
         ],
     ),
 }

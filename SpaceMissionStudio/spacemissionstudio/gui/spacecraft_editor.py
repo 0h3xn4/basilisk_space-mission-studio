@@ -1238,7 +1238,7 @@ class SpacecraftEditorDialog(QDialog):
                                      decimals=6, step=0.001, suffix="N*m*s")
         self.det_gain_n_m_s.setSpecialValueText("Published gain")
         self.det_gain_n_m_s.setToolTip(
-            "The B-dot gain k of m = -(k / |B|^2) dB/dt. At its lowest, the run takes the published gain "
+            "The B-dot gain k of m = -(k / |B|²) dB/dt. At its lowest, the run takes the published gain "
             "2 n (1 + sin i) J_min (Avanzini and Giulietti, 2012) from the orbit and the inertia."
         )
         det_form.addRow("Gain", self.det_gain_n_m_s)

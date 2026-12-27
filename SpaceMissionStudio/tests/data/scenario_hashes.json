@@ -203,8 +203,8 @@
   "saved_text_sha256": "dadd2c5395e95a0dadfeee1aca90370d6f915e4a2fa05d93143a37a872552797",
   "scenario_sha256": "67b4242428babb8fa6441089ff5ac9ff37174ce9b72ffa47213b9f032b4622c9"
  },
- "52_cubesat_detumble_after_separation": {
-  "saved_text_sha256": "c87de8a55ab8662a5fcff31a59a41585ba40b342da68351be6d53a4709766eb2",
-  "scenario_sha256": "e1322c6bae20fc6d061863d7d5cf1fd0574e94ae11a48bd91a975fd02542708b"
+ "52_microsat_detumble_after_separation": {
+  "saved_text_sha256": "8d3585d6e97fad92ade6a696d95621b1f2374cfdfa4c152b79d7bf5896c5ec90",
+  "scenario_sha256": "edccc67ab8553b53fe931ecff6c8ea0c9a0477d1be4b018c5f6684d2239d90d3"
  }
 }

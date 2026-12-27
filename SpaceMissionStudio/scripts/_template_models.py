@@ -428,17 +428,6 @@ def fault_microsat(sc):
     return m
 
 
-def cubesat(sc):
-    """Template 52's 12U CubeSat in the orbit frame (+x up): body cells on
-    the zenith face and on +-y, a UHF whip and an S-band patch on the nadir
-    face (-x)."""
-    m = _model(sc)
-    m.side_cells(("+x", "+y", "-y"))
-    m.patch("-x", 0.08, offset=(0.04, 0.08))
-    m.whip("-x", 0.3, offset=(-0.06, -0.1))
-    return m
-
-
 # The model builder of each spacecraft of each template, by template number
 # (a spacecraft name maps to its builder; "*" stands for every spacecraft).
 BUILDERS = {
@@ -486,7 +475,7 @@ BUILDERS = {
     "49": {"relay-geo": t03, "*": lambda sc: microsat(sc)},
     "50": {"*": leo_classic},
     "51": {"*": tracking_wings},
-    "52": {"*": cubesat},
+    "52": {"*": lambda sc: microsat(sc)},
 }
 
 # Templates whose run must keep the spacecraft's own flat-plate (cannonball)

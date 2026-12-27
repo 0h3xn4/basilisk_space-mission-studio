@@ -10,5 +10,5 @@
 - **Detumble warnings and results.** The run warns when the flight
   software step makes the law unstable, and when the detumble does not
   end. Results show `<name>.detumble.active`, the body rate and the
-  dipole. New template 52 is a 12U CubeSat tumbling at 5.4 deg/s after
-  separation. A scenario without a detumble runs as before.
+  dipole. New template 52 is a 150 kg microsatellite tumbling at 5.4
+  deg/s after separation. A scenario without a detumble runs as before.

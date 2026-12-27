@@ -90,7 +90,7 @@ def test_momentum_dumping_records_the_priming_reset():
 @pytest.mark.parametrize("prefix, name, reason", [
     ("19", "leo-comms-1", "comms pointing"),
     ("22", "my-sat", "no attitude flight software"),
-    ("52", "cube-1", "detumble"),
+    ("52", "sat-1", "detumble"),
 ])
 def test_exports_that_cannot_reproduce_the_simulation_are_refused(prefix, name, reason):
     """Exports the flight software cannot reproduce (comms pointing, no

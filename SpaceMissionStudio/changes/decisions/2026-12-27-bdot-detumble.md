@@ -48,9 +48,11 @@ command.
   (`detumble.unstable_step`).** `k dt / J_min` of 2 or more, or a start
   rate that turns the body half a turn in one step (arXiv:2009.14292).
   Rationale: both make the law unstable, and the user sets both values.
-- **Decision BD-8: template 52, a 12U CubeSat after separation.** 20 kg,
-  three small wheels and three 0.2 A·m² rods in a 550 km Sun-synchronous
-  orbit, tumbling at 5.4 deg/s; it hands over at 75 min to `hillPoint`.
+- **Decision BD-8: template 52, a microsatellite after separation.** The
+  150 kg bus of template 13, with its wheels and three 15 A·m² rods, in a
+  550 km Sun-synchronous orbit, tumbling at 5.4 deg/s. It hands over at
+  73 min to `hillPoint`. A first try with a 12U CubeSat broke the rule
+  that every template flies a 100 to 500 kg spacecraft.
   The C export and SIL refuse a detumble, as they refuse comms pointing:
   it runs in Python. The Python script export makes the controller with
   the journal's values, as it makes a Sun-tracking array drive, so its

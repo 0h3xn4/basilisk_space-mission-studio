@@ -27,9 +27,9 @@ body rate with the B-dot law. Then the wheels take over.
   `tests/data/scenario_hashes.json` is recorded again, as at every
   schema step. The golden files of the templates 01 to 51 are byte for
   byte the same.
-- New template 52, a 12U CubeSat tumbling at 5.4 deg/s after separation,
-  has a new golden file. Its detumble ends at 75 min. Then the wheels hold
-  it within 0.02 deg of the orbit frame.
+- New template 52, a 150 kg microsatellite tumbling at 5.4 deg/s after
+  separation, has a new golden file. Its detumble ends at 73 min. Then
+  the wheels hold it within 0.02 deg of the orbit frame.
 - Checked with `tests/test_detumble.py`, `tests/test_template_claims.py`
   and the full suite.
 
