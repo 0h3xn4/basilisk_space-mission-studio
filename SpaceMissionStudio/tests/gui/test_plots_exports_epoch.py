@@ -362,6 +362,7 @@ def test_export_all_puts_the_footer_on_every_image(plots, qtbot, tmp_path):
         assert "scenario 01234567" in image.read_text(encoding="utf-8").split("</metadata>", 1)[-1]
 
 
+@pytest.mark.web_plots
 def test_the_shown_plot_is_unchanged_by_a_footer_export(plots, qtbot, tmp_path, monkeypatch):
     """The footer goes on the exported copy, not on the plot on screen."""
     result = _result("LEO demo")
@@ -405,6 +406,7 @@ def _flat_image(width=400, height=300):
     return image
 
 
+@pytest.mark.web_plots
 def test_a_plot_area_of_one_colour_says_the_plots_did_not_draw(plots, qtbot, monkeypatch):
     """UX-06: with no usable GPU compositor (Xvfb and llvmpipe in the audit)
     every plot area stayed white with no message. The view is grabbed after
@@ -427,6 +429,7 @@ class _FlatPixmap:
         return _flat_image()
 
 
+@pytest.mark.web_plots
 def test_a_drawn_plot_gives_no_draw_warning(plots, qtbot, monkeypatch):
     """The real view, grabbed after a real draw, is not taken for blank (on
     each CI platform: a false warning would send users to a setting they do

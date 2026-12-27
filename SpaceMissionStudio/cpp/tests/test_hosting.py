@@ -92,6 +92,7 @@ def test_python_goes_on_while_the_library_calculates(core):
 
 
 def test_the_native_plot_lives_in_a_pyside6_window(tmp_path):
+    import PySide6.QtSvg  # noqa: F401 -- the library takes PySide6's Qt, which must be loaded before it
     from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
     from shiboken6 import Shiboken
 

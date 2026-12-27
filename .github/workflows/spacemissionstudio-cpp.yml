@@ -1,5 +1,5 @@
 # SpaceMissionStudio's C++ part (SpaceMissionStudio/cpp, decisions CPP-1 to
-# CPP-7): built with GCC on Linux and on Windows, with its tests. Each test
+# CPP-8): built with GCC on Linux and on Windows, with its tests. Each test
 # job runs Basilisk in its own process, as the C++ window does.
 name: "SpaceMissionStudio C++"
 
@@ -12,7 +12,13 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/native.py"
       - "SpaceMissionStudio/spacemissionstudio/model3d/raycast.py"
       - "SpaceMissionStudio/spacemissionstudio/thermal/**"
+      - "SpaceMissionStudio/spacemissionstudio/gui/native_plots.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/native_widgets.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/results_widget.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/compare_widget.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/monte_carlo_insight.py"
       - "SpaceMissionStudio/packaging/build_core.sh"
+      - "SpaceMissionStudio/packaging/qt_for_cpp.sh"
       - ".github/workflows/spacemissionstudio-cpp.yml"
   pull_request:
     paths: *paths
@@ -47,14 +53,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt "bsk[all]==2.12.0" -e ".[dev,gui]"
-      # The Qt of PySide6's wheels, with its headers: the native plot runs
+      # The Qt of PySide6's wheels, with its headers: the native plots run
       # inside PySide6's process, so both must be the same version.
       - name: Qt for C++, the version PySide6 brings
         run: |
-          python -m pip install aqtinstall==3.3.0
-          qt=$(python -c "import PySide6; print(PySide6.__version__)")
-          python -m aqt install-qt linux desktop "$qt" linux_gcc_64 --outputdir "$RUNNER_TEMP/qt" --archives qtbase icu
-          echo "CMAKE_PREFIX_PATH=$RUNNER_TEMP/qt/$qt/gcc_64" >> "$GITHUB_ENV"
+          qt=$(packaging/qt_for_cpp.sh "$RUNNER_TEMP/qt" | tail -1)
+          echo "CMAKE_PREFIX_PATH=$qt" >> "$GITHUB_ENV"
+          echo "SMS_QT=$qt" >> "$GITHUB_ENV"
       - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
         uses: ./.github/actions/sms-reference-data
       - name: Build
@@ -80,6 +85,13 @@ jobs:
           export SMS_CORE_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_core.so"
           python -m pytest cpp/tests/test_same_results.py tests/test_thermal_*.py tests/test_model_raycast.py \
             -q -n auto -p no:cacheprovider
+      # The pages with plots, their own tests as well: all but those that look into the web page (decision CPP-8).
+      - name: The C++ plots in today's pages
+        run: |
+          export SMS_PLOTS_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_plots.so"
+          python -m pytest cpp/tests/test_native_plots.py tests/gui/test_plot*.py tests/gui/test_results_*.py \
+            tests/gui/test_compare_tab.py tests/gui/test_monte_carlo_results_widget.py \
+            tests/gui/test_trace_affordance.py tests/gui/test_relative_motion_widget.py -q -n auto -p no:cacheprovider
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: ${{ !cancelled() }}
         with:
@@ -125,8 +137,8 @@ jobs:
           CHERE_INVOKING: "1"
           MSYS2_PATH_TYPE: minimal
         run: |
-          pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,python}
-          pacman -Q | grep -E 'ucrt-x86_64-(gcc|qt6-base|cmake) '
+          pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-svg,python}
+          pacman -Q | grep -E 'ucrt-x86_64-(gcc|qt6-base|qt6-svg|cmake) '
       - name: Build
         env: *msys
         run: |

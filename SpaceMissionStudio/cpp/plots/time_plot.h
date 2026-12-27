@@ -25,12 +25,6 @@
 #include <utility>
 #include <vector>
 
-#if defined(SMS_PLOTS_BUILD)
-#define SMS_PLOTS_API Q_DECL_EXPORT
-#else
-#define SMS_PLOTS_API Q_DECL_IMPORT
-#endif
-
 namespace sms {
 
 /// One line: its name in the legend, and its samples.
@@ -42,13 +36,13 @@ struct PlotLine
 };
 
 /// Round axis marks from `low` to `high`, about `wanted` of them (1, 2 or 5 times a power of ten apart).
-SMS_PLOTS_API std::vector<double>
+std::vector<double>
 axisMarks(double low, double high, int wanted);
 
 /// Several lines over one time axis. The wheel zooms in time about the pointer, a drag moves along it, and a double
 /// click shows everything again. A line of any length draws in a time set by the plot's width: only the least and
 /// the greatest sample of each pixel column are drawn.
-class SMS_PLOTS_API TimePlot : public QWidget
+class TimePlot : public QWidget
 {
     Q_OBJECT
 
