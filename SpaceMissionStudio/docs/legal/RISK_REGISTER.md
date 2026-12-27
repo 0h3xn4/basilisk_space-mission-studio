@@ -27,9 +27,10 @@ decision). Sources are the ones named in the plan and in
 | R8 | Security and supply chain | `SECURITY.md`, private vulnerability reporting on, signed provenance, hashes | none |
 | R9 | Contributions | sign-off checked for forks | none |
 | R10 | Repository presentation | non-affiliation sentence (W1) in the READMEs and the manual | none |
-| R11 | Third-party files in the installers | both gates fail on any gap; Microsoft runtime verified (D10) | none |
+| R11 | Third-party files in the installers | both gates fail on any gap; no Microsoft file since decision WIN-3 | none |
 | R12 | Non-commercial status | a test fails on funding links | none |
 | R13 | Website | cancelled (Q7) | none |
+| R14 | Video patents in the Windows web engine | OpenH264 is in the Windows installer | accept the risk, or wait until the app has no web engine |
 
 ## R1 Liability for the use of results
 
@@ -256,29 +257,19 @@ manual's introduction.
   - tzdata had no known licence.
 
   All three are fixed. A test now runs the gate on the Windows layout.
-- **Microsoft C++ runtime:** the Windows build of CPython carries
-  `vcruntime140.dll` and `vcruntime140_1.dll`. CPython's Windows
-  `LICENSE.txt` has a section on "Microsoft Distributable Code". It says
-  that redistributing the Windows build complies with Microsoft's terms,
-  provided the distributor does not:
-  - alter Microsoft's notices;
-  - use Microsoft's trademarks in a program's name or to suggest
-    endorsement;
-  - ship the files for a non-Microsoft platform;
-  - include them in malicious, deceptive or unlawful programs.
-
-  The project does none of these. Microsoft's own terms were not read.
-  The component's redistribution status is `open` (a warning).
+- **Microsoft C++ runtime:** releases up to 2.33.0 carried it in the
+  Windows installer, on CPython's statement (D10). Since decision WIN-3
+  (2026-12-27), the Windows parts are compiled with GCC, and
+  `bundle_python.py` stops when it finds a Microsoft runtime file.
+- **Windows libraries from MSYS2:** `packaging/legal/msys2.json` states
+  the licence of each one and what was read. The gate fails on a library
+  without an entry, and the collection stops on one that is under the GPL
+  alone.
 - **Earlier installers:** releases up to 2.6.0 carried the same Windows
   files and the ITU file.
 
 **Open.**
 
-- **D10, decided (owner, 2026-11-10): yes.** The project relies on
-  CPython's statement for the Microsoft runtime; its redistribution
-  status is `verified`, with this decision as the basis
-  (`packaging/legal/components.json`). That Microsoft's own terms were
-  not read is an **owner's accepted risk**.
 - **Windows gate mode, done (2026-11-10):** the first full Windows
   build with the Windows components reported only the five warnings for
   the open data rights, so the Windows gate now fails on any other
@@ -299,6 +290,19 @@ accepted risk**.
 ## R13 Website
 
 Cancelled: no website, no hosting (Q7).
+
+## R14 Video patents in the Windows web engine
+
+**Facts.** The Windows build takes Qt WebEngine from MSYS2. That build
+needs `libopenh264`, a decoder and encoder for H.264 video. Its copyright
+licence is BSD-2-Clause, which permits redistribution. H.264 is also
+covered by patents in some countries. Cisco pays the fees for the binary
+that Cisco itself publishes, and not for a binary that others compile. The
+app shows no video and does not call this library. The Linux package uses
+the PySide6 wheels from PyPI and does not hold this file.
+
+**Open.** The owner accepts the risk, or the file goes when the app no
+longer uses a web engine. A lawyer should confirm.
 
 ## Owner's to-do list
 

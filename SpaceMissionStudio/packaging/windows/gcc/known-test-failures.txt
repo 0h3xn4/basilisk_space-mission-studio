@@ -1,0 +1,31 @@
+# Tests of NumPy and pandas that fail on the GCC build for Windows, one per line, each group with its reason.
+# test_wheels.sh stops on a failure that is not here.
+#
+# np.longdouble reads text at double precision: Windows has no strtold_l. NumPy skips more tests for that reason
+# ("Need strtold_l"). The app does not use long double.
+_core/tests/test_scalarprint.py::TestRealScalars::test_dragon4_positional_interface[longdouble]
+_core/tests/test_scalarprint.py::TestRealScalars::test_dragon4_scientific_interface[longdouble]
+_core/tests/test_longdouble.py::test_str_roundtrip
+_core/tests/test_print.py::TestCommaDecimalPointLocale::test_locale_longdouble
+lib/tests/test_function_base.py::TestPercentile::test_linear_interpolation[inverted_cdf-False-20-longdouble-longdouble-quantile-0.4]
+lib/tests/test_function_base.py::TestPercentile::test_linear_interpolation[averaged_inverted_cdf-False-27.5-longdouble-longdouble-quantile-0.4]
+#
+# An overflow gives the right value (inf or 0), but np.errstate(over="raise") does not notice it: exp2 of the C
+# library, and complex long double. The app uses neither.
+_core/tests/test_umath.py::TestSpecialFloats::test_exp2
+_core/tests/test_numeric.py::TestFloatExceptions::test_floating_exceptions[G]
+#
+# These tests compile an extension with an option of Microsoft's compiler (/we4013), which GCC does not have.
+_core/tests/test_mem_policy.py::test_set_policy
+_core/tests/test_mem_policy.py::test_default_policy_singleton
+_core/tests/test_mem_policy.py::test_policy_propagation
+_core/tests/test_mem_policy.py::test_context_locality
+_core/tests/test_mem_policy.py::test_thread_locality
+_core/tests/test_mem_policy.py::test_switch_owner[0]
+_core/tests/test_mem_policy.py::test_switch_owner[1]
+_core/tests/test_mem_policy.py::test_switch_owner[None]
+_core/tests/test_mem_policy.py::test_owner_is_base
+#
+# pandas with a time zone of dateutil: fails with the usual Python and pandas for Windows too (test_wheels.sh leaves
+# out the tests that have dateutil in their name). The app uses no time zones in pandas.
+pandas/tests/indexing/test_loc.py::TestLocSetitemWithExpansion::test_loc_setitem_incremental_with_dst

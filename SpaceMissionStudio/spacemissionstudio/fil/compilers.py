@@ -26,14 +26,13 @@ design ``docs/developer/firmware-in-the-loop-design.md`` section 10.1).
 1. The compiler that the user chose in **Settings › Firmware**
    (:func:`chosen_compiler`), if any.
 2. A compiler that the app finds. On Linux: ``$CC``, then ``cc``, ``gcc``
-   and ``clang`` on the ``PATH``. On Windows: MSVC ``cl.exe`` through
-   ``vswhere.exe`` and the environment of ``vcvars64.bat``, then
-   ``clang-cl``, ``clang`` and ``gcc`` on the ``PATH``.
+   and ``clang`` on the ``PATH``. On Windows: ``gcc``, ``clang`` and
+   ``clang-cl`` on the ``PATH``. The app does not look for Visual Studio
+   and does not build with its ``cl.exe`` (decision WIN-6).
 3. The bundled ``zig cc`` of the installers (:func:`bundled_zig`), last.
 
-**Identify.** Each candidate runs ``--version`` and ``-dumpmachine`` (MSVC:
-``cl`` with no argument; zig: ``zig version`` and ``zig cc
--dumpmachine``) once. The result is kept in
+**Identify.** Each candidate runs ``--version`` and ``-dumpmachine`` (zig:
+``zig version`` and ``zig cc -dumpmachine``) once. The result is kept in
 ``~/.spacemissionstudio/fil/compilers.json`` per command and per size and
 modification time of the executable, so a later search runs only the
 probe.
@@ -49,8 +48,7 @@ is not replaced by another compiler: the finding says why it failed.
 
 Every call here runs child processes and waits for them. The app calls
 :func:`find_compilers` in a worker thread, never on the GUI thread
-(design rule 6). No shell runs a command, except ``cmd.exe`` for
-``vcvars64.bat``, which is a batch file.
+(design rule 6). No shell runs a command.
 """
 
 from __future__ import annotations
@@ -65,34 +63,29 @@ import subprocess  # noqa: S404 -- the compilers are programs; each call is a fi
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 #: Where a candidate came from, in the order of the search.
 SOURCE_CHOSEN = "chosen"  # Settings › Firmware
 SOURCE_ENVIRONMENT = "environment"  # $CC
 SOURCE_PATH = "path"  # a name on the PATH
-SOURCE_VISUAL_STUDIO = "visual-studio"  # vswhere.exe and vcvars64.bat
 SOURCE_BUNDLED = "bundled"  # zig in the installers
 SOURCE_LABELS = {SOURCE_CHOSEN: "Your choice", SOURCE_ENVIRONMENT: "$CC", SOURCE_PATH: "PATH",
-                 SOURCE_VISUAL_STUDIO: "Visual Studio", SOURCE_BUNDLED: "Bundled"}
+                 SOURCE_BUNDLED: "Bundled"}
 
 #: The compiler families. "unknown" is a program that answers like none of them.
-KIND_NAMES = {"gcc": "GCC", "clang": "Clang", "clang-cl": "clang-cl", "msvc": "MSVC", "zig": "zig cc",
-              "unknown": "Unknown"}
+KIND_NAMES = {"gcc": "GCC", "clang": "Clang", "clang-cl": "clang-cl", "zig": "zig cc", "unknown": "Unknown"}
 
 #: The names searched on the PATH, in order.
 LINUX_NAMES = ("cc", "gcc", "clang")
-WINDOWS_NAMES = ("clang-cl", "clang", "gcc")
+WINDOWS_NAMES = ("gcc", "clang", "clang-cl")  # clang-cl last: it needs the headers of a Visual Studio
 
 #: The time limit of one identification call and of the probe.
 IDENTIFY_TIMEOUT_S = 20.0  # [s]
 PROBE_TIMEOUT_S = 60.0  # [s] the design's limit for one compile (section 11.1)
 #: zig builds its C runtime at the first use and keeps it in its cache; FIL-03 measures that time.
 ZIG_PROBE_TIMEOUT_S = 300.0  # [s]
-#: The time limit of ``vswhere.exe`` and, apart, of ``vcvars64.bat``. The lookup takes about 6 s on
-#: GitHub's Windows runner, but 55 s once on a busy one, close to the old limit of 60 s (decision MSVC-1).
-VISUAL_STUDIO_TIMEOUT_S = 180.0  # [s]
 
 #: The probe: the headers, the C library and the maths library that a firmware uses, compiled and linked.
 PROBE_SOURCE = """\
@@ -123,9 +116,9 @@ int main(void)
 
 #: The base flags of design section 11.3, for the probe. ``fil.flags`` (FIL-04) adds the warning profiles.
 GNU_PROBE_FLAGS = ("-std=c11", "-O2", "-g", "-ffp-contract=off", "-fno-common")
-MSVC_PROBE_FLAGS = ("/nologo", "/std:c11", "/O2", "/Z7", "/fp:precise")
+CLANG_CL_PROBE_FLAGS = ("/nologo", "/std:c11", "/O2", "/Z7", "/fp:precise")
 
-_CACHE_VERSION = 1
+_CACHE_VERSION = 2  # 2: no entry of Visual C++ (decision WIN-6)
 
 
 def data_dir() -> Path:
@@ -192,9 +185,7 @@ class Probe:
 @dataclass(frozen=True)
 class Compiler:
     """A compiler that the search found. ``command`` is the call before
-    the flags: ``("/usr/bin/gcc",)`` or ``("/opt/zig/zig", "cc")``.
-    ``environment`` is the environment of MSVC's ``vcvars64.bat``, else
-    ``None`` (the app's own)."""
+    the flags: ``("/usr/bin/gcc",)`` or ``("/opt/zig/zig", "cc")``."""
 
     command: tuple[str, ...]
     source: str
@@ -203,7 +194,6 @@ class Compiler:
     target: str
     version_text: str
     probe: Probe | None = None
-    environment: Mapping[str, str] | None = field(default=None, repr=False, compare=False)
 
     @property
     def path(self) -> str:
@@ -222,8 +212,8 @@ class Compiler:
 
     @property
     def msvc_style(self) -> bool:
-        """It takes MSVC's ``/`` flags."""
-        return self.kind in ("msvc", "clang-cl")
+        """It takes the ``/`` flags of Visual C++, as ``clang-cl`` does."""
+        return self.kind == "clang-cl"
 
 
 @dataclass(frozen=True)
@@ -256,11 +246,9 @@ class _Ran:
 CANCEL_POLL_S = 0.1  # [s]
 
 
-def _run(command: Sequence[str] | str, *, timeout: float, env: Mapping[str, str] | None = None,
+def _run(command: Sequence[str], *, timeout: float, env: Mapping[str, str] | None = None,
          cwd: Path | None = None, cancelled: Callable[[], bool] | None = None) -> _Ran:
     """Run ``command`` without a shell; standard output and error together.
-    A string is a whole Windows command line (``cmd.exe`` for
-    ``vcvars64.bat``), given to the program as it is.
     At the time limit the program and every program it started are
     stopped (a compiler driver starts ``cc1``, ``as`` and ``ld``, which
     would hold the output open), then ``subprocess.TimeoutExpired`` is
@@ -271,7 +259,7 @@ def _run(command: Sequence[str] | str, *, timeout: float, env: Mapping[str, str]
     options: dict = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)} if sys.platform == "win32" else {
         "start_new_session": True}
     process = subprocess.Popen(  # noqa: S603 -- a compiler found or chosen by the user, a fixed argument list, no shell
-        command if isinstance(command, str) else list(command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        list(command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         env=dict(env) if env is not None else None, cwd=cwd, **options)
     deadline = time.monotonic() + timeout
@@ -287,8 +275,7 @@ def _run(command: Sequence[str] | str, *, timeout: float, env: Mapping[str, str]
                 raise Cancelled from None
             if time.monotonic() >= deadline:
                 _stop_tree(process)
-                raise subprocess.TimeoutExpired(command if isinstance(command, str) else list(command),
-                                                timeout) from None
+                raise subprocess.TimeoutExpired(list(command), timeout) from None
     return _Ran(process.returncode, output.decode("utf-8", errors="replace"))
 
 
@@ -330,7 +317,6 @@ class Candidate:
 
     command: tuple[str, ...]
     source: str
-    environment: Mapping[str, str] | None = field(default=None, compare=False)
 
 
 _PROGRAM_SUFFIXES = ("", ".exe", ".cmd", ".bat")
@@ -343,10 +329,6 @@ def _is_named(path: str, name: str) -> bool:
 
 def _is_zig(path: str) -> bool:
     return _is_named(path, "zig")
-
-
-def _is_cl(path: str) -> bool:
-    return _is_named(path, "cl")
 
 
 def _resolve(word: str, search_path: str | None) -> str | None:
@@ -376,15 +358,11 @@ def bundled_zig(prefix: str | None = None) -> str | None:
 
 
 def candidates(chosen: str = "", *, environ: Mapping[str, str] | None = None, windows: bool | None = None,
-               visual_studio: Callable[[], Candidate | None] | None = None,
-               bundled: Callable[[], str | None] = bundled_zig,
-               cancelled: Callable[[], bool] | None = None) -> tuple[list[Candidate], list[str]]:
+               bundled: Callable[[], str | None] = bundled_zig) -> tuple[list[Candidate], list[str]]:
     """The candidates in the order of decision FIL-1, each executable once
     (``cc`` and ``gcc`` are often one program: the first name stays), and
-    the notes of names that do not resolve and of a Visual Studio that is
-    installed but could not be set up. ``cancelled`` stops the Visual
-    Studio step (:class:`Cancelled`). ``windows``, ``environ``,
-    ``visual_studio`` and ``bundled`` are for the tests."""
+    the notes of names that do not resolve. ``windows``, ``environ`` and
+    ``bundled`` are for the tests."""
     environ = os.environ if environ is None else environ
     windows = sys.platform == "win32" if windows is None else windows
     search_path = environ.get("PATH", os.defpath)
@@ -392,11 +370,11 @@ def candidates(chosen: str = "", *, environ: Mapping[str, str] | None = None, wi
     notes: list[str] = []
     seen: set[str] = set()
 
-    def add(command: tuple[str, ...], source: str, env: Mapping[str, str] | None = None) -> None:
+    def add(command: tuple[str, ...], source: str) -> None:
         key = os.path.normcase(os.path.realpath(command[0]))  # one program under two names counts once
         if key not in seen:
             seen.add(key)
-            found.append(Candidate(command, source, env))
+            found.append(Candidate(command, source))
 
     if chosen:
         path = _resolve(chosen, search_path)
@@ -405,15 +383,6 @@ def candidates(chosen: str = "", *, environ: Mapping[str, str] | None = None, wi
         else:
             add(_command_for(path), SOURCE_CHOSEN)
     if windows:
-        if visual_studio is not None:
-            studio = visual_studio()
-        else:
-            lookup = visual_studio_lookup(cancelled=cancelled)
-            studio = lookup.candidate
-            if lookup.failed:
-                notes.append(lookup.note)
-        if studio is not None:
-            add(studio.command, studio.source, studio.environment)
         names: Sequence[str] = WINDOWS_NAMES
     else:
         cc = environ.get("CC", "").strip()
@@ -438,206 +407,13 @@ def candidates(chosen: str = "", *, environ: Mapping[str, str] | None = None, wi
     return found, notes
 
 
-# ---- Visual Studio -----------------------------------------------------------------------------------------
-
-def vswhere_path(environ: Mapping[str, str] | None = None) -> Path:
-    """Where the Visual Studio installer keeps ``vswhere.exe``."""
-    environ = os.environ if environ is None else environ
-    root = environ.get("ProgramFiles(x86)") or environ.get("ProgramFiles") or r"C:\Program Files (x86)"
-    return Path(root) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
-
-
-def _parse_set_output(text: str) -> dict[str, str]:
-    """The environment that ``cmd``'s ``set`` printed."""
-    env: dict[str, str] = {}
-    for line in text.splitlines():
-        name, sep, value = line.partition("=")
-        if sep and name and not name.startswith(" "):
-            env[name] = value
-    return env
-
-
-#: What :func:`visual_studio_lookup` found, as one word each (decision MSVC-1).
-VS_FOUND = "found"
-VS_NOT_WINDOWS = "not-windows"
-VS_NO_INSTALLER = "no-installer"  # no vswhere.exe: no Visual Studio
-VS_NO_CPP_TOOLS = "no-c++-tools"  # vswhere.exe knows no Visual Studio with the C++ x64 tools
-VS_VSWHERE_FAILED = "vswhere-failed"
-VS_VSWHERE_TIMEOUT = "vswhere-timeout"
-VS_NO_VCVARS = "no-vcvars64.bat"
-VS_VCVARS_FAILED = "vcvars64.bat-failed"
-VS_VCVARS_TIMEOUT = "vcvars64.bat-timeout"
-VS_NO_CL = "no-cl.exe"  # vcvars64.bat ran, but its PATH has no cl.exe
-#: The outcomes that are not "Visual Studio is not there": something installed did not work.
-VS_FAILURES = (VS_VSWHERE_FAILED, VS_VSWHERE_TIMEOUT, VS_NO_VCVARS, VS_VCVARS_FAILED, VS_VCVARS_TIMEOUT, VS_NO_CL)
-
-#: The line that ``cmd.exe`` prints between the output of ``vcvars64.bat`` and its environment.
-_ENVIRONMENT_MARK = "SMS-VCVARS64-ENVIRONMENT"
-#: How much of a program's output a lookup keeps, from the end.
-_TAIL_CHARS = 600
-
-
-def _tail(text: str) -> str:
-    text = text.strip()
-    return text if len(text) <= _TAIL_CHARS else "..." + text[-_TAIL_CHARS:]
-
-
-@dataclass(frozen=True)
-class VisualStudioStep:
-    """One program of the lookup: what ran, its exit code (``None`` when
-    it did not finish), its time and the end of its output."""
-
-    program: str
-    returncode: int | None
-    seconds: float
-    output_tail: str = ""
-
-    def describe(self) -> str:
-        """One line: "vcvars64.bat: exit 1 in 3.20 s, output: ..."."""
-        result = "no exit (stopped)" if self.returncode is None else f"exit {self.returncode}"
-        text = f"{self.program}: {result} in {self.seconds:.2f} s"  # [s]
-        return f"{text}, output: {self.output_tail!r}" if self.output_tail else text
-
-
-@dataclass(frozen=True)
-class VisualStudioLookup:
-    """The result of :func:`visual_studio_lookup`: the candidate (or
-    ``None``), the ``outcome`` (one of the ``VS_*`` words), a sentence
-    that says why, each program run and the time of the whole lookup.
-    :meth:`describe` is for a log and a test's failure message."""
-
-    candidate: Candidate | None
-    outcome: str
-    reason: str
-    steps: tuple[VisualStudioStep, ...] = ()
-    seconds: float = 0.0
-
-    @property
-    def failed(self) -> bool:
-        """Visual Studio is installed, but its C++ compiler could not be set up."""
-        return self.outcome in VS_FAILURES
-
-    @property
-    def note(self) -> str:
-        """The note of a search: the reason as a person reads it."""
-        return f"Visual Studio's C++ compiler could not be set up: {self.reason}"
-
-    def describe(self) -> str:
-        """Every detail on a few lines."""
-        lines = [f"Visual Studio lookup: {self.outcome} after {self.seconds:.2f} s: {self.reason}",  # [s]
-                 *(f"  {step.describe()}" for step in self.steps)]
-        return "\n".join(lines)
-
-
-def _vcvars_command_line(comspec: str, vcvars: Path) -> str:
-    """``cmd.exe`` runs ``vcvars64.bat``, then prints the mark and the
-    environment that it set. The batch file's own output comes first,
-    for the failure message. A batch file runs only in ``cmd.exe``; the
-    path comes from ``vswhere.exe``, not from a user."""
-    return f'"{comspec}" /d /s /c ""{vcvars}" 2>&1 && echo {_ENVIRONMENT_MARK}&& set"'
-
-
-def _split_vcvars_output(text: str) -> tuple[str, dict[str, str] | None]:
-    """The output of ``vcvars64.bat`` and the environment after the mark
-    (``None`` without the mark: the batch file failed)."""
-    lines = text.splitlines()
-    for index, line in enumerate(lines):
-        if line.strip() == _ENVIRONMENT_MARK:
-            return "\n".join(lines[:index]), _parse_set_output("\n".join(lines[index + 1:]))
-    return text, None
-
-
-def visual_studio_lookup(*, cancelled: Callable[[], bool] | None = None, windows: bool | None = None,
-                         environ: Mapping[str, str] | None = None,
-                         run: Callable[..., _Ran] = _run) -> VisualStudioLookup:
-    """MSVC ``cl.exe`` with the environment of ``vcvars64.bat`` of the
-    newest Visual Studio that has the C++ x64 tools, and why there is
-    none when there is none (decision MSVC-1). ``cancelled`` stops a
-    running step (:class:`Cancelled`). ``windows``, ``environ`` and
-    ``run`` are for the tests."""
-    environ = os.environ if environ is None else environ
-    windows = sys.platform == "win32" if windows is None else windows
-    start = time.perf_counter()
-    steps: list[VisualStudioStep] = []
-
-    def result(outcome: str, reason: str, candidate: Candidate | None = None) -> VisualStudioLookup:
-        return VisualStudioLookup(candidate, outcome, reason, tuple(steps), time.perf_counter() - start)
-
-    def step(program: str, command: Sequence[str] | str) -> _Ran | str:
-        """Run ``command``; its result, or the outcome word when it did not finish."""
-        began = time.perf_counter()
-        try:
-            ran = run(command, timeout=VISUAL_STUDIO_TIMEOUT_S, cancelled=cancelled)
-        except subprocess.TimeoutExpired:
-            steps.append(VisualStudioStep(program, None, time.perf_counter() - began))
-            return "timeout"
-        except OSError as exc:
-            steps.append(VisualStudioStep(program, None, time.perf_counter() - began, f"{type(exc).__name__}: {exc}"))
-            return "oserror"
-        steps.append(VisualStudioStep(program, ran.returncode, time.perf_counter() - began, _tail(ran.output)))
-        return ran
-
-    if not windows:
-        return result(VS_NOT_WINDOWS, "this is not Windows")
-    vswhere = vswhere_path(environ)
-    if not vswhere.is_file():
-        return result(VS_NO_INSTALLER, f"{vswhere} does not exist")
-    ran = step("vswhere.exe", [str(vswhere), "-latest", "-products", "*", "-requires",
-                               "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath",
-                               "-utf8"])
-    if ran == "timeout":
-        return result(VS_VSWHERE_TIMEOUT, f"vswhere.exe did not answer in {VISUAL_STUDIO_TIMEOUT_S:.0f} s")
-    if isinstance(ran, str):
-        return result(VS_VSWHERE_FAILED, "vswhere.exe could not be started")
-    if ran.returncode != 0:
-        return result(VS_VSWHERE_FAILED, f"vswhere.exe failed (exit {ran.returncode})")
-    lines = [line.strip() for line in ran.output.splitlines() if line.strip()]
-    if not lines:
-        return result(VS_NO_CPP_TOOLS, "no Visual Studio has the C++ x64 tools")
-    vcvars = Path(lines[0]) / "VC" / "Auxiliary" / "Build" / "vcvars64.bat"
-    if not vcvars.is_file():
-        return result(VS_NO_VCVARS, f"{vcvars} does not exist")
-    comspec = environ.get("ComSpec", r"C:\Windows\System32\cmd.exe")
-    ran = step("vcvars64.bat", _vcvars_command_line(comspec, vcvars))
-    if ran == "timeout":
-        return result(VS_VCVARS_TIMEOUT, f"vcvars64.bat did not finish in {VISUAL_STUDIO_TIMEOUT_S:.0f} s")
-    if isinstance(ran, str):
-        return result(VS_VCVARS_FAILED, "cmd.exe could not run vcvars64.bat")
-    output, env = _split_vcvars_output(ran.output)
-    steps[-1] = VisualStudioStep(steps[-1].program, steps[-1].returncode, steps[-1].seconds, _tail(output))
-    return result(*_cl_of_vcvars(ran.returncode, env, lines[0]))
-
-
-def _cl_of_vcvars(returncode: int, env: dict[str, str] | None,
-                  installation: str) -> tuple[str, str, Candidate | None]:
-    """The outcome, the reason and the candidate after ``vcvars64.bat``
-    ended with ``returncode`` and printed ``env``."""
-    if returncode != 0:
-        return VS_VCVARS_FAILED, f"vcvars64.bat failed (exit {returncode})", None
-    if env is None:
-        return VS_VCVARS_FAILED, "vcvars64.bat printed no environment", None
-    search_path = next((value for name, value in env.items() if name.upper() == "PATH"), None)
-    cl = shutil.which("cl", path=search_path) if search_path else None
-    if cl is None:
-        return VS_NO_CL, "the PATH that vcvars64.bat set has no cl.exe", None
-    return VS_FOUND, f"cl.exe of {installation}", Candidate((str(Path(cl).absolute()),), SOURCE_VISUAL_STUDIO, env)
-
-
-def _visual_studio_candidate(cancelled: Callable[[], bool] | None = None) -> Candidate | None:
-    """The candidate of :func:`visual_studio_lookup`; ``None`` if there is
-    none, or this is not Windows."""
-    return visual_studio_lookup(cancelled=cancelled).candidate
-
-
 # ---- identification ----------------------------------------------------------------------------------------
 
 def kind_of(version_text: str, command: Sequence[str]) -> str:
-    """The family from the ``--version`` text (or MSVC's banner)."""
+    """The family from the ``--version`` text."""
     executable = Path(command[0]).stem.lower()
     if _is_zig(command[0]):
         return "zig"
-    if "microsoft (r) c/c++ optimizing compiler" in version_text.lower():
-        return "msvc"
     if executable.startswith("clang-cl"):
         return "clang-cl"
     if re.search(r"\bclang version\b", version_text, re.IGNORECASE):
@@ -654,7 +430,7 @@ def _first_line(text: str) -> str:
 def version_of(kind: str, version_text: str) -> str:
     """The version number from the version text: "13.3.0"; empty if none."""
     patterns = {"clang": r"clang version (\S+)", "clang-cl": r"clang version (\S+)",
-                "msvc": r"Version (\d+(?:\.\d+)+)", "zig": r"(\d+\.\d+\.\d+\S*)"}
+                "zig": r"(\d+\.\d+\.\d+\S*)"}
     if kind in patterns:
         match = re.search(patterns[kind], version_text, re.IGNORECASE)
         return match.group(1) if match else ""
@@ -664,11 +440,6 @@ def version_of(kind: str, version_text: str) -> str:
 
 def _target_line(version_text: str) -> str:
     match = re.search(r"^Target:\s*(\S+)", version_text, re.MULTILINE)
-    return match.group(1) if match else ""
-
-
-def _msvc_target(banner: str) -> str:
-    match = re.search(r"\bfor (x64|x86|ARM64|ARM)\b", banner, re.IGNORECASE)
     return match.group(1) if match else ""
 
 
@@ -714,11 +485,11 @@ def identify(candidate: Candidate, cache: dict | None = None,
         kept = cache.get(key)
         if isinstance(kept, dict) and kept.get("stamp") == list(stamp):
             return Compiler(command, candidate.source, kept["kind"], kept["version"], kept["target"],
-                            kept["version_text"], environment=candidate.environment)
-    env = candidate.environment
+                            kept["version_text"])
+    env = None  # the app's own
     try:
         if _is_zig(command[0]):
-            env = _zig_environment(env)
+            env = _zig_environment(None)
             version_text = _run([command[0], "version"], timeout=IDENTIFY_TIMEOUT_S, env=env,
                                 cancelled=cancelled).output.strip()
             kind = "zig"
@@ -726,12 +497,6 @@ def identify(candidate: Candidate, cache: dict | None = None,
             version_text = f"zig {version_text}"
             target = _first_line(_run([*command, "-dumpmachine"], timeout=IDENTIFY_TIMEOUT_S, env=env,
                                       cancelled=cancelled).output)
-        elif _is_cl(command[0]):
-            version_text = _run(command, timeout=IDENTIFY_TIMEOUT_S, env=env, cancelled=cancelled).output.strip()
-            kind = kind_of(version_text, command)
-            version = version_of(kind, version_text)
-            target = _msvc_target(version_text)
-            version_text = _first_line(version_text)
         else:
             version_text = _run([*command, "--version"], timeout=IDENTIFY_TIMEOUT_S, env=env,
                                 cancelled=cancelled).output.strip()
@@ -748,7 +513,7 @@ def identify(candidate: Candidate, cache: dict | None = None,
         return f"{command[0]} cannot start: {exc.strerror or exc}."
     if not version_text:
         return f"{command[0]} printed no version."
-    compiler = Compiler(command, candidate.source, kind, version, target, version_text, environment=candidate.environment)
+    compiler = Compiler(command, candidate.source, kind, version, target, version_text)
     if cache is not None:
         cache[key] = {"stamp": list(stamp), "kind": kind, "version": version, "target": target,
                       "version_text": version_text}
@@ -779,7 +544,7 @@ def probe_command(compiler: Compiler, source: str, program: str) -> list[str]:
     """The command line that compiles and links ``source`` into ``program``."""
     if compiler.msvc_style:
         obj = str(Path(program).with_suffix(".obj"))
-        return [*compiler.command, *MSVC_PROBE_FLAGS, source, f"/Fe{program}", f"/Fo{obj}"]
+        return [*compiler.command, *CLANG_CL_PROBE_FLAGS, source, f"/Fe{program}", f"/Fo{obj}"]
     line = [*compiler.command, *GNU_PROBE_FLAGS]
     if compiler.kind == "zig":
         target = zig_target()
@@ -828,7 +593,7 @@ def run_probe(compiler: Compiler, folder: Path | None = None,
     source.write_text(PROBE_SOURCE, encoding="utf-8")
     program = folder / ("sms_fil_probe.exe" if sys.platform == "win32" else "sms_fil_probe")
     line = probe_command(compiler, str(source), str(program))
-    env = _zig_environment(compiler.environment) if compiler.kind == "zig" else compiler.environment
+    env = _zig_environment(None) if compiler.kind == "zig" else None
     timeout = ZIG_PROBE_TIMEOUT_S if compiler.kind == "zig" else PROBE_TIMEOUT_S
     start = time.perf_counter()
     try:
@@ -857,13 +622,13 @@ def select(compilers: Sequence[Compiler], chosen: bool) -> tuple[Compiler | None
             return first, f"Builds use your chosen compiler, {first.name}."
         reason = first.probe.reason if first.probe is not None else "it is not a known C compiler"
         if first.kind == "unknown":
-            reason = "it is not GCC, Clang, MSVC or zig"
+            reason = "it is not GCC, Clang or zig"
         return None, f"Your chosen compiler failed the probe: {reason}."
     usable = next((c for c in compilers if c.usable), None)
     if usable is None:
         if compilers:
-            return None, "No compiler passed the probe. Install GCC or Clang (Linux), or Visual Studio (Windows)."
-        return None, "No C compiler was found. Install GCC or Clang (Linux), or Visual Studio (Windows)."
+            return None, "No compiler passed the probe. Install GCC or Clang."
+        return None, "No C compiler was found. Install GCC or Clang."
     return usable, f"Builds use {usable.name} ({SOURCE_LABELS[usable.source]})."
 
 
@@ -886,7 +651,7 @@ def find_compilers(chosen: str | None = None, *, probe: bool = True,
             progress(text)
 
     step("Looking for C compilers")
-    found, notes = candidate_list if candidate_list is not None else candidates(chosen, cancelled=cancelled)
+    found, notes = candidate_list if candidate_list is not None else candidates(chosen)
     cache = _load_cache()
     compilers: list[Compiler] = []
     for candidate in found:
@@ -897,25 +662,17 @@ def find_compilers(chosen: str | None = None, *, probe: bool = True,
             continue
         if probe and result.kind != "unknown":
             step(FIRST_USE_TEXT if result.kind == "zig" and zig_first_use() else f"Probing {result.name}")
-            result = _with_probe(result, run_probe(result, cancelled=cancelled))
+            result = replace(result, probe=run_probe(result, cancelled=cancelled))
         compilers.append(result)
     _save_cache(cache)
     selected, summary = select(compilers, bool(chosen))
     return Finding(tuple(compilers), selected, summary, tuple(notes), time.perf_counter() - start)
 
 
-def _with_probe(compiler: Compiler, probe: Probe) -> Compiler:
-    values = {name: getattr(compiler, name) for name in ("command", "source", "kind", "version", "target",
-                                                        "version_text")}
-    return Compiler(**values, probe=probe, environment=compiler.environment)
-
-
 def record(finding: Finding) -> dict:
-    """The finding as JSON data (without the MSVC environment): for a
-    build record and for the tests."""
+    """The finding as JSON data: for a build record and for the tests."""
     return {
-        "compilers": [{**{key: value for key, value in asdict(c).items() if key != "environment"},
-                       "command": list(c.command), "usable": c.usable} for c in finding.compilers],
+        "compilers": [{**asdict(c), "command": list(c.command), "usable": c.usable} for c in finding.compilers],
         "selected": list(finding.selected.command) if finding.selected else None,
         "summary": finding.summary,
         "notes": list(finding.notes),

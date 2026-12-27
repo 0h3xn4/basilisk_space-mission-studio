@@ -38,7 +38,7 @@ then fails until a person reads the source and writes the entry, with the eviden
 |---|---|---|
 | Wheel | the unpacked wheel | every change to the files that feed it (`.github/workflows/spacemissionstudio-licences.yml`). The committed `SpaceMissionStudio/THIRD_PARTY_NOTICES` must equal what the tool generates from the wheel. |
 | `.deb` | the bundled Python folder | in `bundle_python.py`, at the end of the build (`--licence-gate fail`, the default on Linux). It writes `licenses/`, `SPACEMISSIONSTUDIO_LICENCES.cdx.json` and `THIRD_PARTY_NOTICES.txt` into the folder; `build_deb.sh` copies the notices to `/usr/share/doc/spacemissionstudio/`. |
-| Windows setup | the same folder | same step, default `warn`: the list of Windows libraries (python-build-standalone's Windows build) is not read yet. The first release build prints the unclaimed files; they become entries in `components.json`. |
+| Windows setup | the same folder | same step. The libraries from MSYS2 are listed in the folder's `STACK.json`; `msys2.json` states the licence of each one. A library without an entry fails the gate: read its licence first, then add it with what you read. |
 
 The older `SPACEMISSIONSTUDIO_SBOM.cdx.json` that `bundle_python.py` writes (pip's install report with
 hashes) stays; it records where each package came from. The licence SBOM records which licence owns which
