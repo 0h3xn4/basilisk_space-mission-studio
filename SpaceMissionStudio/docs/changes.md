@@ -33,6 +33,50 @@ body rate with the B-dot law. Then the wheels take over.
 - Checked with `tests/test_detumble.py`, `tests/test_template_claims.py`
   and the full suite.
 
+## 2026-12-27: runs with pulsed thrusters use rkf45 (known problem K-59, decisions TPI-1 to TPI-3)
+
+**Results change for every run whose thrusters fire in pulses and that
+chose rkf78, the default.** These are runs with thruster attitude control
+or with wheel momentum dumping. Such a run now uses rkf45. A run without
+thrusters does not change, and neither does a scenario file.
+
+The flight software opens a valve at the start of a dynamics step. Most
+pulses end inside that step. rkf78 estimates its error from derivatives at
+the two ends of the step only, and there such a pulse cancels out. So rkf78
+saw no error and gave each pulse the strength of 41/840 of a step, whatever
+its length. rkf45 sees the pulse and splits the step.
+
+The reference is the same run with a dynamics step 10 times shorter
+(templates 11 and 17) or 20 times shorter (template 12), and the flight
+software at its own rate.
+
+| Template | Result | Before (rkf78) | After (rkf45) | Reference |
+|---|---|---|---|---|
+| 11 | attitude error at 30 s | 73.64° | 57.83° | 57.83° |
+| 11 | attitude error at 60 s | 37.56° | 20.21° | 20.20° |
+| 11 | attitude error at 120 s | 5.27° | 12.51° | 12.51° |
+| 11 | total valve time | 9.82 s | 17.51 s | 17.76 s |
+| 12 | largest attitude error | 12.31° | 12.38° | 12.38° |
+| 12 | attitude error at 120 s | 9.78° | 9.83° | 9.83° |
+| 12 | norm of the wheel speeds at 860 s | 464.24 rad/s | 463.66 rad/s | 463.66 rad/s |
+| 17 | attitude error at 60 s | 20.10° | 20.19° | 20.20° |
+| 17 | attitude error at 120 s | 12.38° | 12.50° | 12.50° |
+| 17 | propellant used | 16.39 g | 17.48 g | 17.51 g |
+
+- Template 11 changes most: its thrusters were too weak at first, so the
+  spacecraft now turns faster. Template 17 is the same spacecraft with a
+  tank. It was nearly right before, but only by chance: with the tank,
+  rkf78 did split these steps.
+- After about 5 minutes the spacecraft only drifts between the limits of
+  the thruster control. The exact times of the later pulses then depend on
+  small differences, also in the reference (template 11 at 860 s: 1.79°,
+  reference 1.20°).
+- The golden files of templates 11, 12 and 17 are written again. The other
+  48 are byte for byte the same.
+- Template 17's description now gives the propellant that the run uses. So
+  its recorded file hash changes too.
+- Checked with `tests/test_thruster_pulse_integrator.py` and the full suite.
+
 ## 2026-12-26: ray-traced arrays without the wings drawn for them (known problem K-57, decision MA-05)
 
 **Results change only for a thermal model with ray-traced Arrays whose 3D

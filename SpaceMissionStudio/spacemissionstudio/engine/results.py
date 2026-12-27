@@ -85,7 +85,7 @@ class RunProvenance:
     spacemissionstudio_version: str
     basilisk_version: str
     run_started_utc: str  # ISO 8601, when SimulationService.build() started
-    integrator: str  # schema.scenario.SimSettings.integrator
+    integrator: str  # the one the run used, schema.scenario.Scenario.run_integrator()
     dynamics_task_rate_s: float  # [s] schema.scenario.SimSettings.dynamics_task_rate_s
     # The adaptive integrator's error tolerances (engine.service
     # INTEGRATOR_*_TOLERANCE); None for the fixed-step Euler and RK2.

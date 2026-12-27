@@ -44,6 +44,9 @@ fork's choices:
   for it, give its jobs the condition
   `if: github.repository == 'AVSLab/basilisk'` (decision CI-11).
 
+The forms in `.github/ISSUE_TEMPLATE/` replace Basilisk's two templates,
+`bug_report.md` and `feature_request.md`. If a merge brings these back,
+delete them again.
 `.github/CONTRIBUTING.md` and `.github/SUPPORT.md` are the fork's own.
 GitHub shows them before the `CONTRIBUTING.md` of the root, which stays
 Basilisk's.
