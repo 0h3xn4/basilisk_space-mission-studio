@@ -407,7 +407,8 @@ def report_before_propagate_errors(commands: list[Command], path: str = "mission
 
 def is_finite_burn(command: Command) -> bool:
     """True for a ``maneuver`` flown with thrust over time (``burn`` "finite")."""
-    return command.kind == "maneuver" and command.params.get("burn", "impulsive") == "finite"
+    # Not params.get(): a run records each default it reads that way, and an impulsive burn's record stays as it was.
+    return command.kind == "maneuver" and "burn" in command.params and command.params["burn"] == "finite"
 
 
 def is_centered_burn(command: Command) -> bool:

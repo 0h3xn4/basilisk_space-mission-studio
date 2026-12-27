@@ -118,10 +118,11 @@ _BURN_SOURCES: dict[str, tuple[str, tuple[str, int], str]] = {
     "ROE control firing": (".roe_formation.state", ("state", _ROE_CONTINUOUS), ".roe_formation.delta_v"),
     "finite burn": (".finite_burn.burn_on", ("column", 0), ".finite_burn.delta_v"),
 }
-# What a burn carries beside its delta-V, of the cumulative series that has it: (quantity, series suffix, symbol, words).
-_BURN_EXTRAS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
-    "finite burn": (("propellant", ".finite_burn.propellant_used", "m", "propellant used"),
-                    ("gravity_loss", ".finite_burn.gravity_loss", "L", "gravity loss")),
+# What a burn carries beside its delta-V, of the cumulative series that has it: (quantity, series suffix, symbol, words,
+# equation).
+_BURN_EXTRAS: dict[str, tuple[tuple[str, str, str, str, str], ...]] = {
+    "finite burn": (("propellant", ".finite_burn.propellant_used", "m", "propellant used", "events.burn_propellant"),
+                    ("gravity_loss", ".finite_burn.gravity_loss", "L", "gravity loss", "events.burn_gravity_loss")),
 }
 # Each mode: label -> (series suffix, ("above", 0.5), ("not above", 0.5) or ("state", value), detail).
 _MODE_SOURCES: dict[str, tuple[str, tuple[str, float], str]] = {
@@ -313,7 +314,7 @@ def _burn_maker(result, series, spacecraft, label, delta_v_name):
         delta_v = _delta_v_between(result, delta_v_name, start, end)
         if delta_v is None:
             return Event(BURN, spacecraft, start, end, label)
-        extras = [(key, value) for key, suffix, _symbol, _words in _BURN_EXTRAS.get(label, ())
+        extras = [(key, value) for key, suffix, *_shown in _BURN_EXTRAS.get(label, ())
                   if (value := _delta_v_between(result, spacecraft + suffix, start, end)) is not None]
         return Event(BURN, spacecraft, start, end, label, f"delta-V {delta_v:.3f} m/s",
                      quantities=(("delta_v", delta_v), *extras))
@@ -697,7 +698,7 @@ def _value_traces(result: ResultSet, event: Event, name: str, first: int, last: 
 def _burn_extra_traces(result: ResultSet, event: Event) -> list[Trace]:
     """The traces of a burn's other quantities (:data:`_BURN_EXTRAS`), read as its delta-V is."""
     traces = []
-    for key, suffix, symbol, words in _BURN_EXTRAS.get(event.label, ()):
+    for key, suffix, symbol, words, equation in _BURN_EXTRAS.get(event.label, ()):
         name = event.spacecraft + suffix
         series, unit = result.series[name], f"[{QUANTITIES[key][1]}]"
         before, after = _delta_v_samples(series, event.start_s, event.end_s)
@@ -709,7 +710,7 @@ def _burn_extra_traces(result: ResultSet, event: Event) -> list[Trace]:
                                              float(values[before]), unit, _sample(name, series.time_s, before)),
                                     Quantity(f"cumulative {words} after the burn", f"{symbol}_after",
                                              float(values[after]), unit, _sample(name, series.time_s, after))),
-                            equation_id=f"events.burn_{key}"))
+                            equation_id=equation))
     return traces
 
 
