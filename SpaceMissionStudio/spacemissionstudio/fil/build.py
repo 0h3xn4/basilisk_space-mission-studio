@@ -283,8 +283,8 @@ def folder_name(key: str) -> str:
 
 def _environment(compiler: Compiler) -> dict | None:
     if compiler.kind == "zig":
-        return _compilers._zig_environment(compiler.environment)
-    return dict(compiler.environment) if compiler.environment is not None else None
+        return _compilers._zig_environment(None)
+    return None  # the app's own
 
 
 def _timeout(compiler: Compiler, limit: float) -> float:

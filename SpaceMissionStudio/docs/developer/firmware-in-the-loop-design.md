@@ -745,7 +745,7 @@ speed. The spread models are those of the Monte Carlo page
   and compares bit for bit. A difference is a finding ("the firmware
   is not deterministic": uninitialised memory or a clock read).
 - The build adds `-ffp-contract=off` (GCC, Clang, zig) or `/fp:precise`
-  (MSVC). A fused multiply-add on one computer and not on another would
+  (clang-cl). A fused multiply-add on one computer and not on another would
   change the last bits.
 - The report names what it cannot hold constant: the host's CPU and the
   compiler's version. The step time depends on them.
@@ -760,12 +760,10 @@ speed. The spread models are those of the Monte Carlo page
    any.
 2. **A compiler that the app finds:**
    - Linux: `$CC` if set, then `cc`, `gcc`, `clang` on the `PATH`.
-   - Windows: MSVC `cl.exe` through `vswhere.exe` (the Visual Studio
-     installer's tool) and the environment of `vcvars64.bat`, then
-     `clang-cl`, `clang` and `gcc` on the `PATH`.
-   - The app runs `--version` and `-dumpmachine` (or `cl` with no
-     argument) once, in a worker, and keeps the result per path and
-     modification time.
+   - Windows: `gcc`, `clang` and `clang-cl` on the `PATH`. The app does
+     not look for Visual Studio (decision WIN-6; it did up to 2.34.0).
+   - The app runs `--version` and `-dumpmachine` once, in a worker, and
+     keeps the result per path and modification time.
    - The app tries a small C file, a "probe", with the chosen flags.
      A compiler that fails the probe is listed with the reason (for
      example: no `stdint.h`, so the C library headers are not
@@ -836,8 +834,6 @@ installer. Slice FIL-22 measures the real installers.
   it.
 - **The sizes of LLVM, llvm-mingw and TinyCC:** the network rules of
   this session refused the downloads from GitHub and Savannah.
-- **MSVC detection** (`vswhere.exe` and `vcvars64.bat`): no Windows
-  here. FIL-02 measures it on the Windows CI runner.
 - **C23 support in the zig 0.17.1 Clang:** taken from zig's
   documentation, not checked.
 
@@ -936,7 +932,7 @@ the folders have mode 0700.
 
 ### 11.3 The flags
 
-| Profile | GCC, Clang, zig | MSVC |
+| Profile | GCC, Clang, zig | clang-cl |
 |---|---|---|
 | Base (always) | `-std=<c99\|c11\|c17>` (default `c11`), `-O2`, `-g`, `-ffp-contract=off`, `-fno-common` | `/std:c11` or `/std:c17`, `/O2`, `/Z7`, `/fp:precise` |
 | Warnings, "embedded" (default) | `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wfloat-equal -Wcast-align -Wstrict-prototypes -Wmissing-prototypes -Wundef -Wvla` | `/W4` |
@@ -950,10 +946,10 @@ outside the snapshot. The app refuses them and says why:
 - `-fplugin`, `-load`, `-Xclang`, `-specs`;
 - `@<file>` response files, `-B`, `--sysroot`;
 - `-isystem` or `-I` outside the source folder;
-- `/analyze:plugin` on MSVC.
+- `/analyze:plugin` of Visual C++.
 
 **Warnings are findings.** The app reads the diagnostics of GCC and
-Clang (`file:line:column: warning: text [-Wflag]`) and of MSVC
+Clang (`file:line:column: warning: text [-Wflag]`) and of clang-cl
 (`file(line): warning C4xxx: text`). Each becomes a row in the
 **Build** tab's `NoteList` and in the **Problems** panel, with the
 file, the line and the flag. A finding in a generated file is a bug of
@@ -1223,7 +1219,7 @@ These were the drafts. Slice FIL-01 put them into `docs/DECISIONS.md`
 
 | ID | Decision | Why |
 |---|---|---|
-| **FIL-1** | **Compiler:** the user's choice, then a compiler that the app finds (Linux: `$CC`, `cc`, `gcc`, `clang`; Windows: MSVC through `vswhere.exe`, `clang-cl`, `clang`, `gcc`), each checked with a probe; then `zig cc` (pinned, 0.17.1 or newer at FIL-03), cut to the host target, in the `.deb` and `setup.exe` only. TinyCC (LGPL-2.1) and MinGW-w64 GCC (GPL-3.0) are excluded. LLVM's own release is not chosen: it has no C library on either platform. llvm-mingw is the fallback if zig fails FIL-03 | Only zig compiles hosted C on both platforms with nothing else installed; MIT; measured +46 MB and +51 MB (xz) |
+| **FIL-1** | **Compiler:** the user's choice, then a compiler that the app finds (Linux: `$CC`, `cc`, `gcc`, `clang`; Windows: `gcc`, `clang`, `clang-cl`; changed by WIN-6), each checked with a probe; then `zig cc` (pinned, 0.17.1 or newer at FIL-03), cut to the host target, in the `.deb` and `setup.exe` only. TinyCC (LGPL-2.1) and MinGW-w64 GCC (GPL-3.0) are excluded. LLVM's own release is not chosen: it has no C library on either platform. llvm-mingw is the fallback if zig fails FIL-03 | Only zig compiles hosted C on both platforms with nothing else installed; MIT; measured +46 MB and +51 MB (xz) |
 | **FIL-2** | **Process model:** user code runs only in its own process, one process per device instance, behind the generated harness; never in the app, never through `ctypes`. Timeouts, deadlines and kills as the SIL contract; a case result is Passed, Failed or Error | Crash and hang isolation; true to hardware, where each device has its own controller and its own static memory |
 | **FIL-3** | **Contract:** device interfaces are port profiles over SIL contract version 1 (message types `fil.<device>.v<N>.<Kind>`). FIL adds the address `pipe:`. No new frame type. Version 2 is reserved for several rates, variable-length ports and fault frames | Reuse, not a second protocol; old exports keep running |
 | **FIL-4** | **Interfaces as data:** one Python definition per device and version generates the C header, the stub, the glue and the ICD. A change of a struct's layout, a unit or a meaning makes a new version; old versions stay | One source of truth; the layout hash check finds a mismatch |
