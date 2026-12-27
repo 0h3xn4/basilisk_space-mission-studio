@@ -27,6 +27,7 @@ import pytest
 
 from spacemissionstudio.constants import EARTH_GM_M3_S2
 from spacemissionstudio.engine import finite_burn
+from spacemissionstudio.form_fields import step_fields, step_params
 from spacemissionstudio.schema import migrations
 from spacemissionstudio.schema.command import Command, finite_burn_spacecraft
 from spacemissionstudio.schema.scenario import (DispersionConfig, GravityConfig, OrbitIC, Scenario,
@@ -318,3 +319,16 @@ def test_the_command_line_prints_each_burn(tmp_path, capsys):
     assert main(["run", str(path), "--out-dir", str(tmp_path / "out")]) == 0
     printed = capsys.readouterr().out
     assert "sat: finite burn (raise): 100.000 m/s in 491.6 s" in printed and finite_burn.LIMITS in printed
+
+
+def test_the_form_gives_back_what_the_step_has():
+    """The fields of the form (``form_fields``, also behind the C++ page)
+    give the same step again. An impulsive burn stays without the fields of
+    a finite one, and a burn time of 0 is none."""
+    impulsive = {"spacecraft": "sat-1", "delta_v_m_s": [0.0, 2.0, 0.0], "frame": "rtn"}
+    finite = impulsive | {"burn": "finite", "thrust_n": 0.5, "isp_s": 230.0, "timing": "centered", "steering": "frame"}
+    for params in (impulsive, finite, finite | {"burn_time_s": 120.0}):
+        fields = step_fields(Command("maneuver", None, params), ["sat-1"], [])
+        assert step_params("maneuver", fields) == params
+    without = step_fields(Command("maneuver", None, finite | {"burn_time_s": None}), ["sat-1"], [])
+    assert step_params("maneuver", without) == finite

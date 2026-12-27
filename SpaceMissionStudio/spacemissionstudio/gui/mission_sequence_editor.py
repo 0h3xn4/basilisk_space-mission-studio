@@ -166,11 +166,16 @@ _PAGE_FIELDS = {
         "stop_condition_combo": "params.stop_condition", "duration_days_spin": "params.duration_days",
         "stop_epoch_edit": "params.stop_epoch_utc", "event_kind_combo": "params.event_kind",
         "propagate_event_spacecraft_combo": "params.spacecraft",
-        "propagate_event_station_combo": "params.ground_station"},
+        "propagate_event_station_combo": "params.ground_station",
+        "event_true_anomaly_spin": "params.true_anomaly_deg", "event_altitude_spin": "params.altitude_km",
+        "event_distance_spin": "params.distance_km", "event_latitude_spin": "params.latitude_deg"},
     "maneuver": {
         "maneuver_spacecraft_combo": "params.spacecraft", "delta_v_x_spin": "params.delta_v_m_s[0]",
         "delta_v_y_spin": "params.delta_v_m_s[1]", "delta_v_z_spin": "params.delta_v_m_s[2]",
-        "maneuver_frame_combo": "params.frame"},
+        "maneuver_frame_combo": "params.frame", "maneuver_burn_combo": "params.burn",
+        "maneuver_thrust_spin": "params.thrust_n", "maneuver_isp_spin": "params.isp_s",
+        "maneuver_burn_time_spin": "params.burn_time_s", "maneuver_timing_combo": "params.timing",
+        "maneuver_steering_combo": "params.steering"},
     "lambert_transfer": {
         "lambert_spacecraft_combo": "params.spacecraft", "lambert_target_x_spin": "params.target_position_m[0]",
         "lambert_target_y_spin": "params.target_position_m[1]", "lambert_target_z_spin": "params.target_position_m[2]",

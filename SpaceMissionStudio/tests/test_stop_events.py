@@ -25,6 +25,7 @@ import pytest
 
 from spacemissionstudio.constants import EARTH_GM_M3_S2
 from spacemissionstudio.engine import stop_events
+from spacemissionstudio.form_fields import step_fields, step_params
 from spacemissionstudio.schema.command import ECLIPSE_EVENT_KINDS, EVENT_VALUES, PASS_EVENT_KINDS, \
     SUPPORTED_EVENT_KINDS, Command, eclipse_stops
 from spacemissionstudio.schema.scenario import (GravityConfig, OrbitIC, Scenario, ScenarioValidationError, SimSettings,
@@ -209,3 +210,16 @@ def test_a_run_stops_at_the_start_and_the_end_of_an_eclipse():
     assert lit[start] < 1.0 and np.all(lit[:start] == 1.0)
     assert lit[end] == 1.0 and np.all(lit[start:end] < 1.0)
     assert np.all(lit[end:second] == 1.0) and lit[second] < 1.0
+
+
+@pytest.mark.parametrize("kind", SUPPORTED_EVENT_KINDS)
+def test_the_form_gives_back_what_the_step_has(kind):
+    """The fields of the form (``form_fields``, also behind the C++ page)
+    give the same step again: the event's own value, and no other one's."""
+    params = {"stop_condition": "event", "event_kind": kind, "spacecraft": "sat-2"}
+    if kind in PASS_EVENT_KINDS:
+        params["ground_station"] = "kiruna"
+    elif kind in EVENT_VALUES:
+        params[EVENT_VALUES[kind][0]] = 12.5
+    fields = step_fields(Command("propagate", None, params), ["sat-1", "sat-2"], ["berlin", "kiruna"])
+    assert step_params("propagate", fields) == params
