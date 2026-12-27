@@ -51,6 +51,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..schema.links import LinkConfig
+from . import native_pages
 from .display_units import file_value, set_file_value
 from .feedback import report, show_toast
 from .field_paths import tag, tag_fields
@@ -88,6 +89,24 @@ class LinkEditorDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Edit link")
         layout = QVBoxLayout(self)
+        named = FIELD_WIDGETS | {
+            "kind_label": "kind", "tx_boresight_check": "tx_antenna_boresight_b?",
+            "rx_boresight_check": "rx_antenna_boresight_b?"}
+        self.page = native_pages.fill(self, "scenario.link", item, named, {
+            "otherSpacecraft": list(spacecraft), "groundStations": list(stations), "otherLinks": other_links or [],
+            "thirdBodies": [{"name": body, "label": body_label(body)} for body in third_bodies]})
+        if self.page is not None:
+            layout.addWidget(self.page)
+            self.no_bodies_label = self.occulting_list.findChild(QLabel, "nothing")
+            self.occulting_list = self.occulting_list.findChild(QListWidget)
+        else:
+            layout.addLayout(self._fields(item, spacecraft, stations, third_bodies, other_links))
+        finish_form(self)
+        self.resize(self.sizeHint())
+
+    def _fields(self, item: LinkConfig, spacecraft: list, stations: list, third_bodies: list,
+                other_links: list | None) -> QHBoxLayout:
+        """The fields in Python, where this installation has no C++ page (``cpp/pages/link_page.cpp``)."""
         form = QFormLayout()
 
         self.name_edit = QLineEdit(item.name)
@@ -200,9 +219,7 @@ class LinkEditorDialog(QDialog):
         columns.addLayout(form)
         columns.addLayout(right)
         columns.addLayout(third)
-        layout.addLayout(columns)
-        finish_form(self)
-        self.resize(self.sizeHint())
+        return columns
 
     def _antenna_rows(self, form: QFormLayout, item: LinkConfig, end: str, word: str, default: list) -> None:
         """A body-fixed antenna at one end: a check box, the boresight in the
@@ -272,6 +289,8 @@ class LinkEditorDialog(QDialog):
         name = self.name_edit.text().strip()
         if not name:
             raise ValueError("a link needs a name")
+        if self.page is not None:
+            return native_pages.read(LinkConfig, self.page.record())
         tx_boresight, tx_beamwidth = self._antenna("tx")
         rx_boresight, rx_beamwidth = self._antenna("rx")
         return LinkConfig(name=name, transmitter=self.transmitter_combo.currentData(),

@@ -163,7 +163,7 @@ MissionView::build()
 {
     Scene scene = scene_.scene(pixels(size()), ratio(), reduced());
     const QString kind = reduced() ? QStringLiteral("2k") : QStringLiteral("4k");
-    scene.bodyPicture = QStringLiteral("%1/earth_day_%2.jpg").arg(pictures_, kind);
+    scene.bodyPicture = QStringLiteral("%1/%2_%3.jpg").arg(pictures_, scene_.data().bodyPicture, kind);
     scene.starsPicture = QStringLiteral("%1/stars_%2.jpg").arg(pictures_, kind);
     scene.samples = samples();
     asked_.push_back({scene.number, scene_.labels(), timeText(), craftText(), live_});

@@ -31,6 +31,9 @@ from ..engine import live_view, scene3d
 from ..schema.epochs import parse_epoch_utc
 
 _ORBIT_CRAFT_FRACTION = 0.04  # [-] in Whole orbit, a spacecraft is drawn this fraction of the scene's half-width
+#: The bodies drawn with a map of their own (``assets/mission_view/<picture>_4k.jpg`` and ``_2k.jpg``).
+_PICTURES = {"earth": "earth_day", "mercury": "mercury", "venus": "venus", "moon": "moon", "mars barycenter": "mars",
+             "jupiter barycenter": "jupiter"}
 
 
 def _linear(rgb: np.ndarray) -> np.ndarray:
@@ -65,6 +68,27 @@ def turns_payload(craft) -> list:
             for turn in craft.turns]
 
 
+def _small_body_radius_km(name: str) -> float:
+    """The mean radius of the small body ``name`` [km], or 0: a sphere for a body whose shape is not installed."""
+    from ..engine import small_bodies
+
+    body = small_bodies.body(name)
+    return 0.0 if body is None else body.mean_radius_m / 1000.0
+
+
+def _body_shape(scene) -> dict | None:
+    """The central body's own shape as a spacecraft's mesh, its edges smooth."""
+    if scene.body_shape is None:
+        return None
+    vertices, triangles = scene.body_shape
+    corners = vertices[triangles]
+    normals = np.zeros_like(vertices)
+    for corner in range(3):  # each corner: the normals of its facets, by their area
+        np.add.at(normals, triangles[:, corner], np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]))
+    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+    return {"p": _rows(vertices.ravel(), 5), "n": _rows(normals.ravel(), 4), "t": triangles.ravel().tolist()}
+
+
 def scene_payload(scene: scene3d.Scene) -> dict:
     """``scene`` as the page's ``MV.load`` takes it: kilometres, seconds,
     plain lists. Colours are not in it (``MV.setStyle``), except each 3D
@@ -92,13 +116,16 @@ def scene_payload(scene: scene3d.Scene) -> dict:
             "equipment": [{"name": item["name"], "kind": item["kind"], "p": _rows(item["position_km"], 8),
                            "b": _rows(item["boresight"], 6), "fov": item["fov_deg"], "plume": item["plume_half_deg"]}
                           for item in craft.equipment],
-            "turns": turns_payload(craft)})
+            "turns": turns_payload(craft), "sunlight": None if craft.sunlight is None else _rows(craft.sunlight, 4)})
+    radius_km = scene.body_radius_km or _small_body_radius_km(scene.body)
     flattening = ellipsoid_for(scene.body, scene.body_radius_km * 1000.0).flattening if scene.body_radius_km else 0.0
     return {
         "epoch_ms": (epoch - datetime(1970, 1, 1)).total_seconds() * 1000.0, "times": _rows(scene.times_s, 3),
-        "body": {"name": scene.body.title(), "radius": scene.body_radius_km, "flattening": flattening,
+        "body": {"name": scene.body.title(), "radius": radius_km, "flattening": flattening,
                  "earth": scene.body == "earth", "rotation": None if scene.body_rotation_rad is None
-                 else _rows(scene.body_rotation_rad, 7)},
+                 else _rows(scene.body_rotation_rad, 7),
+                 "picture": _PICTURES.get(scene.body), "shape": _body_shape(scene),
+                 "dcm": None if scene.body_dcm_PN is None else _rows(scene.body_dcm_PN.reshape(-1, 9), 7)},
         "sun": None if scene.sun_direction_N is None else _rows(scene.sun_direction_N, 6),
         "moon": None if scene.moon_position_km is None else _rows(scene.moon_position_km, 1),
         "moon_radius": CENTRAL_BODY_EQUATORIAL_RADIUS_KM["moon"], "crafts": crafts,
@@ -121,6 +148,7 @@ def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
                "alt": None if craft.altitude_km is None else _rows(craft.altitude_km[window], 3),
                "dcm": None if craft.dcm_BN is None else _rows(craft.dcm_BN[window].reshape(-1, 9), 6),
                "path": _rows(craft.path_km[window], 3),
+               "sunlight": None if craft.sunlight is None else _rows(craft.sunlight[window], 4),
                "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg[window], 3),
                "tt": None if craft.ground_track_deg is None else _rows(scene.times_s[window], 3),
                "turns": [{key: None if turn[f"{key}_deg"] is None else _rows(turn[f"{key}_deg"][window], 3)
@@ -128,6 +156,7 @@ def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
               for craft in scene.crafts]
     return {"times": _rows(scene.times_s[window], 3), "crafts": crafts,
             "rotation": None if scene.body_rotation_rad is None else _rows(scene.body_rotation_rad[window], 7),
+            "body_dcm": None if scene.body_dcm_PN is None else _rows(scene.body_dcm_PN[window].reshape(-1, 9), 7),
             "sun": None if scene.sun_direction_N is None else _rows(scene.sun_direction_N[window], 6),
             "moon": None if scene.moon_position_km is None else _rows(scene.moon_position_km[window], 1),
             "visible": scene.station_visible[:, :, window].astype(int).tolist(), "extent": scene.extent_km}
@@ -151,7 +180,10 @@ def live_frames(scene: scene3d.Scene, feed: live_view.LiveFeed, samples: live_vi
     """``samples`` added to ``scene`` (``scene3d.extend_scene``): kilometres,
     each spacecraft's MRP as its DCM where the run records an attitude, and
     each solar array drive's angle."""
-    for craft in scene.crafts:
+    for k, craft in enumerate(scene.crafts):
+        light = samples.sunlight[:, k]
+        if len(light) and not np.isnan(light[0]):  # NaN: a run without the Sun
+            craft.sunlight = light if craft.sunlight is None else np.concatenate([craft.sunlight, light])
         craft.turns = [_turned_on(turn, craft.name, feed, samples) for turn in craft.turns]
     dcms = [scene3d.mrp_to_dcm(samples.sigma_BN[:, k]) if craft.dcm_BN is not None else None
             for k, craft in enumerate(scene.crafts)]

@@ -53,6 +53,10 @@ ELEMENTS = {
                 (34.39644051, 3034.74612775), (14.72847983, 0.21252668), (100.47390909, 0.20469106)),
 }
 PLANETS = tuple(ELEMENTS)
+# 433 Eros the same way, for where its light comes from: fitted to JPL's ephemeris (engine.small_bodies) over 2000
+# to 2050, and within 0.4 deg of it there. The view around the Sun does not show it.
+_EROS = ((1.45811440, 0.00022538), (0.22277558, 0.00007309), (10.82976788, -0.00549588),
+         (180.81947249, 20444.76627756), (123.05019677, 0.46454207), (-55.58064710, -0.55316743))
 #: The planet a run's central body is drawn at ("earth" stands for the Earth-Moon barycentre).
 BODY_PLANET = {"sun": None, "mercury": "mercury", "venus": "venus", "earth": "earth", "moon": "earth",
                "mars barycenter": "mars", "jupiter barycenter": "jupiter", "eros": None}
@@ -64,7 +68,8 @@ def _centuries(epoch: datetime, seconds) -> np.ndarray:
 
 
 def _elements(planet: str, t_cy: np.ndarray):
-    (a, da), (e, de), (i, di), (mean_l, dl), (peri, dperi), (node, dnode) = ELEMENTS[planet]
+    (a, da), (e, de), (i, di), (mean_l, dl), (peri, dperi), (node, dnode) = \
+        _EROS if planet == "eros" else ELEMENTS[planet]
     return (a + da * t_cy, e + de * t_cy, np.radians(i + di * t_cy), np.radians(mean_l + dl * t_cy),
             np.radians(peri + dperi * t_cy), np.radians(node + dnode * t_cy))
 
@@ -106,3 +111,13 @@ def body_position_km(central_body: str, epoch: datetime, seconds) -> np.ndarray 
         return np.zeros((len(np.atleast_1d(seconds)), 3))
     planet = BODY_PLANET.get(central_body)
     return None if planet is None else position_km(planet, epoch, seconds)
+
+
+def sun_direction(central_body: str, epoch: datetime, seconds) -> np.ndarray | None:
+    """Unit vectors (n, 3), EME2000, from the run's central body to the Sun,
+    good to a fraction of a degree; None around the Sun itself."""
+    planet = "eros" if central_body == "eros" else BODY_PLANET.get(central_body)
+    if planet is None:
+        return None
+    away = position_km(planet, epoch, seconds)
+    return -away / np.linalg.norm(away, axis=1, keepdims=True)

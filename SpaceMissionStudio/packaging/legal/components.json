@@ -87,6 +87,48 @@
       ]
     },
     {
+      "name": "Maps of Mars, Mercury, Venus and the Moon, USGS Astrogeology",
+      "version": "Mars Viking 925m, Mercury MESSENGER 665m v3, Venus Magellan C3-MDIR 2025m, Moon LROC WAC 100m June 2013, prepared 2026-12-27",
+      "licence": "LicenseRef-NASA-public-work",
+      "copyright": "U.S. Geological Survey, Astrogeology Science Center; MESSENGER Team and LROC Team, Arizona State University",
+      "holder": "U.S. Geological Survey",
+      "url": "https://astrogeology.usgs.gov/search",
+      "type": "data",
+      "licence_basis": "The page of each map: access constraints 'public domain', read 2026-12-27; docs/legal/DATA_TERMS.md item 16; PLANET_IMAGES.txt beside the images",
+      "redistribution": "public domain; the maps of Mercury and the Moon ask to cite their authors",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/gui/assets/mission_view/mars_*.jpg",
+        "*spacemissionstudio/gui/assets/mission_view/mercury_*.jpg",
+        "*spacemissionstudio/gui/assets/mission_view/venus_*.jpg",
+        "*spacemissionstudio/gui/assets/mission_view/moon_*.jpg",
+        "*spacemissionstudio/gui/assets/mission_view/PLANET_IMAGES.txt"
+      ],
+      "licence_match": [
+        "*gui/assets/mission_view/PLANET_IMAGES.txt"
+      ]
+    },
+    {
+      "name": "Map of Jupiter, Cassini (PIA07782)",
+      "version": "PIA07782, prepared 2026-12-27",
+      "licence": "LicenseRef-NASA-public-work",
+      "copyright": "NASA/JPL/Space Science Institute",
+      "holder": "NASA/JPL",
+      "url": "https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/",
+      "type": "data",
+      "licence_basis": "JPL Image Use Policy, https://www.jpl.nasa.gov/jpl-image-use-policy/, read 2026-12-27; docs/legal/DATA_TERMS.md item 16; PLANET_IMAGES.txt beside the images",
+      "redistribution": "JPL: any purpose without prior permission, with the credit line; no insignia, no endorsement",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/gui/assets/mission_view/jupiter_*.jpg"
+      ],
+      "licence_match": [
+        "*gui/assets/mission_view/PLANET_IMAGES.txt"
+      ]
+    },
+    {
       "name": "Basilisk sources for the flight-software export",
       "version": "2.12.0",
       "licence": "ISC",

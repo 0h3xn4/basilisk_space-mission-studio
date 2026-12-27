@@ -76,6 +76,17 @@ def material_names(model) -> list[str]:
     return [*library.MATERIALS, *(m.name for m in model.materials if m.name not in library.MATERIALS)]
 
 
+def material_choices(model, used=()) -> list[tuple[str, str]]:
+    """``(name, text)`` of no material, the library's and the model's own.
+    One of ``used`` that the model no longer has stays a choice, so it is
+    seen and refused on OK."""
+    known = set(material_names(model))
+    return [("", _NO_MATERIAL),
+            *((name, f"{name} ({library.MATERIALS[name].description})") for name in library.MATERIALS),
+            *((m.name, f"{m.name} (the model's own)") for m in model.materials if m.name not in library.MATERIALS),
+            *((name, f"{name} (unknown)") for name in sorted(set(used)) if name and name not in known)]
+
+
 def fill_material_combo(combo: ComboBox, model, current: str, empty_label: str = _NO_MATERIAL) -> None:
     """``combo`` with no material, the library's and the model's own,
     ``current`` selected. The box is as wide as :data:`_MATERIAL_CHARS`
@@ -84,17 +95,9 @@ def fill_material_combo(combo: ComboBox, model, current: str, empty_label: str =
     combo.setMinimumContentsLength(_MATERIAL_CHARS)
     blocked = combo.blockSignals(True)
     combo.clear()
-    combo.addItem(empty_label, "")
-    for name in library.MATERIALS:
-        combo.addItem(f"{name} ({library.MATERIALS[name].description})", name)
-    for material in model.materials:
-        if material.name not in library.MATERIALS:
-            combo.addItem(f"{material.name} (the model's own)", material.name)
-    index = combo.findData(current)
-    if index < 0 and current:  # a name the model no longer has: kept, so it is seen and refused on OK
-        combo.addItem(f"{current} (unknown)", current)
-        index = combo.count() - 1
-    combo.setCurrentIndex(max(index, 0))
+    for name, text in material_choices(model, [current]):
+        combo.addItem(text if name else empty_label, name)
+    combo.setCurrentIndex(max(combo.findData(current), 0))
     combo.blockSignals(blocked)
 
 
@@ -342,9 +345,10 @@ class FacePropertiesTable(QTableWidget):
                         if chosen else "No material: thermal takes the optics from the thermal section.")
         self.blockSignals(blocked)
 
-    def optics_text(self, face: str) -> str:
-        """The optics cell of ``face``'s row."""
-        return self.item(MODEL_SHAPE_FACES[self._part.shape].index(face), 4).text()
+    def show_part_material(self) -> None:
+        """The part has another material: so do the faces without their own."""
+        for row in range(self.rowCount()):
+            self._show_optics(row, self.cellWidget(row, 1).currentData() or "")
 
     def _on_edited(self, face: str) -> None:
         if self._loading:

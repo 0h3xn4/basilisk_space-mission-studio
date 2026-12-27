@@ -52,6 +52,7 @@ import os
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
@@ -87,7 +88,10 @@ from ..schema.scenario import (
     MonteCarloOutcomeConfig,
     MonteCarloRequirementConfig,
 )
-from . import units
+from ..form_fields import (
+    DEGREE_BOUND_QUANTITIES, dispersion_fields, dispersion_of, requirement_fields, requirement_of,
+)
+from . import native_pages, units
 from .feedback import report, show_dialog_error, show_toast
 from .field_text import field_title, labelled
 from .theme import set_role
@@ -147,11 +151,6 @@ _ELEMENT_LABELS = {
 }
 
 
-# Quantities whose bounds the form shows in degrees and the file keeps in
-# radians (decision MC-24).
-DEGREE_BOUND_QUANTITIES = ("attitude_sigma_bn",)
-
-
 # Quantities whose dispersion is the value itself (written absolutely, as
 # engine.monte_carlo does), so a new one starts at the spacecraft's own.
 SCALAR_DISPERSION_QUANTITIES = ("dry_mass_kg", "drag_coeff", "srp_coeff")
@@ -203,6 +202,28 @@ def writes_text(paths: list, reason: str = "") -> tuple[str, str]:
     return "\n".join(shown), tooltip
 
 
+# The fields of the C++ page of a dispersion (cpp/pages/study_pages.cpp), as attributes of its form.
+_DISPERSION_FIELDS = {
+    "spacecraft_combo": "spacecraft", "quantity_combo": "quantity", "target_edit": "target", "kind_combo": "kind",
+    "bounds_lo_spin": "bounds[0]", "bounds_hi_spin": "bounds[1]", "mean_spin": "mean", "std_spin": "std_deviation",
+    "angle_std_spin": "angle_std_deg", "units_label": "units", "writes_label": "writes"}
+
+
+def _dispersion_offers(spacecraft_names: list, nominals: dict) -> dict:
+    """What the C++ page of a dispersion offers: each quantity with its kinds, unit and start."""
+    return {
+        "otherSpacecraft": list(spacecraft_names), "own": nominals,
+        "elements": [{"value": key, "text": _ELEMENT_LABELS[key]} for key in ORBIT_ELEMENT_SPREAD_KEYS],
+        "quantities": [{
+            "value": quantity, "text": quantity, "kinds": list(DISPERSION_KINDS_BY_QUANTITY[quantity]),
+            "unit": _FIELD_UNITS.get(quantity, "-"), "says": _UNITS.get(quantity, ""),
+            "owner": "attribute" if quantity in ATTRIBUTE_DISPERSION_QUANTITIES else
+                     "atmosphere" if quantity in ATMOSPHERE_DISPERSION_QUANTITIES else "spacecraft",
+            "spreadOnly": quantity in SPREAD_ONLY_DISPERSION_QUANTITIES,
+            "startsAtOwn": quantity == "propellant_mass_kg", "start": START_VALUES.get(quantity),
+        } for quantity in DISPERSION_QUANTITIES]}
+
+
 class _DispersionEditorDialog(QDialog):
     def __init__(self, spacecraft_names: list, item: DispersionConfig | None = None, parent: QWidget | None = None,
                  nominals: dict | None = None):
@@ -213,8 +234,31 @@ class _DispersionEditorDialog(QDialog):
         # (the value shown [deg], the value read [rad]) of each bound read in
         # radians, so a bound not edited is saved exactly as it was read.
         self._read_radians: dict = {}
-
+        self._item = item
         layout = QVBoxLayout(self)
+        self.page = native_pages.fill(self, "scenario.dispersion", dispersion_fields(item, spacecraft_names),
+                                      _DISPERSION_FIELDS, _dispersion_offers(spacecraft_names, self._nominals))
+        if self.page is not None:
+            layout.addWidget(self.page)
+            self._form = self.page.row_of(self.quantity_combo)
+            self.element_spins = {key: self.page.field(f"element_spread.{key}") for key in ORBIT_ELEMENT_SPREAD_KEYS}
+        else:
+            self._add_fields(layout, item, spacecraft_names)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self._on_accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+        # See constellation_dialog.py's identical fix for why this is
+        # needed: Qt can size a freshly-constructed QDialog smaller than
+        # its own sizeHint() on first show() on a real desktop, a gap
+        # this project's own offscreen test rendering doesn't reproduce.
+        finish_form(self)  # units in the fields, optional groups collapse (M4a)
+        self.resize(self.sizeHint())
+
+    def _add_fields(self, layout: QVBoxLayout, item: DispersionConfig | None, spacecraft_names: list) -> None:
+        """The fields in Python, where this installation has no C++ page (``cpp/pages/study_pages.cpp``)."""
         form = QFormLayout()
 
         self.spacecraft_combo = ComboBox()
@@ -317,7 +361,6 @@ class _DispersionEditorDialog(QDialog):
         form.addRow("Off-diagonal angle 1-sigma [deg]", self.angle_std_spin)
         form.addRow("Writes", self.writes_label)
         self._form = form
-
         layout.addLayout(form)
 
         if item is not None:
@@ -356,23 +399,14 @@ class _DispersionEditorDialog(QDialog):
         self.show_writes(None)
         self._loading = False
 
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(self._on_accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-
-        # See constellation_dialog.py's identical fix for why this is
-        # needed: Qt can size a freshly-constructed QDialog smaller than
-        # its own sizeHint() on first show() on a real desktop, a gap
-        # this project's own offscreen test rendering doesn't reproduce.
-        finish_form(self)  # units in the fields, optional groups collapse (M4a)
-        self.resize(self.sizeHint())
-
     def show_writes(self, writes: tuple | None) -> None:
         """Show the paths the saved dispersion writes: ``(paths, reason)`` as
         :func:`writes_text` takes them, or None to hide the row."""
-        self._set_row_visible(self.writes_label, writes is not None)
         text, tooltip = writes_text(*writes) if writes is not None else ("", "")
+        if self.page is not None:
+            self.page.tell({"writes": None if writes is None else {"text": text, "tip": tooltip}})
+            return
+        self._set_row_visible(self.writes_label, writes is not None)
         self.writes_label.setText(text)
         self.writes_label.setToolTip(tooltip)
 
@@ -468,6 +502,10 @@ class _DispersionEditorDialog(QDialog):
         return read if shown is not None and spin.value() == shown else math.radians(spin.value())
 
     def to_dataclass(self) -> DispersionConfig:
+        if self.page is not None:
+            config = dispersion_of(self.page.record(), self._item)
+            config.validate()
+            return config
         kind = self.kind_combo.currentText()
         quantity = self.quantity_combo.currentText()
         orbit = quantity == "orbit_elements"
@@ -649,6 +687,25 @@ class _RequirementEditorDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Edit requirement")
         layout = QVBoxLayout(self)
+        custom = list(dict.fromkeys(name for name in (*custom_outcomes, item.outcome) if name not in MONTE_CARLO_OUTCOMES))
+        self.page = native_pages.fill(
+            self, "scenario.requirement", requirement_fields(item),
+            {"name_edit": "name", "spacecraft_combo": "spacecraft", "outcome_combo": "outcome",
+             "limit_kind_combo": "limit_kind", "limit_spin": "limit", "confidence_spin": "confidence",
+             "allowed_check": "max_probability?", "allowed_spin": "max_probability"},
+            {"otherSpacecraft": list(spacecraft_names), "outcomes": [
+                {"value": key, "text": f"{MONTE_CARLO_OUTCOME_TITLES[key]} [{MONTE_CARLO_OUTCOME_UNITS[key]}]",
+                 "unit": MONTE_CARLO_OUTCOME_UNITS[key]} for key in MONTE_CARLO_OUTCOMES] + [
+                {"value": name, "text": f"{name} (custom outcome)", "unit": "-"} for name in custom]})
+        if self.page is not None:
+            layout.addWidget(self.page)
+        else:
+            layout.addLayout(self._fields(spacecraft_names, item, custom))
+        finish_form(self)
+        self.resize(self.sizeHint())
+
+    def _fields(self, spacecraft_names: list, item: MonteCarloRequirementConfig, custom_outcomes: list) -> QFormLayout:
+        """The fields in Python, where this installation has no C++ page (``cpp/pages/study_pages.cpp``)."""
         form = QFormLayout()
 
         self.name_edit = QLineEdit(item.name)
@@ -670,15 +727,12 @@ class _RequirementEditorDialog(QDialog):
         for key in MONTE_CARLO_OUTCOMES:
             unit = MONTE_CARLO_OUTCOME_UNITS[key]
             self.outcome_combo.addItem(f"{MONTE_CARLO_OUTCOME_TITLES[key]} [{unit}]", userData=key)
-        for name in custom_outcomes:  # the scenario's own outcomes (Custom outcomes on this page, decision MC-48)
-            if self.outcome_combo.findData(name) < 0:
-                self.outcome_combo.addItem(f"{name} (custom outcome)", userData=name)
+        # The scenario's own outcomes (Custom outcomes on this page, decision MC-48), and the one that the requirement
+        # names, also when it is not there any more: never replaced by the first built-in outcome.
+        for name in custom_outcomes:
+            self.outcome_combo.addItem(f"{name} (custom outcome)", userData=name)
         self.outcome_combo.setToolTip("The run's figure the requirement limits: the same as Results › Overview "
                                       "shows for one run. A run that does not record it is not evaluated.")
-        if self.outcome_combo.findData(item.outcome) < 0:
-            # A custom outcome (monte_carlo.outcomes, decision MC-48): kept and shown as such, never replaced by
-            # the first built-in outcome.
-            self.outcome_combo.addItem(f"{item.outcome} (custom outcome)", userData=item.outcome)
         self.outcome_combo.setCurrentIndex(max(0, self.outcome_combo.findData(item.outcome)))
         self.outcome_combo.currentIndexChanged.connect(lambda _index: self._show_unit())
         form.addRow("Outcome", self.outcome_combo)
@@ -725,11 +779,9 @@ class _RequirementEditorDialog(QDialog):
         form.addRow("Allowed probability [-]", self.allowed_spin)
         self.allowed_check.toggled.connect(self._show_allowed)
         self._form = form
-        layout.addLayout(form)
         self._show_unit()
         self._show_allowed(self.allowed_check.isChecked())
-        finish_form(self)
-        self.resize(self.sizeHint())
+        return form
 
     def _show_unit(self) -> None:
         self.limit_spin.setSuffix(units.suffix(MONTE_CARLO_OUTCOME_UNITS.get(self.outcome_combo.currentData(), "-")))
@@ -747,6 +799,8 @@ class _RequirementEditorDialog(QDialog):
         name = self.name_edit.text().strip()
         if not name:
             raise ValueError("a requirement needs a name")
+        if self.page is not None:
+            return requirement_of(self.page.record())
         limit = None if self.limit_spin.value() <= self.limit_spin.minimum() else self.limit_spin.value()
         kind = self.limit_kind_combo.currentData()
         confidence = self.confidence_spin.value()
@@ -923,6 +977,25 @@ class _OutcomeEditorDialog(QDialog):
         self._series_names = list(series_names or ())
         self.setWindowTitle("Edit outcome")
         layout = QVBoxLayout(self)
+        offered = {}
+        for spacecraft in dict.fromkeys((*spacecraft_names, item.spacecraft)):
+            offered[spacecraft] = self._series_of(spacecraft)
+        self.page = native_pages.fill(
+            self, "scenario.outcome", item,
+            {"name_edit": "name", "spacecraft_combo": "spacecraft", "series": "series", "series_note": "series note",
+             "reduction_combo": "reduction", "column_edit": "column"},
+            {"otherSpacecraft": list(spacecraft_names), "series": offered if self._series_names else {}, "reductions": [
+                {"value": key, "text": _REDUCTION_TITLES.get(key, key)} for key in MONTE_CARLO_REDUCTIONS]})
+        if self.page is not None:
+            layout.addWidget(self.page)
+            self.series_combo = self.series.findChild(QComboBox)
+        else:
+            layout.addLayout(self._fields(spacecraft_names, item))
+        finish_form(self)
+        self.resize(self.sizeHint())
+
+    def _fields(self, spacecraft_names: list, item: MonteCarloOutcomeConfig) -> QFormLayout:
+        """The fields in Python, where this installation has no C++ page (``cpp/pages/study_pages.cpp``)."""
         form = QFormLayout()
 
         self.name_edit = QLineEdit(item.name)
@@ -971,14 +1044,15 @@ class _OutcomeEditorDialog(QDialog):
         self.column_edit.setToolTip("One column of the series, for example x. Needed when the series has several "
                                     "columns; leave it empty for \"Largest length of the vector\".")
         form.addRow("Column", self.column_edit)
-        layout.addLayout(form)
-        finish_form(self)
-        self.resize(self.sizeHint())
+        return form
 
     def series_offered(self) -> list:
         """The series the list offers: those of the spacecraft picked, by
         their names after ``"<spacecraft>."``, in the prediction's order."""
-        prefix = f"{self.spacecraft_combo.currentData()}."
+        return self._series_of(self.spacecraft_combo.currentData())
+
+    def _series_of(self, spacecraft: str) -> list:
+        prefix = f"{spacecraft}."
         return [name.removeprefix(prefix) for name in self._series_names if name.startswith(prefix)]
 
     def series_text(self) -> str:

@@ -49,6 +49,7 @@ and the command line use the same engine.
 | [`plugins.py`](plugins.py) | Models and rules that an organization adds |
 | [`dependencies.py`](dependencies.py) | The version of Basilisk that the app is verified with |
 | [`native.py`](native.py), [`engine_host.py`](engine_host.py) | The link to the parts in C++ ([`cpp/`](../cpp/README.md)) |
+| [`page_values.py`](page_values.py), [`form_fields.py`](form_fields.py) | What a form shows beside the scenario's own values, and the values back from it |
 
 The first lines of each file tell what the file does.
 [Architecture](../docs/developer/architecture.md#layers) describes the

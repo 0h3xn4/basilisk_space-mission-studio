@@ -776,6 +776,8 @@ def test_dialog_round_trips_a_basilisk_formation_law(qtbot):
 def test_only_the_chosen_control_laws_settings_are_shown(qtbot):
     """Drift-orbit tolerances, the element gain and the PD gains each show
     only for their own law."""
+    from PySide6.QtWidgets import QLabel
+
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
 
     dialog = SpacecraftEditorDialog(other_spacecraft_names=["chief"])
@@ -790,12 +792,15 @@ def test_only_the_chosen_control_laws_settings_are_shown(qtbot):
         # isHidden(): the widget's own state (the tab holding it is not on screen)
         assert {name: not widget.isHidden() for name, widget in shown.items()} == {
             name: name == law for name in shown}
-        assert dialog._pk_form.labelForField(dialog.pk_hill_velocity_gain).isHidden() is (law != "hill_pd")
+        (label,) = [text for text in dialog.findChildren(QLabel) if text.buddy() == dialog.pk_hill_velocity_gain]
+        assert label.isHidden() is (law != "hill_pd")
 
 
 def test_target_separation_stages_are_added_and_removed_as_rows(qtbot):
     """Real user feedback: the comma-separated separation list is now one
     km box per stage, with Add/Remove, never fewer than one stage."""
+    from PySide6.QtWidgets import QPushButton
+
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
 
     dialog = SpacecraftEditorDialog(other_spacecraft_names=["chief"])
@@ -813,11 +818,15 @@ def test_target_separation_stages_are_added_and_removed_as_rows(qtbot):
     assert editor.labels() == ["Stage 1", "Stage 2", "Stage 3"]
     assert dialog.to_dataclass().phasing_keeping.target_separation_km == [1000.0, 500.0, 100.0]
 
-    editor._remove_buttons[1].click()
+    def remove_buttons():
+        return [button for button in editor.findChildren(QPushButton)
+                if button.text() == "Remove" and button.isVisibleTo(editor)]
+
+    remove_buttons()[1].click()
     assert editor.values() == [1000.0, 100.0]
-    editor._remove_buttons[0].click()
+    remove_buttons()[0].click()
     assert editor.values() == [100.0]
-    assert not editor._remove_buttons[0].isEnabled()  # the last stage can't be removed
+    assert not remove_buttons()[0].isEnabled()  # the last stage can't be removed
 
 
 def test_dialog_stale_chief_spacecraft_is_preserved_not_silently_swapped(qtbot):
