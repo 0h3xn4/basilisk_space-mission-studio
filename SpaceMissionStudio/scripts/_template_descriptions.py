@@ -98,7 +98,8 @@ longest wait about 3 h.
 the phasing factor.
 
 Try changing:
-- Satellite count, planes or phasing factor: regenerate with Spacecraft > Generate Walker constellation.
+- Satellite count, planes or phasing factor: regenerate with Scenario › Spacecraft, Generate Walker \
+constellation....
 
 Note:
 - Drag uses real space weather; 2030 is NASA MSFC's 50th-percentile prediction. For an ESA AD10 \
@@ -141,7 +142,7 @@ gyro, six sun sensors, magnetometer, four wheels in a pyramid, cells, battery). 
 sees the sensors' errors, not the truth. Sun-safe pointing, full perturbations and Earth's albedo.
 
 What to look at:
-- Spacecraft > Edit > Sensors and actuators: the ASTRO APS, ARIETIS-NS, SS200, MM200 and VRW-D-6 values.
+- Scenario › sat-1 › Sensors and actuators: the ASTRO APS, ARIETIS-NS, SS200, MM200 and VRW-D-6 values.
 - sat-1.rw_speeds: up to about 250 RPM as the four wheels absorb the turn to the Sun.
 - sat-1.sun_heading_body: +Z within about 1.2 deg of the Sun after 5 min. The rest is the sun \
 sensors' error that the flight software is given (sat-1.navigation_error.sun_heading).
@@ -374,13 +375,13 @@ What to look at:
 - Explain (Scenario › Overview): everything this scenario switches on, in one view.
 
 Make it your own (Save As first):
-- Spacecraft > Edit: your mass, drag area and orbit (a TLE works too).
+- Scenario › my-sat: your mass, drag area and orbit (a TLE works too).
 - Ground stations: add yours.
-- Propagation setup: the duration and solar activity.
+- Scenario › Environment: the duration and solar activity.
 
 Try changing:
 - Altitude 400 km and 30 days: drag lowers the mean semi-major axis ~1.8 km (at 550 km only ~0.1 km).
-- Spacecraft > New from template, for a satellite with hardware (see 23).""",
+- Scenario › Spacecraft, New from template..., for a satellite with hardware (see 23).""",
 
     "23": """\
 A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset in Sun-safe \
@@ -396,16 +397,16 @@ What to look at:
 - smallsat-1.rw_speeds: up to ~250 RPM while turning to the Sun, then the torque rods bring them back \
 near zero.
 - smallsat-1.sun_heading_body: within about 1.2 deg of the Sun, the sun sensors' error.
-- smallsat-1.sensor.css-4.albedo: Earth's reflected light, up to a quarter of a full reading.
+- smallsat-1.sensor.css-4.albedo: Earth's reflected light, up to a quarter of full.
 - smallsat-1.battery_charge: full in sunlight, about 35 Wh used in the 35 min eclipse.
-- Budgets: mass and power of the equipment list (example values, each with its source; see 38).
-- Run > Thermal, Solve: the battery at 16 to 20 degC, the avionics at -1 to 5 degC (heat pipe to the \
--x radiator).
+- Spacecraft model › Mass budget and Power › Power budget: the list's mass and power (example values with \
+sources; see 38).
+- Thermal › Solve: the battery at 16 to 20 degC, the avionics at -1 to 5 degC (heat pipe to the -x radiator).
 
 Try changing:
 - Pointing mode locationPointing at berlin-gs, to aim at the station.
 - The transmitter power or data rate (Communications section).
-- Add a station-keeping thruster (template 18 shows how).""",
+- Add a station-keeping thruster (see template 18).""",
 
     "24": """\
 Template 05's formation, held by Basilisk's mean-element feedback (meanOEFeedback) instead of the \
@@ -454,16 +455,16 @@ What to look at:
 - eo-sat.data_handling.data_lost: 0.9 Gbit of the 14.5 Gbit generated; the memory is first full 12 h in.
 - berlin-gs.access_to_eo-sat.link_margin_db: 16 dB at the best pass, 3.7 dB at the 10 deg edge, where \
 Berlin is 65 deg off the patch's boresight (.antenna_off_boresight).
-- Budgets: 23's list plus the camera and mass memory, in safe, imaging and downlink modes.
-- Run > Thermal, Solve: the camera at 5 to 9 degC, the avionics at -4 to 2 degC (heat pipe to the side \
-radiators), the battery at 18 to 21 degC.
+- Spacecraft model › Equipment list: 23's list plus the camera and mass memory, in safe, imaging and downlink \
+modes.
+- Thermal › Solve: the camera at 5 to 9 degC, the avionics at -4 to 2 degC (heat pipe to the side radiators), \
+the battery at 18 to 21 degC.
 
 Try changing:
-- Memory capacity 8 Gbit (Data handling, Communications section): nothing is lost.
+- Memory capacity 8 Gbit (Communications section): nothing is lost.
 - Add a ground station on Svalbard (78.23 N, 15.39 E): everything generated is downlinked.
 - Data rate 10 Mbit/s: the edge margin falls to 0.6 dB.
-- Antenna pattern: a gain table from your patch's datasheet (cos^n is broader than most real \
-patches).""",
+- Antenna pattern: a gain table from your datasheet (cos^n is broader than most real patches).""",
     "27": """\
 A 300 kg satellite whose cells sit on two deployed wings, 2.4 x 1.0 m and 8 kg each, one on each side. Each \
 wing is a panel on a spring-damper hinge, so it flexes and its motion acts back on the attitude. The \
@@ -493,8 +494,8 @@ tracker and, inside, a battery off to one side. Its mass, center of mass, inerti
 surfaces and 3D look all come from the model. Sun-safe pointing, wheels only; three orbits.
 
 What to look at:
-- Spacecraft > Edit... > 3D model: the center of mass is 4.8 cm toward +x and 6.3 cm toward -z of B, the \
-bus's centre; a product of inertia (Ixz 6.3 kg m^2) turns two principal axes 19 deg.
+- Spacecraft model › Parts: the center of mass is 4.8 cm toward +x and 6.3 cm toward -z of B, the bus's centre; \
+a product of inertia (Ixz 6.3 kg m^2) turns two principal axes 19 deg.
 - octa-sat.rw_speeds: up to 850 RPM in the turn to the Sun, then rw-y drifts about -2.1 RPM an orbit: \
 sunlight pushes 4.8 cm off the center of mass, and no torque rods unload the wheels.
 - octa-sat.sun_heading_body: within 0.1 deg of the Sun after 7 min.
@@ -576,36 +577,37 @@ a dish, a nozzle. The design checks find the +y array in the tracker's view and 
 plume. One orbit, with the disturbance torques, the arrays' shading and the tracker's blinding recorded.
 
 What to look at:
-- Run > Design Checks: the field of view, the plume, the mass budget and the launcher envelope.
-- Results > Model Analyses: the disturbance torques, the momentum, the arrays' shading and the tracker's \
-blinding (Sun 30 deg, Earth limb 20 deg above 100 km of air, Moon 10 deg).
-- Results > Sky View: the Sun, the Earth and the Moon in the body frame against the tracker's field of view \
-and exclusion cones.
+- Spacecraft model › Design checks: the field of view, the plume, the mass budget and the launcher envelope.
+- Attitude › Actuator sizing: the disturbance torques and the momentum.
+- Power › Results: the arrays' shading.
+- Attitude › Results: the tracker's blinding (Sun 30 deg, Earth limb 20 deg above 100 km of air, Moon 10 deg).
+- Results › Sky View: the Sun, the Earth and the Moon in the body frame against the tracker's field of view and \
+exclusion cones.
 
 Try changing:
 - The star tracker's tilt to 0 deg (looking level): the array leaves its field of view.
 - The nozzle's plume half-angle to 10 deg: the plume clears the array.""",
     "33": """\
-The 150 kg microsatellite as a 3D model with a thermal model: MLI on the bus, two arrays, a \
-radiator on the anti-Sun face, the battery with two heaters and the avionics inside. Run > Thermal \
-solves four cases: nominal, hot, cold, and cold in safe mode.
+The 150 kg microsatellite as a 3D model with a thermal model: MLI on the bus, two arrays, a radiator on the \
+anti-Sun face, the battery with two heaters and the avionics inside. Thermal › Solve computes four cases: \
+nominal, hot, cold, and cold in safe mode.
 
 What to look at:
 - The avionics dissipate the power budget's 60 W bus load; a heat pipe takes most of it to the \
 radiator.
-- Run > Thermal, Solve (about 2 min): the bus, cut into 10 cm elements, averages 7 to 10 degC in \
-the first three cases, its elements 0 to 22 degC. The radiator rejects about 40 W.
+- Thermal › Solve (about 2 min): the bus, cut into 10 cm elements, averages 7 to 10 degC in the first three \
+cases, its elements 0 to 22 degC. The radiator rejects about 40 W.
 - The cold safe-mode case: with the avionics down to 15 W the bus falls to about -23 degC and \
 heater A runs almost all the time (sized at about 6.6 W).
 - In that case the avionics leave their -20 degC limit: the Timeline and the Problems panel show it.
 
 Try changing:
-- Heater A's power, or its setpoints (Spacecraft > microsat-1 > Thermal model > Heaters).
+- Heater A's power, or its setpoints (Thermal › Model, Heat loads).
 - The safe-mode case's avionics power (Cases): at 20 W they stay in range.""",
     "34": """\
-Template 33's microsatellite with its two arrays as flexible wings on hinges. Each wing is a node \
-of the thermal model whose faces turn with the hinge angle the run records. Run > Thermal solves \
-nominal, hot and cold, and its Studies run a Monte Carlo of the hot case.
+Template 33's microsatellite with its two arrays as flexible wings on hinges. Each wing is a node of the \
+thermal model whose faces turn with the hinge angle the run records. Thermal › Solve computes nominal, hot and \
+cold, and its Studies run a Monte Carlo of the hot case.
 
 What to look at:
 - The wings swing by about 0.01 deg in the Sun-safe turn: their sunlight follows the hinge, and \
@@ -617,19 +619,18 @@ battery stays under its 30 degC limit in every run.
 
 Try changing:
 - The isolators' conductance (Conductors), then run the Monte Carlo again.
-- A wing's first mode (Spacecraft > Solar arrays): a softer hinge swings further.""",
+- A wing's first mode (Scenario › microsat-2 › Power, Flexible solar arrays): a softer hinge swings further.""",
     "35": """\
-A week of operations for the 150 kg imager: twenty targets around the world, stations at 78 N, \
-52 N and 33 S, a daily star-tracker calibration and 40 min of contacts a day. Run > Plan makes \
-the week's plan in about a minute.
+A week of operations for the 150 kg imager: twenty targets around the world, stations at 78 N, 52 N and 33 S, a \
+daily star-tracker calibration and 40 min of contacts a day. Run › Plan makes the week's plan in about a minute.
 
 What to look at:
-- Run > Plan: about 18 of the 23 images wanted, 7 calibrations and 37 contacts, most over Svalbard.
+- Run › Plan: about 18 of the 23 images wanted, 7 calibrations and 37 contacts, most over Svalbard.
 - The memory chart climbs to 2.6 of 3 Gbit by the end: the booked contacts cannot empty it.
 - Requests not placed: Rotterdam's second image loses to the passes over Europe; Kilimanjaro \
 and the Danube delta have no lit window within 30 deg off nadir.
 - Fly and verify flies the plan in the simulation and compares it with the plan.
-- Run > Thermal: 26's thermal model, with the 25 W camera at 15 to 18 degC.
+- Thermal › Solve: 26's thermal model, with the 25 W camera at 15 to 18 degC.
 
 Try changing:
 - The daily contact time (operations, spacecraft, max_contact_s_per_day) to 3600 s.
@@ -640,11 +641,11 @@ together, sharing a Svalbard and a Berlin station that serve one spacecraft at a
 days. Any of them may take a target.
 
 What to look at:
-- Run > Plan: 33 passes are wanted by two or three spacecraft; each spacecraft gets 11 contacts.
+- Run › Plan: 33 passes are wanted by two or three spacecraft; each spacecraft gets 11 contacts.
 - The station rows of the chart: whose contact each pass holds.
 - Requests not placed: passes lost to a busy station, and the European targets that conflict \
 with contacts.
-- Run > Thermal: each spacecraft has 26's thermal model; its 25 W camera stays at 15 to 19 degC.
+- Thermal › Solve: each spacecraft has 26's thermal model; its 25 W camera stays at 15 to 19 degC.
 
 Try changing:
 - One spacecraft's contact priority to 1 and the others' to 2: it takes the contested passes.
@@ -673,23 +674,23 @@ Try changing:
 Note:
 - The batch seed (37) gives the same draws every time, with one process or many.""",
     "38": """\
-The Budgets area on one small imager in a 550 km Sun-synchronous orbit: 12 items, four system modes, \
-the power, mass, pointing and propellant budgets. Each number of the budgets is an example, and its \
-source says so.
+The budgets of one small imager in a 550 km Sun-synchronous orbit: 12 items, four system modes, the power, \
+mass, pointing and propellant budgets. Each number of the budgets is an example, and its source says so.
 
 What to look at:
-- Budgets > Equipment: the items with mass and maturity, their power modes, the system modes, the power settings.
-- Budgets > Power: each mode's load, margins and source power. The duty cycles add up to 1, so the last \
+- Spacecraft model › Equipment list: the items with mass and maturity, their power modes, the system modes, the \
+power settings.
+- Power › Power budget: each mode's load, margins and source power. The duty cycles add up to 1, so the last \
 row is the average: 54.2 W of load, 77.1 W at the source with margins.
-- Budgets > Mass: 110.3 kg basic and 22.9 kg of AIAA S-120 growth; with 6 kg of propellant, 139.2 kg \
-against the 150 kg limit.
-- Budgets > Pointing: three requirements met; the line of sight at 22.1 of 60 arcsec (0.95).
-- Budgets > Propellant, Compute budget: 83.0 m/s and 5.23 kg for five years, in an 8 kg tank (about a \
+- Spacecraft model › Mass budget: 110.3 kg basic and 22.9 kg of AIAA S-120 growth; with 6 kg of propellant, \
+139.2 kg against the 150 kg limit.
+- Attitude › Pointing budget: three requirements met; the line of sight at 22.1 of 60 arcsec (0.95).
+- Orbit › Delta-V and propellant, Compute budget: 83.0 m/s and 5.23 kg for five years, in an 8 kg tank (about a \
 minute).
 
 Try changing:
 - A mode's duty cycle: when they no longer add up to 1, the average row goes and Problems says why.
-- Clear the camera's imaging power (it becomes TBD): the Power badge says Unknown values.
+- Clear the camera's imaging power (it becomes TBD): Power › Power budget says Unknown values.
 - Power settings: the system margin or a bus's efficiency.
 
 Note:
@@ -756,7 +757,8 @@ density by altitude that Basilisk ships: no solar cycle, no day or night. Two da
 What to look at:
 - Mean semi-major axis: it falls about 0.4 km in two days.
 - The run's provenance names the table's file, with its SHA-256.
-- End of Life: Estimate lifetime reads the same table, re-entry after about 350 days at its default drag coefficient, 2.2.
+- Orbit › Lifetime and disposal, Estimate lifetime: it reads the same table, re-entry after about 350 days at \
+its default drag coefficient, 2.2.
 - The estimate warns that a table has no solar activity: use NRLMSISE-00 for a lifetime.
 
 Try changing:
@@ -770,7 +772,7 @@ inside, a cylinder boom with a sphere magnetometer at its tip, and a camera impo
 run flies the mass, center of mass, inertia and surfaces of the model.
 
 What to look at:
-- Spacecraft > Edit... > 3D model: six parts. The camera's two come from ../meshes/43_synthetic_camera.obj, a \
+- Spacecraft model › Parts: six parts. The camera's two come from ../meshes/43_synthetic_camera.obj, a \
 synthetic file in millimetres: a closed box (Solid) and an open hood (Shell).
 - The model gives 150 kg, the center of mass 2.0 cm toward the boom and 3.3 cm toward the camera, and a \
 product of inertia (Ixz 0.38 kg m^2).
@@ -815,7 +817,7 @@ satellite at 400 km for 110 days from 1 January 2030, orbit only, with drag from
 
 What to look at:
 - Mean semi-major axis: it falls about 9.2 km in the 110 days.
-- Environment > Solar activity: Conservative, MSFC's 95th percentile (ESA AD10's case for operations).
+- Scenario › Environment, Solar activity: Conservative, MSFC's 95th percentile (ESA AD10's case for operations).
 - In early 2030 that is F10.7 about 78 and Ap about 15, from NASA MSFC's prediction of December 2026, \
 which the app ships.
 - Basilisk's clock holds about 104 days. The run is two simulations, 90 days and then 20, chained into one: \
@@ -829,7 +831,8 @@ Try changing:
 
 Note:
 - J2 gravity only and a 60 s step, the longest without a warning, keep the run short (under a minute).
-- Run > End of Life estimates the whole lifetime, by default at the 50th percentile (AD10 for end of life).""",
+- Orbit › Lifetime and disposal estimates the whole lifetime, by default at the 50th percentile (AD10 for end \
+of life).""",
     "46": """\
 Mission Sequence control: assignments, a while loop, an if and a script block raise a 150 kg satellite from \
 400 to 420 km with a 20 mN electric thruster (illustrative values). Two-body gravity and no drag: only the \
@@ -881,17 +884,17 @@ model. It has bolted-joint and strap conductors, two heat pipes, radiation insid
 and five cases from cold safe mode to hot end of life.
 
 What to look at:
-- Spacecraft > eo-thermal > Thermal model: every unit, panel, mirror and the tank is a node; conductors \
-come from contact coefficients and NIST aluminium data.
-- Run > Thermal, Solve (about 7 min; untick Size the heaters for about 3 min): the bus at 5 to 6 degC \
-in standby, 20 degC hot at begin of life and 28 degC at end of life.
+- Thermal › Model: every unit, panel, mirror and the tank is a node; conductors come from contact coefficients \
+and NIST aluminium data.
+- Thermal › Solve (about 7 min; untick Size the heaters for about 3 min): the bus at 5 to 6 degC in standby, 20 \
+degC hot at begin of life and 28 degC at end of life.
 - Panels, radiators and arrays are meshed at 20 cm.
 - Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32.5 of \
 its 35 degC.
 - Cold safe mode: the bus falls to -7 degC; the mirror, focal plane and tank leave their ranges, and the \
 battery heaters run all the time (sized at about 5.9 W).
-- Run > Thermal, Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal \
-plane reaches about 34 degC.
+- Thermal › Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal plane \
+reaches about 34 degC.
 
 Try changing:
 - The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.9 W.
