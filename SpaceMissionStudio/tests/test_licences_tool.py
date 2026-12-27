@@ -201,10 +201,12 @@ BSK_TEXTS = TOOL.parent / "texts" / "basilisk-2.12.0"
 _BSK_TREES = {
     "linux": ["bsk.libs/libmujoco-7b47f06a.so.3.11.0", "Basilisk/libarchitectureLib.so",
               "Basilisk/simulation/_vizInterface.so", "Basilisk/simulation/_spiceInterface.so",
-              "Basilisk/simulation/_camera.so"],
+              "Basilisk/simulation/_camera.so", "Basilisk/simulation/_simpleAntenna.so",
+              "Basilisk/fswAlgorithms/_mrpPDRust.so"],
     "windows": ["Basilisk/mujoco.dll", "Basilisk/mujoco_plugin/sensor.dll", "Basilisk/architecturelib.dll",
                 "Basilisk/simulation/_vizInterface.pyd", "Basilisk/simulation/_spiceInterface.pyd",
-                "Basilisk/simulation/_camera.pyd"],
+                "Basilisk/simulation/_camera.pyd", "Basilisk/simulation/_simpleAntenna.pyd",
+                "Basilisk/fswAlgorithms/_mrpPDRust.pyd"],
 }
 
 
@@ -222,7 +224,8 @@ def test_the_libraries_inside_basilisk_have_their_notices(licences, tmp_path, sy
     sbom = licences.build_sbom(tmp_path, "t")
     names = {component["name"].split(" (")[0] for component in sbom["components"]}
     assert names == {"MuJoCo", "CSPICE toolkit", "Eigen", "Protocol Buffers for C++", "ZeroMQ libzmq", "cppzmq",
-                     "OpenCV", "FlatBuffers", "libjpeg", "libpng", "zlib"}
+                     "OpenCV", "FlatBuffers", "libjpeg", "libpng", "zlib", "CFITSIO",
+                     "Rust standard library and crates"}
     unclaimed = {p["value"] for p in sbom["properties"] if p["name"] == "smstudio:unclaimed"}
     assert not [name for name in unclaimed if name.startswith("licenses/")]
     licences.write_notices(sbom, tmp_path, tmp_path / "NOTICES.txt")

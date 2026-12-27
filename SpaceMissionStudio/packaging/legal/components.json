@@ -671,6 +671,38 @@
       ]
     },
     {
+      "name": "CFITSIO (in bsk)",
+      "version": "4.6.3",
+      "licence": "CFITSIO",
+      "copyright": "U.S. Government as represented by the Administrator of the National Aeronautics and Space Administration",
+      "holder": "NASA, HEASARC",
+      "url": "https://heasarc.gsfc.nasa.gov/fitsio/",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-27); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.12.0/",
+      "present_if": [
+        "*Basilisk/simulation/_simpleAntenna.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.cfitsio.txt"
+      ]
+    },
+    {
+      "name": "Rust standard library and crates (in bsk)",
+      "version": "1.98.1",
+      "licence": "Apache-2.0",
+      "holder": "The Rust Project Developers; the authors of nalgebra and the other crates (list in the licence text)",
+      "url": "https://www.rust-lang.org/",
+      "type": "library",
+      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-27); compiler version from the modules; nalgebra and the crates it needs from src/Cargo.lock of the bsk 2.12.0 source archive, all under Apache-2.0 at the user's choice. Basilisk's own RUST-THIRD-PARTY.txt has the crates, LICENSE.rust-std.txt the standard library",
+      "present_if": [
+        "*Basilisk/fswAlgorithms/_mrpPDRust.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.rust-std.txt",
+        "*bsk-*.dist-info/licenses/LICENSES/RUST-THIRD-PARTY.txt"
+      ]
+    },
+    {
       "name": "OpenCV (in bsk-opnav)",
       "version": "4.13.0",
       "licence": "Apache-2.0 AND BSD-3-Clause",
@@ -733,14 +765,15 @@
       ]
     },
     {
-      "name": "zlib (in bsk-opnav)",
+      "name": "zlib (in bsk and bsk-opnav)",
       "version": "1.3.2",
       "licence": "Zlib",
       "holder": "Jean-loup Gailly and Mark Adler",
       "url": "https://zlib.net/",
       "type": "library",
-      "licence_basis": "version text in the modules of bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "licence_basis": "version text in the modules of bsk and bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
       "present_if": [
+        "*Basilisk/simulation/_simpleAntenna.*",
         "*Basilisk/simulation/_camera.*"
       ],
       "licence_match": [

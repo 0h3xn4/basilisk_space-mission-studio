@@ -30,6 +30,9 @@ CC0-1.0
 # asks for the sentence in the libjpeg component's entry.
 IJG
 libpng-2.0
+# Read on 2026-12-27 for CFITSIO inside bsk (decision LIC-2): NASA permits use
+# and redistribution, and asks only that its notice appears in all copies.
+CFITSIO
 
 # Attribution only, for data. Read on 2026-12-25 for the coefficients of
 # IGRF-14: it permits redistribution, changed or not, with the credit, the
