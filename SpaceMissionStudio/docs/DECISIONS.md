@@ -19870,7 +19870,7 @@ force (`docs/reference/limitations.md`, earlier text).
   run models still named it, which was wrong once a spacecraft could
   turn it on.
 
-## Gravity and magnetic fields beyond the Earth (GF-1 to GF-6)
+## Gravity and magnetic fields beyond the Earth (GF-1 to GF-7)
 
 - **GF-1 (the gravity fields):** the Moon has GRGM900C cut to degree 180,
   Mercury HgM008 with all of its 100 degrees, Venus MGNP180U to degree 70
@@ -19916,6 +19916,13 @@ force (`docs/reference/limitations.md`, earlier text).
   the Moon, Venus, Mercury or Jupiter, and a magnetic device around
   Mercury or Jupiter. So version 35 marks the files that it cannot read.
   The step only sets the version, as step 21 did.
+- **GF-7 (no re-entry at the Moon and Mercury, 2026-12-27):** they have no
+  atmosphere, so an orbit is valid down to the surface. A run there no
+  longer says "re-entered" below 100 km. It has the finding
+  `run.surface_impact` when a recorded altitude is below the surface.
+  **Why:** the test of the 2.34.0 installer showed it. A lunar polar
+  orbit at 100 km dips to 93 km in the new field. The run then ended with
+  exit status 6 and "later results are not physical", which was wrong.
 
 ## Modules and pointing modes of a spacecraft's flight software (SW-22, 2026-12-26)
 

@@ -705,6 +705,10 @@ wrong temperatures. In template 27, the wings came out at about -256 °C
 (all ray tracing on). They are now between -72 °C and +90 °C. The option is off by default, and no template uses it. The golden
 files of the templates are byte for byte those of 2.33.0.
 
+**Low orbits around the Moon and Mercury** no longer count as re-entered
+below 100 km, because these bodies have no atmosphere. A run there warns
+when the spacecraft goes below the surface (GF-7).
+
 **Copy as script** now passes the order of the gravity field. A script
 of a scenario with an order below its degree flew the full field.
 

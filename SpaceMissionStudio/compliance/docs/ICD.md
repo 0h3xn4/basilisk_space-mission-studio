@@ -363,7 +363,7 @@ status is one of these:
 | 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included, and a sweep with a point that is invalid, fails or does not fly. |
 | 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
 | 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `sil`: a requirement criterion of the scenario (`firmware.sil`) failed or had no value. `fil test`: a case failed or ended in an error. `fil build` and `fil test`: the sources differ from `--expect-sources`. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing; or, with `--sil`, a requirement criterion of `firmware.sil` failed in a case. `sweep`: a point does not meet a requirement, when every point flew; also with `--summarize`. `solve`: the solve stopped without meeting every goal. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
-| 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
+| 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.surface_impact`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
 
 #### 5.3.3 Results (ICD-03)
 

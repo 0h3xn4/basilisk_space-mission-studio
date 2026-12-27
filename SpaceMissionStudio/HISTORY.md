@@ -26056,6 +26056,10 @@ same fixed solar wings gave wrong temperatures in 2.32.0 and 2.33.0
 (SRelD K-57). #589 corrects it (MA-05). The notes tell the user to solve
 such a model again. The golden files are byte for byte those of 2.33.0.
 
+The test of the installer found one fault, corrected in the release pull
+request. A run around the Moon or Mercury said "re-entered" below 100 km,
+although they have no atmosphere (GF-7).
+
 `docs/reference/io-formats.md` still named schema version 10 and budgets
 version 3. It now names 36, 4 and the thermal section's 12.
 

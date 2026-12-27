@@ -169,6 +169,11 @@ still opens.
   for them. The notices of the `.deb` and of the Windows setup program
   now have each one with its licence (decision LIC-1). The installers
   before 2.34.0 had these libraries without the notices.
+- **A low orbit around the Moon or Mercury no longer "re-enters".** Below
+  100 km, a run said that the spacecraft had re-entered and that its
+  results were not physical. The Moon and Mercury have no atmosphere, so
+  that was wrong. A run there now warns only when the spacecraft goes
+  below the surface (GF-7). The computed orbit does not change.
 - **Copy as script keeps the order of the gravity field.** A script of a
   scenario with an order below the degree
   (`gravity.central_body_order`) flew the full field.

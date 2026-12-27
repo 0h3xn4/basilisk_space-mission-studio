@@ -6051,7 +6051,7 @@ slice. Both tests are in `tests/test_transparency_records.py`.
   failed before the fix. The list of what no run models no longer has to
   name the albedo pressure, as a spacecraft can now turn it on.
 
-## Gravity and magnetic fields beyond the Earth (GF-1 to GF-5)
+## Gravity and magnetic fields beyond the Earth (GF-1 to GF-7)
 
 - `tests/test_scenario_schema.py`: the refusal of harmonics on a body
   without a field now uses the Sun, because the Moon has a field.
@@ -6068,7 +6068,9 @@ slice. Both tests are in `tests/test_transparency_records.py`.
 - `tests/test_gravity_field.py`: the comparison with the independent
   evaluation covers all six fields, and the node-rate run also flies
   around Jupiter. New tests: the axes of the Moon's and Mercury's fields, the
-  files' hashes and the build script.
+  files' hashes and the build script. One more (GF-7): an orbit 50 km
+  above the Moon or Mercury has no finding, and one that goes under the
+  surface has hit it. It failed before the correction.
 - New: `tests/test_magnetic_dipole.py`, a test of the script of a run
   around the Moon and Mercury in `tests/test_script_export.py`, and one of
   Explain's words in `tests/test_gravity_order.py`.
