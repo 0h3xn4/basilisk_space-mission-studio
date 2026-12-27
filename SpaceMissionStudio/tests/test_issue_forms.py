@@ -108,7 +108,7 @@ def test_the_linked_pages_exist(name):
     """Each link into this repository names a file of it."""
     text = (_FOLDER / name).read_text(encoding="utf-8")
     pages = re.findall(re.escape(_BLOB) + r"([^)\s#]+)", text)
-    assert pages
+    assert pages or name == "4-guide.yml"  # the one form that sends nobody to a page first
     assert [page for page in pages if not (_REPO / page).is_file()] == []
 
 
@@ -124,7 +124,7 @@ def test_the_problem_form_names_the_areas_of_the_window():
     pytest.importorskip("PySide6")
     from spacemissionstudio.gui.shell import RAIL_AREAS  # imported here: needs the GUI packages
 
-    areas = [slot.name for slot in RAIL_AREAS]
+    areas = [slot.label for slot in RAIL_AREAS]
     options = [option.split(" (")[0] for option in _options("1-problem.yml", "area")]
     assert [option for option in options if option in areas] == areas
 
