@@ -1,7 +1,7 @@
 # The C++ part
 
 This folder holds the C++ code of SpaceMissionStudio. It grows step by step, and it replaces the Python code
-that makes the app slow. Basilisk stays as it is. The decisions CPP-1 to CPP-9 say how the parts fit
+that makes the app slow. Basilisk stays as it is. The decisions CPP-1 to CPP-11 say how the parts fit
 together (`changes/decisions/` until the next release, then `docs/DECISIONS.md`).
 
 **What the app uses today:** the Linux package holds `sms_core`. The Python app runs its ray tracing and its
@@ -15,7 +15,12 @@ statistics (`spacemissionstudio/gui/native_plots.py`, decision CPP-8). Elsewhere
 `sms_view3d`, in the same package, draws **Results › 3D View** with OpenGL
 (`spacemissionstudio/gui/native_view3d.py`, decision CPP-9). It also draws the 3D view of the model editor and of
 the thermal pages (`spacemissionstudio/gui/native_model_view.py`, decision CPP-10). `SMS_VIEW3D_LIBRARY` names
-your own build. The window is in no installer yet.
+your own build.
+
+`sms_style`, also in that package, draws the app's look: buttons, fields, tables, tabs and menus
+(`spacemissionstudio/gui/theme/native_style.py`, decision CPP-11). It reads the style sheet of `theme/qss.py`, so
+the design stays in one place. Elsewhere Qt draws that sheet. `SMS_STYLE_LIBRARY` names your own build.
+The window is in no installer yet.
 
 | Folder | What it holds | Needs |
 |---|---|---|
@@ -24,6 +29,7 @@ your own build. The window is in no installer yet.
 | `text/` | The numbers in the texts under the pointer, for the plots and the 3D views | Qt Core |
 | `plots/` | The native plots, and `sms_plots`: the same for today's PySide6 window | Qt Widgets, Qt Svg |
 | `view3d/` | The native 3D views of a run and of a model, and `sms_view3d`: the same for today's PySide6 window | Qt Widgets, OpenGL 3.3 |
+| `style/` | The app's look, a `QStyle` that reads its style sheet, and `sms_style`: the same for today's PySide6 window | Qt Widgets, Qt Svg |
 | `app/` | `sms-run-window`: opens a scenario, runs it, draws the results while it runs | Qt Widgets |
 | `tests/` | The tests of all of these | Qt Test, a Python with SpaceMissionStudio and Basilisk |
 
@@ -52,11 +58,12 @@ SMS_CORE_LIBRARY=/tmp/sms-cpp/bin/libsms_core.so python -m pytest cpp/tests/test
 SMS_PLOTS_LIBRARY=/tmp/sms-cpp/bin/libsms_plots.so python -m pytest cpp/tests/test_native_plots.py
 SMS_VIEW3D_LIBRARY=/tmp/sms-cpp/bin/libsms_view3d.so python -m pytest cpp/tests/test_native_view3d.py \
   cpp/tests/test_native_model_view.py
+SMS_STYLE_LIBRARY=/tmp/sms-cpp/bin/libsms_style.so python -m pytest cpp/tests/test_native_style.py
 /tmp/sms-cpp/bin/sms-run-window               # try it
 ```
 
 For the calculations alone, without Qt, add `-DSMS_WINDOW=OFF`. `packaging/build_core.sh` builds the
-three libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads.
+four libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads.
 
 ## Build and test on Windows
 
@@ -77,6 +84,8 @@ The workflow `.github/workflows/spacemissionstudio-cpp.yml` does both on each ch
 - A calculation goes into `core/`, without Qt. Its test compares it with the Python code it replaces.
 - No calculation runs in the window's thread. `test_window` measures how long the window does not answer
   while Basilisk runs, and fails at a quarter of a second.
+- A new selector or property in `theme/qss.py` that `style/sheet.cpp` cannot read fails `test_native_style.py`.
+  Teach it there, and compare the picture with Qt's.
 - Use only Qt modules under the LGPL: Core, Gui, Widgets, Svg. Qt Graphs and Qt Quick 3D are GPL only
   (decision CPP-6). Nothing uses web views.
 - Format the code with the repository's `.clang-format` (`pre-commit` does it).

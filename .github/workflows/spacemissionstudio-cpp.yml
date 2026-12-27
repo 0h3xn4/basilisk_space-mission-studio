@@ -16,6 +16,7 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/gui/mission_view_*.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/model_view_widget.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/results_widget.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/theme/**"
       - "SpaceMissionStudio/spacemissionstudio/gui/compare_widget.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/monte_carlo_insight.py"
       - "SpaceMissionStudio/packaging/build_core.sh"
@@ -108,6 +109,16 @@ jobs:
             tests/gui/test_model_editor*.py tests/gui/test_thermal_generate_dialog.py tests/gui/test_thermal_map.py \
             tests/gui/test_thermal_mesh_tab.py tests/gui/test_thermal_viewer.py \
             tests/gui/test_relative_motion_widget.py tests/gui/test_libration_view_widget.py -q -n auto -p no:cacheprovider
+      # The app's look, compared with the same style sheet drawn by Qt, and the tests of layouts, forms, tables and
+      # themes with it (decision CPP-11).
+      - name: The C++ look in today's window
+        run: |
+          export SMS_STYLE_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_style.so"
+          python -m pytest cpp/tests/test_native_style.py tests/gui/test_theme*.py tests/gui/test_dark_theme.py \
+            tests/gui/test_style_sheet_swap.py tests/gui/test_design_rules.py tests/gui/test_form*.py \
+            tests/gui/test_input_borders.py tests/gui/test_label_text.py tests/gui/test_readable_values.py \
+            tests/gui/test_tables.py tests/gui/test_shell_chrome.py tests/gui/test_home_palette_run.py \
+            tests/gui/test_keyboard_walk.py tests/gui/test_dialogs_fit_the_screen.py -q -n auto -p no:cacheprovider
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: ${{ !cancelled() }}
         with:
