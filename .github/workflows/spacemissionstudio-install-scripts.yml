@@ -99,10 +99,9 @@ jobs:
         id: python
         with:
           python-version: "3.14"
-      - name: install.ps1 with the qualified Basilisk
+      - name: install.ps1, as on a computer without Python
         run: |
-          .\packaging\install.ps1 -Prefix "$env:RUNNER_TEMP\sms" -Python "${{ steps.python.outputs.python-path }}" `
-            -BasiliskWheel "bsk[all]==2.12.0" -NoShortcut
+          .\packaging\install.ps1 -Prefix "$env:RUNNER_TEMP\sms" -NoShortcut
           if ($LASTEXITCODE -ne 0) { throw "install.ps1 failed (exit code $LASTEXITCODE)" }
       - name: The installed tool
         env:

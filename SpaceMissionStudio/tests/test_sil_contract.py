@@ -707,7 +707,7 @@ def test_debug_mode_tells_how_to_attach_a_debugger():
     assert "attach with: gdb -p 42." in attach_hint(42, platform="linux", ptrace_scope="0")
     assert "sudo gdb -p 42 (this system lets only root attach" in attach_hint(42, platform="linux", ptrace_scope="1")
     assert "lldb -p 42" in attach_hint(42, platform="darwin")
-    assert "windbg -p 42" in attach_hint(42, platform="win32")
+    assert "lldb -p 42" in attach_hint(42, platform="win32")
     assert attach_hint(42, ["gdb", "--args"]).startswith("debug mode: the flight software runs through gdb --args as "
                                                          "process 42")
 

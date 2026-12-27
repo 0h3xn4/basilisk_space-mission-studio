@@ -93,11 +93,11 @@ def test_the_build_key_changes_only_for_a_32_bit_build(tmp_path):
     assert own == hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def test_msvc_cannot_build_a_32_bit_program(tmp_path):
-    """MSVC's x64 tools build no 32-bit program: the build says so before it starts."""
+def test_clang_cl_cannot_build_a_32_bit_program(tmp_path):
+    """clang-cl uses the 64-bit libraries of Visual Studio: the build says so before it starts."""
     (tmp_path / "main.c").write_text("int main(void) { return 0; }\n", encoding="utf-8")
     with pytest.raises(BuildError, match="needs zig, GCC or Clang"):
-        build(_spec(tmp_path, 32), _compiler("msvc", ("cl.exe",)), tmp_path / "builds")
+        build(_spec(tmp_path, 32), _compiler("clang-cl", ("clang-cl.exe",)), tmp_path / "builds")
 
 
 def _report_with(bits_verdicts: list[tuple[str, str]]) -> dict:

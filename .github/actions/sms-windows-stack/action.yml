@@ -1,0 +1,64 @@
+# The Python that the Windows version ships (packaging/windows_stack.py):
+# Python, Qt, NumPy, pandas and Basilisk built with GCC, without a file of
+# Microsoft's Visual C++ runtime (decision WIN-3). A job that uses it tests
+# what users get. The archive and its SHA-256 are in
+# packaging/bundle_python.py (PYTHON_BUILDS); the Actions cache keeps it.
+#
+#     - uses: ./.github/actions/sms-windows-stack
+#       with:
+#         install: "true"   # also the app of the checkout and the test tools
+#
+# puts its python.exe first on the PATH. The runner's own Python must be
+# there before (actions/setup-python): it fetches and unpacks the archive.
+name: SpaceMissionStudio Windows stack
+description: Fetch, check and unpack the GCC build of Python, Qt and Basilisk, and put it first on the PATH
+
+inputs:
+  folder:
+    description: Where to unpack it (the default is short, for Windows' 260-character limit)
+    default: C:\sms
+  archive:
+    description: An archive on disk to try in place of the pinned one (the workflow that builds a new one)
+    default: ""
+  install:
+    description: '"true" also installs the app from the checkout and the test tools into it'
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Which archive
+      id: which
+      if: inputs.archive == ''
+      shell: pwsh
+      working-directory: SpaceMissionStudio
+      run: python packaging/bundle_python.py --platform windows --print-archive >> $env:GITHUB_OUTPUT
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25  # v5
+      if: inputs.archive == ''
+      with:
+        path: SpaceMissionStudio/packaging/.python-build-cache
+        key: windows-stack-${{ steps.which.outputs.sha256 }}
+    - name: Unpack it
+      shell: pwsh
+      working-directory: SpaceMissionStudio
+      env:
+        FOLDER: ${{ inputs.folder }}
+        ARCHIVE: ${{ inputs.archive }}
+      run: |
+        $try = if ($env:ARCHIVE) { @("--archive", $env:ARCHIVE, "--sha256", (Get-FileHash $env:ARCHIVE).Hash) } else { @() }
+        python packaging/bundle_python.py --platform windows --unpack-only --dest "$env:FOLDER" @try
+        if ($LASTEXITCODE -ne 0) { throw "the stack could not be unpacked" }
+        "$env:FOLDER\bin" >> $env:GITHUB_PATH
+        & "$env:FOLDER\bin\python.exe" -c "import sys, numpy, Basilisk; print(sys.version, numpy.__version__, Basilisk.__version__)"
+    # The pins of the app and of the test tools, except Qt for Python, which the stack has. Without ruff:
+    # it has no build for this Python, and the Linux jobs run it.
+    - name: Install the app and the test tools into it
+      if: inputs.install == 'true'
+      shell: pwsh
+      working-directory: SpaceMissionStudio
+      run: |
+        $pins = Join-Path $env:RUNNER_TEMP "stack-pins.txt"
+        Get-Content packaging\constraints.txt, packaging\constraints-dev.txt |
+          Where-Object { $_ -notmatch '^(PySide6|shiboken6)' } | Set-Content -Encoding ascii $pins
+        python -m pip install -c $pins "bsk[all]==2.12.0" -e ".[gui]" pytest pytest-qt pytest-cov pytest-xdist
+        if ($LASTEXITCODE -ne 0) { throw "pip install failed" }

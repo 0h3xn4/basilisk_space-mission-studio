@@ -46,9 +46,9 @@ wheel, and a build from source is an option for developers only.
 
 | Installation | Where Basilisk comes from |
 |---|---|
-| The installers (the `.deb`, the Windows setup program) | They contain `bsk[all]==2.12.0` |
+| The installers (the `.deb`, the Windows setup program) | They contain `bsk[all]==2.12.0`. The Windows one is compiled from the same source release with GCC. |
 | [Getting started](../getting-started.md), from source | Basilisk's prebuilt wheels on PyPI (`pip install "bsk[all]"`) |
-| `packaging/install.sh --basilisk-wheel` (`install.ps1 -BasiliskWheel`) | The Basilisk that you name: a specific older release for reproducibility, a wheel that you built with your own modules, or a wheel file on disk for an offline installation |
+| `packaging/install.sh --basilisk-wheel` (Linux) | The Basilisk that you name: a specific older release for reproducibility, a wheel that you built with your own modules, or a wheel file on disk for an offline installation |
 
 `--basilisk-wheel` accepts each value that `pip install` accepts: a
 path, a URL or a requirement such as `"bsk[all]==2.12.0"`. It is not
