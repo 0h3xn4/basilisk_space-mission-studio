@@ -1452,7 +1452,8 @@ def test_48_the_detailed_thermal_model_ages_warm_and_safe_mode_runs_cold():
     assert structure["cold safe mode"] == pytest.approx(-7.1, abs=0.5)
     assert [h.duty for h in safe.heaters] == [1.0, 1.0]
     assert node("cold safe mode", "propellant tank").min_c == pytest.approx(3.9, abs=0.3)
-    assert sorted(e.label for e in analysis.events()) == [
+    # The lines and the thruster cross their limit once per orbit, so the labels are compared as a set.
+    assert sorted({e.label for e in analysis.events()}) == [
         "focal plane below operating", "primary mirror below operating", "propellant lines below operating",
         "propellant tank below operating", "thruster below operating"]
     batch = api.thermal_monte_carlo(scenario, result)
