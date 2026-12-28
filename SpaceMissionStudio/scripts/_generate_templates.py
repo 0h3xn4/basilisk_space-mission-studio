@@ -280,35 +280,36 @@ def build_02_elliptical_orbit_with_perturbations() -> Scenario:
 
 
 # Template 03's equipment list (follow-up FU-TD): a 500 kg geostationary communications satellite, 500 kg in
-# all (its dry mass, which the 3D model holds: mass_in_model). Same layout as _T23_EQUIPMENT; synthetic example
-# values, like template 38's.
+# all (its dry mass, which the 3D model holds: mass_in_model), each mass that of the model's parts (decision
+# SM-2). Same layout as _T23_EQUIPMENT; synthetic example values, like template 38's.
 _T03_EQUIPMENT = {
-    "structure": ("structure", "structure", "layout", 110.0, ()),
-    "solar wings (2)": ("power", "solar_array", "pre_release", 24.0, ()),
-    "battery": ("power", "battery", "existing", 40.0, ()),
+    "structure": ("structure", "structure", "layout", 174.2, ()),
+    "solar wings (2)": ("power", "solar_array", "pre_release", 31.1, ()),
+    "battery": ("power", "battery", "existing", 18.0, ()),
     "PCDU": ("power", "electronics", "released", 14.0, (("on", 45.0, 55.0, 1.0),)),
-    "OBC": ("OBC", "electronics", "existing", 6.0, (("on", 20.0, 25.0, 1.0),)),
-    "star trackers (2)": ("AOCS", "electronics", "existing", 3.0, (("on", 8.0, 10.0, 1.0),)),
+    "OBC": ("OBC", "electronics", "existing", 2.3, (("on", 20.0, 25.0, 1.0),)),
+    "star tracker": ("AOCS", "electronics", "existing", 1.2, (("on", 8.0, 10.0, 1.0),)),
     "Earth sensor": ("AOCS", "electronics", "existing", 2.5, (("on", 6.0, None, 1.0),)),
-    "sun sensors (4)": ("AOCS", "electronics", "existing", 0.4, (("on", 0.5, None, 1.0),)),
-    "IMU": ("AOCS", "electronics", "existing", 3.5, (("on", 12.0, 15.0, 1.0),)),
-    "reaction wheels (4)": ("AOCS", "mechanisms", "existing", 26.0, (("on", 30.0, 90.0, 1.0),)),
-    "propulsion (tank, thrusters, valves)": ("propulsion", "propulsion", "pre_release", 45.0,
+    "sun sensors (6)": ("AOCS", "electronics", "existing", 0.3, (("on", 0.5, None, 1.0),)),
+    "IMU": ("AOCS", "electronics", "existing", 0.8, (("on", 12.0, 15.0, 1.0),)),
+    "reaction wheels (4)": ("AOCS", "mechanisms", "existing", 24.0, (("on", 30.0, 90.0, 1.0),)),
+    "propulsion (tank, thrusters, valves)": ("propulsion", "propulsion", "pre_release", 22.1,
                                              (("standby", 5.0, None, 1.0), ("firing", 45.0, 60.0, 1.0))),
-    "TT&C transponders (2)": ("TT&C", "electronics", "existing", 8.0, (("on", 30.0, 35.0, 1.0),)),
-    "Ku-band amplifiers (12)": ("payload", "electronics", "pre_release", 66.0, (("off", 0.0, None, 1.0),
+    "TT&C transponder": ("TT&C", "electronics", "existing", 1.5, (("on", 30.0, 35.0, 1.0),)),
+    "Ku-band amplifiers (12)": ("payload", "electronics", "pre_release", 100.0, (("off", 0.0, None, 1.0),
                                                                                ("on", 1350.0, 1450.0, 1.0))),
-    "Ku-band receivers and multiplexers": ("payload", "electronics", "released", 42.0,
+    "Ku-band receivers and multiplexers": ("payload", "electronics", "released", 40.0,
                                            (("off", 0.0, None, 1.0), ("on", 90.0, 100.0, 1.0))),
-    "reflectors and feeds": ("payload", "structure", "pre_release", 24.0, ()),
-    "harness": ("harness", "wire_harness", "estimated", 40.0, ()),
-    "thermal hardware (heat pipes, radiators, heaters)": ("thermal", "thermal", "layout", 45.6,
+    "reflectors and feeds": ("payload", "structure", "pre_release", 14.7, ()),
+    "harness": ("harness", "wire_harness", "estimated", 32.5, ()),
+    "thermal hardware (heat pipes, radiators, heaters)": ("thermal", "thermal", "layout", 10.8,
                                                          (("on", 80.0, 120.0, 1.0),)),
+    "trim masses": ("structure", "structure", "estimated", 10.0, ()),
 }
 # mode: (duty cycle, {item: power mode}); the duty cycles add up to 1. North-south and east-west burns take
 # about 4 % of the time; safe mode is the small rest after an anomaly.
-_T03_ALWAYS_ON = {"PCDU": "on", "OBC": "on", "star trackers (2)": "on", "Earth sensor": "on",
-                  "sun sensors (4)": "on", "IMU": "on", "reaction wheels (4)": "on", "TT&C transponders (2)": "on",
+_T03_ALWAYS_ON = {"PCDU": "on", "OBC": "on", "star tracker": "on", "Earth sensor": "on",
+                  "sun sensors (6)": "on", "IMU": "on", "reaction wheels (4)": "on", "TT&C transponder": "on",
                   "thermal hardware (heat pipes, radiators, heaters)": "on"}
 _T03_MODES = {
     "service": (0.95, {**_T03_ALWAYS_ON, "propulsion (tank, thrusters, valves)": "standby",
@@ -1447,9 +1448,10 @@ def build_23_starter_complete_small_satellite() -> Scenario:
                                    spacecraft.power.panel_normal_b, drag_coeff=OPERATIONS_DRAG_COEFF)
     spacecraft.rf_link = RFLinkConfig(tx_power_w=5.0, frequency_hz=2.2e9, data_rate_bps=5.0e6,  # [W], [Hz], [bit/s]
                                       tx_antenna_gain_dbi=6.0, required_ebno_db=10.0)  # [dBi], [dB]
-    spacecraft.budgets = _t23_budgets()  # audit 2026-12 UX-18: the "complete" starter had an empty Budgets area
+    spacecraft.budgets = _t23_budgets(mass_in_model=True)  # audit 2026-12 UX-18: the "complete" starter had an empty Budgets area
     # Template detail wave 3 (TD-W3-1): its radiator on -x, away from the Sun; the wings' cells on +z.
-    spacecraft.thermal = _platform_thermal(spacecraft, ("-x",), {"wing +y": ("+z", 5.0), "wing -y": ("+z", 5.0)})
+    spacecraft.thermal = _platform_thermal(spacecraft, ("-x",), {
+        f"wing {side}": ("+z", 3.0, (f"wing {side} panel",)) for side in ("+y", "-y")}, battery_kg=4.0)  # [kg]
     return Scenario(
         name="23 - Starter: complete small-satellite mission",
         description=DESCRIPTIONS["23"],
@@ -1476,12 +1478,12 @@ def build_23_starter_complete_small_satellite() -> Scenario:
 
 
 # Template 23's equipment list: the microsatellite preset's hardware and a payload allocation, 150 kg in all
-# (its dry mass). name: (subsystem, S-120 column, maturity, mass [kg], ((power mode, average [W], peak [W] or
+# (its dry mass), each mass that of the units in its 3D model (decision SM-2). name: (subsystem, S-120 column, maturity, mass [kg], ((power mode, average [W], peak [W] or
 # None, duty), ...)). Synthetic example values, like template 38's.
 _T23_EQUIPMENT = {
-    "structure": ("structure", "structure", "layout", 45.0, ()),
-    "solar array": ("power", "solar_array", "pre_release", 10.0, ()),
-    "battery": ("power", "battery", "existing", 8.0, ()),
+    "structure": ("structure", "structure", "layout", 50.1, ()),
+    "solar array": ("power", "solar_array", "pre_release", 6.1, ()),
+    "battery": ("power", "battery", "existing", 4.0, ()),
     "PCDU": ("power", "electronics", "released", 4.0, (("on", 8.0, 10.0, 1.0),)),
     "OBC": ("OBC", "electronics", "existing", 2.0, (("on", 6.0, 8.0, 1.0),)),
     "star tracker": ("ADCS", "electronics", "existing", 1.2, (("on", 3.0, 4.0, 1.0),)),
@@ -1495,10 +1497,11 @@ _T23_EQUIPMENT = {
     "torque rods": ("ADCS", "mechanisms", "existing", 1.5, (("on", 3.0, 5.0, 0.5),)),
     "S-band transceiver": ("comms", "electronics", "released", 1.5, (("receive", 4.0, 5.0, 1.0),
                                                                      ("transmit", 20.0, 24.0, 1.0))),
-    "harness": ("harness", "wire_harness", "estimated", 9.0, ()),
-    "thermal hardware": ("thermal", "thermal", "layout", 4.7, ()),
-    "payload allocation": ("payload", "instrumentation", "estimated", 49.5, (("off", 0.0, None, 1.0),
+    "harness": ("harness", "wire_harness", "estimated", 9.7, ()),
+    "thermal hardware": ("thermal", "thermal", "layout", 4.2, ()),
+    "payload allocation": ("payload", "instrumentation", "estimated", 49.1, (("off", 0.0, None, 1.0),
                                                                              ("on", 25.0, 30.0, 1.0))),
+    "trim masses": ("structure", "structure", "estimated", 3.0, ()),
 }
 # mode: (duty cycle, {item: power mode}); the duty cycles add up to 1.
 _T23_ALWAYS_ON = {"PCDU": "on", "OBC": "on", "star tracker": "on", "IMU": "on", "sun sensors (6)": "on",
@@ -1518,14 +1521,14 @@ _T23_MODES = {
 # Still 150 kg, now without an allocation: each mass is that of the units in
 # the satellite's 3D model (``model3d.smallsat``, decision SM-2), whose
 # published sizes and masses are named there. A 300 mm telescope weighs 42 kg.
-_T26_MASS_KG = {"structure": 52.3, "solar array": 7.0, "battery": 4.0, "harness": 10.0, "thermal hardware": 6.0}
+_T26_MASS_KG = {"structure": 52.3, "solar array": 7.0, "battery": 4.0, "harness": 10.0, "thermal hardware": 6.0,
+               "trim masses": 4.4}
 _T26_EQUIPMENT = {
     **{name: (*item[:3], _T26_MASS_KG.get(name, item[3]), item[4]) for name, item in _T23_EQUIPMENT.items()
        if name != "payload allocation"},
     "camera": ("payload", "instrumentation", "pre_release", 42.0, (("off", 0.0, None, 1.0),
                                                                    ("imaging", 15.0, 18.0, 1.0))),
     "mass memory": ("payload", "electronics", "existing", 0.5, (("on", 3.0, 4.0, 1.0),)),
-    "trim masses": ("structure", "structure", "estimated", 4.4, ()),
 }
 _T26_ALWAYS_ON = {**_T23_ALWAYS_ON, "mass memory": "on"}
 _T26_MODES = {

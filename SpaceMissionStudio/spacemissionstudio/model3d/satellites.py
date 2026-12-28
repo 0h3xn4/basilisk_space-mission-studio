@@ -57,22 +57,25 @@ def services(m: Satellite, wheel_axes=PYRAMID, *, tracker, patch, gnss, connecto
              ring: tuple = ("+z", 0.40), radiators=(("+x", "top"), ("+x", "bottom"), ("-x", "top"), ("-x", "bottom")),
              bare=(), openings=None, wheels: str = "medium", batteries: int = 2, large_batteries: bool = False,
              pcdu_kg: float = 4.0, x_band: bool = False, harness: float = 0.065, sun_sensors: str | None = "+z",
-             radiator_share: float = 0.75, sensor_inset_m: float = 0.045) -> None:
+             radiator_share: float = 0.75, sensor_inset_m: float = 0.045, rods: int = 3) -> None:
     """What every satellite carries: structure, insulation, harness, power
     and data units, attitude control. ``tracker`` is (face, offset,
     boresight), ``patch`` and ``gnss`` (face, offset), ``magnetometer``
-    (face, offset, the axis its boom folds about)."""
+    (face, offset, the axis its boom folds about). Far from the Earth
+    ``gnss`` is None (no GPS signal) and ``rods`` 0 (no magnetic field for
+    torque rods to push against)."""
     m.structure(*ring)
     m.insulation(radiators, bare, openings, radiator_share)
-    m.power_and_data(batteries=batteries, large=large_batteries, pcdu_kg=pcdu_kg, x_band=x_band)
-    m.attitude_units(wheel_axes, wheels=wheels)
+    m.power_and_data(batteries=batteries, large=large_batteries, pcdu_kg=pcdu_kg, x_band=x_band, gnss=gnss is not None)
+    m.attitude_units(wheel_axes, wheels=wheels, rods=rods)
     m.tracker(*tracker)
     if sun_sensors:
         six_sun_sensors(m, sun_sensors, sensor_inset_m)
     if magnetometer is not None:
         m.magnetometer(*magnetometer)
     m.s_band_patch(*patch)
-    m.gnss_antenna(*gnss)
+    if gnss is not None:
+        m.gnss_antenna(*gnss)
     if connectors is not None:
         m.connectors(*connectors)
     m.harness(harness)

@@ -643,7 +643,7 @@ def geo_satellite(sc):
     m = _satellite(sc, finish="black")
     x, y, z = m.size_m
     services(m, _wheels(sc), tracker=("-z", (0.44, 0.0), (0.6, 0.0, -0.8)), patch=("+z", (0.48, -0.48)),
-             gnss=("-z", (-0.46, 0.0)), connectors=("-z", (0.0, 0.48)), ring=("-z", 0.66), wheels="large", batteries=3,
+             gnss=("-z", (-0.46, 0.0)), rods=0, connectors=("-z", (0.0, 0.48)), ring=("-z", 0.66), wheels="large", batteries=3,
              large_batteries=True, pcdu_kg=14.0, sun_sensors="+z", radiator_share=0.80,
              radiators=(("+y", "top"), ("+y", "bottom"), ("-y", "top"), ("-y", "bottom")))
     _wings(m, "+x", ("+y", "-y"), panels=3, width_m=1.2, length_m=1.05, plane_m=0.0, arm_m=0.45, cells=(6, 2), drive=True,
@@ -652,6 +652,9 @@ def geo_satellite(sc):
         offset_reflector(m, label, face, (0.0, -0.10), (-0.42 * s, 0.0, 0.91), 1.2, arm_m=0.72)
     feed_horns(m, "+z", ((0.42, 0.10), (-0.42, 0.10)), size_m=0.16)
     high_gain_antenna(m, "+z", diameter_m=0.60, offset=(0.0, -0.22), mast_m=0.18, name="earth deck dish")
+    m.group("attitude control", "ADCS")
+    m.plate("Earth sensor", "+z", (0.14, 0.14), (0.0, 0.42), 0.0065, 0.10, color=ANODISED, mass_kg=2.5)  # estimate
+    m.stud("Earth sensor window", "+z", (0.0, 0.42), 0.09, 0.004, lift_m=0.1065, color=BLACK)
     m.main_engine("-z")
     m.tank(0.589)
     m.feed_system(8.0)
@@ -671,7 +674,7 @@ def probe(sc, *, asteroid: bool = False):
     altimeter beside it."""
     m = _satellite(sc, finish="black" if asteroid else "amber")
     services(m, _wheels(sc), tracker=("+x", (0.36, 0.0), (0.6, 0.6, 0.5)), patch=("+x", (-0.36, 0.0)),
-             gnss=("+x", (0.0, 0.18)), connectors=("+x", (0.0, -0.10)), ring=("-z", 0.66), wheels="large", x_band=True,
+             gnss=None, rods=0, connectors=("+x", (0.0, -0.10)), ring=("-z", 0.66), wheels="large", x_band=True,
              large_batteries=True, batteries=2, pcdu_kg=8.0, openings={}, radiators=(("+x", "top"), ("+x", "bottom")),
              radiator_share=0.55)
     _wings(m, "+z", ("+y", "-y"), panels=2, width_m=1.0, length_m=1.0, cells=(6, 2))
@@ -705,7 +708,7 @@ def observatory(sc):
     m.target_m = np.array([0.24, 0.0, 0.0])  # [m] the telescope and the shield pull it out of the bus's middle
     x, _, z = m.size_m
     services(m, _wheels(sc), tracker=("-z", (0.0, 0.40), (-0.6, 0.5, -0.6)), patch=("-x", (0.45, -0.60)),
-             gnss=("-z", (-0.42, -0.42)), connectors=("-z", (-0.40, 0.0)), ring=("-z", 0.50), wheels="large", batteries=2,
+             gnss=None, rods=0, connectors=("-z", (-0.40, 0.0)), ring=("-z", 0.50), wheels="large", batteries=2,
              large_batteries=True, pcdu_kg=12.0, x_band=True, radiators=(("+y", "bottom"), ("-y", "bottom")), openings={}, radiator_share=0.5)
     for label, height in (("upper", 0.36), ("lower", -0.20)):
         m.body_panel("-x", (1.04, 0.52), (0.0, height), cells=(6, 2), name=f"body array {label}")

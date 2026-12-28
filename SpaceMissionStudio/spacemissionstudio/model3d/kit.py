@@ -650,7 +650,7 @@ class Satellite(StockModel):
         self.cell_strings(name, face, self.on_face(face, offset, 0.0182), size, cells=cells)
 
     def power_and_data(self, *, batteries: int = 2, large: bool = False, pcdu_kg: float = 4.0, x_band: bool = False,
-                       bays: str = "tb") -> None:
+                       bays: str = "tb", gnss: bool = True) -> None:
         """The power and data units: batteries of 275 Wh, or 825 Wh if
         ``large``, the PCDU, the computer, the GNSS receiver and the radio
         (:data:`PUBLISHED`; the radio with its diplexer and cables is an
@@ -663,7 +663,8 @@ class Satellite(StockModel):
             self.unit(f"battery {k + 1}", size, mass, bays=bays, color=AMBER)
         self.group("power and data", "OBC")
         self.unit("OBC", (0.205, 0.180, 0.050), 2.0, bays=bays, color=ALODINE)
-        self.unit("GNSS receiver", (0.10, 0.08, 0.03), 0.25, bays=bays)
+        if gnss:
+            self.unit("GNSS receiver", (0.10, 0.08, 0.03), 0.25, bays=bays)
         self.group("power and data", "comms")
         self.unit("S-band transceiver", (0.16, 0.095, 0.06), 1.45, bays=bays)
         if x_band:
