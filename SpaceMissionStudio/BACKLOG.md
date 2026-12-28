@@ -104,6 +104,73 @@ The rebuild of the app's own part in C++ starts after release 2.34.0.
   7. Trace a number, and compare it with another tool
   8. The command line and Python scripts
 
+### After all of the above
+
+The owner put these three here on 2026-12-27. They start after the
+multi-body simulation, in this order.
+
+- **A rule: no Python in time-critical features.** The owner's instruction
+  of 2026-12-27: "SMS must not use Python for any time-critical feature."
+  It is not in `CLAUDE.md` yet. This item records it, before the ground
+  link starts.
+  - Time-critical: a feature whose result or correct function depends on
+    the time at which code runs. Examples are real-time pacing, an exchange
+    with an external program in each step, a step deadline and a
+    heartbeat. A time stamp for a timing result is one too.
+  - Not time-critical: the setup before a run, file generation, the
+    analysis after a run, reports and the GUI
+  - In place of Python: C++ or C. Python can start, configure and read
+    such a part, but it is not in the timed path.
+  - Existing code: it stays until the owner approves its migration. A move
+    must not change a computed result.
+
+  The work changes documents only: one item in the hard rules of
+  `CLAUDE.md`, the definition in `docs/developer/architecture.md`
+  ("Design rules"), and a decision. The decision lists the time-critical
+  paths that are Python today. The owner's candidates, not verified, are
+  the session, bridge, transport, pacing and telemetry link in `sil/`,
+  and the loops in `fil/`. This pull request can merge when its checks
+  pass.
+- **Ground link, phase 1: a trial and a design.** The owner gave a brief
+  on 2026-12-27. It comes after the rule above.
+  - Goal: a ground tool shows a run and commands it. A run sends its
+    telemetry as CCSDS space packets. These are the ports of the flight
+    software, the state of the spacecraft and the events. Today only the
+    ports go out, and nothing comes in.
+  - Commands: a ground tool sends CCSDS command packets. SMS records each
+    one with its simulation time, so that a replay gives the same run.
+  - Neutral: SMS depends on standards, not on one ground tool. One XTCE
+    file describes all packets and commands. An optional writer makes the
+    configuration files of a tool, Yamcs first.
+  - Limits: SMS contains no code of a ground tool. The link is C++, on
+    this computer only. Without the link, no result changes.
+  - Result of phase 1: one pull request with the brief, the trial and the
+    design. It has no production code.
+  - Gate: do not merge the pull request, and do not start phase 2, until
+    the owner approves the design in writing. The general permission to
+    merge does not apply here.
+
+  The brief is based on commit `795bbc3` (2.34.0). Check its statements on
+  the code first. It reopens the decision TLM-3 ("Out only"). The C++ code
+  for packets and transport must also fit the link to cFS below.
+- **An interface to NASA's core Flight System (cFS).** The owner gave a brief
+  on 2026-12-27. It comes after the ground link, with the same gate.
+  Phase 1 is a trial and a design in one pull request, and it waits for
+  the owner's approval in writing.
+  - Goal: a user connects a run to a cFS that they build and start. The
+    flight software of the run is then a node on the cFS Software Bus. It
+    takes commands from cFS and sends its telemetry there.
+  - In the window: the apps, messages, tables, commands, events and time
+    of cFS are visible, and the user can operate it.
+  - SMS writes the cFS configuration for a scenario, and each entry names
+    its source in the scenario.
+  - Limits: SMS does not change, build or ship cFS. A run with cFS takes
+    as long as its simulated time. Without cFS, no result changes.
+  - Later than this: cFS on a flight computer in an emulator (QEMU)
+
+  The brief was written for Basilisk 2.12.0 and `bsk-sdk`. Check both
+  against the Basilisk version of that time.
+
 ### Drop unless a user asks
 
 - Sliding joints in the 3D model. Today a joint is a hinge.
