@@ -26156,3 +26156,8 @@ made in copies that hold only the newest commits.
 
 The space weather is not refreshed: no package carries it since #440,
 and the app fetches it on its first start.
+
+After the merge of #620 as `d9cc93e`, one of the Windows test jobs on
+`develop` failed twice: the Earth picture of the app icon could not be
+read. So that commit was not tagged. #622 corrects the icon (decision
+ICON-1) and puts its records under 2.35.0. The tag goes on its merge.
