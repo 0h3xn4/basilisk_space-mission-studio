@@ -24,15 +24,15 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/.github/probe
         run: |
           echo "== original"
-          pytest -p kernel_probe -n 0 -q -s -rA --timeout=600 tests/test_scenarioStationKeepingMultiSat.py \
+          pytest -p kernel_probe -n 0 -m "not ciSkip" -q -s -rA --timeout=600 tests/test_scenarioStationKeepingMultiSat.py \
             simulation/environment/spiceInterface/_UnitTest/test_multipleInterfaces.py 2>&1 \
             | grep -E "KERNELS|passed|failed|^(PASSED|FAILED)|assert [0-9]+ == " || true
           echo "== fixed"
           cp ../.github/probe/test_multipleInterfaces_fixed.py simulation/environment/spiceInterface/_UnitTest/test_multipleInterfaces.py
-          pytest -p kernel_probe -n 0 -q -s -rA --timeout=600 tests/test_scenarioStationKeepingMultiSat.py \
+          pytest -p kernel_probe -n 0 -m "not ciSkip" -q -s -rA --timeout=600 tests/test_scenarioStationKeepingMultiSat.py \
             simulation/environment/spiceInterface/_UnitTest/test_multipleInterfaces.py 2>&1 \
             | grep -E "KERNELS|passed|failed|^(PASSED|FAILED)|assert [0-9]+ == " || true
           echo "== fixed alone"
-          pytest -p kernel_probe -n 0 -q -s -rA --timeout=600 \
+          pytest -p kernel_probe -n 0 -m "not ciSkip" -q -s -rA --timeout=600 \
             simulation/environment/spiceInterface/_UnitTest/test_multipleInterfaces.py 2>&1 \
             | grep -E "KERNELS|passed|failed|^(PASSED|FAILED)|assert [0-9]+ == " || true
