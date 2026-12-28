@@ -62,18 +62,29 @@ def telescope(m: Satellite, face: str, *, diameter_m: float, out_m: float, insid
         m.rod(f"{name} sunshade", 1.10 * diameter_m, baffle_m, front + (0.5 * baffle_m - 0.02) * out, out, color=DARK,
               segments=32)
         front = front + (baffle_m - 0.015) * out
-    aperture = 0.90 * diameter_m  # [m]
-    m.rod(f"{name} aperture", aperture, 0.004, front + 0.006 * out, out, color=BLACK, segments=32)
-    m.rod(f"{name} primary mirror", 0.72 * diameter_m, 0.002, front + 0.0085 * out, out, color=MIRROR, segments=32)
-    m.rod(f"{name} mirror bore", 0.25 * diameter_m, 0.002, front + 0.0100 * out, out, color=BLACK, segments=20)
-    m.rod(f"{name} secondary mirror", 0.20 * diameter_m, 0.016, front + 0.019 * out, out, color=ANODISED, segments=20)
+    telescope_front(m, name, face, front, diameter_m)
+
+
+def telescope_front(m: Satellite, name: str, face: str, front, diameter_m: float, *, gap_m: float = 0.0):
+    """What one sees of a telescope from ``front`` [m], the middle of its
+    front ring: the dark aperture, the primary mirror (``gap_m`` further
+    out than usual) and the secondary mirror on its spider. Returns the
+    aperture's part."""
+    out, front = np.asarray(axis(face)), np.asarray(front, dtype=float)
+    aperture = m.rod(f"{name} aperture", 0.90 * diameter_m, 0.004, front + 0.006 * out, out, color=BLACK, segments=32)
+    m.rod(f"{name} primary mirror", 0.72 * diameter_m, 0.002, front + (0.0085 + gap_m) * out, out, color=MIRROR,
+          segments=32)
+    m.rod(f"{name} mirror bore", 0.25 * diameter_m, 0.002, front + (0.0100 + gap_m) * out, out, color=BLACK, segments=20)
+    m.rod(f"{name} secondary mirror", 0.20 * diameter_m, 0.016, front + (0.019 + gap_m) * out, out, color=ANODISED,
+          segments=20)
     side = np.zeros(3)
     side[_across(face)[0]] = 1.0
     for k in range(3):
         angle = math.radians(120.0 * k + 90.0)
         radial = math.cos(angle) * side + math.sin(angle) * np.cross(out, side)
-        m.strut(f"{name} spider {k + 1}", front + 0.014 * out + 0.10 * diameter_m * radial,
-                front + 0.014 * out + 0.45 * diameter_m * radial, 0.007, color=ANODISED, segments=8)
+        m.strut(f"{name} spider {k + 1}", front + (0.014 + gap_m) * out + 0.10 * diameter_m * radial,
+                front + (0.014 + gap_m) * out + 0.45 * diameter_m * radial, 0.007, color=ANODISED, segments=8)
+    return aperture
 
 
 def side_scan_radar(m: Satellite, face: str, along: str, *, panels: int = 5, panel_m=(0.70, 0.70),

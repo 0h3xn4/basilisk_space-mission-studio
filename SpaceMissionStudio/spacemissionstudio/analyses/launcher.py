@@ -44,7 +44,7 @@ import numpy as np
 
 from ..config import envelopes as library
 from ..model3d import model as model3d
-from ..model3d import shapes
+from ..model3d import part_frames, shapes
 from . import common
 
 CHECK_SEGMENTS = 128  # [-] sides of curved parts for the envelope check
@@ -159,7 +159,7 @@ def launcher_check(sc, base_dir=None) -> LauncherCheck | None:
         return None
     config = sc.model.launcher
     name, source, shape, diameter, height, width, depth, profile, entry = _envelope(config)
-    configuration = "stowed" if sc.model.stowed else "deployed"
+    configuration = "stowed" if part_frames.has_stowed(sc.model) else "deployed"
     result = LauncherCheck(sc.name, name, source, configuration)
     result.shape = shape
     if configuration == "deployed":

@@ -444,12 +444,13 @@ class Satellite(StockModel):
                 ("bottom", -half, -self.shelf_m, 0.95))
 
     def insulation(self, radiators=(("+y", "top"), ("+y", "bottom"), ("-y", "top"), ("-y", "bottom")),
-                   bare=(), openings=None, radiator_share: float = 0.75) -> None:
+                   bare=(), openings=None, radiator_share: float = 0.75, pipes_on_shelves: bool = True) -> None:
         """The multi-layer insulation: a blanket on each side face of each
         bay and on the two ends, the radiators on it (a face and a bay
         each), and the heat pipes that feed them. ``bare`` names the faces
         without blankets (body-mounted cells); ``openings`` the area [m^2]
-        an instrument cuts out of a face's blanket."""
+        an instrument cuts out of a face's blanket. ``pipes_on_shelves``
+        False: a bus without the two shelves the heat pipes lie on."""
         self.group("thermal control", "thermal")
         openings = openings or {}
         thick = 0.0036  # [m]
@@ -484,6 +485,8 @@ class Satellite(StockModel):
                 self.plate(f"radiator {face} {label} seam {k}", face, (0.003, height),
                            (across * (0.25 * k - 0.5), middle), 0.0101, 0.0008, color=SILVER)
             pipes += 0.5 * mass
+        if not pipes_on_shelves:
+            return
         length = self.size_m[1] - 2.0 * _DUCT_M  # [m]
         for side, sign in (("+z", 1.0), ("-z", -1.0)):  # two pipes with saddles, heaters and thermistors (estimate)
             self.box(f"heat pipe {side}", (0.03, length, 0.012),
@@ -654,6 +657,7 @@ class Satellite(StockModel):
         estimate)."""
         self.group("power and data", "power")
         self.unit("PCDU", (0.249, 0.147, 0.123), pcdu_kg, bays=bays)
+        self.group("battery", "power")
         for k in range(batteries):
             size, mass = ((0.342, 0.147, 0.086), 6.0) if large else ((0.144, 0.147, 0.086), 2.0)
             self.unit(f"battery {k + 1}", size, mass, bays=bays, color=AMBER)

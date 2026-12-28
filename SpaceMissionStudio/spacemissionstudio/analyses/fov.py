@@ -33,6 +33,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from ..model3d.part_frames import has_stowed
 from . import common
 
 #: Kinds of mounted item that look out through a field of view.
@@ -81,7 +82,7 @@ def fov_obstruction(sc, configurations=("deployed", "stowed"), samples: int | No
         return report
     count = common.samples_for(sc, samples)
     for configuration in configurations:
-        if configuration == "stowed" and not sc.model.stowed:
+        if configuration == "stowed" and not has_stowed(sc.model):
             continue
         scene = common.scene(sc, configuration, base_dir)
         for item in common.mounted(sc, configuration):

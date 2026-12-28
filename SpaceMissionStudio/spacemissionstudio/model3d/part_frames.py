@@ -62,6 +62,13 @@ def placements(model, configuration: str = "deployed", joint_angles: dict | None
     return result
 
 
+def has_stowed(model) -> bool:
+    """Whether ``model`` has a stowed configuration: a stowed pose of a
+    part, or a joint with an angle for launch."""
+    return bool(getattr(model, "stowed", [])) or any(joint.stowed_angle_deg is not None
+                                                     for joint in getattr(model, "joints", []))
+
+
 def joint_angles(model, configuration: str = "deployed") -> dict:
     """``{joint name: deg}``: the angle each joint takes in
     ``configuration``: its ``angle_deg`` deployed, its

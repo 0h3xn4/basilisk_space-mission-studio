@@ -269,6 +269,7 @@ def _power_and_data(m: Satellite) -> None:
     floor = -_SHELF_Z_M - 0.01  # [m] the units hang from the shelf's lower side
     m.group("power and data", "power")
     m.box("PCDU", (0.249, 0.147, 0.123), (0.16, 0.24, floor - 0.0615), color=ANODISED, mass_kg=4.0)
+    m.group("battery", "power")
     for k, sy in ((1, 0.045), (2, -0.108)):  # two 150 Wh packs: 300 Wh, 28 V
         m.box(f"battery {k}", (0.144, 0.147, 0.086), (0.17, sy, floor - 0.056), color=AMBER, mass_kg=2.0)
     m.group("power and data", "OBC")

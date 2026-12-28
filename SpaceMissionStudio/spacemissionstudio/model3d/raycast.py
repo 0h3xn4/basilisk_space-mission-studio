@@ -521,21 +521,47 @@ class Scene:
         return found
 
 
+_COVER_M = 0.015  # [m] a part drawn closer than this over an outer face lies on it
+
+
+def covers(model, derived) -> set[str]:
+    """The parts that only dress an outer face: not in the surface model
+    and entirely within 15 mm above a face that is (a blanket on the bus,
+    the cells on a panel, a radiator's tape). They are that face, drawn, so
+    they neither shade it nor hide it from what looks at it (decision
+    SM-5)."""
+    if not derived.faces:
+        return set()
+    normals = np.array([np.asarray(face.normal, dtype=float) for face in derived.faces])
+    offsets = np.array([float(n @ np.asarray(face.centroid_m)) for n, face in zip(normals, derived.faces, strict=True)])
+    drawn = {part.name for part in model.parts if not part.in_surface_model}
+    found = set()
+    for part in derived.parts:
+        if part.name not in drawn or part.mesh is None or not len(part.mesh.vertices):
+            continue
+        heights = np.asarray(part.mesh.vertices) @ normals.T - offsets  # [m] of each vertex over each face's plane
+        if np.any((heights.min(axis=0) > -1.0e-6) & (heights.max(axis=0) < _COVER_M)):
+            found.add(part.name)
+    return found
+
+
 def scene_from_model(model, derived=None, configuration: str = "deployed", base_dir=None) -> Scene:
     """The scene of a :class:`~spacemissionstudio.schema.scenario.SpacecraftModelConfig`
     in ``configuration``: the simple shapes from their dimensions, the
     mesh parts from ``derived`` (:func:`.model.derive` in the same
     configuration; derived here when not given). Parts that could not be
-    built are left out, as in the model."""
+    built are left out, as in the model, and so are those that only dress
+    an outer face (:func:`covers`)."""
     from . import model as model_module
 
     if derived is None:
         derived = model_module.derive(model, base_dir=base_dir, configuration=configuration)
     placed = model_module.placements(model, configuration)
     built = {p.name: p for p in derived.parts if p.mesh is not None}
+    dressing = covers(model, derived)
     parts = []
     for part in model.parts:
-        if part.name not in built:
+        if part.name not in built or part.name in dressing:
             continue
         rotation, position = placed[part.name]
         dims = {k: float(v) for k, v in part.dimensions_m.items()}
