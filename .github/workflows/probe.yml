@@ -1,0 +1,44 @@
+name: Probe (not to merge)
+on:
+  push:
+    branches: [claude/project-thread-4fkdij]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      QT_QPA_PLATFORM: offscreen
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: SpaceMissionStudio
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: "3.14"
+      - uses: ./.github/actions/sms-windows-stack
+        with:
+          install: "true"
+      - name: Order
+        run: |
+          $jpg = "spacemissionstudio\gui\assets\mission_view\earth_day_2k.jpg"
+          foreach ($case in "app-first", "paths-first", "image-first") { python ..\.github\probe\order.py $case $jpg }
+          exit 0
+      - name: The app by its own entry points
+        if: always()
+        run: |
+          $t = "spacemissionstudio\scenarios\templates\01_two_body_circular_orbit.json"
+          python ..\.github\probe\start.py gui; "exit $LASTEXITCODE"
+          python ..\.github\probe\start.py gui $t; "exit $LASTEXITCODE"
+          exit 0
+      - name: Two tests in one process
+        if: always()
+        run: |
+          $a = "tests/test_output_provenance.py::test_png_keeps_its_image_and_carries_the_record"
+          $b = "tests/gui/test_icons.py::test_the_earth_shows_land_not_only_ocean"
+          "== the Earth test alone"; python -m pytest -q -p no:cacheprovider $b 2>&1 | Select-Object -Last 4
+          "== after the PNG test"; python -m pytest -q -p no:cacheprovider $a $b 2>&1 | Select-Object -Last 8
+          exit 0
