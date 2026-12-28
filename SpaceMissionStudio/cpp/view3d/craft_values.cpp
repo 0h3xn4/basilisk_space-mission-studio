@@ -34,9 +34,9 @@ constexpr double kDegrees = 180.0 / std::numbers::pi;
 double
 wrapped(double angle)
 {
-    const double turned = std::fmod(angle, kTurn);
-    const double up = turned < 0.0 ? turned + kTurn : turned;
-    return up >= kTurn ? 0.0 : up;
+    // Not std::fmod: it needs glibc 2.38, and the package promises 2.34 (packaging/build_core.sh).
+    const double turned = angle - kTurn * std::floor(angle / kTurn);
+    return turned >= kTurn ? 0.0 : turned;
 }
 
 /// The angle from `from` to `to` about `axis`, all of length 1.
