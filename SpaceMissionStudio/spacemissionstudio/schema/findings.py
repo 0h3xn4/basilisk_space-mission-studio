@@ -412,6 +412,18 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("arms.late_move", "The moves of an arm or a boom must end within the run.",
          "A move after the end does not happen, and one that has not ended is cut off.",
          "Start the move earlier, or lengthen the run."),
+    # Docking and separation (engine.docking, schema 41).
+    Rule("docking.step_too_large", "The ports of a joined pair need a short dynamics step.",
+         "The springs of the port move the two spacecraft against each other faster than a longer step can follow; the "
+         "run stops.", "Set the dynamics step at or below the size the message gives, or lower the port's frequency."),
+    Rule("docking.late_release", "A separation must be before the end of the run.",
+         "A separation after the end does not happen.", "Separate earlier, or lengthen the run."),
+    Rule("docking.two_controls", "One spacecraft of a joined pair should control the attitude.",
+         "Two controls on one body work against each other, and the port carries their difference.",
+         "Set the flight software mode of one of the two spacecraft to no control."),
+    Rule("docking.dispersion_unused", "Spacecraft 2 of a docking that starts joined has no orbit or attitude of its own.",
+         "Spacecraft 1 gives it its place, speed, attitude and rate at the start of the run.",
+         "Disperse the state of spacecraft 1, or let the two join during the run."),
     Rule("sensors.sun_sensor_facing", "A Sun-pointing spacecraft needs a sun sensor facing the Sun-pointing axis.",
          "Otherwise none sees the Sun once pointed.", "Turn a sun sensor's normal toward the axis.",
          parameter="checks.css_facing_min_cosine"),

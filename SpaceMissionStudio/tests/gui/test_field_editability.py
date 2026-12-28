@@ -101,7 +101,8 @@ def _scenario(template: str, mutate):
 
 class EditorPage:
     """Pages of the Scenario editor: "general", "environment", "spacecraft" (the list), "spacecraft N"
-    (a spacecraft's form), "stations", "station N", "links", "sequence", "monte_carlo", "operations"."""
+    (a spacecraft's form), "stations", "station N", "links", "docking", "sequence", "monte_carlo",
+    "operations"."""
 
     def __init__(self, name: str, scenario, pages: tuple) -> None:
         from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
@@ -145,7 +146,8 @@ class EditorPage:
                               "spacecraft": editor.spacecraft_page, "stations": editor.ground_station_page,
                               "sequence": editor.mission_sequence_page, "monte_carlo": editor.monte_carlo_page,
                               "sweep": editor.sweep_page, "solve": editor.solve_page,
-                              "assumptions": editor.assumptions_page, "links": editor.links_page}[kind])
+                              "assumptions": editor.assumptions_page, "links": editor.links_page,
+                              "docking": editor.docking_page}[kind])
         return found
 
     def read(self):
@@ -641,6 +643,15 @@ def _tracking_arrays_slosh_and_arms(scenario) -> None:
     _arm_and_boom(scenario)
 
 
+def _a_docking(scenario) -> None:
+    """The first two spacecraft joined during the run (schema 41, decisions MB-13 to MB-18): each field counts."""
+    from spacemissionstudio.schema.docking import DockingConfig
+
+    names = [spacecraft.name for spacecraft in scenario.spacecraft]
+    scenario.dockings = [DockingConfig("port", *names[:2], starts_docked=False, release_at_s=600.0,
+                                       separation_speed_m_s=0.1)]
+
+
 def _no_pointing_budget(scenario) -> None:
     """The budgets section without its pointing budget, so Add pointing budget makes one."""
     scenario.spacecraft[0].budgets.pointing = None
@@ -683,6 +694,8 @@ PAGES: dict[str, tuple] = {
          tuple(f"SpaceWeatherConfig.{name}" for name in _OWN_TABLE_FIELDS)),
     "links": ("editor", "49", ("links",), None,
          ("Scenario.links", "LinkConfig")),
+    "docking": ("editor", "21", ("docking",), _a_docking,
+         ("Scenario.dockings", "DockingConfig")),
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
     "sweep": ("editor", "01", ("sweep",), _a_sweep,

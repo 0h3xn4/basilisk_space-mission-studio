@@ -32,7 +32,7 @@ from dataclasses import fields, is_dataclass
 
 from .findings import Finding
 
-CURRENT_SCHEMA_VERSION = 40
+CURRENT_SCHEMA_VERSION = 41
 
 
 class ScenarioValidationError(ValueError):

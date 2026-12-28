@@ -17,6 +17,18 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: schema version 41, docking and separation (decisions MB-13 to MB-18)
+
+**No existing number changes.** The scenario file moves to version 41 for
+the list `dockings`. It is new and opt-in: a scenario without it builds
+the same simulation as before.
+
+- **Affected:** only scenarios that have a docking. Each template's saved
+  text changes in its `schema_version` line only, so its hash changes.
+- Checked with `tests/test_docking.py`, `tests/gui/test_docking_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
 ## 2026-12-28: schema version 40, deployment (decisions MB-9 to MB-12)
 
 **No existing number changes.** The scenario file moves to version 40 for

@@ -2109,6 +2109,30 @@ def _arm(writer: _Writer, model: Model, task: Task) -> None:
         returns="plan")
 
 
+_DOCKING_PLACE = re.compile(r"dockings\[(\d+)\]\.")
+
+
+def _docking(writer: _Writer, model: Model, task: Task) -> None:
+    """``docking.build_docking``: the joint between two spacecraft, the
+    push of its separation and SpaceMissionStudio's control of both."""
+    entries = writer.by_module.get(model.tag, {})
+    place = next(filter(None, (_DOCKING_PLACE.match(entry.detail) for entry in entries.values())), None)
+    if place is None:
+        return
+    joined = writer.data["dockings"][int(place[1])]
+    indices = {sc["name"]: index for index, sc in enumerate(writer.data["spacecraft"])}
+    names = (joined["spacecraft_1"], joined["spacecraft_2"], str(entries["lead"].value))
+    craft = [indices[name] for name in names if name in indices]
+    if len(craft) < len(names) or not all(index in writer.spacecraft_by_index for index in craft):
+        return
+    at = f"scenario.dockings[{place[1]}]"
+    _builder_call(writer, model, "docking.build_docking", [
+        "sim", _text(task.name), at, *(f"scenario.spacecraft[{index}]" for index in craft[:2]),
+        *(writer.spacecraft_by_index[index] for index in craft), "scenario.sim_settings.dynamics_task_rate_s"],
+        f"dockings[{place[1]}]: Basilisk's effector between the two ports, the push of the separation and "
+        "SpaceMissionStudio's control of both", variable=f"{model.tag}_joint", returns="control")
+
+
 def _recorder(writer: _Writer) -> str:
     """The name of the recorder function of the calls (``record(msg)``,
     as ``engine.service`` makes its recorders), written once."""
@@ -2305,6 +2329,7 @@ _SMS_BUILDERS = {
     "OpNavCamera": (_optical_navigation, _made_by_optical_navigation),
     "LandmarkCameraInputs": (_landmark_navigation, _made_by_landmark_navigation),
     "MovePlanModule": (_arm, _made_by_arm),
+    "DockingControlModule": (_docking, _made_by_journal("port", "push")),
 }
 
 

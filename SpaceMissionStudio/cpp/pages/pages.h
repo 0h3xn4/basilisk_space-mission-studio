@@ -40,6 +40,7 @@ void attitudePage(Form& form, const PageContext& context);
 void communicationsPage(Form& form, const PageContext& context);
 void devicesPage(Form& form, const PageContext& context);
 void dispersionPage(Form& form, const PageContext& context);
+void dockingPage(Form& form, const PageContext& context);
 void environmentPage(Form& form, const PageContext& context);
 void groundStationPage(Form& form, const PageContext& context);
 void linkPage(Form& form, const PageContext& context);

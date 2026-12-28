@@ -552,6 +552,35 @@ def _link_display(name: str) -> SeriesDisplay | None:
     return SeriesDisplay(f"{title}: link {link}", label, unit, factor, {leaf: label}, standalone_title=True)
 
 
+# A docking's series (engine.docking, schema 41): leaf -> (title, axis title, display unit, factor).
+_DOCKING_DISPLAYS = {
+    "joined": ("Ports Joined", "Joined (1 = yes)", "-", 1.0),
+    "gap": ("Distance Between The Ports", "Distance", "m", 1.0),
+    "misalignment": ("Angle To The Joined Attitude", "Angle", "deg", 1.0),
+    "force": ("Force In The Joined Ports", "Force", "N", 1.0),
+    "torque": ("Torque In The Joined Ports", "Torque", "N*m", 1.0),
+}
+
+
+def parse_docking(name: str) -> tuple[str, str] | None:
+    """``(docking, leaf)`` of a ``"docking.<docking>.<leaf>"`` series
+    (``engine.docking``), or None."""
+    parts = name.split(".")
+    if len(parts) != 3 or parts[0] != "docking" or parts[2] not in _DOCKING_DISPLAYS:
+        return None
+    return parts[1], parts[2]
+
+
+def _docking_display(name: str) -> SeriesDisplay | None:
+    """A docking's series (:func:`parse_docking`), titled with its name."""
+    parsed = parse_docking(name)
+    if parsed is None:
+        return None
+    docking, leaf = parsed
+    title, label, unit, factor = _DOCKING_DISPLAYS[leaf]
+    return SeriesDisplay(f"{title}: docking {docking}", label, unit, factor, {leaf: label}, standalone_title=True)
+
+
 _MONTE_CARLO_OFFSETS = {"radial": "Radial", "along_track": "Along-track", "cross_track": "Cross-track"}
 
 
@@ -675,7 +704,7 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
     for fn in (_believed_display, _vector_display, _frame_view_display, _libration_display, _earth_radiation_display,
                _orbit_element_display, _controller_display, _comms_and_thermal_display,
                _access_pair_display, _monte_carlo_display, _data_handling_display, _solar_array_display, _joint_display,
-               _optical_navigation_display, _landmark_navigation_display, _link_display):
+               _optical_navigation_display, _landmark_navigation_display, _link_display, _docking_display):
         result = fn(name)
         if result is not None:
             return result
@@ -775,7 +804,7 @@ def plot_group(name: str, series: TimeSeries) -> str:
         return "Orbit" if navigation.group(1) in ("position", "velocity") else "Attitude"
     if (name.endswith((".position_N", ".velocity_N", ".position_P", ".eclipse.illumination_factor"))
             or ".small_body." in name or ".libration." in name or ".earth_radiation." in name
-            or ".orbit_elements" in name or any(f".{key}." in name for key in _CONTROLLER_TITLES)):
+            or ".orbit_elements" in name or parse_docking(name) is not None or any(f".{key}." in name for key in _CONTROLLER_TITLES)):
         return "Orbit"
     return "Other"
 
@@ -851,6 +880,10 @@ def catalog_path(name: str, label: str, group: str) -> tuple[str, str | None, st
     link = parse_link(name)
     if link is not None:  # a link's plots, grouped by link (engine.links)
         return group, None, f"Link {link[0]}", _LINK_DISPLAYS[link[1]][0][:1] + _LINK_DISPLAYS[link[1]][0][1:].lower()
+    docking = parse_docking(name)
+    if docking is not None:  # a docking's plots, grouped by docking (engine.docking)
+        title = _DOCKING_DISPLAYS[docking[1]][0]
+        return group, None, f"Docking {docking[0]}", title[:1] + title[1:].lower()
     spacecraft, _sep, _rest = name.partition(".")
     for part, topic in _GROUP_OVERRIDES:
         if part in name:

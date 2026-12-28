@@ -358,7 +358,7 @@ def scenario_warnings(scenario) -> list[str]:
                         ("formation law", _formation_law_warnings),
                         ("navigation restarts", _navigation_restart_warnings),
                         ("small-body data", _small_body_data_warnings), ("Monte Carlo", _monte_carlo_warnings),
-                        ("imported files", _import_warnings)):
+                        ("imported files", _import_warnings), ("dockings", _docking_warnings)):
         warnings += _checked(name, check, scenario)
     for sc in scenario.spacecraft:
         warnings += _checked(f"{sc.name} devices", _spacecraft_warnings, sc, scenario)
@@ -1076,6 +1076,15 @@ def _navigation_restart_warnings(scenario) -> list[str]:
                                 f"starts, then take about {took} to build up again", "navigation.restart",
                                 actual=f"{restarts} restarts"))
     return warnings
+
+
+def _docking_warnings(scenario) -> list[Finding]:
+    """The dockings (``engine.docking.findings``)."""
+    if not scenario.dockings:
+        return []
+    from . import docking
+
+    return docking.findings(scenario)
 
 
 def _arm_warnings(sc, scenario) -> list[Finding]:

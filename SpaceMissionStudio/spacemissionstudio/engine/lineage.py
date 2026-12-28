@@ -81,6 +81,7 @@ _DOCS_ORBIT = "docs/models/orbit-control.md"
 _DOCS_ROE = "docs/models/roe-formation.md"
 _DOCS_THERMAL = "docs/models/thermal.md"
 _DOCS_ARMS = "docs/models/arms-and-booms.md"
+_DOCS_DOCKING = "docs/models/docking-and-separation.md"
 _DOCS_ANALYSES = "docs/models/model-analyses.md"
 
 
@@ -425,6 +426,16 @@ RULES: tuple[Rule, ...] = (
          r"|data_volume|pointing_loss|stored)$", "python_post", function="engine.links.add_to", docs=_DOCS_LINK,
          note="links[{name}]: its two ends' recorded positions and velocities, a ground end's pass, and the "
               "ephemerides of its occulting bodies"),
+    # Two spacecraft at their ports (schema 41, decisions MB-13 to MB-18); derived_from: _docking_sources.
+    Rule(r"^docking\.(?P<name>[^.]+)\.joined$", "sms_module", "docking.DockingControlModule", "{name}DockingControl",
+         message="joinedOutMsg", field="deviceStatus", function="engine.docking", docs=_DOCS_DOCKING,
+         note="1 while the ports are joined, 0 before the capture and after the separation"),
+    Rule(r"^docking\.(?P<name>[^.]+)\.(?:gap|misalignment)$", "python_post", function="engine.docking.series",
+         docs=_DOCS_DOCKING, note="from port to port, and the angle to the joined attitude"),
+    Rule(r"^docking\.(?P<name>[^.]+)\.(?:force|torque)$", "basilisk_message",
+         "constraintDynamicEffector.ConstraintDynamicEffector", "{name}DockingPort", "constraintElements",
+         "Fc_N", function="engine.docking.series", docs=_DOCS_DOCKING,
+         note="the size of the load that the joined ports carry; the torque (L2_B2) is taken at the port"),
 )
 
 #: The module, message and field of a sensor series by the sensor's kind.
@@ -609,6 +620,16 @@ def _link_sources(scenario, link_name: str) -> tuple[str, ...]:
     return tuple(sources)
 
 
+def _docking_sources(scenario, name: str) -> tuple[str, ...]:
+    """The series that the gap and the angle of the docking ``name`` are
+    computed from (``engine.docking.series``); empty without the scenario."""
+    found = next((item for item in getattr(scenario, "dockings", None) or [] if item.name == name), None)
+    if found is None:
+        return ()
+    return tuple(f"{craft}.{leaf}" for craft in (found.spacecraft_1, found.spacecraft_2)
+                 for leaf in ("position_N", "attitude_sigma_BN"))
+
+
 def _own_chain(rule: Rule, scenario, spacecraft: str) -> Rule:
     """The rule of the control torque with the module of the spacecraft's
     own flight software chain that writes it, if one does (slice SW-22)."""
@@ -672,6 +693,8 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journ
         derived = tuple(fill(d) for d in rule.derived_from)
         if name.startswith("link.") and rule.function == "engine.links.add_to":
             derived = _link_sources(scenario, groups.get("name", ""))
+        if name.startswith("docking.") and producer == "python_post":
+            derived = _docking_sources(scenario, groups.get("name", ""))
         return SeriesLineage(producer, module_class, fill(rule.model_tag), message, field_name,
                              recorder_interval_s=interval, frame=frame, units=units, configured_by=refs,
                              derived_from=derived,

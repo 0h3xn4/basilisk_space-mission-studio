@@ -541,6 +541,22 @@ def _arms_section(scenario) -> ExplanationSection | None:
                               notes=notes) if notes else None
 
 
+def _docking_section(scenario) -> ExplanationSection | None:
+    """Joined spacecraft (engine.docking): who, from when and until when."""
+    notes = []
+    for docking in getattr(scenario, "dockings", None) or []:
+        start = ("joined from the start" if docking.starts_docked else
+                 f"join when the ports are within {docking.capture_distance_m:g} m and {docking.capture_angle_deg:g} deg")
+        end = ""
+        if docking.release_at_s is not None:
+            end = f", separate at {docking.release_at_s:g} s"
+            if docking.separation_speed_m_s > 0.0:
+                end += f" with {docking.separation_speed_m_s:g} m/s"
+        notes.append(f"{docking.name}: {docking.spacecraft_1} and {docking.spacecraft_2}, {start}{end}")
+    return ExplanationSection(title="Docking and separation", badges=[Badge("Joined spacecraft", "accent")],
+                              notes=notes) if notes else None
+
+
 def _drive_options(tracking: list) -> str:
     """The end stops, second axes and drive power of the Sun-tracking
     arrays ``tracking`` (SAD-8 to SAD-10), as text after a comma; "" with
@@ -1125,6 +1141,7 @@ def _explain(scenario) -> ScenarioExplanation:
     sections = []
     for build in (_checks_section, _value_marks_section, _overrides_section, _formation_section, _attitude_section,
                   _environment_section, _power_comms_section, _data_handling_section, _solar_array_section, _arms_section,
+                  _docking_section,
                   _optical_navigation_section, _small_body_section, _ground_stations_section,
                   _monte_carlo_section):
         try:

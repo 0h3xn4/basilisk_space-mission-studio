@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `40` |  |
+| `schema_version` | int | `41` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -29,6 +29,7 @@ Top-level scenario object (the JSON file's root).
 | `imports` | list | `[]` | list[ImportRecord] |
 | `operations` | operations_schema.OperationsConfig / None | `None` |  |
 | `links` | list | `[]` | list[LinkConfig] |
+| `dockings` | list | `[]` | list[DockingConfig] |
 | `sweep` | sweep_schema.SweepConfig / None | `None` |  |
 | `solve` | solve_schema.SolveConfig / None | `None` |  |
 | `firmware` | firmware_schema.FirmwareConfig / None | `None` |  |
@@ -352,6 +353,29 @@ One plant value spread over the runs of a bench case (design section 9.6), about
 | `kind` | str | `required` | one of DISPERSION_KINDS |
 | `std_deviation` | float / None | `None` | "normal": 1-sigma, in the parameter's unit |
 | `bounds` | list / None | `None` | "uniform": [lo, hi] added to the value, in its unit |
+
+## DockingConfig
+
+Two spacecraft and the port of each (schema 41, ``engine.docking``).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `spacecraft_1` | str | `required` |  |
+| `spacecraft_2` | str | `required` |  |
+| `port_1_b_m` | list | `[1.0, 0.0, 0.0]` | [m] in the body frame of spacecraft 1 |
+| `axis_1_b` | list | `[1.0, 0.0, 0.0]` | [-] out of the port |
+| `up_1_b` | list | `[0.0, 0.0, 1.0]` | [-] agrees with up_2_b when joined |
+| `port_2_b_m` | list | `[-1.0, 0.0, 0.0]` | [m] in the body frame of spacecraft 2 |
+| `axis_2_b` | list | `[-1.0, 0.0, 0.0]` | [-] out of the port |
+| `up_2_b` | list | `[0.0, 0.0, 1.0]` | [-] |
+| `starts_docked` | bool | `True` |  |
+| `capture_distance_m` | float | `0.05` | [m] between the ports |
+| `capture_angle_deg` | float | `5.0` | [deg] between the attitudes |
+| `release_at_s` | float / None | `None` | [s] from the start of the run; None: they stay joined |
+| `separation_speed_m_s` | float | `0.0` | [m/s] between the centers of mass, from the push |
+| `frequency_hz` | float | `0.1` | [Hz] the lowest of the joined pair |
+| `damping_ratio` | float | `0.1` | [-] |
 
 ## DriveParameters
 

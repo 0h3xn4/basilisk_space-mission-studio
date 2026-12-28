@@ -92,7 +92,7 @@ from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
-from . import (arms, atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
+from . import (arms, atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, docking, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                magnetic_dipole,
                mid_step, mode_manager,
@@ -1579,6 +1579,7 @@ class SimulationService:
         self._build_atmosphere(ctx)
         for sc_index, sc_config in enumerate(scenario.spacecraft):
             self._build_spacecraft(ctx, sc_index, sc_config)
+        self._build_dockings(ctx)
         self._build_phasing_keeping(ctx)
         self._build_roe_formations(ctx)
         self._build_optical_navigation(ctx)
@@ -2335,6 +2336,17 @@ class SimulationService:
         elif sc_config.comms_pointing is not None:
             self._build_comms_pointing_chains(ctx, craft)
         self._handles[sc_config.name] = craft.handle
+
+    def _build_dockings(self, ctx: _BuildContext) -> None:
+        """The joints between spacecraft (``engine.docking``, schema 41)."""
+        self._joints = []
+        if not ctx.scenario.dockings:
+            return
+        try:
+            self._joints = docking.build(self.scSim, ctx.dyn_task_name, ctx.scenario,
+                                         {name: handle.sc_object for name, handle in self._handles.items()}, self._record)
+        except ValueError as problem:
+            raise SimulationServiceError(str(problem)) from None
 
     def _build_hub(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Create the spacecraft's hub, its initial state, integrator, gravity and recorder."""
@@ -4501,6 +4513,9 @@ class SimulationService:
                 dcm = np.asarray(recorder.J20002Pfix, dtype=float).reshape(len(times), 9)  # [-] row-major [PN]
                 result.add(TimeSeries(f"{key}.dcm_PN", times, tuple(f"c{i}{j}" for i in range(3) for j in range(3)),
                                       dcm, units="-"))
+        for docking_series in docking.series(getattr(self, "_joints", []),  # joined spacecraft (engine.docking)
+                                             {name: handle.recorder for name, handle in self._handles.items()}):
+            result.add(docking_series)
         if self.scenario.links:  # radio links between two terminals (engine.links, schema 12)
             links.add_to(result, self.scenario, self.central_radius_m)
         if any(_runs_model_analyses(sc) for sc in self.scenario.spacecraft):

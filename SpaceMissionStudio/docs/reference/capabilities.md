@@ -186,6 +186,11 @@ carry solar cells (`simpleSolarPanel`, schema 40). Thus a folded solar
 array opens during the run.
 See [Arms and booms](../models/arms-and-booms.md).
 
+Two spacecraft can be joined at their ports (`Scenario.dockings`, schema
+41, `constraintDynamicEffector`). They start joined, or join during the
+run when the ports are near enough. They can separate with a push. See
+[Docking and separation](../models/docking-and-separation.md).
+
 ### 3D spacecraft models
 
 A spacecraft can have a 3D model (`SpacecraftConfig.model`). You build

@@ -5269,6 +5269,38 @@ and latches, and the power of its solar cells. The 3D views do not move the segm
 yet. The method and its limits are in
 [Arms and booms](docs/models/arms-and-booms.md).
 
+### Docking and separation
+
+Two spacecraft can be joined at their ports. They then move as one body.
+They can start the run joined, or join when they meet. They can separate
+during the run. Add a docking on the **Docking** page of the **Scenario**
+area, under **Links**.
+
+1. Select **Add**, and select the two spacecraft. Spacecraft 1 keeps its
+   own orbit and attitude.
+2. Type the position of the port of each spacecraft, in its body frame.
+   Then type the direction out of the port (**axis**) and a direction
+   across it (**up**). Joined, the two axes point at each other and the
+   two up directions agree.
+3. Keep **Joined at the start of the run** ticked to put spacecraft 2 on
+   the port. Its own orbit and attitude then do not count. Clear it to
+   let the ports join during the run. **Capture distance** and **Capture
+   angle** say how near they must be.
+4. To separate the two, tick **Separate during the run**. Type the time
+   from the start of the run, and the speed that the push gives.
+
+**Port frequency** says how stiffly the port holds the pair. A stiff port
+needs a short dynamics step. The checks name the step that works. Set one
+of the two spacecraft to no attitude control, because two controls on one
+body work against each other.
+
+A docking needs a run with attitude, the integrator `rkf45` or `rkf78`,
+and no mission sequence. The **Plots** catalog shows when the ports are
+joined, the gap between them, and the force and the torque that they
+carry. The app does not simulate contact: spacecraft that miss the port
+go through each other. The method and its limits are in
+[Docking and separation](docs/models/docking-and-separation.md).
+
 ### Running the flight software in the loop
 
 A **Run** in **SIL** mode runs the scenario with the flight software of

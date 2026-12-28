@@ -106,6 +106,7 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
 from .links import compact as compact_link
+from .docking import DockingConfig, validate_dockings  # noqa: F401 -- re-exported (schema 41, decision MB-13)
 from . import arms as arms_schema
 from .arms import HingedSegmentConfig, SlidingSegmentConfig  # noqa: F401 -- re-exported (schema 39, decision MB-1)
 from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 32, OV-1)
@@ -3666,6 +3667,10 @@ class Scenario:
     # Doppler, line of sight, margin and data volume, evaluated after the
     # run (engine.links). Written only when there is one.
     links: list = field(default_factory=list)  # list[LinkConfig]
+    # Two spacecraft joined at their ports for a part of the run
+    # (schema.docking.DockingConfig; schema 41, decision MB-13), built by
+    # engine.docking. Written only when there is one.
+    dockings: list = field(default_factory=list)  # list[DockingConfig]
     # The parameter sweep (schema 29, decision PS-1): schema.sweep.SweepConfig;
     # None (the default) saves and hashes as before.
     sweep: sweep_schema.SweepConfig | None = None
@@ -4133,6 +4138,7 @@ class Scenario:
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
         _require_attitude_for_body_fixed_antennas(self.links, self.simulation_mode)
+        self._validate_dockings()
         _require(isinstance(self.overrides, list), "overrides must be a list")
         validate_overrides(self.overrides)
         # local import: schema.references only imports schema.scenario
@@ -4187,6 +4193,26 @@ class Scenario:
         otherwise the batch would draw a scale that changes nothing."""
         refusal = density_scale_refusal(self)
         _require(not refusal, f"monte_carlo dispersion of the atmosphere's {dispersion.quantity}: {refusal}")
+
+    def _validate_dockings(self) -> None:
+        """The dockings (schema 41), and what a run with them cannot have (decision MB-18)."""
+        validate_dockings(self.dockings, [sc.name for sc in self.spacecraft], [gs.name for gs in self.ground_stations])
+        if not self.dockings:
+            return
+        _require(self.simulation_mode == "full_attitude",
+                 "dockings are set but scenario.simulation_mode is 'orbit_only' -- a joined pair turns as one body, "
+                 "which 'full_attitude' mode simulates, or remove the dockings")
+        _require(self.sim_settings.integrator in ("rkf45", "rkf78"),
+                 f"dockings need an adaptive integrator (rkf45 or rkf78), not {self.sim_settings.integrator!r}")
+        _require(not runs_sequence(self.mission_sequence),
+                 "dockings do not run with a mission sequence: its burns change the speed of one spacecraft at once, "
+                 "which would tear a joined pair apart -- remove the sequence or the dockings")
+        limit_days = SimSettings._MAX_SINGLE_RUN_DAYS  # [day]
+        _require(self.sim_settings.duration_days <= limit_days,
+                 f"a run with dockings is one simulation, at most {limit_days:g} days (sim_settings.duration_days; "
+                 "the time of a separation counts from the start of the run) -- shorten the run",
+                 rule_id="schema.single_run", actual=f"{self.sim_settings.duration_days:g} days",
+                 limit=f"{limit_days:g} days")
 
     def _validate_sequence_time(self) -> None:
         """A Mission Sequence is one Basilisk run, so its clock may not pass
@@ -4286,7 +4312,7 @@ class Scenario:
             del data["monte_carlo"]["outcomes"]
         if data["monte_carlo"]["sampling"] == "random":  # the same (schema 9, decision MC-52)
             del data["monte_carlo"]["sampling"]
-        for key in ("value_marks", "presets", "imports", "links", "overrides"):  # the same (overrides: schema 32)
+        for key in ("value_marks", "presets", "imports", "links", "dockings", "overrides"):  # the same
             if not data[key]:
                 del data[key]
         for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
@@ -4403,6 +4429,7 @@ class Scenario:
         presets = _records(PresetRecord, data.pop("presets", []), "presets")
         imports = _records(ImportRecord, data.pop("imports", []), "imports")
         links = _records(LinkConfig, data.pop("links", []), "links")
+        dockings = _records(DockingConfig, data.pop("dockings", []), "dockings")
         overrides = _records(OverrideConfig, data.pop("overrides", []), "overrides")
         _optional_sections_from_dict(data)
         data["firmware"] = firmware_schema.section_from_dict(data.get("firmware"), _record, _records, _fields_of)
@@ -4410,7 +4437,8 @@ class Scenario:
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,
                     mission_sequence=mission_sequence, fsw_exports=fsw_exports, value_marks=value_marks,
-                    presets=presets, imports=imports, links=links, overrides=overrides)
+                    presets=presets, imports=imports, links=links, dockings=dockings,
+                    overrides=overrides)
         return _record(Scenario, data, "the scenario")
 
     def save(self, path: str | Path) -> None:

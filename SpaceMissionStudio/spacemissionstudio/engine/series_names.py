@@ -33,6 +33,7 @@ from __future__ import annotations
 import re
 
 
+from ..schema import docking as docking_schema
 from ..schema import flight_software
 from ..schema.command import finite_burn_spacecraft, is_finite_burn
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
@@ -253,6 +254,8 @@ def expected_series_names(scenario: Scenario) -> list[str]:
                                                             "gravity_loss")]
     names += _model_analyses_series(scenario)
     names += _link_series(scenario)
+    names += [name for docking in getattr(scenario, "dockings", None) or []  # engine.docking
+              for name in docking_schema.series_names(docking)]
     return sorted(dict.fromkeys(names))
 
 
