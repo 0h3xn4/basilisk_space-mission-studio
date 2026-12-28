@@ -16,15 +16,23 @@ jobs:
         with:
           python-version: 3.14
           conan-args: --opNav True --mujoco True --rustModules True
-      - name: gw0's modules of run 52268993165 in its order, then test_multipleInterfaces, in one process
+      - name: The scenario test, then the original and the fixed test_multipleInterfaces
         shell: bash
         working-directory: src
         env:
           MPLBACKEND: agg
           PYTHONPATH: ${{ github.workspace }}/.github/probe
         run: |
-          mods=$(for m in $(cat ../.github/probe/gw0_order.txt); do [ -e "$m" ] && echo "$m"; done)
-          echo "$(echo "$mods" | wc -l) modules"
-          pytest -p kernel_probe -n 0 -m "not ciSkip" -q -s --timeout=600 --continue-on-collection-errors \
-            $mods simulation/environment/spiceInterface/_UnitTest/test_multipleInterfaces.py 2>&1 \
-            | grep -E "KERNELS|passed|failed|FAILED|ERROR|error:|assert [0-9]+ == 0" || true
+          echo "== original"
+          pytest -p kernel_probe -n 0 -q -s -rA --timeout=600 tests/test_scenarioStationKeepingMultiSat.py \
+            simulation/environment/spiceInterface/_UnitTest/test_multipleInterfaces.py 2>&1 \
+            | grep -E "KERNELS|passed|failed|^(PASSED|FAILED)|assert [0-9]+ == " || true
+          echo "== fixed"
+          cp ../.github/probe/test_multipleInterfaces_fixed.py simulation/environment/spiceInterface/_UnitTest/test_multipleInterfaces.py
+          pytest -p kernel_probe -n 0 -q -s -rA --timeout=600 tests/test_scenarioStationKeepingMultiSat.py \
+            simulation/environment/spiceInterface/_UnitTest/test_multipleInterfaces.py 2>&1 \
+            | grep -E "KERNELS|passed|failed|^(PASSED|FAILED)|assert [0-9]+ == " || true
+          echo "== fixed alone"
+          pytest -p kernel_probe -n 0 -q -s -rA --timeout=600 \
+            simulation/environment/spiceInterface/_UnitTest/test_multipleInterfaces.py 2>&1 \
+            | grep -E "KERNELS|passed|failed|^(PASSED|FAILED)|assert [0-9]+ == " || true
