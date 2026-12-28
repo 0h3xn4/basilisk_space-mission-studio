@@ -95,7 +95,6 @@ jobs:
   # run or a release has no base commit and checks nothing here.
   pre-commit:
     needs: changes
-    if: false  # probe
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -176,7 +175,7 @@ jobs:
   test:
     name: test (${{ matrix.shard }}/4)
     needs: changes
-    if: false  # probe
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -344,7 +343,7 @@ jobs:
   # failed too, as the metrics did before the split.
   quality:
     needs: [changes, test]
-    if: false  # probe
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -468,7 +467,7 @@ jobs:
         os: [windows-latest]
         # The suite in five shards (pytest --shard K/N, decision CI-3),
         # shared out by their measured time (decision CI-5).
-        shard: [5]  # probe
+        shard: [1, 2, 3, 4, 5]
     runs-on: ${{ matrix.os }}
     # The whole Windows suite took 85 to 90 minutes in December 2026 (7,100
     # tests); at 90 the 2.22.0 release run was cancelled at its limit

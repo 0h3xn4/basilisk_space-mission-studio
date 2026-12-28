@@ -212,15 +212,6 @@ jobs:
           $env:QT_QPA_PLATFORM = "windows"
           python -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\gui_smoke.py") $env:INSTALLED_PYTHON $version
           if ($LASTEXITCODE -ne 0) { throw "GUI smoke test failed with Windows' window system (exit code $LASTEXITCODE)" }
-      - name: Probe, not to merge, the installed app reads its pictures
-        working-directory: ${{ runner.temp }}
-        run: |
-          $probe = Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\windows\probe_pictures.py"
-          python -I $probe $env:INSTALLED_PYTHON
-          if ($LASTEXITCODE -ne 0) { throw "a picture was not read (exit code $LASTEXITCODE)" }
-          $env:QT_QPA_PLATFORM = "windows"
-          python -I $probe $env:INSTALLED_PYTHON
-          if ($LASTEXITCODE -ne 0) { throw "a picture was not read with Windows' window system (exit code $LASTEXITCODE)" }
       # The setup of a published release gives the numbers of that release (decision WIN-8).
       - name: Every template of the installed app gives the release's recorded results
         if: github.event_name != 'push'
