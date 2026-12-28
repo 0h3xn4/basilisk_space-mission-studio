@@ -69,7 +69,7 @@ solar-activity prediction.
 
 On the first start, the card
 **Fetch or update reference data?** on **Home** asks to download them,
-one time (about 30 MB). Without internet, copy them from another
+one time (about 5 MB). Without internet, copy them from another
 computer ([Work offline](user-manual/reference-data.md#work-offline)).
 
 **Linux** (x86_64; Ubuntu 22.04, Debian 12 or newer): double-click

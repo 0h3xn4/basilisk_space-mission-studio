@@ -193,6 +193,28 @@ def test_the_time_cursor_moves_the_view(shown, qtbot):
     wait_until_drawn(qtbot, view, expected)
 
 
+def test_a_time_picked_before_the_view_is_built_is_shown_first(qtbot):
+    """A click in the Timeline, then the first visit of the 3D view: the
+    view opens at the picked time, not at the start of the run."""
+    from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
+    from spacemissionstudio.gui.time_cursor import TimeCursor
+
+    view = MissionViewWidget()
+    qtbot.addWidget(view)
+    cursor = TimeCursor()
+    view.set_time_cursor(cursor)
+    cursor.set_time(2900.0)  # [s]
+    view.resize(900, 600)
+    view.show()
+    view.set_run(*_run())
+    wait_until_ready(qtbot, view)
+    expected = int(np.argmin(np.abs(view.scene.times_s - 2900.0)))
+    assert view.slider.value() == expected
+    assert "T+00:48:" in view.time_label.text()
+    wait_until_drawn(qtbot, view, expected)
+    assert cursor.time_s == 2900.0  # opening a view moves nothing
+
+
 def test_the_overlay_shows_the_time_in_iso_8601_utc(shown, qtbot):
     """The overlay's first line is the frame's UTC time, ISO 8601 with Z,
     the same as the controls'; then the elapsed time and the speed."""

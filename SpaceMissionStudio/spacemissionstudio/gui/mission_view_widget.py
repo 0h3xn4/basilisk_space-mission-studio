@@ -940,7 +940,8 @@ class MissionViewWidget(QWidget):
     def _show_scene(self, scene, payload: str, restore=None) -> None:
         """Show ``scene`` (its page data ``payload``); ``restore``: the view
         (its text) and time [s] (None: the end) a live run was shown in,
-        kept with the camera where it was."""
+        kept with the camera where it was. Without it, the view starts at
+        the time cursor, when another view has set one."""
         self.scene = scene
         self._payload = payload
         self._scene_sent = False
@@ -972,6 +973,11 @@ class MissionViewWidget(QWidget):
             self.slider.setValue(frame)
             self.slider.blockSignals(False)
             self._sim_time = float(times[frame])
+        elif self._live is None and self._time_cursor is not None and self._time_cursor.time_s is not None:
+            self._sim_time = float(self._time_cursor.time_s)  # [s] picked in another view before this one was built
+            self.slider.blockSignals(True)
+            self.slider.setValue(int(np.argmin(np.abs(times - self._sim_time))))
+            self.slider.blockSignals(False)
         self.view_combo.blockSignals(False)
         self._show_scale_note()
         self._update_time_label(self.slider.value())
