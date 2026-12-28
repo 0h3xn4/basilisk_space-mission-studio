@@ -36,7 +36,7 @@ import re
 from ..schema import flight_software
 from ..schema.command import finite_burn_spacecraft, is_finite_burn
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
-from . import attitude_modes, cmg, detumble, earth_radiation_pressure, facet_shadowing, libration_series, link_budget, slosh
+from . import arms, attitude_modes, cmg, detumble, earth_radiation_pressure, facet_shadowing, libration_series, link_budget, slosh
 from .power_modes import follows_budget
 
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
@@ -215,6 +215,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     names += flight_software.series_names(name, sc.flight_software)  # further pointing modes (engine.mode_manager)
     names += _solar_array_series(sc)
     names += slosh.series_names(name, sc)  # propellant slosh (engine.slosh)
+    names += arms.series_names(name, sc)  # arms and booms (engine.arms)
     names += facet_shadowing.series_names(name, sc)  # the shaded facets (engine.facet_shadowing)
     names += earth_radiation_pressure.series_names(name, sc)  # albedo and infrared (engine.earth_radiation_pressure)
     if sc.data_handling is not None:

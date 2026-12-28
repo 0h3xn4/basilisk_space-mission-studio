@@ -82,7 +82,8 @@ MODULE_FIELDS: dict[tuple[str, str], Source] = {
 # The fixed configuration messages, by payload type.
 CONSTANT_MESSAGES: dict[str, Source] = {
     "VehicleConfig": Source("inertia_kg_m2", f"{_EDITOR} > Mass and drag > Center of mass and moments of inertia",
-                            "plus each flexible solar array's undeflected inertia (engine.solar_arrays)"),
+                            "plus each flexible solar array's undeflected inertia (engine.solar_arrays) and each arm "
+                            "or boom segment's where it starts (engine.arms)"),
     "RWArrayConfig": Source("actuators[kind=reaction_wheel].params", f"{_EDITOR} > Sensors and actuators",
                             "through Basilisk's simIncludeRW.rwFactory"),
     "THRArrayConfig": Source("actuators[kind=thruster].params", f"{_EDITOR} > Sensors and actuators",

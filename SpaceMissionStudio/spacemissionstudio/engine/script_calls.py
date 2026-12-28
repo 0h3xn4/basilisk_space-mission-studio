@@ -2075,6 +2075,40 @@ def _data_handling(writer: _Writer, model: Model, task: Task) -> None:
             writer.show(entry, read=False)
 
 
+_SEGMENT_PLACE = re.compile(r"spacecraft\[(\d+)\]\.(hinged_segments|sliding_segments)\[")
+
+
+def _chain_place(writer: _Writer, tag: str) -> tuple[int, str] | None:
+    """``(spacecraft, field)`` of the arm or boom that the MovePlan ``tag``
+    drives, from its journal."""
+    found = next(filter(None, (_SEGMENT_PLACE.match(e.detail) for e in writer.by_module.get(tag, {}).values())), None)
+    return (int(found[1]), found[2]) if found is not None else None
+
+
+def _made_by_arm(writer: _Writer, model: Model) -> dict[str, str]:
+    """The effector and the profilers that ``arms.build_chain`` makes with
+    the plan of an arm or a boom."""
+    entries = writer.by_module.get(model.tag, {})
+    return _made_by_journal(*(name for name in entries if name.startswith(("effector", "profilers["))))(writer, model)
+
+
+def _arm(writer: _Writer, model: Model, task: Task) -> None:
+    """``arms.build_chain``: an arm's or a boom's effector, the profiler of
+    each joint and SpaceMissionStudio's plan of the moves."""
+    place = _chain_place(writer, model.tag)
+    if place is None or place[0] not in writer.spacecraft_by_index:
+        return
+    index, field_name = place
+    plans = sorted((tag for tag, name in writer.classes.items()
+                    if name == model.class_name and _chain_place(writer, tag) == place), key=writer.first_entry.get)
+    craft = f"scenario.spacecraft[{index}]"
+    _builder_call(writer, model, "arms.build_chain", [
+        "sim", _text(task.name), f"{craft}.name", craft, writer.spacecraft_by_index[index], _text(field_name),
+        str(plans.index(model.tag))], f"spacecraft[{index}].{field_name}: Basilisk's effector of the arm or boom, a "
+        "profiler for each joint and SpaceMissionStudio's plan of the moves", variable=f"{model.tag}_chain",
+        returns="plan")
+
+
 def _recorder(writer: _Writer) -> str:
     """The name of the recorder function of the calls (``record(msg)``,
     as ``engine.service`` makes its recorders), written once."""
@@ -2270,6 +2304,7 @@ _SMS_BUILDERS = {
     "_DataLedger": (_data_handling, _made_by_data_handling),
     "OpNavCamera": (_optical_navigation, _made_by_optical_navigation),
     "LandmarkCameraInputs": (_landmark_navigation, _made_by_landmark_navigation),
+    "MovePlanModule": (_arm, _made_by_arm),
 }
 
 

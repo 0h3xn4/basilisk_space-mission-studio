@@ -193,6 +193,10 @@ def mass_budget(sc) -> MassBudget:
              f"budgets.equipment[{item.name}].mass_kg")
     for array in sc.solar_arrays:
         line(array.name, "solar array", "solar_array", "", array.mass_kg, f"solar_arrays[{array.name}].mass_kg")
+    for key in ("hinged_segments", "sliding_segments"):
+        for segment in getattr(sc, key):
+            if segment.mass_kg > 0.0:  # a segment without mass is only a joint
+                line(segment.name, "arm or boom", "mechanisms", "", segment.mass_kg, f"{key}[{segment.name}].mass_kg")
     for name, key in (("fuel tank", "fuel_tank"), ("station keeping", "station_keeping"),
                       ("GEO station keeping", "geo_station_keeping"),
                       ("libration station keeping", "libration_station_keeping"), ("constant thrust", "constant_thrust")):

@@ -61,6 +61,7 @@ from datetime import timedelta, UTC
 from .. import constants
 from ..config import registry
 from ..durations import duration_text
+from ..schema.arms import all_segments
 from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import INTEGRATOR_TOLERANCE_PARAMETERS, SUN_TRACKING_DRIVES, preset_records
 from . import earth_orientation, landmarks, opnav, small_bodies
@@ -520,6 +521,20 @@ def _solar_array_section(scenario) -> ExplanationSection | None:
     if any(a.drive in SUN_TRACKING_DRIVES for sc in with_arrays for a in sc.solar_arrays):
         badges.insert(1, Badge("Sun-tracking arrays", "accent"))
     return ExplanationSection(title="Flexible solar arrays", badges=badges, notes=notes)
+
+
+def _arms_section(scenario) -> ExplanationSection | None:
+    """Arms and booms (engine.arms): their segments, mass and moves."""
+    notes = []
+    for sc in scenario.spacecraft:
+        segments = all_segments(sc)
+        if segments:
+            moves = sum(len(segment.moves) for segment in segments)
+            notes.append(f"{sc.name}: {len(sc.hinged_segments)} hinged and {len(sc.sliding_segments)} sliding "
+                         f"segment{'s' if len(segments) > 1 else ''}, {sum(s.mass_kg for s in segments):g} kg, "
+                         f"{moves} move{'' if moves == 1 else 's'} in the plan")
+    return ExplanationSection(title="Arms and booms", badges=[Badge("Moving segments", "accent")],
+                              notes=notes) if notes else None
 
 
 def _drive_options(tracking: list) -> str:
@@ -1105,7 +1120,7 @@ def _explain(scenario) -> ScenarioExplanation:
     # logged; it used to blank the whole tab, with nothing logged (L21).
     sections = []
     for build in (_checks_section, _value_marks_section, _overrides_section, _formation_section, _attitude_section,
-                  _environment_section, _power_comms_section, _data_handling_section, _solar_array_section,
+                  _environment_section, _power_comms_section, _data_handling_section, _solar_array_section, _arms_section,
                   _optical_navigation_section, _small_body_section, _ground_stations_section,
                   _monte_carlo_section):
         try:

@@ -402,6 +402,16 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("attitude.cmg_step_too_large", "Control moment gyros need a short dynamics step.",
          "The gimbals and the body exchange momentum faster than a longer step can follow; the run stops.",
          "Set the dynamics step at or below the size the message gives."),
+    # Arms and booms (engine.arms, schema 39).
+    Rule("arms.step_too_large", "The motors of an arm or a boom need a short dynamics step.",
+         "A motor and a light body or segment move against each other faster than a longer step can follow; the run "
+         "stops.", "Set the dynamics step at or below the size the message gives, or lower the motor's frequency."),
+    Rule("arms.coarse_step", "The motor of a moving joint needs about ten dynamics steps for each of its periods.",
+         "The motor gets its command once each step; with a longer step the joint follows it in jumps.",
+         "Set the dynamics step at or below the size the message gives, or lower the motor's frequency."),
+    Rule("arms.late_move", "The moves of an arm or a boom must end within the run.",
+         "A move after the end does not happen, and one that has not ended is cut off.",
+         "Start the move earlier, or lengthen the run."),
     Rule("sensors.sun_sensor_facing", "A Sun-pointing spacecraft needs a sun sensor facing the Sun-pointing axis.",
          "Otherwise none sees the Sun once pointed.", "Turn a sun sensor's normal toward the axis.",
          parameter="checks.css_facing_min_cosine"),

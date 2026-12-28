@@ -338,7 +338,8 @@ def planning_scenario(scenario, end_s: float, step_s: float):
     for sc in planned.spacecraft:
         sc.fsw_mode = None
         sc.fsw_params = {}
-        for name in ("sensors", "actuators", "solar_arrays", "facets"):  # facet drag needs the attitude
+        for name in ("sensors", "actuators", "solar_arrays", "facets", "slosh", "hinged_segments",
+                     "sliding_segments"):  # facet drag needs the attitude
             setattr(sc, name, [])
         for name in ("power", "rf_link", "comms_pointing", "data_handling", "model_analyses", "thermal",
                      "momentum_dumping", "magnetic_momentum_management", "navigation_error", "fuel_tank",

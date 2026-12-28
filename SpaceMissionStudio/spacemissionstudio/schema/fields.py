@@ -105,6 +105,8 @@ LIST_ITEMS = {
     ("SpacecraftConfig", "actuators"): "ActuatorConfig",
     ("SpacecraftConfig", "facets"): "FacetConfig",
     ("SpacecraftConfig", "solar_arrays"): "SolarArrayConfig",
+    ("SpacecraftConfig", "hinged_segments"): "HingedSegmentConfig",
+    ("SpacecraftConfig", "sliding_segments"): "SlidingSegmentConfig",
     ("SpacecraftModelConfig", "parts"): "ModelPartConfig",
     ("SpacecraftModelConfig", "meshes"): "ModelMeshConfig",
     ("SpacecraftModelConfig", "equipment"): "MountedEquipmentConfig",

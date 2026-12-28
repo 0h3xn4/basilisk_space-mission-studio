@@ -38,8 +38,9 @@ The positions moved (:func:`move_origin`):
   ``mount.position_m`` (when not in a part's frame) and its ``r_B``
   (thruster) or ``rWB_B`` (wheel), the RF antenna's mount (when not in a
   part's frame), each facet's ``location_b``, the fuel
-  tank's ``tank_position_b_m``, each solar array's ``hinge_position_b``
-  and each slosh mode's ``position_b_m``.
+  tank's ``tank_position_b_m``, each solar array's ``hinge_position_b``,
+  each slosh mode's ``position_b_m``, and each arm or boom segment's
+  ``joint_position_b_m`` and ``center_of_mass_b_m``.
 
 An import record keeps the values it wrote, to tell a value edited since
 from one it may update; :func:`shift_record_values` moves its positions
@@ -51,6 +52,8 @@ from __future__ import annotations
 import re
 
 import numpy as np
+
+from ..schema.arms import all_segments
 
 #: The import record value paths that are positions from B, by their end.
 _RECORD_POSITION = re.compile(r"(\.position_b_m|\.mount\.position_m|\.params\.r_B|\.params\.rWB_B)\[([0-2])\]$")
@@ -171,6 +174,13 @@ def move_spacecraft_origin(sc, d) -> list[str]:
         mode.position_b_m = _moved(mode.position_b_m, d)
     if modes:
         moved.append(f"{len(modes)} slosh mode(s)")
+    segments = all_segments(sc)
+    for segment in segments:
+        segment.center_of_mass_b_m = _moved(segment.center_of_mass_b_m, d)
+        if hasattr(segment, "joint_position_b_m"):
+            segment.joint_position_b_m = _moved(segment.joint_position_b_m, d)
+    if segments:
+        moved.append(f"{len(segments)} arm or boom segment(s)")
     return moved
 
 
