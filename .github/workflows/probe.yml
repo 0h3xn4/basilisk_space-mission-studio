@@ -22,17 +22,12 @@ jobs:
       - uses: ./.github/actions/sms-windows-stack
         with:
           install: "true"
-      - name: Which tests are in the shard, and the two tests in one process
-        env:
-          SMS_TESTS_WITHOUT_SUPPORT_DATA: "1"
+      - uses: ./.github/actions/sms-reference-data
+      - name: Which tests are in the shard, with the job's own arguments
         run: |
           foreach ($k in 1..5) {
-            python -m pytest --collect-only -q --shard $k/5 tests > shard.txt 2>&1
+            python -m pytest tests -q -n 0 -p no:cacheprovider --collect-only --shard $k/5 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py > shard.txt 2>&1
             "shard $k"; Get-Content shard.txt | Select-Object -Last 1
-            Select-String -Path shard.txt -Pattern "test_png_keeps_its_image", "test_the_earth_shows_land" | ForEach-Object { "  in shard ${k}: " + $_.Line }
+            Select-String -Path shard.txt -Pattern "test_png_keeps_its_image", "test_the_earth_shows_land", "test_home_start.py::test_recovered_work_is_a_card" | ForEach-Object { "  in shard ${k}, line " + $_.LineNumber + ": " + $_.Line }
           }
-          $a = "tests/test_output_provenance.py::test_png_keeps_its_image_and_carries_the_record"
-          $b = "tests/gui/test_icons.py::test_the_earth_shows_land_not_only_ocean"
-          "== the Earth test alone"; python -m pytest -q -p no:cacheprovider $b 2>&1 | Select-Object -Last 3
-          "== after the PNG test"; python -m pytest -q -p no:cacheprovider $a $b 2>&1 | Select-Object -Last 4
           exit 0
