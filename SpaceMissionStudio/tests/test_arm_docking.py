@@ -31,7 +31,7 @@ import pytest
 from tests.test_approach import _approaching, _upright
 from tests.test_arms import _diagonal, _hinged, _momentum, _parts, _sliding
 
-from spacemissionstudio.engine import arms, contact, docking
+from spacemissionstudio.engine import arms, contact, docking, joint_loads
 from spacemissionstudio.schema import load_scenario, migrations
 from spacemissionstudio.schema.docking import rename_segment
 from spacemissionstudio.schema.scenario import DockingConfig, ScenarioValidationError, parse_scenario_text, scenario_text
@@ -175,6 +175,11 @@ def _fly(grip, duration_s, hinged=(), sliding=(), step_s=0.1, client_at=None):
     built = arms.build(sim, "t", "tug", first, crafts[0], lambda message: message.recorder())
     joint = docking.build_docking(sim, "t", grip, first, second, *crafts, crafts[0], step_s,
                                   built[0].effector if grip.port_1_segment else None)
+    for chain in built:
+        on = joint_loads.dockings_on([grip], "tug", chain.segments)
+        chain.loads = joint_loads.build_loads(sim, "t", "tug", chain, crafts[0], [segment for _docking, segment in on], 0.0)
+        for number, _on in enumerate(on):
+            joint_loads.hold(chain.loads, number, joint)
     states = [message.recorder() for message in (*(craft.scStateOutMsg for craft in crafts), joint.carrier)]
     joint.joined_recorder, joint.load_recorder = joint.control.joinedOutMsg.recorder(), joint.port.constraintElements.recorder()
     for recorder in (*states, joint.joined_recorder, joint.load_recorder):

@@ -184,7 +184,8 @@ You plan the moves of each joint. The body turns and shifts with them.
 A joint can also open on a released spring and latch, and a segment can
 carry solar cells (`simpleSolarPanel`, schema 40). Thus a folded solar
 array opens during the run.
-See [Arms and booms](../models/arms-and-booms.md).
+
+Each joint records the force and the torque that it carries. See [Arms and booms](../models/arms-and-booms.md).
 
 Two spacecraft can be joined at their ports (`Scenario.dockings`, schema
 41, `constraintDynamicEffector`). They start joined, or join during the

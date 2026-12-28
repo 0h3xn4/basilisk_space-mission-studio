@@ -93,7 +93,7 @@ from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
 from . import (approach, arms, atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, docking, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
-               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
+               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, joint_loads, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                magnetic_dipole,
                mid_step, mode_manager,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
@@ -1581,6 +1581,7 @@ class SimulationService:
         for sc_index, sc_config in enumerate(scenario.spacecraft):
             self._build_spacecraft(ctx, sc_index, sc_config)
         self._build_dockings(ctx)
+        self._build_joint_loads(ctx)
         self._build_phasing_keeping(ctx)
         self._build_roe_formations(ctx)
         self._build_optical_navigation(ctx)
@@ -2354,6 +2355,24 @@ class SimulationService:
             if flight is not None:
                 approach.connect(flight, joint.carrier, joint.control)
                 joint.flight = flight
+
+    def _build_joint_loads(self, ctx: _BuildContext) -> None:
+        """What each joint of the arms and booms carries (``engine.joint_loads``), a grabbed spacecraft included."""
+        joints = {joint.docking.name: joint for joint in self._joints}
+        for sc_index, config in enumerate(ctx.scenario.spacecraft):
+            handle = self._handles[config.name]
+            for chain in handle.arm_chains:
+                on = joint_loads.dockings_on(ctx.scenario.dockings, config.name, chain.segments)
+                chain.loads = joint_loads.build_loads(self.scSim, ctx.dyn_task_name, config.name, chain, handle.sc_object,
+                                                      [segment for _docking, segment in on],
+                                                      self.scenario.sim_settings.record_interval_s)
+                if build_journal.enabled():
+                    joint_loads.journal(chain.loads, chain, config.name, f"spacecraft[{sc_index}].{chain.kind}_segments")
+                for number, (index, _segment) in enumerate(on):
+                    joint = joints[ctx.scenario.dockings[index].name]
+                    joint_loads.hold(chain.loads, number, joint)
+                    if build_journal.enabled():
+                        joint_loads.journal_hold(chain.loads, number, joint, f"dockings[{index}]")
 
     def _build_hub(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Create the spacecraft's hub, its initial state, integrator, gravity and recorder."""
@@ -4962,7 +4981,8 @@ class SimulationService:
         if handle.slosh_logger is not None:
             for series in slosh.series(name, handle.slosh_logger):
                 result.add(series)
-        for series in arms.series(name, handle.arm_chains):
+        loads = [series for chain in handle.arm_chains for series in joint_loads.series(chain.loads, name, chain)]
+        for series in [*arms.series(name, handle.arm_chains), *loads]:
             result.add(series)
 
     def _add_mission_results(self, result: ResultSet, name: str, handle) -> None:

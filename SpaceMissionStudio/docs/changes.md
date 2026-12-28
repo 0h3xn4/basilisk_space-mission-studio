@@ -17,6 +17,15 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: the loads in the joints of arms and booms (decisions MB-34 to MB-36)
+
+**No existing number changes.** Each joint of an arm or a boom has two new
+series, `joint_force` and `joint_torque`. A scenario without segments has
+the same results and the same simulation as before.
+
+- Checked with `tests/test_joint_loads.py`, `tests/test_arms.py` and the
+  golden files, which do not change.
+
 ## 2026-12-28: schema version 44, a port on an arm (decisions MB-30 to MB-33)
 
 **No existing number changes.** The scenario file moves to version 44 for

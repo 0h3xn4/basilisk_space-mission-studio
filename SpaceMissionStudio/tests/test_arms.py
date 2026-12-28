@@ -30,7 +30,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from spacemissionstudio.engine import arms, solar_arrays
+from spacemissionstudio.engine import arms, joint_loads, solar_arrays
 from spacemissionstudio.engine.scenario_checks import scenario_warnings
 from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.arms import chains, move_duration
@@ -251,8 +251,8 @@ def test_the_longest_step_counts_the_latches():
 # -- with Basilisk ------------------------------------------------------------------
 
 def _free_run(hinged, sliding, duration_s, hub_mass_kg, hub_inertia, step_s=0.5, rate=(0.0, 0.0, 0.0)):
-    """The chains on a body in free space, without forces: ``(chains, the
-    spacecraft's recorder)``."""
+    """The chains on a body in free space, without forces, each with the
+    loads of its joints: ``(chains, the spacecraft's recorder)``."""
     pytest.importorskip("Basilisk")
     from Basilisk.simulation import spacecraft, svIntegrators
     from Basilisk.utilities import macros, SimulationBaseClass
@@ -270,6 +270,8 @@ def _free_run(hinged, sliding, duration_s, hub_mass_kg, hub_inertia, step_s=0.5,
     body.setIntegrator(integrator)
     sim.AddModelToTask("task", body, 10)
     built = arms.build(sim, "task", "sat", config, body, lambda message: message.recorder())
+    for chain in built:
+        chain.loads = joint_loads.build_loads(sim, "task", "sat", chain, body, [], 0.0)
     recorder = body.scStateOutMsg.recorder()
     sim.AddModelToTask("task", recorder)
     sim.InitializeSimulation()
@@ -426,7 +428,7 @@ def test_the_cells_of_a_wing_make_power_once_it_opens_and_the_script_builds_the_
     ours = {series for series in result.series if ".hinged." in series}
     assert ours == {series for series in expected_series_names(scenario) if ".hinged." in series}
     assert {lineage_of(series, scenario).model_tag for series in ours} == {
-        f"{name}Hinged_inner", f"{name}HingedPlan_inner", *(f"{name}HingedCells_{s.name}" for s in _wing())}
+        f"{name}Hinged_inner", f"{name}HingedPlan_inner", f"{name}Hinged_inner_loads", *(f"{name}HingedCells_{s.name}" for s in _wing())}
     for segment in _wing():
         power = result.series[f"{name}.hinged.{segment.name}.power"]
         assert np.all(power.data[power.time_s < 20.0] == 0.0) and power.data[-1, 0] > 100.0  # [W]
@@ -465,10 +467,11 @@ def test_a_run_records_every_joint_and_the_calls_of_the_script_build_the_same():
     assert result.series[f"{name}.sliding.stage-2.extension"].data[-1, 0] == pytest.approx(0.5, abs=1e-3)
     for series in result.series:
         if ".hinged." in series or ".sliding." in series:
-            assert lineage_of(series, scenario).producer == "basilisk_message", series
+            made_by = "sms_module" if ".joint_" in series else "basilisk_message"
+            assert lineage_of(series, scenario).producer == made_by, series
     assert lineage_of(f"{name}.hinged.fore.angle", scenario).model_tag == f"{name}Hinged_shoulder"
     text = script_export.export(scenario, _TEMPLATES, "arm.json")
-    assert text.count("= arms.build_chain(") == 2
+    assert text.count("= arms.build_chain(") == text.count("= joint_loads.build_loads(") == 2
     namespace = {"__name__": "arm_script"}
     exec(compile(text, "arm_script.py", "exec"), namespace)
     report = script_calls.check_build(namespace["build_basilisk"](), namespace["scenario_from_values"](), _TEMPLATES)

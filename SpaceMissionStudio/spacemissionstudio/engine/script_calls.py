@@ -2140,6 +2140,20 @@ def _arm(writer: _Writer, model: Model, task: Task) -> None:
         returns="plan")
 
 
+def _joint_loads(writer: _Writer, model: Model, task: Task) -> None:
+    """``joint_loads.build_loads``: the loads in the joints of an arm or a
+    boom, whose chain the calls made before."""
+    entries = writer.by_module.get(model.tag, {})
+    index = _sms_index(writer, model)
+    effector = writer.modules.get(model.tag.removesuffix("_loads"))
+    if index is None or effector is None:
+        return
+    _builder_call(writer, model, "joint_loads.build_loads", [
+        "sim", _text(task.name), f"scenario.spacecraft[{index}].name", effector.removesuffix(".effector"), writer.spacecraft_by_index[index],
+        repr(entries["grippers"].value), "scenario.sim_settings.record_interval_s"],
+        f"spacecraft[{index}]: the force and the torque in each joint of the arm or boom")
+
+
 _DOCKING_PLACE = re.compile(r"dockings\[(\d+)\]\.")
 
 
@@ -2366,6 +2380,7 @@ _SMS_BUILDERS = {
     "OpNavCamera": (_optical_navigation, _made_by_optical_navigation),
     "LandmarkCameraInputs": (_landmark_navigation, _made_by_landmark_navigation),
     "MovePlanModule": (_arm, _made_by_arm),
+    "JointLoadsModule": (_joint_loads, lambda writer, model: {}),
     "DockingControlModule": (_docking, _made_by_journal("port", "push")),
 }
 

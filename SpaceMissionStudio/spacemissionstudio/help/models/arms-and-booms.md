@@ -3,7 +3,8 @@
 A spacecraft can carry segments that move during the run: a robotic arm
 that turns at its joints, a boom that slides out, or a folded solar array
 that opens. Their mass moves with them, so each move turns and shifts the body. This page tells how
-the app simulates that. Code: `engine/arms.py` and `schema/arms.py`.
+the app simulates that. Code: `engine/arms.py` and `schema/arms.py`,
+and `engine/joint_loads.py` for the loads in the joints.
 Decisions: MB-1 to MB-12.
 
 The app does not add equations of its own here. The motion comes from
@@ -161,7 +162,7 @@ finding `arms.late_move` names a move that ends after the run.
 
 ## Results
 
-Each joint has three series, and up to two more.
+Each joint has five series, and up to two more.
 
 | Series | Unit | Meaning |
 |---|---|---|
@@ -174,10 +175,37 @@ Each joint has three series, and up to two more.
 | `<name>.sliding.<segment>.speed` | m/s | The speed. |
 | `<name>.sliding.<segment>.motor_force` | N | The force of the motor on the joint. |
 
+| `<name>.<kind>.<segment>.joint_force` | N | The force in the joint, on the outer part. `<kind>` is `hinged` or `sliding`. |
+| `<name>.<kind>.<segment>.joint_torque` | N·m | The torque in the joint, on the outer part. |
+
 A sliding segment has `hold` and `power` too. The torque or the force is
 that of the motor or the spring, and that of the latch once the joint has
-latched. While the joint is held, the lock carries the load, which the
-results do not show.
+latched. While the joint is held, the lock carries the load, which only
+the loads in the joint show.
+
+## The loads in a joint
+
+The motor holds one axis. The bearing and the structure of the joint carry
+the rest. `joint_force` and `joint_torque` give all of it, as three
+components in the axes of the segment. Those axes are the body axes, turned
+with the joints.
+
+The app computes the loads from the motion. Over one dynamics step `dt`,
+a segment of the mass `m` and the inertia `I` got
+
+    F = m (Δv - g dt) / dt    and    T = Δ(I ω) / dt
+
+`Δv` is the change of its speed, `g` the gravity and `ω` its turn rate.
+The load of a joint is the sum over all segments outward of it, with the
+lever arms at the middle of the step. A spacecraft that the arm holds adds
+the load of its port ([Docking and separation](docking-and-separation.md)).
+
+- The torque is about the joint of a hinged segment. A sliding segment
+  gives no point for its joint, so its torque is about its center of mass.
+- Each value is the mean over the last dynamics step before its time. The
+  first value is that of the first step.
+- The values are at the record interval. A short peak between two records
+  is not in them. Set a shorter interval to see a latch or a capture.
 
 ## How it was checked
 
@@ -199,12 +227,23 @@ results do not show.
 - The cells of a folded array make no power before the move. Open and
   flat, the three panels make the same power, to 5 percent.
 
+`tests/test_joint_loads.py` has these checks of the loads:
+
+- Two segments and a port agree with the hand calculation.
+- A body that turns pulls its segment with the force `m ω² r`.
+- About its axis, a joint carries what its motor gives, within 2 %. The
+  difference gets four times smaller with half the step.
+- The force in an arm that moves a spacecraft is the change of the momentum
+  of all that is outward of the joint.
+
 ## Assumptions and limits
 
-- A segment is rigid. A joint has no friction, no play and no end stops.
+- A segment is rigid, so the loads have no bending of it and no local
+  stress. A joint has no friction, no play and no end stops.
 - Drag, solar pressure and shadows do not see the segments. They use the
   body's areas or facets.
-- Gravity gradient torque does not see the segments.
+- Gravity gradient torque does not see the segments. The loads of the
+  joints have no drag, no solar pressure and no gravity gradient.
 - Segments do not shade each other's cells or the body's. The segments
   carry no instruments.
 - A spring hinge has a torque that goes to zero at the target, and a
@@ -233,6 +272,11 @@ results do not show.
   `scenarioExtendingBoom.py` and, for the solar cells on a panel that
   opens, `scenarioDeployingPanel.py`. Basilisk is by the AVS Lab, University of
   Colorado Boulder (ISC licence).
+
+- The loads from the motion, summed from the outside inward: J. Y. S. Luh,
+  M. W. Walker and R. P. C. Paul, "On-Line Computational Scheme for
+  Mechanical Manipulators", Journal of Dynamic Systems, Measurement, and
+  Control 102(2), 1980.
 
 The formulas of the motor are the usual ones of a spring, a mass and a
 damper. This page is written in this project's own words.

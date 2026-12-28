@@ -414,6 +414,8 @@ _NAMES = {
                 "reference": "translatingBodyRefInMsgs", "target": "linearTranslationRigidBodyInMsg",
                 "command": "linearTranslationRigidBodyOutMsg", "config": "translatingBodyConfigLogOutMsgs"},
 }
+#: What each joint carries (engine.joint_loads).
+LOAD_LEAVES = ("joint_force", "joint_torque")
 #: Each joint's series: the last part of the name, and the unit.
 _SERIES = {"hinged": (("angle", "rad"), ("rate", "rad/s"), ("motor_torque", "N*m")),
            "sliding": (("extension", "m"), ("speed", "m/s"), ("motor_force", "N"))}
@@ -434,6 +436,7 @@ class Chain:
     hold_recorders: list = field(default_factory=list)
     panels: list = field(default_factory=list)  # each segment's simpleSolarPanel, None without cells
     power_recorders: list = field(default_factory=list)  # their power, None without cells
+    loads: Any = None  # the module of engine.joint_loads
 
     @property
     def names(self) -> dict[str, str]:
@@ -944,7 +947,7 @@ def series(name: str, built: list[Chain]) -> list:
 
 def _segment_leaves(kind: str, segment, power: bool) -> list[str]:
     """The last parts of a segment's series names, in order."""
-    return [*(leaf for leaf, _unit_text in _SERIES[kind]), *(["hold"] if segment.held_first else []),
+    return [*(leaf for leaf, _unit_text in _SERIES[kind]), *LOAD_LEAVES, *(["hold"] if segment.held_first else []),
             *(["power"] if power and segment.cell_area_m2 > 0.0 else [])]
 
 

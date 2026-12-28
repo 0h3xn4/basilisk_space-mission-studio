@@ -330,6 +330,11 @@ RULES: tuple[Rule, ...] = (
               "command is the joint's profile (prescribedLinearTranslation {sc}SlidingProfile_{name}), or the target "
               "that a spring pulls it to; the motor's force is its spring and damper on the difference, and the latch's "
               "once the joint has latched"),
+    *(Rule(rf"^{_SC}\.{kind.lower()}\.(?P<name>[^.]+)\.(?:joint_force|joint_torque)$", "sms_module",
+           "joint_loads.JointLoadsModule", f"{{sc}}{kind}_{{first}}_loads", function="engine.joint_loads.joint_loads",
+           docs=_DOCS_ARMS, note="from the motion of the segments over the last dynamics step, less gravity and the load of "
+           "a port on them; on the outer part, in the axes of the segment")
+      for kind in ("Hinged", "Sliding")),
     *(Rule(rf"^{_SC}\.{kind.lower()}\.(?P<name>[^.]+)\.hold$", "sms_module", "arms.MovePlanModule",
            f"{{sc}}{kind}Plan_{{first}}", message="lockOutMsg / latchedOutMsg", field="effectorLockFlag",
            function="engine.arms", docs=_DOCS_ARMS,
