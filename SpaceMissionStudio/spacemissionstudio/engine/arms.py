@@ -336,6 +336,7 @@ def _column(vector) -> list:
 
 
 def _plan_class():
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import messaging, sysModel
     from Basilisk.utilities import macros
 
@@ -403,6 +404,7 @@ def make_effector(tag: str, segments: list):
 
 
 def _hinged_effector(tag: str, segments: list):
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.simulation import spinningBodyNDOFStateEffector
 
     effector = spinningBodyNDOFStateEffector.SpinningBodyNDOFStateEffector()
@@ -430,6 +432,7 @@ def _hinged_effector(tag: str, segments: list):
 
 
 def _sliding_effector(tag: str, segments: list):
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.simulation import linearTranslationNDOFStateEffector
 
     effector = linearTranslationNDOFStateEffector.LinearTranslationNDOFStateEffector()
@@ -455,6 +458,7 @@ def _sliding_effector(tag: str, segments: list):
 
 def make_profiler(tag: str, segment):
     """The Basilisk profiler of one joint."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     if is_hinged(segment):
         from Basilisk.simulation import prescribedRotation1DOF
 
