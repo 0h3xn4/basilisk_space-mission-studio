@@ -26100,3 +26100,55 @@ The records: SRelD issue 92 ("How 2.34.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md` and the front-page `README.md` (2.34.0). The pictures were
 checked before the merge, and none needed a change.
+
+## Release 2.35.0 prepared (2026-12-28)
+
+A minor release for Linux and Windows: it adds features. The scenario file
+goes from schema version 36 to 38. The owner decided on 2026-12-27 to
+release the C++ parts that are ready, and to test them before more of the
+window moves to C++.
+
+Contents since 2.34.0 (`git log 8de74d5..develop`):
+- the C++ parts: how they fit together (#598, CPP-1 to CPP-6), the
+  calculations (#599, CPP-7), the plots (#600, CPP-8), the 3D views (#604,
+  CPP-9 and CPP-10), the look and the forms (#608, CPP-11 and CPP-12);
+- the Windows version without Microsoft files (#612 and #614, WIN-3 to
+  WIN-8) and with the C++ parts (#615, WIN-9);
+- real central bodies and eclipse light in the 3D view (#608, VW-13 to
+  VW-17);
+- the ideas from NASA's GMAT: GM-01, GM-02 and GM-06 to GM-08 (#607),
+  GM-05 (#616), GM-03 and GM-04 (#618), and the fixes GMF-1 to GMF-5
+  (#605);
+- the ideas from NASA's 42: wheel rotor modes (#606, WJ-11 to WJ-14) and
+  the B-dot detumble with template 52 (#611, BD-1 to BD-8);
+- short thruster pulses (#609, TPI-1 to TPI-3, SRelD K-59);
+- the evidence of a firmware test with dropped steps (#619);
+- the repository for beginners (#601), the issue forms (#603), the sources
+  and the disclaimer (#610), and the backlog (#617);
+- the original Basilisk's new commits in the fork (#602, CI-11);
+- a test of the Results page (#596) and the record of the 2.34.0
+  publication (#597).
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.35.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.35.0` moved the waiting entries under
+2.35.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. The section has an introduction, Who should
+update and Known limits. SRelD issue 93 records the release, with the new
+limitation K-60 of the Windows version. The SDP, SRS, ICD (a change
+record row), CSD, SUM, `releasing.md` and `SpaceMissionStudio/README.md`
+name 2.35.0. The PDF editions are rebuilt.
+
+`packaging/releases_without_windows.txt` lists no version. So the release
+workflow builds, installs and attaches the Windows setup program again.
+
+Some results change: runs with pulsed thrusters (K-59). The golden files
+of templates 11, 12 and 17 were written again with #609, and template 52
+has a new one. The other golden files are byte for byte those of 2.34.0.
+
+`SpaceMissionStudio/README.md` still named schema version 37, and
+`docs/reference/limitations.md` still said that there is no detumble. Both
+are corrected.
+
+The space weather is not refreshed: no package carries it since #440,
+and the app fetches it on its first start.
