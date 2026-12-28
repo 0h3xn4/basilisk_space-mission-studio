@@ -470,6 +470,8 @@ def _capture(path: Path, span_days: float = SPAN_DAYS) -> dict:
         # without the consent a scenario from elsewhere needs.
         result, command_summary = MissionEngine(run, service=service, allow_scripts=True).run()
         command_rows = _plain(command_summary)
+        if not command_rows.get("burns"):  # only a sequence with finite burns has a list of them
+            command_rows.pop("burns", None)
     else:
         result = service.run()
     fingerprint = {

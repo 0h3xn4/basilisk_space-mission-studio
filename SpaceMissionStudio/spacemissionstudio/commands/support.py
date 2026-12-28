@@ -84,7 +84,7 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
     and the scenario as run: after loading and migration, as the app saves
     it, so ``spacemissionstudio run`` on it runs the same scenario
     (its hash is the provenance's ``scenario_sha256``)."""
-    from ..engine import data_budget, run_summary
+    from ..engine import data_budget, finite_burn, run_summary
     from ..engine.results import output_path
     from ..engine.run_folder import write_run_folder
 
@@ -124,6 +124,10 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
     if command_summary is not None:
         print(f"Mission sequence: executed {command_summary.commands_executed} command(s), "
               f"{len(command_summary.reports)} report(s).")
+        for burn in command_summary.burns:
+            print(f"  {burn.text()}")
+        if command_summary.burns:
+            print(f"  NOTE: {finite_burn.LIMITS}")
         if folder.command_summary is not None:
             print(f"  command_summary: {folder.command_summary}")
 

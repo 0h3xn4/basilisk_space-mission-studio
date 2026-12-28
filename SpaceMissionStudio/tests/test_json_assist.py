@@ -124,10 +124,13 @@ def test_a_mission_step_offers_its_fields_and_its_kind_s_params():
     assert _offer('{"mission_sequence": [{"kind": "lam')[2] == ["lambert_transfer"]
     step = '{"mission_sequence": [{"kind": "maneuver", "params": {"'
     _s, _e, labels, items = _offer(step)
-    assert labels == ["spacecraft", "delta_v_m_s", "frame"] and items[1].insert == '"delta_v_m_s": [0.0, 0.0, 0.0]'
+    assert labels == ["spacecraft", "delta_v_m_s", "frame", "burn", "thrust_n", "isp_s", "burn_time_s", "timing",
+                      "steering"]
+    assert items[1].insert == '"delta_v_m_s": [0.0, 0.0, 0.0]'
     assert _offer(step + 'frame": "')[2] == ["inertial", "vnb", "rtn"]
     assert _offer(step + 'spacecraft": "', {"spacecraft": [{"name": "sat-1"}]})[2] == ["sat-1"]
     nested = '{"mission_sequence": [{"kind": "if", "children": [{"kind": "propagate", "params": {"st'
-    assert _offer(nested)[2] == ["stop_condition", "stop_epoch_utc", "ground_station"]  # starts, then contains
+    assert _offer(nested)[2] == ["stop_condition", "stop_epoch_utc", "ground_station",
+                                 "distance_km"]  # starts, then contains
     text = json.dumps({"mission_sequence": [{"kind": "propagate", "params": {"duration_days": 1.0}}]})
     assert json_assist.help_at(text, text.index("duration_days") + 2).startswith("duration_days: number, optional")

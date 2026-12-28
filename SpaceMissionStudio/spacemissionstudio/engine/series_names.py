@@ -34,6 +34,7 @@ import re
 
 
 from ..schema import flight_software
+from ..schema.command import finite_burn_spacecraft, is_finite_burn
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
 from . import attitude_modes, cmg, detumble, earth_radiation_pressure, facet_shadowing, libration_series, link_budget, slosh
 from .power_modes import follows_budget
@@ -246,6 +247,9 @@ def expected_series_names(scenario: Scenario) -> list[str]:
     for name in _burning_spacecraft(scenario.mission_sequence):
         names += [f"{name}.impulsive_burn.{leaf}" for leaf in ("delta_v_N", "position_at_burn_N",
                                                                "velocity_before_burn_N")]
+    for name in finite_burn_spacecraft(scenario.mission_sequence):  # engine.finite_burn_controller
+        names += [f"{name}.finite_burn.{leaf}" for leaf in ("burn_on", "thrust", "delta_v", "propellant_used",
+                                                            "gravity_loss")]
     names += _model_analyses_series(scenario)
     names += _link_series(scenario)
     return sorted(dict.fromkeys(names))
@@ -280,7 +284,7 @@ def _walk_burns(commands, propagated: bool) -> tuple[list[str], bool]:
             continue
         if command.kind == "propagate":
             propagated = True
-        elif command.kind in ("maneuver", "lambert_transfer") and propagated:
+        elif command.kind in ("maneuver", "lambert_transfer") and propagated and not is_finite_burn(command):
             name = (command.params or {}).get("spacecraft")
             if name:
                 found.append(str(name))

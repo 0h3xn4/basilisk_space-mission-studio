@@ -133,6 +133,62 @@ def test_maneuver_round_trips(qtbot):
     assert command.params == {"spacecraft": "sat-1", "delta_v_m_s": [1.0, 2.0, 3.0], "frame": "vnb"}
 
 
+def test_a_finite_burn_shows_its_rows_and_round_trips(qtbot):
+    """The rows of a finite burn show only for one. A burn time of 0 is left
+    out: the burn then lasts as long as the delta-V takes."""
+    dialog = _dialog(spacecraft_names=["sat-1"])
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.kind_combo.setCurrentText("maneuver")
+    dialog.delta_v_x_spin.setValue(20.0)
+    assert dialog.maneuver_burn_combo.currentText() == "impulsive" and not dialog.maneuver_thrust_spin.isVisible()
+    assert "burn" not in dialog.to_dataclass().params
+    dialog.maneuver_burn_combo.setCurrentText("finite")
+    assert dialog.maneuver_thrust_spin.isVisible() and dialog.maneuver_steering_combo.isVisible()
+    dialog.maneuver_thrust_spin.setValue(22.0)
+    dialog.maneuver_isp_spin.setValue(290.0)
+    dialog.maneuver_timing_combo.setCurrentText("centered")
+    dialog.maneuver_steering_combo.setCurrentText("frame")
+    command = dialog.to_dataclass()
+    assert command.params == {"spacecraft": "sat-1", "delta_v_m_s": [20.0, 0.0, 0.0], "frame": "inertial",
+                              "burn": "finite", "thrust_n": 22.0, "isp_s": 290.0, "timing": "centered",
+                              "steering": "frame"}
+    dialog.maneuver_burn_time_spin.setValue(90.0)
+    command = dialog.to_dataclass()
+    assert command.params["burn_time_s"] == 90.0
+    reopened = _dialog(command=command, spacecraft_names=["sat-1"])
+    qtbot.addWidget(reopened)
+    assert reopened.to_dataclass().params == command.params
+
+
+@pytest.mark.parametrize("kind, spin, key, value", [
+    ("true_anomaly", "event_true_anomaly_spin", "true_anomaly_deg", 135.0),
+    ("altitude_rising", "event_altitude_spin", "altitude_km", 650.0),
+    ("altitude_falling", "event_altitude_spin", "altitude_km", 420.0),
+    ("distance_falling", "event_distance_spin", "distance_km", 7000.0),
+    ("latitude_southbound", "event_latitude_spin", "latitude_deg", -20.0),
+])
+def test_an_event_with_a_value_shows_its_field_and_round_trips(qtbot, kind, spin, key, value):
+    """Only the field that the event needs shows, and its value is saved."""
+    spins = {"event_true_anomaly_spin", "event_altitude_spin", "event_distance_spin", "event_latitude_spin"}
+    dialog = _dialog(spacecraft_names=["sat-1"])
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.stop_condition_combo.setCurrentText("event")
+    dialog.event_kind_combo.setCurrentText("ascending_node")
+    assert not any(getattr(dialog, name).isVisible() for name in spins)
+    assert dialog.to_dataclass().params == {"stop_condition": "event", "event_kind": "ascending_node",
+                                            "spacecraft": "sat-1"}
+    dialog.event_kind_combo.setCurrentText(kind)
+    assert {name for name in spins if getattr(dialog, name).isVisible()} == {spin}
+    getattr(dialog, spin).setValue(value)
+    command = dialog.to_dataclass()
+    assert command.params == {"stop_condition": "event", "event_kind": kind, "spacecraft": "sat-1", key: value}
+    reopened = _dialog(command=command, spacecraft_names=["sat-1"])
+    qtbot.addWidget(reopened)
+    assert reopened.to_dataclass().params == command.params
+
+
 def test_maneuver_rejects_missing_spacecraft(qtbot):
     """A maneuver without a spacecraft to choose is refused when the dialog is
     read."""

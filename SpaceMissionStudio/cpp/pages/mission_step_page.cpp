@@ -214,8 +214,8 @@ propagate(Form& form, const PageContext& context)
                 "When this propagate step stops and moves on to the next command:\n"
                 "duration: after a fixed number of days (below).\n"
                 "epoch: at a specific calendar date/time (below).\n"
-                "event: as soon as a chosen spacecraft event happens (periapsis, apoapsis, or the start or end of the "
-                "next pass over a ground station) – below.");
+                "event: as soon as a chosen spacecraft event happens (an apsis, a node, a true anomaly, a height, a "
+                "distance, a latitude, a ground station pass or an eclipse) – below.");
     form.number("params.duration_days",
                 "Duration [days]",
                 { .minimum = 1e-6, .maximum = 1e6, .decimals = 6, .initial = 1 });
@@ -223,16 +223,55 @@ propagate(Form& form, const PageContext& context)
         ->setPlaceholderText("ISO 8601 UTC, e.g. 2030-01-05T00:00:00");
     form.choice("params.event_kind",
                 "Event",
-                choicesOf({ "periapsis", "apoapsis", "pass_start", "pass_end" }),
+                choicesOf({ "periapsis",
+                            "apoapsis",
+                            "pass_start",
+                            "pass_end",
+                            "ascending_node",
+                            "descending_node",
+                            "true_anomaly",
+                            "altitude_rising",
+                            "altitude_falling",
+                            "distance_rising",
+                            "distance_falling",
+                            "latitude_northbound",
+                            "latitude_southbound",
+                            "eclipse_start",
+                            "eclipse_end" }),
                 "periapsis: stop at the next closest approach to the central body.\n"
                 "apoapsis: stop at the next farthest point from the central body.\n"
                 "pass_start: stop when the next pass over the ground station below begins.\n"
-                "pass_end: stop when the current (or next) pass over that station ends.");
+                "pass_end: stop when the current (or next) pass over that station ends.\n"
+                "ascending_node, descending_node: stop when the spacecraft crosses the equator (the plane that the "
+                "RAAN counts in) northbound or southbound.\n"
+                "true_anomaly: stop at the true anomaly below; on a circular orbit use a node or a latitude.\n"
+                "altitude_rising, altitude_falling: stop when the height below is passed going up or down.\n"
+                "distance_rising, distance_falling: the same for the distance from the central body's centre.\n"
+                "latitude_northbound, latitude_southbound: stop when the latitude below is passed.\n"
+                "eclipse_start, eclipse_end: stop when the next eclipse begins or ends (any shading); the Sun must be "
+                "one of the third-body perturbers.\n"
+                "The run stops within one dynamics step after the event.");
     form.name("params.spacecraft", "Spacecraft", choicesOf(context.otherSpacecraft));
     form.name("params.ground_station",
               "Ground station",
               choicesOf(context.groundStations),
               "The ground station whose pass ends this propagate.");
+    form.number("params.true_anomaly_deg",
+                "True anomaly [deg]",
+                { .minimum = -360, .maximum = 360, .decimals = 4 },
+                "The osculating true anomaly to stop at: 0 is the periapsis, 180 the apoapsis.");
+    form.number("params.altitude_km",
+                "Altitude [km]",
+                { .minimum = -1e4, .maximum = 1e9, .decimals = 6, .initial = 500 },
+                "The height over the central body's equatorial radius to stop at.");
+    form.number("params.distance_km",
+                "Distance [km]",
+                { .minimum = 1e-3, .maximum = 1e10, .decimals = 6, .initial = 7000 },
+                "The distance from the central body's centre to stop at.");
+    form.number("params.latitude_deg",
+                "Latitude [deg]",
+                { .minimum = -90, .maximum = 90, .decimals = 4 },
+                "The latitude under the spacecraft to stop at, geodetic on the Earth. South is negative.");
     const auto show = [&form](const QJsonValue&) {
         const QJsonObject params = form.record()["params"_L1].toObject();
         const QString stop = params["stop_condition"_L1].toString();
@@ -241,7 +280,12 @@ propagate(Form& form, const PageContext& context)
         form.setRowVisible("params.stop_epoch_utc", stop == "epoch"_L1);
         form.setRowVisible("params.event_kind", event);
         form.setRowVisible("params.spacecraft", event);
-        form.setRowVisible("params.ground_station", event && params["event_kind"_L1].toString().startsWith("pass_"_L1));
+        const QString kind = event ? params["event_kind"_L1].toString() : QString();
+        form.setRowVisible("params.ground_station", kind.startsWith("pass_"_L1));
+        form.setRowVisible("params.true_anomaly_deg", kind == "true_anomaly"_L1);
+        form.setRowVisible("params.altitude_km", kind.startsWith("altitude_"_L1));
+        form.setRowVisible("params.distance_km", kind.startsWith("distance_"_L1));
+        form.setRowVisible("params.latitude_deg", kind.startsWith("latitude_"_L1));
     };
     form.on("params.stop_condition", show);
     form.on("params.event_kind", show);
@@ -255,14 +299,51 @@ maneuver(Form& form, const PageContext& context)
                  "Delta-V [m/s]",
                  kAnyNumber,
                  { 0, 0, 0 },
-                 "An INSTANTANEOUS velocity change applied the moment this command runs (an idealized impulsive burn – "
-                 "no finite burn duration or propellant/thrust-hardware modeling), in the frame chosen below.");
+                 "The velocity change of the burn, in the frame chosen below. An impulsive burn applies it at once, "
+                 "the moment this command runs, and uses no propellant. A finite burn takes the time that the thrust "
+                 "needs.");
     form.choice("params.frame",
                 "Frame",
                 choicesOf({ "inertial", "vnb", "rtn" }),
                 "inertial: delta-V applied directly in the N frame.\n"
                 "vnb: velocity/normal/binormal orbit frame.\n"
                 "rtn: radial/transverse/normal orbit frame.");
+    form.choice("params.burn",
+                "Burn",
+                choicesOf({ "impulsive", "finite" }),
+                "impulsive: the velocity changes at once and the mass stays.\n"
+                "finite: the thrust below pushes until the delta-V is given. The mission clock runs meanwhile, and the "
+                "propellant leaves the spacecraft's mass. The attitude and the tanks have no part in it.");
+    form.number("params.thrust_n",
+                "Thrust [N]",
+                { .minimum = 1e-9, .maximum = 1e9, .decimals = 9, .initial = 1 },
+                "The thrust while the engine burns. It acts at the body's origin: with the centre of mass elsewhere it "
+                "also turns the spacecraft.");
+    form.number("params.isp_s",
+                "Specific impulse [s]",
+                { .minimum = 1e-3, .maximum = 1e6, .decimals = 3, .initial = 220 },
+                "The specific impulse of the engine: it sets the propellant that the burn uses.");
+    form.number("params.burn_time_s",
+                "Burn time [s]",
+                { .minimum = 0, .maximum = 1e8, .decimals = 3, .special = "as the delta-V takes" },
+                "0: the burn lasts as long as the delta-V above takes. Any other time: the burn lasts that long, and "
+                "the delta-V gives only its direction. A solve can change this time.");
+    form.choice("params.timing",
+                "Timing",
+                choicesOf({ "start", "centered" }),
+                "start: the burn starts where the step before it ends.\n"
+                "centered: the middle of the burn is there. The propagate just before it stops half the burn time "
+                "early; it cannot be one that stops at a pass or an eclipse.");
+    form.choice("params.steering",
+                "Steering",
+                choicesOf({ "inertial", "frame" }),
+                "inertial: the thrust keeps the direction that it has at the planned point.\n"
+                "frame: the thrust turns with the frame above during the burn.");
+    form.on("params.burn", [&form](const QJsonValue& burn) {
+        for (const char* path :
+             { "params.thrust_n", "params.isp_s", "params.burn_time_s", "params.timing", "params.steering" })
+            form.setRowVisible(path, burn == "finite"_L1);
+    });
 }
 
 void

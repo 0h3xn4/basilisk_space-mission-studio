@@ -120,6 +120,12 @@
    "part": "chapter 31, Know when it comes down, and how much propellant it needs",
    "sections": {}
   },
+  "docs/user-manual/mission-sequence.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 15, Plan a mission in steps (Mission Sequence)",
+   "sections": {}
+  },
   "docs/user-manual/operations.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",

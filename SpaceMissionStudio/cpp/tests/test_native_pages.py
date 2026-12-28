@@ -797,6 +797,8 @@ def _edit(field: QWidget, chance: random.Random):
         row, state = chance.randrange(field.count()), chance.choice([Qt.CheckState.Checked, Qt.CheckState.Unchecked])
         return lambda field: field.item(row).setCheckState(state)
     if isinstance(field, QComboBox):
+        if not field.count():
+            return lambda _field: None
         at = chance.randrange(field.count())
         return lambda field: field.setCurrentIndex(at)
     if isinstance(field, QCheckBox):
@@ -928,7 +930,14 @@ _STEPS = [
     Command("propagate", None, {"stop_condition": "epoch", "stop_epoch_utc": "2030-01-05T00:00:00"}),
     Command("propagate", None, {"stop_condition": "event", "event_kind": "pass_end", "spacecraft": "sat-2",
                                 "ground_station": "kiruna"}),
+    *(Command("propagate", None, {"stop_condition": "event", "event_kind": kind, "spacecraft": "sat-2"} | value)
+      for kind, value in (("ascending_node", {}), ("eclipse_end", {}), ("true_anomaly", {"true_anomaly_deg": 90.0}),
+                          ("altitude_falling", {"altitude_km": 480.5}), ("distance_rising", {"distance_km": 42164.0}),
+                          ("latitude_southbound", {"latitude_deg": -52.5}))),
     Command("maneuver", "Raise", {"spacecraft": "sat-2", "delta_v_m_s": [1.0, -0.25, 3.0], "frame": "vnb"}),
+    *(Command("maneuver", None, {
+        "spacecraft": "sat-1", "delta_v_m_s": [0.0, 2.0, 0.0], "frame": "rtn", "burn": "finite", "thrust_n": 0.5,
+        "isp_s": 230.0, "timing": "centered", "steering": "frame"} | time) for time in ({}, {"burn_time_s": 120.0})),
     Command("lambert_transfer", None, {
         "spacecraft": "sat-1", "target_position_m": [7e6, 0.0, 1.5], "time_of_flight_s": 5400.0, "num_revolutions": 2,
         "max_distance_target_m": 10.0, "min_orbit_radius_m": 6.4e6}),

@@ -2895,6 +2895,7 @@ confidence does not apply.
 | `maneuver.delta_v_x_m_s` | Burn delta-V, first component (in its frame) | m/s | A command label | -100000 to 100000 |
 | `maneuver.delta_v_y_m_s` | Burn delta-V, second component (in its frame) | m/s | A command label | -100000 to 100000 |
 | `maneuver.delta_v_z_m_s` | Burn delta-V, third component (in its frame) | m/s | A command label | -100000 to 100000 |
+| `maneuver.burn_time_s` | Burn time of a finite burn | s | A command label | 0.001 to 1e+08 |
 | `lambert_transfer.time_of_flight_s` | Lambert time of flight | s | A command label | 1 to 1e+09 |
 | `propagate.duration_days` | Propagate duration | day | A command label | 1e-06 to 10000 |
 | `run.epoch_shift_days` | Epoch shift from the scenario's epoch | day | None | -36500 to 36500 |
@@ -3660,9 +3661,11 @@ icon of its kind.
 * A step with a problem is red, with the problem above its form.
 
 A propagate step can stop after a duration, at an epoch, or at an
-event. The events are periapsis, apoapsis, and the start or end of the
-next pass over a ground station (`pass_start`, `pass_end`). A
-`pass_start` that starts during a pass waits for the next pass.
+event. An event is an apsis, a node, a true anomaly, an altitude, a
+distance or a latitude. It can also be the start or end of a pass or an
+eclipse.
+A `pass_start` that starts during a pass waits for the next pass. The
+list is in [Plan a mission in steps](docs/user-manual/mission-sequence.md).
 Explain (**Overview**) lists the first pass of each station and its
 duration.
 
@@ -3672,9 +3675,14 @@ also checks the Earth orientation files for the run. A sequence that
 goes further stops with a message that tells where, instead of using
 held values. Set the **Duration** to cover the full sequence.
 
-A `maneuver` or `lambert_transfer` burn is an instantaneous change of
-velocity only. It uses no propellant, and the mass does not change.
-For propellant, use the page **Orbit › Delta-V and propellant**
+A `lambert_transfer` burn, and a `maneuver` with **Burn** at
+**impulsive**, change the velocity at once. They use no propellant, and
+the mass does not change. A `maneuver` with **Burn** at **finite** pushes
+with the thrust and specific impulse that you give. It takes time and
+propellant, and the run reports its gravity loss
+([Finite burns and stop events](docs/models/finite-burns.md)).
+
+For the propellant of a whole mission, use the page **Orbit › Delta-V and propellant**
 ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)). Or use a fuel tank
 with station keeping or constant thrust (continuous low thrust in the
 orbit frame; template 40).

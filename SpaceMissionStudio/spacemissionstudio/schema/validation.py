@@ -53,7 +53,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .command import report_before_propagate_errors
+from .command import order_errors
 from .power_modes import power_mode_errors
 from .scenario import ScenarioValidationError, problem_text
 
@@ -94,7 +94,7 @@ def validate_all(scenario: Scenario) -> list[str]:
 
     for i, command in enumerate(scenario.mission_sequence):
         errors.extend(command.validate(f"mission_sequence[{i}]"))
-    errors.extend(report_before_propagate_errors(scenario.mission_sequence))
+    errors.extend(order_errors(scenario.mission_sequence))
 
     errors.extend(_dangling_command_references(scenario, spacecraft_names, ground_station_names))
     errors.extend(power_mode_errors(scenario))

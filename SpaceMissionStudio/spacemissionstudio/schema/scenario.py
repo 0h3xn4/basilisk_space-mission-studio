@@ -109,7 +109,7 @@ from .links import compact as compact_link
 from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 32, OV-1)
 from .overrides import is_attribute_path
 from .tle_format import TLEError, check_lines
-from .command import Command, command_dict, report_before_propagate_errors, runs_sequence
+from .command import Command, command_dict, eclipse_stops, order_errors, runs_sequence
 
 
 # Limits on what a scenario may ask for (audit R9): far above any template
@@ -3988,6 +3988,10 @@ class Scenario:
                       f"{sc.name}: gnss_receiver {gnss[0] if gnss else ''!r} needs the Earth as the central body "
                       "(the GNSS satellites orbit the Earth)")
         _require_sun_for_tracking(self.spacecraft, sun_tracked)
+        _require(not eclipse_stops(self.mission_sequence)
+                 or ("sun" in self.gravity.third_body_perturbers and self.gravity.central_body != "sun"),
+                 "mission_sequence: a propagate that stops at eclipse_start or eclipse_end needs the Sun's position "
+                 "-- add 'sun' to gravity.third_body_perturbers")
         self._validate_schema_18_modes(sun_tracked)
         # Same mirroring reasoning as needs_sun just above:
         # engine.fsw.attach_sensors() raises an FswError for a
@@ -4101,8 +4105,8 @@ class Scenario:
         for i, command in enumerate(self.mission_sequence):
             command_errors = command.validate(f"mission_sequence[{i}]")
             _require(not command_errors, "; ".join(command_errors))
-        order_errors = report_before_propagate_errors(self.mission_sequence)
-        _require(not order_errors, "; ".join(order_errors))
+        wrong_order = order_errors(self.mission_sequence)
+        _require(not wrong_order, "; ".join(wrong_order))
         self._validate_sequence_time()
         self._validate_optional_sections()
         firmware_schema.validate_section(self.firmware, self)
