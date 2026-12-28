@@ -28,3 +28,8 @@
   too low for a satellite with solar arrays. Such a plan can change. The
   load of the array drives counts too. A satellite without solar arrays
   gets the same plan as before.
+- **Template 51 depends less on the processor.** The drive's Sun angle
+  came from small matrix products. Their last digits depend on the
+  processor, and a wheel speed moved by up to 6e-5 rad/s. The angle comes
+  from plain numbers now. The golden test of 51 failed on a runner
+  without AVX-512 (`develop`, run 52370686760), and passes there now.

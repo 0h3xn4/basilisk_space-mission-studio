@@ -32,3 +32,14 @@ decision "All of them":
 - `tests/test_link_tables.py`: one test takes template 26 with its own
   integrator, because rk2 is refused for wings that flex. That test does
   not run the template, only a scenario of its own.
+- `tests/golden_capture.py`: the wheel speeds of template 26 may differ
+  by 1e-5 of their scale, not 1e-6, as those of 23, 27, 33 and 51. Its
+  wings flex now, which makes last-digit differences larger. One wheel
+  speed moved by 2.39e-6 with OpenBLAS's kernels for a processor without
+  AVX-512.
+- `tests/golden_capture.py` also has two floors for numbers that are close
+  to zero. The hinge rate of template 48's wing may move by 5e-8 rad/s.
+  At rest it moved by 5.6e-9 rad/s between the two kernels. A number of a
+  thermal analysis may move by 2e-9. One heat flow moved by 1.6e-10 W.
+  A new test in `tests/test_golden_outputs.py` checks both floors. The
+  other templates of this change pass with both kernels.

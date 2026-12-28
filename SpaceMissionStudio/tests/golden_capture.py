@@ -107,7 +107,19 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   Linux CI run and a Linux development machine on the same commit (PR
   #372, with NASA MSFC's December 2026 prediction); one sample near
   0.54 mrad/s took the difference. They have the same tolerance as
-  template 27's, and no other series but 23's has a wider one.
+  template 27's.
+- Template 26 has both: two lightly damped wings on drives (1 % damping)
+  and that field-rod system. OpenBLAS uses other matrix kernels on a
+  processor without AVX-512, and one of its wheel speeds then moves by
+  2.39e-6 of its scale on the same machine (PR 631). Its wheel speeds have
+  the same tolerance as template 27's.
+- Template 48's wing comes to rest at its hinge and keeps a rate of some
+  1e-9 rad/s, the integrator's error. Between the two kernels it moved by
+  5.6e-9 rad/s. It has a floor of its own (:data:`SERIES_FLOORS`), about
+  1/900 of the rate's largest value in the run.
+- Every number of a thermal analysis has a floor (:data:`THERMAL_FLOOR`):
+  a node's conducted heat, a small difference of large flows, moved by
+  1.6e-10 W between the two kernels (template 48, PR 631).
 - Template 51's torque rods solve the same ill-conditioned field-rod
   system: on Linux CI its commanded dipoles moved by up to 3.58e-6 and its
   wheel speeds by 1.04e-6 of their scale on one commit, where the
@@ -166,6 +178,7 @@ RELATIVE_TOLERANCE = 1e-6  # [-] of each quantity's own scale
 # their own relative tolerance (module docstring), about ten times measured.
 AMPLIFIED_SERIES = {
     ("27_flexible_solar_arrays.json", "rw_speeds"): 1e-5,  # [-] 1.04e-6 measured
+    ("26_earth_observation_data_downlink.json", "rw_speeds"): 1e-5,  # [-] 2.39e-6 measured (PR 631)
     ("33_microsat_thermal.json", "rw_speeds"): 1e-5,  # [-] 1.19e-6 measured
     ("23_starter_complete_small_satellite.json", "rw_speeds"): 1e-5,  # [-] 2.6e-6 measured (PR #471)
     ("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded"): 1e-5,  # [-] 3.58e-6 measured (PR 559)
@@ -253,6 +266,10 @@ ABSOLUTE_FLOORS = {
     "km": 1e-6,  # [km] the mean semi-major axis change, a difference of two means of 7000 km: 5e-11 measured
     "N*m": 1e-12,  # [N*m]
 }
+# Floors of one series of one template, about ten times measured (module docstring).
+SERIES_FLOORS = {("48_eo_detailed_thermal.json", "solar_array.wing.deflection_rate"): 5e-8}  # [rad/s] 5.6e-9 measured
+# Every number of a thermal analysis [degC, W, W*h, or a duty of 1].
+THERMAL_FLOOR = 2e-9  # 1.6e-10 W measured
 # Relative orbit elements are a (semi-major axis) times angle differences, so
 # they inherit the angles' last-bit noise: 0.103 m measured at 7000 km.
 ANGLE_DERIVED_FLOORS = {"roe_formation.roe": 1.0, "roe_formation.roe_error": 1.0,  # [m]
@@ -566,6 +583,7 @@ def _series_rule(name: str, series: dict, column: str, other_library: bool, base
     kind = name.split(".", 1)[1] if "." in name else name
     units = series.get("units", "")
     floor = ANGLE_DERIVED_FLOORS.get(kind, ABSOLUTE_FLOORS.get(units, 0.0))
+    floor = max(floor, SERIES_FLOORS.get((base.template, kind), 0.0))
     relative = max(base.relative, AMPLIFIED_SERIES.get((base.template, kind), 0.0))
     wraps = units in ("rad", "deg") and (column in WRAPPING_COLUMNS or kind in WRAPPING_SERIES)
     return dataclasses.replace(base, relative=relative, floor=floor, wraps=wraps, period=360.0 if units == "deg" else 2.0 * math.pi,
@@ -626,6 +644,9 @@ def compare(golden, actual, path: str = "", rule: _Rule | None = None,
                 steered = dataclasses.replace(base, relative=max(base.relative, CROSS_LIBRARY_RELATIVE_TOLERANCE),
                                               floor=STEERED_THERMAL_FLOOR)
                 problems.extend(compare(golden[key], actual[key], f"{path}/{key}", steered))
+            elif key == "thermal":
+                problems.extend(compare(golden[key], actual[key], f"{path}/{key}",
+                                        dataclasses.replace(base, floor=THERMAL_FLOOR)))
             else:
                 problems.extend(compare(golden[key], actual[key], f"{path}/{key}", base))
         return problems
