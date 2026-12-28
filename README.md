@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml/badge.svg?branch=develop)](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml)
 [![Version 2.34.0](https://img.shields.io/badge/version-2.34.0-blue)](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.34.0)
-![Basilisk 2.12.0](https://img.shields.io/badge/Basilisk-2.12.0-informational)
+![Basilisk 2.13.0](https://img.shields.io/badge/Basilisk-2.13.0-informational)
 ![Licence EUPL-1.2](https://img.shields.io/badge/licence-EUPL--1.2-green)
 
 **Design a satellite mission, fly it on your computer and see what
