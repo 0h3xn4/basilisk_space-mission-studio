@@ -18,20 +18,24 @@
 """Capture the screenshots in ``docs/images/`` from the real GUI, offscreen.
 
 Run from the ``SpaceMissionStudio`` folder, in an environment with
-Basilisk 2.13.0, the ``gui`` extra and the reference data installed::
+Basilisk 2.13.0, the ``gui`` extra and the reference data installed (the
+Earth orientation too) and an empty run store (``~/.spacemissionstudio/runs``),
+so that the first run is Run 1::
 
     QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py docs/images
 
 It opens templates 22, 18 and 07 (22 also on its JSON page, a key
 misspelt, and on Orbit › Orbit design), opens the Help menu at Template files, runs template 22 for
-one day and then two (Compare), shows the radiation dose of the first
-run, fills Software › Modules and modes for template 07, runs the
+one day and then two (Plots, Compare), shows the radiation dose of the
+first run, fills Software › Modules and modes for template 07, runs the
 firmware tests of a wheel project on template 07, runs template 25's
 Monte Carlo batch into a temporary folder, estimates template 22's
 lifetime and sweeps it over four altitudes, estimates template 18's
 propellant budget, opens template 33's Generate dialog, runs template 33
 and solves its meshed thermal model, and saves each view at 1600 x 900
-pixels, and the 3D model editor with an octagonal bus. The thermal solve
+pixels. It also opens template 23's run in the 3D View, the steps of
+template 08, the design checks of template 32, the plan of template 35 and
+the 3D model editor with the satellite of template 28. The thermal solve
 and the batch take the longest (a few minutes each).
 
 On the offscreen platform, the script gives Qt a screen of at least
@@ -82,25 +86,6 @@ def _offscreen_screen(size: tuple) -> None:
                                                "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]}),
                       encoding="utf-8")
     os.environ["QT_QPA_PLATFORM"] = f"offscreen:configfile={config}"
-
-
-def _octagonal_bus_model():
-    """The model shown in ``model_editor.png``: an octagonal bus, two
-    deployed panels and a dish."""
-    from spacemissionstudio.schema.scenario import ModelPartConfig, SpacecraftModelConfig
-
-    panel = {"width": 1.0, "length": 2.2, "thickness": 0.03}  # [m]
-    return SpacecraftModelConfig(parts=[
-        ModelPartConfig(name="bus", shape="prism", dimensions_m={"width_across_flats": 1.1, "height": 1.2},
-                        mass_kg=180.0, color=[0.78, 0.78, 0.8]),  # [m], [kg]
-        ModelPartConfig(name="wing +y", shape="panel", dimensions_m=dict(panel), position_b_m=[0.0, 1.75, 0.1],
-                        mass_kg=8.0, distribution="shell", color=[0.1, 0.2, 0.55]),  # [m], [kg]
-        ModelPartConfig(name="wing -y", shape="panel", dimensions_m=dict(panel), position_b_m=[0.0, -1.75, 0.1],
-                        mass_kg=8.0, distribution="shell", color=[0.1, 0.2, 0.55]),  # [m], [kg]
-        ModelPartConfig(name="dish", shape="cone", dimensions_m={"base_diameter": 0.6, "height": 0.18},
-                        position_b_m=[0.0, 0.0, 0.69], mass_kg=3.0, distribution="shell",
-                        color=[0.9, 0.9, 0.85]),  # [m], [kg]
-    ])
 
 
 def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
@@ -167,6 +152,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     window.show_view(window.event_timeline_widget)
     spin(2.0)  # [s]
     save("events_tab.png")
+    capture_plots(window, out, spin)
     capture_radiation_dose(window, out, spin, wait)
     capture_tle_from_run(window, out, spin, wait)
     capture_orbit_knowledge(window, out, spin, wait)
@@ -226,13 +212,25 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     open_template("19_sun_pointing_comms_link.json")
     capture_sun_outages(window, out, spin, wait)
     capture_thermal(window, out, spin, wait, open_template)
+    open_template("23_starter_complete_small_satellite.json")
+    capture_mission_view(window, out, spin, wait)
+    open_template("08_mission_sequence_orbit_raise.json")
+    capture_mission_sequence(window, out, spin)
+    open_template("32_smallsat_design_checks.json")
+    capture_design_checks(window, out, spin, wait)
+    open_template("35_eo_operations_week.json")
+    capture_operations_plan(window, out, spin, wait)
 
     from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
 
-    editor = ModelEditorDialog(_octagonal_bus_model(), spacecraft_name="sat-1")
+    craft = load_scenario(TEMPLATES_DIR / "28_octagonal_bus_3d_model.json").spacecraft[0]
+    editor = ModelEditorDialog(craft.model, spacecraft_name=craft.name)
     editor.resize(*size)
     editor.show()
     spin(6.0)  # [s] the 3D view loads plotly.js and draws
+    editor.view._show_camera({"eye": {"x": 0.45, "y": 0.5, "z": 0.25}, "up": {"x": 0.0, "y": 0.0, "z": 1.0},
+                              "center": {"x": -0.1, "y": -0.1, "z": -0.15}})
+    spin(3.0)  # [s]
     editor.grab().save(str(out / "model_editor.png"))
     print(f"wrote {out / 'model_editor.png'}")
     editor.close()
@@ -247,6 +245,91 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     wizard.grab().save(str(out / "customize_wizard.png"))
     print(f"wrote {out / 'customize_wizard.png'}")
     return 0
+
+
+def _beside_the_craft(view) -> None:
+    """The camera of ``mission_view.png``: behind, beside and above the
+    spacecraft, at about its own size. The C++ view or the page draws."""
+    import numpy as np
+
+    craft, frame = view.scene.crafts[0], view.slider.value()
+    up, along = (track[frame] / np.linalg.norm(track[frame]) for track in (craft.position_km, craft.velocity_km_s))
+    camera = craft.size_km * (-0.95 * along - 0.9 * np.cross(up, along) + 0.6 * up)  # [km]
+    if view.native is not None:
+        view.native.do("setCamera", json.dumps(camera.tolist()))
+    else:
+        view.web_view.page().runJavaScript(f"MV.camera.position.fromArray({json.dumps(camera.tolist())}); "
+                                           "MV.controls.update(); MV.dirty = true;")
+
+
+def capture_mission_view(window, out: Path, spin, wait) -> None:
+    """``mission_view.png``: the open template's spacecraft in Results ›
+    3D View, close up over the day side. The arrows, fields of view and
+    on-board estimates are off for the picture, and as they were after."""
+    runs_before = len(window.run_history.runs)
+    window.on_run()
+    wait(lambda: len(window.run_history.runs) > runs_before and not window._run_worker.isRunning(), 300.0,
+         "the run of the 3D View")  # [s]
+    spin(3.0)  # [s] the window opens Results by itself
+    view = window.mission_view_widget
+    window.show_view(view)
+    spin(6.0)  # [s] the globe's textures load
+    hidden = [view.toggle_actions[key] for key in ("axes", "headings", "cones", "estimates", "paths", "trails", "groundTrack")
+              if view.toggle_actions[key].isChecked()]
+    for action in hidden:
+        action.setChecked(False)
+    view.quality_action.setChecked(False)  # a computer without a graphics card draws slowly, but at full quality
+    view.view_combo.setCurrentIndex(1)  # Follow
+    view.slider.setValue(int(0.05 * view.slider.maximum()))
+    spin(1.0)  # [s]
+    _beside_the_craft(view)
+    spin(3.0)  # [s]
+    window.grab().save(str(out / "mission_view.png"))
+    print(f"wrote {out / 'mission_view.png'}")
+    for action in hidden:
+        action.setChecked(True)
+
+
+def capture_plots(window, out: Path, spin) -> None:
+    """``results_plots.png``: Results › Plots after the run of the open
+    template 22, as the app opens it."""
+    window.show_view(window.results_widget)
+    spin(5.0)  # [s] the plot loads
+    window.grab().save(str(out / "results_plots.png"))
+    print(f"wrote {out / 'results_plots.png'}")
+
+
+def capture_mission_sequence(window, out: Path, spin) -> None:
+    """``mission_sequence.png``: the steps of the open template 08, its
+    burn selected."""
+    window.show_view(window.scenario_editor.mission_sequence_page)
+    steps = window.scenario_editor.mission_sequence_editor.tree
+    steps.setCurrentItem(steps.topLevelItem(2))
+    spin(2.0)  # [s]
+    window.grab().save(str(out / "mission_sequence.png"))
+    print(f"wrote {out / 'mission_sequence.png'}")
+
+
+def capture_design_checks(window, out: Path, spin, wait) -> None:
+    """``design_checks.png``: the checks of the open template 32's 3D model."""
+    checks = window.design_checks_widget
+    window.show_view(checks)
+    checks.check()
+    wait(lambda: checks._worker is None and checks.report is not None, 300.0, "the design checks")  # [s]
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "design_checks.png"))
+    print(f"wrote {out / 'design_checks.png'}")
+
+
+def capture_operations_plan(window, out: Path, spin, wait) -> None:
+    """``operations_plan.png``: the plan of the open template 35."""
+    plan = window.plan_widget
+    window.show_view(plan)
+    plan.make_plan()
+    wait(lambda: plan._worker is None, 900.0, "the plan of template 35")  # [s]
+    spin(2.0)  # [s]
+    window.grab().save(str(out / "operations_plan.png"))
+    print(f"wrote {out / 'operations_plan.png'}")
 
 
 def capture_json_page(window, out: Path, spin) -> None:
@@ -503,6 +586,10 @@ def capture_thermal(window, out: Path, spin, wait, open_template) -> None:
          "the thermal solve of template 33")  # [s]
     thermal.tabs.setCurrentWidget(thermal.model_page)
     spin(10.0)  # [s] the 3D view loads plotly.js and draws the map
+    camera = {"eye": {"x": 0.85, "y": 0.85, "z": 0.5}, "up": {"x": 0.0, "y": 0.0, "z": 1.0},
+              "center": {"x": 0.0, "y": 0.0, "z": 0.0}}
+    thermal.model_view._show_camera(camera)
+    spin(3.0)  # [s]
     window.statusBar().clearMessage()
     spin(0.2)  # [s]
     window.grab().save(str(out / "thermal_map.png"))

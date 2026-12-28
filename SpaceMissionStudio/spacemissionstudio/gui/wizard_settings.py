@@ -31,7 +31,9 @@ A setting is addressed by its path in ``Scenario.to_dict()`` (a tuple of
 attribute names, dict keys and list indices), which is also how the
 scenario file stores it. Numeric vectors are offered one component at a
 time. Text settings (names, the epoch, mode names) are not offered: they
-need the full editor, which validates them in context.
+need the full editor, which validates them in context. Nor are the parts
+of a detailed 3D model (decision SM-8): 200 parts are 5000 numbers, which
+took 11 s to show, and the 3D model editor shows what each one does.
 """
 
 from __future__ import annotations
@@ -41,6 +43,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..schema.scenario import ATMOSPHERE_DISPERSION_QUANTITIES, ATTRIBUTE_DISPERSION_QUANTITIES, Scenario
+from ..thermal.generate import DETAILED_PARTS
 from . import units
 
 
@@ -304,9 +307,26 @@ def _leaf_settings(obj, path: Path = ()) -> list[tuple[Path, object]]:
     return out
 
 
+def detailed_model_parts(craft) -> int:
+    """How many parts the 3D model of ``craft`` has, when it is a detailed
+    one (more than ``DETAILED_PARTS``); 0 for a simple model or none. The
+    wizard leaves the parts of a detailed model to the 3D model editor."""
+    parts = len(craft.model.parts) if craft.model is not None else 0
+    return parts if parts > DETAILED_PARTS else 0
+
+
+def _offered_settings(scenario: Scenario) -> list[tuple[Path, object]]:
+    """The settings a wizard offers: all but the parts of a detailed 3D model."""
+    data = scenario.to_dict()
+    for craft, values in zip(scenario.spacecraft, data["spacecraft"], strict=True):
+        if detailed_model_parts(craft):
+            values["model"]["parts"] = []
+    return _leaf_settings(data)
+
+
 def setting_paths(scenario: Scenario) -> list[Path]:
-    """Every adjustable numeric/bool setting in ``scenario``."""
-    return [path for path, _ in _leaf_settings(scenario.to_dict())]
+    """Every adjustable numeric/bool setting that a wizard offers for ``scenario``."""
+    return [path for path, _ in _offered_settings(scenario)]
 
 
 def get_setting(scenario: Scenario, path: Path):
@@ -372,6 +392,9 @@ def _device_param_label(kind: str, key: str) -> tuple[str, str]:
     return (meta.label if meta else key), (meta.suffix if meta else ""), (meta.help if meta else "")
 
 
+_MASS_PAGE = "mass & environment"  # the page of a spacecraft's settings with no page of their own
+
+
 def _page_and_label(path: Path, scenario: Scenario) -> tuple[str, str, str, str, str]:
     """(page title, group sub-heading, field label, unit suffix, help) for
     one setting. A spacecraft's page titles are "<spacecraft>: <section>"."""
@@ -407,7 +430,7 @@ def _page_and_label(path: Path, scenario: Scenario) -> tuple[str, str, str, str,
         elif part in _BLOCK_TITLES:
             page = f"{craft.name}: {_BLOCK_TITLES[part]}"
         else:
-            page = f"{craft.name}: mass & environment"
+            page = f"{craft.name}: {_MASS_PAGE}"
     elif head == "ground_stations":
         page = "Ground stations"
         group = scenario.ground_stations[path[1]].name
@@ -470,7 +493,7 @@ def build_all_settings_pages(scenario: Scenario, exclude=frozenset()):
     order: each spacecraft's pages, then ground stations, mission
     sequence, Monte Carlo and the environment/simulation settings."""
     pages: dict[str, list[WizardField]] = {}
-    for path, value in _leaf_settings(scenario.to_dict()):
+    for path, value in _offered_settings(scenario):
         if path in exclude or path[:-1] in exclude:
             continue
         page, group, label, suffix, help_text = _page_and_label(path, scenario)
@@ -500,4 +523,6 @@ def build_all_settings_pages(scenario: Scenario, exclude=frozenset()):
         return 0
 
     titles = sorted(pages, key=rank)  # stable: scenario order within each rank
-    return [WizardPageSpec(title=title, intro="", fields=pages[title]) for title in titles]
+    left_out = {f"{craft.name}: {_MASS_PAGE}": f"The 3D model has {count} parts. Change them in the 3D model editor."
+                for craft in scenario.spacecraft if (count := detailed_model_parts(craft))}
+    return [WizardPageSpec(title=title, intro=left_out.get(title, ""), fields=pages[title]) for title in titles]

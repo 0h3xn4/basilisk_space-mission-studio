@@ -169,7 +169,10 @@ the sensor noise.
 `tests/test_control_margins.py` runs a fast loop (I 1 kg·m², K 1,
 P 0.7, 0.1 s step). The measured delay margin (1.4 s) is within one step
 of the predicted 1.47 s, and 1.5 s is unstable. On template 07 (reaction
-wheels, 1 s step) the test finds 22 s against the predicted 21.7 s.
+wheels, 1 s step) the test finds 23 s. The template points its z axis at
+the Sun, and the loop controls no angle about that axis. So the
+prediction to compare is that of the x and y axes, 24.6 s. The 19.0 s of
+the z axis, the smallest of the three, is on the safe side.
 
 ## A spacecraft's own modules and pointing modes
 

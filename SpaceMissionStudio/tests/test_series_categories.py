@@ -48,7 +48,7 @@ _UNCATEGORIZED = frozenset({
     "impulsive_burn.position_at_burn_N", "impulsive_burn.velocity_before_burn_N", "phasing_keeping.force",
     "roe_formation.delta_v", "roe_formation.drag_da_rate", "roe_formation.min_rn_separation", "roe_formation.roe",
     "roe_formation.roe_error", "roe_formation.state", "roe_formation.target_index", "shading.cells +y",
-    "shading.cells -y", "shading.power",
+    "shading.cells -y", "shading.outer cells +y", "shading.outer cells -y", "shading.power",
 })
 
 

@@ -27,6 +27,7 @@ import pytest
 pytestmark = pytest.mark.requires_gui
 
 _TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+_SIMPLE = Path(__file__).resolve().parents[1] / "data" / "simple_satellites"  # template 28 as six plain parts
 
 
 def _asks(qtbot, widget, page):
@@ -62,7 +63,7 @@ def _design_page(qtbot):
         PartPoseConfig,
     )
 
-    path = _TEMPLATES / "28_octagonal_bus_3d_model.json"
+    path = _SIMPLE / "28_octagonal_bus_3d_model.json"
     scenario = load_scenario(path)
     sc = scenario.spacecraft[0]
     sc.model.equipment.append(MountedEquipmentConfig("camera", "camera", MountConfig(
@@ -174,7 +175,7 @@ _REENTRY = {}  # the estimate, made once (each fragment's descent is integrated)
 
 
 def _reentry_page(qtbot):
-    """Template 28 with materials and 25 people per km^2, its estimate
+    """Template 28 as six plain parts, with materials and 25 people per km^2, its estimate
     shown in the End of Life page's re-entry section."""
     from spacemissionstudio.gui.reentry_section import ReentrySection
 
@@ -182,7 +183,7 @@ def _reentry_page(qtbot):
         from spacemissionstudio.analyses import reentry
         from spacemissionstudio.schema import load_scenario
 
-        path = _TEMPLATES / "28_octagonal_bus_3d_model.json"
+        path = _SIMPLE / "28_octagonal_bus_3d_model.json"
         scenario = load_scenario(path)
         materials = {"bus": "aluminium_6061_t6", "panel +y": "cfrp", "panel -y": "cfrp", "dish": "aluminium",
                      "star tracker": "titanium_6al_4v", "battery": "stainless_steel"}

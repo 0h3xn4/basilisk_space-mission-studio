@@ -102,7 +102,7 @@ class StartCard(QFrame):
         self.set_summary(summary)
         self.hint_label.setVisible(False)
         self.button.setText("Continue")
-        self.button.setIcon(icon("history", "text.secondary"))
+        self.button.setIcon(icon("history", "text.on_accent"))
         self.button.setToolTip(f"Open {self.path} again (Enter on Home, {CONTINUE_KEYS} anywhere)")
         self.button.setAccessibleName(f"Continue with {self.path.name}")
 
@@ -116,7 +116,7 @@ class StartCard(QFrame):
         self.hint_label.setText(STARTER_HINT)
         self.hint_label.setVisible(True)
         self.button.setText("Open the starter mission")
-        self.button.setIcon(icon("rocket", "text.secondary"))
+        self.button.setIcon(icon("rocket", "text.on_accent"))
         self.button.setToolTip(f"Open '{name}' (Enter on Home)")
         self.button.setAccessibleName("Open the starter mission")
 

@@ -51,15 +51,30 @@ def placements(model, configuration: str = "deployed", joint_angles: dict | None
     the angles the configuration gives (the editor's deploy slider)."""
     moved = poses(model, configuration)
     result = {}
+    turns: dict = {}  # rotation_deg -> R: most parts share a few rotations
+    frames: dict = {}  # group -> [(R, p)] of it and its parents, innermost first
     for part in model.parts:
         position, rotation_deg = moved.get(part.name, (part.position_b_m, part.rotation_deg))
-        rotation, at = rotation_matrix(rotation_deg), np.asarray(position, dtype=float)
-        for group in model.group_chain(getattr(part, "group", "")) if getattr(part, "group", "") else ():
-            frame = rotation_matrix(group.rotation_deg)
-            rotation, at = frame @ rotation, frame @ at + np.asarray(group.position_b_m, dtype=float)
+        turn = tuple(rotation_deg)
+        if turn not in turns:
+            turns[turn] = rotation_matrix(turn)
+        rotation, at = turns[turn].copy(), np.asarray(position, dtype=float)
+        name = getattr(part, "group", "")
+        if name and name not in frames:
+            frames[name] = [(rotation_matrix(group.rotation_deg), np.asarray(group.position_b_m, dtype=float))
+                            for group in model.group_chain(name)]
+        for frame, origin in frames[name] if name else ():
+            rotation, at = frame @ rotation, frame @ at + origin
         result[part.name] = (rotation, at)
     _articulate(model, result, configuration, set(moved), joint_angles)
     return result
+
+
+def has_stowed(model) -> bool:
+    """Whether ``model`` has a stowed configuration: a stowed pose of a
+    part, or a joint with an angle for launch."""
+    return bool(getattr(model, "stowed", [])) or any(joint.stowed_angle_deg is not None
+                                                     for joint in getattr(model, "joints", []))
 
 
 def joint_angles(model, configuration: str = "deployed") -> dict:

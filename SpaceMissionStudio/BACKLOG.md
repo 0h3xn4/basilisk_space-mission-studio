@@ -34,6 +34,12 @@ what still feels slow (2026-12-27).
   Runge-Kutta variants of Basilisk, and a choice of the series that a
   batch keeps for each run.
 
+- **Mesh a thermal node whose parts do not touch.** The avionics of a
+  detailed satellite are several units in one node. A mesh cuts each unit
+  into elements, and nothing links them, so the case has no solution. The
+  message says so. To do: link the units through the panel they sit on.
+  Generate leaves such a node in one piece already.
+
 ### After the rebuild in C++
 
 - **Multi-body simulation.** The owner asked on 2026-12-26 for all four
@@ -53,38 +59,9 @@ what still feels slow (2026-12-27).
   licence, Apache-2.0, allows it. Not checked yet: Windows, contact, the
   accuracy, and how it works with the app's own effectors.
 
-- **Better 3D models of the spacecraft.** The owner's judgement of
-  2026-12-27: all of them are very bad. The shapes and the design are too
-  simple, and the content is not physically convincing. This covers the
-  models of the templates and the model that a new spacecraft gets
-  (`spacemissionstudio/model3d/stock.py`). Today a model has 4 to 35
-  parts, nearly all boxes, flat panels, cylinders and cones. One hidden
-  block stands for all the equipment inside.
-  - Start: after release 2.35.0, before the refresh and the videos below
-  - Design: our own modern small satellites. The buses are modular, and
-    the payload fits the mission of the template. The solar arrays have
-    the size that the power of the mission needs.
-  - Details: solar arrays with panels, hinges and yoke, antennas,
-    radiators, thrusters and the separation ring
-  - Content: the parts that such a mission carries, each with a plausible
-    size, place, material and mass. The parts agree with the equipment
-    list, the sensors and the actuators of the scenario.
-  - Sources: published dimensions and masses of real satellites and
-    components. The code of each model names its sources.
-
-  The models drive the geometry in the simulation (the owner's decision
-  of 2026-12-15, MDL-2). New shapes can thus change the drag, the solar
-  pressure, the temperatures and the mass properties. A new inertia also
-  changes the gains of the attitude control. Show the owner one new model
-  and the change of its results before the others. Small parts can stay
-  drawn only, as today, so that a run does not get slower.
-- **A refresh of the whole repository, before the videos.** The owner
-  asked for it on 2026-12-27. It starts after release 2.35.0, which has
-  the new C++ plots, 3D views and look, and after the 3D models above.
-  It covers the front page, the guides, the folder guides and every
-  screenshot. The videos then show the same app as the pages.
 - **Tutorial videos.** The owner asked for them on 2026-12-27. They come
-  after the refresh above, so that they do not show an old window.
+  after the refresh of the repository, so that they do not show an old
+  window.
   - Who: beginners and experts. Each video is for one of the two.
   - Length: 3 to 5 minutes, with one task in each video.
   - Language: English only, with captions on the screen.
@@ -196,6 +173,12 @@ multi-body simulation, in this order.
   facets uses the 1368 W/m² of Basilisk's binary, and the rest of the
   app 1361 W/m². This is documented (option A, chosen). To use 1361 for
   all changes the results of 16 templates.
+- **A centre of mass off the origin in an orbit-only run.** Template 50
+  with a centre of mass 0.24 m off the origin gave no numbers from the
+  middle of its long run on. The probable cause: a station-keeping burn
+  pushes at the origin of the body axes, and nothing holds the attitude
+  in such a run. The template's origin is at its centre of mass now. To
+  do: find the cause, then push at the centre of mass or warn.
 - **A report to Basilisk.** Its `GetMessageConnectionGraph` can skip a
   module's outputs when Python uses an `id()` again (decision TR-131).
   The app works around it (decision PG-1). A post outside the project
@@ -230,6 +213,18 @@ multi-body simulation, in this order.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **A refresh of the whole repository, before the videos.** Done after
+  the detailed satellites (2026-12-28, decisions PIC-1 to PIC-3). Every
+  screenshot is new, with the look of the released app. Eight guides got
+  a first picture, and the front page starts with the 3D View.
+
+- **Better 3D models of the spacecraft.** Done in pull request #626
+  (2026-12-28, decisions SM-1 to SM-10). Every template, each new
+  spacecraft and the presets have a detailed satellite of the project's
+  own design. The parts have the sizes and masses of published units,
+  and `docs/sources.md` names them. The results of the templates with an
+  attitude changed (`docs/changes.md`).
 
 - **Flight software and SIL, SW-17 to SW-25.** Done in pull request #581
   (2026-12-26, for release 2.34.0, scenario schema 36, decisions FSX,

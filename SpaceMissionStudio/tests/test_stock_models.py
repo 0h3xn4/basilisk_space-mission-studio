@@ -19,8 +19,9 @@
 """Every spacecraft a user starts from has a real 3D model, not the 1 m
 cube the 3D views draw without one (decisions MDL-1 to MDL-3): each
 bundled template's spacecraft, a new spacecraft, the spacecraft presets
-and the examples. The stock models (``model3d.stock``) are applied, so
-the stored mass properties and facets are what the model gives."""
+and the examples. The models are applied, so the stored mass properties
+and facets are what they give. ``test_satellite_models.py`` checks what
+the satellites are made of (decisions SM-1 to SM-6)."""
 
 from pathlib import Path
 
@@ -28,15 +29,15 @@ import numpy as np
 import pytest
 
 from spacemissionstudio.model3d import model as model3d
-from spacemissionstudio.model3d import stock
+from spacemissionstudio.model3d import kit, payloads, satellites, stock
 from spacemissionstudio.model3d.geometry import rotation_matrix
 from spacemissionstudio.schema.scenario import load_scenario
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
 TEMPLATE_PATHS = sorted(TEMPLATES.glob("*.json"))
-# The templates whose models were made for them before the stock models
-# (28, 32, 33, 34, 38, 43): they stay as they were.
-OWN_MODELS = {"28", "32", "33", "34", "38", "43"}
+# The templates about an offset centre of mass: the octagonal bus with a heavy unit to one side (28), and the
+# boom and the camera (43).
+OFF_CENTRE = {"28": (0.040, 0.0, -0.065333), "43": (0.020, 0.0, -0.040856)}  # [m]
 
 
 def _spacecraft(path):
@@ -57,13 +58,13 @@ def _is_a_box(model) -> bool:
 @pytest.mark.parametrize("path", TEMPLATE_PATHS, ids=lambda p: p.stem[:2])
 def test_every_template_spacecraft_has_a_model_that_is_not_a_box(path):
     """Each spacecraft of each template has a 3D model that is more than one
-    box, so no template is drawn as the fallback cube; a stock model has
-    at least four visible parts (a template's own model stays as made)."""
+    box, so no template is drawn as the fallback cube: at least a hundred
+    visible parts (decision SM-1)."""
     _scenario, crafts = _spacecraft(path)
     for sc in crafts:
         assert sc.model is not None, f"{path.name}: {sc.name} has no 3D model"
         assert not _is_a_box(sc.model), f"{path.name}: {sc.name}'s model is a single box"
-        assert path.stem[:2] in OWN_MODELS or _visible_shapes(sc.model) >= 4, f"{path.name}: {sc.name}'s model has too few parts"
+        assert _visible_shapes(sc.model) >= 100, f"{path.name}: {sc.name}'s model has too few parts"
 
 
 @pytest.mark.parametrize("path", TEMPLATE_PATHS, ids=lambda p: p.stem[:2])
@@ -79,37 +80,28 @@ def test_every_template_model_builds_and_its_values_are_applied(path):
         assert model3d.stale_fields(sc, derived, orbit_only=orbit_only) == [], f"{path.name}: {sc.name}"
 
 
-@pytest.mark.parametrize("path", [p for p in TEMPLATE_PATHS if p.stem[:2] not in OWN_MODELS], ids=lambda p: p.stem[:2])
-def test_stock_models_keep_the_dry_mass_and_the_centre_of_mass(path):
-    """A stock model's parts add up to the template's dry mass (flexible
-    arrays excepted) and its centre of mass is the body origin B. In a
-    full-attitude template, where the inertia matters, its moments stay
-    within 40 % of the bus's own (the typed inertia it replaced): wings
-    add to two moments and take from the third. Where the equipment list
-    holds the mass (template 23), the parts carry none and the model types
-    the spacecraft's mass properties."""
-    import sys
-
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-    import _template_models
-
+@pytest.mark.parametrize("path", TEMPLATE_PATHS, ids=lambda p: p.stem[:2])
+def test_the_models_keep_the_dry_mass_and_the_centre_of_mass(path):
+    """A model's parts add up to the template's dry mass (flexible arrays
+    excepted) and its centre of mass is the body origin B, but for the
+    templates about an offset one. In a full-attitude template each moment
+    of inertia is that of a hollow or solid bus with its wings: from 0.7 to
+    2.2 times the solid bus's own."""
     scenario, crafts = _spacecraft(path)
     for sc in crafts:
-        if _template_models._mass_from_equipment_list(sc):  # template 23: the equipment list holds the mass
-            assert not any(part.counts_toward_mass for part in sc.model.parts)
-            assert sc.model.mass_properties_source == "typed" and sc.model.mass_properties.mass_kg == sc.dry_mass_kg
-            continue
         hub = sc.dry_mass_kg - sum(array.mass_kg for array in sc.solar_arrays)
         mass = sum(part.mass_kg for part in sc.model.parts if part.counts_toward_mass)
         assert mass == pytest.approx(hub, abs=1e-6)
-        assert sc.center_of_mass_b_m == [0.0, 0.0, 0.0]
+        assert sc.center_of_mass_b_m == pytest.approx(OFF_CENTRE.get(path.stem[:2], (0.0, 0.0, 0.0)), abs=1e-5)  # [m]
         if scenario.simulation_mode == "orbit_only":
             continue
-        size = np.asarray(_template_models.bus_size(sc, hub))  # [m]
+        dims = next(part for part in sc.model.parts if part.name == "bus").dimensions_m
+        width = dims.get("width_across_flats", dims.get("diameter"))
+        size = [dims.get("x", width), dims.get("y", width), dims.get("z", dims.get("height"))]  # [m]
         bus = hub / 12.0 * np.array([size[1] ** 2 + size[2] ** 2, size[0] ** 2 + size[2] ** 2,
                                      size[0] ** 2 + size[1] ** 2])  # [kg*m^2] the solid bus alone
         moments = np.diag(np.asarray(sc.inertia_kg_m2).reshape(3, 3))
-        assert np.all(np.abs(moments / bus - 1.0) < 0.40), f"{path.name}: {sc.name}: {moments} vs {bus}"
+        assert np.all((moments / bus > 0.7) & (moments / bus < 2.2)), f"{path.name}: {sc.name}: {moments} vs {bus}"
 
 
 def test_the_template_models_come_from_the_generator(tmp_path, monkeypatch, capsys):
@@ -153,16 +145,16 @@ def _close(one, other) -> bool:
 def test_default_model_is_a_spacecraft_not_a_box():
     """The model a new spacecraft starts with has a bus, two solar wings,
     antennas and sensors, weighs the default 100 kg, and is applied."""
-    built = stock.default_model()
+    built = satellites.default_model()
     built.validate("new")
     names = {part.name for part in built.parts}
-    assert {"bus", "patch antenna", "camera", "star tracker", "magnetometer"} <= names
+    assert {"bus", "S-band patch", "camera", "star tracker", "magnetometer"} <= names
     assert sum(1 for name in names if name.startswith("wing")) >= 6
     assert built.apply_mass_properties and not built.apply_facets  # drag and SRP start off
     derived = model3d.derive(built)
     assert derived.errors == [] and derived.warnings == []
     assert derived.mass_properties.mass_kg == pytest.approx(stock.DEFAULT_DRY_MASS_KG)
-    assert np.allclose(derived.mass_properties.center_of_mass_m, 0.0, atol=1e-9)
+    assert np.allclose(derived.mass_properties.center_of_mass_m, 0.0, atol=1e-5)  # [m] the trims are set to the gram
     assert 0 < len(derived.facets) <= 40
 
 
@@ -170,8 +162,8 @@ def test_default_spacecraft_values_are_the_applied_model():
     """``default_spacecraft_values`` gives the new spacecraft's fields as
     applying the default model writes them: the mass properties, and no
     facets while drag and SRP are off (the default)."""
-    full = stock.default_spacecraft_values()
-    orbit = stock.default_spacecraft_values(orbit_only=True)
+    full = satellites.default_spacecraft_values()
+    orbit = satellites.default_spacecraft_values(orbit_only=True)
     assert full["dry_mass_kg"] == pytest.approx(100.0)
     assert len(full["inertia_kg_m2"]) == 9 and "facets" not in full
     assert "facets" not in orbit and orbit["model"].parts
@@ -188,43 +180,46 @@ def test_rotation_to_turns_local_z_onto_the_direction(direction):
 
 
 def test_wings_put_their_cells_on_the_asked_face_along_the_asked_axis():
-    """Each wing panel's +z face (the cells) looks along the asked normal
-    and its length runs along the deploy axis, for every pairing."""
-    for normal in ("+x", "-x", "+y", "-y", "+z", "-z"):
-        for deploy in "xyz":
-            if deploy == normal[1]:
+    """A wing's panel has its +z face (the cells) along the asked normal and
+    its length along the side it leaves, for every pairing."""
+    faces = ("+x", "-x", "+y", "-y", "+z", "-z")
+    for normal in faces:
+        for side in faces:
+            if side[1] == normal[1]:
                 continue
-            m = stock.StockModel((1.0, 1.0, 1.0), 100.0)
-            m.wings(2.0, 0.5, deploy=deploy, normal=normal, panels=1, sides=("+",))
+            m = kit.Satellite((1.0, 1.0, 1.0), 100.0)  # [m], [kg]
+            m.wing(side, normal, panels=1, width_m=0.5, length_m=2.0)
             panel = next(p for p in m.parts if p.shape == "panel")
             rotation = rotation_matrix(panel.rotation_deg)
             assert np.allclose(rotation @ [0.0, 0.0, 1.0], stock.axis(normal))
-            assert np.allclose(np.abs(rotation @ [0.0, 1.0, 0.0]), np.abs(stock.axis(f"+{deploy}")))
-            assert panel.position_b_m["xyz".index(deploy)] > 0.5
+            assert np.allclose(np.abs(rotation @ [0.0, 1.0, 0.0]), np.abs(stock.axis(side)))
+            assert np.dot(panel.position_b_m, stock.axis(side)) > 0.5  # [m]
 
 
-def test_build_brings_the_inertia_close_to_a_target():
-    """``StockModel.build`` splits the free mass between the bus and the
-    hidden equipment block so the moments come close to a target, and
-    balances the block so the centre of mass stays at B."""
-    m = stock.StockModel((0.8, 0.8, 1.0), 150.0)
-    m.camera("-z", 0.2, 0.3, offset=(0.2, 0.2), mass_kg=6.0)  # [m], [kg] off centre
-    built = m.build([20.5, 0.0, 0.0, 0.0, 20.5, 0.0, 0.0, 0.0, 16.0])  # [kg*m^2]
-    derived = model3d.derive(built)
-    props = derived.mass_properties
+def test_finish_balances_the_centre_of_mass():
+    """``Satellite.finish`` places the units and sets four trim masses, so
+    the parts weigh the dry mass with the centre of mass at B even when an
+    instrument is off centre."""
+    m = kit.Satellite((0.8, 0.8, 1.0), 150.0)  # [m], [kg]
+    satellites.services(m, tracker=("+x", (0.2, 0.0), (1.0, 0.0, 0.0)), patch=("-z", (0.3, 0.3)),
+                        gnss=("+z", (0.3, 0.3)))
+    payloads.telescope(m, "-z", diameter_m=0.2, out_m=0.12, inside_m=0.2, offset=(0.1, 0.1), mass_kg=24.0)  # [m], [kg]
+    for number in range(1, 5):
+        m.unit(f"payload unit {number}", (0.3, 0.2, 0.15), 8.0)  # [m], [kg]
+    built = m.build()
+    props = model3d.derive(built).mass_properties
     assert props.mass_kg == pytest.approx(150.0)
-    assert np.allclose(props.center_of_mass_m, 0.0, atol=1e-6)
-    assert np.allclose(np.diag(props.inertia_kg_m2), [20.5, 20.5, 16.0], rtol=0.1)
-    core = next(p for p in built.parts if p.name == "internal equipment")
-    assert not core.visible and not core.in_surface_model
+    assert np.allclose(props.center_of_mass_m, 0.0, atol=1e-5)  # [m] the trims are set to the gram
+    trims = [p.mass_kg for p in built.parts if p.name.startswith("trim mass")]
+    assert len(trims) == 4 and min(trims) >= 0.0 and sum(trims) == pytest.approx(3.0, abs=0.01)  # [kg] 2 %
 
 
-def test_build_refuses_parts_heavier_than_the_dry_mass():
-    """The bus must keep some mass: parts heavier than the dry mass are an
-    error, not a negative bus."""
-    m = stock.StockModel((1.0, 1.0, 1.0), 10.0)
-    m.camera("+z", 0.2, 0.3, mass_kg=12.0)  # [kg]
-    with pytest.raises(ValueError, match="leave nothing"):
+def test_finish_refuses_units_that_leave_no_mass_for_the_bus():
+    """The bus panels must keep their share of the mass: units too heavy
+    for the dry mass are an error, not a negative bus."""
+    m = kit.Satellite((1.0, 1.0, 1.0), 10.0)  # [m], [kg]
+    m.unit("camera", (0.3, 0.3, 0.2), 12.0)  # [m], [kg]
+    with pytest.raises(ValueError, match="for the bus panels"):
         m.build()
 
 

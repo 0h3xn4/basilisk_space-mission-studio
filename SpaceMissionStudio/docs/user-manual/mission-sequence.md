@@ -3,6 +3,8 @@
 Fly a mission as a list of commands (coast, burn, report, repeat), not
 as one run of a fixed length.
 
+![The mission sequence of template 08: its five steps, and the form of the selected burn at the right](../images/mission_sequence.png)
+
 ## Add commands
 
 1. Click **Mission sequence** in the scenario tree.

@@ -160,8 +160,8 @@ def test_the_thermal_monte_carlo_counts_the_runs_outside_each_node_range(prepare
     batch = sweeps.monte_carlo(prep, config)
     results = [req.NodeLimitResult.from_dict(row) for row in batch.node_limits]
     assert [(r.node, r.range) for r in results] == [
-        ("bus", "operating"), ("bus", "survival"), ("array +y", "operating"), ("array -y", "operating"),
-        ("battery", "operating"), ("battery", "survival"), ("avionics", "operating"), ("avionics", "survival")]
+        ("bus", "operating"), ("bus", "survival"), ("avionics", "operating"), ("avionics", "survival"),
+        ("array +y", "operating"), ("array -y", "operating"), ("battery", "operating"), ("battery", "survival")]
     nodes = {node.name: node for node in prep.spacecraft.thermal.nodes}
     for r in results:
         low, high = getattr(nodes[r.node], f"{r.range}_c")

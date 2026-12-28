@@ -37,6 +37,7 @@ and are not checked.
 
 from __future__ import annotations
 
+import functools
 import math
 from dataclasses import dataclass, field
 
@@ -44,7 +45,7 @@ import numpy as np
 
 from ..config import envelopes as library
 from ..model3d import model as model3d
-from ..model3d import shapes
+from ..model3d import part_frames, shapes
 from . import common
 
 CHECK_SEGMENTS = 128  # [-] sides of curved parts for the envelope check
@@ -111,14 +112,23 @@ def _envelope(config):
         config.depth_m, config.profile, None
 
 
+@functools.lru_cache(maxsize=1024)
+def _local_vertices(shape: str, dims: tuple, sides) -> np.ndarray:
+    """The vertices of a shape in its part's frame. Kept, because a model
+    has some hundred parts of a few shapes, and the editor checks it after
+    every edit."""
+    vertices = shapes.mesh(shape, dict(dims), sides=sides, segments=CHECK_SEGMENTS).vertices
+    vertices.setflags(write=False)
+    return vertices
+
+
 def _part_vertices(part, position, rotation, derived_mesh):
     """A part's vertices in the body frame, curved shapes finely drawn
     (``rotation`` a matrix, ``position`` [m])."""
     if part.shape == "mesh":
         return derived_mesh.vertices
-    dims = {k: float(v) for k, v in part.dimensions_m.items()}
-    local = shapes.mesh(part.shape, dims, sides=part.sides, segments=CHECK_SEGMENTS)
-    return local.vertices @ rotation.T + position
+    dims = tuple((k, float(v)) for k, v in part.dimensions_m.items())
+    return _local_vertices(part.shape, dims, part.sides) @ rotation.T + position
 
 
 def _outside(h, u, v, rho, shape, dims, profile):
@@ -159,7 +169,7 @@ def launcher_check(sc, base_dir=None) -> LauncherCheck | None:
         return None
     config = sc.model.launcher
     name, source, shape, diameter, height, width, depth, profile, entry = _envelope(config)
-    configuration = "stowed" if sc.model.stowed else "deployed"
+    configuration = "stowed" if part_frames.has_stowed(sc.model) else "deployed"
     result = LauncherCheck(sc.name, name, source, configuration)
     result.shape = shape
     if configuration == "deployed":

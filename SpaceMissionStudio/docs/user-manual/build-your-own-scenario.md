@@ -15,6 +15,8 @@ from an empty scenario.
 3. Change what you need in the **Scenario** area.
    The template's description tells what to change first.
 
+![The Scenario area with template 22: the scenario tree at the left, and the page of the selected item](../images/scenario_editor_tab.png)
+
 ## Start from an empty scenario
 
 1. Click **File › New scenario** (`Ctrl+N`).

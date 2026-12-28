@@ -133,13 +133,16 @@ class Element:
 class MeshModel:
     """Every element of a model, by part; ``irregular`` the parts whose
     elements do not all meet corner to corner (faces cut to different
-    sizes, or triangles cut to size), for :func:`edges`."""
+    sizes, or triangles cut to size), for :func:`edges`; ``covers`` the
+    parts that only dress an outer face (decision SM-5), which the maps
+    leave out: they would hide the temperatures of that face."""
 
     elements: list[Element]
     by_part: dict  # part name -> [element index]
     element_size_m: dict  # part name -> element size [m] (or its Cut), None when cut once per face
     notes: list[str] = field(default_factory=list)
     irregular: set = field(default_factory=set)
+    covers: set = field(default_factory=set)
 
     def of_part(self, part: str) -> list[Element]:
         return [self.elements[k] for k in self.by_part.get(part, [])]
@@ -499,7 +502,7 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
     part once per face; ``arrays`` the flexible solar arrays (their
     pseudo-part name in ``sizes`` meshes them). Raises :class:`MeshError`
     for a part that cannot be cut as asked."""
-    from ..model3d import model as model3d
+    from ..model3d import model as model3d, raycast
 
     if derived is None:
         derived = model3d.derive(model, base_dir=base_dir)
@@ -553,7 +556,8 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
         for piece in pieces:
             elements.append(_element_from_piece(name, len(elements), piece, rotation, hinge, array=array.name))
         by_part[name] = list(range(start, len(elements)))
-    return MeshModel(elements, by_part, {p: sizes.get(p) for p in by_part}, notes, irregular)
+    return MeshModel(elements, by_part, {p: sizes.get(p) for p in by_part}, notes, irregular,
+                     raycast.covers(model, derived))
 
 
 def _mesh_part_pieces(part, size, placed, local_faces, notes: list) -> list:

@@ -69,6 +69,9 @@ there.
    - **Mass budget**;
    - **Launcher envelope**: the stowed spacecraft in the envelope
      `model.launcher`.
+
+   ![Design checks of template 32: two findings at the top, and the tables of the fields of view and of the thruster](../images/design_checks.png)
+
 3. To write the record and the tables to a folder, click **Save...**.
 
 The **Problems** panel shows the findings while you edit. On the command

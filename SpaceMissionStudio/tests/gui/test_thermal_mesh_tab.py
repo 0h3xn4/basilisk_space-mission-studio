@@ -200,7 +200,8 @@ def test_the_dialog_names_kept_parts_no_longer_in_the_model(qtbot, spacecraft):
     assert dialog.type_combo.currentData() == "triangle"
     qtbot.waitUntil(lambda: not dialog.busy() and dialog.generated is not None, timeout=60000)
     assert "old boom" in dialog.summary_label.text()
-    assert all(n.mesh.element_type == "triangle" for n in dialog.generated.thermal.nodes)
+    meshes = [n.mesh for n in dialog.generated.thermal.nodes if n.mesh is not None]  # a group of units is lumped (SM-6)
+    assert meshes and all(mesh.element_type == "triangle" for mesh in meshes)
     assert dialog.recipe.element_type == "triangle"
     dialog.keep_check.setChecked(False)
     assert dialog.recipe is None

@@ -21,12 +21,11 @@ model and configuration), its mounted equipment, and the sampling density."""
 from __future__ import annotations
 
 import hashlib
-import json
-from dataclasses import asdict
 
 from ..model3d import equipment as equipment_module
 from ..model3d import model as model3d
 from ..model3d.raycast import Scene, scene_from_model
+from ..schema.base import content_text
 
 #: Ray samples per cone or face when a spacecraft sets none (model_analyses.samples).
 DEFAULT_SAMPLES = 256
@@ -62,7 +61,7 @@ def samples_for(sc, samples: int | None = None) -> int:
 
 
 def model_hash(model) -> str:
-    return hashlib.sha256(json.dumps(asdict(model), sort_keys=True, default=str).encode()).hexdigest()
+    return hashlib.sha256(content_text(model).encode()).hexdigest()
 
 
 def derived_and_scene(sc, configuration: str = "deployed", base_dir=None):

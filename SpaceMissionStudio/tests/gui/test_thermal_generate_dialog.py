@@ -35,13 +35,13 @@ from timing import best_of  # noqa: E402
 
 pytestmark = pytest.mark.requires_gui
 
-_TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+_SIMPLE = Path(__file__).resolve().parents[1] / "data" / "simple_satellites"  # template 33 as six plain parts
 _GUI_THREAD_MS = 50.0  # [ms] CLAUDE.md "Never freeze"
 
 
 @pytest.fixture
 def dialog(qtbot):
-    spacecraft = load_scenario(next(_TEMPLATES.glob("33_*.json"))).spacecraft[0]
+    spacecraft = load_scenario(next(_SIMPLE.glob("33_*.json"))).spacecraft[0]
     made = GenerateThermalDialog(spacecraft, materials=["aluminium_6061_t6", "white_paint_z93"])
     qtbot.addWidget(made)
     _settled(qtbot, made)

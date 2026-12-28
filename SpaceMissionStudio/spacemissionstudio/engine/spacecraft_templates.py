@@ -62,7 +62,7 @@ from dataclasses import dataclass
 from collections.abc import Callable
 
 from .facets import box_facets
-from ..model3d.stock import sun_safe_model
+from ..model3d.satellites import sun_safe_model
 from ..schema.scenario import (
     ActuatorConfig,
     MagneticMomentumManagementConfig,
@@ -253,7 +253,12 @@ def _sun_safe_bus(mass_kg: float, size_m: tuple, wheel_params: dict, rod_dipole_
     if not with_model:
         return spacecraft
     return _with_model(spacecraft, sun_safe_model(size_m, mass_kg, power.panel_area_m2,
-                                                  inertia_kg_m2=spacecraft.inertia_kg_m2, detailed=detailed))
+                                                  wheel_axes=_wheel_axes(spacecraft)))
+
+
+def _wheel_axes(spacecraft: SpacecraftConfig) -> list[list[float]]:
+    """The spin axes of its reaction wheels, along which its 3D model's wheels stand."""
+    return [a.params["gsHat_B"] for a in spacecraft.actuators if a.kind == "reaction_wheel"]
 
 
 def _with_model(spacecraft: SpacecraftConfig, model) -> SpacecraftConfig:
@@ -341,7 +346,7 @@ def _build_smallsat_espa(with_model: bool = True, detailed: bool = True) -> Spac
         return spacecraft
     # A 0.85 x 0.85 x 1.04 m bus has the inertia above at 100 kg.
     return _with_model(spacecraft, sun_safe_model((0.85, 0.85, 1.04), 100.0, 1.0,  # [m], [kg], [m^2]
-                                                  inertia_kg_m2=spacecraft.inertia_kg_m2, detailed=detailed))
+                                                  wheel_axes=_wheel_axes(spacecraft)))
 
 
 @dataclass(frozen=True)

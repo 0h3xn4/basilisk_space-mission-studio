@@ -98,11 +98,13 @@ def test_the_shading_screen_finds_a_deployed_panel_shading_the_bus():
 
 
 def test_generation_on_the_300_kg_template():
-    """Template 32's model gives one node per part (the battery internal),
+    """Template 32's model as it was before the detailed satellites (six
+    parts) gives one node per part (the battery internal),
     contact conductors where the star tracker and the dish meet the bus,
     and the battery mounted in the bus over its 0.4 x 0.4 m base, all with
     the bare-joint coefficient (T-25, T-26)."""
-    sc = load_scenario(_TEMPLATES / "32_smallsat_design_checks.json").spacecraft[0]
+    simple = Path(__file__).resolve().parent / "data" / "simple_satellites"
+    sc = load_scenario(simple / "32_smallsat_design_checks.json").spacecraft[0]
     made = generate.generate(sc)
     assert [n.name for n in made.thermal.nodes] == ["bus", "array +y", "array -y", "star tracker", "dish", "battery"]
     links = {c.name: c for c in made.thermal.conductors}

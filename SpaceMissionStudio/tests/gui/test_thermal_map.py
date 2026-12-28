@@ -33,6 +33,7 @@ from timing import best_of  # noqa: E402
 
 pytestmark = pytest.mark.requires_gui
 
+_SIMPLE = Path(__file__).resolve().parents[1] / "data" / "simple_satellites" / "33_microsat_thermal.json"
 _GUI_THREAD_MS = 50.0  # [ms] CLAUDE.md "Never freeze"
 
 
@@ -49,6 +50,45 @@ def _square_map(values):
     return TemperatureMap(np.array(vertices, float), np.array(owner), x, [0.0] * len(x), [0.0] * len(x),
                           [f"plate #{k + 1}" for k in range(len(values))], np.array(values, float),
                           "Temperature [°C], case hot, hottest over the run, orbit-periodic", True)
+
+
+def test_a_blanket_does_not_hide_the_temperatures_under_it():
+    """Decision SM-9: the map and Results › 3D View leave out the parts that
+    only cover an outer face. Before, the blankets and the cells of a
+    detailed satellite covered nearly all of it in grey."""
+    from types import SimpleNamespace
+
+    from spacemissionstudio.gui import thermal_map
+    from spacemissionstudio.gui.mission_view_widget import temperature_frames
+    from spacemissionstudio.model3d import model as model3d
+    from spacemissionstudio.schema import load_scenario
+    from spacemissionstudio.thermal import generate, mesh
+
+    templates = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+    sc = load_scenario(templates / "28_octagonal_bus_3d_model.json").spacecraft[0]
+    sc.thermal = generate.generate(sc).thermal
+    derived = model3d.derive(sc.model)
+    cut = mesh.build(sc.model, {}, derived=derived)
+    outside = {part.name for part in sc.model.parts if part.in_surface_model}
+    assert any("blanket" in name for name in cut.covers) and not cut.covers & outside
+
+    names = [node.name for node in sc.thermal.nodes]
+    warm = np.tile(np.linspace(-20.0, 40.0, len(names)), (2, 1))  # [degC] at two times
+    case = SimpleNamespace(elements=None, network=SimpleNamespace(names=names), time_s=np.array([0.0, 60.0]),
+                           solution=SimpleNamespace(temperature_c=warm, start="steady"), name="hot",
+                           temperature_c=lambda name: warm[:, names.index(name)])
+    prepared = SimpleNamespace(spacecraft=sc, geometry=SimpleNamespace(derived=derived))
+    made = thermal_map.case_field(case, prepared)
+    drawn = {cut.elements[k].part for k in made.drawing["triangle_element"]}
+    assert not drawn & cut.covers and outside <= drawn
+    in_no_node = {e.part for e, column in zip(cut.elements, made.element_column, strict=True) if column < 0}
+    assert not in_no_node & outside  # so no outer face is grey
+
+    craft = SimpleNamespace(name=sc.name, part_names=[], part_of_triangle=None, triangles=[])
+    analysis = SimpleNamespace(spacecraft=sc.name, prepared=prepared, case=lambda name: case)
+    table = temperature_frames(SimpleNamespace(crafts=[craft], times_s=[0.0, 60.0]), analysis, "hot",
+                               (8, "Plasma", None))
+    assert len(table["field"]["p"]) == 9 * len(made.drawing["triangle_element"])
 
 
 def test_bands_cover_the_range_and_out_of_range_values_get_their_own():
@@ -93,13 +133,13 @@ def test_each_element_is_painted_its_bands_flat_colour():
 
 @pytest.fixture(scope="module")
 def meshed():
-    """Template 33 with every node meshed into 0.1 m elements, run for
+    """Template 33 with its simple satellite, every node meshed into 0.1 m elements, run for
     0.07 days and its hot case solved without heater sizing."""
     pytest.importorskip("Basilisk")
     from spacemissionstudio import api
     from spacemissionstudio.schema.thermal import ThermalMeshConfig
 
-    path = api.template("33_microsat_thermal")
+    path = _SIMPLE
     scenario = api.load(path)
     scenario.sim_settings.duration_days = 0.07
     for node in scenario.spacecraft[0].thermal.nodes:

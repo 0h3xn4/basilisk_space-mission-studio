@@ -63,8 +63,8 @@ Basilisk's:
   length, and the pulse counts as 41/840 of the step. RKF45 weighs the
   start of the step on its own, so it sees the pulse and splits the step.
 
-  Measured on template 11 at a 0.5 s step: the attitude error at 60 s was
-  37.56° with RKF78 and 20.21° with RKF45. A run with a 0.05 s step gave
+  Measured on template 11 of release 2.35.0, at a 0.5 s step. The attitude
+  error at 60 s was 37.56° with RKF78 and 20.21° with RKF45. A run with a 0.05 s step gave
   20.20°.
 
 - **Prince-Dormand 8(7) (`dp87`, orbit-only runs, schema 16)** is the
@@ -172,8 +172,8 @@ would skip them.
   the same results to the last digit with the new tolerance.
 - The three templates that fire attitude thrusters (11, 12, 17) changed.
   Their 20 to 40 ms pulses fall inside a 0.5 to 1 s step, and the
-  Basilisk default stepped over most of them. Template 17's fuel tank
-  drains about 14 g, not 0.3 g.
+  Basilisk default stepped over most of them. The fuel tank of template
+  17 in release 2.35.0 drained about 14 g, not 0.3 g.
 
 The run's `provenance.json` records the tolerances that it used
 (`integrator_relative_tolerance`, `integrator_absolute_tolerance`; with

@@ -39,8 +39,8 @@ from spacemissionstudio.schema.thermal import (ThermalCaseConfig, ThermalConduct
                                                ThermalHeatPipeConfig, ThermalMonteCarloConfig)
 from spacemissionstudio.thermal import generate
 
-_TEMPLATE = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates" \
-    / "32_smallsat_design_checks.json"
+_TEMPLATE = Path(__file__).resolve().parents[1] / "data" / "simple_satellites" \
+    / "32_smallsat_design_checks.json"  # template 32 with a few plain parts
 _ARRAYS = ("array +y", "array -y")
 
 

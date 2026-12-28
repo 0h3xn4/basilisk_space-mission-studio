@@ -88,22 +88,30 @@ def _unit(vector) -> np.ndarray | None:
     return v / norm if norm > 0.0 else None
 
 
-def part_pose(model, part_name: str, configuration: str):
-    """``(R, p)`` of a part in ``configuration`` (``x_B = R x_local + p``),
-    or None when the model has no such part."""
-    part = next((p for p in model.parts if p.name == part_name), None) if model is not None else None
-    if part is None:
-        return None
-    return placements(model, configuration)[part.name]
+class _Poses:
+    """The parts' poses of one model, computed once per configuration for
+    all the items mounted on it (a model has some hundred parts)."""
+
+    def __init__(self, model):
+        self._model, self._placed = model, {}
+
+    def of(self, part_name: str, configuration: str):
+        """``(R, p)`` of a part in ``configuration`` (``x_B = R x_local +
+        p``), or None when the model has no such part."""
+        if self._model is None:
+            return None
+        if configuration not in self._placed:
+            self._placed[configuration] = placements(self._model, configuration)
+        return self._placed[configuration].get(part_name)
 
 
-def _place(model, mount, position_default, boresight_default, configuration: str):
+def _place(poses: _Poses, mount, position_default, boresight_default, configuration: str):
     """The body-frame position and boresight of a mount in ``configuration``."""
     position = None if position_default is None else np.asarray(position_default, dtype=float)
     boresight = _unit(boresight_default)
-    if mount is not None and mount.part and model is not None:
-        deployed = part_pose(model, mount.part, "deployed")
-        here = part_pose(model, mount.part, configuration)
+    if mount is not None and mount.part:
+        deployed = poses.of(mount.part, "deployed")
+        here = poses.of(mount.part, configuration)
         if deployed is not None:
             r_d, p_d = deployed
             r_c, p_c = here
@@ -143,6 +151,7 @@ def mounted_items(sc, configuration: str = "deployed") -> list[MountedItem]:
     or a direction of its own, and every item of its model's equipment, in
     the body frame of ``configuration``."""
     model = sc.model
+    poses = _Poses(model)
     items: list[MountedItem] = []
     for sensor in sc.sensors:
         mount = getattr(sensor, "mount", None)
@@ -154,7 +163,7 @@ def mounted_items(sc, configuration: str = "deployed") -> list[MountedItem]:
             fov = 120.0  # [deg] engine.sensor_models.DEFAULT_FSS_FOV_DEG
         if mount is None and boresight is None:
             continue
-        position, direction = _place(model, mount, None, boresight, configuration)
+        position, direction = _place(poses, mount, None, boresight, configuration)
         items.append(MountedItem(sensor.name, sensor.kind, "sensors", mount.part if mount else "", position,
                                  direction, **_angles(mount, None if fov is None else float(fov))))
     for actuator in sc.actuators:
@@ -173,7 +182,7 @@ def mounted_items(sc, configuration: str = "deployed") -> list[MountedItem]:
             position, boresight = params.get("position_b"), params.get("gimbal_axis_b")
         if mount is None and actuator.kind != "thruster":
             continue
-        placed_position, direction = _place(model, mount, position, boresight, configuration)
+        placed_position, direction = _place(poses, mount, position, boresight, configuration)
         item = MountedItem(actuator.name, actuator.kind, "actuators", mount.part if mount else "", placed_position,
                            direction, **_angles(mount))
         item.thrust_n = None if thrust is None else float(thrust)
@@ -184,13 +193,13 @@ def mounted_items(sc, configuration: str = "deployed") -> list[MountedItem]:
         if boresight is None and sc.comms_pointing is not None:
             boresight = sc.comms_pointing.antenna_boresight_b
         if mount is not None:
-            position, direction = _place(model, mount, None, boresight, configuration)
+            position, direction = _place(poses, mount, None, boresight, configuration)
             beam = sc.rf_link.antenna_beamwidth_deg
             items.append(MountedItem("rf antenna", "antenna", "rf_link", mount.part, position, direction,
                                      **_angles(mount, None if beam is None else float(beam))))
     if model is not None:
         for equipment in model.equipment:
-            position, direction = _place(model, equipment.mount, None, None, configuration)
+            position, direction = _place(poses, equipment.mount, None, None, configuration)
             item = MountedItem(equipment.name, equipment.kind, "equipment", equipment.mount.part, position, direction,
                                **_angles(equipment.mount))
             item.thrust_n = equipment.thrust_n
@@ -205,10 +214,11 @@ def named_point_masses(model, configuration: str = "deployed") -> list[tuple[str
     """``(name, point mass)`` of each of the model's equipment items with a
     mass, at its mount (an item whose mount cannot be placed is left out)."""
     masses = []
+    poses = _Poses(model)
     for equipment in getattr(model, "equipment", []):
         if equipment.mass_kg <= 0.0:
             continue
-        position, _ = _place(model, equipment.mount, None, None, configuration)
+        position, _ = _place(poses, equipment.mount, None, None, configuration)
         if position is None:
             continue
         masses.append((equipment.name, mp.MassProperties(float(equipment.mass_kg), np.asarray(position, dtype=float),

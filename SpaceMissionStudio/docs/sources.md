@@ -13,6 +13,7 @@ SpaceMissionStudio. The [disclaimer](disclaimer.md) applies.
 - [Code from other projects](#code-from-other-projects)
 - [Ideas from other tools](#ideas-from-other-tools)
 - [Reference data](#reference-data)
+- [Satellites of the templates](#satellites-of-the-templates)
 - [Standards](#standards)
 - [Books and papers](#books-and-papers)
 - [Fonts, icons and images](#fonts-icons-and-images)
@@ -101,6 +102,47 @@ the app gets from its provider, after you agree.
 | Gases of the atmosphere, for radio links | [ITU-R P.676-13](https://www.itu.int/oth/R1101000002/en), © ITU 2022 | Download |
 | Properties of materials | NASA DAS 3.0 User's Guide (NASA/TP-2019-220300); Henninger, NASA RP-1121, 1984; de Groh and Banks, NASA/TM-2019-219982; Russell and Jones, SPRAT XIX, 2007 | In the package. [Which value is from which source](models/materials.md#sources) |
 | Sensors and actuators to select from | The public datasheets of the manufacturers. Each device in the list has the link | In the package |
+
+## Satellites of the templates
+
+The satellites of the templates and the new spacecraft are designs of
+this project. They are not copies of real satellites or products. Their
+units have the sizes and the masses that these pages publish for units of
+the same kind. A size without a source on this page is an estimate of
+this project. The app contains no drawings or 3D models of these
+companies.
+
+| Unit | What is published | Source |
+|---|---|---|
+| Telescope | a 300 mm aperture camera of 42.1 kg, 450 mm across and 755 mm long, its electronics 320 x 215 x 162 mm; a second one of 38.7 kg, 420 mm across and 755 mm long | [eoPortal, RazakSAT](https://www.eoportal.org/satellite-missions/razaksat), [eoPortal, DubaiSat-1](https://www.eoportal.org/satellite-missions/dubaisat-1) |
+| Reaction wheel | 6 N·m·s, 3.0 kg, 200 x 200 x 67 mm | [Vectronic Aerospace](https://www.vectronic-aerospace.com/reaction-wheels/) |
+| Small reaction wheel | 1 N·m·s, at most 1.3 kg, 150 x 150 x 60 mm | [Astrofein](https://www.astrofein.com/wp-content/uploads/2022/02/ASTROFEIN-Reaction-Wheel-Family.pdf) |
+| Large reaction wheel | 12 N·m·s, at most 6.0 kg, 250 x 250 x 100 mm | [Astrofein](https://www.astrofein.com/wp-content/uploads/2022/02/ASTROFEIN-Reaction-Wheel-Family.pdf) |
+| Torque rod | 15 A·m^2: 0.4 to 0.55 kg; a 15 A·m^2 unit 250 mm long, 67 x 35 mm | [NASA, State-of-the-Art of Small Spacecraft Technology](https://www.nasa.gov/smallsat-institute/sst-soa/guidance-navigation-and-control), [AAC Clyde Space](https://www.aac-clyde.space/wp-content/uploads/2021/11/MTQ800.pdf) |
+| Star tracker | head 92 mm across and 68 mm high, 0.313 kg; baffle 125 mm across and 165 mm long, 0.242 kg; electronics 100 x 100 x 40 mm, 0.45 kg | [Terma](https://www.terma.com/media/d1ifyxd3/terma_t1_str_data_sheet.pdf) |
+| IMU | a fibre-optic IMU of 0.748 kg; a gyro unit of 100 x 100 x 100 mm | [NASA, State-of-the-Art of Small Spacecraft Technology](https://www.nasa.gov/smallsat-institute/sst-soa/guidance-navigation-and-control), [Airbus](https://www.airbus.com/sites/g/files/jlcbta136/files/2022-05/AVIONICS_Astrix_NS_datasheet_2022_v2.pdf) |
+| Battery | a 28 V, 275 Wh pack of under 2 kg, 144 x 147 x 86 mm | [Ibeos, on satsearch](https://satsearch.co/products/ibeos-b28-275-satellite-battery) |
+| Large battery | a 28 V, 825 Wh pack of under 6 kg, 342 x 147 x 86 mm | [Ibeos, on satsearch](https://satsearch.co/products/ibeos-b28-825-satellite-battery) |
+| PCDU | 3.3 kg, 147 x 249 x 123 mm | [AAC Clyde Space, on SatNow](https://satnow.com/products/power-conditioning-and-distribution-units/aac-clyde-space/134-1154-starbuck-mini) |
+| OBC | 1.55 kg, 205 x 180 x 38 mm | [CAVU Aerospace, on SatNow](https://satnow.com/products/on-board-computers/cavu-aerospace-uk/116-1643-cdh1) |
+| S-band transceiver | 2 W of RF, 95 x 95 x 60 mm, 0.3 kg | [Rakon](https://www.rakon.com/hubfs/Files/Product%20datasheets/SYSTEM/SYSTEM%20S-Band%20Transceiver%20NewSpace.pdf) |
+| S-band patch | 80 mm across, 5 mm high, under 50 g, 6.5 dBic | [ISISPACE](https://www.isispace.nl/wp-content/uploads/2021/01/ISIS-SSPA-DSH-0001-S_Patch_Antenna_Datasheet-02_00.pdf) |
+| Separation ring | a 15 inch (381 mm) bolt circle, its flying half 1.47 lb (0.67 kg) | [Rocket Lab](https://rocketlabcorp.com/assets/Uploads/PSC/2000785P-MkII-MLB-User-Manual-Aug-2026_1.pdf) |
+| Solar cell | 80 x 80 mm assemblies of 118 mg/cm^2, 29.0 % efficient | [AZUR SPACE](https://www.azurspace.com/media/uploads/file_links/file/bdb_00010892-01-00_tj3g30-advanced_8x8.pdf) |
+| Sandwich panel | aluminium honeycomb of 50 kg/m^3; 0.5 mm aluminium face sheets of 1.35 kg/m^2 each | [Hexcel's design guide, at the University of Modena and Reggio Emilia](https://cdm.ing.unimore.it/dokuwiki/_media/wikitelaio2015/honeycomb_sandwich_design_technology.pdf) |
+| 1 N thruster | 0.29 kg with its valve, 1 N, an earlier one 172 mm long | [ArianeGroup](https://space-propulsion.com/spacecraft-propulsion/hydrazine-thrusters/1n-hydrazine-thruster.html), [Purdue University](https://engineering.purdue.edu/AAE/research/propulsion/Info/rockets/satellites/cht1/) |
+| Main engine | a 400 N engine of 3.6 kg, its nozzle 244 mm across; an earlier one 3.4 kg and 531 mm long | [ArianeGroup](https://space-propulsion.com/spacecraft-propulsion/apogee-motors/index.html), [Purdue University](https://engineering.purdue.edu/AAE/research/propulsion/Info/rockets/satellites/s4002/) |
+| Propellant tank | diaphragm tanks by inner diameter: 327 mm, 17.7 l, 2.5 kg; 391 mm, 30.6 l, 3.7 kg; 419 mm, 37.7 l, 4.9 kg; 484 mm, 60 l, 6.0 kg; 589 mm, 104 l, 8.3 kg | [Northrop Grumman](https://www.northropgrumman.com/what-we-do/space/mission-enabling-products/diaphragm-tanks-data-sheets-sorted-by-volume) |
+| Electric thruster | a 600 W Hall thruster of 2.6 kg, its cathode 0.2 kg, 39 mN | [Busek](https://www.busek.com/s/BHT_600_v11.pdf) |
+| High-gain antenna | a carbon-fibre X-band dish 1.13 m across of 7.5 kg | [ESA, on Phys.org](https://phys.org/news/2022-12-hera-asteroid-mission-home.pdf) |
+| Navigation camera | a framing camera of 5.5 kg, 423 x 192 x 215 mm, 20 mm aperture, 5.5 deg field of view | [Max Planck Institute for Solar System Research](https://www.mps.mpg.de/4569341/spi-2010-21-Nathues_Cameras.pdf) |
+| Radar antenna | an X-band slot array of seven 0.7 m panels, 4.9 x 0.7 m, on a 130 kg satellite | [a paper on CORE](https://core.ac.uk/download/224734997.pdf) |
+| Laser terminal | an optical head of 372 x 282 x 257 mm with an 80 mm aperture, its controller 158 x 170 x 207 mm | [Mynaric, on SatNow](https://www.satnow.com/products/laser-communication-terminals/mynaric/155-1475-condor-mk3) |
+| Radio occultation receiver | 30 kg with its antennas, 30 W | [WMO OSCAR, GRAS](https://space.oscar.wmo.int/instruments/view/gras) |
+| Tube amplifier supply | 1.25 kg for each travelling-wave tube's power supply | [ESA](https://resilience.esa.int/archives/projects/epc-medium-power-3g) |
+| Ship-tracking receiver | under 135 g | [Alén Space, on satsearch](https://satsearch.co/products/alenspace-ais-payload) |
+| Solar array drive | a one-axis drive with a slip ring: 4.0 kg, a mounting flange 144 mm across, 162.5 mm behind the flange's front and 202 mm in all, its output bolted on a 76 mm circle; another one of 3.8 to 4.5 kg that needs 5 W | [Beyond Gravity](https://beyondgravity.com/sites/default/files/media_document/2025-03/SEPTA36_Datasheet_Feb2025.pdf), [Kongsberg](https://www.kongsberg.com/globalassets/kongsberg-defence--aerospace/2.-what-we-do/1.4-space-and-surveillance/product-sheets/karma-4-tg-product-data-sheet.pdf) |
+| Small solar array drive | a drive for small satellites of at most 1.36 kg, 114.3 mm across and 78.7 mm long, with a twist capsule for +-184 deg | [Moog](https://www.moog.com/content/dam/moog/literature/sdg/space/spacecraft-mechanisms/moog-small-sat-solar-array-drive-assembly-datasheet.pdf) |
 
 ## Standards
 

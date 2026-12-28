@@ -95,6 +95,7 @@ class _Vector(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         self.check = QCheckBox()
         self.check.setVisible(optional)
+        self.check.setEnabled(optional)  # a vector that is always there has no tick to take away
         self.check.setChecked(not optional)
         layout.addWidget(self.check)
         self.fields = [NumberField(unit, minimum=minimum, maximum=maximum, decimals=decimals, step=0.01)
@@ -112,6 +113,7 @@ class _Vector(QWidget):
 
     def set_optional(self, optional: bool) -> None:
         self.check.setVisible(optional)
+        self.check.setEnabled(optional)
         if not optional:
             self.check.setChecked(True)
 

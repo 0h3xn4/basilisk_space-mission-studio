@@ -255,6 +255,7 @@ class GenerateThermalDialog(QDialog):
         model = self._spacecraft.model
         names = [part.name for part in model.parts]
         names += [geometry.array_part(a.name) for a in (getattr(self._spacecraft, "solar_arrays", None) or [])]
+        default = self._default_nodes = generate.default_nodes(model)
         table = self.parts_table
         table.blockSignals(True)
         table.setRowCount(len(names))
@@ -269,7 +270,7 @@ class GenerateThermalDialog(QDialog):
             table.setItem(row, PART, part)
             array = name.startswith("solar array ")
             for col in (NODE, ELEMENT, THICKNESS, CONDUCTIVITY):
-                item = QTableWidgetItem("" if col != NODE else generate.node_name(name))
+                item = QTableWidgetItem("" if col != NODE else default.get(name) or generate.node_name(name))
                 if array:  # a flexible array keeps its own node and its coatings (T-37)
                     item.setFlags(Qt.ItemFlag.ItemIsEnabled)
                 table.setItem(row, col, item)
@@ -298,18 +299,17 @@ class GenerateThermalDialog(QDialog):
         table = self.parts_table
         for row in range(table.rowCount()):
             name = table.item(row, PART).text()
+            node = table.item(row, NODE).text().strip()
             choice = generate.PartChoice(
                 include=table.item(row, INCLUDE).checkState() == Qt.CheckState.Checked,
-                node=table.item(row, NODE).text().strip() if not name.startswith("solar array ") else "",
+                node="" if name.startswith("solar array ") or node == self._default_nodes.get(name) else node,
                 element_size_m=self._number(row, ELEMENT, name),
                 element_type=table.cellWidget(row, TYPE).currentText(),
                 thickness_m=self._number(row, THICKNESS, name),
                 conductivity_w_m_k=self._number(row, CONDUCTIVITY, name),
                 material=table.cellWidget(row, MATERIAL).currentText(),
                 coating=table.cellWidget(row, COATING).currentText())
-            if choice != generate.PartChoice(node=generate.node_name(name)) and choice != generate.PartChoice():
-                parts[name] = choice
-            elif choice.node and choice.node != generate.node_name(name):
+            if choice != generate.PartChoice():
                 parts[name] = choice
         preset = self.contact_combo.currentData()
         coefficient = float(preset) if preset is not None else float(self.contact_field.value())

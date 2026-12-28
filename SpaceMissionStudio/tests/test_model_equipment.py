@@ -40,18 +40,19 @@ from spacemissionstudio.schema.scenario import (
     ScenarioValidationError,
 )
 
-_TEMPLATE = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates" \
-    / "28_octagonal_bus_3d_model.json"
+_TEMPLATES_DIR = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+# Template 28 as it was before the detailed satellites: simple shapes that a hand calculation covers.
+_SIMPLE = Path(__file__).resolve().parent / "data" / "simple_satellites" / "28_octagonal_bus_3d_model.json"
 
 
 def _scenario():
-    return load_scenario(_TEMPLATE)
+    return load_scenario(_SIMPLE)
 
 
 def test_a_scenario_without_the_new_fields_saves_exactly_as_before():
     """Every bundled template, loaded and saved again, gives the very same
     data: none of the new fields is written when it is not set."""
-    folder = _TEMPLATE.parent
+    folder = _TEMPLATES_DIR
     for path in sorted(folder.glob("*.json")):
         raw = json.loads(path.read_text(encoding="utf-8"))
         assert load_scenario(path).to_dict() == raw, path.name
@@ -144,8 +145,8 @@ def test_the_stowed_configuration_has_its_own_mass_properties():
     model = scenario.spacecraft[0].model
     model.stowed += [PartPoseConfig("panel +y", [0.0, 0.62, 0.0], [90.0, 0.0, 0.0]),
                      PartPoseConfig("panel -y", [0.0, -0.62, 0.0], [90.0, 0.0, 0.0])]
-    deployed = model3d.derive(model, base_dir=_TEMPLATE.parent).computed
-    stowed = model3d.derive(model, base_dir=_TEMPLATE.parent, configuration="stowed").computed
+    deployed = model3d.derive(model, base_dir=_SIMPLE.parent).computed
+    stowed = model3d.derive(model, base_dir=_SIMPLE.parent, configuration="stowed").computed
     assert stowed.mass_kg == pytest.approx(deployed.mass_kg)
     assert np.allclose(stowed.center_of_mass_m, deployed.center_of_mass_m)
     length, t = 2.0, 0.03  # [m] panel length, thickness
@@ -160,10 +161,10 @@ def test_equipment_mass_counts_in_the_model():
     properties."""
     scenario = _scenario()
     model = scenario.spacecraft[0].model
-    before = model3d.derive(model, base_dir=_TEMPLATE.parent).computed
+    before = model3d.derive(model, base_dir=_SIMPLE.parent).computed
     model.equipment.append(MountedEquipmentConfig("camera", "camera", MountConfig(
         position_m=[0.6, 0.0, 0.0], boresight=[1.0, 0.0, 0.0]), mass_kg=3.0))
-    after = model3d.derive(model, base_dir=_TEMPLATE.parent).computed
+    after = model3d.derive(model, base_dir=_SIMPLE.parent).computed
     assert after.mass_kg == pytest.approx(before.mass_kg + 3.0)
     expected_x = (before.mass_kg * before.center_of_mass_m[0] + 3.0 * 0.6) / after.mass_kg  # [m]
     assert after.center_of_mass_m[0] == pytest.approx(expected_x)
@@ -175,7 +176,7 @@ def test_a_face_property_sets_that_faces_facets():
     scenario = _scenario()
     model = scenario.spacecraft[0].model
     model.face_properties.append(FacePropertyConfig("bus", "sides", diffuse_coeff=0.6, specular_coeff=0.1))
-    facets = model3d.derive(model, base_dir=_TEMPLATE.parent).facets
+    facets = model3d.derive(model, base_dir=_SIMPLE.parent).facets
     sides = [f for f in facets if f.name.startswith("bus: side")]
     assert sides and all(f.diffuse_coeff == 0.6 and f.specular_coeff == 0.1 for f in sides)
     assert all(f.diffuse_coeff == 0.1 for f in facets if f.name == "bus: +z")
@@ -191,7 +192,7 @@ def test_the_schema_names_the_pointed_items_as_the_3d_mounts_do():
     def placed(sc):
         return {item.name for item in equipment.mounted_items(sc) if item.boresight_b is not None}
 
-    for path in sorted(_TEMPLATE.parent.glob("*.json")):
+    for path in sorted(_TEMPLATES_DIR.glob("*.json")):
         for sc in load_scenario(path).spacecraft:
             assert pointed_item_names(sc) == placed(sc), (path.name, sc.name)
     sc = _scenario().spacecraft[0]

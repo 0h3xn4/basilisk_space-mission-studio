@@ -172,7 +172,9 @@ def stk_scene(sc, base_dir=None):
         articulations.append({"name": joint.name, "stages": [
             {"name": STAGE_NAME, "type": "xRotate", "minimumValue": float(joint.min_deg),
              "maximumValue": float(joint.max_deg), "initialValue": deployed[joint.name]}]})
-    arrays = {joint.solar_array: joint for joint in model.joints if joint.solar_array}
+    # An array's drive and hinge both name it: its panels are what the inner one of them carries.
+    arrays = {joint.solar_array: joint for joint in sorted(model.joints, key=lambda j: -len(model.joint_parts(j)))
+              if joint.solar_array}
     panel_of = {part: name for name, joint in arrays.items() for part in model.joint_parts(joint)}
     part_nodes = {}
     for part in built:

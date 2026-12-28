@@ -324,7 +324,9 @@ def thermal_model(scenario, spacecraft: str | None = None, base_dir=None, elemen
     node per part, contact conductors): ``thermal.generate.Generated``
     with ``thermal`` (a ``ThermalConfig`` to set as ``spacecraft.thermal``)
     and ``notes``. Every node is meshed into elements of ``element_size_m``
-    [m] (``"auto"``: suggested from the model's size; decision TM-09)."""
+    [m] (``"auto"``: suggested from the model's size; decision TM-09). In a
+    model of more than 40 parts, each group of the parts outside the surface
+    model is one node without a mesh (decision SM-6)."""
     if element_size_m is None:
         raise ValueError("a generated thermal model is always meshed: give an element size or \"auto\"")
     from .thermal import generate

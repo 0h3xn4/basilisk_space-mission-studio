@@ -126,7 +126,7 @@ def _run_and_check_against_independent_integral(scenario, map_name: str, radius_
     result = service.run()
     map_path = kernels.cached_path(getattr(DataFile.AlbedoData, map_name))
     times = recorders["state"].times()  # [ns]
-    seen = 0
+    seen = on_edge = 0
     for k in range(0, len(times), 60):  # one sample a minute (1 s dynamics step)
         r_planet = np.array(recorders["planet"].PositionVector[k])  # [m]
         r_sc_p = np.array(recorders["state"].r_BN_N[k]) - r_planet  # [m]
@@ -141,8 +141,16 @@ def _run_and_check_against_independent_integral(scenario, map_name: str, radius_
             n_hat_n = dcm_bn.T @ np.array(sensor.params["nHat_B"], float)
             expected = _independent_albedo(map_path, radius_m, r_sc_p, r_sun_p, dcm_np, n_hat_n,
                                            math.radians(sensor.params["fov_deg"] / 2.0))
-            assert series.data[sample, 0] == pytest.approx(expected, rel=rel, abs=1e-5), (sensor.name, k)
+            read = series.data[sample, 0]
+            if read != pytest.approx(expected, rel=rel, abs=1e-5):
+                # A cell of the map can lie on the edge of the field of view: in or out by the rounding of
+                # the angle and by the two spheres' radii. Then the sensor reads between the two integrals.
+                inner, outer = (_independent_albedo(map_path, radius_m, r_sc_p, r_sun_p, dcm_np, n_hat_n, math.radians(
+                    sensor.params["fov_deg"] / 2.0 + edge_deg)) for edge_deg in (-0.1, 0.1))  # [deg]
+                assert inner < outer and inner * (1.0 - rel) <= read <= outer * (1.0 + rel), (sensor.name, k)
+                on_edge += 1
             seen += expected > 0.01
+    assert on_edge <= 3  # of several hundred comparisons
     return seen
 
 

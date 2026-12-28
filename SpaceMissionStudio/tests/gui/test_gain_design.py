@@ -39,9 +39,9 @@ def _spacecraft():
 
 
 def test_turning_the_design_on_starts_from_the_gains_and_k_and_p_follow_it(qtbot):
-    """Template 07 (default gains, 0.004778 Hz and damping 0.5146 on the
+    """Template 07 (default gains, 0.004564 Hz and damping 0.4916 on the
     largest moment): on, the fields start there and K and P are locked;
-    0.02 Hz and 0.8 give K 1.24633 and P 3.9672; a larger Ixx moves them;
+    0.02 Hz and 0.8 give K 1.766 and P 5.62134; a larger Ixx moves them;
     OK writes the design and the gains."""
     from spacemissionstudio.engine import control_gains
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
@@ -52,13 +52,13 @@ def test_turning_the_design_on_starts_from_the_gains_and_k_and_p_follow_it(qtbot
     group = dialog.control_design_group
     assert not group.isChecked() and dialog.to_dataclass().control_design is None
     group.setChecked(True)
-    assert (dialog.gd_natural_frequency_hz.value(), dialog.gd_damping_ratio.value()) == (0.004778, 0.5146)
+    assert (dialog.gd_natural_frequency_hz.value(), dialog.gd_damping_ratio.value()) == (0.004564, 0.4916)
     assert not dialog.control_param_form.widget("K").isEnabled()
     assert not dialog.control_param_form.include_box("P").isEnabled()
     dialog.gd_natural_frequency_hz.setValue(0.02)
     dialog.gd_damping_ratio.setValue(0.8)
-    assert dialog.control_param_form.form_params() == {"K": 1.24633, "P": 3.9672}
-    assert "Gives K 1.24633" in group.gains_label.text()
+    assert dialog.control_param_form.form_params() == {"K": 1.766, "P": 5.62134}
+    assert "Gives K 1.766" in group.gains_label.text()
     dialog.ixx.setValue(30.0)  # the largest moment now
     assert dialog.control_param_form.form_params() == control_gains.gains_for(0.02, 0.8, 30.0)
     config = dialog.to_dataclass()

@@ -1942,16 +1942,16 @@ _SPECS: dict[str, TemplateWizardSpec] = {
                 intro="The mass, center of mass and inertia follow from the parts. The editor has the rest.",
                 fields=[
                     WizardField(
-                        "Battery position x", "Where the battery sits inside the bus, along x from B.",
-                        lambda s: _model_part(s, "battery").position_b_m[0],
-                        lambda s, v: _set_model_part(s, "battery", lambda part: _set_part_x(part, v)),
-                        -0.35, 0.35, decimals=3, step=0.05, suffix=" m", hint="0 m: rw-y stays near 1 RPM",
+                        "Payload electronics position x", "Where this heavy unit sits in the bus, along x from B.",
+                        lambda s: _model_part(s, "payload electronics").position_b_m[0],
+                        lambda s, v: _set_model_part(s, "payload electronics", lambda part: _set_part_x(part, v)),
+                        -0.35, 0.35, decimals=3, step=0.05, suffix=" m", hint="0 m: rw-y stays near 2 RPM",
                     ),
                     WizardField(
-                        "Bus mass", "The bus's structure and equipment, without the other parts.",
+                        "Bus mass", "The bus's outer panels, without the other parts.",
                         lambda s: _model_part(s, "bus").mass_kg,
                         lambda s, v: _set_model_part(s, "bus", lambda part: setattr(part, "mass_kg", v)),
-                        50.0, 2000.0, decimals=1, step=10.0, suffix=" kg", hint="Heavier = smaller offset",
+                        10.0, 2000.0, decimals=1, step=10.0, suffix=" kg", hint="Heavier = smaller offset",
                     ),
                 ],
             ),

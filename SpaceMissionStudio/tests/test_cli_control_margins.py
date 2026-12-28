@@ -36,9 +36,9 @@ def test_gains_only_prints_the_read_out_and_the_predicted_margins(capsys):
     assert cli.main(["control-margins", str(_TEMPLATES / "07_attitude_pointing_with_adcs_hardware.json"),
                      "--gains-only"]) == 0
     out = capsys.readouterr().out
-    assert "sat-1: attitude loop, K 0.07112 N*m, P 0.6096 N*m*s, flight software step 1 s" in out
-    assert "    z: 0.00541, 0.582, 173.9, 10.5" in out
-    assert "z: crossover 0.04668 rad/s, phase margin 58 deg, delay margin 21.69 s" in out
+    assert "sat-1: attitude loop, K 0.09198 N*m, P 0.7884 N*m*s, flight software step 1 s" in out
+    assert "    z: 0.00621, 0.669, 154.1, 5.92" in out
+    assert "z: crossover 0.05835 rad/s, phase margin 63.4 deg, delay margin 18.98 s" in out
     assert "run 1" not in out
 
 

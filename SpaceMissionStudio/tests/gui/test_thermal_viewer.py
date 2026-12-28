@@ -166,7 +166,8 @@ def test_the_readouts_show_the_snapshot_and_keep_the_selection_while_time_moves(
 
 @pytest.fixture(scope="module")
 def meshed():
-    """Template 33 with every node meshed into 0.1 m elements, run for
+    """Template 33 with every node of one part meshed into 0.1 m elements
+    (the avionics and the battery are several units each), run for
     0.07 days and its hot case solved without heater sizing."""
     pytest.importorskip("Basilisk")
     from spacemissionstudio import api
@@ -176,7 +177,8 @@ def meshed():
     scenario = api.load(path)
     scenario.sim_settings.duration_days = 0.07
     for node in scenario.spacecraft[0].thermal.nodes:
-        node.mesh = ThermalMeshConfig(element_size_m=0.1)
+        if len(node.parts) == 1:
+            node.mesh = ThermalMeshConfig(element_size_m=0.1)
     result = api.run(scenario)
     return scenario, result, path.parent, api.thermal(scenario, result, cases=["hot"], base_dir=path.parent,
                                                       size_heaters=False)

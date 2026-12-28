@@ -352,6 +352,39 @@ def test_a_detailed_model_is_drawn_from_the_worker(qtbot, monkeypatch):
     assert [t.name for t in dialog.view.figure.data][:2] == ["bus", "mast"]
 
 
+def test_a_model_of_many_parts_is_checked_in_a_worker_and_written_as_the_figure(qtbot):
+    """240 parts have few triangles, but comparing each with its neighbours
+    took 0.3 s, and Plotly's objects made each click take as long. The page
+    gets the numbers that the figure would have given."""
+    import base64
+    import json
+
+    import numpy as np
+
+    from spacemissionstudio.gui import model_view_widget
+
+    def plain(value):
+        if isinstance(value, dict) and "bdata" in value:
+            return np.frombuffer(base64.b64decode(value["bdata"]), dtype=value["dtype"]).tolist()
+        if isinstance(value, dict):
+            return {key: plain(v) for key, v in value.items()}
+        return [plain(v) for v in value] if isinstance(value, list) else value
+
+    model = SpacecraftModelConfig(parts=[
+        ModelPartConfig(name=f"unit {k}", shape="box", dimensions_m={"x": 0.1, "y": 0.1, "z": 0.1},
+                        position_b_m=[0.05 * k, 0.0, 0.0], mass_kg=1.0) for k in range(41)])
+    dialog = _editor(qtbot, model)
+    tab = dialog.check_tab
+    tab.show_model(dialog.derived, None, model.parts)
+    assert tab.busy
+    qtbot.waitUntil(lambda: not tab.busy, timeout=10000)
+    assert any("overlap" in warning for warning in tab.warnings)
+
+    spec = model_view_widget.model_spec(dialog.derived, "unit 3")
+    assert plain(json.loads(model_view_widget._page_json(spec))) == \
+        plain(json.loads(model_view_widget.plotly_figure(spec).to_json()))
+
+
 def test_a_detailed_model_is_checked_and_measured_in_workers(qtbot, monkeypatch):
     """Above BACKGROUND_TRIANGLES the checks and a measurement run in
     workers and still find the overlap."""

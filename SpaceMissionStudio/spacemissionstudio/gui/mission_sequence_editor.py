@@ -1117,6 +1117,8 @@ class MissionSequenceEditorWidget(QWidget):
         self.splitter.addWidget(self.form_stack)
         self.splitter.setStretchFactor(0, 2)
         self.splitter.setStretchFactor(1, 3)
+        self._own_widths = False  # the user moved the line between the list and the form
+        self.splitter.splitterMoved.connect(self._on_line_moved)
 
         self.duplicate_button.clicked.connect(self._on_duplicate)
         self.remove_button.clicked.connect(self._on_remove)
@@ -1141,6 +1143,22 @@ class MissionSequenceEditorWidget(QWidget):
                        else Qt.Orientation.Vertical)
         if self.splitter.orientation() != orientation:
             self.splitter.setOrientation(orientation)
+        self._share_the_room()
+
+    def showEvent(self, event) -> None:  # noqa: N802 -- Qt override
+        super().showEvent(event)
+        self._share_the_room()
+
+    def _on_line_moved(self) -> None:
+        self._own_widths = True
+
+    def _share_the_room(self) -> None:
+        """Beside the list, the form gets half of the width: the splitter
+        would give it only what "No step selected" needs, too little for a
+        burn's three numbers. A width the user set stays."""
+        if self.splitter.orientation() == Qt.Orientation.Horizontal and not self._own_widths:
+            half = max(1, self.splitter.width() // 2)
+            self.splitter.setSizes([half, half])
 
     # -- providers --------------------------------------------------------------------------------------------
 

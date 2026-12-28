@@ -40,6 +40,7 @@ def _text(name: str) -> str:
 
 _FORMATION = "05_formation_flying_phasing.json"
 _PARTS = "32_smallsat_design_checks.json"
+_MOUNTED_ON = '"part": "outer'  # a mount on a part; the ones before it are on the body ("part": "")
 
 
 def _at(text: str, after: str, offset: int = 1) -> int:
@@ -59,7 +60,7 @@ def test_the_name_at_a_place():
     assert refactor.name_at(text, _at(text, '"dry_mass_kg": ', 0)) is None  # a number
     assert refactor.name_at(text, _at(text, '"epoch_utc": "')) is None  # a string that names nothing
     parts = _text(_PARTS)
-    mounted = refactor.name_at(parts, _at(parts, '"part": "'))
+    mounted = refactor.name_at(parts, _at(parts, _MOUNTED_ON))
     assert (mounted.kind, mounted.spacecraft, mounted.defined_here) == ("part", 0, False)
 
 
@@ -68,7 +69,7 @@ def test_the_definition_of_a_name():
     start, end = refactor.definition(text, refactor.name_at(text, _at(text, '"chief_spacecraft": "')))
     assert text[start:end] == '"chief-1"' and text.rfind('"name"', 0, start) > text.index('"spacecraft": [')
     parts = _text(_PARTS)
-    target = refactor.name_at(parts, _at(parts, '"part": "'))
+    target = refactor.name_at(parts, _at(parts, _MOUNTED_ON))
     start, end = refactor.definition(parts, target)
     assert json.loads(parts[start:end]) == target.name and '"parts": [' in parts[:start]
     assert refactor.definition("{not json", target) is None
@@ -95,7 +96,7 @@ def test_renaming_updates_every_reference():
 
 def test_renaming_a_part_updates_its_mounts():
     parts = _text(_PARTS)
-    target = refactor.name_at(parts, _at(parts, '"part": "'))
+    target = refactor.name_at(parts, _at(parts, _MOUNTED_ON))
     before = parts.count(json.dumps(target.name))
     renamed, count = refactor.rename(parts, target, "Head")
     assert count == before - 1 and renamed.count('"Head"') == before and json.dumps(target.name) not in renamed

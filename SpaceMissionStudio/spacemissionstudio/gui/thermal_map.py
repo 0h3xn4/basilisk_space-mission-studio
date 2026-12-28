@@ -53,14 +53,14 @@ _EDGE_LIFT = 2e-3  # outlines this fraction of the model's size off their face
 class TemperatureMap:
     """What :func:`map_spec` draws: the elements' triangles (three
     vertices each, ``triangle_element`` the element of each), their
-    outlines (``edge_x/y/z``, polygons parted by None), per element its
+    outlines (``edge_x/y/z``, polygons parted by NaN), per element its
     label and temperature [degC] (NaN: in no node), and the caption."""
 
     vertices: np.ndarray  # (3 t, 3) [m]
     triangle_element: np.ndarray  # (t,)
-    edge_x: list
-    edge_y: list
-    edge_z: list
+    edge_x: np.ndarray  # [m]
+    edge_y: np.ndarray  # [m]
+    edge_z: np.ndarray  # [m]
     labels: list[str]  # per element: "node #k (part, face)"
     values_c: np.ndarray  # per element [degC]
     caption: str
@@ -75,12 +75,16 @@ class TemperatureMap:
         return None if not len(finite) else (float(finite.min()), float(finite.max()))
 
 
-def _geometry(elements) -> dict:
-    """The drawing of ``elements`` (thermal.mesh.Element), the same for
+def _geometry(mesh) -> dict:
+    """The drawing of ``mesh`` (thermal.mesh.MeshModel), the same for
     every temperature: triangles, which element each is of, outlines (a
-    hair off the face along its normal, so the faces do not hide them)."""
+    hair off the face along its normal, so the faces do not hide them).
+    Without the parts that only cover an outer face (``mesh.covers``): a
+    blanket would hide the temperatures under it."""
     triangles, owner, outlines = [], [], []
-    for k, element in enumerate(elements):
+    for k, element in enumerate(mesh.elements):
+        if element.part in mesh.covers:
+            continue
         for skin in element.skins:
             triangles.append(np.asarray(skin.triangles_b, dtype=float).reshape(-1, 3, 3))
             owner.append(np.full(len(triangles[-1]), k))
@@ -89,12 +93,9 @@ def _geometry(elements) -> dict:
                 outlines.append((np.vstack([corners, corners[:1]]), np.asarray(skin.normal_b, dtype=float)))
     vertices = np.concatenate(triangles).reshape(-1, 3) if triangles else np.zeros((0, 3))
     size = float(np.ptp(vertices, axis=0).max()) if len(vertices) else 1.0
-    x, y, z = [], [], []
-    for closed, normal in outlines:
-        lifted = closed + normal * (_EDGE_LIFT * size)
-        x += lifted[:, 0].tolist() + [None]
-        y += lifted[:, 1].tolist() + [None]
-        z += lifted[:, 2].tolist() + [None]
+    gap = np.full((1, 3), np.nan)  # parts one outline from the next
+    lines = [np.concatenate([closed + normal * (_EDGE_LIFT * size), gap]) for closed, normal in outlines]
+    x, y, z = (np.concatenate(lines) if lines else np.zeros((0, 3))).T  # arrays: Plotly writes them quickly
     return {"vertices": vertices, "triangle_element": np.concatenate(owner) if owner else np.zeros(0, int),
             "edge_x": x, "edge_y": y, "edge_z": z}
 
@@ -125,7 +126,7 @@ def _geometry_of(mesh) -> dict:
     (drawn again for each mode, time and band choice)."""
     drawing = getattr(mesh, "drawing", None)
     if drawing is None:
-        drawing = _geometry(mesh.elements)
+        drawing = _geometry(mesh)
         mesh.drawing = drawing
     return drawing
 
@@ -164,6 +165,7 @@ class CaseField:
     column_max_c: np.ndarray  # (c,) [degC]
     low_c: float  # [degC]
     high_c: float  # [degC]
+    covered: bool = False  # parts that only cover an outer face are left out of the drawing (SM-9)
 
     def element_values(self, values: np.ndarray) -> np.ndarray:
         """Per element the value of its column in ``values`` (c,); NaN in
@@ -217,6 +219,7 @@ def _meshed_field(case) -> CaseField:
     for k, element in enumerate(mesh.elements):
         node = int(node_of_element[k])
         labels.append(f"{field_.names[node] if node >= 0 else 'in no node'} ({element.part}, {element.face})")
+    node_of_element = np.where([e.part in mesh.covers for e in mesh.elements], -1, node_of_element)  # not drawn
     centroids = np.array([np.asarray(e.centroid_b, dtype=float) for e in mesh.elements]).reshape(-1, 3)
     return _finish(_geometry_of(mesh), labels, node_of_element, element_node, field_.temperature_c, field_.time_s,
                    names, True, centroids)
@@ -240,12 +243,14 @@ def _lumped_field(case, prepared) -> CaseField:
         skin = element.skins[0]
         entry = network_module._face_entry(entries, element.part, skin.face, skin.group)
         node = entry.node if entry is not None and entry.node else owner.get(element.part)
-        if node in names:
+        if node in names and element.part not in cut.covers:  # a cover is not drawn
             column[k] = names.index(node)
         labels.append(f"{node or 'in no node'} ({element.part}, {element.face})")
     centroids = np.array([np.asarray(e.centroid_b, dtype=float) for e in cut.elements]).reshape(-1, 3)
-    return _finish(_geometry(cut.elements), labels, column, column.copy(), case.solution.temperature_c,
+    made = _finish(_geometry(cut), labels, column, column.copy(), case.solution.temperature_c,
                    case.time_s, names, False, centroids)
+    made.covered = bool(cut.covers)
+    return made
 
 
 def temperature_map(case, prepared, mode: str = MODES[0], index: int = 0) -> TemperatureMap:
@@ -630,7 +635,7 @@ def map_spec(data: TemperatureMap, bands: int = DEFAULT_BANDS, fixed_range: tupl
                        "hovertemplate": "%{text}<extra></extra>", "flatshading": True, "showscale": False,
                        "meta": {"elements": True},  # a click names the element (model_view_widget.ELEMENT_MESSAGE)
                        "lighting": {"ambient": 0.75, "diffuse": 0.4, "specular": 0.02}})
-    if edges and data.edge_x:
+    if edges and len(data.edge_x):
         traces.append({"type": "scatter3d", "x": data.edge_x, "y": data.edge_y, "z": data.edge_z, "mode": "lines",
                        "name": "element edges", "hoverinfo": "skip", "opacity": 0.55,
                        "line": {"color": TOKENS["text.primary"], "width": 1}})
@@ -674,7 +679,7 @@ def preview_spec(mesh, owner: dict, caption: str, edges: bool = True, *, camera:
                        "text": shown[np.repeat(owner_of_triangle, 3)],
                        "hovertemplate": "%{text}<extra></extra>", "flatshading": True, "showscale": False,
                        "lighting": {"ambient": 0.75, "diffuse": 0.4, "specular": 0.02}})
-    if edges and drawing["edge_x"]:
+    if edges and len(drawing["edge_x"]):
         traces.append({"type": "scatter3d", "x": drawing["edge_x"], "y": drawing["edge_y"], "z": drawing["edge_z"],
                        "mode": "lines", "name": "element edges", "hoverinfo": "skip", "opacity": 0.55,
                        "line": {"color": TOKENS["text.primary"], "width": 1}})

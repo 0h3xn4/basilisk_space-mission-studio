@@ -35,7 +35,7 @@ each part its material.
    **Generate the thermal model from the 3D model** opens. Its preview
    on the right shows the mesh, each node in its own colour.
 
-   ![The Generate dialog for template 33: the element size, the contact coefficient and the parts table on the left, the meshed preview on the right, and "6 nodes, 2538 elements, 3 contact conductors" under it](../images/thermal_generate_dialog.png)
+   ![The Generate dialog for template 33: the element size, the contact coefficient and the parts table on the left, the meshed preview on the right, and "13 nodes, 4054 elements, 18 contact conductors" under it](../images/thermal_generate_dialog.png)
 4. Change what you need. The preview follows about a third of a second
    after each change:
 
@@ -424,7 +424,7 @@ margins stays version 1.
 
 | Finding | What to do |
 |---|---|
-| Halving the time step changes the temperatures by more than 0.5 K | Set a shorter **Time step [s]** on the tab **Solver**. Template 33 uses 10 s: a light panel at eclipse exit needs it |
+| Halving the time step changes the temperatures by more than 0.5 K | Set a shorter **Time step [s]** on the tab **Solver**. Template 33 uses 5 s: a light panel at eclipse exit needs it |
 | The orbit-periodic start did not converge | Increase **Max orbits**. If a heater cycles over many orbits on a large structure, the spacecraft has no orbit-periodic state. Put the unit on isolators, as the battery of template 33 is, or solve from fixed temperatures (**Start** `fixed`) |
 
 ### Shading
@@ -516,7 +516,8 @@ only when they are on. **Driven arrays** makes it version 12.
 
 ![Run › Thermal › 3D model for template 33: the meshed bus and arrays coloured by their hottest temperature over the run, in 12 Plasma bands with the legend in °C on the left](../images/thermal_map.png)
 
-Faces in no node are grey. Hold the pointer over an element to read its
+Faces in no node are grey. A blanket, a panel's solar cells and the
+tape of a radiator are not drawn, so you see the face under them. Hold the pointer over an element to read its
 node, part, face and temperature. The hover text also gives its range
 over the run and its margin to the operating limits of its node.
 

@@ -810,8 +810,9 @@ _GROUP_OVERRIDES = ((".disturbance.", "Attitude"), (".shading.", "Power"))
 def _humanised(part: str) -> str:
     if part in _RAW_TITLES:
         return _RAW_TITLES[part]
-    if part.startswith("cells "):
-        return f"Cells shaded, {part[6:]} array"
+    panel, cells, side = part.rpartition("cells ")
+    if cells:  # "cells +y", or "outer cells +y" of a wing with several panels
+        return f"Cells shaded, {side} {panel}array"
     text = part.replace("_", " ")
     return text[:1].upper() + text[1:]
 

@@ -26,7 +26,7 @@ import json
 import numpy as np
 import pytest
 
-from model_view import click, click_beside, shown_camera, turn, wait_until_shown
+from model_view import ask_page, click, click_beside, shown_camera, turn, wait_until_shown
 
 pytestmark = pytest.mark.requires_gui
 
@@ -256,3 +256,23 @@ def test_a_part_picked_in_the_editors_view_is_selected_in_its_list(qtbot):
     click(qtbot, view, "mast")
     qtbot.waitUntil(lambda: dialog.selected_part() is not None and dialog.selected_part().name == "mast",
                     timeout=10000)
+
+
+def test_the_depth_planes_of_the_page_follow_the_camera(qtbot):
+    """Plotly's own planes, 0.01 and 1000, left so little depth between
+    them that a blanket 3 mm over a panel showed stripes of the panel."""
+    view = _shown_view(qtbot)
+    if view.native is not None:
+        pytest.skip("the C++ view draws, not the page")
+    planes = "(function() { var plot = document.getElementById('model-view')._fullLayout.scene._scene.glplot; " \
+             "return JSON.stringify([plot.zNear, plot.zFar]); })()"
+
+    def follow() -> bool:
+        camera = shown_camera(qtbot, view)
+        away = np.linalg.norm([camera["eye"][k] - camera["center"][k] for k in "xyz"])
+        near, far = json.loads(ask_page(qtbot, view, planes))
+        return near == pytest.approx(0.1 * away) and far >= 4.0 * away
+
+    qtbot.waitUntil(follow, timeout=20000)
+    turn(qtbot, view)
+    qtbot.waitUntil(follow, timeout=20000)

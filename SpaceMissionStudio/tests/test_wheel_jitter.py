@@ -315,7 +315,7 @@ def _flexible(rpm: float):
 def test_with_flexible_arrays_the_swing_follows_the_rigid_spacecraft_the_resonance_and_the_hinged_panels():
     """Far below the wings' mode the hub swings as the rigid spacecraft with
     its wings (the flight software's inertia), near the coupled mode
-    (0.26 Hz, as template 27's wings ring) it swings more than ten times as
+    (0.246 Hz, as template 27's wings ring) it swings more than ten times as
     much, and at the hub-fixed 0.2 Hz the wings hold it nearly still about
     the axis they couple to (x); far above, the swing is that of the spacecraft with
     each wing free on its hinge."""
@@ -327,7 +327,7 @@ def test_with_flexible_arrays_the_swing_follows_the_rigid_spacecraft_the_resonan
     inertia = np.asarray(fsw_inertia_kg_m2(slow)).reshape(3, 3)
     rigid = np.hypot(np.linalg.solve(inertia, u), np.linalg.solve(inertia, v))
     assert jitter.flexible and jitter.amplitude_rad == pytest.approx(tuple(rigid), rel=1e-4)
-    resonant = wheel_jitter.wheel_jitter(_flexible(0.26 * 60.0))[0]
+    resonant = wheel_jitter.wheel_jitter(_flexible(0.246 * 60.0))[0]
     assert max(resonant.amplitude_rad) > 10.0 * max(rigid)
     assert any("flexing raises the swing" in note for note in resonant.notes)
     held = wheel_jitter.wheel_jitter(_flexible(0.2 * 60.0))[0]

@@ -3,6 +3,8 @@
 Run a scenario many times with small random changes, and see how far
 apart the results go.
 
+![Results › Monte Carlo for template 25: tiles with the spread at the end, and the plot of the spread over the time of the run](../images/monte_carlo_tab.png)
+
 ## Prepare a batch
 
 1. Click **Monte Carlo** in the scenario tree.

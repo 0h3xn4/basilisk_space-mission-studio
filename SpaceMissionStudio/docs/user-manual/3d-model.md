@@ -12,7 +12,7 @@ modelling tool as an `.obj` file, or do both.
 | 28, "Octagonal bus from a 3D model" | A worked example |
 | 43, "3D model: cylinders, spheres and an imported mesh" | Cylinders, spheres and a camera imported from a synthetic `.obj` file in millimetres (`scenarios/meshes/43_synthetic_camera.obj`, at `../meshes/` from the template) |
 
-![The 3D model editor: an octagonal bus with two solar panels and a dish](../images/model_editor.png)
+![The 3D model editor with template 28: an octagonal bus in blankets, with two solar arrays and a dish](../images/model_editor.png)
 
 ## Contents
 
@@ -194,6 +194,10 @@ boom. The parts are placed as usual: that is the joint at 0°.
 | **Stowed angle** | The angle of the stowed configuration: the **Stowed** view and the launcher check use it. A part with a stowed pose of its own keeps that pose |
 | **Deploy** slider | Shows every joint between its stowed angle (0 %) and its deployed angle (100 %) in the 3D view only. It changes nothing in the model |
 | **Remove joint** | Removes the joint. Its parts go back to where they are placed |
+
+A solar array with a two-axis drive can have a joint for each axis. The
+parts that only the joint along the drive axis carries, such as a boom,
+turn with the drive but do not tip.
 
 Angles are positive about the hinge direction (right hand). A joint can
 sit on another joint, such as a panel hinge on a yoke. One joint must

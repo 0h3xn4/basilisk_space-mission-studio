@@ -74,7 +74,7 @@ small along-track burn (0.05-0.1 m/s) turns it back at each edge -- 4 in 45 days
 ~2 m/s burn at a node takes it back to ~0.013 deg -- 2 in 45 days.
 - Orbit > Delta-V and propellant after the run: 15 years take about 550 m/s and 145 kg, 500 m/s of it north-south, \
 and 9 m/s to a graveyard orbit 253 km up.
-- Power > Power budget: 17 items in three modes; in service 1.68 kW, 2.37 kW at the source with margins.
+- Power > Power budget: 18 items in three modes; in service 1.68 kW, 2.37 kW at the source with margins.
 
 Try changing:
 - Target longitude: near 75 E or 255 E (the stable points) east-west burns become rare; near 165 E or \
@@ -143,7 +143,7 @@ sees the sensors' errors, not the truth. Sun-safe pointing, full perturbations a
 
 What to look at:
 - Scenario › sat-1 › Sensors and actuators: the ASTRO APS, ARIETIS-NS, SS200, MM200 and VRW-D-6 values.
-- sat-1.rw_speeds: up to about 250 RPM as the four wheels absorb the turn to the Sun.
+- sat-1.rw_speeds: up to about 350 RPM as the four wheels absorb the turn to the Sun.
 - sat-1.sun_heading_body: +Z within about 1.2 deg of the Sun after 5 min. The rest is the sun \
 sensors' error that the flight software is given (sat-1.navigation_error.sun_heading).
 - sat-1.battery_charge and sat-1.battery_net_power: charging to full in sunlight, then about 20 Wh \
@@ -180,7 +180,7 @@ Try changing:
 - Add an initial-attitude dispersion (needs full-attitude simulation).""",
 
     "10": """\
-No attitude control, an elongated 500 kg bus (1 x 1 x 2 m: Ixx = Iyy = 208, Izz = 83 kg*m^2) and \
+No attitude control, an elongated 500 kg satellite (1 x 1 x 2 m bus: Ixx = 188, Iyy = 186, Izz = 76 kg*m^2) and \
 gravity-gradient torque on. Without the torque the spacecraft would stay at its initial attitude; with it, it slowly turns.
 
 What to look at:
@@ -198,7 +198,7 @@ pointing at a fixed inertial attitude from an initial tip.
 
 What to look at:
 - sat-1.thruster_on_time: which thrusters fire, and for how long.
-- sat-1.attitude_sigma_BN: from the initial tip to within a few degrees in about 2 minutes, then a small \
+- sat-1.attitude_sigma_BN: from the initial tip to within a few degrees in about 3 minutes, then a small \
 limit cycle as the thrusters pulse.
 
 Try changing:
@@ -223,7 +223,7 @@ The alternative to 12, on a 150 kg microsatellite: four 15 A*m^2 magnetic torque
 magnetic field continuously steer four reaction wheels toward target speeds (800, 600, 400 and 200 RPM) while the wheels point the spacecraft.
 
 What to look at:
-- sat-1.rw_speeds settling smoothly near the targets over ~2 hours (within ~0.5 RPM), not in steps.
+- sat-1.rw_speeds settling smoothly near the targets over ~2 hours (within ~0.6 RPM), not in steps.
 
 Try changing:
 - Wheel speed biases: the target speeds.
@@ -276,7 +276,7 @@ Template 11's eight-thruster attitude control with a real fuel tank: propellant 
 thrusters fire, and the centre of mass shifts with it.
 
 What to look at:
-- sat-1.fuel_mass_remaining with sat-1.thruster_on_time: about 15 g of the 0.5 kg drains while the \
+- sat-1.fuel_mass_remaining with sat-1.thruster_on_time: about 19 g of the 0.5 kg drains while the \
 attitude settles (the first 3 minutes); after that short pulses use about 2 g more.
 
 Try changing:
@@ -330,7 +330,7 @@ and cools in eclipse, and reaction wheel rw-1 carries a motor-thermal model.
 
 What to look at:
 - sat-1.sensor.therm-1 (temperature) rising in sunlight and falling in each eclipse.
-- sat-1.actuator.rw-1.motor_temperature: it rises only ~0.05 C above its 20 C ambient. The motor heats \
+- sat-1.actuator.rw-1.motor_temperature: it rises only ~0.1 C above its 20 C ambient. The motor heats \
 from wheel power and friction, and this gentle slew uses little of either.
 
 Try changing:
@@ -351,7 +351,7 @@ steady torque. rods-off has only reaction wheels; rods-on also has torque rods.
 
 What to look at:
 - rods-off.rw_speeds: after the first turn to the Sun, the wheels soak up the torque all day -- about \
-1.7 N*m*s stored by the end, rw-x near -815 RPM.
+1.8 N*m*s stored by the end, rw-x near -830 RPM.
 - rods-on.rw_speeds: the torque rods hand that momentum to Earth's magnetic field; the wheels stay under \
 ~20 RPM.
 - rods-on.mtb_dipole_commanded: the rods working against the torque.
@@ -394,7 +394,7 @@ then coasts on for an hour.
 What to look at:
 - Results > Output: the two reports.
 - berlin-gs.access_to_smallsat-1.link_margin_db: 11 dB at the 10 deg edge of the pass, 21 dB at its peak.
-- smallsat-1.rw_speeds: up to ~250 RPM while turning to the Sun, then the torque rods bring them back \
+- smallsat-1.rw_speeds: up to ~350 RPM while turning to the Sun, then the torque rods bring them back \
 near zero.
 - smallsat-1.sun_heading_body: within about 1.2 deg of the Sun, the sun sensors' error.
 - smallsat-1.sensor.css-4.albedo: Earth's reflected light, up to a quarter of full.
@@ -457,8 +457,8 @@ What to look at:
 Berlin is 65 deg off the patch's boresight (.antenna_off_boresight).
 - Spacecraft model › Equipment list: 23's list plus the camera and mass memory, in safe, imaging and downlink \
 modes.
-- Thermal › Solve: the camera at 5 to 9 degC, the avionics at -4 to 2 degC (heat pipe to the side radiators), \
-the battery at 18 to 21 degC.
+- Thermal › Solve: the camera at 3 to 7 degC, the avionics at -5 to 1 degC (heat pipe to the side radiators), \
+the battery at 16 to 21 degC.
 
 Try changing:
 - Memory capacity 8 Gbit (Communications section): nothing is lost.
@@ -474,10 +474,10 @@ The wings' first mode is assumed: 0.2 Hz with the hub held fixed, and 0.5% dampi
 measured or analysed value.
 
 What to look at:
-- flex-sat.solar_array.wing-1.deflection: 0.07 deg as the wheels start the turn, ringing at 0.26 Hz. \
+- flex-sat.solar_array.wing-1.deflection: 0.07 deg as the wheels start the turn, ringing at 0.25 Hz. \
 Free of the hub's mass, the wing rings faster than its hub-fixed 0.2 Hz.
-- The ringing is below 0.001 deg within 4.3 min: the attitude control damps it through the hub.
-- flex-sat.sun_heading_body: within 0.1 deg of the Sun after 7.1 min, the same as with the wings rigid.
+- The ringing is below 0.001 deg within 4.5 min: the attitude control damps it through the hub.
+- flex-sat.sun_heading_body: within 0.1 deg of the Sun after 7.2 min, the same as with the wings rigid.
 - flex-sat.solar_array.wing-1.power: up to 980 W per wing in sunlight, 0 in each eclipse (the first from 23 to 58 min).
 
 Try changing:
@@ -489,21 +489,21 @@ Try changing:
 Note:
 - Flexible arrays need the rkf45 or rkf78 integrator.""",
     "28": """\
-A 300 kg satellite built in the 3D model editor: an octagonal bus, two solar panels, a dish, a star \
-tracker and, inside, a battery off to one side. Its mass, center of mass, inertia, drag and sunlight \
+A 300 kg satellite built in the 3D model editor: an octagonal bus, two solar wings, a dish, a star \
+tracker and a heavy unit inside, off to one side. Its mass, center of mass, inertia, drag and sunlight \
 surfaces and 3D look all come from the model. Sun-safe pointing, wheels only; three orbits.
 
 What to look at:
-- Spacecraft model › Parts: the center of mass is 4.8 cm toward +x and 6.3 cm toward -z of B, the bus's centre; \
-a product of inertia (Ixz 6.3 kg m^2) turns two principal axes 19 deg.
-- octa-sat.rw_speeds: up to 850 RPM in the turn to the Sun, then rw-y drifts about -2.1 RPM an orbit: \
-sunlight pushes 4.8 cm off the center of mass, and no torque rods unload the wheels.
+- Spacecraft model › Parts: the center of mass is 4.0 cm toward +x and 6.5 cm toward -z of B, the bus centre; \
+small products of inertia (Ixz 1.4, Iyz -0.8 kg m^2) turn the principal axes by up to 7°.
+- octa-sat.rw_speeds: up to 890 RPM in the turn to the Sun, then rw-y drifts about -1.9 RPM an orbit: \
+sunlight pushes 4.0 cm off the center of mass, and no torque rods unload the wheels.
 - octa-sat.sun_heading_body: within 0.1 deg of the Sun after 7 min.
 
 Try changing:
-- The battery's position x to 0 (Open 3D model editor...): the center of mass moves to 0.8 cm from B, \
-and rw-y ends near +0.9 RPM instead of -6.5. At x = -0.3 m it drifts the other way, to +8.3 RPM.
-- The bus Shell instead of Solid: Ixx grows from 134 to 172 kg m^2.
+- The payload electronics' position x to 0 (Open 3D model editor...): the center of mass moves back to B's \
+axis, and rw-y ends near +2 RPM instead of -5.7. At x = -0.3 m it drifts up, to +10 RPM.
+- The bus Solid instead of Shell: Ixx falls from 138 to 130 kg m^2.
 - Import .obj... in the editor, for your own model.
 
 Note:
@@ -595,10 +595,10 @@ nominal, hot, cold, and cold in safe mode.
 What to look at:
 - The avionics dissipate the power budget's 60 W bus load; a heat pipe takes most of it to the \
 radiator.
-- Thermal › Solve (about 2 min): the bus, cut into 10 cm elements, averages 7 to 10 degC in the first three \
-cases, its elements 0 to 22 degC. The radiator rejects about 40 W.
-- The cold safe-mode case: with the avionics down to 15 W the bus falls to about -23 degC and \
-heater A runs almost all the time (sized at about 6.6 W).
+- Thermal › Solve (about 2 min): the bus, cut into 10 cm elements, averages 5 to 9 degC in the first three \
+cases, its elements -2 to 25 degC. The radiator rejects about 40 W.
+- The cold safe-mode case: with the avionics down to 15 W the bus falls to about -25 degC and \
+heater A runs most of the time (sized at about 6.2 W).
 - In that case the avionics leave their -20 degC limit: the Timeline and the Problems panel show it.
 
 Try changing:
@@ -613,7 +613,7 @@ What to look at:
 - The wings swing by about 0.01 deg in the Sun-safe turn: their sunlight follows the hinge, and \
 the hinge barely moves.
 - Each wing at about -48 to 89 degC. The bus, cut into 10 cm elements, averages 11 to 15 degC (its \
-elements 6 to 24 degC), and the battery stays at 22 to 26 degC.
+elements 7 to 23 degC), and the battery stays at 21 to 25 degC.
 - Studies, Monte Carlo (20 runs, the radiator, heat pipe and battery isolators dispersed): the \
 battery stays under its 30 degC limit in every run.
 
@@ -630,7 +630,7 @@ What to look at:
 - Requests not placed: Rotterdam's second image loses to the passes over Europe; Kilimanjaro \
 and the Danube delta have no lit window within 30 deg off nadir.
 - Fly and verify flies the plan in the simulation and compares it with the plan.
-- Thermal › Solve: 26's thermal model, with the 25 W camera at 15 to 18 degC.
+- Thermal › Solve: 26's thermal model, with the 25 W camera at 12 to 15 degC.
 
 Try changing:
 - The daily contact time (operations, spacecraft, max_contact_s_per_day) to 3600 s.
@@ -645,7 +645,7 @@ What to look at:
 - The station rows of the chart: whose contact each pass holds.
 - Requests not placed: passes lost to a busy station, and the European targets that conflict \
 with contacts.
-- Thermal › Solve: each spacecraft has 26's thermal model; its 25 W camera stays at 15 to 19 degC.
+- Thermal › Solve: each spacecraft has 26's thermal model; its 25 W camera stays at 12 to 16 degC.
 
 Try changing:
 - One spacecraft's contact priority to 1 and the others' to 2: it takes the contested passes.
@@ -772,12 +772,12 @@ inside, a cylinder boom with a sphere magnetometer at its tip, and a camera impo
 run flies the mass, center of mass, inertia and surfaces of the model.
 
 What to look at:
-- Spacecraft model › Parts: six parts. The camera's two come from ../meshes/43_synthetic_camera.obj, a \
+- Spacecraft model › Parts: the bus with its equipment. The camera's two parts come from ../meshes/43_synthetic_camera.obj, a \
 synthetic file in millimetres: a closed box (Solid) and an open hood (Shell).
-- The model gives 150 kg, the center of mass 2.0 cm toward the boom and 3.3 cm toward the camera, and a \
-product of inertia (Ixz 0.38 kg m^2).
+- The model gives 150 kg, the center of mass 2.0 cm toward the boom and 4.1 cm toward the camera, and a \
+product of inertia (Ixz -0.57 kg m^2).
 - A curved part is drawn with flat sides (Segments); its mass properties are those of the true shape.
-- Results > 3D View draws the model; the tank is hidden inside the bus.
+- Results > 3D View draws it; the tank is inside the bus.
 - Without attitude control, gravity, drag and sunlight turn it slowly: under 0.01 deg/s after 2.4 hours.
 
 Try changing:
@@ -891,14 +891,14 @@ degC hot at begin of life and 28 degC at end of life.
 - Panels, radiators and arrays are meshed at 20 cm.
 - Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32.5 of \
 its 35 degC.
-- Cold safe mode: the bus falls to -7 degC; the mirror, focal plane and tank leave their ranges, and the \
-battery heaters run all the time (sized at about 5.9 W).
+- Cold safe mode: the bus falls to -7 degC; the mirror, focal plane, tank, lines and thruster leave their \
+ranges, and the battery heaters run all the time (sized at about 5.8 W).
 - Thermal › Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal plane \
 reaches about 34 degC.
 
 Try changing:
-- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.9 W.
-- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 4.1 degC, under its 5 degC.
+- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.8 W.
+- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 3.9 degC, under its 5 degC.
 - The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.""",
     "49": """\
 Four links between two terminals each: a 550 km imager sends its data through a relay in geostationary \
@@ -950,8 +950,9 @@ cannot take out.
 - wing-2.drive_angle: at 38 min, in eclipse, it reaches its +170 deg stop, then turns back the long way.
 - wing-2 faces the Sun again at 51 min, before the eclipse ends at 58 min. At 2.3 hours it reaches the stop \
 again, in sunlight.
-- Over the run, wing-2 makes 1365 Wh and wing-1 1306 Wh. Both wings flex by less than 0.4 deg.
-- Results › 3D View: both wings turn with their drives, as a joint at each hinge names its array.
+- Over the run, wing-2 makes 1365 Wh and wing-1 1306 Wh. Both wings flex by at most about 0.4 deg.
+- Results › 3D View: both wings turn on their drives. wing-1 hangs on one drive with a slip ring, wing-2 on two \
+small ones, which turn its boom and tip the wing.
 
 Try changing:
 - wing-2's end stops to -180 and 180 deg: it still turns back once an orbit, as the stops never let it cross.
@@ -962,7 +963,7 @@ rate out with the B-dot law while its three wheels rest. When the rate stays bel
 wheels take over and hold it in the orbit frame. 2.5 hours.
 
 What to look at:
-- sat-1.detumble.body_rate: from 5.4 deg/s down to 0.5 deg/s in about 73 min, less than one orbit.
+- sat-1.detumble.body_rate: from 5.4 deg/s down to 0.5 deg/s in about 102 min, a little over one orbit.
 - sat-1.detumble.active: 1 while the rods detumble, then 0.
 - sat-1.mtb_dipole_commanded: the rods at their 15 A*m^2 limit at first, then less as the rate falls.
 - sat-1.rw_speeds: the wheels get no torque while the rods detumble. Then they hold the spacecraft within \
@@ -971,5 +972,6 @@ What to look at:
 Try changing:
 - Detumble › Gain: a larger gain is not always faster, as the rods are at their limit at first.
 - Detumble › End below rate: a lower limit takes longer, and the wheels start with less to take out.
-- The torque rods' largest dipole: smaller rods take longer to detumble.""",
+- The torque rods' largest dipole: smaller rods take longer to detumble. At half \
+of it, the detumble does not end within the run.""",
 }

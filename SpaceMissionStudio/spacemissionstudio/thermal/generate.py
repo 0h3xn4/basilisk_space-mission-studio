@@ -46,7 +46,11 @@ its node's material and a coating for all its faces; and for the model
 the contact coefficient and whether touching and enclosed parts get
 contact conductors. The choices land in the section's usual records, and
 the element type (quadrilaterals or triangles, version 6, MW-02) in each
-node's mesh. :func:`recipe_of` and :func:`options_of` turn them into the
+node's mesh. A detailed 3D model (more than :data:`DETAILED_PARTS` parts
+with a mass, as the satellites of ``model3d.satellites``) starts with one
+node per group for its inside parts, one temperature each
+(:func:`default_nodes`, decision SM-6): a node for every bracket, duct and
+unit would be a hundred nodes nobody asked for. :func:`recipe_of` and :func:`options_of` turn them into the
 section's ``generation`` and back, so the dialog's next Generate starts
 from them (decision MW-01).
 """
@@ -54,6 +58,7 @@ from them (decision MW-01).
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 
 from ..schema.thermal import (ThermalConfig, ThermalFaceConfig, ThermalGenerationConfig, ThermalGenerationPartConfig,
@@ -72,13 +77,30 @@ def node_name(part_name: str) -> str:
     return _BAD.sub("-", part_name).strip() or "node"
 
 
+#: A model with more parts with a mass than this is a detailed one: its inside parts share their group's node.
+DETAILED_PARTS = 40
+
+
+def default_nodes(model) -> dict[str, str]:
+    """The node each part goes to unless a choice names another: its own,
+    or, in a detailed model (:data:`DETAILED_PARTS`), the group's for a part
+    in a group that is not in the surface model."""
+    detailed = sum(1 for part in model.parts if part.mass_kg > 0.0) > DETAILED_PARTS
+    outside = {node_name(part.name) for part in model.parts if part.in_surface_model}
+    nodes = {}
+    for part in model.parts:
+        shared = node_name(part.group) if detailed and part.group and not part.in_surface_model else ""
+        nodes[part.name] = shared if shared and shared not in outside else node_name(part.name)
+    return nodes
+
+
 @dataclass
 class PartChoice:
     """What the Generate dialog chose for one part (TG-01); every field
     left at its default keeps what the generator would do."""
 
     include: bool = True
-    node: str = ""  # the node's name; parts given the same name share one node ("": the part's own)
+    node: str = ""  # the node's name; parts given the same name share one node ("": default_nodes')
     element_size_m: float | None = None  # [m] None: the model's size
     element_type: str = ""  # "quad" or "triangle"; "": the model's (MW-02)
     thickness_m: float | None = None  # [m] the shell's; None: from the part's mass (TM-02)
@@ -104,11 +126,9 @@ class GenerateOptions:
 
 def recipe_of(options: GenerateOptions) -> ThermalGenerationConfig:
     """``options`` as the section's ``generation`` (MW-01): "auto" as no
-    size, the bare joint's coefficient as none, each part's choices (a
-    node named as the part's own as none)."""
+    size, the bare joint's coefficient as none, and each part's choices."""
     coefficient = float(options.contact_coefficient_w_m2_k)
-    parts = [ThermalGenerationPartConfig(part=name, include=c.include, node="" if c.node == node_name(name) else c.node,
-                                         element_size_m=c.element_size_m,
+    parts = [ThermalGenerationPartConfig(part=name, include=c.include, node=c.node, element_size_m=c.element_size_m,
                                          element_type=c.element_type, thickness_m=c.thickness_m,
                                          conductivity_w_m_k=c.conductivity_w_m_k, material=c.material,
                                          coating=c.coating)
@@ -175,7 +195,9 @@ def _part_nodes(model, geom, arrays, options: GenerateOptions | None, notes: lis
     owner: dict[str, str] = {}
     faces: list[ThermalFaceConfig] = []
     chosen = {c.node for c in (options.parts.values() if options else ()) if c.node}
-    taken: set[str] = set(chosen)
+    default = default_nodes(model)
+    shared = {name for name, count in Counter(default.values()).items() if count > 1}
+    taken: set[str] = set(chosen) | shared
     for part in model.parts:
         choice = options.choice(part.name) if options else PartChoice()
         if not choice.include:
@@ -188,7 +210,8 @@ def _part_nodes(model, geom, arrays, options: GenerateOptions | None, notes: lis
         if part.mass_kg <= 0.0 and part.name not in geom.surface_parts:
             notes.append(f"{part.name}: no mass and no outer faces, left out")
             continue
-        name = choice.node or _unique(node_name(part.name), taken)
+        name = choice.node or (default[part.name] if default[part.name] in shared
+                               else _unique(default[part.name], taken))
         if name in nodes:
             nodes[name].parts.append(part.name)
             notes.append(f"{part.name}: joins node {name!r}")
@@ -266,9 +289,12 @@ def _mesh(model, nodes, element_size_m, arrays, geom, notes: list[str], options:
             else float(element_size_m))
     model_type = options.element_type if options else "quad"
     chosen = False
+    outside = {part.name for part in model.parts if part.in_surface_model}
     for node in nodes:
         picks = [options.choice(part) for part in node.parts] if options else []
         own = [p.element_size_m for p in picks if p.element_size_m]
+        if len(node.parts) > 1 and not own and not outside.intersection(node.parts):
+            continue  # the units of a group: one temperature
         node_size = min(own) if own else size
         thickness = next((p.thickness_m for p in picks if p.thickness_m), None)
         conductivity = next((p.conductivity_w_m_k for p in picks if p.conductivity_w_m_k), None)
@@ -282,13 +308,14 @@ def _mesh(model, nodes, element_size_m, arrays, geom, notes: list[str], options:
     except mesh_module.MeshError as exc:
         raise ValueError(str(exc)) from exc
     counted = sum(len(cut.by_part.get(part, [])) for part in sizes)
-    where = "every node" if not chosen else "the nodes"
+    meshed = [node for node in nodes if node.mesh is not None]
+    where = "the nodes" if chosen else "every node" if len(meshed) == len(nodes) else "every node with an outer face"
     notes.insert(0, f"meshed: {where} cut into elements of about {size:g} m"
                     + (" or their chosen size" if chosen else "") + f", {counted} elements in all "
                     "(each its own temperature; Element [m] blank on a node makes it lumped)")
-    triangles = [node.name for node in nodes if node.mesh.element_type == "triangle"]
+    triangles = [node.name for node in meshed if node.mesh.element_type == "triangle"]
     if triangles:
-        notes.insert(1, "triangles: " + ("every node" if len(triangles) == len(nodes) else ", ".join(triangles))
+        notes.insert(1, "triangles: " + ("every node" if len(triangles) == len(meshed) else ", ".join(triangles))
                      + " (each element cut in two; a sphere's and an imported mesh's triangles cut to size)")
     notes.extend(cut.notes)
     return cut

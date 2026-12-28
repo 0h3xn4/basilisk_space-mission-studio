@@ -135,10 +135,10 @@ def test_the_checks_say_when_the_gains_no_longer_match_the_design():
 
     scenario = _designed(ControlDesignConfig(0.02, 0.8))
     assert not [w for w in scenario_checks.plausibility_warnings(scenario) if w.rule_id == "attitude.design_stale"]
-    scenario.spacecraft[0].inertia_kg_m2[0] = 30.0
+    scenario.spacecraft[0].inertia_kg_m2[0] = 40.0
     stale = [w for w in scenario_checks.plausibility_warnings(scenario) if w.rule_id == "attitude.design_stale"]
     assert len(stale) == 1
-    assert stale[0].startswith("sat-1: the attitude gains (K 1.246, P 3.967) no longer match the bandwidth 0.02 Hz")
+    assert stale[0].startswith("sat-1: the attitude gains (K 1.766, P 5.621) no longer match the bandwidth 0.02 Hz")
     assert "the run applies the stored gains" in stale[0]
 
 

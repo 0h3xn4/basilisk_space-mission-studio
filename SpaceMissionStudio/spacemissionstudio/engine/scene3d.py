@@ -472,6 +472,11 @@ def array_parts(array, corners_m: dict[int, np.ndarray]) -> list[int]:
     return sorted(inside) if covered[0] >= 0.5 * array.span_m and covered[1] >= 0.5 * array.width_m else []
 
 
+def _on_drive_axis(joint, array) -> bool:
+    """Whether ``joint`` turns about ``array``'s deploy direction, its drive's axis."""
+    return abs(float(_unit(joint.axis_b) @ _unit(array.deploy_direction_b))) > 0.999  # [-] within 2.6 deg
+
+
 def array_turns(sc, part_names: list[str], corners_m: dict[int, np.ndarray]) -> tuple[list[dict], list[str]]:
     """The driven solar arrays of ``sc`` whose parts turn in the view
     (decision SAD-11), and notes. Each: ``array`` (its name), ``parts``
@@ -482,7 +487,9 @@ def array_turns(sc, part_names: list[str], corners_m: dict[int, np.ndarray]) -> 
     direction x cell normal, else None), ``initial_deg`` and
     ``initial_tip_deg`` (the drive's start), and ``angle_deg`` and
     ``tip_deg`` (per frame, from :func:`build_scene`; None until then).
-    A driven array without a part in the model is drawn as built, with a
+    A two-axis array has a second entry, without a tip, for the parts that
+    only a joint along the drive's axis carries (its shaft, the boom), when
+    another joint carries the wing (decision SM-11). A driven array without a part in the model is drawn as built, with a
     note."""
     model = getattr(sc, "model", None)
     if model is None or not part_names:
@@ -490,10 +497,14 @@ def array_turns(sc, part_names: list[str], corners_m: dict[int, np.ndarray]) -> 
     index = {name: k for k, name in enumerate(part_names)}
     turns, notes = [], []
     named: dict[str, set[int]] = {}  # the parts of each array that a joint names
+    on_hinge: dict[str, set[int]] = {}  # those of them that a joint off the drive's axis carries
+    arrays = {array.name: array for array in getattr(sc, "solar_arrays", None) or []}
     for joint in getattr(model, "joints", None) or []:
         if joint.solar_array:
-            named.setdefault(joint.solar_array, set()).update(
-                index[name] for name in model.joint_parts(joint) if name in index)
+            carried = {index[name] for name in model.joint_parts(joint) if name in index}
+            named.setdefault(joint.solar_array, set()).update(carried)
+            if joint.solar_array in arrays and not _on_drive_axis(joint, arrays[joint.solar_array]):
+                on_hinge.setdefault(joint.solar_array, set()).update(carried)
     taken = set().union(*named.values())
     for array in getattr(sc, "solar_arrays", None) or []:
         if not array.has_drive:
@@ -508,12 +519,16 @@ def array_turns(sc, part_names: list[str], corners_m: dict[int, np.ndarray]) -> 
             continue
         e, hinge_line, _n = _array_axes(array)
         two_axis = array.drive == "sun_tracking_two_axis"
-        turns.append({"array": array.name, "parts": parts,
-                      "origin_km": np.asarray(array.hinge_position_b, dtype=float) / 1000.0, "axis": e,
-                      "tip_axis": hinge_line if two_axis else None,
-                      "initial_deg": float(array.drive_initial_angle_deg),
-                      "initial_tip_deg": float(array.drive_initial_elevation_deg) if two_axis else 0.0,
-                      "angle_deg": None, "tip_deg": None})
+        turn = {"array": array.name, "origin_km": np.asarray(array.hinge_position_b, dtype=float) / 1000.0, "axis": e,
+                "tip_axis": None, "initial_deg": float(array.drive_initial_angle_deg), "initial_tip_deg": 0.0,
+                "angle_deg": None, "tip_deg": None}
+        tipped = sorted(on_hinge.get(array.name, ())) or parts
+        if two_axis:
+            turns.append({**turn, "parts": tipped, "tip_axis": hinge_line,
+                          "initial_tip_deg": float(array.drive_initial_elevation_deg)})
+            parts = sorted(set(parts) - set(tipped))  # the drive's own: they turn and do not tip
+        if parts:
+            turns.append({**turn, "parts": parts})
     return turns, notes
 
 

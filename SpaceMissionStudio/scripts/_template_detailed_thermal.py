@@ -53,7 +53,10 @@ from __future__ import annotations
 
 import math
 
-from spacemissionstudio.model3d.stock import BUS_OPTICS, WHITE, StockModel, axis
+from spacemissionstudio.model3d.kit import ALODINE, ANODISED, CARBON, COPPER, TITANIUM, Satellite
+from spacemissionstudio.model3d.payloads import MIRROR, telescope_front
+from spacemissionstudio.model3d.satellites import six_sun_sensors
+from spacemissionstudio.model3d.stock import BUS_OPTICS, DARK, SILVER, WHITE, axis
 from spacemissionstudio.schema.thermal import (
     ThermalCaseConfig,
     ThermalConductorConfig,
@@ -153,25 +156,25 @@ UNITS = (
     Unit("battery string 2", "+y", (0.25, 0.12, 0.18), (0.12, -0.1), 4.5, power_w=1.5, material="", joint="isolators",
          subsystem="battery", operating=(0.0, 30.0), survival=(-10.0, 45.0)),
     Unit("magnetorquer x", "+y", (0.30, 0.03, 0.03), (-0.2, 0.3), 0.5, power_w=0.5, joint="bare",
-         subsystem="adcs", operating=(-40.0, 70.0), survival=(-50.0, 80.0)),
+         subsystem="ADCS", operating=(-40.0, 70.0), survival=(-50.0, 80.0)),
     # The payload electronics and the radios on the -y panel, under the payload radiator.
     Unit("payload electronics", "-y", (0.25, 0.10, 0.20), (-0.15, -0.2), 5.0, power_w=10.0, subsystem="payload"),
     Unit("S-band transceiver", "-y", (0.15, 0.06, 0.12), (0.15, -0.25), 1.5, power_w=6.0, subsystem="comms"),
-    Unit("GNSS receiver", "-y", (0.12, 0.04, 0.10), (0.15, 0.1), 0.8, power_w=2.5, subsystem="adcs",
+    Unit("GNSS receiver", "-y", (0.12, 0.04, 0.10), (0.15, 0.1), 0.8, power_w=2.5, subsystem="ADCS",
          operating=(-20.0, 60.0)),
     Unit("magnetorquer z", "-y", (0.03, 0.03, 0.30), (-0.2, 0.15), 0.5, power_w=0.5, joint="bare",
-         subsystem="adcs", operating=(-40.0, 70.0), survival=(-50.0, 80.0)),
+         subsystem="ADCS", operating=(-40.0, 70.0), survival=(-50.0, 80.0)),
     # The zenith panel: the IMU and a magnetorquer.
-    Unit("IMU", "+x", (0.10, 0.12, 0.12), (0.2, -0.2), 1.0, power_w=4.0, subsystem="adcs",
+    Unit("IMU", "+x", (0.10, 0.12, 0.12), (0.2, -0.2), 1.0, power_w=4.0, subsystem="ADCS",
          operating=(-20.0, 60.0)),
     Unit("magnetorquer y", "+x", (0.03, 0.30, 0.03), (-0.1, 0.25), 0.5, power_w=0.5, joint="bare",
-         subsystem="adcs", operating=(-40.0, 70.0), survival=(-50.0, 80.0)),
+         subsystem="ADCS", operating=(-40.0, 70.0), survival=(-50.0, 80.0)),
     # The focal plane behind the telescope, on flexures (its heat leaves by its copper strap).
     Unit("focal plane", "-x", (0.12, 0.12, 0.12), (0.1, -0.15), 1.5, power_w=2.0, joint="flexure",
          subsystem="payload", operating=(5.0, 35.0), survival=(-30.0, 50.0)),
     # Four wheels in a pyramid and the hydrazine tank, on the primary structure (the central shelf).
     *[Unit(f"reaction wheel {n}", "structure", (0.12, 0.12, 0.08), None, 1.6, power_w=3.0, joint="bare",
-           subsystem="adcs", operating=(-20.0, 60.0), survival=(-30.0, 70.0), position=(x, y, 0.15))
+           subsystem="ADCS", operating=(-20.0, 60.0), survival=(-30.0, 70.0), position=(x, y, 0.15))
       for n, (x, y) in enumerate(((0.13, 0.12), (-0.13, 0.12), (-0.13, -0.12), (0.13, -0.12)), start=1)],
     Unit("propellant tank", "structure", (0.30, 0.30, 0.30), None, 8.0, joint="tabs", material="",
          subsystem="propulsion", operating=(5.0, 40.0), survival=(3.0, 50.0), shape="sphere",
@@ -200,69 +203,128 @@ END_OF_LIFE = {
     "radiator -y": "white_paint_a276_uv_1036esh",
 }
 MLI_COATING, MLI_COATING_AGED = "kapton_al_siox_1mil", "kapton_al_siox_1mil_uv_2400esh"
-# (face, fraction of the face's two edges, coating): 0.080 and 0.207 m^2, sized for the hot end-of-life case.
-RADIATORS = (("+z", 0.354, "white_paint_a276"), ("-y", 0.509, "white_paint_a276"))
+# (face, fraction of the face's two edges, coating): 0.091 and 0.217 m^2, sized for the hot end-of-life case.
+RADIATORS = (("+z", 0.377, "white_paint_a276"), ("-y", 0.521, "white_paint_a276"))
+
+RADIATOR_MASS_KG = 0.8  # [kg] each: its facesheet and paint
+SHELF_Z_M = 0.10  # [m] the shelf the wheels stand on
 
 TELESCOPE_OFFSET = (0.1, -0.15)  # [m] (y, z) on the nadir face
 TELESCOPE_DIAMETER_M, TELESCOPE_LENGTH_M = 0.22, 0.35  # [m]
 
 
-def _flush_panel(m: StockModel, name: str, face: str, fraction: float) -> None:
+def _flush_panel(m: Satellite, name: str, face: str, fraction: float) -> None:
     """A radiator over ``fraction`` of bus face ``face``'s two edges, lying
     flat on the face (so the thermal model counts its outer side only; the
-    stock radiator stands 2 mm off)."""
+    kit's radiators stand 6 mm off, over the blankets)."""
     k = "xyz".index(face[1])
     others = [i for i in range(3) if i != k]
     a, b = (fraction * BUS_SIZE_M[i] for i in others)
     thickness = 0.008  # [m]
     part = m.add(name, "panel", {"width": a, "length": b, "thickness": thickness},
-                 m.on_face(face, standoff_m=0.5 * thickness), direction=axis(face), color=WHITE)
+                 m.on_face(face, standoff_m=0.5 * thickness), direction=axis(face), color=WHITE,
+                 mass_kg=RADIATOR_MASS_KG, surface=True)
     if m._local_x_axis(part.rotation_deg) != others[0]:
         part.dimensions_m = {"width": round(b, 6), "length": round(a, 6), "thickness": thickness}
 
 
+def _frame(m: Satellite) -> None:
+    """The primary structure inside the panels: corner posts, the shelf the
+    wheels and the tank hang on, its struts, and the separation ring around
+    the +z radiator."""
+    m.group("structure", "structure")
+    x, y, z = BUS_SIZE_M
+    corners = [(sx, sy) for sx in (1, -1) for sy in (1, -1)]
+    for i, (sx, sy) in enumerate(corners, start=1):
+        m.box(f"corner post {i}", (0.022, 0.022, z - 0.05), (sx * (0.5 * x - 0.031), sy * (0.5 * y - 0.031), 0.0),
+              color=SILVER, mass_kg=0.5)  # hollow, 2 mm wall, with brackets (estimate)
+        m.strut(f"shelf strut {i}", (sx * 0.24, sy * 0.23, SHELF_Z_M), (sx * 0.345, sy * 0.354, SHELF_Z_M), 0.016,
+                color=TITANIUM, mass_kg=0.1)
+        m.strut(f"tank strut {i}", (sx * 0.10, sy * 0.10, SHELF_Z_M - 0.01), (sx * 0.078, sy * 0.078, -0.155), 0.010,
+                color=TITANIUM, mass_kg=0.05)
+    m.box("shelf", (0.50, 0.48, 0.02), (0.0, 0.0, SHELF_Z_M), color=SILVER, mass_kg=1.4)  # estimate, with inserts
+    m.rod("ring interface plate", 0.50, 0.010, (0.0, 0.0, 0.5 * z - 0.012), (0.0, 0.0, 1.0), color=SILVER, mass_kg=2.0,
+          segments=40)  # estimate
+    for k in range(24):  # an open ring, so the radiator inside it is seen; 0.77 kg by its length
+        angle = math.radians(15.0 * k)
+        m.box(f"separation ring {k + 1}", (0.012, 0.0615, 0.025), (0.225 * math.cos(angle), 0.225 * math.sin(angle), 0.519),
+              color=ANODISED, mass_kg=0.032, rotation=(0.0, 0.0, 15.0 * k))
+
+
+def _unit_parts(m: Satellite) -> None:
+    """Every unit of :data:`UNITS` at its place."""
+    groups = {"battery": "battery", "ADCS": "attitude control", "payload": "payload", "propulsion": "propulsion"}
+    colors = {"battery": DARK, "payload": ALODINE, "propulsion": TITANIUM}
+    for unit in UNITS:
+        m.group(groups.get(unit.subsystem, "power and data"), unit.subsystem)
+        color = COPPER if unit.name.startswith("magnetorquer") else colors.get(unit.subsystem, ANODISED)
+        if unit.shape == "sphere":
+            part = m.add(unit.name, "sphere", {"diameter": unit.dims[0]}, unit.centre(), mass_kg=unit.mass_kg, color=color)
+        else:
+            part = m.box(unit.name, unit.dims, unit.centre(), mass_kg=unit.mass_kg, color=color)
+        part.material = unit.material
+
+
 def model(spacecraft):
-    """The 3D model (module docstring), its masses adding up to the
-    spacecraft's dry mass and its inertia close to the typed one."""
-    m = StockModel(BUS_SIZE_M, spacecraft.dry_mass_kg, drag_coeff=spacecraft.drag_coeff)
-    m.wings(1.25, 0.8, deploy="z", normal="+x", panels=2, root_gap_m=0.05, sides=("-",), names=("", "array"),
-            mass_kg=3.0)  # [m], [kg]
+    """The 3D model (module docstring): the kit's satellite around the
+    units of :data:`UNITS`, its masses adding up to the spacecraft's dry
+    mass and its centre of mass at the bus's middle."""
+    m = Satellite(BUS_SIZE_M, spacecraft.dry_mass_kg, drag_coeff=spacecraft.drag_coeff)
+    _frame(m)
+    m.insulation(radiators=(), openings={("-x", "bottom"): 0.04, ("-y", "middle"): 0.20, ("+z", "top"): 0.08},
+                 pipes_on_shelves=False)
     for face, fraction, _coating in RADIATORS:
         _flush_panel(m, f"radiator {face}", face, fraction)
-    m.camera("-x", TELESCOPE_DIAMETER_M, TELESCOPE_LENGTH_M, offset=TELESCOPE_OFFSET, name="telescope",
-             mass_kg=6.0)  # [m], [kg]
-    for name, size, offset in (("S-band patch", 0.15, (-0.25, 0.3)), ("X-band antenna", 0.12, (-0.25, -0.25))):
-        m.add(name, "box", {"x": size, "y": size, "z": 0.02}, m.on_face("-x", offset, 0.01),
-              direction=axis("-x"), color=WHITE)  # [m] flat on the nadir face
-    m.star_tracker("+x", offset=(0.25, -0.3), boresight=(0.7, 0.0, 0.7))
-    m.thruster("thruster", m.on_face("-y", (0.3, 0.42)), (0.0, 1.0, 0.0))
+    # The two heat pipes, inside their panels.
+    m.strut("X-band heat pipe", (0.15, -0.15, 0.482), (0.02, -0.02, 0.482), 0.010, color=SILVER, mass_kg=0.15)
+    m.strut("payload heat pipe", (-0.15, -0.386, -0.20), (0.0, -0.386, -0.02), 0.010, color=SILVER, mass_kg=0.15)
+    _unit_parts(m)
+    # Three instruments of guests, switched off in every case: mass on the primary structure (estimate).
+    m.group("payload", "payload")
+    m.box("hosted experiment 1", (0.34, 0.34, 0.13), (0.07, -0.08, 0.282), color=ALODINE, mass_kg=16.0)
+    m.box("hosted experiment 2", (0.18, 0.28, 0.14), (0.26, -0.10, -0.39), color=ALODINE, mass_kg=6.0)
+    m.box("hosted experiment 3", (0.18, 0.28, 0.14), (-0.26, 0.04, -0.39), color=ALODINE, mass_kg=6.0)
     y, z = TELESCOPE_OFFSET
     half_x = 0.5 * BUS_SIZE_M[0]
-    m.add("primary mirror", "cylinder", {"diameter": 0.18, "height": 0.03}, (-half_x - 0.03, y, z),
-          direction=(-1.0, 0.0, 0.0), mass_kg=2.0)
-    m.add("secondary mirror", "cylinder", {"diameter": 0.06, "height": 0.02}, (-half_x - 0.30, y, z),
-          direction=(-1.0, 0.0, 0.0), mass_kg=0.2)
-    for unit in UNITS:
-        if unit.shape == "sphere":
-            m.add(unit.name, "sphere", {"diameter": unit.dims[0]}, unit.centre(), mass_kg=unit.mass_kg)
-        else:
-            m.add(unit.name, "box", dict(zip("xyz", unit.dims, strict=True)), unit.centre(), mass_kg=unit.mass_kg)
-    built = m.build(spacecraft.inertia_kg_m2)
-    outside = {"telescope", "telescope aperture", "S-band patch", "X-band antenna", "star tracker",
-               "star tracker baffle", "thruster",
-               *(f"radiator {face}" for face, *_rest in RADIATORS)}
-    units = {u.name: u for u in UNITS}
-    for part in built.parts:
-        if part.name in outside:
-            part.in_surface_model = True
-            part.drag_coeff = m.drag_coeff
+    m.rod("telescope", TELESCOPE_DIAMETER_M, TELESCOPE_LENGTH_M, (-half_x - 0.5 * TELESCOPE_LENGTH_M, y, z),
+          (-1.0, 0.0, 0.0), color=CARBON, mass_kg=6.0, surface=True, distribution="shell")
+    m.rod("telescope collar", TELESCOPE_DIAMETER_M + 0.05, 0.015, (-half_x - 0.0145, y, z), (-1.0, 0.0, 0.0),
+          color=SILVER, segments=32)
+    m.rod("primary mirror", 0.18, 0.03, (-half_x - 0.03, y, z), (-1.0, 0.0, 0.0), color=MIRROR,
+          mass_kg=2.0).material = "zerodur"
+    m.rod("secondary mirror", 0.06, 0.02, (-half_x - 0.30, y, z), (-1.0, 0.0, 0.0), color=MIRROR,
+          mass_kg=0.2).material = "zerodur"
+    aperture = telescope_front(m, "telescope", "-x", (-half_x - TELESCOPE_LENGTH_M, y, z), TELESCOPE_DIAMETER_M,
+                               gap_m=0.004)
+    aperture.mass_kg = 0.3  # [kg] with its ring
+    # On the tube's end, and a face of the model: the mirror sees the cold sky through it.
+    aperture.position_b_m = [-half_x - TELESCOPE_LENGTH_M - 0.002, y, z]  # [m]
+    aperture.in_surface_model, aperture.drag_coeff = True, m.drag_coeff
+    aperture.specular_coeff, aperture.diffuse_coeff = BUS_OPTICS
+    for name, size, offset, mass in (("S-band patch", 0.15, (-0.25, 0.3), 0.3),
+                                     ("X-band antenna", 0.12, (-0.25, -0.25), 0.4)):  # [m], [kg]
+        m.group("power and data", "comms")
+        m.plate(name, "-x", (size, size), offset, 0.0, 0.02, color=WHITE, mass_kg=mass).in_surface_model = True
+    m.gnss_antenna("+x", (-0.28, 0.30))
+    m.connectors("+y", (-0.20, -0.25))
+    m.tracker("+x", (0.25, -0.30), (0.7, 0.0, 0.7))
+    six_sun_sensors(m)
+    m.thruster_1n("thruster", m.on_face("-y", (0.30, 0.42)), (0.0, 1.0, 0.0))
+    # Two panels, cells to the zenith, folded over the +x side of the -z face for launch.
+    m.wing("-z", "+x", panels=2, width_m=0.80, length_m=0.615, cells=(5, 2), name="array",
+           panel_names=("array panel 1", "array panel 2"))
+    m.group("harness", "harness")
+    share = 0.065 * spacecraft.dry_mass_kg / 5.0  # [kg/m] over the runs' 5 m (6.5 %: an estimate)
+    for k, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1)), start=1):
+        m.box(f"harness {k}", (0.02, 0.02, 0.65), (sx * 0.369, sy * 0.342, 0.0), color=COPPER, mass_kg=round(0.65 * share, 3))
+        size = (0.60, 0.02, 0.02) if k % 2 else (0.02, 0.60, 0.02)
+        place = (0.0, sy * 0.365, 0.463) if k % 2 else (sx * 0.365, 0.0, 0.463)
+        m.box(f"harness {k + 4}", size, place, color=COPPER, mass_kg=round(0.60 * share, 3))
+    for part in m.parts:
+        if part.name in ("star tracker", "star tracker baffle", "thruster"):
+            part.in_surface_model, part.drag_coeff = True, m.drag_coeff
             part.specular_coeff, part.diffuse_coeff = BUS_OPTICS
-        if part.name in units or part.name in ("primary mirror", "secondary mirror"):
-            part.visible = False
-            unit = units.get(part.name)
-            part.material = "zerodur" if unit is None else unit.material
-            part.subsystem = "payload" if unit is None else unit.subsystem
-    return built
+    return m.finish()
 
 
 def _eff(first: float, second: float) -> float:
@@ -382,16 +444,21 @@ def thermal(spacecraft) -> ThermalConfig:
     """The 40-node thermal model of ``spacecraft`` (its 3D model from
     :func:`model`, applied)."""
     parts = {p.name: p for p in spacecraft.model.parts}
-    panel_mass = sum(mass for *_rest, mass in PANELS)
-    radiator_mass = 0.8 * len(RADIATORS)  # [kg] each radiator's facesheet and paint
-    outside_mass = {"star tracker": 1.2, "S-band patch": 0.3, "X-band antenna": 0.4, "thruster": 0.4}  # [kg]
-    structure_mass = (parts["bus"].mass_kg + parts["internal equipment"].mass_kg - panel_mass - radiator_mass
-                      - sum(outside_mass.values()))
-    nodes = [ThermalNodeConfig("primary structure", ["bus", "internal equipment"], mass_kg=round(structure_mass, 3),
+
+    def weight(*names) -> float:
+        return round(sum(part.mass_kg for part in spacecraft.model.parts if part.name.startswith(names)), 3)  # [kg]
+
+    outside_mass = {name: weight(name) for name in ("star tracker", "S-band patch", "X-band antenna", "thruster")}
+    # The frame, the brackets, the harness, the hosted experiments and the rest of the bus shell.
+    structure_mass = (spacecraft.dry_mass_kg - sum(mass for *_rest, mass in PANELS) - sum(outside_mass.values())
+                      - weight("radiator ", "array panel ") - sum(parts[name].mass_kg for name in (
+                          "telescope", "telescope aperture", "primary mirror", "secondary mirror",
+                          *(unit.name for unit in UNITS))))
+    nodes = [ThermalNodeConfig("primary structure", ["bus"], mass_kg=round(structure_mass, 3),
                                specific_heat_table=AL6061_SPECIFIC_HEAT, operating_c=[-40.0, 60.0])]
     nodes += [ThermalNodeConfig(name, [], mass_kg=mass, specific_heat_table=AL6061_SPECIFIC_HEAT,
                                 operating_c=[-50.0, 70.0]) for name, _face, mass in PANELS]
-    nodes += [ThermalNodeConfig(f"radiator {face}", [f"radiator {face}"], mass_kg=0.8,
+    nodes += [ThermalNodeConfig(f"radiator {face}", [f"radiator {face}"], mass_kg=RADIATOR_MASS_KG,
                                 specific_heat_table=AL6061_SPECIFIC_HEAT) for face, *_rest in RADIATORS]
     nodes += [ThermalNodeConfig(f"array panel {n}", [f"array panel {n}"], operating_c=[-100.0, 110.0])
               for n in (1, 2)]

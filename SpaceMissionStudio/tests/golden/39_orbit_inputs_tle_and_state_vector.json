@@ -25,17 +25,17 @@
       },
       {
        "kind": "neutral",
-       "label": "tle-sat: 3D model, 11 parts",
+       "label": "tle-sat: 3D model, 201 parts",
        "spacecraft": "tle-sat"
       },
       {
        "kind": "neutral",
-       "label": "state-sat: 3D model, 11 parts",
+       "label": "state-sat: 3D model, 201 parts",
        "spacecraft": "state-sat"
       },
       {
        "kind": "neutral",
-       "label": "elements-sat: 3D model, 11 parts",
+       "label": "elements-sat: 3D model, 201 parts",
        "spacecraft": "elements-sat"
       }
      ],

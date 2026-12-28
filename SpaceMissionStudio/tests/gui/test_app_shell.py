@@ -90,6 +90,21 @@ def test_the_top_bar_says_saved_for_a_saved_file(window, tmp_path):
     assert window.top_bar.detail_label.text() == "Saved · not run yet · from my_mission.json"
 
 
+def test_a_thermal_solve_goes_from_the_status_bar_with_its_scenario(window):
+    """The bar said "Thermal: Solved 4 cases" beside "No run yet" after
+    another scenario was opened. A solve that still goes stays there."""
+    window.thermal_widget.solve_state_changed.emit("done", "Thermal: Solved 4 cases in 0:49")
+    assert not window.thermal_chip.isHidden()
+    window._forget_shown_run()
+    assert window.thermal_chip.isHidden()
+
+    window.thermal_widget.solve_state_changed.emit("running", "Thermal: case 1 of 4")
+    window.thermal_widget._worker = object()
+    window._forget_shown_run()
+    window.thermal_widget._worker = None
+    assert not window.thermal_chip.isHidden()
+
+
 def test_the_chip_follows_a_finished_run(window):
     """Idle at start; "Running" while busy, with the elapsed time; "Run 1:
     done in ..." afterwards, and the top bar keeps the run's name, time,

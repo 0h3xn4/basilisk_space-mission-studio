@@ -75,8 +75,8 @@ the centre. The amplitude about axis `k` is `|phi_k|`.
 - Far below the arrays' modes, the hub swings as the rigid spacecraft
   with its arrays.
 - Near a mode of the spacecraft with its arrays, it swings more, as much
-  as the damping allows. In template 27, rw-1 at 0.26 Hz (15.6 rpm)
-  with a dynamic imbalance swings the hub 22 times as much as the rigid
+  as the damping allows. In template 27, rw-1 at 0.246 Hz (14.8 rpm)
+  with a dynamic imbalance swings the hub 27 times as much as the rigid
   hub alone. A note gives the ratio.
 - At the arrays' first mode with the hub held (0.2 Hz in template 27),
   the arrays hold the hub nearly still. This holds about the axis they

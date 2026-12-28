@@ -28,11 +28,27 @@ import gc
 import threading
 from pathlib import Path
 
+import pytest
+
 from spacemissionstudio.gui import background_threads
 from spacemissionstudio.gui.thermal_generate_dialog import GenerateThermalDialog
 from spacemissionstudio.schema import load_scenario
 
 _TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+
+
+@pytest.fixture(scope="module")
+def automatic_when_the_file_started():
+    """Whether the automatic collection was on when pytest made this file's
+    shared fixtures, before the fixtures of its first test."""
+    return gc.isenabled()
+
+
+def test_a_files_shared_window_is_made_with_the_collection_off(automatic_when_the_file_started):
+    """K44-17: a shared main window started its data panel's worker while the
+    automatic collection was still on, and that worker freed another test's
+    widget (Windows CI, ``test_shell_reachability.py``)."""
+    assert not automatic_when_the_file_started
 
 
 def test_a_test_without_the_mark_collects_on_the_gui_thread_only():

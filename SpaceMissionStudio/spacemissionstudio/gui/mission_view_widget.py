@@ -199,7 +199,9 @@ def temperature_frames(scene: scene3d.Scene, analysis, case_name: str, choice: t
     viewer's banded scale instead (decision TV-01): the case's whole range
     as the viewer takes it, or the fixed range, in the same bands and
     palette; a meshed case then also gets ``field``
-    (:func:`element_field`), its elements in their own bands."""
+    (:func:`element_field`), its elements in their own bands, and so does a
+    model with blankets or cells over its outer faces: the field leaves
+    them out (decision SM-9)."""
     craft_index = next((k for k, craft in enumerate(scene.crafts) if craft.name == analysis.spacecraft), None)
     if craft_index is None:
         return None
@@ -238,7 +240,7 @@ def temperature_frames(scene: scene3d.Scene, analysis, case_name: str, choice: t
              "high_c": scale.high_c, "scale": {"bands": scale.bands, "palette": scale.palette,
                                                "fixed": scale.out_of_range, "legend": scale.legend(),
                                                "colours": scale.colours(), "outside": list(scale.outside())}}
-    if made is not None and made.meshed:
+    if made is not None and (made.meshed or made.covered):
         table["field"] = element_field(made, times, scale)
     return table
 
@@ -259,7 +261,7 @@ FIELD_SAMPLES = 400
 
 
 def element_field(made, times_s: np.ndarray, scale) -> dict:
-    """A meshed case's elements as the page draws them instead of the
+    """A case's elements as the page draws them instead of the
     model (``MV.setTemperatures``'s ``field``, slice S4): their triangles
     in the body frame [km] with flat normals, each triangle's element and
     each element's column; per frame the sample of the case shown

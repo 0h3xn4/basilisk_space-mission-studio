@@ -15,7 +15,7 @@ the plots, the checks and the analyses.
 **New here?** Read [Start here](docs/start-here.md). New to satellites
 too? Read [Space basics](docs/space-basics.md) first.
 
-![The Scenario area with template 22 open](docs/images/scenario_editor_tab.png)
+![The 3D View of template 23: a small satellite over the day side of the Earth](docs/images/mission_view.png)
 
 ## Install
 

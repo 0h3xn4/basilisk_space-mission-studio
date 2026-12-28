@@ -6,6 +6,10 @@ hand calculation, an analytic result, Basilisk's own output or a
 published formula, never the code under test. Measured 2026-11-03 on
 Python 3.14.6, Basilisk 2.12.0, x86-64 with 4 cores.
 
+The satellites of templates 28, 32 and 33 became much more detailed on
+2026-12-28 (decision SM-1). The numbers on this page are for their simple
+satellites, which the tests keep in `tests/data/simple_satellites/`.
+
 ## Ray casting (`tests/test_model_raycast.py`)
 
 | Case | Reference | Tolerance | Result |
@@ -102,7 +106,7 @@ The estimate is labelled preliminary for this reason too.
 
 ## Performance (`model3d/raycast.py`)
 
-Template 32 (the 300 kg bus, six parts):
+The simple satellite of template 32 (a 300 kg bus, six parts):
 
 | Operation | Time |
 |---|---|

@@ -64,6 +64,7 @@ from pathlib import Path
 
 import numpy as np
 import plotly.graph_objects as go
+import plotly.io as pio
 from PySide6.QtCore import QSignalBlocker, Qt, QUrl, Signal
 from PySide6.QtGui import QAction, QActionGroup, QImage, QKeySequence
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QToolButton, QVBoxLayout, QWidget
@@ -99,6 +100,7 @@ _AXIS_LABEL_SIDE_ROOM = 0.2  # [-] times the axis length, below zero
 _NORMAL_LENGTH = 0.25  # [-] a facet normal's arrow, as a fraction of the model's largest size
 _NORMAL_HEAD = 0.3  # [-] the arrow head's length, as a fraction of the arrow's
 _WIREFRAME_OPACITY = 0.12  # [-] a part's faces in the wireframe (kept, so a click still picks the part)
+_MANY_TRACES = 40  # [-] above this many, the page's JSON text is written without Plotly's objects
 _FEATURE_ANGLE_DEG = 1.0  # [deg] two triangles meeting at a smaller angle are one flat face: no edge drawn
 
 # The Tools menu (S4): handles, grid and labels.
@@ -145,6 +147,19 @@ def plotly_figure(spec: dict) -> go.Figure:
     are known, and checking them took longer than drawing the model."""
     wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
     return go.Figure(spec, _validate=False)
+
+
+def _page_json(spec: dict) -> str:
+    """The JSON text of :func:`plotly_figure`. That of many traces is
+    written without making the figure: its objects took ten times as long
+    as the text for a satellite of 240 parts. A few large ones are quicker
+    as a figure, which packs their numbers."""
+    if len(spec["data"]) <= _MANY_TRACES:
+        return plotly_figure(spec).to_json()
+    wait_for_pandas()
+    look = pio.templates[pio.templates.default] if pio.templates.default else None  # what a figure starts with
+    layout = spec["layout"] if look is None else {"template": look, **spec["layout"]}
+    return pio.json.to_json_plotly({**spec, "layout": layout})
 
 
 def _rgb(color) -> str:
@@ -574,7 +589,7 @@ def prepared(spec: dict) -> tuple:
     the page, or the C++ view's description. ``spec``: a figure as Plotly
     writes it (:func:`model_spec`). A worker may make it."""
     if native_view3d.library() is None:
-        return spec, plotly_figure(spec).to_json()
+        return spec, _page_json(spec)
     from .native_model_view import described
 
     return spec, described(spec)
@@ -949,7 +964,19 @@ class ModelViewWidget(QWidget):
                 f"overflow:hidden}}</style></head><body><div id='{_DIV_ID}'></div><script>"
                 "var sent = 0, bound = false;"
                 "function send(message) { sent += 1; document.title = message + '|' + sent; }"
+                # Plotly draws depth in 16 bits, spread from 0.01 to 1000 times the model's size: a blanket 3 mm
+                # over a panel then shows stripes of the panel. The two planes follow the camera instead.
+                "function depth(gd) {"
+                " var scene = gd._fullLayout && gd._fullLayout.scene && gd._fullLayout.scene._scene;"
+                " if (!scene || !scene.glplot || !scene.getCamera) { return; }"
+                " var c = scene.getCamera(), e = c.eye, o = c.center;"
+                " var away = Math.hypot(e.x - o.x, e.y - o.y, e.z - o.z);"
+                " scene.glplot.zNear = Math.max(0.01, 0.1 * away);"
+                " scene.glplot.zFar = Math.max(20, 4 * away);"
+                " scene.glplot.update({});"
+                "}"
                 "function bind(gd) {"
+                " depth(gd);"
                 " if (bound) { return; } bound = true;"
                 " gd.on('plotly_click', function(ev) {"
                 "  if (!ev || !ev.points || !ev.points.length) { return; }"
@@ -964,7 +991,9 @@ class ModelViewWidget(QWidget):
                 "  if (trace.meta && trace.meta.elements && typeof ev.points[0].pointNumber === 'number') {"
                 f"   send({ELEMENT_MESSAGE!r} + JSON.stringify(ev.points[0].pointNumber)); }}"
                 " });"
+                " gd.on('plotly_relayouting', function() { depth(gd); });"
                 " gd.on('plotly_relayout', function(ev) {"
+                "  depth(gd);"
                 "  if (ev && ev['scene.camera']) {"
                 f"   send({CAMERA_MESSAGE!r} + JSON.stringify(ev['scene.camera'])); }}"
                 " });"

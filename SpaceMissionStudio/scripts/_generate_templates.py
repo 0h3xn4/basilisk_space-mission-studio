@@ -38,6 +38,16 @@ from spacemissionstudio.engine.constellation import WalkerConstellationRequest, 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _template_descriptions import DESCRIPTIONS  # noqa: E402 -- short, user-facing; see that module
 from _template_models import attach as attach_stock_models  # noqa: E402 -- the stock 3D models
+from _template_special_models import (  # noqa: E402 -- the models of 28, 32, 33, 34, 38 and 43
+    NOZZLE_B_M,
+    STAR_TRACKER_TILT_DEG,
+    budget_satellite,
+    cylinder_satellite,
+    design_check_satellite,
+    octagonal_satellite,
+    thermal_microsatellite,
+    unit_mount,
+)
 from spacemissionstudio.engine.facets import box_facets
 from spacemissionstudio.engine.spacecraft_templates import (add_flight_detail, flight_navigation_error, flight_sensors,
                                                              pyramid_wheels)
@@ -270,35 +280,36 @@ def build_02_elliptical_orbit_with_perturbations() -> Scenario:
 
 
 # Template 03's equipment list (follow-up FU-TD): a 500 kg geostationary communications satellite, 500 kg in
-# all (its dry mass, which the 3D model holds: mass_in_model). Same layout as _T23_EQUIPMENT; synthetic example
-# values, like template 38's.
+# all (its dry mass, which the 3D model holds: mass_in_model), each mass that of the model's parts (decision
+# SM-2). Same layout as _T23_EQUIPMENT; synthetic example values, like template 38's.
 _T03_EQUIPMENT = {
-    "structure": ("structure", "structure", "layout", 110.0, ()),
-    "solar wings (2)": ("power", "solar_array", "pre_release", 24.0, ()),
-    "battery": ("power", "battery", "existing", 40.0, ()),
+    "structure": ("structure", "structure", "layout", 174.2, ()),
+    "solar wings (2)": ("power", "solar_array", "pre_release", 31.1, ()),
+    "battery": ("power", "battery", "existing", 18.0, ()),
     "PCDU": ("power", "electronics", "released", 14.0, (("on", 45.0, 55.0, 1.0),)),
-    "OBC": ("OBC", "electronics", "existing", 6.0, (("on", 20.0, 25.0, 1.0),)),
-    "star trackers (2)": ("AOCS", "electronics", "existing", 3.0, (("on", 8.0, 10.0, 1.0),)),
+    "OBC": ("OBC", "electronics", "existing", 2.3, (("on", 20.0, 25.0, 1.0),)),
+    "star tracker": ("AOCS", "electronics", "existing", 1.2, (("on", 8.0, 10.0, 1.0),)),
     "Earth sensor": ("AOCS", "electronics", "existing", 2.5, (("on", 6.0, None, 1.0),)),
-    "sun sensors (4)": ("AOCS", "electronics", "existing", 0.4, (("on", 0.5, None, 1.0),)),
-    "IMU": ("AOCS", "electronics", "existing", 3.5, (("on", 12.0, 15.0, 1.0),)),
-    "reaction wheels (4)": ("AOCS", "mechanisms", "existing", 26.0, (("on", 30.0, 90.0, 1.0),)),
-    "propulsion (tank, thrusters, valves)": ("propulsion", "propulsion", "pre_release", 45.0,
+    "sun sensors (6)": ("AOCS", "electronics", "existing", 0.3, (("on", 0.5, None, 1.0),)),
+    "IMU": ("AOCS", "electronics", "existing", 0.8, (("on", 12.0, 15.0, 1.0),)),
+    "reaction wheels (4)": ("AOCS", "mechanisms", "existing", 24.0, (("on", 30.0, 90.0, 1.0),)),
+    "propulsion (tank, thrusters, valves)": ("propulsion", "propulsion", "pre_release", 22.1,
                                              (("standby", 5.0, None, 1.0), ("firing", 45.0, 60.0, 1.0))),
-    "TT&C transponders (2)": ("TT&C", "electronics", "existing", 8.0, (("on", 30.0, 35.0, 1.0),)),
-    "Ku-band amplifiers (12)": ("payload", "electronics", "pre_release", 66.0, (("off", 0.0, None, 1.0),
+    "TT&C transponder": ("TT&C", "electronics", "existing", 1.5, (("on", 30.0, 35.0, 1.0),)),
+    "Ku-band amplifiers (12)": ("payload", "electronics", "pre_release", 100.0, (("off", 0.0, None, 1.0),
                                                                                ("on", 1350.0, 1450.0, 1.0))),
-    "Ku-band receivers and multiplexers": ("payload", "electronics", "released", 42.0,
+    "Ku-band receivers and multiplexers": ("payload", "electronics", "released", 40.0,
                                            (("off", 0.0, None, 1.0), ("on", 90.0, 100.0, 1.0))),
-    "reflectors and feeds": ("payload", "structure", "pre_release", 24.0, ()),
-    "harness": ("harness", "wire_harness", "estimated", 40.0, ()),
-    "thermal hardware (heat pipes, radiators, heaters)": ("thermal", "thermal", "layout", 45.6,
+    "reflectors and feeds": ("payload", "structure", "pre_release", 14.7, ()),
+    "harness": ("harness", "wire_harness", "estimated", 32.5, ()),
+    "thermal hardware (heat pipes, radiators, heaters)": ("thermal", "thermal", "layout", 10.8,
                                                          (("on", 80.0, 120.0, 1.0),)),
+    "trim masses": ("structure", "structure", "estimated", 10.0, ()),
 }
 # mode: (duty cycle, {item: power mode}); the duty cycles add up to 1. North-south and east-west burns take
 # about 4 % of the time; safe mode is the small rest after an anomaly.
-_T03_ALWAYS_ON = {"PCDU": "on", "OBC": "on", "star trackers (2)": "on", "Earth sensor": "on",
-                  "sun sensors (4)": "on", "IMU": "on", "reaction wheels (4)": "on", "TT&C transponders (2)": "on",
+_T03_ALWAYS_ON = {"PCDU": "on", "OBC": "on", "star tracker": "on", "Earth sensor": "on",
+                  "sun sensors (6)": "on", "IMU": "on", "reaction wheels (4)": "on", "TT&C transponder": "on",
                   "thermal hardware (heat pipes, radiators, heaters)": "on"}
 _T03_MODES = {
     "service": (0.95, {**_T03_ALWAYS_ON, "propulsion (tank, thrusters, valves)": "standby",
@@ -1437,9 +1448,12 @@ def build_23_starter_complete_small_satellite() -> Scenario:
                                    spacecraft.power.panel_normal_b, drag_coeff=OPERATIONS_DRAG_COEFF)
     spacecraft.rf_link = RFLinkConfig(tx_power_w=5.0, frequency_hz=2.2e9, data_rate_bps=5.0e6,  # [W], [Hz], [bit/s]
                                       tx_antenna_gain_dbi=6.0, required_ebno_db=10.0)  # [dBi], [dB]
-    spacecraft.budgets = _t23_budgets()  # audit 2026-12 UX-18: the "complete" starter had an empty Budgets area
+    # Audit 2026-12 UX-18: the "complete" starter had an empty Budgets area.
+    spacecraft.budgets = _t23_budgets(mass_in_model=True)
     # Template detail wave 3 (TD-W3-1): its radiator on -x, away from the Sun; the wings' cells on +z.
-    spacecraft.thermal = _platform_thermal(spacecraft, ("-x",), {"wing +y": ("+z", 5.0), "wing -y": ("+z", 5.0)})
+    spacecraft.thermal = _platform_thermal(spacecraft, ("-x",), {
+        f"wing {side}": ("+z", 3.0, (f"wing {side} panel",)) for side in ("+y", "-y")}, battery_kg=4.0)  # [kg]
+    spacecraft.thermal.solver.time_step_s = 5.0  # [s] the light wings at eclipse exit need it (step check)
     return Scenario(
         name="23 - Starter: complete small-satellite mission",
         description=DESCRIPTIONS["23"],
@@ -1466,12 +1480,12 @@ def build_23_starter_complete_small_satellite() -> Scenario:
 
 
 # Template 23's equipment list: the microsatellite preset's hardware and a payload allocation, 150 kg in all
-# (its dry mass). name: (subsystem, S-120 column, maturity, mass [kg], ((power mode, average [W], peak [W] or
+# (its dry mass), each mass that of the units in its 3D model (decision SM-2). name: (subsystem, S-120 column, maturity, mass [kg], ((power mode, average [W], peak [W] or
 # None, duty), ...)). Synthetic example values, like template 38's.
 _T23_EQUIPMENT = {
-    "structure": ("structure", "structure", "layout", 45.0, ()),
-    "solar array": ("power", "solar_array", "pre_release", 10.0, ()),
-    "battery": ("power", "battery", "existing", 8.0, ()),
+    "structure": ("structure", "structure", "layout", 50.1, ()),
+    "solar array": ("power", "solar_array", "pre_release", 6.1, ()),
+    "battery": ("power", "battery", "existing", 4.0, ()),
     "PCDU": ("power", "electronics", "released", 4.0, (("on", 8.0, 10.0, 1.0),)),
     "OBC": ("OBC", "electronics", "existing", 2.0, (("on", 6.0, 8.0, 1.0),)),
     "star tracker": ("ADCS", "electronics", "existing", 1.2, (("on", 3.0, 4.0, 1.0),)),
@@ -1485,10 +1499,11 @@ _T23_EQUIPMENT = {
     "torque rods": ("ADCS", "mechanisms", "existing", 1.5, (("on", 3.0, 5.0, 0.5),)),
     "S-band transceiver": ("comms", "electronics", "released", 1.5, (("receive", 4.0, 5.0, 1.0),
                                                                      ("transmit", 20.0, 24.0, 1.0))),
-    "harness": ("harness", "wire_harness", "estimated", 9.0, ()),
-    "thermal hardware": ("thermal", "thermal", "layout", 4.7, ()),
-    "payload allocation": ("payload", "instrumentation", "estimated", 49.5, (("off", 0.0, None, 1.0),
+    "harness": ("harness", "wire_harness", "estimated", 9.7, ()),
+    "thermal hardware": ("thermal", "thermal", "layout", 4.2, ()),
+    "payload allocation": ("payload", "instrumentation", "estimated", 49.1, (("off", 0.0, None, 1.0),
                                                                              ("on", 25.0, 30.0, 1.0))),
+    "trim masses": ("structure", "structure", "estimated", 3.0, ()),
 }
 # mode: (duty cycle, {item: power mode}); the duty cycles add up to 1.
 _T23_ALWAYS_ON = {"PCDU": "on", "OBC": "on", "star tracker": "on", "IMU": "on", "sun sensors (6)": "on",
@@ -1504,14 +1519,18 @@ _T23_MODES = {
 
 # Template 26's imager (template detail wave 2, decision TD-W2-3): 23's
 # platform, with the payload allocation split into its camera (15 W while
-# imaging, as the run's instrument draws) and a mass memory for the 3 Gbit;
-# the rest stays an allocation. Still 150 kg.
+# imaging, as the run's instrument draws) and a mass memory for the 3 Gbit.
+# Still 150 kg, now without an allocation: each mass is that of the units in
+# the satellite's 3D model (``model3d.smallsat``, decision SM-2), whose
+# published sizes and masses are named there. A 300 mm telescope weighs 42 kg.
+_T26_MASS_KG = {"structure": 52.3, "solar array": 7.0, "battery": 4.0, "harness": 10.0, "thermal hardware": 6.0,
+               "trim masses": 4.4}
 _T26_EQUIPMENT = {
-    **{name: item for name, item in _T23_EQUIPMENT.items() if name != "payload allocation"},
-    "camera": ("payload", "instrumentation", "pre_release", 6.0, (("off", 0.0, None, 1.0),
-                                                                  ("imaging", 15.0, 18.0, 1.0))),
+    **{name: (*item[:3], _T26_MASS_KG.get(name, item[3]), item[4]) for name, item in _T23_EQUIPMENT.items()
+       if name != "payload allocation"},
+    "camera": ("payload", "instrumentation", "pre_release", 42.0, (("off", 0.0, None, 1.0),
+                                                                   ("imaging", 15.0, 18.0, 1.0))),
     "mass memory": ("payload", "electronics", "existing", 0.5, (("on", 3.0, 4.0, 1.0),)),
-    "payload allocation": ("payload", "instrumentation", "estimated", 43.0, ()),
 }
 _T26_ALWAYS_ON = {**_T23_ALWAYS_ON, "mass memory": "on"}
 _T26_MODES = {
@@ -1678,7 +1697,9 @@ def build_26_earth_observation_data_downlink(detailed: bool = True) -> Scenario:
     if detailed:
         spacecraft.budgets = _t23_budgets(_T26_EQUIPMENT, _T26_MODES, mass_in_model=True)
         # Template detail wave 3 (TD-W3-1): radiators on the +-y faces, the array's cells to the zenith.
-        spacecraft.thermal = _platform_thermal(spacecraft, ("+y", "-y"), {"array": ("+z", 10.0)}, camera=True)
+        wings = {f"wing {side}": ("+z", 3.5, (f"wing {side} inner panel", f"wing {side} outer panel"))
+                 for side in ("+z", "-z")}  # [kg] each wing with its yoke and hinges
+        spacecraft.thermal = _platform_thermal(spacecraft, ("+y", "-y"), wings, camera_kg=42.0, battery_kg=4.0)
     return Scenario(
         name="26 - Earth observation: data and its downlink",
         description=DESCRIPTIONS["26"],
@@ -1752,49 +1773,6 @@ def build_27_flexible_solar_arrays() -> Scenario:
     )
 
 
-# Template 28's model: an octagonal bus (1.2 m across flats, 1.4 m tall),
-# two deployed panels on the +/-y faces, a dish on +x, a star tracker on -x
-# and the battery inside, off-centre -- that puts the center of mass a few
-# centimetres from B. Masses add up to the 300 kg class [kg].
-_OCTA_BUS_WIDTH_M = 1.2  # [m] across flats
-_OCTA_BUS_HEIGHT_M = 1.4  # [m]
-_OCTA_PANEL_SIZE_M = (1.0, 2.0, 0.03)  # [m] width (x), length (y), thickness (z)
-_OCTA_PANEL_GAP_M = 0.1  # [m] from the bus face to the panel's inner edge (the yoke is not modelled)
-
-
-def _octagonal_bus_model():
-    """Template 28's :class:`SpacecraftModelConfig`: six parts, mass
-    properties computed from them, facets from their outer faces."""
-    from spacemissionstudio.schema.scenario import ModelPartConfig, SpacecraftModelConfig
-
-    half_width = _OCTA_BUS_WIDTH_M / 2.0  # [m]
-    width, length, thickness = _OCTA_PANEL_SIZE_M
-    panel_y = half_width + _OCTA_PANEL_GAP_M + length / 2.0  # [m] panel centre
-    common = dict(drag_coeff=OPERATIONS_DRAG_COEFF)
-    panels = [
-        ModelPartConfig(name=f"panel {side}", shape="panel",
-                        dimensions_m={"width": width, "length": length, "thickness": thickness},
-                        position_b_m=[0.0, sign * panel_y, 0.0], color=[0.15, 0.2, 0.45],
-                        mass_kg=10.0, specular_coeff=0.05, diffuse_coeff=0.1, **common)  # [kg], [-], [-]
-        for side, sign in (("+y", 1.0), ("-y", -1.0))
-    ]
-    return SpacecraftModelConfig(parts=[
-        ModelPartConfig(name="bus", shape="prism", sides=8,
-                        dimensions_m={"width_across_flats": _OCTA_BUS_WIDTH_M, "height": _OCTA_BUS_HEIGHT_M},
-                        color=[0.85, 0.7, 0.25], mass_kg=232.0, **common),  # [kg] structure and equipment
-        *panels,
-        ModelPartConfig(name="dish", shape="cone", dimensions_m={"base_diameter": 0.6, "height": 0.2},  # [m]
-                        position_b_m=[half_width + 0.1, 0.0, -0.3], rotation_deg=[0.0, 90.0, 0.0],  # [m], [deg]
-                        color=[0.9, 0.9, 0.9], mass_kg=6.0, distribution="shell", **common),  # [kg]
-        ModelPartConfig(name="star tracker", shape="box", dimensions_m={"x": 0.15, "y": 0.15, "z": 0.25},  # [m]
-                        position_b_m=[-half_width - 0.075, 0.0, 0.5], color=[0.3, 0.3, 0.3],  # [m]
-                        mass_kg=2.0, excluded_faces=["+x"], **common),  # [kg]; +x sits on the bus
-        ModelPartConfig(name="battery", shape="box", dimensions_m={"x": 0.4, "y": 0.5, "z": 0.3},  # [m]
-                        position_b_m=[0.3, 0.0, -0.45], color=[0.6, 0.2, 0.2], visible=False,  # [m]
-                        mass_kg=40.0, in_surface_model=False),  # [kg] inside the bus: no outer faces
-    ])
-
-
 def build_28_octagonal_bus_3d_model() -> Scenario:
     # A spacecraft described by a 3D model (spacemissionstudio.model3d):
     # its mass, center of mass, inertia (with products of inertia) and
@@ -1804,39 +1782,36 @@ def build_28_octagonal_bus_3d_model() -> Scenario:
     # momentum that drag and sunlight put in through the offset center of
     # mass.
     from spacemissionstudio.model3d import model as model3d
-    from spacemissionstudio.schema.scenario import MountConfig
 
     axes = (("x", [1.0, 0.0, 0.0]), ("y", [0.0, 1.0, 0.0]), ("z", [0.0, 0.0, 1.0]))
     tilt = math.radians(10.0)  # [rad] the star tracker looks 10 deg below the bus's side, away from the Sun
+    model = octagonal_satellite()
     spacecraft = SpacecraftConfig(
         name="octa-sat",
         orbit=_starter_orbit(),
         enable_drag=True, enable_srp=True,
-        # Each unit mounted where the model puts it (follow-up FU-TD): the star tracker on its box, looking
-        # out of its free -x face; the IMU and the wheels inside the bus; the sun sensor on the top deck.
+        # Each unit mounted where the model puts it (follow-up FU-TD).
         sensors=[
             SensorConfig(kind="star_tracker", name="st-1", params={"noise_arcsec": 5.0},  # [arcsec]
-                         mount=MountConfig(part="star tracker", position_m=[-0.075, 0.0, 0.0],  # [m]
-                                           boresight=[-math.cos(tilt), 0.0, -math.sin(tilt)],
-                                           field_of_view_deg=20.0)),  # [deg] as template 32's
+                         mount=unit_mount(model, "star tracker aperture", [-math.cos(tilt), 0.0, -math.sin(tilt)],
+                                          field_of_view_deg=20.0)),  # [deg] as template 32's
             SensorConfig(kind="imu", name="imu-1", params={"gyro_noise_rad_s": 1e-5},  # [rad/s]
-                         mount=MountConfig(position_m=[-0.2, 0.2, 0.0])),  # [m] inside the bus
+                         mount=unit_mount(model, "IMU")),
             SensorConfig(kind="coarse_sun_sensor", name="css-1", params={"nHat_B": [0.0, 0.0, 1.0]},
-                         mount=MountConfig(position_m=[0.2, 0.2, _OCTA_BUS_HEIGHT_M / 2.0])),  # [m] top deck
+                         mount=unit_mount(model, "css-1")),
         ],
         actuators=[ActuatorConfig(kind="reaction_wheel", name=f"rw-{axis_name}",
                                   params={"gsHat_B": axis, "rw_type": "Honeywell_HR12",
                                           "maxMomentum": 12.0},  # [N*m*s]
-                                  mount=MountConfig(position_m=position))  # [m] a cluster inside the bus
-                   for (axis_name, axis), position in zip(axes, ([0.0, -0.3, 0.2], [-0.25, -0.15, 0.2],
-                                                                 [0.0, -0.3, 0.45]), strict=True)],
+                                  mount=unit_mount(model, f"reaction wheel {number}"))
+                   for number, (axis_name, axis) in enumerate(axes, start=1)],
         power=PowerConfig(panel_area_m2=4.0, panel_efficiency=0.29, panel_normal_b=[0.0, 0.0, 1.0],  # [m^2], [-]
                           bus_idle_power_w=150.0, battery_capacity_wh=700.0,  # [W], [W*h]
                           battery_initial_soc=0.9),  # [-]
         sigma_bn_init=[0.1, 0.2, -0.15],  # [-] MRP, tipped away from the Sun (as template 27)
         fsw_mode="sunSafePoint",
         fsw_params={"sHatBdyCmd": [0.0, 0.0, 1.0]},
-        model=_octagonal_bus_model(),
+        model=model,
     )
     derived = model3d.derive(spacecraft.model)
     if derived.errors:
@@ -1856,63 +1831,29 @@ def build_28_octagonal_bus_3d_model() -> Scenario:
     )
 
 
-def _smallsat_300_model():
-    """Template 32's model: the 300 kg bus (1.2 x 1.2 x 1.5 m, the Small
-    satellite (300 kg) preset's box), two deployed arrays, a star tracker
-    on +y, a dish on +x and a battery inside; each part with its material,
-    subsystem and maturity; the arrays folded against the bus when
-    stowed; the solar cells, the antenna and a station-keeping nozzle as
-    mounted equipment; an illustrative launcher envelope."""
-    from spacemissionstudio.schema.scenario import (LauncherConfig, MassBudgetConfig, ModelPartConfig, MountConfig,
-                                                    MountedEquipmentConfig, PartPoseConfig, SpacecraftModelConfig)
+def _design_check_model():
+    """Template 32's model (``design_check_satellite``) with its solar
+    cells, antenna and station-keeping thruster as mounted equipment, the
+    S-120 mass budget and an illustrative launcher envelope."""
+    from spacemissionstudio.schema.scenario import LauncherConfig, MassBudgetConfig, MountConfig, MountedEquipmentConfig
 
-    width, length, thickness = 1.2, 1.4, 0.03  # [m] each array
-    array_y = 0.6 + 0.1 + length / 2.0  # [m] 0.1 m from the bus
-    common = dict(drag_coeff=OPERATIONS_DRAG_COEFF)
-    arrays = [ModelPartConfig(name=f"array {side}", shape="panel",
-                              dimensions_m={"width": width, "length": length, "thickness": thickness},
-                              position_b_m=[0.0, sign * array_y, 0.0], color=[0.15, 0.2, 0.45], mass_kg=12.0,
-                              specular_coeff=0.05, diffuse_coeff=0.1, material="cfrp", subsystem="solar_array",
-                              maturity="pre_release", **common)  # [kg]
-              for side, sign in (("+y", 1.0), ("-y", -1.0))]
-    return SpacecraftModelConfig(
-        parts=[
-            ModelPartConfig(name="bus", shape="box", dimensions_m={"x": 1.2, "y": 1.2, "z": 1.5},  # [m]
-                            color=[0.85, 0.7, 0.25], mass_kg=252.0, material="aluminium_6061_t6",  # [kg]
-                            subsystem="structure", maturity="layout", **common),
-            *arrays,
-            ModelPartConfig(name="star tracker", shape="box", dimensions_m={"x": 0.15, "y": 0.15, "z": 0.25},
-                            position_b_m=[0.3, 0.675, 0.45], color=[0.3, 0.3, 0.3], mass_kg=3.0,  # [m], [kg]
-                            material="titanium_6al_4v", subsystem="electronics", maturity="existing",
-                            excluded_faces=["-y"], **common),  # -y sits on the bus
-            ModelPartConfig(name="dish", shape="cone", dimensions_m={"base_diameter": 0.6, "height": 0.2},  # [m]
-                            position_b_m=[0.7, 0.0, -0.3], rotation_deg=[0.0, 90.0, 0.0], color=[0.9, 0.9, 0.9],
-                            mass_kg=6.0, distribution="shell", material="aluminium", subsystem="electronics",
-                            maturity="estimated", **common),  # [kg]
-            ModelPartConfig(name="battery", shape="box", dimensions_m={"x": 0.4, "y": 0.4, "z": 0.25},  # [m]
-                            position_b_m=[0.0, 0.0, -0.5], color=[0.6, 0.2, 0.2], visible=False, mass_kg=15.0,
-                            in_surface_model=False, material="stainless_steel", subsystem="battery",
-                            maturity="released"),  # [kg] inside the bus
-        ],
-        equipment=[
-            *[MountedEquipmentConfig(f"cells {side}", "solar_cell", MountConfig(
-                part=f"array {side}", position_m=[0.0, 0.0, thickness / 2.0], boresight=[0.0, 0.0, 1.0]))
-              for side in ("+y", "-y")],
-            MountedEquipmentConfig("antenna", "antenna", MountConfig(part="dish", position_m=[0.0, 0.0, 0.1],
-                                                                     boresight=[0.0, 0.0, 1.0],
-                                                                     field_of_view_deg=20.0)),  # [deg]
-            MountedEquipmentConfig("sk thruster", "thruster", MountConfig(
-                position_m=[-0.3, 0.6, 0.3], boresight=[0.0, -1.0, 0.0], plume_half_angle_deg=15.0),  # [m], [deg]
-                thrust_n=0.05),  # [N] the station keeping's thrust
-        ],
-        stowed=[PartPoseConfig(f"array {side}", [0.0, sign * (0.6 + thickness / 2.0 + 0.005), 0.0],
-                               [90.0, 0.0, 0.0])  # [m], [deg] folded flat against the bus's side
-                for side, sign in (("+y", 1.0), ("-y", -1.0))],
-        mass_budget=MassBudgetConfig(policy="aiaa_s120_2006"),
-        launcher=LauncherConfig(envelope="custom", shape="cylinder", diameter_m=1.9, height_m=2.0,  # [m]
-                                origin_b_m=[0.0, 0.0, -0.75],  # [m] the bus's bottom face
-                                source="an illustrative envelope for this template, not a launcher's"),
-    )
+    model = design_check_satellite()
+    model.equipment = [
+        *[MountedEquipmentConfig(f"cells {name.removeprefix('array ')}" if name.startswith("array") else
+                                 f"outer cells {name.removeprefix('outer array ')}", "solar_cell", MountConfig(
+                                     part=name, position_m=[0.0, 0.0, 0.011], boresight=[0.0, 0.0, 1.0]))  # [m]
+          for side in ("+y", "-y") for name in (f"array {side}", f"outer array {side}")],
+        MountedEquipmentConfig("antenna", "antenna", unit_mount(model, "dish feed", [1.0, 0.0, 0.0],
+                                                                ahead_m=0.05, field_of_view_deg=20.0)),  # [deg]
+        MountedEquipmentConfig("sk thruster", "thruster", MountConfig(
+            position_m=list(NOZZLE_B_M), boresight=[0.0, -1.0, 0.0], plume_half_angle_deg=15.0),  # [deg]
+            thrust_n=0.05),  # [N] the station keeping's thrust
+    ]
+    model.mass_budget = MassBudgetConfig(policy="aiaa_s120_2006")
+    model.launcher = LauncherConfig(envelope="custom", shape="cylinder", diameter_m=2.1, height_m=2.2,  # [m]
+                                    origin_b_m=[0.0, 0.0, -0.80],  # [m] under the separation ring
+                                    source="an illustrative envelope for this template, not a launcher's")
+    return model
 
 
 def build_32_smallsat_design_checks() -> Scenario:
@@ -1922,9 +1863,10 @@ def build_32_smallsat_design_checks() -> Scenario:
     # (the design checks find them), the disturbance torques are recorded
     # and the arrays' shading and power computed in the run.
     from spacemissionstudio.model3d import model as model3d
-    from spacemissionstudio.schema.scenario import ModelAnalysesConfig, MountConfig
+    from spacemissionstudio.schema.scenario import ModelAnalysesConfig
 
-    tilt = math.radians(10.0)  # [rad]
+    tilt = math.radians(STAR_TRACKER_TILT_DEG)  # [rad]
+    model = _design_check_model()
     axes = (("x", [1.0, 0.0, 0.0]), ("y", [0.0, 1.0, 0.0]), ("z", [0.0, 0.0, 1.0]))
     spacecraft = SpacecraftConfig(
         name="smallsat-1",
@@ -1934,23 +1876,22 @@ def build_32_smallsat_design_checks() -> Scenario:
             SensorConfig(kind="star_tracker", name="st-1", params={"noise_arcsec": 5.0},  # [arcsec]
                          # 20 deg circular field of view: the Terma T1's (NASA/TP-20250000142, Table 5-5)
                          # and its exclusion angles, checked for blinding (decision SKY-8)
-                         mount=MountConfig(part="star tracker", position_m=[0.0, 0.075, 0.0],
-                                           boresight=[0.0, math.cos(tilt), -math.sin(tilt)], field_of_view_deg=20.0,
-                                           exclusion_sun_deg=30.0, exclusion_earth_deg=20.0,  # [deg]
-                                           exclusion_moon_deg=10.0, earth_atmosphere_km=100.0)),  # [deg], [km]
+                         mount=unit_mount(model, "star tracker aperture", [0.0, math.cos(tilt), -math.sin(tilt)],
+                                          field_of_view_deg=20.0,  # [deg]
+                                          exclusion_sun_deg=30.0, exclusion_earth_deg=20.0,  # [deg]
+                                          exclusion_moon_deg=10.0, earth_atmosphere_km=100.0)),  # [deg], [km]
             # The rest mounted too (follow-up FU-TD): the IMU and the wheels inside the bus, the sun sensor on
             # the +z deck that faces the Sun.
             SensorConfig(kind="imu", name="imu-1", params={"gyro_noise_rad_s": 1e-5},  # [rad/s]
-                         mount=MountConfig(position_m=[-0.2, -0.2, 0.0])),  # [m] inside the bus
+                         mount=unit_mount(model, "IMU")),
             SensorConfig(kind="coarse_sun_sensor", name="css-1", params={"nHat_B": [0.0, 0.0, 1.0]},
-                         mount=MountConfig(position_m=[-0.3, -0.3, 0.75])),  # [m] on the +z deck
+                         mount=unit_mount(model, "css-1")),
         ],
         actuators=[ActuatorConfig(kind="reaction_wheel", name=f"rw-{axis_name}",
                                   params={"gsHat_B": axis, "rw_type": "Honeywell_HR12",
                                           "maxMomentum": 12.0},  # [N*m*s]
-                                  mount=MountConfig(position_m=position))  # [m] a cluster inside the bus
-                   for (axis_name, axis), position in zip(axes, ([0.3, -0.3, 0.3], [0.15, -0.45, 0.3],
-                                                                 [0.3, -0.3, 0.55]), strict=True)],
+                                  mount=unit_mount(model, f"reaction wheel {number}"))
+                   for number, (axis_name, axis) in enumerate(axes, start=1)],
         power=PowerConfig(panel_area_m2=3.36, panel_efficiency=0.29, panel_normal_b=[0.0, 0.0, 1.0],  # [m^2], [-]
                           bus_idle_power_w=150.0, battery_capacity_wh=700.0,  # [W], [W*h]
                           battery_initial_soc=0.9),  # [-]
@@ -1959,7 +1900,7 @@ def build_32_smallsat_design_checks() -> Scenario:
         sigma_bn_init=[0.0, 0.0, 0.0],
         fsw_mode="sunSafePoint",
         fsw_params={"sHatBdyCmd": [0.0, 0.0, 1.0]},
-        model=_smallsat_300_model(),
+        model=model,
         model_analyses=ModelAnalysesConfig(disturbance_torques=True, array_shading=True, sensor_blinding=True),
     )
     derived = model3d.derive(spacecraft.model)
@@ -1980,36 +1921,30 @@ def build_32_smallsat_design_checks() -> Scenario:
     )
 
 
-def _microsat_150_model():
-    """Template 33's model: the 150 kg microsatellite bus (0.8 x 0.8 x
-    1.0 m, the Microsatellite (150 kg) preset's box) under MLI, two
-    deployed 0.5 m^2 arrays, a radiator on the anti-Sun face, and the
-    battery and the avionics inside."""
-    from spacemissionstudio.schema.scenario import ModelPartConfig, SpacecraftModelConfig
+def _microsat_nodes(spacecraft):
+    """The thermal model that Generate makes of templates 33 and 34, the
+    parts inside the bus on three nodes: the battery, the avionics (the
+    units of the power and data group), and the bus with all the rest. An
+    array's node has the mass of its yokes and hinges too."""
+    from spacemissionstudio.thermal import generate
 
-    width, length, thickness = 0.7, 0.72, 0.025  # [m] each array, about 0.5 m^2
-    array_y = 0.4 + 0.1 + length / 2.0  # [m] 0.1 m from the bus
-    common = dict(drag_coeff=OPERATIONS_DRAG_COEFF)
-    arrays = [ModelPartConfig(name=f"array {side}", shape="panel",
-                              dimensions_m={"width": width, "length": length, "thickness": thickness},
-                              position_b_m=[0.0, sign * array_y, 0.0], color=[0.15, 0.2, 0.45], mass_kg=4.0,
-                              material="cfrp", subsystem="solar_array", **common)  # [kg]
-              for side, sign in (("+y", 1.0), ("-y", -1.0))]
-    return SpacecraftModelConfig(parts=[
-        ModelPartConfig(name="bus", shape="box", dimensions_m={"x": 0.8, "y": 0.8, "z": 1.0},  # [m]
-                        color=[0.8, 0.65, 0.2], mass_kg=120.0, material="aluminium_6061_t6",  # [kg]
-                        subsystem="structure", **common),
-        *arrays,
-        ModelPartConfig(name="radiator", shape="panel", dimensions_m={"width": 0.4, "length": 0.4, "thickness": 0.01},
-                        position_b_m=[0.0, 0.0, -0.505], color=[0.9, 0.9, 0.95], mass_kg=2.0,  # [m], [kg]
-                        material="aluminium_6061_t6", subsystem="thermal", **common),
-        ModelPartConfig(name="battery", shape="box", dimensions_m={"x": 0.25, "y": 0.2, "z": 0.15},  # [m]
-                        position_b_m=[0.2, 0.0, -0.3], color=[0.6, 0.2, 0.2], visible=False, mass_kg=8.0,
-                        in_surface_model=False, material="stainless_steel", subsystem="battery"),  # [kg]
-        ModelPartConfig(name="avionics", shape="box", dimensions_m={"x": 0.3, "y": 0.3, "z": 0.2},  # [m]
-                        position_b_m=[-0.15, 0.0, -0.25], color=[0.2, 0.5, 0.3], visible=False, mass_kg=10.0,
-                        in_surface_model=False, material="aluminium_6061_t6", subsystem="electronics"),  # [kg]
-    ])
+    shown = ("bus", "radiator", "array +y", "array -y")
+    parts = [part for part in spacecraft.model.parts if part.mass_kg > 0.0 and part.counts_toward_mass]
+    node_of = {part.name: part.name if part.name in shown else
+               {"battery": "battery", "power and data": "avionics"}.get(part.group, "bus") for part in parts}
+    thermal = generate.generate(spacecraft, options=generate.GenerateOptions(
+        parts={name: generate.PartChoice(node=node) for name, node in node_of.items()})).thermal
+    thermal.generation = None  # the nodes below are not what Generate would make again
+    bus = next(node for node in thermal.nodes if node.name == "bus")
+    bus.parts, bus.material = ["bus"], "aluminium_6061_t6"
+    bus.mass_kg = round(sum(part.mass_kg for part in parts
+                            if node_of[part.name] == "bus" and not part.name.startswith("array")), 3)
+    for node in thermal.nodes:
+        if node.name.startswith("array"):
+            node.material = "cfrp"
+            node.mass_kg = round(sum(part.mass_kg for part in parts if part.name.startswith(node.name)), 3)
+    thermal.conductors = [c for c in thermal.conductors if {c.a, c.b} not in ({"bus", "radiator"}, {"bus", "battery"})]
+    return thermal
 
 
 _MICROSAT_MESH_M = 0.1  # [m] the meshed nodes' element size (TM-07)
@@ -2037,9 +1972,8 @@ def _microsat_150_thermal(spacecraft):
     from spacemissionstudio.schema.thermal import (ThermalCaseConfig, ThermalConductorConfig,
                                                    ThermalDissipationConfig, ThermalFaceConfig, ThermalHeaterConfig,
                                                    ThermalHeatPipeConfig)
-    from spacemissionstudio.thermal import generate
 
-    thermal = generate.generate(spacecraft).thermal
+    thermal = _microsat_nodes(spacecraft)
     limits = {"bus": ([-30.0, 50.0], [-40.0, 60.0]), "array +y": ([-100.0, 110.0], None),
               "array -y": ([-100.0, 110.0], None), "radiator": (None, None),
               "battery": ([10.0, 30.0], [-5.0, 40.0]), "avionics": ([-20.0, 50.0], [-40.0, 70.0])}  # [degC]
@@ -2055,7 +1989,6 @@ def _microsat_150_thermal(spacecraft):
     ]
     # The radiator stands on low-conductance standoffs, and the battery on isolating washers: their own
     # values, not bolted contacts.
-    thermal.conductors = [c for c in thermal.conductors if c.name not in ("bus--radiator", "bus--battery")]
     thermal.conductors += [ThermalConductorConfig("radiator standoffs", "bus", "radiator", "value",
                                                   conductance_w_k=0.5),  # [W/K]
                            ThermalConductorConfig("battery isolators", "bus", "battery", "value",
@@ -2066,7 +1999,7 @@ def _microsat_150_thermal(spacecraft):
                             ThermalDissipationConfig("battery", "battery", power_w=3.0)]  # [W]
     thermal.heaters = [ThermalHeaterConfig("battery heater A", "battery", 8.0, 12.0, 15.0),  # [W], [degC]
                        ThermalHeaterConfig("battery heater B", "battery", 8.0, 10.0, 12.0)]  # the backup, lower
-    thermal.solver.time_step_s = 10.0  # [s] the arrays' eclipse exit at the run's start needs it (step check)
+    thermal.solver.time_step_s = 5.0  # [s] the arrays' eclipse exit at the run's start needs it (step check)
     _mesh_microsat(thermal, ("bus", "array +y", "array -y", "radiator"))
     # The three presets, and the cold one in safe mode: the avionics down to 15 W.
     thermal.cases = [ThermalCaseConfig("nominal", "nominal"), ThermalCaseConfig("hot", "hot"),
@@ -2092,12 +2025,14 @@ _PLATFORM_NODE_LIMITS = {  # [degC] operating, survival
 }
 
 
-def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera: bool = False):
+def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera_kg: float = 0.0,
+                      battery_kg: float = 8.0):
     """A thermal model of 23's platform on ``spacecraft``'s stock 3D model:
     the structure (the bus part), a radiator node owning the bus faces
-    ``radiator_faces``, a node per array (``arrays``: part name -> (cells
-    face, mass [kg])), the battery and the avionics inside, and the camera
-    when ``camera``. The avionics dissipate the bus load and reach the
+    ``radiator_faces``, a node per array (``arrays``: node name -> (cells
+    face, mass [kg]), and the array's parts when the node is not named as
+    its one part), the battery and the avionics inside, and the camera when
+    it has a mass (``camera_kg`` [kg]), its tube under MLI. The avionics dissipate the bus load and reach the
     radiator through a heat pipe; the battery has two thermostats; the
     camera dissipates its instrument load."""
     from spacemissionstudio.schema.thermal import (ThermalCaseConfig, ThermalConductorConfig, ThermalConfig,
@@ -2108,12 +2043,13 @@ def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera: b
         operating, survival = _PLATFORM_NODE_LIMITS[kind]
         return {"operating_c": list(operating), "survival_c": None if survival is None else list(survival)}
 
+    parts_of = {name: list(rest[0]) if rest else [name] for name, (_cells, _mass, *rest) in arrays.items()}
     nodes = [ThermalNodeConfig("structure", ["bus"], mass_kg=50.0, material="aluminium_6061_t6",  # [kg]
                                **limits("structure")),
              ThermalNodeConfig("radiator", mass_kg=2.5, material="aluminium_6061_t6"),  # [kg] face sheets
-             *[ThermalNodeConfig(part, [part], mass_kg=mass, specific_heat_j_kg_k=900.0, **limits("array"))
-               for part, (_face, mass) in arrays.items()],  # [kg], [J/(kg*K)] honeycomb panel
-             ThermalNodeConfig("battery", mass_kg=8.0, specific_heat_j_kg_k=1000.0,  # [kg], [J/(kg*K)] Li-ion
+             *[ThermalNodeConfig(name, parts_of[name], mass_kg=mass, specific_heat_j_kg_k=900.0, **limits("array"))
+               for name, (_face, mass, *_parts) in arrays.items()],  # [kg], [J/(kg*K)] honeycomb panel
+             ThermalNodeConfig("battery", mass_kg=battery_kg, specific_heat_j_kg_k=1000.0,  # [kg], [J/(kg*K)] Li-ion
                                **limits("battery")),
              ThermalNodeConfig("avionics", mass_kg=10.0, material="aluminium_6061_t6",  # [kg] boxes and boards
                                **limits("avionics"))]
@@ -2126,10 +2062,11 @@ def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera: b
     faces = [ThermalFaceConfig("bus", coating="mli_kapton_aluminised_1mil", mli_effective_emittance=0.03),
              *[ThermalFaceConfig("bus", face, node="radiator", radiator=True, **radiator)
                for face in radiator_faces]]
-    for part, (cells, _mass) in arrays.items():
+    for name, (cells, _mass, *_parts) in arrays.items():
         back = ("-" if cells[0] == "+" else "+") + cells[1:]
-        faces += [ThermalFaceConfig(part, cells, coating="solar_cell_triple_junction"),
-                  ThermalFaceConfig(part, back, coating="black_paint_z306")]
+        for part in parts_of[name]:
+            faces += [ThermalFaceConfig(part, cells, coating="solar_cell_triple_junction"),
+                      ThermalFaceConfig(part, back, coating="black_paint_z306")]
     conductors = [ThermalConductorConfig("radiator mounts", "structure", "radiator", "value", conductance_w_k=1.0),
                   ThermalConductorConfig("battery isolators", "structure", "battery", "value", conductance_w_k=0.15),
                   ThermalConductorConfig("avionics mounts", "structure", "avionics", "value", conductance_w_k=2.0),
@@ -2137,8 +2074,9 @@ def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera: b
                     for part in arrays]]  # [W/K] each
     dissipations = [ThermalDissipationConfig("avionics", "avionics", source="bus"),
                     ThermalDissipationConfig("battery", "battery", power_w=3.0)]  # [W]
-    if camera:
-        nodes.append(ThermalNodeConfig("camera", ["camera"], mass_kg=6.0, material="aluminium_6061_t6",  # [kg]
+    if camera_kg:
+        faces.append(ThermalFaceConfig("camera", coating="mli_kapton_aluminised_1mil", mli_effective_emittance=0.03))
+        nodes.append(ThermalNodeConfig("camera", ["camera"], mass_kg=camera_kg, material="aluminium_6061_t6",  # [kg]
                                        **limits("camera")))
         conductors.append(ThermalConductorConfig("camera mounts", "structure", "camera", "value",
                                                  conductance_w_k=2.0))  # [W/K] its electronics' heat to the bus
@@ -2169,7 +2107,8 @@ def build_33_microsat_thermal() -> Scenario:
     spacecraft = preset.build(detailed=False)  # the flight detail comes in a later wave (TD-W1-1)
     spacecraft.name = "microsat-1"
     spacecraft.orbit = _starter_orbit()
-    spacecraft.model = _microsat_150_model()
+    spacecraft.model = thermal_microsatellite(150.0, [a.params["gsHat_B"] for a in spacecraft.actuators
+                                                      if a.kind == "reaction_wheel"])  # [kg]
     derived = model3d.derive(spacecraft.model)
     if derived.errors:
         raise ValueError(f"template 33's model: {derived.errors}")
@@ -2204,9 +2143,8 @@ def _microsat_flex_thermal(spacecraft):
                                                    ThermalDispersionConfig, ThermalDissipationConfig,
                                                    ThermalFaceConfig, ThermalHeaterConfig, ThermalHeatPipeConfig,
                                                    ThermalMonteCarloConfig)
-    from spacemissionstudio.thermal import generate
 
-    thermal = generate.generate(spacecraft).thermal
+    thermal = _microsat_nodes(spacecraft)
     limits = {"bus": ([-30.0, 50.0], [-40.0, 60.0]), "radiator": (None, None),
               "battery": ([10.0, 30.0], [-5.0, 40.0]), "avionics": ([-20.0, 50.0], [-40.0, 70.0]),
               "solar array wing-1": ([-100.0, 110.0], None), "solar array wing-2": ([-100.0, 110.0], None)}  # [degC]
@@ -2217,7 +2155,6 @@ def _microsat_flex_thermal(spacecraft):
         *[f for f in thermal.faces if f.part.startswith("solar array ")],  # cells and black paint, generated
         ThermalFaceConfig("radiator", coating="silvered_teflon_10mil", radiator=True),
     ]
-    thermal.conductors = [c for c in thermal.conductors if c.name not in ("bus--radiator", "bus--battery")]
     thermal.conductors += [ThermalConductorConfig("radiator standoffs", "bus", "radiator", "value",
                                                   conductance_w_k=0.5),  # [W/K]
                            ThermalConductorConfig("battery isolators", "bus", "battery", "value",
@@ -2250,7 +2187,6 @@ def build_34_microsat_flexible_thermal() -> Scenario:
     # section carries a Monte Carlo for Run > Thermal's studies.
     from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
     from spacemissionstudio.model3d import model as model3d
-    from spacemissionstudio.schema.scenario import SpacecraftModelConfig
 
     preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Microsatellite (150 kg)")
     spacecraft = preset.build(detailed=False)  # the flight detail comes in a later wave (TD-W1-1)
@@ -2258,14 +2194,15 @@ def build_34_microsat_flexible_thermal() -> Scenario:
     spacecraft.orbit = _starter_orbit()
     spacecraft.sigma_bn_init = [0.05, 0.1, 0.0]  # [-] MRP, tipped: the Sun-safe turn swings the wings
     spacecraft.omega_bn_b_init_rad_s = [0.0, 0.0, 0.0]  # [rad/s]
-    base = _microsat_150_model()
-    spacecraft.model = SpacecraftModelConfig(parts=[p for p in base.parts if not p.name.startswith("array ")])
     spacecraft.solar_arrays = [
         SolarArrayConfig(name=f"wing-{number}", mass_kg=_MICROSAT_WING_MASS_KG, span_m=_MICROSAT_WING_SPAN_M,
                          width_m=_MICROSAT_WING_WIDTH_M, hinge_position_b=[0.0, sign * 0.45, 0.0],  # [m] on a yoke
                          deploy_direction_b=[0.0, sign, 0.0], normal_b=[0.0, 0.0, 1.0],  # cells on +z
                          first_mode_hz=0.8, damping_ratio=0.01, generates_power=False)  # [Hz], [-]
         for number, sign in ((1, 1.0), (2, -1.0))]
+    wheel_axes = [a.params["gsHat_B"] for a in spacecraft.actuators if a.kind == "reaction_wheel"]
+    spacecraft.model = thermal_microsatellite(150.0 - 2.0 * _MICROSAT_WING_MASS_KG, wheel_axes,  # [kg]
+                                              spacecraft.solar_arrays)
     derived = model3d.derive(spacecraft.model)
     if derived.errors:
         raise ValueError(f"template 34's model: {derived.errors}")
@@ -2537,40 +2474,28 @@ def build_36_constellation_operations() -> Scenario:
 # S-120-2006 (config.materials).
 _T38_SOURCE = "Synthetic example value; not from a data sheet or a standard."
 _T38_SIZE_M = (0.8, 0.8, 1.0)  # [m] the bus box, the Microsatellite (150 kg) preset's
-# name: (subsystem, S-120 column, maturity, mass [kg], bus, power modes, model part)
+# name: (subsystem, S-120 column, maturity, mass [kg], bus, power modes)
 # power modes: (name, average [W], peak [W] or None, duty cycle [-])
-# model part: (shape, dimensions [m], position [m], visible, material); None: the two array parts
 _T38_EQUIPMENT = {
-    "structure": ("structure", "structure", "layout", 40.0, "", (),
-                  ("box", {"x": 0.8, "y": 0.8, "z": 1.0}, [0.0, 0.0, 0.0], True, "aluminium_6061_t6")),
-    "solar arrays": ("power", "solar_array", "pre_release", 12.0, "", (), None),  # the two array parts
-    "battery": ("power", "battery", "existing", 10.0, "", (),
-                ("box", {"x": 0.3, "y": 0.2, "z": 0.2}, [0.15, 0.15, -0.3], False, "stainless_steel")),
-    "PCDU": ("power", "electronics", "released", 4.0, "platform", (("on", 9.0, 12.0, 1.0),),
-             ("box", {"x": 0.25, "y": 0.2, "z": 0.1}, [-0.15, 0.15, -0.3], False, "aluminium")),
-    "OBC": ("OBC", "electronics", "existing", 2.0, "platform", (("on", 7.0, 9.0, 1.0),),
-            ("box", {"x": 0.2, "y": 0.15, "z": 0.08}, [-0.15, -0.15, -0.3], False, "aluminium")),
+    "structure": ("structure", "structure", "layout", 40.0, "", ()),
+    "solar arrays": ("power", "solar_array", "pre_release", 12.0, "", ()),
+    "battery": ("power", "battery", "existing", 10.0, "", ()),
+    "PCDU": ("power", "electronics", "released", 4.0, "platform", (("on", 9.0, 12.0, 1.0),)),
+    "OBC": ("OBC", "electronics", "existing", 2.0, "platform", (("on", 7.0, 9.0, 1.0),)),
     "reaction wheels": ("ADCS", "mechanisms", "existing", 7.2, "platform",
-                        (("idle", 6.0, 8.0, 1.0), ("slewing", 14.0, 36.0, 1.0)),
-                        ("box", {"x": 0.3, "y": 0.3, "z": 0.15}, [0.0, 0.0, 0.15], False, "aluminium")),
+                        (("idle", 6.0, 8.0, 1.0), ("slewing", 14.0, 36.0, 1.0))),
     "star tracker": ("ADCS", "electronics", "existing", 1.0, "platform", (("off", 0.0, None, 1.0),
-                                                                        ("on", 2.5, 3.5, 1.0)),
-                     ("box", {"x": 0.15, "y": 0.1, "z": 0.1}, [-0.475, 0.2, 0.3], True, "titanium_6al_4v")),
+                                                                        ("on", 2.5, 3.5, 1.0))),
     "S-band transceiver": ("comms", "electronics", "released", 1.6, "platform",
-                           (("receive", 4.0, 5.0, 1.0), ("transmit", 18.0, 22.0, 1.0)),
-                           ("box", {"x": 0.15, "y": 0.1, "z": 0.05}, [0.15, -0.15, -0.3], False, "aluminium")),
+                           (("receive", 4.0, 5.0, 1.0), ("transmit", 18.0, 22.0, 1.0))),
     "camera": ("payload", "instrumentation", "estimated", 18.0, "payload",
-               (("off", 0.0, None, 1.0), ("standby", 6.0, 7.0, 1.0), ("imaging", 42.0, 50.0, 1.0)),
-               ("box", {"x": 0.25, "y": 0.25, "z": 0.35}, [0.0, 0.0, 0.675], True, "aluminium")),
+               (("off", 0.0, None, 1.0), ("standby", 6.0, 7.0, 1.0), ("imaging", 42.0, 50.0, 1.0))),
     # Thermostats switch the heaters: the duty cycle is the share of the time they are on.
     "heaters": ("thermal", "thermal", "estimated", 1.5, "platform",
-                (("survival", 20.0, None, 0.6), ("operational", 20.0, None, 0.3)),
-                ("box", {"x": 0.3, "y": 0.2, "z": 0.01}, [0.15, 0.15, -0.195], False, "kapton_h")),  # on the battery
-    "harness": ("harness", "wire_harness", "estimated", 6.5, "", (),
-                ("box", {"x": 0.7, "y": 0.7, "z": 0.02}, [0.0, 0.0, 0.45], False, "copper")),  # its mass, spread
+                (("survival", 20.0, None, 0.6), ("operational", 20.0, None, 0.3))),  # on the battery
+    "harness": ("harness", "wire_harness", "estimated", 6.5, "", ()),  # its mass, spread
     "propulsion module": ("propulsion", "propulsion", "pre_release", 6.5, "platform",
-                          (("off", 0.0, None, 1.0), ("standby", 3.0, 4.0, 1.0)),
-                          ("box", {"x": 0.3, "y": 0.3, "z": 0.25}, [0.0, 0.0, -0.1], False, "titanium_6al_4v")),
+                          (("off", 0.0, None, 1.0), ("standby", 3.0, 4.0, 1.0))),
 }
 # system mode: (duty cycle [-], {item: its power mode}); the duty cycles add up to 1
 _T38_MODES = {
@@ -2621,7 +2546,7 @@ def _t38_budgets():
         return SourcedValue(value, _T38_SOURCE)
 
     equipment = []
-    for name, (subsystem, column, maturity, mass, bus, modes, _part) in _T38_EQUIPMENT.items():
+    for name, (subsystem, column, maturity, mass, bus, modes) in _T38_EQUIPMENT.items():
         equipment.append(BudgetEquipmentConfig(
             name=name, subsystem=subsystem, mass_column=column, bus=bus, maturity=maturity,
             mass_kg=sourced(mass), mass_in_model=True,
@@ -2655,48 +2580,18 @@ def _t38_budgets():
 
 
 def _t38_model():
-    """Template 38's 3D model: the bus structure, two deployed arrays, the
-    camera and the star tracker outside, and the other items of the
-    equipment list inside (hidden), each with the mass, S-120 column and
-    maturity of its equipment-list item, so the model holds every item and
-    the run flies the whole dry mass; the arrays folded against the bus
-    when stowed; an illustrative launcher envelope and mass limit."""
-    from spacemissionstudio.schema.scenario import (LauncherConfig, MassBudgetConfig, ModelPartConfig,
-                                                    PartPoseConfig, SpacecraftModelConfig)
+    """Template 38's 3D model (``budget_satellite``), which holds every
+    item of the equipment list, with the S-120 mass budget, an illustrative
+    launcher envelope and a mass limit."""
+    from spacemissionstudio.schema.scenario import LauncherConfig, MassBudgetConfig
 
-    common = dict(drag_coeff=OPERATIONS_DRAG_COEFF)
-    parts = []
-    for name, (_subsystem, column, maturity, mass, _bus, _modes, part) in _T38_EQUIPMENT.items():
-        if part is None:
-            continue
-        shape, dimensions, position, visible, material = part
-        extra = common if visible else dict(in_surface_model=False)
-        if name == "star tracker":
-            extra = dict(common, excluded_faces=["+x"])  # +x sits on the bus
-        parts.append(ModelPartConfig(name=name, shape=shape, dimensions_m=dimensions, position_b_m=position,
-                                     color=[0.85, 0.7, 0.25] if name == "structure" else [0.3, 0.3, 0.3],
-                                     visible=visible, mass_kg=mass, material=material, subsystem=column,
-                                     maturity=maturity, **extra))
-    width, length, thickness = 0.8, 0.9, 0.025  # [m] each array
-    array_y = _T38_SIZE_M[1] / 2.0 + 0.05 + length / 2.0  # [m] 5 cm from the bus
-    _subsystem, column, maturity, arrays_mass, *_rest = _T38_EQUIPMENT["solar arrays"]
-    parts += [ModelPartConfig(name=f"array {side}", shape="panel",
-                              dimensions_m={"width": width, "length": length, "thickness": thickness},
-                              position_b_m=[0.0, sign * array_y, 0.0], color=[0.15, 0.2, 0.45],
-                              mass_kg=arrays_mass / 2.0, specular_coeff=0.05, diffuse_coeff=0.1, material="cfrp",
-                              subsystem=column, maturity=maturity, **common)  # [kg]
-              for side, sign in (("+y", 1.0), ("-y", -1.0))]
-    return SpacecraftModelConfig(
-        parts=parts,
-        stowed=[PartPoseConfig(f"array {side}", [0.0, sign * (_T38_SIZE_M[1] / 2.0 + thickness / 2.0 + 0.005), 0.0],
-                               [90.0, 0.0, 0.0])  # [m], [deg] folded flat against the bus's side
-                for side, sign in (("+y", 1.0), ("-y", -1.0))],
-        mass_budget=MassBudgetConfig(policy="aiaa_s120_2006", mass_limit_kg=150.0,  # [kg]
-                                     limit_source="an illustrative limit for this template, not a launcher's"),
-        launcher=LauncherConfig(envelope="custom", shape="cylinder", diameter_m=1.3, height_m=1.5,  # [m]
-                                origin_b_m=[0.0, 0.0, -_T38_SIZE_M[2] / 2.0],  # [m] the bus's bottom face
-                                source="an illustrative envelope for this template, not a launcher's"),
-    )
+    model = budget_satellite(_T38_SIZE_M, _T38_EQUIPMENT)
+    model.mass_budget = MassBudgetConfig(policy="aiaa_s120_2006", mass_limit_kg=150.0,  # [kg]
+                                         limit_source="an illustrative limit for this template, not a launcher's")
+    model.launcher = LauncherConfig(envelope="custom", shape="cylinder", diameter_m=1.6, height_m=1.6,  # [m]
+                                    origin_b_m=[0.0, 0.0, -0.60],  # [m] under the separation ring
+                                    source="an illustrative envelope for this template, not a launcher's")
+    return model
 
 
 def build_38_budgets_equipment_power_mass_propellant() -> Scenario:
@@ -2962,48 +2857,28 @@ def _t43_camera_obj() -> str:
 
 
 def _t43_model(mesh_sha256: str):
-    """Template 43's model: a cylindrical bus with a spherical tank inside,
-    a cylindrical boom with a spherical magnetometer at its tip, and the
-    imported camera under the bus. Masses are illustrative."""
+    """Template 43's model: ``cylinder_satellite`` around the imported
+    camera, which is under the bus. Masses are illustrative."""
     from spacemissionstudio.schema.scenario import (ModelMeshConfig, ModelPartConfig, MountConfig,
-                                                    MountedEquipmentConfig, SpacecraftModelConfig)
+                                                    MountedEquipmentConfig)
 
-    common = dict(drag_coeff=OPERATIONS_DRAG_COEFF)
-    bus_radius_m, bus_height_m = 0.45, 1.0  # [m]
-    boom_length_m = 1.0  # [m]
     hood_end_m = -(_T43_BODY_MM[2] + _T43_HOOD_MM[2]) / 1000.0  # [m] the hood's open end, in the camera's frame
-    return SpacecraftModelConfig(
-        meshes=[ModelMeshConfig(path=T43_MESH_FILE, sha256=mesh_sha256, units="mm", up_axis="z")],
-        # The magnetometer's sensing head and the camera's aperture (follow-up FU-TD); their mass is the parts'.
-        equipment=[
-            MountedEquipmentConfig("magnetometer head", "unit", MountConfig(
-                part="magnetometer", position_m=[0.0, 0.0, 0.0], boresight=[1.0, 0.0, 0.0])),
-            MountedEquipmentConfig("camera aperture", "camera", MountConfig(
-                part="camera body", position_m=[0.0, 0.0, hood_end_m], boresight=[0.0, 0.0, -1.0],
-                field_of_view_deg=10.0)),  # [deg] an illustrative field of view
-        ],
-        parts=[
-            ModelPartConfig(name="bus", shape="cylinder", dimensions_m={"diameter": 2 * bus_radius_m,
-                                                                          "height": bus_height_m},
-                            segments=24, color=[0.8, 0.65, 0.2], mass_kg=127.5, **common),  # [kg]
-            ModelPartConfig(name="tank", shape="sphere", dimensions_m={"diameter": 0.4},  # [m]
-                            position_b_m=[0.0, 0.0, 0.1], color=[0.6, 0.6, 0.65], visible=False,  # [m]
-                            mass_kg=12.0, in_surface_model=False),  # [kg] tank and propellant, inside the bus
-            ModelPartConfig(name="boom", shape="cylinder", dimensions_m={"diameter": 0.03, "height": boom_length_m},
-                            position_b_m=[bus_radius_m + boom_length_m / 2.0, 0.0, 0.3],  # [m]
-                            rotation_deg=[0.0, 90.0, 0.0], color=[0.3, 0.3, 0.3], mass_kg=1.0,  # [deg], [kg]
-                            distribution="shell", excluded_faces=["-z"], **common),  # -z end sits on the bus
-            ModelPartConfig(name="magnetometer", shape="sphere", dimensions_m={"diameter": 0.1},  # [m]
-                            position_b_m=[bus_radius_m + boom_length_m + 0.05, 0.0, 0.3],  # [m]
-                            color=[0.9, 0.9, 0.9], mass_kg=0.5, **common),  # [kg]
-            ModelPartConfig(name="camera body", shape="mesh", mesh_index=0, mesh_group="camera_body",
-                            position_b_m=[0.15, 0.0, -bus_height_m / 2.0], color=[0.2, 0.2, 0.25],  # [m]
-                            mass_kg=8.0, **common),  # [kg]
-            ModelPartConfig(name="camera hood", shape="mesh", mesh_index=0, mesh_group="camera_hood",
-                            position_b_m=[0.15, 0.0, -bus_height_m / 2.0], color=[0.1, 0.1, 0.1],  # [m]
-                            mass_kg=1.0, distribution="shell", **common),  # [kg]
-        ],
-    )
+    camera = [ModelPartConfig(name=f"camera {group}", shape="mesh", mesh_index=0, mesh_group=f"camera_{group}",
+                              position_b_m=[0.15, 0.0, -0.5], color=color, mass_kg=mass,  # [m], [kg]
+                              distribution=distribution, drag_coeff=OPERATIONS_DRAG_COEFF)
+              for group, color, mass, distribution in (("body", [0.2, 0.2, 0.25], 8.0, "solid"),
+                                                       ("hood", [0.1, 0.1, 0.1], 1.0, "shell"))]  # [kg]
+    model = cylinder_satellite(camera)
+    model.meshes = [ModelMeshConfig(path=T43_MESH_FILE, sha256=mesh_sha256, units="mm", up_axis="z")]
+    # The magnetometer's sensing head and the camera's aperture (follow-up FU-TD); their mass is the parts'.
+    model.equipment = [
+        MountedEquipmentConfig("magnetometer head", "unit", MountConfig(
+            part="magnetometer", position_m=[0.0, 0.0, 0.0], boresight=[1.0, 0.0, 0.0])),
+        MountedEquipmentConfig("camera aperture", "camera", MountConfig(
+            part="camera body", position_m=[0.0, 0.0, hood_end_m], boresight=[0.0, 0.0, -1.0],
+            field_of_view_deg=10.0)),  # [deg] an illustrative field of view
+    ]
+    return model
 
 
 def build_43_3d_model_cylinders_spheres_and_mesh() -> Scenario:
@@ -3430,13 +3305,14 @@ def build_51_sun_tracking_solar_arrays() -> Scenario:
     # rather than an acquisition slew that would swing the wings.
     spacecraft.sigma_bn_init, spacecraft.omega_bn_b_init_rad_s = _hill_frame_start(spacecraft.orbit)
     span_m, width_m = _WING_SIZE_M
-    half_z = _SMALLSAT_SIZE_M[2] / 2.0  # [m] the +-z faces
+    # The wings' roots: 0.45 m off the +-z faces, the drive, its stand and the yoke between them (decision SM-11).
+    root_z = _SMALLSAT_SIZE_M[2] / 2.0 + 0.45  # [m]
     common = dict(mass_kg=_WING_MASS_KG, span_m=span_m, width_m=width_m, normal_b=[1.0, 0.0, 0.0],  # cells up
                   first_mode_hz=_WING_FIRST_MODE_HZ, damping_ratio=_WING_DAMPING_RATIO)
     spacecraft.solar_arrays = [
-        SolarArrayConfig(name="wing-1", hinge_position_b=[0.0, 0.0, half_z], deploy_direction_b=[0.0, 0.0, 1.0],
+        SolarArrayConfig(name="wing-1", hinge_position_b=[0.0, 0.0, root_z], deploy_direction_b=[0.0, 0.0, 1.0],
                          drive="sun_tracking", drive_power_w=5.0, **common),  # [m], [-], [W]
-        SolarArrayConfig(name="wing-2", hinge_position_b=[0.0, 0.0, -half_z], deploy_direction_b=[0.0, 0.0, -1.0],
+        SolarArrayConfig(name="wing-2", hinge_position_b=[0.0, 0.0, -root_z], deploy_direction_b=[0.0, 0.0, -1.0],
                          drive="sun_tracking_two_axis", drive_min_angle_deg=-170.0, drive_max_angle_deg=170.0,
                          drive_elevation_limit_deg=45.0, **common),  # [m], [-], [deg]
     ]

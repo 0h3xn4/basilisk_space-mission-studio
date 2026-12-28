@@ -85,7 +85,7 @@ def test_only_a_spacecraft_with_an_attitude_controller_is_tested():
         cm.prepare(scenario, "nobody")
     prepared = cm.prepare(scenario, "sat-1")
     assert prepared.step_s == 1.0 and len(prepared.responses) == 3 and len(prepared.predictions) == 3
-    assert prepared.predicted_delay_margin_s == pytest.approx(21.69, abs=0.01)
+    assert prepared.predicted_delay_margin_s == pytest.approx(18.98, abs=0.01)
     with pytest.raises(cm.ControlMarginsError):
         cm.control_margins(scenario, "sat-1", max_gain=0.5)
 

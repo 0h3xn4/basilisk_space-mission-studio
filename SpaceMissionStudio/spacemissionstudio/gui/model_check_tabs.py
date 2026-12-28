@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QFormLayo
 from ..model3d import mass_report, measure
 from .data_table import DataTable, Row
 from .feedback import report as say
-from .model_worker import BACKGROUND_TRIANGLES, SerialWorker, triangle_count
+from .model_worker import BACKGROUND_PARTS, BACKGROUND_TRIANGLES, SerialWorker, triangle_count
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import ComboBox, finish_form, precise_spin, set_off_reason
@@ -377,7 +377,7 @@ class CheckTab(QWidget):
                                      *((f"Centre {axis}", _number(center[k]), "m") for k, axis in enumerate("xyz")),
                                      *((f"From {axis}", _number(box.low[k]), "m") for k, axis in enumerate("xyz")),
                                      *((f"To {axis}", _number(box.high[k]), "m") for k, axis in enumerate("xyz"))])
-        if triangle_count(derived) > BACKGROUND_TRIANGLES:
+        if len(names) > BACKGROUND_PARTS or triangle_count(derived) > BACKGROUND_TRIANGLES:
             parts = copy.deepcopy(parts)
             self._checker.request(lambda: measure.check(derived, parts))
             self.checking_label.show()

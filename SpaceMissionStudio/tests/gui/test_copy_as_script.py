@@ -177,10 +177,9 @@ def test_the_copied_reentry_script_gives_the_pages_risk(qtbot, tmp_path):
     from spacemissionstudio.schema import load_scenario
 
     scenario = load_scenario(_MODEL_TEMPLATE)
-    materials = {"bus": "aluminium_6061_t6", "panel +y": "cfrp", "panel -y": "cfrp", "dish": "aluminium",
-                 "star tracker": "titanium_6al_4v", "battery": "stainless_steel"}
-    for part in scenario.spacecraft[0].model.parts:
-        part.material = materials[part.name]  # not in the file
+    materials = ("aluminium_6061_t6", "cfrp", "aluminium", "titanium_6al_4v", "stainless_steel")
+    for k, part in enumerate(scenario.spacecraft[0].model.parts):
+        part.material = materials[k % len(materials)]  # not in the file
     section = ReentrySection()
     qtbot.addWidget(section)
     section.set_scenario(scenario, _MODEL_TEMPLATE.parent)

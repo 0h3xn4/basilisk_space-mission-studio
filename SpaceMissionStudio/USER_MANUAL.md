@@ -188,7 +188,7 @@ If you start other work first, the card stays until you choose.
 
 Home looks like this:
 
-![Home: the navigation rail on the left; Continue, New blank scenario, Open and the recent scenarios; the template cards in groups by category, with the category list and the filter above them; template 22 selected and its description on the right](docs/images/load_scenario_tab.png)
+![Home: the navigation rail on the left; Start here, New blank scenario, Open and the recent scenarios; the template cards in groups by category, with the category list and the filter above them; template 22 selected and its description on the right](docs/images/load_scenario_tab.png)
 
 ### Fetch or update the reference data
 
@@ -443,7 +443,10 @@ The dialog shows each setting of the template, with its current value:
 - below, all other settings, in groups by spacecraft and subject.
 
 The list at the left goes to a section. The filter box finds a setting
-by its name ("drag", "duration").
+by its name ("drag", "duration"). The parts of a detailed 3D model are
+not in the dialog. Change them in the
+[3D model editor](#a-3d-model-of-the-spacecraft), after you open
+the scenario.
 
 3. Change the settings that you want.
 4. Click **Open in editor**.
@@ -2243,7 +2246,9 @@ of the bundle stays in its folder: you cannot delete it from
 **Results › 3D View** shows the last run in 3D, in the app. You install
 nothing, and the app sends nothing to other computers. It shows the run
 after it ends, or while it runs ([While it runs](#while-it-runs)). It
-draws these items:
+draws the items below.
+
+![The 3D View of a run of template 23: the camera Follow beside the satellite, over the day side of the Earth](docs/images/mission_view.png)
 
 * the Earth (NASA's Blue Marble), turning and lit by the Sun, with the
   thin blue edge of its atmosphere, under the star map of NASA. Also the
@@ -2493,7 +2498,7 @@ At the end, the app opens the **Monte Carlo** view of **Results** on the
 batch. The view is there when the scenario has Monte Carlo on, or when a
 batch is open:
 
-![The Monte Carlo view for template 25: tiles with the spread at the end, and every run's along-track offset from the batch mean](docs/images/monte_carlo_tab.png)
+![The Monte Carlo view for template 25: tiles with the spread at the end, and the plot of the spread over the time of the run](docs/images/monte_carlo_tab.png)
 
 * **Tiles:** how many runs succeeded and how many failed. The tooltip of
   the tile and the **Status** column of the **Runs** table tell which
@@ -3505,8 +3510,13 @@ it lies in the array's panel, from the hinge to the tip and over its
 width. A joint that names the array sets the parts itself. Use one when
 the array has a part outside that place. Click its **Solar array**
 button to take the hinge from the array
-([3D model](docs/user-manual/3d-model.md)). Template 51 has a joint at
-each wing.
+([3D model](docs/user-manual/3d-model.md)).
+
+A two-axis drive can have two joints that name the array. The joint along
+the drive's axis carries the shaft, the boom and the wing. The joint
+along the hinge line carries the wing alone. The view then turns the boom
+with the first axis and does not tip it. Template 51 has these joints on
+both wings, with the drives, the yoke and the boom as parts of the model.
 
 The model must show the array at drive angle 0, with its cells along
 the cell normal. The view does not show the flexing of the panel. If the

@@ -295,7 +295,8 @@ def test_an_instrument_view_takes_the_instrument_s_field_of_view(qtbot):
 def test_a_driven_solar_array_turns_with_its_recorded_drive(qtbot):
     """Decision SAD-11, template 51: the page turns each wing's triangles
     to the frame's recorded drive angle (wing-2 also tipped by its
-    elevation), as engine.scene3d.turned_vertices does; the bus stays."""
+    elevation, but not its boom), as engine.scene3d.turned_vertices does;
+    the bus stays."""
     from spacemissionstudio import api
     from spacemissionstudio.engine import scene3d
     from spacemissionstudio.engine.results import ResultSet, TimeSeries
@@ -314,7 +315,7 @@ def test_a_driven_solar_array_turns_with_its_recorded_drive(qtbot):
     view, cursor = _open(qtbot, (scenario, result))
     cursor.set_time(600.0)
     wait_until_drawn(qtbot, view, 60)
-    qtbot.waitUntil(lambda: _state(qtbot, view)["crafts"][0]["turned"] == ["90 0", "-30 18"], timeout=10000)
+    qtbot.waitUntil(lambda: _state(qtbot, view)["crafts"][0]["turned"] == ["90 0", "-30 18", "-30 0"], timeout=10000)
     craft = view.scene.crafts[0]
     expected, _normals = scene3d.turned_vertices(craft, 60)
     if view.web_view is not None:  # the C++ view turns the wing as it draws (cpp/tests/test_native_view3d.py)
@@ -510,7 +511,8 @@ def test_a_live_run_is_drawn_as_it_is_computed(qtbot):
 
 def test_a_live_run_s_solar_arrays_turn_with_their_drives(qtbot):
     """Decision SAD-12, template 51: each live frame turns both wings to
-    the drive's angle at that time, and wing-2 to its tip as well."""
+    the drive's angle at that time, and wing-2 to its tip as well; its
+    boom turns and does not tip."""
     from spacemissionstudio import api
     from spacemissionstudio.engine.live_view import LiveFeed
     from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
@@ -536,10 +538,10 @@ def test_a_live_run_s_solar_arrays_turn_with_their_drives(qtbot):
     push(5, 21)
     qtbot.waitUntil(lambda: _state(qtbot, view)["frames"] == 21, timeout=20000)
     wait_until_drawn(qtbot, view, 20)
-    assert _state(qtbot, view)["crafts"][0]["turned"] == ["40 0", "-20 10"]
+    assert _state(qtbot, view)["crafts"][0]["turned"] == ["40 0", "-20 10", "-20 0"]
     view.slider.setValue(3)
     wait_until_drawn(qtbot, view, 3)
-    assert _state(qtbot, view)["crafts"][0]["turned"] == ["6 0", "-3 1.5"]
+    assert _state(qtbot, view)["crafts"][0]["turned"] == ["6 0", "-3 1.5", "-3 0"]
 
 
 def test_pausing_a_live_run_and_going_live_again(qtbot):

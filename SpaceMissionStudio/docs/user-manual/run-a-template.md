@@ -8,6 +8,9 @@ Run a ready-made mission (a template) and look at its results.
    menu after an install.
    You should see **Home** with the template cards. On the first start,
    **Start here** is at the top left.
+
+   ![Home: the template cards in groups, and the description of the selected template at the right](../images/load_scenario_tab.png)
+
 2. Click the card **22 - Starter: your first LEO satellite**, the first
    card under **Getting started**.
    The card's details show what the template does and what to look at.
@@ -21,6 +24,9 @@ Run a ready-made mission (a template) and look at its results.
    the progress and the time left. Template 22 takes some seconds.
 5. Wait for the end of the run.
    You should see **Results › Plots**.
+
+   ![Results › Plots after the run of template 22: the plot list at the left, one plot, and the eclipses in grey](../images/results_plots.png)
+
 6. Click a plot in the catalog at the left, for example
    **Inertial Position (EME2000)**, or click a button after **Suggested:**.
 7. Tick more plots to show them side by side.

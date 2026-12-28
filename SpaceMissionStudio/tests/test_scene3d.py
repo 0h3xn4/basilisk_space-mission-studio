@@ -341,15 +341,24 @@ def test_a_driven_array_s_parts_turn_with_its_recorded_drive():
     array turn, frame by frame, about the array's deploy direction through
     its hinge by the recorded drive angle, and a two-axis array's also tip
     about its hinge line by the recorded elevation; the other parts do not
-    turn. Template 51's joints name both wings."""
+    turn. Template 51's joints name both wings. Its two-axis wing hangs
+    on a boom, which turns with the first axis and does not tip (decision
+    SM-11)."""
     scenario, result = _driven_run()
     scene = scene3d.build_scene(scenario, result, max_frames=11)
     craft = scene.crafts[0]
-    one, two = craft.turns
-    assert (one["array"], two["array"]) == ("wing-1", "wing-2")
-    assert [craft.part_names[k] for k in one["parts"]] == ["wing-1"]
-    assert [craft.part_names[k] for k in two["parts"]] == ["wing-2"]
-    np.testing.assert_allclose(one["origin_km"], [0.0, 0.0, 0.75e-3])
+    one, two, boom = craft.turns
+    assert (one["array"], two["array"], boom["array"]) == ("wing-1", "wing-2", "wing-2")
+    parts = [{craft.part_names[k] for k in turn["parts"]} for turn in (one, two, boom)]
+    for turn, names in zip((one, two), parts[:2], strict=True):
+        assert {turn["array"], f"{turn['array']} cells 1a"} <= names
+        assert all(name.startswith(turn["array"]) for name in names)
+        assert not any("housing" in name or "stand" in name for name in names)  # they stay on the bus
+    assert {"wing-1 drive shaft", "wing-1 yoke 1", "wing-1 yoke 2"} <= parts[0]
+    assert parts[2] == {"wing-2 drive shaft", "wing-2 boom", "wing-2 boom head", "wing-2 elevation drive"}
+    assert not parts[1] & parts[2] and boom["tip_axis"] is None and boom["tip_deg"] is None
+    np.testing.assert_allclose(boom["angle_deg"], two["angle_deg"])
+    np.testing.assert_allclose(one["origin_km"], [0.0, 0.0, 1.2e-3])
     np.testing.assert_allclose(one["axis"], [0.0, 0.0, 1.0])
     assert one["tip_axis"] is None and one["tip_deg"] is None
     np.testing.assert_allclose(one["angle_deg"], 0.9 * scene.times_s, atol=1e-9)
@@ -372,23 +381,45 @@ def test_turning_a_driven_array_moves_its_triangles_only():
     bus = own == craft.part_names.index("bus")
     np.testing.assert_array_equal(turned[bus], corners[bus])
     wing = own == craft.part_names.index("wing-1")
-    hinge = np.array([0.0, 0.0, 0.75e-3])
+    hinge = np.array([0.0, 0.0, 1.2e-3])
     quarter = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])  # 90 deg about +z
     np.testing.assert_allclose(turned[wing], (corners[wing] - hinge) @ quarter.T + hinge, atol=1e-12)
     tip = own == craft.part_names.index("wing-2")
     assert np.mean(turned[tip] - corners[tip], axis=0) @ np.array([1.0, 0.0, 0.0]) > 0.0
+    boom = own == craft.part_names.index("wing-2 boom")  # turned by -30 deg about -z, not tipped
+    c, s = np.cos(np.radians(30.0)), np.sin(np.radians(30.0))
+    np.testing.assert_allclose(turned[boom], corners[boom] @ np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]]).T,
+                               atol=1e-12)
+
+
+def test_a_two_axis_array_with_its_drive_joint_alone_tips_whole():
+    """A joint along the drive's axis that is the array's only one carries
+    the wing itself: its parts turn and tip, as before decision SM-11."""
+    scenario, result = _driven_run()
+    model = scenario.spacecraft[0].model
+    model.joints = [joint for joint in model.joints if joint.name == "wing-2 drive"]
+    turns = [turn for turn in scene3d.build_scene(scenario, result, max_frames=11).crafts[0].turns
+             if turn["array"] == "wing-2"]
+    assert len(turns) == 1 and turns[0]["tip_axis"] is not None
 
 
 def test_a_driven_array_is_found_in_the_model_without_a_joint():
     """Decision SAD-12: with no joint in the model, each driven array's
     parts are those that lie in its panel, and they turn as with the
-    joints; the bus, and a small part at the hinge alone, are no array."""
+    joints; the yoke and the drive's shaft stay as built, as they lie
+    outside the panel, and the elevation drive in the root of wing-2 turns
+    and tips with it; the bus, and a small part at the hinge alone, are no array."""
     scenario, result = _driven_run()
-    with_joints = scene3d.build_scene(scenario, result, max_frames=11).crafts[0].turns
+    with_joints = scene3d.build_scene(scenario, result, max_frames=11).crafts[0].turns[:2]
     scenario.spacecraft[0].model.joints = []
     scene = scene3d.build_scene(scenario, result, max_frames=11)
     turns = scene.crafts[0].turns
-    assert [turn["parts"] for turn in turns] == [turn["parts"] for turn in with_joints]
+    names = scene.crafts[0].part_names
+    for turn, with_joint in zip(turns, with_joints, strict=True):
+        beside = {names[k] for k in set(turn["parts"]) - set(with_joint["parts"])}
+        assert beside == ({"wing-2 boom head", "wing-2 elevation drive"} if turn["array"] == "wing-2" else set())
+        assert {turn["array"], f"{turn['array']} cells 1a", f"{turn['array']} fold line 1"} <= {
+            names[k] for k in turn["parts"]}
     np.testing.assert_allclose(turns[0]["angle_deg"], 0.9 * scene.times_s, atol=1e-9)
     assert not any("drive" in note for note in scene.notes)
     array = scenario.spacecraft[0].solar_arrays[0]
