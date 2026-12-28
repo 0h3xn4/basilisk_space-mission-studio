@@ -125,29 +125,17 @@
        "kind": "accent",
        "label": "Sun-tracking arrays",
        "spacecraft": ""
-      },
-      {
-       "kind": "warning",
-       "label": "eo-a: samples every 10 s alias the flexing",
-       "spacecraft": ""
-      },
-      {
-       "kind": "warning",
-       "label": "eo-b: samples every 10 s alias the flexing",
-       "spacecraft": ""
-      },
-      {
-       "kind": "warning",
-       "label": "eo-c: samples every 10 s alias the flexing",
-       "spacecraft": ""
       }
      ],
      "notes": [
       "eo-a: 2 arrays, 4.4 kg, first mode from 0.8 Hz",
+      "eo-a: recorded every 10 s, too slow to show how its arrays flex",
       "eo-a: 2 arrays tracking the Sun, drives up to 0.5 deg/s, 2 with end stops, drives draw 4 W",
       "eo-b: 2 arrays, 4.4 kg, first mode from 0.8 Hz",
+      "eo-b: recorded every 10 s, too slow to show how its arrays flex",
       "eo-b: 2 arrays tracking the Sun, drives up to 0.5 deg/s, 2 with end stops, drives draw 4 W",
       "eo-c: 2 arrays, 4.4 kg, first mode from 0.8 Hz",
+      "eo-c: recorded every 10 s, too slow to show how its arrays flex",
       "eo-c: 2 arrays tracking the Sun, drives up to 0.5 deg/s, 2 with end stops, drives draw 4 W"
      ],
      "title": "Flexible solar arrays"

@@ -105,15 +105,11 @@
        "kind": "accent",
        "label": "Sun-tracking arrays",
        "spacecraft": ""
-      },
-      {
-       "kind": "warning",
-       "label": "eo-micro: samples every 10 s alias the flexing",
-       "spacecraft": ""
       }
      ],
      "notes": [
       "eo-micro: 2 arrays, 4.4 kg, first mode from 0.8 Hz",
+      "eo-micro: recorded every 10 s, too slow to show how its arrays flex",
       "eo-micro: 2 arrays tracking the Sun, drives up to 0.5 deg/s, 2 with end stops, drives draw 4 W"
      ],
      "title": "Flexible solar arrays"

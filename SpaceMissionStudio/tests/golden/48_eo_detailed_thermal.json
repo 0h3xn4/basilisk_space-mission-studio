@@ -102,15 +102,11 @@
        "kind": "accent",
        "label": "Sun-tracking arrays",
        "spacecraft": ""
-      },
-      {
-       "kind": "warning",
-       "label": "eo-thermal: samples every 30 s alias the flexing",
-       "spacecraft": ""
       }
      ],
      "notes": [
       "eo-thermal: 1 array, 4.2 kg, first mode from 0.8 Hz",
+      "eo-thermal: recorded every 30 s, too slow to show how its arrays flex",
       "eo-thermal: 1 array tracking the Sun, drives up to 0.5 deg/s, 1 with end stops, drives draw 2 W"
      ],
      "title": "Flexible solar arrays"
