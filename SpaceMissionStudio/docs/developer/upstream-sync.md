@@ -47,6 +47,12 @@ fork's choices:
 The forms in `.github/ISSUE_TEMPLATE/` replace Basilisk's two templates,
 `bug_report.md` and `feature_request.md`. If a merge brings these back,
 delete them again.
+One upstream test differs in the fork:
+`src/simulation/environment/spiceInterface/_UnitTest/test_multipleInterfaces.py`
+counts the SPICE kernels loaded before it instead of asserting none
+(decision KRN-1). If a merge brings back `countKernelsLoaded() == 0` at its
+start, keep the fork's version.
+
 `.github/CONTRIBUTING.md` and `.github/SUPPORT.md` are the fork's own.
 GitHub shows them before the `CONTRIBUTING.md` of the root, which stays
 Basilisk's.

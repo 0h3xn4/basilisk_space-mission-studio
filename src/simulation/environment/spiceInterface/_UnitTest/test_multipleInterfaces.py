@@ -1,3 +1,4 @@
+import gc
 from pathlib import Path
 
 from Basilisk import __path__
@@ -42,8 +43,8 @@ def test_multipleInterfaces():
 
     The test performs the following high-level checks:
 
-    1. Before creating any SpiceInterface objects, the target kernel must not
-       be loaded in SPICE.
+    1. Before creating any SpiceInterface objects, the kernels already loaded
+       (by earlier tests in the same process) are counted.
 
     2. Creating the first simulation should cause the kernel to be furnished.
 
@@ -53,7 +54,7 @@ def test_multipleInterfaces():
        be the same as after loading one sim.
 
     5. After all simulations fall out of scope and Python's garbage collector
-       runs, the kernel must be fully unloaded from SPICE.
+       runs, the count is back to the one of step 1.
 
     This guarantees that:
       - furnsh_c() is only called once per unique kernel file
@@ -61,8 +62,12 @@ def test_multipleInterfaces():
       - the shared-pointer-based lifetime system works correctly
     """
 
-    # Step 1: nothing loaded yet
-    assert spiceInterface.countKernelsLoaded() == 0
+    # Step 1: the kernels loaded before this test.
+    # Space Mission Studio fork: differs from upstream Basilisk here, which asserts 0 (decision KRN-1,
+    # SpaceMissionStudio/docs/developer/upstream-sync.md). An earlier test in the same pytest worker can leave
+    # kernels loaded: test_scenarioStationKeepingMultiSat leaves 4. So the test counts from what is loaded now.
+    gc.collect()
+    kernelsLoadedBefore = spiceInterface.countKernelsLoaded()
 
     def smallScope():
         # Step 2: first sim loads (pooch or local)
@@ -80,12 +85,10 @@ def test_multipleInterfaces():
 
     smallScope()
 
-    import gc
-
     gc.collect()
 
-    # Step 5: everything should be unloaded
-    assert spiceInterface.countKernelsLoaded() == 0
+    # Step 5: everything this test loaded is unloaded again
+    assert spiceInterface.countKernelsLoaded() == kernelsLoadedBefore
 
 
 if __name__ == "__main__":
