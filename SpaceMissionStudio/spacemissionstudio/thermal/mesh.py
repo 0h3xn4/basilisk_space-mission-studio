@@ -70,7 +70,6 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..model3d import shapes
-from ..model3d.geometry import rotation_matrix
 from . import geometry as geometry_module
 
 _KEY_DECIMALS = 9  # [m] local corners rounded to a nanometre to find shared edges
@@ -507,6 +506,7 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
     if derived is None:
         derived = model3d.derive(model, base_dir=base_dir)
     derived_parts = {p.name: p for p in derived.parts}
+    placed_at = model3d.placements(model)
     surface_faces: dict[str, list] = {}
     names = [p.name for p in model.parts]
     for face in derived.faces:
@@ -521,8 +521,7 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
         placed = derived_parts.get(part.name)
         if placed is None or placed.mesh is None:
             continue
-        rotation = rotation_matrix(part.rotation_deg)
-        position = np.asarray(part.position_b_m, dtype=float)
+        rotation, position = placed_at[part.name]  # with its groups and the joints
         if part.shape == "mesh":
             # The imported mesh is placed already: cut it in the body frame by its surface faces.
             rotation, position = np.eye(3), np.zeros(3)

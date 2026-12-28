@@ -17,6 +17,26 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: meshed thermal parts follow their group (decision MG-1)
+
+**Numbers change only in a scenario with a meshed thermal part in a
+group that is moved, turned or on a joint.** The mesh left out the place
+of the group. The defect was found by reading the code.
+
+- **Affected:** the temperatures, the heat flows and the view factors of
+  that part, and of the parts that it sees or shades. No template and no
+  golden file changes.
+- **Example:** a 0.5 m plate in a group 2 m out along +y, turned 30 deg
+  about z. The centre of its elements was at y = 0 m and is at 2 m. The
+  outside of its +y face looked along (0, 1, 0). It looks along
+  (-0.5, 0.866, 0) now, as the drawn part does.
+- **Temperatures:** the +y solar array of template 33, turned by 45 deg
+  about the body's y axis with a group. Its highest temperature in the
+  nominal case was 87.4 degC and is 58.7 degC. Its mean was 36.3 degC and
+  is 15.5 degC. The old values were those of the array without the turn.
+- **Check:** the test compares the corners of the elements with the
+  vertices of the drawn part, to 1e-12 m.
+
 ## 2026-12-28: a detailed satellite in every template (PR #626, decisions SM-1 to SM-11)
 
 **Numbers change in the templates with an attitude, a thermal model, a

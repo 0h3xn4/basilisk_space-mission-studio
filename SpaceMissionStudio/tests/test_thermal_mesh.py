@@ -78,6 +78,27 @@ def test_the_elements_of_each_shape_cover_its_faces():
     assert len(cut.of_part("plate")) == 6 * 5 and all(len(e.skins) == 2 for e in cut.of_part("plate"))
 
 
+def test_a_part_in_a_moved_group_is_meshed_where_it_sits():
+    """A plate in a group that sits 2 m out along +y, turned 30 deg about z:
+    its elements lie on the part as the 3D model draws it, and look the
+    same way. The mesh used to leave the group's place out."""
+    from spacemissionstudio.model3d import model as model3d
+    from spacemissionstudio.schema.model import ModelGroupConfig
+
+    model = SpacecraftModelConfig(
+        parts=[ModelPartConfig(name="bus", shape="box", dimensions_m={"x": 1.0, "y": 1.0, "z": 1.0}, mass_kg=10.0),
+               ModelPartConfig(name="plate", shape="box", dimensions_m={"x": 0.5, "y": 0.1, "z": 0.5}, mass_kg=1.0,
+                               group="wing")],
+        groups=[ModelGroupConfig("wing", [0.0, 2.0, 0.0], [0.0, 0.0, 30.0])])  # [m], [deg]
+    corners = np.vstack([np.asarray(skin.corners_b) for element in mesh.build(model, {"plate": 0.1}).of_part("plate")
+                         for skin in element.skins])
+    drawn = next(part.mesh.vertices for part in model3d.derive(model).parts if part.name == "plate")
+    np.testing.assert_allclose(corners.min(axis=0), drawn.min(axis=0), atol=1e-12)
+    np.testing.assert_allclose(corners.max(axis=0), drawn.max(axis=0), atol=1e-12)
+    out = next(e.skins[0].normal_b for e in mesh.build(model, {"plate": 0.1}).of_part("plate") if e.face == "+y")
+    np.testing.assert_allclose(out, [-0.5, math.sqrt(0.75), 0.0], atol=1e-12)
+
+
 def test_neighbours_share_edges_also_across_a_faces_edge():
     """Every element of a box has four neighbours; a cylinder's side
     elements meet its caps; the path across a right-angled edge is the
