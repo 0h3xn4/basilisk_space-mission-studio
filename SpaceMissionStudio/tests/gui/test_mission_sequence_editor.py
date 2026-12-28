@@ -554,7 +554,7 @@ def test_a_power_mode_step_picks_a_system_mode_and_round_trips(qtbot):
     assert again.to_dataclass().params == command.params
 
 
-def test_the_form_beside_the_list_has_room_for_three_numbers(qtbot):
+def test_the_form_beside_the_list_has_room_for_three_numbers(qtbot, app_look):
     """On a wide page the form got only the width of "No step selected":
     a burn's Delta-V fields covered their own digits. It has half of the
     width now, until the user moves the line between the two."""

@@ -80,3 +80,9 @@ the tests of:
   such a worker ended the test process. A new test in
   `tests/gui/test_collection_on_the_gui_thread.py` checks it, and fails
   without the change.
+- `tests/golden_capture.py`: on Windows, the outputs of template 33 may
+  differ by 0.1 %, as those of template 34 may. Both have magnetic rods
+  for which Basilisk's `svdcmp` does not converge in some steps (B213-11).
+  Measured on Windows: 0.005 % of a wheel speed's scale. On Linux, a
+  change of the orbit by 1e-14 of itself moves a wheel speed by 0.012 %.
+  On Linux nothing changes.
