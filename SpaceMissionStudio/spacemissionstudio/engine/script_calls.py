@@ -2182,6 +2182,10 @@ def _docking(writer: _Writer, model: Model, task: Task) -> None:
         *(writer.spacecraft_by_index[index] for index in craft), "scenario.sim_settings.dynamics_task_rate_s", *arm],
         f"dockings[{place[1]}]: Basilisk's effector between the two ports, the push of the separation and "
         "SpaceMissionStudio's control of both", variable=f"{model.tag}_joint", returns="control")
+    for name in names[:2]:  # the call above also makes one spacecraft integrate the other
+        synced = writer.by_module.get(name, {}).get("isDynamicsSynced")
+        if synced is not None:
+            writer.show(synced)
 
 
 def _recorder(writer: _Writer) -> str:

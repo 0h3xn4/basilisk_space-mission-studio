@@ -349,11 +349,12 @@ file, the list says so.
 2. **Orbits and orbit keeping**
 3. **Maneuvers and Mission Sequence**
 4. **Attitude and control**
-5. **Power, communications and data**
-6. **Spacecraft model, thermal and budgets**
-7. **Operations planning**
-8. **Uncertainty (Monte Carlo)**
-9. **Deep space and navigation**
+5. **Robotic arms, booms and docking**
+6. **Power, communications and data**
+7. **Spacecraft model, thermal and budgets**
+8. **Operations planning**
+9. **Uncertainty (Monte Carlo)**
+10. **Deep space and navigation**
 
 Each group has a heading, with one line that tells what its templates
 show. Each group goes from simple to advanced.
@@ -410,6 +411,7 @@ category, or choose the template that you need:
 | Orbits and orbit keeping | 39, 42, 45, 18, 03, 40, 04, 05, 24, 29 | An orbit from a TLE or a state vector; drag from a tabular atmosphere and the lifetime; the Sun at the 95th percentile over a run past 104 days; station keeping against drag (low orbit) and drift (geostationary); continuous low thrust; a Walker constellation; a formation held by two different control laws; a passively safe formation in relative orbital elements |
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
 | Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 52, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; a microsatellite detumbled by its torque rods after separation; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
+| Robotic arms, booms and docking | 53, 54 | A robotic arm that catches a satellite, moves it and lets it go; a telescopic boom that latches; a guided approach to the gripper; the loads in the joints; a satellite that leaves its carrier and opens its folded solar arrays; a contact study |
 | Power, communications and data | 19, 26, 49 | Power and a radio link working together; data from instrument to ground; links through a relay, with Doppler |
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 51, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; wings on Sun-tracking drives, one with two axes and end stops; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
@@ -2273,6 +2275,8 @@ draws the items below.
     thrusters;
   * its solar arrays turned by their drives, also while the run goes
     on ([Sun-tracking arrays](#sun-tracking-arrays));
+  * its arms and booms, moved by their joints
+    ([Arms and booms](docs/models/arms-and-booms.md#in-the-3d-view));
 * the ground stations: a glyph with the name of the station. The glyph
   is a triangle on a mast, with an outline so that it shows on clouds
   and ice. Also:
@@ -5955,7 +5959,7 @@ document works in this way:
 
 | To do this | Read |
 |---|---|
-| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 52 templates teaches |
+| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 54 templates teaches |
 | Use the app from Python | [The Python API](docs/api.md) (`spacemissionstudio.api`) loads, checks and runs a scenario, and computes lifetimes, budgets and comparisons from a script. [`examples/`](examples/README.md) builds a scenario in code, runs templates, writes a Mission Sequence, sweeps a parameter and reads the summary of a Monte Carlo batch |
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |

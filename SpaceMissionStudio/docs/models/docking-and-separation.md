@@ -6,7 +6,8 @@ with a push. Two satellites can also meet and join during the run, and one
 of them can fly to the other by itself. An arm can catch a spacecraft, move
 it and let it go. This page tells how the app simulates that. Code: `engine/docking.py` and
 `schema/docking.py`, and `engine/approach.py` for the guided approach.
-Decisions: MB-13 to MB-18 and MB-25 to MB-33.
+Decisions: MB-13 to MB-18 and MB-25 to MB-33, MB-41 and MB-42. Two templates show it: 53
+has a guided approach to an arm that catches, and 54 a separation.
 
 The motion comes from Basilisk's own `constraintDynamicEffector`, set up
 as Basilisk's example `scenarioConstrainedDynamics.py` sets it up. The app
@@ -202,7 +203,7 @@ the speed of one spacecraft at once.
 | `docking.<name>.misalignment` | deg | The angle between the attitude of spacecraft 2 and its joined attitude. |
 | `docking.<name>.force` | N | The force that the joined port carries. |
 | `docking.<name>.torque` | N·m | The torque that the joined port carries. |
-| `docking.<name>.approach_error` | m | How far spacecraft 2 is from its path. |
+| `docking.<name>.approach_error` | m | How far spacecraft 2 is from its path, 0 from the capture on. |
 | `docking.<name>.approach_force` | N | The force of the approach. |
 | `docking.<name>.approach_delta_v` | m/s | The velocity change so far. |
 | `docking.<name>.approach_propellant` | kg | The propellant so far. |
@@ -268,7 +269,8 @@ spacecraft on it. `docking.approach_step` and `docking.late_approach` name an ap
 - The motors do not learn that they carry a spacecraft. Their gains stay.
 - A [contact study](contact.md) of a port on an arm takes the arm stiff, in
   its pose at the start of the run.
-- The push is one short kick. A real spring pushes over a stroke.
+- The push is one short kick, one step long. Thus its force, also in
+  `joint_force` of the arms that ride on a spacecraft, depends on the step. A real spring pushes over a stroke.
 - The flight software does not learn that the two are joined. Its control
   gains are for its own spacecraft. Set one of the two to no attitude
   control.
@@ -278,6 +280,8 @@ spacecraft on it. `docking.approach_step` and `docking.late_approach` name an ap
 - The approach knows the state of both spacecraft exactly. There is no
   camera, no range sensor and no navigation error. The attitude comes from
   the navigation of the spacecraft, with its errors.
+- The flight software of a spacecraft that flies a guided approach cannot
+  be exported, or fly in the loop. The approach gives its attitude guidance.
 - The path is a straight line. It does not go around spacecraft 1 or its
   panels. Start in front of the port, and look at the way in the 3D view.
 - The path takes the turn of spacecraft 1 as steady. The error is small

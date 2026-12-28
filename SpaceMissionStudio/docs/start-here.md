@@ -18,7 +18,7 @@ page to read, in which order, and what you can skip.
 | Word | Meaning |
 |---|---|
 | **Scenario** | One mission set-up: the satellites, their orbits, the ground stations, the start time and the duration. It is one file. |
-| **Template** | A ready-made scenario. The app has 52. |
+| **Template** | A ready-made scenario. The app has 54. |
 | **Run** | One simulation of a scenario |
 | **Results** | The plots, the events and the files that a run gives |
 | **Basilisk** | The simulation engine in the app. It calculates the physics. You do not use it directly. |

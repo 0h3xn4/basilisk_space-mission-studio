@@ -244,7 +244,7 @@ def journal(module, chain, spacecraft: str, at: str) -> None:
     the place of the chain's list in the scenario."""
     record, default = build_journal.record, build_journal.ENGINE_DEFAULT
     record(module, "logInterval", module.logInterval, build_journal.FIELD, "sim_settings.record_interval_s", unit="s")
-    record(module, "grippers", module.grippers, build_journal.FIELD, f"{at}, dockings: port_1_segment")
+    record(module, "grippers", module.grippers, build_journal.FIELD, f"{at}, dockings (those with their port on one of the segments)")
     record(module, "scInMsg", f"{spacecraft}.scStateOutMsg", default, "engine.joint_loads: the motion without gravity")
     for index in range(len(module.segmentInMsgs)):
         record(module, f"segmentInMsgs[{index}]", f"{chain.effector.ModelTag}.{chain.names['config']}[{index}]", default,

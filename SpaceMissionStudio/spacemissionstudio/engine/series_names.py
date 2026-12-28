@@ -339,8 +339,10 @@ def featured_series(scenario: Scenario) -> list[str]:
         return []
     known = set(expected_series_names(scenario))
     found: list[str] = []
+    spaced = [name for name in known if " " in name]  # a segment or a docking can have a name of several words
     for line in section:
-        tokens = sorted([(m.start(), m.group(0), False) for m in _SERIES_TOKEN.finditer(line)]
+        tokens = sorted([(line.index(name), name, False) for name in spaced if name in line]
+                        + [(m.start(), m.group(0), False) for m in _SERIES_TOKEN.finditer(line)]
                         + [(m.start(), m.group(1), True) for m in _SIBLING_TOKEN.finditer(line)])
         previous = None
         for _start, token, sibling in tokens:

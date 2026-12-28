@@ -524,6 +524,8 @@ def build_docking(scSim, task_name: str, docking, config_1, config_2, first, sec
     for craft in (first, second):
         if craft is not lead and not craft.isDynamicsSynced:
             lead.syncDynamicsIntegration(craft)
+            build_journal.record(craft, "isDynamicsSynced", True, build_journal.ENGINE_DEFAULT,
+                                 f"engine.docking: {lead.ModelTag} integrates both spacecraft in one step")
     found = config_gains(docking, config_1, config_2)
     local = in_frame(docking, config_1)
     port, push = _port_effector(local, found), _push_effector(docking)
@@ -698,5 +700,5 @@ def series(built: list[Joint], states: dict) -> list:
                                    ("torque", torques, "N*m")):
             out.append(TimeSeries(f"{prefix}.{leaf}", t, (leaf,), values.reshape(-1, 1), units=unit))
         if joint.flight is not None:
-            out += joint.flight.series(prefix)
+            out += joint.flight.series(prefix, float(t[np.argmax(joined > 0.0)]) if joined.any() else math.inf)
     return out

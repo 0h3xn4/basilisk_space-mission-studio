@@ -386,17 +386,19 @@ class Flight:
     effector: Any  # the extForceTorque that acts on spacecraft 2
     mass_kg: float  # of spacecraft 2, for the propellant
 
-    def series(self, prefix: str) -> list:
+    def series(self, prefix: str, joined_at_s: float = math.inf) -> list:
         """The distance from the path, the force, the velocity change and
-        the propellant of the approach."""
+        the propellant of the approach. The path ends when the ports join,
+        at ``joined_at_s``: from then on the distance is 0."""
         from .results import TimeSeries
 
         log, path = self.thrust, self.guidance
+        error = np.where(np.asarray(path.tLog, dtype=float) < joined_at_s, np.asarray(path.errorLog, dtype=float), 0.0)
         used = propellant_kg(self.mass_kg, np.asarray(log.deltaVLog, dtype=float), self.docking.approach.isp_s)
         return [TimeSeries(f"{prefix}.{leaf}", np.asarray(times, dtype=float), (leaf,),
                            np.asarray(values, dtype=float).reshape(-1, 1), units=unit)
                 for leaf, times, values, unit in (
-                    ("approach_error", path.tLog, path.errorLog, "m"), ("approach_force", log.tLog, log.forceLog, "N"),
+                    ("approach_error", path.tLog, error, "m"), ("approach_force", log.tLog, log.forceLog, "N"),
                     ("approach_delta_v", log.tLog, log.deltaVLog, "m/s"), ("approach_propellant", log.tLog, used, "kg"))]
 
 
@@ -483,11 +485,11 @@ def journal(flight: Flight, at: str, sc_at: str, target_link: str, nav_tag: str,
     for module in (guidance, thrust):
         record(module, "startNs", module.startNs, field_kind, f"{at}.approach.start_s (s to ns)", unit="ns")
         record(module, "logInterval", module.logInterval, field_kind, "sim_settings.record_interval_s", unit="s")
-    record(guidance, "mu", guidance.mu, field_kind, "gravity.central_body: its GM", unit="m^3/s^2")
+    record(guidance, "mu", guidance.mu, field_kind, "gravity.central_body (its GM)", unit="m^3/s^2")
     record(thrust, "maxForce", thrust.maxForce, field_kind, f"{at}.approach.max_force_n", unit="N")
     for key, getter, unit in (("setK", law.getK, "N/m"), ("setP", law.getP, "N*s/m")):
         record(law, key, [float(v) for v in np.asarray(getter()).ravel()], field_kind, gains, unit=unit)
-    record(law, "setMu", law.getMu(), field_kind, "gravity.central_body: its GM", unit="m^3/s^2")
+    record(law, "setMu", law.getMu(), field_kind, "gravity.central_body (its GM)", unit="m^3/s^2")
     for module, key, link in (
             (guidance, "targetInMsg", target_link), (guidance, "ownInMsg", f"{two}.scStateOutMsg"),
             (guidance, "massInMsg", f"{two}.scMassOutMsg"), (law, "deputyNavInMsg", f"{guidance.ModelTag}.navOutMsg"),
@@ -503,7 +505,8 @@ def journal(flight: Flight, at: str, sc_at: str, target_link: str, nav_tag: str,
         record(module, key, link, field_kind if key in ("targetInMsg", "ownInMsg") else default,
                f"{at}.spacecraft_{'1' if key == 'targetInMsg' else '2'}" if key in ("targetInMsg", "ownInMsg") else made_by)
     for key, output in (("cmdForceInertialInMsg", "forceOutMsg"), ("cmdTorqueInMsg", "torqueOutMsg")):
-        record(flight.effector, key, f"{thrust.ModelTag}.{output}", field_kind, f"{sc_at}.name, {at}.approach")
+        record(flight.effector, key, f"{thrust.ModelTag}.{output}", field_kind,
+               f"{sc_at}.dry_mass_kg, {at}.approach (the force that moves this mass along the path)")
 
 
 def connect(flight: Flight, target_msg, control) -> None:

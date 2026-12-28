@@ -29,7 +29,7 @@ for people who change the app or examine its records.
 |---|---|
 | [How-to guides](user-manual/README.md) | Do one task: one short page for each task and each feature |
 | [User Manual](../USER_MANUAL.md) | Learn the full app. It is also in the app (**Help**, `F1`). |
-| [Template catalog](../spacemissionstudio/scenarios/templates/README.md) | Select a template: 52 missions in nine categories, from simple to advanced |
+| [Template catalog](../spacemissionstudio/scenarios/templates/README.md) | Select a template: 54 missions in ten categories, from simple to advanced |
 | [Tips](tips.md) | Learn the shortcuts and good habits; see each file that the app reads and writes |
 | [Python examples](../examples/README.md) | Use the engine from Python: five scripts |
 | [PDF editions](pdf/README.md) | Read or print the documents as 22 PDF files. They match the last release. |

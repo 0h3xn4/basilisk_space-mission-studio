@@ -1589,3 +1589,136 @@ def test_52_try_changing_smaller_torque_rods():
         if rod.kind == "magnetic_torque_rod":
             rod.params["max_dipole_a_m2"] = 12.0  # [A*m^2]
     assert _detumble_end_s(_run(smaller)) > _detumble_end_s(_run(_template("52"))) + 600.0
+
+
+def _off_the_orbit_frame_deg(result, name, start_s, end_s):
+    """[deg] How far ``name`` was at most from the orbit frame (x up, z
+    along the orbit normal) from ``start_s`` to ``end_s``."""
+    from spacemissionstudio.engine.scene3d import mrp_to_dcm
+
+    sigma = result.series[f"{name}.attitude_sigma_BN"]
+    r, v = (result.series[f"{name}.{leaf}_N"].data for leaf in ("position", "velocity"))
+    x, h = r / np.linalg.norm(r, axis=1)[:, None], np.cross(r, v)
+    z = h / np.linalg.norm(h, axis=1)[:, None]
+    cosine = (np.einsum("nij,nij->n", mrp_to_dcm(sigma.data), np.stack([x, np.cross(z, x), z], 1)) - 1.0) / 2.0
+    chosen = (sigma.time_s >= start_s) & (sigma.time_s < end_s)
+    return float(np.degrees(np.arccos(np.clip(cosine[chosen], -1.0, 1.0))).max())
+
+
+def _first_s(series, column=0):
+    """[s] When ``column`` of ``series`` first was above 0."""
+    assert (series.data[:, column] > 0.0).any()
+    return float(series.time_s[np.argmax(series.data[:, column] > 0.0)])
+
+
+def test_53_the_arm_catches_moves_and_releases_the_satellite():
+    """Template 53 (decision MB-40): the boom latches at 1.6 m by 2 min,
+    the gripper catches client at 13.8 min with 0.62 N and 16 g of
+    propellant, the arm takes it to 75 deg by 20 min and back by 27 min,
+    and lets go at 29 min. The platform stays within 3.6 deg, client
+    within 4.1 deg."""
+    result = _run(_template("53"))
+    s = result.series
+    out = sum(_at(s[f"servicer.sliding.boom stage {k}.extension"], 150.0) for k in (1, 2))
+    assert out == pytest.approx(1.6, abs=0.002)
+    assert max(_first_s(s[f"servicer.sliding.boom stage {k}.hold"], 1) for k in (1, 2)) == pytest.approx(128.0, abs=5.0)
+    gap, joined = s["docking.capture.gap"], s["docking.capture.joined"]
+    assert gap.data[0, 0] == pytest.approx(11.0, abs=0.5)
+    held = joined.time_s[joined.data[:, 0] > 0.0]
+    assert held[0] / 60.0 == pytest.approx(13.8, abs=0.1) and held[-1] / 60.0 == pytest.approx(29.0, abs=0.01)
+    closing = (_at(gap, held[0] - 30.0) - _at(gap, held[0] - 10.0)) / 20.0
+    assert closing == pytest.approx(0.02, abs=0.002)
+    assert 1000.0 * s["docking.capture.approach_propellant"].data[-1, 0] == pytest.approx(16.0, abs=0.5)
+    # The path ends at the capture: after it, and after the release, no distance from it.
+    error = s["docking.capture.approach_error"]
+    assert np.all(error.data[error.time_s >= held[0], 0] == 0.0) and error.data[error.time_s < held[0], 0].max() > 0.0
+    force = s["servicer.hinged.gripper.joint_force"]
+    size = np.linalg.norm(force.data, axis=1)
+    assert size.max() == pytest.approx(0.62, abs=0.02) and abs(force.time_s[size.argmax()] - held[0]) < 10.0
+    moving = (force.time_s > 960.0) & (force.time_s < 1605.0)
+    assert size[moving].max() == pytest.approx(0.06, abs=0.005)
+    angle = s["servicer.hinged.upper arm.angle"]
+    assert [np.degrees(_at(angle, 60.0 * t)) for t in (15.9, 20.0, 22.9, 27.0)] == pytest.approx([50, 75, 75, 50], abs=0.5)
+    assert _off_the_orbit_frame_deg(result, "servicer", 0.0, 1740.0) == pytest.approx(3.54, abs=0.1)
+    assert _off_the_orbit_frame_deg(result, "client", 960.0, 1740.0) == pytest.approx(4.03, abs=0.1)
+
+
+def test_53_try_changing_a_faster_catch():
+    """Template 53's "Try changing": at 0.05 m/s the catch loads the arm with 1.5 N."""
+    scenario = _template("53")
+    scenario.dockings[0].approach.closing_speed_m_s = 0.05  # [m/s]
+    force = _run(scenario, 800.0 / 86400.0).series["servicer.hinged.gripper.joint_force"]
+    assert np.linalg.norm(force.data, axis=1).max() == pytest.approx(1.5, abs=0.05)
+
+
+def test_53_try_changing_softer_hinges():
+    """Template 53's "Try changing": with hinges at 0.05 Hz the forearm
+    follows up to 1.7 deg late and client swings by up to 17 deg."""
+    scenario = _template("53")
+    for hinge in scenario.spacecraft[0].hinged_segments:
+        hinge.drive_frequency_hz = 0.05  # [Hz]
+    result = _run(scenario, 1740.0 / 86400.0)
+    angle = result.series["servicer.hinged.forearm.angle"]
+    late = np.degrees(np.abs(angle.data[:, 0] - angle.data[:, 1]))[angle.time_s > 960.0]
+    assert late.max() == pytest.approx(1.7, abs=0.05)
+    assert _off_the_orbit_frame_deg(result, "client", 960.0, 1740.0) == pytest.approx(17.0, abs=0.5)
+
+
+def test_54_the_wings_open_after_the_separation_and_charge_the_battery():
+    """Template 54 (decision MB-40): sat-1 leaves its carrier at 2 min at
+    0.05 m/s and is 16 m away when its wings let go at 7 min; the root
+    hinges latch at 8.9 min and the outer ones at 9.2 min; the four
+    panels give up to 543 W and fill the battery within 2 min. The touch
+    of the contact study has two touches with up to 78 N."""
+    from spacemissionstudio.analyses.contact_study import contact_study
+
+    scenario = _template("54")
+    result = _run(scenario)
+    s = result.series
+    joined, gap = s["docking.separation.joined"], s["docking.separation.gap"]
+    assert joined.time_s[joined.data[:, 0] > 0.0][-1] == pytest.approx(120.0, abs=0.2)
+    assert (_at(gap, 140.0) - _at(gap, 130.0)) / 10.0 == pytest.approx(0.05, abs=0.002)
+    assert _at(gap, 420.0) == pytest.approx(16.0, abs=0.5) and gap.data[-1, 0] == pytest.approx(130.0, abs=1.0)
+    names = [hinge.name for hinge in scenario.spacecraft[1].hinged_segments]
+    for name in names:
+        angle, power = (s[f"sat-1.hinged.{name}.{leaf}"] for leaf in ("angle", "power"))
+        assert abs(np.degrees(_at(angle, 419.0))) == pytest.approx(180.0 if "fold" in name else 90.0)
+        assert abs(np.degrees(angle.data[-1, 0])) < 0.1
+        assert _first_s(s[f"sat-1.hinged.{name}.hold"], 1) / 60.0 == pytest.approx(9.16 if "fold" in name else 8.87, abs=0.03)
+        assert np.all(power.data[power.time_s < 420.0] == 0.0)
+    assert sum(s[f"sat-1.hinged.{name}.power"].data[:, 0] for name in names).max() == pytest.approx(543.0, abs=2.0)
+    charge = s["sat-1.battery_charge"]
+    assert charge.data.min() == pytest.approx(134.5, abs=0.1)
+    assert charge.time_s[np.argmax(charge.data[:, 0] > 149.99)] - 420.0 == pytest.approx(120.0, abs=5.0)
+    assert _off_the_orbit_frame_deg(result, "sat-1", 420.0, 1801.0) == pytest.approx(0.04, abs=0.005)
+    assert s["sat-1.eclipse.illumination_factor"].data.min() == 1.0
+    touch = contact_study(scenario, "touch")
+    assert touch.touches == 2 and touch.peak_force_n == pytest.approx(78.0, abs=2.0)
+
+
+def test_54_try_changing_a_wing_that_stays_folded():
+    """Template 54's "Try changing": with one wing folded, half the power,
+    and the satellite turns by 1.2 deg while the other wing opens."""
+    scenario = _template("54")
+    hinges = scenario.spacecraft[1].hinged_segments
+    for hinge in hinges[2:]:
+        assert hinge.name.startswith("wing -z")
+        hinge.moves = []
+    result = _run(scenario, 1000.0 / 86400.0)
+    power = sum(result.series[f"sat-1.hinged.{hinge.name}.power"].data[:, 0] for hinge in hinges)
+    assert power.max() == pytest.approx(543.0 / 2.0, abs=2.0)
+    assert _off_the_orbit_frame_deg(result, "sat-1", 420.0, 1000.0) == pytest.approx(1.16, abs=0.05)
+
+
+def test_54_try_changing_stiffer_hinge_springs():
+    """Template 54's "Try changing": at 0.04 Hz the wings open in half the
+    time, with four times the torque."""
+    scenario = _template("54")
+    hinges = scenario.spacecraft[1].hinged_segments
+    for hinge in hinges:
+        hinge.drive_frequency_hz = 0.04  # [Hz]
+    result = _run(scenario, 520.0 / 86400.0)
+    last = max(_first_s(result.series[f"sat-1.hinged.{hinge.name}.hold"], 1) for hinge in hinges)
+    assert last - 420.0 == pytest.approx(0.5 * (549.7 - 420.0), abs=2.0)
+    torque = np.abs(result.series["sat-1.hinged.wing +z root.joint_torque"].data).max()
+    assert torque == pytest.approx(4.0 * 0.0497, rel=0.05)

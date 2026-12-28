@@ -4,7 +4,8 @@ A contact study shows how two spacecraft touch at their ports, or how one
 spacecraft touches flat ground. It gives the force, the rebound, and
 whether the ports join. This page tells what a study simulates and what it
 leaves out. Code: `engine/contact.py`, `analyses/contact_study.py` and
-`schema/contact.py`. Decisions: MB-19 to MB-24.
+`schema/contact.py`. Decisions: MB-19 to MB-24. Template 54 has a
+study.
 
 The motion and the contact come from Basilisk's `MJScene`, which uses the
 MuJoCo library. The set-up follows two examples of Basilisk's developers:

@@ -143,4 +143,3 @@ def test_a_run_keeps_the_loads_at_the_record_interval():
         assert series.time_s == pytest.approx(np.arange(21.0)) and np.isfinite(series.data).all()
         assert lineage_of(name, scenario).module_class == "joint_loads.JointLoadsModule"
         assert categorize(name, series).title.startswith(("Force in the Joint", "Torque in the Joint"))
-

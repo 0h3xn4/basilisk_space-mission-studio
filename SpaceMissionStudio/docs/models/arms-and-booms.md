@@ -5,7 +5,8 @@ that turns at its joints, a boom that slides out, or a folded solar array
 that opens. Their mass moves with them, so each move turns and shifts the body. This page tells how
 the app simulates that. Code: `engine/arms.py` and `schema/arms.py`,
 and `engine/joint_loads.py` for the loads in the joints.
-Decisions: MB-1 to MB-12.
+Decisions: MB-1 to MB-12. Two templates show it: 53 has a robotic arm and
+a telescopic boom, and 54 a folded solar array.
 
 The app does not add equations of its own here. The motion comes from
 Basilisk's own multi-body parts, set up as Basilisk's examples set them

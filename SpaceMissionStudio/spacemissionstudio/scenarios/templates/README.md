@@ -1,8 +1,8 @@
 # Template missions
 
 Ready-to-run scenario files. Use them to learn the app and orbital
-mechanics, and as start points for your own missions. There are 52
-templates in nine categories.
+mechanics, and as start points for your own missions. There are 54
+templates in ten categories.
 
 **New here?** Run 22, then 01. Then continue down the catalog. For your
 own mission, open 22 or 23 and save it under a new name.
@@ -97,6 +97,15 @@ Pointing, sensors and actuators, disturbance torques and wheel momentum.
 | 14 | `14_css_sun_heading_estimation.json` | Sun direction from eight coarse sun sensors and an estimator, not from the true direction. |
 | 47 | `47_sensor_faults.json` | Sensor faults: a stuck sun sensor, a spiking magnetometer and a stuck thermal sensor, beside a healthy twin. |
 | 21 | `21_disturbance_torques.json` | Disturbance torques from a facet model: sunlight and drag on an array off the center. |
+
+### Robotic arms, booms and docking
+
+Spacecraft with moving parts, and spacecraft that meet, join and separate.
+
+| # | File | Teaches |
+|---|------|---------|
+| 53 | `53_robotic_arm_catches_a_satellite.json` | A robotic arm, a telescopic boom and docking: the arm of a platform catches a satellite that flies to it, moves it and lets it go. |
+| 54 | `54_separation_and_solar_array_deployment.json` | Separation and deployment: a carrier lets a microsatellite go, its folded solar arrays open on springs, latch and make power. With a contact study. |
 
 ### Power, communications and data
 

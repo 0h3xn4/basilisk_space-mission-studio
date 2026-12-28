@@ -17,6 +17,21 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: templates 53 and 54, and the approach error after a capture (decisions MB-40 and MB-41)
+
+**No number of an existing template changes.**
+
+- New template 53: the robotic arm of a 330 kg platform catches a 150 kg
+  satellite, moves it and lets it go. New template 54: a 150 kg
+  microsatellite leaves its carrier, and its two folded wings open and
+  charge its battery.
+- `docking.<name>.approach_error` is 0 from the capture on. Before, it went
+  on as the distance from the port, and grew
+  after a release. In template 53 it would have been 1.06 m at the end. This
+  affects scenarios with a guided approach (schema version 43).
+- Checked with the claim tests of both templates in
+  `tests/test_template_claims.py` and with their golden files.
+
 ## 2026-12-28: arms and booms move in the 3D View (decisions MB-37 to MB-39)
 
 **No existing number changes.** The change is in the drawing only: Results

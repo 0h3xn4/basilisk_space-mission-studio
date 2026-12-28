@@ -827,7 +827,8 @@ def _journal(chain: Chain, places: list[str]) -> None:
     record(chain.plan, "effector", chain.effector.ModelTag, build_journal.ENGINE_DEFAULT, made_by)
     if any(segment.held_first for segment in chain.segments):
         record(chain.effector, "motorLockInMsg", f"{chain.plan.ModelTag}.lockOutMsg", field_kind,
-               f"{every.split(' ')[0]}: drive, latch_frequency_hz (a joint that moves once is held until its move)")
+               ", ".join(f"{at}.drive, {at}.latch_frequency_hz" for at in places)
+               + " (a joint that moves once is held until its move)")
     before = np.zeros(3)
     for index, (segment, at) in enumerate(zip(chain.segments, places)):
         body = f"{chain.names['body']}({index})"
