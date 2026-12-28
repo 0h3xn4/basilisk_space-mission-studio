@@ -1,11 +1,11 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 93, 2026-12-28. Remediation R14.
+Document: SMS-SRelD, issue 94, 2026-12-28. Remediation R14.
 
-**Status:** release **2.35.0**, prepared 2026-12-28, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.35.0 is a minor release: it adds features.
+**Status:** release **2.35.0**, published 2026-12-28 (08:38 UTC) for Linux
+and Windows, tag `spacemissionstudio-v2.35.0` on `1bf506f`. 2.35.0 is a
+minor release: it adds features.
 It makes the app faster on Linux and Windows, with its slow parts in C++.
 Its Windows setup program holds no file of Microsoft. It also has new
 tools for the orbit, finite burns and a detumble with torque rods.
@@ -27,7 +27,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.35.0 | Not yet (prepared 2026-12-28) |
+| 2.35.0 | 2026-12-28 (08:38 UTC) |
 | 2.34.0 | 2026-12-27 (03:28 UTC); the Windows setup program at 23:47 UTC |
 | 2.33.0 | 2026-12-26 (22:27 UTC) |
 | 2.32.0 | 2026-12-26 (14:00 UTC) |
@@ -102,7 +102,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.35.0 release pull request: the changes since the 2.34.0 tag, #596 to #612, #614 to #619 and #622 (a test of the **Results** area, the record of the 2.34.0 publication, the C++ part with the calculations, the plots, the 3D views, the look and the forms, the repository for beginners, the original Basilisk's new commits in the fork, the issue forms, the drag check around other bodies, the wheel rotor modes, the orbit tools GM-01 to GM-08, the pulsed thrusters on rkf45, the sources and disclaimer pages, the B-dot detumble with template 52, the Windows version built with GCC and its C++ parts, two backlog entries, the firmware evidence of a test with dropped steps, and the Earth picture of the app icon), and the release's records. To be tagged `spacemissionstudio-v2.35.0` with the tag workflow. |
+| Baseline | `develop` after the 2.35.0 release pull request #620 and #622: the changes since the 2.34.0 tag, #596 to #612, #614 to #619 and #622 (a test of the **Results** area, the record of the 2.34.0 publication, the C++ part with the calculations, the plots, the 3D views, the look and the forms, the repository for beginners, the original Basilisk's new commits in the fork, the issue forms, the drag check around other bodies, the wheel rotor modes, the orbit tools GM-01 to GM-08, the pulsed thrusters on rkf45, the sources and disclaimer pages, the B-dot detumble with template 52, the Windows version built with GCC and its C++ parts, two backlog entries, the firmware evidence of a test with dropped steps, and the Earth picture of the app icon), and the release's records. Tagged `spacemissionstudio-v2.35.0` on `1bf506f` (`1bf506fa97be187a5a7a3742d7ee601dbb65e713`) with the tag workflow. |
 |  | 2.34.0's baseline was `develop` after its release pull request #595: the changes since the 2.33.0 tag. #592 brought #581, #583, #584, #585, #588 and #589 together (the later flight software items SW-17 to SW-25, the radiation dose behind a shield, the gravity and magnetic fields beyond the Earth, the Earth's albedo and infrared pressure, the System Budget Studio merge, and the turning arrays of the ray-traced thermal model), with the notices of the libraries inside Basilisk. The others are the documents and pictures of 2.34.0 (#594), the record of the 2.33.0 publication (#593), and the release's records. Tagged `spacemissionstudio-v2.34.0` on `8de74d5` (`8de74d579f11c3f0ea154ce990b9e7a76974030c`) with the tag workflow. |
 |  | 2.33.0's baseline was `develop` after its release pull request #590 and the correction #591: the changes since the 2.32.0 tag, #570 to #573, #575 to #580, #582, #586 and #587 (the parameter sweep and its pages, the DE440 ephemeris with the model choices in place, a test of the workspace lists, the rail's first frame, solving for values and its pages, the overrides with the attribute dispersion, a stored thermal solve read again, the lag fixes in two parts, Copy as script on Compare and Monte Carlo, the backlog refresh, and the forms of the firmware section), the record of the 2.32.0 publication (#574), and the release's records. Tagged `spacemissionstudio-v2.33.0` on `4ee1a22` (`4ee1a227539879081d37e45566a3bc2b1c47149e`) with the tag workflow. |
 |  | 2.32.0's baseline was `develop` after its release pull request #569: the changes since the 2.31.0 tag, #539, #540, #543 to #546, #548, #549, #551, #552, #554, #555, #557, #558 and #560 to #568 (the script export with Copy as script, firmware in the loop phase 1 with the device interfaces and the SIL test tools, the debug run in two parts, the audit remnants, the sensors, attitude modes, slosh, atmosphere, facet shadowing and views from the review of NASA's 42, the subject workspaces with the Budgets area folded in, joints and glTF for STK, the thermal roadmap in two parts, the dynamics model page with task rates, the follow-ups of libration orbits, links, array drives and proximity, a toast test, rkf45's own tolerance, the trapped radiation belts, optical properties per face, and the reference-data cache and other fixes in CI), the record of the 2.31.0 publication (#556), and the release's records. Tagged `spacemissionstudio-v2.32.0` on `2270b6f` (`2270b6f69e6eb083ccd48c6ae4b27786415ce19d`) with the tag workflow. |
@@ -698,7 +698,8 @@ The record of each release, newest first: what it holds, and how it was tagged a
 
 ### Release 2.35.0
 
-Prepared 2026-12-28. 2.35.0 is a minor release: it adds features. It
+Published 2026-12-28 (08:38 UTC), tagged 2026-12-28 (07:09 UTC).
+2.35.0 is a minor release: it adds features. It
 holds the work merged into `develop` since the 2.34.0 tag. Section 4
 lists the pull requests:
 - **C++ parts** (#598, #599, #600, #604, #608): the plots, all 3D views,
@@ -744,6 +745,59 @@ The app stays on Basilisk 2.12.0. `packaging/constraints.txt` and
 `packaging/constraints-dev.txt` are unchanged since 2.34.0. The move to
 Basilisk 2.13.0 (#613) is not in this release. NEPTUNE stays parked and is
 not in this release.
+
+#### How 2.35.0 was tagged and published
+
+- The release pull request #620 was merged at 03:24:49 UTC on 2026-12-28
+  as `d9cc93e`, with a merge commit. Its last head was `a875130`. There,
+  "SpaceMissionStudio" ([run 52210931119](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52210931119)), "SpaceMissionStudio C++"
+  ([run 52210931228](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52210931228)), the licences, the install scripts and the
+  release guard passed. The tree of `d9cc93e` is the tree of `a875130`.
+- The Windows installer workflow passed on the first commit of the pull
+  request, `3d8a426` ([run 52207012520](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52207012520)).
+- The `.deb` was built and installed in a cloud container before the
+  merge, from `3d8a426`. All 52 templates gave their recorded results.
+  That build took Qt's headers from conda-forge, because the container
+  cannot reach Qt's own files. The published package has Qt's own.
+- The new pictures showed two faults of the C++ parts. #620 corrects
+  them, each with a test that failed before.
+- The Linux and Windows shards of the pull request were the full suite.
+  No second full suite ran in a cloud container.
+- `d9cc93e` was not tagged. CI on it failed in the Windows shard 5/5, also
+  in its one repeat ([run 52216666520](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52216666520)). The app icon's Earth
+  picture did not load in `tests/gui/test_icons.py`. #622 makes the
+  icon read the picture again after a failed read, and logs Qt's reason.
+  It was merged at 05:49 UTC as `1bf506f`; its last head was `4adf8a1`
+  ([run 52228575387](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52228575387) passed).
+- The release run then failed once on the same test, with Qt's reason
+  "Unsupported image format". An earlier test in the same process had read
+  a picture without an application object. The Windows Qt then has no JPEG
+  reader (decision QAPP-1). Only the tests did this, so the tag stayed as
+  it was, and the failed job ran once more.
+- The installed app was checked on Windows before the tag. It read its 14
+  JPEG files 2,520 times without a failure, and closed with exit code 0
+  six times ([run 52240570299](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52240570299), [run 52242653916](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52242653916)).
+  The first run is red: its check script crashed as it ended itself.
+- CI ("SpaceMissionStudio") on `develop`'s head `1bf506f`
+  ([run 52234446556](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52234446556)) passed at 06:39 UTC.
+- The tag workflow ([run 52245176646](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52245176646)) ran from 07:08:03 to
+  07:09:07 UTC. It ran the release check on `1bf506f` and passed.
+  Nothing else was merged into `develop` before the tag.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.35.0`
+  (annotated, not signed, D-13; tag object `15093a9`,
+  `15093a952ecf9b795ff0be1e18f739663b42ebb3`) on commit `1bf506f`
+  (`1bf506fa97be187a5a7a3742d7ee601dbb65e713`) at 07:09:02 UTC on
+  2026-12-28, the day of the CHANGELOG heading.
+- The release workflow ([run 52245320236](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52245320236)) passed on its second attempt. The
+  Windows tests took 19 to 36 minutes in five shards, and the Linux
+  tests 24 to 43 minutes in four. It attached the 11 files and
+  published the release at 08:38:50 UTC. It was never public
+  without its files.
+- After the publication, all 11 files were downloaded into an empty
+  folder. The size and SHA-256 of each equal GitHub's. `sha256sum -c`
+  passed for `SHA256SUMS-linux` (4 files), `SHA256SUMS-windows`
+  (2) and `SHA256SUMS-sources` (2). The `.deb` holds the five
+  C++ libraries. The build log shows them packed into the setup program.
 
 ### Release 2.34.0
 

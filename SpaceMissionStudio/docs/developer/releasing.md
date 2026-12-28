@@ -1436,6 +1436,20 @@ thrusters give other results (SRelD K-59). It is for Linux and Windows:
 2.13.0) waits for a later release. The space weather is not refreshed: no
 package carries it since #440.
 
+2.35.0 was published on 2026-12-28 for Linux and Windows. Its release pull
+request #620 was merged at 03:24:49 UTC as `d9cc93e`. CI on that commit
+failed twice in the Windows shard 5/5 (the Earth picture of the app icon),
+so #622 was merged as `1bf506f` before the tag. A test caused it, not the
+app (QAPP-1). CI on `1bf506f`
+([run 52234446556](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52234446556)) passed at 06:39. The tag
+workflow ([run 52245176646](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52245176646)) passed the release check and tagged
+`1bf506f` at 07:09:02. The release workflow
+([run 52245320236](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52245320236)) passed on its second attempt, attached the 11 files and
+published the release at 08:38:50. The record of the publication sets the
+front-page `README.md` to 2.35.0. Take the pictures with the C++ libraries
+(`SMS_VIEW3D_LIBRARY` and the others, `cpp/README.md`) and look at each
+one before the last head: they showed two faults that the tests missed.
+
 <!-- check-writing: on -->
 
 ---
