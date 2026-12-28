@@ -134,7 +134,7 @@ def preset_payload(m: Satellite) -> None:
     """What the presets' satellites carry: Sun instruments sized to the
     mass their buses can take, in shares of the dry mass."""
     light, heavy = m.dry_mass_kg < 120.0, m.dry_mass_kg > 400.0  # [kg]
-    instruments, processor = (0.15, 0.05) if light else (0.30, 0.17) if heavy else (0.26, 0.09)
+    instruments, processor = (0.15, 0.07) if light else (0.30, 0.17) if heavy else (0.26, 0.09)
     payloads.sun_observatory(m, mass_kg=round(instruments * m.dry_mass_kg, 1))
     m.group("payload", "payload")
     m.unit("data processor", (0.26, 0.22, 0.14), round(processor * m.dry_mass_kg, 1), color=payloads.ANODISED, bays="b")

@@ -891,14 +891,14 @@ degC hot at begin of life and 28 degC at end of life.
 - Panels, radiators and arrays are meshed at 20 cm.
 - Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32.5 of \
 its 35 degC.
-- Cold safe mode: the bus falls to -7 degC; the mirror, focal plane and tank leave their ranges, and the \
-battery heaters run all the time (sized at about 5.9 W).
+- Cold safe mode: the bus falls to -7 degC; the mirror, focal plane, tank, lines and thruster leave their \
+ranges, and the battery heaters run all the time (sized at about 5.8 W).
 - Thermal › Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal plane \
 reaches about 34 degC.
 
 Try changing:
-- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.9 W.
-- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 4.1 degC, under its 5 degC.
+- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.8 W.
+- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 3.9 degC, under its 5 degC.
 - The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.""",
     "49": """\
 Four links between two terminals each: a 550 km imager sends its data through a relay in geostationary \

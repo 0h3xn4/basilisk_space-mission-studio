@@ -31,8 +31,8 @@ from spacemissionstudio.schema import thermal as thermal_schema
 from spacemissionstudio.schema.references import find_part_references, rename_part
 from spacemissionstudio.schema.scenario import Scenario, ScenarioValidationError, resolve_value_path
 
-_TEMPLATE = (Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
-             / "32_smallsat_design_checks.json")
+# Template 32 as it was before the detailed satellites: six parts.
+_TEMPLATE = Path(__file__).resolve().parent / "data" / "simple_satellites" / "32_smallsat_design_checks.json"
 
 _THERMAL = {
     "nodes": [

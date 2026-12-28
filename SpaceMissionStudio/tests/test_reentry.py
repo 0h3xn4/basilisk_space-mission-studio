@@ -33,8 +33,8 @@ from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.scenario import MaterialConfig, ModelMeshConfig, ModelPartConfig
 
 pytest.importorskip("Basilisk")
-_TEMPLATE = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates" \
-    / "28_octagonal_bus_3d_model.json"
+# Template 28 as it was before the detailed satellites: six parts.
+_TEMPLATE = Path(__file__).resolve().parent / "data" / "simple_satellites" / "28_octagonal_bus_3d_model.json"
 _MATERIALS = {"bus": "aluminium_6061_t6", "panel +y": "cfrp", "panel -y": "cfrp", "dish": "aluminium",
               "star tracker": "titanium_6al_4v", "battery": "stainless_steel"}
 

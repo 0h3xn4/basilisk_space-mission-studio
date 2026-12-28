@@ -7,5 +7,6 @@ the app with a calculation by hand. The app does not show them.
 
 | File | Used for |
 |---|---|
-| `28_octagonal_bus_3d_model.json` | The design checks, the groups and the equipment of a 3D model |
+| `28_octagonal_bus_3d_model.json` | The design checks, the re-entry, the groups and the equipment of a 3D model |
 | `33_microsat_thermal.json` | The options of Generate for a thermal model |
+| `32_smallsat_design_checks.json` | The nodes, the rules and the checks of a thermal model |

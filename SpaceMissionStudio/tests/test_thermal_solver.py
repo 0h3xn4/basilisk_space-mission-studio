@@ -38,7 +38,8 @@ from spacemissionstudio.thermal import environment, geometry, network, solver
 from spacemissionstudio.thermal.network import Heater, HeatPipe, Link, Network
 from spacemissionstudio.thermal.solver import SIGMA, Loads
 
-_TEMPLATES = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+# Template 32 as it was before the detailed satellites: six parts.
+_SIMPLE = Path(__file__).resolve().parent / "data" / "simple_satellites" / "32_smallsat_design_checks.json"
 _K = network.ZERO_C_K
 
 
@@ -214,7 +215,7 @@ def test_a_face_without_optics_is_named():
     faces are listed, with what to do."""
     from spacemissionstudio.thermal import generate
 
-    sc = load_scenario(_TEMPLATES / "32_smallsat_design_checks.json").spacecraft[0]
+    sc = load_scenario(_SIMPLE).spacecraft[0]
     thermal = generate.generate(sc).thermal
     geom = geometry.build(sc.model)
     with pytest.raises(network.ThermalModelError, match=r"faces without absorptance and emissivity: bus:\+x"):
@@ -230,7 +231,7 @@ def test_a_face_without_optics_is_named():
 
 
 def test_a_dissipation_follows_its_power_budget_load():
-    sc = load_scenario(_TEMPLATES / "32_smallsat_design_checks.json").spacecraft[0]
+    sc = load_scenario(_SIMPLE).spacecraft[0]
     from spacemissionstudio.schema.thermal import ThermalDissipationConfig
 
     thermal = ThermalConfig(nodes=[ThermalNodeConfig("battery", ["battery"])],

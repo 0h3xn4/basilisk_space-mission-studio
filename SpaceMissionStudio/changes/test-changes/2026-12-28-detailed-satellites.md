@@ -1,0 +1,34 @@
+## Detailed satellites for the templates (SM-1 to SM-6, 2026-12-28)
+
+**New:** `tests/test_satellite_models.py` checks each model. The bus has
+a plausible share of the mass, no unit is inside another, and the list
+of equipment matches the parts. Nothing that needs the Earth flies far
+from it. Each published size is on the page of sources. The stowed wings
+do not touch the bus. It also checks what counts as a cover.
+
+**Rewritten for the new models:** `tests/test_stock_models.py`.
+
+**New expected numbers, the same checks:** the claims of the templates in
+`tests/test_template_claims.py`, `tests/test_cli_control_margins.py`,
+`tests/test_control_margins.py`, `tests/test_control_design.py` and
+`tests/test_wheel_jitter.py`. The numbers follow the new inertia and
+wings (`docs/changes.md`). In `tests/test_template_claims.py`, template
+43 is compared with textbook formulas for each part now.
+`tests/test_facet_shadowing.py` uses the new names of the panels.
+
+**The simple satellites stay for the tests.** Some tests compare with
+calculations by hand: the design checks, the groups, the equipment list
+of a model and the options of Generate. They now load templates 28
+and 33 as they were, from `tests/data/simple_satellites/`.
+
+**Changed checks:**
+
+- `tests/test_budgets_mass_and_findings.py`: template 23 had a mass
+  budget of kind "equipment list". Its parts hold the mass now
+  (SM-2). So the test asks for the parts in every template. Their sum
+  must be the dry mass of the run without the flexible arrays.
+- `tests/test_albedo.py`: a cell of the albedo map can lie on the edge of
+  a sensor's field of view. The rounding of the angle then decides if it
+  counts. In that case the test asks for a reading between the integrals
+  for a field of view 0.1° smaller and 0.1° larger. At most three samples
+  may use this, and the others keep their tolerance.

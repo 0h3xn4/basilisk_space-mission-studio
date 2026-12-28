@@ -116,7 +116,7 @@ def test_template_11_points_as_with_a_ten_times_shorter_step(caplog):
     assert results.provenance.integrator == "rkf45"
     assert results.provenance.integrator_relative_tolerance == 1e-12
     reference_deg, _ = _attitude_error_deg(0.05, 60.0)
-    assert reference_deg == pytest.approx(20.20, abs=0.05)
+    assert reference_deg == pytest.approx(18.55, abs=0.05)
     assert error_deg == pytest.approx(reference_deg, abs=0.05)
 
 

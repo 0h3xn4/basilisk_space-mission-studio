@@ -347,8 +347,10 @@ def test_a_driven_array_s_parts_turn_with_its_recorded_drive():
     craft = scene.crafts[0]
     one, two = craft.turns
     assert (one["array"], two["array"]) == ("wing-1", "wing-2")
-    assert [craft.part_names[k] for k in one["parts"]] == ["wing-1"]
-    assert [craft.part_names[k] for k in two["parts"]] == ["wing-2"]
+    for turn in (one, two):  # the panel, its cells and its fold lines; the hinge fittings stay on the bus
+        names = [craft.part_names[k] for k in turn["parts"]]
+        assert turn["array"] in names and all(name.startswith(turn["array"]) for name in names)
+        assert f"{turn['array']} cells 1a" in names and not any("fitting" in name for name in names)
     np.testing.assert_allclose(one["origin_km"], [0.0, 0.0, 0.75e-3])
     np.testing.assert_allclose(one["axis"], [0.0, 0.0, 1.0])
     assert one["tip_axis"] is None and one["tip_deg"] is None
@@ -382,13 +384,18 @@ def test_turning_a_driven_array_moves_its_triangles_only():
 def test_a_driven_array_is_found_in_the_model_without_a_joint():
     """Decision SAD-12: with no joint in the model, each driven array's
     parts are those that lie in its panel, and they turn as with the
-    joints; the bus, and a small part at the hinge alone, are no array."""
+    joints (and the hinge's own two fittings, which lie at its edge, with
+    them); the bus, and a small part at the hinge alone, are no array."""
     scenario, result = _driven_run()
     with_joints = scene3d.build_scene(scenario, result, max_frames=11).crafts[0].turns
     scenario.spacecraft[0].model.joints = []
     scene = scene3d.build_scene(scenario, result, max_frames=11)
     turns = scene.crafts[0].turns
-    assert [turn["parts"] for turn in turns] == [turn["parts"] for turn in with_joints]
+    names = scene.crafts[0].part_names
+    for turn, with_joint in zip(turns, with_joints, strict=True):
+        assert set(with_joint["parts"]) <= set(turn["parts"])
+        assert {names[k] for k in set(turn["parts"]) - set(with_joint["parts"])} == {
+            f"{turn['array']} hinge fitting 1", f"{turn['array']} hinge fitting 2"}
     np.testing.assert_allclose(turns[0]["angle_deg"], 0.9 * scene.times_s, atol=1e-9)
     assert not any("drive" in note for note in scene.notes)
     array = scenario.spacecraft[0].solar_arrays[0]

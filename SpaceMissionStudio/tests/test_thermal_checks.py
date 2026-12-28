@@ -28,8 +28,8 @@ from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.thermal import ThermalFaceConfig, ThermalNodeConfig
 from spacemissionstudio.thermal import checks, generate
 
-_TEMPLATE = (Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
-             / "32_smallsat_design_checks.json")
+# Template 32 as it was before the detailed satellites: six parts.
+_TEMPLATE = Path(__file__).resolve().parent / "data" / "simple_satellites" / "32_smallsat_design_checks.json"
 
 
 def _scenario(coated: bool = True):

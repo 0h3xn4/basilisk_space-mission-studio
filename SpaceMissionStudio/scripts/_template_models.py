@@ -16,16 +16,16 @@
 #
 #
 
-"""The 3D models of the bundled templates that had none (decisions MDL-1,
-MDL-2): one per spacecraft, after the configuration the template
-describes, built with :mod:`spacemissionstudio.model3d.stock`.
+"""The satellites of the bundled templates (decisions SM-1 to SM-4): one per
+spacecraft, after the mission the template describes, built with
+:mod:`spacemissionstudio.model3d.kit`. The templates about the 3D model
+itself have theirs in ``scripts/_template_special_models.py``.
 
 ``scripts/_generate_templates.py`` calls :func:`attach` for every template
 it writes, so a regenerated template keeps its model. A spacecraft that
-already has a model keeps it. Each bus has the size the spacecraft's typed
-inertia came from (a solid box of its dry mass), and :meth:`StockModel.build`
-brings the model's inertia close to that typed inertia, so a template still
-behaves as its description says.
+already has a model keeps it. The parts add up to the dry mass that the
+template states, and the inertia follows from them: a template's
+description is written after its run with this model.
 
 Run directly (``python3 scripts/_template_models.py``) to add the models to
 the template files in place: each file is read, given its models, applied

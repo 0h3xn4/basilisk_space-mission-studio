@@ -17,6 +17,57 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: a detailed satellite in every template (decisions SM-1 to SM-6)
+
+**Numbers change in the templates with an attitude, a thermal model, a
+budget or a surface model.** Every template has a new 3D model with its
+own shape, payload and equipment. The owner saw one new model with its
+changed results on 2026-12-28 and chose "Yes, build the rest like this".
+The models set the mass properties and the surfaces, as before
+(decision MDL-2). No equation of the app changes. A scenario of your own
+gives the same results as before, but for the two items at the end.
+
+- **Orbit-only templates:** the trajectories do not change. The stored
+  inertia does, and such a run does not use it.
+- **Dry mass:** unchanged, but for templates 33 and 34. Those go from 148
+  to 150 kg, because the tank and its thrusters are parts now.
+- **Inertia:** the units sit where a satellite has them, and the wings are
+  larger. So most moments of inertia rise. The gains that follow from the
+  inertia move with them, and so does every attitude, rate, torque and
+  wheel series.
+- **Template 23, thermal step:** 5 s instead of 10 s. The sheets of the
+  wings are light, and the check of the step size asks for it.
+- **Template 50:** the origin of the body axes is now the centre of mass.
+
+| Template | Quantity | Before | After |
+|---|---|---|---|
+| 06 | Inertia, diagonal | 112.0, 117.3, 52.4 kg m² | 125.0, 148.4, 86.4 kg m² |
+| 07 | Inertia, diagonal | 19.7, 19.7, 15.4 kg m² | 28.0, 27.9, 15.1 kg m² |
+| 07 | Gains K and P | 0.07112 N m, 0.6096 N m s | 0.09198 N m, 0.7884 N m s |
+| 07 | Delay margin, z axis | 21.69 s | 18.98 s |
+| 21 | Inertia, diagonal | 100.3, 80.3, 80.9 kg m² | 151.8, 129.7, 92.1 kg m² |
+| 26, 35, 36 | Facets | 8 | 38 |
+| 27 | First mode of the wings | 0.26 Hz | 0.246 Hz |
+| 28 | Inertia, diagonal | 133.8, 76.8, 118.0 kg m² | 138.0, 95.8, 103.0 kg m² |
+| 32 | Inertia, diagonal | 135.1, 88.1, 118.9 kg m² | 148.9, 119.7, 98.5 kg m² |
+| 48 | Radiators +z and -y | 0.080 and 0.207 m² | 0.091 and 0.217 m² |
+| 48 | Bus, hot end of life | 27.6 °C | 27.5 °C |
+| 48 | Bus, cold safe mode | -7.1 °C | -7.0 °C |
+
+Two changes can reach a scenario of your own (decisions SM-5 and SM-6):
+
+- A drawn cover within 25 mm over a face no longer shades that face, in
+  the radiation of the thermal model and in the fields of view.
+- Generate proposes one node per group for the parts that are not in the
+  surface model, when a model has more than 40 parts. A thermal model
+  that you have already does not change.
+
+Checked with `tests/test_template_claims.py`, which compares each
+template's description with its run. `tests/test_satellite_models.py`
+and `tests/test_stock_models.py` check the models themselves. The script
+`scripts/update_golden_outputs.py` listed every difference before it
+wrote the golden files.
+
 ## 2026-12-27: schema version 38, more stop events and finite burns (decisions SE-1 to SE-6, FB-1 to FB-8)
 
 **No number changes for an existing scenario.** Schema version 38 marks the

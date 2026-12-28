@@ -24,6 +24,7 @@ hold; limit violations become Timeline events and findings; heaters are
 sized; the record and the CSV tables carry their provenance; the CLI
 generates a model and solves it."""
 
+from pathlib import Path
 import copy
 import json
 import xml.etree.ElementTree as ET
@@ -41,10 +42,12 @@ from spacemissionstudio.thermal import generate, records
 pytestmark = pytest.mark.requires_basilisk
 
 _ARRAYS = ("array +y", "array -y")
+# Template 32 as it was before the detailed satellites: six parts.
+_SIMPLE = Path(__file__).resolve().parent / "data" / "simple_satellites" / "32_smallsat_design_checks.json"
 
 
 def _scenario():
-    scenario = api.load(api.template("32_smallsat_design_checks"))
+    scenario = api.load(_SIMPLE)
     scenario.sim_settings.duration_days = 0.15
     sc = scenario.spacecraft[0]
     sc.model_analyses = None

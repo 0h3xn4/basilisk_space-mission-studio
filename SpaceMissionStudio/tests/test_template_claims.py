@@ -1413,8 +1413,8 @@ def test_48_the_detailed_thermal_model_ages_warm_and_safe_mode_runs_cold():
     of life and 28 degC at end of life, where the aged coatings lift every
     unit by about 8 K and the focal plane reaches about 32.5 of its 35 degC;
     in cold safe mode the bus at about -7 degC, both battery heaters on
-    all the time, and only the mirror, focal plane and tank below their
-    operating ranges (the tank at about 4.1 degC). The hot end-of-life
+    all the time, and only the mirror, focal plane, tank, lines and
+    thruster below their operating ranges (the tank at about 3.9 degC). The hot end-of-life
     Monte Carlo (20 runs, seed 48) keeps every node in range, the focal
     plane at about 34.4 degC at most."""
     from spacemissionstudio import api
@@ -1451,9 +1451,10 @@ def test_48_the_detailed_thermal_model_ages_warm_and_safe_mode_runs_cold():
     safe = by["cold safe mode"]
     assert structure["cold safe mode"] == pytest.approx(-7.1, abs=0.5)
     assert [h.duty for h in safe.heaters] == [1.0, 1.0]
-    assert node("cold safe mode", "propellant tank").min_c == pytest.approx(4.1, abs=0.3)
+    assert node("cold safe mode", "propellant tank").min_c == pytest.approx(3.9, abs=0.3)
     assert sorted(e.label for e in analysis.events()) == [
-        "focal plane below operating", "primary mirror below operating", "propellant tank below operating"]
+        "focal plane below operating", "primary mirror below operating", "propellant lines below operating",
+        "propellant tank below operating", "thruster below operating"]
     batch = api.thermal_monte_carlo(scenario, result)
     assert len(batch.runs) == 20 and not batch.failed
     assert all(row["outside"] == 0 for row in batch.node_limits)
