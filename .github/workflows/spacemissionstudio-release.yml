@@ -90,7 +90,7 @@ jobs:
         id: tool
         continue-on-error: true  # without them, bundle_python.py downloads everything, as before
         run: |
-          python -m pip install -c packaging/constraints.txt "bsk==2.12.0"
+          python -m pip install -c packaging/constraints.txt "bsk==2.13.0"
           python -m pip install -c packaging/constraints.txt -e .
       - name: Reference data (support data, Earth orientation) from the Actions cache, else downloaded
         id: reference
@@ -280,7 +280,7 @@ jobs:
         id: tool
         continue-on-error: true  # without them, bundle_python.py downloads everything, as before
         run: |
-          python -m pip install -c packaging/constraints.txt "bsk==2.12.0"
+          python -m pip install -c packaging/constraints.txt "bsk==2.13.0"
           if ($LASTEXITCODE -ne 0) { throw "pip install bsk failed" }
           python -m pip install -c packaging/constraints.txt -e .
           if ($LASTEXITCODE -ne 0) { throw "pip install failed" }

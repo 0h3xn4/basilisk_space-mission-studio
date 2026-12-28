@@ -19,10 +19,10 @@ This page tells:
 
 ## Qualified Basilisk version
 
-SpaceMissionStudio is verified against **Basilisk 2.12.0**
+SpaceMissionStudio is verified against **Basilisk 2.13.0**
 (`spacemissionstudio.dependencies.QUALIFIED_BASILISK_VERSION`; ECSS
 compliance decision D5). The two installers (the `.deb` and the Windows
-setup program) contain `bsk[all]==2.12.0`.
+setup program) contain `bsk[all]==2.13.0`.
 
 The app also runs with another Basilisk version. Then the status bar of
 the GUI and `spacemissionstudio run` tell you so. The `provenance.json`
@@ -46,12 +46,12 @@ wheel, and a build from source is an option for developers only.
 
 | Installation | Where Basilisk comes from |
 |---|---|
-| The installers (the `.deb`, the Windows setup program) | They contain `bsk[all]==2.12.0`. The Windows one is compiled from the same source release with GCC. |
+| The installers (the `.deb`, the Windows setup program) | They contain `bsk[all]==2.13.0`. The Windows one is compiled from the same source release with GCC. |
 | [Getting started](../getting-started.md), from source | Basilisk's prebuilt wheels on PyPI (`pip install "bsk[all]"`) |
 | `packaging/install.sh --basilisk-wheel` (Linux) | The Basilisk that you name: a specific older release for reproducibility, a wheel that you built with your own modules, or a wheel file on disk for an offline installation |
 
 `--basilisk-wheel` accepts each value that `pip install` accepts: a
-path, a URL or a requirement such as `"bsk[all]==2.12.0"`. It is not
+path, a URL or a requirement such as `"bsk[all]==2.13.0"`. It is not
 only for a `.whl` file. Without `--basilisk-wheel`, the install scripts
 install SpaceMissionStudio without Basilisk. Then a run needs a Basilisk
 that you install in the same environment.

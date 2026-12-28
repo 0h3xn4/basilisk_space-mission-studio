@@ -422,11 +422,11 @@ and [the operations model](../models/operations.md).
 
 The **Flight Software** page (**Software › Projects**) and
 `spacemissionstudio export-fsw` write the attitude flight software of a
-spacecraft as a standalone C99 project (`spacemissionstudio.fsw_export`).
+spacecraft as a standalone C11 project (`spacemissionstudio.fsw_export`).
 The project has these parts:
 
 - the Basilisk C modules that it runs, copied without change from
-  Basilisk 2.12.0;
+  Basilisk 2.13.0;
 - each parameter, traced to its scenario field and GUI control;
 - a scheduler;
 - a CMake build of a static library and a host program;
@@ -807,7 +807,7 @@ has the detailed records: the software verification report, the
 validation runs against GMAT, IERS and SOFA, and the compliance matrix.
 
 - **CI (GitHub Actions) tests each commit to the tool,** with Basilisk
-  2.12.0 installed and the reference data downloaded:
+  2.13.0 installed and the reference data downloaded:
   - on Ubuntu 24.04: lint, and the full test suite with coverage. The
     coverage must be at least 90 % of statements and 80 % of branches.
     CI also runs the offline tests with no network at all, and the

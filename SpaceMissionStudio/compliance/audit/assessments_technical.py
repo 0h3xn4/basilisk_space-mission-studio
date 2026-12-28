@@ -187,10 +187,10 @@ TECHNICAL_RULES = [
     ("E-ST-10-04C", "5.3a", "P", "WMM2025 (higher fidelity than a dipole)", "Recommendation to use IGRF not "
      "followed (see 5.2.1a).", "As 5.2.1a.", "S", "yes", "R08"),
     ("E-ST-10-04C", "5.3b", "NA", "-", "Permission (may).", "-", "S", "no", ""),
-    ("E-ST-10-04C", "6.2.1a", "C", "Table 6-2 values: B2.12 solarFlux 1361.0 W/m^2 at 1 AU with 1/r^2 (SRP, "
+    ("E-ST-10-04C", "6.2.1a", "C", "Table 6-2 values: Basilisk 2.13.0 solarFlux 1361.0 W/m^2 at 1 AU with 1/r^2 (SRP, "
      "facet SRP, solar panels); R06: engine/environment_models.py TSI 1361 W/m^2, Earth-Sun distance, and "
-     "sensor_thermal_inputs, which corrects Basilisk sensorThermal's fixed 1366 W/m^2 and sigma 5.76051e-8 "
-     "(both measured on 2.12) through its public inputs; tests/test_environment_models.py (Table 6-2 "
+     "sensor_thermal_inputs, which corrects Basilisk sensorThermal's fixed 1366 W/m^2 "
+     "(measured on 2.13.0) through its public inputs; tests/test_environment_models.py (Table 6-2 "
      "perihelion/aphelion values, DE430 distance, Basilisk equilibrium = standard equilibrium to 0.01 K)",
      "The thermal sensor's flux is set at the scenario epoch's Sun distance; over a multi-month run the real "
      "flux changes by up to 3.4 % (1316-1407 W/m^2) while the sensor keeps the epoch value.", "-", "S",

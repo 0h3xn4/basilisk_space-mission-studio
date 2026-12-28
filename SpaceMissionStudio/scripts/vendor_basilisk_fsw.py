@@ -20,7 +20,7 @@
 from the revision the pinned Basilisk wheel was built from.
 
 Usage (from SpaceMissionStudio/, in a Basilisk git clone that has the
-``v2.12.0`` tag's objects)::
+``v2.13.0`` tag's objects)::
 
     python scripts/vendor_basilisk_fsw.py [--repo ..]
 

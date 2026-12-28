@@ -81,7 +81,7 @@ Dispersed quantities
 Each ``schema.scenario.DISPERSION_QUANTITIES`` entry uses one of
 Basilisk's own ``Dispersions`` classes, unmodified, except that a uniform
 draw of one number or of the rate takes equal bounds (a fixed value, as the
-form starts a new dispersion): Basilisk 2.12.0 divides by the half-width
+form starts a new dispersion): Basilisk 2.13.0 divides by the half-width
 there, and every run failed (:class:`_UniformDispersion`):
 
 * ``dry_mass_kg``: ``UniformDispersion``/``NormalDispersion`` on
@@ -217,7 +217,7 @@ Batch seed
 Before each run Basilisk's worker seeds NumPy's legacy global generator
 and Python's ``random`` with the run index times 10, then calls the
 creation function, then draws every model's ``RNGSeed`` (``random``) and
-every dispersion (NumPy), in that order (Basilisk 2.12.0,
+every dispersion (NumPy), in that order (Basilisk 2.13.0,
 ``Controller.SimulationExecutor.__call__``). Without
 ``monte_carlo.seed`` nothing else happens: two batches of one scenario draw
 the same values (SRelD K-24). With a seed, the creation function first
@@ -420,7 +420,7 @@ def _propellant_offset_kg(sc_config) -> float:
 
 class _UniformDispersion(UniformDispersion):
     """``UniformDispersion`` that also takes equal bounds (a fixed value).
-    Basilisk 2.12.0's class divides by the half-width to note the draw's
+    Basilisk 2.13.0's class divides by the half-width to note the draw's
     place in the bounds, so equal bounds fail the run with a
     ``ZeroDivisionError``. The form starts a new dispersion at [nominal,
     nominal] (no spread yet), so an untouched new one failed every run of
@@ -1008,7 +1008,7 @@ _MT19937_KEYS = 624
 def basilisk_run_index() -> int:
     """The index of the run Basilisk's worker has just seeded the global
     generators for: it seeds NumPy's legacy generator with the index times
-    10 just before it calls the creation function (Basilisk 2.12.0,
+    10 just before it calls the creation function (Basilisk 2.13.0,
     ``SimulationExecutor.__call__``). The index is read back from that
     state, whose first key is the seed while no number has been drawn.
     Raises :class:`MonteCarloError` when the state is not freshly seeded
@@ -1180,7 +1180,7 @@ def _execute_sim(sim, allow_scripts: bool = False) -> None:
     """Monte Carlo execution function: finishes what ``_create_sim`` left
     undone, AFTER the Controller has applied every dispersion to ``sim``
     (see module docstring) -- the same start-up as a plain run
-    (``SimulationService.initialize``: momentum dumping's primed reset),
+    (``SimulationService.initialize``: the drawn sensor heat flux),
     then the Mission Sequence when the scenario has one, as ``run`` does,
     else the set duration. Module-level (with ``allow_scripts`` bound by
     ``functools.partial``) so it pickles for ``thread_count > 1``.
@@ -1459,7 +1459,7 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
 
 class _CaseOffsetController(Controller):
     """Basilisk's Controller, numbering its cases from ``first_case``
-    instead of 0 (Monte Carlo plan C3, decision MC-49). Basilisk 2.12.0
+    instead of 0 (Monte Carlo plan C3, decision MC-49). Basilisk 2.13.0
     gives each case its index in ``generateSims``; the worker seeds the
     case's generators from that index alone (``SimulationExecutor``:
     ``np.random.seed(index * 10)``, and :func:`_reseed` with a batch seed),
@@ -1510,11 +1510,8 @@ def _execute_batch(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir:
         raise MonteCarloError(f"Monte Carlo batch execution failed: {exc}") from exc
     if not first_case:
         return list(failures)
-    # Basilisk 2.12.0 reports a failed case by its loop position when it runs
-    # the cases one by one, and by the case's index from a pool of processes
-    # (except when the pool itself fails: then by position). Both as case numbers:
-    if controller.numProcess == 1:
-        return sorted({int(f) + first_case for f in failures})
+    # Basilisk 2.13.0 reports a failed case by its index, and by its loop
+    # position only when it could not prepare the case. Both as case numbers:
     return sorted({int(f) if int(f) >= first_case else int(f) + first_case for f in failures})
 
 
@@ -2189,7 +2186,7 @@ def prepare_case(scenario: Scenario, archive_dir: str | Path, case: int, debug=N
     case): the run the batch's creation function builds (:func:`_create_sim`),
     each entry of ``run<case>.json`` applied in the file's order with the
     Controller's own setter (``SimulationExecutor.applyModification``,
-    Basilisk 2.12.0), then the same start-up as the batch's run
+    Basilisk 2.13.0), then the same start-up as the batch's run
     (``SimulationService.initialize``). The caller flies it
     (:func:`replay_case`, or the GUI's run worker) and marks the result
     with :func:`mark_case`. Refused as :func:`case_parameters` says, and

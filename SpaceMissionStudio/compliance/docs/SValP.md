@@ -101,7 +101,7 @@ This plan also uses these abbreviated terms:
 | GMAT R2026a console (Ubuntu build, SHA-256 in RD3) | Generating the propagation, time, pass and OEM references |
 | IERS 20 C04 excerpt (`tests/data/validation/eopc04_excerpt.txt`) | V-02 |
 | NAIF IERS-based Earth PCKs | V-02, V-04 field cases, V-05 |
-| Basilisk 2.12.0 source tree tests (`../src`), sgp4's tests | V-07, V-08 |
+| Basilisk 2.13.0 source tree tests (`../src`), sgp4's tests | V-07, V-08 |
 | A Linux PC with Python 3.14 (the audit used a cloud container: 4 cores, then Python 3.11) | Running the tool |
 
 ### 4.5 Responsibilities (J.2.1<4.5>)
@@ -202,7 +202,7 @@ them I (inspection), A (analysis) or R (review):
 
 | Item | Configuration |
 |---|---|
-| Software | SpaceMissionStudio at the commit under validation; Basilisk 2.12.0 (PyPI); Python 3.14; the packages of `pyproject.toml`; GMAT R2026a (references only) |
+| Software | SpaceMissionStudio at the commit under validation; Basilisk 2.13.0 (PyPI); Python 3.14; the packages of `pyproject.toml`; GMAT R2026a (references only) |
 | Hardware | x86-64 PC or CI runner, Linux |
 | Test data | `tests/data/validation/` (GMAT reports, IERS excerpt, OEMs); NAIF Earth PCKs (fetched); Basilisk's SPICE kernels |
 | Communications | None during a run. Network only to fetch data beforehand. |

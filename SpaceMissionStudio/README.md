@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml/badge.svg?branch=develop)](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml)
 ![Version 2.35.0](https://img.shields.io/badge/version-2.35.0-blue)
-![Basilisk 2.12.0](https://img.shields.io/badge/Basilisk-2.12.0-informational)
+![Basilisk 2.13.0](https://img.shields.io/badge/Basilisk-2.13.0-informational)
 ![Licence EUPL-1.2](https://img.shields.io/badge/licence-EUPL--1.2-green)
 
 SpaceMissionStudio is a desktop app for satellite mission analysis. You
@@ -25,7 +25,7 @@ too? Read [Space basics](docs/space-basics.md) first.
 | Linux x86_64 | The `.deb` from the [releases page](https://github.com/0h3xn4/basilisk_space-mission-studio/releases) | `sudo apt install ./spacemissionstudio_<version>_amd64.deb` |
 | From source, Python 3.14 | A clone of this repository | The commands below |
 
-The installers contain Python 3.14, Basilisk 2.12.0 and most of the
+The installers contain Python 3.14, Basilisk 2.13.0 and most of the
 reference data. On the first start, the app asks to download, one time,
 the files whose licence does not let us pass them on (see
 [Getting started](docs/getting-started.md)).
@@ -38,7 +38,7 @@ git clone https://github.com/0h3xn4/basilisk_space-mission-studio.git
 cd basilisk_space-mission-studio/SpaceMissionStudio
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -c packaging/constraints.txt "bsk[all]==2.12.0" -e ".[gui]"
+pip install -c packaging/constraints.txt "bsk[all]==2.13.0" -e ".[gui]"
 spacemissionstudio kernels-status
 spacemissionstudio earth-orientation --fetch
 spacemissionstudio gui
@@ -46,7 +46,7 @@ spacemissionstudio gui
 
 `kernels-status` and `earth-orientation --fetch` download the reference
 data one time. If a command says that Basilisk is not installed, activate
-the environment and type `pip install -c packaging/constraints.txt "bsk[all]==2.12.0"`.
+the environment and type `pip install -c packaging/constraints.txt "bsk[all]==2.13.0"`.
 `-c packaging/constraints.txt` installs the versions that the tests use.
 
 ## Your first mission
@@ -93,7 +93,7 @@ the Basilisk module of each feature.
 |---|---|
 | System | Linux x86_64 or aarch64 with glibc 2.34 or newer; Windows 10 or 11, x86_64 |
 | Python | None for the installers. From source: Python 3.14 |
-| Basilisk | 2.12.0, in the installers or from PyPI (`bsk`) |
+| Basilisk | 2.13.0, in the installers or from PyPI (`bsk`) |
 | Disk | About 1.7 GB with the reference data |
 | Internet | None for the installers. From source: one time, to install and to get the reference data |
 

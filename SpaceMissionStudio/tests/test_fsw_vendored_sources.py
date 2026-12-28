@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-from spacemissionstudio.fsw_export import catalog, sources
+from spacemissionstudio.fsw_export import catalog, cdecl, sources
 
 _REPO = Path(__file__).resolve().parents[2]
 
@@ -54,11 +54,24 @@ def test_a_changed_file_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(sources, "ARCHIVE", changed)
     sources.read.cache_clear()
     try:
-        with pytest.raises(sources.VendoredSourceError, match="differs from Basilisk 611665f74"):
+        with pytest.raises(sources.VendoredSourceError, match=f"differs from Basilisk {catalog.BASILISK_REVISION[:9]}"):
             sources.read(target)
         assert sources.read("fswAlgorithms/attGuidance/inertial3D/inertial3D.c")  # the others still read
     finally:
         sources.read.cache_clear()
+
+
+def test_the_parser_finds_every_field_of_every_struct():
+    """One field per semicolon of the struct's body, comments left out, for
+    each module's configuration and each payload: a declaration on two lines
+    or a comment on two lines loses no field."""
+    structs = [module.config_struct for module in catalog.MODULES.values()]
+    structs += [Path(path).stem for path in sources.paths() if path.startswith(cdecl.PAYLOAD_HEADER_DIR)]
+    for struct in structs:
+        text = sources.read_text(cdecl.vendored_header(struct))
+        text = re.sub(r"//.*", "", re.sub(r"/\*.*?\*/", "", text, flags=re.S))
+        body = re.search(r"typedef\s+struct\s*\w*\s*\{(.*?)\}\s*" + struct + r"\s*;", text, re.S).group(1)
+        assert len(cdecl.vendored_struct(struct)) == body.count(";") > 0, struct
 
 
 def test_every_module_and_include_is_present():
@@ -82,7 +95,7 @@ def test_every_module_and_include_is_present():
 
 
 def test_the_manifest_matches_the_basilisk_tag_when_its_objects_are_here():
-    """In a Basilisk clone that has the v2.12.0 objects, the manifest's
+    """In a Basilisk clone that has the v2.13.0 objects, the manifest's
     hashes are the tree's own. CI's shallow checkouts do not have them;
     the hash test above still holds there."""
     try:

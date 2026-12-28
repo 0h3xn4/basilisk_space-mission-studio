@@ -18,7 +18,7 @@
 """A constant torque bias on each reaction wheel's motor (Monte Carlo plan
 C1, decision MC-46).
 
-**Why a module of its own.** Basilisk 2.12.0's reaction wheel model
+**Why a module of its own.** Basilisk 2.13.0's reaction wheel model
 (``RWConfigPayload``) has friction, imbalance and limits, but no bias on
 the motor torque. :class:`WheelTorqueBias` sits between the flight
 software's wheel torque command (``rwMotorTorque``, or the magnetic

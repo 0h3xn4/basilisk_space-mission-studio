@@ -252,7 +252,7 @@ def test_a_driver_that_opens_for_just_the_on_time_fails_the_cases_that_say_so(pr
 
 def test_the_impulse_force_and_torque_come_from_basilisks_thrust(programs, tmp_path):
     """Each thruster's impulse is what the reference firmware was asked
-    to within Basilisk's sixth of a tick; the force and torque on the hub
+    to within 0.2 %; the force and torque on the hub
     are each thruster's mean thrust along its direction and about B."""
     from spacemissionstudio.fil.thr_bench import ThrBenchSetup, run_thr_bench
 
@@ -273,6 +273,36 @@ def test_the_impulse_force_and_torque_come_from_basilisks_thrust(programs, tmp_p
     torque = np.cross(np.asarray(thrusters.places_m), force)
     assert np.allclose(np.column_stack([s[f"torque_Nm[{i}]"] for i in range(3)]), mean @ torque)
     assert s["valve_cycles[0]"][-1] == 5 and np.nanmax(s["impulse_total_Ns[2]"]) == 0.0
+
+
+def test_every_pulse_of_the_same_length_gives_the_same_impulse():
+    """Ten pulses of 100 ticks with ramps of 4 and 6 ticks each give the
+    impulse of 101 ticks at full thrust, by Basilisk's output and by the
+    hub's change of speed. Without the ramp's second point, some pulses
+    lose up to 7 % (decision B213-8)."""
+    from spacemissionstudio.fil.bench import HUB_MASS_KG
+    from spacemissionstudio.fil.thr_bench import _Basilisk
+    from spacemissionstudio.schema.firmware import ValveParameters
+
+    valve, thrusters = ValveParameters(), _thrusters()
+    tick_ns = round(valve.tick_s * 1e9)
+    full_Ns = thrusters.thrust_max_N[0] * valve.tick_s  # [N*s] one tick at full thrust
+    basilisk = _Basilisk(thrusters, valve, tick_ns)
+    basilisk.command([0.0] * 3, 0)
+    basilisk.step_to(0)
+    told, given = [], []
+    velocity = np.array(basilisk.hub.scStateOutMsg.read().v_BN_N)
+    for pulse in range(10):
+        factors = []
+        for k in range(200 * pulse + 1, 200 * pulse + 201):
+            if k == 200 * pulse + 10:
+                basilisk.command([100 * valve.tick_s, 0.0, 0.0], k * tick_ns)
+            factors.append(basilisk.step_to(k * tick_ns)[0])
+        before, velocity = velocity, np.array(basilisk.hub.scStateOutMsg.read().v_BN_N)
+        told.append(sum(factors))
+        given.append(np.linalg.norm(velocity - before) * HUB_MASS_KG / full_Ns)
+    assert told == pytest.approx([101.0] * 10, rel=1e-6)
+    assert given == pytest.approx([101.0] * 10, rel=1e-4)
 
 
 def test_a_case_with_another_devices_scale_or_fault_is_an_error_not_a_verdict(programs, tmp_path):

@@ -30,7 +30,7 @@ caller. Basilisk's ``pixelLineConverter`` turns that back into a position,
 and ``relativeODuKF`` filters it.
 
 **Camera model** (the one ``pixelLineConverter`` inverts, in Basilisk
-2.12's ``pixelLineConverter.c``). The camera frame C has its boresight
+2.13's ``pixelLineConverter.c``). The camera frame C has its boresight
 along +z. ``fieldOfView`` is edge to edge along the image's y (line)
 axis; along x it is taken as ``fieldOfView * width / height``. One pixel
 spans ``X = 2 tan(fov * w / h / 2) / w`` and ``Y = 2 tan(fov / 2) / h`` of
@@ -70,7 +70,7 @@ from .attitude import dcm_to_mrp, mrp_to_dcm_one as mrp_to_dcm  # opnav's names 
 
 # pixelLineConverter / relativeODuKF body numbers (planetIds, planetIdInit)
 BODY_IDS = {"earth": 1, "mars barycenter": 2, "jupiter barycenter": 3}
-# [m] Basilisk 2.12 astroConstants REQ_EARTH, REQ_MARS, REQ_JUPITER (spacemissionstudio.constants): the radii
+# [m] Basilisk 2.13 astroConstants REQ_EARTH, REQ_MARS, REQ_JUPITER (spacemissionstudio.constants): the radii
 # pixelLineConverter takes the range from
 BODY_RADIUS_M = {body: constants.CENTRAL_BODY_EQUATORIAL_RADIUS_KM[body] * 1e3 for body in BODY_IDS}
 

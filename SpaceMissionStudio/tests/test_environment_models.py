@@ -75,16 +75,15 @@ def test_sun_distance_matches_de430():
 
 
 def test_thermal_inputs_reproduce_the_standard_heat_balance():
-    """The scaled inputs give, in Basilisk's own equation (1366 W/m^2,
-    sigma 5.76051e-8), the same heat flows as the standard constants, also
-    when the absorptivity would exceed 1 (common scale factor)."""
+    """The scaled inputs give, in Basilisk's own equation (1366 W/m^2), the
+    same heat flows as the real flux, also when the absorptivity would
+    exceed 1 (common scale factor)."""
     for alpha, eps, flux in ((0.3, 0.8, 1361.0), (1.0, 0.9, 1407.0), (0.95, 1.0, 1316.0)):
         corrected = env.sensor_thermal_inputs(alpha, eps, 5.0, 2.0, flux)
         assert 0.0 < corrected.absorptivity <= 1.0 and 0.0 < corrected.emissivity <= 1.0
         k = corrected.scale
         assert corrected.absorptivity * env.BASILISK_SENSOR_THERMAL_FLUX_W_M2 == pytest.approx(k * alpha * flux)
-        assert corrected.emissivity * env.BASILISK_SENSOR_THERMAL_SIGMA_W_M2_K4 == pytest.approx(
-            k * eps * env.STEFAN_BOLTZMANN_W_M2_K4)
+        assert corrected.emissivity == pytest.approx(k * eps)
         assert corrected.power_draw_w == pytest.approx(k * 5.0) and corrected.mass_kg == pytest.approx(k * 2.0)
     assert env.sensor_thermal_inputs(1.0, 0.9, 0.0, 1.0, 1407.0).scale < 1.0  # alpha 1 at perihelion
 
@@ -121,13 +120,13 @@ def _basilisk_equilibrium_k(n_hat, absorptivity, emissivity, power_w, mass_kg, s
 
 
 @pytest.mark.requires_basilisk
-def test_basilisk_2_12_sensor_thermal_constants_are_as_documented():
-    """Equilibrium temperatures of Basilisk's sensorThermal give sigma =
-    5.76051e-8 W/m^2/K^4 and 1366 W/m^2 at both 1 AU and 2 AU (no distance
-    scaling) -- the constants engine.environment_models corrects for."""
+def test_basilisk_sensor_thermal_constants_are_as_documented():
+    """Equilibrium temperatures of Basilisk's sensorThermal give the CODATA
+    sigma and 1366 W/m^2 at both 1 AU and 2 AU (no distance scaling), the
+    flux engine.environment_models corrects for."""
     t_power = _basilisk_equilibrium_k([-1.0, 0.0, 0.0], 1.0, 1.0, 400.0, 1.0, _AU_M)
     sigma = 400.0 / t_power ** 4
-    assert sigma == pytest.approx(env.BASILISK_SENSOR_THERMAL_SIGMA_W_M2_K4, rel=1e-5)
+    assert sigma == pytest.approx(env.STEFAN_BOLTZMANN_W_M2_K4, rel=1e-5)
     for distance in (_AU_M, 2.0 * _AU_M):
         flux = sigma * _basilisk_equilibrium_k([1.0, 0.0, 0.0], 1.0, 1.0, 0.0, 1.0, distance) ** 4
         assert flux == pytest.approx(env.BASILISK_SENSOR_THERMAL_FLUX_W_M2, rel=1e-5)

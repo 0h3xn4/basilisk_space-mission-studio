@@ -37,7 +37,7 @@ from pathlib import Path
 
 from .hashing import file_sha256
 
-QUALIFIED_BASILISK_VERSION = "2.12.0"
+QUALIFIED_BASILISK_VERSION = "2.13.0"
 
 # Distribution names of the runtime dependencies, as pip knows them.
 _DEPENDENCIES = ("bsk", "numpy", "sgp4", "pyerfa", "PySide6", "plotly")

@@ -305,7 +305,7 @@ the category C tailoring (RD1) and its status. This SDP does not repeat it.
 |---|---|
 | Configuration items | `SpaceMissionStudio/` (code, tests, data, documents), `.github/workflows/spacemissionstudio*.yml` |
 | Identification | git commits. Release versions are set in `__init__.py` and `pyproject.toml`. Releases are tagged `spacemissionstudio-vX.Y.Z` (decision 11; a `v*` tag would start Basilisk's own publish workflows). 1.0.0 is tagged `spacemissionstudio-v1.0.0` on `f288e0c73`. |
-| Baselines | A release commit. The reused baseline is recorded in the SRF (Basilisk 2.12.0 with its published SHA-256). |
+| Baselines | A release commit. The reused baseline is recorded in the SRF (Basilisk 2.13.0 with its published SHA-256). |
 | Change control | Branches. CI must pass. Commit messages reference requirement IDs or findings. A change board does not exist: waived (decision 11, D-12). |
 | Status accounting | `HISTORY.md`; `compliance/PROGRESS.md`; each run's `provenance.json` records the tool and dependency versions and the data files used |
 | Releases | Build scripts with checksums (`packaging/`) |

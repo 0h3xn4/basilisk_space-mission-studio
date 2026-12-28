@@ -7,21 +7,21 @@
 # pyproject.toml keeps its lower bounds, so `pip install spacemissionstudio`
 # without this file still works with newer releases, untested.
 #
-# The set is what a clean install of bsk[all]==2.12.0 and
+# The set is what a clean install of bsk[all]==2.13.0 and
 # spacemissionstudio[gui] resolves to; the versions are the ones the full
 # test suite ran against on Linux x86_64 (Python 3.14 since 2.0.0). To
 # update: install the new versions, run the full suite, then regenerate
 # this list. CI checks every pin against the advisory databases
 # (pip-audit); certifi 2026.10.23 replaced a version with a known
-# vulnerability on 2026-10-28 (audit R10). pillow stays at 12.2.0, the
-# latest bsk 2.12.0 allows; its advisories, and why they are accepted, are
+# vulnerability on 2026-10-28 (audit R10). pillow is at 13.0.0, the
+# latest bsk 2.13.0 allows; its one advisory, and why it is accepted, is
 # in audit-exceptions.txt. The development tools are pinned in
 # constraints-dev.txt. tzdata is installed on Windows only (pandas needs
 # it there). constraints-hashes.txt is generated from this file with each
 # file's SHA-256 (hash_constraints.py): run it after changing a pin.
 bokeh==3.9.0
-bsk==2.12.0
-bsk-opnav==2.12.0
+bsk==2.13.0
+bsk-opnav==2.13.0
 certifi==2026.10.23
 charset-normalizer==3.5.2
 colorama==0.4.6
@@ -37,7 +37,7 @@ narwhals==2.26.0
 numpy==2.4.6
 packaging==26.3
 pandas==3.0.3
-pillow==12.2.0
+pillow==13.0.0
 platformdirs==4.12.2
 plotly==7.1.0
 pooch==1.9.0

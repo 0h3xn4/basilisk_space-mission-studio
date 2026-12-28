@@ -435,7 +435,7 @@ def _run_to(service, stop_ns: int, on_progress, should_cancel, macros) -> None:
     """Runs the built and initialised ``service`` to ``stop_ns`` in
     :data:`CHUNKS` parts, as the run did (``_execute_until``)."""
     start_ns = int(service.scSim.TotalSim.CurrentNanos)
-    if stop_ns <= start_ns:  # the first step (t = 0), or a sample inside the momentum-dumping priming step
+    if stop_ns <= start_ns:  # the first step (t = 0)
         service._execute_until(start_ns)
         if on_progress is not None:
             on_progress(1.0)
