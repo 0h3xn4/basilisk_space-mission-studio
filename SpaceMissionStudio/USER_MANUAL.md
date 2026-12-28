@@ -2273,6 +2273,8 @@ draws the items below.
     thrusters;
   * its solar arrays turned by their drives, also while the run goes
     on ([Sun-tracking arrays](#sun-tracking-arrays));
+  * its arms and booms, moved by their joints
+    ([Arms and booms](docs/models/arms-and-booms.md#in-the-3d-view));
 * the ground stations: a glyph with the name of the station. The glyph
   is a triangle on a mast, with an outline so that it shows on clouds
   and ice. Also:

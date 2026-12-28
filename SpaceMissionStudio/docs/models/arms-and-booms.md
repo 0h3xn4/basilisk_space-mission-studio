@@ -236,6 +236,26 @@ the load of its port ([Docking and separation](docking-and-separation.md)).
 - The force in an arm that moves a spacecraft is the change of the momentum
   of all that is outward of the joint.
 
+## In the 3D View
+
+**Results › 3D View** and a live run draw each segment where its joints
+put it. The angles and extensions are those of the run.
+
+- **With the parts of the 3D model:** give the model a joint with the
+  name of the segment, and let it carry the parts of the segment. Place
+  the parts as they are with every joint at zero, and keep the joint of
+  the model at 0°. A part that the joints of several segments carry goes
+  with the outermost one.
+- **Without them:** the view draws the segment as a grey box. It is the
+  box of even density that has the mass and the inertia of the segment.
+  A segment without mass has no box.
+
+For a boom, use such a joint too. The view takes only the name and the
+parts from it, and the direction from the segment.
+
+This is a drawing and changes no result. The view keeps up to 1,500
+frames of a run, so a fast move in a long run shows in steps.
+
 ## Assumptions and limits
 
 - A segment is rigid, so the loads have no bending of it and no local
@@ -250,7 +270,8 @@ the load of its port ([Docking and separation](docking-and-separation.md)).
   viscous damper. Real hinges can have a torque that stays, friction and
   cables that push back.
 - The flight software does not learn that the array has opened.
-- The 3D views do not move the segments yet.
+- **Results › 3D View** moves the segments ([In the 3D View](#in-the-3d-view)).
+  The thermal view and the model editor show the body as it is built.
 - A run is at most 100 days, because the times of the moves count from the
   start of the run.
 - An arm can catch and carry another spacecraft. Set its port on a segment:

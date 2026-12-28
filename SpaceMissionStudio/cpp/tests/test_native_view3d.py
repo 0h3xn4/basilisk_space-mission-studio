@@ -151,6 +151,37 @@ def test_a_driven_solar_array_is_seen_to_turn(qtbot):
     assert (np.abs(again - built).max(axis=2) > 24).mean() < 0.1 * changed
 
 
+def test_an_arm_and_a_boom_are_seen_to_move(qtbot):
+    """Decision MB-37, template 51 with an arm and a boom, nothing else
+    moving: the picture changes with the joints, and back at the same
+    joints it is the same again."""
+    from spacemissionstudio.schema.arms import HingedSegmentConfig, SlidingSegmentConfig
+
+    scenario, result = _run("51_sun_tracking_solar_arrays", still=True)
+    (craft,) = scenario.spacecraft
+    slender = [0.02, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]  # [kg*m^2] about 1.7 m long
+    craft.hinged_segments = [HingedSegmentConfig("arm", mass_kg=4.0, center_of_mass_b_m=[1.2, 0.0, 0.5], inertia_kg_m2=slender,
+                                                 joint_position_b_m=[0.4, 0.0, 0.5])]
+    craft.sliding_segments = [SlidingSegmentConfig("mast", mass_kg=4.0, center_of_mass_b_m=[-1.2, 0.0, 0.5],
+                                                   joint_axis_b=[-1.0, 0.0, 0.0], inertia_kg_m2=slender)]
+    t = np.linspace(0.0, 600.0, 61)  # [s]
+    moved = np.sin(2.0 * math.pi * t / 400.0)  # [-] 0 at 0 s and at 200 s
+    result.add(TimeSeries(f"{craft.name}.hinged.arm.angle", t, ("angle", "command"), np.column_stack([moved, moved]),
+                          units="rad"))
+    result.add(TimeSeries(f"{craft.name}.sliding.mast.extension", t, ("extension", "command"),
+                          np.column_stack([moved, moved]), units="m"))
+    view = _open(qtbot, (scenario, result))
+    view.view_combo.setCurrentIndex(1)  # follow it
+    for key in ("headings", "trails", "paths", "stars", "stations", "cones"):  # what else is there
+        view.toggle_actions[key].setChecked(False)
+    first, moved_on, again = (_frame(view, k) for k in (0, 10, 20))
+    (arm, mast) = state(qtbot, view)["crafts"][0]["segments"]
+    np.testing.assert_allclose([arm, mast], 0.0, atol=1e-9)
+    changed = (np.abs(moved_on - first).max(axis=2) > 24).mean()
+    assert changed > 0.003, f"{100 * changed:.2f} % of the picture changed"
+    assert (np.abs(again - first).max(axis=2) > 24).mean() < 0.1 * changed
+
+
 def _of(run, body: str, factor=None):
     """``run`` around ``body``, 1.5 of its radii from its middle, with the
     eclipse model's ``factor`` for its spacecraft."""

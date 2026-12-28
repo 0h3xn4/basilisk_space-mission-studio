@@ -688,6 +688,7 @@ The fuel tank is Basilisk's own effector.
 - paths, trails and ground tracks;
 - spacecraft models, turned by their attitude, with their fields of view
   and thruster plumes;
+- arms and booms that move with their joints;
 - ground stations with their line of sight.
 
 The playback uses the shared time cursor. The view can show:

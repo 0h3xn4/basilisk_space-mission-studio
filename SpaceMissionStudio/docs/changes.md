@@ -17,6 +17,15 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: arms and booms move in the 3D View (decisions MB-37 to MB-39)
+
+**No existing number changes.** The change is in the drawing only: Results
+› 3D View reads the recorded joints of a run.
+
+- Checked with `tests/test_scene_segments.py`, `tests/test_live_view.py`,
+  `cpp/tests/test_native_view3d.py` and the golden files, which do not
+  change.
+
 ## 2026-12-28: the loads in the joints of arms and booms (decisions MB-34 to MB-36)
 
 **No existing number changes.** Each joint of an arm or a boom has two new
