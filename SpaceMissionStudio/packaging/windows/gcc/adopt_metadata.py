@@ -40,7 +40,7 @@ def adopt(out: Path, wheel: Path) -> list[str]:
     if wheel.name.startswith("bsk_opnav"):
         owned = wanted & built
     else:  # everything but the modules of the bsk-opnav package
-        camera = {"camera", "centerRadiusCNN", "houghCircles", "limbFinding"}
+        camera = {"camera", "centerRadiusCNN", "houghCircles", "limbFinding", "opNavNative", "load_opnav"}
         owned = {name for name in built if Path(name).stem.lstrip("_").removeprefix("lib") not in camera}
     owned |= {path.relative_to(out).as_posix() for path in info.rglob("*") if path.is_file()}
     record = f"{info.name}/RECORD"
