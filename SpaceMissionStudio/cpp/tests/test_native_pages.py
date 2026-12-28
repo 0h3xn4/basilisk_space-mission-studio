@@ -797,6 +797,8 @@ def _edit(field: QWidget, chance: random.Random):
         row, state = chance.randrange(field.count()), chance.choice([Qt.CheckState.Checked, Qt.CheckState.Unchecked])
         return lambda field: field.item(row).setCheckState(state)
     if isinstance(field, QComboBox):
+        if not field.count():
+            return lambda _field: None
         at = chance.randrange(field.count())
         return lambda field: field.setCurrentIndex(at)
     if isinstance(field, QCheckBox):
