@@ -624,10 +624,22 @@ def _slosh(scenario) -> None:
                                                 axis_b=[1.0, 0.0, 0.0], frequency_hz=0.2, damping_ratio=0.01)]
 
 
-def _tracking_arrays_and_slosh(scenario) -> None:
-    """Template 27's spacecraft with both: arrays on drives and a slosh mode."""
+def _arm_and_boom(scenario) -> None:
+    """Template 27's spacecraft with an arm of two segments and a boom (schema 39, decisions MB-1 to MB-8)."""
+    from spacemissionstudio.schema.scenario import HingedSegmentConfig, SlidingSegmentConfig
+
+    scenario.spacecraft[0].hinged_segments = [
+        HingedSegmentConfig("upper", moves=[[10.0, 30.0]]),
+        HingedSegmentConfig("fore", attached_to="upper", center_of_mass_b_m=[0.5, 0.0, 0.0])]
+    scenario.spacecraft[0].sliding_segments = [SlidingSegmentConfig("mast"),
+                                               SlidingSegmentConfig("tip", attached_to="mast")]
+
+
+def _tracking_arrays_slosh_and_arms(scenario) -> None:
+    """Template 27's spacecraft with all that moves on it: arrays on drives, a slosh mode, an arm and a boom."""
     _tracking_arrays(scenario)
     _slosh(scenario)
+    _arm_and_boom(scenario)
 
 
 def _no_pointing_budget(scenario) -> None:
@@ -744,8 +756,10 @@ PAGES: dict[str, tuple] = {
     "spacecraft_26": ("editor", "26", ("spacecraft 0",), _no_thermal,
          ("DataHandlingConfig.instruments", "SpacecraftConfig.facet_shadowing",
           "SpacecraftConfig.earth_radiation_pressure")),
-    "spacecraft_27": ("editor", "27", ("spacecraft 0",), _tracking_arrays_and_slosh,
-         ("SpacecraftConfig.solar_arrays", "SolarArrayConfig", "SpacecraftConfig.slosh", "SloshConfig")),
+    "spacecraft_27": ("editor", "27", ("spacecraft 0",), _tracking_arrays_slosh_and_arms,
+         ("SpacecraftConfig.solar_arrays", "SolarArrayConfig", "SpacecraftConfig.slosh", "SloshConfig",
+          "SpacecraftConfig.hinged_segments", "HingedSegmentConfig", "SpacecraftConfig.sliding_segments",
+          "SlidingSegmentConfig")),
     "spacecraft_32": ("editor", "32", ("spacecraft 0",), _observer,
          ("ModelAnalysesConfig.antenna_obstruction", "ModelAnalysesConfig.array_shading",
           "ModelAnalysesConfig.surface_exposure", "ModelAnalysesConfig.brightness",

@@ -107,6 +107,16 @@ massPage(Form& form, const PageContext&)
                "Shadow the facets with the 3D model",
                "Each facet pushes only with the part of it that the model's other parts leave open to the Sun or to "
                "the flow. Needs a 3D model and facets taken from it.");
+
+    form.group("Arms and booms",
+               "Segments that turn or slide during the run: their mass moves and acts on the body. Needs full-attitude "
+               "mode and an rkf45/rkf78 integrator.",
+               "arms group");
+    form.note("Optional: each move of a segment turns and shifts the body. See the model page Arms and booms.");
+    form.note("Hinged segments");
+    form.edit("hinged_segments", {}, new TableEditor(hingedSegmentTable()));
+    form.note("Sliding segments");
+    form.edit("sliding_segments", {}, new TableEditor(slidingSegmentTable()));
     form.finish();
 }
 

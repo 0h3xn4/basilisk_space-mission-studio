@@ -108,6 +108,7 @@ from .data_handling_editor import GainTableWidget, InstrumentTableWidget
 from .roe_formation_editor import RoeTargetTableWidget
 from .facet_editor import FacetTableWidget
 from .gain_design import GainDesignGroup
+from .arms_editor import HingedSegmentTableWidget, SlidingSegmentTableWidget
 from .slosh_editor import SloshTableWidget
 from .solar_array_editor import SolarArrayTableWidget
 from .field_text import field_title, labelled, mode_label
@@ -180,6 +181,7 @@ _SECTION_PREFIXES = {"station_keeping": "sk_", "geo_station_keeping": "geo_", "l
 _FIELD_WIDGETS = {"name": "name_edit", "libration_station_keeping.maneuver_interval_days": "lsk_interval_days", "attitude_timeline": "timeline_editor", "propellant_budget": "budget_group", "inertia_kg_m2": "ixx", "center_of_mass_b_m": "com_x", "sigma_bn_init": "sigma1",
                   "omega_bn_b_init_rad_s": "omega1", "enable_gravity_gradient": "gravity_gradient_check",
                   "facets": "facet_table", "solar_arrays": "solar_array_table", "slosh": "slosh_table", "sensors": "sensor_list",
+                  "hinged_segments": "hinged_segment_table", "sliding_segments": "sliding_segment_table",
                   "actuators": "actuator_list", "model": "open_model_button", "fsw_params": "fsw_param_form",
                   "control_params": "control_param_form",
                   # Edited in Software › Modules and modes, which is off while the scenario does not validate: a
@@ -289,6 +291,8 @@ _FIELD_PATHS = {
     "remove_model_button": "model",
     "solar_array_table": "solar_arrays",
     "slosh_table": "slosh",
+    "hinged_segment_table": "hinged_segments",
+    "sliding_segment_table": "sliding_segments",
     "dry_mass_kg": "dry_mass_kg",
     "com_x": "center_of_mass_b_m[0]",
     "com_y": "center_of_mass_b_m[1]",
@@ -802,6 +806,21 @@ class SpacecraftEditorDialog(QDialog):
         self.facet_shadowing_check.setChecked(bool(config.facet_shadowing) if config else False)
         facet_layout.addWidget(self.facet_shadowing_check)
         layout.addWidget(facet_group)
+
+        arms_group = self.arms_group = QGroupBox("Arms and booms")
+        arms_group.setToolTip("Segments that turn or slide during the run: their mass moves and acts on the body. "
+                              "Needs full-attitude mode and an rkf45/rkf78 integrator.")
+        arms_layout = QVBoxLayout(arms_group)
+        arms_hint = QLabel("Optional: each move of a segment turns and shifts the body. See the model page Arms and "
+                           "booms.")
+        arms_hint.setWordWrap(True)
+        arms_layout.addWidget(arms_hint)
+        self._new_segment_tables()
+        arms_layout.addWidget(QLabel("Hinged segments"))
+        arms_layout.addWidget(self.hinged_segment_table)
+        arms_layout.addWidget(QLabel("Sliding segments"))
+        arms_layout.addWidget(self.sliding_segment_table)
+        layout.addWidget(arms_group)
         layout.addStretch(1)
 
     # The parts of the sections that only this app's own widgets show: in the forms below, and in the C++ pages
@@ -821,6 +840,12 @@ class SpacecraftEditorDialog(QDialog):
     def _new_slosh_table(self) -> None:
         self.slosh_table = SloshTableWidget()
         self.slosh_table.from_list(self._init_config.slosh if self._init_config else [])
+
+    def _new_segment_tables(self) -> None:
+        self.hinged_segment_table = HingedSegmentTableWidget()
+        self.sliding_segment_table = SlidingSegmentTableWidget()
+        self.hinged_segment_table.from_list(self._init_config.hinged_segments if self._init_config else [])
+        self.sliding_segment_table.from_list(self._init_config.sliding_segments if self._init_config else [])
 
     def _new_power_needs_attitude(self) -> None:
         # Orbit only simulates no attitude, so no Sun angle on the panel: the power system and the flexible
@@ -2172,7 +2197,7 @@ class SpacecraftEditorDialog(QDialog):
                           ("fuel_tank_group", True, True),
                           ("comms_pointing_group", True, True), ("navigation_error_group", True, True),
                           ("solar_array_group", False, True), ("slosh_group", False, True),
-                          ("facet_group", False, True), ("model_analyses_group", True, True),
+                          ("facet_group", False, True), ("arms_group", False, True), ("model_analyses_group", True, True),
                           ("thermal_group", True, True))
 
     def _apply_orbit_only(self) -> None:
@@ -2612,6 +2637,8 @@ class SpacecraftEditorDialog(QDialog):
             earth_radiation_pressure=self.earth_radiation_pressure_check.isChecked(),
             solar_arrays=[] if self._orbit_only else self.solar_array_table.to_list(),
             slosh=[] if self._orbit_only else self.slosh_table.to_list(),
+            hinged_segments=[] if self._orbit_only else self.hinged_segment_table.to_list(),
+            sliding_segments=[] if self._orbit_only else self.sliding_segment_table.to_list(),
             enable_gravity_gradient=self.gravity_gradient_check.isChecked(),
         )
         config.validate()  # raises ScenarioValidationError with a specific message on anything bad
@@ -2751,9 +2778,11 @@ class SpacecraftEditorDialog(QDialog):
 
     def _model_target(self):
         """What model3d.applied_values needs of this spacecraft: its model
-        and its flexible arrays (their mass is added to the dry mass)."""
-        arrays = [] if self._orbit_only else self.solar_array_table.to_list()
-        return SimpleNamespace(model=self._model, solar_arrays=arrays)
+        and what moves on the body (its mass is added to the dry mass)."""
+        tables = {"solar_arrays": self.solar_array_table, "hinged_segments": self.hinged_segment_table,
+                  "sliding_segments": self.sliding_segment_table}
+        moving = {name: [] if self._orbit_only else table.to_list() for name, table in tables.items()}
+        return SimpleNamespace(model=self._model, **moving)
 
     def _refresh_model_tab(self) -> None:
         from ..model3d import model as model3d
@@ -2912,6 +2941,8 @@ class SpacecraftEditorDialog(QDialog):
             self.facet_table.from_list(config.facets)
             self.solar_array_table.from_list(config.solar_arrays)
             self.slosh_table.from_list(config.slosh)
+            self.hinged_segment_table.from_list(config.hinged_segments)
+            self.sliding_segment_table.from_list(config.sliding_segments)
         if config.fuel_tank is not None:
             for box, value in zip((self.ft_tank_pos_x, self.ft_tank_pos_y, self.ft_tank_pos_z),
                                   config.fuel_tank.tank_position_b_m, strict=True):
