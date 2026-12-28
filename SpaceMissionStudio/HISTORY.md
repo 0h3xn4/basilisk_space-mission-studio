@@ -26150,5 +26150,9 @@ has a new one. The other golden files are byte for byte those of 2.34.0.
 `docs/reference/limitations.md` still said that there is no detumble. Both
 are corrected.
 
+`compliance/metrics.md` counts 205 corrective commits, and 79 before. The
+count now reads the whole history of the repository. The earlier ones were
+made in copies that hold only the newest commits.
+
 The space weather is not refreshed: no package carries it since #440,
 and the app fetches it on its first start.

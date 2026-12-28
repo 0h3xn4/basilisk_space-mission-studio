@@ -102,7 +102,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.35.0 release pull request: the changes since the 2.34.0 tag, #596 to #612 and #614 to #619 (a test of the Results page, the record of the 2.34.0 publication, the C++ part with the calculations, the plots, the 3D views, the look and the forms, the repository for beginners, the original Basilisk's new commits in the fork, the issue forms, the drag check around other bodies, the wheel rotor modes, the orbit tools GM-01 to GM-08, the pulsed thrusters on rkf45, the sources and disclaimer pages, the B-dot detumble with template 52, the Windows version built with GCC and its C++ parts, two backlog entries, and the firmware evidence of a test with dropped steps), and the release's records. To be tagged `spacemissionstudio-v2.35.0` with the tag workflow. |
+| Baseline | `develop` after the 2.35.0 release pull request: the changes since the 2.34.0 tag, #596 to #612 and #614 to #619 (a test of the **Results** area, the record of the 2.34.0 publication, the C++ part with the calculations, the plots, the 3D views, the look and the forms, the repository for beginners, the original Basilisk's new commits in the fork, the issue forms, the drag check around other bodies, the wheel rotor modes, the orbit tools GM-01 to GM-08, the pulsed thrusters on rkf45, the sources and disclaimer pages, the B-dot detumble with template 52, the Windows version built with GCC and its C++ parts, two backlog entries, and the firmware evidence of a test with dropped steps), and the release's records. To be tagged `spacemissionstudio-v2.35.0` with the tag workflow. |
 |  | 2.34.0's baseline was `develop` after its release pull request #595: the changes since the 2.33.0 tag. #592 brought #581, #583, #584, #585, #588 and #589 together (the later flight software items SW-17 to SW-25, the radiation dose behind a shield, the gravity and magnetic fields beyond the Earth, the Earth's albedo and infrared pressure, the System Budget Studio merge, and the turning arrays of the ray-traced thermal model), with the notices of the libraries inside Basilisk. The others are the documents and pictures of 2.34.0 (#594), the record of the 2.33.0 publication (#593), and the release's records. Tagged `spacemissionstudio-v2.34.0` on `8de74d5` (`8de74d579f11c3f0ea154ce990b9e7a76974030c`) with the tag workflow. |
 |  | 2.33.0's baseline was `develop` after its release pull request #590 and the correction #591: the changes since the 2.32.0 tag, #570 to #573, #575 to #580, #582, #586 and #587 (the parameter sweep and its pages, the DE440 ephemeris with the model choices in place, a test of the workspace lists, the rail's first frame, solving for values and its pages, the overrides with the attribute dispersion, a stored thermal solve read again, the lag fixes in two parts, Copy as script on Compare and Monte Carlo, the backlog refresh, and the forms of the firmware section), the record of the 2.32.0 publication (#574), and the release's records. Tagged `spacemissionstudio-v2.33.0` on `4ee1a22` (`4ee1a227539879081d37e45566a3bc2b1c47149e`) with the tag workflow. |
 |  | 2.32.0's baseline was `develop` after its release pull request #569: the changes since the 2.31.0 tag, #539, #540, #543 to #546, #548, #549, #551, #552, #554, #555, #557, #558 and #560 to #568 (the script export with Copy as script, firmware in the loop phase 1 with the device interfaces and the SIL test tools, the debug run in two parts, the audit remnants, the sensors, attitude modes, slosh, atmosphere, facet shadowing and views from the review of NASA's 42, the subject workspaces with the Budgets area folded in, joints and glTF for STK, the thermal roadmap in two parts, the dynamics model page with task rates, the follow-ups of libration orbits, links, array drives and proximity, a toast test, rkf45's own tolerance, the trapped radiation belts, optical properties per face, and the reference-data cache and other fixes in CI), the record of the 2.31.0 publication (#556), and the release's records. Tagged `spacemissionstudio-v2.32.0` on `2270b6f` (`2270b6f69e6eb083ccd48c6ae4b27786415ce19d`) with the tag workflow. |
@@ -701,9 +701,9 @@ The record of each release, newest first: what it holds, and how it was tagged a
 Prepared 2026-12-28. 2.35.0 is a minor release: it adds features. It
 holds the work merged into `develop` since the 2.34.0 tag. Section 4
 lists the pull requests:
-- **C++ parts** (#598, #599, #600, #604, #608): the ray tracing and the
-  thermal solver, the plots, all 3D views, the look of the app, and the
-  forms of a scenario. An install from source keeps the Python code.
+- **C++ parts** (#598, #599, #600, #604, #608): the plots, all 3D views,
+  the look of the app, and the forms of a scenario. The ray tracing and the
+  thermal solver are in C++ too. An install from source keeps the Python code.
 - **Windows without Microsoft files** (#612, #614, #615): Python, Qt,
   NumPy, pandas and Basilisk built with GCC, and the C++ parts too.
 - **3D view** (#604, #608): the maps of the other central bodies, the
@@ -716,6 +716,10 @@ lists the pull requests:
 - **Corrections** (#605, #609, #619): short thruster pulses (K-59), drag
   around a body without an atmosphere, and the evidence of a firmware test
   with dropped steps.
+- **Corrections of the release itself** (#620), found on the new pictures.
+  In the C++ look, the **Generate** dialog of a thermal model opened with a
+  tiny 3D preview, and a part's colour was missing on its button in the 3D
+  model editor. 2.34.0 does not have these faults.
 - **Documents** (#601, #603, #610, #617): pages for beginners, forms for
   issues, and the sources and disclaimer pages, also in the app.
 - **The fork** (#602): Basilisk's own folders follow the original

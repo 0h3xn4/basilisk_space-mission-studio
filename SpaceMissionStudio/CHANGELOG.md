@@ -352,8 +352,6 @@ methods that come from others.
 - **The 3D views need OpenGL 3.3** in the installed app. Without it, for
   example in some virtual machines, the view says so in place of the
   picture.
-- **The Windows setup program is not signed.** Windows warns about an
-  unknown publisher.
 - **NumPy's developers call its build with GCC on Windows experimental.**
   The project runs NumPy's own tests on each build, and compares every
   template of the installed app with its recorded results.
