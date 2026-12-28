@@ -231,3 +231,17 @@ def test_generate_keeps_a_node_per_part_for_a_small_model():
         part.mass_kg = 1.0  # [kg]
     nodes = generate.default_nodes(model)
     assert all(nodes.get(part.name, part.name) == part.name for part in model.parts)
+
+
+def test_kept_mass_properties_are_not_shared_between_callers():
+    """Decision SM-7: the mass properties of a shape are kept, and each
+    caller gets its own arrays, so changing them changes no other's."""
+    from spacemissionstudio.model3d import shapes
+
+    size = {"x": 1.0, "y": 2.0, "z": 3.0}  # [m]
+    first = shapes.mass_properties("box", size, 12.0, False)  # [kg]
+    first.inertia_kg_m2[:] = 0.0
+    first.center_of_mass_m[:] = 9.0  # [m]
+    again = shapes.mass_properties("box", dict(reversed(size.items())), 12.0, False)  # [kg]
+    assert np.allclose(np.diag(again.inertia_kg_m2), [13.0, 10.0, 5.0])  # [kg*m^2] m (b^2 + c^2) / 12
+    assert np.allclose(again.center_of_mass_m, 0.0)

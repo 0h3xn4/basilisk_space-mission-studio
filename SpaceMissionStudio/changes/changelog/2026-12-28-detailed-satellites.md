@@ -30,3 +30,6 @@
   and the launcher envelope were checked with the deployed shape when a
   model folds with joints and has no stowed poses. Now the angle for
   launch of each joint counts.
+- **The checks stay quick with detailed 3D models** (decision SM-7). The
+  app keeps the mass properties of each shape instead of working them out
+  after every edit.

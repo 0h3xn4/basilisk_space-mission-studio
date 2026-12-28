@@ -44,6 +44,7 @@ true ``diameter * height``.
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 from dataclasses import dataclass
 
 import numpy as np
@@ -236,7 +237,16 @@ def mass_properties(shape: str, dims: dict[str, float], mass_kg: float, shell: b
                     sides: int = DEFAULT_SIDES) -> mp.MassProperties:
     """Local-frame mass properties of ``mass_kg`` spread through the shape
     (``shell`` False) or over its surface (True). Flat-sided shapes use the
-    exact mesh integrals; curved ones the closed forms."""
+    exact mesh integrals; curved ones the closed forms. Kept per set of
+    arguments (decision SM-7): a satellite has some 200 parts, and the
+    checks after each edit read them all again."""
+    kept = _mass_properties(shape, tuple(sorted(dims.items())), mass_kg, shell, sides)
+    return mp.MassProperties(kept.mass_kg, kept.center_of_mass_m.copy(), kept.inertia_kg_m2.copy())
+
+
+@lru_cache(maxsize=4096)
+def _mass_properties(shape: str, sizes: tuple, mass_kg: float, shell: bool, sides: int) -> mp.MassProperties:
+    dims = dict(sizes)
     if shape == "cylinder":
         return mp.cylinder(mass_kg, 0.5 * dims["diameter"], dims["height"], shell)
     if shape == "cone":

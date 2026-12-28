@@ -1,4 +1,4 @@
-## Detailed satellites for the templates (SM-1 to SM-6, 2026-12-28)
+## Detailed satellites for the templates (SM-1 to SM-7, 2026-12-28)
 
 The owner found the 3D models too simple in shape and in content
 (2026-12-27). On 2026-12-28 the owner saw one new model with its changed
@@ -40,3 +40,8 @@ These decisions replace MDL-1 and the part of MDL-2 about the hidden
   part of the surface model gets a node, and each group of the other parts
   gets one. That gives 5 to 20 nodes instead of hundreds. These are the
   proposals of the Generate dialog. Every choice can be changed.
+- **SM-7 (the mass properties of a shape are kept):** the checks after each
+  edit work out the mass properties of every part again. With 200 parts
+  that took 40 ms per spacecraft. The app now keeps the result for a shape
+  with the same size and mass, so it takes 14 ms. The numbers are the
+  same.
