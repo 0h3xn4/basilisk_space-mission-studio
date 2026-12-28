@@ -80,6 +80,8 @@ from PySide6.QtGui import (QColor, QGuiApplication, QIcon, QImage, QImageReader,
 from .theme.palettes import APP_ICON
 
 _logger = logging.getLogger(__name__)
+# Every failed image read of this process, as "path: reason", so a test can show why an earlier read failed.
+_read_failures: list[str] = []
 
 _GOLD = APP_ICON["body"]  # satellite body -- see module docstring for why gold, not decorative
 
@@ -187,6 +189,7 @@ def _texture_array(path: Path):
     image = reader.read()
     if image.isNull():
         _logger.warning("Could not read the image %s: %s", path, reader.errorString())
+        _read_failures.append(f"{path}: {reader.errorString()}")
         return None
     image = image.convertToFormat(QImage.Format.Format_RGB888)
     rows = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())

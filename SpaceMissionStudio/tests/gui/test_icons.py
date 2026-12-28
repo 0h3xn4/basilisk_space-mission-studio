@@ -280,7 +280,10 @@ def test_the_earth_shows_land_not_only_ocean(qapp):
 
     from spacemissionstudio.gui import icons
 
-    assert icons._earth_layer() is not None, "the bundled Earth texture did not load"
+    layer = icons._earth_layer()
+    earlier = [failure for failure in icons._read_failures if failure.startswith(str(icons._EARTH_TEXTURE))]
+    assert not earlier, f"the bundled Earth texture failed to load in this process: {earlier}"
+    assert layer is not None, "the bundled Earth texture did not load"
     size = 256
     image = icons._render(size).toImage()
     outer, rim, _radius = icons.plate_geometry(size)
@@ -317,6 +320,7 @@ def test_a_failed_texture_read_is_logged_and_not_kept(qapp, monkeypatch, caplog,
     texture = icons._EARTH_TEXTURE
     missing = tmp_path / "earth_day_2k.jpg"
     monkeypatch.setattr(icons, "_earth_layer_made", None, raising=False)
+    monkeypatch.setattr(icons, "_read_failures", [], raising=False)
     monkeypatch.setattr(icons, "_EARTH_TEXTURE", missing)
     with caplog.at_level(logging.WARNING, logger="spacemissionstudio.gui.icons"):
         assert icons._earth_layer() is None
