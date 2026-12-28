@@ -29,6 +29,7 @@ and ``thermal``, so the Problems panel places it.
 from __future__ import annotations
 
 from ..engine.findings import Finding
+from ..schema.base import content_text
 from . import geometry as geometry_module
 from . import network
 
@@ -44,10 +45,7 @@ def shaded_faces(model, geom) -> list:
     """The shading screen of ``model`` (``geometry.shading_screen``),
     cached on the model's content: it is ray casting, and the checks run
     on every edit."""
-    import json
-    from dataclasses import asdict
-
-    key = json.dumps(asdict(model), sort_keys=True, default=str)
+    key = content_text(model)
     if key not in _SCREEN_CACHE:
         if len(_SCREEN_CACHE) > 32:
             _SCREEN_CACHE.clear()

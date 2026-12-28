@@ -23,14 +23,18 @@ into the launcher, and drawn blankets that neither shade nor add thermal
 nodes."""
 
 import itertools
+import json
 import re
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from spacemissionstudio.model3d import kit, part_frames, raycast, satellites
+from spacemissionstudio.engine import scenario_checks
+from spacemissionstudio.model3d import equipment, kit, part_frames, raycast, satellites
 from spacemissionstudio.model3d import model as model3d
+from spacemissionstudio.schema.base import content_text
 from spacemissionstudio.schema.scenario import ModelJointConfig, ModelPartConfig, SpacecraftModelConfig, load_scenario
 from spacemissionstudio.thermal import generate
 
@@ -245,3 +249,29 @@ def test_kept_mass_properties_are_not_shared_between_callers():
     again = shapes.mass_properties("box", dict(reversed(size.items())), 12.0, False)  # [kg]
     assert np.allclose(np.diag(again.inertia_kg_m2), [13.0, 10.0, 5.0])  # [kg*m^2] m (b^2 + c^2) / 12
     assert np.allclose(again.center_of_mass_m, 0.0)
+
+
+@pytest.mark.parametrize("path", TEMPLATE_PATHS, ids=lambda p: p.stem)
+def test_the_content_text_is_the_text_of_asdict(path):
+    """Decision SM-10: the key of the kept results, and the model's hash in
+    the design check records, are made without a copy of every value. The
+    text must stay the one that the records had."""
+    scenario = load_scenario(path)
+    for config in [scenario, *scenario.spacecraft, *(sc.model for sc in scenario.spacecraft if sc.model is not None)]:
+        assert content_text(config) == json.dumps(asdict(config), sort_keys=True, default=str)
+
+
+def test_one_round_of_checks_derives_and_places_each_model_once(monkeypatch):
+    """Decision SM-10: the checks after an edit derived a model twice and
+    placed its parts again for each mounted item. Template 32 needed 0.2 s
+    so, with 12 items on 205 parts."""
+    scenario = load_scenario(next(TEMPLATES.glob("32_*.json")))
+    scenario_checks.plausibility_warnings(scenario, TEMPLATES)
+    scenario.spacecraft[0].dry_mass_kg += 0.01
+    derived, placed = [], []
+    derive, placements = model3d.derive, part_frames.placements
+    monkeypatch.setattr(model3d, "derive", lambda *a, **k: derived.append(1) or derive(*a, **k))
+    monkeypatch.setattr(equipment, "placements", lambda *a, **k: placed.append(1) or placements(*a, **k))
+    scenario_checks.plausibility_warnings(scenario, TEMPLATES)
+    assert len(derived) == 1
+    assert 0 < len(placed) < 12

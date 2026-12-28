@@ -1,4 +1,4 @@
-## Detailed satellites for the templates (SM-1 to SM-9, 2026-12-28)
+## Detailed satellites for the templates (SM-1 to SM-10, 2026-12-28)
 
 The owner found the 3D models too simple in shape and in content
 (2026-12-27). On 2026-12-28 the owner saw one new model with its changed
@@ -56,6 +56,13 @@ These decisions replace MDL-1 and the part of MDL-2 about the hidden
   The map, the preview of Generate and the temperatures in Results › 3D
   View now leave out the parts that SM-5 calls covers. The thermal model
   and its results stay the same.
+- **SM-10 (one round of checks builds each model once):** with the detailed
+  satellites the checks after an edit took up to 205 ms (template 32), and
+  about 10 ms before. They placed all parts again for each mounted item,
+  and built the model once more for the thermal checks. Now each is done
+  once for a round. The key of the kept results is made without a copy of
+  every value. The checks take 16 to 48 ms, and every finding, position and
+  mass is the same to the last bit.
 - **K44-17 (garbage collection in the window tests):** the fixture that
   collects garbage on the GUI thread only now covers a whole test file.
   Rationale: pytest makes a file's shared window before the fixtures of its

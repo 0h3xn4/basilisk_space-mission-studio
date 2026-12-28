@@ -593,13 +593,14 @@ def plausibility_warnings(scenario, base_dir=None) -> list[str]:
     unknown. Short lines, deterministic rules. Never
     raises. ``base_dir`` (the scenario file's folder) resolves relative
     model mesh paths."""
+    derived: dict = {}  # the derived 3D models, for the checks that need them (_derived)
     warnings: list[str] = []
     for name, check in (("orbits", _orbit_warnings), ("inclination", _inclination_warnings),
                         ("drag", _drag_warnings),
                         ("data coverage", _data_coverage_warnings),
-                        ("3D models", lambda s: _model_warnings(s, base_dir)),
+                        ("3D models", lambda s: _model_warnings(s, base_dir, derived)),
                         ("design checks", lambda s: _design_warnings(s, base_dir)),
-                        ("thermal models", lambda s: _thermal_warnings(s, base_dir)),
+                        ("thermal models", lambda s: _thermal_warnings(s, base_dir, derived)),
                         ("budgets", _budget_warnings), ("Monte Carlo dispersions", _dispersion_warnings),
                         ("attitude gain designs", _control_design_warnings)):
         warnings += _checked(name, check, scenario)
@@ -656,17 +657,21 @@ def _budget_warnings(scenario) -> list[str]:
     return warnings
 
 
-def _thermal_warnings(scenario, base_dir) -> list[str]:
+def _thermal_warnings(scenario, base_dir, derived: dict) -> list[str]:
     """The checks of each spacecraft's thermal model (thermal.checks):
     faces in no node or without optics, nodes without capacity or a path to
     space, and the faces other parts can shade."""
     if not any(sc.thermal is not None for sc in scenario.spacecraft):
         return []
     from ..thermal import checks
+    from ..thermal import geometry
 
     warnings: list[str] = []
     for sc in scenario.spacecraft:
-        warnings += checks.checks(sc, base_dir)
+        if sc.thermal is None or sc.model is None:
+            continue
+        geom = geometry.build(sc.model, base_dir, derived=_derived(sc, base_dir, derived), arrays=sc.solar_arrays)
+        warnings += checks.checks(sc, base_dir, geom)
     return warnings
 
 
@@ -681,26 +686,38 @@ def _design_warnings(scenario, base_dir) -> list[str]:
     return design_findings(scenario, base_dir)
 
 
-# One cache for every check, so mesh files are read once while editing.
+# One cache for every check, so mesh files are read once while editing, and an edit places again only the parts
+# that it moved.
 _MODEL_CACHE = None
 
 
-def _model_warnings(scenario, base_dir) -> list[str]:
-    """A spacecraft's 3D model that cannot be built, or whose mass
-    properties or facets differ from the stored ones."""
+def _derived(sc, base_dir, derived: dict):
+    """The 3D model of ``sc`` derived (``model3d.derive``) with the checks'
+    cache, once for all the checks of one round: ``derived`` keeps it by
+    the identity of ``sc`` (a scenario in work may use a name twice)."""
     global _MODEL_CACHE
-    if not any(sc.model is not None for sc in scenario.spacecraft):
-        return []
     from ..model3d import model as model3d
 
     if _MODEL_CACHE is None:
         _MODEL_CACHE = model3d.MeshCache()
+    if id(sc) not in derived:
+        derived[id(sc)] = model3d.derive(sc.model, base_dir, cache=_MODEL_CACHE)
+    return derived[id(sc)]
+
+
+def _model_warnings(scenario, base_dir, derived_models: dict) -> list[str]:
+    """A spacecraft's 3D model that cannot be built, or whose mass
+    properties or facets differ from the stored ones."""
+    if not any(sc.model is not None for sc in scenario.spacecraft):
+        return []
+    from ..model3d import model as model3d
+
     orbit_only = scenario.simulation_mode == "orbit_only"
     warnings: list[str] = []
     for sc in scenario.spacecraft:
         if sc.model is None:
             continue
-        derived = model3d.derive(sc.model, base_dir, cache=_MODEL_CACHE)
+        derived = _derived(sc, base_dir, derived_models)
         warnings += [Finding(f"{sc.name}: 3D model: {message}", "model.problem")
                      for message in derived.errors + derived.warnings]
         stale = model3d.stale_fields(sc, derived, orbit_only=orbit_only)

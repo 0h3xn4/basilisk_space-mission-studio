@@ -17,7 +17,7 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-28: a detailed satellite in every template (PR #626, decisions SM-1 to SM-7)
+## 2026-12-28: a detailed satellite in every template (PR #626, decisions SM-1 to SM-10)
 
 **Numbers change in the templates with an attitude, a thermal model, a
 budget or a surface model.** Every template has a new 3D model with its

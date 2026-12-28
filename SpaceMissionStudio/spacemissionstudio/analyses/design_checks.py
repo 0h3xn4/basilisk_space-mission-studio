@@ -44,13 +44,13 @@ launcher's mass and centre of mass. The mass budget's own traces
 from __future__ import annotations
 
 import hashlib
-import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 
 import numpy as np
 
 from ..engine.findings import Finding
 from ..engine.trace import Quantity, Trace, helper
+from ..schema.base import content_text
 from . import common
 from . import fov as fov_module
 from . import launcher as launcher_module
@@ -136,8 +136,7 @@ _MAX_FINDINGS = 32
 
 
 def _spacecraft_key(sc, base_dir) -> tuple:
-    text = json.dumps(asdict(sc), sort_keys=True, default=str)
-    return hashlib.sha256(text.encode()).hexdigest(), str(base_dir)
+    return hashlib.sha256(content_text(sc).encode()).hexdigest(), str(base_dir)
 
 
 def design_findings(scenario, base_dir=None) -> list[Finding]:

@@ -25,7 +25,10 @@ CQ-04, CQ-08)."""
 
 from __future__ import annotations
 
+import functools
+import json
 import math
+from dataclasses import fields, is_dataclass
 
 from .findings import Finding
 
@@ -70,6 +73,26 @@ def _prefixed(prefix: str, message: str) -> str:
     if isinstance(message, Finding):
         return Finding(text, message.rule_id, message.actual, message.limit)
     return text
+
+
+@functools.lru_cache(maxsize=None)
+def _field_names(kind: type) -> tuple[str, ...]:
+    return tuple(field.name for field in fields(kind))
+
+
+def _json_value(value):
+    if is_dataclass(value) and not isinstance(value, type):
+        return {name: getattr(value, name) for name in _field_names(type(value))}
+    return str(value)
+
+
+def content_text(config) -> str:
+    """The whole content of a schema object as text, the key of what is
+    computed from it: the text of ``json.dumps(asdict(config),
+    sort_keys=True, default=str)``, without the copy of every value that
+    ``asdict`` makes (a detailed satellite has some 10,000 values, and the
+    editor asks after every edit)."""
+    return json.dumps(config, sort_keys=True, default=_json_value)
 
 
 def _is_finite_number(value) -> bool:

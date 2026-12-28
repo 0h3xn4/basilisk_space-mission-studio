@@ -220,7 +220,7 @@ multi-body simulation, in this order.
   a first picture, and the front page starts with the 3D View.
 
 - **Better 3D models of the spacecraft.** Done in pull request #626
-  (2026-12-28, decisions SM-1 to SM-9). Every template, each new
+  (2026-12-28, decisions SM-1 to SM-10). Every template, each new
   spacecraft and the presets have a detailed satellite of the project's
   own design. The parts have the sizes and masses of published units,
   and `docs/sources.md` names them. The results of the templates with an

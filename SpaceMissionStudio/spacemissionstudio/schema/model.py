@@ -710,11 +710,9 @@ class SpacecraftModelConfig:
         """The names of the parts ``joint`` carries: its own and those in its
         groups and their subgroups."""
         groups = set(joint.groups)
-        carried = set(joint.parts)
-        for part in self.parts:
-            if any(group.name in groups for group in self.group_chain(part.group)):
-                carried.add(part.name)
-        return carried
+        inside = {name for name in {part.group for part in self.parts}
+                  if any(group.name in groups for group in self.group_chain(name))}
+        return set(joint.parts) | {part.name for part in self.parts if part.group in inside}
 
     def _validate_joints(self, where: str, part_names: list) -> None:
         names = [joint.name for joint in self.joints]

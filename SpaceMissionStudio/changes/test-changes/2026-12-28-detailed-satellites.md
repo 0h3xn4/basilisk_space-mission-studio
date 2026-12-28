@@ -86,3 +86,7 @@ the tests of:
   Measured on Windows: 0.005 % of a wheel speed's scale. On Linux, a
   change of the orbit by 1e-14 of itself moves a wheel speed by 0.012 %.
   On Linux nothing changes.
+- `.github/workflows/spacemissionstudio-cpp.yml`: the tests of the C++
+  pages share their work between the processes until the end
+  (`--dist worksteal`), as the other tests do. The job reached its time
+  limit, because some tests of the spacecraft form take minutes.

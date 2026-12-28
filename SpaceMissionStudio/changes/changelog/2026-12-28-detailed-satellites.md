@@ -36,9 +36,10 @@
   and the launcher envelope were checked with the deployed shape when a
   model folds with joints and has no stowed poses. Now the angle for
   launch of each joint counts.
-- **The checks stay quick with detailed 3D models** (decision SM-7). The
-  app keeps the mass properties of each shape instead of working them out
-  after every edit.
+- **The checks stay quick with detailed 3D models** (decisions SM-7 and
+  SM-10). The app keeps the mass properties of each shape instead of
+  working them out after every edit. One round of checks builds each model
+  once. It takes at most 0.05 s, with the same findings.
 - **The re-entry estimate of a detailed satellite takes seconds.** Like
   parts now fall once, and each fall is computed three times faster. The
   numbers are the same.
