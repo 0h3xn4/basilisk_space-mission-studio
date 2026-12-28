@@ -191,6 +191,11 @@ Two spacecraft can be joined at their ports (`Scenario.dockings`, schema
 run when the ports are near enough. They can separate with a push. See
 [Docking and separation](../models/docking-and-separation.md).
 
+A contact study (`Scenario.contact_studies`, schema 42, `MJScene`) shows
+how two spacecraft touch at their ports, or how one touches flat ground.
+It is beside the run and leaves out all devices. See
+[Contact studies](../models/contact.md).
+
 ### 3D spacecraft models
 
 A spacecraft can have a 3D model (`SpacecraftConfig.model`). You build

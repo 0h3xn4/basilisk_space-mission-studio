@@ -242,6 +242,10 @@ _FACTORIES = {
         "spacemissionstudio.gui.docking_editor").DockingEditorDialog(
             importlib.import_module("spacemissionstudio.schema.docking").DockingConfig("dock", "servicer", "client"),
             ["servicer", "client"]),
+    "contact_editor.ContactStudyDialog": lambda _p: importlib.import_module(
+        "spacemissionstudio.gui.contact_editor").ContactStudyDialog(
+            importlib.import_module("spacemissionstudio.schema.contact").ContactStudyConfig("touch", docking="port"),
+            ["port"], ["servicer", "client"]),
     "constellation_dialog.WalkerConstellationDialog": _simple("constellation_dialog", "WalkerConstellationDialog",
                                                               ["sat-1"]),
     "propagation_setup_dialog.PropagationSetupDialog": _propagation,

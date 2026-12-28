@@ -143,8 +143,8 @@ that has no effect.
   at once. The force of the port then acts a little beside the line
   between the ports, which gives a small error of the angular momentum.
   Keep the capture distance small.
-- There is no contact. Spacecraft that miss the port go through each
-  other.
+- A run has no contact. Spacecraft that miss the port go through each
+  other. A [contact study](contact.md) shows the touch, beside the run.
 - The push is one short kick. A real spring pushes over a stroke.
 - The flight software does not learn that the two are joined. Its control
   gains are for its own spacecraft. Set one of the two to no attitude

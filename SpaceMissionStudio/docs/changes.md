@@ -17,6 +17,18 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: schema version 42, contact studies (decisions MB-19 to MB-24)
+
+**No existing number changes.** The scenario file moves to version 42 for
+the list `contact_studies`. A study is beside the run: also a scenario that
+has one gives the same run as before.
+
+- **Affected:** no run. Each template's saved text changes in its
+  `schema_version` line only, so its hash changes.
+- Checked with `tests/test_contact.py`, `tests/gui/test_contact_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
 ## 2026-12-28: schema version 41, docking and separation (decisions MB-13 to MB-18)
 
 **No existing number changes.** The scenario file moves to version 41 for

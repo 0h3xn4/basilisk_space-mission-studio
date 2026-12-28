@@ -49,7 +49,7 @@ reason.
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 41, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 42, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -131,7 +131,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 41, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 42, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```
@@ -361,6 +361,7 @@ model. The ICD gives the file formats (`compliance/docs/ICD.md`, 5.3.11).
 |---|---|
 | `ccsds-validate file.opm ...` | Checks OPM, OMM or OEM files against the standard |
 | `ccsds-export scenario.json --out dir` | Writes the start state of each spacecraft as an OPM (an OMM for a TLE spacecraft) |
+| `contact scenario.json` | How two spacecraft touch at the ports of a docking, or how one touches flat ground: the force, the rebound and whether the ports join. It runs a contact study of the scenario, beside the run. Options: `--study NAME` (which one, when there are more), `--csv FILE.csv` (the course of every step). In the app: **Scenario › Contact**. See [Contact studies](../models/contact.md) |
 | `orbit-knowledge scenario.json` | How well the orbit can be known with the ground stations of the scenario, and how fast it is lost. Options: `--run N` (read a saved run), `--store`, `--spacecraft`, `--stations`, `--range-m`, `--range-rate-m-s`, `--angle-deg` and `--gnss-m` (the noise, or `none`), `--range-bias-m`, `--interval-s`, `--until-day` (the last measurement), `--start-position-m`, `--start-velocity-m-s`, `--drag-pct`, `--acceleration-m-s2`, `--csv FILE.csv`. In the app: **Orbit › Orbit knowledge**. See [Orbit knowledge](../models/orbit-knowledge.md) |
 | `make-tle 12 --out sat.tle` | A TLE that stays close to saved run 12, or to a CCSDS OEM file given in its place, and how far it is from it. Options: `--spacecraft`, `--from-day` and `--to-day` (the part to fit), `--epoch start` or `end`, `--number`, `--designator`, `--store`. In the app: **Orbit › TLE from a run**. See [A TLE from a run](../models/tle-from-a-run.md) |
 | `coverage scenario.json` | How often the spacecraft see each place on the Earth, and how long it waits in between. It runs the scenario first, or reads a saved run with `--run N`. Options: `--spacecraft`, `--elevation-deg` (10), `--cone-deg` or `--item` (the field of view), `--at-least` (spacecraft at once), `--sun-elevation-deg` (daylight), `--latitude-deg SOUTH NORTH`, `--longitude-deg WEST EAST`, `--cell-deg` (2), `--store`, `--csv FILE`. In the app: **Orbit › Coverage**. See [Coverage and revisit](../models/coverage.md) |

@@ -507,6 +507,15 @@ def _migrate_40_to_41(data: dict) -> dict:
     return data
 
 
+def _migrate_41_to_42(data: dict) -> dict:
+    """v41 -> v42: studies of two bodies that touch (``contact_studies``;
+    decisions MB-19 to MB-24). They are written only when set, so a version
+    41 file has none: the step only sets the version. Version 42 marks the
+    files that the versions before it cannot read."""
+    data["schema_version"] = 42
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -582,6 +591,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     38: _migrate_38_to_39,
     39: _migrate_39_to_40,
     40: _migrate_40_to_41,
+    41: _migrate_41_to_42,
 }
 
 

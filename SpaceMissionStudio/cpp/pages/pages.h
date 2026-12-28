@@ -38,6 +38,7 @@ QStringList pageNames();
 
 void attitudePage(Form& form, const PageContext& context);
 void communicationsPage(Form& form, const PageContext& context);
+void contactPage(Form& form, const PageContext& context);
 void devicesPage(Form& form, const PageContext& context);
 void dispersionPage(Form& form, const PageContext& context);
 void dockingPage(Form& form, const PageContext& context);

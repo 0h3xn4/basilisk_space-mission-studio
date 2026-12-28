@@ -82,6 +82,8 @@ from .assumptions_page import AssumptionsPage
 from .page_tree import PageTree, embed_dialog, watch_edits
 from .ground_station_editor import GroundStationListWidget
 from .link_editor import LinkListWidget
+from .contact_editor import ContactListWidget
+from .contact_result import ContactResultSection
 from .docking_editor import DockingListWidget
 from .mission_sequence_editor import MissionSequenceEditorWidget
 from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
@@ -267,6 +269,7 @@ class ScenarioEditorWidget(QWidget):
         self.ground_station_page = _page(self._build_ground_station_group())
         self.links_page = _page(self._build_links_group(), top=True)
         self.docking_page = _page(self._build_docking_group(), top=True)  # schema 41 (decision MB-13)
+        self.contact_page = _page(self._build_contact_group(), top=True)  # schema 42 (decision MB-19)
         # Its tree and form scroll themselves: in a plain page, which the area insets.
         self.mission_sequence_page = QWidget()
         QVBoxLayout(self.mission_sequence_page).addWidget(self._build_mission_sequence_group())
@@ -296,6 +299,7 @@ class ScenarioEditorWidget(QWidget):
         self.ground_station_item = tree.add_page("Ground stations", self.ground_station_page)
         self.links_item = tree.add_page("Links", self.links_page)
         self.docking_item = tree.add_page("Docking", self.docking_page)
+        self.contact_item = tree.add_page("Contact", self.contact_page)
         self.mission_sequence_item = tree.add_page("Mission sequence", self.mission_sequence_page)
         self.monte_carlo_item = tree.add_page("Monte Carlo", self.monte_carlo_page)
         self.sweep_item = tree.add_page("Sweep", self.sweep_page)
@@ -612,14 +616,39 @@ class ScenarioEditorWidget(QWidget):
         layout.addWidget(self.docking_list)
         return group
 
+    def _build_contact_group(self) -> QGroupBox:
+        """Scenario › Contact (schema 42, decision MB-19): studies of bodies that touch, beside the run."""
+        group = QGroupBox("Contact")
+        layout = QVBoxLayout(group)
+        self.contact_list = ContactListWidget()
+        scope(self.contact_list, "contact_studies")
+        self.contact_result = ContactResultSection()
+        self.contact_result.hide()  # until a study is selected
+        self.contact_list.selected.connect(self.contact_result.show_study)
+        self.contact_list.changed.connect(self.changed)
+        self.docking_list.renamed.connect(lambda old, new: self._rename_in_contact_studies("docking", old, new))
+        layout.addWidget(self.contact_list)
+        layout.addWidget(self.contact_result)
+        layout.addStretch(1)
+        return group
+
+    def _rename_in_contact_studies(self, key: str, old_name: str, new_name: str) -> None:
+        """A contact study follows its renamed docking or spacecraft."""
+        from ..schema import contact as contact_schema
+
+        studies = self.contact_list.to_list()
+        if contact_schema.rename(studies, key, old_name, new_name):
+            self.contact_list.from_list(studies)
+
     def _refresh_link_choices(self) -> None:
         """The Links page offers the scenario's spacecraft and stations as a
         link's ends, and its third bodies as the bodies that block it; the
-        Docking page offers the spacecraft."""
-        if not hasattr(self, "docking_list"):
+        Docking and Contact pages offer the spacecraft."""
+        if not hasattr(self, "contact_list"):
             return
         spacecraft = [sc.name for sc in self.spacecraft_list.to_list()]
         self.docking_list.set_spacecraft(spacecraft)
+        self.contact_list.set_choices([docking.name for docking in self.docking_list.to_list()], spacecraft)
         self.link_list.set_terminals(spacecraft,
                                      [gs.name for gs in self.ground_station_list.to_list()])
         self.link_list.set_third_bodies([body for body in self._gravity.third_body_perturbers
@@ -1008,6 +1037,7 @@ class ScenarioEditorWidget(QWidget):
             renamed = widget.to_list()
             if schema.rename(renamed, old_name, new_name):
                 widget.from_list(renamed)
+        self._rename_in_contact_studies("spacecraft", old_name, new_name)
 
     def _apply_node(self, node: _FormNode, kind: str, typing: bool = False) -> None:
         """A spacecraft's or station's form's values, when they validate:
@@ -1146,6 +1176,8 @@ class ScenarioEditorWidget(QWidget):
             self.link_list.flush()
         if hasattr(self, "docking_list"):
             self.docking_list.flush()
+        if hasattr(self, "contact_list"):
+            self.contact_list.flush()
 
     # -- the JSON page ---------------------------------------------------------
     def _on_changed_for_json(self) -> None:
@@ -1241,8 +1273,8 @@ class ScenarioEditorWidget(QWidget):
         """Whether ``page`` is one of the editor's own (not Templates or an
         analysis, which MainWindow adds)."""
         return page in (self.scenario_page, self.environment_page, self.spacecraft_page, self.ground_station_page,
-                        self.links_page, self.docking_page, self.mission_sequence_page, self.monte_carlo_page, self.sweep_page,
-                        self.solve_page, self.assumptions_page,
+                        self.links_page, self.docking_page, self.contact_page, self.mission_sequence_page,
+                        self.monte_carlo_page, self.sweep_page, self.solve_page, self.assumptions_page,
                         self.json_page) or self._node_of(page) is not None or self.operations_editor.owns(page)
 
     def _show_node(self, nodes: list, row: int):
@@ -1485,6 +1517,7 @@ class ScenarioEditorWidget(QWidget):
             ground_stations=self.ground_station_list.to_list(),
             links=self.link_list.to_list(),
             dockings=self.docking_list.to_list(),
+            contact_studies=self.contact_list.to_list(),
             monte_carlo=self.monte_carlo_group.to_dataclass(),
             mission_sequence=self.mission_sequence_editor.to_command_list(),
             fsw_exports=list(self._fsw_exports),
@@ -1760,6 +1793,7 @@ class ScenarioEditorWidget(QWidget):
         self._refresh_link_choices()
         self.link_list.from_list(list(getattr(scenario, "links", [])))
         self.docking_list.from_list(list(getattr(scenario, "dockings", [])))
+        self.contact_list.from_list(list(getattr(scenario, "contact_studies", [])))
         self._refresh_monte_carlo_spacecraft_names()
         self.monte_carlo_group.from_dataclass(scenario.monte_carlo)
         self.mission_sequence_editor.from_command_list(scenario.mission_sequence)

@@ -131,6 +131,26 @@
   "propellant_kg": "[kg] initial propellant mass available",
   "thrust_n": "[N]"
  },
+ "ContactStudyConfig": {
+  "closing_speed_m_s": "[m/s]",
+  "distance_m": "[m]",
+  "docking": "its name; empty: the spacecraft touches ground",
+  "down_b": "[-] the side to the ground",
+  "duration_s": "[s]",
+  "friction": "[-] Coulomb's coefficient",
+  "gravity_m_s2": "[m/s^2] over ground",
+  "latch": "the ports join within the capture distance and angle of the docking",
+  "lateral_speed_m_s": "[m/s]",
+  "offset_m": "[m]",
+  "parts_1": "names of the parts of spacecraft 1 that can touch; empty: all",
+  "parts_2": "the same for spacecraft 2",
+  "rate_deg_s": "[deg/s]",
+  "restitution": "[-]",
+  "slope_deg": "[deg] of the ground against gravity",
+  "spacecraft": "that touches flat ground; empty with a docking",
+  "stiffness_n_m": "[N/m]",
+  "tilt_deg": "[deg]"
+ },
  "ContingencyConfig": {
   "memory_fraction": "[-] above it: acquisitions of priority drop_priority or lower are dropped",
   "recover_soc": "[-] back to the plan above it",
@@ -778,6 +798,7 @@
  "Scenario": {
   "config_file": "The project configuration file this scenario uses (transparency audit, Phase 3b; spacemissionstudio.config.files): YAML naming parameters and the values the project gives them. Absolute, or relative to the scenario file's folder; None: every parameter has its default.",
   "configuration": "That file, read (config.registry.Configuration): set where the scenario is loaded (load_scenario, the GUI's editor), never saved, left out of the scenario's hash and of comparisons; the run's provenance records the file's SHA-256 and each value it changes.",
+  "contact_studies": "list[ContactStudyConfig]",
   "dockings": "list[DockingConfig]",
   "epoch_utc": "ISO 8601, e.g. \"2030-01-01T00:00:00\" -- single source of truth for time; TAI/TT/ET are DERIVED (see engine/time_system.py), never separately stored, so they cannot drift out of sync with epoch_utc.",
   "firmware": "The firmware projects of the firmware-in-the-loop bench (schema.firmware.FirmwareConfig; schema 23, decision FWS-1): device firmware and the attitude flight software with their sources, plants and test cases. None, as every scenario before it, and then not written.",

@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `41` |  |
+| `schema_version` | int | `42` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -30,6 +30,7 @@ Top-level scenario object (the JSON file's root).
 | `operations` | operations_schema.OperationsConfig / None | `None` |  |
 | `links` | list | `[]` | list[LinkConfig] |
 | `dockings` | list | `[]` | list[DockingConfig] |
+| `contact_studies` | list | `[]` | list[ContactStudyConfig] |
 | `sweep` | sweep_schema.SweepConfig / None | `None` |  |
 | `solve` | solve_schema.SolveConfig / None | `None` |  |
 | `firmware` | firmware_schema.FirmwareConfig / None | `None` |  |
@@ -254,6 +255,32 @@ Continuous (always-on), constant-magnitude thrust with a fixed DIRECTION IN A RO
 | `thrust_n` | float | `0.01` | [N] |
 | `isp_s` | float | `1500.0` | [s] |
 | `propellant_kg` | float | `2.0` | [kg] initial propellant mass available |
+
+## ContactStudyConfig
+
+One contact (schema 42, ``engine.contact``).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `docking` | str | `''` | its name; empty: the spacecraft touches ground |
+| `spacecraft` | str | `''` | that touches flat ground; empty with a docking |
+| `down_b` | list | `[0.0, 0.0, -1.0]` | [-] the side to the ground |
+| `gravity_m_s2` | float | `0.0` | [m/s^2] over ground |
+| `slope_deg` | float | `0.0` | [deg] of the ground against gravity |
+| `distance_m` | float | `0.1` | [m] |
+| `offset_m` | list | `[0.0, 0.0]` | [m] |
+| `closing_speed_m_s` | float | `0.05` | [m/s] |
+| `lateral_speed_m_s` | list | `[0.0, 0.0]` | [m/s] |
+| `tilt_deg` | list | `[0.0, 0.0, 0.0]` | [deg] |
+| `rate_deg_s` | list | `[0.0, 0.0, 0.0]` | [deg/s] |
+| `parts_1` | list | `[]` | names of the parts of spacecraft 1 that can touch; empty: all |
+| `parts_2` | list | `[]` | the same for spacecraft 2 |
+| `stiffness_n_m` | float | `100000.0` | [N/m] |
+| `restitution` | float | `0.3` | [-] |
+| `friction` | float | `0.2` | [-] Coulomb's coefficient |
+| `latch` | bool | `True` | the ports join within the capture distance and angle of the docking |
+| `duration_s` | float | `30.0` | [s] |
 
 ## ControlDesignConfig
 

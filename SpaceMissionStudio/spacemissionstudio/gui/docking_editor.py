@@ -200,6 +200,7 @@ class DockingListWidget(QWidget):
     form under it, or the empty state with Add while there is none."""
 
     changed = Signal()
+    renamed = Signal(str, str)  # a docking's old and new name
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -281,8 +282,10 @@ class DockingListWidget(QWidget):
     def _on_applied(self, row: int, item) -> None:
         if not 0 <= row < len(self._items) or item == self._items[row]:
             return
-        self._items[row] = item
+        old, self._items[row] = self._items[row], item
         self.list_widget.item(row).setText(docking_text(item))
+        if item.name != old.name:
+            self.renamed.emit(old.name, item.name)
         self.changed.emit()
 
     def _on_remove(self) -> None:

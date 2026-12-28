@@ -5297,9 +5297,43 @@ body work against each other.
 A docking needs a run with attitude, the integrator `rkf45` or `rkf78`,
 and no mission sequence. The **Plots** catalog shows when the ports are
 joined, the gap between them, and the force and the torque that they
-carry. The app does not simulate contact: spacecraft that miss the port
-go through each other. The method and its limits are in
+carry. A run does not simulate contact: spacecraft that miss the port go
+through each other. The method and its limits are in
 [Docking and separation](docs/models/docking-and-separation.md).
+
+### Contact studies
+
+A contact study shows how two spacecraft touch at the ports of a docking,
+or how one spacecraft touches flat ground. It gives the force, the
+rebound and whether the ports join. Studies are on the **Contact** page of
+the **Scenario** area, under **Docking**.
+
+A study is not a full run. Each spacecraft is one rigid body with its dry
+mass. It has no reaction wheels, thrusters, magnetic rods, propellant,
+moving arms or panels, flight software, drag or orbit. Each part of the
+3D model is filled to its convex hull. A study changes nothing in the run.
+
+1. Select **Add**. With a docking in the scenario, the study is about its
+   ports. Else it is about the first spacecraft over ground. Change that
+   with **Touches**.
+2. Type the start: the distance, the offset, the speeds, the tilt and the
+   rate. The tooltip of each field says from where it counts.
+3. Type the **Stiffness** and the **Restitution** of the contact. Take
+   them from a test or an analysis of the port. The largest force follows
+   from the stiffness.
+4. If only some parts can touch, type their names in **Parts of 1** and
+   **Parts of 2**.
+5. Select **Run study**. It takes some seconds. **Cancel** stops it.
+
+The page shows the first touch, the largest force, the impulse and the
+state at the end. The drawing shows one quantity over the time. Select
+**First touch** to see the touch itself, which often lasts only some
+milliseconds. **Save CSV...** writes every step. The command `contact`
+runs a study without the window.
+
+When the start or another part of the scenario changes, the numbers show
+as "not current" until you run the study again. The method and its limits
+are in [Contact studies](docs/models/contact.md).
 
 ### Running the flight software in the loop
 

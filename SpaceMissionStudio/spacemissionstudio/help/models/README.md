@@ -34,6 +34,7 @@ Each rule is a named parameter.
 | Analyses built on the 3D model: fields of view, thrusters, mass budget, launcher, disturbance torques, blinding, shading, exposure, brightness | [Analyses built on the 3D model](model-analyses.md) | `analyses.*` |
 | The pointing jitter of the reaction wheels' imbalance: the model, the rigid-hub swing, the check run | [Wheel imbalance jitter](wheel-jitter.md) | none (the wheels' `U_s`, `U_d` and speeds) |
 | The B-dot detumble with the torque rods: the law, its gain, the discrete step, the hand-over to the wheels | [B-dot detumble](detumble.md) | none (the spacecraft's `detumble` section) |
+| Contact studies: two spacecraft that touch at their ports, or one that touches flat ground, the spring, the damper and the latch | [Contact studies](contact.md) | none (the scenario's `contact_studies`) |
 | Docking and separation: two spacecraft joined at their ports, the capture, the stiffness of the port, the push | [Docking and separation](docking-and-separation.md) | none (the scenario's `dockings`) |
 | Arms and booms: segments that turn or slide during the run, their motors and plans, the reaction on the body | [Arms and booms](arms-and-booms.md) | none (the spacecraft's `hinged_segments` and `sliding_segments`) |
 | The flux of the trapped protons and electrons along a run: the AP8 and AE8 maps, the magnetic coordinates, the choices | [Trapped radiation belts](trapped-radiation.md) | none (the choices of the page) |

@@ -107,6 +107,7 @@ from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
 from .links import compact as compact_link
 from .docking import DockingConfig, validate_dockings  # noqa: F401 -- re-exported (schema 41, decision MB-13)
+from .contact import ContactStudyConfig, validate_contact_studies  # noqa: F401 -- re-exported (schema 42, decision MB-19)
 from . import arms as arms_schema
 from .arms import HingedSegmentConfig, SlidingSegmentConfig  # noqa: F401 -- re-exported (schema 39, decision MB-1)
 from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 32, OV-1)
@@ -3671,6 +3672,10 @@ class Scenario:
     # (schema.docking.DockingConfig; schema 41, decision MB-13), built by
     # engine.docking. Written only when there is one.
     dockings: list = field(default_factory=list)  # list[DockingConfig]
+    # Studies of two bodies that touch (schema.contact.ContactStudyConfig;
+    # schema 42, decision MB-19), which engine.contact simulates beside the
+    # run. Written only when there is one.
+    contact_studies: list = field(default_factory=list)  # list[ContactStudyConfig]
     # The parameter sweep (schema 29, decision PS-1): schema.sweep.SweepConfig;
     # None (the default) saves and hashes as before.
     sweep: sweep_schema.SweepConfig | None = None
@@ -4139,6 +4144,8 @@ class Scenario:
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
         _require_attitude_for_body_fixed_antennas(self.links, self.simulation_mode)
         self._validate_dockings()
+        validate_contact_studies(self.contact_studies, [docking.name for docking in self.dockings],
+                                 [sc.name for sc in self.spacecraft])
         _require(isinstance(self.overrides, list), "overrides must be a list")
         validate_overrides(self.overrides)
         # local import: schema.references only imports schema.scenario
@@ -4312,7 +4319,7 @@ class Scenario:
             del data["monte_carlo"]["outcomes"]
         if data["monte_carlo"]["sampling"] == "random":  # the same (schema 9, decision MC-52)
             del data["monte_carlo"]["sampling"]
-        for key in ("value_marks", "presets", "imports", "links", "dockings", "overrides"):  # the same
+        for key in ("value_marks", "presets", "imports", "links", "dockings", "contact_studies", "overrides"):  # the same
             if not data[key]:
                 del data[key]
         for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
@@ -4430,6 +4437,7 @@ class Scenario:
         imports = _records(ImportRecord, data.pop("imports", []), "imports")
         links = _records(LinkConfig, data.pop("links", []), "links")
         dockings = _records(DockingConfig, data.pop("dockings", []), "dockings")
+        contact_studies = _records(ContactStudyConfig, data.pop("contact_studies", []), "contact_studies")
         overrides = _records(OverrideConfig, data.pop("overrides", []), "overrides")
         _optional_sections_from_dict(data)
         data["firmware"] = firmware_schema.section_from_dict(data.get("firmware"), _record, _records, _fields_of)
@@ -4437,7 +4445,7 @@ class Scenario:
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,
                     mission_sequence=mission_sequence, fsw_exports=fsw_exports, value_marks=value_marks,
-                    presets=presets, imports=imports, links=links, dockings=dockings,
+                    presets=presets, imports=imports, links=links, dockings=dockings, contact_studies=contact_studies,
                     overrides=overrides)
         return _record(Scenario, data, "the scenario")
 

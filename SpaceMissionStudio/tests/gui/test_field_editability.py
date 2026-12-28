@@ -101,8 +101,8 @@ def _scenario(template: str, mutate):
 
 class EditorPage:
     """Pages of the Scenario editor: "general", "environment", "spacecraft" (the list), "spacecraft N"
-    (a spacecraft's form), "stations", "station N", "links", "docking", "sequence", "monte_carlo",
-    "operations"."""
+    (a spacecraft's form), "stations", "station N", "links", "docking", "contact", "sequence",
+    "monte_carlo", "operations"."""
 
     def __init__(self, name: str, scenario, pages: tuple) -> None:
         from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
@@ -147,7 +147,7 @@ class EditorPage:
                               "sequence": editor.mission_sequence_page, "monte_carlo": editor.monte_carlo_page,
                               "sweep": editor.sweep_page, "solve": editor.solve_page,
                               "assumptions": editor.assumptions_page, "links": editor.links_page,
-                              "docking": editor.docking_page}[kind])
+                              "docking": editor.docking_page, "contact": editor.contact_page}[kind])
         return found
 
     def read(self):
@@ -652,6 +652,22 @@ def _a_docking(scenario) -> None:
                                        separation_speed_m_s=0.1)]
 
 
+def _contact_studies(scenario) -> None:
+    """A study at the ports of a docking; its spacecraft, the ground and the gravity count in one over ground (schema
+    42, decision MB-19), which the page shows when its study is selected."""
+    from spacemissionstudio.schema.contact import ContactStudyConfig
+
+    _a_docking(scenario)
+    scenario.contact_studies = [ContactStudyConfig("touch", docking="port")]
+
+
+def _a_landing(scenario) -> None:
+    """A study of the first spacecraft over ground."""
+    from spacemissionstudio.schema.contact import ContactStudyConfig
+
+    scenario.contact_studies = [ContactStudyConfig("drop", spacecraft=scenario.spacecraft[0].name, gravity_m_s2=1.62)]
+
+
 def _no_pointing_budget(scenario) -> None:
     """The budgets section without its pointing budget, so Add pointing budget makes one."""
     scenario.spacecraft[0].budgets.pointing = None
@@ -696,6 +712,11 @@ PAGES: dict[str, tuple] = {
          ("Scenario.links", "LinkConfig")),
     "docking": ("editor", "21", ("docking",), _a_docking,
          ("Scenario.dockings", "DockingConfig")),
+    "contact": ("editor", "21", ("contact",), _contact_studies,
+         ("Scenario.contact_studies", "ContactStudyConfig")),
+    "contact over ground": ("editor", "21", ("contact",), _a_landing,
+         ("ContactStudyConfig.spacecraft", "ContactStudyConfig.down_b", "ContactStudyConfig.gravity_m_s2",
+          "ContactStudyConfig.slope_deg")),
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
     "sweep": ("editor", "01", ("sweep",), _a_sweep,
