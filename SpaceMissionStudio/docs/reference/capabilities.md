@@ -71,6 +71,7 @@ does not support the OCM and the XML form.
 | Set the orbit of a spacecraft from an OPM or a TLE-based OMM | **Import CCSDS OPM/OMM...** on its **Orbit** page | `ccsds-import` |
 | Write the starting orbits as OPMs (OMMs for TLE spacecraft) | **Export orbits as CCSDS...** | `ccsds-export` |
 | Write the trajectory of a run, one OEM for each spacecraft | **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...** | `run --oem` |
+| Find how well an orbit can be known with ground stations or GNSS, and how fast it is lost ([Orbit knowledge](../models/orbit-knowledge.md)) | **Orbit › Orbit knowledge** | `orbit-knowledge` |
 | Make a TLE that stays close to a run, with its distance from the run ([A TLE from a run](../models/tle-from-a-run.md)) | **Orbit › TLE from a run** | `make-tle` |
 | Check an OPM, OMM or OEM against the standard, each issue with its line and clause | **Check a CCSDS file...** | `ccsds-validate` |
 

@@ -145,6 +145,21 @@ def difference(a_scenario: dict, a_result, b_scenario: dict, b_result, spacecraf
                                 np.einsum("nij,nj->ni", dcm, vb - va), interpolated, notes)
 
 
+def recorded_states(result, spacecraft: str, body: str) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """``(times [s], positions [m], velocities [m/s])`` of ``spacecraft``
+    about ``body``, each time once; None where the run did not record them."""
+    position, velocity = (result.series.get(f"{spacecraft}.{part}") for part in ("position_N", "velocity_N"))
+    if position is None or velocity is None or not len(position.time_s):
+        return None
+    times, keep = np.unique(np.asarray(position.time_s, dtype=float), return_index=True)
+    r = np.asarray(position.data, dtype=float)[keep]
+    v = np.column_stack([np.interp(times, velocity.time_s, velocity.data[:, k]) for k in range(3)])
+    centre = result.series.get(f"ephemeris.{body}.position_N")
+    if centre is not None:
+        r = r - np.column_stack([np.interp(times, centre.time_s, centre.data[:, k]) for k in range(3)])
+    return times, r, v
+
+
 def hermite_states(t: np.ndarray, ts: np.ndarray, r: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The states at ``t`` from the samples ``(ts, r, v)``: the polynomial
     through the position and the velocity of the :data:`_WINDOW` nearest."""

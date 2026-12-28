@@ -58,7 +58,7 @@ import numpy as np
 
 from ..engine import geodesy, time_system
 from ..engine.events import SUN_OUTAGE, Event
-from ..engine.trajectory_difference import hermite_states
+from ..engine.trajectory_difference import hermite_states, recorded_states
 from ..operations import geometry
 
 SUN_DIAMETER_DEG = 0.53  # [deg] ITU-R S.1525-1, Annex 1
@@ -308,18 +308,13 @@ def of_run(result, scenario, least_loss_db: float = DEFAULT_LOSS_DB, angle_deg: 
         raise SunOutageError("Sun outages are computed for ground stations on the Earth, and the scenario has "
                              "another central body")
     _check(scenario.ground_stations, least_loss_db, angle_deg, frequency_hz)
-    centre = result.series.get(f"ephemeris.{body}.position_N")
     found = Found(scenario.epoch_utc, math.inf, 0.0)
     for spacecraft in scenario.spacecraft:
-        position, velocity = (result.series.get(f"{spacecraft.name}.{part}") for part in ("position_N", "velocity_N"))
-        if position is None or velocity is None or len(position.time_s) < 2:
+        recorded = recorded_states(result, spacecraft.name, body)
+        if recorded is None or len(recorded[0]) < 2:
             found.notes.append(f"{spacecraft.name}: the run recorded no position and velocity")
             continue
-        times, keep = np.unique(np.asarray(position.time_s, dtype=float), return_index=True)
-        r = np.asarray(position.data, dtype=float)[keep]
-        if centre is not None:
-            r = r - np.column_stack([np.interp(times, centre.time_s, centre.data[:, k]) for k in range(3)])
-        v = np.column_stack([np.interp(times, velocity.time_s, velocity.data[:, k]) for k in range(3)])
+        times, r, v = recorded
         t = np.append(np.arange(times[0], times[-1], _COARSE_S), times[-1])
         found.start_s, found.end_s = min(found.start_s, float(t[0])), max(found.end_s, float(t[-1]))
         seen: dict = {}  # the last times looked at, which every station shares: the states and the Sun, Earth-fixed

@@ -54,7 +54,7 @@ from sgp4.api import SGP4_ERRORS, WGS72, Satrec
 
 from ..constants import EARTH_GM_M3_S2
 from . import events, time_system, tle
-from .trajectory_difference import hermite_states
+from .trajectory_difference import hermite_states, recorded_states
 
 MAX_SAMPLES = 400  # [-] of the fit
 MIN_SAMPLES = 20  # [-]
@@ -296,15 +296,10 @@ def fit(result, scenario, spacecraft: str, start_s: float | None = None, end_s: 
     the end), with its epoch at the ``start`` or the ``end`` of the part."""
     if scenario.gravity.central_body != "earth":
         raise TLEFitError("a TLE is an orbit around the Earth, and the scenario has another central body")
-    series, speed = (result.series.get(f"{spacecraft}.{part}") for part in ("position_N", "velocity_N"))
-    if series is None or speed is None:
+    states = recorded_states(result, spacecraft, "earth")
+    if states is None:
         raise TLEFitError(f"the run recorded no position and velocity of {spacecraft!r}")
-    times, keep = np.unique(np.asarray(series.time_s, dtype=float), return_index=True)
-    r = np.asarray(series.data, dtype=float)[keep]
-    v = np.column_stack([np.interp(times, speed.time_s, speed.data[:, k]) for k in range(3)])
-    centre = result.series.get("ephemeris.earth.position_N")
-    if centre is not None:
-        r = r - np.column_stack([np.interp(times, centre.time_s, centre.data[:, k]) for k in range(3)])
+    times, r, v = states
     first = float(times[0]) if start_s is None else max(float(start_s), float(times[0]))
     last = min(float(times[-1]), first + 3.0 * _DAY_S) if end_s is None else min(float(end_s), float(times[-1]))
     inside = int(np.count_nonzero((times >= first) & (times <= last)))

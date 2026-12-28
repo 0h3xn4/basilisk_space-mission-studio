@@ -169,6 +169,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     save("events_tab.png")
     capture_radiation_dose(window, out, spin, wait)
     capture_tle_from_run(window, out, spin, wait)
+    capture_orbit_knowledge(window, out, spin, wait)
 
     # Compare: the same template again, two days long (the manual's caption).
     scenario = window.scenario_editor.to_scenario()
@@ -356,6 +357,20 @@ def capture_tle_from_run(window, out: Path, spin, wait) -> None:
     spin(1.0)  # [s]
     window.grab().save(str(out / "tle_from_run.png"))
     print(f"wrote {out / 'tle_from_run.png'}")
+
+
+def capture_orbit_knowledge(window, out: Path, spin, wait) -> None:
+    """``orbit_knowledge.png``: Orbit › Orbit knowledge for the run of
+    template 22, tracked for 0.7 days and then predicted."""
+    page = window.orbit_workspace.knowledge_page
+    window.show_view(page)
+    wait(lambda: page.found is not None, 60.0, "the orbit knowledge of template 22")  # [s]
+    page.until_box.setChecked(True)
+    page.until_field.setValue(0.7)  # [d] of one
+    wait(lambda: page.found is not None and page.found.until_s < page.found.time_s[-1], 60.0, "its prediction")  # [s]
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "orbit_knowledge.png"))
+    print(f"wrote {out / 'orbit_knowledge.png'}")
 
 
 def capture_radiation_dose(window, out: Path, spin, wait) -> None:
