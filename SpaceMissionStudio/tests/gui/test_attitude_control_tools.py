@@ -75,7 +75,7 @@ def test_the_control_margins_page_reads_out_tests_and_marks_a_changed_scenario(q
     page.set_scenario(scenario)
     assert page.body.isVisibleTo(page) and page.spacecraft_combo.currentText() == "sat-1"
     assert [row[0] for row in page.response_table.rows] == ["x", "y", "z"]
-    assert page.prediction_table.rows[2][3] == "21.69"
+    assert page.prediction_table.rows[2][3] == "18.98"
     assert not page.margins_sheet.isVisibleTo(page) and not page.save_button.isEnabled()
 
     def stub(scenario, name, max_gain, min_gain, progress=None, cancelled=None):

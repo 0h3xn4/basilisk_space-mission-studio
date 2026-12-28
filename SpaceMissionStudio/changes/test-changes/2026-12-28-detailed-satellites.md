@@ -6,9 +6,10 @@ of equipment matches the parts. Nothing that needs the Earth flies far
 from it. Each published size is on the page of sources. The stowed wings
 do not touch the bus. It also checks what counts as a cover.
 
-Two more new tests: the Customize dialog leaves out the parts of a
+More new tests: the Customize dialog leaves out the parts of a
 detailed model and says so (SM-8). The 3D model editor checks a model of
-many parts in the background, and shows the same picture as before.
+many parts in the background, and shows the same picture as before. A
+third new test: the temperature map leaves out the covers (SM-9).
 
 **Rewritten for the new models:** `tests/test_stock_models.py`.
 
@@ -22,12 +23,16 @@ wings (`docs/changes.md`). In `tests/test_template_claims.py`, template
 
 **The simple satellites stay for the tests.** Some tests compare with
 calculations by hand, such as the design checks and the thermal solver.
-Others need few parts: the groups, the equipment list and the options of
-Generate. They now load templates 28, 32 and 33 as they were, from
-`tests/data/simple_satellites/`. The window tests of Generate, of the
-mesh of a node and of the banded map do the same. So does the test that
-renames a part with a stowed pose: the detailed satellites fold with
-joints.
+Others need few parts or the old part names. They now load templates 28,
+32 and 33 as they were, from `tests/data/simple_satellites/`. These are
+the tests of:
+
+- the groups, the equipment list and the options of Generate;
+- the pages of the design checks, the model analyses and the re-entry
+  estimate, and the values that their cells explain;
+- the thermal pages, the mesh of a node and the banded map;
+- renaming a part with a stowed pose. The detailed satellites fold with
+  joints.
 
 **Changed checks:**
 
@@ -45,8 +50,12 @@ joints.
   needs parts that touch. So the test meshes the nodes of one part only.
 - `tests/gui/test_thermal_mesh_tab.py`: Generate leaves a group of units
   without a mesh (SM-6). The test asks for triangles in every mesh.
-- `tests/gui/test_spacecraft_editor.py`: the suggested gains follow the
-  new inertia.
+- `tests/gui/test_spacecraft_editor.py` and
+  `tests/gui/test_attitude_control_tools.py`: the suggested gains and the
+  delay margin follow the new inertia. So do the gains in
+  `tests/gui/test_gain_design.py` and `tests/gui/test_value_sheets.py`.
+- `tests/gui/test_copy_as_script.py`: the test of the re-entry script
+  gives the parts five materials in turn, not one for each name.
 - `tests/test_facet_shadowing.py`, `tests/test_scene3d.py` and
   `tests/test_thruster_pulse_integrator.py`: the new part names, hinge
   fittings and mass.

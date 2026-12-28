@@ -401,7 +401,8 @@ Exports, each with a provenance sidecar (T-31):
 You can colour the 3D model by temperature (**Run › Thermal**). Each part
 takes one value of its node: the hottest, the coldest, the mean, or the
 value at a time that you choose. The scale is diverging. Parts without a
-node are grey.
+node are grey. Parts that only cover an outer face, such as a blanket,
+are left out. They would hide the temperature of that face.
 
 ### How each summary value was computed
 

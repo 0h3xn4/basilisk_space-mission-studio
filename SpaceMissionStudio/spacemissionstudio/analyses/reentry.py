@@ -200,8 +200,8 @@ def descent(mass_kg, area_m2, thermal, emissivity, breakup_m, atmosphere) -> tup
     nose = math.sqrt(projected / math.pi)  # [m]
     melt_t, fusion, cp = (thermal["melting_temperature_k"], thermal["heat_of_fusion_j_kg"],
                           thermal["specific_heat_j_kg_k"]) if thermal else (None, None, None)
-    # state: altitude [m], speed [m/s], flight-path angle [rad], stored energy above 300 K [J]
-    state = np.array([breakup_m, math.sqrt(mu / (radius + breakup_m)), 0.0, 0.0])
+    h, v, gamma = float(breakup_m), math.sqrt(mu / (radius + breakup_m)), 0.0  # [m], [m/s], [rad] flight-path angle
+    energy = 0.0  # [J] stored above 300 K
     sensible = mass_kg * cp * (melt_t - INITIAL_TEMPERATURE_K) if thermal else math.inf  # [J]
     to_melt = mass_kg * fusion if thermal else math.inf  # [J]
 
@@ -210,29 +210,32 @@ def descent(mass_kg, area_m2, thermal, emissivity, breakup_m, atmosphere) -> tup
             return INITIAL_TEMPERATURE_K
         return INITIAL_TEMPERATURE_K + min(energy, sensible) / (mass_kg * cp)
 
-    def derivative(s):
-        h, v, gamma, energy = s
+    def derivative(h, v, gamma, energy):
         r = radius + h
         g = mu / r ** 2
         rho = atmosphere.density(h)
         drag = 0.5 * rho * v * v * projected / mass_kg  # [m/s^2] C_d = 1
         heat = SUTTON_GRAVES_K * math.sqrt(rho / nose) * v ** 3 * projected  # [W]
         heat -= emissivity * STEFAN_BOLTZMANN * area_m2 * temperature(energy) ** 4
-        return np.array([v * math.sin(gamma), -drag - g * math.sin(gamma), (v / r - g / v) * math.cos(gamma),
-                         heat if thermal else 0.0])
+        return (v * math.sin(gamma), -drag - g * math.sin(gamma), (v / r - g / v) * math.cos(gamma),
+                heat if thermal else 0.0)
 
-    while state[0] > 0.0:
-        k1 = derivative(state)
-        k2 = derivative(state + 0.5 * _STEP_S * k1)
-        k3 = derivative(state + 0.5 * _STEP_S * k2)
-        k4 = derivative(state + _STEP_S * k3)
-        state = state + _STEP_S / 6.0 * (k1 + 2 * k2 + 2 * k3 + k4)
-        state[3] = max(state[3], 0.0)
-        if state[3] >= sensible + to_melt:
-            return state[0], 0.0, 0.0, float(state[3])
-    melted = min(max(state[3] - sensible, 0.0), to_melt)
+    # Runge-Kutta 4 on plain numbers: a light fragment takes 70 000 steps, and arrays cost three times as long.
+    half, sixth = 0.5 * _STEP_S, _STEP_S / 6.0  # [s]
+    while h > 0.0:
+        a1, b1, c1, d1 = derivative(h, v, gamma, energy)
+        a2, b2, c2, d2 = derivative(h + half * a1, v + half * b1, gamma + half * c1, energy + half * d1)
+        a3, b3, c3, d3 = derivative(h + half * a2, v + half * b2, gamma + half * c2, energy + half * d2)
+        a4, b4, c4, d4 = derivative(h + _STEP_S * a3, v + _STEP_S * b3, gamma + _STEP_S * c3, energy + _STEP_S * d3)
+        h = h + sixth * (a1 + 2 * a2 + 2 * a3 + a4)
+        v = v + sixth * (b1 + 2 * b2 + 2 * b3 + b4)
+        gamma = gamma + sixth * (c1 + 2 * c2 + 2 * c3 + c4)
+        energy = max(energy + sixth * (d1 + 2 * d2 + 2 * d3 + d4), 0.0)
+        if energy >= sensible + to_melt:
+            return h, 0.0, 0.0, energy
+    melted = min(max(energy - sensible, 0.0), to_melt)
     surviving = mass_kg * (1.0 - melted / to_melt) if thermal else mass_kg
-    return None, surviving, float(state[1]), float(state[3])
+    return None, surviving, v, energy
 
 
 def _surface_areas(model, derived) -> dict:
@@ -268,6 +271,7 @@ def reentry_estimate(sc, base_dir=None, population_density_per_km2=None, scenari
     derived, _scene = common.derived_and_scene(sc, "deployed", base_dir)
     areas = _surface_areas(sc.model, derived)
     atmosphere = _Atmosphere()
+    ended: dict = {}  # a detailed satellite has many like parts: each different one falls once
     for part in sc.model.parts:
         if not part.counts_toward_mass or part.mass_kg <= 0.0 or areas.get(part.name, 0.0) <= 0.0:
             continue
@@ -278,8 +282,13 @@ def reentry_estimate(sc, base_dir=None, population_density_per_km2=None, scenari
         for emissivity, out in ((1.0, estimate.fragments), (0.0, estimate.demise_prone)):
             fragment = Fragment(part.name, part.material, float(part.mass_kg), areas[part.name], note=note,
                                 emissivity=emissivity, thermal=thermal)
-            demise_m, surviving, speed, absorbed = descent(part.mass_kg, areas[part.name], thermal, emissivity,
-                                                           breakup_km * 1000.0, atmosphere)
+            # Without thermal values the emissivity has no part in the descent.
+            like = (part.mass_kg, areas[part.name], part.material, emissivity) if thermal else \
+                (part.mass_kg, areas[part.name])
+            if like not in ended:
+                ended[like] = descent(part.mass_kg, areas[part.name], thermal, emissivity, breakup_km * 1000.0,
+                                      atmosphere)
+            demise_m, surviving, speed, absorbed = ended[like]
             if demise_m is not None:
                 fragment.demise_altitude_km = float(demise_m) / 1000.0
             fragment.surviving_mass_kg = surviving

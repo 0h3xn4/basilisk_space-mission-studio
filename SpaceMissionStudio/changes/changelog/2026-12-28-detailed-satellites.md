@@ -20,6 +20,8 @@
   or the cells of a panel lie within 25 mm over a face of the surface
   model. They no longer count as a shadow on that face, or as an obstacle
   in front of a sensor on it.
+- **The temperature map shows the faces under blankets and solar cells**
+  (decision SM-9). It leaves out the parts that only cover an outer face.
 - **Generate a thermal model from a detailed 3D model** (decision SM-6).
   The model has more than 40 parts: the dialog then proposes a node for
   each part of the surface model. The other parts get one node per group.
@@ -37,6 +39,9 @@
 - **The checks stay quick with detailed 3D models** (decision SM-7). The
   app keeps the mass properties of each shape instead of working them out
   after every edit.
+- **The re-entry estimate of a detailed satellite takes seconds.** Like
+  parts now fall once, and each fall is computed three times faster. The
+  numbers are the same.
 - **The 3D model editor answers quickly with many parts.** Without the C++
   view, the app now writes the picture without a step that took most of the
   time. The checks of a model with more than 40 parts run in the background.

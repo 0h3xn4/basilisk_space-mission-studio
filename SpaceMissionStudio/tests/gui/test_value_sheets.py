@@ -128,8 +128,8 @@ def test_the_status_bar_names_the_file_and_keeps_its_path_in_the_tooltip(window,
 # -- UI-14: sentences of numbers ------------------------------------------------------------------
 
 def test_the_control_gains_are_a_value_sheet(qtbot):
-    """"Unticked: K 0.0544, P 0.4663, integral off. That is K 3.5, P 30
-    (tuned for 900 kg*m^2) times mean inertia 13.99 kg*m^2 / 900." is one
+    """"Unticked: K 0.06043, P 0.518, integral off. That is K 3.5, P 30
+    (tuned for 900 kg*m^2) times mean inertia 15.54 kg*m^2 / 900." is one
     row per value, with its unit, and follows an inertia edit. (A new
     spacecraft has the stock 3D model's inertia, decision MDL-3.)"""
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
@@ -137,7 +137,7 @@ def test_the_control_gains_are_a_value_sheet(qtbot):
     dialog = SpacecraftEditorDialog()
     qtbot.addWidget(dialog)
     sheet = dialog.control_legend
-    assert sheet.value("Attitude gain K") == "0.0544" and sheet.value("Rate gain P") == "0.4663"
+    assert sheet.value("Attitude gain K") == "0.06043" and sheet.value("Rate gain P") == "0.518"
     units = {name: unit for name, _value, unit in sheet.rows}
     assert units["Attitude gain K"] == "N·m" and units["Rate gain P"] == "N·m·s" and units["Mean inertia"] == "kg·m²"
     for box in (dialog.ixx, dialog.iyy, dialog.izz):

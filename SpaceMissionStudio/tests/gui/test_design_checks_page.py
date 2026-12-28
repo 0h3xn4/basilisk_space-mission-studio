@@ -28,8 +28,8 @@ from spacemissionstudio.gui.design_checks_widget import STIFFNESS_NOTE, DesignCh
 from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.scenario import LauncherConfig, MountConfig, MountedEquipmentConfig, PartPoseConfig
 
-_TEMPLATE = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates" \
-    / "28_octagonal_bus_3d_model.json"
+_TEMPLATE = Path(__file__).resolve().parents[1] / "data" / "simple_satellites" \
+    / "28_octagonal_bus_3d_model.json"  # template 28 as six plain parts
 
 
 def _checked(qtbot, scenario):

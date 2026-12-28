@@ -75,12 +75,16 @@ class TemperatureMap:
         return None if not len(finite) else (float(finite.min()), float(finite.max()))
 
 
-def _geometry(elements) -> dict:
-    """The drawing of ``elements`` (thermal.mesh.Element), the same for
+def _geometry(mesh) -> dict:
+    """The drawing of ``mesh`` (thermal.mesh.MeshModel), the same for
     every temperature: triangles, which element each is of, outlines (a
-    hair off the face along its normal, so the faces do not hide them)."""
+    hair off the face along its normal, so the faces do not hide them).
+    Without the parts that only cover an outer face (``mesh.covers``): a
+    blanket would hide the temperatures under it."""
     triangles, owner, outlines = [], [], []
-    for k, element in enumerate(elements):
+    for k, element in enumerate(mesh.elements):
+        if element.part in mesh.covers:
+            continue
         for skin in element.skins:
             triangles.append(np.asarray(skin.triangles_b, dtype=float).reshape(-1, 3, 3))
             owner.append(np.full(len(triangles[-1]), k))
@@ -122,7 +126,7 @@ def _geometry_of(mesh) -> dict:
     (drawn again for each mode, time and band choice)."""
     drawing = getattr(mesh, "drawing", None)
     if drawing is None:
-        drawing = _geometry(mesh.elements)
+        drawing = _geometry(mesh)
         mesh.drawing = drawing
     return drawing
 
@@ -161,6 +165,7 @@ class CaseField:
     column_max_c: np.ndarray  # (c,) [degC]
     low_c: float  # [degC]
     high_c: float  # [degC]
+    covered: bool = False  # parts that only cover an outer face are left out of the drawing (SM-9)
 
     def element_values(self, values: np.ndarray) -> np.ndarray:
         """Per element the value of its column in ``values`` (c,); NaN in
@@ -214,6 +219,7 @@ def _meshed_field(case) -> CaseField:
     for k, element in enumerate(mesh.elements):
         node = int(node_of_element[k])
         labels.append(f"{field_.names[node] if node >= 0 else 'in no node'} ({element.part}, {element.face})")
+    node_of_element = np.where([e.part in mesh.covers for e in mesh.elements], -1, node_of_element)  # not drawn
     centroids = np.array([np.asarray(e.centroid_b, dtype=float) for e in mesh.elements]).reshape(-1, 3)
     return _finish(_geometry_of(mesh), labels, node_of_element, element_node, field_.temperature_c, field_.time_s,
                    names, True, centroids)
@@ -237,12 +243,14 @@ def _lumped_field(case, prepared) -> CaseField:
         skin = element.skins[0]
         entry = network_module._face_entry(entries, element.part, skin.face, skin.group)
         node = entry.node if entry is not None and entry.node else owner.get(element.part)
-        if node in names:
+        if node in names and element.part not in cut.covers:  # a cover is not drawn
             column[k] = names.index(node)
         labels.append(f"{node or 'in no node'} ({element.part}, {element.face})")
     centroids = np.array([np.asarray(e.centroid_b, dtype=float) for e in cut.elements]).reshape(-1, 3)
-    return _finish(_geometry(cut.elements), labels, column, column.copy(), case.solution.temperature_c,
+    made = _finish(_geometry(cut), labels, column, column.copy(), case.solution.temperature_c,
                    case.time_s, names, False, centroids)
+    made.covered = bool(cut.covers)
+    return made
 
 
 def temperature_map(case, prepared, mode: str = MODES[0], index: int = 0) -> TemperatureMap:
