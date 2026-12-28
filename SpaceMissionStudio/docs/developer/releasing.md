@@ -1420,8 +1420,9 @@ choice (decision WIN-1). Its release pull request #595 was merged at
 workflow ([run 52046090097](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52046090097)) passed the release check and tagged
 `8de74d5` at 02:44:49. The release workflow
 ([run 52046181081](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52046181081)) passed at the first attempt, attached the 8 files and
-published the release at 03:28:17. The Windows setup program is still
-to be added. The record of the publication sets the front-page
+published the release at 03:28:17. The Windows installer
+workflow ([run 52187130377](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52187130377)) added the Windows setup
+program at 23:47. The record of the publication sets the front-page
 `README.md` to 2.34.0. Run the installed `.deb` on more than template 01
 before the last head: a run around the Moon showed a fault that the
 tests missed.

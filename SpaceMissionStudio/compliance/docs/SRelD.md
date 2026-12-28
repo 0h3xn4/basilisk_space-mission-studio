@@ -4,8 +4,8 @@ DRD: ECSS-E-ST-40C Annex G
 Document: SMS-SRelD, issue 92, 2026-12-27. Remediation R14.
 
 **Status:** release **2.34.0**, published 2026-12-27 (03:28 UTC) for Linux,
-tag `spacemissionstudio-v2.34.0` on `8de74d5`. It has no Windows setup
-program yet (K-58). 2.34.0 is a minor release: it adds features.
+tag `spacemissionstudio-v2.34.0` on `8de74d5`. Its Windows setup program
+was added at 23:47 UTC (K-58). 2.34.0 is a minor release: it adds features.
 It brings the user's own flight software closer to the simulation. It
 also holds the radiation dose, gravity fields beyond the Earth and the
 Earth's albedo pressure. Arrays turn in the thermal model, and a run can
@@ -118,7 +118,7 @@ be wrong, and how to use it.
 |  | Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 58 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. |
 |  | The installers also carry CPython 3.14.8 (python-build-standalone 20261013, SHA-256 pinned) with every installed package and the reference data; each build lists them in its `SPACEMISSIONSTUDIO_RUNTIME.json`, and `docs/THIRD_PARTY_ASSETS.md` ("In the installers") gives their licences |
 | Platform | The installers: Linux x86_64 with glibc 2.34 or newer (`.deb`), Windows 10/11 x64; no Python needed. From source: Python 3.14 (3.11 to 3.13 are no longer supported; Basilisk 2.12.0 and PySide6 6.11 do not install on 3.15 yet) |
-| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.34.0_amd64.deb`, its bill of materials (`spacemissionstudio_2.34.0_amd64.cdx.json`, CycloneDX 1.6) and `SHA256SUMS-linux`. The Windows setup program (not signed, D-13), its bill of materials and `SHA256SUMS-windows` are not in this release at first (K-58, decision WIN-1); since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); 8 files in all. From 2.21.0 to 2.24.0 the release also attached the 22 PDF editions of `docs/pdf/` (decisions PDF-23 to PDF-25), 33 files in all. From 2.25.0 no PDF is attached (decision PDF-29, the owner, 2026-12-09): the installers carry the 22 PDF editions (the `.deb` in `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in the `docs` folder of the installation), and the release workflow stops when an installer lacks one or holds one that differs from `docs/pdf/` |
+| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.34.0_amd64.deb`, its bill of materials (`spacemissionstudio_2.34.0_amd64.cdx.json`, CycloneDX 1.6) and `SHA256SUMS-linux`. The workflow "SpaceMissionStudio Windows installer" added the Windows setup program (not signed, D-13), its bill of materials and `SHA256SUMS-windows` later on the same day (K-58, decision WIN-8). The sources of the Windows version's libraries are in the prerelease `windows-stack-1`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); 11 files in all, 8 of them at first. From 2.21.0 to 2.24.0 the release also attached the 22 PDF editions of `docs/pdf/` (decisions PDF-23 to PDF-25), 33 files in all. From 2.25.0 no PDF is attached (decision PDF-29, the owner, 2026-12-09): the installers carry the 22 PDF editions (the `.deb` in `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in the `docs` folder of the installation), and the release workflow stops when an installer lacks one or holds one that differs from `docs/pdf/` |
 | Documentation | SUM and `USER_MANUAL.md`; the documents in `compliance/docs/` |
 | Basilisk framework | No Basilisk source, module or test changed. |
 |  | Since 2.24.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 12cc900`): `.github/workflows/spacemissionstudio.yml`, which runs once per commit of a branch, runs pre-commit and splits the tests into shards (#401, decisions CI-1 and CI-3); `spacemissionstudio-licences.yml`, whose push runs are on `develop` only (CI-1); `spacemissionstudio-release.yml` and `spacemissionstudio-windows-installer.yml`, which check that each installer holds the PDF editions and attach no PDF (#419, PDF-29); and the front-page `README.md`, whose version badge and Version line the record of the 2.24.0 publication (#408) set to 2.24.0. Basilisk's own "Pull Request" workflow is turned off in the repository settings, not in its file (CI-2); "Nightly Wheels" stays on. |
@@ -318,7 +318,7 @@ Coverage was not measured again for this release.
 
 **Still open:** K-19 (about 0.4 s), K-22, K-23 (smaller), K-24 (fixed
 when a seed is set). Also K-25 to K-28, K-30, K-31 and K-34 to K-39.
-Also K-41 to K-45 (K-44 partly fixed), K-47 to K-51, K-56 and K-58.
+Also K-41 to K-45 (K-44 partly fixed), K-47 to K-51 and K-56.
 
 **Changes users notice:**
 - Run › Pipeline with its table, graph, module inspector and build
@@ -624,7 +624,7 @@ Also K-41 to K-45 (K-44 partly fixed), K-47 to K-51, K-56 and K-58.
 | K-57 | Closed: corrected for 2.34.0 (2026-12-26, #589, decision MA-05). The parts drawn for a traced array leave the traced scene. Was: ray-traced thermal radiation with **Arrays** on (`thermal.radiation.arrays`) also traced the parts of the 3D model that draw the same fixed solar wing. | 2.32.0 and 2.33.0: wrong temperatures for such a model: the wings come out near absolute zero and the body about 20 K too cold. No template uses the option, and it is off by default | `CHANGELOG.md` 2.34.0, Fixed; `CHANGELOG.md` 2.33.0, Known limits; `docs/changes.md`, 2026-12-26; `docs/DECISIONS.md` MA-05 |
 |  | It needs a fixed (not driven) solar array that the 3D model also draws. The panel and the drawn part then shaded each other and exchanged heat with each other. 2.32.0 added the option with the problem. |  |  |
 |  | If you solved such a model with 2.32.0 or 2.33.0, solve it again |  |  |
-| K-58 | Open (2026-12-27): 2.34.0 has no Windows setup program at first. The setup programs up to 2.33.0 hold proprietary files of Microsoft (its C++ runtime), and the owner wants none. | Windows users install from source with `packaging/install.ps1`; the setup program is added to the release when it holds no such file | `packaging/releases_without_windows.txt`; `docs/DECISIONS.md` WIN-1 |
+| K-58 | Closed (2026-12-27): the release has a Windows setup program without proprietary files of Microsoft (#612, decisions WIN-3 to WIN-8). Was: 2.34.0 had none at first. The setup programs up to 2.33.0 hold proprietary files of Microsoft (its C++ runtime), and the owner wants none. | None any more. With the same seed, sensor noise on Windows differs from earlier versions, because GCC's library draws other numbers | `packaging/releases_without_windows.txt`; `docs/DECISIONS.md` WIN-1 |
 | K-59 | Closed: corrected for 2.35.0 (2026-12-27, #609, decisions TPI-1 to TPI-3). A run with pulsed thrusters uses rkf45 when the scenario chooses rkf78. Was: rkf78 gave a thruster pulse shorter than a dynamics step the strength of 41/840 of a step, whatever its length. | 2.34.0 and earlier: wrong attitude for thruster control (template 11: 37.6° instead of 20.2° at 60 s), and small errors for wheel momentum dumping and for the propellant of a tank (template 17: 16.4 g instead of 17.5 g) | `CHANGELOG.md` 2.35.0, Fixed; `docs/changes.md`, 2026-12-27; `docs/DECISIONS.md` TPI-1 |
 |  | In an earlier release, choose rkf45 in **Propagation setup**. |  |  |
 
@@ -725,8 +725,8 @@ Basilisk is unchanged, and `packaging/constraints.txt` and
 `packaging/constraints-dev.txt` are unchanged since 2.33.0. NEPTUNE
 stays parked and is not in this release.
 
-**Linux only at first** (K-58, decision WIN-1): the release has no
-Windows setup program until one holds no proprietary Microsoft files.
+**Linux only at first** (K-58, decision WIN-1): the Windows setup program
+was added when it held no proprietary Microsoft files.
 
 #### How 2.34.0 was tagged and published
 
@@ -766,6 +766,22 @@ Windows setup program until one holds no proprietary Microsoft files.
   folder. The size and SHA-256 of each equal GitHub's. `sha256sum -c`
   passed for `SHA256SUMS-linux` (4 files) and `SHA256SUMS-sources` (2).
   The `.deb` holds no Windows program or library.
+- **The Windows setup program** was added later on the same day. The
+  workflow "SpaceMissionStudio Windows installer" built it from the
+  published wheel ([run 52187130377](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52187130377), on `develop` at `aa2958d`). The
+  run installed it silently and compared all templates with their
+  recorded results. It attached 3 files at 23:47 UTC: the setup program
+  (458,527,352 bytes, SHA-256
+  `4acac7e9c57ebbde7e80292a02e6fb2307ea63679b9c3b209c3dfdb68601f528`),
+  its bill of materials and `SHA256SUMS-windows`.
+- Before that, six runs repeated the full suite on the same Python and
+  Qt build ([run 52163428364](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52163428364)). Five passed. In one, the web page of the
+  3D model editor gave no answer within 20 seconds. The earlier Windows
+  build did the same twice in December. A comparison of both builds
+  followed: 480 of 480 page tests passed on each.
+- The installed app also opened its window with Windows' own window
+  system ([run 52182499775](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52182499775)). This was a run of a work branch. It was
+  stopped after that step, because a newer commit replaced it.
 
 ### Release 2.33.0
 

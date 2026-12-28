@@ -930,6 +930,20 @@
       "text_source": "LICENSE of the app, in the package's own dist-info"
     },
     {
+      "name": "SpaceMissionStudio C++ libraries",
+      "version": "the app's own",
+      "licence": "EUPL-1.2",
+      "holder": "SpaceMissionStudio",
+      "url": "https://github.com/0h3xn4/basilisk_space-mission-studio",
+      "type": "library",
+      "licence_basis": "SpaceMissionStudio/cpp, built by packaging/build_core.sh with GCC; Qt is used as shared libraries (LGPL-3.0); GCC's own runtime inside them is covered by the GCC Runtime Library Exception",
+      "match": [
+        "*spacemissionstudio/_native/libsms_*"
+      ],
+      "text_source": "LICENSE of the app, in the package's own dist-info",
+      "platform": "windows"
+    },
+    {
       "name": "GMAT Jacchia-Roberts atmosphere (ported to Python)",
       "version": "GMAT R2026a, 0h3xn4/GMAT_forked cecc225",
       "licence": "Apache-2.0",

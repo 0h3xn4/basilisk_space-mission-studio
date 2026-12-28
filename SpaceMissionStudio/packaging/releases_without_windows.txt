@@ -5,6 +5,5 @@
 # One line each: the version, then why. The release workflow builds, checks
 # and attaches the Linux files only when the version is listed here, and the
 # release notes give the reason. Every other version needs the Windows setup.
-# 2.34.0: decision WIN-1.
-
-2.34.0  It will be added to this page when it holds no proprietary Microsoft files. Until then, install with `packaging/install.ps1`.
+# None at the moment. 2.34.0 was here from its release until its setup
+# program was added (decisions WIN-1, WIN-8).

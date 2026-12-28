@@ -33,7 +33,10 @@ Usage::
 
     python -I gui_smoke.py INSTALLED_PYTHON VERSION
 
-The child inherits this process's environment and working folder. Exit
+The child inherits this process's environment and working folder. The
+Windows workflows run it twice: without a screen (``QT_QPA_PLATFORM`` is
+``offscreen``), and with Windows' own window system (``windows``), which is
+what a user gets (decision WIN-9). Exit
 status 0 when the child printed its marker; 1 when it ended or hung
 before it, with how it ended and its standard error.
 """
@@ -82,7 +85,7 @@ from spacemissionstudio.gui.main_window import MainWindow
 assert spacemissionstudio.__version__ == sys.argv[1], spacemissionstudio.__version__
 window = MainWindow()
 window.show()
-print("GUI started:", spacemissionstudio.__file__, "font", app.font().family(), flush=True)
+print("GUI started:", spacemissionstudio.__file__, "font", app.font().family(), "on", app.platformName(), flush=True)
 assert app.font().family() == "Inter", app.font().family()
 print({MARKER!r}, flush=True)
 faulthandler.cancel_dump_traceback_later()

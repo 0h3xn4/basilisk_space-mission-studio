@@ -840,8 +840,9 @@ validation runs against GMAT, IERS and SOFA, and the compliance matrix.
     The `.deb` was installed and run offline in a container, also over a
     1.1.0 package.
   - The release workflow builds, installs and runs both installers.
-  - Nobody has tried the Windows setup program by hand yet, and
-    `install.ps1` has not been run.
+  - CI installs the Windows setup program without questions and runs the
+    app. It also runs `install.ps1`. Nobody has tried the setup program by
+    hand yet.
   - [`packaging/README.md`](../../packaging/README.md) tells exactly what
     was run where.
   - On a minimal Linux installation, the web view of the plots needs

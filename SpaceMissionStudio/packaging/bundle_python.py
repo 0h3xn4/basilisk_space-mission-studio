@@ -638,6 +638,36 @@ def _licences_tool():
     return licences
 
 
+#: The C++ libraries of the app (build_core.sh), and the check that the bundled Python can use each of them.
+NATIVE_LIBRARIES = ("sms_core", "sms_pages", "sms_plots", "sms_style", "sms_view3d")
+_NATIVE_CHECK = """
+import os
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from spacemissionstudio import native
+from spacemissionstudio.gui import native_pages, native_plots, native_view3d
+from spacemissionstudio.gui.theme import native_style
+found = {"sms_core": native.core, "sms_pages": native_pages.library, "sms_plots": native_plots.library,
+         "sms_style": native_style.library, "sms_view3d": native_view3d.library}
+missing = sorted(name for name, library in found.items() if library() is None)
+if missing:
+    raise SystemExit("C++ libraries that the bundled app cannot use: " + ", ".join(missing))
+"""
+
+
+def add_native_libraries(python: Path, dest: Path, folder: Path) -> list[str]:
+    """Copy the app's C++ libraries for Windows from ``folder`` into the bundled app, and load each one
+    there (decision WIN-9): the app would only log one that does not fit, and be slow. Returns their paths."""
+    package = next(dest.glob("lib/python3.*/site-packages/spacemissionstudio"))
+    added = []
+    for name in NATIVE_LIBRARIES:
+        target = package / "_native" / f"lib{name}.dll"
+        target.parent.mkdir(exist_ok=True)
+        shutil.copy2(folder / target.name, target)
+        added.append(target.relative_to(dest).as_posix())
+    run_python(python, _NATIVE_CHECK)
+    return added
+
+
 def leave_out_unclear_data(dest: Path) -> list[str]:
     """Delete the files of every data set whose redistribution right is open or restricted
     (``components.json``, no ``waived_by``) from the bundle; return their relative paths.
@@ -696,7 +726,8 @@ def licence_gate(platform: str, dest: Path, mode: str) -> None:
 
 
 def bundle(platform: str, dest: Path, wheel: Path, constraints: Path, cache: Path,
-           archive: Path | None = None, prefix: str | None = None, licence_mode: str | None = None) -> dict:
+           archive: Path | None = None, prefix: str | None = None, licence_mode: str | None = None,
+           native: Path | None = None) -> dict:
     """Unpack the pinned CPython into ``dest``, install Basilisk and the
     wheel and add the reference data."""
     url, expected = PYTHON_BUILDS[platform]
@@ -724,6 +755,8 @@ def bundle(platform: str, dest: Path, wheel: Path, constraints: Path, cache: Pat
     removed = prune_unused(dest)
     print(f"Removed {len(removed)} files the app does not use (GPL-only Qt modules, Tcl/Tk, dbm, Qt translations, "
           "Basilisk's static libraries, bokeh and tornado)", flush=True)
+    if native is not None:
+        print("Added the C++ libraries: " + ", ".join(add_native_libraries(python, dest, native)), flush=True)
     if platform == "windows":
         microsoft = microsoft_files(dest)
         if microsoft:
@@ -776,6 +809,8 @@ def main(argv: list[str] | None = None) -> int:
                         "/opt/spacemissionstudio/python); the bytecode then names it")
     parser.add_argument("--licence-gate", choices=("fail", "warn", "off"),
                         help="what a licence problem does (legal/licences.py): default fail")
+    parser.add_argument("--native", type=Path, help="Windows: the folder with the app's C++ libraries, which "
+                        "build_core.sh built (the .deb gets its own from build_deb.sh)")
     args = parser.parse_args(argv)
     if args.sha256:
         if args.archive is None:
@@ -790,7 +825,7 @@ def main(argv: list[str] | None = None) -> int:
         unpack(fetch_archive(args.platform, args.cache, args.archive), args.dest.resolve())
         return 0
     manifest = bundle(args.platform, args.dest.resolve(), args.wheel.resolve(), args.constraints.resolve(),
-                      args.cache, args.archive, args.prefix, args.licence_gate)
+                      args.cache, args.archive, args.prefix, args.licence_gate, args.native)
     print(f"Bundled Python {manifest['python']} with SpaceMissionStudio {manifest['spacemissionstudio']} "
           f"and {len(manifest['packages'])} packages in {args.dest}")
     return 0

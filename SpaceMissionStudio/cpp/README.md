@@ -4,24 +4,24 @@ This folder holds the C++ code of SpaceMissionStudio. It grows step by step, and
 that makes the app slow. Basilisk stays as it is. The decisions CPP-1 to CPP-12 say how the parts fit
 together (`changes/decisions/` until the next release, then `docs/DECISIONS.md`).
 
-**What the app uses today:** the Linux package holds `sms_core`. The Python app runs its ray tracing and its
+**What the app uses today:** the installers for Linux and Windows hold `sms_core`. The Python app runs its ray tracing and its
 thermal solver there (`spacemissionstudio/native.py`, decision CPP-7). An install from source uses the numpy
 code, with the same results. To use your own build, name it in `SMS_CORE_LIBRARY`.
 
-The Linux package also holds `sms_plots`. It draws the plots of Results, Compare runs and the Monte Carlo
+They also hold `sms_plots`. It draws the plots of Results, Compare runs and the Monte Carlo
 statistics (`spacemissionstudio/gui/native_plots.py`, decision CPP-8). Elsewhere a web page draws them.
 `SMS_PLOTS_LIBRARY` names your own build.
 
-`sms_view3d`, in the same package, draws **Results › 3D View** with OpenGL
+`sms_view3d` draws **Results › 3D View** with OpenGL
 (`spacemissionstudio/gui/native_view3d.py`, decision CPP-9). It also draws the 3D view of the model editor and of
 the thermal pages (`spacemissionstudio/gui/native_model_view.py`, decision CPP-10). `SMS_VIEW3D_LIBRARY` names
 your own build.
 
-`sms_style`, also in that package, draws the app's look: buttons, fields, tables, tabs and menus
+`sms_style` draws the app's look: buttons, fields, tables, tabs and menus
 (`spacemissionstudio/gui/theme/native_style.py`, decision CPP-11). It reads the style sheet of `theme/qss.py`, so
 the design stays in one place. Elsewhere Qt draws that sheet. `SMS_STYLE_LIBRARY` names your own build.
 
-`sms_pages`, also in that package, has the pages that are written in C++ so far
+`sms_pages` has the pages that are written in C++ so far
 (`spacemissionstudio/gui/native_pages.py`, decision CPP-12). Elsewhere the Python page shows.
 `SMS_PAGES_LIBRARY` names your own build.
 The window is in no installer yet.
@@ -51,7 +51,7 @@ share no interpreter, so a long run cannot stop the window. If the window ends, 
 
 ## Build and test on Linux
 
-You need GCC 13 or later, CMake 3.25 or later, Ninja and Qt 6.4 or later with its headers. For the test inside
+You need GCC 13 or later, CMake 3.25 or later, Ninja and Qt 6.6 or later with its headers. For the test inside
 PySide6, Qt must be the version PySide6 brings.
 
 ```bash
@@ -70,19 +70,23 @@ SMS_PAGES_LIBRARY=/tmp/sms-cpp/bin/libsms_pages.so python -m pytest cpp/tests/te
 ```
 
 For the calculations alone, without Qt, add `-DSMS_WINDOW=OFF`. `packaging/build_core.sh` builds the
-four libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads.
+five libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads.
 
 ## Build and test on Windows
 
 Use the UCRT64 shell of [MSYS2](https://www.msys2.org/). It has GCC and Qt, and it needs no Visual Studio.
+The script installs the versions that the Windows version ships (decision WIN-9).
 CMake refuses Microsoft's compiler, because its programs need Microsoft's runtime files (decision CPP-5).
 
 ```bash
-pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-svg,python}
+packaging/windows/gcc/install_packages.sh
 cmake -G Ninja -S cpp -B C:/b/cpp
 cmake --build C:/b/cpp
 python cpp/tests/windows_dlls.py C:/b/cpp/bin/sms-run-window.exe   # lists every file it loads
 ```
+
+`packaging/build_core.sh` builds the five libraries for the setup program. The 3D views need OpenGL 3.3. On a
+computer without a graphics card, `cpp/tests/mesa_for_tests.py` gives the tests one that draws in the processor.
 
 The workflow `.github/workflows/spacemissionstudio-cpp.yml` does both on each change.
 

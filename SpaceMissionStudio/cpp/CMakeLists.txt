@@ -54,7 +54,7 @@ if(NOT SMS_WINDOW) # only the calculations
   return()
 endif()
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Svg Widgets Test)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Svg Widgets Test)
 set(CMAKE_AUTOMOC ON)
 
 # The engine host's client: Basilisk runs in a Python process of its own (decision CPP-2).

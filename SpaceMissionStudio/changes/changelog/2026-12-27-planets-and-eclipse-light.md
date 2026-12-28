@@ -8,6 +8,6 @@
   goes on. The light is the illumination factor of the run's own eclipse
   model.
 
-  Both need the C++ view, which the Linux package has. The Windows setup and
-  an install from source follow. There the other bodies stay plain spheres,
-  now lit from the side of the Sun.
+  Both need the C++ view, which the installers have. In an install from
+  source the other bodies stay plain spheres, now lit from the side of the
+  Sun.

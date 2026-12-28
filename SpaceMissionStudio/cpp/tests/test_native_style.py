@@ -107,8 +107,8 @@ def _frame(name="", **properties):
     return frame
 
 
-def _group():
-    group = QGroupBox("Drag")
+def _group(title="Drag"):
+    group = QGroupBox(title)
     layout = QVBoxLayout(group)
     layout.addWidget(QLabel("The least width of this box is that of this line"))
     return group
@@ -202,6 +202,7 @@ CONTROLS = {
     "check series": lambda: set_role(_checked(QCheckBox("Drag")), series="2"),
     "radio on": lambda: _checked(QRadioButton("Drag")),
     "group": _group,
+    "group with a longer title": lambda: _group("Solar pressure"),
     "tabs": _tabs,
     "progress": _progress,
     "scroll bar": _scrolled,
@@ -247,6 +248,12 @@ def _shown(qtbot, make) -> tuple[tuple[int, int], np.ndarray]:
     return size, pixels
 
 
+def _drawn(pixels: np.ndarray) -> tuple[int, ...]:
+    """Where a picture is not its corner's colour: left, top, right and bottom, and how many pixels."""
+    rows, columns = np.nonzero(np.abs(pixels - pixels[-1, -1]).max(axis=2) > 40)
+    return (*map(int, (columns.min(), rows.min(), columns.max(), rows.max())), len(rows)) if len(rows) else ()
+
+
 @pytest.mark.parametrize("mode", ("light", "dark", "dim"))
 def test_the_whole_style_sheet_is_read(qapp, look, mode, caplog):
     """The C++ style knows every selector and property of the app's sheet."""
@@ -268,7 +275,7 @@ def test_every_control_looks_as_qt_draws_it(qtbot, look, mode):
         size, pixels = _shown(qtbot, make)
         different = int((np.abs(pixels - wanted[name][1]).max(axis=2) > 40).sum())
         if size != wanted[name][0] or different > 40:
-            wrong[name] = (size, wanted[name][0], different)
+            wrong[name] = (size, wanted[name][0], different, _drawn(pixels), _drawn(wanted[name][1]))
     assert wrong == {}
 
 

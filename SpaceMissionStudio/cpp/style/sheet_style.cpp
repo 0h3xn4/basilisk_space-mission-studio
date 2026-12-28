@@ -954,9 +954,12 @@ SheetStyle::drawGroupBox(const Look& look,
         const Box& title = look.box(Part::Title, state);
         painter->save();
         painter->setFont(box.font(painter->font()));
+        // As Qt's own sheet does: in the middle of the room for the title and a space. The space has 3 px or 4 px.
+        QRect room = proxy()->subControlRect(CC_GroupBox, option, SC_GroupBoxLabel, widget);
+        room.setWidth(painter->fontMetrics().size(Qt::TextShowMnemonic, group->text + QLatin1Char(' ')).width());
         QProxyStyle::drawItemText(painter,
-                                  proxy()->subControlRect(CC_GroupBox, option, SC_GroupBoxLabel, widget).adjusted(2, 0, 2, 0),
-                                  Qt::TextShowMnemonic | Qt::AlignLeft | Qt::AlignVCenter,
+                                  room,
+                                  Qt::TextShowMnemonic | Qt::AlignHCenter | Qt::AlignVCenter,
                                   painted(option->palette, title, { QPalette::WindowText }),
                                   option->state & State_Enabled,
                                   group->text,

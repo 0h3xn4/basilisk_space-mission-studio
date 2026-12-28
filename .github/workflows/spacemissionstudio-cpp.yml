@@ -21,6 +21,8 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/gui/monte_carlo_insight.py"
       - "SpaceMissionStudio/packaging/build_core.sh"
       - "SpaceMissionStudio/packaging/qt_for_cpp.sh"
+      - "SpaceMissionStudio/packaging/windows/gcc/install_packages.sh"
+      - "SpaceMissionStudio/packaging/windows/gcc/packages.lock"
       - ".github/workflows/spacemissionstudio-cpp.yml"
   pull_request:
     paths: *paths
@@ -137,12 +139,11 @@ jobs:
           if-no-files-found: warn
 
   # MSYS2's UCRT64 environment: GCC and Qt without Visual Studio (decision
-  # CPP-5). It is a rolling release; its versions are pinned with the
-  # Windows package, not here.
+  # CPP-5), the versions of the Windows package (decision WIN-9).
   windows:
     name: Windows, GCC (MSYS2 UCRT64)
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: "1"
@@ -152,30 +153,32 @@ jobs:
         working-directory: SpaceMissionStudio
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
-      # Only the other end of the pipes, in this test: Basilisk's Windows
-      # wheel in the usual Python for Windows, which holds Microsoft's
-      # runtime. Nothing of it is shipped or loaded into the C++ window.
-      # The Basilisk built with GCC takes its place when that build is on
-      # develop (decision CPP-5).
+      # What users get: Python, Qt for Python and Basilisk built with this
+      # GCC (decision WIN-3), with the app of the checkout and the test tools.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
-        id: python
         with:
           python-version: "3.14"
-      - name: Install the tool and Basilisk for the engine process
-        shell: bash
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt "bsk[all]==2.12.0" -e ".[dev,gui]"
+      - uses: ./.github/actions/sms-windows-stack
+        with:
+          install: "true"
       - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
         uses: ./.github/actions/sms-reference-data
-      - name: GCC and Qt from MSYS2
+      # The other test jobs have no screen; a user does.
+      - name: The app's window with Windows' own window system
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: windows
+          QT_FORCE_STDERR_LOGGING: "1"
+        run: |
+          $version = python -c "import spacemissionstudio; print(spacemissionstudio.__version__)"
+          python -I packaging\gui_smoke.py C:\sms\bin\python.exe $version
+          exit $LASTEXITCODE
+      - name: The pinned GCC and Qt
         env: &msys
           MSYSTEM: UCRT64
           CHERE_INVOKING: "1"
           MSYS2_PATH_TYPE: minimal
-        run: |
-          pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-svg,python}
-          pacman -Q | grep -E 'ucrt-x86_64-(gcc|qt6-base|qt6-svg|cmake) '
+        run: packaging/windows/gcc/install_packages.sh
       - name: Build
         env: *msys
         run: |
@@ -189,18 +192,67 @@ jobs:
           MSYSTEM: UCRT64
           CHERE_INVOKING: "1"
           MSYS2_PATH_TYPE: minimal
-          SMS_ENGINE_PYTHON: ${{ steps.python.outputs.python-path }}
+          SMS_ENGINE_PYTHON: C:/sms/bin/python.exe
           SMS_SCREENSHOT: C:/b/window-windows.png
         run: |
+          unset MSYSTEM  # with it, the Python of the engine process takes "/" as the path separator
           code=0
           ctest --test-dir C:/b/cpp --output-on-failure || code=$?
           cat C:/b/cpp/test_*.txt  # Qt Test prints nothing here without a console window
           exit $code
+      - name: The C++ libraries, as the setup program gets them
+        id: native
+        env: *msys
+        run: |
+          mkdir -p C:/sms-native/spacemissionstudio
+          packaging/build_core.sh C:/sms-native
+      # The runner has no OpenGL of its own that the 3D views can use: Mesa draws in the processor, in this test only.
+      - name: Mesa's OpenGL for the tests of the 3D views
+        env: *msys
+        run: |
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
+          python cpp/tests/mesa_for_tests.py C:/msys64/ucrt64/bin C:/sms/bin
+      # Each of the next steps also runs when the one before it failed: one run then shows every failure.
       - name: The C++ calculations give the results of the Python ones
-        shell: bash
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        shell: pwsh
         env:
-          SMS_CORE_LIBRARY: C:/b/cpp/bin/libsms_core.dll
-        run: python -m pytest cpp/tests/test_same_results.py tests/test_thermal_solver*.py -q -n auto -p no:cacheprovider
+          SMS_CORE_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_core.dll
+          SMS_CPP_BIN: C:/sms-native/spacemissionstudio/_native
+        run: |
+          python -m pytest cpp/tests/test_hosting.py -q -p no:cacheprovider
+          if ($LASTEXITCODE -ne 0) { throw "the hosting tests failed" }
+          # pwsh does not expand a "*" for pytest
+          python -m pytest cpp/tests/test_same_results.py tests/test_thermal_solver.py tests/test_model_raycast.py -q -n auto -p no:cacheprovider
+          exit $LASTEXITCODE
+      # The widgets inside PySide6's process: the comparison of each with what it replaces, and the app's own tests of
+      # the pages that hold them. The Linux job runs more of those.
+      - name: The C++ plots, look and pages in today's window
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        shell: pwsh
+        env:
+          SMS_PLOTS_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_plots.dll
+          SMS_STYLE_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_style.dll
+          SMS_PAGES_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_pages.dll
+        run: |
+          python -m pytest cpp/tests/test_native_plots.py cpp/tests/test_native_style.py cpp/tests/test_native_pages.py tests/gui/test_plot_view.py tests/gui/test_plot_items.py tests/gui/test_spacecraft_editor.py tests/gui/test_style_sheet_swap.py -q -n auto -p no:cacheprovider
+          exit $LASTEXITCODE
+      # With Windows' own window system: Qt's offscreen one has no OpenGL on Windows.
+      - name: The C++ 3D views in today's window
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        shell: pwsh
+        env:
+          SMS_PLOTS_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_plots.dll
+          SMS_STYLE_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_style.dll
+          SMS_VIEW3D_LIBRARY: C:/sms-native/spacemissionstudio/_native/libsms_view3d.dll
+          QT_QPA_PLATFORM: windows
+          QT_OPENGL: software
+          GALLIUM_DRIVER: llvmpipe  # Mesa's own renderer: its first choice on Windows needs a Direct3D 12 card
+          QT_FORCE_STDERR_LOGGING: "1"  # without it, Windows gets Qt's messages for a debugger only
+        run: |
+          python -m pytest cpp/tests/test_native_view3d.py cpp/tests/test_native_model_view.py cpp/tests/test_native_scenes.py -v -p no:cacheprovider
+          "exit code $LASTEXITCODE"
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: ${{ !cancelled() }}
         with:
