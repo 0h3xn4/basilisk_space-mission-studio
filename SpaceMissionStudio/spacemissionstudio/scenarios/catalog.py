@@ -49,7 +49,8 @@ budgets", after 34. 49 (links between two terminals, decision XL-1) in
 "Power, communications and data", after 26. 50 (a Sun-Earth L2 halo orbit, decision LP-10) in
 "Deep space and navigation", first. 51 (Sun-tracking solar array drives,
 decisions SAD-8 to SAD-10) in "Spacecraft model, thermal and budgets",
-after 27.
+after 27. 52 (a microsatellite detumble after separation, decision BD-8) in
+"Attitude and control", after 13.
 """
 
 from __future__ import annotations
@@ -108,6 +109,7 @@ CATEGORIES: tuple[Category, ...] = (
               "17_fuel_tank_depletion.json",
               "12_reaction_wheel_momentum_dumping.json",
               "13_magnetic_torque_rod_momentum_management.json",
+              "52_microsat_detumble_after_separation.json",
               "14_css_sun_heading_estimation.json",
               "47_sensor_faults.json",
               "21_disturbance_torques.json")),

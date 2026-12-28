@@ -67,7 +67,7 @@ theirs.
 
 | Tool | Ideas |
 |---|---|
-| [42](https://github.com/ericstoneking/42), a spacecraft simulator from NASA | Links with a Doppler shift, runs in step with real time, wheel jitter, solar array drives, libration point orbits |
+| [42](https://github.com/ericstoneking/42), a spacecraft simulator from NASA | Links with a Doppler shift, runs in step with real time, wheel jitter, solar array drives, libration point orbits, a B-dot detumble after separation, the rocking and lateral modes of a wheel |
 | GMAT and FreeFlyer | A scenario in two parts: the resources and the mission sequence |
 | GMAT | Orbits that repeat their ground track and frozen orbits, Sun outages, a TLE from a run, the difference between two runs, how well an orbit can be known |
 | TAT-C, a coverage library beside GMAT | Coverage and revisit times |
@@ -143,6 +143,7 @@ contains no software of CNES.
 | Relative motion | Clohessy and Wiltshire, 1960; D'Amico, PhD thesis, TU Delft, 2010; D'Amico and Montenbruck, JGCD 29(3), 2006; Gaias and D'Amico, JGCD 38(6), 2015; Koenig, Guffanti and D'Amico, JGCD 40(7), 2017 |
 | Libration points | Szebehely, *Theory of Orbits*, 1967; Farquhar and Kamel, 1973; Richardson, 1980; Howell, 1984; Howell and Pernicka, 1988 and 1993 |
 | Attitude | Wertz, chapters 17 and 19; Sidi, *Spacecraft Dynamics and Control*; Wie, *Space Vehicle Dynamics and Control*, 2nd ed.; Markley and Crassidis, 2014; Shuster and Oh, 1981; *Spacecraft Gravitational Torques*, NASA SP-8024, 1969 |
+| Detumble and wheel vibration | Avanzini and Giulietti, JGCD 35(4), 2012, doi:10.2514/1.53074; Stickler and Alfriend, J. Spacecraft and Rockets 13(5), 1976, doi:10.2514/3.57089; Yadav and Goyal, IEEE Aerospace Conference, 2020, arXiv:2009.14292; Masterson, S.M. thesis, MIT, 1999, hdl:1721.1/80018; Masterson, Miller and Grogan, J. Sound and Vibration 249(3), 2002, doi:10.1006/jsvi.2001.3868 |
 | Fuel slosh | Abramson, NASA SP-106; Dodge, 2000 |
 | Thermal analysis | Gilmore, *Spacecraft Thermal Control Handbook*, vol. 1; Gebhart, *Heat Transfer*, 1971; Howell, *A Catalog of Radiation Configuration Factors* |
 | Radio links | Hamkins, [IPN Progress Report 42-184](https://ipnpr.jpl.nasa.gov/progress_report/42-184/184D.pdf), 2011 |

@@ -1,29 +1,29 @@
 {
  "date": "2026-12-27",
  "size": {
-  "sloc_total": 212680,
+  "sloc_total": 213252,
   "sloc_by_package": {
-   "(top level)": 8392,
+   "(top level)": 8400,
    "analyses": 6344,
    "commands": 3379,
    "config": 1733,
-   "engine": 51431,
+   "engine": 51849,
    "fil": 10046,
-   "fsw_export": 2953,
-   "gui": 94065,
+   "fsw_export": 2957,
+   "gui": 94138,
    "idm": 1477,
    "model3d": 4541,
    "operations": 3735,
-   "scenarios": 168,
-   "schema": 13040,
+   "scenarios": 170,
+   "schema": 13107,
    "sil": 3479,
    "thermal": 7897
   },
-  "test_sloc": 134310
+  "test_sloc": 134495
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 13145,
+  "functions": 13174,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -66,7 +66,7 @@
    ],
    [
     "spacemissionstudio/engine/series_names.py::_spacecraft_series",
-    32
+    31
    ],
    [
     "spacemissionstudio/engine/ccsds_odm.py::read",
@@ -223,12 +223,12 @@
   ]
  },
  "tests": {
-  "test_functions": 6903,
+  "test_functions": 6916,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 76,
-  "per_ksloc": 0.36,
+  "corrective_commits": 129,
+  "per_ksloc": 0.6,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }
 }

@@ -5,7 +5,7 @@
 leaves out the rotor's own modes, which test stands show to amplify the
 imbalance near certain speeds. Burki picked Wave A, which holds it, on
 2026-12-27. The model is the published one of Masterson, Miller and
-Grogan (J. Sound Vib. 249(3), 2002), written in this project's own words;
+Grogan (J. Sound Vib. 249(3), 2002) and Masterson's MIT thesis (1999), written in this project's own words;
 no 42 code is used.
 
 - **Decision WJ-11: five optional params of a reaction wheel, for the

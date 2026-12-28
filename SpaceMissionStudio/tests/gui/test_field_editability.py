@@ -777,6 +777,8 @@ PAGES: dict[str, tuple] = {
           "OrbitIC.libration_branch", "OrbitIC.libration_amplitude_km", "OrbitIC.libration_phase_deg",
           "OrbitIC.libration_y_amplitude_km", "OrbitIC.libration_z_phase_deg",
           "SpacecraftConfig.libration_station_keeping", "LibrationStationKeepingConfig")),
+    "spacecraft_52": ("editor", "52", ("spacecraft 0",), None,
+         ("DetumbleConfig",)),
     "spacecraft_41": ("editor", "41", ("spacecraft 0",), _sun_heading_bound,
          ("NavigationErrorConfig.attitude_step_deg", "NavigationErrorConfig.rate_step_deg_s",
           "NavigationErrorConfig.sun_step_deg", "NavigationErrorConfig.position_step_m",
@@ -987,6 +989,8 @@ NOT_IN_A_FORM: dict[tuple, str] = {
                                               "thrusters): no template lets the tick alone validate",
     ("SpacecraftConfig", "magnetic_momentum_management"): "its tick works, but the validation ties it to the "
                                                           "actuators (wheels and torque rods)",
+    ("SpacecraftConfig", "detumble"): "its tick works, but the validation ties it to the actuators: torque rods "
+                                      "without magnetic momentum management need it, so template 52 cannot drop it",
     ("ThermalConductorConfig", "kind"): "the cell offers the three kinds (tests/gui/test_field_editability.py::"
                                         "test_a_thermal_cell_offers_its_choices); each kind needs its own cells first",
     ("ThermalDissipationConfig", "source"): "the cell offers the loads; a load replaces the power only after the "

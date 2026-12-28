@@ -458,6 +458,14 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "the 3D model, 'part: face'.", "A facet that matches no face is never shadowed: it pushes with its "
          "whole area whenever it faces the Sun or the flow.", "Take the facets from the 3D model, or rename "
          "the facet after its face.", override=_RESULT),
+    Rule("detumble.unstable_step", "The B-dot detumble's gain times the flight software step over the smallest "
+         "inertia must stay below 2, and the body must turn less than half a turn in one step.",
+         "Past either limit the discrete B-dot law pushes the wrong way and may spin the body up "
+         "(Yadav and Goyal, 2020, arXiv:2009.14292).", "Take a shorter flight software step or a smaller detumble gain_n_m_s.",
+         override=_RESULT),
+    Rule("detumble.not_ended", "A detumble ends when the body rate stays below its limit for the hold time.",
+         "Until then the wheels get no torque, so the spacecraft is not pointed.",
+         "Run longer, raise until_rate_deg_s, or use stronger torque rods.", override=_RESULT),
     Rule("run.cannot_shadow", "A tracked body whose radius Basilisk's eclipse does not know cannot shadow the "
          "spacecraft.", "Its shadow is left out of the sunlight, the eclipses, the solar panels and the "
          "solar radiation pressure.", "Accept it, or stop tracking the body (dynamics.shadowing_bodies).",

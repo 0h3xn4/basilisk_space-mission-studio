@@ -51,6 +51,7 @@ from spacemissionstudio.schema.scenario import (
     CommsPointingConfig,
     ConstantThrustConfig,
     DataHandlingConfig,
+    DetumbleConfig,
     DispersionConfig,
     FuelTankConfig,
     GeoStationKeepingConfig,
@@ -3458,6 +3459,46 @@ def build_51_sun_tracking_solar_arrays() -> Scenario:
     )
 
 
+# Template 52's microsatellite (decision BD-8): the 150 kg bus of template 13,
+# its three wheels and three 15 A*m^2 torque rods.
+_DETUMBLE_ROD_DIPOLE_A_M2 = 15.0  # [A*m^2] as template 13's
+_TIP_OFF_RATE_DEG_S = (3.0, -4.0, 2.0)  # [deg/s] after separation, 5.4 deg/s in all
+
+
+def build_52_microsat_detumble_after_separation() -> Scenario:
+    # A 150 kg microsatellite leaves its launcher tumbling at 5.4 deg/s (I42-28,
+    # decision BD-8). Its torque rods take the rate out with the B-dot law
+    # while the wheels rest; then the wheels hold it in the orbit frame
+    # (hillPoint: +x up, +z along the orbit normal).
+    axes = (("x", [1.0, 0.0, 0.0]), ("y", [0.0, 1.0, 0.0]), ("z", [0.0, 0.0, 1.0]))
+    spacecraft = SpacecraftConfig(
+        name="sat-1",
+        orbit=_starter_orbit(),
+        dry_mass_kg=_MICROSAT_MASS_KG,
+        inertia_kg_m2=_box_inertia(_MICROSAT_MASS_KG, _MICROSAT_SIZE_M),
+        sigma_bn_init=[0.1, 0.2, -0.3],
+        omega_bn_b_init_rad_s=[round(math.radians(rate), 6) for rate in _TIP_OFF_RATE_DEG_S],  # [rad/s]
+        fsw_mode="hillPoint",
+        actuators=[
+            *[ActuatorConfig(kind="reaction_wheel", name=f"rw-{a}", params={"gsHat_B": axis, **_MICROSAT_WHEEL})
+              for a, axis in axes],
+            *[ActuatorConfig(kind="magnetic_torque_rod", name=f"mtq-{a}",
+                             params={"gtHat_B": axis, "max_dipole_a_m2": _DETUMBLE_ROD_DIPOLE_A_M2})
+              for a, axis in axes],
+        ],
+        detumble=DetumbleConfig(until_rate_deg_s=0.5, hold_s=120.0),  # [deg/s], [s]
+    )
+    return Scenario(
+        name="52 - Microsatellite detumble after separation",
+        description=DESCRIPTIONS["52"],
+        epoch_utc=_STARTER_EPOCH_UTC,
+        simulation_mode="full_attitude",
+        gravity=GravityConfig(central_body="earth", central_body_degree=0),
+        sim_settings=SimSettings(duration_days=2.5 / 24.0, dynamics_task_rate_s=1.0, integrator="rkf78"),
+        spacecraft=[spacecraft],
+    )
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _save(build_01_two_body_circular_orbit(), "01_two_body_circular_orbit.json")
@@ -3513,6 +3554,7 @@ def main() -> None:
     _save(build_49_relay_crosslinks_and_doppler(), "49_relay_crosslinks_and_doppler.json")
     _save(build_50_sun_earth_l2_halo_orbit(), "50_sun_earth_l2_halo_orbit.json")
     _save(build_51_sun_tracking_solar_arrays(), "51_sun_tracking_solar_arrays.json")
+    _save(build_52_microsat_detumble_after_separation(), "52_microsat_detumble_after_separation.json")
 
 
 if __name__ == "__main__":

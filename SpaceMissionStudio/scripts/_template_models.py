@@ -475,6 +475,7 @@ BUILDERS = {
     "49": {"relay-geo": t03, "*": lambda sc: microsat(sc)},
     "50": {"*": leo_classic},
     "51": {"*": tracking_wings},
+    "52": {"*": lambda sc: microsat(sc)},
 }
 
 # Templates whose run must keep the spacecraft's own flat-plate (cannonball)

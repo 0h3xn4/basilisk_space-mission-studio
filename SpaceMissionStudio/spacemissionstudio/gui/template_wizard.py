@@ -2598,7 +2598,42 @@ _SPECS: dict[str, TemplateWizardSpec] = {
             _duration_page("wing-2 turns back from its stop about once an orbit.", SimSettings._MAX_SINGLE_RUN_DAYS),
         ],
     ),
+    "52_microsat_detumble_after_separation.json": TemplateWizardSpec(
+        template_filename="52_microsat_detumble_after_separation.json",
+        pages=[
+            WizardPageSpec(
+                title="Detumble",
+                intro="The torque rods take out the tumble, then the wheels take over.",
+                fields=[
+                    WizardField(
+                        "End below rate", "The body rate at which the detumble ends.",
+                        lambda s: _sc(s).detumble.until_rate_deg_s,
+                        lambda s, v: setattr(_sc(s).detumble, "until_rate_deg_s", v),
+                        0.05, 5.0, decimals=2, step=0.1, suffix=" °/s", hint="Lower: a longer detumble",
+                    ),
+                    WizardField(
+                        "Hold time", "How long the rate must stay below the limit before the wheels take over.",
+                        lambda s: _sc(s).detumble.hold_s,
+                        lambda s, v: setattr(_sc(s).detumble, "hold_s", v),
+                        0.0, 3600.0, decimals=0, step=30.0, suffix=" s", hint="Longer: a calmer start for the wheels",
+                    ),
+                    WizardField(
+                        "Torque rod dipole", "The largest dipole of each of the three torque rods.",
+                        lambda s: _rods(s)[0].params["max_dipole_a_m2"],
+                        lambda s, v: [rod.params.__setitem__("max_dipole_a_m2", v) for rod in _rods(s)],
+                        0.5, 50.0, decimals=1, step=1.0, suffix=" A·m²", hint="Smaller: a longer detumble",
+                    ),
+                ],
+            ),
+            _duration_page("The detumble ends at about 73 min.", SimSettings._MAX_SINGLE_RUN_DAYS),
+        ],
+    ),
 }
+
+
+def _rods(scenario) -> list:
+    """The first spacecraft's magnetic torque rods (template 52's wizard)."""
+    return [a for a in _sc(scenario).actuators if a.kind == "magnetic_torque_rod"]
 
 
 def get_wizard_spec(template_filename: str) -> TemplateWizardSpec | None:
