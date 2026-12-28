@@ -462,6 +462,24 @@ _DATA_HANDLING_DISPLAYS = {
 }
 
 
+_JOINT = re.compile(r"\.(?:hinged|sliding)\.(?P<segment>[^.]+)\.(?P<leaf>angle|rate|motor_torque|extension|speed|motor_force)$")
+_JOINT_PLOTS = {  # the last part of the name -> title, axis label, unit, factor
+    "angle": ("Joint Angle", "Angle", "deg", _RAD2DEG), "rate": ("Joint Rate", "Rate", "deg/s", _RAD2DEG),
+    "motor_torque": ("Joint Motor Torque", "Torque", "N*m", 1.0),
+    "extension": ("Joint Extension", "Extension", "m", 1.0), "speed": ("Joint Speed", "Speed", "m/s", 1.0),
+    "motor_force": ("Joint Motor Force", "Force", "N", 1.0)}
+
+
+def _joint_display(name: str) -> SeriesDisplay | None:
+    """The joints of arms and booms (``engine.arms``)."""
+    found = _JOINT.search(name)
+    if found is None:
+        return None
+    title, label, unit, factor = _JOINT_PLOTS[found["leaf"]]
+    return SeriesDisplay(f"{title}: {found['segment']}", label, unit, factor,
+                         {found["leaf"]: label, "command": "Command"})
+
+
 def _solar_array_display(name: str) -> SeriesDisplay | None:
     """``"{sc}.solar_array.{array}.<field>"`` series (``engine.solar_arrays``)."""
     if ".solar_array." not in name:
@@ -653,7 +671,7 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
     """
     for fn in (_believed_display, _vector_display, _frame_view_display, _libration_display, _earth_radiation_display,
                _orbit_element_display, _controller_display, _comms_and_thermal_display,
-               _access_pair_display, _monte_carlo_display, _data_handling_display, _solar_array_display,
+               _access_pair_display, _monte_carlo_display, _data_handling_display, _solar_array_display, _joint_display,
                _optical_navigation_display, _landmark_navigation_display, _link_display):
         result = fn(name)
         if result is not None:
@@ -741,6 +759,8 @@ def plot_group(name: str, series: TimeSeries) -> str:
         return "Thermal" if tuple(series.columns) == ("temperature",) else "Sensors"
     if ".optical_navigation." in name or ".landmark_navigation." in name or _BLINDING in name:
         return "Sensors"
+    if _JOINT.search(name):
+        return "Attitude"
     if ".solar_array." in name:
         return "Power" if name.endswith(".power") else "Attitude"
     if name.endswith(_POWER_ENDINGS):

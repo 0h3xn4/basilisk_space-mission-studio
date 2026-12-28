@@ -30,7 +30,8 @@ from ..schema.base import content_text
 #: Ray samples per cone or face when a spacecraft sets none (model_analyses.samples).
 DEFAULT_SAMPLES = 256
 
-_SCENES: dict = {}  # (model hash, configuration, base_dir) -> (DerivedModel, Scene)
+# (model hash, configuration, base_dir) -> (DerivedModel, Scene), the one used last at the end (derived_and_scene)
+_SCENES: dict = {}
 _MAX_SCENES = 16
 
 
@@ -71,12 +72,14 @@ def derived_and_scene(sc, configuration: str = "deployed", base_dir=None):
     if sc.model is None:
         raise AnalysisError(f"{sc.name} has no 3D model")
     key = (model_hash(sc.model), configuration, str(base_dir))
-    if key not in _SCENES:
+    kept = _SCENES.pop(key, None)
+    if kept is None:
         derived = model3d.derive(sc.model, base_dir=base_dir, configuration=configuration)
+        kept = derived, scene_from_model(sc.model, derived, configuration, base_dir)
         if len(_SCENES) >= _MAX_SCENES:
             _SCENES.pop(next(iter(_SCENES)))
-        _SCENES[key] = (derived, scene_from_model(sc.model, derived, configuration, base_dir))
-    derived, found = _SCENES[key]
+    _SCENES[key] = kept  # at the end: the model used longest ago goes first
+    derived, found = kept
     # A part that could not be built (an unreadable mesh file) is missing from the scene: what it would block,
     # shade or add to the re-entry would be lost without a word, so no analysis is made on such a model.
     broken = [f"{part.name} ({part.error})" for part in derived.parts if part.mesh is None]

@@ -44,8 +44,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT.parent))
 
 from spacemissionstudio import cli  # noqa: E402
-from spacemissionstudio.schema import (budgets, command, firmware, flight_software, formations, model,  # noqa: E402
-                                       records, scenario, solve, sweep, thermal)
+from spacemissionstudio.schema import (arms, budgets, command, firmware, flight_software, formations,  # noqa: E402
+                                       model, records, scenario, solve, sweep, thermal)
 
 
 def _default(f: dataclasses.Field) -> str:
@@ -102,8 +102,8 @@ def build_cli() -> int:
 
 
 def build() -> int:
-    classes = [c for module in (scenario, model, formations, records, thermal, budgets, command, firmware, sweep, solve,
-                                flight_software)
+    classes = [c for module in (scenario, arms, model, formations, records, thermal, budgets, command, firmware, sweep,
+                                solve, flight_software)
                for _n, c in inspect.getmembers(module, inspect.isclass)
                if dataclasses.is_dataclass(c) and c.__module__ == module.__name__
                and (module is not flight_software or not c.__dataclass_params__.frozen)]  # its catalogue is not in a file

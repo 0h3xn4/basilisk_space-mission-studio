@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `38` |  |
+| `schema_version` | int | `39` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -559,6 +559,26 @@ The thermistors, the heaters' supply and the firmware's limits on the heater ben
 | `duty_min` | float | `0.01` | [-] |
 | `stuck_steps` | float | `60.0` | [-] 0: no check |
 | `step_max_s` | float | `10.0` | [s] the thermal model's longest step |
+
+## HingedSegmentConfig
+
+One segment of a jointed arm (schema 39, ``engine.arms``, decisions MB-1 to MB-8): a rigid body that turns about ``joint_axis_b`` (right hand) through ``joint_position_b_m``, moved by a motor. Positions and directions are in the body frame with every joint at angle 0. Its mass and inertia act on the spacecraft: a move of the arm turns the body.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `attached_to` | str | `''` | the hinged segment that carries it, or "" for the spacecraft's body |
+| `mass_kg` | float | `1.0` | [kg] |
+| `joint_position_b_m` | list | `[0.0, 0.0, 0.0]` | [m] a point on the hinge line |
+| `joint_axis_b` | list | `[0.0, 1.0, 0.0]` | [-] the hinge line's direction |
+| `center_of_mass_b_m` | list | `[0.0, 0.0, 0.0]` | [m] the segment's center of mass |
+| `inertia_kg_m2` | list | `[0.1, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 0.1]` |  |
+| `initial_angle_deg` | float | `0.0` | [deg] at the start of the run |
+| `max_rate_deg_s` | float | `1.0` | [deg/s] the joint's fastest turn |
+| `max_acceleration_deg_s2` | float | `0.1` | [deg/s^2] |
+| `drive_frequency_hz` | float | `0.1` | [Hz] how stiffly the motor holds the joint, body held |
+| `drive_damping_ratio` | float | `1.0` | [-] of that motion |
+| `moves` | list | `[]` | [[s, deg], ...] when each move starts, and the angle it goes to |
 
 ## ImportRecord
 
@@ -1349,6 +1369,25 @@ What a SIL run of one spacecraft is judged on, the faults it is run with and the
 | `fsw_task_rate_s` | float / None | `None` |  |
 | `ephemeris` | str | `'DE430'` |  |
 
+## SlidingSegmentConfig
+
+One segment of a telescopic boom (schema 39, ``engine.arms``, decisions MB-1 to MB-8): a rigid body that slides along ``joint_axis_b``, moved by a motor. As :class:`HingedSegmentConfig`, with an extension in place of the angle: positions are in the body frame with every joint at extension 0, and ``moves`` is a list of ``[time_s, extension_m]``.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `attached_to` | str | `''` | the sliding segment that carries it, or "" for the spacecraft's body |
+| `mass_kg` | float | `1.0` | [kg] |
+| `joint_axis_b` | list | `[1.0, 0.0, 0.0]` | [-] the direction it extends in |
+| `center_of_mass_b_m` | list | `[0.0, 0.0, 0.0]` | [m] the segment's center of mass |
+| `inertia_kg_m2` | list | `[0.1, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 0.1]` |  |
+| `initial_extension_m` | float | `0.0` | [m] at the start of the run |
+| `max_speed_m_s` | float | `0.05` | [m/s] the joint's fastest motion |
+| `max_acceleration_m_s2` | float | `0.005` | [m/s^2] |
+| `drive_frequency_hz` | float | `0.1` | [Hz] how stiffly the motor holds the joint, body held |
+| `drive_damping_ratio` | float | `1.0` | [-] of that motion |
+| `moves` | list | `[]` | [[s, m], ...] when each move starts, and the extension it goes to |
+
 ## SloshConfig
 
 One propellant slosh mode (schema 20, ``engine.slosh``; 42 review I42-10, decisions SL-1 to SL-6): the part of a tank's liquid that moves, as an equivalent mechanical model coupled to the hub. ``"spring_mass"`` (Basilisk's ``linearSpringMassDamper``) moves along ``axis_b`` from ``position_b_m`` with ``frequency_hz`` and ``damping_ratio``; ``"pendulum"`` (``sphericalPendulum``) swings on a rod of ``length_m`` from the tank centre ``position_b_m``, resting along ``axis_b``, with a viscous ``damping_n_s_m``. ``mass_kg`` is part of ``SpacecraftConfig.dry_mass_kg``.
@@ -1509,6 +1548,8 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `data_handling` | DataHandlingConfig / None | `None` |  |
 | `solar_arrays` | list | `[]` | SolarArrayConfig: flexible, hinged arrays |
 | `slosh` | list | `[]` | SloshConfig: propellant slosh modes (schema 20); written only when set |
+| `hinged_segments` | list | `[]` | HingedSegmentConfig: the segments of jointed arms |
+| `sliding_segments` | list | `[]` | SlidingSegmentConfig: the segments of telescopic booms |
 | `station_keeping` | StationKeepingConfig / None | `None` |  |
 | `geo_station_keeping` | GeoStationKeepingConfig / None | `None` |  |
 | `libration_station_keeping` | LibrationStationKeepingConfig / None | `None` |  |

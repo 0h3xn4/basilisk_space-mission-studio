@@ -144,6 +144,17 @@ class MassBudget:
                  "column": line.column} for line in self.lines]
 
 
+def _moving_parts(sc) -> list[tuple]:
+    """``(part, kind, subsystem, field)`` of what moves on the body with a
+    mass of its own: the solar arrays and the segments of arms and booms
+    (a segment without mass is only a joint)."""
+    return [(part, kind, subsystem, key)
+            for key, kind, subsystem in (("solar_arrays", "solar array", "solar_array"),
+                                         ("hinged_segments", "arm or boom", "mechanisms"),
+                                         ("sliding_segments", "arm or boom", "mechanisms"))
+            for part in getattr(sc, key, None) or [] if part.mass_kg > 0.0]
+
+
 def mass_budget(sc) -> MassBudget:
     """The :class:`MassBudget` of spacecraft ``sc``."""
     settings = sc.model.mass_budget if sc.model is not None else None
@@ -191,8 +202,8 @@ def mass_budget(sc) -> MassBudget:
     for item in listed:
         line(item.name, "equipment list", item.mass_column, item.maturity, item.mass_kg.known,
              f"budgets.equipment[{item.name}].mass_kg")
-    for array in sc.solar_arrays:
-        line(array.name, "solar array", "solar_array", "", array.mass_kg, f"solar_arrays[{array.name}].mass_kg")
+    for part, kind, subsystem, key in _moving_parts(sc):
+        line(part.name, kind, subsystem, "", part.mass_kg, f"{key}[{part.name}].mass_kg")
     for name, key in (("fuel tank", "fuel_tank"), ("station keeping", "station_keeping"),
                       ("GEO station keeping", "geo_station_keeping"),
                       ("libration station keeping", "libration_station_keeping"), ("constant thrust", "constant_thrust")):

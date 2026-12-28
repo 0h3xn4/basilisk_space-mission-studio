@@ -45,6 +45,11 @@ of template 49.
   Monte Carlo then had the batteries above 30 °C in 8 of its 20 hot runs.
   So its two radiators grow from 0.091 and 0.217 m² to 0.095 and
   0.225 m².
+- **SM-12, the badge of Explain:** it warned that the recording of 26, 35,
+  36, 48 and 52 is too slow to show the wings flex. That is true, but it is
+  no fault. A week at two samples a second would be 1.2 million samples of
+  each output. So a spacecraft whose arrays all follow the Sun has a plain
+  note there. The warning stays for arrays without such a drive.
 - **SAD-13 (wings on drives in a run without attitude):** templates 03 and
   49 move each satellite as a point. Such a run can hold no solar array,
   and its results stay the same, number for number. Results › 3D View

@@ -349,7 +349,8 @@ def test_a_widget_of_the_app_takes_its_place_in_a_page(qtbot):
     assert table.window() is page and page.field("simulation_mode") is table
 
 
-_TABLES = ("facet_table", "solar_array_table", "slosh_table", "rf_gain_table", "dh_instruments", "roe_targets")
+_TABLES = ("facet_table", "solar_array_table", "slosh_table", "rf_gain_table", "dh_instruments", "roe_targets",
+           "hinged_segment_table", "sliding_segment_table")
 
 
 @pytest.mark.parametrize("name", _TABLES)
@@ -358,7 +359,8 @@ def test_a_table_takes_what_the_python_one_takes(editor, name):
     choose = random.Random(3)
     tables = [getattr(editor(native, other_spacecraft_names=["chief"]), name) for native in (False, True)]
     typed = ["", " 7 ", "1e-3", "-0.25", "12 m", "0,5", "1, 2, 3", "1, 2", "yes", "NO", "Sun tracking", "sun_tracking",
-             "pendulum", "it's", 'a "b"', "\\", "1234567.891", "facet-2", "housekeeping"]
+             "pendulum", "it's", 'a "b"', "\\", "1234567.891", "facet-2", "housekeeping", "10: 30; 120: -5.5", "10: 30;", "10, 30", "1, 0, 0, 0, 2, 0, 0, 0, 3",
+             "1, 0.5, 0, 0.5, 2, 0, 0, 0, 3"]
 
     def outcome(widget):
         try:

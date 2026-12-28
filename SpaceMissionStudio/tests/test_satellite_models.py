@@ -286,6 +286,24 @@ def test_the_content_text_is_the_text_of_asdict(path):
         assert content_text(config) == json.dumps(asdict(config), sort_keys=True, default=str)
 
 
+def test_a_model_in_use_stays_when_other_models_fill_the_cache(monkeypatch):
+    """The scenes of the design checks go by their last use. They went by
+    their age: with a full cache the two configurations of a model that is
+    being edited pushed each other out, and each round built both again."""
+    from spacemissionstudio.analyses import common
+
+    monkeypatch.setattr(common, "_SCENES", {})
+    monkeypatch.setattr(common, "_MAX_SCENES", 3)
+    edited = load_scenario(next(TEMPLATES.glob("01_*.json"))).spacecraft[0]
+    others = [load_scenario(next(TEMPLATES.glob(f"{n}_*.json"))).spacecraft[0] for n in ("02", "03", "06")]
+    first = common.derived_and_scene(edited)
+    for other in others:
+        common.derived_and_scene(other)
+        assert common.derived_and_scene(edited) is not None
+    assert common.derived_and_scene(edited)[0] is first[0]
+    assert len(common._SCENES) == 3
+
+
 def test_one_round_of_checks_derives_and_places_each_model_once(monkeypatch):
     """Decision SM-10: the checks after an edit derived a model twice and
     placed its parts again for each mounted item. Template 32 needed 0.2 s

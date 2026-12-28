@@ -49,3 +49,9 @@ decision "All of them":
 - `tests/test_stock_models.py` takes the centre of mass of the body and
   its solar arrays together. The body of template 48 balances its single
   wing, so its own centre is 39 mm to the other side.
+- New test `test_a_slow_recording_warns_unless_every_array_follows_the_sun`
+  in `tests/test_scenario_explainer.py`.
+- New test `test_a_model_in_use_stays_when_other_models_fill_the_cache` in
+  `tests/test_satellite_models.py`. Without the fix,
+  `test_one_round_of_checks_derives_and_places_each_model_once` failed
+  after certain other tests.

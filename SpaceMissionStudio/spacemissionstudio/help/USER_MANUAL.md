@@ -5238,6 +5238,31 @@ export and SIL do not take a spacecraft with a detumble, because the app
 runs it in Python. The law, the gain and its limits are in
 [B-dot detumble](docs/models/detumble.md).
 
+### Arms and booms
+
+A spacecraft can carry segments that turn or slide during the run. Each
+move acts back on the body. Use the tables under **Arms and booms** on
+the spacecraft's **Mass and drag** page. There is one table for hinged
+segments and one for sliding segments.
+
+1. Select **Add** for each segment, from the body outward.
+2. In **Attached to**, type the name of the segment that carries it. Leave
+   it empty for a segment on the body.
+3. Give its mass, its joint and its center of mass. All positions are in
+   the body frame, with every joint at zero.
+4. In **Inertia**, type `Ixx, Iyy, Izz`, or all nine numbers row by row.
+5. In **Moves**, type when each move starts and where it goes. For
+   example, `10: 30; 120: 0` goes to 30 deg at 10 s and back at 120 s.
+
+The mass of the segments is a part of the dry mass. **Motor** says how
+stiffly a joint follows its plan. A stiff motor needs a short dynamics
+step. The checks name the step that works.
+
+**Results** shows the angle or the extension of each joint, its rate and
+the torque or force of its motor. The 3D views do not move the segments
+yet. The method and its limits are in
+[Arms and booms](docs/models/arms-and-booms.md).
+
 ### Running the flight software in the loop
 
 A **Run** in **SIL** mode runs the scenario with the flight software of

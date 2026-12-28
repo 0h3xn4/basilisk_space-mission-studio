@@ -31,8 +31,9 @@ from dataclasses import MISSING, asdict, fields, is_dataclass
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..schema.scenario import (
-    ActuatorConfig, AttitudeEntryConfig, AttitudeTargetConfig, ControlDesignConfig, FacetConfig, InstrumentConfig, PropellantBudgetConfig,
-    RoeTargetConfig, SensorConfig, SloshConfig, SolarArrayConfig, SpacecraftConfig, SUPPORTED_ACTUATOR_KINDS,
+    ActuatorConfig, AttitudeEntryConfig, AttitudeTargetConfig, ControlDesignConfig, FacetConfig, HingedSegmentConfig,
+    InstrumentConfig, PropellantBudgetConfig, RoeTargetConfig, SensorConfig, SlidingSegmentConfig, SloshConfig,
+    SolarArrayConfig, SpacecraftConfig, SUPPORTED_ACTUATOR_KINDS,
     SUPPORTED_SENSOR_KINDS,
 )
 from .. import page_values
@@ -46,7 +47,8 @@ from .display_units import RAD_TO_DEG, set_file_value
 _PAGES = {
     "Mass and drag": ("spacecraft.mass", {
         "enable_gravity_gradient": "gravity_gradient_check", "facet_shadowing": "facet_shadowing_check",
-        "earth_radiation_pressure": "earth_radiation_pressure_check", "facets group": "facet_group"}),
+        "earth_radiation_pressure": "earth_radiation_pressure_check", "facets group": "facet_group",
+        "arms group": "arms_group"}),
     "Sensors and actuators": ("spacecraft.devices", {"sensors": "sensor_list", "actuators": "actuator_list"}),
     "Attitude": ("spacecraft.attitude", {"fsw_mode hint": "fsw_hint_label"}),
     "Navigation": ("spacecraft.navigation", {
@@ -134,6 +136,8 @@ def _fill_mass(form, page) -> None:
     page.put("products_of_inertia", form.products_label)
     form._show_products()
     form.facet_table = page.list("facets", FacetConfig)
+    form.hinged_segment_table = page.list("hinged_segments", HingedSegmentConfig)
+    form.sliding_segment_table = page.list("sliding_segments", SlidingSegmentConfig)
 
 
 def _fill_devices(form, page) -> None:

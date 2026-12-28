@@ -153,7 +153,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 38 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 39 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -192,7 +192,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 38,
+  "schema_version": 39,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -214,7 +214,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 38.
+The scenario file's `schema_version` is currently 39.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -253,6 +253,7 @@ The scenario file's `schema_version` is currently 38.
 | 36 | A spacecraft's optional `flight_software`: `chain` (modules of Basilisk's flight software library in the order they run, each a `module` of `schema.flight_software.CHAIN_MODULE_KINDS` and its `params`), `modes` (further pointing modes: `name`, `fsw_mode`, `fsw_params`) and `transitions` (`from_mode`, `to_mode`, `signal` of `MODE_SIGNAL_NAMES`, `test` `above` or `below`, `value` in the signal's unit, `hold_s` [s]) (decisions FCM-1 to FCM-8). In the `firmware` section, a `sil` entry's optional `commands` to the program (`time_s` [s], `name`, `arguments`; decisions CMD-1 to CMD-7), and a project `source`'s optional `build` with `commands` and `program`, the project's own build system (decisions OBC-1 to OBC-9). Each written only when set | 2.33.0 or earlier |
 | 37 | A spacecraft's optional `detumble`: `until_rate_deg_s` [deg/s], `hold_s` [s] (default 60) and `gain_n_m_s` [N·m·s] (null: the published gain). From the start of the run its torque rods take out the body rate with the B-dot law while its wheels rest; then its pointing mode takes over (decisions BD-1 to BD-8). Written only when set | 2.34.0 or earlier |
 | 38 | In a `mission_sequence` step of kind `propagate`: more values of `event_kind` (`ascending_node`, `descending_node`, `true_anomaly`, `altitude_rising`, `altitude_falling`, `distance_rising`, `distance_falling`, `latitude_northbound`, `latitude_southbound`, `eclipse_start`, `eclipse_end`), with their value in `true_anomaly_deg` [deg], `altitude_km` [km], `distance_km` [km] or `latitude_deg` [deg] (decisions SE-1 to SE-6). In a step of kind `maneuver`: the optional `burn` (`impulsive`, the default, or `finite`), and for a finite burn `thrust_n` [N], `isp_s` [s], the optional `burn_time_s` [s], `timing` (`start` or `centered`) and `steering` (`inertial` or `frame`) (decisions FB-1 to FB-8). Each written only when set | 2.34.0 or earlier |
+| 39 | The spacecraft lists `hinged_segments` and `sliding_segments`, the moving segments of arms and booms: `name`, `attached_to` (a segment of the same list, or empty for the body), `mass_kg` [kg] (a part of `dry_mass_kg`), `joint_axis_b`, `center_of_mass_b_m` [m], `inertia_kg_m2` [kg·m²], `drive_frequency_hz` [Hz], `drive_damping_ratio` and `moves` (`[[time_s, target], ...]`); a hinged one also `joint_position_b_m` [m], `initial_angle_deg` [deg], `max_rate_deg_s` [deg/s] and `max_acceleration_deg_s2` [deg/s²], a sliding one `initial_extension_m` [m], `max_speed_m_s` [m/s] and `max_acceleration_m_s2` [m/s²] (decisions MB-1 to MB-8). Written only when set | 2.35.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 4.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1, 2 or 3

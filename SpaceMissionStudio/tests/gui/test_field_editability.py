@@ -624,10 +624,21 @@ def _slosh(scenario) -> None:
                                                 axis_b=[1.0, 0.0, 0.0], frequency_hz=0.2, damping_ratio=0.01)]
 
 
-def _tracking_arrays_and_slosh(scenario) -> None:
-    """Template 27's spacecraft with both: arrays on drives and a slosh mode."""
+def _arm_and_boom(scenario) -> None:
+    """Template 27's spacecraft with an arm of two segments and a boom (schema 39, decisions MB-1 to MB-8)."""
+    from spacemissionstudio.schema.scenario import HingedSegmentConfig, SlidingSegmentConfig
+
+    scenario.spacecraft[0].hinged_segments = [
+        HingedSegmentConfig("upper", moves=[[10.0, 30.0]]),
+        HingedSegmentConfig("fore", attached_to="upper", center_of_mass_b_m=[0.5, 0.0, 0.0])]
+    scenario.spacecraft[0].sliding_segments = [SlidingSegmentConfig("mast")]
+
+
+def _tracking_arrays_slosh_and_arms(scenario) -> None:
+    """Template 27's spacecraft with all that moves on it: arrays on drives, a slosh mode, an arm and a boom."""
     _tracking_arrays(scenario)
     _slosh(scenario)
+    _arm_and_boom(scenario)
 
 
 def _no_pointing_budget(scenario) -> None:
@@ -744,8 +755,10 @@ PAGES: dict[str, tuple] = {
     "spacecraft_26": ("editor", "26", ("spacecraft 0",), _no_thermal,
          ("DataHandlingConfig.instruments", "SpacecraftConfig.facet_shadowing",
           "SpacecraftConfig.earth_radiation_pressure")),
-    "spacecraft_27": ("editor", "27", ("spacecraft 0",), _tracking_arrays_and_slosh,
-         ("SpacecraftConfig.solar_arrays", "SolarArrayConfig", "SpacecraftConfig.slosh", "SloshConfig")),
+    "spacecraft_27": ("editor", "27", ("spacecraft 0",), _tracking_arrays_slosh_and_arms,
+         ("SpacecraftConfig.solar_arrays", "SolarArrayConfig", "SpacecraftConfig.slosh", "SloshConfig",
+          "SpacecraftConfig.hinged_segments", "HingedSegmentConfig", "SpacecraftConfig.sliding_segments",
+          "SlidingSegmentConfig")),
     "spacecraft_32": ("editor", "32", ("spacecraft 0",), _observer,
          ("ModelAnalysesConfig.antenna_obstruction", "ModelAnalysesConfig.array_shading",
           "ModelAnalysesConfig.surface_exposure", "ModelAnalysesConfig.brightness",
@@ -1006,6 +1019,11 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     **{(record, f.name): _firmware_reason(record, f.name)
        for record, cls in _FIRMWARE_RECORDS for f in dataclasses.fields(cls)},
     ("Scenario", "firmware"): _FIRMWARE_SETUP,
+    # Cells of the arms and booms tables that take a format of their own (schema 39): the name of another
+    # segment, "Ixx, Iyy, Izz" and "time: target; time: target".
+    **{(record, f): ("typed in its cell in a format of its own (tests/gui/test_arms_editor.py::"
+                     "test_a_typed_cell_and_a_new_row_go_into_the_spacecraft)")
+       for record in ("HingedSegmentConfig", "SlidingSegmentConfig") for f in ("attached_to", "inertia_kg_m2", "moves")},
     # A spacecraft's own flight software modules and modes (slice SW-22): a page of the Software area.
     **{(record, f): ("Software › Modules and modes (tests/gui/test_flight_software_editor.py::"
                      "test_modules_modes_and_changes_are_edited_and_applied)")

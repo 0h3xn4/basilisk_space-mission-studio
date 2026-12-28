@@ -16,6 +16,9 @@
   panels are on drives** (decision SAD-13). Templates 03 and 49 are drawn
   like this. Their runs give the same results. The power budget of 03
   has 10 W more for the drives.
+- **Explain warns less about flexing solar arrays** (decision SM-12). When
+  all arrays follow the Sun, a recording too slow to show the flexing is
+  a plain note now. Arrays without such a drive keep the warning.
 
 ### Fixed
 
@@ -33,3 +36,6 @@
   processor, and a wheel speed moved by up to 6e-5 rad/s. The angle comes
   from plain numbers now. The golden test of 51 failed on a runner
   without AVX-512 (`develop`, run 52370686760), and passes there now.
+- **The checks after an edit stay fast when many models are open.** The
+  design checks keep 16 models that they have built. The oldest one went
+  first, even while you edited it. Now the one used longest ago goes first.

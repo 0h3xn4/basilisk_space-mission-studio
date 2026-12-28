@@ -80,6 +80,7 @@ _DOCS_FSW = "docs/models/flight-software-and-navigation.md"
 _DOCS_ORBIT = "docs/models/orbit-control.md"
 _DOCS_ROE = "docs/models/roe-formation.md"
 _DOCS_THERMAL = "docs/models/thermal.md"
+_DOCS_ARMS = "docs/models/arms-and-booms.md"
 _DOCS_ANALYSES = "docs/models/model-analyses.md"
 
 
@@ -314,6 +315,18 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_SC}\.slosh\.(?P<name>[^.]+)\.(?:displacement|angles)$", "sms_module", "slosh.SloshLogger",
          "{sc}_sloshLogger", function="engine.slosh", docs=_DOCS_LINK,
          note="reads the state of the mode's state effector ({sc}_slosh_{name}) at the record interval"),
+    Rule(rf"^{_SC}\.hinged\.(?P<name>[^.]+)\.(?:angle|rate|motor_torque)$", "basilisk_message",
+         "spinningBodyNDOFStateEffector.SpinningBodyNDOFStateEffector", "{sc}Hinged_{first}",
+         "spinningBodyOutMsgs", "theta", function="engine.arms.series", docs=_DOCS_ARMS,
+         note="one module for each arm, named after its first segment; theta and thetaDot of the segment's joint. The "
+              "command is the joint's profile (prescribedRotation1DOF {sc}HingedProfile_{name}); the motor's torque is "
+              "its spring and damper on the difference"),
+    Rule(rf"^{_SC}\.sliding\.(?P<name>[^.]+)\.(?:extension|speed|motor_force)$", "basilisk_message",
+         "linearTranslationNDOFStateEffector.LinearTranslationNDOFStateEffector", "{sc}Sliding_{first}",
+         "translatingBodyOutMsgs", "rho", function="engine.arms.series", docs=_DOCS_ARMS,
+         note="one module for each boom, named after its first segment; rho and rhoDot of the segment's joint. The "
+              "command is the joint's profile (prescribedLinearTranslation {sc}SlidingProfile_{name}); the motor's "
+              "force is its spring and damper on the difference"),
     Rule(rf"^{_SC}\.facet_shadowing\.(?:flow|sun)_shaded_fraction$", "sms_module",
          "facet_shadowing.ShadowedFacetForce", "{sc}Drag / {sc}Srp", function="engine.facet_shadowing",
          docs="docs/user-manual/3d-model.md", note="the facets' area toward the flow or the Sun that the 3D model shades, from the "
@@ -597,6 +610,20 @@ def _own_chain(rule: Rule, scenario, spacecraft: str) -> Rule:
                    note="the last controller or filter of the spacecraft's flight software chain (engine.fsw_chain)")
 
 
+def _first_segment(scenario, spacecraft: str, segment: str, series: str) -> str:
+    """The first segment of the arm or boom that ``segment`` belongs to:
+    its module is named after it (``engine.arms``)."""
+    from . import arms
+
+    field_name = next(field for field, kind in arms.KINDS if f".{kind}." in series)
+    for sc in getattr(scenario, "spacecraft", None) or []:
+        if sc.name == spacecraft:
+            for chain in arms.chains_of(sc, field_name):
+                if any(part.name == segment for part in chain):
+                    return chain[0].name
+    return segment
+
+
 def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journal=None,
                task: str = "") -> SeriesLineage | None:
     """The lineage of the series ``name``, or None when no rule matches.
@@ -611,6 +638,8 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journ
         groups = {key: value for key, value in match.groupdict().items() if value is not None}
         if name.endswith(".control_torque"):
             rule = _own_chain(rule, scenario, groups.get("sc", ""))
+        if "{first}" in rule.model_tag:
+            groups["first"] = _first_segment(scenario, groups["sc"], groups["name"], name)
         central = getattr(getattr(scenario, "gravity", None), "central_body", "") or ""
         fill = lambda text: text.format(central=central, **groups)  # noqa: E731
         module_class, message, field_name = rule.module_class, rule.message, rule.field
