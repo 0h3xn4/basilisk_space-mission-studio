@@ -43,3 +43,9 @@ decision "All of them":
   thermal analysis may move by 2e-9. One heat flow moved by 1.6e-10 W.
   A new test in `tests/test_golden_outputs.py` checks both floors. The
   other templates of this change pass with both kernels.
+- `tests/golden_capture.py`: template 48 has the limit of template 51 on
+  another C++ library, 5e-4 of the scale. One commanded dipole moved by
+  4.1e-5 of its scale on Windows.
+- `tests/test_stock_models.py` takes the centre of mass of the body and
+  its solar arrays together. The body of template 48 balances its single
+  wing, so its own centre is 39 mm to the other side.

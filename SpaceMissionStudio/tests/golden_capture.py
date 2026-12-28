@@ -227,6 +227,8 @@ CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
     # scale with Basilisk 2.13.0 (PR 613)
     "34_microsat_flexible_thermal": 1e-3,
     "41_velocity_pointing_with_navigation_errors": CROSS_LIBRARY_RELATIVE_TOLERANCE,  # [-] 1.35e-3 measured
+    # the same rods: one commanded dipole moved by 4.1e-5 of its scale on Windows CI (PR 631)
+    "48_eo_detailed_thermal": 5e-4,
     # torque rods on an ill-conditioned field-rod system, as 34: 4.57e-5 measured on one Windows machine with
     # OpenBLAS's kernels for AVX-512 processors, 0 there with those for Haswell, Sandy Bridge and Zen
     "51_sun_tracking_solar_arrays": 5e-4,
