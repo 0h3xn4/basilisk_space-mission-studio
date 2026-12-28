@@ -24,6 +24,10 @@
   The model has more than 40 parts: the dialog then proposes a node for
   each part of the surface model. The other parts get one node per group.
 
+- **Customize leaves the parts of a detailed satellite to the 3D model
+  editor** (decision SM-8). The page of the spacecraft says so. All other
+  settings are in the dialog as before.
+
 ### Fixed
 
 - **The stowed checks use the angles of the joints.** The field of view
@@ -33,6 +37,9 @@
 - **The checks stay quick with detailed 3D models** (decision SM-7). The
   app keeps the mass properties of each shape instead of working them out
   after every edit.
+- **The 3D model editor answers quickly with many parts.** Without the C++
+  view, the app now writes the picture without a step that took most of the
+  time. The checks of a model with more than 40 parts run in the background.
 - **The temperature map of a large mesh appears faster.** The app sends
   the outlines of the elements to the 3D view as arrays now.
 - **A clearer message when a meshed thermal case has no solution.** It

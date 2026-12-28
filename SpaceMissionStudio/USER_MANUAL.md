@@ -443,7 +443,10 @@ The dialog shows each setting of the template, with its current value:
 - below, all other settings, in groups by spacecraft and subject.
 
 The list at the left goes to a section. The filter box finds a setting
-by its name ("drag", "duration").
+by its name ("drag", "duration"). The parts of a detailed 3D model are
+not in the dialog. Change them in the
+[3D model editor](#a-3d-model-of-the-spacecraft), after you open
+the scenario.
 
 3. Change the settings that you want.
 4. Click **Open in editor**.

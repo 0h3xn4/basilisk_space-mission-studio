@@ -1,4 +1,4 @@
-## Detailed satellites for the templates (SM-1 to SM-7, 2026-12-28)
+## Detailed satellites for the templates (SM-1 to SM-8, 2026-12-28)
 
 The owner found the 3D models too simple in shape and in content
 (2026-12-27). On 2026-12-28 the owner saw one new model with its changed
@@ -45,3 +45,9 @@ These decisions replace MDL-1 and the part of MDL-2 about the hidden
   that took 40 ms per spacecraft. The app now keeps the result for a shape
   with the same size and mass, so it takes 14 ms. The numbers are the
   same.
+- **SM-8 (what Customize offers for a detailed model):** the dialog showed
+  every number of each part. With 240 parts that is about 5000 numbers,
+  and the dialog took 11 s to open. Now it leaves out the parts of a model
+  with more than 40 parts. The page of the spacecraft tells how many parts
+  there are, and that the 3D model editor changes them. All other settings
+  stay in the dialog.

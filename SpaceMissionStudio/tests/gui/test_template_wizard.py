@@ -321,6 +321,28 @@ def test_every_wizard_offers_every_setting_of_its_template(qtbot, filename):
     assert len(wizard.pageIds()) == len(spec.pages) + len(build_all_settings_pages(scenario, exclude=curated))
 
 
+def test_the_parts_of_a_detailed_model_stay_in_the_3d_model_editor(qtbot):
+    """Decision SM-8: 200 parts are 5000 numbers, which took 11 s to show.
+    The page of the spacecraft says where they are. The settings of a
+    small model stay in the wizard."""
+    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+    from spacemissionstudio.gui.wizard_settings import build_all_settings_pages, setting_paths
+    from spacemissionstudio.schema import load_scenario
+
+    def parts_offered(scenario):
+        return [path for path in setting_paths(scenario) if path[2:4] == ("model", "parts")]
+
+    detailed = load_scenario(TEMPLATES_DIR / "28_octagonal_bus_3d_model.json")
+    craft = detailed.spacecraft[0]
+    assert len(craft.model.parts) > 40 and not parts_offered(detailed)
+    page, = [p for p in build_all_settings_pages(detailed) if p.title == f"{craft.name}: mass & environment"]
+    assert page.intro == f"The 3D model has {len(craft.model.parts)} parts. Change them in the 3D model editor."
+
+    craft.model.parts = craft.model.parts[:3]
+    assert parts_offered(detailed)
+    assert all(not p.intro for p in build_all_settings_pages(detailed))
+
+
 def _set_field(wizard, label_fragment, page_fragment, value):
     for page in wizard._field_pages:
         if page_fragment in page.title():

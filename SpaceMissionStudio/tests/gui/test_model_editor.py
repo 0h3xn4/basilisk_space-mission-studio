@@ -212,12 +212,12 @@ def test_hand_written_products_of_inertia_survive_a_re_edit(qtbot):
 _TEMPLATE_32 = "spacemissionstudio/scenarios/templates/32_smallsat_design_checks.json"
 
 
-def _template_32():
+def _template_32(path=None):
     from pathlib import Path
 
     from spacemissionstudio.schema import load_scenario
 
-    return load_scenario(Path(__file__).resolve().parents[2] / _TEMPLATE_32).spacecraft[0]
+    return load_scenario(Path(__file__).resolve().parents[2] / (path or _TEMPLATE_32)).spacecraft[0]
 
 
 def test_a_cone_has_its_apex_at_the_mount_and_its_rim_at_the_half_angle():
@@ -325,7 +325,7 @@ def test_renaming_a_part_moves_its_references_and_deleting_one_is_guarded(qtbot)
     deleted with it."""
     from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
 
-    sc = _template_32()
+    sc = _template_32("tests/data/simple_satellites/32_smallsat_design_checks.json")  # its wings have stowed poses
     dialog = ModelEditorDialog(sc.model, sc.name, devices=sc)
     qtbot.addWidget(dialog)
     row = [p.name for p in dialog.model().parts].index("array +y")

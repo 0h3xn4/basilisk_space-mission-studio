@@ -46,6 +46,9 @@ from PySide6.QtCore import QCoreApplication, QObject, QThreadPool, Signal
 # Above this many triangles a model is drawn, checked and measured in a worker: a 200 000-triangle model
 # takes about 0.1 s to draw as a figure and 0.07 s to write as JSON, beyond design rule 6's 50 ms.
 BACKGROUND_TRIANGLES = 50_000  # [-]
+# Above this many parts a model is checked in a worker: each part is compared with its neighbours, which
+# takes about 0.3 s for 240 parts.
+BACKGROUND_PARTS = 40  # [-]
 
 # The most jobs that run at the same time, one for each worker at most. Every open editor has five
 # workers (read, derive, draw, check, measure), the thermal Generate dialog two; the pool makes a

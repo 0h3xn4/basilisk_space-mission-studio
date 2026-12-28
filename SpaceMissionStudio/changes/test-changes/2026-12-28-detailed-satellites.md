@@ -6,6 +6,10 @@ of equipment matches the parts. Nothing that needs the Earth flies far
 from it. Each published size is on the page of sources. The stowed wings
 do not touch the bus. It also checks what counts as a cover.
 
+Two more new tests: the Customize dialog leaves out the parts of a
+detailed model and says so (SM-8). The 3D model editor checks a model of
+many parts in the background, and shows the same picture as before.
+
 **Rewritten for the new models:** `tests/test_stock_models.py`.
 
 **New expected numbers, the same checks:** the claims of the templates in
@@ -21,7 +25,9 @@ calculations by hand, such as the design checks and the thermal solver.
 Others need few parts: the groups, the equipment list and the options of
 Generate. They now load templates 28, 32 and 33 as they were, from
 `tests/data/simple_satellites/`. The window tests of Generate, of the
-mesh of a node and of the banded map do the same.
+mesh of a node and of the banded map do the same. So does the test that
+renames a part with a stowed pose: the detailed satellites fold with
+joints.
 
 **Changed checks:**
 
