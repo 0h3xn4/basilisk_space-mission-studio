@@ -47,7 +47,7 @@ def _provenance() -> RunProvenance:
 
 
 @pytest.mark.requires_gui  # reads the PNG back with PySide6 (audit M8)
-def test_png_keeps_its_image_and_carries_the_record():
+def test_png_keeps_its_image_and_carries_the_record(qapp):
     """The text chunk goes after the header; the image chunks are unchanged."""
     png = _png_1x1()
     record = _provenance().to_dict()
