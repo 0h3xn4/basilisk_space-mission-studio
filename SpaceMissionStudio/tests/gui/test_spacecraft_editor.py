@@ -26,7 +26,7 @@ def test_dialog_default_spacecraft(qtbot):
     """A new dialog gives sat-1 on classical elements with the stock 3D
     model's inertia (decision MDL-3; it was a 10 kg*m^2 diagonal)."""
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
-    from spacemissionstudio.model3d.stock import default_spacecraft_values
+    from spacemissionstudio.model3d.satellites import default_spacecraft_values
 
     dialog = SpacecraftEditorDialog()
     qtbot.addWidget(dialog)

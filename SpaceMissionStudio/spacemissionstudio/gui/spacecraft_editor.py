@@ -506,7 +506,7 @@ class SpacecraftEditorDialog(QDialog):
         # and facets fill the form below.
         self._fresh = None
         if config is None:
-            from ..model3d.stock import default_spacecraft_values
+            from ..model3d.satellites import default_spacecraft_values
 
             self._fresh = default_spacecraft_values(orbit_only=simulation_mode == "orbit_only")
             self._model = self._fresh["model"]
@@ -4201,7 +4201,7 @@ class SpacecraftListWidget(QWidget):
         if template_name is not None:
             template = next(c for c in self._configs if c.name == template_name)
         else:
-            from ..model3d.stock import default_spacecraft_values
+            from ..model3d.satellites import default_spacecraft_values
 
             fresh = default_spacecraft_values(orbit_only=self._simulation_mode() == "orbit_only")
             template = SpacecraftConfig(name="template", orbit=OrbitIC(

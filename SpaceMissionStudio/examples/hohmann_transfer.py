@@ -44,7 +44,7 @@ import numpy as np
 
 from spacemissionstudio.schema.command import Command
 from spacemissionstudio.model3d import model as model3d
-from spacemissionstudio.model3d.stock import default_model
+from spacemissionstudio.model3d.satellites import default_model
 from spacemissionstudio.schema.scenario import GravityConfig, OrbitIC, Scenario, SimSettings, SpacecraftConfig
 
 MU_EARTH_M3_S2 = 3.986004415e14  # [m^3/s^2] Basilisk's Earth gravitational parameter

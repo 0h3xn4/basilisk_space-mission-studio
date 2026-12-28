@@ -49,7 +49,7 @@ from spacemissionstudio.engine.orbit_design import raan_for_ltan_deg, sun_synchr
 from spacemissionstudio.engine.scenario_explainer import explain
 from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
 from spacemissionstudio.model3d import model as model3d
-from spacemissionstudio.model3d.stock import sun_safe_model
+from spacemissionstudio.model3d.satellites import sun_safe_model
 from spacemissionstudio.schema.scenario import (
     GravityConfig,
     GroundStationConfig,
@@ -96,11 +96,10 @@ def build_scenario(altitude_km: float = 550.0, duration_days: float = 1.0, hardw
         srp_coeff=1.3,  # [-]
         srp_area_m2=1.5,  # [m^2]
     )
-    # Its 3D model: the bus, two wings of cells facing +z, sensors and
-    # antennas. Applied, it gives the centre of mass and the inertia (and,
+    # Its 3D model: the bus, two wings of cells facing +z, instruments,
+    # units, sensors and antennas. Applied, it gives the centre of mass and the inertia (and,
     # in a full-attitude run, the drag and solar-pressure plates).
-    satellite.model = sun_safe_model((0.8, 0.8, 1.0), 150.0, 1.0,  # [m], [kg], [m^2] of cells
-                                     inertia_kg_m2=satellite.inertia_kg_m2, drag_coeff=3.0)  # [-]
+    satellite.model = sun_safe_model((0.8, 0.8, 1.0), 150.0, 1.0, drag_coeff=3.0)  # [m], [kg], [m^2] of cells, [-]
     model3d.apply(satellite, model3d.derive(satellite.model), orbit_only=True)
     return _scenario(satellite, duration_days, full_attitude=False)
 

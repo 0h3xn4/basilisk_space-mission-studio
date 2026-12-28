@@ -28,7 +28,7 @@ import numpy as np
 import pytest
 
 from spacemissionstudio.model3d import model as model3d
-from spacemissionstudio.model3d import stock
+from spacemissionstudio.model3d import satellites, stock
 from spacemissionstudio.model3d.geometry import rotation_matrix
 from spacemissionstudio.schema.scenario import load_scenario
 
@@ -153,10 +153,10 @@ def _close(one, other) -> bool:
 def test_default_model_is_a_spacecraft_not_a_box():
     """The model a new spacecraft starts with has a bus, two solar wings,
     antennas and sensors, weighs the default 100 kg, and is applied."""
-    built = stock.default_model()
+    built = satellites.default_model()
     built.validate("new")
     names = {part.name for part in built.parts}
-    assert {"bus", "patch antenna", "camera", "star tracker", "magnetometer"} <= names
+    assert {"bus", "S-band patch", "camera", "star tracker", "magnetometer"} <= names
     assert sum(1 for name in names if name.startswith("wing")) >= 6
     assert built.apply_mass_properties and not built.apply_facets  # drag and SRP start off
     derived = model3d.derive(built)
@@ -170,8 +170,8 @@ def test_default_spacecraft_values_are_the_applied_model():
     """``default_spacecraft_values`` gives the new spacecraft's fields as
     applying the default model writes them: the mass properties, and no
     facets while drag and SRP are off (the default)."""
-    full = stock.default_spacecraft_values()
-    orbit = stock.default_spacecraft_values(orbit_only=True)
+    full = satellites.default_spacecraft_values()
+    orbit = satellites.default_spacecraft_values(orbit_only=True)
     assert full["dry_mass_kg"] == pytest.approx(100.0)
     assert len(full["inertia_kg_m2"]) == 9 and "facets" not in full
     assert "facets" not in orbit and orbit["model"].parts
