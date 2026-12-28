@@ -717,9 +717,9 @@ lists the pull requests:
   around a body without an atmosphere, and the evidence of a firmware test
   with dropped steps.
 - **Corrections of the release itself** (#620), found on the new pictures.
-  In the C++ look, the **Generate** dialog of a thermal model opened with a
-  tiny 3D preview, and a part's colour was missing on its button in the 3D
-  model editor. 2.34.0 does not have these faults.
+  The **Generate** dialog of a thermal model opened with a tiny 3D preview.
+  A part's colour was missing on its button in the 3D model editor. Both
+  came with the C++ parts, so 2.34.0 does not have these faults.
 - **Documents** (#601, #603, #610, #617): pages for beginners, forms for
   issues, and the sources and disclaimer pages, also in the app.
 - **The fork** (#602): Basilisk's own folders follow the original
