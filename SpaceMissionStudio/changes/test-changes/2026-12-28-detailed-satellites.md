@@ -44,3 +44,8 @@ mesh of a node and of the banded map do the same.
 - `tests/test_facet_shadowing.py`, `tests/test_scene3d.py` and
   `tests/test_thruster_pulse_integrator.py`: the new part names, hinge
   fittings and mass.
+- `tests/test_thermal_mesh.py`: the test that Generate meshes every node
+  uses the simple satellite of template 32. For the detailed one, only a
+  node of several parts may stay without a mesh (SM-6).
+- `tests/test_thermal_studies.py`: the nodes of template 33 have a new
+  order.

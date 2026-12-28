@@ -23,6 +23,7 @@ says; a meshed model with very conductive shells behaves as the lumped
 one; the section's version 5 holds the mesh; the generator meshes."""
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -370,10 +371,14 @@ def test_the_gauss_jordan_inverse_matches_the_exact_inverse():
 
 def test_the_api_always_meshes_a_generated_model():
     """``api.thermal_model`` meshes every node at the suggested size and
-    refuses to make a lumped model (TM-09)."""
+    refuses to make a lumped model (TM-09). In a detailed satellite, a
+    group of units that do not touch is one lumped node (SM-6)."""
     from spacemissionstudio import api
 
-    scenario = api.load(api.template("32_smallsat_design_checks"))
+    detailed = api.thermal_model(api.load(api.template("32_smallsat_design_checks"))).thermal
+    assert any(node.mesh is not None for node in detailed.nodes)
+    assert all(node.mesh is not None or len(node.parts) > 1 for node in detailed.nodes)
+    scenario = api.load(Path(__file__).parent / "data" / "simple_satellites" / "32_smallsat_design_checks.json")
     made = api.thermal_model(scenario).thermal
     size = mesh.suggested_element_size_m(scenario.spacecraft[0].model)
     assert made.nodes and all(node.mesh is not None and node.mesh.element_size_m == size for node in made.nodes)
