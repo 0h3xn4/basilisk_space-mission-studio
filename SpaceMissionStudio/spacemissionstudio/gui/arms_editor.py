@@ -45,7 +45,7 @@ HINGED_COLUMNS = (
     ("Max rate [deg/s]", "max_rate_deg_s", "number"),
     ("Max acceleration [deg/s^2]", "max_acceleration_deg_s2", "number"),
     *_MOTOR,
-    ("Moves (s: deg; ...)", "moves", "moves"),
+    ("Moves (s: °; ...)", "moves", "moves"),
 )
 SLIDING_COLUMNS = (
     *_START,

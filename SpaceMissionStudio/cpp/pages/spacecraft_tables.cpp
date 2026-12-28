@@ -249,7 +249,7 @@ hingedSegmentTable()
                { u"Max acceleration [deg/s^2]"_s, u"max_acceleration_deg_s2"_s },
                { u"Motor [Hz]"_s, u"drive_frequency_hz"_s },
                { u"Damping ratio"_s, u"drive_damping_ratio"_s },
-               { u"Moves (s: deg; ...)"_s, u"moves"_s, Takes::Moves } },
+               { u"Moves (s: °; ...)"_s, u"moves"_s, Takes::Moves } },
              [](const TableEditor& table) {
                  QJsonObject entry = segment(u"arm-%1"_s.arg(table.rowCount() + 1));
                  entry[u"joint_position_b_m"_s] = QJsonArray{ 0, 0, 0 };

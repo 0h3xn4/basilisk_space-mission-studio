@@ -631,8 +631,7 @@ def _arm_and_boom(scenario) -> None:
     scenario.spacecraft[0].hinged_segments = [
         HingedSegmentConfig("upper", moves=[[10.0, 30.0]]),
         HingedSegmentConfig("fore", attached_to="upper", center_of_mass_b_m=[0.5, 0.0, 0.0])]
-    scenario.spacecraft[0].sliding_segments = [SlidingSegmentConfig("mast"),
-                                               SlidingSegmentConfig("tip", attached_to="mast")]
+    scenario.spacecraft[0].sliding_segments = [SlidingSegmentConfig("mast")]
 
 
 def _tracking_arrays_slosh_and_arms(scenario) -> None:
@@ -1020,6 +1019,11 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     **{(record, f.name): _firmware_reason(record, f.name)
        for record, cls in _FIRMWARE_RECORDS for f in dataclasses.fields(cls)},
     ("Scenario", "firmware"): _FIRMWARE_SETUP,
+    # Cells of the arms and booms tables that take a format of their own (schema 39): the name of another
+    # segment, "Ixx, Iyy, Izz" and "time: target; time: target".
+    **{(record, f): ("typed in its cell in a format of its own (tests/gui/test_arms_editor.py::"
+                     "test_a_typed_cell_and_a_new_row_go_into_the_spacecraft)")
+       for record in ("HingedSegmentConfig", "SlidingSegmentConfig") for f in ("attached_to", "inertia_kg_m2", "moves")},
     # A spacecraft's own flight software modules and modes (slice SW-22): a page of the Software area.
     **{(record, f): ("Software › Modules and modes (tests/gui/test_flight_software_editor.py::"
                      "test_modules_modes_and_changes_are_edited_and_applied)")

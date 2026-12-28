@@ -68,14 +68,14 @@ def test_segments_come_back_unchanged_and_read_as_typed(qtbot):
     again = dialog.to_dataclass()
     assert again.hinged_segments == original.hinged_segments
     assert again.sliding_segments == original.sliding_segments
-    inertia, moves = "Inertia [kg*m^2] (Ixx, Iyy, Izz)", "Moves (s: deg; ...)"
+    inertia, moves = "Inertia [kg*m^2] (Ixx, Iyy, Izz)", "Moves (s: °; ...)"
     assert _cell(dialog.hinged_segment_table, 0, inertia).text() == "0, 0, 0"
     assert _cell(dialog.hinged_segment_table, 1, inertia).text() == "0.02, 0.01, 0, 0.01, 0.4, 0, 0, 0, 0.4"
     assert _cell(dialog.hinged_segment_table, 0, moves).text() == "10: 60; 100: 0"
 
 
 @pytest.mark.parametrize("header, text, problem", [
-    ("Moves (s: deg; ...)", "10, 60", "must be time: target"),
+    ("Moves (s: °; ...)", "10, 60", "must be time: target"),
     ("Inertia [kg*m^2] (Ixx, Iyy, Izz)", "1, 2", "must be Ixx, Iyy, Izz"),
     ("Joint at [m] (x, y, z)", "1, 2", "must be three numbers"),
     ("Mass [kg]", "heavy", "is not a number"),
@@ -90,15 +90,26 @@ def test_a_bad_cell_is_named(qtbot, header, text, problem):
 
 
 def test_a_typed_cell_and_a_new_row_go_into_the_spacecraft(qtbot):
-    """Typed moves and inertia are read, and an added row is a valid segment."""
+    """Typed moves, inertia and the name of the segment that carries it are
+    read in both tables, and an added row is a valid segment."""
     dialog = _open(qtbot, _spacecraft())
     _cell(dialog.sliding_segment_table, 0, "Moves (s: m; ...)").setText("5: 0.8; 60: 0.2")
     _cell(dialog.sliding_segment_table, 0, "Inertia [kg*m^2] (Ixx, Iyy, Izz)").setText("0.1, 0.2, 0.25")
     dialog.sliding_segment_table.add_button.click()
-    mast, added = dialog.to_dataclass().sliding_segments
+    _cell(dialog.sliding_segment_table, 1, "Attached to").setText("mast")
+    _cell(dialog.hinged_segment_table, 0, "Mass [kg]").setText("1.5")  # on its own, it needs a mass and an inertia
+    _cell(dialog.hinged_segment_table, 0, "Inertia [kg*m^2] (Ixx, Iyy, Izz)").setText("0.1, 0.1, 0.1")
+    _cell(dialog.hinged_segment_table, 1, "Attached to").setText("")
+    _cell(dialog.hinged_segment_table, 1, "Moves (s: °; ...)").setText("20: -30")
+    _cell(dialog.hinged_segment_table, 1, "Inertia [kg*m^2] (Ixx, Iyy, Izz)").setText("0.1, 0.2, 0.25")
+    sc = dialog.to_dataclass()
+    mast, added = sc.sliding_segments
     assert mast.moves == [[5.0, 0.8], [60.0, 0.2]]
     assert mast.inertia_kg_m2 == [0.1, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0, 0.0, 0.25]
-    assert added.name == "mast-2" and added.moves == []
+    assert added.name == "mast-2" and added.moves == [] and added.attached_to == "mast"
+    upper = sc.hinged_segments[1]
+    assert upper.attached_to == "" and upper.moves == [[20.0, -30.0]]
+    assert upper.inertia_kg_m2 == [0.1, 0.0, 0.0, 0.0, 0.2, 0.0, 0.0, 0.0, 0.25]
 
 
 def test_an_orbit_only_spacecraft_has_no_segments(qtbot):
