@@ -185,8 +185,8 @@ def live_frames(scene: scene3d.Scene, feed: live_view.LiveFeed, samples: live_vi
         if len(light) and not np.isnan(light[0]):  # NaN: a run without the Sun
             craft.sunlight = light if craft.sunlight is None else np.concatenate([craft.sunlight, light])
         craft.turns = [_turned_on(turn, craft.name, feed, samples) for turn in craft.turns]
-    dcms = [scene3d.mrp_to_dcm(samples.sigma_BN[:, k]) if craft.dcm_BN is not None else None
-            for k, craft in enumerate(scene.crafts)]
+    dcms = [scene3d.mrp_to_dcm(samples.sigma_BN[:, k])
+            if craft.dcm_BN is not None and craft.nominal_axes is None else None for k, craft in enumerate(scene.crafts)]
     return scene3d.extend_scene(scene, samples.times_s, samples.position_m / 1000.0, samples.velocity_m_s / 1000.0,
                                 dcms)
 

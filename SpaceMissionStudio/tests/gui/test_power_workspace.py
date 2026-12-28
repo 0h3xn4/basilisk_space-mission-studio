@@ -119,8 +119,9 @@ def test_the_overview_says_what_describes_each_spacecrafts_power():
     eo = _scenario("26")
     row = overview_rows(eo)[0]
     assert len(row.cells) == len(OVERVIEW_HEADERS)
-    assert row.cells[:3] == ["eo-sat", SIMULATED, "1.00"]
-    assert row.cells[4:7] == ["300.0", "60.00", "67.82"]  # [W*h], [W], [W] (the review's 61.14 W was the load)
+    assert row.cells[:3] == ["eo-sat", SIMULATED, "0.09"]  # [m^2] the strip on the bus; the rest is on the wings
+    assert row.cells[3].startswith("2, ")  # the two wings on drives
+    assert row.cells[4:7] == ["300.0", "60.00", "73.18"]  # [W*h], [W], [W] (the review's 61.14 W was the load)
     assert row.cells[7:] == ["", ""]  # no run yet
     budget_only = copy.deepcopy(eo)
     budget_only.spacecraft[0].power = None
@@ -328,7 +329,7 @@ def test_power_system_without_a_spacecraft_offers_to_add_one(window, qtbot):
 def test_energy_balance_sets_the_run_against_the_budget(window, qtbot):
     """Energy balance, after a run of template 26: the orbits of the run,
     the budget's three system modes, and the finding that the simulated
-    load (60 W) is not the budget's (50.70 W); before a run, the budget
+    load (65 W) is not the budget's (54.70 W); before a run, the budget
     alone."""
     _shown(window, qtbot)
     assert window.open_path(_TEMPLATES / "26_earth_observation_data_downlink.json")
@@ -340,6 +341,7 @@ def test_energy_balance_sets_the_run_against_the_budget(window, qtbot):
     assert page.orbit_table.row_count() == 0 and page.mode_table.row_count() == 3
     assert page.summary_label.text().startswith("No run yet")
     scenario = _scenario("26")
+    scenario.spacecraft[0].power.bus_idle_power_w = 65.0  # [W]
     time_s = np.linspace(0.0, 3 * 5740.0, 400)  # [s] three orbits of eo-sat (5738.8 s each) and a little
     result = _result("eo-sat", time_s, charge=np.linspace(280.0, 250.0, time_s.size))
     from spacemissionstudio.engine.results import TimeSeries
@@ -347,9 +349,9 @@ def test_energy_balance_sets_the_run_against_the_budget(window, qtbot):
     result.add(TimeSeries("eo-sat.battery_net_power", time_s, ("net_power",), np.full((time_s.size, 1), 12.0), "W"))
     workspace.set_run(scenario, result, "Run 1")
     qtbot.waitUntil(lambda: page.orbit_table.row_count() == 4)  # three orbits and their mean
-    assert page.orbit_table.cell(3, 0) == "Mean" and page.orbit_table.cell(0, 2) == "72.00"
-    assert page.summary_label.text().startswith("Run 1: 72.00 W generated")
-    assert any("by +18 %" in text for text in page.balance.findings)
+    assert page.orbit_table.cell(3, 0) == "Mean" and page.orbit_table.cell(0, 2) == "77.00"
+    assert page.summary_label.text().startswith("Run 1: 77.00 W generated")
+    assert any("by +19 %" in text for text in page.balance.findings)
 
 
 def test_the_power_results_show_its_plots_eclipses_and_array_shading(window, qtbot):

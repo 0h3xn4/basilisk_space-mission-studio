@@ -124,7 +124,9 @@ Each rule is a named parameter, `explain.<name>`.
 
 - **The 0.5 per sample of the aliasing badge:** a flexing mode faster
   than half the sampling rate is aliased. That is Nyquist's limit, not a
-  choice.
+  choice. When all arrays of the spacecraft follow the Sun, a plain note
+  says so and there is no badge. Such arrays are there for their power,
+  and a run of days cannot record every swing.
 
 ## The numerical settings of the mission sequence
 

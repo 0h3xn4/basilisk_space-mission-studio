@@ -74,7 +74,7 @@ small along-track burn (0.05-0.1 m/s) turns it back at each edge -- 4 in 45 days
 ~2 m/s burn at a node takes it back to ~0.013 deg -- 2 in 45 days.
 - Orbit > Delta-V and propellant after the run: 15 years take about 550 m/s and 145 kg, 500 m/s of it north-south, \
 and 9 m/s to a graveyard orbit 253 km up.
-- Power > Power budget: 18 items in three modes; in service 1.68 kW, 2.37 kW at the source with margins.
+- Power > Power budget: 19 items in three modes; in service 1.69 kW, 2.39 kW at the source with margins.
 
 Try changing:
 - Target longitude: near 75 E or 255 E (the stable points) east-west burns become rare; near 165 E or \
@@ -125,12 +125,14 @@ Try changing:
 - Duration: under ~20 days no correction fires; the maximum is 100 days.""",
 
     "06": """\
-A spacecraft pointing at nadir, starting tipped away from it with a small body rate. There are no sensors \
-or actuators: the control torque is applied ideally, so this shows only the pointing concept. Template 07 \
+A spacecraft pointing at nadir, starting tipped away from it with a small body rate. There are no sensors, \
+wheels or thrusters: the control torque is applied ideally, so this shows only the pointing concept. Template 07 \
 adds real hardware.
 
 What to look at:
-- Results › 3D View: the spacecraft swings onto nadir and holds it.
+- Results › 3D View: the spacecraft swings onto nadir and holds it, and drives turn its two solar wings to the Sun.
+- sat-1.solar_array.wing-1.sun_angle: 17 deg once it holds nadir, the Sun's angle to the orbit plane, which one drive \
+axis cannot take out.
 
 Try changing:
 - Pointing mode: velocityPoint (along the velocity) or inertial3D (fixed in space).
@@ -455,16 +457,16 @@ What to look at:
 - eo-sat.data_handling.data_lost: 0.9 Gbit of the 14.5 Gbit generated; the memory is first full 12 h in.
 - berlin-gs.access_to_eo-sat.link_margin_db: 16 dB at the best pass, 3.7 dB at the 10 deg edge, where \
 Berlin is 65 deg off the patch's boresight (.antenna_off_boresight).
-- Spacecraft model › Equipment list: 23's list plus the camera and mass memory, in safe, imaging and downlink \
-modes.
-- Thermal › Solve: the camera at 3 to 7 degC, the avionics at -5 to 1 degC (heat pipe to the side radiators), \
-the battery at 16 to 21 degC.
+- eo-sat.battery_charge: never under 252 of 300 Wh: drives turn the wings to the Sun.
+- Spacecraft model › Equipment list: 23's list plus camera, memory and drives.
+- Thermal › Solve: the camera at 6 to 10 degC, the avionics at -3 to 3 degC (heat pipe to the side radiators), \
+the battery at 19 to 23 degC.
 
 Try changing:
 - Memory capacity 8 Gbit (Communications section): nothing is lost.
 - Add a ground station on Svalbard (78.23 N, 15.39 E): everything generated is downlinked.
 - Data rate 10 Mbit/s: the edge margin falls to 0.6 dB.
-- Antenna pattern: a gain table from your datasheet (cos^n is broader than most real patches).""",
+- Antenna pattern: a gain table from your datasheet.""",
     "27": """\
 A 300 kg satellite whose cells sit on two deployed wings, 2.4 x 1.0 m and 8 kg each, one on each side. Each \
 wing is a panel on a spring-damper hinge, so it flexes and its motion acts back on the attitude. The \
@@ -630,7 +632,7 @@ What to look at:
 - Requests not placed: Rotterdam's second image loses to the passes over Europe; Kilimanjaro \
 and the Danube delta have no lit window within 30 deg off nadir.
 - Fly and verify flies the plan in the simulation and compares it with the plan.
-- Thermal › Solve: 26's thermal model, with the 25 W camera at 12 to 15 degC.
+- Thermal › Solve: 26's thermal model, with the 25 W camera at 15 to 18 degC.
 
 Try changing:
 - The daily contact time (operations, spacecraft, max_contact_s_per_day) to 3600 s.
@@ -645,7 +647,7 @@ What to look at:
 - The station rows of the chart: whose contact each pass holds.
 - Requests not placed: passes lost to a busy station, and the European targets that conflict \
 with contacts.
-- Thermal › Solve: each spacecraft has 26's thermal model; its 25 W camera stays at 12 to 16 degC.
+- Thermal › Solve: each spacecraft has 26's thermal model; its 25 W camera stays at 14 to 18 degC.
 
 Try changing:
 - One spacecraft's contact priority to 1 and the others' to 2: it takes the contested passes.
@@ -880,25 +882,25 @@ sun sensors, and the magnetometer of the torque rods' momentum management.
 - Here the flight software reads the true state, so the faults change the readings only.""",
     "48": """\
 A 150 kg Earth-observation microsatellite with a detailed thermal model: 39 nodes built from its 3D \
-model. It has bolted-joint and strap conductors, two heat pipes, radiation inside the bus, battery heaters, \
+model. It has two heat pipes, radiation inside the bus, battery heaters, \
 and five cases from cold safe mode to hot end of life.
 
 What to look at:
 - Thermal › Model: every unit, panel, mirror and the tank is a node; conductors come from contact coefficients \
 and NIST aluminium data.
-- Thermal › Solve (about 7 min; untick Size the heaters for about 3 min): the bus at 5 to 6 degC in standby, 20 \
+- Thermal › Solve (about 7 min; untick Size the heaters for about 3 min): the bus at 5 to 7 degC in standby, 20 \
 degC hot at begin of life and 28 degC at end of life.
-- Panels, radiators and arrays are meshed at 20 cm.
+- eo-thermal.solar_array.wing.sun_angle: a drive keeps the wing 17 deg off the Sun.
 - Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32.5 of \
 its 35 degC.
-- Cold safe mode: the bus falls to -7 degC; the mirror, focal plane, tank, lines and thruster leave their \
-ranges, and the battery heaters run all the time (sized at about 5.8 W).
+- Cold safe mode: the bus falls to -6 degC; the mirror, focal plane, tank and thruster leave their ranges, and the \
+battery heaters run all the time (sized at about 5.5 W).
 - Thermal › Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal plane \
 reaches about 34 degC.
 
 Try changing:
-- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.8 W.
-- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 3.9 degC, under its 5 degC.
+- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.5 W.
+- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 4.6 degC, under its 5 degC.
 - The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.""",
     "49": """\
 Four links between two terminals each: a 550 km imager sends its data through a relay in geostationary \
@@ -963,11 +965,12 @@ rate out with the B-dot law while its three wheels rest. When the rate stays bel
 wheels take over and hold it in the orbit frame. 2.5 hours.
 
 What to look at:
-- sat-1.detumble.body_rate: from 5.4 deg/s down to 0.5 deg/s in about 102 min, a little over one orbit.
+- sat-1.detumble.body_rate: from 5.4 deg/s down to 0.5 deg/s in about 121 min, one and a quarter orbits.
 - sat-1.detumble.active: 1 while the rods detumble, then 0.
 - sat-1.mtb_dipole_commanded: the rods at their 15 A*m^2 limit at first, then less as the rate falls.
 - sat-1.rw_speeds: the wheels get no torque while the rods detumble. Then they hold the spacecraft within \
 0.02 deg of the orbit frame after 10 minutes.
+- Results › 3D View: drives turn the two solar wings toward the Sun, also while the satellite tumbles.
 
 Try changing:
 - Detumble › Gain: a larger gain is not always faster, as the rods are at their limit at first.

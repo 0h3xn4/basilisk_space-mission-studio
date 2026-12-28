@@ -2419,7 +2419,14 @@ in SIL mode.
   number, with the view or without it.
 
 Without an attitude in the run, the view draws a spacecraft aligned
-with the inertial axes, and the note says so. The turn of the Earth, the
+with the inertial axes, and the note says so. If the 3D model has solar
+arrays on drives, the view draws the spacecraft as such a satellite
+usually flies. The satellite faces the central body, and the arrays
+turn to the Sun (templates 03 and 49). This is only a drawing: the run
+calculates no attitude and no array angle. For your own model, give each
+array two joints, `<array> drive` and `<array> hinge`.
+
+The turn of the Earth, the
 Sun and the Moon come from standard formulas. They are sufficiently
 accurate to see where things are, but not to measure them. The plots
 and exports hold the numbers of the run.

@@ -101,6 +101,8 @@ def test_a_step_response_of_the_simulation_matches_the_read_out():
 
     scenario = load_scenario(_TEMPLATES / "06_attitude_pointing_basic.json")
     sc = scenario.spacecraft[0]
+    # the template's wings turn and swing: not the rigid body of the hand calculation
+    sc.solar_arrays, sc.model.joints = [], []
     sc.fsw_mode, sc.fsw_params = "inertial3D", {"sigma_R0N": [0.0, 0.0, 0.0]}
     sc.inertia_kg_m2 = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]  # [kg*m^2]
     sc.control_params = {"K": 1.0, "P": 0.7}

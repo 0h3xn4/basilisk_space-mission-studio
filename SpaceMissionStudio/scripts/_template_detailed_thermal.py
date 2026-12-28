@@ -32,7 +32,9 @@ the Sun at this template's beta of about -17 deg):
 - two white-painted radiators: +z (anti-Sun) for the avionics, -y for the
   payload electronics; the battery's two strings sit on isolators inside,
   a thermostatic heater on each;
-- a two-panel array on the Sun side (-z), cells to the zenith;
+- an array on the Sun side (-z), on a solar array drive that turns it
+  about the orbit normal after the Sun (decision SM-12): the array and
+  the drive are a node each;
 - the telescope on the nadir face: its tube under MLI, its aperture, a
   primary and a secondary mirror, the focal plane behind it on a copper
   strap to the payload radiator;
@@ -52,6 +54,8 @@ the Sun at this template's beta of about -17 deg):
 from __future__ import annotations
 
 import math
+
+import numpy as np
 
 from spacemissionstudio.model3d.kit import ALODINE, ANODISED, CARBON, COPPER, TITANIUM, Satellite
 from spacemissionstudio.model3d.payloads import MIRROR, telescope_front
@@ -95,6 +99,7 @@ MLI_E_STAR = 0.02  # [-] blankets of about 15 layers with their seams and cut-ou
 STANDBY = "standby"
 
 # Panels: (node, face, honeycomb panel mass [kg] with inserts and facesheets).
+ARRAY_PART = "solar array wing"  # the thermal model's name of the solar array "wing"
 MESH_ELEMENT_M = 0.2  # [m] the meshed nodes' element size (TM-07)
 PANEL_FACE_SHEETS_M = 0.0008  # [m] two 0.4 mm aluminium face sheets: a honeycomb panel's in-plane conductor
 PANELS = (("panel +x", "+x", 3.5), ("panel -x", "-x", 3.5), ("panel +y", "+y", 3.5),
@@ -203,8 +208,8 @@ END_OF_LIFE = {
     "radiator -y": "white_paint_a276_uv_1036esh",
 }
 MLI_COATING, MLI_COATING_AGED = "kapton_al_siox_1mil", "kapton_al_siox_1mil_uv_2400esh"
-# (face, fraction of the face's two edges, coating): 0.091 and 0.217 m^2, sized for the hot end-of-life case.
-RADIATORS = (("+z", 0.377, "white_paint_a276"), ("-y", 0.521, "white_paint_a276"))
+# (face, fraction of the face's two edges, coating): 0.095 and 0.225 m^2, sized for the hot end-of-life case.
+RADIATORS = (("+z", 0.385, "white_paint_a276"), ("-y", 0.530, "white_paint_a276"))
 
 RADIATOR_MASS_KG = 0.8  # [kg] each: its facesheet and paint
 SHELF_Z_M = 0.10  # [m] the shelf the wheels stand on
@@ -265,11 +270,21 @@ def _unit_parts(m: Satellite) -> None:
         part.material = unit.material
 
 
+def _hub_mass(spacecraft) -> float:
+    """The dry mass [kg] without the array, which moves on its own."""
+    return spacecraft.dry_mass_kg - sum(array.mass_kg for array in spacecraft.solar_arrays)
+
+
 def model(spacecraft):
     """The 3D model (module docstring): the kit's satellite around the
     units of :data:`UNITS`, its masses adding up to the spacecraft's dry
-    mass and its centre of mass at the bus's middle."""
-    m = Satellite(BUS_SIZE_M, spacecraft.dry_mass_kg, drag_coeff=spacecraft.drag_coeff)
+    mass without the array and its centre of mass at the bus's middle."""
+    from _template_models import array_joints
+
+    m = Satellite(BUS_SIZE_M, _hub_mass(spacecraft), drag_coeff=spacecraft.drag_coeff)
+    # The bus is balanced against the array, so the satellite's centre of mass is the body origin.
+    m.target_m = -sum(a.mass_kg * (np.asarray(a.hinge_position_b) + 0.5 * a.span_m * np.asarray(a.deploy_direction_b))
+                      for a in spacecraft.solar_arrays) / m.dry_mass_kg
     _frame(m)
     m.insulation(radiators=(), openings={("-x", "bottom"): 0.04, ("-y", "middle"): 0.20, ("+z", "top"): 0.08},
                  pipes_on_shelves=False)
@@ -281,9 +296,9 @@ def model(spacecraft):
     _unit_parts(m)
     # Three instruments of guests, switched off in every case: mass on the primary structure (estimate).
     m.group("payload", "payload")
-    m.box("hosted experiment 1", (0.34, 0.34, 0.13), (0.07, -0.08, 0.282), color=ALODINE, mass_kg=16.0)
+    m.box("hosted experiment 1", (0.34, 0.34, 0.13), (0.155, -0.08, 0.288), color=ALODINE, mass_kg=16.0)
     m.box("hosted experiment 2", (0.18, 0.28, 0.14), (0.26, -0.10, -0.39), color=ALODINE, mass_kg=6.0)
-    m.box("hosted experiment 3", (0.18, 0.28, 0.14), (-0.26, 0.04, -0.39), color=ALODINE, mass_kg=6.0)
+    m.box("hosted experiment 3", (0.18, 0.28, 0.14), (-0.13, 0.04, -0.39), color=ALODINE, mass_kg=6.0)
     y, z = TELESCOPE_OFFSET
     half_x = 0.5 * BUS_SIZE_M[0]
     m.rod("telescope", TELESCOPE_DIAMETER_M, TELESCOPE_LENGTH_M, (-half_x - 0.5 * TELESCOPE_LENGTH_M, y, z),
@@ -310,9 +325,9 @@ def model(spacecraft):
     m.tracker("+x", (0.25, -0.30), (0.7, 0.0, 0.7))
     six_sun_sensors(m)
     m.thruster_1n("thruster", m.on_face("-y", (0.30, 0.42)), (0.0, 1.0, 0.0))
-    # Two panels, cells to the zenith, folded over the +x side of the -z face for launch.
-    m.wing("-z", "+x", panels=2, width_m=0.80, length_m=0.615, cells=(5, 2), name="array",
-           panel_names=("array panel 1", "array panel 2"))
+    for array in spacecraft.solar_arrays:
+        m.effector_wing(array)
+    m.body_panel("+x", (0.50, 0.20), (-0.05, -0.36), cells=(6, 1))
     m.group("harness", "harness")
     share = 0.065 * spacecraft.dry_mass_kg / 5.0  # [kg/m] over the runs' 5 m (6.5 %: an estimate)
     for k, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1)), start=1):
@@ -324,7 +339,9 @@ def model(spacecraft):
         if part.name in ("star tracker", "star tracker baffle", "thruster"):
             part.in_surface_model, part.drag_coeff = True, m.drag_coeff
             part.specular_coeff, part.diffuse_coeff = BUS_OPTICS
-    return m.finish()
+    built = m.finish()
+    built.joints = [*array_joints(spacecraft, m), *built.joints]
+    return built
 
 
 def _eff(first: float, second: float) -> float:
@@ -434,8 +451,10 @@ def _mounts(radiator_areas: dict[str, float]) -> list:
         ThermalConductorConfig("thruster to lines", "thruster", "propellant lines", "value", conductance_w_k=0.05),
         ThermalConductorConfig("lines to tank", "propellant lines", "propellant tank", "value", conductance_w_k=0.05),
         ThermalConductorConfig("lines clamps", "propellant lines", "panel -y", "value", conductance_w_k=0.1),
-        ThermalConductorConfig("array yoke", "array panel 1", "panel -z", "value", conductance_w_k=0.1),
-        ThermalConductorConfig("array hinge", "array panel 1", "array panel 2", "value", conductance_w_k=0.1),
+        # The drive's base plate, 150 mm across, bolted bare; its bearing, slip ring and yoke to the array (estimate).
+        ThermalConductorConfig("array drive mount", "array drive", "panel -z", "contact",
+                               contact_area_m2=0.0177, contact_coefficient_w_m2_k=round(BARE, 3)),
+        ThermalConductorConfig("array drive shaft", "array drive", ARRAY_PART, "value", conductance_w_k=0.1),
     ]
     return conductors
 
@@ -450,8 +469,8 @@ def thermal(spacecraft) -> ThermalConfig:
 
     outside_mass = {name: weight(name) for name in ("star tracker", "S-band patch", "X-band antenna", "thruster")}
     # The frame, the brackets, the harness, the hosted experiments and the rest of the bus shell.
-    structure_mass = (spacecraft.dry_mass_kg - sum(mass for *_rest, mass in PANELS) - sum(outside_mass.values())
-                      - weight("radiator ", "array panel ") - sum(parts[name].mass_kg for name in (
+    structure_mass = (_hub_mass(spacecraft) - sum(mass for *_rest, mass in PANELS) - sum(outside_mass.values())
+                      - weight("radiator ", "wing drive ") - sum(parts[name].mass_kg for name in (
                           "telescope", "telescope aperture", "primary mirror", "secondary mirror",
                           *(unit.name for unit in UNITS))))
     nodes = [ThermalNodeConfig("primary structure", ["bus"], mass_kg=round(structure_mass, 3),
@@ -460,13 +479,15 @@ def thermal(spacecraft) -> ThermalConfig:
                                 operating_c=[-50.0, 70.0]) for name, _face, mass in PANELS]
     nodes += [ThermalNodeConfig(f"radiator {face}", [f"radiator {face}"], mass_kg=RADIATOR_MASS_KG,
                                 specific_heat_table=AL6061_SPECIFIC_HEAT) for face, *_rest in RADIATORS]
-    nodes += [ThermalNodeConfig(f"array panel {n}", [f"array panel {n}"], operating_c=[-100.0, 110.0])
-              for n in (1, 2)]
+    nodes += [ThermalNodeConfig(ARRAY_PART, [ARRAY_PART], operating_c=[-100.0, 110.0]),
+              ThermalNodeConfig("array drive", [part.name for part in spacecraft.model.parts
+                                                if part.name.startswith("wing drive ")],
+                                mass_kg=weight("wing drive "), material="aluminium_6061_t6")]
     # Meshed (decision TM-07, the owner's card of 2026-12-17): the six structure panels, the two radiators
-    # and the two array panels cut into elements of about 0.2 m, each its own temperature; the units stay
+    # and the array cut into elements of about 0.2 m, each its own temperature; the units stay
     # one node each. A panel conducts through its two 0.4 mm aluminium face sheets (honeycomb).
     for node in nodes:
-        if node.name.startswith(("panel ", "radiator ", "array panel ")):
+        if node.name.startswith(("panel ", "radiator ", ARRAY_PART)):
             node.mesh = ThermalMeshConfig(element_size_m=MESH_ELEMENT_M,
                                           thickness_m=PANEL_FACE_SHEETS_M if node.name.startswith("panel ") else None,
                                           conductivity_w_m_k=AL6061_CONDUCTIVITY_W_M_K)
@@ -500,9 +521,8 @@ def thermal(spacecraft) -> ThermalConfig:
                                mli_effective_emittance=MLI_E_STAR) for face in FACES]
     faces += [ThermalFaceConfig(f"radiator {face}", coating=coating, radiator=True)
               for face, _fraction, coating in RADIATORS]
-    for n in (1, 2):
-        faces += [ThermalFaceConfig(f"array panel {n}", "+z", coating="solar_cell_triple_junction"),
-                  ThermalFaceConfig(f"array panel {n}", "-z", coating="black_paint_z306")]
+    faces += [ThermalFaceConfig(ARRAY_PART, "cells", coating="solar_cell_triple_junction"),
+              ThermalFaceConfig(ARRAY_PART, "back", coating="black_paint_z306")]
     faces += [
         ThermalFaceConfig("telescope", coating=MLI_COATING, mli_effective_emittance=MLI_E_STAR),
         ThermalFaceConfig("telescope aperture", coating="black_paint_z306"),

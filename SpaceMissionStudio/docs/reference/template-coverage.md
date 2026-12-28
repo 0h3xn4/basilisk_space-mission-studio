@@ -27,7 +27,7 @@ Every other feature has a template.
 | Mars as the central body | Scenario › Environment | 30 |
 | A small body (433 Eros) with polyhedral gravity | Scenario › Environment | 31 |
 | Spherical-harmonics gravity | Scenario › Environment | 02-08, 15, 18-29, 32-37, 39-45 (45: J2 only) |
-| Sun and Moon as third bodies | Scenario › Environment | 02-08, 14, 15, 18-37, 39-44, 47 (14 and 47: the Sun only) |
+| Sun and Moon as third bodies | Scenario › Environment | 02-08, 14, 15, 18-37, 39-44, 47, 52 (14, 47 and 52: the Sun only) |
 | Drag, NRLMSISE-00 with real space weather | Scenario › Environment | 04, 05, 07, 08, 18, 21-29, 32-37, 40, 43-45 |
 | Drag, tabular atmosphere (a published profile) | Scenario › Environment | 42 |
 | Drag, exponential atmosphere | Scenario › Environment | 42 ("Try changing" only) |
@@ -91,7 +91,9 @@ Every other feature has a template.
 | Momentum dumping with thrusters | Attitude | 12 |
 | Gravity-gradient torque | Mass and drag | 10 |
 | Surface facets (drag and sunlight torques) | Mass and drag | 21, 23, 26-28, 32-36, 43 |
-| Flexible solar arrays | Power | 27, 34 |
+| Flexible solar arrays | Power | 06, 26, 27, 34-36, 48, 51, 52 |
+| Solar array drives that follow the Sun | Power | 06, 26, 35, 36, 48, 51, 52; 51 has a two-axis drive |
+| Solar arrays on drives, drawn only (a run without attitude) | 3D model | 03, 49 |
 
 ## Power, link, data and operations
 

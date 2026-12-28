@@ -80,6 +80,19 @@ def test_the_planning_propagation_keeps_the_force_model_and_records_what_the_pla
     assert scenario.operations is not None  # the scenario itself is not changed
 
 
+def test_a_spacecraft_with_its_wings_on_drives_can_be_planned():
+    """The planning propagation takes the solar arrays off, so the joints
+    of the 3D model name none; the scenario keeps both."""
+    from spacemissionstudio import api
+
+    scenario = api.load(api.template("35_eo_operations_week"))
+    named = [joint.solar_array for joint in scenario.spacecraft[0].model.joints]
+    planned = geometry.planning_scenario(scenario, 3600.0, 10.0)
+    planned.validate()
+    assert any(named) and not any(joint.solar_array for joint in planned.spacecraft[0].model.joints)
+    assert [joint.solar_array for joint in scenario.spacecraft[0].model.joints] == named
+
+
 def test_station_views_from_the_access_analysis_match_the_geometry_s_own(propagated):
     """The recorded elevation, azimuth and range of berlin-gs equal the
     planner's computation from the same trajectory and Earth orientation

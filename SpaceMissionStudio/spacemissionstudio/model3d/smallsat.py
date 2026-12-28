@@ -23,8 +23,9 @@ part by part from units whose sizes and masses follow published ones.
 The satellite is three modules stacked along z: the payload module in the
 middle, with the telescope looking out of the nadir face (-x), an attitude
 control module above it (+z) and a power and data module below it (-z).
-Two solar wings hinge at the zenith (+x) edges of the +-z faces, and the
-separation ring sits on the zenith face, opposite the telescope.
+Two solar wings stand on solar array drives in the middle of the +-z
+faces, and the separation ring sits on the zenith face (+x), opposite the
+telescope.
 
 Nothing here copies a real satellite. :data:`.kit.PUBLISHED` names the published
 size and mass each unit follows, with its source; where no published value
@@ -172,51 +173,14 @@ def _telescope(m: Satellite) -> None:
               color=CARBON, mass_kg=1.0, segments=16)
 
 
-def _solar_wings(m: Satellite) -> None:
-    """Two wings of two panels each, cells to the zenith (+x), 320 cells
-    of 80 x 40 mm: 1.0 m^2 of cells for the power model's 1.0 m^2.
-    7.0 kg: carbon-faced panels of 3.6 kg/m^2 with their cells and wiring,
-    then the yokes, hinges and hold-downs (estimates; the cells' share is
-    published). Each wing folds flat onto its bus face for launch."""
-    x, _, z = m.size_m
-    width, length, thick, gap, arm, lift = 0.72, 0.41, 0.022, 0.02, 0.10, 0.035  # [m]
-    plane = 0.5 * x - 0.02  # [m] x of the panels' mid-plane
-    m.group("solar array", "power")
-    for side, s in (("+z", 1.0), ("-z", -1.0)):
-        root = s * (0.5 * z + lift)  # [m] the hinge line, a panel's thickness off the blanket
-        inner = s * (0.5 * z + lift + arm + 0.5 * length)
-        outer = inner + s * (length + gap)
-        yoke_parts, inner_parts, outer_parts = [], [], []
-        for k, sy in ((1, 1.0), (2, -1.0)):
-            foot, tip = np.array([plane, sy * 0.12, root]), np.array([plane, sy * 0.30, root + s * arm])
-            yoke_parts.append(m.rod(f"wing {side} yoke {k}", 0.022, float(np.linalg.norm(tip - foot)),
-                                    0.5 * (foot + tip), tip - foot, color=CARBON, mass_kg=0.15, segments=16))
-            m.box(f"wing {side} hinge bracket {k}", (0.05, 0.045, 0.027), (plane, sy * 0.12, s * (0.5 * z + 0.0195)),
-                  color=SILVER, mass_kg=0.15)
-            yoke_parts.append(m.rod(f"wing {side} root hinge {k}", 0.026, 0.06, (plane, sy * 0.12, root), (0, 1, 0),
-                                    color=SILVER, mass_kg=0.10, segments=16))
-            outer_parts.append(m.rod(f"wing {side} panel hinge {k}", 0.018, 0.05,
-                                     (plane + 0.5 * thick, sy * 0.28, inner + s * 0.5 * (length + gap)), (0, 1, 0),
-                                     color=SILVER, mass_kg=0.05, segments=16))
-            m.rod(f"wing {side} hold-down {k}", 0.035, 0.018, (-0.02, sy * 0.30, s * (0.5 * z + 0.015)), axis(side),
-                  color=SILVER, mass_kg=0.10, segments=16)
-        for label, centre, carried in (("inner", inner, inner_parts), ("outer", outer, outer_parts)):
-            panel = m.add(f"wing {side} {label} panel", "panel", {"width": width, "length": length, "thickness": thick},
-                          (plane, 0.0, centre), rotation=[90.0, 0.0, 90.0], color=CARBON, mass_kg=1.2, surface=True)
-            m.array_optics(panel.name)
-            carried.append(panel)
-            for k in range(8):  # eight columns of ten 80 x 40 mm cells
-                across = (k - 3.5) * 0.0855  # [m]
-                for half, offset in (("a", -0.0975), ("b", 0.0975)):
-                    carried.append(m.box(f"wing {side} {label} cells {k + 1}{half}", (0.0016, 0.0815, 0.191),
-                                         (plane + 0.5 * thick + _CLEAR_M + 0.0008, across, centre + offset), color=CELL_BLUE))
-        everything = [p.name for p in (*yoke_parts, *inner_parts, *outer_parts)]
-        m.joints.append(ModelJointConfig(f"wing {side} root", parts=everything, origin_b_m=[_tidy(plane), 0.0, _tidy(root)],
-                                         axis_b=[0.0, 1.0, 0.0], stowed_angle_deg=-90.0 * s))
-        m.joints.append(ModelJointConfig(
-            f"wing {side} fold", parts=[p.name for p in outer_parts],
-            origin_b_m=[_tidy(plane + 0.5 * thick), 0.0, _tidy(inner + s * 0.5 * (length + gap))],
-            axis_b=[0.0, 1.0, 0.0], stowed_angle_deg=180.0 * s))
+def _solar_wings(m: Satellite, arrays) -> None:
+    """The two wings on small solar array drives on the +-z faces, along
+    the orbit normal (decision SM-12): effectors of their own
+    (``solar_arrays``), 0.9 m^2 of cells. The other 0.1 m^2 is fixed on
+    the zenith face, beside the separation ring."""
+    for array in arrays:
+        m.effector_wing(array)
+    m.body_panel("+x", (0.50, 0.20), (-0.12, -0.37), cells=(6, 1))
 
 
 def _attitude_control(m: Satellite, wheel_axes, tracker_boresight) -> None:
@@ -227,7 +191,7 @@ def _attitude_control(m: Satellite, wheel_axes, tracker_boresight) -> None:
     m.group("attitude control", "ADCS")
     for number, spin in enumerate(wheel_axes, start=1):
         # Each wheel sits on the side its spin axis points to, so the four lean outwards.
-        place = (0.11 + math.copysign(0.115, spin[0]), math.copysign(0.24, spin[1]), 0.36)
+        place = (0.14 + math.copysign(0.115, spin[0]), math.copysign(0.24, spin[1]), 0.36)
         m.rod(f"reaction wheel {number}", 0.200, 0.055, place, spin, color=ANODISED, mass_kg=3.0, segments=40)
         m.rod(f"reaction wheel {number} rim", 0.150, 0.0665, place, spin, color=SILVER, segments=40)
     for label, size, place in (("x", (0.25, 0.035, 0.035), (-0.20, -0.33, 0.27)),
@@ -268,17 +232,17 @@ def _power_and_data(m: Satellite) -> None:
     harness (10 kg, 7 % of the dry mass: an estimate)."""
     floor = -_SHELF_Z_M - 0.01  # [m] the units hang from the shelf's lower side
     m.group("power and data", "power")
-    m.box("PCDU", (0.249, 0.147, 0.123), (0.16, 0.24, floor - 0.0615), color=ANODISED, mass_kg=4.0)
+    m.box("PCDU", (0.249, 0.147, 0.123), (0.245, 0.24, floor - 0.0615), color=ANODISED, mass_kg=4.0)
     m.group("battery", "power")
     for k, sy in ((1, 0.045), (2, -0.108)):  # two 150 Wh packs: 300 Wh, 28 V
-        m.box(f"battery {k}", (0.144, 0.147, 0.086), (0.17, sy, floor - 0.056), color=AMBER, mass_kg=2.0)
+        m.box(f"battery {k}", (0.144, 0.147, 0.086), (0.28, sy, floor - 0.056), color=AMBER, mass_kg=2.0)
     m.group("power and data", "OBC")
-    m.box("OBC", (0.205, 0.180, 0.050), (-0.085, 0.24, floor - 0.025), color=ALODINE, mass_kg=2.0)
+    m.box("OBC", (0.205, 0.180, 0.050), (0.0, 0.24, floor - 0.025), color=ALODINE, mass_kg=2.0)
     m.box("GNSS receiver", (0.10, 0.08, 0.03), (-0.26, 0.25, floor - 0.015), color=ANODISED, mass_kg=0.25)
     m.rod("GNSS antenna", 0.075, 0.018, m.on_face("+x", (-0.24, 0.33), 0.015), axis("+x"), color=WHITE, mass_kg=0.05,
           segments=32)
     m.group("power and data", "comms")
-    m.box("S-band transceiver", (0.16, 0.095, 0.06), (-0.20, -0.25, floor - 0.03), color=ANODISED, mass_kg=1.45)
+    m.box("S-band transceiver", (0.16, 0.095, 0.06), (-0.12, -0.25, floor - 0.03), color=ANODISED, mass_kg=1.45)
     m.box("S-band patch ground plane", (0.004, 0.13, 0.13), m.on_face("-x", (-0.25, 0.34), 0.008), color=SILVER)
     m.rod("S-band patch", 0.080, 0.006, m.on_face("-x", (-0.25, 0.34), 0.013), axis("-x"), color=WHITE, mass_kg=0.05,
           segments=32)
@@ -294,16 +258,17 @@ def _power_and_data(m: Satellite) -> None:
         m.box(f"harness {k}", size, place, color=COPPER, mass_kg=mass)
 
 
-def earth_observation_satellite(wheel_axes, tracker_boresight=(0.8, 0.6, 0.0), *, dry_mass_kg: float = 150.0,
+def earth_observation_satellite(wheel_axes, arrays, tracker_boresight=(0.8, 0.6, 0.0), *, dry_mass_kg: float = 150.0,
                                 size_m=(0.8, 0.8, 1.0), drag_coeff: float = DRAG_COEFF) -> Satellite:
     """The model (module docstring) of a satellite that points -x at
     nadir. ``wheel_axes`` are its reaction wheels' spin axes in the body
-    frame."""
+    frame, ``arrays`` its solar arrays on drives (``solar_arrays``), whose
+    mass ``dry_mass_kg`` leaves out."""
     m = Satellite(size_m, dry_mass_kg, drag_coeff=drag_coeff)
     _structure(m)
     _insulation(m)
     _telescope(m)
-    _solar_wings(m)
+    _solar_wings(m, arrays)
     _attitude_control(m, wheel_axes, tracker_boresight)
     _power_and_data(m)
     m.group("trim masses", "structure")

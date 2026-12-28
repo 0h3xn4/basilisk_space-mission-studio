@@ -83,8 +83,9 @@ def test_every_template_model_builds_and_its_values_are_applied(path):
 @pytest.mark.parametrize("path", TEMPLATE_PATHS, ids=lambda p: p.stem[:2])
 def test_the_models_keep_the_dry_mass_and_the_centre_of_mass(path):
     """A model's parts add up to the template's dry mass (flexible arrays
-    excepted) and its centre of mass is the body origin B, but for the
-    templates about an offset one. In a full-attitude template each moment
+    excepted), and the centre of mass of both together is the body origin
+    B, but for the templates about an offset one: the body of template 48
+    balances its single wing. In a full-attitude template each moment
     of inertia is that of a hollow or solid bus with its wings: from 0.7 to
     2.2 times the solid bus's own."""
     scenario, crafts = _spacecraft(path)
@@ -92,7 +93,10 @@ def test_the_models_keep_the_dry_mass_and_the_centre_of_mass(path):
         hub = sc.dry_mass_kg - sum(array.mass_kg for array in sc.solar_arrays)
         mass = sum(part.mass_kg for part in sc.model.parts if part.counts_toward_mass)
         assert mass == pytest.approx(hub, abs=1e-6)
-        assert sc.center_of_mass_b_m == pytest.approx(OFF_CENTRE.get(path.stem[:2], (0.0, 0.0, 0.0)), abs=1e-5)  # [m]
+        arrays = sum((array.mass_kg * (np.array(array.hinge_position_b) + 0.5 * array.span_m * np.array(
+            array.deploy_direction_b)) for array in sc.solar_arrays), np.zeros(3))  # [kg*m] about B
+        centre = np.array(OFF_CENTRE.get(path.stem[:2], (0.0, 0.0, 0.0))) - arrays / hub  # [m]
+        assert sc.center_of_mass_b_m == pytest.approx(centre, abs=1e-5)  # [m]
         if scenario.simulation_mode == "orbit_only":
             continue
         dims = next(part for part in sc.model.parts if part.name == "bus").dimensions_m

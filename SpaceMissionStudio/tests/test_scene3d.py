@@ -444,6 +444,94 @@ def test_an_array_drive_without_a_part_or_a_recording_is_said_so():
     assert any("wing-1" in note and "not recorded" in note for note in scene.notes)
 
 
+def _geostationary_run(central: str = "earth"):
+    """Template 03's satellite on a synthetic day of a circular orbit inclined by 20 deg: no attitude."""
+    scenario = api.load(api.template("03_geo_station_keeping"))
+    scenario.gravity.central_body = central
+    name = scenario.spacecraft[0].name
+    t = np.linspace(0.0, 86164.0, 25)  # [s]
+    angle, tilt = 2.0 * math.pi * t / t[-1], math.radians(20.0)  # [rad]
+    first, second = np.array([1.0, 0.0, 0.0]), np.array([0.0, math.cos(tilt), math.sin(tilt)])
+    result = ResultSet(scenario_name=scenario.name)
+    radius_m, speed_m_s = 42164.0e3, 3075.0  # [m], [m/s]
+    result.add(TimeSeries(f"{name}.position_N", t, ("x", "y", "z"), radius_m * (
+        np.outer(np.cos(angle), first) + np.outer(np.sin(angle), second)), units="m"))
+    result.add(TimeSeries(f"{name}.velocity_N", t, ("x", "y", "z"), speed_m_s * (
+        np.outer(-np.sin(angle), first) + np.outer(np.cos(angle), second)), units="m/s"))
+    return scenario, result, np.cross(first, second)
+
+
+def test_wings_on_drives_face_the_sun_in_a_run_without_attitude():
+    """Decision SAD-13: a run without attitude of a satellite whose model
+    has wings on drives is drawn with the Earth side (+z of template 03's
+    satellite) down and the drives' axes along the orbit normal, and each
+    wing's cells face the Sun as well as a turn about that axis can. The
+    note says that this is how it is drawn."""
+    scenario, result, normal_N = _geostationary_run()
+    scene = scene3d.build_scene(scenario, result)
+    craft = scene.crafts[0]
+    down = -craft.position_km / np.linalg.norm(craft.position_km, axis=1, keepdims=True)
+    np.testing.assert_allclose(np.einsum("nij,nj->ni", craft.dcm_BN, down), np.tile([0.0, 0.0, 1.0], (25, 1)),
+                               atol=1e-9)
+    np.testing.assert_allclose(craft.dcm_BN @ normal_N, np.tile([0.0, -1.0, 0.0], (25, 1)), atol=1e-6)
+    np.testing.assert_allclose(np.linalg.det(craft.dcm_BN), 1.0, atol=1e-9)
+    assert [turn["array"] for turn in craft.turns] == ["wing -y", "wing +y"]
+    sun_B = np.einsum("nij,nj->ni", craft.dcm_BN, scene.sun_direction_N)
+    names = np.array(craft.part_names)
+    for turn in craft.turns:
+        parts = set(names[turn["parts"]])
+        assert f"{turn['array']} drive shaft" in parts and f"{turn['array']} panel 1" in parts
+        assert not any("housing" in part or "stand" in part for part in parts)  # they stay on the bus
+        cells = [names.tolist().index(part) for part in parts if "cells" in part]
+        corners = np.repeat(np.isin(craft.part_of_triangle, cells), 3)
+        for frame in (0, 7, 19):
+            _positions, turned = scene3d.turned_vertices(craft, frame)
+            facing = float(np.max(turned[corners] @ sun_B[frame]))  # [-] the cells' side to the Sun
+            best = math.sqrt(1.0 - float(sun_B[frame] @ turn["axis"]) ** 2)  # [-] a turn cannot tip the wing
+            assert facing == pytest.approx(best, abs=1e-6) and best > 0.8
+    assert any("no attitude" in note and "facing the Earth" in note for note in scene.notes)
+    assert not any("was not recorded" in note for note in scene.notes)
+
+
+def test_a_live_run_without_attitude_draws_its_wings_the_same_way():
+    """Frames added one batch at a time give the scene of the whole run,
+    and the scene before keeps its own angles (a live view's snapshot)."""
+    from spacemissionstudio.gui.live_scene import snapshot
+
+    scenario, result, _normal = _geostationary_run()
+    whole = scene3d.build_scene(scenario, result)
+    craft = whole.crafts[0]
+    scene = scene3d.empty_scene(scenario, [(scenario.spacecraft[0], False)])
+    for part in (slice(0, 10), slice(10, 25)):
+        before = scene
+        scene = scene3d.extend_scene(snapshot(before), whole.times_s[part], craft.position_km[part],
+                                     craft.velocity_km_s[part], [None])
+    assert len(before.crafts[0].turns[0]["angle_deg"]) == 10
+    np.testing.assert_allclose(scene.crafts[0].dcm_BN, craft.dcm_BN)
+    for live, turn in zip(scene.crafts[0].turns, craft.turns, strict=True):
+        np.testing.assert_allclose(live["angle_deg"], turn["angle_deg"])
+
+
+def test_the_nominal_attitude_needs_wings_on_drives_and_a_planet():
+    """Another satellite without attitude stays along the inertial axes, as
+    does one around the Sun; a joint alone or with a hinge line along the
+    drive's axis is not a wing on a drive; a state without an orbit plane
+    still gives a rotation."""
+    scenario, result, _normal = _geostationary_run("sun")
+    assert scene3d.build_scene(scenario, result).crafts[0].nominal_axes is None
+    sc = scenario.spacecraft[0]
+    names = [part.name for part in sc.model.parts]
+    assert len(scene3d.nominal_wings(sc, names)[0]) == 2
+    sc.model.joints[1].axis_b = list(sc.model.joints[0].axis_b)
+    sc.model.joints[3].name = "something else"
+    assert scene3d.nominal_wings(sc, names) == ([], None)
+    axes = (np.array([0.0, -1.0, 0.0]), np.array([0.0, 0.0, -1.0]))
+    for position in ([7000.0, 0.0, 0.0], [0.0, 0.0, 7000.0]):
+        dcm = scene3d.nominal_dcm(axes, np.array([position]), np.zeros((1, 3)))[0]
+        np.testing.assert_allclose(dcm @ dcm.T, np.eye(3), atol=1e-12)
+        assert np.linalg.det(dcm) == pytest.approx(1.0)
+
+
 def test_the_planets_are_where_the_mean_orbits_put_them():
     """``engine.orrery`` (42 review I42-21): the Earth-Moon barycentre at
     J2000 is 0.983 AU from the Sun at ecliptic longitude 100.4 deg, in the

@@ -264,6 +264,24 @@ def test_on_another_library_numbers_are_held_to_one_percent():
     assert _changed(golden, "sat.rw_speeds", [-2.0, 2.0])
 
 
+def test_a_wing_at_rest_and_a_thermal_number_have_a_floor():
+    """Template 48's hinge rate may move by 5e-8 rad/s where the wing is at
+    rest (5.6e-9 measured), and by no more; another template's may not. A
+    thermal number may move by 2e-9 W (1.6e-10 measured), and by no more."""
+    name = "sat.solar_array.wing.deflection_rate"
+    golden = _fingerprint({name: _series("rad/s", "deflection_rate", [-2e-5, 1e-9, 4e-5])})
+    golden["template"] = "48_eo_detailed_thermal.json"
+    golden["thermal"] = {"sat": {"conduction_w": -1.5e-4}}
+    assert _changed(golden, name, [-2e-5, 7e-9, 4e-5]) == []
+    assert _changed(golden, name, [-2e-5, 7e-8, 4e-5])
+    for change, found in ((2e-10, 0), (1e-8, 1)):  # [W]
+        actual = copy.deepcopy(golden)
+        actual["thermal"]["sat"]["conduction_w"] += change
+        assert len(golden_capture.compare(golden, actual)) == found
+    golden["template"] = "27_flexible_solar_arrays.json"
+    assert _changed(golden, name, [-2e-5, 7e-9, 4e-5])
+
+
 def test_only_the_named_amplified_series_gets_a_wider_tolerance():
     """Template 27's wheel speeds may move by 1e-5 of their scale (its
     barely damped hinge mode amplifies last bits: 1.04e-6 measured between

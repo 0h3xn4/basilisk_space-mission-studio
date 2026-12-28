@@ -51,7 +51,7 @@ from spacemissionstudio.model3d.payloads import (GOLD_FOIL, feed_horns, high_gai
                                                  telescope)
 from spacemissionstudio.model3d.satellites import PYRAMID, preset_payload, services, sun_pointing_satellite
 from spacemissionstudio.model3d.smallsat import earth_observation_satellite
-from spacemissionstudio.model3d.stock import BLACK, DARK, SILVER, axis
+from spacemissionstudio.model3d.stock import BLACK, DARK, SILVER, _tidy, axis
 from spacemissionstudio.schema.model import ModelJointConfig
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "spacemissionstudio" / "scenarios" / "templates"
@@ -226,13 +226,15 @@ def le_station_keeper(sc):
 
 def nadir_microsat(sc):
     """Template 52's 150 kg satellite, which ends in the orbit frame (-x to
-    the nadir): a camera on -x, wings along z with their cells up (+x)."""
+    the nadir): a camera on -x, wings along z, the orbit normal, on small
+    solar array drives, their cells up (+x) at drive angle 0."""
     m = _satellite(sc)
     services(m, _wheels(sc), tracker=("+x", (0.24, 0.32), (0.8, 0.6, 0.0)), patch=("-x", (-0.26, 0.34)),
              gnss=("+x", (-0.28, 0.32)), connectors=("+x", (0.0, -0.36)), magnetometer=("-y", (0.33, -0.36), (0, 0, 1)),
              ring=("+x", 0.40), radiators=(("+y", "top"), ("+y", "bottom"), ("-y", "top"), ("-y", "bottom")),
              openings={("-x", "middle"): 0.13}, radiator_share=0.68)
-    _wings(m, "+x", ("+z", "-z"), panels=2, width_m=0.72, length_m=0.52, cells=(5, 2))
+    for array in sc.solar_arrays:
+        m.effector_wing(array)
     telescope(m, "-x", diameter_m=0.36, out_m=0.22, inside_m=0.34, mass_kg=46.0, name="camera")
     _hosted(m, (4.0,), size=(0.24, 0.18, 0.10), name="signal processor")
     return m
@@ -423,14 +425,16 @@ def tracking_wings(sc):
 
 def nadir_imager(sc):
     """Template 06's 300 kg imager (hillPoint: -x looks down): a 480 mm
-    telescope on -x and two wings along z with their cells up (+x)."""
+    telescope on -x and two wings along z, the orbit normal, on solar array
+    drives (``solar_arrays``), their cells up (+x) at drive angle 0."""
     m = _satellite(sc)
     services(m, _wheels(sc), tracker=("+x", (0.36, 0.50), (0.8, 0.6, 0.0)), patch=("-x", (-0.42, 0.52)),
              gnss=("+x", (-0.42, 0.50)), connectors=("+x", (0.0, -0.55)), ring=("+x", 0.61),
              magnetometer=("-y", (0.52, -0.52), (0, 0, 1)), openings={("-x", "middle"): 0.24}, wheels="large",
              large_batteries=True, pcdu_kg=8.0, x_band=True, radiator_share=0.68,
              radiators=(("+y", "top"), ("+y", "bottom"), ("-y", "top"), ("-y", "bottom")))
-    _wings(m, "+x", ("+z", "-z"), panels=2, width_m=1.0, length_m=0.88, cells=(6, 2))
+    for array in sc.solar_arrays:
+        m.effector_wing(array)
     telescope(m, "-x", diameter_m=0.52, out_m=0.34, inside_m=0.62, mass_kg=80.0, name="camera")
     feed_horns(m, "-x", ((0.44, 0.52),), name="X-band horn", size_m=0.09)
     _hydrazine(m, 0.327, position=(0.0, 0.0, 0.52))
@@ -639,15 +643,16 @@ def geo_satellite(sc):
     """The 500 kg geostationary communications satellite of 03 and 49: two
     1.2 m reflectors beside the east and west faces aimed at the Earth
     (+z), their feeds and a steered dish on the Earth deck, wings to north
-    and south, radiators there too, the apogee engine and station-keeping
-    thrusters on -z."""
+    (-y) and south on solar array drives, radiators there too, the apogee
+    engine and station-keeping thrusters on -z. As built, at drive angle 0,
+    the cells face away from the Earth."""
     m = _satellite(sc, finish="black")
     x, y, z = m.size_m
     services(m, _wheels(sc), tracker=("-z", (0.44, 0.0), (0.6, 0.0, -0.8)), patch=("+z", (0.48, -0.48)),
              gnss=("-z", (-0.46, 0.0)), rods=0, connectors=("-z", (0.0, 0.48)), ring=("-z", 0.66), wheels="large", batteries=3,
              large_batteries=True, pcdu_kg=14.0, sun_sensors="+z", radiator_share=0.80,
              radiators=(("+y", "top"), ("+y", "bottom"), ("-y", "top"), ("-y", "bottom")))
-    _wings(m, "+x", ("+y", "-y"), panels=3, width_m=1.2, length_m=1.05, plane_m=0.0, arm_m=0.45, cells=(6, 2), drive=True,
+    _wings(m, "-z", ("-y", "+y"), panels=3, width_m=1.2, length_m=1.05, plane_m=0.0, arm_m=0.52, cells=(6, 2), drive=True,
            stows=False)
     for label, face, s in (("east reflector", "+x", 1.0), ("west reflector", "-x", -1.0)):
         offset_reflector(m, label, face, (0.0, -0.10), (-0.42 * s, 0.0, 0.91), 1.2, arm_m=0.72)
@@ -749,7 +754,7 @@ def eo_satellite(sc):
     """The 150 kg Earth-observation satellite of 26, 35 and 36: the
     detailed model of ``model3d.smallsat``, on the spacecraft's own wheels."""
     wheels = [a.params["gsHat_B"] for a in sc.actuators if a.kind == "reaction_wheel"]
-    return earth_observation_satellite(wheels, dry_mass_kg=sc.dry_mass_kg, size_m=bus_size(sc, sc.dry_mass_kg),
+    return earth_observation_satellite(wheels, sc.solar_arrays, dry_mass_kg=_hub_mass(sc), size_m=bus_size(sc, _hub_mass(sc)),
                                        drag_coeff=_FACET_CD)
 
 
@@ -811,29 +816,26 @@ KEEP_CANNONBALL = {"44"}
 
 
 def array_joints(sc, satellite) -> list:
-    """The joints of each solar array on a drive, which name the array
+    """The joints of each wing on a drive, which name its solar array
     (decisions SAD-11 and SM-11): the drive's own along the deploy
     direction, carrying the shaft, the yoke and the wing, and the wing's
     hinge on it, along the hinge line, carrying the wing. At angle 0 they
     move nothing, and Results › 3D View turns their parts with the array's
-    drive."""
+    drive. In an orbit-only scenario there is no solar array to name: the
+    view finds the two joints by their names (decision SAD-13)."""
+    arrays = {array.name: array for array in sc.solar_arrays}
     joints = []
-    for array in sc.solar_arrays:
-        e = np.asarray(array.deploy_direction_b, dtype=float)
-        n = np.asarray(array.normal_b, dtype=float)
-        wing, origin = list(satellite.wing_parts[array.name]), [float(v) for v in array.hinge_position_b]
-        stops = {} if array.drive_min_angle_deg is None else {"min_deg": array.drive_min_angle_deg,
-                                                              "max_deg": array.drive_max_angle_deg}
-        joints.append(ModelJointConfig(name=f"{array.name} drive", parts=satellite.drive_parts[array.name] + wing,
-                                       origin_b_m=origin, axis_b=[float(v) for v in e], solar_array=array.name,
-                                       **stops))
-        joints.append(ModelJointConfig(name=f"{array.name} hinge", parts=wing, origin_b_m=list(origin),
-                                       axis_b=[float(v) for v in np.cross(e, n)], solar_array=array.name))
+    for name, (hinge, e, n) in satellite.drive_axes.items():
+        wing, origin = list(satellite.wing_parts[name]), [_tidy(v) for v in hinge]
+        array = arrays.get(name)
+        stops = {} if array is None or array.drive_min_angle_deg is None else {"min_deg": array.drive_min_angle_deg,
+                                                                                "max_deg": array.drive_max_angle_deg}
+        joints.append(ModelJointConfig(name=f"{name} drive", parts=satellite.drive_parts[name] + wing,
+                                       origin_b_m=origin, axis_b=[_tidy(v) for v in e],
+                                       solar_array=name if array else "", **stops))
+        joints.append(ModelJointConfig(name=f"{name} hinge", parts=wing, origin_b_m=list(origin),
+                                       axis_b=[_tidy(v) for v in np.cross(e, n)], solar_array=name if array else ""))
     return joints
-
-
-# Templates whose model gets the joints of its solar array drives (array_joints).
-ARRAY_JOINTS = {"51"}
 
 
 def model_for(number: str, sc):
@@ -845,8 +847,7 @@ def model_for(number: str, sc):
         return None
     satellite = builder(sc)
     model = satellite.build()
-    if number in ARRAY_JOINTS:
-        model.joints = [*array_joints(sc, satellite), *model.joints]
+    model.joints = [*array_joints(sc, satellite), *model.joints]
     if number in KEEP_CANNONBALL or not (sc.enable_drag or sc.enable_srp):
         model.apply_facets = False  # nothing for facets to shape: they would only be unused (facets.unused)
     return model
