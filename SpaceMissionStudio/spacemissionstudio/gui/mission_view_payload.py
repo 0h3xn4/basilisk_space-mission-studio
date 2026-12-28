@@ -108,6 +108,7 @@ def scene_payload(scene: scene3d.Scene) -> dict:
             else _rows(craft.dcm_BN.reshape(-1, 9), 9),
             "mesh": {"p": _rows(positions.ravel(), 8), "n": _rows(normals.ravel(), 4),
                      "c": _rows(colours.ravel(), 4)},
+            "rate": None if craft.omega_BN_B_rad_s is None else craft.omega_BN_B_rad_s.tolist(),
             "path": _rows(craft.path_km, 3), "element_frame": craft.element_frame,
             "element_dcm": None if craft.element_dcm_EN is None else craft.element_dcm_EN.tolist(),
             "bdcm": None if craft.believed_dcm_BN is None else _rows(craft.believed_dcm_BN.reshape(-1, 9), 6),
@@ -149,6 +150,7 @@ def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
     crafts = [{"pos": craft.position_km[window].tolist(), "vel": craft.velocity_km_s[window].tolist(),
                "alt": None if craft.altitude_km is None else _rows(craft.altitude_km[window], 3),
                "dcm": None if craft.dcm_BN is None else _rows(craft.dcm_BN[window].reshape(-1, 9), 9),
+               "rate": None if craft.omega_BN_B_rad_s is None else craft.omega_BN_B_rad_s[window].tolist(),
                "path": _rows(craft.path_km[window], 3),
                "sunlight": None if craft.sunlight is None else _rows(craft.sunlight[window], 4),
                "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg[window], 3),
@@ -180,12 +182,16 @@ def _turned_on(turn: dict, craft_name: str, feed: live_view.LiveFeed, samples: l
 
 def live_frames(scene: scene3d.Scene, feed: live_view.LiveFeed, samples: live_view.LiveSamples) -> scene3d.Scene:
     """``samples`` added to ``scene`` (``scene3d.extend_scene``): kilometres,
-    each spacecraft's MRP as its DCM where the run records an attitude, and
-    each solar array drive's angle."""
+    each spacecraft's MRP as its DCM and its body rate where the run records
+    an attitude, and each solar array drive's angle."""
     for k, craft in enumerate(scene.crafts):
         light = samples.sunlight[:, k]
         if len(light) and not np.isnan(light[0]):  # NaN: a run without the Sun
             craft.sunlight = light if craft.sunlight is None else np.concatenate([craft.sunlight, light])
+        rate = samples.omega_BN_B[:, k]
+        if len(rate) and not np.isnan(rate[0]).any():  # NaN: without an attitude
+            craft.omega_BN_B_rad_s = (rate if craft.omega_BN_B_rad_s is None
+                                      else np.concatenate([craft.omega_BN_B_rad_s, rate]))
         craft.turns = [_turned_on(turn, craft.name, feed, samples) for turn in craft.turns]
     dcms = [scene3d.mrp_to_dcm(samples.sigma_BN[:, k]) if craft.dcm_BN is not None else None
             for k, craft in enumerate(scene.crafts)]

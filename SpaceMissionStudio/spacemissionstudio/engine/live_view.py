@@ -91,6 +91,7 @@ class LiveSamples:
     sigma_BN: np.ndarray  # (n, k, 3) [-] MRP; NaN for a spacecraft without an attitude
     drive_rad: np.ndarray  # (n, d, 2) [rad] each solar array drive's angle and tip, in the order of LiveFeed.drives
     sunlight: np.ndarray  # (n, k) [-] 1 in full sunlight, 0 in the umbra; NaN in a run without the Sun
+    omega_BN_B: np.ndarray  # (n, k, 3) [rad/s] of B relative to N, in B; NaN for a spacecraft without an attitude
 
 
 class LiveFeed:
@@ -131,11 +132,13 @@ class LiveFeed:
                 self.names, self.attitude, self.drives = list(names), list(attitude), list(drives or [])
             self.extent_m = max(self.extent_m, float(extent_m))
 
-    def push(self, t_s: float, position_m, velocity_m_s, sigma_BN, drive_rad=(), sunlight=None) -> None:
+    def push(self, t_s: float, position_m, velocity_m_s, sigma_BN, drive_rad=(), sunlight=None,
+             omega_BN_B=None) -> None:
         """One sample of every spacecraft and every drive at ``t_s``."""
         with self._lock:
             self._samples.append((float(t_s), position_m, velocity_m_s, sigma_BN, drive_rad,
-                                  (math.nan,) * len(position_m) if sunlight is None else sunlight))
+                                  (math.nan,) * len(position_m) if sunlight is None else sunlight,
+                                  ((math.nan,) * 3,) * len(position_m) if omega_BN_B is None else omega_BN_B))
             self.count += 1
 
     def cancelled(self) -> bool:
@@ -191,7 +194,8 @@ class LiveFeed:
                            velocity_m_s=np.array([s[2] for s in taken], dtype=float).reshape(-1, count, 3),
                            sigma_BN=np.array([s[3] for s in taken], dtype=float).reshape(-1, count, 3),
                            drive_rad=np.array([s[4] for s in taken], dtype=float).reshape(len(taken), -1, 2),
-                           sunlight=np.array([s[5] for s in taken], dtype=float).reshape(-1, count))
+                           sunlight=np.array([s[5] for s in taken], dtype=float).reshape(-1, count),
+                           omega_BN_B=np.array([s[6] for s in taken], dtype=float).reshape(-1, count, 3))
 
 
 def _orbit(mu: float | None, r_m: np.ndarray, v_m_s: np.ndarray) -> tuple[float | None, float]:
@@ -262,17 +266,20 @@ def _probe_class():
                     self.nextNs += self.intervalNs
                 t_s = CurrentSimNanos * macros.NANO2SEC + self.feed.offset_s  # [s]
                 states = [m.read() for m in self.states]
-                sigma = []
+                sigma, omega = [], []
                 for state, (msg, from_state) in zip(states, self.attitudes):
                     if msg is None:
                         sigma.append((math.nan, math.nan, math.nan))
+                        omega.append((math.nan, math.nan, math.nan))
                     else:
-                        sigma.append(tuple(state.sigma_BN if from_state else msg.read().sigma_BN))
+                        attitude = state if from_state else msg.read()
+                        sigma.append(tuple(attitude.sigma_BN))
+                        omega.append(tuple(attitude.omega_BN_B))
                 self.feed.push(t_s, [tuple(s.r_BN_N) for s in states], [tuple(s.v_BN_N) for s in states], sigma,
                                [(angle.read().theta, 0.0 if tip is None else tip.read().theta)
                                 for angle, tip in self.drives],
                                [math.nan if m is None else _eclipse_illumination_fraction(m.read())
-                                for m in self.eclipses])
+                                for m in self.eclipses], omega)
                 self.feed.pace(t_s)
             except Exception:  # noqa: BLE001 -- the view must never break the run
                 _logger.exception("The live 3D View's probe failed; the run goes on without it")
@@ -283,7 +290,8 @@ def _probe_class():
 
 
 def attitude_source(service, handle) -> tuple[object | None, bool]:
-    """The message the run's ``attitude_sigma_BN`` comes from, as the
+    """The message the run's ``attitude_sigma_BN`` and
+    ``body_rate_omega_BN_B`` come from, as the
     results take it (``SimulationService._extract_results``): ``(msg,
     from_state)``; ``(None, False)`` without one."""
     if handle.truth_nav is not None:

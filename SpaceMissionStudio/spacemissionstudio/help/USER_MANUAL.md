@@ -2332,7 +2332,7 @@ Orbit values** and **Show › Attitude values** set each one.
 | Sheet | Values |
 |---|---|
 | **Osculating orbit** | Altitude [km] above the ellipsoid of the Earth, or above the equatorial radius of another body. Speed [km/s] in the inertial frame. Semi-major axis [km], eccentricity, inclination, right ascension of the ascending node (RAAN), argument of periapsis and true anomaly [deg] |
-| **Attitude** | The quaternion, with the scalar part first and never negative. The Euler angles [deg] in the sequence 3-2-1: yaw about z, then pitch about y, then roll about x |
+| **Attitude** | The quaternion, with the scalar part first and never negative. The Euler angles [deg] in the sequence 3-2-1: yaw about z, then pitch about y, then roll about x. The body rate [deg/s] of the spacecraft relative to EME2000, along its body axes x, y and z |
 
 * **Whose values.** The sheets are of the spacecraft that the view
   follows. In the other views, **Show › Values of** selects it.
@@ -2348,6 +2348,8 @@ Orbit values** and **Show › Attitude values** set each one.
 | **RTN (orbit frame)** | x radial outwards, y along the track, z along the orbit normal |
 | **LVLH (nadir)** | x along the track, y against the orbit normal, z to the centre of the body |
 
+* **The body rate** stays relative to EME2000 with each of these
+  references. It is the `body_rate_omega_BN_B` of the results.
 * **Copy.** **Show › Copy values** puts the values of the frame on the
   clipboard, for a spreadsheet. The text also names the scenario.
 * **A dash** (—) is a value without a meaning. Examples are the

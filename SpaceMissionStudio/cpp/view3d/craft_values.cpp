@@ -251,6 +251,14 @@ attitudeSheet(const MissionData& data, std::size_t craft, std::size_t frame, Ref
                   {QStringLiteral("Yaw"), degrees(angles.yaw, false), deg},
                   {QStringLiteral("Pitch"), degrees(angles.pitch, false), deg},
                   {QStringLiteral("Roll"), degrees(angles.roll, false), deg}};
+    if (!shown.rates.empty()) { // always these, whatever the attitude is measured from: the heading says so
+        const Vec3 rate = shown.rates.vector(frame) * kDegrees;
+        const QString degPerSecond = QStringLiteral("deg/s");
+        sheet.rows.push_back({QStringLiteral("Body rate from EME2000, in body axes"), {}, {}});
+        sheet.rows.push_back({QStringLiteral("Rate x"), number(rate.x, 6), degPerSecond});
+        sheet.rows.push_back({QStringLiteral("Rate y"), number(rate.y, 6), degPerSecond});
+        sheet.rows.push_back({QStringLiteral("Rate z"), number(rate.z, 6), degPerSecond});
+    }
     return sheet;
 }
 

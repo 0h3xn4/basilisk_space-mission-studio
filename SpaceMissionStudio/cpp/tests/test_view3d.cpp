@@ -265,6 +265,24 @@ class TestView3d : public QObject
         QCOMPARE(view.state()[u"values"][u"craft"].toString(), QStringLiteral("sat"));
     }
 
+    void theBodyRateIsFromInertialAxesWhateverTheReference()
+    {
+        QJsonObject run = runOf(QJsonArray{0.0}), craft = run["crafts"][0].toObject();
+        const auto rows = [&](Reference from) { return sms::attitudeSheet(MissionData::read(run), 0, 1, from).rows; };
+        QCOMPARE(rows(Reference::Inertial).size(), std::size_t{8}); // a run that did not record it: no such rows
+        craft["rate"] = QJsonArray{QJsonArray{0, 0, 0}, QJsonArray{kDeg, -0.5 * kDeg, 0}, QJsonArray{0, 0, 0}};
+        run["crafts"] = QJsonArray{craft};
+        for (const Reference from : {Reference::Inertial, Reference::Rtn, Reference::Lvlh}) {
+            const auto seen = rows(from);
+            QCOMPARE(seen.size(), std::size_t{12});
+            QCOMPARE(seen[8].name, QStringLiteral("Body rate from EME2000, in body axes"));
+            QCOMPARE(seen[9].value, QStringLiteral("1.000000"));
+            QCOMPARE(seen[10].value, QStringLiteral("-0.500000"));
+            QCOMPARE(seen[11].value, QStringLiteral("0.000000"));
+            QCOMPARE(seen[11].unit, QStringLiteral("deg/s"));
+        }
+    }
+
     void theSheetsKeepInsideTheView()
     {
         MissionView view(QStringLiteral("."));

@@ -74,6 +74,7 @@ struct CraftData
     Table positions{{}, 3}, velocities{{}, 3}, altitudes, attitudes{{}, 9}, path{{}, 3};
     Table believed{{}, 9}, estimatedSun{{}, 3}, track{{}, 2}, trackTimes;
     Table sunlight; ///< the part of the Sun's light that reaches it: 1 in full light, 0 in the umbra; none: always lit
+    Table rates{{}, 3};   ///< [rad/s] of the body relative to EME2000, along its own axes
     Turn elementAxes;     ///< from EME2000 to the axes the scenario gives its orbital elements in
     QString elementFrame; ///< their name; empty: EME2000
     Table points{{}, 3}, normals{{}, 3}, colours{{}, 3}; ///< the model's triangles in the body frame

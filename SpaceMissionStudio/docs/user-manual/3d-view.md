@@ -65,8 +65,8 @@ choice.
 1. Follow a spacecraft in the camera list, or choose one in **Show ›
    Values of**.
    You should see two sheets at the top left. One has the altitude, the
-   speed and the osculating elements. The other has the quaternion and
-   the 3-2-1 Euler angles. They change with the frame, also in a live
+   speed and the osculating elements. The other has the quaternion, the
+   3-2-1 Euler angles and the body rates. They change with the frame, also in a live
    run.
 2. To measure the attitude from the orbit, choose **RTN** or **LVLH** in
    **Show › Attitude relative to**.

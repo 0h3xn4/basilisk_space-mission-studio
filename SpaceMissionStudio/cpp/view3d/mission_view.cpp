@@ -345,7 +345,8 @@ MissionView::places(const Overlay& over) const
     std::vector<SheetPlace> out;
     const double margin = 3.0 * look_.gap, inner = 3.0 * look_.gap, between = 4.0 * look_.gap;
     const QFontMetricsF plain(words(QFont::Normal)), strong(words(QFont::DemiBold)), mono(digits());
-    const double unitWidth = plain.horizontalAdvance(QStringLiteral("km/s"));
+    const double unitWidth = std::max(plain.horizontalAdvance(QStringLiteral("km/s")),
+                                      plain.horizontalAdvance(QStringLiteral("deg/s")));
     // Under the time, which has two lines while the orbit's sheet stands for the third.
     const bool orbit = !over.sheets.empty() && orbitValues_;
     const auto lines = static_cast<double>(hud(over, orbit).split(u'\n').size());

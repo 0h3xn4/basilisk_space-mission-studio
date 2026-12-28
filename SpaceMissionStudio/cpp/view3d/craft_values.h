@@ -14,8 +14,8 @@
 //
 //
 // The numbers of one spacecraft at one frame, for the sheets over the picture: its orbit as osculating elements, and
-// its attitude as a quaternion and as 3-2-1 Euler angles. All from the positions, velocities and attitudes of the run
-// (decision OV-1): nothing here reaches back into it.
+// its attitude as a quaternion and as 3-2-1 Euler angles, with the body rate. All from the positions, velocities,
+// attitudes and rates of the run (decision OV-1): nothing here reaches back into it.
 
 #pragma once
 

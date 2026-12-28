@@ -94,6 +94,8 @@ def test_the_feed_hands_over_every_sample_once_in_order():
     sigma = np.concatenate([s.sigma_BN for s in got])
     assert sigma[7, 0, 0] == 0.1 and np.isnan(sigma[:, 1]).all()
     assert np.isnan(np.concatenate([s.sunlight for s in got])).all()  # not told: a run without the Sun
+    assert np.concatenate([s.omega_BN_B for s in got]).shape == (500, 2, 3)  # not told either: no rate
+    assert np.isnan(np.concatenate([s.omega_BN_B for s in got])).all()
     assert feed.count == 500 and feed.names == ["a", "b"] and feed.attitude == [True, False]
 
 
@@ -202,13 +204,14 @@ def test_the_probe_reads_the_run_s_own_states_and_changes_no_result():
     assert feed.mu_m3_s2 == probed.provenance.central_body_mu_m3_s2 > 0.0  # for the orbit's elements in the 3D view
     np.testing.assert_allclose(samples.times_s, np.arange(0.0, 0.1 * 86400.0 + 1.0, 60.0))
     position, attitude = probed.series[f"{name}.position_N"], probed.series[f"{name}.attitude_sigma_BN"]
-    velocity = probed.series[f"{name}.velocity_N"]
+    velocity, rate = probed.series[f"{name}.velocity_N"], probed.series[f"{name}.body_rate_omega_BN_B"]
     for k, t in enumerate(samples.times_s):
         row = np.flatnonzero(np.isclose(position.time_s, t))
         if len(row):
             np.testing.assert_array_equal(samples.position_m[k, 0], position.data[row[0]])
             np.testing.assert_array_equal(samples.velocity_m_s[k, 0], velocity.data[row[0]])
             np.testing.assert_array_equal(samples.sigma_BN[k, 0], attitude.data[row[0]])
+            np.testing.assert_array_equal(samples.omega_BN_B[k, 0], rate.data[row[0]])
     assert feed.extent_m == pytest.approx(np.max(np.linalg.norm(position.data, axis=1)), rel=1e-3)
     assert np.isnan(samples.sunlight).all()  # this run does not follow the Sun
 

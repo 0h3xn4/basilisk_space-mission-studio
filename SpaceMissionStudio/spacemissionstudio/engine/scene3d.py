@@ -119,6 +119,8 @@ class Craft:
     # model has it (42 review I42-45); None in a run without the Sun. The spacecraft is lit by it.
     sunlight: np.ndarray | None = None
     estimated_sun_B: np.ndarray | None = None
+    # (n, 3) [rad/s] the rate of B relative to N, in B; None in a run that did not record it
+    omega_BN_B_rad_s: np.ndarray | None = None
     # (3, 3) [EN] of the frame E its orbit elements are given in, about the central body's equator at the epoch
     # (engine.body_frames), and what the 3D View calls E; None and "" for elements in EME2000.
     element_dcm_EN: np.ndarray | None = None
@@ -854,6 +856,9 @@ def build_scene(scenario, result, *, base_dir=None, max_frames: int = MAX_FRAMES
         light = result.series.get(f"{sc.name}.eclipse.illumination_factor")
         if light is not None and len(light.time_s):
             craft.sunlight = _sample(light, times)[:, 0]
+        rate = result.series.get(f"{sc.name}.body_rate_omega_BN_B")
+        if craft.dcm_BN is not None and rate is not None and len(rate.time_s):
+            craft.omega_BN_B_rad_s = _sample(rate, times)[:, :3]
     add_orrery(scene)
     return scene
 

@@ -78,6 +78,7 @@ readCraft(const QJsonObject& spec)
     add(craft.velocities, spec[u"vel"]);
     add(craft.altitudes, spec[u"alt"]);
     add(craft.attitudes, spec[u"dcm"]);
+    add(craft.rates, spec[u"rate"]);
     add(craft.path, spec[u"path"]);
     add(craft.believed, spec[u"bdcm"]);
     add(craft.estimatedSun, spec[u"esun"]);
@@ -200,6 +201,7 @@ MissionData::append(const QJsonObject& more)
         add(craft.velocities, spec[u"vel"]);
         addTo(craft.altitudes, spec[u"alt"]);
         addTo(craft.attitudes, spec[u"dcm"]);
+        addTo(craft.rates, spec[u"rate"]);
         add(craft.path, spec[u"path"]);
         addTo(craft.sunlight, spec[u"sunlight"]);
         if (!craft.track.empty()) {

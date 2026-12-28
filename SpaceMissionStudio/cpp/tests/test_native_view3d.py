@@ -275,7 +275,7 @@ def _values(view) -> dict:
 def test_the_values_are_the_run_s_own_elements_and_attitude(qtbot):
     """A real run with reaction wheels: at each frame the orbit's elements
     in the view are those the run recorded, the quaternion and the 3-2-1
-    angles those of its recorded MRPs, to the last digit shown."""
+    angles those of its recorded MRPs, the rate the recorded one, to the last digit shown."""
     from Basilisk.utilities import RigidBodyKinematics as rbk
 
     scenario = api.load(api.template("07_attitude_pointing_with_adcs_hardware"))
@@ -303,6 +303,9 @@ def test_the_values_are_the_run_s_own_elements_and_attitude(qtbot):
                                    quaternion * (1.0 if quaternion[0] >= 0.0 else -1.0), atol=6e-7)
         np.testing.assert_allclose([float(shown[angle]) for angle in ("Yaw", "Pitch", "Roll")],
                                    np.degrees(rbk.C2Euler321(dcm)), atol=6e-4)
+        rate = result.series[f"{name}.body_rate_omega_BN_B"]
+        np.testing.assert_allclose([float(shown[f"Rate {axis}"]) for axis in "xyz"], np.degrees(
+            rate.data[int(np.searchsorted(rate.time_s, view.scene.times_s[frame])), :3]), atol=6e-7)
 
 
 def test_the_values_go_on_with_a_live_run(qtbot):
@@ -321,7 +324,8 @@ def test_the_values_go_on_with_a_live_run(qtbot):
         for n in range(start, stop):
             angle = 20.0 * n * speed / RADIUS_M  # [rad]
             feed.push(20.0 * n, [(RADIUS_M * math.cos(angle), RADIUS_M * math.sin(angle), 0.0)],
-                      [(-speed * math.sin(angle), speed * math.cos(angle), 0.0)], [(0.0, 0.0, math.tan(angle / 4.0))])
+                      [(-speed * math.sin(angle), speed * math.cos(angle), 0.0)], [(0.0, 0.0, math.tan(angle / 4.0))],
+                      omega_BN_B=[(0.0, 0.001 * n, 0.0)])
         return f"{math.degrees(angle):.3f}"
 
     view = MissionViewWidget()
@@ -335,6 +339,7 @@ def test_the_values_go_on_with_a_live_run(qtbot):
         qtbot.waitUntil(lambda: _values(view)["True anomaly"] == turned, timeout=20000)
         shown = _values(view)
         assert shown["Semi-major axis"] == "7000.000" and shown["Yaw"] == turned
+        assert shown["Rate y"] == f"{math.degrees(0.001 * (stop - 1)):.6f}"
     view.values_menu.reference_group.actions()[1].trigger()
     assert _values(view)["Yaw"] == "0.000" and _values(view)["q0 (scalar)"] == "1.000000"
 
