@@ -50,7 +50,7 @@ _PLATFORM = {
     "torque rods": "torque rod", "S-band transceiver": "S-band", "harness": "harness",
     "thermal hardware": "blanket|radiator|heat pipe", "trim masses": "trim mass"}
 EQUIPMENT = {
-    "03": {"structure": "bus|shelf|corner post|ring interface|separation ring", "solar wings (2)": "wing",
+    "03": {"structure": "bus|shelf|corner post|ring interface|separation ring", "solar array drives (2)": r"wing [-+]y drive", "solar wings (2)": "wing",
            "battery": "battery", "PCDU": "PCDU", "OBC": "OBC|GNSS", "star tracker": "star tracker",
            "Earth sensor": "Earth sensor", "IMU": "IMU", "sun sensors (6)": "css-",
            "reaction wheels (4)": "reaction wheel",
@@ -60,7 +60,8 @@ EQUIPMENT = {
            "harness": "harness", "trim masses": "trim mass",
            "thermal hardware (heat pipes, radiators, heaters)": "blanket|radiator|heat pipe"},
     "23": {**_PLATFORM, "payload allocation": "ultraviolet|X-ray|data processor|Sun instruments"},
-    "26": {**_PLATFORM, "structure": _PLATFORM["structure"] + "|payload module web|telescope (mounting ring|strut)",
+    "26": {"solar array drives (2)": r"wing-\d drive", **_PLATFORM, "solar array": "wing|body array",
+           "structure": _PLATFORM["structure"] + "|payload module web|telescope (mounting ring|strut)",
            "camera": "camera|telescope optics", "mass memory": "mass memory"},
 }
 
@@ -121,6 +122,7 @@ def test_the_equipment_list_is_the_models(number):
     items = {item.name: item for item in sc.budgets.equipment}
     assert set(items) == set(EQUIPMENT[number])
     left = {part.name: part.mass_kg for part in model.parts if part.counts_toward_mass and part.mass_kg > 0.0}
+    left |= {array.name: array.mass_kg for array in sc.solar_arrays}  # their mass is beside the model's
     for name, pattern in EQUIPMENT[number].items():
         mine = [part for part in left if re.match(pattern, part)]
         mass = sum(left.pop(part) for part in mine)  # [kg]

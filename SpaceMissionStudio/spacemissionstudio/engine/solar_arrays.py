@@ -382,6 +382,8 @@ def _journal_driven(effector, drive, array, at: str) -> None:
                f"{at}.drive_elevation_limit_deg (deg to rad; used by a two-axis drive only)", unit="rad")
         record(drive, "elevationInitRad", drive.elevationInitRad, field_kind,
                f"{at}.drive_initial_elevation_deg (deg to rad; used by a two-axis drive only)", unit="rad")
+        record(drive, "logThinner.intervalS", drive.logThinner.intervalS, field_kind,
+               "sim_settings.record_interval_s (0: every step)", unit="s")
         if drive.twoAxis:
             record(effector, "spinningBodyRefInMsgs[1]", f"{drive.ModelTag}.elevationRefOutMsg",
                    build_journal.ENGINE_DEFAULT, "engine.array_drive: the panel flexes about the drive's tip")

@@ -19,8 +19,9 @@
 (operations.attitude, operations.resources; decisions O-08, O-09):
 rotations checked by hand, bang-coast-bang against its closed form, the
 controller model against its linear limit, energy and memory integrals
-against hand sums. No Basilisk run."""
+against hand sums, the energy of driven wings against a run."""
 
+import copy
 import math
 
 import numpy as np
@@ -127,20 +128,75 @@ def model():
 
 def test_energy_follows_the_power_budget_s_equation(model):
     """With no activities, Sun pointing on the panel normal: generation is
-    S (AU/r)^2 A eta in sunlight, the load the bus idle plus the
-    always-on housekeeping; the battery integrates their difference."""
+    S (AU/r)^2 A eta in sunlight, with the wings on the Sun too, as the
+    axis of their drives is square to it; the load is the bus idle, the two
+    drives and the always-on housekeeping; the battery integrates their
+    difference."""
     scenario, geo, spacecraft = model
     profile = spacecraft.evaluate([])
     power = scenario.spacecraft[0].power
     sunlit = geo.tracks["eo-sat"].sunlight > 0.999
-    expected = spacecraft.flux * power.panel_area_m2 * power.panel_efficiency
+    wings = scenario.spacecraft[0].solar_arrays
+    area = power.panel_area_m2 + sum(wing.span_m * wing.width_m for wing in wings)  # [m^2]
+    expected = spacecraft.flux * area * power.panel_efficiency
     assert profile.generated_w[sunlit] == pytest.approx(expected[sunlit], rel=1e-9)
     assert np.all(profile.generated_w[geo.tracks["eo-sat"].sunlight < 1e-6] == 0.0)
-    assert profile.load_w[0] == pytest.approx(power.bus_idle_power_w + 0.0)  # housekeeping draws no power
+    assert profile.load_w[0] == pytest.approx(  # housekeeping draws no power
+        power.bus_idle_power_w + sum(wing.drive_power_w for wing in wings))
     first = power.battery_initial_soc * power.battery_capacity_wh + (profile.generated_w[0] - profile.load_w[0]) * \
         geo.step_s / 3600.0
     assert profile.energy_wh[0] == pytest.approx(min(first, power.battery_capacity_wh))
     assert profile.min_soc > 0.5
+
+
+@pytest.mark.parametrize("drive, limit_deg, off_deg", [
+    ("sun_tracking", 90.0, 30.0), ("sun_tracking_two_axis", 10.0, 20.0), ("sun_tracking_two_axis", 45.0, 0.0),
+    ("fixed", 90.0, None)])
+def test_a_solar_array_faces_the_sun_as_its_drive_allows(model, drive, limit_deg, off_deg):
+    """The Sun held 30 deg out of the plane one drive turns in: one axis
+    stays 30 deg off it, a second one of 10 deg takes 10 deg out, one of
+    45 deg all. A fixed array turned by 90 deg shows its cells' own angle."""
+    scenario, geo, _spacecraft = model
+    sc = copy.deepcopy(scenario.spacecraft[0])
+    wing = sc.solar_arrays[0]
+    sun_b = np.array([np.cos(np.radians(30.0)), 0.0, 0.5])  # [-] 30 deg toward +z
+    sc.power.panel_normal_b = sun_b.tolist()  # the default attitude turns it to the Sun
+    wing.deploy_direction_b, wing.normal_b, wing.drive = [0.0, 0.0, -1.0], [0.0, 1.0, 0.0], drive
+    if drive == "fixed":
+        wing.drive_initial_angle_deg = 90.0  # [deg] about -z: from +y to +x
+        off_deg = 30.0
+    else:
+        wing.drive_elevation_limit_deg = limit_deg
+    sc.solar_arrays = [wing]
+    spacecraft = SpacecraftModel(scenario, sc, geo, scenario.operations, None)
+    expected = 1.0 + wing.span_m * wing.width_m / sc.power.panel_area_m2 * np.cos(np.radians(off_deg))
+    assert spacecraft.panel_cosine([], []) == pytest.approx(np.full(len(geo.time_s), expected), rel=1e-12)
+
+
+def test_the_planned_energy_of_wings_on_drives_is_that_of_the_run():
+    """Template 26 pointing at nadir with nothing planned: over an orbit
+    the planner's two wings make the energy of the simulated ones within
+    1 %, though it leaves out the turn onto the Sun after the start."""
+    from spacemissionstudio import api
+
+    scenario = fixtures.scenario()
+    scenario.operations.planned("eo-sat").default_pointing = "nadir"
+    sc, geo = scenario.spacecraft[0], geometry.build(scenario)
+    planner = SpacecraftModel(scenario, sc, geo, scenario.operations, None)
+    ((direction, reach), area), = planner.cells.items()
+    planned_w = (planner.flux * area * sc.power.panel_efficiency * planner.track.sunlight
+                 * planner.cells_cosine(direction, reach, [], []))
+    flown = copy.deepcopy(scenario)
+    flown.operations = None
+    flown.sim_settings.duration_days = 96.0 / 1440.0  # [day] one orbit
+    result = api.run(flown)
+    flown_wh = 0.0
+    for wing in sc.solar_arrays:
+        power = result.series[f"eo-sat.solar_array.{wing.name}.power"]
+        flown_wh += np.trapezoid(power.data[:, 0], power.time_s) / 3600.0  # [W*h]
+    span = geo.time_s <= power.time_s[-1]
+    planned_wh = np.trapezoid(planned_w[span], geo.time_s[span]) / 3600.0  # [W*h]
+    assert flown_wh == pytest.approx(planned_wh, rel=0.01)
 
 
 def test_memory_and_power_of_an_acquisition_and_a_contact(model):

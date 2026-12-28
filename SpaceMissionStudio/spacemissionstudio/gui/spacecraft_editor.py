@@ -2563,13 +2563,16 @@ class SpacecraftEditorDialog(QDialog):
             actuators = self.actuator_list.to_list()
             power = self._power_to_dataclass()
             comms_pointing = self._comms_pointing_to_dataclass()
+        model = copy.deepcopy(self._model)
+        if self._orbit_only and model is not None:
+            model.release_arrays()  # an orbit-only spacecraft has no solar arrays for its joints to name
         config = SpacecraftConfig(
             name=name,
             orbit=self.orbit_widget.to_dataclass(),
             dry_mass_kg=self.dry_mass_kg.value(),
             inertia_kg_m2=self._inertia_from_form(),
             center_of_mass_b_m=[self.com_x.value(), self.com_y.value(), self.com_z.value()],
-            model=copy.deepcopy(self._model),
+            model=model,
             sigma_bn_init=[self.sigma1.value(), self.sigma2.value(), self.sigma3.value()],
             omega_bn_b_init_rad_s=[file_value(box) for box in (self.omega1, self.omega2, self.omega3)],
             sensors=sensors,

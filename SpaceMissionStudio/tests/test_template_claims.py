@@ -90,6 +90,16 @@ def test_20_thermal_sensor_heats_in_sunlight_and_cools_in_eclipse():
     assert 0.01 < motor.max() - 20.0 < 0.2  # "only ~0.1 C above its 20 C ambient"
 
 
+def test_06_the_drives_keep_the_wings_on_the_sun():
+    """Pointing at nadir, each wing stays 17 deg off the Sun, the Sun's
+    angle to the orbit plane."""
+    result = _run(_template("06"), duration_days=0.02)  # [day]
+    for wing in ("wing-1", "wing-2"):
+        angle = result.series[f"sat-1.solar_array.{wing}.sun_angle"]
+        settled = np.degrees(angle.data[angle.time_s > 900.0, 0])
+        assert settled == pytest.approx(np.full(settled.size, 16.9), abs=0.1)
+
+
 def test_07_battery_charges_in_sunlight_and_drains_in_eclipse():
     """Used to start full with a 0 W bus load: flat at 80 Wh all run. Now
     the 35 W bus load uses about 20 Wh in the eclipse (decision TD-W1-5)."""
@@ -120,8 +130,8 @@ def test_03_geo_slot_is_held_in_longitude_and_inclination():
 
 @pytest.mark.slow
 def test_03_budgets_after_the_run():
-    """Template 03's budgets (follow-up FU-TD): 18 items in three modes, in
-    service 1.68 kW of load and 2.37 kW at the source with margins; the
+    """Template 03's budgets (follow-up FU-TD): 19 items in three modes, in
+    service 1.69 kW of load and 2.39 kW at the source with margins; the
     run's 45 days scaled to 15 years take about 550 m/s and 145 kg, 500 m/s
     of it north-south, and 9 m/s to a graveyard orbit 253 km up. "About":
     the burns are few, so Earth orientation data move the run's figures
@@ -131,14 +141,14 @@ def test_03_budgets_after_the_run():
 
     scenario = _template("03")
     sc = scenario.spacecraft[0]
-    assert len(sc.budgets.equipment) == 18 and all(item.mass_in_model for item in sc.budgets.equipment)
+    assert len(sc.budgets.equipment) == 19 and all(item.mass_in_model for item in sc.budgets.equipment)
     assert sum(item.mass_kg.value for item in sc.budgets.equipment) == pytest.approx(sc.dry_mass_kg)  # [kg]
     power = power_budget(sc)
     assert power.complete and power.findings == []
     assert [m.mode for m in power.modes] == ["service", "station keeping", "safe"]
     service = power.mode("service")
-    assert service.average.load_w == pytest.approx(1676.5)  # [W]
-    assert service.average.source_margined_w == pytest.approx(2373.7, abs=0.1)  # [W]
+    assert service.average.load_w == pytest.approx(1686.5)  # [W]
+    assert service.average.source_margined_w == pytest.approx(2386.6, abs=0.1)  # [W]
     budget = propellant_budget.compute_budget(scenario, "geo-sat-1", result=_run(scenario))
     rows = {row.contributor: row for row in budget.rows}
     assert budget.total_delta_v_m_s == pytest.approx(549.0, abs=4.0)  # [m/s]
@@ -350,7 +360,8 @@ def test_24_mean_element_control_holds_tens_of_metres():
 def test_26_the_memory_overflows_between_berlin_pass_groups_and_the_patch_link_holds():
     """The first day: the 3 Gbit memory is full by about 12 h in and data
     is lost; Berlin's link closes throughout its passes, with ~16 dB at the
-    best and ~3.7 dB at the 10 deg edge, 65 deg off the patch's boresight."""
+    best and ~3.7 dB at the 10 deg edge, 65 deg off the patch's boresight.
+    The driven wings keep the battery above 252 of its 300 W*h."""
     result = _run(_template("26"), duration_days=1.0)  # [day]
     stored = result.series["eo-sat.data_handling.stored"]
     full = stored.time_s[stored.data[:, 0] > 3.0e9 - 0.1e9]  # [s] within 0.1 Gbit of the capacity
@@ -363,6 +374,7 @@ def test_26_the_memory_overflows_between_berlin_pass_groups_and_the_patch_link_h
     assert 60.0 < angle[np.nanargmin(margin)] < 68.0
     access = result.series[f"{pair}.has_access"].data[:, 0]
     assert np.array_equal(result.series[f"{pair}.link_closed"].data[:, 0], access)
+    assert 252.0 < result.series["eo-sat.battery_charge"].data[:, 0].min() < 254.0  # [W*h]
 
 
 @pytest.mark.slow
@@ -370,8 +382,8 @@ def test_23_and_26_thermal_models_keep_every_unit_within_its_limits():
     """Template detail wave 3: 23's six-node thermal model on its own run
     (under an orbit, so solved from the steady state) keeps the battery at
     16 to 20 degC and the avionics at -1 to 5 degC; 26's on a quarter day
-    keeps the camera at 3 to 7 degC, the avionics at -5 to 1 degC and the
-    battery at 16 to 21 degC. No case leaves a limit; the heaters stay
+    keeps the camera at 6 to 10 degC, the avionics at -3 to 3 degC and the
+    battery at 19 to 23 degC. No case leaves a limit; the heaters stay
     off."""
     from spacemissionstudio import api
     from spacemissionstudio.engine.mission_engine import MissionEngine
@@ -395,9 +407,9 @@ def test_23_and_26_thermal_models_keep_every_unit_within_its_limits():
 
     scenario = _template("26")
     found = ranges(api.thermal(scenario, _run(scenario, duration_days=0.25), size_heaters=False))
-    assert 2.5 < found["camera"][0] and found["camera"][1] < 7.5  # [degC] "3 to 7 degC"
-    assert -5.5 < found["avionics"][0] and found["avionics"][1] < 1.5  # [degC] "-5 to 1 degC"
-    assert 15.5 < found["battery"][0] and found["battery"][1] < 21.5  # [degC] "16 to 21 degC"
+    assert 5.5 < found["camera"][0] and found["camera"][1] < 10.5  # [degC] "6 to 10 degC"
+    assert -3.5 < found["avionics"][0] and found["avionics"][1] < 3.5  # [degC] "-3 to 3 degC"
+    assert 18.5 < found["battery"][0] and found["battery"][1] < 23.5  # [degC] "19 to 23 degC"
 
 def test_27_the_wings_ring_at_their_coupled_mode_and_the_pointing_settles():
     """The turn to the Sun swings each wing ~0.07 deg, ringing at ~0.25 Hz
@@ -1409,14 +1421,14 @@ def test_48_the_detailed_thermal_model_ages_warm_and_safe_mode_runs_cold():
     """Template 48's detailed thermal model (39 nodes) on its run, its
     heaters not sized (the golden file holds the sizing): every case
     orbit-periodic, its energy balance closed to 1e-3 and a step check
-    under 0.5 K; the bus at 5 to 6 degC in standby, 20 degC hot at begin
+    under 0.5 K; the bus at 5 to 7 degC in standby, 20 degC hot at begin
     of life and 28 degC at end of life, where the aged coatings lift every
     unit by about 8 K and the focal plane reaches about 32.5 of its 35 degC;
-    in cold safe mode the bus at about -7 degC, both battery heaters on
-    all the time, and only the mirror, focal plane, tank, lines and
-    thruster below their operating ranges (the tank at about 3.9 degC). The hot end-of-life
+    in cold safe mode the bus at about -6 degC, both battery heaters on
+    all the time, and only the mirror, focal plane, tank and thruster below
+    their operating ranges (the tank at about 4.6 degC). The hot end-of-life
     Monte Carlo (20 runs, seed 48) keeps every node in range, the focal
-    plane at about 34.4 degC at most."""
+    plane at about 34.3 degC at most."""
     from spacemissionstudio import api
 
     scenario = _template("48")
@@ -1436,11 +1448,13 @@ def test_48_the_detailed_thermal_model_ages_warm_and_safe_mode_runs_cold():
     def node(case, name):
         return next(n for n in by[case].summary if n.name == name)
 
+    off_sun = np.degrees(result.series["eo-thermal.solar_array.wing.sun_angle"].data[:, 0])
+    assert np.median(off_sun) == pytest.approx(17.0, abs=0.3)  # [deg] on the Sun but for the turn back in the shadow
     structure = {case: node(case, "primary structure").mean_c for case in by}
-    assert structure["nominal standby"] == pytest.approx(6.3, abs=0.5)
-    assert structure["cold standby"] == pytest.approx(4.8, abs=0.5)
+    assert structure["nominal standby"] == pytest.approx(6.7, abs=0.5)
+    assert structure["cold standby"] == pytest.approx(5.2, abs=0.5)
     assert structure["hot operational BOL"] == pytest.approx(19.6, abs=0.5)
-    assert structure["hot operational EOL"] == pytest.approx(27.6, abs=0.5)
+    assert structure["hot operational EOL"] == pytest.approx(27.7, abs=0.5)
     units = ("PCDU", "battery string 1", "payload electronics", "focal plane", "propellant tank")
     for unit in units:
         aged = node("hot operational EOL", unit).mean_c - node("hot operational BOL", unit).mean_c  # [K]
@@ -1449,17 +1463,17 @@ def test_48_the_detailed_thermal_model_ages_warm_and_safe_mode_runs_cold():
     for case in ("nominal standby", "hot operational BOL", "hot operational EOL", "cold standby"):
         assert all(h.duty == 0.0 for h in by[case].heaters)
     safe = by["cold safe mode"]
-    assert structure["cold safe mode"] == pytest.approx(-7.1, abs=0.5)
+    assert structure["cold safe mode"] == pytest.approx(-6.2, abs=0.5)
     assert [h.duty for h in safe.heaters] == [1.0, 1.0]
-    assert node("cold safe mode", "propellant tank").min_c == pytest.approx(3.9, abs=0.3)
-    # The lines and the thruster cross their limit once per orbit, so the labels are compared as a set.
-    assert sorted({e.label for e in analysis.events()}) == [
-        "focal plane below operating", "primary mirror below operating", "propellant lines below operating",
-        "propellant tank below operating", "thruster below operating"]
+    assert node("cold safe mode", "propellant tank").min_c == pytest.approx(4.6, abs=0.3)
+    # The thruster turns at its limit once per orbit (10.0 degC), so its event may be missing.
+    assert node("cold safe mode", "thruster").min_c == pytest.approx(10.0, abs=0.3)
+    assert {e.label for e in analysis.events()} - {"thruster below operating"} == {
+        "focal plane below operating", "primary mirror below operating", "propellant tank below operating"}
     batch = api.thermal_monte_carlo(scenario, result)
     assert len(batch.runs) == 20 and not batch.failed
     assert all(row["outside"] == 0 for row in batch.node_limits)
-    assert batch.temperatures_c["focal plane"].max() == pytest.approx(34.4, abs=0.5)
+    assert batch.temperatures_c["focal plane"].max() == pytest.approx(34.3, abs=0.5)
 
 
 def test_50_halo_orbit_holds_for_three_months_then_drifts_away():
@@ -1542,7 +1556,7 @@ def _detumble_end_s(result, name="sat-1"):
 
 def test_52_microsat_detumbles_then_points_as_the_description_says():
     """Template 52 (decision BD-8): the microsatellite starts at 5.4 deg/s, the rods
-    start at their 15 A*m^2 limit, the detumble ends at about 102 min, below
+    start at their 15 A*m^2 limit, the detumble ends at about 121 min, below
     0.5 deg/s, and 10 minutes later the wheels hold it within 0.02 deg of the
     orbit frame (+x up, +z along the orbit normal)."""
     from Basilisk.utilities import RigidBodyKinematics as rbk
@@ -1553,7 +1567,7 @@ def test_52_microsat_detumbles_then_points_as_the_description_says():
     dipoles = result.series["sat-1.mtb_dipole_commanded"]
     assert np.abs(dipoles.data[dipoles.time_s < 600.0]).max() == pytest.approx(15.0, rel=1e-9)
     end_s = _detumble_end_s(result)
-    assert end_s / 60.0 == pytest.approx(102.0, abs=3.0)
+    assert end_s / 60.0 == pytest.approx(121.0, abs=3.0)
     assert _at(rate, end_s - 1.0) < 0.5
     t_s = end_s + 600.0  # [s]
     sigma = result.series["sat-1.attitude_sigma_BN"]

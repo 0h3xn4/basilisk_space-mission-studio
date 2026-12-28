@@ -32,20 +32,20 @@
       },
       "dry_mass_kg": 150.0,
       "inertia_kg_m2": [
-        30.52942727,
-        0.2411181575,
-        0.8039221225,
-        0.2411181575,
-        33.37161898,
-        -0.5062975782,
-        0.8039221225,
-        -0.5062975782,
-        20.00218359
+        23.6277112,
+        -0.0391376707,
+        -1.349332549,
+        -0.0391376707,
+        26.02111548,
+        -0.3835737529,
+        -1.349332549,
+        -0.3835737529,
+        18.83804962
       ],
       "center_of_mass_b_m": [
         0.0,
         0.0,
-        0.0
+        0.03946502058
       ],
       "sigma_bn_init": [
         0.1,
@@ -168,7 +168,7 @@
         },
         {
           "name": "radiator +z: +z",
-          "area_m2": 0.09096255999999998,
+          "area_m2": 0.094864,
           "normal_b": [
             0.0,
             0.0,
@@ -185,7 +185,7 @@
         },
         {
           "name": "radiator +z: -z",
-          "area_m2": 0.09096255999999998,
+          "area_m2": 0.094864,
           "normal_b": [
             0.0,
             0.0,
@@ -202,7 +202,7 @@
         },
         {
           "name": "radiator -y: +z",
-          "area_m2": 0.2171528,
+          "area_m2": 0.22472,
           "normal_b": [
             0.0,
             -1.0,
@@ -219,7 +219,7 @@
         },
         {
           "name": "radiator -y: -z",
-          "area_m2": 0.2171528,
+          "area_m2": 0.22472,
           "normal_b": [
             0.0,
             1.0,
@@ -2632,68 +2632,34 @@
           "diffuse_coeff": 0.139
         },
         {
-          "name": "array panel 1: +z",
-          "area_m2": 0.492,
+          "name": "wing: +z",
+          "area_m2": 0.8999999999999999,
           "normal_b": [
             1.0,
             -6.123233995736766e-17,
             6.123233995736766e-17
           ],
           "location_b": [
-            0.391,
-            -6.735557395310442e-19,
-            -0.9425
+            0.0125,
+            -7.654042494670958e-19,
+            -1.37
           ],
           "drag_coeff": 2.2,
           "specular_coeff": 0.16,
           "diffuse_coeff": 0.16
         },
         {
-          "name": "array panel 1: -z",
-          "area_m2": 0.492,
+          "name": "wing: -z",
+          "area_m2": 0.8999999999999999,
           "normal_b": [
             -1.0,
             6.123233995736766e-17,
             -6.123233995736766e-17
           ],
           "location_b": [
-            0.369,
-            6.735557395310442e-19,
-            -0.9425
-          ],
-          "drag_coeff": 2.2,
-          "specular_coeff": 0.0,
-          "diffuse_coeff": 0.56
-        },
-        {
-          "name": "array panel 2: +z",
-          "area_m2": 0.492,
-          "normal_b": [
-            1.0,
-            -6.123233995736766e-17,
-            6.123233995736766e-17
-          ],
-          "location_b": [
-            0.391,
-            -6.735557395310442e-19,
-            -1.5775
-          ],
-          "drag_coeff": 2.2,
-          "specular_coeff": 0.16,
-          "diffuse_coeff": 0.16
-        },
-        {
-          "name": "array panel 2: -z",
-          "area_m2": 0.492,
-          "normal_b": [
-            -1.0,
-            6.123233995736766e-17,
-            -6.123233995736766e-17
-          ],
-          "location_b": [
-            0.369,
-            6.735557395310442e-19,
-            -1.5775
+            -0.0125,
+            7.654042494670958e-19,
+            -1.37
           ],
           "drag_coeff": 2.2,
           "specular_coeff": 0.0,
@@ -2815,7 +2781,7 @@
       "fsw_params": {},
       "control_params": {},
       "power": {
-        "panel_area_m2": 1.0,
+        "panel_area_m2": 0.1,
         "panel_efficiency": 0.29,
         "panel_normal_b": [
           1.0,
@@ -2862,7 +2828,38 @@
         ],
         "transmitter_power_w": 12.0
       },
-      "solar_arrays": [],
+      "solar_arrays": [
+        {
+          "name": "wing",
+          "mass_kg": 4.2,
+          "span_m": 1.2,
+          "width_m": 0.75,
+          "hinge_position_b": [
+            0.0,
+            0.0,
+            -0.77
+          ],
+          "deploy_direction_b": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "normal_b": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "first_mode_hz": 0.8,
+          "damping_ratio": 0.01,
+          "initial_deflection_deg": 0.0,
+          "initial_rate_deg_s": 0.0,
+          "generates_power": true,
+          "drive": "sun_tracking",
+          "drive_min_angle_deg": -180.0,
+          "drive_max_angle_deg": 180.0,
+          "drive_power_w": 2.0
+        }
+      ],
       "station_keeping": null,
       "geo_station_keeping": null,
       "phasing_keeping": null,
@@ -2917,7 +2914,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 35.348,
+            "mass_kg": 34.074,
             "distribution": "shell",
             "counts_toward_mass": true,
             "in_surface_model": true,
@@ -5211,8 +5208,8 @@
             "name": "radiator +z",
             "shape": "panel",
             "dimensions_m": {
-              "width": 0.3016,
-              "length": 0.3016,
+              "width": 0.308,
+              "length": 0.308,
               "thickness": 0.008
             },
             "sides": 8,
@@ -5255,8 +5252,8 @@
             "name": "radiator -y",
             "shape": "panel",
             "dimensions_m": {
-              "width": 0.4168,
-              "length": 0.521,
+              "width": 0.424,
+              "length": 0.53,
               "thickness": 0.008
             },
             "sides": 8,
@@ -6244,9 +6241,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.07,
+              0.155,
               -0.08,
-              0.282
+              0.288
             ],
             "rotation_deg": [
               0.0,
@@ -6332,7 +6329,7 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.26,
+              -0.13,
               0.04,
               -0.39
             ],
@@ -8007,238 +8004,21 @@
             "group": "propulsion"
           },
           {
-            "name": "array hinge bracket 1",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.05,
-              "y": 0.045,
-              "z": 0.027
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.38,
-              0.16,
-              -0.5195
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.78,
-              0.78,
-              0.8
-            ],
-            "visible": true,
-            "mass_kg": 0.32,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array hinge bracket 2",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.05,
-              "y": 0.045,
-              "z": 0.027
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.38,
-              -0.16,
-              -0.5195
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.78,
-              0.78,
-              0.8
-            ],
-            "visible": true,
-            "mass_kg": 0.32,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array yoke 1",
-            "shape": "cylinder",
-            "dimensions_m": {
-              "diameter": 0.022,
-              "height": 0.202425295
-            },
-            "sides": 8,
-            "segments": 12,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.38,
-              0.248,
-              -0.585
-            ],
-            "rotation_deg": [
-              -60.395549254,
-              180.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.1,
-              0.1,
-              0.12
-            ],
-            "visible": true,
-            "mass_kg": 0.24,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array yoke 2",
-            "shape": "cylinder",
-            "dimensions_m": {
-              "diameter": 0.022,
-              "height": 0.202425295
-            },
-            "sides": 8,
-            "segments": 12,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.38,
-              -0.248,
-              -0.585
-            ],
-            "rotation_deg": [
-              60.395549254,
-              180.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.1,
-              0.1,
-              0.12
-            ],
-            "visible": true,
-            "mass_kg": 0.24,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array hinge line 1",
-            "shape": "cylinder",
-            "dimensions_m": {
-              "diameter": 0.016,
-              "height": 0.64
-            },
-            "sides": 8,
-            "segments": 12,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.38,
-              0.0,
-              -0.625
-            ],
-            "rotation_deg": [
-              -90.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.78,
-              0.78,
-              0.8
-            ],
-            "visible": true,
-            "mass_kg": 0.24,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array panel 1",
+            "name": "wing",
             "shape": "panel",
             "dimensions_m": {
-              "width": 0.8,
-              "length": 0.615,
-              "thickness": 0.022
+              "width": 0.75,
+              "length": 1.2,
+              "thickness": 0.025
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.38,
               0.0,
-              -0.9425
+              0.0,
+              -1.37
             ],
             "rotation_deg": [
               90.0,
@@ -8256,9 +8036,9 @@
               0.12
             ],
             "visible": true,
-            "mass_kg": 1.771,
+            "mass_kg": 4.2,
             "distribution": "solid",
-            "counts_toward_mass": true,
+            "counts_toward_mass": false,
             "in_surface_model": true,
             "excluded_faces": [],
             "drag_coeff": 2.2,
@@ -8268,21 +8048,21 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 1 cells 1a",
+            "name": "wing cells 1a",
             "shape": "box",
             "dimensions_m": {
               "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
+              "y": 0.1405,
+              "z": 0.17636
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.3942,
-              -0.3104,
-              -0.7949
+              0.0157,
+              -0.291,
+              -1.8619
             ],
             "rotation_deg": [
               0.0,
@@ -8312,21 +8092,21 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 1 cells 1b",
+            "name": "wing cells 1b",
             "shape": "box",
             "dimensions_m": {
               "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
+              "y": 0.1405,
+              "z": 0.17636
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.3942,
-              -0.3104,
-              -1.0901
+              0.0157,
+              -0.291,
+              -1.67954
             ],
             "rotation_deg": [
               0.0,
@@ -8356,21 +8136,21 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 1 cells 2a",
+            "name": "wing cells 1c",
             "shape": "box",
             "dimensions_m": {
               "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
+              "y": 0.1405,
+              "z": 0.17636
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.3942,
-              -0.1552,
-              -0.7949
+              0.0157,
+              -0.291,
+              -1.49718
             ],
             "rotation_deg": [
               0.0,
@@ -8400,21 +8180,21 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 1 cells 2b",
+            "name": "wing cells 1d",
             "shape": "box",
             "dimensions_m": {
               "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
+              "y": 0.1405,
+              "z": 0.17636
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.3942,
-              -0.1552,
-              -1.0901
+              0.0157,
+              -0.291,
+              -1.31482
             ],
             "rotation_deg": [
               0.0,
@@ -8444,21 +8224,21 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 1 cells 3a",
+            "name": "wing cells 1e",
             "shape": "box",
             "dimensions_m": {
               "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
+              "y": 0.1405,
+              "z": 0.17636
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.3942,
-              0.0,
-              -0.7949
+              0.0157,
+              -0.291,
+              -1.13246
             ],
             "rotation_deg": [
               0.0,
@@ -8488,21 +8268,21 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 1 cells 3b",
+            "name": "wing cells 1f",
             "shape": "box",
             "dimensions_m": {
               "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
+              "y": 0.1405,
+              "z": 0.17636
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.3942,
-              0.0,
-              -1.0901
+              0.0157,
+              -0.291,
+              -0.9501
             ],
             "rotation_deg": [
               0.0,
@@ -8532,21 +8312,21 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 1 cells 4a",
+            "name": "wing cells 2a",
             "shape": "box",
             "dimensions_m": {
               "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
+              "y": 0.1405,
+              "z": 0.17636
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.3942,
-              0.1552,
-              -0.7949
+              0.0157,
+              -0.1455,
+              -1.8619
             ],
             "rotation_deg": [
               0.0,
@@ -8576,21 +8356,21 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 1 cells 4b",
+            "name": "wing cells 2b",
             "shape": "box",
             "dimensions_m": {
               "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
+              "y": 0.1405,
+              "z": 0.17636
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.3942,
-              0.1552,
-              -1.0901
+              0.0157,
+              -0.1455,
+              -1.67954
             ],
             "rotation_deg": [
               0.0,
@@ -8620,21 +8400,21 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 1 cells 5a",
+            "name": "wing cells 2c",
             "shape": "box",
             "dimensions_m": {
               "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
+              "y": 0.1405,
+              "z": 0.17636
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.3942,
-              0.3104,
-              -0.7949
+              0.0157,
+              -0.1455,
+              -1.49718
             ],
             "rotation_deg": [
               0.0,
@@ -8664,21 +8444,21 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 1 cells 5b",
+            "name": "wing cells 2d",
             "shape": "box",
             "dimensions_m": {
               "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
+              "y": 0.1405,
+              "z": 0.17636
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.3942,
-              0.3104,
-              -1.0901
+              0.0157,
+              -0.1455,
+              -1.31482
             ],
             "rotation_deg": [
               0.0,
@@ -8708,20 +8488,900 @@
             "group": "solar array"
           },
           {
-            "name": "array hinge line 2",
+            "name": "wing cells 2e",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              -0.1455,
+              -1.13246
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 2f",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              -0.1455,
+              -0.9501
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 3a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.0,
+              -1.8619
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 3b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.0,
+              -1.67954
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 3c",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.0,
+              -1.49718
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 3d",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.0,
+              -1.31482
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 3e",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.0,
+              -1.13246
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 3f",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.0,
+              -0.9501
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 4a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.1455,
+              -1.8619
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 4b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.1455,
+              -1.67954
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 4c",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.1455,
+              -1.49718
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 4d",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.1455,
+              -1.31482
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 4e",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.1455,
+              -1.13246
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 4f",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.1455,
+              -0.9501
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 5a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.291,
+              -1.8619
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 5b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.291,
+              -1.67954
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 5c",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.291,
+              -1.49718
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 5d",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.291,
+              -1.31482
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 5e",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.291,
+              -1.13246
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing cells 5f",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.1405,
+              "z": 0.17636
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0157,
+              0.291,
+              -0.9501
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing fold line 1",
             "shape": "cylinder",
             "dimensions_m": {
-              "diameter": 0.016,
-              "height": 0.64
+              "diameter": 0.018,
+              "height": 0.675
             },
             "sides": 8,
             "segments": 12,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.391,
+              -0.0145,
               0.0,
-              -1.26
+              -1.17
             ],
             "rotation_deg": [
               -90.0,
@@ -8739,7 +9399,93 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.24,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": false,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing fold line 2",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.018,
+              "height": 0.675
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.0145,
+              0.0,
+              -1.57
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": false,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing drive base",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.15,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.512
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.2,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -8751,26 +9497,197 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 2",
-            "shape": "panel",
+            "name": "wing drive housing",
+            "shape": "cylinder",
             "dimensions_m": {
-              "width": 0.8,
-              "length": 0.615,
-              "thickness": 0.022
+              "diameter": 0.1143,
+              "height": 0.0787
             },
             "sides": 8,
-            "segments": 16,
+            "segments": 32,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.38,
               0.0,
-              -1.5775
+              0.0,
+              -0.55535
             ],
             "rotation_deg": [
-              90.0,
               0.0,
-              90.0
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 1.2,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing drive bearing",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.09,
+              "height": 0.0053
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.59735
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.06,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing drive shaft",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.07,
+              "height": 0.015
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.6075
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing yoke plate",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.092,
+              "height": 0.007
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.6185
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.08,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing yoke 1",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.02,
+              "height": 0.290766229
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.1565,
+              -0.69
+            ],
+            "rotation_deg": [
+              -62.112973163,
+              180.0,
+              0.0
             ],
             "scale": [
               1.0,
@@ -8783,51 +9700,7 @@
               0.12
             ],
             "visible": true,
-            "mass_kg": 1.771,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": true,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.336,
-            "diffuse_coeff": 0.139,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array panel 2 cells 1a",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.3942,
-              -0.3104,
-              -1.4299
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.09,
-              0.13,
-              0.36
-            ],
-            "visible": true,
-            "mass_kg": 0.0,
+            "mass_kg": 0.1,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -8839,420 +9712,67 @@
             "group": "solar array"
           },
           {
-            "name": "array panel 2 cells 1b",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.3942,
-              -0.3104,
-              -1.7251
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.09,
-              0.13,
-              0.36
-            ],
-            "visible": true,
-            "mass_kg": 0.0,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array panel 2 cells 2a",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.3942,
-              -0.1552,
-              -1.4299
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.09,
-              0.13,
-              0.36
-            ],
-            "visible": true,
-            "mass_kg": 0.0,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array panel 2 cells 2b",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.3942,
-              -0.1552,
-              -1.7251
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.09,
-              0.13,
-              0.36
-            ],
-            "visible": true,
-            "mass_kg": 0.0,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array panel 2 cells 3a",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.3942,
-              0.0,
-              -1.4299
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.09,
-              0.13,
-              0.36
-            ],
-            "visible": true,
-            "mass_kg": 0.0,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array panel 2 cells 3b",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.3942,
-              0.0,
-              -1.7251
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.09,
-              0.13,
-              0.36
-            ],
-            "visible": true,
-            "mass_kg": 0.0,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array panel 2 cells 4a",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.3942,
-              0.1552,
-              -1.4299
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.09,
-              0.13,
-              0.36
-            ],
-            "visible": true,
-            "mass_kg": 0.0,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array panel 2 cells 4b",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.3942,
-              0.1552,
-              -1.7251
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.09,
-              0.13,
-              0.36
-            ],
-            "visible": true,
-            "mass_kg": 0.0,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array panel 2 cells 5a",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.3942,
-              0.3104,
-              -1.4299
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.09,
-              0.13,
-              0.36
-            ],
-            "visible": true,
-            "mass_kg": 0.0,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array panel 2 cells 5b",
-            "shape": "box",
-            "dimensions_m": {
-              "x": 0.0016,
-              "y": 0.1502,
-              "z": 0.2892
-            },
-            "sides": 8,
-            "segments": 16,
-            "mesh_index": null,
-            "mesh_group": "",
-            "position_b_m": [
-              0.3942,
-              0.3104,
-              -1.7251
-            ],
-            "rotation_deg": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "scale": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "color": [
-              0.09,
-              0.13,
-              0.36
-            ],
-            "visible": true,
-            "mass_kg": 0.0,
-            "distribution": "solid",
-            "counts_toward_mass": true,
-            "in_surface_model": false,
-            "excluded_faces": [],
-            "drag_coeff": 2.2,
-            "specular_coeff": 0.3,
-            "diffuse_coeff": 0.1,
-            "subsystem": "power",
-            "group": "solar array"
-          },
-          {
-            "name": "array hold-down 1",
+            "name": "wing yoke 2",
             "shape": "cylinder",
             "dimensions_m": {
-              "diameter": 0.03,
-              "height": 0.018
+              "diameter": 0.02,
+              "height": 0.290766229
             },
             "sides": 8,
             "segments": 12,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.089,
-              0.336,
-              -0.5155
+              0.0,
+              -0.1565,
+              -0.69
             ],
             "rotation_deg": [
-              0.0,
+              62.112973163,
               180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing hinge line",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.018,
+              "height": 0.645
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.758
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -9266,6 +9786,94 @@
               0.8
             ],
             "visible": true,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.012,
+              "y": 0.5,
+              "z": 0.2
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4122,
+              -0.05,
+              -0.36
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 0.36,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.075833333,
+              "z": 0.188
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4214,
+              -0.252083333,
+              -0.36
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
             "mass_kg": 0.0,
             "distribution": "solid",
             "counts_toward_mass": true,
@@ -9278,24 +9886,25 @@
             "group": "solar array"
           },
           {
-            "name": "array hold-down 2",
-            "shape": "cylinder",
+            "name": "body array +x cells 2",
+            "shape": "box",
             "dimensions_m": {
-              "diameter": 0.03,
-              "height": 0.018
+              "x": 0.0016,
+              "y": 0.075833333,
+              "z": 0.188
             },
             "sides": 8,
-            "segments": 12,
+            "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.089,
-              -0.336,
-              -0.5155
+              0.4214,
+              -0.17125,
+              -0.36
             ],
             "rotation_deg": [
               0.0,
-              180.0,
+              0.0,
               0.0
             ],
             "scale": [
@@ -9304,9 +9913,185 @@
               1.0
             ],
             "color": [
-              0.78,
-              0.78,
-              0.8
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.075833333,
+              "z": 0.188
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4214,
+              -0.090416667,
+              -0.36
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 4",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.075833333,
+              "z": 0.188
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4214,
+              -0.009583333,
+              -0.36
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 5",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.075833333,
+              "z": 0.188
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4214,
+              0.07125,
+              -0.36
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "body array +x cells 6",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.0016,
+              "y": 0.075833333,
+              "z": 0.188
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.4214,
+              0.152083333,
+              -0.36
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
             ],
             "visible": true,
             "mass_kg": 0.0,
@@ -9676,7 +10461,7 @@
             "name": "trim mass 1",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.014257703,
+              "x": 0.027851675,
               "y": 0.075,
               "z": 0.075
             },
@@ -9705,7 +10490,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.6295667,
+            "mass_kg": 1.229825544,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9720,7 +10505,7 @@
             "name": "trim mass 2",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.032565534,
+              "x": 0.007224354,
               "y": 0.075,
               "z": 0.075
             },
@@ -9749,7 +10534,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 1.437971851,
+            "mass_kg": 0.319000364,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9764,7 +10549,7 @@
             "name": "trim mass 3",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.015312702,
+              "x": 0.001423992,
               "y": 0.075,
               "z": 0.075
             },
@@ -9793,7 +10578,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.676151496,
+            "mass_kg": 0.06287816,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9808,7 +10593,7 @@
             "name": "trim mass 4",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.005804613,
+              "x": 0.029538195,
               "y": 0.075,
               "z": 0.075
             },
@@ -9837,7 +10622,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.256309953,
+            "mass_kg": 1.304295932,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9856,28 +10641,14 @@
         "apply_facets": true,
         "face_properties": [
           {
-            "part": "array panel 1",
+            "part": "wing",
             "face": "+z",
             "material": "",
             "diffuse_coeff": 0.16,
             "specular_coeff": 0.16
           },
           {
-            "part": "array panel 1",
-            "face": "-z",
-            "material": "",
-            "diffuse_coeff": 0.56,
-            "specular_coeff": 0.0
-          },
-          {
-            "part": "array panel 2",
-            "face": "+z",
-            "material": "",
-            "diffuse_coeff": 0.16,
-            "specular_coeff": 0.16
-          },
-          {
-            "part": "array panel 2",
+            "part": "wing",
             "face": "-z",
             "material": "",
             "diffuse_coeff": 0.56,
@@ -10018,80 +10789,113 @@
         ],
         "joints": [
           {
-            "name": "array root",
+            "name": "wing drive",
             "parts": [
-              "array yoke 1",
-              "array yoke 2",
-              "array hinge line 1",
-              "array panel 1",
-              "array panel 1 cells 1a",
-              "array panel 1 cells 1b",
-              "array panel 1 cells 2a",
-              "array panel 1 cells 2b",
-              "array panel 1 cells 3a",
-              "array panel 1 cells 3b",
-              "array panel 1 cells 4a",
-              "array panel 1 cells 4b",
-              "array panel 1 cells 5a",
-              "array panel 1 cells 5b",
-              "array hinge line 2",
-              "array panel 2",
-              "array panel 2 cells 1a",
-              "array panel 2 cells 1b",
-              "array panel 2 cells 2a",
-              "array panel 2 cells 2b",
-              "array panel 2 cells 3a",
-              "array panel 2 cells 3b",
-              "array panel 2 cells 4a",
-              "array panel 2 cells 4b",
-              "array panel 2 cells 5a",
-              "array panel 2 cells 5b"
+              "wing drive shaft",
+              "wing yoke plate",
+              "wing yoke 1",
+              "wing yoke 2",
+              "wing hinge line",
+              "wing",
+              "wing cells 1a",
+              "wing cells 1b",
+              "wing cells 1c",
+              "wing cells 1d",
+              "wing cells 1e",
+              "wing cells 1f",
+              "wing cells 2a",
+              "wing cells 2b",
+              "wing cells 2c",
+              "wing cells 2d",
+              "wing cells 2e",
+              "wing cells 2f",
+              "wing cells 3a",
+              "wing cells 3b",
+              "wing cells 3c",
+              "wing cells 3d",
+              "wing cells 3e",
+              "wing cells 3f",
+              "wing cells 4a",
+              "wing cells 4b",
+              "wing cells 4c",
+              "wing cells 4d",
+              "wing cells 4e",
+              "wing cells 4f",
+              "wing cells 5a",
+              "wing cells 5b",
+              "wing cells 5c",
+              "wing cells 5d",
+              "wing cells 5e",
+              "wing cells 5f",
+              "wing fold line 1",
+              "wing fold line 2"
             ],
             "origin_b_m": [
-              0.38,
               0.0,
-              -0.535
+              0.0,
+              -0.77
             ],
             "axis_b": [
               0.0,
-              1.0,
-              0.0
+              0.0,
+              -1.0
             ],
             "angle_deg": 0.0,
-            "stowed_angle_deg": 90.0,
             "min_deg": -180.0,
-            "max_deg": 180.0
+            "max_deg": 180.0,
+            "solar_array": "wing"
           },
           {
-            "name": "array fold 1",
+            "name": "wing hinge",
             "parts": [
-              "array hinge line 2",
-              "array panel 2",
-              "array panel 2 cells 1a",
-              "array panel 2 cells 1b",
-              "array panel 2 cells 2a",
-              "array panel 2 cells 2b",
-              "array panel 2 cells 3a",
-              "array panel 2 cells 3b",
-              "array panel 2 cells 4a",
-              "array panel 2 cells 4b",
-              "array panel 2 cells 5a",
-              "array panel 2 cells 5b"
+              "wing",
+              "wing cells 1a",
+              "wing cells 1b",
+              "wing cells 1c",
+              "wing cells 1d",
+              "wing cells 1e",
+              "wing cells 1f",
+              "wing cells 2a",
+              "wing cells 2b",
+              "wing cells 2c",
+              "wing cells 2d",
+              "wing cells 2e",
+              "wing cells 2f",
+              "wing cells 3a",
+              "wing cells 3b",
+              "wing cells 3c",
+              "wing cells 3d",
+              "wing cells 3e",
+              "wing cells 3f",
+              "wing cells 4a",
+              "wing cells 4b",
+              "wing cells 4c",
+              "wing cells 4d",
+              "wing cells 4e",
+              "wing cells 4f",
+              "wing cells 5a",
+              "wing cells 5b",
+              "wing cells 5c",
+              "wing cells 5d",
+              "wing cells 5e",
+              "wing cells 5f",
+              "wing fold line 1",
+              "wing fold line 2"
             ],
             "origin_b_m": [
-              0.397,
               0.0,
-              -1.26
+              0.0,
+              -0.77
             ],
             "axis_b": [
               0.0,
-              1.0,
+              -1.0,
               0.0
             ],
             "angle_deg": 0.0,
-            "stowed_angle_deg": -180.0,
             "min_deg": -180.0,
-            "max_deg": 180.0
+            "max_deg": 180.0,
+            "solar_array": "wing"
           }
         ]
       },
@@ -10103,7 +10907,7 @@
             "parts": [
               "bus"
             ],
-            "mass_kg": 67.818,
+            "mass_kg": 65.6,
             "specific_heat_table": [
               [
                 -150.0,
@@ -10414,9 +11218,9 @@
             }
           },
           {
-            "name": "array panel 1",
+            "name": "solar array wing",
             "parts": [
-              "array panel 1"
+              "solar array wing"
             ],
             "operating_c": [
               -100.0,
@@ -10428,18 +11232,15 @@
             }
           },
           {
-            "name": "array panel 2",
+            "name": "array drive",
             "parts": [
-              "array panel 2"
+              "wing drive base",
+              "wing drive housing",
+              "wing drive bearing",
+              "wing drive shaft"
             ],
-            "operating_c": [
-              -100.0,
-              110.0
-            ],
-            "mesh": {
-              "element_size_m": 0.2,
-              "conductivity_w_m_k": 151.3
-            }
+            "mass_kg": 1.56,
+            "material": "aluminium_6061_t6"
           },
           {
             "name": "telescope",
@@ -10883,26 +11684,14 @@
             "radiator": true
           },
           {
-            "part": "array panel 1",
-            "face": "+z",
+            "part": "solar array wing",
+            "face": "cells",
             "coating": "solar_cell_triple_junction",
             "radiator": false
           },
           {
-            "part": "array panel 1",
-            "face": "-z",
-            "coating": "black_paint_z306",
-            "radiator": false
-          },
-          {
-            "part": "array panel 2",
-            "face": "+z",
-            "coating": "solar_cell_triple_junction",
-            "radiator": false
-          },
-          {
-            "part": "array panel 2",
-            "face": "-z",
+            "part": "solar array wing",
+            "face": "back",
             "coating": "black_paint_z306",
             "radiator": false
           },
@@ -11205,7 +11994,7 @@
             "a": "radiator +z",
             "b": "panel +z",
             "kind": "contact",
-            "contact_area_m2": 0.090963,
+            "contact_area_m2": 0.094864,
             "contact_coefficient_w_m2_k": 2639.122
           },
           {
@@ -11213,7 +12002,7 @@
             "a": "radiator -y",
             "b": "panel -y",
             "kind": "contact",
-            "contact_area_m2": 0.217153,
+            "contact_area_m2": 0.22472,
             "contact_coefficient_w_m2_k": 2639.122
           },
           {
@@ -11354,16 +12143,17 @@
             "conductance_w_k": 0.1
           },
           {
-            "name": "array yoke",
-            "a": "array panel 1",
+            "name": "array drive mount",
+            "a": "array drive",
             "b": "panel -z",
-            "kind": "value",
-            "conductance_w_k": 0.1
+            "kind": "contact",
+            "contact_area_m2": 0.0177,
+            "contact_coefficient_w_m2_k": 136.352
           },
           {
-            "name": "array hinge",
-            "a": "array panel 1",
-            "b": "array panel 2",
+            "name": "array drive shaft",
+            "a": "array drive",
+            "b": "solar array wing",
             "kind": "value",
             "conductance_w_k": 0.1
           }
@@ -12015,6 +12805,6 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "A 150 kg Earth-observation microsatellite with a detailed thermal model: 39 nodes built from its 3D model. It has bolted-joint and strap conductors, two heat pipes, radiation inside the bus, battery heaters, and five cases from cold safe mode to hot end of life.\n\nWhat to look at:\n- Thermal \u203a Model: every unit, panel, mirror and the tank is a node; conductors come from contact coefficients and NIST aluminium data.\n- Thermal \u203a Solve (about 7 min; untick Size the heaters for about 3 min): the bus at 5 to 6 degC in standby, 20 degC hot at begin of life and 28 degC at end of life.\n- Panels, radiators and arrays are meshed at 20 cm.\n- Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32.5 of its 35 degC.\n- Cold safe mode: the bus falls to -7 degC; the mirror, focal plane, tank, lines and thruster leave their ranges, and the battery heaters run all the time (sized at about 5.8 W).\n- Thermal \u203a Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal plane reaches about 34 degC.\n\nTry changing:\n- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.8 W.\n- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 3.9 degC, under its 5 degC.\n- The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.",
+  "description": "A 150 kg Earth-observation microsatellite with a detailed thermal model: 39 nodes built from its 3D model. It has two heat pipes, radiation inside the bus, battery heaters, and five cases from cold safe mode to hot end of life.\n\nWhat to look at:\n- Thermal \u203a Model: every unit, panel, mirror and the tank is a node; conductors come from contact coefficients and NIST aluminium data.\n- Thermal \u203a Solve (about 7 min; untick Size the heaters for about 3 min): the bus at 5 to 7 degC in standby, 20 degC hot at begin of life and 28 degC at end of life.\n- eo-thermal.solar_array.wing.sun_angle: a drive keeps the wing 17 deg off the Sun.\n- Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32.5 of its 35 degC.\n- Cold safe mode: the bus falls to -6 degC; the mirror, focal plane, tank and thruster leave their ranges, and the battery heaters run all the time (sized at about 5.5 W).\n- Thermal \u203a Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal plane reaches about 34 degC.\n\nTry changing:\n- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.5 W.\n- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 4.6 degC, under its 5 degC.\n- The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.",
   "schema_version": 38
 }

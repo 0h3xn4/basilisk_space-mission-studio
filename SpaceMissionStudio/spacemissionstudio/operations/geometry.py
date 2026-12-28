@@ -341,6 +341,8 @@ def planning_scenario(scenario, end_s: float, step_s: float):
         sc.fsw_params = {}
         for name in ("sensors", "actuators", "solar_arrays", "facets"):  # facet drag needs the attitude
             setattr(sc, name, [])
+        if sc.model is not None:
+            sc.model.release_arrays()  # its joints named the arrays just taken off
         for name in ("power", "rf_link", "comms_pointing", "data_handling", "model_analyses", "thermal",
                      "momentum_dumping", "magnetic_momentum_management", "navigation_error", "fuel_tank",
                      "optical_navigation", "landmark_navigation"):
