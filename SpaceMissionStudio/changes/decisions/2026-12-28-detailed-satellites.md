@@ -56,9 +56,9 @@ These decisions replace MDL-1 and the part of MDL-2 about the hidden
   The map, the preview of Generate and the temperatures in Results › 3D
   View now leave out the parts that SM-5 calls covers. The thermal model
   and its results stay the same.
-- **SM-10 (one round of checks builds each model once):** with the detailed
-  satellites the checks after an edit took up to 205 ms (template 32), and
-  about 10 ms before. They placed all parts again for each mounted item,
+- **SM-10 (one round of checks builds each model once):** the detailed
+  satellites made the checks after an edit slow. They took up to 205 ms
+  (template 32), and about 10 ms before. They placed all parts again for each mounted item,
   and built the model once more for the thermal checks. Now each is done
   once for a round. The key of the kept results is made without a copy of
   every value. The checks take 16 to 48 ms, and every finding, position and
