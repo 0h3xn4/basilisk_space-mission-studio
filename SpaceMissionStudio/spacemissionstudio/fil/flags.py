@@ -101,8 +101,8 @@ def compile_flags(msvc_style: bool, options: FlagOptions, include_roots: Sequenc
     the base, the warnings, the defines and the include folders
     (``include_roots``: absolute folders, the snapshot's)."""
     if msvc_style:
-        standard = options.standard.removeprefix("gnu")
-        flags = [*CLANG_CL_BASE, "/std:c11" if standard == "c99" else f"/std:{standard}", *CLANG_CL_WARNINGS[options.warnings]]
+        year = options.standard.removeprefix("gnu").removeprefix("c")  # clang-cl has c11 and c17 only
+        flags = [*CLANG_CL_BASE, "/std:c11" if year == "99" else f"/std:c{year}", *CLANG_CL_WARNINGS[options.warnings]]
         if options.warnings_as_errors:
             flags.append("/WX")
         flags += [f"/D{d}" for d in options.defines]

@@ -173,7 +173,7 @@ def test_the_optional_step_reader_is_pinned_tested_in_ci_and_left_out_of_the_ins
 
 def test_each_accepted_advisory_names_the_pinned_version_it_applies_to():
     """Audit R10: CI's pip-audit accepts only the advisories
-    packaging/audit-exceptions.txt lists (pillow 12.2.0, which the qualified
+    packaging/audit-exceptions.txt lists (pillow 13.0.0, which the qualified
     Basilisk caps). Each line names the package and version it was accepted
     for, and that must be the version pinned now: moving the pin without
     revisiting the list fails here."""

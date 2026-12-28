@@ -185,7 +185,9 @@ REPRODUCED: 19 series within 1e-06 of their scale
 ```
 
 A series agrees when each value is within `--rtol` (default 1e-6) of
-the largest value in its column. `--allow-scripts` runs the
+the largest value in its column. The right ascension of the node, the
+argument of perigee and the true anomaly agree within `--rtol` radians
+at least, and 0° equals 360°. `--allow-scripts` runs the
 `script_block` commands of the scenario, as for `run`: use it only for a
 bundle that you trust and have read. `reproduce` also tells:
 

@@ -18,7 +18,7 @@
 """A scale on the atmospheric density that drag reads (Monte Carlo plan
 C1, decision MC-37).
 
-**Why a module of its own.** Basilisk 2.12.0 has no density scale that
+**Why a module of its own.** Basilisk 2.13.0 has no density scale that
 every atmosphere model of the app takes: ``AtmosphereBase`` has none;
 ``ExponentialAtmosphere`` has ``baseDensity`` and ``TabularAtmosphere`` a
 density list, but ``MsisAtmosphere`` (NRLMSISE-00, the default) has

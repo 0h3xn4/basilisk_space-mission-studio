@@ -23,7 +23,7 @@ under ``Basilisk.fswAlgorithms``), where its sources sit in the Basilisk
 tree, its configuration struct and the suffix of its ``SelfInit_``,
 ``Reset_`` and ``Update_`` functions (``tamComm``'s are
 ``tamProcessTelem``). These are read from the sources of
-:data:`BASILISK_REVISION`, the revision the pinned Basilisk 2.12.0 wheel
+:data:`BASILISK_REVISION`, the revision the pinned Basilisk 2.13.0 wheel
 records in ``Basilisk/_buildInfoData.py``.
 
 Pure data: no Basilisk import, so the vendoring script, the generator and
@@ -34,8 +34,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-BASILISK_VERSION = "2.12.0"
-BASILISK_REVISION = "611665f742999951453d4e128c8540c761de8a4f"  # the v2.12.0 tag
+BASILISK_VERSION = "2.13.0"
+BASILISK_REVISION = "c6470606cb74641eeec80c9bd4dae344cdaa9fd6"  # the v2.13.0 tag
 
 
 @dataclass(frozen=True)

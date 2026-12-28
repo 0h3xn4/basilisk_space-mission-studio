@@ -34,6 +34,7 @@ Requires a Basilisk build (marked ``requires_basilisk``; see
 sandbox, which does not have one).
 """
 
+import math
 from pathlib import Path
 
 import numpy as np
@@ -194,9 +195,11 @@ def test_two_body_orbit_elements_match_input_classical_elements():
     assert a.data[0, 0] == pytest.approx(orbit.semi_major_axis_km * 1000.0, rel=1e-6)
     assert e.data[0, 0] == pytest.approx(orbit.eccentricity, abs=1e-6)
     assert i.data[0, 0] == pytest.approx(np.radians(orbit.inclination_deg), abs=1e-8)
-    assert raan.data[0, 0] == pytest.approx(np.radians(orbit.raan_deg), abs=1e-8)
-    assert argp.data[0, 0] == pytest.approx(np.radians(orbit.arg_periapsis_deg), abs=1e-6)
-    assert true_anomaly.data[0, 0] == pytest.approx(np.radians(orbit.true_anomaly_deg), abs=1e-6)
+    for angle, given_deg, limit in ((raan, orbit.raan_deg, 1e-8), (argp, orbit.arg_periapsis_deg, 1e-6),
+                                    (true_anomaly, orbit.true_anomaly_deg, 1e-6)):
+        # rounding puts an angle of 0 on either side of a full turn: the same direction
+        off = math.remainder(angle.data[0, 0] - np.radians(given_deg), 2.0 * math.pi)
+        assert abs(off) <= limit, angle.name
 
     assert np.ptp(a.data[:, 0]) / a.data[0, 0] < 1e-4, "semi-major axis should stay ~constant (unperturbed two-body)"
     assert np.ptp(i.data[:, 0]) < 1e-6, "inclination should stay ~constant (unperturbed two-body)"

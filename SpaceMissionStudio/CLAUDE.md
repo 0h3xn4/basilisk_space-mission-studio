@@ -152,7 +152,7 @@ pull request. The hard rules above still apply.
   `develop` (check with `git symbolic-ref refs/remotes/origin/HEAD`).
 - Install (once per container; skip it when `/opt/sms-venv` exists):
   `uv venv -p 3.14 /opt/sms-venv`, then from `SpaceMissionStudio/`
-  `uv pip install -p /opt/sms-venv/bin/python -c packaging/constraints.txt bsk==2.12.0 -e ".[dev,gui]" pre-commit`.
+  `uv pip install -p /opt/sms-venv/bin/python -c packaging/constraints.txt bsk==2.13.0 -e ".[dev,gui]" pre-commit`.
   All tests (not only the GUI ones) need the Qt runtime libraries that
   `.github/workflows/spacemissionstudio.yml` installs with `apt-get`
   (`docs/developer/README.md` lists them). Then fetch the reference data
@@ -369,10 +369,10 @@ relative to `SpaceMissionStudio/` unless they start with `.github/`.
     only. `gh` porcelain commands (`gh pr`, `gh release`, ...) and
     GraphQL do not work in the cloud sessions;
   - the tests cannot run in this container: Basilisk is missing and
-    `pip install -c packaging/constraints.txt bsk==2.12.0` fails, or the
+    `pip install -c packaging/constraints.txt bsk==2.13.0` fails, or the
     Qt libraries for the GUI tests are missing.
 - **Python:** the cloud environment's setup script installs Python 3.14,
-  Basilisk 2.12.0, the app (`-e ".[dev,gui]"`) and `pre-commit` in
+  Basilisk 2.13.0, the app (`-e ".[dev,gui]"`) and `pre-commit` in
   `/opt/sms-venv`. Use `/opt/sms-venv/bin/python` (and
   `/opt/sms-venv/bin/pre-commit`) for every check when that folder
   exists.

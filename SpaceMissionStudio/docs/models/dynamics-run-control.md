@@ -73,7 +73,7 @@ Basilisk's:
   Mathematics 7(1), 1981). It keeps an 8th-order solution, and a 7th-order one estimates the
   error.
 
-  Basilisk 2.12 runs it with its own generic class,
+  Basilisk 2.13 runs it with its own generic class,
   `svIntegratorAdaptiveRungeKutta`. The app gives it only the table
   (`engine/integrators.py`, decision LRI-1). Its tolerances are its own
   parameters: `prince_dormand_relative_tolerance` (1e-12) and

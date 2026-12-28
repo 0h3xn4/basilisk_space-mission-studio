@@ -33,9 +33,8 @@ from spacemissionstudio.thermal.network import Network
 from spacemissionstudio.thermal.solver import SIGMA, Loads
 
 # Basilisk's sensorThermal (src/simulation/thermal/sensorThermal/sensorThermal.cpp): S = 1366 W/m^2 at any
-# distance and a radiation constant of 5.76051e-8 W/(m^2 K^4), 1.6 % above Stefan-Boltzmann's (T-33).
+# distance. Its radiation constant is Stefan-Boltzmann's since 2.13; it was 1.6 % too large before (T-33).
 _BSK_SOLAR_W_M2 = 1366.0
-_BSK_SIGMA = 5.76051e-8
 _PLATE = {"area": 0.1, "absorptance": 0.6, "emissivity": 0.8, "mass": 0.5, "specific_heat": 890.0, "power": 2.0,
           "start_c": 20.0}
 _SPIN_RAD_S = 2.0 * math.pi / 1800.0  # [rad/s] one turn in 30 minutes: the plate's normal sweeps through the Sun
@@ -86,7 +85,7 @@ def _sensor_thermal_run(dt_s: float) -> tuple[np.ndarray, np.ndarray]:
     return times, np.array(temperature)
 
 
-def _plate_network(sigma: float, dt_s: float = _DT_S) -> tuple[Network, Loads]:
+def _plate_network(dt_s: float = _DT_S) -> tuple[Network, Loads]:
     """The same plate as one node of this tool's network, sunlit on +z."""
     p = _PLATE
     net = Network(["plate"], np.array([p["mass"] * p["specific_heat"]]), ["given"], [], [], [], [],
@@ -94,24 +93,22 @@ def _plate_network(sigma: float, dt_s: float = _DT_S) -> tuple[Network, Loads]:
     t = np.arange(0.0, _SPAN_S + dt_s / 2, dt_s)
     sun = (_BSK_SOLAR_W_M2 * p["area"] * p["absorptance"] * np.clip(_cos_sun(t), 0.0, None))[:, None]
     zero = np.zeros_like(sun)
-    emission = np.array([p["emissivity"] * p["area"] * sigma])
+    emission = np.array([p["emissivity"] * p["area"] * SIGMA])
     return net, Loads(t, sun, zero, zero, emission)
 
 
 @pytest.mark.requires_basilisk
 def test_the_solver_reproduces_basilisks_sensor_thermal():
     """A 0.1 m^2 plate that dissipates 2 W, spinning through the Sun for
-    three 30-minute turns from 20 degC, with Basilisk's constants: this
+    three 30-minute turns from 20 degC, with Basilisk's solar flux: this
     tool's BDF2 solution and Basilisk's explicit Euler agree to 0.1 K at a
     1 s step and to 0.025 K at 0.25 s; the difference falls with the step
     as Euler's first-order error does, while this tool's own solution
-    changes by less than 1 mK between the two steps. With the
-    Stefan-Boltzmann constant the plate runs warmer, by the fourth root of
-    the two constants' ratio at equilibrium."""
+    changes by less than 1 mK between the two steps."""
     differences, ours = [], []
     for dt_s in (_DT_S, _DT_S / 4.0):
         times, basilisk_c = _sensor_thermal_run(dt_s)
-        net, loads = _plate_network(_BSK_SIGMA, dt_s)
+        net, loads = _plate_network(dt_s)
         run = solver.integrate(net, loads, times, np.array([_PLATE["start_c"] + network.ZERO_C_K]))
         ours_c = run.temperature_k[:, 0] - network.ZERO_C_K
         differences.append(float(np.max(np.abs(ours_c - basilisk_c))))
@@ -120,13 +117,6 @@ def test_the_solver_reproduces_basilisks_sensor_thermal():
     assert differences[0] < 0.1 and differences[1] < 0.025
     assert 3.0 < differences[0] / differences[1] < 5.0  # first order: a quarter of the step, about a quarter
     assert np.max(np.abs(ours[0] - ours[1])) < 1.0e-3
-    # Equilibrium of the plate held facing the Sun, Basilisk's constant against Stefan-Boltzmann's.
-    absorbed = np.array([_BSK_SOLAR_W_M2 * _PLATE["area"] * _PLATE["absorptance"]])  # and the 2 W dissipated
-    t_bsk = solver.steady_state(net, absorbed, loads.emission_w_k4)[0]
-    true_net, true_loads = _plate_network(SIGMA)
-    t_true = solver.steady_state(true_net, absorbed, true_loads.emission_w_k4)[0]
-    assert t_true / t_bsk == pytest.approx((_BSK_SIGMA / SIGMA) ** 0.25, rel=1e-9)
-    assert t_true - t_bsk == pytest.approx(1.4, abs=0.1)  # [K]
 
 
 def _model_net(part: ModelPartConfig, faces: list[ThermalFaceConfig]):

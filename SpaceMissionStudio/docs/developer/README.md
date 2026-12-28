@@ -23,7 +23,7 @@ git clone https://github.com/0h3xn4/basilisk_space-mission-studio.git
 cd basilisk_space-mission-studio/SpaceMissionStudio
 python3 -m venv .venv
 source .venv/bin/activate              # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt "bsk[all]==2.12.0" -e ".[dev,gui]"
+pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt "bsk[all]==2.13.0" -e ".[dev,gui]"
                                        # Basilisk at the verified version; the tool, its GUI and the test tools,
                                        # at the versions CI tests (packaging/constraints*.txt)
 spacemissionstudio kernels-status      # downloads the reference data once (about 116 MB)

@@ -355,7 +355,7 @@ def test_template_26_records_facet_forces_atmosphere_space_weather_spice_and_mag
     assert diffuse.value == [facet.diffuse_coeff for facet in facets] and diffuse.source == build_journal.FIELD
     assert journal.last(f"{name}Srp", "sunEclipseInMsg").value == "eclipse.eclipseOutMsgs[0]"
     flux = journal.last(f"{name}Srp", "SOLAR_FLUX_EARTH")
-    assert (flux.source, flux.unit) == (build_journal.BASILISK_DEFAULT, "W/m^2") and flux.value == 1368.0  # SIM-14
+    assert (flux.source, flux.unit) == (build_journal.BASILISK_DEFAULT, "W/m^2") and flux.value == 1361.0  # SIM-14
 
     weather = journal.last("spaceWeatherData", "loadSpaceWeatherFile")
     assert weather.source == build_journal.FIELD and weather.value.endswith(".csv")
@@ -1633,6 +1633,10 @@ def _set_attributes(module: dict, fresh: dict) -> list[str]:
     return found
 
 
+# Attributes that a method of the module fills, and the journal names the call: class -> path prefix -> method.
+_FILLED_BY_METHOD = {"Albedo": {"planets[0].grid.": "addPlanetandAlbedoDataModel"}}
+
+
 def _coverage_rows(built: list, fresh: dict) -> list[dict]:
     """One row per template: modules, set attributes, journaled ones, the
     source kinds of these and the attributes without an entry."""
@@ -1654,6 +1658,8 @@ def _coverage_rows(built: list, fresh: dict) -> list[dict]:
                 if body:  # a gravity body has its own tag (TR-90)
                     tag = bodies.get(module["values"].get(f"gravField.gravBodies[{body[1]}].planetName"), "")
                     attribute = body[2]
+                for prefix, method in _FILLED_BY_METHOD.get(module["class"][1], {}).items():
+                    attribute = method if attribute.startswith(prefix) else attribute
                 source = _covering(attribute, by_tag.get(tag, []))
                 if source is None:
                     missing.append(f"{module['tag']} ({module['class'][1]}): {path}")

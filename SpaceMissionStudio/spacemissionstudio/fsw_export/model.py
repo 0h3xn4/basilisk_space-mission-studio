@@ -193,8 +193,6 @@ class FswCapture:
     outputs: list[Port]  # actuator commands: read by the simulation
     telemetry: list[Port]  # every other module output
     constants: list[Constant]
-    priming_resets: list[str]  # module names re-Reset after the step at priming_time_ns
-    priming_time_ns: int
     not_exported: list[str]
     config_digest: str
     # Recorded run: one entry per step, payloads as hex.

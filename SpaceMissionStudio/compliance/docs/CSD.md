@@ -72,7 +72,7 @@ later version changed in the frames and the time scales.
 | RD3 | NAIF SPICE documentation: frames (J2000, ITRF93, IAU_EARTH), PCK and LSK kernels |
 | RD4 | SOFA/ERFA library documentation (time scales, IAU 1976/1980 precession and nutation) |
 | RD5 | Vallado, Crawford, Hujsak, Kelso: *Revisiting Spacetrack Report #3*, AIAA 2006-6753 (TEME) |
-| RD6 | Basilisk 2.12.0 documentation: `hillFrame`, MRP conventions |
+| RD6 | Basilisk 2.13.0 documentation: `hillFrame`, MRP conventions |
 | RD7 | `compliance/phase3_log.md`: validation V-01 (time), V-02 (Earth frame), findings F-01, F-05, F-06 |
 
 ## 3 Conventions, notation and naming (A.2.1<3>)

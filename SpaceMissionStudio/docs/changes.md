@@ -33,6 +33,43 @@ body rate with the B-dot law. Then the wheels take over.
 - Checked with `tests/test_detumble.py`, `tests/test_template_claims.py`
   and the full suite.
 
+## 2026-12-27: the app runs on Basilisk 2.13.0 (decisions B213-1 to B213-11)
+
+**Small changes in 25 of the 51 templates.** Basilisk 2.13.0 corrects
+several of its models. The other 26 templates give the same numbers. No
+file format changes, and a scenario needs no edit.
+
+| What changes | How much | Why | Templates |
+|---|---|---|---|
+| Force and torque of solar pressure on a spacecraft with facets | 0.5 % smaller | Basilisk now uses the same sunlight as the app's other models, 1361 W/m² at 1 AU. It was 1368 W/m². | 21, 23, 26, 28, 32, 34, 35, 36, 43, 48 |
+| Wheel speeds, magnetic dipoles and attitude that follow from it | less than 0.05 %; up to 1.8 % for the uncontrolled attitude of template 43 | The same | The same |
+| First wheel momentum dump after the start | one flight software step earlier: 0.5 s instead of 1.5 s in template 12 | Basilisk 2.12 ignored the first request after a start. | 12 |
+| Propellant that thrusters use | 0.6 % more: 17.57 g instead of 17.48 g in template 17 | The mass flow now follows the thrust that the engine gives, also while it builds up and dies away. | 17 |
+| Late, small thruster pulses of a long pointing run | up to 22 s later in template 17. At a single moment the attitude then differs by up to 2.2°. The largest attitude error is the same. | The same | 17 |
+| Noise of gyros and magnetometers | other random values, with the same statistics. | The seeds are now the same on Linux and on Windows. | 07, 20, 23, 26, 27, 28, 32 to 36, 41, 47, 48, 51 |
+| Mean orbital elements | less than 0.0001 rad, in the mean argument of perigee | Basilisk corrected the change between mean and osculating elements. | 02, 08, 24, 39 |
+| Delta-v and propellant of the mean element control | 0.003 %: 435.466 m/s instead of 435.480 m/s in template 24 | The same | 24 |
+| End of a lifetime run | about 1 m in altitude | The same | 18, 42 |
+| An angle of the orbit at the start of a full turn | 0° instead of 360°, which is the same direction | The same | 02, 24 |
+| Commanded dipole of a magnetic rod, in single steps of 0.5 s | up to 0.9 A·m² in template 34, once up to the limit of 15 A·m² | Basilisk's matrix solver does not converge in a few steps. Both versions have such steps, but at other times. | 34 |
+| Aerodynamic force and torque at the start of a run | the real value instead of 0, at the first point only | Basilisk writes the density at time 0 now. | 32 |
+
+- The faults of Basilisk that the app corrects itself stay corrected. The
+  attitude error of template 11 is the same on both versions.
+- The app corrected the temperature of thermal sensors for a constant of
+  Basilisk 2.12 that was 1.6 % too large. Basilisk 2.13.0 has the right
+  constant, so this correction is gone and the temperatures are the same.
+- Validation against GMAT, the IERS data and SOFA passes as before (V-01,
+  V-02, V-04 to V-06). So do Basilisk's own tests of its atmosphere and
+  magnetic field, and those of `sgp4` (V-07, V-08).
+- The test bench for thruster firmware gives each pulse its full impulse
+  now. A fault of Basilisk, in 2.12.0 and 2.13.0, lets the thrust drop
+  after the opening ramp in some pulses. With 2.12.0 the bench reported up
+  to 0.6 % too little. With 2.13.0 it would have been up to 7 %. Runs of a
+  scenario use no such ramps.
+- The golden files of the 25 templates are written again.
+- Checked with the full suite on Basilisk 2.13.0.
+
 ## 2026-12-27: runs with pulsed thrusters use rkf45 (known problem K-59, decisions TPI-1 to TPI-3)
 
 **Results change for every run whose thrusters fire in pulses and that

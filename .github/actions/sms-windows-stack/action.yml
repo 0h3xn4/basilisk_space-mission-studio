@@ -60,5 +60,5 @@ runs:
         $pins = Join-Path $env:RUNNER_TEMP "stack-pins.txt"
         Get-Content packaging\constraints.txt, packaging\constraints-dev.txt |
           Where-Object { $_ -notmatch '^(PySide6|shiboken6)' } | Set-Content -Encoding ascii $pins
-        python -m pip install -c $pins "bsk[all]==2.12.0" -e ".[gui]" pytest pytest-qt pytest-cov pytest-xdist
+        python -m pip install -c $pins "bsk[all]==2.13.0" -e ".[gui]" pytest pytest-qt pytest-cov pytest-xdist
         if ($LASTEXITCODE -ne 0) { throw "pip install failed" }

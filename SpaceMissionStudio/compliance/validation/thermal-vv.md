@@ -22,10 +22,11 @@ the same plate is solved by this tool's solver on the same loads.
 | This tool's solution at 1 s against 0.25 s | Itself | 1 mK | Within |
 | The plate held facing the Sun: equilibrium with the Stefan-Boltzmann constant against Basilisk's 5.76051e-8 | Ratio (5.76051e-8 / 5.670374e-8)^(1/4) | 1e-9 | Equal; the plate is 1.4 K warmer with the correct constant |
 
-Basilisk's radiation constant is 1.6 % above the Stefan-Boltzmann
+Up to Basilisk 2.12, its radiation constant was 1.6 % above the Stefan-Boltzmann
 constant (CODATA 2018: 5.670374419e-8 W/(m^2 K^4)). This tool uses the
-correct value; the regression uses Basilisk's so that only the
-integration differs. A draft upstream issue is in decision T-33.
+correct value, and so does Basilisk 2.13.0. The regression ran again on
+2.13.0 on 2026-12-27 and passes with the correct value on both sides. The
+last row of the table is for 2.12.0 only (decision T-33).
 
 ## Analytic cases (`tests/test_thermal_solver.py`, `tests/test_thermal_vv.py`)
 

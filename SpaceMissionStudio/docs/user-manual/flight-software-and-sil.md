@@ -50,7 +50,7 @@ needed only to build in a terminal.
 
 The folder holds:
 
-- the C modules of Basilisk 2.12.0, not changed;
+- the C modules of Basilisk 2.13.0, not changed;
 - the configuration that the app makes from your scenario;
 - a scheduler and a host program;
 - unit tests and a replay of a recorded run;

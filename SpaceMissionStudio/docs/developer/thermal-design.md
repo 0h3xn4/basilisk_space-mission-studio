@@ -29,13 +29,13 @@ The `"thermal"` sensor is Basilisk's `sensorThermal.SensorThermal`
 - in: `illum * S * A * max(0, s_B . n_B) * alpha + P * powerStatus`, with
   S fixed at 1366 W/m^2 (no distance scaling) and `illum` from the
   optional eclipse message;
-- out: `A * eps * sigma * (T + 273.15)^4`, with sigma = 5.76051e-8 (to 0 K,
-  no sink);
+- out: `A * eps * sigma * (T + 273.15)^4`, with sigma = 5.67037e-8 (to 0 K,
+  no sink; 5.76051e-8 up to Basilisk 2.12);
 - `T += (Q_in - Q_out) / (m c) * dt`: explicit Euler at the task rate.
 
 It has **no albedo, no planetary infrared and no conduction**; it is one
 isolated plate seen from one side. SpaceMissionStudio already corrects
-Basilisk's two constants. It rescales alpha, eps, P and m with one
+the flux. It rescales alpha, eps, P and m with one
 factor, so the module integrates
 `m c dT/dt = alpha F A_proj + P - eps sigma A T^4`. It uses the flux at
 the spacecraft's Sun distance and CODATA's sigma
