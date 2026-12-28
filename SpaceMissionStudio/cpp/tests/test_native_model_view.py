@@ -208,3 +208,19 @@ def test_a_figure_that_makes_no_sense_is_refused_or_drawn_empty(qtbot):
     wait_until_shown(qtbot, view, "temperature")
     mouse(view.view, QEvent.Type.MouseMove, QPointF(view.view.rect().center()))
     assert view.native.state()["pointed"] == "" and view.native.state()["fault"] == ""
+
+
+def test_the_generate_dialog_opens_with_a_preview_large_enough_to_see(qtbot):
+    from spacemissionstudio.gui.thermal_generate_dialog import GenerateThermalDialog
+    from spacemissionstudio.schema import load_scenario
+    from spacemissionstudio.scenarios.catalog import TEMPLATES_DIR
+
+    scenario = load_scenario(TEMPLATES_DIR / "33_microsat_thermal.json")
+    dialog = GenerateThermalDialog(scenario.spacecraft[0], replaces=True)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    assert dialog.preview.native is not None
+    # the width it asks for: the offscreen platform's screen is only 800 pixels wide, and cuts it
+    assert dialog.sizeHint().width() >= 1200  # [px]; 645 before
+    assert dialog.preview.view.height() >= 200  # [px]; 60 before
+    qtbot.waitUntil(lambda: not dialog.busy(), timeout=60000)

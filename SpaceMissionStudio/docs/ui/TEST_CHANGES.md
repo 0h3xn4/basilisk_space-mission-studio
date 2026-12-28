@@ -6142,3 +6142,248 @@ slice. Both tests are in `tests/test_transparency_records.py`.
   setup program and give the reason.
 - `tests/test_bundle_build.py`: pip's Windows launchers leave the Linux
   bundle and stay in the Windows one.
+
+## B-dot detumble (2026-12-27)
+
+`tests/test_detumble.py` is new (BD-1 to BD-8). It checks these:
+
+- the law and the published gain against hand values;
+- the split over the rods and its common scale;
+- the state machine and its hold time, and the step notes;
+- the scenario checks, the migration and the series names;
+- a run from template 13 at 7.1 deg/s that hands over to the wheels;
+- a run that warns `detumble.not_ended`;
+- the flight software export, which refuses a detumble.
+
+`tests/test_template_claims.py` gains two tests for template 52, which has
+a new golden file. `tests/data/scenario_hashes.json` is recorded again for
+schema 37.
+
+Some existing tests count the templates or list them, and they now count
+52: `tests/gui/test_home.py`, `tests/test_monte_carlo_statistics.py` and
+`tests/test_schema_fields.py`. `tests/test_fsw_export.py` leaves template
+52 out of its attitude templates, as the export refuses its detumble, and
+checks that refusal. `tests/gui/test_field_editability.py` claims the
+detumble's fields on template 52's spacecraft page. No test is weakened.
+
+## The style sheet in use (CPP-11, 2026-12-27)
+
+Four tests of the theme read the application's style sheet from Qt. With the
+C++ style, Qt has none. They now ask `theme.apply.style_sheet_in_use`, which
+gives the sheet that draws the app in both cases:
+
+- `test_apply_theme_sets_the_palette_and_one_sheet`
+- `test_a_live_switch_restyles_once`
+- `test_every_file_the_style_sheet_references_exists`
+- in `test_dark_theme.py`, the test of a live switch to the dark theme
+
+`test_design_rules.py` allows `rgb(` in `native_model_view.py`, as it does in
+`model_view_widget.py`: a 3D part's own colour. What they check stays the same.
+
+## The model editor's 3D view tested on both views (CPP-10, 2026-12-27)
+
+The tests of the model editor's 3D view click and turn through
+`tests/gui/model_view.py`. On the web page they send Plotly's own events, as
+before. On the C++ widget they use the mouse:
+
+- `test_the_view_bar_sets_the_camera_and_fit_keeps_the_turned_direction`
+  compares the direction after **Fit** with the one the user turned to. It no
+  longer has one fixed camera.
+- `test_a_click_on_a_part_names_the_part` clicks beside the model on the C++
+  widget, where the page's test clicks an axis.
+- `test_the_3d_view_draws_the_elements_follows_the_spacecraft_and_reads_out`
+  in `test_thermal_viewer.py` reads the state through `run_view.py`.
+
+Nothing that was checked before is left out.
+
+## The C++ parts on Windows (WIN-9, 2026-12-27)
+
+- The Windows job of the workflow "SpaceMissionStudio C++" now uses the
+  Python, Qt and Basilisk that the setup program ships. Before, it took the
+  usual Windows packages for the engine process and could not load a C++
+  widget into the app. It now runs the tests of the plots, look, forms and
+  3D views in today's window too.
+- `tests/test_windows_stack.py`: the bundle takes the five libraries that
+  `build_core.sh` builds, stops when one is missing or cannot be used, and
+  both workflows that build a setup program give them to it.
+- `packaging/gui_smoke.py` runs a second time in the Windows workflows, with
+  Windows' own window system. Until now every Windows check of the window
+  ran without a screen, which is not what a user gets.
+- `cpp/tests/test_native_style.py` compares a second group box, with a longer
+  title. A title is now drawn in the middle of its room as Qt does, not
+  2 px from the left: on Windows it was 1 px off. A failure also says where
+  each of the two pictures is drawn.
+- `cpp/tests/test_native_scenes.py` looks for the first row of the legend.
+  The place it clicked before was right for the font of the Linux runner only.
+
+## Results › 3D View tested on both views (CPP-9, 2026-12-27)
+
+The tests of **Results › 3D View** read what the view shows through
+`tests/gui/run_view.py`. The answer comes from the web page or from the C++
+widget. Tests that looked into the page's own JavaScript keep that part for
+the page:
+
+- `test_the_run_is_drawn_in_the_app_s_own_page` is now two tests:
+  `test_the_run_is_drawn_with_all_that_it_shows` and
+  `test_the_page_is_the_app_s_own_file`.
+- `test_reduced_quality_by_choice_and_by_itself` is now two tests: the
+  user's choice, and the page's own choice.
+- `test_a_software_renderer_starts_in_reduced_quality` gave its list of
+  renderer names to `test_the_page_knows_software_renderers_by_their_names`.
+- `test_a_theme_change_restyles_the_page_without_reloading` ends in
+  `_restyles_the_view_without_reloading`.
+
+Page-only tests have the marker `web_3d`. Nothing that was checked before is
+left out.
+
+## More checks of the Windows setup program (WIN-8, 2026-12-27)
+
+- `tests/test_release_notes.py`:
+  `test_the_notes_name_the_bundled_versions_and_space_weather_of_this_checkout`
+  is now `test_the_notes_name_the_bundled_versions_and_the_data_left_out`.
+  The notes listed data as part of the installers that the installers leave
+  out (Q-02).
+- The workflow "SpaceMissionStudio Windows installer" now also opens the
+  main window of the installed app, as the release workflow does.
+- The repeated full-suite runs of "SIL stress (Windows)" may take 180
+  minutes, not 120. On 2026-12-27 three of six were stopped at 120 with no
+  failed test. The suite has 11,552 tests there, and the longest run last.
+
+## Popups left over at the end of the window tests (2026-12-27)
+
+`pytest_sessionfinish` in `tests/gui/conftest.py` deletes the widgets that
+the tests left over. It no longer deletes popups. The list of a `QCompleter`
+is one, and the completer deletes it itself. When the list went first, the
+completer deleted it a second time, and the test process crashed after its
+last test. No test is changed.
+
+## The logarithmic chart over time (2026-12-27)
+
+- `tests/gui/test_radiation_belts_page.py`: `ticks` and `time_unit` come from
+  `gui/log_time_chart.py`, where the chart moved. The values stay the same.
+
+## The palette test puts the light theme back (2026-12-27)
+
+`tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it`
+runs each command, also View > Theme, and the last theme command is Dim.
+It left the Dim theme for the next tests in the same worker process.
+`tests/gui/test_thermal_views.py::test_a_theme_switch_redraws_the_plot_in_the_new_theme`
+starts from the light theme, so it failed when it came later in that
+process (Windows shard 5/5, 2026-12-27). The test now takes the fixture
+`restored_theme`. No check changed.
+
+## Central bodies and eclipse light in the 3D view (VW-13 to VW-17, 2026-12-27)
+
+- New: `tests/test_body_rotation.py` compares the turn of each body and the
+  direction to the Sun with SPICE.
+- New in `tests/test_scene3d.py` and `tests/test_live_view.py`: the scene
+  around Mars, and the light from the eclipse model, recorded and live.
+- New in `cpp/tests/test_native_view3d.py`: each body has its own picture and
+  turns, and a spacecraft gets darker in the penumbra and the umbra.
+
+No test was removed or weakened.
+
+## The children that build the Results page are stopped by the test (2026-12-27)
+
+- `tests/gui/test_run_worker.py::test_a_plot_built_while_a_worker_imports_pandas_waits_for_the_import`
+  and `tests/gui/test_results_widget.py::test_the_figure_warm_up_loads_what_the_first_plot_needs`
+  now use the marker pattern of decision F12-21. Their children build a
+  `ResultsWidget`, which holds Qt WebEngine. On Windows, on 2026-12-27,
+  the first child printed the right result and then ended with
+  0xC0000005 at interpreter exit. What the two tests check is the same.
+
+## Schema 38: stop events and finite burns (2026-12-27)
+
+- `tests/data/scenario_hashes.json` is recorded again: the templates have
+  `schema_version` 38, and no other line of them changed.
+- `tests/test_schema_fields.py` reads the parameters of a `maneuver` step
+  also from `_validate_finite_burn`, and those of a `propagate` step also
+  from `EVENT_VALUES`. The check is the same.
+- `tests/test_sweep.py` has the new value `maneuver.burn_time_s` in its
+  table.
+- `tests/gui/test_mission_sequence_list.py`: a `maneuver` step with wrong
+  parameters reads "Maneuver (burn)". A burn can now be finite.
+- `tests/test_json_assist.py`: a `maneuver` step offers the six new
+  parameters of a finite burn too.
+- `tests/golden_capture.py` writes the finite burns of a Mission Sequence
+  only when there are any. The golden files stay byte for byte the same.
+- `cpp/tests/test_native_pages.py`: the random edits skip a list that is
+  empty, as they already did for a list with ticks. The new value
+  `maneuver.burn_time_s` changed their order, so that they now meet a study
+  value without a target (a Lambert step, which the test's mission does not
+  have). The comparison of the two forms is the same.
+
+## The start-up tests leave WebGL to the tests after them (2026-12-27)
+
+`tests/gui/test_start_up.py` starts Qt WebEngine before it makes a window that
+builds its areas later. Without a screen, that window's hidden stand-in
+(START-7) switched Qt Quick to software. Then no web page of the process got
+WebGL, and `test_the_3d_view_fills_its_width_and_its_note_is_one_line_where_it_helps`
+failed when it ran later in the same process.
+
+The app was not affected. With a screen (checked with X11), the same order
+gives WebGL. No test was weakened.
+
+## Wheel rotor modes (2026-12-27)
+
+`tests/test_wheel_jitter.py` gains nine tests for the rotor modes of a
+reaction wheel (WJ-11 to WJ-14): the radial and rocking gains against hand
+values, including the gyroscopic term and a flat rotor that never
+resonates; the rigid swing and the torque scaled by the gain; a harmonic
+that takes the larger whirl; the modes left out without a speed; the
+contributor's source and the report; refused params and the wheel factory
+that never sees them; and a Basilisk run that leaves the modes out and
+says so. The existing tests are unchanged.
+
+## The Windows version without Microsoft's runtime files (WIN-3 to WIN-8, 2026-12-27)
+
+- New: `tests/test_windows_stack.py`. It checks the reader of a program's
+  imports, the search for Microsoft files, the choice of libraries and the
+  pins of the Windows build, and that `install.ps1` installs the same
+  Basilisk requirement as the setup program.
+- New in `tests/test_licences_tool.py`: each Windows library has an allowed
+  licence; GCC's exception does not allow the GPL alone; a library without
+  an entry fails the gate; the sources to offer are those of the LGPL
+  libraries.
+- `tests/test_hashed_installs.py` and `tests/test_bundle_build.py` expect
+  the new Windows folders (`bin/python.exe`,
+  `lib/python3.14/site-packages`).
+- Removed from `tests/test_hashed_installs.py`:
+  `test_the_licence_gate_knows_every_file_of_the_windows_python`. It
+  listed the files of the earlier Windows Python.
+- `test_the_release_constraints_pin_every_dependency_the_installers_use` no
+  longer looks for `constraints.txt` in `install.ps1`, which reads
+  `constraints-hashes.txt` only.
+- `tests/test_fil_compilers.py`: the tests of the search for Visual Studio
+  are removed with it (decision WIN-6). New: the Windows order without it,
+  and the finding when `cl.exe` was the choice. The tests of the `/` flags
+  now use `clang-cl`.
+- `tests/golden_capture.py` gives a GCC build for Windows its own name
+  (`mingw`). Its sensor noise is not compared with the records of Linux,
+  as before with Visual C++.
+- `tests/golden_capture.py` holds template 51 to 5e-4 of scale, not 1e-5,
+  on another platform than the one of the records. Its torque rods solve an
+  ill-conditioned system, as those of templates 23 and 34 do. On one Windows
+  machine it moved by 4.57e-5 with OpenBLAS's kernels for AVX-512
+  processors. It moved by 0 with those for Haswell, Sandy Bridge and Zen. On
+  Linux its tolerance is unchanged.
+- `tests/test_licences_tool.py`: Eigen's notice depends on the module
+  `_spacecraft`, not on the name of a library.
+- `tests/test_release_notes.py` expects the versions of the Windows
+  Python and Qt.
+- New in `tests/test_bundle_build.py`: the check of an installed app's
+  results pairs each template with its record and names what has none.
+
+## Pipe handles that no process has (2026-12-27)
+
+`test_a_wrong_pipe_address_is_refused_with_the_reason` gave the program the
+pipe handles 900 and 901 as ones that were never inherited. On Windows a
+program can have a handle 900 of its own. The program then failed later, with
+another reason, and so did the test in one CI run. The test now uses 900000 and 900001.
+The program is unchanged.
+
+## The evidence report of a run with dropped steps (2026-12-28)
+
+- `tests/test_fil_report.py`: a long plot with a stretch without numbers,
+  and a line without any, are drawn. Before the fix the first one raised
+  the error that failed the Windows job of `develop` at `b4cfbb6a`.

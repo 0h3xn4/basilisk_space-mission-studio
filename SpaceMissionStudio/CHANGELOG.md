@@ -12,6 +12,376 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.35.0 (2026-12-28)
+
+SpaceMissionStudio 2.35.0 makes the app faster, on Linux and on Windows.
+The plots, the 3D views, the forms of a scenario and the look of the app
+are now written in C++. The slow thermal calculations run in C++ too. The
+Windows setup program is built with an open-source compiler and holds no
+file from Microsoft.
+
+The release also has new tools for the orbit. The app finds an orbit by
+what it has to do, and shows how often each place on the Earth is seen. It
+estimates how well an orbit can be known, lists the Sun outages of a
+ground station, and makes a TLE from a run. A burn can push with thrust
+over time. After separation, the torque rods can stop a tumbling
+spacecraft. In the 3D view, the planets look like themselves, and a
+spacecraft goes dark in an eclipse.
+
+**Some results change.** A run whose thrusters fire in pulses now uses the
+integrator rkf45 when the scenario chooses rkf78, the default. Before,
+short pulses had the wrong strength. This changes templates 11, 12 and 17,
+and your own scenarios with thruster attitude control or with wheel
+momentum dumping. If you have such a scenario, run it again.
+
+On Windows, sensor noise takes other values for the same seed than in the
+setup programs up to 2.33.0. Apart from the last digits of a thermal
+solve, no other result of a run changes.
+
+A scenario saved with 2.35.0 uses schema version 38 (2.34.0 used
+version 36). **2.34.0 and earlier cannot open it.** Every older file
+still opens.
+
+The app comes without warranty. It is not intended for flight or
+operational use without independent verification. **Help › Disclaimer and
+sources...** has the full text, and names the engine, the data and the
+methods that come from others.
+
+### Added
+
+- **B-dot detumble after separation** (second-pass 42 review, I42-32 and
+  I42-28). A spacecraft has a new **Detumble** group
+  (scenario field `detumble`, schema 37). With it, the torque rods take out
+  the body rate with the B-dot law from the start of the run. The reaction wheels rest until the
+  rate stays below a limit for a hold time; then they and the pointing
+  mode take over. The gain is typed, or the published one of Avanzini and
+  Giulietti (2012).
+- **Detumble warnings and results.** The run warns when the flight
+  software step makes the law unstable, and when the detumble does not
+  end. Results show `<name>.detumble.active`, the body rate and the
+  dipole. New template 52 is a 150 kg microsatellite tumbling at 5.4
+  deg/s after separation. A scenario without a detumble runs as before.
+- **See how often each place on the Earth is seen** (GMAT review GM-02).
+  The new page **Orbit › Coverage** gives a map, a table by latitude and
+  the numbers of a region: accesses, time in view, mean gap and longest
+  gap. It takes one spacecraft or a whole constellation, a cone or a camera
+  of the 3D model, several spacecraft at once, and daylight only.
+  `spacemissionstudio coverage` does the same and writes the places as CSV.
+  The method and its checks are in `docs/models/coverage.md`.
+- **Find an orbit by what it has to do** (GMAT review GM-01). The new page
+  **Orbit › Orbit design** lists the orbits that repeat their ground track,
+  are Sun-synchronous, are frozen, or are Molniya, Tundra or geostationary
+  orbits. It shows the ground track on a map and gives the orbit to a
+  spacecraft; Undo takes it back. `spacemissionstudio orbit-design` does the
+  same. The method and its accuracy are
+  in `docs/models/orbit-design.md`.
+- **See how well the orbit can be known** (GMAT review GM-05). The new page
+  **Orbit › Orbit knowledge** takes the tracking of your ground stations or
+  of a GNSS receiver. It shows how well the orbit of the run is known over
+  time, and how fast it is lost when the tracking stops.
+  `spacemissionstudio orbit-knowledge` does the same. The numbers are an
+  estimate from noise and geometry, not an orbit determination. The method,
+  its sources and its limits are in `docs/models/orbit-knowledge.md`.
+- **The central body looks like itself in the 3D view.** Mars, Mercury, Venus,
+  the Moon and Jupiter have their maps, and Eros has its own shape. Each turns
+  about its own axis as SPICE has it, and the Sun lights it from the right
+  side. Before, they were plain spheres without a direction to the Sun.
+- **A spacecraft goes dark in an eclipse in the 3D view**, also while the run
+  goes on. The light is the illumination factor of the run's own eclipse
+  model.
+
+  Both need the C++ view, which the installers have. In an install from
+  source the other bodies stay plain spheres, now lit from the side of the
+  Sun.
+- **Help › Disclaimer and sources...** shows, offline, what the results are
+  not for, and where the engine, the data and the methods come from. The
+  About window has the short form. The Windows setup program shows the
+  disclaimer after the licence.
+- **More events at which a `propagate` step stops** (GMAT review GM-03):
+  the nodes, a true anomaly, an altitude or a distance on the way up or
+  down, a latitude northbound or southbound, and the start or end of an
+  eclipse.
+- **Finite burns** (GMAT review GM-04). A `maneuver` step can push with
+  thrust over time, not only change the velocity at once. It takes the
+  thrust and the specific impulse, and a burn time or the delta-V. The burn
+  can start at the point where the step before it ends, or have its middle
+  there. The thrust can keep its direction or turn with the orbit.
+- **Results › Events** and `run` show the duration, the delta-V, the
+  propellant and the gravity loss of each finite burn. A sweep or a solve
+  can change its burn time (`maneuver.burn_time_s`).
+- **Know when the Sun takes your downlink** (GMAT review GM-07). The new
+  page **Comms › Sun outages** lists when the Sun stands behind a
+  spacecraft, as each ground station sees it, with the noise and the loss
+  of C/N. It looks at the run shown, or at a geostationary satellite up to
+  ten years ahead. The outages of a run show on the Timeline.
+  `spacemissionstudio sun-outages` does the same. The method and its limits
+  are in `docs/models/sun-outages.md`.
+- **Get a TLE from a run** (GMAT review GM-06). The new page
+  **Orbit › TLE from a run** fits a two-line element set to the run shown,
+  for ground station software and pass predictors that read nothing else.
+  It shows how far the TLE is from the run, in the part fitted and after
+  it. `spacemissionstudio make-tle` does the same for a saved run or a
+  CCSDS OEM file. The method and its accuracy are in
+  `docs/models/tle-from-a-run.md`.
+- **See how far apart a spacecraft is in two runs** (GMAT review GM-08).
+  **Results › Compare › Trajectory** gives the radial, along-track and
+  cross-track difference and the distance, for the position and the
+  velocity. **Show plot** draws it over time, and **Save CSV...** writes it.
+  On the command line: `compare A B --trajectory --csv DIR`.
+- **Compare a run with a trajectory of another tool.** **Add ephemeris...**
+  in **Results › Compare** lists a CCSDS OEM file beside the runs. In
+  `compare`, a file can stand in place of a run number.
+- **Wheel rotor modes in the wheel imbalance jitter** (second-pass 42
+  review, I42-38). A reaction wheel can give the radial and rocking modes
+  of its rotor (params `radial_mode_hz` with `radial_damping`, and
+  `rocking_mode_hz` with `rocking_damping` and `rotor_inertia_ratio`, in
+  the actuator form). Near a mode, the pointing budget's wheel jitter is
+  larger, by the published model of Masterson, Miller and Grogan (2002)
+  with the gyroscopic stiffening of the spinning rotor. A note says by how
+  much. A wheel without these params gives the same jitter as before, and
+  no run changes: no Basilisk wheel takes them.
+
+### Changed
+
+- **Sun-tracking solar arrays turn in the 3D view by themselves.** **Results ›
+  3D View** now finds the parts of a driven array in the 3D model by their
+  place. A joint is no longer needed. The arrays also turn while a run is
+  shown live, one-axis and two-axis drives alike (SAD-12).
+- **Thermal analyses and shadows are much faster in the installed app.**
+  The ray tracing and the thermal solver now run in C++. One solve of
+  the thermal examples (templates 33 and 48) takes a seventh of the time.
+  Rays are 7 to 28 times faster. The window goes on answering while they
+  run.
+
+  The results stay the same. An install from source uses the Python code, as
+  before (CPP-7).
+- **The app starts and opens its pages faster.** Buttons, fields,
+  tables, tabs and menus are now drawn in C++. They look the same as before.
+  Building the main window takes 0.9 s of processor time instead of 2.5 s. The
+  spacecraft editor opens in half the time. A change of theme takes 0.4 s
+  instead of 1.5 s.
+
+  Every number field now has the small figures of equal width that the design
+  asks for. Before, some had them and some did not. An install from source
+  draws as before (CPP-11).
+- **The model editor's 3D view answers at once.** Its 3D view
+  is now drawn in C++, not in a web page. The same goes for the 3D views of
+  the **Thermal** area, of the **Generate** dialog, and of **Relative Motion**
+  and **Libration Orbit** in **Results**. The view turns, zooms
+  and names what is under the pointer without a delay.
+
+  Choosing a part draws the view again in a few milliseconds. The description
+  of the view is no longer checked by the plotting library first.
+
+  The bar over the view, its keys and its menus are the same. **Fit** now
+  also shows a long, thin model as a whole. An install from source
+  shows the web page, as before (CPP-10).
+- **The Windows version is as fast as the Linux one.** The setup program now
+  holds the same C++ parts as the Linux package: the calculations, the plots,
+  the 3D views, the look of the app and the forms. They are built with GCC, so
+  no file of Microsoft is needed (WIN-9).
+
+  The 3D views need a graphics driver with OpenGL 3.3. Without one, for
+  example in some virtual machines, the view says so in place of the picture.
+- **The scenario's forms are written in C++.** For a spacecraft these
+  are orbit, orbit control and propulsion, mass and drag, attitude, sensors and
+  actuators, power, communications, and navigation. The others are
+  **Environment** and the forms of a ground station, a link and a mission step.
+  The forms of Monte Carlo, a sweep and a solve are in C++ too, and so is the
+  part form of the 3D model editor. They have the
+  same fields, units, limits and help texts as before, and save the same file.
+  An install from source shows the forms in Python as before (CPP-12).
+- **Plots answer at once.** The plots of Results,
+  Compare runs and the Monte Carlo statistics are now drawn in C++, not in a
+  web page. Four plots of a run are drawn in about 15 ms. Zoom, the time
+  cursor and the values under the pointer follow without a delay.
+
+  The plots look the same, and so do the exported pictures. An install
+  from source shows the web page, as before (CPP-8).
+- **The 3D view of a run no longer slows the app.** **Results › 3D
+  View** is now drawn in C++ with OpenGL, not in a web page. It opens at
+  once, and a thread of its own draws. So the window answers while a picture
+  is made, also on a computer without a graphics card.
+
+  The view looks the same and has the same controls. An install from
+  source shows the web page, as before (CPP-9).
+- **The Jacchia-Roberts atmosphere divides its polynomials with our own
+  code.** The old lines followed a function of GMAT that names a book whose
+  code is not free. Every density is the same, to the last bit.
+- **The scenario format is version 38.** Files of older versions open and
+  give the same results. Version 2.34.0 and older cannot open a file of
+  version 38.
+- **The Windows version needs no file from Microsoft** (decision WIN-3).
+  Python, Qt, NumPy, pandas and Basilisk in the setup program are now
+  built with the open-source compiler GCC. The Visual C++ runtime is gone
+  from the installed app, and the installation works without it on the
+  computer. The versions stay the same, except for Qt (6.12.1 in place of
+  6.11.2) and Python (3.14.11 in place of 3.14.8) on Windows. For the same seed, sensor noise takes other values
+  than in earlier Windows versions. It now has the values of the Linux
+  version, except for the gyro and the magnetometer.
+- **`packaging/install.ps1` needs no Python on the computer.** It installs
+  the same Python and Basilisk as the setup program. Its flags `-Python`
+  and `-BasiliskWheel` are gone; `-Stack` names a downloaded archive.
+
+### Fixed
+
+- **The licence notices now name CFITSIO and Rust.** Basilisk contains
+  NASA's CFITSIO library and a few Rust parts. The installers carried no
+  notice for CFITSIO and did not list the Rust parts.
+- **A number that is too long for its field shows its first digits.**
+  It showed the last ones, and so looked like another number (CPP-12).
+- **A table of a spacecraft keeps every digit of the file.** Saving a
+  spacecraft cut the numbers of its solar arrays, slosh, instruments and antenna
+  gain to six digits. This also happened where nobody changed them. Now only a
+  changed cell gets a new number (CPP-12).
+- **A mission step keeps the spacecraft that it names.** Its form showed the
+  first spacecraft where the scenario had none of that name any more. The next
+  edit then saved that one. The form now shows the name as not found.
+- **The target of a sweep or a solve variable stays** when you pick another
+  value that the same target can have. It went back to the first one.
+- **The optics of a part's faces follow its material** at once in the 3D model
+  editor. They showed the old material's until you chose the part again.
+- **Drag around Mars or another body is reported before the run.** Only the
+  Earth has an atmosphere model. A scenario with drag on around another body
+  passed every check, and then the run stopped with an error. The Problems
+  panel and `spacemissionstudio validate` now name the spacecraft and say to
+  turn drag off. Such a scenario still opens.
+- **A theme change no longer logs an error for an editor that is gone.**
+  A page that builds itself again for the new theme can delete a text
+  editor. The app still told that editor of the change, and the error stopped
+  the rest of the pages from taking the new theme.
+- **Short thruster pulses have the right strength** (known problem K-59).
+  The default integrator, rkf78, did not see a thruster pulse shorter than
+  a dynamics step. It gave each one the same strength, whatever its length.
+  A run with thruster attitude control or wheel momentum dumping now uses
+  rkf45 when the scenario chooses rkf78. **Run › Log**, **Explain** and the
+  provenance name the integrator that ran.
+  **Results change** for such runs. Template 11: the attitude error at 60 s
+  was 37.6° and is now 20.2°. Template 12: the wheel speeds after the dumps
+  change by 0.1 %, and the largest attitude error from 12.31° to 12.38°.
+  Template 17: the propellant used goes from 16.4 g to 17.5 g. The table in
+  `docs/changes.md` has all values. If your scenario has thrusters, run it
+  again.
+- **Problems warns about RK2 with thrusters.** RK2 counts a pulse shorter
+  than a step as half a step.
+- **An opened ephemeris that starts between two milliseconds** keeps its
+  exact times. Before, the run was up to 1 ms early, 7.5 m along a low orbit.
+- **Export evidence works for a long firmware test with dropped steps.** On
+  a busy computer, such a run can have a stretch without any number. The
+  report then failed with "All-NaN slice encountered". Now the plots leave
+  out the stretch.
+
+### Removed
+
+- **The optional STEP reader cannot be added to the Windows app.** Its
+  package `cascadio` exists only for Python builds with Visual C++. On
+  Windows, import STL, OBJ or glTF, or use the reader in your own Python.
+- **Settings › Firmware no longer looks for Visual Studio** (decision
+  WIN-6). On Windows, the app builds your firmware with GCC or Clang from
+  the `PATH`, or with its bundled compiler. If you chose `cl.exe` before,
+  clear the choice in **Settings › Firmware**.
+
+### Documentation
+
+- **A guided start for beginners.** The new page `docs/start-here.md`
+  gives a path for each reader and a plan for the first hour.
+  `docs/space-basics.md` explains orbits, passes, eclipses, delta-V,
+  attitude and budgets in plain words, with a picture.
+- **A shorter front page.** The README on GitHub starts with what the app
+  is for, four pictures and one download for each system. A table tells
+  which folder holds the app and which ones are Basilisk's. Basilisk's
+  own README stays on the page, folded.
+- **Documents and how-to guides in groups by subject.** The
+  documentation index separates the guides from the project records. The
+  folders of the code, the tests, the scripts, the reference pages and
+  the interface records have a guide of their own.
+- **Correct directions.** The guides gave the number of templates as 47
+  or 48: there are 52.
+- The known limitations now say that a run has no relativity and no tides,
+  with an estimate of the effect.
+- The page on physical constants no longer says that the app designs repeat
+  ground tracks.
+- The orbit files page says which version of GMAT reads which OEM version.
+- **Forms for GitHub issues.** The page "New issue" has five forms made for
+  the app: a problem, a wrong result, an idea, an unclear guide, and help
+  with a mission. They ask for the area of the window, the template, the
+  scenario and the calculation of a number. The page also links to the
+  private report of a security problem.
+- **The release notes name the data that the installers leave out.** They
+  said that the installers hold the Earth's gravity field, the albedo maps
+  and the space weather. The app fetches these on the first start.
+- **Sources and credits.** A new page names all that the app takes from
+  others: the engine, translated code, ideas, data, standards, books and
+  papers, images, fonts and libraries. The front page links to it.
+- **Disclaimer.** A new page has the statements on affiliation, warranty,
+  flight use, trademarks and data in one place, and tells what the project
+  does not claim.
+- The forms for a problem and a wrong result warn that a project file has
+  the user name in its change history.
+- **2.34.0 has a Windows setup program.** It was added to the release on
+  2026-12-27. It holds the app of that release and no file from Microsoft.
+
+### Who should update
+
+- **Everyone with thrusters in a scenario:** thruster attitude control and
+  wheel momentum dumping gave wrong results with rkf78, the default. Update,
+  and run these scenarios again.
+- **Everyone who waits for the window:** plots, 3D views and forms answer at
+  once, and a thermal solve takes a fraction of the time.
+- **Everyone on Windows:** the setup program has the same fast C++ parts as
+  the Linux package. It replaces the one of 2.34.0, which does not have them.
+- **Everyone who designs orbits:** the pages **Orbit design**, **Coverage**,
+  **Orbit knowledge** and **TLE from a run**, finite burns, and more events
+  to stop at.
+- **Everyone who edits tables of a spacecraft:** saving no longer cuts the
+  numbers to six digits.
+- **Compatibility:** the scenario file goes from schema version 36 to 38.
+  **A file saved with 2.35.0 does not open in 2.34.0 or earlier.** Every
+  file saved with an earlier version opens. A team that shares files
+  updates together.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.35.0_amd64.deb` replaces 2.34.0. On Windows, the
+  setup program does the same. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **An install from source has no C++ parts.** It shows the web pages and
+  uses the Python calculations, as before. The results are the same.
+- **The 3D views need OpenGL 3.3** in the installed app. Without it, for
+  example in some virtual machines, the view says so in place of the
+  picture.
+- **NumPy's developers call its build with GCC on Windows experimental.**
+  The project runs NumPy's own tests on each build, and compares every
+  template of the installed app with its recorded results.
+- **The Windows app cannot read STEP files.** Import STL, OBJ or glTF. On
+  Linux, STEP import needs the optional reader, which the installers do not
+  carry.
+- **The new orbit tools are first estimates.** Orbit knowledge comes from
+  noise and geometry, not from an orbit determination. Coverage has no
+  clouds and no terrain. For a large antenna, the loss in a Sun outage is an
+  upper estimate. Each page names what it leaves out.
+- **A TLE moves away from the run** by some kilometres in some days,
+  because SGP4 is a simple theory.
+- **A finite burn is part of the Mission Sequence** and has no tank of its
+  own. A flight software export and SIL refuse a spacecraft with a detumble.
+- **The B-dot detumble reads the magnetic field without noise.**
+- **A SIL run does not run the Mission Sequence.**
+- **Firmware in the loop runs on your computer, not on your board.** It
+  shows errors in the code's logic. It does not show the timing, the
+  registers or the drivers of the target processor.
+- **A run has no relativity and no tides.**
+  `docs/reference/limitations.md` estimates what that leaves out.
+- **Meshed thermal models still take the longest** of all analyses.
+- **A Monte Carlo batch has no signature.** The app cannot tell if
+  someone changed the numbers in the summary of a batch that you
+  received.
+- **The coarse sun sensors and the thermal sensor read the eclipse a
+  little behind their own time.** The delay is half a step with rkf78 and
+  dp87, and a whole step with the other integrators. Their output differs only in
+  the one step at a shadow entry or exit (decisions SIM6-1, AR-8).
+
 ## 2.34.0 (2026-12-27)
 
 SpaceMissionStudio 2.34.0 brings your own flight software closer to the

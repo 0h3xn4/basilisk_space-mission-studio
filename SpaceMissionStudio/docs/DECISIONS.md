@@ -20179,3 +20179,853 @@ and saw nothing.
   the six `.exe` files of `pip/_vendor/distlib`. pip uses them on Windows
   only. Their code is open source, but Microsoft's compiler linked parts
   of its runtime library into them.
+
+## Solar arrays turn without a joint and in a live run (SAD-12, 2026-12-27)
+
+- **Decision SAD-12: Results › 3D View turns every driven solar array that
+  the model shows, live as well.** This extends SAD-11. Burki asked for
+  arrays that turn by themselves, "during simulation" too.
+- **The parts are found by their place.** With no joint that names the
+  array, its parts are those that lie wholly in its panel
+  (`engine.scene3d.array_parts`). The panel goes from the hinge to the tip,
+  over the array's width. A part may reach out of it by 10 % of the panel's
+  smaller side.
+
+  The parts must cover half the panel's length and width. So a bracket at
+  the hinge is not taken for the array. A joint that names the array still
+  decides, and its parts are not given to another array. If the model shows
+  no such part, a note says so.
+- **A live run gives the angles.** The probe reads the messages from which
+  the results take `drive_angle` and `drive_elevation`. It only reads, so no
+  result changes (tested bit for bit with template 51).
+- **No file changes.** The scenario format and the results are as before.
+
+## BD-1 to BD-8: B-dot detumble with the torque rods (2026-12-27)
+
+**Context.** The second pass over NASA's 42 (reviews
+`42-second-pass-2026-12.md`, I42-32 and I42-28) found a gap. The app
+cannot show a spacecraft that starts tumbling, as after separation, and
+that its torque rods detumble. Burki picked Wave A, which holds it, on
+2026-12-27; the pick approved the schema step. The law and the gain are
+published ones, written in this project's own words; no 42 code is used.
+
+The model page (`docs/models/detumble.md`) lists the sources in full, with
+a disclaimer. Everything runs through Basilisk's own modules and messages:
+the magnetometer, `tamComm`, the `MtbEffector` and the wheels' motor
+command.
+
+- **Decision BD-1: the law `m = -(k / |B|^2) dB/dt` with a finite
+  difference over the flight software step.** The body dipole is split
+  over the rods by least squares. When one rod would pass its largest
+  dipole, all are scaled down together, so the direction stays. Rationale: the
+  classic B-dot law (Stickler and Alfriend, 1976) needs only the field;
+  the common scale keeps the torque across the field.
+- **Decision BD-2: a spacecraft's optional `detumble`, schema 37.**
+  `until_rate_deg_s`, `hold_s` (60 s) and `gain_n_m_s` (null: BD-3). It
+  needs torque rods, reaction wheels and a pointing `fsw_mode`; no control
+  moment gyros, thrusters only next to wheels, and not `spinStabilised` or
+  `momentumBias`. The central body needs a magnetic field model. Written
+  only when set, so every older file saves and hashes as before.
+  Rationale: the wheels are what the detumble hands over to.
+- **Decision BD-3: the published gain `k = 2 n (1 + sin xi) J_min`**
+  (Avanzini and Giulietti, J. Guid. Control Dyn. 35(4), 2012), from the
+  orbit at the start and the smallest principal inertia. The app takes
+  `xi` as the orbit's inclination to the body's equator. Rationale: a
+  gain the user does not have to tune; the dipole's tilt is a small
+  correction for a first estimate.
+- **Decision BD-4: a magnetometer of its own, without noise or bias.**
+  Rationale: the finite difference of a noisy sensor would turn its noise
+  into the dipole. A sensor model for the detumble can come later.
+- **Decision BD-5: the hand-over is one way.** A Python module sits
+  between the flight software's wheel command and the wheels, and writes
+  zero while detumbling. The detumble ends for the rest of the run when
+  the rate stays below the limit for the hold time. Then the wheels get the
+  flight software's command. The rods get the magnetic momentum
+  management's dipoles, or none. Rationale: a re-entry into detumble needs
+  a mode logic that `flight_software.modes` already offers for pointing.
+- **Decision BD-6: a detumble that did not end is a warning
+  (`detumble.not_ended`).** Rationale: the pointing results of such a run
+  do not show the pointing mode.
+- **Decision BD-7: the discrete limits are a pre-run finding
+  (`detumble.unstable_step`).** `k dt / J_min` of 2 or more, or a start
+  rate that turns the body half a turn in one step (arXiv:2009.14292).
+  Rationale: both make the law unstable, and the user sets both values.
+- **Decision BD-8: template 52, a microsatellite after separation.** The
+  150 kg bus of template 13, with its wheels and three 15 A·m² rods, in a
+  550 km Sun-synchronous orbit, tumbling at 5.4 deg/s. It hands over at
+  73 min to `hillPoint`. A first try with a 12U CubeSat broke the rule
+  that every template flies a 100 to 500 kg spacecraft.
+  The C export and SIL refuse a detumble, as they refuse comms pointing:
+  it runs in Python. The Python script export makes the controller with
+  the journal's values, as it makes a Sun-tracking array drive, so its
+  check finds every module. Rationale: a common case that shows the whole
+  sequence in 2.5 hours.
+
+## A repository that is easy for beginners (2026-12-27)
+
+The owner asked to make the repository clearer and simpler to find things
+in for newcomers.
+
+- **NAV-1. A test guards the way through the documents.**
+  `tests/test_docs_navigation.py` fails on a broken relative link or
+  anchor, and on a page that its index does not name. It also fails on a
+  wrong number of templates, and on a change to Basilisk's text in the
+  root README. CI also runs it for a pull request with documents only.
+- **NAV-2. No file moves.** Open pull requests, the PDF editions, the
+  help window and links from outside use today's paths. Index pages and
+  folder guides give the order. The records in `docs/` stay where they
+  are and are the last group of the index.
+- **NAV-3. Basilisk's README is folded, not removed.** It is in a
+  `<details>` block of the root README. Its text and the link to its
+  heading stay the same.
+- **NAV-4. The fork's own GitHub pages are in `.github/`.** GitHub shows
+  `.github/CONTRIBUTING.md` before the one of the root. Thus the root
+  file stays Basilisk's, and contributors to the app get the app's guide.
+- **NAV-5. No page sends a reader to GitHub Issues.** They are off by the
+  owner's choice (2026-12-16). The guides say so and name the other ways.
+  ISS-1 replaces this later on the same day.
+- **NAV-6. The front page links straight to the files of a release.** A
+  beginner does not have to pick one of eleven files. The record of each
+  publication changes these links (`docs/developer/releasing.md`).
+
+## CFITSIO and Rust inside Basilisk's wheels (LIC-2, 2026-12-27)
+
+- **LIC-2 The notices name CFITSIO and Basilisk's Rust parts.** LIC-1
+  missed both. CFITSIO, NASA's library for FITS files, is linked into the
+  module `simpleAntenna` of `bsk` 2.12.0. The module `mrpPDRust` contains
+  the Rust standard library, `nalgebra` and the crates that it needs.
+  `components.json` now has an entry for each, and the installers copy
+  their licence texts. The CFITSIO licence is new on the allowlist: it
+  permits redistribution and only asks for its notice.
+
+  The Windows build with GCC (WIN-3) has no Rust modules, and its CFITSIO
+  is a package of the stack with its own text. So it does not get these
+  two entries.
+
+## Coverage and revisit (CV-1 to CV-7, GMAT review GM-02, 2026-12-27)
+
+- **CV-1 (a page of Orbit that reads the run shown):** the choices belong to
+  the page. The scenario file does not change, and a run computes and
+  records nothing new.
+- **CV-2 (cells of about equal area):** a grid of equal degrees counts the
+  poles too much. Shares and averages are of the area.
+- **CV-3 (a gap is between two accesses, and the longest gap also counts the
+  ends of the run):** the mean of the closed gaps is the usual revisit time.
+  Without the ends, a place seen once would have no longest gap at all, and
+  it would look good.
+- **CV-4 (elevation, cone or an item of the model):** the elevation is for
+  links and navigation, the cone for a first study without a model, and the
+  item for the real camera with the attitude of the run.
+- **CV-5 (samples a quarter of the footprint apart, exact edges):** a fixed
+  step would miss a narrow swath or waste time on a wide one.
+- **CV-6 (own code):** TAT-C holds the radius of the Earth as a number in its
+  code and takes a sphere. The method is a page of NumPy.
+- **CV-7 (one map for belts and coverage):** the map of the radiation belts
+  is now `gui/earth_map_canvas.py`, and both pages draw with it. The page of
+  the belts looks the same.
+
+## Ray tracing and the thermal solver in C++ (CPP-7, 2026-12-27)
+
+Today's app now runs its first two slow calculations in C++. They are the
+ray casting of the 3D model and the time steps of the thermal solver. The
+choice of the samples a long plot draws goes with them.
+
+- **CPP-7 (C++ where the library is, numpy elsewhere):**
+  `spacemissionstudio/native.py` loads `sms_core` from the package's folder
+  `_native`, or from `SMS_CORE_LIBRARY`. The Linux package has it. An
+  install from source, and the Windows setup until it is built with GCC, do
+  not. There the numpy code runs, as before. A library that does not load
+  gives a line in the log, and the app goes on.
+
+  **Why:** the plain wheel stays one file for every system. Nobody needs a
+  compiler to install it.
+- **The same methods, the same results.** The C++ code has the steps and
+  tolerances of the numpy code. Rays hit the same parts, and the distances
+  differ by less than 1e-12 m. Temperatures differ by less than 1e-10 K, and the
+  heaters switch at the same steps. The last digits differ because the
+  sums run in another order.
+
+  `cpp/tests/test_same_results.py` runs both codes side by side. CI also
+  runs the thermal and the ray tests with the library.
+- **One change inside a Newton step.** The linear solver stops at a
+  relative residual of 1e-6, not 1e-11. Newton's own test, which is
+  unchanged, ends the step. A network of 100 nodes or fewer keeps the
+  inverse of its matrix as the preconditioner. It is made anew when the
+  matrix has moved away from it.
+- **What the library needs.** On Linux, the C and C++ libraries that Qt
+  needs as well. `packaging/build_core.sh` stops when it needs a newer C
+  library than the package promises. On Windows, GCC's own libraries are
+  inside the file.
+
+## The C++ part: how it fits together (CPP-1 to CPP-6, 2026-12-27)
+
+The owner asked for the app in C++, because it is slow to use. Basilisk
+stays as it is. Its runs are prepared as its developers intend. The app
+uses nothing proprietary of a large technology company, and its new 3D
+views and plots use nothing from the web.
+
+- **CPP-1 (what stays Python):** Basilisk, and the code that sets up a
+  run through Basilisk's Python interface. **Why:** Basilisk's developers
+  support that way. A second way in C++ would be ours alone to prove.
+- **CPP-2 (Basilisk in its own process):** the C++ window starts
+  `python -m spacemissionstudio.engine_host` and talks to it through
+  pipes. **Why:** in one process, a run and the window share Python's
+  interpreter lock, the main cause of the lag (RESP-1). In two they share
+  nothing. A crash in a run does not end the window, and each side can
+  have its own compiler. The numbers cross as raw doubles, so they stay
+  the same bit for bit. The process keeps the window's pipe apart from its
+  standard input: on Windows a library that loads would wait on that pipe.
+- **CPP-3 (calculations without Qt, behind a C interface):** `core/` is
+  standard C++20. Today's Python app calls it with `ctypes`, which lets
+  go of the interpreter lock during the call. **Why:** the app gets each
+  faster calculation at once, not at the end of the rebuild. A C interface
+  depends on no compiler and no Python version, and needs no new package.
+- **CPP-4 (C++ views inside today's window):** a C++ widget can be a page
+  of today's PySide6 window. The window's address goes in and the widget's
+  address comes out, and `shiboken6` wraps it. **Why:** the app can change
+  area by area and stay ready for a release. Both sides must use the same
+  Qt and the same kind of compiler. On Windows this needs the bundle that
+  is built with GCC.
+- **CPP-5 (GCC only):** Linux and Windows build with GCC, on Windows
+  from MSYS2's UCRT64. CMake refuses Visual C++. CI follows every DLL the
+  program loads and fails at a Microsoft runtime file. **Why:** the
+  owner's rule. Until the Basilisk built with GCC is on `develop`, the
+  Windows test in CI starts Basilisk from its usual wheel, in the other
+  process. Nothing of that is shipped.
+- **CPP-6 (Qt modules):** Qt Core, Gui and Widgets only, under the LGPL.
+  The plots are drawn with `QPainter`. **Why:** Qt Graphs and Qt Quick 3D
+  are GPL only for open-source use. A package with them would have to be
+  GPL as a whole. Lines are drawn as separate segments. Qt's
+  own thick line of a dense series took 1.7 s per repaint of three
+  million samples, the segments take 0.04 s.
+
+## The app's look in C++ (CPP-11, 2026-12-27)
+
+The app has one style sheet, made from the design's tokens (`gui/theme/qss.py`).
+Qt drew it with its own style-sheet style. That style works out the rules of a
+widget again and again. With the sheet, the main window took 2.5 s of processor
+time to build, and 0.85 s without it.
+
+- **CPP-11 (the same sheet, another painter):** `cpp/style` is a `QStyle` on top
+  of Fusion that reads the same sheet. It finds the rules of a widget once and
+  shares them between all widgets of the same kind. `theme.apply_theme` gives
+  the sheet to it where the library `sms_style` is present, and to Qt elsewhere.
+- **The design stays in one place.** No colour, size or space is written in the
+  C++ code. A selector or a property that it cannot read is named in the log,
+  and a test fails on it.
+- **The same picture.** 41 pages and dialogs of the app were compared with Qt's
+  drawing. Most differ in no pixel, the others at the edges of round corners.
+- **What differs on purpose.** Three faults of Qt's style are gone. Number
+  fields always have the font that the app gives them (12 px, figures of equal
+  width). Rows of a list that is filled before it is shown have their full
+  height at once. The entries of a short menu are as wide as the menu.
+- **What stays in Python:** the preparation of combo boxes, dialogs and tooltips
+  (`gui/theme/style.py`). The C++ style calls it once for each of them, never
+  while it draws (RESP-2).
+
+Processor time on one computer, before and after:
+
+| What | Qt's style | C++ style |
+|---|---|---|
+| Main window built | 2.49 s | 0.89 s |
+| Spacecraft editor opened | 455 ms | 215 ms |
+| A page of the scenario, first time | 33 ms | 20 ms |
+| A template opened again | 227 ms | 135 ms |
+| Change of theme | 1.5 s | 0.4 s |
+
+## The model editor's 3D views in C++ (CPP-10, 2026-12-27)
+
+The model editor, the thermal viewer, the mesh workbench and the **Generate**
+dialog share one 3D view (`gui/model_view_widget.py`). It was a web page with
+Plotly. With it, the last 3D page that needs a web engine is gone from the
+Linux package.
+
+- **CPP-10 (the same figure, another painter):** the app still builds the
+  figure of a model or of a temperature map (`model_figure`, `map_figure`).
+  `gui/native_model_view.py` hands it to the C++ widget as plain data. The
+  widget draws it with the renderer of the 3D view of a run (CPP-9).
+- **What the user does comes back the same way.** A click names the part, the
+  handle or the element. A camera that the user turned to stays while the
+  model changes, and has the same numbers as on the web page.
+- **Where it is used:** as for CPP-9, with the same library `sms_view3d`.
+- **What looks different.** The size of the view's units follows the diagonal
+  of the model's box, not the mean of its sides. So **Fit** shows a long, thin
+  model as a whole. The numbers and names of the axes lie flat on the screen.
+- **The 3D plots of Results too.** **Relative Motion** and **Libration Orbit**
+  show their 3D figure in the same widget. It draws a surface of one colour,
+  the title, and a legend whose entries hide and show. The native plots
+  (CPP-8) draw the other views of these tabs.
+- **What lies behind a face** is not found by the pointer. A line or a marker
+  within 4 pixels of the pointer is found before the face behind it.
+- **One display for all views.** Without a screen, all views share one EGL
+  display. A view that closes leaves that display open for the others.
+- **Tests.** `tests/gui/model_view.py` clicks and turns in both views, so the
+  app's own tests cover both. CI runs them a second time with the library.
+  `cpp/tests/test_native_model_view.py` and `cpp/tests/test_view3d.cpp` test
+  what only the widget has. `cpp/tests/test_native_scenes.py` tests the 3D
+  plots of Results.
+
+## The C++ parts on Windows (WIN-9, 2026-12-27)
+
+- **WIN-9 (same compiler, same Qt):** `packaging/build_core.sh` builds the
+  five C++ libraries for Windows too, with the MSYS2 packages of
+  `packages.lock`. So they have the compiler and the Qt of the bundled
+  Python. `bundle_python.py --native` puts them into the app before its
+  checks. Each library must load in the bundled Python, or the build stops.
+  **Why:** the app only writes a log line for a library that does not fit.
+  Users would then get the slow pages, and nobody would see why.
+- The setup of a published release gets the C++ code of that release's tag,
+  not the newer one of `develop`.
+- **The 3D views have no replacement without OpenGL 3.3.** They show what is
+  missing. Mesa's OpenGL draws in the processor, and would solve this. It is
+  not in the setup, because it brings LLVM, a library of more than 100 MB.
+  CI uses it to test the views, because its Windows runner has no graphics
+  card.
+
+## The first pages in C++ (CPP-12, 2026-12-27)
+
+A page is most of the app's code: labels, fields with units and ranges, and
+groups that can be left out. In Python each field is several objects that call
+back into Python while a page is built.
+
+- **CPP-12 (a page shows a record):** `cpp/controls` has a `Form`. Its caller
+  gives it a part of the scenario as JSON. It tells each change of the user as
+  a path and a new value (`power.panel_area_m2`, 0.5). A part of the record
+  that no field shows is never touched. So the scenario file stays the same.
+- **The scenario's rules stay in Python.** `schema/` reads, checks and writes
+  the scenario, as before. A page only knows the range of each of its fields.
+- **Eight sections of a spacecraft come first:** orbit, orbit control and
+  propulsion, mass and drag, attitude, sensors and actuators, power,
+  communications, and navigation.
+  The conversions between orbit types stay in Python. The spacecraft form
+  finds the C++ fields under the names it always had. Its checks, locks and
+  error marks work on them unchanged.
+- **Tables are C++ too** (`cpp/controls/table_editor.h`): facets, solar arrays,
+  slosh, antenna gain, instruments and formation targets. A cell that does not
+  read is named in the same words as before. A cell that the user leaves alone
+  keeps every digit of the file. The Python tables cut most numbers to the six
+  digits that they show.
+- **The device lists take their data from Python:** the kinds, their
+  parameters, the notes and the catalogue (`gui/native_devices.py`). An edit of
+  a device is applied at once. In Python it waited for 0.3 s.
+- **Worked-out values stay in Python** (`spacemissionstudio/page_values.py`).
+  Examples are the gains that a bandwidth gives, and what the gains give about
+  each axis. The page tells each edit, Python answers with the values by name,
+  and the page shows them. So the formulas have one home, beside the engine's.
+- **A page asks the app for what is not a change of the scenario** (`Form::ask`).
+  Examples are a download, the field that sets a force, and a parameter of the
+  project configuration. The page Environment uses this.
+- **The scenario's other forms follow** (`cpp/pages`): Environment, a ground
+  station, a link, and a step of the mission sequence. So do a dispersion, an
+  outcome and a requirement of Monte Carlo, and what a sweep or a solve
+  changes. Their lists, with **Add** and **Remove**, stay in Python until the
+  main window moves.
+- **The part form of the 3D model editor** is a page as well
+  (`gui/model_part_form.py`). One page shows every part that has the same shape
+  and choices, so choosing another part builds no field. It took 62 ms and
+  takes 3 to 13 ms.
+- **A form can hold more than the scenario does** (`form_fields.py`). A
+  dispersion's form keeps its bounds while its kind needs only a mean. Python
+  makes the fields from the record, and the record from the fields.
+- **The Python sections stay** until every installation has the library. A test
+  compares the two for each spacecraft of each template.
+- **A C++ object ends in Python with its widget** (`native_widgets.adopt`).
+  PySide6 did not notice when Qt deleted an object that a library had made. It
+  took the next object at the same place for the old one, and the app ended
+  with "free(): invalid pointer". A test holds this.
+
+## The plots in C++ (CPP-8, 2026-12-27)
+
+The plots of the **Results** area, of Compare runs and of the Monte Carlo
+statistics were a web page in a browser engine. Where the installation has
+the library `sms_plots`, a C++ widget draws them now.
+
+- **CPP-8 (native plots where the library is, the web page elsewhere):**
+  `spacemissionstudio/gui/native_plots.py` loads `sms_plots` from the
+  package's folder `_native`, or from `SMS_PLOTS_LIBRARY`. The Linux package
+  has it. An install from source shows the web page, as before.
+
+  The Windows setup keeps the web page until its Qt is built with GCC
+  (CPP-5). A C++ library works only inside a Qt from the same compiler. It
+  is loaded only when both were made for the same version of Qt.
+- **The same figures.** The app builds each figure as before. The widget
+  reads that description, and takes the numbers beside it as they are. So
+  titles, units, colours, bands and texts stay in one place.
+- **The same controls.** A drag zooms, and a double-click shows the whole
+  plot. The values under the pointer, the legend, the time cursor and the
+  linked axes work as before.
+
+  The buttons to move and zoom, and "How was this series made?", are
+  shown at the top right. Pictures keep their size and footer. The web page's
+  other buttons (box and lasso selection, the Plotly logo) had no use here.
+- **Many points.** Of more than 10,000 points in one trace, the widget
+  draws the first on each pixel. The others would lie under it. 100,000 runs
+  take 7 ms.
+- **3D plots.** This widget draws none. The native 3D view draws them
+  (CPP-10).
+- **CPP-6 also allows Qt Svg.** It is under the LGPL, and PySide6 brings
+  it. It writes the SVG pictures.
+- **Tests.** `cpp/tests/test_figures.cpp` tests the widget, and
+  `cpp/tests/test_native_plots.py` tests it inside today's pages. CI also
+  runs the pages' own tests with the library. The tests marked `web_plots`
+  look into the web page and run without it.
+
+## The 3D view of a run in C++ (CPP-9, 2026-12-27)
+
+**Results › 3D View** was a web page that drew with WebGL. Where the
+installation has the library `sms_view3d`, a C++ widget draws it now.
+
+- **CPP-9 (OpenGL 3.3, in a thread of its own):** the widget describes each
+  picture as plain data. A drawing thread makes the picture and gives it
+  back as an image. The window only paints that image, with the names and
+  the time over it. So a slow graphics card never stops the window.
+
+  OpenGL starts through Qt Gui, or through EGL without a window. The view
+  therefore also draws without a screen, as `spacemissionstudio snapshot`
+  needs. No Qt module is added (CPP-6), and no web engine or JavaScript is
+  used in this view.
+- **Where it is used:** as for the plots (CPP-8). The Linux package has the
+  library. The Windows setup gets it with its GCC build of Qt. An install
+  from source shows the web page, as before, and `SMS_VIEW3D_LIBRARY` names
+  your own build.
+- **The same scene.** `engine/scene3d.py` still makes the run's numbers, and
+  the widget takes the data that the web page takes. It answers to the same
+  commands by the same names. The controls, the views and the settings are
+  the same.
+- **Solar arrays.** The drawing turns each driven array as a part of its
+  own. The web page rewrote the model's points for each frame.
+- **Sizes.** Colours, lines and marks match the web page. Two details are
+  better: the trail is also drawn in the Follow view, and the planets of the
+  Sun-centred view are round.
+- **Without OpenGL** the view says why, and the rest of the page works.
+- **Tests.** The app's own tests of the view read what it shows in one way
+  for both (`tests/gui/run_view.py`). CI runs them a second time with the
+  library. The tests marked `web_3d` look into the web page.
+  `cpp/tests/test_native_view3d.py` and `cpp/tests/test_view3d.cpp` test what
+  only the widget has.
+
+## Finite burns in the Mission Sequence (FB-1 to FB-8, GMAT review GM-04, 2026-12-27)
+
+Asked by Burki on 2026-12-27 ("yes to the GMAT ideas, as per your suggested
+order"). The idea is from the finite burns of NASA's GMAT (Apache-2.0). The
+code is not GMAT's.
+
+- **FB-1 (an option of `maneuver`, not a new command):** the delta-V and its
+  frame stay the same fields, so a mission changes from an instant to a
+  finite burn with one choice. An impulsive burn saves as before.
+- **FB-2 (thrust and specific impulse in the step):** a spacecraft has no
+  engine object for the Mission Sequence. A new part of the spacecraft
+  would be a second place beside the thrusters and station keeping.
+- **FB-3 (the force through Basilisk's `extForceTorque`):** as the other
+  orbit controllers do it. Basilisk integrates the burn with all other
+  forces. The force of a step gives exactly the delta-V of the rocket
+  equation in it, so the totals do not depend on the step.
+- **FB-4 (a centered burn makes the propagate before it stop early):** the
+  user keeps the event that they mean, the apogee for example. The app looks
+  half the burn time ahead on the two-body orbit. The step before must be a
+  propagate, and not one to a pass or an eclipse.
+- **FB-5 (steering inertial or with the frame):** the two that GMAT has
+  without an attitude. Inertial is the default, as most spacecraft hold
+  their attitude in a burn.
+- **FB-6 (the gravity loss from the energy):** H. M. Robbins, *AIAA Journal*
+  4(8), 1966. Both burns fly in two-body gravity, so that the number is the
+  loss alone. A burn across the velocity has none.
+- **FB-7 (the propellant from the mass of the body):** the Mission Sequence
+  has no tank. A tank would need the choice of which one, and the tanks of
+  station keeping count for the lifetime.
+- **FB-8 (the burn time as a value to solve for):** `maneuver.burn_time_s`
+  is in the sweep and the solve. The delta-V then gives the direction.
+
+## The limits of an answer stand beside it (SRC-1, SRC-2, GMAT review, 2026-12-27)
+
+- **SRC-1 (one sentence with the numbers, on the page and in the command):**
+  Coverage, Sun outages, TLE from a run and Orbit design say what their
+  numbers leave out. The sentence is `LIMITS` of the module that calculates,
+  so both places say the same. The full list stays on the page of
+  `docs/models`. A reader who never opens the documents sees the limit too.
+- **SRC-2 (each idea names its source):** the documents of the five say that
+  the idea is from NASA's GMAT (Apache-2.0) or from TAT-C beside it, and
+  that the code is not theirs. The formulas name their book, paper or
+  recommendation.
+
+## Fixes from the second GMAT review (GMF-1 to GMF-5, 2026-12-27)
+
+The second review of GMAT found five small problems in this app.
+
+- **GMF-1 (drag without an atmosphere is a pre-run warning, not a schema
+  error):** the rule is `drag.no_atmosphere`. `load_scenario` refuses what
+  the schema refuses, so an error there would stop a saved scenario from
+  opening. The exit status of `validate` stays 0, as for the other setups
+  that a run refuses (`space_weather.unreadable`).
+- **GMF-2 (own code for the division by a root):** `_deflate` in
+  `engine/jacchia_roberts.py` followed GMAT's `deflate_polynomial`, whose
+  comment names *Numerical Recipes in C*. `_without_root` is written from the
+  definition of the quotient. It does the same additions in the same order:
+  20,000 random cases gave the same bits before and after.
+- **GMF-3 to GMF-5 (documentation only):** the constants page, the OEM
+  versions that GMAT reads, and relativity and tides in the known
+  limitations. GMAT itself was not run for GMF-4.
+
+## Forms for GitHub issues (2026-12-27)
+
+The owner asked for issue templates. GitHub Issues are on again.
+
+- **ISS-1. The guides send readers to the issue forms.** This replaces
+  NAV-5. The support page, the contributing guide and the troubleshooting
+  page link to the page that shows all the forms.
+- **ISS-2. Forms, not Markdown templates.** A form shows which fields are
+  necessary, and a beginner does not have to edit a text with headings.
+  There is one form each for a problem, a wrong result, an idea, a guide
+  and help with a mission.
+- **ISS-3. No empty issue.** The page "New issue" offers the forms, the
+  private security report, the troubleshooting page and Basilisk's
+  discussions. Thus a report has the version and the steps.
+- **ISS-4. Basilisk's two templates are removed.** They ask for Basilisk
+  modules, and this fork takes no Basilisk problems.
+  `tests/test_issue_forms.py` fails if they come back with a merge.
+- **ISS-5. The forms are about this app, not about any program.** The
+  owner did not want GitHub's default templates. A wrong number has its
+  own form, because the app exists to give right numbers. It asks for the
+  value, the expected value with its source, and the calculation that the
+  app exports. A test compares the areas and the groups of templates in
+  the forms with the ones in the app. Two labels are new: `wrong result`
+  and `mission help`.
+
+## The network audit's GUI session collects garbage as the app does (SRelD K-44, K44-16, 2026-12-27)
+
+- **K44-16. `scripts/network_audit.py` installs `gui.background_threads`
+  before its window, as `gui.app.main` does.** The session drives the real
+  window, but it left Python's automatic garbage collection on. That
+  collection runs in any thread. On Linux, a worker thread did 165 of the
+  341 collections in the first 25 s of the session, and with the change it
+  does none. Such a collection can delete widgets in a worker thread,
+  which is the known cause of K-44. On 2026-12-27 the session ended with
+  an access violation on Windows, 7 s after its start (job 161109664197).
+  The log of that session was not kept, so the cause of that one crash is
+  very likely, not proven. The app itself was not affected.
+- **A failed session shows its log.** The session writes each thread's
+  Python stack when it crashes, and the report ends with the last 60 lines
+  of the log. The checks of the audit do not change.
+
+## Orbit design helper (OD-1 to OD-8, GMAT review GM-01, 2026-12-27)
+
+The owner approved the first ideas of the second GMAT review on 2026-12-27.
+
+- **OD-1 (own page in the Orbit area):** Orbit › Orbit design, after
+  Orbit › Orbit. A dialog over the orbit form would hide the map and the
+  list, which are what one compares.
+- **OD-2 (rates by quadrature, J2 to J20):** first-order averaged zonals by
+  a sum over the true anomaly, plus Brouwer's J2 squared terms. J2 and J3
+  alone give TOPEX's frozen eccentricity nine times too large; degree 20
+  gives the published one.
+- **OD-3 (the start is flown):** the semi-major axis of the start state is
+  corrected with about one day of flight in the zonal field, in plain
+  Python (0.3 s). A one-cycle run then closes within 2 km, not 4 km.
+- **OD-4 (the equator of the date):** the orbit is designed on the mean
+  equator of the date and turned to J2000 for the scenario. In 2030 the two
+  differ by 0.17 deg.
+- **OD-5 (no scenario field):** the page writes the initial orbit, as if it
+  was typed. The scenario does not remember the design, so the format does
+  not change.
+- **OD-6 (one edit):** Use for spacecraft is one edit, and Undo takes it
+  back. It changes no force model and no orbit control.
+- **OD-7 (the Earth only):** the other central bodies have no Sun-synchronous
+  local time in the app and no checked zonal field to degree 20.
+- **OD-8 (the map of the radiation belts page):** it draws the ground track
+  too. A cycle longer than 3 days shows its first day.
+
+## Orbit knowledge (OK-1 to OK-9, GMAT review GM-05, 2026-12-27)
+
+- **OK-1 (a covariance, not an estimator):** the question of a design is how
+  well the orbit can be known. The covariance answers it without made-up
+  measurements. An estimator for real tracking data is another feature.
+- **OK-2 (choices of the page, not of the scenario):** the noise and the model
+  errors change no run, so the file format stays as it is. The stations and
+  their lowest elevation are those of the scenario.
+- **OK-3 (a filter forward in time):** the estimate at a time uses the
+  measurements up to then, as in operations. A smoother would show less.
+- **OK-4 (the central term and J2, about the true pole):** the matrix needs
+  the gradient, not the full field. J2 about the inertial axis gave a false
+  drift of 19 m in two days for a start 100 m to the side. With the true pole
+  it is about 1 m. Two runs in the full field agree within 1 %.
+- **OK-5 (the error of the drag as one factor):** it is estimated, and it
+  changes in a day. The density comes from the atmosphere model of the
+  scenario at 16 points of each revolution, because a run does not record
+  it. Without the density the page says that the error is missing.
+- **OK-6 (15 % at the start):** the usual error of the density models, after
+  F. A. Marcos, AIAA 2006-470.
+- **OK-7 (three standard deviations on the page, one in the file):** the page
+  and the table say 3 sigma, as an operator reads them. The file goes into
+  other calculations, which expect one.
+- **OK-8 (the limits beside the numbers):** the page and the command say that
+  this is not an orbit determination and what is left out.
+- **OK-9 (one chart for the flux and for this):** the logarithmic chart of
+  the radiation belts moved to `gui/log_time_chart.py`, and both pages use it.
+
+## Eclipse light and real central bodies (VW-13 to VW-17, 2026-12-27)
+
+From the second 42 review, ideas I42-45 and I42-47. No schema step, and no
+result of a run changes. Nothing comes from 42's source or data.
+
+- **VW-13 The light on a spacecraft is the run's own.** The view takes
+  `<spacecraft>.eclipse.illumination_factor`, and in a live run the same
+  message of Basilisk's eclipse model. A run that does not track the Sun has
+  no such number. Then the spacecraft stays lit. The factor only weakens the
+  direct light, so a spacecraft in the umbra can still be seen.
+- **VW-14 Another body turns by the IAU model of `pck00010`.** The app reads
+  the numbers of the installed kernel itself (`engine/body_rotation.py`). SPICE
+  is not safe to use in two threads, and a live run uses it in its own. A test
+  compares every body with SPICE, to 1e-9. The Earth keeps the frames of its
+  ground track.
+- **VW-15 The Sun around another body comes from the mean orbits** of VW-10.
+  They are within half a degree of the ephemeris, which is enough for light.
+  Eros has six elements of its own, fitted to NAIF's `eros_1900_2100.bsp` for
+  2000 to 2050 (0.4 degrees at most). The view around the Sun does not show
+  Eros.
+- **VW-16 Only maps whose terms clearly allow it.** Mars, Mercury, Venus and
+  the Moon are public-domain mosaics of the USGS. Jupiter is a NASA/JPL image
+  under JPL's image policy (`docs/legal/DATA_TERMS.md`, item 16). They add
+  9.4 MB. Eros uses the shape file that its gravity needs anyway. Without the
+  file, Eros is a sphere of its mean radius.
+- **VW-17 Colours that are not the eye's are said so.** Venus is a radar map
+  with a tint, because the eye would see only clouds. Mercury's bands reach
+  into the infrared and would look blue, so the view uses their mean.
+
+## Sources page and disclaimer page (2026-12-27)
+
+The owner asked to credit all sources and to disclaim everything, clearly
+in the GitHub repository.
+
+- **CRD-1. One page for all sources, `docs/sources.md`.** The licence
+  records cover what the package contains. They do not cover ideas, books,
+  papers and standards. The new page is a summary with links to the
+  records, which stay the authority on licences.
+- **CRD-2. One page for all disclaimers, `docs/disclaimer.md`.** It has the
+  approved sentences W1 and W2 word for word. The sentences W4 to W6 are
+  new, and the owner approved them on 2026-12-27, also for the app
+  (`docs/legal/WORDING_DRAFTS.md`).
+- **CRD-3. A test keeps the sources page complete.**
+  `tests/test_sources_page.py` fails when a data set of
+  `packaging/legal/components.json` or a declared library is not on the
+  page.
+- **CRD-4. The forms warn about the change history.** A project file has
+  the user name of its author and can have paths (risk R7). GitHub Issues
+  are public.
+- **CRD-5. The app has the same disclaimer.** The owner approved W4 to W6
+  for the app too. `legal.DISCLAIMER` holds the sentences, and a test
+  compares them with the page and with the setup program's text. The About
+  window has the sentences on warranty, use and affiliation.
+- **CRD-6. One Help command for the two pages.** Help › Disclaimer and
+  sources... opens the disclaimer in the Help window, offline. Its first
+  lines link to the sources. `scripts/sync_help.py` copies both pages into
+  the package.
+- **CRD-7. The installers show it.** The Windows setup program has a page
+  with the disclaimer after the licence. The text that software centres
+  show for the `.deb` has the sentences on affiliation, warranty and use.
+
+## More stop events of a propagate step (SE-1 to SE-6, GMAT review GM-03, 2026-12-27)
+
+Asked by Burki on 2026-12-27 ("yes to the GMAT ideas, as per your suggested
+order"). The idea is from the stopping conditions of NASA's GMAT
+(Apache-2.0). The code is not GMAT's.
+
+- **SE-1 (one watch for all state events):** `engine/stop_events.py` gives
+  each event as a margin that goes from negative to positive at the event.
+  Basilisk's own event handler asks it at each dynamics step, as it did for
+  the apsides. The apsides and the passes stop at the same step as before.
+- **SE-2 (a direction in the name of the event):** an altitude, a distance
+  and a latitude are passed twice a revolution. `altitude_rising` and
+  `altitude_falling` say which one, without a second field.
+- **SE-3 (nodes on the inertial equator):** that is where the RAAN of the
+  scenario counts. The latitude is the one under the spacecraft, from the
+  body's own orientation, so latitude 0 differs a little from the node.
+- **SE-4 (altitude over the equatorial radius):** as everywhere in the app.
+  The latitude is geodetic, as a map shows it.
+- **SE-5 (an eclipse is any shade):** the start is the first sample below
+  full sunlight, as in the Events tab. It needs the Sun in the run, and the
+  validation says so.
+- **SE-6 (the first step after the event, no search between steps):** the
+  run stays on its grid of steps, so all recorded series keep their times.
+  The distance to the event is at most one step. GMAT goes back to the exact
+  time; that needs a step of another size in the middle of a run.
+
+## Sun outages at ground stations (SO-1 to SO-6, GMAT review GM-07, 2026-12-27)
+
+- **SO-1 (a page of Comms, two questions):** a run of some days seldom meets
+  the season of a geostationary satellite. So the page also looks ahead
+  without a run, for a satellite held over a longitude.
+- **SO-2 (no new field in the scenario):** the beam comes from the station's
+  receive gain, and the loss from its system noise temperature. Both are in
+  the file already.
+- **SO-3 (what counts is a loss, 1 dB unless you change it):** a link is
+  lost when the loss exceeds its margin. A fixed angle is the other choice,
+  as deep-space stations plan.
+- **SO-4 (the noise of ITU-R S.1525-1):** the quiet Sun as a disc through a
+  Gaussian main lobe. The side lobes are left out.
+- **SO-5 (a bound on the angle between two samples):** the fine search runs
+  only where the two directions can come close enough. A low orbit crosses
+  a narrow beam in less than a second, and a fixed step would miss it.
+- **SO-6 (events of the model analyses):** the outages of a run go on the
+  Timeline when the page has looked at the run. A run itself computes and
+  records nothing new, so its results and its files stay the same.
+
+## Runs with pulsed thrusters use rkf45 (2026-12-27)
+
+- **TPI-1. A run with pulsed thrusters uses rkf45 when the scenario chooses
+  rkf78** (`Scenario.run_integrator`). Burki chose this on 2026-12-27
+  ("Correct it automatically"), over a warning only. rkf78's error estimate
+  is 41/840 of the sum of four derivatives with signs: two at the start of
+  the step and two at its end. A pulse that starts with the step cancels in
+  it. rkf45's estimate weighs the start of the step on its own. At a 0.5 s
+  step it agrees with a 10 times shorter step to 0.02° over the first two
+  minutes of templates 11 and 17.
+- **TPI-2. The scenario keeps its setting, and the run says what it used.**
+  The file format does not change. The log, Explain, the build journal, the
+  command line and the provenance give rkf45 with its own tolerances. The
+  choice is for the whole run, because the provenance has one integrator.
+- **TPI-3. euler and rk2 stay as chosen.** They are fixed-step methods that
+  a user must choose, and the checks warn about them. For rk2 at a step
+  short enough for the orbit, `step.low_order` now also warns about pulsed
+  thrusters.
+- Not done: to end a dynamics step at each valve closing. It would be exact
+  with every integrator, but the flight software sets the pulse lengths
+  during the run and Basilisk has no step of variable length.
+
+## A TLE from a run (TF-1 to TF-7, GMAT review GM-06, 2026-12-27)
+
+- **TF-1 (a fit, not a conversion):** a TLE holds SGP4 mean elements. One
+  state gives them with an error of kilometres, so the elements are fitted
+  to a part of the run. The Orbit form still converts nothing to a TLE.
+- **TF-2 (own least squares, not Vallado's or GMAT's):** GMAT's differential
+  corrector for TLEs uses routines of *Numerical Recipes*, whose licence
+  forbids their use here. The fit is NumPy's least squares on numerical
+  derivatives, with the SGP4 of the `sgp4` package, which the app already
+  has.
+- **TF-3 (equinoctial elements):** the node and the perigee mean nothing for
+  an equatorial or a circular orbit. The fit does not need them.
+- **TF-4 (from one revolution to the whole part):** a fit that begins with
+  the whole part can end one revolution away. The part grows four times at
+  a time.
+- **TF-5 (`B*` only when it shows):** below three standard errors it is
+  zero, and the others are fitted again. A part shorter than 1.25 days gets
+  none. In runs at 430 and 550 km, half a day gave a false `B*` and a TLE
+  about 40 km away a day later, against 2 to 4 km with zero. From 1.5 days
+  the fitted value was the better one wherever it showed.
+- **TF-6 (the accuracy is that of the two lines):** the page reads the lines
+  back and compares them with the whole run. The user sees the error of what
+  they give away, also after the part fitted.
+- **TF-7 (three days from the start, 99999):** three days are a usual part
+  for a low orbit and show the drag. 99999 is the usual number for an object
+  that has none.
+
+## Trajectory difference of two runs (TD-1 to TD-6, GMAT review GM-08, 2026-12-27)
+
+- **TD-1 (a tab of Compare):** the comparison of runs is already there, with
+  the base and the ticked runs. The plot is the one of the Plots tab, with
+  the differences as more entries of its series list.
+- **TD-2 (the axes of the base run's orbit; inertial velocity):** as orbit
+  determination tools report it. Results › Relative Motion keeps the rate
+  in the turning frame, which is what a formation needs.
+- **TD-3 (matched by date):** two runs with different epochs compare where
+  they overlap, with the leap seconds between them.
+- **TD-4 (Hermite interpolation, four samples):** linear interpolation of a
+  low orbit at 60 s is wrong by up to 4 km.
+- **TD-5 (the comparison JSON stays as it is):** the difference is printed
+  only with `--trajectory`, and `--csv` writes files of their own.
+- **TD-6 (an ephemeris file in Compare):** File › Open ephemeris as run...
+  replaces the open scenario, so its run never stood beside the runs to
+  check. Compare lists the file itself, as the base, and keeps nothing.
+
+## The fork takes the original Basilisk's new commits (CI-11, 2026-12-27)
+
+The owner asked on 2026-12-27 for the fork to have the same status as the
+original repository, AVSLab/basilisk. The merge brings in its 248 commits
+from 2026-11-11 to 2026-12-26 (`5a0d0a7bb`), with Basilisk 2.13.0 and the
+start of its 2.14 beta cycle.
+
+- **The app does not change.** It runs on the `bsk==2.12.0` and
+  `bsk-opnav==2.12.0` wheels, not on the sources in this repository. The
+  pins stay, so simulation results stay the same. A move to Basilisk
+  2.13.0 is a separate requalification
+  (`docs/developer/upstream-sync.md`), and the owner decides on it.
+- **Decision CI-11: "Retry hosted runner acquisition" runs in the original
+  repository only.** This workflow is new in the original. On each pull
+  request it watches "Pull Request" and "Canary Build", and it starts them
+  again when GitHub gave them no runner. Both are turned off here (CI-2,
+  CI-6), so its job has the condition
+  `github.repository == 'AVSLab/basilisk'`, as the macOS job of
+  `pull-request.yml` has. **Why:** here it would hold a runner for some
+  minutes on each pull request, with the right to start workflows, and
+  find nothing.
+- The other choices of the fork stay: no macOS jobs, the longer time limit
+  of the Windows build, and each action pinned to a full commit (audit
+  2026-12 BLD-09), the new ones too.
+
+## WJ-11 to WJ-14: rotor modes of a reaction wheel (2026-12-27)
+
+**Context.** The second pass over NASA's 42 (reviews
+`42-second-pass-2026-12.md`, I42-38) found that the wheel jitter of I42-06
+leaves out the rotor's own modes, which test stands show to amplify the
+imbalance near certain speeds. Burki picked Wave A, which holds it, on
+2026-12-27. The model is the published one of Masterson, Miller and
+Grogan (J. Sound Vib. 249(3), 2002) and Masterson's MIT thesis (1999), written in this project's own words;
+no 42 code is used.
+
+- **Decision WJ-11: five optional params of a reaction wheel, for the
+  jitter estimate only.** `radial_mode_hz` needs `radial_damping`;
+  `rocking_mode_hz` needs `rocking_damping` and `rotor_inertia_ratio`
+  (`I_p / I_t`, more than 0 and at most 2). Each damping ratio is between 0
+  and 1. The engine leaves the keys out of `rwFactory.create()`, like
+  `U_harmonics`. No schema step: the params of an actuator are open, and a
+  file without the keys reads as before. Rationale: these are measured
+  wheel data, like the imbalance; no Basilisk wheel has them.
+- **Decision WJ-12: the rotor sits on a spring and a damper on a stiff
+  mount.** The static imbalance's part is multiplied by the radial
+  transmissibility `G_r`, the dynamic part by the rocking one `G_t`, with
+  the gyroscopic term `s p (Omega / w_t) r`. The imbalance is a forward
+  whirl. A harmonic's whirl is not known, so the larger swing of the
+  forward and the backward one is taken. Rationale: the forward whirl is
+  the physics of an imbalance; for harmonics the safe side is the larger.
+- **Decision WJ-13: the modes act only with a known speed.** Without one,
+  the frequency is not known; the swing stays the one without the modes,
+  with a note. With one, a note gives the factor by which the modes change
+  the torque at the wheel's speed, and the contributor's source names the
+  modes. The torque reported with modes is the peak over a turn.
+- **Decision WJ-14: the check run leaves the modes out and says so.**
+  Basilisk's `JitterSimple` has no rotor modes, so the run and the estimate
+  printed beside it are both without them; the report names the wheels.
+
+## A Windows version without Microsoft's runtime files (WIN-3 to WIN-8, 2026-12-27)
+
+- **WIN-3 (built with GCC):** the Windows bundle starts from the project's
+  own archive: Python, Qt, NumPy, pandas and Basilisk built with GCC
+  (`packaging/windows/gcc/README.md`). The owner wants no proprietary
+  file. PyPI's Windows packages need Microsoft's Visual C++ runtime.
+  `bundle_python.py` stops when one of those files, or a program that
+  needs one, is in the bundle. It replaces decision D10, which allowed
+  the two runtime files.
+- **WIN-4 (the same versions):** NumPy, pandas and Matplotlib are compiled
+  at the pinned versions, because Basilisk 2.12.0 states an upper limit
+  for each. Only Qt and Qt for Python have another version than on Linux.
+- **WIN-5 (no library under the GPL alone):** MSYS2's Pillow and LibTIFF
+  load two such libraries. The project compiles both without them. The
+  build stops when one comes back.
+- **WIN-6 (no search for Visual Studio; the owner, 2026-12-27):** the app
+  no longer runs `vswhere.exe` and `vcvars64.bat` and does not build
+  firmware with `cl.exe`. On Windows it takes `gcc`, `clang` or `clang-cl`
+  from the `PATH`, in this order, then its own bundled compiler.
+  `clang-cl` comes last because it needs the headers of a Visual Studio.
+  When `cl.exe` was the choice in Settings, the app says that it cannot
+  use it. This replaces the Windows part of FIL-1 and MSVC-1 to MSVC-4.
+- **WIN-7 (NumPy with GCC on Windows):** NumPy's developers call this
+  build experimental and expect crashes. So its own tests run on each
+  build of the Windows parts. The first run found one real fault: the
+  complex logarithm, root and inverse functions of mingw-w64 lose half of
+  their digits near some points. `numpy.patch` takes NumPy's own versions,
+  as NumPy does with Visual C++. The app uses none of these functions. The
+  patch also removes the warning that NumPy would print at each start.
+- **WIN-8 (a setup added to a published release):** the setup holds the
+  wheel of that release, checked against its checksums, so no later app
+  code is in it. Before it is attached, every template of the installed
+  app is compared with the results that the tests of that release keep
+  (`packaging/check_installed_results.py`).

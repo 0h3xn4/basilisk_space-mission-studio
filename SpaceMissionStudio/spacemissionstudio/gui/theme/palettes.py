@@ -56,6 +56,8 @@ the live map) takes the dark theme's steps in every theme
 
 from __future__ import annotations
 
+from .typography import BORDER, CONTROL_HEIGHT, FOCUS_RING, RADIUS, SIZE, SPACE
+
 
 # Hue order (OKLCH h): indigo 280, olive 120, brick 30, teal 190, magenta
 # 345, violet 295, plum 310, orchid 330.
@@ -172,10 +174,20 @@ def ink_on(colour: str) -> str:
     return "#000000" if (r * 299 + g * 587 + b * 114) > 128000 else "#FFFFFF"
 
 
-def swatch_style(colour: str) -> str:
+def swatch_style(colour: str, edge: str, focus: str) -> str:
     """The style sheet of a button that shows a colour the user picked
-    (``#RRGGBB``), labelled in ink that reads on it."""
-    return f"background-color: {colour}; color: {ink_on(colour)};"
+    (``#RRGGBB``), labelled in ink that reads on it; its edge has the
+    colour ``edge``, and ``focus`` while the keyboard is on it. It names
+    the edge because Qt leaves a button without one to the app's style,
+    and the C++ style does not know the colour."""
+    ring = FOCUS_RING - BORDER
+    line = SIZE["body"] + 4  # [px] the text and its leading, as in the app's sheet (qss.py)
+    pad = (CONTROL_HEIGHT["default"] - 2 * BORDER - line) // 2
+    return (f"QPushButton {{ background-color: {colour}; color: {ink_on(colour)}; border: {BORDER}px solid {edge}; "
+            f"border-radius: {RADIUS['control']}px; padding: {pad}px {SPACE['md']}px; "
+            f"min-height: {line}px; }} "
+            f"QPushButton:focus {{ border: {FOCUS_RING}px solid {focus}; "
+            f"padding: {pad - ring}px {SPACE['md'] - ring}px; }}")
 
 
 # The banded temperature map of a thermal case (Run › Thermal › 3D model,
