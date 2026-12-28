@@ -56,3 +56,9 @@ These decisions replace MDL-1 and the part of MDL-2 about the hidden
   The map, the preview of Generate and the temperatures in Results › 3D
   View now leave out the parts that SM-5 calls covers. The thermal model
   and its results stay the same.
+- **K44-17 (garbage collection in the window tests):** the fixture that
+  collects garbage on the GUI thread only now covers a whole test file.
+  Rationale: pytest makes a file's shared window before the fixtures of its
+  first test. The workers of that window could still free a widget of an
+  earlier test. The app is not affected, because it does this from its
+  start.

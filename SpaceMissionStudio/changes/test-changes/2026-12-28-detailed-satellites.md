@@ -64,3 +64,19 @@ the tests of:
   node of several parts may stay without a mesh (SM-6).
 - `tests/test_thermal_studies.py`: the nodes of template 33 have a new
   order.
+- `tests/test_json_refactor.py`: the first mounts of template 32 are on
+  the body, so the test takes the first mount on the outer panel.
+- `tests/test_series_categories.py` and
+  `tests/gui/test_plot_workspace.py`: the shading of the outer solar
+  arrays has two series now, one for each array. The plots call them
+  "Cells shaded, +y outer array" and "Cells shaded, -y outer array".
+- `tests/test_scenario_templates.py`: the equipment list of template 23
+  has 17 items, because the trim masses are one.
+- `tests/data/scenario_hashes.json`: the descriptions of templates 28 and
+  43 are shorter.
+- `tests/gui/conftest.py`: garbage is collected on the GUI thread only for
+  a whole test file, not for each test (K44-17). Before, a file's shared
+  window started its workers with the automatic collection on. On Windows
+  such a worker ended the test process. A new test in
+  `tests/gui/test_collection_on_the_gui_thread.py` checks it, and fails
+  without the change.

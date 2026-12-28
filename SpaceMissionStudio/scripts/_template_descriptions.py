@@ -490,19 +490,19 @@ Note:
 - Flexible arrays need the rkf45 or rkf78 integrator.""",
     "28": """\
 A 300 kg satellite built in the 3D model editor: an octagonal bus, two solar wings, a dish, a star \
-tracker and, inside, a heavy electronics unit off to one side. Its mass, center of mass, inertia, drag and sunlight \
+tracker and a heavy unit inside, off to one side. Its mass, center of mass, inertia, drag and sunlight \
 surfaces and 3D look all come from the model. Sun-safe pointing, wheels only; three orbits.
 
 What to look at:
-- Spacecraft model › Parts: the center of mass is 4.0 cm toward +x and 6.5 cm toward -z of B, the bus's centre; \
-small products of inertia (Ixz 1.4, Iyz -0.8 kg m^2) turn the principal axes by up to 7 deg.
+- Spacecraft model › Parts: the center of mass is 4.0 cm toward +x and 6.5 cm toward -z of B, the bus centre; \
+small products of inertia (Ixz 1.4, Iyz -0.8 kg m^2) turn the principal axes by up to 7°.
 - octa-sat.rw_speeds: up to 890 RPM in the turn to the Sun, then rw-y drifts about -1.9 RPM an orbit: \
 sunlight pushes 4.0 cm off the center of mass, and no torque rods unload the wheels.
 - octa-sat.sun_heading_body: within 0.1 deg of the Sun after 7 min.
 
 Try changing:
 - The payload electronics' position x to 0 (Open 3D model editor...): the center of mass moves back to B's \
-axis, and rw-y ends near +2 RPM instead of -5.7. At x = -0.3 m it drifts the other way, to +10 RPM.
+axis, and rw-y ends near +2 RPM instead of -5.7. At x = -0.3 m it drifts up, to +10 RPM.
 - The bus Solid instead of Shell: Ixx falls from 138 to 130 kg m^2.
 - Import .obj... in the editor, for your own model.
 
@@ -777,7 +777,7 @@ synthetic file in millimetres: a closed box (Solid) and an open hood (Shell).
 - The model gives 150 kg, the center of mass 2.0 cm toward the boom and 4.1 cm toward the camera, and a \
 product of inertia (Ixz -0.57 kg m^2).
 - A curved part is drawn with flat sides (Segments); its mass properties are those of the true shape.
-- Results > 3D View draws the model; the tank is hidden inside the bus.
+- Results > 3D View draws it; the tank is inside the bus.
 - Without attitude control, gravity, drag and sunlight turn it slowly: under 0.01 deg/s after 2.4 hours.
 
 Try changing:

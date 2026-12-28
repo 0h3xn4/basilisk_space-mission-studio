@@ -452,6 +452,8 @@ def test_the_catalog_nests_topic_spacecraft_group_plot():
         "Attitude", "sat-1", "Disturbances", "Solar pressure torque")
     assert catalog_path("sat-1.shading.cells +y", "sat-1.shading.cells +y", "Other") == (
         "Power", "sat-1", "Array shading", "Cells shaded, +y array")
+    assert catalog_path("sat-1.shading.outer cells +y", "sat-1.shading.outer cells +y", "Other") == (
+        "Power", "sat-1", "Array shading", "Cells shaded, +y outer array")
     assert catalog_path("ephemeris.moon.position_N", "ephemeris.moon.position_N", "Orbit") == (
         "Orbit", None, "Sun, Moon and planets", "Moon position (EME2000)")
     assert catalog_path("sat-1.position_N", "Inertial Position (EME2000)", "Orbit") == (

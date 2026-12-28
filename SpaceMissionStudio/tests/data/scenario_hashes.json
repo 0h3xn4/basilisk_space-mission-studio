@@ -108,8 +108,8 @@
   "scenario_sha256": "a321da5564e556f4f6b9858d25ab3e128db272470482efd36faa5243b441ede6"
  },
  "28_octagonal_bus_3d_model": {
-  "saved_text_sha256": "143180bebbc4e34f778bb7e2df8c8a48c7a1f4e854b3eb8b5f156eadaaece4a4",
-  "scenario_sha256": "7d6879f17b489f2c96a3092dbb083d183a4951d8279e08375b9c5287cce5a8ed"
+  "saved_text_sha256": "9c7768cebedfad1f12694eb40807b725032924a836f5065248f12c1c6abd145f",
+  "scenario_sha256": "be42a235b26673cb9e4a984324eb946232075c9d838c4935c3fdfc8ceed73f7d"
  },
  "29_roe_formation_helix": {
   "saved_text_sha256": "bb025f04f47d647972e98278fa99016d5345049b5f638defb7b2d5cc57ee3308",
@@ -168,8 +168,8 @@
   "scenario_sha256": "972694480b6415fb8b621ceb414b4a5fdcaa1001fb356ae33b5fed1fd8145428"
  },
  "43_3d_model_cylinders_spheres_and_mesh": {
-  "saved_text_sha256": "346459a1f20d5fa8d46f8c122c8d22a6285f3529466c1e61ff6a6cafcb7bf7a3",
-  "scenario_sha256": "27d9b6af44f906af3a5ac78066c84e3c3531a4530c3184b2b0ead47569818dc2"
+  "saved_text_sha256": "2b45e9212a3ffb37e561064d5c8cf4af9432e7463d93d42b3083ab9a945b1714",
+  "scenario_sha256": "c9c8d4e39c96be0a71cdd7a24a950dd031eee6ff485fad3ac3865e285fa4b5a4"
  },
  "44_monte_carlo_attitude_inertia_rate_srp_density": {
   "saved_text_sha256": "18fc7407f9505a6772a3eb0119872285addf1c680b640158ec21d6e4208fc5f5",

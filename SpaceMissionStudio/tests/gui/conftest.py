@@ -153,16 +153,17 @@ def _no_modifier_key_held_after_the_test():
     assert QApplication.keyboardModifiers() == Qt.KeyboardModifier.NoModifier
 
 
-@pytest.fixture(autouse=True)
-def _garbage_collected_on_the_gui_thread(request):
-    """Collects garbage on the GUI thread only while a GUI test runs, as
-    the app does from its start (``gui.background_threads``, SRelD K-44).
+@pytest.fixture(autouse=True, scope="module")
+def _garbage_collected_on_the_gui_thread_in_the_file(request):
+    """Collects garbage on the GUI thread only from before the first
+    fixture of a test file to after its last, as the app does from its start
+    (``gui.background_threads``, SRelD K-44).
 
     Python collects in the thread that passes the collector's threshold. A
     worker that wrote a file or parsed one so destroyed widgets that earlier
     tests had dropped, while the GUI thread used them: a segmentation fault
     or an access violation in a worker thread "Garbage-collecting" (CI,
-    Linux and Windows). After the test the automatic collection is back, so
+    Linux and Windows). After the file the automatic collection is back, so
     the tests outside this folder run as before.
 
     Every test in this folder, marked ``requires_gui`` or not (decision
@@ -171,6 +172,11 @@ def _garbage_collected_on_the_gui_thread(request):
     widget that an earlier test had dropped, while the GUI thread delivered
     an event: an access violation, "Garbage-collecting" (Windows nightly,
     job 155003185785).
+
+    For the file, not for each test (decision K44-17): pytest makes a file's
+    shared window (``scope="module"``) before the fixtures of its first
+    test, so the workers that window starts still collected (Windows CI,
+    ``_InventoryWorker`` in ``test_shell_reachability.py``).
     """
     try:
         from spacemissionstudio.gui import background_threads
@@ -180,6 +186,17 @@ def _garbage_collected_on_the_gui_thread(request):
     background_threads.install(request.getfixturevalue("qapp"))
     yield
     background_threads.uninstall()
+
+
+@pytest.fixture(autouse=True)
+def _garbage_collected_on_the_gui_thread(request, _garbage_collected_on_the_gui_thread_in_the_file):
+    """The same for each test, whatever the test before it left: a test of
+    ``uninstall()`` ends with the automatic collection on."""
+    try:
+        from spacemissionstudio.gui import background_threads
+    except ImportError:  # no PySide6, as above
+        return
+    background_threads.install(request.getfixturevalue("qapp"))
 
 
 @pytest.fixture(autouse=True)
