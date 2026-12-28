@@ -252,7 +252,7 @@ def _newton_sparse(network: Network, base: np.ndarray, guess: np.ndarray, source
             delta = sparse.solve_spd(storage_jac + 4.0 * emission * t3, i, j, g, -residual,
                                      network._arrays.setdefault("preconditioner", sparse.Preconditioner()))
         except sparse.SparseSolveError as exc:
-            raise ThermalSolveError(f"{where}: {exc} (a node with no capacitance and no path?)") from exc
+            raise ThermalSolveError(f"{where}: {exc}{in_cpp.LOOSE}") from exc
         limit = float(np.abs(delta).max())
         if limit > 50.0:
             delta *= 50.0 / limit  # [K] damping far from the solution
@@ -323,8 +323,7 @@ def _newton(network: Network, base: np.ndarray, guess: np.ndarray, source: np.nd
         try:
             delta = np.linalg.solve(jac, -residual)
         except np.linalg.LinAlgError as exc:
-            raise ThermalSolveError(f"{where}: the network is singular (a node with no capacitance and no path?)") \
-                from exc
+            raise ThermalSolveError(f"{where}: the network is singular{in_cpp.LOOSE}") from exc
         limit = float(np.abs(delta).max())
         if limit > 50.0:
             delta *= 50.0 / limit  # [K] damping far from the solution

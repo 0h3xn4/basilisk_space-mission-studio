@@ -34,6 +34,12 @@ what still feels slow (2026-12-27).
   Runge-Kutta variants of Basilisk, and a choice of the series that a
   batch keeps for each run.
 
+- **Mesh a thermal node whose parts do not touch.** The avionics of a
+  detailed satellite are several units in one node. A mesh cuts each unit
+  into elements, and nothing links them, so the case has no solution. The
+  message says so. To do: link the units through the panel they sit on.
+  Generate leaves such a node in one piece already.
+
 ### After the rebuild in C++
 
 - **Multi-body simulation.** The owner asked on 2026-12-26 for all four

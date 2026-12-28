@@ -145,6 +145,10 @@ _DUCT_M = 0.045  # [m] from the bus's outer face to the units: the panel, the po
 _PIPE_M = 0.014  # [m] the heat pipes under each shelf
 _STEP_M = 0.01  # [m] the grid the units are placed on
 _GAP_M = 0.008  # [m] at least this far between two units
+# Decimals of a trim mass [kg]. Rounded to the gram, the four left the centre
+# of mass a micrometre off the origin, and an orbit-only run then showed it as
+# noise: angles of a circular orbit, a spread of nanometres.
+_TRIM_DIGITS = 9
 _TRIM_EDGE_M = 0.075  # [m] a trim mass is a stack of steel plates on a square of this edge
 _WHEELS = {"small": ((0.150, 0.060), 1.3), "medium": ((0.200, 0.067), 3.0), "large": ((0.250, 0.100), 6.0)}  # [m], [kg]
 _FACES = ("+x", "-x", "+y", "-y", "+z", "-z")
@@ -377,8 +381,8 @@ class Satellite(StockModel):
             raise ValueError(f"the units weigh {mass:.1f} kg and leave {100.0 * share:.0f} % of {self.dry_mass_kg:g} "
                              "kg for the bus panels")
         rows = np.vstack([np.ones(4), np.asarray(self._trim_places, dtype=float).T])
-        trims = np.round(np.linalg.solve(rows, np.concatenate([[trim_total], -moment])), 3)  # [kg] to the gram
-        trims[-1] = round(self.dry_mass_kg - mass - self._bus.mass_kg - float(np.sum(trims[:-1])), 6)
+        trims = np.round(np.linalg.solve(rows, np.concatenate([[trim_total], -moment])), _TRIM_DIGITS)
+        trims[-1] = round(self.dry_mass_kg - mass - self._bus.mass_kg - float(np.sum(trims[:-1])), _TRIM_DIGITS)
         self._trim(self._trim_places, trims, moment)
         return self.build()
 
@@ -389,7 +393,7 @@ class Satellite(StockModel):
         mass, moment = self.center_of_mass()
         rows = np.vstack([np.ones(4), np.asarray(positions, dtype=float).T])
         wanted = np.concatenate([[self.dry_mass_kg - mass], self.dry_mass_kg * np.asarray(target_m) - moment])
-        trims = np.round(np.linalg.solve(rows, wanted), 3)  # [kg] to the gram: the centre stays within 0.01 mm
+        trims = np.round(np.linalg.solve(rows, wanted), _TRIM_DIGITS)
         trims[-1] = wanted[0] - np.sum(trims[:-1])
         self._trim(positions, trims, moment)
 
@@ -401,7 +405,7 @@ class Satellite(StockModel):
         for number, (place, trim) in enumerate(zip(positions, trims, strict=True), start=1):
             thick = max(float(trim), 0.05) / (7850.0 * _TRIM_EDGE_M ** 2)  # [m] steel, 7,850 kg/m^3
             self.box(f"trim mass {number}", (thick, _TRIM_EDGE_M, _TRIM_EDGE_M), place, color=DARK,
-                     mass_kg=round(float(trim), 3))
+                     mass_kg=round(float(trim), _TRIM_DIGITS))
 
     def build(self, inertia_kg_m2=None) -> SpacecraftModelConfig:  # noqa: ARG002 -- the parts decide it
         """The model: units still waiting for a place get one first

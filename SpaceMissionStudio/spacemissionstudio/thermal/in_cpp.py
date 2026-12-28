@@ -31,12 +31,13 @@ from .. import native
 _DOUBLES, _INTEGERS, _BYTES = POINTER(c_double), POINTER(c_int64), POINTER(c_uint8)
 
 #: ``sms::thermal::Outcome`` in words, as the numpy code says it.
-_LOOSE = " (a node with no capacitance and no path?)"
+#: What the reader can look for when the network of a case cannot be solved.
+LOOSE = " (a node with no path to space, or a meshed node whose parts do not touch?)"
 _WHY = {
-    1: "a node has no capacity, no emission and no link" + _LOOSE,
-    2: "the network matrix is not positive definite" + _LOOSE,
-    3: "the conjugate gradients did not converge" + _LOOSE,
-    4: "the network is singular" + _LOOSE,
+    1: "a node has no capacity, no emission and no link" + LOOSE,
+    2: "the network matrix is not positive definite" + LOOSE,
+    3: "the conjugate gradients did not converge" + LOOSE,
+    4: "the network is singular" + LOOSE,
     5: "Newton did not converge",
 }
 

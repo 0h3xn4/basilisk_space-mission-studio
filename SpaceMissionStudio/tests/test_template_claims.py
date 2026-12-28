@@ -87,7 +87,7 @@ def test_20_thermal_sensor_heats_in_sunlight_and_cools_in_eclipse():
     assert sunlit_end > start + 10.0
     assert eclipse_end < sunlit_end - 10.0
     motor = result.series["sat-1.actuator.rw-1.motor_temperature"].data[:, 0]  # [C]
-    assert 0.01 < motor.max() - 20.0 < 0.2  # "only ~0.05 C above its 20 C ambient"
+    assert 0.01 < motor.max() - 20.0 < 0.2  # "only ~0.1 C above its 20 C ambient"
 
 
 def test_07_battery_charges_in_sunlight_and_drains_in_eclipse():

@@ -32,20 +32,20 @@
       },
       "dry_mass_kg": 150.0,
       "inertia_kg_m2": [
-        28.03862308,
-        -0.2200118038,
-        0.05178864159,
-        -0.2200118038,
+        28.03862309,
+        -0.2202000771,
+        0.05187593275,
+        -0.2202000771,
         27.60760003,
-        0.318006163,
-        0.05178864159,
-        0.318006163,
+        0.3180667075,
+        0.05187593275,
+        0.3180667075,
         15.33367148
       ],
       "center_of_mass_b_m": [
-        1.102e-06,
-        1.264864e-06,
-        -4.768362667e-06
+        0.0,
+        0.0,
+        0.0
       ],
       "sigma_bn_init": [
         0.1,
@@ -6699,7 +6699,7 @@
             "name": "trim mass 1",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.01682661,
+              "x": 0.016830326,
               "y": 0.075,
               "z": 0.075
             },
@@ -6728,7 +6728,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.743,
+            "mass_kg": 0.743164088,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -6743,7 +6743,7 @@
             "name": "trim mass 2",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.017143666,
+              "x": 0.017134571,
               "y": 0.075,
               "z": 0.075
             },
@@ -6772,7 +6772,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.757,
+            "mass_kg": 0.756598412,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -6787,7 +6787,7 @@
             "name": "trim mass 3",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.017121019,
+              "x": 0.017110384,
               "y": 0.075,
               "z": 0.075
             },
@@ -6816,7 +6816,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.756,
+            "mass_kg": 0.755530389,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -6831,7 +6831,7 @@
             "name": "trim mass 4",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.016849257,
+              "x": 0.016865271,
               "y": 0.075,
               "z": 0.075
             },
@@ -6860,7 +6860,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.744,
+            "mass_kg": 0.744707111,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -7060,6 +7060,6 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "Template 07's hardware with thermal models: a thermal sensor on the Sun-facing +Z panel heats in sunlight and cools in eclipse, and reaction wheel rw-1 carries a motor-thermal model.\n\nWhat to look at:\n- sat-1.sensor.therm-1 (temperature) rising in sunlight and falling in each eclipse.\n- sat-1.actuator.rw-1.motor_temperature: it rises only ~0.05 C above its 20 C ambient. The motor heats from wheel power and friction, and this gentle slew uses little of either.\n\nTry changing:\n- therm-1's facing direction, area, absorptivity, emissivity, mass or specific heat (more heat capacity responds more slowly).\n- rw-1's motor efficiency (closer to 1 means less heat; 1 itself is rejected) -- it only shows on a wheel that works hard.\n\nLimitations:\n- The thermal sensor's power draw is constant (no on/off duty cycle yet).\n- Only two temperatures, no thermal model: templates 33 and 34 show the thermal analysis (nodes, heaters, hot and cold cases).",
+  "description": "Template 07's hardware with thermal models: a thermal sensor on the Sun-facing +Z panel heats in sunlight and cools in eclipse, and reaction wheel rw-1 carries a motor-thermal model.\n\nWhat to look at:\n- sat-1.sensor.therm-1 (temperature) rising in sunlight and falling in each eclipse.\n- sat-1.actuator.rw-1.motor_temperature: it rises only ~0.1 C above its 20 C ambient. The motor heats from wheel power and friction, and this gentle slew uses little of either.\n\nTry changing:\n- therm-1's facing direction, area, absorptivity, emissivity, mass or specific heat (more heat capacity responds more slowly).\n- rw-1's motor efficiency (closer to 1 means less heat; 1 itself is rejected) -- it only shows on a wheel that works hard.\n\nLimitations:\n- The thermal sensor's power draw is constant (no on/off duty cycle yet).\n- Only two temperatures, no thermal model: templates 33 and 34 show the thermal analysis (nodes, heaters, hot and cold cases).",
   "schema_version": 38
 }

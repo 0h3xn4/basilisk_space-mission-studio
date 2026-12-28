@@ -2055,8 +2055,8 @@ def test_dialog_round_trips_navigation_error(qtbot):
 def test_unticked_control_gains_show_the_gains_the_engine_applies(qtbot):
     """Transparency audit 3.4: the form showed K 3.5 and P 30 for unticked
     gains, while the engine applies them scaled by the mean moment of
-    inertia / 900 kg*m^2 (0.0544 and 0.466 for the stock 3D model's mean
-    13.99 kg*m^2 of a new spacecraft, decision MDL-3). The form now shows
+    inertia / 900 kg*m^2 (0.0604 and 0.518 for the 3D model's mean
+    15.54 kg*m^2 of a new spacecraft, decision MDL-3). The form now shows
     the applied gains, and follows an inertia edit; a ticked gain is the
     user's and is left alone, and unticked gains still stay out of the
     file."""
@@ -2066,11 +2066,11 @@ def test_unticked_control_gains_show_the_gains_the_engine_applies(qtbot):
     dialog = SpacecraftEditorDialog()
     qtbot.addWidget(dialog)
     form = dialog.control_param_form
-    mean = 13.988  # [kg*m^2] the stock model's mean moment of inertia
+    mean = 15.539  # [kg*m^2] the new spacecraft's model's mean moment of inertia
     assert form.widget("K").value() == pytest.approx(3.5 * mean / 900.0, rel=1e-3)
     assert form.widget("P").value() == pytest.approx(30.0 * mean / 900.0, rel=1e-3)
     assert (dialog.control_legend.value("Attitude gain K"), dialog.control_legend.value("Rate gain P")) == (
-        "0.0544", "0.4663")
+        "0.06043", "0.518")
     assert len(dialog.control_legend.text()) <= 160  # the GUI's help-label limit (test_label_text)
     form.set_value("P", 2.0)  # ticked: the user's own
     for box in (dialog.ixx, dialog.iyy, dialog.izz):

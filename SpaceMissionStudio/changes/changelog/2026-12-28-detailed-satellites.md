@@ -33,3 +33,8 @@
 - **The checks stay quick with detailed 3D models** (decision SM-7). The
   app keeps the mass properties of each shape instead of working them out
   after every edit.
+- **The temperature map of a large mesh appears faster.** The app sends
+  the outlines of the elements to the 3D view as arrays now.
+- **A clearer message when a meshed thermal case has no solution.** It
+  now also names the usual reason: a meshed node whose parts do not
+  touch.

@@ -33,19 +33,19 @@
       "dry_mass_kg": 150.0,
       "inertia_kg_m2": [
         36.21709246,
-        -0.3874643532,
-        -1.072494486,
-        -0.3874643532,
+        -0.3873932119,
+        -1.072724525,
+        -0.3873932119,
         28.7781639,
-        -0.9659116498,
-        -1.072494486,
-        -0.9659116498,
+        -0.9660061745,
+        -1.072724525,
+        -0.9660061745,
         24.84255057
       ],
       "center_of_mass_b_m": [
-        -1.720530575e-06,
-        -3.333333333e-06,
-        1.801804854e-06
+        0.0,
+        0.0,
+        0.0
       ],
       "sigma_bn_init": [
         0.0,
@@ -9697,7 +9697,7 @@
             "name": "trim mass 1",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.017166313,
+              "x": 0.017175901,
               "y": 0.075,
               "z": 0.075
             },
@@ -9726,7 +9726,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.758,
+            "mass_kg": 0.75842338,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9741,7 +9741,7 @@
             "name": "trim mass 2",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.01682661,
+              "x": 0.016825419,
               "y": 0.075,
               "z": 0.075
             },
@@ -9770,7 +9770,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.743,
+            "mass_kg": 0.742947424,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9785,7 +9785,7 @@
             "name": "trim mass 3",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.016803963,
+              "x": 0.016812609,
               "y": 0.075,
               "z": 0.075
             },
@@ -9814,7 +9814,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.742,
+            "mass_kg": 0.742381773,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9829,7 +9829,7 @@
             "name": "trim mass 4",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.017143666,
+              "x": 0.017126622,
               "y": 0.075,
               "z": 0.075
             },
@@ -9858,7 +9858,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.757,
+            "mass_kg": 0.756247423,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -10262,19 +10262,19 @@
       "dry_mass_kg": 150.0,
       "inertia_kg_m2": [
         36.21709246,
-        -0.3874643532,
-        -1.072494486,
-        -0.3874643532,
+        -0.3873932119,
+        -1.072724525,
+        -0.3873932119,
         28.7781639,
-        -0.9659116498,
-        -1.072494486,
-        -0.9659116498,
+        -0.9660061745,
+        -1.072724525,
+        -0.9660061745,
         24.84255057
       ],
       "center_of_mass_b_m": [
-        -1.720530575e-06,
-        -3.333333333e-06,
-        1.801804854e-06
+        0.0,
+        0.0,
+        0.0
       ],
       "sigma_bn_init": [
         0.0,
@@ -19926,7 +19926,7 @@
             "name": "trim mass 1",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.017166313,
+              "x": 0.017175901,
               "y": 0.075,
               "z": 0.075
             },
@@ -19955,7 +19955,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.758,
+            "mass_kg": 0.75842338,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -19970,7 +19970,7 @@
             "name": "trim mass 2",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.01682661,
+              "x": 0.016825419,
               "y": 0.075,
               "z": 0.075
             },
@@ -19999,7 +19999,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.743,
+            "mass_kg": 0.742947424,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -20014,7 +20014,7 @@
             "name": "trim mass 3",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.016803963,
+              "x": 0.016812609,
               "y": 0.075,
               "z": 0.075
             },
@@ -20043,7 +20043,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.742,
+            "mass_kg": 0.742381773,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -20058,7 +20058,7 @@
             "name": "trim mass 4",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.017143666,
+              "x": 0.017126622,
               "y": 0.075,
               "z": 0.075
             },
@@ -20087,7 +20087,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.757,
+            "mass_kg": 0.756247423,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -20491,19 +20491,19 @@
       "dry_mass_kg": 500.0,
       "inertia_kg_m2": [
         418.0519251,
-        -0.9563412521,
-        -8.451463561,
-        -0.9563412521,
+        -0.9562715748,
+        -8.451581016,
+        -0.9562715748,
         201.2770977,
-        -1.391481399,
-        -8.451463561,
-        -1.391481399,
+        -1.391333005,
+        -8.451581016,
+        -1.391333005,
         366.6355651
       ],
       "center_of_mass_b_m": [
-        4.484e-07,
-        -3.08e-07,
-        3.539242779e-07
+        0.0,
+        0.0,
+        0.0
       ],
       "sigma_bn_init": [
         0.0,
@@ -33800,7 +33800,7 @@
             "name": "trim mass 1",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.05623213,
+              "x": 0.056230112,
               "y": 0.075,
               "z": 0.075
             },
@@ -33829,7 +33829,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 2.483,
+            "mass_kg": 2.482910868,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -33844,7 +33844,7 @@
             "name": "trim mass 2",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.05702477,
+              "x": 0.057022156,
               "y": 0.075,
               "z": 0.075
             },
@@ -33873,7 +33873,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 2.518,
+            "mass_kg": 2.517884569,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -33888,7 +33888,7 @@
             "name": "trim mass 3",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.057590941,
+              "x": 0.057596376,
               "y": 0.075,
               "z": 0.075
             },
@@ -33917,7 +33917,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 2.543,
+            "mass_kg": 2.543239964,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -33932,7 +33932,7 @@
             "name": "trim mass 4",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.055620665,
+              "x": 0.055619864,
               "y": 0.075,
               "z": 0.075
             },
@@ -33961,7 +33961,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 2.456,
+            "mass_kg": 2.455964599,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,

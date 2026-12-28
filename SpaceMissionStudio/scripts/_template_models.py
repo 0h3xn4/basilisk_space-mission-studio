@@ -271,14 +271,14 @@ def _face_of(normal, m) -> tuple[str, tuple]:
     return face, tuple(offset)
 
 
-def sun_microsat(sc, *, thermal: bool = False):
+def sun_microsat(sc, *, thermal: bool = False, **options):
     """The 150 kg Sun observatories of 07, 14 and 20: two ultraviolet
     telescopes and an X-ray monitor in the middle of the Sun-facing +z
     side, body-mounted cells on both sides of them, and no wings. The coarse
     sun sensors sit where the scenario's sensors look."""
     sensors = [s for s in sc.sensors if s.kind == "coarse_sun_sensor"]
     odd = any(max(abs(v) for v in s.params["nHat_B"]) < 0.99 for s in sensors)
-    m = _satellite(sc)
+    m = _satellite(sc, **options)
     services(m, _wheels(sc), tracker=("+x", (0.24, 0.0), (0.6, 0.0, -0.8)), patch=("-z", (0.30, 0.0)),
              gnss=("-z", (-0.30, 0.0)), connectors=("+x", (-0.20, 0.0)), magnetometer=("-y", (0.33, 0.0), (0, 0, 1)),
              ring=("-z", 0.40), radiators=(("-x", "top"), ("-x", "bottom"), ("+x", "bottom")),
@@ -761,7 +761,7 @@ BUILDERS = {
     "04": {"*": constellation_satellite},
     "05": {"*": formation},
     "06": {"*": nadir_imager},
-    "07": {"*": sun_microsat},
+    "07": {"*": lambda sc: sun_microsat(sc, drag_coeff=_FACET_CD)},
     "08": {"*": transfer_satellite},
     "09": {"*": radar_satellite},
     "10": {"*": geodesy_satellite},

@@ -32,8 +32,7 @@ from spacemissionstudio.schema.thermal import ThermalMeshConfig
 
 pytestmark = pytest.mark.requires_gui
 
-_TEMPLATE = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates" \
-    / "33_microsat_thermal.json"
+_TEMPLATE = Path(__file__).resolve().parents[1] / "data" / "simple_satellites" / "33_microsat_thermal.json"
 
 
 @pytest.fixture

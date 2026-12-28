@@ -330,7 +330,7 @@ and cools in eclipse, and reaction wheel rw-1 carries a motor-thermal model.
 
 What to look at:
 - sat-1.sensor.therm-1 (temperature) rising in sunlight and falling in each eclipse.
-- sat-1.actuator.rw-1.motor_temperature: it rises only ~0.05 C above its 20 C ambient. The motor heats \
+- sat-1.actuator.rw-1.motor_temperature: it rises only ~0.1 C above its 20 C ambient. The motor heats \
 from wheel power and friction, and this gentle slew uses little of either.
 
 Try changing:

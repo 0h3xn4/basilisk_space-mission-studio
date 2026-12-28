@@ -53,14 +53,14 @@ _EDGE_LIFT = 2e-3  # outlines this fraction of the model's size off their face
 class TemperatureMap:
     """What :func:`map_spec` draws: the elements' triangles (three
     vertices each, ``triangle_element`` the element of each), their
-    outlines (``edge_x/y/z``, polygons parted by None), per element its
+    outlines (``edge_x/y/z``, polygons parted by NaN), per element its
     label and temperature [degC] (NaN: in no node), and the caption."""
 
     vertices: np.ndarray  # (3 t, 3) [m]
     triangle_element: np.ndarray  # (t,)
-    edge_x: list
-    edge_y: list
-    edge_z: list
+    edge_x: np.ndarray  # [m]
+    edge_y: np.ndarray  # [m]
+    edge_z: np.ndarray  # [m]
     labels: list[str]  # per element: "node #k (part, face)"
     values_c: np.ndarray  # per element [degC]
     caption: str
@@ -89,12 +89,9 @@ def _geometry(elements) -> dict:
                 outlines.append((np.vstack([corners, corners[:1]]), np.asarray(skin.normal_b, dtype=float)))
     vertices = np.concatenate(triangles).reshape(-1, 3) if triangles else np.zeros((0, 3))
     size = float(np.ptp(vertices, axis=0).max()) if len(vertices) else 1.0
-    x, y, z = [], [], []
-    for closed, normal in outlines:
-        lifted = closed + normal * (_EDGE_LIFT * size)
-        x += lifted[:, 0].tolist() + [None]
-        y += lifted[:, 1].tolist() + [None]
-        z += lifted[:, 2].tolist() + [None]
+    gap = np.full((1, 3), np.nan)  # parts one outline from the next
+    lines = [np.concatenate([closed + normal * (_EDGE_LIFT * size), gap]) for closed, normal in outlines]
+    x, y, z = (np.concatenate(lines) if lines else np.zeros((0, 3))).T  # arrays: Plotly writes them quickly
     return {"vertices": vertices, "triangle_element": np.concatenate(owner) if owner else np.zeros(0, int),
             "edge_x": x, "edge_y": y, "edge_z": z}
 
@@ -630,7 +627,7 @@ def map_spec(data: TemperatureMap, bands: int = DEFAULT_BANDS, fixed_range: tupl
                        "hovertemplate": "%{text}<extra></extra>", "flatshading": True, "showscale": False,
                        "meta": {"elements": True},  # a click names the element (model_view_widget.ELEMENT_MESSAGE)
                        "lighting": {"ambient": 0.75, "diffuse": 0.4, "specular": 0.02}})
-    if edges and data.edge_x:
+    if edges and len(data.edge_x):
         traces.append({"type": "scatter3d", "x": data.edge_x, "y": data.edge_y, "z": data.edge_z, "mode": "lines",
                        "name": "element edges", "hoverinfo": "skip", "opacity": 0.55,
                        "line": {"color": TOKENS["text.primary"], "width": 1}})
@@ -674,7 +671,7 @@ def preview_spec(mesh, owner: dict, caption: str, edges: bool = True, *, camera:
                        "text": shown[np.repeat(owner_of_triangle, 3)],
                        "hovertemplate": "%{text}<extra></extra>", "flatshading": True, "showscale": False,
                        "lighting": {"ambient": 0.75, "diffuse": 0.4, "specular": 0.02}})
-    if edges and drawing["edge_x"]:
+    if edges and len(drawing["edge_x"]):
         traces.append({"type": "scatter3d", "x": drawing["edge_x"], "y": drawing["edge_y"], "z": drawing["edge_z"],
                        "mode": "lines", "name": "element edges", "hoverinfo": "skip", "opacity": 0.55,
                        "line": {"color": TOKENS["text.primary"], "width": 1}})

@@ -33,6 +33,7 @@ from timing import best_of  # noqa: E402
 
 pytestmark = pytest.mark.requires_gui
 
+_SIMPLE = Path(__file__).resolve().parents[1] / "data" / "simple_satellites" / "33_microsat_thermal.json"
 _GUI_THREAD_MS = 50.0  # [ms] CLAUDE.md "Never freeze"
 
 
@@ -93,13 +94,13 @@ def test_each_element_is_painted_its_bands_flat_colour():
 
 @pytest.fixture(scope="module")
 def meshed():
-    """Template 33 with every node meshed into 0.1 m elements, run for
+    """Template 33 with its simple satellite, every node meshed into 0.1 m elements, run for
     0.07 days and its hot case solved without heater sizing."""
     pytest.importorskip("Basilisk")
     from spacemissionstudio import api
     from spacemissionstudio.schema.thermal import ThermalMeshConfig
 
-    path = api.template("33_microsat_thermal")
+    path = _SIMPLE
     scenario = api.load(path)
     scenario.sim_settings.duration_days = 0.07
     for node in scenario.spacecraft[0].thermal.nodes:

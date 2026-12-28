@@ -271,12 +271,12 @@
       },
       {
        "kind": "neutral",
-       "label": "chief-1: 3D model, 19 parts",
+       "label": "chief-1: 3D model, 203 parts",
        "spacecraft": "chief-1"
       },
       {
        "kind": "neutral",
-       "label": "follower-1: 3D model, 19 parts",
+       "label": "follower-1: 3D model, 203 parts",
        "spacecraft": "follower-1"
       }
      ],

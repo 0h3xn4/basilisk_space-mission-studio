@@ -29,6 +29,9 @@ gives the same results as before, but for the two items at the end.
 
 - **Orbit-only templates:** the trajectories do not change. The stored
   inertia does, and such a run does not use it.
+- **Orbits of the other templates:** the new surfaces change drag and solar
+  pressure a little. The largest shift is about 4 m in 34, and 2 m in 26
+  and 35.
 - **Dry mass:** unchanged, but for templates 33 and 34. Those go from 148
   to 150 kg, because the tank and its thrusters are parts now.
 - **Inertia:** the units sit where a satellite has them, and the wings are

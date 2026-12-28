@@ -194,7 +194,7 @@ def workbench_spec(mesh, owner: dict, selected: str = "", edges: bool = True, *,
         if node:
             trace["meta"] = {"part": node}
         traces.append(trace)
-    if edges and drawing["edge_x"]:
+    if edges and len(drawing["edge_x"]):
         traces.append({"type": "scatter3d", "x": drawing["edge_x"], "y": drawing["edge_y"], "z": drawing["edge_z"],
                        "mode": "lines", "name": "element edges", "hoverinfo": "skip", "opacity": 0.55,
                        "line": {"color": TOKENS["text.primary"], "width": 1}})

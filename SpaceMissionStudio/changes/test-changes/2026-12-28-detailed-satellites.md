@@ -17,9 +17,11 @@ wings (`docs/changes.md`). In `tests/test_template_claims.py`, template
 `tests/test_facet_shadowing.py` uses the new names of the panels.
 
 **The simple satellites stay for the tests.** Some tests compare with
-calculations by hand: the design checks, the groups, the equipment list
-of a model and the options of Generate. They now load templates 28
-and 33 as they were, from `tests/data/simple_satellites/`.
+calculations by hand, such as the design checks and the thermal solver.
+Others need few parts: the groups, the equipment list and the options of
+Generate. They now load templates 28, 32 and 33 as they were, from
+`tests/data/simple_satellites/`. The window tests of Generate, of the
+mesh of a node and of the banded map do the same.
 
 **Changed checks:**
 
@@ -32,3 +34,11 @@ and 33 as they were, from `tests/data/simple_satellites/`.
   counts. In that case the test asks for a reading between the integrals
   for a field of view 0.1° smaller and 0.1° larger. At most three samples
   may use this, and the others keep their tolerance.
+- `tests/gui/test_thermal_viewer.py`: the avionics and the battery of
+  template 33 are several units each now, which do not touch. A mesh
+  needs parts that touch. So the test meshes the nodes of one part only.
+- `tests/gui/test_spacecraft_editor.py`: the suggested gains follow the
+  new inertia.
+- `tests/test_facet_shadowing.py`, `tests/test_scene3d.py` and
+  `tests/test_thruster_pulse_integrator.py`: the new part names, hinge
+  fittings and mass.

@@ -33,19 +33,19 @@
       "dry_mass_kg": 150.0,
       "inertia_kg_m2": [
         27.56098528,
-        -0.4092476796,
-        -0.01336422108,
-        -0.4092476796,
+        -0.4091439201,
+        -0.01353401117,
+        -0.4091439201,
         27.00754117,
-        -0.287952703,
-        -0.01336422108,
-        -0.287952703,
+        -0.2880139783,
+        -0.01353401117,
+        -0.2880139783,
         13.96008377
       ],
       "center_of_mass_b_m": [
-        -1.178169014e-06,
-        -2.598929577e-06,
-        2.775961268e-06
+        0.0,
+        0.0,
+        0.0
       ],
       "sigma_bn_init": [
         0.05,
@@ -7864,7 +7864,7 @@
             "name": "trim mass 1",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.017324841,
+              "x": 0.017328855,
               "y": 0.075,
               "z": 0.075
             },
@@ -7893,7 +7893,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.765,
+            "mass_kg": 0.765177262,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -7909,7 +7909,7 @@
             "name": "trim mass 2",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.016124558,
+              "x": 0.016125987,
               "y": 0.075,
               "z": 0.075
             },
@@ -7938,7 +7938,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.712,
+            "mass_kg": 0.712063112,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -7954,7 +7954,7 @@
             "name": "trim mass 3",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.014788393,
+              "x": 0.014797838,
               "y": 0.075,
               "z": 0.075
             },
@@ -7983,7 +7983,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.653,
+            "mass_kg": 0.653417018,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -7999,7 +7999,7 @@
             "name": "trim mass 4",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.016079264,
+              "x": 0.016064376,
               "y": 0.075,
               "z": 0.075
             },
@@ -8028,7 +8028,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 0.71,
+            "mass_kg": 0.709342608,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,

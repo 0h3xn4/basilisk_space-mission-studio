@@ -2055,7 +2055,8 @@ class ModelEditorDialog(QDialog):
             tidy = model3d.tidy(props)
             com = tidy.center_of_mass_m
             self.header_values["mass"].setText(f"{tidy.mass_kg:.6g} kg")
-            self.header_values["com"].setText(f"{com[0]:.4g}, {com[1]:.4g}, {com[2]:.4g} m")
+            # To 0.01 mm: rounded part masses leave micrometres that say nothing and take room.
+            self.header_values["com"].setText(", ".join(f"{round(float(v), 5) + 0.0:.4g}" for v in com) + " m")
             self.header_values["com"].setToolTip("x, y, z from body point B")
         facets = self.derived.facets
         too_many = facets is None and len(self.derived.faces) > 0
