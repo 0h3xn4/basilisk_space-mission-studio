@@ -35,7 +35,7 @@ each part its material.
    **Generate the thermal model from the 3D model** opens. Its preview
    on the right shows the mesh, each node in its own colour.
 
-   ![The Generate dialog for template 33: the element size, the contact coefficient and the parts table on the left, the meshed preview on the right, and "6 nodes, 2538 elements, 3 contact conductors" under it](../images/thermal_generate_dialog.png)
+   ![The Generate dialog for template 33: the element size, the contact coefficient and the parts table on the left, the meshed preview on the right, and "13 nodes, 4054 elements, 18 contact conductors" under it](../images/thermal_generate_dialog.png)
 4. Change what you need. The preview follows about a third of a second
    after each change:
 

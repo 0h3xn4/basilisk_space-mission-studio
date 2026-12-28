@@ -80,6 +80,9 @@ are locked.
    The planner makes the geometry from an orbit-only propagation of the
    week (about 12 s). It finds the target windows and the passes. Then it
    makes the schedule: about half a minute with 20 improvement steps.
+
+   ![Run › Plan for template 35: the chart with the activities, the eclipses, the charge, the memory and three ground stations](../images/operations_plan.png)
+
 4. Read the chart.
 
    | Row | What it shows |

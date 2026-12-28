@@ -12,7 +12,7 @@ modelling tool as an `.obj` file, or do both.
 | 28, "Octagonal bus from a 3D model" | A worked example |
 | 43, "3D model: cylinders, spheres and an imported mesh" | Cylinders, spheres and a camera imported from a synthetic `.obj` file in millimetres (`scenarios/meshes/43_synthetic_camera.obj`, at `../meshes/` from the template) |
 
-![The 3D model editor: an octagonal bus with two solar panels and a dish](../images/model_editor.png)
+![The 3D model editor with template 28: an octagonal bus in blankets, with two solar arrays and a dish](../images/model_editor.png)
 
 ## Contents
 

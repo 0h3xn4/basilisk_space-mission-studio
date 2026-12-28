@@ -552,3 +552,25 @@ def test_a_power_mode_step_picks_a_system_mode_and_round_trips(qtbot):
     again = _CommandEditorDialog(command=command, spacecraft_names=["sat-1"], power_modes_of={"sat-1": ["nominal"]})
     qtbot.addWidget(again)
     assert again.to_dataclass().params == command.params
+
+
+def test_the_form_beside_the_list_has_room_for_three_numbers(qtbot):
+    """On a wide page the form got only the width of "No step selected":
+    a burn's Delta-V fields covered their own digits. It has half of the
+    width now, until the user moves the line between the two."""
+    from spacemissionstudio.schema.scenario import Command
+
+    widget = _widget(qtbot)
+    widget.from_command_list([Command(kind="maneuver", params={"spacecraft": "sat-1", "delta_v_m_s": [50.0, 0.0, 0.0],
+                                                               "frame": "vnb"})])
+    widget.resize(1300, 700)
+    widget.show()
+    qtbot.waitExposed(widget)
+    widget.tree.setCurrentItem(widget.tree.topLevelItem(0))
+    qtbot.waitUntil(lambda: widget.form.delta_v_x_spin.width() >= 110, timeout=5000)
+    assert widget.form_stack.width() == pytest.approx(widget.width() / 2, abs=20)
+
+    widget.splitter.setSizes([900, 400])
+    widget.splitter.splitterMoved.emit(900, 1)  # as a drag of the line does
+    widget.resize(1320, 700)
+    assert widget.form_stack.width() < 500

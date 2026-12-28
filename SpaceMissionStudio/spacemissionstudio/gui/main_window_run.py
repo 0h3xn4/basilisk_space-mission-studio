@@ -154,15 +154,18 @@ class RunMixin:
         self.top_bar.set_last_run(f"{run_name} running since {time.strftime('%H:%M %Z')}")
 
     def _forget_shown_run(self) -> None:
-        """New or Open: the run state of the scenario before goes from the
-        chip and the top bar (audit 2026-12 UX-05: a new scenario said
-        "Run 6: done"). Not while a run goes: it keeps its own state."""
+        """New or Open: the run state and the thermal solve of the scenario
+        before go from the chips and the top bar (audit 2026-12 UX-05: a new
+        scenario said "Run 6: done"). Not while a run goes: it keeps its own
+        state."""
         if getattr(self, "_running", False):
             return
         earlier = bool(self._listed_runs())  # an opened scenario's earlier runs are in Run › History
         self.run_chip.set_state("idle", "No run shown" if earlier else "No run yet")
         self._header_before_run = None
         self.top_bar.set_last_run("no run shown" if earlier else "")
+        if not self.thermal_widget.page_state()["solving"]:
+            self.thermal_chip.hide()  # the solve was the other scenario's
 
     def _stop_busy(self, message: str, chip_state: str = "idle", chip_text: str = "Ready",
                    run_name: str = "") -> None:

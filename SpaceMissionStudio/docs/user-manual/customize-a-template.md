@@ -10,6 +10,9 @@ short dialog, without the full **Scenario** area.
    important settings are under **Key settings** at the top. The
    parts of a detailed 3D model are not there. Change those in the 3D
    model editor after step 6.
+
+   ![The Customize dialog for template 22: its key settings at the top, and the list of sections at the left](../images/customize_wizard.png)
+
 3. To go to a section, click it in the list at the left.
 4. To find a setting, type part of its name in the filter box, for
    example `drag` or `duration`.

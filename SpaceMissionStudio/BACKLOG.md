@@ -59,13 +59,9 @@ what still feels slow (2026-12-27).
   licence, Apache-2.0, allows it. Not checked yet: Windows, contact, the
   accuracy, and how it works with the app's own effectors.
 
-- **A refresh of the whole repository, before the videos.** The owner
-  asked for it on 2026-12-27. It starts after release 2.35.0, which has
-  the new C++ plots, 3D views and look, and after the 3D models above.
-  It covers the front page, the guides, the folder guides and every
-  screenshot. The videos then show the same app as the pages.
 - **Tutorial videos.** The owner asked for them on 2026-12-27. They come
-  after the refresh above, so that they do not show an old window.
+  after the refresh of the repository, so that they do not show an old
+  window.
   - Who: beginners and experts. Each video is for one of the two.
   - Length: 3 to 5 minutes, with one task in each video.
   - Language: English only, with captions on the screen.
@@ -218,8 +214,13 @@ multi-body simulation, in this order.
 
 ## Done
 
+- **A refresh of the whole repository, before the videos.** Done after
+  the detailed satellites (2026-12-28, decisions PIC-1 to PIC-3). Every
+  screenshot is new, with the look of the released app. Eight guides got
+  a first picture, and the front page starts with the 3D View.
+
 - **Better 3D models of the spacecraft.** Done in pull request #626
-  (2026-12-28, decisions SM-1 to SM-7). Every template, each new
+  (2026-12-28, decisions SM-1 to SM-9). Every template, each new
   spacecraft and the presets have a detailed satellite of the project's
   own design. The parts have the sizes and masses of published units,
   and `docs/sources.md` names them. The results of the templates with an

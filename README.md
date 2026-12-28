@@ -19,10 +19,12 @@ You work in forms, not in code. It answers questions such as these:
 
 [**Download**](#install) · [**Start here**](SpaceMissionStudio/docs/start-here.md) (new to the app) · [**Space basics**](SpaceMissionStudio/docs/space-basics.md) (new to satellites) · [**All documents**](SpaceMissionStudio/docs/README.md)
 
+![The 3D View: a small satellite over the day side of the Earth, with the run's time, speed and altitude](SpaceMissionStudio/docs/images/mission_view.png)
+
 | | |
 |---|---|
 | ![Home: the template cards in groups, and the description of the selected template](SpaceMissionStudio/docs/images/load_scenario_tab.png) **1. Open** one of 52 ready-made missions | ![The Timeline: the ground-station passes and the eclipses of one day](SpaceMissionStudio/docs/images/events_tab.png) **2. Run it** and see each pass and eclipse |
-| ![The 3D model editor with a satellite that has two solar wings](SpaceMissionStudio/docs/images/model_editor.png) **3. Build** your own spacecraft in 3D | ![The temperatures of a satellite as colours on its 3D model](SpaceMissionStudio/docs/images/thermal_map.png) **4. Analyse** it, for example its temperatures |
+| ![The 3D model editor with a satellite that has blankets, solar arrays and a dish](SpaceMissionStudio/docs/images/model_editor.png) **3. Build** your own spacecraft in 3D | ![The temperatures of a satellite as colours on its 3D model](SpaceMissionStudio/docs/images/thermal_map.png) **4. Analyse** it, for example its temperatures |
 
 ## Install
 
