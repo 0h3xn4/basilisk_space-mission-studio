@@ -17,6 +17,18 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: schema version 43, guided approach to a port (decisions MB-25 to MB-29)
+
+**No existing number changes.** The scenario file moves to version 43 for
+the optional `approach` of a docking. A docking without it builds the same
+simulation as before.
+
+- **Affected:** only scenarios that have an approach. Each template's saved
+  text changes in its `schema_version` line only, so its hash changes.
+- Checked with `tests/test_approach.py`, `tests/gui/test_docking_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
 ## 2026-12-28: schema version 42, contact studies (decisions MB-19 to MB-24)
 
 **No existing number changes.** The scenario file moves to version 42 for

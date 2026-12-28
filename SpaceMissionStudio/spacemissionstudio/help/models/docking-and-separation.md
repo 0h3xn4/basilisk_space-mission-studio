@@ -2,9 +2,11 @@
 
 Two spacecraft can be joined at their ports for a part of the run. They
 then move as one body. A payload can start on its carrier and separate
-with a push. Two satellites can also meet and join during the run. This
+with a push. Two satellites can also meet and join during the run, and one
+of them can fly to the other by itself. This
 page tells how the app simulates that. Code: `engine/docking.py` and
-`schema/docking.py`. Decisions: MB-13 to MB-18.
+`schema/docking.py`, and `engine/approach.py` for the guided approach.
+Decisions: MB-13 to MB-18 and MB-25 to MB-29.
 
 The motion comes from Basilisk's own `constraintDynamicEffector`, set up
 as Basilisk's example `scenarioConstrainedDynamics.py` sets it up. The app
@@ -43,6 +45,58 @@ They join once. After a separation they do not join again.
 
 A spacecraft can be in more than one docking, so a stack of satellites is
 possible. One that starts joined can be spacecraft 2 only once.
+
+## Guided approach
+
+With an `approach`, spacecraft 2 flies to the port of spacecraft 1 by
+itself. Without one, only the orbits bring the ports together.
+
+| Value | Unit | Meaning |
+|---|---|---|
+| `start_s` | s | When the approach starts, from the start of the run. |
+| `standoff_m` | m | The distance in front of the port where spacecraft 2 waits. |
+| `transfer_speed_m_s` | m/s | The peak of the speed on the way there. |
+| `hold_s` | s | How long it waits. |
+| `closing_speed_m_s` | m/s | The speed along the axis of the port. |
+| `frequency_hz` | Hz | The natural frequency of the position control. |
+| `max_force_n` | N | The limit of the force, the same in every direction. |
+| `isp_s` | s | The specific impulse, for the propellant. |
+
+**The path.** The app gives the way of port 2 in the frame of port 1,
+which turns with spacecraft 1. It has three parts:
+
+1. A straight way to the standoff point. The place is a polynomial of
+   fifth degree in the time, so the speed starts and ends smoothly. The
+   way takes longer when it needs more than half of the largest force.
+2. The wait.
+3. The way along the axis of the port. The speed grows smoothly to the
+   closing speed and then stays, until the ports join.
+
+**The force.** Basilisk's `inertialCartFeedback` holds the spacecraft on
+the path. The app gives it the place, the speed and the full acceleration
+that belong to the path in the turning frame. Its gains are those of a
+critically damped spring for `frequency_hz`: `K = m ω²` and `P = 2 m ω`,
+with `ω = 2π f` and the dry mass `m`. The app limits the force and applies
+it at the center of mass.
+
+**The attitude.** From `start_s` on, the flight software mode of
+spacecraft 2 is replaced by its joined attitude (Basilisk's
+`attTrackingError`). When the ports join, the force ends and the attitude
+control of spacecraft 2 lets go. After a separation, its own mode comes
+back. The approach does not start again.
+
+**The propellant.** The velocity change is the integral of the force over
+the mass. The propellant follows from it with the rocket equation. The
+mass of the spacecraft does not change in the run.
+
+The product `ω dt` of the control and the step of the flight software can
+be 0.3 at most. A longer step is refused, and the finding
+`docking.approach_step` names the step that works.
+
+Let spacecraft 1 come to rest in its attitude before `start_s`. While it
+turns, its port turns with it, and a path at some distance then moves
+fast. The force can become too small for it. The series
+`docking.<name>.approach_error` shows if the spacecraft holds the path.
 
 ## The stiffness of the port
 
@@ -113,11 +167,16 @@ the speed of one spacecraft at once.
 | `docking.<name>.misalignment` | deg | The angle between the attitude of spacecraft 2 and its joined attitude. |
 | `docking.<name>.force` | N | The force that the joined port carries. |
 | `docking.<name>.torque` | N·m | The torque that the joined port carries. |
+| `docking.<name>.approach_error` | m | How far spacecraft 2 is from its path. |
+| `docking.<name>.approach_force` | N | The force of the approach. |
+| `docking.<name>.approach_delta_v` | m/s | The velocity change so far. |
+| `docking.<name>.approach_propellant` | kg | The propellant so far. |
 
 The findings `docking.late_release`, `docking.two_controls` and
 `docking.dispersion_unused` name a separation after the end of the run,
 two attitude controls on one joined pair, and a Monte Carlo dispersion
-that has no effect.
+that has no effect. `docking.approach_step` and `docking.late_approach`
+name an approach that the run refuses, and one that starts after its end.
 
 ## How it was checked
 
@@ -134,6 +193,17 @@ that has no effect.
   momentum of the pair is the same as before.
 - A stack of three stays joined at both of its ports.
 
+`tests/test_approach.py` has these checks for the guided approach:
+
+- The path has the place and the speed of its start. Its speed never
+  jumps, and it ends at the port with the closing speed.
+- A point that rests in the frame of a turning port moves on a circle.
+- A spacecraft of 300 kg flies 15 m to a wait point 4 m above the port,
+  and closes in at 0.05 m/s. It joins with an angle below 0.1 deg.
+- The force that holds it at the wait point is that of Clohessy and
+  Wiltshire, `3 m n² x` for the distance `x` above the other spacecraft.
+- The propellant is that of the rocket equation.
+
 ## Assumptions and limits
 
 - Both spacecraft are rigid at the port, and the joined port is a spring,
@@ -149,6 +219,17 @@ that has no effect.
 - The flight software does not learn that the two are joined. Its control
   gains are for its own spacecraft. Set one of the two to no attitude
   control.
+- The force of the approach is ideal: any size up to its limit, in any
+  direction, without a delay. There are no thrusters behind it, and no
+  plume. It uses no propellant of a tank.
+- The approach knows the state of both spacecraft exactly. There is no
+  camera, no range sensor and no navigation error. The attitude comes from
+  the navigation of the spacecraft, with its errors.
+- The path is a straight line. It does not go around spacecraft 1 or its
+  panels. Start in front of the port, and look at the way in the 3D view.
+- The path takes the turn of spacecraft 1 as steady. The error is small
+  when spacecraft 1 keeps its attitude mode.
+- There is no abort. A spacecraft that misses the port stays at it.
 - Drag, solar pressure and shadows treat each spacecraft as if it were
   alone. They do not cover each other.
 - Propellant does not flow through the port.
@@ -161,6 +242,12 @@ that has no effect.
   A. Morell and H. Schaub, "Post-Docking Complex Spacecraft Dynamics Using
   Baumgarte Stabilization"
   ([paper](https://hanspeterschaub.info/Papers/VazCarneiro2023b.pdf)).
+- The position control: Basilisk's `inertialCartFeedback`, after chapter 14
+  of H. Schaub and J. L. Junkins, *Analytical Mechanics of Space Systems*
+  ([book](https://doi.org/10.2514/4.105210)).
+- The check of the wait point: W. H. Clohessy and R. S. Wiltshire,
+  "Terminal Guidance System for Satellite Rendezvous", Journal of the
+  Aerospace Sciences 27(9), 1960.
 - The set-up follows Basilisk's example `scenarioConstrainedDynamics.py`.
   Basilisk is by the AVS Lab, University of Colorado Boulder (ISC licence).
 

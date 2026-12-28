@@ -421,6 +421,12 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("docking.two_controls", "One spacecraft of a joined pair should control the attitude.",
          "Two controls on one body work against each other, and the port carries their difference.",
          "Set the flight software mode of one of the two spacecraft to no control."),
+    Rule("docking.approach_step", "The position control of an approach needs a short step of the flight software.",
+         "A longer step gives the force too late, and the control does not hold the path; the run stops.",
+         "Set the step of the flight software at or below the size the message gives, or lower the frequency of the "
+         "approach."),
+    Rule("docking.late_approach", "An approach must start before the end of the run.",
+         "An approach after the end does not happen.", "Start it earlier, or lengthen the run."),
     Rule("docking.dispersion_unused", "Spacecraft 2 of a docking that starts joined has no orbit or attitude of its own.",
          "Spacecraft 1 gives it its place, speed, attitude and rate at the start of the run.",
          "Disperse the state of spacecraft 1, or let the two join during the run."),

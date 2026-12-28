@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `42` |  |
+| `schema_version` | int | `43` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -46,6 +46,21 @@ One actuator instance. ``kind`` is one of :data:`SUPPORTED_ACTUATOR_KINDS`. See 
 | `name` | str | `required` |  |
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
+
+## ApproachConfig
+
+The guided approach of spacecraft 2 to the port of spacecraft 1 (schema 43, ``engine.approach``).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `start_s` | float | `0.0` | [s] from the start of the run |
+| `standoff_m` | float | `5.0` | [m] from port to port |
+| `transfer_speed_m_s` | float | `0.1` | [m/s] |
+| `hold_s` | float | `120.0` | [s] at the standoff point |
+| `closing_speed_m_s` | float | `0.02` | [m/s] |
+| `frequency_hz` | float | `0.01` | [Hz] |
+| `max_force_n` | float | `1.0` | [N] |
+| `isp_s` | float | `220.0` | [s] |
 
 ## AttenuationTableConfig
 
@@ -403,6 +418,7 @@ Two spacecraft and the port of each (schema 41, ``engine.docking``).
 | `separation_speed_m_s` | float | `0.0` | [m/s] between the centers of mass, from the push |
 | `frequency_hz` | float | `0.1` | [Hz] the lowest of the joined pair |
 | `damping_ratio` | float | `0.1` | [-] |
+| `approach` | ApproachConfig / None | `None` | spacecraft 2 flies to the port by itself (schema 43) |
 
 ## DriveParameters
 

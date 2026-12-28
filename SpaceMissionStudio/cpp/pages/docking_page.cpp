@@ -60,7 +60,7 @@ void
 dockingPage(Form& form, const PageContext& context)
 {
     // Two columns, so the form fits a small screen.
-    form.column();
+    form.column(1);
     form.text("name", "Name", "The docking's name: its plots and series are docking.<name>.joined, .gap, .force, ...");
     form.name("spacecraft_1",
               "Spacecraft 1",
@@ -101,7 +101,7 @@ dockingPage(Form& form, const PageContext& context)
                 { 0, 10, 4, 0.1, 0.1 },
                 "The damping of the port's stiffness: 0 rings on, 1 is critical.");
 
-    form.column();
+    form.column(1);
     port(form, "1");
     port(form, "2");
     form.optionalNumber("release_at_s",
@@ -115,6 +115,48 @@ dockingPage(Form& form, const PageContext& context)
                      { .minimum = 0, .maximum = 100, .decimals = 4, .step = 0.1, .none = 0 },
                      "The speed that the push gives the two centers of mass relative to each other. 0: the port only "
                      "lets go.");
+
+    form.optional("approach",
+                  "Guided approach",
+                  "On: spacecraft 2 flies to the port of spacecraft 1 by itself, with an ideal force in every direction "
+                  "and exact knowledge of both. It needs a flight software mode, and the two are not joined at the start. "
+                  "Off: only the orbits bring the ports together.");
+    form.column(1);
+    form.number("approach.start_s",
+                "Approach start [s]",
+                { 0, 1e7, 3, 60, 0 },
+                "From the start of the run. Let spacecraft 1 come to rest in its attitude first: the path is seen "
+                "from its port.");
+    form.number("approach.standoff_m",
+                "Standoff [m]",
+                { 0.01, 1000, 3, 1, 5 },
+                "From port to port: spacecraft 2 flies to this point in front of the port and waits there.");
+    form.number("approach.transfer_speed_m_s",
+                "Transfer speed [m/s]",
+                { 0.0001, 100, 4, 0.1, 0.1 },
+                "The peak of the speed on the way to the standoff point, less where the force does not suffice.");
+    form.number("approach.hold_s",
+                "Wait [s]",
+                { 0, 1e7, 3, 60, 120 },
+                "The time at the standoff point, before spacecraft 2 closes in.");
+    form.column(1);
+    form.number("approach.closing_speed_m_s",
+                "Closing speed [m/s]",
+                { 0.0001, 10, 4, 0.01, 0.02 },
+                "The speed along the axis of the port, up to the moment when the ports join.");
+    form.number("approach.frequency_hz",
+                "Control frequency [Hz]",
+                { 1e-05, 10, 5, 0.01, 0.01 },
+                "The natural frequency of the position control, which is critically damped. A higher one holds "
+                "the path closer and needs a smaller step of the flight software.");
+    form.number("approach.max_force_n",
+                "Largest force [N]",
+                { 1e-06, 1e5, 6, 1, 1 },
+                "The limit of the control force, the same in every direction.");
+    form.number("approach.isp_s",
+                "Specific impulse [s]",
+                { 1, 1e5, 2, 10, 220 },
+                "Gives the propellant of the approach. The mass of the spacecraft does not change.");
 }
 
 } // namespace sms

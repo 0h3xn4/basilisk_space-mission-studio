@@ -153,7 +153,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 42 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 43 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -192,7 +192,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 42,
+  "schema_version": 43,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -214,7 +214,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 42.
+The scenario file's `schema_version` is currently 43.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -257,6 +257,7 @@ The scenario file's `schema_version` is currently 42.
 | 40 | Each moving segment also has `drive` (`"motor"` or `"spring"`), `latch_frequency_hz` [Hz] (0: no latch), `latch_damping_ratio`, `cell_area_m2` [m²], `cell_normal_b` and `cells_covered_until_move` (decisions MB-9 to MB-12). Their defaults do what version 39 did | 2.35.0 or earlier |
 | 41 | The optional `dockings`, each two spacecraft joined at their ports: `name`, `spacecraft_1`, `spacecraft_2`, `port_1_b_m` and `port_2_b_m` [m], `axis_1_b`, `up_1_b`, `axis_2_b` and `up_2_b` (each in the body frame of its spacecraft), `starts_docked`, `capture_distance_m` [m], `capture_angle_deg` [deg], `release_at_s` [s] from the start of the run or `null`, `separation_speed_m_s` [m/s], `frequency_hz` [Hz] and `damping_ratio`. Written only when there is one (decisions MB-13 to MB-18) | 2.35.0 or earlier |
 | 42 | The optional `contact_studies`, each a contact beside the run: `name`, `docking` (the name of one) or `spacecraft` (over flat ground, with `down_b`, `gravity_m_s2` [m/s^2] and `slope_deg` [deg]), the start `distance_m` [m], `offset_m` [m], `closing_speed_m_s` [m/s], `lateral_speed_m_s` [m/s], `tilt_deg` [deg] and `rate_deg_s` [deg/s], `parts_1` and `parts_2` (names of parts of the 3D models), `stiffness_n_m` [N/m], `restitution`, `friction`, `latch` and `duration_s` [s]. Written only when there is one (decisions MB-19 to MB-24) | 2.35.0 or earlier |
+| 43 | A docking can have an `approach`, the guided flight of spacecraft 2 to the port: `start_s` [s], `standoff_m` [m], `transfer_speed_m_s` [m/s], `hold_s` [s], `closing_speed_m_s` [m/s], `frequency_hz` [Hz], `max_force_n` [N] and `isp_s` [s]. Written only when set (decisions MB-25 to MB-29) | 2.35.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 4.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1, 2 or 3

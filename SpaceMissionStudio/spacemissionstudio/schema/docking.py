@@ -34,8 +34,46 @@ from .base import _finite_vector, _is_direction_vector, _is_finite_number, _requ
 
 #: The first part of every series a docking records: ``docking.<name>.<field>``.
 SERIES_PREFIX = "docking"
+#: What a run records for an approach (schema 43) beside the ports.
+APPROACH_LEAVES = ("approach_error", "approach_force", "approach_delta_v", "approach_propellant")
 #: [-] The sine of the smallest angle between a port's axis and its up direction.
 _SMALLEST_SINE = 1.0e-3
+
+
+@dataclass
+class ApproachConfig:
+    """The guided approach of spacecraft 2 to the port of spacecraft 1
+    (schema 43, ``engine.approach``).
+
+    From ``start_s`` on, spacecraft 2 turns to its joined attitude and
+    flies on a straight line, seen from the port, to the point
+    ``standoff_m`` in front of it. ``transfer_speed_m_s`` is the peak of
+    its speed on that way, less where the force does not suffice. It
+    waits there for ``hold_s`` and closes along the axis of the port with
+    ``closing_speed_m_s``, until the ports join. Then its thrust ends, and
+    its attitude control lets go for as long as the two are joined.
+
+    ``frequency_hz`` is the natural frequency of the position control,
+    which is critically damped. ``max_force_n`` limits its force in every
+    direction, and ``isp_s`` gives the propellant that it takes."""
+
+    start_s: float = 0.0  # [s] from the start of the run
+    standoff_m: float = 5.0  # [m] from port to port
+    transfer_speed_m_s: float = 0.1  # [m/s]
+    hold_s: float = 120.0  # [s] at the standoff point
+    closing_speed_m_s: float = 0.02  # [m/s]
+    frequency_hz: float = 0.01  # [Hz]
+    max_force_n: float = 1.0  # [N]
+    isp_s: float = 220.0  # [s]
+
+    def validate(self, where: str) -> None:
+        for key, unit, least, most in (("start_s", "s", 0.0, 1.0e7), ("standoff_m", "m", 0.01, 1000.0),
+                                       ("transfer_speed_m_s", "m/s", 1.0e-4, 100.0), ("hold_s", "s", 0.0, 1.0e7),
+                                       ("closing_speed_m_s", "m/s", 1.0e-4, 10.0), ("frequency_hz", "Hz", 1.0e-5, 10.0),
+                                       ("max_force_n", "N", 1.0e-6, 1.0e5), ("isp_s", "s", 1.0, 1.0e5)):
+            value = getattr(self, key)
+            _require(_is_finite_number(value) and least <= value <= most,
+                     f"{where}.{key} must be in [{least:g}, {most:g}] {unit}")
 
 
 @dataclass
@@ -74,6 +112,7 @@ class DockingConfig:
     separation_speed_m_s: float = 0.0  # [m/s] between the centers of mass, from the push
     frequency_hz: float = 0.1  # [Hz] the lowest of the joined pair
     damping_ratio: float = 0.1  # [-]
+    approach: ApproachConfig | None = None  # spacecraft 2 flies to the port by itself (schema 43)
 
     def validate(self, spacecraft_names) -> None:
         problem = name_error("docking", self.name)
@@ -95,6 +134,11 @@ class DockingConfig:
                      f"{where}: up_{side}_b must not be along axis_{side}_b")
         _require(isinstance(self.starts_docked, bool), f"{where}.starts_docked must be true or false")
         self._validate_numbers(where)
+        if self.approach is not None:
+            _require(isinstance(self.approach, ApproachConfig), f"{where}.approach must be an object, or null")
+            _require(not self.starts_docked, f"{where}: an approach needs two spacecraft that are not joined at the start "
+                     "of the run (starts_docked false)")
+            self.approach.validate(f"{where}.approach")
 
     def _validate_numbers(self, where: str) -> None:
         for key, most, unit in (("capture_distance_m", 10.0, "m"), ("capture_angle_deg", 90.0, "deg"),
@@ -157,6 +201,9 @@ def validate_dockings(dockings, spacecraft_names, station_names=()) -> None:
     _require(len(set(names)) == len(names), "the names of the dockings must be unique, also without their case")
     _require(SERIES_PREFIX not in [*spacecraft_names, *station_names],
              f"a scenario with dockings cannot have a spacecraft or a ground station named {SERIES_PREFIX!r}")
+    guided = [docking.spacecraft_2 for docking in dockings if docking.approach is not None]
+    _require(len(set(guided)) == len(guided), "a spacecraft can fly only one approach: it is spacecraft 2 of more than "
+             "one docking with an approach")
     placed = [docking.spacecraft_2 for docking in dockings if docking.starts_docked]
     for name in placed:
         _require(placed.count(name) == 1, f"{name!r} is spacecraft 2 of more than one docking that starts joined, so it "
@@ -185,4 +232,7 @@ def references(dockings, name: str) -> list[str]:
 
 def series_names(docking) -> list[str]:
     """What a run records for a docking."""
-    return [f"{SERIES_PREFIX}.{docking.name}.{leaf}" for leaf in ("joined", "gap", "misalignment", "force", "torque")]
+    leaves = ["joined", "gap", "misalignment", "force", "torque"]
+    if docking.approach is not None:
+        leaves += APPROACH_LEAVES
+    return [f"{SERIES_PREFIX}.{docking.name}.{leaf}" for leaf in leaves]

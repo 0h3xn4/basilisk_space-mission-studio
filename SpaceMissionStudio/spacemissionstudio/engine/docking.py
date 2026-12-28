@@ -326,6 +326,7 @@ class Joint:
     gains: Gains
     joined_recorder: Any = None
     load_recorder: Any = None
+    flight: Any = None  # the approach of spacecraft 2 (engine.approach.Flight)
 
 
 def module_tag(docking, part: str) -> str:
@@ -429,7 +430,8 @@ def findings(scenario) -> list[Finding]:
         if docking.release_at_s is not None and docking.release_at_s >= run_s:
             found.append(Finding(f"docking {docking.name!r}: the separation at {docking.release_at_s:g} s is after the "
                                  f"end of the run at {run_s:g} s", "docking.late_release"))
-        if all(sc.fsw_mode is not None or sc.comms_pointing is not None for sc in (one, two)):
+        both = all(sc.fsw_mode is not None or sc.comms_pointing is not None for sc in (one, two))
+        if both and docking.approach is None:  # an approach frees spacecraft 2 when the ports join
             found.append(Finding(f"docking {docking.name!r}: {one.name} and {two.name} both control their attitude while "
                                  "they are joined, so the two controls work against each other", "docking.two_controls"))
         if docking.starts_docked:
@@ -531,8 +533,11 @@ def series(built: list[Joint], states: dict) -> list:
             gaps[k], forces[k] = np.linalg.norm(gap), np.linalg.norm(force_n[k])
             torques[k] = np.linalg.norm(about_origin[k] - np.cross(port_2, dcm_2 @ force_n[k]))  # at the port
         joined = np.asarray(joint.joined_recorder.deviceStatus, dtype=float)
+        forces, torques = forces * joined, torques * joined  # the effector's load before the first switch acts on nothing
         for leaf, values, unit in (("joined", joined, "-"), ("gap", gaps, "m"),
                                    ("misalignment", np.degrees(angles), "deg"), ("force", forces, "N"),
                                    ("torque", torques, "N*m")):
             out.append(TimeSeries(f"{prefix}.{leaf}", t, (leaf,), values.reshape(-1, 1), units=unit))
+        if joint.flight is not None:
+            out += joint.flight.series(prefix)
     return out

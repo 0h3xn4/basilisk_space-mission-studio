@@ -188,7 +188,9 @@ See [Arms and booms](../models/arms-and-booms.md).
 
 Two spacecraft can be joined at their ports (`Scenario.dockings`, schema
 41, `constraintDynamicEffector`). They start joined, or join during the
-run when the ports are near enough. They can separate with a push. See
+run when the ports are near enough. They can separate with a push. One can
+fly to the port of the other by itself (`DockingConfig.approach`, schema
+43, `inertialCartFeedback`), with an ideal force. See
 [Docking and separation](../models/docking-and-separation.md).
 
 A contact study (`Scenario.contact_studies`, schema 42, `MJScene`) shows

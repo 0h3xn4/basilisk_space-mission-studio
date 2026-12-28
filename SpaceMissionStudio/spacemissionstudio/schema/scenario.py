@@ -106,7 +106,7 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
 from .links import compact as compact_link
-from .docking import DockingConfig, validate_dockings  # noqa: F401 -- re-exported (schema 41, decision MB-13)
+from .docking import ApproachConfig, DockingConfig, validate_dockings  # noqa: F401 -- re-exported (schema 41, decision MB-13)
 from .contact import ContactStudyConfig, validate_contact_studies  # noqa: F401 -- re-exported (schema 42, decision MB-19)
 from . import arms as arms_schema
 from .arms import HingedSegmentConfig, SlidingSegmentConfig  # noqa: F401 -- re-exported (schema 39, decision MB-1)
@@ -4214,12 +4214,28 @@ class Scenario:
         _require(not runs_sequence(self.mission_sequence),
                  "dockings do not run with a mission sequence: its burns change the speed of one spacecraft at once, "
                  "which would tear a joined pair apart -- remove the sequence or the dockings")
+        self._validate_approaches()
         limit_days = SimSettings._MAX_SINGLE_RUN_DAYS  # [day]
         _require(self.sim_settings.duration_days <= limit_days,
                  f"a run with dockings is one simulation, at most {limit_days:g} days (sim_settings.duration_days; "
                  "the time of a separation counts from the start of the run) -- shorten the run",
                  rule_id="schema.single_run", actual=f"{self.sim_settings.duration_days:g} days",
                  limit=f"{limit_days:g} days")
+
+    def _validate_approaches(self) -> None:
+        """What spacecraft 2 of a guided approach (schema 43) needs, and what would fly against it (decision MB-28)."""
+        configs = {sc.name: sc for sc in self.spacecraft}
+        for docking in self.dockings:
+            if docking.approach is None:
+                continue
+            craft, where = configs[docking.spacecraft_2], f"dockings[{docking.name}].approach"
+            _require(craft.fsw_mode is not None and craft.fsw_mode not in SCHEMA_18_FSW_MODES,
+                     f"{where}: {craft.name} needs an attitude control that can point (fsw_mode), to turn its port to "
+                     "the other one")
+            others = [name for name in ("station_keeping", "geo_station_keeping", "libration_station_keeping",
+                                        "phasing_keeping", "roe_formation") if getattr(craft, name) is not None]
+            _require(not others, f"{where}: {craft.name} also has {', '.join(others)}, whose thrust would work against the "
+                     "approach -- remove it")
 
     def _validate_sequence_time(self) -> None:
         """A Mission Sequence is one Basilisk run, so its clock may not pass
@@ -4322,6 +4338,9 @@ class Scenario:
         for key in ("value_marks", "presets", "imports", "links", "dockings", "contact_studies", "overrides"):  # the same
             if not data[key]:
                 del data[key]
+        for record in data.get("dockings", []):  # a docking's approach (schema 43): written only when set
+            if record["approach"] is None:
+                del record["approach"]
         for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
             compact_link(record)
         _compact_overrides(data.get("overrides", []))
@@ -4436,7 +4455,7 @@ class Scenario:
         presets = _records(PresetRecord, data.pop("presets", []), "presets")
         imports = _records(ImportRecord, data.pop("imports", []), "imports")
         links = _records(LinkConfig, data.pop("links", []), "links")
-        dockings = _records(DockingConfig, data.pop("dockings", []), "dockings")
+        dockings = _docking_records(data.pop("dockings", []))
         contact_studies = _records(ContactStudyConfig, data.pop("contact_studies", []), "contact_studies")
         overrides = _records(OverrideConfig, data.pop("overrides", []), "overrides")
         _optional_sections_from_dict(data)
@@ -4788,6 +4807,15 @@ def _record(cls, data, where: str):
 def _records(cls, data, where: str) -> list:
     """``data``, a list of objects, as records of ``cls``."""
     return [_record(cls, item, f"{where}[{index}]") for index, item in enumerate(_items(data, where))]
+
+
+def _docking_records(data) -> list:
+    """The scenario's dockings, each with its approach (schema 43) if it has one."""
+    dockings = _records(DockingConfig, data, "dockings")
+    for index, item in enumerate(dockings):
+        if item.approach is not None:
+            item.approach = _record(ApproachConfig, item.approach, f"dockings[{index}].approach")
+    return dockings
 
 
 #: The spacecraft's optional single records, as (field, class).

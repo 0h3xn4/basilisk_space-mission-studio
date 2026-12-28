@@ -645,11 +645,11 @@ def _tracking_arrays_slosh_and_arms(scenario) -> None:
 
 def _a_docking(scenario) -> None:
     """The first two spacecraft joined during the run (schema 41, decisions MB-13 to MB-18): each field counts."""
-    from spacemissionstudio.schema.docking import DockingConfig
+    from spacemissionstudio.schema.docking import ApproachConfig, DockingConfig
 
     names = [spacecraft.name for spacecraft in scenario.spacecraft]
     scenario.dockings = [DockingConfig("port", *names[:2], starts_docked=False, release_at_s=600.0,
-                                       separation_speed_m_s=0.1)]
+                                       separation_speed_m_s=0.1, approach=ApproachConfig())]
 
 
 def _contact_studies(scenario) -> None:
@@ -711,7 +711,7 @@ PAGES: dict[str, tuple] = {
     "links": ("editor", "49", ("links",), None,
          ("Scenario.links", "LinkConfig")),
     "docking": ("editor", "21", ("docking",), _a_docking,
-         ("Scenario.dockings", "DockingConfig")),
+         ("Scenario.dockings", "DockingConfig", "ApproachConfig")),
     "contact": ("editor", "21", ("contact",), _contact_studies,
          ("Scenario.contact_studies", "ContactStudyConfig")),
     "contact over ground": ("editor", "21", ("contact",), _a_landing,

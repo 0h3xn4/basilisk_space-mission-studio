@@ -23,6 +23,8 @@ from pathlib import Path
 
 import pytest
 
+from spacemissionstudio.schema.docking import ApproachConfig
+
 pytestmark = pytest.mark.requires_gui
 
 _TEMPLATE = (Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
@@ -47,7 +49,9 @@ def test_every_docking_field_has_a_widget():
     from spacemissionstudio.gui.docking_editor import FIELD_WIDGETS
     from spacemissionstudio.schema.docking import DockingConfig
 
-    assert {field.name for field in fields(DockingConfig)} == {path.split("[")[0] for path in FIELD_WIDGETS.values()}
+    named = {path.split("[")[0] for path in FIELD_WIDGETS.values()}
+    assert {field.name for field in fields(DockingConfig)} == {path for path in named if "." not in path}
+    assert {f"approach.{field.name}" for field in fields(ApproachConfig)} == {path for path in named if "." in path}
 
 
 def test_a_docking_is_added_edited_and_removed(editor):
@@ -83,6 +87,26 @@ def test_a_docking_is_added_edited_and_removed(editor):
 
     dockings.remove_button.click()
     assert editor.to_scenario().dockings == []
+
+
+def test_an_approach_is_turned_on_and_off_in_the_form(editor):
+    """The group gives the docking its approach with the values shown, the
+    list says who flies, and turned off the docking has none."""
+    dockings = editor.docking_list
+    dockings.add_button.click()
+    form = dockings.inline.form
+    assert not form.approach_group.isChecked()
+    form.starts_docked_check.setChecked(False)
+    form.approach_group.setChecked(True)
+    form.approach_standoff_m.setValue(12.5)
+    dockings.flush()
+    scenario = editor.to_scenario()
+    scenario.validate()
+    assert scenario.dockings[0].approach == ApproachConfig(standoff_m=12.5)
+    assert dockings.list_widget.item(0).text() == "docking-1: rods-off and rods-on, rods-on flies to the port"
+    form.approach_group.setChecked(False)
+    dockings.flush()
+    assert editor.to_scenario().dockings[0].approach is None
 
 
 def test_the_docking_follows_a_new_name_of_its_spacecraft(editor, qtbot):

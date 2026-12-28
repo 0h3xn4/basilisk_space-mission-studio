@@ -1357,6 +1357,31 @@ def _detumble(writer: _Writer, model: Model, task: Task) -> None:
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
 
+_APPROACH_PLACE = re.compile(r"dockings\[(\d+)\]\.approach\.")
+
+
+def _approach(writer: _Writer, model: Model, task: Task) -> None:
+    """The two modules of ``engine.approach`` around Basilisk's own ones;
+    their messages come in the messages part."""
+    entries = writer.by_module.get(model.tag, {})
+    place = _APPROACH_PLACE.match(getattr(entries.get("startNs"), "detail", "") or "")
+    if place is None:
+        return
+    name = identifier(model.tag, writer.taken)
+    writer.modules[model.tag] = name
+    writer.needs_scenario = True
+    writer.imports.add("from spacemissionstudio.engine import approach")
+    flies = model.class_name == "ApproachGuidanceModule"
+    call = "guidance_module" if flies else "thrust_module"
+    central = f"{writer.central_body()}.mu, " if flies else ""
+    writer.body.append("")
+    writer.emit(f"{name} = approach.{call}({_text(model.tag)}, scenario.dockings[{place[1]}], {central}"
+                "scenario.sim_settings.record_interval_s)",
+                f"dockings[{place[1]}].approach")
+    writer.show_all(model.tag, skip=tuple(attribute for attribute, entry in entries.items() if _is_link(entry)))
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
+
+
 # -- TR-R3-09 on: the other compiled Basilisk modules ------------------------
 
 # Classes that a factory or a struct list builds (their own slices), not
@@ -1365,7 +1390,8 @@ _NOT_GENERIC = frozenset({"ReactionWheelStateEffector", "ThrusterDynamicEffector
                           "Albedo"})
 
 # Methods that take a value (not a message) in the module part: (class, attribute) -> how each item is passed.
-_VALUE_METHODS = {("PartitionedStorageUnit", "addPartition"): "each", ("Magnetometer", "setFaultState"): "fault"}
+_VALUE_METHODS = {("PartitionedStorageUnit", "addPartition"): "each", ("Magnetometer", "setFaultState"): "fault",
+                  **{("InertialCartFeedback", name): "set" for name in ("setK", "setP", "setMu")}}
 
 # Methods that take a message, in the messages part: (class, attribute) -> method.
 _MESSAGE_METHODS = {
@@ -1402,6 +1428,10 @@ def _generic(writer: _Writer, model: Model, task: Task) -> None:
             writer.emit(f"{name}.setFaultState({axis!r}, {model.module.rpartition('.')[2]}.MAG_FAULT_"
                         f"{str(state).upper()})", entry.detail)
             writer.show(entry)
+        elif kind == "set":
+            value = writer.value(entry)
+            writer.emit(f"{name}.{attribute}({value.code})", value.comment)
+            writer.show(entry, read=attribute in _GETTERS or (entry.module_class, attribute) in _GETTERS)
     if model.class_name in _GENERIC_EFFECTORS:
         writer.emit(f"{_effector_of(writer, model)}.addDynamicEffector({name})")
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
@@ -2352,6 +2382,8 @@ _MODULE_WRITERS = {
     **{name: _sms_helper for name in _SMS_HELPERS},
     "SolarArrayDriveModule": _array_drive,
     "DetumbleController": _detumble,
+    "ApproachGuidanceModule": _approach,
+    "ApproachThrustModule": _approach,
     "RenamedPlanetState": _shadow_copy,
 }
 
@@ -2693,11 +2725,21 @@ def _fault_state(module, entry) -> list:
     return [axis, names.get(module.getFaultState(axis), module.getFaultState(axis))]
 
 
+def _law_getter(name: str):
+    """Reads a gain of Basilisk's ``inertialCartFeedback`` (a number, or the nine of a matrix)."""
+    def read(module, entry):
+        found = getattr(module, name)()
+        return [float(v) for row in found for v in (row if hasattr(row, "__len__") else [row])] \
+            if hasattr(found, "__len__") else float(found)
+    return read
+
+
 # Values that a method sets and a getter gives back.
-_GETTERS = {
+_GETTERS: dict[Any, Any] = {
     "useSpiceOmegaFlag": lambda module, entry: bool(module.getUseSpiceOmegaFlag()),
     "setR_TB_B": lambda module, entry: module.getR_TB_B(),
     "setFaultState": _fault_state,
+    **{("InertialCartFeedback", f"set{name}"): _law_getter(f"get{name}") for name in ("K", "P", "Mu")},
     ("_DownlinkGate", "stations"): lambda module, entry: [station.name for station in module.stations],
     ("OpNavCamera", "rng"): lambda module, entry: module.config.seed,  # the generator's seed
 }

@@ -5289,10 +5289,26 @@ area, under **Links**.
 4. To separate the two, tick **Separate during the run**. Type the time
    from the start of the run, and the speed that the push gives.
 
+To let spacecraft 2 fly to the port by itself, tick **Guided approach**:
+
+1. Clear **Joined at the start of the run**, and give spacecraft 2 a
+   flight software mode.
+2. Type the **Approach start**. Let spacecraft 1 come to rest in
+   its attitude first.
+3. Type the **Standoff**, where spacecraft 2 waits in front of
+   the port, and the speeds.
+4. Type the **Largest force** that the spacecraft has.
+
+Spacecraft 2 then turns its port to the other one, flies to the standoff
+point, waits and closes in. When the ports join, its force ends and its
+attitude control lets go. The force is ideal: it acts in every direction,
+and no thrusters or tank stand behind it. The **Plots** catalog shows the
+distance from the path, the force, the velocity change and the propellant.
+
 **Port frequency** says how stiffly the port holds the pair. A stiff port
 needs a short dynamics step. The checks name the step that works. Set one
 of the two spacecraft to no attitude control, because two controls on one
-body work against each other.
+body work against each other. With a guided approach, both keep theirs.
 
 A docking needs a run with attitude, the integrator `rkf45` or `rkf78`,
 and no mission sequence. The **Plots** catalog shows when the ports are

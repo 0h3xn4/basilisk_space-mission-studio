@@ -18,7 +18,7 @@
 
 """Scenario › Docking: the pairs of spacecraft that are joined at their
 ports for a part of the run (:class:`schema.docking.DockingConfig`, schema
-41, decisions MB-13 to MB-18), a list with Add and Remove and the selected
+41, decisions MB-13 to MB-18), or that one of them flies to (schema 43), a list with Add and Remove and the selected
 docking's form under it (:class:`InlineForm`, as Scenario › Links)."""
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QLineEdit,
     QListWidget,
@@ -39,7 +40,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..schema.docking import DockingConfig
+from ..schema.docking import ApproachConfig, DockingConfig
 from . import native_pages
 from .feedback import report, show_toast
 from .field_paths import tag, tag_fields
@@ -48,6 +49,25 @@ from .widgets import ComboBox, EmptyStack, EmptyState, finish_form, precise_spin
 
 _VECTORS = {"port_1": "port_1_b_m", "axis_1": "axis_1_b", "up_1": "up_1_b",
             "port_2": "port_2_b_m", "axis_2": "axis_2_b", "up_2": "up_2_b"}
+#: The numbers of the approach: field, label, least, most, decimals, step, tip.
+_APPROACH = (
+    ("start_s", "Approach start [s]", 0.0, 1.0e7, 3, 60.0,
+     "From the start of the run. Let spacecraft 1 come to rest in its attitude first: the path is seen from its port."),
+    ("standoff_m", "Standoff [m]", 0.01, 1000.0, 3, 1.0,
+     "From port to port: spacecraft 2 flies to this point in front of the port and waits there."),
+    ("transfer_speed_m_s", "Transfer speed [m/s]", 0.0001, 100.0, 4, 0.1,
+     "The peak of the speed on the way to the standoff point, less where the force does not suffice."),
+    ("hold_s", "Wait [s]", 0.0, 1.0e7, 3, 60.0, "The time at the standoff point, before spacecraft 2 closes in."),
+    ("closing_speed_m_s", "Closing speed [m/s]", 0.0001, 10.0, 4, 0.01,
+     "The speed along the axis of the port, up to the moment when the ports join."),
+    ("frequency_hz", "Control frequency [Hz]", 0.00001, 10.0, 5, 0.01,
+     "The natural frequency of the position control, which is critically damped. A higher one holds the path closer and "
+     "needs a smaller step of the flight software."),
+    ("max_force_n", "Largest force [N]", 0.000001, 100000.0, 6, 1.0,
+     "The limit of the control force, the same in every direction."),
+    ("isp_s", "Specific impulse [s]", 1.0, 100000.0, 2, 10.0,
+     "Gives the propellant of the approach. The mass of the spacecraft does not change."),
+)
 #: Each form widget and the docking field it edits (gui.field_paths).
 FIELD_WIDGETS = {"name_edit": "name", "spacecraft_1_combo": "spacecraft_1", "spacecraft_2_combo": "spacecraft_2",
                  "starts_docked_check": "starts_docked", "capture_distance_m": "capture_distance_m",
@@ -56,7 +76,8 @@ FIELD_WIDGETS = {"name_edit": "name", "spacecraft_1_combo": "spacecraft_1", "spa
                  **{f"{widget}_{axis}": f"{path}[{index}]" for widget, path in _VECTORS.items()
                     for index, axis in enumerate("xyz")},
                  "release_check": "release_at_s", "release_at_s": "release_at_s",
-                 "separation_speed_m_s": "separation_speed_m_s"}
+                 "separation_speed_m_s": "separation_speed_m_s", "approach_group": "approach",
+                 **{f"approach_{name}": f"approach.{name}" for name, *_ in _APPROACH}}
 _JOINED = "Off: the two are joined from the start of the run."
 
 
@@ -73,9 +94,10 @@ class DockingEditorDialog(QDialog):
             layout.addWidget(self.page)
         else:
             columns = QHBoxLayout()
-            columns.addLayout(self._pair(item, spacecraft))
-            columns.addLayout(self._ports(item))
+            columns.addLayout(self._pair(item, spacecraft), 1)  # as wide as the columns of the approach below
+            columns.addLayout(self._ports(item), 1)
             layout.addLayout(columns)
+            layout.addWidget(self._approach(item.approach))
         finish_form(self)
         self.resize(self.sizeHint())
 
@@ -142,6 +164,24 @@ class DockingEditorDialog(QDialog):
             field.setEnabled(self.release_check.isChecked())
         return form
 
+    def _approach(self, approach: ApproachConfig | None) -> QGroupBox:
+        """How spacecraft 2 flies to the port by itself, or off."""
+        self.approach_group = QGroupBox("Guided approach")
+        self.approach_group.setToolTip("On: spacecraft 2 flies to the port of spacecraft 1 by itself, with an ideal force "
+                                       "in every direction and exact knowledge of both. It needs a flight software mode, "
+                                       "and the two are not joined at the start. Off: only the orbits bring the ports "
+                                       "together.")
+        self.approach_group.setCheckable(True)
+        self.approach_group.setChecked(approach is not None)
+        columns = QHBoxLayout(self.approach_group)
+        values = approach or ApproachConfig()
+        for part in (_APPROACH[:4], _APPROACH[4:]):
+            form = QFormLayout()
+            for name, label, least, most, decimals, step, tip in part:
+                setattr(self, f"approach_{name}", _number(form, label, getattr(values, name), least, most, decimals, step, tip))
+            columns.addLayout(form, 1)
+        return self.approach_group
+
     def _vector(self, form: QFormLayout, label: str, name: str, values: list, most: float, decimals: int, step: float,
                 tip: str) -> None:
         row = QHBoxLayout()
@@ -158,7 +198,10 @@ class DockingEditorDialog(QDialog):
         if not name:
             raise ValueError("a docking needs a name")
         if self.page is not None:
-            return native_pages.read(DockingConfig, self.page.record())
+            record = self.page.record()
+            if record.get("approach") is not None:
+                record["approach"] = native_pages.read(ApproachConfig, record["approach"])
+            return native_pages.read(DockingConfig, record)
         separates = self.release_check.isChecked()
         vectors = {path: [getattr(self, f"{widget}_{axis}").value() for axis in "xyz"] for widget, path in _VECTORS.items()}
         return DockingConfig(
@@ -168,7 +211,9 @@ class DockingEditorDialog(QDialog):
             capture_angle_deg=self.capture_angle_deg.value(),
             release_at_s=self.release_at_s.value() if separates else None,
             separation_speed_m_s=self.separation_speed_m_s.value() if separates else 0.0,
-            frequency_hz=self.frequency_hz.value(), damping_ratio=self.damping_ratio.value())
+            frequency_hz=self.frequency_hz.value(), damping_ratio=self.damping_ratio.value(),
+            approach=ApproachConfig(**{name: getattr(self, f"approach_{name}").value() for name, *_ in _APPROACH})
+            if self.approach_group.isChecked() else None)
 
 
 def _spacecraft_combo(current: str, spacecraft: list) -> ComboBox:
@@ -190,7 +235,8 @@ def _number(form: QFormLayout, label: str, value: float, least: float, most: flo
 
 def docking_text(item: DockingConfig) -> str:
     """A docking's line in the list: its name, its spacecraft and what happens."""
-    joins = "joined from the start" if item.starts_docked else "joins during the run"
+    joins = ("joined from the start" if item.starts_docked else
+             "joins during the run" if item.approach is None else f"{item.spacecraft_2} flies to the port")
     leaves = "" if item.release_at_s is None else f", separates at {item.release_at_s:g} s"
     return f"{item.name}: {item.spacecraft_1} and {item.spacecraft_2}, {joins}{leaves}"
 

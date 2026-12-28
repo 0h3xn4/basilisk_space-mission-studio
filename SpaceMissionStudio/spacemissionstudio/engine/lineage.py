@@ -436,6 +436,16 @@ RULES: tuple[Rule, ...] = (
          "constraintDynamicEffector.ConstraintDynamicEffector", "{name}DockingPort", "constraintElements",
          "Fc_N", function="engine.docking.series", docs=_DOCS_DOCKING,
          note="the size of the load that the joined ports carry; the torque (L2_B2) is taken at the port"),
+    Rule(r"^docking\.(?P<name>[^.]+)\.approach_(?:force|delta_v)$", "sms_module", "approach.ApproachThrustModule",
+         "{name}ApproachThrust", message="forceOutMsg", field="forceRequestInertial",
+         function="engine.approach", docs=_DOCS_DOCKING,
+         note="the size of the force of Basilisk's inertialCartFeedback after its limit; the velocity change is its "
+              "integral over the mass"),
+    Rule(r"^docking\.(?P<name>[^.]+)\.approach_error$", "sms_module", "approach.ApproachGuidanceModule",
+         "{name}ApproachGuidance", message="refOutMsg", field="r_RN_N", function="engine.approach", docs=_DOCS_DOCKING,
+         note="from the body origin of the spacecraft to where the path has it; 0 before the approach starts"),
+    Rule(r"^docking\.(?P<name>[^.]+)\.approach_propellant$", "python_post", function="engine.approach.propellant_kg",
+         docs=_DOCS_DOCKING, note="the rocket equation with the velocity change, the mass and approach.isp_s"),
 )
 
 #: The module, message and field of a sensor series by the sensor's kind.
@@ -620,12 +630,14 @@ def _link_sources(scenario, link_name: str) -> tuple[str, ...]:
     return tuple(sources)
 
 
-def _docking_sources(scenario, name: str) -> tuple[str, ...]:
+def _docking_sources(scenario, name: str, leaf: str) -> tuple[str, ...]:
     """The series that the gap and the angle of the docking ``name`` are
     computed from (``engine.docking.series``); empty without the scenario."""
     found = next((item for item in getattr(scenario, "dockings", None) or [] if item.name == name), None)
     if found is None:
         return ()
+    if leaf == "approach_propellant":
+        return (f"docking.{name}.approach_delta_v",)
     return tuple(f"{craft}.{leaf}" for craft in (found.spacecraft_1, found.spacecraft_2)
                  for leaf in ("position_N", "attitude_sigma_BN"))
 
@@ -694,7 +706,7 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journ
         if name.startswith("link.") and rule.function == "engine.links.add_to":
             derived = _link_sources(scenario, groups.get("name", ""))
         if name.startswith("docking.") and producer == "python_post":
-            derived = _docking_sources(scenario, groups.get("name", ""))
+            derived = _docking_sources(scenario, groups.get("name", ""), name.rsplit(".", 1)[1])
         return SeriesLineage(producer, module_class, fill(rule.model_tag), message, field_name,
                              recorder_interval_s=interval, frame=frame, units=units, configured_by=refs,
                              derived_from=derived,

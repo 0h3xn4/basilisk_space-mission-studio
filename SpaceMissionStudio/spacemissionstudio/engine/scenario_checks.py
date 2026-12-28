@@ -1079,12 +1079,12 @@ def _navigation_restart_warnings(scenario) -> list[str]:
 
 
 def _docking_warnings(scenario) -> list[Finding]:
-    """The dockings (``engine.docking.findings``)."""
+    """The dockings (``engine.docking.findings`` and ``engine.approach.findings``)."""
     if not scenario.dockings:
         return []
-    from . import docking
+    from . import approach, docking
 
-    return docking.findings(scenario)
+    return [*docking.findings(scenario), *approach.findings(scenario)]
 
 
 def _arm_warnings(sc, scenario) -> list[Finding]:

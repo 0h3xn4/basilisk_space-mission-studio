@@ -111,6 +111,25 @@ def _wizard(template):
     return make
 
 
+def _docking(_tmp_path):
+    """The form of a docking, in a page that scrolls, as Scenario › Docking
+    shows it: with the group of its approach it is taller than a small
+    screen, and it never has a window of its own."""
+    from PySide6.QtWidgets import QDialog, QVBoxLayout
+
+    from spacemissionstudio.gui.docking_editor import DockingEditorDialog
+    from spacemissionstudio.gui.page_tree import embed_dialog
+    from spacemissionstudio.gui.widgets import ScrollBody
+    from spacemissionstudio.schema.docking import ApproachConfig, DockingConfig
+
+    form = DockingEditorDialog(DockingConfig("dock", "servicer", "client", starts_docked=False, approach=ApproachConfig()),
+                               ["servicer", "client"])
+    embed_dialog(form)
+    page = QDialog()
+    QVBoxLayout(page).addWidget(ScrollBody(form))
+    return page
+
+
 def _about(_tmp_path):
     from PySide6.QtGui import QAction
 
@@ -238,10 +257,7 @@ _FACTORIES = {
     "link_editor.LinkEditorDialog": lambda _p: importlib.import_module(
         "spacemissionstudio.gui.link_editor").LinkEditorDialog(
             _template("49").links[0], ["eo-sat", "eo-sat-b", "relay-geo"], ["berlin-gs"], ["sun", "moon"]),
-    "docking_editor.DockingEditorDialog": lambda _p: importlib.import_module(
-        "spacemissionstudio.gui.docking_editor").DockingEditorDialog(
-            importlib.import_module("spacemissionstudio.schema.docking").DockingConfig("dock", "servicer", "client"),
-            ["servicer", "client"]),
+    "docking_editor.DockingEditorDialog": _docking,
     "contact_editor.ContactStudyDialog": lambda _p: importlib.import_module(
         "spacemissionstudio.gui.contact_editor").ContactStudyDialog(
             importlib.import_module("spacemissionstudio.schema.contact").ContactStudyConfig("touch", docking="port"),

@@ -170,8 +170,9 @@ Form::plain()
 }
 
 void
-Form::column()
+Form::column(int stretch)
 {
+    m_stretch = stretch;
     if (!m_columns) {
         m_columns = new QHBoxLayout;
         lines()->addLayout(m_columns);
@@ -209,7 +210,7 @@ Form::rows()
     }
     m_rows->setRowWrapPolicy(QFormLayout::WrapLongRows); // a row too wide for the page puts its field under its label
     if (m_columns)
-        m_columns->addLayout(m_rows);
+        m_columns->addLayout(m_rows, m_stretch);
     else
         lines()->addLayout(m_rows);
     return m_rows;

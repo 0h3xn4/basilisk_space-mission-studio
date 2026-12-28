@@ -92,7 +92,7 @@ from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
-from . import (arms, atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, docking, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
+from . import (approach, arms, atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, docking, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                magnetic_dipole,
                mid_step, mode_manager,
@@ -1577,6 +1577,7 @@ class SimulationService:
         self._build_magnetic_field(ctx)
         self._build_eclipse(ctx)
         self._build_atmosphere(ctx)
+        self._flights: dict[str, approach.Flight] = {}  # the approaches, by docking
         for sc_index, sc_config in enumerate(scenario.spacecraft):
             self._build_spacecraft(ctx, sc_index, sc_config)
         self._build_dockings(ctx)
@@ -2347,6 +2348,11 @@ class SimulationService:
                                          {name: handle.sc_object for name, handle in self._handles.items()}, self._record)
         except ValueError as problem:
             raise SimulationServiceError(str(problem)) from None
+        for joint in self._joints:
+            flight = self._flights.get(joint.docking.name)
+            if flight is not None:
+                approach.connect(flight, self._handles[joint.docking.spacecraft_1].sc_object, joint.control)
+                joint.flight = flight
 
     def _build_hub(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Create the spacecraft's hub, its initial state, integrator, gravity and recorder."""
@@ -3117,6 +3123,7 @@ class SimulationService:
         if sc_config.flight_software is not None and sc_config.flight_software.modes:
             guid_msg = self._build_mode_manager(ctx, craft, nav, guid_msg)
 
+        guid_msg = self._build_approach(ctx, craft, nav, guid_msg)
         if sc_config.fsw_mode in attitude_modes.SMS_ATTITUDE_MODES:
             mrp = self._build_attitude_mode(ctx, craft, nav)
         else:
@@ -3127,6 +3134,26 @@ class SimulationService:
         handle.control_torque_recorder = self._record(mrp.cmdTorqueOutMsg)
         self.scSim.AddModelToTask(dyn_task_name, handle.nav_recorder)
         self.scSim.AddModelToTask(fsw_task_name, handle.control_torque_recorder)
+
+    def _build_approach(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav, guid_msg):
+        """The guided approach that the spacecraft flies as spacecraft 2 of a docking (engine.approach, schema 43).
+        Returns the guidance message in force: ``guid_msg`` without one."""
+        found = next((d for d in ctx.scenario.dockings
+                      if d.approach is not None and d.spacecraft_2 == craft.sc_config.name), None)
+        if found is None:
+            return guid_msg
+        step_s = ctx.scenario.sim_settings.fsw_rate_s()
+        if step_s > approach.longest_step(found.approach):
+            raise SimulationServiceError(approach.step_problem(found, step_s))
+        links = craft.fsw_links
+        flight = approach.build(self.scSim, ctx.fsw_task_name, ctx.dyn_task_name, found, craft.sc_config, craft.sc_object,
+                                nav, guid_msg, ctx.mu, ctx.scenario.sim_settings.record_interval_s)
+        self._flights[found.name] = flight
+        if links is not None:
+            approach.journal(flight, f"dockings[{ctx.scenario.dockings.index(found)}]", f"spacecraft[{craft.sc_index}]",
+                             nav.ModelTag, links.get("guid", ""))
+            links["guid"] = f"{flight.thrust.ModelTag}.attGuidOutMsg"
+        return flight.thrust.attGuidOutMsg
 
     def _build_mode_guidance(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav, tag: str, fsw_mode: str,
                              fsw_params: dict, **options):

@@ -49,7 +49,7 @@ from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.base import ScenarioValidationError
 from spacemissionstudio.schema.command import SUPPORTED_COMMAND_KINDS, Command
 from spacemissionstudio.schema.contact import ContactStudyConfig
-from spacemissionstudio.schema.docking import DockingConfig
+from spacemissionstudio.schema.docking import ApproachConfig, DockingConfig
 from spacemissionstudio.schema.scenario import (
     DISPERSION_KINDS_BY_QUANTITY, DISPERSION_QUANTITIES, ORBIT_ELEMENT_SPREAD_KEYS, DispersionConfig, FacePropertyConfig, FacetConfig,
     GravityConfig, GroundStationConfig, ModelGroupConfig, ModelMeshConfig, ModelPartConfig, MonteCarloOutcomeConfig,
@@ -931,14 +931,18 @@ def test_a_link_is_as_before(pair):
 
 def test_a_docking_is_as_before(pair):
     """The page of a docking looks, takes and gives what the Python one does,
-    joined from the start and during the run, and with a spacecraft that is
-    no longer there."""
-    names = list(docking_editor.FIELD_WIDGETS)
+    joined from the start and during the run, with an approach, and with a
+    spacecraft that is no longer there."""
+    numbers = [name for name, path in docking_editor.FIELD_WIDGETS.items() if path.startswith("approach.")]
+    names = [name for name in docking_editor.FIELD_WIDGETS if name != "approach_group"]
     joins = DockingConfig("dock", "eo-sat", "gone", port_1_b_m=[0.5, -0.25, 1.125], up_2_b=[0.0, 1.0, 0.0],
                           starts_docked=False, capture_distance_m=0.02, release_at_s=300.0, separation_speed_m_s=0.2)
-    for docking in (DockingConfig("dock", "eo-sat", "servicer"), joins):
+    flies = DockingConfig("dock", "eo-sat", "servicer", starts_docked=False,
+                          approach=ApproachConfig(start_s=300.0, standoff_m=12.5, closing_speed_m_s=0.05))
+    for docking in (DockingConfig("dock", "eo-sat", "servicer"), joins, flies):
         python, native = pair(lambda docking=docking: docking_editor.DockingEditorDialog(docking, ["eo-sat", "servicer"]))
         assert native.to_dataclass() == python.to_dataclass() == docking
+        assert native.approach_group.isChecked() == python.approach_group.isChecked() == (docking.approach is not None)
 
         def state(form):
             # Each number of a row knows its label in C++.
@@ -948,7 +952,11 @@ def test_a_docking_is_as_before(pair):
                     del shown[name]["label"]
             return shown | {"given": form.to_dataclass() if form.name_edit.text().strip() else None}
 
-        _same_after_edits(python, native, names, state, 150)
+        # Nobody can reach the numbers of an approach that is off.
+        _same_after_edits(python, native, [name for name in names if docking.approach or name not in numbers], state, 150)
+        for form in (python, native):
+            form.approach_group.setChecked(docking.approach is None)
+        assert _apart(state(native), state(python)) == []
 
 
 def test_a_contact_study_is_as_before(pair):

@@ -24,6 +24,16 @@
   "max_rate_deg_s": "[deg/s] 'limits'",
   "source": "one of AGILITY_SOURCES"
  },
+ "ApproachConfig": {
+  "closing_speed_m_s": "[m/s]",
+  "frequency_hz": "[Hz]",
+  "hold_s": "[s] at the standoff point",
+  "isp_s": "[s]",
+  "max_force_n": "[N]",
+  "standoff_m": "[m] from port to port",
+  "start_s": "[s] from the start of the run",
+  "transfer_speed_m_s": "[m/s]"
+ },
  "AttenuationTableConfig": {
   "frequency_hz": "[Hz] the frequency the rows are for; absent: not stated",
   "includes_gases": "the rows hold the gases' loss: link.atmospheric_loss would count it twice",
@@ -219,6 +229,7 @@
   "std_deviation": "\"normal\": 1-sigma, in the parameter's unit"
  },
  "DockingConfig": {
+  "approach": "spacecraft 2 flies to the port by itself (schema 43)",
   "axis_1_b": "[-] out of the port",
   "axis_2_b": "[-] out of the port",
   "capture_angle_deg": "[deg] between the attitudes",

@@ -559,6 +559,10 @@ _DOCKING_DISPLAYS = {
     "misalignment": ("Angle To The Joined Attitude", "Angle", "deg", 1.0),
     "force": ("Force In The Joined Ports", "Force", "N", 1.0),
     "torque": ("Torque In The Joined Ports", "Torque", "N*m", 1.0),
+    "approach_error": ("Distance From The Path Of The Approach", "Distance", "m", 1.0),
+    "approach_force": ("Force Of The Approach", "Force", "N", 1.0),
+    "approach_delta_v": ("Velocity Change Of The Approach", "Velocity change", "m/s", 1.0),
+    "approach_propellant": ("Propellant Of The Approach", "Propellant", "kg", 1.0),
 }
 
 
