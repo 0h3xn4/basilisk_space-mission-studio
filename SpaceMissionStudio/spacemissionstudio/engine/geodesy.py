@@ -33,7 +33,7 @@ body-fixed frame (for Earth the SPICE ``IAU_EARTH`` frame), and the North
 Pole is the positive z axis of that frame (the body's rotation axis,
 pointing to the side from which the rotation is counter-clockwise).
 
-``groundLocation.GroundLocation`` (Basilisk 2.12) places a site given by
+``groundLocation.GroundLocation`` (Basilisk 2.13) places a site given by
 latitude/longitude on a sphere, so :mod:`engine.fsw` passes it the WGS-84
 position through its public ``specifyLocationPCPF`` instead. That module
 still builds its local horizon frame from the site's *geocentric*

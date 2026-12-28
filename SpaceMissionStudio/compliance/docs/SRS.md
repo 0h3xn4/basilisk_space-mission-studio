@@ -99,7 +99,7 @@ software.
 - **Operating environment:**
   - Linux (Ubuntu 22.04/24.04 tested) or Windows 10/11;
   - Python >= 3.14 (3.14 tested; older versions are not supported);
-  - Basilisk 2.12.0, pinned;
+  - Basilisk 2.13.0, pinned;
   - Qt (PySide6) for the GUI.
 - **Network:** none is needed at run time. Downloads happen only on explicit
   user consent (SRS-S-01).
@@ -109,7 +109,7 @@ software.
 The tool is standalone. It is not a component of an integrated
 hardware/software product. It uses or exchanges data with:
 
-- **Basilisk 2.12.0:** reused, unmodified simulation framework (SRF).
+- **Basilisk 2.13.0:** reused, unmodified simulation framework (SRF).
 - **SPICE kernels:** DE430, NAIF leap seconds and PCKs.
 - **IERS-based NAIF Earth orientation files.**
 - **CelesTrak space weather and NASA MSFC prediction files.**
@@ -122,7 +122,7 @@ Block diagram:
  user ──► GUI / CLI ──► schema (scenario JSON, validation)
                          │
                          ▼
-                 engine (service, analyses) ──► Basilisk 2.12 (SPICE, gravity, drag, FSW, ...)
+                 engine (service, analyses) ──► Basilisk 2.13 (SPICE, gravity, drag, FSW, ...)
                          │                      ▲
                          │                      └─ data files: DE430, GGM03S, GGM2B, data/gravity, WMM2025, EOP, space weather
                          ▼
@@ -182,7 +182,7 @@ states or modes beyond those in 5.5.
 |  | The CLI shall offer the same functions headless. |  |
 | SRS-F-16 | 3D visualisation of a run inside the tool (Results › 3D View, a renderer with the bundled three.js): the central body (Earth textured and turning), stars, the Moon, paths, spacecraft models turned by their attitude with their fields of view, ground stations with their line of sight and the Sun, played back with the shared time cursor, from the whole orbit, a followed spacecraft, the Earth's frame or an instrument; also live, as the run is computed, optionally held to a multiple of real time, without changing its results. | Tool |
 |  | (desirable) |  |
-| SRS-F-17 | At start-up the tool shall check the Basilisk version against the qualified one (2.12.0). It shall warn when they differ, and record the outcome in provenance. | Q-ST-80C 6.2.7; UD-4 (D5) |
+| SRS-F-17 | At start-up the tool shall check the Basilisk version against the qualified one (2.13.0). It shall warn when they differ, and record the outcome in provenance. | Q-ST-80C 6.2.7; UD-4 (D5) |
 | SRS-F-18 | The tool shall export a spacecraft's attitude flight software as a standalone C project: the Basilisk C module sources it runs, unchanged and from the qualified Basilisk revision; every module parameter; a scheduler running the modules in the simulation's order and rate; a CMake build of a static library and a host program; an interface control document of every input, output, telemetry and configuration message; a traceability table from each GUI parameter to its configuration symbol and source file; and one unit test per module plus a replay of a recorded run, both passing without changes. | Tool |
 |  | Exports of flight software the tool runs in Python shall be refused, with the reason. |  |
 |  | The scenario shall record each export with a hash of its flight-software configuration, and the tool shall show when an export no longer matches. |  |
@@ -317,7 +317,7 @@ the results so far.
 | ID | Requirement |
 |---|---|
 | SRS-D-01 | Python, following the coding standard (RD6). |
-| SRS-D-02 | Basilisk 2.12.0 used through its public Python API only. |
+| SRS-D-02 | Basilisk 2.13.0 used through its public Python API only. |
 | SRS-D-03 | Engine modules that do not need Basilisk shall import without it (schema, space weather, CCSDS, geodesy, time system, frames). |
 | SRS-D-04 | No third-party schema library. JSON is validated by hand-written checks. |
 
@@ -371,7 +371,7 @@ the analyst's responsibility, and the tool states its model limits (SUM).
 
 | ID | Requirement |
 |---|---|
-| SRS-DEL-01 | Delivery shall be as a Python package, a Debian package and a Windows installer. Each installer shall pin Basilisk 2.12.0 and offer to pre-fetch the data files (SRelD). |
+| SRS-DEL-01 | Delivery shall be as a Python package, a Debian package and a Windows installer. Each installer shall pin Basilisk 2.13.0 and offer to pre-fetch the data files (SRelD). |
 
 ### 5.15 Data definition and database requirements (D.2.1<5.15>)
 

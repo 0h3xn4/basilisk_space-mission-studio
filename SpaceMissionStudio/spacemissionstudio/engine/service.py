@@ -56,7 +56,7 @@ than Basilisk's single-run limit are split into segments
 
 Verification
 ------------
-Verified against Basilisk 2.12.0 (``bsk`` from PyPI, the version pinned in
+Verified against Basilisk 2.13.0 (``bsk`` from PyPI, the version pinned in
 ``packaging/constraints.txt``) by the test suite; the evidence is in
 ``compliance/docs/SVR.md``. Engine-level checks that only a run can make raise
 :class:`SimulationServiceError`; :meth:`Scenario.validate` mirrors them so a
@@ -666,15 +666,9 @@ def _journal_srp(srp_effector, index: int, sc_config, sun_link: str, eclipse_lin
                "engine.service: the Sun's SPICE state")
         model = "radiationPressure"
     # Not settable: the flux at 1 AU the module was compiled with, scaled by the square of the Sun's
-    # distance. The faceted model's is not astroConstants' (audit SIM-14: measured 1368 W/m^2).
-    if facets:
-        record(srp_effector, "SOLAR_FLUX_EARTH", environment_models.BASILISK_FACET_SRP_FLUX_W_M2,
-               build_journal.BASILISK_DEFAULT,
-               f"compiled into bsk 2.12.0's {model} (not astroConstants' {astroConstants.SOLAR_FLUX_EARTH:g}), "
-               "at 1 AU, times (1 AU / r_Sun)^2 (not settable)", unit="W/m^2")
-    else:
-        record(srp_effector, "SOLAR_FLUX_EARTH", float(astroConstants.SOLAR_FLUX_EARTH), build_journal.BASILISK_DEFAULT,
-               f"astroConstants, at 1 AU, times (1 AU / r_Sun)^2 ({model}, not settable)", unit="W/m^2")
+    # distance (measured for both models by tests/test_srp_flux.py, audit SIM-14).
+    record(srp_effector, "SOLAR_FLUX_EARTH", float(astroConstants.SOLAR_FLUX_EARTH), build_journal.BASILISK_DEFAULT,
+           f"astroConstants, at 1 AU, times (1 AU / r_Sun)^2 ({model}, not settable)", unit="W/m^2")
     if eclipse_link is not None:
         record(srp_effector, "sunEclipseInMsg", eclipse_link, build_journal.ENGINE_DEFAULT,
                "engine.service: the spacecraft's shadow (dynamics.shadowing_bodies)")
@@ -896,6 +890,26 @@ def _journal_magnetic_field(field_model, central_link: str) -> None:
                "MagneticFieldBase (-1: no limit)", unit="m")
 
 
+# Below this eccentricity [-] or inclination [rad] the direction of the perigee or of the node is rounding
+# noise: a circular orbit's eccentricity wanders around 1e-12 during a run. Basilisk's own limit is 1e-12
+# since 2.13 and was 1e-11 before, so its angles jumped between 0 and noise there (decision B213-4).
+_SINGULAR_ANGLE_LIMIT = 1.0e-11
+
+
+def _fold_singular_angles(e, i, raan, argp, true_anomaly) -> None:
+    """Applies, in place, ``rv2elem``'s own convention for circular and
+    equatorial orbits from :data:`_SINGULAR_ANGLE_LIMIT` down: a circular
+    orbit has ``argp`` 0 and a prograde equatorial one ``raan`` 0, and the
+    next angle takes the angle that is left out. The direction to the
+    spacecraft does not change."""
+    equatorial = i < _SINGULAR_ANGLE_LIMIT
+    argp[equatorial] = np.mod(argp[equatorial] + raan[equatorial], 2.0 * math.pi)
+    raan[equatorial] = 0.0
+    circular = e < _SINGULAR_ANGLE_LIMIT
+    true_anomaly[circular] = np.mod(true_anomaly[circular] + argp[circular], 2.0 * math.pi)
+    argp[circular] = 0.0
+
+
 def _osculating_elements(mu: float, r_bn_n: np.ndarray, v_bn_n: np.ndarray,
                          first_sample_index: int = 0) -> dict[str, np.ndarray]:
     """Osculating classical orbital elements (a [m], e [-], i/raan/argp/
@@ -956,6 +970,7 @@ def _osculating_elements(mu: float, r_bn_n: np.ndarray, v_bn_n: np.ndarray,
         raan[k] = oe.Omega
         argp[k] = oe.omega
         true_anomaly[k] = oe.f
+    _fold_singular_angles(e, i, raan, argp, true_anomaly)
     return {"a": a, "e": e, "i": i, "raan": raan, "argp": argp, "true_anomaly": true_anomaly}
 
 
@@ -1390,11 +1405,6 @@ class SimulationService:
         # Per-spacecraft (sample count, osculating elements, mean elements)
         # already computed -- see _orbit_elements.
         self._element_cache: dict[str, tuple] = {}
-        # thrMomentumManagement modules (one per spacecraft with
-        # momentum_dumping configured) that build() must re-Reset() after
-        # priming one real dynamics tick -- see build()'s own comment and
-        # engine.fsw.build_momentum_dumping's docstring for why.
-        self._desat_controls: list = []
         # Real, reproduced-against-a-real-build requirement: CSSConstellation
         # does not own the CoarseSunSensor Python objects assigned to its
         # sensorList, only a reference -- if nothing keeps them alive past
@@ -3433,12 +3443,11 @@ class SimulationService:
                 self._device_parameters.update(effective_config.factory_devices(
                     desat_factory.thrusterList, desat_thruster_actuators,
                     f"spacecraft[{sc_config.name}].actuators", effective_config.THRUSTER_ATTRIBUTES))
-                desat_control, _, desat_dumping = fsw.build_momentum_dumping(
+                _, _, desat_dumping = fsw.build_momentum_dumping(
                     self.scSim, fsw_task_name, sc_config.name, rw_config_msg,
                     rw_state_effector.rwSpeedOutMsg, desat_thr_config_msg, veh_config_msg,
                     desat_thruster_effector, sc_config.momentum_dumping, sc_index=sc_index,
                 )
-                self._desat_controls.append(desat_control)
                 handle.num_thrusters = len(desat_thruster_actuators)
                 handle.thruster_effector = desat_thruster_effector
                 handle.thruster_on_time_recorder = self._record(desat_dumping.thrusterOnTimeOutMsg)
@@ -4002,31 +4011,6 @@ class SimulationService:
                                                   - np.array(sc_object.scStateOutMsg.read().r_BN_N)))  # [m]
             fsw.set_sensor_thermal_flux(thermal_models, environment_models.solar_flux_at_distance_w_m2(sun_distance_m))
         stop_time_s = sim_settings.duration_days * 86400.0
-        if self._desat_controls:
-            # thrMomentumManagement needs a real (nonzero) rwSpeedsInMsg
-            # reading in place before its Reset() establishes anything
-            # meaningful -- confirmed directly against a real Basilisk
-            # build (not assumed from the shipped example's comment
-            # alone): without this extra Reset() call, desaturation
-            # never fires for the ENTIRE run, with no error of any
-            # kind, because InitializeSimulation()'s own automatic
-            # Reset() at t=0 runs before any module has ever produced
-            # output. Priming one dynamics tick and re-Reset()ing here
-            # (not just at t=0) is Basilisk's own documented pattern
-            # (examples/scenarioMomentumDumping.py's "cannot be run at
-            # simulation time t=0" comment); this makes it automatic
-            # rather than a thing every scenario author has to know to
-            # do -- see engine.fsw.build_momentum_dumping's docstring
-            # for the actual numbers this was confirmed against.
-            # One flight-software step: the dynamics step unless the flight software has its own rate
-            # (decision TRATE-4), so the export's recorded priming matches.
-            priming_time_s = min(sim_settings.fsw_rate_s(), stop_time_s)
-            priming_time_ns = macros.sec2nano(priming_time_s)
-            self.check_stop_time(priming_time_ns)
-            self.scSim.ConfigureStopTime(priming_time_ns)
-            self.scSim.ExecuteSimulation()
-            for desat_control in self._desat_controls:
-                desat_control.Reset(priming_time_ns)
         self.check_stop_time(macros.sec2nano(stop_time_s))
         self.scSim.ConfigureStopTime(macros.sec2nano(stop_time_s))
         self._log_build_summary()

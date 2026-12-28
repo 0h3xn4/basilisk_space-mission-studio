@@ -97,7 +97,7 @@ What cannot be computed is a human action:
 | Resource | Use |
 |---|---|
 | GitHub Actions runner, Ubuntu 24.04, Python 3.14 | CI (RD4) |
-| A developer PC with Basilisk 2.12.0, GMAT R2026a and the IERS-based Earth files | Validation references (SValP) |
+| A developer PC with Basilisk 2.13.0, GMAT R2026a and the IERS-based Earth files | Validation references (SValP) |
 | ruff, pytest, pytest-cov, pytest-xdist, pytest-qt | Lint, tests, coverage |
 | `compliance/tools/*.py` | Metrics, traceability, ICS, matrix, DRD checks, generated documents |
 | People | The user. Reviewers: H01, H06. |

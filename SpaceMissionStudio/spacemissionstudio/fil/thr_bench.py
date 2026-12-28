@@ -35,10 +35,9 @@ device period is a whole number of them. In each device step:
    the tick it is written in.
 
 A valve open past the step's end gets an on-time to the next step, which
-writes it again. Basilisk fires for the on-time and about a sixth of a
-tick more (its integrator's last stage). Each step's signals are
-recorded, an array element as ``name[i]``: the inputs as the firmware
-read them (with the case's faults, :class:`.faults.ValveFaults`), the
+writes it again. Basilisk fires for the on-time, and its ramps follow
+the valve's values. Each step's signals are recorded, an array element
+as ``name[i]``: the inputs as the firmware read them (with the case's faults, :class:`.faults.ValveFaults`), the
 outputs, and the plant: each thruster's impulse in the step and in all,
 the impulse the commands asked (in the step and in all: the commands'
 on-times at full thrust), the valve's open time and its cycles, and
@@ -65,6 +64,7 @@ from .plants.valve import ValveDrive, schedule
 
 #: The profile's inputs; the bench fills the rest (the valves' switches, the time and the command count).
 COMMANDED = tuple(f"on_time_cmd_s[{i}]" for i in range(THRUSTERS_MAX)) + ("bus_voltage_V",)
+_HELD_S = 1e6  # [s] full thrust after the on ramp, longer than any case (see _ramps)
 FREEZE_SEQ = "freeze_cmd_seq"  # the profile's "cmd_seq" segment: the count stops (as RW-10)
 
 
@@ -165,7 +165,7 @@ class _Basilisk:
 
         self.sim = SimulationBaseClass.SimBaseClass()
         self.sim.CreateNewProcess("filThrBench").addTask(self.sim.CreateNewTask("filThrBenchTask", tick_ns))
-        hub = spacecraft.Spacecraft()
+        hub = self.hub = spacecraft.Spacecraft()
         hub.ModelTag = "filThrBenchHub"
         hub.hub.mHub = HUB_MASS_KG
         hub.hub.IHubPntBc_B = (np.eye(3) * HUB_INERTIA_KG_M2).tolist()
@@ -198,13 +198,22 @@ class _Basilisk:
 
 
 def _ramps(module, data, valve: ValveParameters) -> None:
-    """Linear on and off ramps of ``valve`` on one thruster (none for 0 s)."""
-    for attribute, seconds, factor in (("ThrusterOnRamp", valve.on_ramp_s, 1.0),
-                                       ("ThrusterOffRamp", valve.off_ramp_s, 0.0)):
-        if seconds > 0.0:
+    """Linear on and off ramps of ``valve`` on one thruster (none for 0 s).
+
+    The on ramp gets a second point, far away at full thrust. Without it,
+    Basilisk (2.12.0 and 2.13.0) keeps its place in the ramp from the last
+    time inside it. A second look at the same time then finds the thrust of
+    that place again, and a pulse loses up to 7 % (decision B213-8)."""
+    for attribute, points in (("ThrusterOnRamp", ((valve.on_ramp_s, 1.0), (valve.on_ramp_s + _HELD_S, 1.0))),
+                              ("ThrusterOffRamp", ((valve.off_ramp_s, 0.0),))):
+        if points[0][0] <= 0.0:
+            continue
+        pairs = []
+        for seconds, factor in points:
             pair = module.THRTimePair()
             pair.TimeDelta, pair.ThrustFactor, pair.IspFactor = float(seconds), factor, factor
-            setattr(data, attribute, module.ThrusterTimeVector([pair]))
+            pairs.append(pair)
+        setattr(data, attribute, module.ThrusterTimeVector(pairs))
 
 
 class _Plant:

@@ -18,7 +18,7 @@
 """Facet drag and solar radiation pressure with self-shadowing (42 review
 I42-16, decisions FS-1 to FS-9).
 
-**Why a module of its own.** Basilisk 2.12's ``facetDragDynamicEffector``
+**Why a module of its own.** Basilisk 2.13's ``facetDragDynamicEffector``
 and ``facetSRPDynamicEffector`` take each facet's area once, when it is
 added: neither can change it during a run. A solar array that shades the
 bus, or a bus that hides the far wing from the flow, is so not shadowed at
@@ -70,13 +70,11 @@ NEAREST = 3
 #: effectors (100).
 PRIORITY = 100
 
-# What facetSRPDynamicEffector of the qualified Basilisk (bsk 2.12.0 from PyPI)
-# is compiled with: 1368 W/m^2 at 1 AU, measured from the effector
-# (tests/test_facet_shadowing.py), though its Python astroConstants and the
-# C header in this repository say 1361 (constants.SOLAR_FLUX_1AU_W_M2;
-# decision FS-5). The shadowed pressure uses the run's value, so that with
-# nothing to shade it equals Basilisk's.
-SOLAR_FLUX_EARTH = 1368.0  # [W/m^2] at 1 AU
+# What facetSRPDynamicEffector uses, measured from the effector
+# (tests/test_srp_flux.py), so that with nothing to shade the shadowed
+# pressure equals Basilisk's (decision FS-5). It was 1368 W/m^2 up to
+# Basilisk 2.13.
+SOLAR_FLUX_EARTH = constants.SOLAR_FLUX_1AU_W_M2  # [W/m^2] at 1 AU
 SPEED_LIGHT = constants.SPEED_OF_LIGHT_M_S  # [m/s]
 AU_M = constants.ASTRONOMICAL_UNIT_M  # [m]
 

@@ -74,7 +74,7 @@ The app writes UTC text in five forms:
 | Monte Carlo results | JSON and NPZ summary; report as JSON or Markdown; runs table as CSV | The app's own | ICD-03 |
 | Run comparison | JSON | The app's own | ICD-03 |
 | 3D shape | Wavefront OBJ, metres, +z up | OBJ | ICD-11 |
-| Flight software | C project (CMake) with `manifest.json` | The app's own; Basilisk 2.12.0 C sources | ICD-09 |
+| Flight software | C project (CMake) with `manifest.json` | The app's own; Basilisk 2.13.0 C sources | ICD-09 |
 | Software-in-the-loop link | Binary frames over a socket | The app's own contract (`SIL_CONTRACT.md`) | ICD-10 |
 | Reproduction bundle | A folder with `bundle.json` and copies of the inputs | The app's own; `format: 1` | ICD-03 |
 

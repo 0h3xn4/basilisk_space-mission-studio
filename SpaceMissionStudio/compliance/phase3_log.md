@@ -76,6 +76,25 @@ Two set-up errors of the validation itself were found and corrected before these
   (`test_lifetime.py` twice, `test_cli.py`) were updated to these values;
   no template claim changed.
 
+## Requalification on Basilisk 2.13.0 (2026-12-27)
+
+Done by the steps of SMP 8.1 (decisions B213-1 to B213-6).
+
+* V-01, V-02, V-04, V-05 and V-06 pass with the same tolerances. V-04:
+  two-body 0.004 m, 20 x 20 field 0.126 m, third body 0.009 m, drag
+  780 m.
+* V-07: 347 passed (28 for NRLMSISE-00, 319 for WMM2025), with the unit
+  tests of the `v2.13.0` tag against the `bsk` 2.13.0 wheel.
+* V-08: `sgp4` is still 2.25, so nothing to repeat.
+* F-01 is fixed in Basilisk 2.13.0. Without the tool's module, the test
+  orbit of `tests/test_planet_rotation.py` stays within 0.001 mm of Kepler
+  over 6 h at a 10 s step, and within 0.8 mm at 60 s. Degree 10 at 60 s is
+  0.8 mm from a 1 s reference.
+* F-07: the atmosphere models can compute geodetic values
+  (`setPlanetPolarRadius`). The default is still a sphere.
+* F-16: `dataFetcher` no longer contacts github.com at import.
+* The workarounds stay until a change of its own removes them (B213-6).
+
 ## Open
 
 * The drag case's remaining 1.6 % difference from GMAT (see F-07).

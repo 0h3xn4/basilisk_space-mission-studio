@@ -57,7 +57,7 @@ This plan describes how the quality of SpaceMissionStudio is assured:
 
 SRS section 4 and SDD section 4. In brief, SpaceMissionStudio is:
 - a desktop mission-analysis tool;
-- built on Basilisk 2.12.0, which it reuses unmodified;
+- built on Basilisk 2.13.0, which it reuses unmodified;
 - category C (decision 1).
 
 ## 5 Software product assurance programme implementation

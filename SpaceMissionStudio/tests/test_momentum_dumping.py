@@ -18,18 +18,13 @@
 
 """Tests for engine.fsw.build_momentum_dumping -- reaction-wheel momentum
 desaturation via thrusters (thrMomentumManagement -> thrForceMapping
-[momentum-dump mode] -> thrMomentumDumping), and for the "prime one
-dynamics tick, then re-Reset() the desat module" dance
-engine.service.SimulationService.build() performs automatically (see that
-method's own comment).
+[momentum-dump mode] -> thrMomentumDumping). One request per Reset() gives
+one dump: Basilisk 2.12 needed a second Reset() after the first step, and
+2.13 does not (decision B213-2).
 
 Like tests/test_thruster_control.py, this calls engine.fsw's builder
 functions directly against a bare SimulationBaseClass -- no gravity, no
-SPICE -- rather than going through SimulationService (which this sandbox
-cannot exercise end-to-end; see tests/test_gravity_gradient.py's
-docstring). The exact priming/Reset() sequence here duplicates
-SimulationService.build()'s own, so this is also a real regression test
-for that logic.
+SPICE -- rather than going through SimulationService.
 
 Requires a Basilisk build (marked ``requires_basilisk``; see
 tests/conftest.py).
@@ -71,7 +66,7 @@ _THRUSTER_ACTUATORS = [
 _DYNAMICS_TASK_RATE_S = 1.0
 
 
-def _run_momentum_dumping(duration_s: float, prime_before_reset: bool, momentum_config: MomentumDumpingConfig):
+def _run_momentum_dumping(duration_s: float, second_reset: bool, momentum_config: MomentumDumpingConfig):
     from Basilisk.simulation import spacecraft
     from Basilisk.utilities import SimulationBaseClass, macros, simHelpers
 
@@ -116,9 +111,7 @@ def _run_momentum_dumping(duration_s: float, prime_before_reset: bool, momentum_
     scSim.AddModelToTask(task_name, on_time_rec)
 
     scSim.InitializeSimulation()
-    if prime_before_reset:
-        # Duplicates engine.service.SimulationService.build()'s own
-        # priming dance -- see that method's comment.
+    if second_reset:  # as the app did for Basilisk 2.12
         priming_time_ns = macros.sec2nano(min(_DYNAMICS_TASK_RATE_S, duration_s))
         scSim.ConfigureStopTime(priming_time_ns)
         scSim.ExecuteSimulation()
@@ -131,11 +124,11 @@ def _run_momentum_dumping(duration_s: float, prime_before_reset: bool, momentum_
     return speeds, on_times
 
 
-def test_momentum_dumping_reduces_wheel_speed_when_primed():
-    """With the priming tick, thruster momentum dumping fires and slows the
-    wheels."""
+def test_momentum_dumping_reduces_wheel_speed():
+    """After InitializeSimulation() alone, thruster momentum dumping fires
+    and slows the wheels."""
     speeds, on_times = _run_momentum_dumping(
-        duration_s=300.0, prime_before_reset=True, momentum_config=MomentumDumpingConfig(hs_max=80.0)
+        duration_s=300.0, second_reset=False, momentum_config=MomentumDumpingConfig(hs_max=80.0)
     )
     initial_norm = np.linalg.norm(speeds[0])
     final_norm = np.linalg.norm(speeds[-1])
@@ -145,23 +138,28 @@ def test_momentum_dumping_reduces_wheel_speed_when_primed():
     assert np.any(on_times > 0.0), "desaturation thrusters never commanded a nonzero on-time"
 
 
-def test_momentum_dumping_never_fires_without_the_priming_reset():
-    """Regression guard for the real bug this feature's own design is
-    built around: thrMomentumManagement compares against a never
-    -populated rwSpeedsInMsg if its Reset() is only ever called at t=0
-    (which InitializeSimulation() already does for every module) --
-    confirmed by running this exact scenario both ways against a real
-    Basilisk build. engine.service.SimulationService.build() always primes
-    before the real run specifically to avoid this; this test pins the
-    "without priming" side of that comparison so a future refactor can't
-    silently drop the priming step and have it go unnoticed (no exception
-    is raised either way -- it just quietly never desaturates).
-    """
-    speeds, on_times = _run_momentum_dumping(
-        duration_s=300.0, prime_before_reset=False, momentum_config=MomentumDumpingConfig(hs_max=80.0)
-    )
-    assert np.allclose(speeds[0], speeds[-1], atol=1e-6), (
-        "wheel speed changed even without the priming Reset() -- if thrMomentumManagement's behavior here "
-        "changed, SimulationService.build()'s priming step may no longer be necessary (or may need updating)"
-    )
-    assert not np.any(on_times > 0.0)
+def test_a_second_reset_would_dump_twice():
+    """Why the engine resets once: with the second Reset() that Basilisk
+    2.12 needed, the first dump is requested again, so the thrusters fire
+    longer in total."""
+    config = MomentumDumpingConfig(hs_max=80.0)
+    _, once = _run_momentum_dumping(duration_s=300.0, second_reset=False, momentum_config=config)
+    _, twice = _run_momentum_dumping(duration_s=300.0, second_reset=True, momentum_config=config)
+    assert twice.sum() > 1.2 * once.sum()
+
+
+def test_the_engine_requests_the_first_dump_once():
+    """Template 12 as the app runs it: the first request comes on the first
+    flight software step after the start, and no other within 50 s."""
+    from pathlib import Path
+
+    from spacemissionstudio.engine.service import SimulationService
+    from spacemissionstudio.schema import load_scenario
+
+    folder = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+    scenario = load_scenario(next(folder.glob("12_*.json")))
+    scenario.sim_settings.duration_days = 50.0 / 86400.0
+    series = SimulationService(scenario).run().series
+    on_time = next(value for key, value in series.items() if key.endswith("thruster_on_time"))
+    fired = np.flatnonzero(np.any(on_time.data > 0.0, axis=1))
+    assert fired.size == 1, f"on-times at {on_time.time_s[fired]} s"

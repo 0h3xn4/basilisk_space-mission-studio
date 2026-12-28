@@ -93,10 +93,11 @@ reason.
   background requests off (`--disable-background-networking`,
   `--disable-component-update`, `--disable-domain-reliability`,
   `--no-pings`, `--dns-prefetch-disable`; `gui/webengine_setup.py`).
-- **Basilisk's import-time request.** When you import Basilisk 2.12.0,
-  it asks github.com for its release tag. The tool sends this request to
-  a closed port on your own computer (`spacemissionstudio/_offline.py`).
-  Thus the request does not leave your computer.
+- **Basilisk's import-time request.** Up to version 2.12, Basilisk
+  asked github.com for its release tag when a program imported it. Version
+  2.13.0 asks only when it downloads a file. The tool keeps its guard for
+  other versions: it sends such a request to a closed port on your own
+  computer (`spacemissionstudio/_offline.py`).
 
 ## The network log
 

@@ -48,7 +48,7 @@ The app has two parts:
 | **B. Install script** (`packaging/install.sh` or `install.ps1`) | Use of the app from a clone of this repository | One command |
 | **C. From source** with `pip` | Development, Python scripts, the tests | About eight commands |
 
-All three paths install Basilisk 2.12.0. The app is verified with this
+All three paths install Basilisk 2.13.0. The app is verified with this
 version. Linux on ARM (aarch64) has no installer: use path B or C.
 
 ## 3. Path A: the installer
@@ -97,7 +97,7 @@ checks, read [`packaging/README.md`](../packaging/README.md).
 In the `SpaceMissionStudio` folder of a clone, type one command:
 
 ```bash
-packaging/install.sh --basilisk-wheel "bsk[all]==2.12.0"            # Linux
+packaging/install.sh --basilisk-wheel "bsk[all]==2.13.0"            # Linux
 ```
 
 ```powershell
@@ -146,7 +146,7 @@ runs both scripts from start to end on Ubuntu and on Windows when they change
 3. Install Basilisk. The wheel is prebuilt, so you need no compiler. This step takes 1.5 to 7 minutes.
 
    ```bash
-   pip install -c packaging/constraints.txt "bsk[all]==2.12.0"
+   pip install -c packaging/constraints.txt "bsk[all]==2.13.0"
    ```
 
    `-c packaging/constraints.txt` installs the versions of the other
@@ -210,7 +210,7 @@ Then start the GUI: from the application menu, or with
 | **Tools › Check reference data**, or **Check reference data** in the **Run** area | The **Reference data** window opens. Each file shows **Present**. |
 | **Help › About SpaceMissionStudio** | The versions of the app and of Basilisk. In a terminal: `spacemissionstudio --version`. |
 
-**(not qualified)** means that a Basilisk version other than 2.12.0 is
+**(not qualified)** means that a Basilisk version other than 2.13.0 is
 installed. Runs work, but the app is not verified with that version.
 
 ## 7. Your first run
@@ -287,7 +287,7 @@ On Windows, read `%USERPROFILE%` for `~`.
 
 | Problem | What to do |
 |---|---|
-| **Run** says that Basilisk is not installed | Activate the environment. Type `pip install "bsk[all]==2.12.0"`. |
+| **Run** says that Basilisk is not installed | Activate the environment. Type `pip install "bsk[all]==2.13.0"`. |
 | Linux: `ImportError: libEGL.so.1` when the GUI starts, or an empty plot | Install the Qt system libraries ([Troubleshooting](troubleshooting.md#linux-importerror-libeglso1-or-another-so-when-the-gui-starts)). |
 | `pip` cannot find `bsk` | Your Python or your system has no Basilisk wheel. See [section 1](#1-what-you-need). |
 

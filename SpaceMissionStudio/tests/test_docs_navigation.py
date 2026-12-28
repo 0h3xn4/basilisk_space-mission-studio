@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from spacemissionstudio.dependencies import QUALIFIED_BASILISK_VERSION
 from spacemissionstudio.scenarios import catalog
 
 _TOOL = Path(__file__).resolve().parent.parent
@@ -184,6 +185,13 @@ def test_the_guides_give_the_number_of_templates_of_the_catalog():
                           for match in count.finditer(text)})
     assert len(found) >= 8, found
     assert {place: value for place, value in found.items() if value != number} == {}
+
+
+@pytest.mark.parametrize("page", ["README.md", "SpaceMissionStudio/README.md"])
+def test_the_badge_names_the_qualified_basilisk(page):
+    """The badge at the top of both front pages names the version that the app installs."""
+    badges = re.findall(r"badge/Basilisk-([\d.]+)-", (_REPO / page).read_text(encoding="utf-8"))
+    assert badges == [QUALIFIED_BASILISK_VERSION]
 
 
 def test_the_basilisk_readme_in_the_root_readme_is_upstreams_text():

@@ -139,10 +139,6 @@ def icd_markdown(cap: FswCapture) -> str:
     for i, m in enumerate(cap.modules, 1):
         lines.append(f"| {i} | `{m.name}` | `{m.python_name}` | `basilisk/{MODULES[m.python_name].source}` |")
     lines.append("")
-    if cap.priming_resets:
-        lines += [f"After the step at {cap.priming_time_ns * 1e-9:g} s, "
-                  f"{', '.join(f'`{n}`' for n in cap.priming_resets)} is reset once more, as SpaceMissionStudio "
-                  "does in the simulation so that momentum management starts from real wheel speeds.", ""]
     lines += _flow_diagram(cap)
     lines += ["## 5 Interfaces", "", "### 5.1 Inputs", ""]
     for p in cap.inputs:
@@ -223,7 +219,7 @@ def readme_markdown(cap: FswCapture) -> str:
     return "\n".join([
         f"# Flight software of {cap.spacecraft}", "",
         f"Exported by SpaceMissionStudio {cap.exported_with.get('spacemissionstudio', '')} from the scenario "
-        f"\"{cap.scenario_name}\": the attitude flight software the simulation runs, as a standalone C project (C99 with the compiler's extensions). "
+        f"\"{cap.scenario_name}\": the attitude flight software the simulation runs, as a standalone C project (C11 with the compiler's extensions). "
         "It needs CMake and a C compiler only: no Python, no Basilisk installation.", "",
         "## Build and test", "", "```sh", "cmake -S . -B build", "cmake --build build", "ctest --test-dir build",
         "./build/fsw_host info", "```", "",

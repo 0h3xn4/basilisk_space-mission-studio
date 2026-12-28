@@ -19,8 +19,8 @@
 7.1.7a numerical accuracy; Phase 3 finding V-04, see
 ``compliance/phase3_log.md``).
 
-**Problem.** Basilisk 2.12's ``GravBodyData::computeGravityInertial``
-(``gravityEffector.cpp``) takes the planet orientation from the SPICE
+**Problem.** Up to Basilisk 2.12, ``GravBodyData::computeGravityInertial``
+(``gravityEffector.cpp``) took the planet orientation from the SPICE
 message written at the end of each dynamics task step and extrapolates it
 linearly inside the step, ``dcm_PfixN + dcm_PfixN_dot * dt``. A linear
 extrapolation of a rotation matrix is not a rotation: it stretches
@@ -41,6 +41,12 @@ of order ``omega h / 2`` for the tesseral terms only. One-day results: two-body
 Kepler, and e = 0.3 at 60 s within 0.03 m (measured 2026-12-13, audit
 SIM-13; an earlier "within 1 mm" was not reproduced); degree 10 at 10 s
 within 2 cm of a 0.25 s reference (66 m without the workaround).
+
+**Basilisk 2.13 turns the planet as a rotation at each stage's own time,**
+so the stretch is gone there. The app still uses this module on 2.13.0, so
+that the change of version and this change stay apart (decision B213-6).
+Measured over 6 h in the test's orbit: without the module, degree 10 at
+60 s is 0.8 mm from a 1 s reference, and with it 0.53 m.
 
 Ground stations, the atmosphere and attitude guidance keep reading the
 unmodified SPICE message. So a gravity field that belongs to another

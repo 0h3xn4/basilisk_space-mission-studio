@@ -106,6 +106,21 @@ def test_on_another_library_a_template_is_held_to_1e_5_unless_listed():
         assert golden_capture.compare(golden, moved) == []
 
 
+def test_a_spiked_series_keeps_its_samples_but_not_its_extremes_on_another_library():
+    """Decision B213-11: the rod command of template 51 leaves its curve for one step, at another time
+    on another computer. Its extremes are compared on the recording library only, its samples everywhere."""
+    name = "track-sat.mtb_dipole_commanded"
+    golden = _fingerprint({name: _series("A*m^2", "x", [-1.0, 0.5, 1.0])})
+    golden["template"] = "51_sun_tracking_solar_arrays.json"
+    spike, moved = copy.deepcopy(golden), copy.deepcopy(golden)
+    spike["run"]["series"][name]["data"][0].update(min=-3.4, max=1.7)
+    moved["run"]["series"][name]["data"][0]["samples"][1] = 0.6
+    assert len(golden_capture.compare(golden, spike)) == 2
+    golden["rng_library"] = "another library"
+    assert golden_capture.compare(golden, spike) == []
+    assert len(golden_capture.compare(golden, moved)) == 1
+
+
 def _fingerprint(series: dict) -> dict:
     """A fingerprint recorded on this platform's standard library."""
     return {"template": "t.json", "rng_library": golden_capture.rng_library(), "run": {"series": series}}

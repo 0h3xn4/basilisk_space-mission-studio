@@ -720,7 +720,7 @@ dates). These entries show only when they need your attention. **View ›
 Status bar: all details** shows them always:
 
 * the Basilisk version ("(not qualified)" when it is not the verified
-  2.12.0);
+  2.13.0);
 * the reference data ("all OK", or how many files need attention;
   "fetching..." while a fetch runs; click it to open the **Reference
   data** window);
@@ -5111,7 +5111,7 @@ steps) and writes these files:
 
 | In the folder | What it is |
 |---|---|
-| `basilisk/` | The Basilisk 2.12.0 sources of the modules, unchanged, with Basilisk's ISC licence |
+| `basilisk/` | The Basilisk 2.13.0 sources of the modules, unchanged, with Basilisk's ISC licence |
 | `generated/fsw_config.c` | Every module parameter and fixed configuration message, each with the scenario field and GUI control it comes from |
 | `generated/fsw_scheduler.c` | `fsw_init`, `fsw_reset` and `fsw_step`: the modules in the simulation's order, at its step |
 | `host/fsw_host.c` | `fsw_host info` lists the ports; `fsw_host replay` runs a recorded input trace; `fsw_host sil` runs it in the loop |

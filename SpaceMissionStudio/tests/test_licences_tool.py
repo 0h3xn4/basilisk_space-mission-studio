@@ -243,22 +243,21 @@ def test_a_file_replaced_by_a_link_stays_claimed_by_its_distribution(licences, t
     assert not [p for p in sbom["properties"] if p["name"] == "smstudio:unclaimed"]
 
 
-BSK_TEXTS = TOOL.parent / "texts" / "basilisk-2.12.0"
-#: What the Linux and the Windows wheels of bsk and bsk-opnav 2.12.0 hold of other projects
-#: (opened 2026-12-26): MuJoCo's own files, and the modules that the other libraries are linked into.
+BSK_TEXTS = TOOL.parent / "texts" / "basilisk-2.13.0"
+#: What the Linux and the Windows wheels of bsk and bsk-opnav 2.13.0 hold of other projects
+#: (opened 2026-12-27): MuJoCo's own files, and the modules that the other libraries are linked into.
 _BSK_TREES = {
-    "linux": ["bsk.libs/libmujoco-7b47f06a.so.3.11.0", "Basilisk/simulation/_spacecraft.so",
-              "Basilisk/simulation/_vizInterface.so", "Basilisk/simulation/_spiceInterface.so",
-              "Basilisk/simulation/_camera.so", "Basilisk/simulation/_simpleAntenna.so",
+    "linux": ["bsk.libs/libmujoco-23496b02.so.3.17.0", "Basilisk/libarchitectureLib.so",
+              "Basilisk/simulation/_vizInterface.so", "Basilisk/simulation/_simulationCoreNative.so",
+              "Basilisk/topLevelModules/_pyswice.so", "Basilisk/_opNavNative.so",
               "Basilisk/fswAlgorithms/_mrpPDRust.so"],
-    "windows": ["Basilisk/mujoco.dll", "Basilisk/mujoco_plugin/sensor.dll", "Basilisk/simulation/_spacecraft.pyd",
-                "Basilisk/simulation/_vizInterface.pyd", "Basilisk/simulation/_spiceInterface.pyd",
-                "Basilisk/simulation/_camera.pyd", "Basilisk/simulation/_simpleAntenna.pyd",
+    "windows": ["Basilisk/mujoco.dll", "Basilisk/mujoco_plugin/sensor.dll", "Basilisk/architecturelib.dll",
+                "Basilisk/simulation/_vizInterface.pyd", "Basilisk/simulation/_simulationCoreNative.pyd",
+                "Basilisk/topLevelModules/_pyswice.pyd", "Basilisk/_opNavNative.pyd",
                 "Basilisk/fswAlgorithms/_mrpPDRust.pyd"],
     "windows, GCC": ["Basilisk/libmujoco.dll", "Basilisk/mujoco_plugin/libsensor.dll",
-                     "Basilisk/simulation/_spacecraft.pyd", "Basilisk/simulation/_vizInterface.pyd",
-                     "Basilisk/simulation/_spiceInterface.pyd", "Basilisk/simulation/_camera.pyd",
-                     "Basilisk/simulation/_simpleAntenna.pyd"],
+                     "Basilisk/simulation/_vizInterface.pyd", "Basilisk/simulation/_simulationCoreNative.pyd",
+                     "Basilisk/topLevelModules/_pyswice.pyd", "Basilisk/_opNavNative.pyd"],
 }
 
 
@@ -282,13 +281,13 @@ def test_the_libraries_inside_basilisk_have_their_notices(licences, monkeypatch,
     sbom = licences.build_sbom(tmp_path, "t")
     names = {component["name"].split(" (")[0] for component in sbom["components"]}
     assert names == {"MuJoCo", "CSPICE toolkit", "Eigen", "Protocol Buffers for C++", "ZeroMQ libzmq", "cppzmq",
-                     "OpenCV", "FlatBuffers", "libjpeg", "libpng", "zlib"} | (
+                     "OpenCV", "FlatBuffers", "libjpeg", "libpng", "zlib", "Abseil"} | (
                          {"Windows build record"} if gcc else {"CFITSIO", "Rust standard library and crates"})
     unclaimed = {p["value"] for p in sbom["properties"] if p["name"] == "smstudio:unclaimed"}
     assert not [name for name in unclaimed if name.startswith("licenses/")]
     licences.write_notices(sbom, tmp_path, tmp_path / "NOTICES.txt")
     notices = (tmp_path / "NOTICES.txt").read_text(encoding="utf-8")
-    assert "based in part on the work of the Independent JPEG Group" in notices and "TINYXML2" in notices
+    assert "based in part on the work of the Independent JPEG Group" in notices and "TinyXML2" in notices
 
 
 def test_the_basilisk_texts_are_of_the_pinned_version():

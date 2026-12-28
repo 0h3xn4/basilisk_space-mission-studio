@@ -266,7 +266,7 @@ NAMED_RW_MAX_MOMENTUM_OPTIONS = {
 }
 
 # Every wheel and thruster type simIncludeRW.rwFactory /
-# simIncludeThruster.thrusterFactory build (Basilisk 2.12.0, the methods of
+# simIncludeThruster.thrusterFactory build (Basilisk 2.13.0, the methods of
 # each factory class): any other name makes create() call exit(1).
 RW_TYPES = ("custom", "Honeywell_HR16", "Honeywell_HR14", "Honeywell_HR12", "BCT_RWP015", "NanoAvionics_RW0")
 THRUSTER_TYPES = ("MOOG_Monarc_1", "MOOG_Monarc_5", "MOOG_Monarc_22_6", "MOOG_Monarc_22_12", "MOOG_Monarc_90LT",
@@ -3330,7 +3330,7 @@ class MonteCarloConfig:
     """Batch execution settings -- see ``engine/monte_carlo.py``.
     ``thread_count`` > 1 runs the batch in parallel processes
     (``Basilisk.utilities.MonteCarlo.Controller``'s ``multiprocessing.Pool``),
-    exercised by the test suite against Basilisk 2.12.0; the default stays
+    exercised by the test suite against Basilisk 2.13.0; the default stays
     ``1``. Every run flies the scenario's Mission Sequence when it has one.
     """
 

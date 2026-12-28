@@ -44,7 +44,7 @@ tool's convention (EME2000, i.e. SPICE ``J2000``, at the scenario epoch) is:
    0.8 m in LEO, is below what SPICE distinguishes.) Velocity is rotated by the same matrix (the frame's rotation rate,
    ~1e-11 rad/s, is neglected).
 
-Basilisk 2.12's ``tleHandling.satTle2elem`` evaluates SGP4 only at the TLE
+Basilisk 2.13's ``tleHandling.satTle2elem`` evaluates SGP4 only at the TLE
 epoch and applies the ICRS frame bias, so the tool no longer uses it.
 """
 

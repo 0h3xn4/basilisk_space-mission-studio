@@ -40,10 +40,11 @@ same years (its spin rate in HgM008 is not SPICE's).
 
 **Reference radius (SRelD K-04).** A field's normalised coefficients
 belong to the reference radius in its file header (GGM03S 6378136.3 m,
-GGM2B 3397 km, GRGM900C 1738 km, ...). Basilisk 2.12's
-``SphericalHarmonicsGravityModel::initializeParameters(body)`` replaces
+GGM2B 3397 km, GRGM900C 1738 km, ...). Up to Basilisk 2.12,
+``SphericalHarmonicsGravityModel::initializeParameters(body)`` replaced
 that radius with the body's equatorial radius (Earth 6378136.6 m, Mars
-3396.19 km), which scales every degree-n term by ``(R_body/R_file)^n``:
+3396.19 km), and since 2.13 it does so only when the model has none. That
+scales every degree-n term by ``(R_body/R_file)^n``:
 about 1e-7 on Earth's J2, but 4.8e-4 on Mars's. So the model is built
 here with each coefficient multiplied by ``(R_file/R_body)^n``, which
 gives back the field the file describes when Basilisk evaluates it with
