@@ -894,7 +894,7 @@ Periodic reaction-wheel momentum desaturation via this spacecraft's ``"thruster"
 
 ## MonteCarloConfig
 
-Batch execution settings -- see ``engine/monte_carlo.py``. ``thread_count`` > 1 runs the batch in parallel processes (``Basilisk.utilities.MonteCarlo.Controller``'s ``multiprocessing.Pool``), exercised by the test suite against Basilisk 2.12.0; the default stays ``1``. Every run flies the scenario's Mission Sequence when it has one.
+Batch execution settings -- see ``engine/monte_carlo.py``. ``thread_count`` > 1 runs the batch in parallel processes (``Basilisk.utilities.MonteCarlo.Controller``'s ``multiprocessing.Pool``), exercised by the test suite against Basilisk 2.13.0; the default stays ``1``. Every run flies the scenario's Mission Sequence when it has one.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|

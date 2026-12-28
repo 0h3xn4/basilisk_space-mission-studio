@@ -17,7 +17,7 @@ listed by the message that you see. The messages are quoted exactly.
 
 ### `pip` cannot find `bsk`
 
-Basilisk 2.12.0 has prebuilt wheels only for:
+Basilisk 2.13.0 has prebuilt wheels only for:
 
 - Linux x86_64 and aarch64 with glibc 2.28 or newer (`ldd --version`
   shows your version);
@@ -101,9 +101,9 @@ mass properties and the facets.
 
 ### "(not qualified)" after the Basilisk version in the status bar
 
-A Basilisk version other than 2.12.0 is installed. Runs work, but the
+A Basilisk version other than 2.13.0 is installed. Runs work, but the
 app is not verified with that version. To go back, type
-`pip install "bsk[all]==2.12.0"`.
+`pip install "bsk[all]==2.13.0"`.
 
 ## Reference data
 
@@ -173,7 +173,7 @@ The GUI can also say that Basilisk is not installed. The GUI works
 without Basilisk, but runs need it.
 
 1. Activate your environment: `source .venv/bin/activate`, or `.venv\Scripts\Activate.ps1` on Windows.
-2. Type `pip install "bsk[all]==2.12.0"`.
+2. Type `pip install "bsk[all]==2.13.0"`.
 
 With an installer, install the app again.
 

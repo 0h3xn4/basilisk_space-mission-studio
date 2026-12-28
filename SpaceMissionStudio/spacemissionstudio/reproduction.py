@@ -71,6 +71,12 @@ NOT_SERIES = {"events.csv", "command_summary.csv"}
 # agree within 3.8e-7 of their scale across computers (DECISIONS,
 # "The regression baseline").
 DEFAULT_RTOL = 1e-6  # [-]
+# The orbit's angles that go round: 0 and a full turn are one direction, and
+# the difference goes the shorter way round. Their scale is at least 1 rad. An
+# angle that stays at zero (the perigee of an equatorial orbit that starts
+# there) is rounding noise otherwise, 1e-11 rad (decision B213-9).
+_ROUND_ANGLES = {"argp_rad", "raan_rad", "true_anomaly_rad"}
+_ROUND_ANGLE_SCALE = 1.0  # [rad]
 
 
 class BundleError(Exception):
@@ -310,7 +316,8 @@ def compare_series(old: Path, new: Path, name: str) -> list[SeriesDifference]:
     between its CSV in the bundle (``old``) and in the new run (``new``):
     each column's largest difference as a fraction of the series' scale,
     the largest magnitude of its value columns (the time column, the
-    first, against its own)."""
+    first, against its own; an angle that goes round, see
+    :data:`_ROUND_ANGLES`)."""
     old_header, old_rows = _read_series(old)
     new_header, new_rows = _read_series(new)
     if old_header != new_header or len(old_rows) != len(new_rows):
@@ -323,7 +330,11 @@ def compare_series(old: Path, new: Path, name: str) -> list[SeriesDifference]:
         new_values = [row[index] for row in new_rows]
         scale = (max((abs(v) for v in old_values if math.isfinite(v)), default=0.0) if index == 0
                  else series_scale)
-        worst = max((abs(a - b) for a, b in zip(new_values, old_values) if math.isfinite(a - b)), default=0.0)
+        differences = [abs(a - b) for a, b in zip(new_values, old_values) if math.isfinite(a - b)]
+        if column in _ROUND_ANGLES:
+            scale = max(scale, _ROUND_ANGLE_SCALE)
+            differences = [abs(math.remainder(d, 2.0 * math.pi)) for d in differences]
+        worst = max(differences, default=0.0)
         if any(math.isfinite(a) != math.isfinite(b) for a, b in zip(new_values, old_values)):
             out.append(SeriesDifference(name, column, math.inf, math.inf, "a value is finite in one run only"))
             continue

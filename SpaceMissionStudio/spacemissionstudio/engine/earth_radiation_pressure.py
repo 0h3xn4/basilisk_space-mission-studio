@@ -25,7 +25,7 @@ that the spacecraft sees, it adds up the albedo flux (only from the sunlit
 patches) and the infrared flux, and it gives for each a flux-weighted
 direction, from the Earth toward the spacecraft (``EarthRadiationMsgPayload``).
 Its documentation names ``facetERPDynamicEffector`` as the module that turns
-this into a force. That module is not in Basilisk 2.12 (nor in the 2.14
+this into a force. That module is not in Basilisk 2.13 (nor in the 2.14
 development documentation), so this module does it, with the force law of
 Basilisk's solar radiation pressure, and writes the force into an
 ``extForceTorque`` effector of its own, as ``engine.facet_shadowing`` does.

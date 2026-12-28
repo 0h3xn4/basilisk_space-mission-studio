@@ -46,7 +46,7 @@ jobs:
       - name: Install without the app's constraints, as an unpinned pip install would
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -c packaging/constraints-dev.txt "bsk[all]==2.12.0" -e ".[dev,gui]"
+          python -m pip install -c packaging/constraints-dev.txt "bsk[all]==2.13.0" -e ".[dev,gui]"
           python -m pip freeze --exclude-editable | tee newest-versions.txt
       - name: What differs from the tested versions
         run: |

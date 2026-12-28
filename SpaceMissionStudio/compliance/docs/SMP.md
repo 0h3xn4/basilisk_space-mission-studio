@@ -156,6 +156,10 @@ Do these steps before you change `QUALIFIED_BASILISK_VERSION`:
    (F-07) stays within tolerance without it.
 5. Update the SRF.
 
+Done for 2.13.0 on 2026-12-27. The three faults of step 3 are fixed or can
+be avoided in 2.13.0. Removing the workarounds moves results again. So step
+4 is a change of its own (decision B213-6, BACKLOG.md).
+
 ## 9 Maintenance environment
 
 ### 9.1 Environment (T.2.1<9.1>)
@@ -163,7 +167,7 @@ Do these steps before you change `QUALIFIED_BASILISK_VERSION`:
 The development environment (SDP 5.4) is the maintenance environment. It
 needs:
 - the CI;
-- a PC with Basilisk 2.12.0;
+- a PC with Basilisk 2.13.0;
 - GMAT R2026a, to regenerate references.
 
 ### 9.2 Methods and standards (T.2.1<9.2>)

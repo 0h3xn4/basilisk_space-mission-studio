@@ -59,7 +59,7 @@ This specification also uses these abbreviated terms:
 
 As in SUITP section 4. The configuration under validation:
 - SpaceMissionStudio on branch `compliance/ecss-ccsds-audit`;
-- Basilisk 2.12.0;
+- Basilisk 2.13.0;
 - the NAIF IERS-based Earth PCKs installed.
 
 ## 5 Software validation testing specification task identification
@@ -228,7 +228,7 @@ V-L, it is the decay run's re-entry day.
 - **Facility:** SValP section 7.
 - **For the references:** GMAT R2026a, needed only to regenerate the
   stored references (RD3).
-- **For running the cases:** Basilisk 2.12.0, and the NAIF Earth PCKs for
+- **For running the cases:** Basilisk 2.13.0, and the NAIF Earth PCKs for
   V-02, V-04b and V-05.
 - No special test equipment is needed.
 
@@ -311,7 +311,7 @@ section 6 describes:
 | Need | Capability |
 |---|---|
 | Host | x86-64 Linux, 4 cores, 15 GB of memory (the audit's container) |
-| Software | Python 3.14, Basilisk 2.12.0, the packages of `pyproject.toml` |
+| Software | Python 3.14, Basilisk 2.13.0, the packages of `pyproject.toml` |
 | Data | The NAIF Earth PCKs; Basilisk's SPICE kernels (Basilisk's data fetcher) |
 | References | GMAT R2026a (only for VP-0) |
 

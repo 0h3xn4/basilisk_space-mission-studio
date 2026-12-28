@@ -710,7 +710,7 @@ def messages(session: DebugSession) -> list[dict]:
 
 #: The units of the payloads a debug run reads most that have no vendored C
 #: header (``engine.pipeline`` takes the units of the others from theirs),
-#: as Basilisk 2.12's headers in ``architecture/msgPayloadDefC`` give them
+#: as Basilisk 2.13's headers in ``architecture/msgPayloadDefC`` give them
 #: (decision DR-10).
 PAYLOAD_UNITS = {
     "SCStatesMsgPayload": {"r_BN_N": "m", "v_BN_N": "m/s", "r_CN_N": "m", "v_CN_N": "m/s", "sigma_BN": "-",

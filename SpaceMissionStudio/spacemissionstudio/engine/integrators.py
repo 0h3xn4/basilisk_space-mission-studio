@@ -26,7 +26,7 @@ approximations; GMAT's ``PrinceDormand78`` propagator uses the same ones
 (``GMAT_forked/src/base/propagator/PrinceDormand78.cpp``, checked number by
 number; no GMAT code is used). :func:`order_conditions` checks them.
 
-**How it runs.** Basilisk 2.12 has a generic embedded Runge-Kutta class
+**How it runs.** Basilisk 2.13 has a generic embedded Runge-Kutta class
 (``svIntegrators.svIntegratorAdaptiveRungeKutta``, here with 13 stages:
 ``svIntegratorAdaptiveRungeKutta13``). It integrates each dynamics step in
 substeps whose length its error control picks, and propagates the

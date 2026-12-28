@@ -305,7 +305,7 @@ def _short(scenario, duration_s=60.0, **monte_carlo):
 
 def test_each_run_starts_like_a_plain_run_and_flies_the_mission_sequence(monkeypatch):
     """_execute_sim used to call InitializeSimulation() and propagate the set
-    duration only: no momentum-dumping priming (SimulationService.initialize)
+    duration only: no start-up of the app's own (SimulationService.initialize)
     and no Mission Sequence. It now does both, as `spacemissionstudio run`."""
     from spacemissionstudio.engine import mission_engine, monte_carlo
 
@@ -1087,7 +1087,7 @@ def test_without_a_seed_the_creation_function_leaves_basilisks_seeding_alone():
     global generator and does not reseed them, so the Controller draws from
     the state its own seeding (the run index times 10) left: today's draws.
     With a seed, it reads the run index back from that state and reseeds
-    both from the seed and the index (Basilisk 2.12.0's order: seed,
+    both from the seed and the index (Basilisk 2.13.0's order: seed,
     create, disperse, Controller.py SimulationExecutor.__call__)."""
     import random
 
@@ -1381,7 +1381,7 @@ def test_a_seeded_batch_draws_the_same_density_scales_again_and_its_cases_run_ag
     ("angular_rate_bn_b", [0.5, 0.5], 0.5),  # [deg/s] added to the nominal rate on each axis
 ])
 def test_a_uniform_dispersion_with_equal_bounds_gives_that_value(quantity, bounds, expected):
-    """Basilisk 2.12.0's uniform classes divide by the half-width, so equal
+    """Basilisk 2.13.0's uniform classes divide by the half-width, so equal
     bounds (the form starts a new dispersion at [nominal, nominal]) failed
     every run of the batch with a ZeroDivisionError. Now the draw is that
     value, and it takes the same numbers from random as before, so the draws
@@ -2058,6 +2058,23 @@ def test_added_cases_draw_what_a_bigger_batch_draws(tmp_path, seed):
     assert "sat-1.scState.r_BN_N.added-2.data" in addition["message_files"]
     assert all((tmp_path / "grown" / name).is_file() for name in addition["message_files"])
     assert mcr.folder_state(tmp_path / "grown") == "batch"
+
+
+def test_a_crashed_added_case_keeps_its_case_number(tmp_path, monkeypatch):
+    """Two cases, then two cases added in one process, of which the second
+    crashes: it is case 3 (Basilisk 2.13.0 reports the case's index there,
+    2.12.0 its place in the loop)."""
+    import dataclasses
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.monte_carlo import add_cases, run_monte_carlo
+
+    scenario = _mass_batch()
+    assert run_monte_carlo(scenario, dataclasses.replace(scenario.monte_carlo, num_runs=2), tmp_path / "b") == []
+    _second_run_crashes(monkeypatch)
+    assert add_cases(scenario, tmp_path / "b", 2) == [3]
+    batch = mcr.load(tmp_path / "b")
+    assert batch.runs == [0, 1, 2] and batch.failed == [3]
 
 
 def test_cases_are_added_only_to_a_batch_of_the_same_scenario(tmp_path):

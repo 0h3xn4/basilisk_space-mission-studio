@@ -114,15 +114,15 @@ PYTHON_BUILDS = {
         "d8faa1b588506b9e3e5a3f57807bb056d534a1641a6b10d15b6ea3f0b413b960",
     ),
     "windows": (
-        "https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/windows-stack-1/"
-        "sms-windows-stack-1.tar.gz",
-        "58328888c2cd144786f399c63984d9642b68ab46b0a5f4975564b2dbab0fd2cb",
+        "https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/windows-stack-2/"
+        "sms-windows-stack-2.tar.gz",
+        "6380aa0470d5f21bc4a792c339f666bd2b0cf434d0a80a08f821900438b56b7f",
     ),
 }
 
 #: The Basilisk the installers ship: the qualified version
 #: (spacemissionstudio.dependencies.QUALIFIED_BASILISK_VERSION).
-BASILISK_REQUIREMENT = "bsk[all]==2.12.0"
+BASILISK_REQUIREMENT = "bsk[all]==2.13.0"
 
 #: Written into the bundled Python: what it is and what was installed.
 MANIFEST_NAME = "SPACEMISSIONSTUDIO_RUNTIME.json"
@@ -142,8 +142,8 @@ PBS_LICENCE_TEXTS = _LEGAL / "texts" / "python-build-standalone-20261013"
 QT_LICENCE_TEXTS = _LEGAL / "texts" / "qt"
 WINDOWS_QT_NOTICE = _LEGAL / "texts" / "msys2" / "QT_NOTICE.windows.txt"
 #: The libraries inside Basilisk's wheels, which carry no text for them
-#: (packaging/legal/texts/basilisk-2.12.0/README.md, decision LIC-1).
-BSK_LICENCE_TEXTS = _LEGAL / "texts" / "basilisk-2.12.0"
+#: (packaging/legal/texts/basilisk-2.13.0/README.md, decision LIC-1).
+BSK_LICENCE_TEXTS = _LEGAL / "texts" / "basilisk-2.13.0"
 #: Texts of what the Windows build of Basilisk does not hold: it has no Rust modules, and its
 #: CFITSIO is a library of its own, with its text, in the stack (packaging/windows/gcc/README.md).
 NOT_IN_WINDOWS_BSK = {"LICENSE.cfitsio.txt", "LICENSE.rust-std.txt"}

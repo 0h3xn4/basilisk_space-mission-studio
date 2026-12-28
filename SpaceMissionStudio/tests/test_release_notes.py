@@ -124,7 +124,7 @@ def test_the_notes_name_the_bundled_versions_and_the_data_left_out(tmp_path):
     Earth's gravity field, the albedo maps and the space weather, which
     they leave out (Q-02)."""
     versions = release_notes.bundled_versions()
-    assert versions["basilisk"] == "2.12.0"
+    assert versions["basilisk"] == "2.13.0"
     assert versions["python"].startswith("3.14.")
     _files(tmp_path)
     notes = release_notes.render("2.0.0", tmp_path, "https://example.invalid/runs/7", _CHANGELOG)

@@ -36,7 +36,7 @@
 #
 # This script does NOT bundle Basilisk: the wheel depends on neither it nor
 # a Basilisk build (see pyproject.toml). install.sh takes a Basilisk wheel
-# or requirement (--basilisk-wheel "bsk[all]==2.12.0"), and the installers
+# or requirement (--basilisk-wheel "bsk[all]==2.13.0"), and the installers
 # carry it through bundle_python.py -- see this directory's README.md.
 
 set -euo pipefail

@@ -83,7 +83,7 @@ jobs:
         run: |
           set -e
           python -m pip install --upgrade pip
-          python -m pip install -c packaging/constraints.txt "bsk==2.12.0"
+          python -m pip install -c packaging/constraints.txt "bsk==2.13.0"
           python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
       # Restored from this repository's Actions cache first, checked against
       # their SHA-256, downloaded only when missing (decision CI-9).

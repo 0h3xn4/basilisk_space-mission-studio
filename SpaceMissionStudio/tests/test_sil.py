@@ -19,7 +19,7 @@
 """Software-in-the-loop runs (SRS-F-19), with Basilisk and a C toolchain:
 the exported flight software flying the spacecraft through the SIL
 contract reproduces a normal run exactly (over a Unix socket and over
-TCP, with same-step actuation, the momentum-dumping priming reset and a
+TCP, with same-step actuation, momentum dumping and a
 model between the modules), the adapter template runs and is reported as
 writing nothing, and every failure is loud: a program for another
 spacecraft, a program that exits, a deadline nobody meets, frames the C
@@ -74,7 +74,7 @@ def built_07(tmp_path_factory):
 @pytest.mark.parametrize("prefix, transport", [("06", "tcp"), ("12", _UNIX), ("13", "tcp"), ("06", "pipe")])
 def test_the_exported_flight_software_in_the_loop_reproduces_the_simulation_exactly(tmp_path, prefix, transport):
     """06 (the command is applied by a model right after the modules, in
-    the same step), 12 (momentum dumping: the priming re-Reset) and 13
+    the same step), 12 (momentum dumping) and 13
     (torque rods: models between the modules): flown by the exported
     fsw_host, every residual is zero and every result series equals the
     normal run's, bit for bit. 06 also over the pipe link (slice FIL-06)."""

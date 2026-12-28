@@ -18,15 +18,15 @@
 
 """Reads struct declarations out of Basilisk's C headers.
 
-Basilisk's C module and message headers declare one field per line, with
-a Doxygen trailing comment that starts with the unit in brackets::
+Basilisk's C module and message headers declare one field per statement,
+with a Doxygen trailing comment that starts with the unit in brackets::
 
     double K;                   //!< [rad/sec] Proportional gain applied to MRP errors
     AttGuidMsg_C guidInMsg;     //!< attitude guidance input message
 
-That regularity is all this relies on. :func:`parse_struct` returns each
-field's C type, name, array dimensions (as written), unit and
-description; nothing here evaluates C. Field values and binary layouts
+A long declaration can take two lines. That regularity is all this
+relies on. :func:`parse_struct` returns each field's C type, name, array
+dimensions (as written), unit and description; nothing here evaluates C. Field values and binary layouts
 come from the running Basilisk objects and the payloads' numpy dtypes
 (:mod:`.capture`), and the generated C checks the layouts at compile time.
 
@@ -124,6 +124,25 @@ def _strip_block_comments(text: str) -> str:
     return re.sub(r"/\*(?![!*]<).*?\*/", keep_lines, text, flags=re.S)
 
 
+def _declarations(body: str) -> list[str]:
+    """The lines of a struct's body, with a declaration that the header
+    breaks after its type or its name joined into one line."""
+    lines, open_part, in_comment = [], "", False
+    for line in body.splitlines():
+        if in_comment:  # the rest of a trailing /*!< comment of several lines
+            in_comment = "*/" not in line
+            continue
+        in_comment = "/*" in line and "*/" not in line.split("/*", 1)[1]
+        code = re.split(r"//|/\*", line, maxsplit=1)[0].strip()
+        if code and ";" not in code and not code.startswith("#"):
+            open_part += f"{code} "
+            continue
+        lines.append(open_part + line.strip() if open_part and code else line)
+        if code:
+            open_part = ""
+    return lines
+
+
 def parse_struct(header_text: str, struct_name: str) -> list[Field]:
     """The fields of ``typedef struct {...} <struct_name>;`` in order."""
     text = _strip_block_comments(header_text)
@@ -132,7 +151,7 @@ def parse_struct(header_text: str, struct_name: str) -> list[Field]:
     if match is None:
         raise StructNotFound(f"no 'typedef struct {{...}} {struct_name};' in the header")
     fields = []
-    for line in match.group("body").splitlines():
+    for line in _declarations(match.group("body")):
         found = _FIELD.match(line)
         if found is None:
             continue

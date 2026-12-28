@@ -126,7 +126,7 @@ def exported(tmp_path_factory):
 def _wrapped_source() -> dict:
     return {"folder": "fsw", "include": ["exported/**/*.c", "wrap/*.c"],
             "exclude": [f"exported/generated/{name}" for name in _NOT_WRAPPED],
-            "include_dirs": ["exported/basilisk", "exported/generated"], "c_standard": "gnu99",
+            "include_dirs": ["exported/basilisk", "exported/generated"], "c_standard": "gnu11",
             "warnings": "minimal"}
 
 

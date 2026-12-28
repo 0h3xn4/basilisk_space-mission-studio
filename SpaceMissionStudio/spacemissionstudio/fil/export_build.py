@@ -28,7 +28,7 @@ its ``CMakeLists.txt`` builds:
   ``adapter/``, so the user's own files there are built too) with the
   same host and harness.
 
-The flags follow the export's CMake project: C99 with the compiler's
+The flags follow the export's CMake project: C11 with the compiler's
 extensions (``M_PI``), the "minimal" warnings (the Basilisk modules are
 vendored as they are), ``_USE_MATH_DEFINES`` with MSVC, ``m`` and, on
 Windows, ``ws2_32``. Each program must answer ``info``.
@@ -93,7 +93,7 @@ def export_spec(export_folder: Path, adapter: bool = True) -> BuildSpec:
             targets.append(Target("fsw_adapter_host", tuple(support + own + list(_HOST)),
                                   include_dirs=("adapter", "basilisk", "generated"), probe=("info",)))
     windows = sys.platform == "win32"
-    options = FlagOptions(standard="gnu99", warnings="minimal",
+    options = FlagOptions(standard="gnu11", warnings="minimal",
                           defines=("_USE_MATH_DEFINES", "_CRT_SECURE_NO_WARNINGS") if windows else (),
                           libraries=("ws2_32",) if windows else ("m",))
     from ..sil.contract import CONTRACT_VERSION

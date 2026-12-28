@@ -130,7 +130,7 @@
     },
     {
       "name": "Basilisk sources for the flight-software export",
-      "version": "2.12.0",
+      "version": "2.13.0",
       "licence": "ISC",
       "copyright": "2016 Autonomous Vehicle Systems Lab, University of Colorado at Boulder",
       "holder": "Autonomous Vehicle Systems Lab, University of Colorado at Boulder",
@@ -611,12 +611,12 @@
     },
     {
       "name": "MuJoCo (in bsk)",
-      "version": "3.11.0",
+      "version": "3.17.0",
       "licence": "Apache-2.0",
       "holder": "DeepMind Technologies Limited",
       "url": "https://github.com/google-deepmind/mujoco",
       "type": "library",
-      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); the Windows libraries are byte for byte those of MuJoCo's own 3.11.0 release; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/. NOTICES.mujoco.txt is the release's own file for the libraries inside MuJoCo",
+      "licence_basis": "bsk 2.13.0 (Linux and Windows wheels opened 2026-12-27); licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/. NOTICES.mujoco.txt is the file of MuJoCo's own 3.17.0 wheels for the libraries inside MuJoCo",
       "match": [
         "*bsk.libs/libmujoco*",
         "*Basilisk/mujoco.dll",
@@ -635,11 +635,12 @@
       "holder": "NASA/JPL Navigation and Ancillary Information Facility",
       "url": "https://naif.jpl.nasa.gov/naif/rules.html",
       "type": "library",
-      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "licence_basis": "bsk 2.13.0 (Linux and Windows wheels opened 2026-12-27); version from the conanfile.py of the bsk 2.13.0 source archive; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/",
       "redistribution_status": "verified",
       "redistribution": "NAIF rules, \"Toolkit Redistribution\": including the SPICE Toolkit modules in a package that supports a SPICE-based tool is appropriate; the unmodified Toolkit on its own is not redistributed here",
       "present_if": [
-        "*Basilisk/simulation/_spiceInterface.*"
+        "*Basilisk/simulation/_simulationCoreNative.*",
+        "*Basilisk/topLevelModules/_pyswice.*"
       ],
       "licence_match": [
         "licenses/LICENSE.cspice.txt"
@@ -647,15 +648,15 @@
     },
     {
       "name": "Eigen (in bsk and bsk-opnav)",
-      "version": "3.4.0",
+      "version": "5.0.1",
       "licence": "MPL-2.0",
       "holder": "The Eigen authors",
       "url": "https://gitlab.com/libeigen/eigen",
       "type": "library",
-      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
-      "redistribution": "MPL-2.0: the source of this version is at https://gitlab.com/libeigen/eigen/-/tree/3.4.0",
+      "licence_basis": "bsk 2.13.0 (Linux and Windows wheels opened 2026-12-27); version from the conanfile.py of the bsk 2.13.0 source archive; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/",
+      "redistribution": "MPL-2.0: the source of this version is at https://gitlab.com/libeigen/eigen/-/tree/5.0.1",
       "present_if": [
-        "*Basilisk/simulation/_spacecraft.*"
+        "*Basilisk/simulation/_simulationCoreNative.*"
       ],
       "licence_match": [
         "licenses/LICENSE.eigen.txt"
@@ -663,18 +664,36 @@
     },
     {
       "name": "Protocol Buffers for C++ (in bsk and bsk-opnav)",
-      "version": "3.21.12",
-      "licence": "BSD-3-Clause",
+      "version": "6.33.5",
+      "licence": "BSD-3-Clause AND MIT",
       "holder": "Google Inc.",
       "url": "https://github.com/protocolbuffers/protobuf",
       "type": "library",
-      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "licence_basis": "bsk 2.13.0 (Linux and Windows wheels opened 2026-12-27); version from the conanfile.py of the bsk 2.13.0 source archive; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/. MIT is utf8_range, a part of Protocol Buffers",
       "present_if": [
         "*Basilisk/simulation/_vizInterface.*",
-        "*Basilisk/simulation/_camera.*"
+        "*Basilisk/_opNavNative.*"
       ],
       "licence_match": [
-        "licenses/LICENSE.protobuf.txt"
+        "licenses/LICENSE.protobuf.txt",
+        "licenses/LICENSE.utf8_range.txt"
+      ]
+    },
+    {
+      "name": "Abseil (in bsk and bsk-opnav)",
+      "version": "20260107",
+      "licence": "Apache-2.0",
+      "copyright": "2017 The Abseil Authors",
+      "holder": "The Abseil Authors",
+      "url": "https://abseil.io/",
+      "type": "library",
+      "licence_basis": "bsk 2.13.0 (Linux and Windows wheels opened 2026-12-27); a part that Protocol Buffers 6 needs, version text in the modules; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/",
+      "present_if": [
+        "*Basilisk/simulation/_vizInterface.*",
+        "*Basilisk/_opNavNative.*"
+      ],
+      "licence_match": [
+        "licenses/LICENSE.abseil.txt"
       ]
     },
     {
@@ -684,7 +703,7 @@
       "holder": "The ZeroMQ authors",
       "url": "https://github.com/zeromq/libzmq",
       "type": "library",
-      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); the version that Conan's cppzmq 4.11.0 recipe requires; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "licence_basis": "bsk 2.13.0 (Linux and Windows wheels opened 2026-12-27); the version that Conan's cppzmq 4.11.0 recipe requires; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/",
       "redistribution": "MPL-2.0: the source of this version is at https://github.com/zeromq/libzmq/tree/v4.3.5",
       "present_if": [
         "*Basilisk/simulation/_vizInterface.*"
@@ -700,7 +719,7 @@
       "holder": "ZeroMQ community and others",
       "url": "https://github.com/zeromq/cppzmq",
       "type": "library",
-      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-26); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "licence_basis": "bsk 2.13.0 (Linux and Windows wheels opened 2026-12-27); version from the conanfile.py of the bsk 2.13.0 source archive; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/",
       "present_if": [
         "*Basilisk/simulation/_vizInterface.*"
       ],
@@ -716,9 +735,9 @@
       "holder": "NASA, HEASARC",
       "url": "https://heasarc.gsfc.nasa.gov/fitsio/",
       "type": "library",
-      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-27); version from the conanfile.py of the bsk 2.12.0 source archive; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.12.0/",
+      "licence_basis": "bsk 2.13.0 (Linux and Windows wheels opened 2026-12-27); version from the conanfile.py of the bsk 2.13.0 source archive; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/",
       "present_if": [
-        "*Basilisk/simulation/_simpleAntenna.*"
+        "*Basilisk/simulation/_simulationCoreNative.*"
       ],
       "licence_match": [
         "licenses/LICENSE.cfitsio.txt"
@@ -727,12 +746,12 @@
     },
     {
       "name": "Rust standard library and crates (in bsk)",
-      "version": "1.98.1",
+      "version": "1.100.1",
       "licence": "Apache-2.0",
       "holder": "The Rust Project Developers; the authors of nalgebra and the other crates (list in the licence text)",
       "url": "https://www.rust-lang.org/",
       "type": "library",
-      "licence_basis": "bsk 2.12.0 (Linux and Windows wheels opened 2026-12-27); compiler version from the modules; nalgebra and the crates it needs from src/Cargo.lock of the bsk 2.12.0 source archive, all under Apache-2.0 at the user's choice. Basilisk's own RUST-THIRD-PARTY.txt has the crates, LICENSE.rust-std.txt the standard library",
+      "licence_basis": "bsk 2.13.0 (Linux and Windows wheels opened 2026-12-27); compiler version from the modules; nalgebra and the crates it needs from src/Cargo.lock of the bsk 2.13.0 source archive, all under Apache-2.0 at the user's choice. Basilisk's own RUST-THIRD-PARTY.txt has the crates, LICENSE.rust-std.txt the standard library",
       "present_if": [
         "*Basilisk/fswAlgorithms/_mrpPDRust.*"
       ],
@@ -744,14 +763,14 @@
     },
     {
       "name": "OpenCV (in bsk-opnav)",
-      "version": "4.13.0",
+      "version": "4.14.0",
       "licence": "Apache-2.0 AND BSD-3-Clause",
       "holder": "OpenCV Foundation and others (list in the licence text)",
       "url": "https://github.com/opencv/opencv",
       "type": "library",
-      "licence_basis": "bsk-opnav 2.12.0 (Linux and Windows wheels opened 2026-12-26; OpenCV's build information is in the modules); licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/. BSD-3-Clause is Berkeley SoftFloat 3c in OpenCV's core module",
+      "licence_basis": "bsk-opnav 2.13.0 (Linux and Windows wheels opened 2026-12-27; OpenCV's build information is in the modules); licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/. BSD-3-Clause is Berkeley SoftFloat 3c in OpenCV's core module",
       "present_if": [
-        "*Basilisk/simulation/_camera.*"
+        "*Basilisk/_opNavNative.*"
       ],
       "licence_match": [
         "licenses/LICENSE.opencv.txt",
@@ -765,9 +784,9 @@
       "holder": "Google Inc.",
       "url": "https://github.com/google/flatbuffers",
       "type": "library",
-      "licence_basis": "named in OpenCV's build information in bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "licence_basis": "named in OpenCV's build information in bsk-opnav 2.13.0; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/",
       "present_if": [
-        "*Basilisk/simulation/_camera.*"
+        "*Basilisk/_opNavNative.*"
       ],
       "licence_match": [
         "licenses/LICENSE.flatbuffers.txt"
@@ -780,10 +799,10 @@
       "holder": "Thomas G. Lane, Guido Vollbeding (Independent JPEG Group)",
       "url": "https://ijg.org/",
       "type": "library",
-      "licence_basis": "version text in the modules of bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "licence_basis": "version text in the modules of bsk-opnav 2.13.0; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/",
       "redistribution": "This software is based in part on the work of the Independent JPEG Group",
       "present_if": [
-        "*Basilisk/simulation/_camera.*"
+        "*Basilisk/_opNavNative.*"
       ],
       "licence_match": [
         "licenses/LICENSE.libjpeg.txt"
@@ -796,9 +815,9 @@
       "holder": "The PNG Reference Library Authors",
       "url": "http://www.libpng.org/pub/png/libpng.html",
       "type": "library",
-      "licence_basis": "version text in the modules of bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "licence_basis": "version text in the modules of bsk-opnav 2.13.0; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/",
       "present_if": [
-        "*Basilisk/simulation/_camera.*"
+        "*Basilisk/_opNavNative.*"
       ],
       "licence_match": [
         "licenses/LICENSE.libpng.txt"
@@ -811,10 +830,10 @@
       "holder": "Jean-loup Gailly and Mark Adler",
       "url": "https://zlib.net/",
       "type": "library",
-      "licence_basis": "version text in the modules of bsk and bsk-opnav 2.12.0; licence text read 2026-12-26, packaging/legal/texts/basilisk-2.12.0/",
+      "licence_basis": "version text in the modules of bsk and bsk-opnav 2.13.0; licence text read 2026-12-27, packaging/legal/texts/basilisk-2.13.0/",
       "present_if": [
-        "*Basilisk/simulation/_simpleAntenna.*",
-        "*Basilisk/simulation/_camera.*"
+        "*Basilisk/simulation/_simulationCoreNative.*",
+        "*Basilisk/_opNavNative.*"
       ],
       "licence_match": [
         "licenses/LICENSE.zlib-1.3.2.txt"
@@ -855,7 +874,7 @@
     },
     {
       "name": "Basilisk support data: gravity fields (GGM03S, GGM2B)",
-      "version": "as in Basilisk 2.12.0 registry",
+      "version": "as in Basilisk 2.13.0 registry",
       "licence": "LicenseRef-Basilisk-supportData",
       "holder": "University of Texas Center for Space Research (GGM03S); NASA PDS (GGM2B)",
       "url": "https://www.csr.utexas.edu/grace/gravity/ggm03/",
@@ -870,7 +889,7 @@
     },
     {
       "name": "Basilisk support data: albedo maps (CERES, TES)",
-      "version": "as in Basilisk 2.12.0 registry",
+      "version": "as in Basilisk 2.13.0 registry",
       "licence": "LicenseRef-Basilisk-supportData",
       "holder": "NASA CERES; Mars Global Surveyor TES (converted by Basilisk)",
       "url": "https://ceres.larc.nasa.gov/data/",
@@ -885,7 +904,7 @@
     },
     {
       "name": "Basilisk support data: atmosphere tables (US 1976, EarthGRAM, NRLMSISE-00)",
-      "version": "as in Basilisk 2.12.0 registry",
+      "version": "as in Basilisk 2.13.0 registry",
       "licence": "LicenseRef-Basilisk-supportData",
       "holder": "NOAA/NASA/USAF (US 1976); NASA (Earth-GRAM output); NRL via NASA CCMC (NRLMSISE-00 output)",
       "url": "https://ccmc.gsfc.nasa.gov/modelweb/models/nrlmsise00.php",

@@ -17,9 +17,12 @@
 #
 """Keep Basilisk's import-time GitHub request on this computer (finding F-16).
 
-Basilisk 2.12.0's ``Basilisk.utilities.supportDataTools.dataFetcher``
-sends ``requests.head("https://github.com/AVSLab/basilisk/releases/tag/<version>",
-timeout=1)`` when it is imported, to choose the URL its downloads use.
+Up to Basilisk 2.12, ``Basilisk.utilities.supportDataTools.dataFetcher``
+sent ``requests.head("https://github.com/AVSLab/basilisk/releases/tag/<version>",
+timeout=1)`` when it was imported, to choose the URL its downloads use.
+Basilisk 2.13 asks only when it downloads a file. The hook stays as a
+second guard, and because another installed version may still ask
+(decision B213-6).
 Every simulation imports it (through ``simIncludeGravBody``), so every
 run would contact github.com, before and without any consent. The tool
 must use no network unless the user starts a download (UX/UI guidelines,
