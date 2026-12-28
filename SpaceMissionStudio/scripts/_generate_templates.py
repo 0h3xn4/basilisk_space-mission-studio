@@ -1504,14 +1504,18 @@ _T23_MODES = {
 
 # Template 26's imager (template detail wave 2, decision TD-W2-3): 23's
 # platform, with the payload allocation split into its camera (15 W while
-# imaging, as the run's instrument draws) and a mass memory for the 3 Gbit;
-# the rest stays an allocation. Still 150 kg.
+# imaging, as the run's instrument draws) and a mass memory for the 3 Gbit.
+# Still 150 kg, now without an allocation: each mass is that of the units in
+# the satellite's 3D model (``model3d.smallsat``, decision SM-2), whose
+# published sizes and masses are named there. A 300 mm telescope weighs 42 kg.
+_T26_MASS_KG = {"structure": 52.3, "solar array": 7.0, "battery": 4.0, "harness": 10.0, "thermal hardware": 6.0}
 _T26_EQUIPMENT = {
-    **{name: item for name, item in _T23_EQUIPMENT.items() if name != "payload allocation"},
-    "camera": ("payload", "instrumentation", "pre_release", 6.0, (("off", 0.0, None, 1.0),
-                                                                  ("imaging", 15.0, 18.0, 1.0))),
+    **{name: (*item[:3], _T26_MASS_KG.get(name, item[3]), item[4]) for name, item in _T23_EQUIPMENT.items()
+       if name != "payload allocation"},
+    "camera": ("payload", "instrumentation", "pre_release", 42.0, (("off", 0.0, None, 1.0),
+                                                                   ("imaging", 15.0, 18.0, 1.0))),
     "mass memory": ("payload", "electronics", "existing", 0.5, (("on", 3.0, 4.0, 1.0),)),
-    "payload allocation": ("payload", "instrumentation", "estimated", 43.0, ()),
+    "trim masses": ("structure", "structure", "estimated", 4.4, ()),
 }
 _T26_ALWAYS_ON = {**_T23_ALWAYS_ON, "mass memory": "on"}
 _T26_MODES = {
@@ -1678,7 +1682,9 @@ def build_26_earth_observation_data_downlink(detailed: bool = True) -> Scenario:
     if detailed:
         spacecraft.budgets = _t23_budgets(_T26_EQUIPMENT, _T26_MODES, mass_in_model=True)
         # Template detail wave 3 (TD-W3-1): radiators on the +-y faces, the array's cells to the zenith.
-        spacecraft.thermal = _platform_thermal(spacecraft, ("+y", "-y"), {"array": ("+z", 10.0)}, camera=True)
+        wings = {f"wing {side}": ("+z", 3.5, (f"wing {side} inner panel", f"wing {side} outer panel"))
+                 for side in ("+z", "-z")}  # [kg] each wing with its yoke and hinges
+        spacecraft.thermal = _platform_thermal(spacecraft, ("+y", "-y"), wings, camera_kg=42.0, battery_kg=4.0)
     return Scenario(
         name="26 - Earth observation: data and its downlink",
         description=DESCRIPTIONS["26"],
@@ -2092,12 +2098,14 @@ _PLATFORM_NODE_LIMITS = {  # [degC] operating, survival
 }
 
 
-def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera: bool = False):
+def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera_kg: float = 0.0,
+                      battery_kg: float = 8.0):
     """A thermal model of 23's platform on ``spacecraft``'s stock 3D model:
     the structure (the bus part), a radiator node owning the bus faces
-    ``radiator_faces``, a node per array (``arrays``: part name -> (cells
-    face, mass [kg])), the battery and the avionics inside, and the camera
-    when ``camera``. The avionics dissipate the bus load and reach the
+    ``radiator_faces``, a node per array (``arrays``: node name -> (cells
+    face, mass [kg]), and the array's parts when the node is not named as
+    its one part), the battery and the avionics inside, and the camera when
+    it has a mass (``camera_kg`` [kg]), its tube under MLI. The avionics dissipate the bus load and reach the
     radiator through a heat pipe; the battery has two thermostats; the
     camera dissipates its instrument load."""
     from spacemissionstudio.schema.thermal import (ThermalCaseConfig, ThermalConductorConfig, ThermalConfig,
@@ -2108,12 +2116,13 @@ def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera: b
         operating, survival = _PLATFORM_NODE_LIMITS[kind]
         return {"operating_c": list(operating), "survival_c": None if survival is None else list(survival)}
 
+    parts_of = {name: list(rest[0]) if rest else [name] for name, (_cells, _mass, *rest) in arrays.items()}
     nodes = [ThermalNodeConfig("structure", ["bus"], mass_kg=50.0, material="aluminium_6061_t6",  # [kg]
                                **limits("structure")),
              ThermalNodeConfig("radiator", mass_kg=2.5, material="aluminium_6061_t6"),  # [kg] face sheets
-             *[ThermalNodeConfig(part, [part], mass_kg=mass, specific_heat_j_kg_k=900.0, **limits("array"))
-               for part, (_face, mass) in arrays.items()],  # [kg], [J/(kg*K)] honeycomb panel
-             ThermalNodeConfig("battery", mass_kg=8.0, specific_heat_j_kg_k=1000.0,  # [kg], [J/(kg*K)] Li-ion
+             *[ThermalNodeConfig(name, parts_of[name], mass_kg=mass, specific_heat_j_kg_k=900.0, **limits("array"))
+               for name, (_face, mass, *_parts) in arrays.items()],  # [kg], [J/(kg*K)] honeycomb panel
+             ThermalNodeConfig("battery", mass_kg=battery_kg, specific_heat_j_kg_k=1000.0,  # [kg], [J/(kg*K)] Li-ion
                                **limits("battery")),
              ThermalNodeConfig("avionics", mass_kg=10.0, material="aluminium_6061_t6",  # [kg] boxes and boards
                                **limits("avionics"))]
@@ -2126,10 +2135,11 @@ def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera: b
     faces = [ThermalFaceConfig("bus", coating="mli_kapton_aluminised_1mil", mli_effective_emittance=0.03),
              *[ThermalFaceConfig("bus", face, node="radiator", radiator=True, **radiator)
                for face in radiator_faces]]
-    for part, (cells, _mass) in arrays.items():
+    for name, (cells, _mass, *_parts) in arrays.items():
         back = ("-" if cells[0] == "+" else "+") + cells[1:]
-        faces += [ThermalFaceConfig(part, cells, coating="solar_cell_triple_junction"),
-                  ThermalFaceConfig(part, back, coating="black_paint_z306")]
+        for part in parts_of[name]:
+            faces += [ThermalFaceConfig(part, cells, coating="solar_cell_triple_junction"),
+                      ThermalFaceConfig(part, back, coating="black_paint_z306")]
     conductors = [ThermalConductorConfig("radiator mounts", "structure", "radiator", "value", conductance_w_k=1.0),
                   ThermalConductorConfig("battery isolators", "structure", "battery", "value", conductance_w_k=0.15),
                   ThermalConductorConfig("avionics mounts", "structure", "avionics", "value", conductance_w_k=2.0),
@@ -2137,8 +2147,9 @@ def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera: b
                     for part in arrays]]  # [W/K] each
     dissipations = [ThermalDissipationConfig("avionics", "avionics", source="bus"),
                     ThermalDissipationConfig("battery", "battery", power_w=3.0)]  # [W]
-    if camera:
-        nodes.append(ThermalNodeConfig("camera", ["camera"], mass_kg=6.0, material="aluminium_6061_t6",  # [kg]
+    if camera_kg:
+        faces.append(ThermalFaceConfig("camera", coating="mli_kapton_aluminised_1mil", mli_effective_emittance=0.03))
+        nodes.append(ThermalNodeConfig("camera", ["camera"], mass_kg=camera_kg, material="aluminium_6061_t6",  # [kg]
                                        **limits("camera")))
         conductors.append(ThermalConductorConfig("camera mounts", "structure", "camera", "value",
                                                  conductance_w_k=2.0))  # [W/K] its electronics' heat to the bus

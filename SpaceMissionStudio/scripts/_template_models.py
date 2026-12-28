@@ -42,6 +42,7 @@ from pathlib import Path
 import numpy as np
 
 from spacemissionstudio.model3d import model as model3d
+from spacemissionstudio.model3d.smallsat import earth_observation_satellite
 from spacemissionstudio.model3d.stock import StockModel
 from spacemissionstudio.schema.model import ModelJointConfig, ModelMassPropertiesConfig
 
@@ -307,23 +308,12 @@ def complete_microsat(sc):
     return m
 
 
-def eo_microsat(sc):
-    """The 150 kg Earth-observation microsatellite of 26, 35 and 36 in
-    nadir pointing (hillPoint: -x down, +x up): its 1.0 m^2 array standing
-    on the +z face with cells to the zenith (+x), the camera and the S-band
-    patch on the nadir face, a star tracker looking up."""
-    m = _model(sc, drag_coeff=_FACET_CD)
-    x, y, z = m.size_m
-    m.wings(1.25, 0.8, deploy="z", normal="+x", panels=1, root_gap_m=0.05, sides=("+",), names=("array", ""),
-            mass_kg=3.0)  # [m], [kg]
-    m.camera("-x", 0.22, 0.35, offset=(0.1, -0.15), mass_kg=6.0)  # [m], [kg]
-    m.patch("-x", 0.15, offset=(-0.25, 0.3), name="S-band patch")
-    m.star_tracker("+x", offset=(0.25, -0.3), boresight=(0.8, 0.6, 0.0))
-    m.sun_sensor("css-1", (0.0, 0.0, 1.0), at=m.on_face("+z", (0.3, 0.3)))
-    m.radiator("+y", 0.6)
-    m.radiator("-y", 0.6)
-    _flight_detail(m, sc, boom_face="-z", boom_offset=(0.25 * x, 0.25 * y))
-    return m
+def eo_satellite(sc):
+    """The 150 kg Earth-observation satellite of 26, 35 and 36: the
+    detailed model of ``model3d.smallsat``, on the spacecraft's own wheels."""
+    wheels = [a.params["gsHat_B"] for a in sc.actuators if a.kind == "reaction_wheel"]
+    return earth_observation_satellite(wheels, dry_mass_kg=sc.dry_mass_kg, size_m=bus_size(sc, sc.dry_mass_kg),
+                                       drag_coeff=_FACET_CD)
 
 
 def flexible_wings(sc):
@@ -456,13 +446,13 @@ BUILDERS = {
     "23": {"*": complete_microsat},
     "24": {"*": formation},
     "25": {"*": lambda sc: microsat(sc)},
-    "26": {"*": eo_microsat},
+    "26": {"*": eo_satellite},
     "27": {"*": flexible_wings},
     "29": {"*": roe_sat},
     "30": {"*": probe},
     "31": {"*": lambda sc: probe(sc, camera_m=(0.2, 0.35))},
-    "35": {"*": eo_microsat},
-    "36": {"*": eo_microsat},
+    "35": {"*": eo_satellite},
+    "36": {"*": eo_satellite},
     "37": {"*": lambda sc: microsat(sc)},
     "39": {"*": lambda sc: microsat(sc)},
     "40": {"ep-sat": electric_microsat, "twin-sat": lambda sc: microsat(sc)},
