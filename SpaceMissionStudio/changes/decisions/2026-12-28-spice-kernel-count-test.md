@@ -4,13 +4,21 @@ The Docs Deployment job on `develop` failed 3 times in 22 runs, on
 Basilisk's `test_multipleInterfaces.py` with `assert 4 == 0`. Its first step
 assumed that no SPICE kernel was loaded in the pytest worker.
 
-Cause, reproduced with the job's own build (probe run 52292996497): after
-`tests/test_scenarioStationKeepingMultiSat.py` the process keeps 4 kernels
-loaded. The test then failed when it ran later in the same worker.
+Cause, reproduced with the job's own build in one process:
 
-- The test now counts the kernels loaded at its start, after `gc.collect()`.
-  At its end the count must be back to that number.
+- `tests/test_scenarioStationKeepingMultiSat.py::...[3-True]` can leave 4
+  kernels loaded. They belong to objects that only the garbage collector
+  frees: `gc.collect()` brings the count back to 0 (probe run 52306236169).
+- The `[3-False]` case frees them when it runs after `[3-True]`. The random
+  test order decides which runs last, hence 3 failures in 22 runs.
+- `[3-True]` and then the original test: `assert 4 == 0` (probe runs
+  52292996497 and 52302576831). The changed test passes after it and alone.
+
+What changed:
+
+- The test calls `gc.collect()` first. That alone frees the leftover. It
+  then counts the kernels loaded, and at its end the count must be back to
+  that number.
 - Only this one upstream test file changes. Its comment and
   `docs/developer/upstream-sync.md` name the difference, so the next sync
   keeps it.
-- Not changed: the scenario test that leaves the kernels loaded.
