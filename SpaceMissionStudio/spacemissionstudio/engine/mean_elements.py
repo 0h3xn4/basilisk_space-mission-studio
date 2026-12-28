@@ -73,6 +73,7 @@ def _critical_band(inclination_rad: float):
 def _map_at(req_m: float, j2: float, source, target, sign: int, used_rad: float) -> None:
     """``clMeanOscMap`` evaluated at inclination ``used_rad``, with the
     inclination difference carried across."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities import orbitalMotion
 
     moved = orbitalMotion.ClassicElements()
@@ -92,6 +93,7 @@ def cl_mean_osc_map(req_m: float, j2: float, source, target, sign: int) -> None:
     """``clMeanOscMap(req, j2, source, target, sign)`` (sign -1: osculating
     to mean, +1: mean to osculating), finite and continuous at the critical
     inclination and at 0 and 180 deg. ``source`` is left unchanged."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities import orbitalMotion
 
     inclination = source.i
@@ -152,6 +154,7 @@ def osculating_from_mean(req_m: float, j2: float, mean):
     elements are corrected until mapping them back gives ``mean``, as
     ``roe_formation.follower_orbit`` does, in equinoctial elements (well
     defined for circular and equatorial orbits)."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities import orbitalMotion
 
     osculating = orbitalMotion.ClassicElements()

@@ -54,7 +54,7 @@ Windows. Details: [Getting started, section 1](getting-started.md#1-what-you-nee
 Once. The installers contain Python, Basilisk and most of the reference
 data. Some data files they may not pass on: space weather, two gravity
 fields, albedo maps and atmosphere tables. On the first start, the app
-asks to fetch them (about 30 MB). From source, you need the internet one
+asks to fetch them (about 5 MB). From source, you need the internet one
 time, to install and to get the reference data. After that, the app works
 offline:
 

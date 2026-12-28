@@ -449,6 +449,7 @@ def _short_period(design: Design, raan: float) -> tuple:
     anomaly = -argp
     a = design.semi_major_axis_km
     try:
+        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.utilities import orbitalMotion
 
         from .mean_elements import osculating_from_mean

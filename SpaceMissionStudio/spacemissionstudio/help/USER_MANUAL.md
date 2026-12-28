@@ -135,7 +135,7 @@ solar-activity prediction.
 
 On the first start, the card **Fetch or
 update reference data?** on **Home** asks to download them, one time
-(about 30 MB). After that, the app works offline. Without internet, copy
+(about 5 MB). After that, the app works offline. Without internet, copy
 them from another computer ([Reference data](docs/user-manual/reference-data.md#work-offline)).
 
 **No installer, or do you want to run it from source?**

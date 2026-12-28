@@ -134,6 +134,7 @@ def spectrum(time_s: np.ndarray, signal: np.ndarray) -> tuple:
 def _estimate(imbalances: list, inertia, center_of_mass) -> np.ndarray:
     """[rad] The rigid-hub swing per axis of wheels at one frequency, each
     with the phase Basilisk gives its rotor at the start (``w2Hat0_B``)."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities import simIncludeRW
 
     inertia = np.asarray(inertia, dtype=float).reshape(3, 3)
@@ -155,6 +156,7 @@ def run(sc, speeds_rpm: dict | None = None, steps_per_period: int = STEPS_PER_PE
     """Run spacecraft ``sc``'s wheels with their imbalance (module
     docstring). ``speeds_rpm`` gives a wheel's speed by its name, over the
     one :mod:`engine.wheel_jitter` takes."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import messaging
     from Basilisk.simulation import reactionWheelStateEffector, spacecraft
     from Basilisk.utilities import SimulationBaseClass, macros, simIncludeRW

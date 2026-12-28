@@ -40,6 +40,7 @@ from __future__ import annotations
 import math
 from types import SimpleNamespace
 
+import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 
 #: Task priority: before the wheel effector (20), which reads the command it writes.

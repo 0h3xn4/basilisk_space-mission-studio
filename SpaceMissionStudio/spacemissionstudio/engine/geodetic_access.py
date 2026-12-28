@@ -41,6 +41,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 
 from . import geodesy

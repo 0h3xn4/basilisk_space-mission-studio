@@ -47,6 +47,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 
+import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.simulation import svIntegrators
 
 NAME = "dp87"

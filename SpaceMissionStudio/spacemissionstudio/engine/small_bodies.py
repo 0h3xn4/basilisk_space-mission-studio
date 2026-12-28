@@ -215,6 +215,7 @@ def import_file(path, name: str = EROS.name, directory: Path | None = None) -> I
 
 def shape_data_file(small_body: SmallBody):
     """Basilisk's ``DataFile`` entry of the body's shape."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities.supportDataTools.dataFetcher import DataFile
 
     return getattr(DataFile.LocalGravData, small_body.shape_data_file)

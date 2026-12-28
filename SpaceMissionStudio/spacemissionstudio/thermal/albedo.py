@@ -55,6 +55,7 @@ def albedo_flux(planet: str, normals_b: np.ndarray, times_s: np.ndarray, positio
     data file (used when ``coefficient`` is None); ``coefficient`` uses
     Basilisk's constant-albedo model instead. ``dcm_pn`` (n, 3, 3) is the
     planet's orientation, needed by a map."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import messaging
     from Basilisk.simulation import albedo
 

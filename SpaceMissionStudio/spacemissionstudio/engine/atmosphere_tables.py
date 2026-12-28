@@ -73,6 +73,7 @@ def table(name: str) -> AtmosphereTable:
 
 def data_file(name: str):
     """The table's Basilisk ``DataFile`` member (Basilisk)."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities.supportDataTools.dataFetcher import DataFile
 
     return getattr(DataFile.AtmosphereData, TABLES[name].data_file)
@@ -81,6 +82,7 @@ def data_file(name: str):
 def load(name: str, path) -> tuple[list, list, list]:
     """``(altitudes [m], densities [kg/m^3], temperatures [K])`` of the
     table at ``path``, ascending, by Basilisk's own reader (Basilisk)."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities.readAtmTable import readAtmTable
 
     altitudes, densities, temperatures = readAtmTable(str(path), TABLES[name].reader)

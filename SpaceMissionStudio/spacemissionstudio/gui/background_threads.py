@@ -41,10 +41,12 @@ counts against its thresholds and collects the generation that is due
 
 **One heavy first import at a time.** The start-up warm-ups (the
 space-weather file, plotly's figure classes) and a run's first import of
-the engine each import large packages. CPython's import is thread safe, so
-this is not known to crash. They take :data:`FIRST_IMPORTS` all the same,
-so that they do not import at the same time and the warm-ups do not compete
-with each other for the interpreter.
+the engine each import large packages. They take :data:`FIRST_IMPORTS`, so
+that they do not import at the same time and the warm-ups do not compete
+with each other for the interpreter. The GUI thread and other workers
+import without it, so every place that can import Basilisk first imports
+the package before its parts: the other order ends one of two threads with
+a deadlock error (K44-18, ``tests/test_basilisk_first_import.py``).
 
 **pandas, imported in a worker.** A Monte Carlo batch's worker and the
 worker of a case run again need pandas (Basilisk's Monte Carlo controller

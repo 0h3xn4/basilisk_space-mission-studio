@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import math
 
+import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 
 #: Task priority: after the atmosphere models (390), before the drag effectors (100).

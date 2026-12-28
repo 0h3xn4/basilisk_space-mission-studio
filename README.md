@@ -35,7 +35,7 @@ You work in forms, not in code. It answers questions such as these:
 | Other systems, or Python | The source code | [Install from source](SpaceMissionStudio/docs/getting-started.md#5-path-c-from-source-step-by-step) |
 
 You need no Python and no other program. On the first start, the app asks
-to download some data files (about 30 MB), one time. After that, it works
+to download some data files (about 5 MB), one time. After that, it works
 offline.
 
 Do you need more help?
