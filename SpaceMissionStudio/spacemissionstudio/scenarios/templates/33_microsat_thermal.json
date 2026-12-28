@@ -7138,7 +7138,7 @@
           }
         ],
         "solver": {
-          "time_step_s": 10.0
+          "time_step_s": 5.0
         }
       }
     }

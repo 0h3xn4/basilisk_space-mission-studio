@@ -35,8 +35,8 @@ gives the same results as before, but for the two items at the end.
   larger. So most moments of inertia rise. The gains that follow from the
   inertia move with them, and so does every attitude, rate, torque and
   wheel series.
-- **Template 23, thermal step:** 5 s instead of 10 s. The sheets of the
-  wings are light, and the check of the step size asks for it.
+- **Templates 23 and 33, thermal step:** 5 s instead of 10 s. The sheets
+  of the wings are light, and the check of the step size asks for it.
 - **Template 50:** the origin of the body axes is now the centre of mass.
 
 | Template | Quantity | Before | After |

@@ -1999,7 +1999,7 @@ def _microsat_150_thermal(spacecraft):
                             ThermalDissipationConfig("battery", "battery", power_w=3.0)]  # [W]
     thermal.heaters = [ThermalHeaterConfig("battery heater A", "battery", 8.0, 12.0, 15.0),  # [W], [degC]
                        ThermalHeaterConfig("battery heater B", "battery", 8.0, 10.0, 12.0)]  # the backup, lower
-    thermal.solver.time_step_s = 10.0  # [s] the arrays' eclipse exit at the run's start needs it (step check)
+    thermal.solver.time_step_s = 5.0  # [s] the arrays' eclipse exit at the run's start needs it (step check)
     _mesh_microsat(thermal, ("bus", "array +y", "array -y", "radiator"))
     # The three presets, and the cold one in safe mode: the avionics down to 15 W.
     thermal.cases = [ThermalCaseConfig("nominal", "nominal"), ThermalCaseConfig("hot", "hot"),

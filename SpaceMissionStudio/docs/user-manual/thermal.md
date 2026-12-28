@@ -424,7 +424,7 @@ margins stays version 1.
 
 | Finding | What to do |
 |---|---|
-| Halving the time step changes the temperatures by more than 0.5 K | Set a shorter **Time step [s]** on the tab **Solver**. Template 33 uses 10 s: a light panel at eclipse exit needs it |
+| Halving the time step changes the temperatures by more than 0.5 K | Set a shorter **Time step [s]** on the tab **Solver**. Template 33 uses 5 s: a light panel at eclipse exit needs it |
 | The orbit-periodic start did not converge | Increase **Max orbits**. If a heater cycles over many orbits on a large structure, the spacecraft has no orbit-periodic state. Put the unit on isolators, as the battery of template 33 is, or solve from fixed temperatures (**Start** `fixed`) |
 
 ### Shading

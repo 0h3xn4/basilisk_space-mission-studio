@@ -369,7 +369,7 @@ def test_26_the_memory_overflows_between_berlin_pass_groups_and_the_patch_link_h
 def test_23_and_26_thermal_models_keep_every_unit_within_its_limits():
     """Template detail wave 3: 23's six-node thermal model on its own run
     (under an orbit, so solved from the steady state) keeps the battery at
-    18 to 23 degC and the avionics at 1 to 8 degC; 26's on a quarter day
+    16 to 20 degC and the avionics at -1 to 5 degC; 26's on a quarter day
     keeps the camera at 3 to 7 degC, the avionics at -5 to 1 degC and the
     battery at 16 to 21 degC. No case leaves a limit; the heaters stay
     off."""
@@ -390,8 +390,8 @@ def test_23_and_26_thermal_models_keep_every_unit_within_its_limits():
     analysis = api.thermal(scenario, result, size_heaters=False)
     assert any("shorter than an orbit" in f for f in analysis.cases[0].findings)
     found = ranges(analysis)
-    assert 17.5 < found["battery"][0] and found["battery"][1] < 23.5  # [degC] "18 to 23 degC"
-    assert 0.5 < found["avionics"][0] and found["avionics"][1] < 8.5  # [degC] "1 to 8 degC"
+    assert 15.5 < found["battery"][0] and found["battery"][1] < 20.5  # [degC] "16 to 20 degC"
+    assert -1.5 < found["avionics"][0] and found["avionics"][1] < 5.5  # [degC] "-1 to 5 degC"
 
     scenario = _template("26")
     found = ranges(api.thermal(scenario, _run(scenario, duration_days=0.25), size_heaters=False))

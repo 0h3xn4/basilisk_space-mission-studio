@@ -401,7 +401,7 @@ near zero.
 - smallsat-1.battery_charge: full in sunlight, about 35 Wh used in the 35 min eclipse.
 - Spacecraft model › Mass budget and Power › Power budget: the list's mass and power (example values with \
 sources; see 38).
-- Thermal › Solve: the battery at 18 to 23 degC, the avionics at 1 to 8 degC (heat pipe to the -x radiator).
+- Thermal › Solve: the battery at 16 to 20 degC, the avionics at -1 to 5 degC (heat pipe to the -x radiator).
 
 Try changing:
 - Pointing mode locationPointing at berlin-gs, to aim at the station.
