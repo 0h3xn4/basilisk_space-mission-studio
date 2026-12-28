@@ -17,7 +17,7 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-28: a detailed satellite in every template (decisions SM-1 to SM-6)
+## 2026-12-28: a detailed satellite in every template (PR #626, decisions SM-1 to SM-7)
 
 **Numbers change in the templates with an attitude, a thermal model, a
 budget or a surface model.** Every template has a new 3D model with its
@@ -30,8 +30,8 @@ gives the same results as before, but for the two items at the end.
 - **Orbit-only templates:** the trajectories do not change. The stored
   inertia does, and such a run does not use it.
 - **Orbits of the other templates:** the new surfaces change drag and solar
-  pressure a little. The largest shift is about 4 m in 34, and 2 m in 26
-  and 35.
+  pressure a little. The largest shift is about 4 m, in 34. In 26, 35 and
+  36 it is about 2 m.
 - **Dry mass:** unchanged, but for templates 33 and 34. Those go from 148
   to 150 kg, because the tank and its thrusters are parts now.
 - **Inertia:** the units sit where a satellite has them, and the wings are
@@ -59,8 +59,8 @@ gives the same results as before, but for the two items at the end.
 
 Two changes can reach a scenario of your own (decisions SM-5 and SM-6):
 
-- A drawn cover within 25 mm over a face no longer shades that face, in
-  the radiation of the thermal model and in the fields of view.
+- A drawn cover within 25 mm over a face no longer shades that face. This
+  holds for the thermal model and for the fields of view.
 - Generate proposes one node per group for the parts that are not in the
   surface model, when a model has more than 40 parts. A thermal model
   that you have already does not change.

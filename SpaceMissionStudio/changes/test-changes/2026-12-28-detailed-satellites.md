@@ -37,6 +37,8 @@ mesh of a node and of the banded map do the same.
 - `tests/gui/test_thermal_viewer.py`: the avionics and the battery of
   template 33 are several units each now, which do not touch. A mesh
   needs parts that touch. So the test meshes the nodes of one part only.
+- `tests/gui/test_thermal_mesh_tab.py`: Generate leaves a group of units
+  without a mesh (SM-6). The test asks for triangles in every mesh.
 - `tests/gui/test_spacecraft_editor.py`: the suggested gains follow the
   new inertia.
 - `tests/test_facet_shadowing.py`, `tests/test_scene3d.py` and

@@ -218,7 +218,7 @@ multi-body simulation, in this order.
 
 ## Done
 
-- **Better 3D models of the spacecraft.** Done in pull request @PR@
+- **Better 3D models of the spacecraft.** Done in pull request #626
   (2026-12-28, decisions SM-1 to SM-7). Every template, each new
   spacecraft and the presets have a detailed satellite of the project's
   own design. The parts have the sizes and masses of published units,
