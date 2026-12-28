@@ -305,6 +305,26 @@ def test_the_earth_shows_land_not_only_ocean(qapp):
     assert land / earth > 0.25, f"only {land} of {earth} Earth pixels look like land"
 
 
+def test_a_failed_texture_read_is_logged_and_not_kept(qapp, monkeypatch, caplog, tmp_path):
+    """A moment in which the Earth texture cannot be read (on Windows another
+    process can hold the file) leaves that one icon a plain ocean and logs
+    why; the next icon reads the texture again instead of keeping the
+    failure until the app restarts."""
+    import logging
+
+    from spacemissionstudio.gui import icons
+
+    texture = icons._EARTH_TEXTURE
+    missing = tmp_path / "earth_day_2k.jpg"
+    monkeypatch.setattr(icons, "_earth_layer_made", None, raising=False)
+    monkeypatch.setattr(icons, "_EARTH_TEXTURE", missing)
+    with caplog.at_level(logging.WARNING, logger="spacemissionstudio.gui.icons"):
+        assert icons._earth_layer() is None
+    assert any(str(missing) in record.getMessage() for record in caplog.records), caplog.text
+    monkeypatch.setattr(icons, "_EARTH_TEXTURE", texture)
+    assert icons._earth_layer() is not None, "a failed read was kept"
+
+
 def test_the_svg_keeps_the_scene_inside_the_plate(qapp):
     """The SVG (QSvgGenerator leaves clip paths out) draws nothing outside
     the rim: rendered on a transparent canvas, the four corners outside the

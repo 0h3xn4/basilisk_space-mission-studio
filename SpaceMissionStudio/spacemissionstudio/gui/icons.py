@@ -68,16 +68,18 @@ real satellites.
 
 from __future__ import annotations
 
-import functools
+import logging
 import math
 import re
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import (QColor, QGuiApplication, QIcon, QImage, QLinearGradient, QPainter, QPainterPath,
+from PySide6.QtGui import (QColor, QGuiApplication, QIcon, QImage, QImageReader, QLinearGradient, QPainter, QPainterPath,
                            QPainterPathStroker, QPen, QPixmap, QRadialGradient)
 
 from .theme.palettes import APP_ICON
+
+_logger = logging.getLogger(__name__)
 
 _GOLD = APP_ICON["body"]  # satellite body -- see module docstring for why gold, not decorative
 
@@ -176,18 +178,24 @@ def _colour(key: str, alpha: int = 255) -> QColor:
 
 def _texture_array(path: Path):
     """The image at ``path`` as an ``(height, width, 3)`` uint8 array, or
-    ``None`` when it cannot be read."""
+    ``None`` when it cannot be read. A failed read is logged with the
+    reader's reason (a missing file, a missing image plugin, a file
+    another process holds for a moment)."""
     import numpy as np
 
-    image = QImage(str(path))
+    reader = QImageReader(str(path))
+    image = reader.read()
     if image.isNull():
+        _logger.warning("Could not read the image %s: %s", path, reader.errorString())
         return None
     image = image.convertToFormat(QImage.Format.Format_RGB888)
     rows = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())
     return rows[:, :image.width() * 3].reshape(image.height(), image.width(), 3).copy()
 
 
-@functools.lru_cache(maxsize=1)
+_earth_layer_made: QImage | None = None  # kept once made; a failed read is not kept
+
+
 def _earth_layer() -> QImage | None:
     """The Earth as a lit globe on the whole design grid, at
     ``_EARTH_LAYER_PX``: the bundled Blue Marble texture of the 3D view
@@ -195,7 +203,18 @@ def _earth_layer() -> QImage | None:
     the Sun's side. Transparent outside the disc. ``None`` when the
     texture is missing; the icon then shows a plain ocean. Made once
     and reused for every size; only the part inside the tile is
-    computed."""
+    computed. A failed read is not kept: the next icon tries again, so
+    one moment in which the file cannot be read does not leave the icon
+    a plain ocean until the app restarts."""
+    global _earth_layer_made
+    if _earth_layer_made is None:
+        _earth_layer_made = _make_earth_layer()
+    return _earth_layer_made
+
+
+def _make_earth_layer() -> QImage | None:
+    """Computes the layer of :func:`_earth_layer`; ``None`` when the
+    texture cannot be read."""
     import numpy as np
 
     texture = _texture_array(_EARTH_TEXTURE)
