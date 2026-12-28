@@ -331,6 +331,39 @@ def test_the_map_is_painted_in_a_worker_and_follows_the_playback(qtbot, monkeypa
 
 
 @pytest.mark.timing
+def _painted_in(image, colour: str) -> int:
+    """How many pixels of ``image`` have exactly ``colour`` (``#RRGGBB``)."""
+    from PySide6.QtGui import QImage
+
+    rgb = image.convertToFormat(QImage.Format.Format_RGB888)
+    rows = np.frombuffer(rgb.constBits(), np.uint8).reshape(rgb.height(), rgb.bytesPerLine())
+    pixels = rows[:, :3 * rgb.width()].reshape(rgb.height(), rgb.width(), 3)
+    return int((pixels == [int(colour[k:k + 2], 16) for k in (1, 3, 5)]).all(axis=2).sum())
+
+
+def test_the_map_draws_the_track_in_its_own_colour_and_the_legend_shows_both(qtbot):
+    """GT-1: the map's image has the ground track's colour and none of the
+    orbit's; the legend shows the orbit's colour on the track's, on the
+    map's dark ground, also in the light theme."""
+    from spacemissionstudio.gui.theme.ground_map_style import ground_map_style
+
+    view = _view(qtbot, "map")
+    view.set_run(*_run(stations=False, inclination_deg=50.0))
+    _mapped(qtbot, view)
+    view.show_frame(250)  # most of the track is flown: solid
+    qtbot.waitUntil(lambda: view.ground_map.frame == 250, timeout=10000)
+    _mapped(qtbot, view)
+    style = ground_map_style("light")
+    track, orbit = style["tracks"][0], style["crafts"][0]
+    image = view.ground_map.image()
+    assert _painted_in(image, track) > 100 and _painted_in(image, orbit) == 0
+    canvas = view.ground_map.canvas
+    rect = view.ground_map.map_rect()
+    legend = canvas.grab().toImage().copy(int(rect.right()) - 100, int(rect.top()), 100, 30)
+    assert _painted_in(legend, orbit) > 10 and _painted_in(legend, track) > 10
+    assert _painted_in(legend, style["night"]) > 100
+
+
 def test_the_map_s_own_paint_is_quick(qtbot):
     """What the GUI thread draws (the worker's image, markers, circles,
     labels, legend) takes a few ms. Each frame is drawn three times and its
@@ -405,7 +438,10 @@ def test_the_map_s_subpoints_are_in_the_runs_earth_fixed_frame():
 # -- the globe: the ground track and the stations -------------------------------------------------------------
 
 def test_the_ground_track_is_on_by_default_flown_solid_and_to_come_dashed(qtbot):
-    """On by default (Q1): solid up to the frame shown, dashed after it; the split moves with the frame."""
+    """On by default (Q1): solid up to the frame shown, dashed after it; the split moves with the frame.
+    Its colour is not the orbit's (GT-1)."""
+    from spacemissionstudio.gui.theme.mission_view_style import mission_view_style
+
     view = _view(qtbot, "globe")
     assert view.toggle_actions["groundTrack"].isChecked()
     view.set_run(*_run(inclination_deg=50.0))
@@ -413,6 +449,9 @@ def test_the_ground_track_is_on_by_default_flown_solid_and_to_come_dashed(qtbot)
     view.show_frame(100)
     wait_until_drawn(qtbot, view, 100)
     craft = _state(qtbot, view)["crafts"][0]
+    style = mission_view_style("light")
+    assert (craft["trackColour"].upper(), craft["colour"].upper()) == (style["tracks"][0], style["crafts"][0])
+    assert craft["trackColour"] != craft["colour"]
     assert craft["track"] is True and craft["trackFuture"] is True and craft.get("trackDashed", True)
     flown, to_come = craft["trackSplit"]
     assert flown > 0 and to_come > 0

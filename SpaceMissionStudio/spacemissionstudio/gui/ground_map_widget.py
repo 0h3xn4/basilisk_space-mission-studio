@@ -30,7 +30,7 @@ tracks, stations and the live map").
 * **Image:** NASA's Blue Marble (``gui/assets/mission_view/``, the 3D
   View's own, public domain; the credit is in the map's tooltip), the 2k
   image, or the 4k image on a map wider than 2048 device pixels.
-* **Ground tracks:** each spacecraft's, in its categorical colour, as on
+* **Ground tracks:** each spacecraft's, in its ground track's colour, as on
   the globe: solid where it has flown, dashed where it is still to fly. A
   track that crosses the date line is cut there, at the latitude where it
   crosses (:func:`wrap_segments`).
@@ -355,7 +355,7 @@ def _draw_tracks(painter: QPainter, request: MapRequest, cache: dict) -> None:
     """Flown (solid) on a layer kept and only added to while the split
     moves forward or the tracks grow; still to come (dashed) on top."""
     width, height, style, scene = request.width, request.height, request.style, request.scene
-    colours = style["crafts"]
+    colours = style["tracks"]
     tracks = [craft.ground_track_deg for craft in scene.crafts]
     counts = [0 if track is None else len(track) for track in tracks]
     splits = [_track_split(craft, count, request.split_s) for craft, count in zip(scene.crafts, counts)]
@@ -855,7 +855,9 @@ class GroundMapWidget(QWidget):
                              style["text_secondary"], mono=True)
 
     def _paint_legend(self, painter: QPainter, rect: QRectF, scene) -> None:
-        """Each spacecraft's colour and name; solid flown, dashed still to fly."""
+        """Each spacecraft's name, with its marker on its ground track's
+        line, as on the map (on its dark ground: the lines are too light for
+        a white panel); solid flown, dashed still to fly."""
         style = self.map_style
         if not scene.crafts:
             return
@@ -874,12 +876,19 @@ class GroundMapWidget(QWidget):
         painter.setPen(QPen(QColor(style["panel_border"]), style["border_px"]))
         painter.setBrush(QColor(style["panel"]))
         painter.drawRoundedRect(box, style["radius_px"], style["radius_px"])
-        colours = style["crafts"]
+        colours, tracks, dot = style["crafts"], style["tracks"], (row - pad) / 2.0
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(style["night"]))
+        painter.drawRoundedRect(QRectF(box.left() + pad, box.top() + pad, sample + 2 * pad,
+                                       row * min(len(scene.crafts), LEGEND_ROWS)), style["radius_px"], style["radius_px"])
         for k, text in enumerate(names):
             y = box.top() + pad + row * k + row / 2.0
             if k < LEGEND_ROWS:
-                painter.setPen(QPen(QColor(colours[k % len(colours)]), style["track_px"] + 1))
+                painter.setPen(QPen(QColor(tracks[k % len(tracks)]), style["track_px"] + 1))
                 painter.drawLine(QPointF(box.left() + gap, y), QPointF(box.left() + gap + sample, y))
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(colours[k % len(colours)]))
+                painter.drawEllipse(QPointF(box.left() + gap + sample / 2.0, y), dot, dot)
             painter.setPen(QColor(style["text"]))
             painter.drawText(QRectF(box.left() + 2 * gap + sample, y - row / 2.0, width, row),
                              Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)

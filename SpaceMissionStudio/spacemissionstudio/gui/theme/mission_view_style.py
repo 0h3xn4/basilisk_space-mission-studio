@@ -19,7 +19,7 @@
 the C++ view), as data it applies with ``setStyle``: the colours of what it
 depicts (the same in every theme), each spacecraft's colour (the
 categorical palette's dark steps in order, in every theme: they are drawn
-on black space), and the CSS of its overlays (the
+on black space) and its ground track's, and the CSS of its overlays (the
 time/speed panel and the labels), which take the theme's surfaces, text
 colours, fonts, sizes and radii. The page itself holds no colour, font
 or size of its own."""
@@ -27,7 +27,8 @@ or size of its own."""
 from __future__ import annotations
 
 from .palettes import (ATMOSPHERE_COLOUR, AXIS_COLOURS, LINE_OF_SIGHT_COLOUR, NADIR_COLOUR, PLAIN_BODY_COLOUR,
-                       SPACE_COLOUR, STATION_COLOUR, STATION_OUTLINE_COLOUR, SUN_COLOUR, VELOCITY_COLOUR, depicted)
+                       SPACE_COLOUR, STATION_COLOUR, STATION_OUTLINE_COLOUR, SUN_COLOUR, VELOCITY_COLOUR, depicted,
+                       ground_tracks)
 from .plotly_template import font_faces
 from .tokens import tokens
 from .typography import (BORDER, MONO_FONT_FAMILY, RADIUS, SIZE, SPACE, UI_FONT_FAMILY, WEB_FONT_STACK, WEB_MONO_STACK,
@@ -93,7 +94,7 @@ def mission_view_style(mode: str) -> dict:
     t = tokens(mode)
     return {
         "mode": mode, "css": overlay_css(t), "panel": overlay_look(t), "space": SPACE_COLOUR, "crafts": depicted(),
-        "sun": SUN_COLOUR, "plain": PLAIN_BODY_COLOUR, "atmosphere": ATMOSPHERE_COLOUR,
+        "tracks": ground_tracks(), "sun": SUN_COLOUR, "plain": PLAIN_BODY_COLOUR, "atmosphere": ATMOSPHERE_COLOUR,
         "axes": list(AXIS_COLOURS), "nadir": NADIR_COLOUR, "velocity": VELOCITY_COLOUR,
         "station": STATION_COLOUR, "link": LINE_OF_SIGHT_COLOUR, "fov": t["accent"], "plume": t["status.caution"],
         "cone_opacity": _CONE_OPACITY, "path_opacity": _PATH_OPACITY, "station_px": _STATION_MARKER_PX,

@@ -145,6 +145,13 @@ MissionStyle::read(const QJsonObject& spec)
     if (style.crafts.empty()) {
         style.crafts.emplace_back(Qt::white);
     }
+    style.tracks.clear();
+    for (const QJsonValue track : spec[u"tracks"].toArray()) {
+        style.tracks.push_back(colourOf(track));
+    }
+    if (style.tracks.empty()) { // a style that names none: as the orbit
+        style.tracks = style.crafts;
+    }
     for (qsizetype k = 0; k < 3; ++k) {
         style.axes[static_cast<std::size_t>(k)] = colourOf(spec[u"axes"][k]);
     }
@@ -835,10 +842,11 @@ MissionScene::drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear)
         const int all = craft.trackPoint.empty() ? 0 : craft.trackPoint.back() + 1;
         craft.trackSplit = {flown > 0 ? split + 1 : 0, std::max(0, all - split)};
         if (on("groundTrack")) {
+            const QColor& ground = style_.tracks[n % style_.tracks.size()];
             const Place turned{{}, Turn::about(kNorth, rotation())};
-            Item past = line(craft.track, colour, style_.trackOpacity, turned);
+            Item past = line(craft.track, ground, style_.trackOpacity, turned);
             past.count = craft.trackSplit.first;
-            Item future = line(craft.track, colour, style_.futureTrackOpacity, turned);
+            Item future = line(craft.track, ground, style_.futureTrackOpacity, turned);
             future.first = split;
             future.count = craft.trackSplit.second;
             future.dash = style_.dashPx * kmPerPx_;
@@ -1147,6 +1155,7 @@ MissionScene::state() const
           {QStringLiteral("turned"), turned},
           {QStringLiteral("trackSplit"), QJsonArray{craft.trackSplit.first, craft.trackSplit.second}},
           {QStringLiteral("colour"), style_.crafts.empty() ? QString() : style_.crafts[n % style_.crafts.size()].name()},
+          {QStringLiteral("trackColour"), style_.tracks[n % style_.tracks.size()].name()},
           {QStringLiteral("painted"), craft.painted < 0 ? QJsonValue() : QJsonValue(static_cast<qint64>(craft.painted))},
         };
         said[u"ghost"] = data.believed.empty() ? QJsonValue() : QJsonValue(on("estimates") && !from);
