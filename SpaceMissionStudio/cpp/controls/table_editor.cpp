@@ -44,6 +44,30 @@ using Column = TableEditor::Column;
 using Takes = TableEditor::Takes;
 
 QString
+joined(const QJsonArray& numbers, const QString& between, int digits)
+{
+    QStringList parts;
+    for (const QJsonValue& number : numbers)
+        parts << QString::number(number.toDouble(), 'g', digits);
+    return parts.join(between);
+}
+
+/// The numbers of a text; empty when one does not read.
+QJsonArray
+numbersOf(const QString& text, QChar between)
+{
+    QJsonArray numbers;
+    for (const QString& part : text.split(between)) {
+        bool ok = false;
+        const double value = part.trimmed().toDouble(&ok);
+        if (!ok || !std::isfinite(value))
+            return {};
+        numbers << value;
+    }
+    return numbers;
+}
+
+QString
 shown(const QJsonValue& value, const Column& column, int digits)
 {
     switch (column.takes) {
@@ -57,12 +81,21 @@ shown(const QJsonValue& value, const Column& column, int digits)
                     return words;
             return value.toString();
         }
-        case Takes::Vector: {
-            QStringList parts;
-            for (const QJsonValue& part : value.toArray())
-                parts << QString::number(part.toDouble(), 'g', digits);
-            return parts.join(u", "_s);
+        case Takes::Matrix: {
+            const QJsonArray all = value.toArray();
+            const auto isZero = [&all](int at) { return all[at].toDouble() == 0.0; };
+            const bool diagonal = all.size() == 9 && isZero(1) && isZero(2) && isZero(3) && isZero(5) && isZero(6) &&
+                                  isZero(7);
+            return joined(diagonal ? QJsonArray{ all[0], all[4], all[8] } : all, u", "_s, digits);
         }
+        case Takes::Moves: {
+            QStringList moves;
+            for (const QJsonValue& move : value.toArray())
+                moves << joined(move.toArray(), u": "_s, digits);
+            return moves.join(u"; "_s);
+        }
+        case Takes::Vector:
+            return joined(value.toArray(), u", "_s, digits);
         case Takes::Number:
         case Takes::NumberOrNone:
             break;
@@ -283,14 +316,26 @@ TableEditor::cellValue(int row, int at, QString* problem) const
             }
             return refuse(u"must be "_s + all.join(u" or "_s));
         }
-        case Takes::Vector: {
-            QJsonArray vector;
-            for (const QString& part : text.split(u',')) {
-                const double value = part.trimmed().toDouble(&ok);
-                if (!ok || !std::isfinite(value))
-                    return refuse(u"must be three numbers, x, y, z"_s);
-                vector << value;
+        case Takes::Matrix: {
+            const QJsonArray all = numbersOf(text, u',');
+            if (all.size() == 3)
+                return QJsonArray{ all[0], 0.0, 0.0, 0.0, all[1], 0.0, 0.0, 0.0, all[2] };
+            return all.size() == 9 ? QJsonValue(all)
+                                   : refuse(u"must be Ixx, Iyy, Izz, or all nine numbers, row by row"_s);
+        }
+        case Takes::Moves: {
+            QJsonArray moves;
+            const QStringList parts = text.isEmpty() ? QStringList() : text.split(u';');
+            for (const QString& part : parts) {
+                const QJsonArray move = numbersOf(part, u':');
+                if (move.size() != 2)
+                    return refuse(u"must be time: target, with ; between two moves, such as 10: 30; 120: 0"_s);
+                moves << move;
             }
+            return moves;
+        }
+        case Takes::Vector: {
+            const QJsonArray vector = numbersOf(text, u',');
             return vector.size() == 3 ? QJsonValue(vector) : refuse(u"must be three numbers, x, y, z"_s);
         }
     }

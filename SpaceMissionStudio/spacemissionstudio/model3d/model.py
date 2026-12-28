@@ -32,9 +32,10 @@ when they are typed in. :func:`stale_fields` says which of them no longer
 match the model.
 
 **Mass bookkeeping.** The model's mass is what the hub carries.
-``dry_mass_kg`` counts flexible solar arrays too (they are their own state
-effectors with their own mass, see ``engine.solar_arrays``), so applying
-adds their mass to the model's. Parts drawn for an array should therefore
+``dry_mass_kg`` counts flexible solar arrays and the segments of arms and
+booms too (they are their own state effectors with their own mass, see
+``engine.solar_arrays`` and ``engine.arms``), so applying adds their mass
+to the model's. Parts drawn for an array or a segment should therefore
 have ``counts_toward_mass`` off. Station-keeping propellant stays outside
 ``dry_mass_kg``, as before.
 
@@ -52,6 +53,7 @@ from pathlib import Path
 import numpy as np
 
 from ..hashing import file_sha256  # model3d.model.file_sha256, as callers import it
+from ..schema.arms import all_segments
 from ..schema.scenario import FacetConfig
 from . import mass_properties as mp
 from . import mesh_files, obj_io, shapes, surfaces
@@ -366,8 +368,9 @@ def face_property(model, part_name: str, face: str, group: str | None = None):
     return next((fp for fp in getattr(model, "face_properties", []) if fp.part == part_name and fp.face == group), None)
 
 
-def _arrays_mass_kg(sc_config) -> float:
-    return float(sum(array.mass_kg for array in sc_config.solar_arrays))
+def _effectors_mass_kg(sc_config) -> float:
+    """[kg] The flexible solar arrays and the segments of arms and booms."""
+    return float(sum(part.mass_kg for part in [*sc_config.solar_arrays, *all_segments(sc_config)]))
 
 
 def _clean(value: float) -> float:
@@ -402,7 +405,7 @@ def applied_values(sc_config, derived: DerivedModel, orbit_only: bool = False) -
     values: dict = {}
     if model.apply_mass_properties and derived.mass_properties is not None:
         props = tidy(derived.mass_properties)
-        values["dry_mass_kg"] = _clean(props.mass_kg + _arrays_mass_kg(sc_config))
+        values["dry_mass_kg"] = _clean(props.mass_kg + _effectors_mass_kg(sc_config))
         values["center_of_mass_b_m"] = [float(v) for v in props.center_of_mass_m]
         values["inertia_kg_m2"] = [float(v) for v in props.inertia_kg_m2.reshape(9)]
     if model.apply_facets and not orbit_only and derived.facets is not None:

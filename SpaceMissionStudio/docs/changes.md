@@ -17,6 +17,19 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: schema version 39, arms and booms (decisions MB-1 to MB-8)
+
+**No existing number changes.** The scenario file moves to version 39 for
+the spacecraft lists `hinged_segments` and `sliding_segments`. They are
+new and opt-in: a scenario without them builds the same simulation as
+before.
+
+- **Affected:** only scenarios that have segments. Each template's saved
+  text changes in its `schema_version` line only, so its hash changes.
+- Checked with `tests/test_arms.py`, `tests/gui/test_arms_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
 ## 2026-12-28: meshed thermal parts follow their group (decision MG-1)
 
 **Numbers change only in a scenario with a meshed thermal part in a

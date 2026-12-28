@@ -137,6 +137,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..schema.arms import all_segments
 from . import control_gains
 
 #: [arcsec] in one radian.
@@ -545,6 +546,8 @@ def wheel_jitter(sc) -> list[WheelJitter]:
         elif sc.solar_arrays:
             notes.append(f"{imbalance.wheel}: without a speed the swing is the hub's alone; the solar arrays' "
                          "flexing is left out")
+        if all_segments(sc):
+            notes.append(f"{imbalance.wheel}: the arms and booms are left out")
         found.append(WheelJitter(imbalance, swing, torque, period, tuple(notes), harmonics, flexible))
     return found
 

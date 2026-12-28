@@ -45,6 +45,8 @@ class TableEditor : public ListEditor
         NumberOrNone, ///< an empty cell is null
         YesNo,
         Vector, ///< "x, y, z"
+        Matrix, ///< nine numbers, row by row; "xx, yy, zz" when the others are zero
+        Moves,  ///< a list of [time, target]: "time: target; time: target"
         Word,   ///< one of `words`, chosen from a list
     };
     struct Column

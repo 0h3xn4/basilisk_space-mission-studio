@@ -11,7 +11,7 @@
 //  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
 //  of every package. Third-party components, each under its own licence,
 //  are listed in THIRD_PARTY_NOTICES.
-// The lists of a spacecraft that are tables: its facets, solar arrays, slosh modes, instruments ...
+// The lists of a spacecraft that are tables: its facets, solar arrays, slosh modes, arms and booms, instruments ...
 
 #pragma once
 
@@ -21,8 +21,10 @@ namespace sms {
 
 TableEditor::Kind facetTable();
 TableEditor::Kind gainTable();
+TableEditor::Kind hingedSegmentTable();
 TableEditor::Kind instrumentTable();
 TableEditor::Kind roeTargetTable();
+TableEditor::Kind slidingSegmentTable();
 TableEditor::Kind sloshTable();
 TableEditor::Kind solarArrayTable();
 

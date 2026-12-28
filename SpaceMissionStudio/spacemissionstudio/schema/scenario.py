@@ -106,6 +106,8 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
 from .links import compact as compact_link
+from . import arms as arms_schema
+from .arms import HingedSegmentConfig, SlidingSegmentConfig  # noqa: F401 -- re-exported (schema 39, decision MB-1)
 from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 32, OV-1)
 from .overrides import is_attribute_path
 from .tle_format import TLEError, check_lines
@@ -872,7 +874,8 @@ def _validate_earth_radiation_pressure(sc) -> None:
 
 def _validate_slosh(sc) -> None:
     """A spacecraft's slosh modes (schema 20): each mode, unique names, and
-    the arrays and slosh masses lighter than the whole dry spacecraft."""
+    the arrays, slosh masses and moving segments lighter than the whole dry
+    spacecraft."""
     for mode in sc.slosh:
         mode.validate(sc.name)
     slosh_names = [mode.name for mode in sc.slosh]
@@ -880,6 +883,10 @@ def _validate_slosh(sc) -> None:
     _require(sum(array.mass_kg for array in sc.solar_arrays) + sum(mode.mass_kg for mode in sc.slosh)
              < sc.dry_mass_kg,
              f"{sc.name}: the solar arrays and slosh masses weigh as much as dry_mass_kg or more -- "
+             "dry_mass_kg is the whole spacecraft, those included")
+    segments = arms_schema.all_segments(sc)
+    _require(not segments or sum(part.mass_kg for part in [*sc.solar_arrays, *sc.slosh, *segments]) < sc.dry_mass_kg,
+             f"{sc.name}: the solar arrays, slosh masses and moving segments weigh as much as dry_mass_kg or more -- "
              "dry_mass_kg is the whole spacecraft, those included")
 
 
@@ -2293,6 +2300,9 @@ class SpacecraftConfig:
     data_handling: DataHandlingConfig | None = None
     solar_arrays: list = field(default_factory=list)  # SolarArrayConfig: flexible, hinged arrays
     slosh: list = field(default_factory=list)  # SloshConfig: propellant slosh modes (schema 20); written only when set
+    # Arms and booms (schema.arms, schema 39); each list is written only when set.
+    hinged_segments: list = field(default_factory=list)  # HingedSegmentConfig: the segments of jointed arms
+    sliding_segments: list = field(default_factory=list)  # SlidingSegmentConfig: the segments of telescopic booms
     station_keeping: StationKeepingConfig | None = None
     geo_station_keeping: GeoStationKeepingConfig | None = None
     # Station keeping on a libration-point orbit (LibrationStationKeepingConfig, schema 24); written only when set.
@@ -2692,6 +2702,7 @@ class SpacecraftConfig:
         _require(sum(array.mass_kg for array in self.solar_arrays) < self.dry_mass_kg,
                   f"{self.name}: the solar arrays weigh as much as dry_mass_kg or more -- dry_mass_kg is the "
                   "whole dry spacecraft, arrays included")
+        arms_schema.validate_segments(self)
         _validate_slosh(self)
         _validate_facet_shadowing(self)
         _validate_earth_radiation_pressure(self)
@@ -3795,12 +3806,13 @@ class Scenario:
         _require(len(imported) == len(set(imported)), f"imports records a value more than once: {imported}")
         preset_for = [record.spacecraft for record in self.presets]
         _require(len(preset_for) == len(set(preset_for)), f"presets names a spacecraft more than once: {preset_for}")
-        flexible = [sc.name for sc in self.spacecraft if sc.solar_arrays or sc.slosh]
+        flexible = [sc.name for sc in self.spacecraft
+                    if sc.solar_arrays or sc.slosh or arms_schema.all_segments(sc)]
         _require(self.simulation_mode == "orbit_only" or self.sim_settings.integrator not in ORBIT_ONLY_INTEGRATORS,
                   f"sim_settings.integrator {self.sim_settings.integrator!r} is for orbit-only runs: its long steps "
                   "would skip the attitude control -- set simulation_mode to orbit_only, or use rkf78")
         _require(not flexible or self.sim_settings.integrator in ("rkf45", "rkf78"),
-                  f"{flexible[0] if flexible else ''}: flexible solar arrays and slosh need an adaptive integrator "
+                  f"{flexible[0] if flexible else ''}: flexible solar arrays, slosh, arms and booms need an adaptive integrator "
                   f"(rkf45 or rkf78) -- with {self.sim_settings.integrator!r} a hinge oscillating faster than the "
                   "step diverges")
         if self.simulation_mode == "orbit_only":
@@ -3825,6 +3837,9 @@ class Scenario:
                 _require(not sc.slosh,
                          f"{sc.name}: slosh is set but scenario.simulation_mode is 'orbit_only' -- the liquid moves "
                          "with the attitude 'full_attitude' mode simulates, or remove the slosh modes")
+                _require(not arms_schema.all_segments(sc),
+                         f"{sc.name}: arms or booms are set but scenario.simulation_mode is 'orbit_only' -- they move "
+                         "the attitude 'full_attitude' mode simulates, or remove the hinged and sliding segments")
                 _require(not sc.facets,
                           f"{sc.name}: facets are set but scenario.simulation_mode is 'orbit_only' -- their "
                           "drag and SRP depend on the attitude 'full_attitude' mode simulates, or remove them")
@@ -3948,6 +3963,10 @@ class Scenario:
                           f"{sc.name}: optical_navigation runs at most {single_run_days:g} days "
                           "(sim_settings.duration_days; its filter is not carried between segments) "
                           "-- shorten the run", **one_run)
+                _require(not arms_schema.all_segments(sc),
+                         f"{sc.name}: arms and booms run at most {single_run_days:g} days "
+                         "(sim_settings.duration_days; the times of their moves count from the start of the run) "
+                         "-- shorten the run", **one_run)
         # engine.service.SimulationService.build() raises a
         # SimulationServiceError for this same condition (power/
         # station_keeping/enable_srp all need the real eclipse shadow
@@ -4312,7 +4331,8 @@ class Scenario:
                 raise _StructureError(f"{where}: missing field 'orbit'")
             sc["orbit"] = _record(OrbitIC, sc["orbit"], f"{where}.orbit")
             for name, cls in (("sensors", SensorConfig), ("facets", FacetConfig), ("actuators", ActuatorConfig),
-                              ("solar_arrays", SolarArrayConfig), ("slosh", SloshConfig)):
+                              ("solar_arrays", SolarArrayConfig), ("slosh", SloshConfig),
+                              ("hinged_segments", HingedSegmentConfig), ("sliding_segments", SlidingSegmentConfig)):
                 sc[name] = _records(cls, sc.pop(name, []), f"{where}.{name}")
             sc["attitude_timeline"] = _attitude_timeline(sc.pop("attitude_timeline", []), f"{where}.attitude_timeline")
             sc["flight_software"] = flight_software_schema.from_dict(
@@ -4555,6 +4575,7 @@ def _compact_spacecraft(sc: dict) -> None:
         sc["flight_software"] = section
     if not sc.get("slosh"):  # written only when set (schema 20)
         sc.pop("slosh", None)
+    arms_schema.compact(sc)
     if not sc.get("facet_shadowing"):  # written only when set (schema 22)
         sc.pop("facet_shadowing", None)
     if not sc.get("earth_radiation_pressure"):  # written only when set (schema 34)
