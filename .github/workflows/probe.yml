@@ -22,23 +22,17 @@ jobs:
       - uses: ./.github/actions/sms-windows-stack
         with:
           install: "true"
-      - name: Order
+      - name: Which tests are in the shard, and the two tests in one process
+        env:
+          SMS_TESTS_WITHOUT_SUPPORT_DATA: "1"
         run: |
-          $jpg = "spacemissionstudio\gui\assets\mission_view\earth_day_2k.jpg"
-          foreach ($case in "app-first", "paths-first", "image-first") { python ..\.github\probe\order.py $case $jpg }
-          exit 0
-      - name: The app by its own entry points
-        if: always()
-        run: |
-          $t = "spacemissionstudio\scenarios\templates\01_two_body_circular_orbit.json"
-          python ..\.github\probe\start.py gui; "exit $LASTEXITCODE"
-          python ..\.github\probe\start.py gui $t; "exit $LASTEXITCODE"
-          exit 0
-      - name: Two tests in one process
-        if: always()
-        run: |
+          foreach ($k in 1..5) {
+            python -m pytest --collect-only -q --shard $k/5 tests > shard.txt 2>&1
+            "shard $k"; Get-Content shard.txt | Select-Object -Last 1
+            Select-String -Path shard.txt -Pattern "test_png_keeps_its_image", "test_the_earth_shows_land" | ForEach-Object { "  in shard ${k}: " + $_.Line }
+          }
           $a = "tests/test_output_provenance.py::test_png_keeps_its_image_and_carries_the_record"
           $b = "tests/gui/test_icons.py::test_the_earth_shows_land_not_only_ocean"
-          "== the Earth test alone"; python -m pytest -q -p no:cacheprovider $b 2>&1 | Select-Object -Last 4
-          "== after the PNG test"; python -m pytest -q -p no:cacheprovider $a $b 2>&1 | Select-Object -Last 8
+          "== the Earth test alone"; python -m pytest -q -p no:cacheprovider $b 2>&1 | Select-Object -Last 3
+          "== after the PNG test"; python -m pytest -q -p no:cacheprovider $a $b 2>&1 | Select-Object -Last 4
           exit 0
