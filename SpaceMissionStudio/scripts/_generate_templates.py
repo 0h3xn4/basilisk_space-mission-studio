@@ -1448,10 +1448,12 @@ def build_23_starter_complete_small_satellite() -> Scenario:
                                    spacecraft.power.panel_normal_b, drag_coeff=OPERATIONS_DRAG_COEFF)
     spacecraft.rf_link = RFLinkConfig(tx_power_w=5.0, frequency_hz=2.2e9, data_rate_bps=5.0e6,  # [W], [Hz], [bit/s]
                                       tx_antenna_gain_dbi=6.0, required_ebno_db=10.0)  # [dBi], [dB]
-    spacecraft.budgets = _t23_budgets(mass_in_model=True)  # audit 2026-12 UX-18: the "complete" starter had an empty Budgets area
+    # Audit 2026-12 UX-18: the "complete" starter had an empty Budgets area.
+    spacecraft.budgets = _t23_budgets(mass_in_model=True)
     # Template detail wave 3 (TD-W3-1): its radiator on -x, away from the Sun; the wings' cells on +z.
     spacecraft.thermal = _platform_thermal(spacecraft, ("-x",), {
         f"wing {side}": ("+z", 3.0, (f"wing {side} panel",)) for side in ("+y", "-y")}, battery_kg=4.0)  # [kg]
+    spacecraft.thermal.solver.time_step_s = 5.0  # [s] the light wings at eclipse exit need it (step check)
     return Scenario(
         name="23 - Starter: complete small-satellite mission",
         description=DESCRIPTIONS["23"],
@@ -1922,7 +1924,8 @@ def build_32_smallsat_design_checks() -> Scenario:
 def _microsat_nodes(spacecraft):
     """The thermal model that Generate makes of templates 33 and 34, the
     parts inside the bus on three nodes: the battery, the avionics (the
-    units of the power and data group), and the bus with all the rest."""
+    units of the power and data group), and the bus with all the rest. An
+    array's node has the mass of its yokes and hinges too."""
     from spacemissionstudio.thermal import generate
 
     shown = ("bus", "radiator", "array +y", "array -y")
@@ -1934,7 +1937,12 @@ def _microsat_nodes(spacecraft):
     thermal.generation = None  # the nodes below are not what Generate would make again
     bus = next(node for node in thermal.nodes if node.name == "bus")
     bus.parts, bus.material = ["bus"], "aluminium_6061_t6"
-    bus.mass_kg = round(sum(part.mass_kg for part in parts if node_of[part.name] == "bus"), 3)
+    bus.mass_kg = round(sum(part.mass_kg for part in parts
+                            if node_of[part.name] == "bus" and not part.name.startswith("array")), 3)
+    for node in thermal.nodes:
+        if node.name.startswith("array"):
+            node.material = "cfrp"
+            node.mass_kg = round(sum(part.mass_kg for part in parts if part.name.startswith(node.name)), 3)
     thermal.conductors = [c for c in thermal.conductors if {c.a, c.b} not in ({"bus", "radiator"}, {"bus", "battery"})]
     return thermal
 

@@ -1,0 +1,42 @@
+## Detailed satellites for the templates (SM-1 to SM-6, 2026-12-28)
+
+The owner found the 3D models too simple in shape and in content
+(2026-12-27). On 2026-12-28 the owner saw one new model with its changed
+results and chose "Yes, build the rest like this". Every template, each
+new spacecraft and the spacecraft presets now have a detailed satellite.
+These decisions replace MDL-1 and the part of MDL-2 about the hidden
+"internal equipment" block.
+
+- **SM-1 (what a satellite is made of):** the project's own modular bus of
+  sandwich panels on shelves and corner posts. On it are solar wings with
+  yoke and hinges, blankets, radiators, heat pipes, a separation ring and
+  the harness. Each unit has its own size, place and mass. No block stands
+  for units that are not modelled. The bus panels weigh 10 to 30 % of the
+  dry mass. Four small trim masses put the centre of mass where the
+  template needs it.
+- **SM-1, sources:** the designs are the project's own and copy no real
+  satellite. `kit.PUBLISHED` has the size and the mass that a manufacturer
+  or an agency publishes for each kind of unit, with the page.
+  `docs/sources.md` lists the pages. The code calls a size without a
+  source an estimate.
+- **SM-2 (the list and the model agree):** some templates have an
+  equipment list. There, the parts of the 3D model weigh what the list
+  says, item by item. The list then counts no mass a second time
+  (`mass_in_model`). Template 23's list held its own mass before.
+- **SM-3 (which parts act in a run):** only the bus, the panels of the
+  wings and the large payload parts are in the surface model. Drag and
+  sunlight act on those. The small parts are drawn and have mass, but add
+  no facet, so a run is not slower. No scenario field and no shape is new.
+- **SM-4 (no Earth hardware far from the Earth):** satellites in
+  geostationary orbit, at Mars, at Eros and at L2 carry no torque rods.
+  Those at Mars, Eros and L2 have no GNSS receiver either.
+- **SM-5 (a drawn cover does not shade):** a blanket, the cells of a panel
+  or the tape of a radiator is the face under it. Such a
+  cover is not in the surface model, and lies within 25 mm over a face
+  that is. It no longer blocks the light of that face,
+  nor a view. A part beside a face still shades.
+- **SM-6 (Generate on a detailed model):** a model of up to 40 parts with
+  mass gets one thermal node per part, as before. In a larger model, each
+  part of the surface model gets a node, and each group of the other parts
+  gets one. That gives 5 to 20 nodes instead of hundreds. These are the
+  proposals of the Generate dialog. Every choice can be changed.

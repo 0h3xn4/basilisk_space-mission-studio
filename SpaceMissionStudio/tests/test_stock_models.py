@@ -35,9 +35,9 @@ from spacemissionstudio.schema.scenario import load_scenario
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
 TEMPLATE_PATHS = sorted(TEMPLATES.glob("*.json"))
-# The templates about an offset centre of mass: the octagonal bus with a heavy unit to one side (28), the
-# boom and the camera (43), and the observatory whose telescope stands behind its sunshield (50).
-OFF_CENTRE = {"28": (0.040, 0.0, -0.065333), "43": (0.020, 0.0, -0.040856), "50": (0.240, 0.0, 0.0)}  # [m]
+# The templates about an offset centre of mass: the octagonal bus with a heavy unit to one side (28), and the
+# boom and the camera (43).
+OFF_CENTRE = {"28": (0.040, 0.0, -0.065333), "43": (0.020, 0.0, -0.040856)}  # [m]
 
 
 def _spacecraft(path):
@@ -204,7 +204,7 @@ def test_finish_balances_the_centre_of_mass():
     satellites.services(m, tracker=("+x", (0.2, 0.0), (1.0, 0.0, 0.0)), patch=("-z", (0.3, 0.3)),
                         gnss=("+z", (0.3, 0.3)))
     payloads.telescope(m, "-z", diameter_m=0.2, out_m=0.12, inside_m=0.2, offset=(0.1, 0.1), mass_kg=24.0)  # [m], [kg]
-    for number in (1, 2):
+    for number in range(1, 5):
         m.unit(f"payload unit {number}", (0.3, 0.2, 0.15), 8.0)  # [m], [kg]
     built = m.build()
     props = model3d.derive(built).mass_properties

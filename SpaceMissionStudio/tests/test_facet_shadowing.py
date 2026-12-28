@@ -45,7 +45,7 @@ def _bus_only(scenario):
     of its own faces."""
     sc = scenario.spacecraft[0]
     sc.model.parts = [part for part in sc.model.parts if part.name == "bus"]
-    sc.model.equipment = []
+    sc.model.equipment, sc.model.joints = [], []
     sc.facets = [facet for facet in sc.facets if facet.name.startswith("bus: ")]
     return sc
 
@@ -144,8 +144,8 @@ def test_the_bus_shades_the_far_wing():
     names = [facet.name for facet in sc.facets]
     direction = [0.0, 1.0, -0.3]
     lit = fs.lit_fractions(table, direction)
-    assert lit[names.index("wing -y: -z")] < 0.1
-    assert lit[names.index("wing +y: -z")] > 0.99
+    assert lit[names.index("wing -y panel: -z")] < 0.1
+    assert lit[names.index("wing +y panel: -z")] > 0.99
     assert 0.0 < fs.shaded_fraction(fs.facet_arrays(sc.facets), lit, direction) < 1.0
 
 

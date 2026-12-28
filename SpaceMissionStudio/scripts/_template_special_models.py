@@ -82,8 +82,9 @@ _OFF_CENTRE_KG, _OFF_CENTRE_M = 40.0, (0.30, 0.0, -0.49)  # [kg], [m]
 
 
 def octagonal_satellite(dry_mass_kg: float = 300.0):
-    """Template 28's Sun observatory: an octagonal bus, a wing of two
-    panels on each side, a dish on +x, a star tracker on -x, and a heavy
+    """Template 28's Sun observatory: an octagonal bus, a wing of three
+    panels on each side at the height of the bus's middle, so drag turns it
+    little, a dish on +x, a star tracker on -x, and a heavy
     unit inside off to one side. Everything else balances about the bus's
     middle, so the centre of mass is off by that unit alone."""
     m = PrismSatellite(8, OCTAGON_WIDTH_M, OCTAGON_HEIGHT_M, dry_mass_kg, drag_coeff=_FACET_CD)
@@ -97,8 +98,8 @@ def octagonal_satellite(dry_mass_kg: float = 300.0):
              radiators=(1, 3, 5, 7), wheels="large", batteries=2, large_batteries=True, pcdu_kg=8.0, sun_sensors=None)
     m.sun_sensors([("css-1", "+z", (0.36, 0.0))])
     for side in ("+y", "-y"):
-        m.wing(side, "+z", panels=2, width_m=1.0, length_m=1.0, cells=(6, 2),
-               panel_names=(f"panel {side}", f"outer panel {side}"))
+        m.wing(side, "+z", panels=3, width_m=1.0, length_m=0.667, plane_m=0.0, cells=(6, 2),
+               panel_names=(f"panel {side}", f"middle panel {side}", f"outer panel {side}"))
     high_gain_antenna(m, "+x", diameter_m=0.60, offset=(0.0, -0.30), name="dish", mast_m=0.12)
     sun_observatory(m, mass_kg=62.0, along="y")
     _hosted(m, "instrument unit", (14.0, 9.0), (0.26, 0.22, 0.14))

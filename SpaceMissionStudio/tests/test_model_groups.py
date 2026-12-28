@@ -54,10 +54,13 @@ def _same_place(first, second) -> None:
 
 
 def _template():
-    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+    """Template 28 as it was before the detailed satellites: a few simple
+    parts."""
+    from pathlib import Path
+
     from spacemissionstudio.schema.scenario import load_scenario
 
-    return load_scenario(sorted(TEMPLATES_DIR.glob("28_*.json"))[0])
+    return load_scenario(Path(__file__).resolve().parent / "data" / "simple_satellites" / "28_octagonal_bus_3d_model.json")
 
 
 def test_a_model_without_groups_saves_and_derives_as_before():

@@ -27,12 +27,13 @@ import pytest
 from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.thermal import generate, library
 
-_TEMPLATES = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+# Template 33 as it was before the detailed satellites: six parts.
+_SIMPLE = Path(__file__).resolve().parent / "data" / "simple_satellites" / "33_microsat_thermal.json"
 
 
 @pytest.fixture(scope="module")
 def spacecraft():
-    return load_scenario(next(_TEMPLATES.glob("33_*.json"))).spacecraft[0]
+    return load_scenario(_SIMPLE).spacecraft[0]
 
 
 def _made(spacecraft, **parts):

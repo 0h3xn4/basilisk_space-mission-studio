@@ -1,0 +1,32 @@
+### Added
+
+- **Sources of the satellites' units** (decision SM-1). The page of
+  sources has a table of the published sizes and masses that the
+  satellites of the templates follow, with a link for each.
+
+### Changed
+
+- **Detailed satellites in every template** (decisions SM-1 to SM-4).
+  Each satellite now has its own shape and payload. It has solar wings
+  with hinges, blankets, radiators, antennas, wheels, tanks and
+  electronics, each with its size, place and mass. A new spacecraft and the spacecraft
+  presets have one too.
+
+  The mass properties and the surfaces of the
+  templates come from these models, so **the results of the templates with
+  an attitude change**. `docs/changes.md` has the numbers. Your own
+  scenarios do not change.
+- **Drawn covers do not shade any more** (decision SM-5). A blanket
+  or the cells of a panel lie within 25 mm over a face of the surface
+  model. They no longer count as a shadow on that face, or as an obstacle
+  in front of a sensor on it.
+- **Generate a thermal model from a detailed 3D model** (decision SM-6).
+  The model has more than 40 parts: the dialog then proposes a node for
+  each part of the surface model. The other parts get one node per group.
+
+### Fixed
+
+- **The stowed checks use the angles of the joints.** The field of view
+  and the launcher envelope were checked with the deployed shape when a
+  model folds with joints and has no stowed poses. Now the angle for
+  launch of each joint counts.

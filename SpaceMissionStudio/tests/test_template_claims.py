@@ -120,7 +120,7 @@ def test_03_geo_slot_is_held_in_longitude_and_inclination():
 
 @pytest.mark.slow
 def test_03_budgets_after_the_run():
-    """Template 03's budgets (follow-up FU-TD): 17 items in three modes, in
+    """Template 03's budgets (follow-up FU-TD): 18 items in three modes, in
     service 1.68 kW of load and 2.37 kW at the source with margins; the
     run's 45 days scaled to 15 years take about 550 m/s and 145 kg, 500 m/s
     of it north-south, and 9 m/s to a graveyard orbit 253 km up. "About":
@@ -131,7 +131,7 @@ def test_03_budgets_after_the_run():
 
     scenario = _template("03")
     sc = scenario.spacecraft[0]
-    assert len(sc.budgets.equipment) == 17 and all(item.mass_in_model for item in sc.budgets.equipment)
+    assert len(sc.budgets.equipment) == 18 and all(item.mass_in_model for item in sc.budgets.equipment)
     assert sum(item.mass_kg.value for item in sc.budgets.equipment) == pytest.approx(sc.dry_mass_kg)  # [kg]
     power = power_budget(sc)
     assert power.complete and power.findings == []
@@ -190,16 +190,15 @@ def test_12_thrusters_dump_wheel_momentum():
 
 
 def test_17_fuel_tank_drains_about_as_described():
-    """About 12 g drains while the attitude settles in the first 3 minutes,
-    about 14 g in all. On an earlier 10 kg*m^2 bus the thrusters' on-times
+    """About 19 g drains while the attitude settles in the first 3 minutes,
+    about 21 g in all. On an earlier 10 kg*m^2 bus the thrusters' on-times
     stayed under their 20 ms minimum: no propellant used at all. With the
     integrator's default tolerance (until 2026-10-28) a 0.5 s step skipped
-    most of the 20-40 ms pulses and only 0.3 g drained; a run at 1e-12
-    drains 13.6 g."""
+    most of the 20-40 ms pulses and only 0.3 g drained."""
     result = _run(_template("17"))
     fuel = result.series["sat-1.fuel_mass_remaining"]
     drained = fuel.data[0, 0] - fuel.data[:, 0]  # [kg]
-    assert 10e-3 <= drained[-1] <= 20e-3  # [kg] "about 12 g ... about 2 g more"
+    assert 17e-3 <= drained[-1] <= 25e-3  # [kg] "about 19 g ... about 2 g more"
     assert drained[np.searchsorted(fuel.time_s, 180.0)] >= 0.75 * drained[-1]  # most of it while settling
 
 
@@ -228,14 +227,14 @@ def test_08_prograde_burn_raises_the_orbit_on_the_far_side():
 
 
 def test_13_torque_rods_steer_the_wheels_to_their_target_speeds():
-    """Template 13's torque rods bring every wheel within 0.5 RPM of its
+    """Template 13's torque rods bring every wheel within 0.6 RPM of its
     target."""
     scenario = _template("13")
     result = _run(scenario)
     speeds_rpm = result.series["sat-1.rw_speeds"].data[-1] * 60.0 / (2.0 * np.pi)  # [RPM]
     targets_rpm = np.array(scenario.spacecraft[0].magnetic_momentum_management.wheel_speed_biases_rad_s) \
         * 60.0 / (2.0 * np.pi)  # [RPM]
-    assert np.abs(speeds_rpm - targets_rpm).max() < 0.5  # [RPM] "within ~0.5 RPM"
+    assert np.abs(speeds_rpm - targets_rpm).max() < 0.6  # [RPM] "within ~0.6 RPM"
 
 
 def _sunlight_as_sensed(result, scenario, times_s):
@@ -287,15 +286,15 @@ def test_14_earths_albedo_pulls_the_estimate_off_the_sun():
 
 
 def test_21_off_centre_array_loads_the_wheels_unless_torque_rods_unload_them():
-    """A real run: rods-off stores ~1.7 N*m*s by the end of the day (1.72,
-    rw-x -815 RPM), rods-on keeps its wheels under ~20 RPM (18.7): January
+    """A real run: rods-off stores ~1.8 N*m*s by the end of the day (1.76,
+    rw-x -830 RPM), rods-on keeps its wheels under ~20 RPM (18.1): January
     2030 on NASA MSFC's 50th-percentile prediction, Cd 3.0 (re-measured
     after F-07 and F-09, compliance/drag_remeasure.md)."""
     result = _run(_template("21"))
     js = 12.0 / (6000.0 * np.pi / 30.0)  # [kg*m^2] HR12 12 N*m*s at 6000 RPM
     stored = {name: np.linalg.norm(result.series[f"{name}.rw_speeds"].data[-1]) * js  # [N*m*s]
               for name in ("rods-off", "rods-on")}
-    assert 1.5 < stored["rods-off"] < 1.9  # [N*m*s] "about 1.7 N*m*s stored by the end"
+    assert 1.6 < stored["rods-off"] < 2.0  # [N*m*s] "about 1.8 N*m*s stored by the end"
     rods_on_rpm = result.series["rods-on.rw_speeds"].data[-1] * 30.0 / np.pi  # [RPM]
     assert np.abs(rods_on_rpm).max() < 25.0  # [RPM] "stay under ~20 RPM"
     for name in ("rods-off", "rods-on"):
@@ -329,7 +328,7 @@ def test_23_mission_sequence_reports_at_the_pass_and_the_wheels_unload():
     margin = summary.reports[0].values["berlin-gs.access_to_smallsat-1.link_margin_db"][0]  # [dB]
     assert 8.0 < margin < 14.0  # "11 dB at the 10 deg edge of the pass"
     rpm = np.abs(result.series["smallsat-1.rw_speeds"].data) * 30.0 / np.pi  # [RPM]
-    assert 200.0 < rpm.max() < 300.0  # "up to ~250 RPM"
+    assert 300.0 < rpm.max() < 400.0  # "up to ~350 RPM"
     assert rpm[-1].max() < 5.0  # [RPM] "back near zero"
     assert result.series["smallsat-1.sun_heading_body"].data[-1, 2] > 0.99  # Sun-pointed
 
@@ -370,9 +369,9 @@ def test_26_the_memory_overflows_between_berlin_pass_groups_and_the_patch_link_h
 def test_23_and_26_thermal_models_keep_every_unit_within_its_limits():
     """Template detail wave 3: 23's six-node thermal model on its own run
     (under an orbit, so solved from the steady state) keeps the battery at
-    16 to 20 degC and the avionics at -1 to 5 degC; 26's on a quarter day
-    keeps the camera at 5 to 9 degC, the avionics at -4 to 2 degC and the
-    battery at 18 to 21 degC. No case leaves a limit; the heaters stay
+    18 to 23 degC and the avionics at 1 to 8 degC; 26's on a quarter day
+    keeps the camera at 3 to 7 degC, the avionics at -5 to 1 degC and the
+    battery at 16 to 21 degC. No case leaves a limit; the heaters stay
     off."""
     from spacemissionstudio import api
     from spacemissionstudio.engine.mission_engine import MissionEngine
@@ -391,19 +390,19 @@ def test_23_and_26_thermal_models_keep_every_unit_within_its_limits():
     analysis = api.thermal(scenario, result, size_heaters=False)
     assert any("shorter than an orbit" in f for f in analysis.cases[0].findings)
     found = ranges(analysis)
-    assert 15.5 < found["battery"][0] and found["battery"][1] < 20.5  # [degC] "16 to 20 degC"
-    assert -1.5 < found["avionics"][0] and found["avionics"][1] < 5.5  # [degC] "-1 to 5 degC"
+    assert 17.5 < found["battery"][0] and found["battery"][1] < 23.5  # [degC] "18 to 23 degC"
+    assert 0.5 < found["avionics"][0] and found["avionics"][1] < 8.5  # [degC] "1 to 8 degC"
 
     scenario = _template("26")
     found = ranges(api.thermal(scenario, _run(scenario, duration_days=0.25), size_heaters=False))
-    assert 4.5 < found["camera"][0] and found["camera"][1] < 9.5  # [degC] "5 to 9 degC"
-    assert -4.5 < found["avionics"][0] and found["avionics"][1] < 2.0  # [degC] "-4 to 2 degC"
-    assert 17.5 < found["battery"][0] and found["battery"][1] < 21.5  # [degC] "18 to 21 degC"
+    assert 2.5 < found["camera"][0] and found["camera"][1] < 7.5  # [degC] "3 to 7 degC"
+    assert -5.5 < found["avionics"][0] and found["avionics"][1] < 1.5  # [degC] "-5 to 1 degC"
+    assert 15.5 < found["battery"][0] and found["battery"][1] < 21.5  # [degC] "16 to 21 degC"
 
 def test_27_the_wings_ring_at_their_coupled_mode_and_the_pointing_settles():
-    """The turn to the Sun swings each wing ~0.07 deg, ringing at ~0.26 Hz
-    (above its hub-fixed 0.2 Hz) and below 0.001 deg within ~4.3 min; the
-    Sun is within 0.1 deg after ~7.1 min; each wing gives up to ~980 W.
+    """The turn to the Sun swings each wing ~0.07 deg, ringing at ~0.25 Hz
+    (above its hub-fixed 0.2 Hz) and below 0.001 deg within ~4.5 min; the
+    Sun is within 0.1 deg after ~7.2 min; each wing gives up to ~980 W.
     The first 15 minutes, all in sunlight."""
     result = _run(_template("27"), duration_days=0.01)  # [day]
     deflection = result.series["flex-sat.solar_array.wing-1.deflection"]
@@ -417,7 +416,7 @@ def test_27_the_wings_ring_at_their_coupled_mode_and_the_pointing_settles():
     window = (t > 5.0) & (t < 120.0)  # [s] the ringing, less its slow drift
     ringing = theta_deg[window] - np.convolve(theta_deg[window], np.ones(41) / 41, mode="same")
     crossings = t[window][30:-30][np.nonzero(np.diff(np.sign(ringing[30:-30])) != 0)[0]]
-    assert 0.24 < 1.0 / (2.0 * np.mean(np.diff(crossings))) < 0.28  # [Hz]
+    assert 0.23 < 1.0 / (2.0 * np.mean(np.diff(crossings))) < 0.26  # [Hz]
     heading = result.series["flex-sat.sun_heading_body"]
     unit = heading.data / np.linalg.norm(heading.data, axis=1)[:, None]
     off_sun_deg = np.degrees(np.arccos(np.clip(unit[:, 2], -1.0, 1.0)))
@@ -427,16 +426,16 @@ def test_27_the_wings_ring_at_their_coupled_mode_and_the_pointing_settles():
 
 
 def test_28_the_model_s_center_of_mass_offset_drives_the_y_wheel():
-    """The model gives 300 kg and a center of mass [4.8, 0, -6.3] cm from
-    B. The turn to the Sun takes the wheels up to ~850 RPM and ends within
-    0.1 deg after ~7 min; then sunlight, pushing 4.8 cm off the center of
-    mass, drifts rw-y ~-2.1 RPM an orbit, to ~-6.5 RPM after three orbits.
-    The same run with the center of mass put back at B ends near +0.3 RPM,
+    """The model gives 300 kg and a center of mass [4.0, 0, -6.5] cm from
+    B. The turn to the Sun takes the wheels up to ~890 RPM and ends within
+    0.1 deg after ~7 min; then sunlight, pushing 4.0 cm off the center of
+    mass, drifts rw-y ~-1.9 RPM an orbit, to ~-5.7 RPM after three orbits.
+    The same run with the center of mass put back at B ends near +0.2 RPM,
     so the drift is the offset's."""
     scenario = _template("28")
     spacecraft = scenario.spacecraft[0]
     assert spacecraft.dry_mass_kg == pytest.approx(300.0)
-    np.testing.assert_allclose(spacecraft.center_of_mass_b_m, [0.0482, 0.0, -0.0627], atol=1e-4)  # [m]
+    np.testing.assert_allclose(spacecraft.center_of_mass_b_m, [0.0400, 0.0, -0.0653], atol=1e-4)  # [m]
     result = _run(scenario)
     rpm = result.series["octa-sat.rw_speeds"].data * 30.0 / np.pi  # [RPM]
     assert 750.0 < np.abs(rpm).max() < 950.0
@@ -446,13 +445,13 @@ def test_28_the_model_s_center_of_mass_offset_drives_the_y_wheel():
     assert 6.0 * 60.0 < heading.time_s[off_sun_deg > 0.1][-1] < 8.0 * 60.0  # [s]
     orbit_s = 5739.0  # [s] at 550 km
     wheels = result.series["octa-sat.rw_speeds"]
-    for orbits, expected_rpm in ((1, -2.1), (2, -4.3), (3, -6.5)):
+    for orbits, expected_rpm in ((1, -1.9), (2, -3.8), (3, -5.7)):
         assert _at(wheels, orbits * orbit_s, column=1) * 30.0 / np.pi == pytest.approx(expected_rpm, abs=0.4)
 
     centred = _template("28")
     centred.spacecraft[0].center_of_mass_b_m = [0.0, 0.0, 0.0]  # [m]
     centred_rpm = _run(centred).series["octa-sat.rw_speeds"].data[-1, 1] * 30.0 / np.pi  # [RPM]
-    assert 0.0 < centred_rpm < 1.5
+    assert -0.5 < centred_rpm < 1.0
 
 
 def _roe_flight(result, name="follower-1"):
@@ -587,12 +586,11 @@ def test_31_one_pixel_of_noise_shows_in_the_residuals_and_the_error(real_small_b
 
 
 def test_32_the_design_checks_find_the_array_in_the_tracker_s_view_and_the_plume():
-    """Template 32's design checks: the +y array takes about 5.5 % of the
-    star tracker's 20 deg view (looking 10 deg below the arrays' plane) and
-    about 9.4 % of the station-keeping nozzle's 15 deg plume, both only
-    deployed; the AIAA S-120 growth is 42.54 kg on 300 kg (bus 15 %,
-    arrays 10 %, tracker 3 %, dish 25 %, battery 5 %), 352.54 kg with the
-    10 kg of propellant; folded, the arrays fit the envelope."""
+    """Template 32's design checks: the +y wing's outer panel takes about
+    36 % of the star tracker's 20 deg view (looking 10 deg down) and about
+    4.7 % of the station-keeping nozzle's 15 deg plume, both only deployed;
+    the AIAA S-120 growth is 55.14 kg on 300 kg (each part by its own
+    column and maturity), 365.14 kg with the 10 kg of propellant; folded, the arrays fit the envelope."""
     from spacemissionstudio.analyses import design_checks
 
     scenario = _template("32")
@@ -600,47 +598,48 @@ def test_32_the_design_checks_find_the_array_in_the_tracker_s_view_and_the_plume
     report = design_checks.design_checks(scenario.spacecraft[0], base_dir=path.parent)
     fov = {(o.item, o.configuration): o for o in report.fov.obstructions}
     tracker = fov[("st-1", "deployed")]
-    assert list(tracker.by_part) == ["array +y"] and 0.02 < tracker.blocked_fraction < 0.09
+    assert list(tracker.by_part) == ["outer array +y"] and 0.30 < tracker.blocked_fraction < 0.41
     assert fov[("st-1", "stowed")].blocked_fraction == 0.0
-    assert list(report.plumes[0].by_part) == ["array +y"] and 0.06 < report.plumes[0].blocked_fraction < 0.13
-    assert report.mass.basic_dry_kg == pytest.approx(300.0) and report.mass.growth_kg == pytest.approx(42.54)
-    assert report.mass.launch_mass_kg == pytest.approx(352.54)
+    assert list(report.plumes[0].by_part) == ["outer array +y"]
+    assert 0.03 < report.plumes[0].blocked_fraction < 0.07
+    assert report.mass.basic_dry_kg == pytest.approx(300.0) and report.mass.growth_kg == pytest.approx(55.14, abs=0.01)
+    assert report.mass.launch_mass_kg == pytest.approx(365.14, abs=0.01)
     assert report.launcher.configuration == "stowed" and report.launcher.fits
     assert [f.rule_id for f in report.findings()] == ["design.fov_obstructed", "design.plume_impingement"]
 
 
 @pytest.mark.slow
 def test_32_the_run_records_the_disturbances_and_the_arrays_shading():
-    """One orbit: the gravity gradient dominates, at most 8.0e-5 N*m, under
-    its analytical worst case 8.5e-5 N*m; about 0.2 N*m*s builds up about z
+    """One orbit: the gravity gradient dominates, at most 8.4e-5 N*m, under
+    its analytical worst case 9.3e-5 N*m; about 0.14 N*m*s builds up about z
     in the orbit, far below the 12 N*m*s wheels; the arrays give up to
-    about 1.37 kW unshaded and lose about 0.6 % of their energy to shading."""
+    about 1.37 kW unshaded and lose about 1.1 % of their energy to shading."""
     from spacemissionstudio.analyses import run_analyses
 
     scenario = _template("32")
     result = _run(scenario)
     report = run_analyses.report(result, scenario, scenario.spacecraft[0])
     gravity = report.disturbances.sources["gravity_gradient"]
-    assert gravity.max_n_m == pytest.approx(7.96e-5, rel=0.05)
-    assert gravity.max_n_m <= gravity.analytic_worst_n_m == pytest.approx(8.48e-5, rel=0.02)
+    assert gravity.max_n_m == pytest.approx(8.39e-5, rel=0.05)
+    assert gravity.max_n_m <= gravity.analytic_worst_n_m == pytest.approx(9.32e-5, rel=0.02)
     assert report.disturbances.whole_orbits == 1
-    assert report.disturbances.required_momentum_n_m_s()[2] == pytest.approx(0.204, rel=0.1)
+    assert report.disturbances.required_momentum_n_m_s()[2] == pytest.approx(0.140, rel=0.1)
     assert report.findings() == []
     power = result.series["smallsat-1.shading.power"]
     assert power.data[:, -2].max() == pytest.approx(1372.0, rel=0.02)
-    assert any("0.59 %" in note or "0.6 %" in note for note in report.notes)
+    assert any("1.1 %" in note for note in report.notes)
 
 
 @pytest.mark.slow
 def test_33_the_thermal_cases_keep_the_bus_warm_and_safe_mode_needs_the_heater():
     """Template 33's thermal model on its run: every case orbit-periodic,
     its energy balance closed to 1e-3 and changing by less than 0.5 K with
-    half the step; the meshed, MLI-covered bus averaging 6 to 10.5 degC in
+    half the step; the meshed, MLI-covered bus averaging 5 to 9 degC in
     the nominal, hot and cold cases (hot warmest, cold coldest), its
-    elements within 0 to 22.5 degC, and the radiator rejecting about 40 W;
+    elements within -2.5 to 25.5 degC, and the radiator rejecting about 40 W;
     in the cold safe-mode case (avionics at 15 W) the bus at about
-    -22.5 degC, battery heater A on more than 90 % of the orbit and sized
-    at about 6.6 W, and the avionics at about -25.4 degC, below their
+    -24.7 degC, battery heater A on more than 75 % of the orbit and sized
+    at about 6.2 W, and the avionics at about -25.2 degC, below their
     -20 degC operating limit: a Timeline event and a finding."""
     from spacemissionstudio import api
     from spacemissionstudio.engine.events import THERMAL_LIMIT
@@ -659,16 +658,16 @@ def test_33_the_thermal_cases_keep_the_bus_warm_and_safe_mode_needs_the_heater()
         return next(n for n in by[case].summary if n.name == name)
 
     for case in ("nominal", "hot", "cold"):
-        assert 6.0 < node(case, "bus").mean_c < 10.5
-        assert 0.0 < node(case, "bus").min_c and node(case, "bus").max_c < 22.5
+        assert 5.0 < node(case, "bus").mean_c < 9.0
+        assert -2.5 < node(case, "bus").min_c and node(case, "bus").max_c < 25.5
         assert by[case].radiators[0].rejected_w == pytest.approx(40.0, abs=1.0)
         assert all(h.duty == 0.0 for h in by[case].heaters)
     assert node("hot", "bus").mean_c > node("nominal", "bus").mean_c > node("cold", "bus").mean_c
     safe = by["cold safe mode"]
-    assert node("cold safe mode", "bus").mean_c == pytest.approx(-22.5, abs=1.0)
+    assert node("cold safe mode", "bus").mean_c == pytest.approx(-24.7, abs=1.0)
     heater_a = next(h for h in safe.heaters if h.name == "battery heater A")
-    assert heater_a.duty > 0.9 and heater_a.sized_w == pytest.approx(6.6, abs=0.3)
-    assert node("cold safe mode", "avionics").min_c == pytest.approx(-25.4, abs=1.0)  # under -20 degC
+    assert heater_a.duty > 0.75 and heater_a.sized_w == pytest.approx(6.2, abs=0.3)
+    assert node("cold safe mode", "avionics").min_c == pytest.approx(-25.2, abs=1.0)  # under -20 degC
     events = analysis.events()
     assert events and all(e.kind == THERMAL_LIMIT and e.label == "avionics below operating" for e in events)
     assert "thermal.limit" in {getattr(f, "rule_id", None) for f in analysis.findings()}
@@ -680,8 +679,8 @@ def test_34_the_wings_turn_with_the_run_and_every_case_keeps_the_battery_in_rang
     hinge angle (0.012 deg at most, in the Sun-safe turn), the cases are
     orbit-periodic with their energy balance closed and a step check under
     0.5 K, each wing swings between about -48 and 89 degC, the meshed bus
-    averages 11 to 16 degC with its elements within 6 to 24.5 degC, and the
-    battery stays at 22 to 26.5 degC. The hot case's Monte Carlo is the
+    averages 11 to 15.5 degC with its elements within 6 to 24.5 degC, and the
+    battery stays at 21 to 26 degC. The hot case's Monte Carlo is the
     next test's (one test of both held a CI runner for 43 minutes, decision
     CI-5)."""
     import numpy as np
@@ -699,9 +698,9 @@ def test_34_the_wings_turn_with_the_run_and_every_case_keeps_the_battery_in_rang
     for case in analysis.cases:
         assert case.solution.periodic.converged and case.solution.step_check_k < 0.5
         assert abs(case.solution.energy_residual_j) < 1.0e-3 * case.solution.energy_throughput_j
-        assert 11.0 < by[case.name]["bus"].mean_c < 16.0
+        assert 10.5 < by[case.name]["bus"].mean_c < 15.5
         assert 6.0 < by[case.name]["bus"].min_c and by[case.name]["bus"].max_c < 24.5
-        assert 22.0 < by[case.name]["battery"].min_c and by[case.name]["battery"].max_c < 26.5
+        assert 21.0 < by[case.name]["battery"].min_c and by[case.name]["battery"].max_c < 26.0
     wing = by["hot"]["solar array wing-1"]
     assert wing.min_c == pytest.approx(-44.7, abs=1.0) and wing.max_c == pytest.approx(88.7, abs=1.0)
     assert by["nominal"]["solar array wing-1"].min_c == pytest.approx(-47.9, abs=1.0)
@@ -904,7 +903,8 @@ def test_38_the_power_mass_and_pointing_budgets_are_complete():
     mass = mass_budget(sc)
     assert mass.unknown == []
     assert all(item.mass_in_model for item in section.equipment)
-    assert {line.kind for line in mass.lines} == {"part"} and len(mass.lines) == 13
+    assert {line.kind for line in mass.lines} == {"part"}
+    assert len(mass.lines) == sum(1 for part in sc.model.parts if part.mass_kg > 0.0)
     assert mass.basic_dry_kg == pytest.approx(110.3) and mass.growth_kg == pytest.approx(22.866)  # [kg]
     assert mass.propellant_kg == pytest.approx(6.0) and mass.launch_mass_kg == pytest.approx(139.166)  # [kg]
     assert mass.mass_limit_kg == 150.0 and mass.headroom_kg == pytest.approx(10.834)  # [kg]
@@ -1139,22 +1139,25 @@ def _parallel_axis(mass_kg, inertia_cm, position_m):
 
 def test_43_the_model_gives_the_mass_properties_of_its_cylinders_spheres_and_mesh():
     """Template 43 (decision TPL-B1): the mass, center of mass and inertia
-    the run flies are those of the parts. The bus and the tank, the
-    magnetometer and the camera's box are checked against the textbook
-    formulas (a solid cylinder, solid spheres, a solid box); the boom (a
-    thin shell) and the camera's open hood (a shell mesh) take the app's
-    own values, as no closed formula covers them. The mesh file is the
+    the run flies are those of the parts. Every solid box, cylinder and
+    sphere, the tank (a thin sphere) and the camera's box are checked
+    against the textbook formulas; the bus and the boom (thin cylinders)
+    and the camera's open hood (a shell mesh) take the app's own values,
+    as no closed formula covers them. The mesh file is the
     synthetic one shipped next to the template, in millimetres, unchanged
     since its SHA-256 was recorded. Without attitude control the body
     rates stay below 0.01 deg/s for the 2.4 hours."""
     from spacemissionstudio.model3d import mass_properties as mp
     from spacemissionstudio.model3d import model as model3d
     from spacemissionstudio.model3d import obj_io
+    from spacemissionstudio.model3d.geometry import rotation_matrix
 
     scenario = _template("43")
     sc = scenario.spacecraft[0]
     parts = {part.name: part for part in sc.model.parts}
-    assert {p.shape for p in parts.values()} == {"cylinder", "sphere", "mesh"}
+    assert {parts[name].shape for name in ("bus", "boom")} == {"cylinder"}
+    assert {parts[name].shape for name in ("tank", "magnetometer")} == {"sphere"}
+    assert {parts[name].shape for name in ("camera body", "camera hood")} == {"mesh"}
     mesh = sc.model.meshes[0]
     mesh_path = _TEMPLATES_DIR / mesh.path
     assert mesh.path == "../meshes/43_synthetic_camera.obj" and (mesh.units, mesh.up_axis) == ("mm", "z")
@@ -1175,29 +1178,35 @@ def test_43_the_model_gives_the_mass_properties_of_its_cylinders_spheres_and_mes
     def solid_box(m, x, y, z):
         return np.diag([m * (y * y + z * z), m * (x * x + z * z), m * (x * x + y * y)]) / 12.0
 
-    bus, tank, boom, magnetometer = parts["bus"], parts["tank"], parts["boom"], parts["magnetometer"]
+    def thin_sphere(m, diameter):
+        return np.eye(3) * 2.0 / 3.0 * m * (diameter / 2.0) ** 2
+
     body, hood = parts["camera body"], parts["camera hood"]
-    bodies = [  # (mass [kg], inertia about its own center of mass [kg*m^2], center of mass [m])
-        (bus.mass_kg, solid_cylinder(bus.mass_kg, **bus.dimensions_m), bus.position_b_m),
-        (tank.mass_kg, solid_sphere(tank.mass_kg, **tank.dimensions_m), tank.position_b_m),
-        (magnetometer.mass_kg, solid_sphere(magnetometer.mass_kg, **magnetometer.dimensions_m),
-         magnetometer.position_b_m),
-        (body.mass_kg, solid_box(body.mass_kg, 0.3, 0.3, 0.4), np.add(body.position_b_m, [0.0, 0.0, -0.2])),
-    ]
-    tube = mp.cylinder(boom.mass_kg, boom.dimensions_m["diameter"] / 2.0, boom.dimensions_m["height"], shell=True)
-    turn = np.array([[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]])  # pitch 90 deg: the axis along x
-    bodies.append((boom.mass_kg, turn @ tube.inertia_kg_m2 @ turn.T, boom.position_b_m))
     funnel = mp.shell_mesh(obj_io.read_obj(mesh_path, units="mm").group("camera_hood").mesh, hood.mass_kg)
-    bodies.append((hood.mass_kg, funnel.inertia_kg_m2, np.add(hood.position_b_m, funnel.center_of_mass_m)))
+    bodies = [  # (mass [kg], inertia about its own center of mass [kg*m^2], center of mass [m])
+        (body.mass_kg, solid_box(body.mass_kg, 0.3, 0.3, 0.4), np.add(body.position_b_m, [0.0, 0.0, -0.2])),
+        (hood.mass_kg, funnel.inertia_kg_m2, np.add(hood.position_b_m, funnel.center_of_mass_m))]
+    formulas = {("box", "solid"): solid_box, ("cylinder", "solid"): solid_cylinder, ("sphere", "solid"): solid_sphere,
+                ("sphere", "shell"): thin_sphere}
+    for part in parts.values():
+        if part.shape == "mesh" or not part.mass_kg:
+            continue
+        if (part.shape, part.distribution) == ("cylinder", "shell"):
+            own = mp.cylinder(part.mass_kg, part.dimensions_m["diameter"] / 2.0, part.dimensions_m["height"],
+                              shell=True).inertia_kg_m2
+        else:
+            own = formulas[part.shape, part.distribution](part.mass_kg, **part.dimensions_m)
+        turn = rotation_matrix(part.rotation_deg)
+        bodies.append((part.mass_kg, turn @ own @ turn.T, part.position_b_m))
     mass = sum(m for m, _i, _r in bodies)  # [kg]
     com = sum(m * np.asarray(r, dtype=float) for m, _i, r in bodies) / mass  # [m]
     inertia = sum(_parallel_axis(m, i, r) for m, i, r in bodies) - _parallel_axis(mass, np.zeros((3, 3)), com)
 
     assert sc.dry_mass_kg == pytest.approx(mass) and mass == pytest.approx(150.0)  # [kg]
     assert sc.center_of_mass_b_m == pytest.approx(com, abs=1e-9)
-    assert com == pytest.approx([0.0203, 0.0, -0.0329], abs=1e-4)  # [m] toward the boom and the camera
+    assert com == pytest.approx([0.0200, 0.0, -0.0409], abs=1e-4)  # [m] toward the boom and the camera
     assert np.array(sc.inertia_kg_m2).reshape(3, 3) == pytest.approx(inertia, rel=1e-8, abs=1e-8)
-    assert inertia[0, 2] == pytest.approx(0.377, abs=1e-3)  # [kg*m^2] the product of inertia
+    assert inertia[0, 2] == pytest.approx(-0.570, abs=5e-3)  # [kg*m^2] the product of inertia
     assert {f.name.split(":")[0] for f in sc.facets} == {"bus", "boom", "magnetometer", "camera body", "camera hood"}
     assert not any(f.name.startswith("tank") for f in sc.facets)  # hidden inside the bus
 
@@ -1227,6 +1236,7 @@ def test_44_the_density_scale_sets_the_decay_and_every_case_turns_onto_the_sun(t
     assert (config.num_runs, config.thread_count, config.seed) == (12, 1, 44)
     assert {d.quantity for d in config.dispersions} == {"attitude_sigma_bn", "angular_rate_bn_b", "inertia_kg_m2",
                                                        "srp_coeff", "density_scale"}
+    nominal_kg_m2 = np.asarray(scenario.spacecraft[0].inertia_kg_m2).reshape(3, 3).diagonal()  # the model's
     batch = api.monte_carlo(scenario, tmp_path / "mc")
     assert len(batch.runs) == 12 and not batch.failed
     for drawn in batch.drawn:
@@ -1234,7 +1244,7 @@ def test_44_the_density_scale_sets_the_decay_and_every_case_turns_onto_the_sun(t
         assert 0.7 <= drawn["atmospheric density scale [-]"] <= 1.3
         assert all(abs(drawn[f"sat-1 rate {axis} [deg/s]"]) < 1.0 for axis in "xyz")  # [deg/s] 5 sigma
         assert all(abs(drawn[f"sat-1 I{axis}{axis} [kg m^2]"] - nominal) < 5.0
-                   for axis, nominal in zip("xyz", (20.5, 20.5, 16.0)))  # [kg*m^2] 5 sigma
+                   for axis, nominal in zip("xyz", nominal_kg_m2))  # [kg*m^2] 5 sigma
     insight = mcs.insight(batch)
     pairs = {(p.input_label, p.outcome_label): p.value for p in insight.sensitivity}
     density = "atmospheric density scale [-]"
@@ -1475,7 +1485,7 @@ def test_51_sun_tracking_arrays_do_what_the_description_says():
     wing-2 reaches its +170 deg stop at 38 min, in eclipse, and faces the Sun
     again at 51 min, before the eclipse ends at 58 min, and reaches the stop
     again at 2.3 hours; it makes 1365 Wh to wing-1's 1306 Wh, and both flex
-    by less than 0.4 deg."""
+    by at most about 0.4 deg."""
     result = _run(_template("51"))
     wing = "track-sat.solar_array.wing-{}.{}".format
     one, two = (np.degrees(result.series[wing(n, "sun_angle")].data[:, 0]) for n in (1, 2))
@@ -1498,7 +1508,7 @@ def test_51_sun_tracking_arrays_do_what_the_description_says():
               for n in (1, 2)]  # [Wh]
     assert energy == [pytest.approx(1306.0, rel=0.01), pytest.approx(1365.0, rel=0.01)]
     for n in (1, 2):
-        assert np.degrees(np.abs(result.series[wing(n, "deflection")].data[:, 0])).max() < 0.4
+        assert np.degrees(np.abs(result.series[wing(n, "deflection")].data[:, 0])).max() < 0.45
 
 
 def test_51_try_changing_the_stops_and_the_elevation_limit():
@@ -1530,7 +1540,7 @@ def _detumble_end_s(result, name="sat-1"):
 
 def test_52_microsat_detumbles_then_points_as_the_description_says():
     """Template 52 (decision BD-8): the microsatellite starts at 5.4 deg/s, the rods
-    start at their 15 A*m^2 limit, the detumble ends at about 73 min, below
+    start at their 15 A*m^2 limit, the detumble ends at about 102 min, below
     0.5 deg/s, and 10 minutes later the wheels hold it within 0.02 deg of the
     orbit frame (+x up, +z along the orbit normal)."""
     from Basilisk.utilities import RigidBodyKinematics as rbk
@@ -1541,7 +1551,7 @@ def test_52_microsat_detumbles_then_points_as_the_description_says():
     dipoles = result.series["sat-1.mtb_dipole_commanded"]
     assert np.abs(dipoles.data[dipoles.time_s < 600.0]).max() == pytest.approx(15.0, rel=1e-9)
     end_s = _detumble_end_s(result)
-    assert end_s / 60.0 == pytest.approx(73.0, abs=3.0)
+    assert end_s / 60.0 == pytest.approx(102.0, abs=3.0)
     assert _at(rate, end_s - 1.0) < 0.5
     t_s = end_s + 600.0  # [s]
     sigma = result.series["sat-1.attitude_sigma_BN"]
@@ -1556,10 +1566,10 @@ def test_52_microsat_detumbles_then_points_as_the_description_says():
 
 
 def test_52_try_changing_smaller_torque_rods():
-    """Template 52's "Try changing": torque rods of half the dipole take
-    longer to detumble."""
+    """Template 52's "Try changing": torque rods of four fifths of the
+    dipole take longer to detumble."""
     smaller = _template("52")
     for rod in smaller.spacecraft[0].actuators:
         if rod.kind == "magnetic_torque_rod":
-            rod.params["max_dipole_a_m2"] = 7.5  # [A*m^2]
+            rod.params["max_dipole_a_m2"] = 12.0  # [A*m^2]
     assert _detumble_end_s(_run(smaller)) > _detumble_end_s(_run(_template("52"))) + 600.0

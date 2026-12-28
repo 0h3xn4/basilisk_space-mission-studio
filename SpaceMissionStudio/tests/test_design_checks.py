@@ -38,14 +38,15 @@ from spacemissionstudio.schema.scenario import (
     PartPoseConfig,
 )
 
-_TEMPLATE = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates" \
-    / "28_octagonal_bus_3d_model.json"
+_TEMPLATES_DIR = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+# Template 28 as it was before the detailed satellites: simple shapes that a hand calculation covers.
+_SIMPLE = Path(__file__).resolve().parent / "data" / "simple_satellites" / "28_octagonal_bus_3d_model.json"
 _FOLDED = [PartPoseConfig("panel +y", [0.0, 0.62, 0.0], [90.0, 0.0, 0.0]),
            PartPoseConfig("panel -y", [0.0, -0.62, 0.0], [90.0, 0.0, 0.0])]
 
 
 def _spacecraft():
-    scenario = load_scenario(_TEMPLATE)
+    scenario = load_scenario(_SIMPLE)
     return scenario, scenario.spacecraft[0]
 
 
@@ -63,13 +64,13 @@ def test_a_panel_in_a_cameras_field_of_view_is_reported():
         position_m=[0.0, 1.7, 1.0], boresight=[0.0, 0.0, -1.0], field_of_view_deg=40.0)))
     sc.model.stowed += _FOLDED
     scenario.validate()
-    report = fov.fov_obstruction(sc, samples=512, base_dir=_TEMPLATE.parent)
+    report = fov.fov_obstruction(sc, samples=512, base_dir=_SIMPLE.parent)
     by_configuration = {o.configuration: o for o in report.obstructions if o.item == "camera"}  # 28 mounts st-1 too
     assert by_configuration["deployed"].blocked_fraction == 1.0
     assert list(by_configuration["deployed"].by_part) == ["panel +y"]
     assert by_configuration["stowed"].blocked_fraction == 0.0
     assert next(r for r in report.rows() if r["item"] == "camera")["blocked_percent"] == 100.0
-    findings = scenario_checks.plausibility_warnings(scenario, _TEMPLATE.parent)
+    findings = scenario_checks.plausibility_warnings(scenario, _SIMPLE.parent)
     blocked = [f for f in findings if getattr(f, "rule_id", "") == "design.fov_obstructed"]
     assert len(blocked) == 1 and "camera's field of view (deployed) is 100.0 % blocked by panel +y" in blocked[0]
 
@@ -80,7 +81,7 @@ def test_a_viewing_item_without_a_field_of_view_is_listed_as_skipped():
     _, sc = _spacecraft()
     sc.sensors[0].kind = "star_tracker"
     sc.sensors[0].mount = MountConfig(part="star tracker", position_m=[0.0, 0.0, 0.125], boresight=[0.0, 0.0, 1.0])
-    report = fov.fov_obstruction(sc, base_dir=_TEMPLATE.parent)
+    report = fov.fov_obstruction(sc, base_dir=_SIMPLE.parent)
     assert (sc.sensors[0].name, "its mount gives no a field of view") in report.skipped or any(
         name == sc.sensors[0].name and "field of view" in why for name, why in report.skipped)
 
@@ -119,11 +120,11 @@ def test_a_plume_cone_on_a_panel_edge_is_half_blocked():
         position_m=[0.5, 1.7, 0.5], boresight=[0.0, 0.0, 1.0], plume_half_angle_deg=45.0), thrust_n=22.0))
     sc.model.equipment.append(MountedEquipmentConfig("spare", "thruster", MountConfig(
         position_m=[0.0, 0.0, 1.0], boresight=[0.0, 0.0, 1.0])))
-    found, skipped = thrusters.plume_impingement(sc, samples=4096, base_dir=_TEMPLATE.parent)
+    found, skipped = thrusters.plume_impingement(sc, samples=4096, base_dir=_SIMPLE.parent)
     assert len(found) == 1 and found[0].blocked_fraction == pytest.approx(0.5, abs=0.01)
     assert list(found[0].by_part) == ["panel +y"]
     assert skipped == [("spare", "no plume half-angle, position or direction")]
-    rules = _rule_ids(scenario_checks.plausibility_warnings(scenario, _TEMPLATE.parent))
+    rules = _rule_ids(scenario_checks.plausibility_warnings(scenario, _SIMPLE.parent))
     assert rules.count("design.plume_impingement") == 1
 
 
@@ -155,7 +156,7 @@ def test_the_mass_budget_adds_the_maturity_margins_as_a_hand_calculation_does():
     assert "largest" in columns["payload"] or columns["payload"] != "electronics"
     assert budget.by_subsystem()["structure"] == pytest.approx((232.0, 58.0))
     assert len(budget.rows()) == len(budget.lines)
-    rules = _rule_ids(design_checks.design_checks(sc, base_dir=_TEMPLATE.parent).findings())
+    rules = _rule_ids(design_checks.design_checks(sc, base_dir=_SIMPLE.parent).findings())
     assert rules == ["design.mass_over_limit"]
 
 
@@ -178,7 +179,7 @@ def test_parts_outside_a_launcher_envelope_by_a_known_distance():
     sc.model.launcher = LauncherConfig(shape="cylinder", diameter_m=2.0, height_m=3.0, origin_b_m=[0.0, 0.0, -0.7],
                                        source="a test envelope")
     scenario.validate()
-    check = launcher.launcher_check(sc, _TEMPLATE.parent)
+    check = launcher.launcher_check(sc, _SIMPLE.parent)
     assert check.configuration == "stowed" and not check.fits
     assert [(p.part, p.where) for p in check.protrusions] == [("panel +y", "below the separation plane"),
                                                               ("panel -y", "below the separation plane")]
@@ -186,12 +187,12 @@ def test_parts_outside_a_launcher_envelope_by_a_known_distance():
     assert check.largest_faceting_error_m == pytest.approx(0.3 * (1.0 - math.cos(math.pi / 128)))
     sc.model.launcher = LauncherConfig(shape="box", width_m=1.5, depth_m=3.0, height_m=3.0,
                                        origin_b_m=[0.0, 0.0, -1.0], source="a test envelope")
-    check = launcher.launcher_check(sc, _TEMPLATE.parent)
+    check = launcher.launcher_check(sc, _SIMPLE.parent)
     assert [(p.part, p.where) for p in check.protrusions] == [("dish", "width")]
     assert check.protrusions[0].distance_m == pytest.approx(0.05, abs=1e-12)
     sc.model.launcher = LauncherConfig(shape="profile", profile=[[0.0, 1.0], [2.5, 1.0], [3.0, 0.5]],
                                        origin_b_m=[0.0, 0.0, -1.0], source="a test envelope")
-    assert launcher.launcher_check(sc, _TEMPLATE.parent).fits
+    assert launcher.launcher_check(sc, _SIMPLE.parent).fits
 
 
 def test_the_launch_mass_and_centre_of_mass_against_the_launcher_limits():
@@ -203,13 +204,13 @@ def test_the_launch_mass_and_centre_of_mass_against_the_launcher_limits():
                                        origin_b_m=[0.0, 0.0, -0.7], mass_limit_kg=250.0, com_height_limit_m=0.5,
                                        com_lateral_limit_m=0.01, source="a test envelope")
     scenario.validate()
-    check = launcher.launcher_check(sc, _TEMPLATE.parent)
+    check = launcher.launcher_check(sc, _SIMPLE.parent)
     assert check.configuration == "deployed" and check.fits
     assert check.mass_kg == pytest.approx(300.0)
     assert check.com_height_m == pytest.approx(sc.center_of_mass_b_m[2] + 0.7, abs=1e-9)
     assert check.com_lateral_m == pytest.approx(abs(sc.center_of_mass_b_m[0]), abs=1e-9)
     assert len(check.limit_problems()) == 3
-    rules = _rule_ids(design_checks.design_findings(scenario, _TEMPLATE.parent))
+    rules = _rule_ids(design_checks.design_findings(scenario, _SIMPLE.parent))
     assert rules == ["design.launcher_limit"] * 3
     assert "Stiffness" in check.out_of_scope
 
@@ -217,7 +218,7 @@ def test_the_launch_mass_and_centre_of_mass_against_the_launcher_limits():
 def test_the_templates_raise_no_design_finding_but_template_32s_two():
     """No bundled template sets mounts, limits or an envelope that a
     design check reports, but template 32, made to show two."""
-    for path in sorted(_TEMPLATE.parent.glob("*.json")):
+    for path in sorted(_TEMPLATES_DIR.glob("*.json")):
         scenario = load_scenario(path)
         rules = _rule_ids(design_checks.design_findings(scenario, path.parent))
         expected = ["design.fov_obstructed", "design.plume_impingement"] if path.name.startswith("32_") else []
@@ -367,7 +368,7 @@ def test_each_design_check_figure_computes_again_from_its_trace():
     sc.model.stowed += _FOLDED
     sc.model.launcher = LauncherConfig(shape="cylinder", diameter_m=2.0, height_m=3.0, origin_b_m=[0.0, 0.0, -0.7],
                                        source="a test envelope")  # [m]
-    report = design_checks.design_checks(sc, samples=512, base_dir=_TEMPLATE.parent)
+    report = design_checks.design_checks(sc, samples=512, base_dir=_SIMPLE.parent)
     traces = report.traces
     assert _check_traces(report) >= 20
     deployed = next(o for o in report.fov.obstructions if o.item == "camera" and o.configuration == "deployed")
@@ -402,7 +403,7 @@ def test_a_protrusion_of_a_box_or_a_profile_computes_again_from_its_trace(shape,
     trace's measured coordinate and limit give the distance outside."""
     _, sc = _spacecraft()
     sc.model.launcher = LauncherConfig(shape=shape, origin_b_m=[0.0, 0.0, -1.0], source="a test envelope", **dims)
-    report = design_checks.design_checks(sc, base_dir=_TEMPLATE.parent)
+    report = design_checks.design_checks(sc, base_dir=_SIMPLE.parent)
     assert report.launcher.protrusions
     for p in report.launcher.protrusions:
         trace = report.traces[f"launcher/part/{p.part}/outside"]
@@ -413,7 +414,7 @@ def test_a_protrusion_of_a_box_or_a_profile_computes_again_from_its_trace(shape,
 def test_every_templates_design_traces_compute_again():
     """Every bundled template with a 3D model: each design trace gives its
     figure again from its inputs."""
-    for path in sorted(_TEMPLATE.parent.glob("*.json")):
+    for path in sorted(_TEMPLATES_DIR.glob("*.json")):
         scenario = load_scenario(path)
         for sc in scenario.spacecraft:
             if sc.model is None:

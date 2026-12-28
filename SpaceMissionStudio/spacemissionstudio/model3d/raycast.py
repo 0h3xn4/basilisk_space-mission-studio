@@ -521,28 +521,54 @@ class Scene:
         return found
 
 
-_COVER_M = 0.015  # [m] a part drawn closer than this over an outer face lies on it
+_COVER_M = 0.025  # [m] a part drawn closer than this over an outer face lies on it
 
 
 def covers(model, derived) -> set[str]:
     """The parts that only dress an outer face: not in the surface model
-    and entirely within 15 mm above a face that is (a blanket on the bus,
-    the cells on a panel, a radiator's tape). They are that face, drawn, so
-    they neither shade it nor hide it from what looks at it (decision
-    SM-5)."""
+    and entirely within 25 mm above a face that is, over it (a blanket on
+    the bus, the cells on a panel, a radiator's tape). They are that face,
+    drawn, so they neither shade it nor hide it from what looks at it
+    (decision SM-5)."""
     if not derived.faces:
         return set()
     normals = np.array([np.asarray(face.normal, dtype=float) for face in derived.faces])
     offsets = np.array([float(n @ np.asarray(face.centroid_m)) for n, face in zip(normals, derived.faces, strict=True)])
     drawn = {part.name for part in model.parts if not part.in_surface_model}
+    meshes = {part.name: part.mesh for part in derived.parts if part.mesh is not None}
     found = set()
     for part in derived.parts:
         if part.name not in drawn or part.mesh is None or not len(part.mesh.vertices):
             continue
-        heights = np.asarray(part.mesh.vertices) @ normals.T - offsets  # [m] of each vertex over each face's plane
-        if np.any((heights.min(axis=0) > -1.0e-6) & (heights.max(axis=0) < _COVER_M)):
+        points = np.asarray(part.mesh.vertices)
+        heights = points @ normals.T - offsets  # [m] of each vertex over each face's plane
+        near = np.flatnonzero((heights.min(axis=0) > -1.0e-6) & (heights.max(axis=0) < _COVER_M))
+        middle = 0.5 * (points.min(axis=0) + points.max(axis=0))
+        if any(_over(middle, derived.faces[k], normals[k], offsets[k], meshes) for k in near):
             found.add(part.name)
     return found
+
+
+def _over(point, face, normal, offset_m, meshes) -> bool:
+    """Whether ``point`` is above ``face``, not beside it: in no direction
+    along the face's plane does it lie beyond the last corner."""
+    mesh = meshes.get(face.name.rsplit(": ", 1)[0])
+    if mesh is None:
+        return False
+    vertices = np.asarray(mesh.vertices)
+    corners = vertices[np.abs(vertices @ normal - offset_m) < 1.0e-6]  # [m] those in the face's plane
+    if not len(corners):
+        return False
+    along = corners - corners[0]
+    length = np.linalg.norm(along, axis=1)
+    if not length.max() > 0.0:
+        return False
+    first = along[int(np.argmin(np.where(length > 0.0, length, np.inf)))]  # the shortest side, so a box's own axis
+    first = first / np.linalg.norm(first)
+    second = np.cross(normal, first)
+    turns = np.arange(16) * (math.pi / 8.0)  # [rad]
+    directions = np.outer(np.cos(turns), first) + np.outer(np.sin(turns), second)
+    return bool(np.all(directions @ point <= (directions @ corners.T).max(axis=1) + 1.0e-6))
 
 
 def scene_from_model(model, derived=None, configuration: str = "deployed", base_dir=None) -> Scene:

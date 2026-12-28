@@ -32,20 +32,20 @@
       },
       "dry_mass_kg": 300.0,
       "inertia_kg_m2": [
-        148.4622322,
-        0.05375876235,
-        1.272514575,
-        0.05375876235,
-        106.049542,
-        0.7737908475,
-        1.272514575,
-        0.7737908475,
-        103.2707287
+        137.9601011,
+        -0.1455942378,
+        1.448550642,
+        -0.1455942378,
+        95.81258168,
+        -0.7835404192,
+        1.448550642,
+        -0.7835404192,
+        103.0123015
       ],
       "center_of_mass_b_m": [
-        0.04000006521,
-        -9.364693333e-07,
-        -0.06533381266
+        0.03999864854,
+        4.801973333e-07,
+        -0.06533291266
       ],
       "sigma_bn_init": [
         0.1,
@@ -236,7 +236,7 @@
         },
         {
           "name": "panel +y: +z",
-          "area_m2": 1.0,
+          "area_m2": 0.667,
           "normal_b": [
             0.0,
             0.0,
@@ -244,8 +244,8 @@
           ],
           "location_b": [
             0.0,
-            1.235,
-            0.6910000000000001
+            1.0685,
+            0.011
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.16,
@@ -253,7 +253,7 @@
         },
         {
           "name": "panel +y: -z",
-          "area_m2": 1.0,
+          "area_m2": 0.667,
           "normal_b": [
             0.0,
             0.0,
@@ -261,8 +261,42 @@
           ],
           "location_b": [
             0.0,
-            1.235,
-            0.669
+            1.0685,
+            -0.011
+          ],
+          "drag_coeff": 3.0,
+          "specular_coeff": 0.0,
+          "diffuse_coeff": 0.56
+        },
+        {
+          "name": "middle panel +y: +z",
+          "area_m2": 0.667,
+          "normal_b": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "location_b": [
+            0.0,
+            1.7555,
+            0.011
+          ],
+          "drag_coeff": 3.0,
+          "specular_coeff": 0.16,
+          "diffuse_coeff": 0.16
+        },
+        {
+          "name": "middle panel +y: -z",
+          "area_m2": 0.667,
+          "normal_b": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "location_b": [
+            0.0,
+            1.7555,
+            -0.011
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.0,
@@ -270,7 +304,7 @@
         },
         {
           "name": "outer panel +y: +z",
-          "area_m2": 1.0,
+          "area_m2": 0.667,
           "normal_b": [
             0.0,
             0.0,
@@ -278,8 +312,8 @@
           ],
           "location_b": [
             0.0,
-            2.255,
-            0.6910000000000001
+            2.4425,
+            0.011
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.16,
@@ -287,7 +321,7 @@
         },
         {
           "name": "outer panel +y: -z",
-          "area_m2": 1.0,
+          "area_m2": 0.667,
           "normal_b": [
             0.0,
             0.0,
@@ -295,8 +329,8 @@
           ],
           "location_b": [
             0.0,
-            2.255,
-            0.669
+            2.4425,
+            -0.011
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.0,
@@ -304,7 +338,7 @@
         },
         {
           "name": "panel -y: +z",
-          "area_m2": 1.0,
+          "area_m2": 0.667,
           "normal_b": [
             0.0,
             0.0,
@@ -312,8 +346,8 @@
           ],
           "location_b": [
             0.0,
-            -1.235,
-            0.6910000000000001
+            -1.0685,
+            0.011
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.16,
@@ -321,7 +355,7 @@
         },
         {
           "name": "panel -y: -z",
-          "area_m2": 1.0,
+          "area_m2": 0.667,
           "normal_b": [
             0.0,
             0.0,
@@ -329,16 +363,16 @@
           ],
           "location_b": [
             0.0,
-            -1.235,
-            0.669
+            -1.0685,
+            -0.011
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.0,
           "diffuse_coeff": 0.56
         },
         {
-          "name": "outer panel -y: +z",
-          "area_m2": 1.0,
+          "name": "middle panel -y: +z",
+          "area_m2": 0.667,
           "normal_b": [
             0.0,
             0.0,
@@ -346,16 +380,16 @@
           ],
           "location_b": [
             0.0,
-            -2.255,
-            0.6910000000000001
+            -1.7555,
+            0.011
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.16,
           "diffuse_coeff": 0.16
         },
         {
-          "name": "outer panel -y: -z",
-          "area_m2": 1.0,
+          "name": "middle panel -y: -z",
+          "area_m2": 0.667,
           "normal_b": [
             0.0,
             0.0,
@@ -363,8 +397,42 @@
           ],
           "location_b": [
             0.0,
-            -2.255,
-            0.669
+            -1.7555,
+            -0.011
+          ],
+          "drag_coeff": 3.0,
+          "specular_coeff": 0.0,
+          "diffuse_coeff": 0.56
+        },
+        {
+          "name": "outer panel -y: +z",
+          "area_m2": 0.667,
+          "normal_b": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "location_b": [
+            0.0,
+            -2.4425,
+            0.011
+          ],
+          "drag_coeff": 3.0,
+          "specular_coeff": 0.16,
+          "diffuse_coeff": 0.16
+        },
+        {
+          "name": "outer panel -y: -z",
+          "area_m2": 0.667,
+          "normal_b": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "location_b": [
+            0.0,
+            -2.4425,
+            -0.011
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.0,
@@ -624,9 +692,9 @@
           "mount": {
             "part": "",
             "position_m": [
-              -0.16,
-              0.0,
-              0.377
+              0.04,
+              0.19,
+              -0.377
             ]
           }
         },
@@ -666,8 +734,8 @@
           "mount": {
             "part": "",
             "position_m": [
-              0.02,
-              0.27,
+              -0.14,
+              0.0,
               -0.457
             ]
           }
@@ -688,7 +756,7 @@
             "part": "",
             "position_m": [
               0.23,
-              -0.06,
+              0.23,
               0.457
             ]
           }
@@ -708,8 +776,8 @@
           "mount": {
             "part": "",
             "position_m": [
-              -0.27,
-              0.0,
+              -0.09,
+              -0.26,
               -0.382
             ]
           }
@@ -786,7 +854,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 50.79,
+            "mass_kg": 50.086,
             "distribution": "shell",
             "counts_toward_mass": true,
             "in_surface_model": true,
@@ -4053,7 +4121,7 @@
             "position_b_m": [
               0.2,
               0.6195,
-              0.68
+              0.0
             ],
             "rotation_deg": [
               0.0,
@@ -4071,7 +4139,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.32,
+            "mass_kg": 0.39,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -4097,7 +4165,7 @@
             "position_b_m": [
               -0.2,
               0.6195,
-              0.68
+              0.0
             ],
             "rotation_deg": [
               0.0,
@@ -4115,7 +4183,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.32,
+            "mass_kg": 0.39,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -4140,7 +4208,7 @@
             "position_b_m": [
               0.31,
               0.685,
-              0.68
+              0.0
             ],
             "rotation_deg": [
               -24.44395478,
@@ -4158,7 +4226,7 @@
               0.12
             ],
             "visible": true,
-            "mass_kg": 0.24,
+            "mass_kg": 0.292,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -4183,7 +4251,7 @@
             "position_b_m": [
               -0.31,
               0.685,
-              0.68
+              0.0
             ],
             "rotation_deg": [
               -24.44395478,
@@ -4201,7 +4269,7 @@
               0.12
             ],
             "visible": true,
-            "mass_kg": 0.24,
+            "mass_kg": 0.292,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -4226,7 +4294,7 @@
             "position_b_m": [
               0.0,
               0.725,
-              0.68
+              0.0
             ],
             "rotation_deg": [
               0.0,
@@ -4244,7 +4312,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.24,
+            "mass_kg": 0.195,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -4260,7 +4328,7 @@
             "shape": "panel",
             "dimensions_m": {
               "width": 1.0,
-              "length": 1.0,
+              "length": 0.667,
               "thickness": 0.022
             },
             "sides": 8,
@@ -4269,8 +4337,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.0,
-              1.235,
-              0.68
+              1.0685,
+              0.0
             ],
             "rotation_deg": [
               0.0,
@@ -4288,7 +4356,7 @@
               0.12
             ],
             "visible": true,
-            "mass_kg": 3.6,
+            "mass_kg": 2.401,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": true,
@@ -4304,7 +4372,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4313,8 +4381,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.404166667,
-              0.995,
-              0.6942
+              0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4348,7 +4416,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4357,8 +4425,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.404166667,
-              1.475,
-              0.6942
+              1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4392,7 +4460,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4401,8 +4469,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.2425,
-              0.995,
-              0.6942
+              0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4436,7 +4504,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4445,8 +4513,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.2425,
-              1.475,
-              0.6942
+              1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4480,7 +4548,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4489,8 +4557,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.080833333,
-              0.995,
-              0.6942
+              0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4524,7 +4592,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4533,8 +4601,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.080833333,
-              1.475,
-              0.6942
+              1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4568,7 +4636,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4577,8 +4645,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.080833333,
-              0.995,
-              0.6942
+              0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4612,7 +4680,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4621,8 +4689,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.080833333,
-              1.475,
-              0.6942
+              1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4656,7 +4724,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4665,8 +4733,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.2425,
-              0.995,
-              0.6942
+              0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4700,7 +4768,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4709,8 +4777,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.2425,
-              1.475,
-              0.6942
+              1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4744,7 +4812,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4753,8 +4821,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.404166667,
-              0.995,
-              0.6942
+              0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4788,7 +4856,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4797,8 +4865,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.404166667,
-              1.475,
-              0.6942
+              1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4840,8 +4908,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.0,
-              1.745,
-              0.691
+              1.412,
+              0.011
             ],
             "rotation_deg": [
               0.0,
@@ -4859,7 +4927,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.24,
+            "mass_kg": 0.195,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -4871,11 +4939,11 @@
             "group": "solar array"
           },
           {
-            "name": "outer panel +y",
+            "name": "middle panel +y",
             "shape": "panel",
             "dimensions_m": {
               "width": 1.0,
-              "length": 1.0,
+              "length": 0.667,
               "thickness": 0.022
             },
             "sides": 8,
@@ -4884,8 +4952,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.0,
-              2.255,
-              0.68
+              1.7555,
+              0.0
             ],
             "rotation_deg": [
               0.0,
@@ -4903,7 +4971,622 @@
               0.12
             ],
             "visible": true,
-            "mass_kg": 3.6,
+            "mass_kg": 2.401,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 3.0,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 1a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.404166667,
+              1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 1b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.404166667,
+              1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 2a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.2425,
+              1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 2b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.2425,
+              1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 3a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.080833333,
+              1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 3b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.080833333,
+              1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 4a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.080833333,
+              1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 4b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.080833333,
+              1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 5a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.2425,
+              1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 5b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.2425,
+              1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 6a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.404166667,
+              1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel +y cells 6b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.404166667,
+              1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing +y hinge line 3",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.016,
+              "height": 0.8
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              2.099,
+              -0.011
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.195,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "outer panel +y",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 1.0,
+              "length": 0.667,
+              "thickness": 0.022
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              2.4425,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 2.401,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": true,
@@ -4919,7 +5602,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4928,8 +5611,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.404166667,
-              2.015,
-              0.6942
+              2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -4963,7 +5646,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -4972,8 +5655,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.404166667,
-              2.495,
-              0.6942
+              2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5007,7 +5690,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5016,8 +5699,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.2425,
-              2.015,
-              0.6942
+              2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5051,7 +5734,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5060,8 +5743,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.2425,
-              2.495,
-              0.6942
+              2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5095,7 +5778,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5104,8 +5787,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.080833333,
-              2.015,
-              0.6942
+              2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5139,7 +5822,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5148,8 +5831,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.080833333,
-              2.495,
-              0.6942
+              2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5183,7 +5866,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5192,8 +5875,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.080833333,
-              2.015,
-              0.6942
+              2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5227,7 +5910,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5236,8 +5919,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.080833333,
-              2.495,
-              0.6942
+              2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5271,7 +5954,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5280,8 +5963,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.2425,
-              2.015,
-              0.6942
+              2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5315,7 +5998,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5324,8 +6007,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.2425,
-              2.495,
-              0.6942
+              2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5359,7 +6042,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5368,8 +6051,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.404166667,
-              2.015,
-              0.6942
+              2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5403,7 +6086,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5412,8 +6095,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.404166667,
-              2.495,
-              0.6942
+              2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5456,7 +6139,7 @@
             "position_b_m": [
               0.42,
               0.6155,
-              -0.02
+              -0.5002
             ],
             "rotation_deg": [
               -90.0,
@@ -5499,7 +6182,7 @@
             "position_b_m": [
               -0.42,
               0.6155,
-              -0.02
+              -0.5002
             ],
             "rotation_deg": [
               -90.0,
@@ -5543,7 +6226,7 @@
             "position_b_m": [
               0.2,
               -0.6195,
-              0.68
+              0.0
             ],
             "rotation_deg": [
               0.0,
@@ -5561,7 +6244,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.32,
+            "mass_kg": 0.39,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -5587,7 +6270,7 @@
             "position_b_m": [
               -0.2,
               -0.6195,
-              0.68
+              0.0
             ],
             "rotation_deg": [
               0.0,
@@ -5605,7 +6288,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.32,
+            "mass_kg": 0.39,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -5630,7 +6313,7 @@
             "position_b_m": [
               0.31,
               -0.685,
-              0.68
+              0.0
             ],
             "rotation_deg": [
               24.44395478,
@@ -5648,7 +6331,7 @@
               0.12
             ],
             "visible": true,
-            "mass_kg": 0.24,
+            "mass_kg": 0.292,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -5673,7 +6356,7 @@
             "position_b_m": [
               -0.31,
               -0.685,
-              0.68
+              0.0
             ],
             "rotation_deg": [
               24.44395478,
@@ -5691,7 +6374,7 @@
               0.12
             ],
             "visible": true,
-            "mass_kg": 0.24,
+            "mass_kg": 0.292,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -5716,7 +6399,7 @@
             "position_b_m": [
               0.0,
               -0.725,
-              0.68
+              0.0
             ],
             "rotation_deg": [
               0.0,
@@ -5734,7 +6417,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.24,
+            "mass_kg": 0.195,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -5750,7 +6433,7 @@
             "shape": "panel",
             "dimensions_m": {
               "width": 1.0,
-              "length": 1.0,
+              "length": 0.667,
               "thickness": 0.022
             },
             "sides": 8,
@@ -5759,8 +6442,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.0,
-              -1.235,
-              0.68
+              -1.0685,
+              0.0
             ],
             "rotation_deg": [
               0.0,
@@ -5778,7 +6461,7 @@
               0.12
             ],
             "visible": true,
-            "mass_kg": 3.6,
+            "mass_kg": 2.401,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": true,
@@ -5794,7 +6477,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5803,8 +6486,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.404166667,
-              -0.995,
-              0.6942
+              -0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5838,7 +6521,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5847,8 +6530,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.404166667,
-              -1.475,
-              0.6942
+              -1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5882,7 +6565,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5891,8 +6574,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.2425,
-              -0.995,
-              0.6942
+              -0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5926,7 +6609,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5935,8 +6618,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.2425,
-              -1.475,
-              0.6942
+              -1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -5970,7 +6653,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -5979,8 +6662,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.080833333,
-              -0.995,
-              0.6942
+              -0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6014,7 +6697,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6023,8 +6706,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.080833333,
-              -1.475,
-              0.6942
+              -1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6058,7 +6741,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6067,8 +6750,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.080833333,
-              -0.995,
-              0.6942
+              -0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6102,7 +6785,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6111,8 +6794,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.080833333,
-              -1.475,
-              0.6942
+              -1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6146,7 +6829,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6155,8 +6838,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.2425,
-              -0.995,
-              0.6942
+              -0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6190,7 +6873,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6199,8 +6882,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.2425,
-              -1.475,
-              0.6942
+              -1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6234,7 +6917,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6243,8 +6926,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.404166667,
-              -0.995,
-              0.6942
+              -0.90842,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6278,7 +6961,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6287,8 +6970,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.404166667,
-              -1.475,
-              0.6942
+              -1.22858,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6330,8 +7013,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.0,
-              -1.745,
-              0.691
+              -1.412,
+              0.011
             ],
             "rotation_deg": [
               0.0,
@@ -6349,7 +7032,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.24,
+            "mass_kg": 0.195,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -6361,11 +7044,11 @@
             "group": "solar array"
           },
           {
-            "name": "outer panel -y",
+            "name": "middle panel -y",
             "shape": "panel",
             "dimensions_m": {
               "width": 1.0,
-              "length": 1.0,
+              "length": 0.667,
               "thickness": 0.022
             },
             "sides": 8,
@@ -6374,8 +7057,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.0,
-              -2.255,
-              0.68
+              -1.7555,
+              0.0
             ],
             "rotation_deg": [
               0.0,
@@ -6393,7 +7076,622 @@
               0.12
             ],
             "visible": true,
-            "mass_kg": 3.6,
+            "mass_kg": 2.401,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 3.0,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 1a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.404166667,
+              -1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 1b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.404166667,
+              -1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 2a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.2425,
+              -1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 2b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.2425,
+              -1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 3a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.080833333,
+              -1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 3b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.080833333,
+              -1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 4a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.080833333,
+              -1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 4b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.080833333,
+              -1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 5a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.2425,
+              -1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 5b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.2425,
+              -1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 6a",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.404166667,
+              -1.59542,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "middle panel -y cells 6b",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.156666667,
+              "y": 0.31416,
+              "z": 0.0016
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.404166667,
+              -1.91558,
+              0.0142
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.09,
+              0.13,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing -y hinge line 3",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.016,
+              "height": 0.8
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -2.099,
+              -0.011
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.195,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "outer panel -y",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 1.0,
+              "length": 0.667,
+              "thickness": 0.022
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -2.4425,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 2.401,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": true,
@@ -6409,7 +7707,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6418,8 +7716,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.404166667,
-              -2.015,
-              0.6942
+              -2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6453,7 +7751,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6462,8 +7760,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.404166667,
-              -2.495,
-              0.6942
+              -2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6497,7 +7795,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6506,8 +7804,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.2425,
-              -2.015,
-              0.6942
+              -2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6541,7 +7839,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6550,8 +7848,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.2425,
-              -2.495,
-              0.6942
+              -2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6585,7 +7883,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6594,8 +7892,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.080833333,
-              -2.015,
-              0.6942
+              -2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6629,7 +7927,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6638,8 +7936,8 @@
             "mesh_group": "",
             "position_b_m": [
               -0.080833333,
-              -2.495,
-              0.6942
+              -2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6673,7 +7971,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6682,8 +7980,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.080833333,
-              -2.015,
-              0.6942
+              -2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6717,7 +8015,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6726,8 +8024,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.080833333,
-              -2.495,
-              0.6942
+              -2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6761,7 +8059,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6770,8 +8068,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.2425,
-              -2.015,
-              0.6942
+              -2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6805,7 +8103,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6814,8 +8112,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.2425,
-              -2.495,
-              0.6942
+              -2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6849,7 +8147,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6858,8 +8156,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.404166667,
-              -2.015,
-              0.6942
+              -2.28242,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6893,7 +8191,7 @@
             "shape": "box",
             "dimensions_m": {
               "x": 0.156666667,
-              "y": 0.474,
+              "y": 0.31416,
               "z": 0.0016
             },
             "sides": 8,
@@ -6902,8 +8200,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.404166667,
-              -2.495,
-              0.6942
+              -2.60258,
+              0.0142
             ],
             "rotation_deg": [
               0.0,
@@ -6946,7 +8244,7 @@
             "position_b_m": [
               0.42,
               -0.6155,
-              -0.02
+              -0.5002
             ],
             "rotation_deg": [
               90.0,
@@ -6989,7 +8287,7 @@
             "position_b_m": [
               -0.42,
               -0.6155,
-              -0.02
+              -0.5002
             ],
             "rotation_deg": [
               90.0,
@@ -9035,9 +10333,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.02,
+              0.44,
               0.0,
-              -0.402
+              -0.228
             ],
             "rotation_deg": [
               0.0,
@@ -9070,8 +10368,8 @@
             "name": "instrument unit 2",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.22,
-              "y": 0.26,
+              "x": 0.26,
+              "y": 0.22,
               "z": 0.14
             },
             "sides": 8,
@@ -9079,7 +10377,7 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.44,
+              0.1,
               0.0,
               -0.228
             ],
@@ -9114,8 +10412,8 @@
             "name": "PCDU",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.249,
-              "y": 0.147,
+              "x": 0.147,
+              "y": 0.249,
               "z": 0.123
             },
             "sides": 8,
@@ -9123,8 +10421,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.21,
-              0.34,
+              0.0,
+              0.0,
               -0.3935
             ],
             "rotation_deg": [
@@ -9158,8 +10456,8 @@
             "name": "battery 1",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.342,
-              "y": 0.147,
+              "x": 0.147,
+              "y": 0.342,
               "z": 0.086
             },
             "sides": 8,
@@ -9167,9 +10465,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.17,
-              -0.35,
-              -0.375
+              -0.18,
+              0.0,
+              0.375
             ],
             "rotation_deg": [
               0.0,
@@ -9211,9 +10509,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.09,
-              -0.31,
-              -0.375
+              0.18,
+              0.0,
+              0.375
             ],
             "rotation_deg": [
               0.0,
@@ -9254,8 +10552,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.02,
-              0.27,
+              -0.14,
+              0.0,
               -0.457
             ],
             "rotation_deg": [
@@ -9297,8 +10595,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.02,
-              0.27,
+              -0.14,
+              0.0,
               -0.457
             ],
             "rotation_deg": [
@@ -9341,7 +10639,7 @@
             "mesh_group": "",
             "position_b_m": [
               0.23,
-              -0.06,
+              0.23,
               0.457
             ],
             "rotation_deg": [
@@ -9384,7 +10682,7 @@
             "mesh_group": "",
             "position_b_m": [
               0.23,
-              -0.06,
+              0.23,
               0.457
             ],
             "rotation_deg": [
@@ -9426,8 +10724,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.27,
-              0.0,
+              -0.09,
+              -0.26,
               -0.382
             ],
             "rotation_deg": [
@@ -9469,8 +10767,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.27,
-              0.0,
+              -0.09,
+              -0.26,
               -0.382
             ],
             "rotation_deg": [
@@ -9504,8 +10802,8 @@
             "name": "OBC",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.18,
-              "y": 0.205,
+              "x": 0.205,
+              "y": 0.18,
               "z": 0.05
             },
             "sides": 8,
@@ -9513,8 +10811,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.46,
-              0.0,
+              -0.01,
+              0.33,
               0.357
             ],
             "rotation_deg": [
@@ -9548,8 +10846,8 @@
             "name": "S-band transceiver",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.16,
-              "y": 0.095,
+              "x": 0.095,
+              "y": 0.16,
               "z": 0.06
             },
             "sides": 8,
@@ -9557,9 +10855,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.21,
-              -0.39,
-              -0.625
+              0.1,
+              -0.34,
+              -0.362
             ],
             "rotation_deg": [
               0.0,
@@ -9601,8 +10899,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.01,
-              0.5,
+              -0.15,
+              0.02,
               0.2805
             ],
             "rotation_deg": [
@@ -9636,8 +10934,8 @@
             "name": "torque rod y",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.035,
-              "y": 0.45,
+              "x": 0.45,
+              "y": 0.035,
               "z": 0.035
             },
             "sides": 8,
@@ -9645,9 +10943,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.08,
-              0.06,
-              -0.2805
+              0.0,
+              -0.03,
+              0.2805
             ],
             "rotation_deg": [
               0.0,
@@ -9689,9 +10987,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.0,
-              0.0,
-              0.073
+              -0.06,
+              0.03,
+              -0.073
             ],
             "rotation_deg": [
               0.0,
@@ -9733,9 +11031,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.16,
-              0.0,
-              0.377
+              0.04,
+              0.19,
+              -0.377
             ],
             "rotation_deg": [
               0.0,
@@ -9777,9 +11075,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.09,
-              0.19,
-              -0.352
+              0.06,
+              -0.33,
+              0.352
             ],
             "rotation_deg": [
               0.0,
@@ -9821,8 +11119,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.19,
-              -0.48,
+              -0.07,
+              0.18,
               -0.347
             ],
             "rotation_deg": [
@@ -9856,7 +11154,7 @@
             "name": "trim mass 1",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.037050248,
+              "x": 0.035079972,
               "y": 0.075,
               "z": 0.075
             },
@@ -9885,7 +11183,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 1.636,
+            "mass_kg": 1.549,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9900,7 +11198,7 @@
             "name": "trim mass 2",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.034174098,
+              "x": 0.032294409,
               "y": 0.075,
               "z": 0.075
             },
@@ -9929,7 +11227,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 1.509,
+            "mass_kg": 1.426,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9944,7 +11242,7 @@
             "name": "trim mass 3",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.031796178,
+              "x": 0.034287332,
               "y": 0.075,
               "z": 0.075
             },
@@ -9973,7 +11271,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 1.404,
+            "mass_kg": 1.514,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9988,7 +11286,7 @@
             "name": "trim mass 4",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.03286058,
+              "x": 0.034219391,
               "y": 0.075,
               "z": 0.075
             },
@@ -10017,7 +11315,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 1.451,
+            "mass_kg": 1.511,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -10050,6 +11348,20 @@
             "specular_coeff": 0.0
           },
           {
+            "part": "middle panel +y",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "middle panel +y",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          },
+          {
             "part": "outer panel +y",
             "face": "+z",
             "material": "",
@@ -10072,6 +11384,20 @@
           },
           {
             "part": "panel -y",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          },
+          {
+            "part": "middle panel -y",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "middle panel -y",
             "face": "-z",
             "material": "",
             "diffuse_coeff": 0.56,
@@ -10232,6 +11558,20 @@
               "panel +y cells 6a",
               "panel +y cells 6b",
               "wing +y hinge line 2",
+              "middle panel +y",
+              "middle panel +y cells 1a",
+              "middle panel +y cells 1b",
+              "middle panel +y cells 2a",
+              "middle panel +y cells 2b",
+              "middle panel +y cells 3a",
+              "middle panel +y cells 3b",
+              "middle panel +y cells 4a",
+              "middle panel +y cells 4b",
+              "middle panel +y cells 5a",
+              "middle panel +y cells 5b",
+              "middle panel +y cells 6a",
+              "middle panel +y cells 6b",
+              "wing +y hinge line 3",
               "outer panel +y",
               "outer panel +y cells 1a",
               "outer panel +y cells 1b",
@@ -10249,7 +11589,7 @@
             "origin_b_m": [
               0.0,
               0.635,
-              0.68
+              0.0
             ],
             "axis_b": [
               -1.0,
@@ -10265,6 +11605,20 @@
             "name": "wing +y fold 1",
             "parts": [
               "wing +y hinge line 2",
+              "middle panel +y",
+              "middle panel +y cells 1a",
+              "middle panel +y cells 1b",
+              "middle panel +y cells 2a",
+              "middle panel +y cells 2b",
+              "middle panel +y cells 3a",
+              "middle panel +y cells 3b",
+              "middle panel +y cells 4a",
+              "middle panel +y cells 4b",
+              "middle panel +y cells 5a",
+              "middle panel +y cells 5b",
+              "middle panel +y cells 6a",
+              "middle panel +y cells 6b",
+              "wing +y hinge line 3",
               "outer panel +y",
               "outer panel +y cells 1a",
               "outer panel +y cells 1b",
@@ -10281,8 +11635,8 @@
             ],
             "origin_b_m": [
               0.0,
-              1.745,
-              0.697
+              1.412,
+              0.017
             ],
             "axis_b": [
               -1.0,
@@ -10291,6 +11645,39 @@
             ],
             "angle_deg": 0.0,
             "stowed_angle_deg": -180.0,
+            "min_deg": -180.0,
+            "max_deg": 180.0
+          },
+          {
+            "name": "wing +y fold 2",
+            "parts": [
+              "wing +y hinge line 3",
+              "outer panel +y",
+              "outer panel +y cells 1a",
+              "outer panel +y cells 1b",
+              "outer panel +y cells 2a",
+              "outer panel +y cells 2b",
+              "outer panel +y cells 3a",
+              "outer panel +y cells 3b",
+              "outer panel +y cells 4a",
+              "outer panel +y cells 4b",
+              "outer panel +y cells 5a",
+              "outer panel +y cells 5b",
+              "outer panel +y cells 6a",
+              "outer panel +y cells 6b"
+            ],
+            "origin_b_m": [
+              0.0,
+              2.099,
+              -0.017
+            ],
+            "axis_b": [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            "angle_deg": 0.0,
+            "stowed_angle_deg": 180.0,
             "min_deg": -180.0,
             "max_deg": 180.0
           },
@@ -10314,6 +11701,20 @@
               "panel -y cells 6a",
               "panel -y cells 6b",
               "wing -y hinge line 2",
+              "middle panel -y",
+              "middle panel -y cells 1a",
+              "middle panel -y cells 1b",
+              "middle panel -y cells 2a",
+              "middle panel -y cells 2b",
+              "middle panel -y cells 3a",
+              "middle panel -y cells 3b",
+              "middle panel -y cells 4a",
+              "middle panel -y cells 4b",
+              "middle panel -y cells 5a",
+              "middle panel -y cells 5b",
+              "middle panel -y cells 6a",
+              "middle panel -y cells 6b",
+              "wing -y hinge line 3",
               "outer panel -y",
               "outer panel -y cells 1a",
               "outer panel -y cells 1b",
@@ -10331,7 +11732,7 @@
             "origin_b_m": [
               0.0,
               -0.635,
-              0.68
+              0.0
             ],
             "axis_b": [
               1.0,
@@ -10347,6 +11748,20 @@
             "name": "wing -y fold 1",
             "parts": [
               "wing -y hinge line 2",
+              "middle panel -y",
+              "middle panel -y cells 1a",
+              "middle panel -y cells 1b",
+              "middle panel -y cells 2a",
+              "middle panel -y cells 2b",
+              "middle panel -y cells 3a",
+              "middle panel -y cells 3b",
+              "middle panel -y cells 4a",
+              "middle panel -y cells 4b",
+              "middle panel -y cells 5a",
+              "middle panel -y cells 5b",
+              "middle panel -y cells 6a",
+              "middle panel -y cells 6b",
+              "wing -y hinge line 3",
               "outer panel -y",
               "outer panel -y cells 1a",
               "outer panel -y cells 1b",
@@ -10363,8 +11778,8 @@
             ],
             "origin_b_m": [
               0.0,
-              -1.745,
-              0.697
+              -1.412,
+              0.017
             ],
             "axis_b": [
               1.0,
@@ -10373,6 +11788,39 @@
             ],
             "angle_deg": 0.0,
             "stowed_angle_deg": -180.0,
+            "min_deg": -180.0,
+            "max_deg": 180.0
+          },
+          {
+            "name": "wing -y fold 2",
+            "parts": [
+              "wing -y hinge line 3",
+              "outer panel -y",
+              "outer panel -y cells 1a",
+              "outer panel -y cells 1b",
+              "outer panel -y cells 2a",
+              "outer panel -y cells 2b",
+              "outer panel -y cells 3a",
+              "outer panel -y cells 3b",
+              "outer panel -y cells 4a",
+              "outer panel -y cells 4b",
+              "outer panel -y cells 5a",
+              "outer panel -y cells 5b",
+              "outer panel -y cells 6a",
+              "outer panel -y cells 6b"
+            ],
+            "origin_b_m": [
+              0.0,
+              -2.099,
+              -0.017
+            ],
+            "axis_b": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "angle_deg": 0.0,
+            "stowed_angle_deg": 180.0,
             "min_deg": -180.0,
             "max_deg": 180.0
           }
@@ -10405,6 +11853,6 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "A 300 kg satellite built in the 3D model editor: an octagonal bus, two solar panels, a dish, a star tracker and, inside, a battery off to one side. Its mass, center of mass, inertia, drag and sunlight surfaces and 3D look all come from the model. Sun-safe pointing, wheels only; three orbits.\n\nWhat to look at:\n- Spacecraft model \u203a Parts: the center of mass is 4.8 cm toward +x and 6.3 cm toward -z of B, the bus's centre; a product of inertia (Ixz 6.3 kg m^2) turns two principal axes 19 deg.\n- octa-sat.rw_speeds: up to 850 RPM in the turn to the Sun, then rw-y drifts about -2.1 RPM an orbit: sunlight pushes 4.8 cm off the center of mass, and no torque rods unload the wheels.\n- octa-sat.sun_heading_body: within 0.1 deg of the Sun after 7 min.\n\nTry changing:\n- The battery's position x to 0 (Open 3D model editor...): the center of mass moves to 0.8 cm from B, and rw-y ends near +0.9 RPM instead of -6.5. At x = -0.3 m it drifts the other way, to +8.3 RPM.\n- The bus Shell instead of Solid: Ixx grows from 134 to 172 kg m^2.\n- Import .obj... in the editor, for your own model.\n\nNote:\n- Parts do not shade each other, and the panels are fixed to the body.",
+  "description": "A 300 kg satellite built in the 3D model editor: an octagonal bus, two solar wings, a dish, a star tracker and, inside, a heavy electronics unit off to one side. Its mass, center of mass, inertia, drag and sunlight surfaces and 3D look all come from the model. Sun-safe pointing, wheels only; three orbits.\n\nWhat to look at:\n- Spacecraft model \u203a Parts: the center of mass is 4.0 cm toward +x and 6.5 cm toward -z of B, the bus's centre; small products of inertia (Ixz 1.4, Iyz -0.8 kg m^2) turn the principal axes by up to 7 deg.\n- octa-sat.rw_speeds: up to 890 RPM in the turn to the Sun, then rw-y drifts about -1.9 RPM an orbit: sunlight pushes 4.0 cm off the center of mass, and no torque rods unload the wheels.\n- octa-sat.sun_heading_body: within 0.1 deg of the Sun after 7 min.\n\nTry changing:\n- The payload electronics' position x to 0 (Open 3D model editor...): the center of mass moves back to B's axis, and rw-y ends near +2 RPM instead of -5.7. At x = -0.3 m it drifts the other way, to +10 RPM.\n- The bus Solid instead of Shell: Ixx falls from 138 to 130 kg m^2.\n- Import .obj... in the editor, for your own model.\n\nNote:\n- Parts do not shade each other, and the panels are fixed to the body.",
   "schema_version": 38
 }

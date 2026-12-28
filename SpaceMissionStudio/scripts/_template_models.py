@@ -703,9 +703,10 @@ def probe(sc, *, asteroid: bool = False):
 def observatory(sc):
     """Template 50's 500 kg observatory at the Sun-Earth L2 point: the warm
     bus on the Sun side (-x), its cells there, a three-layer sunshield, and
-    behind it in the shade a telescope across the Sun line."""
+    behind it in the shade a telescope across the Sun line. The body origin
+    is the centre of mass, 0.24 m from the bus's middle."""
     m = _satellite(sc, finish="white")
-    m.target_m = np.array([0.24, 0.0, 0.0])  # [m] the telescope and the shield pull it out of the bus's middle
+    m.target_m = m.origin_m = np.array([0.24, 0.0, 0.0])  # [m] the telescope and the shield pull it this far
     x, _, z = m.size_m
     services(m, _wheels(sc), tracker=("-z", (0.0, 0.40), (-0.6, 0.5, -0.6)), patch=("-x", (0.45, -0.60)),
              gnss=None, rods=0, connectors=("-z", (-0.40, 0.0)), ring=("-z", 0.50), wheels="large", batteries=2,

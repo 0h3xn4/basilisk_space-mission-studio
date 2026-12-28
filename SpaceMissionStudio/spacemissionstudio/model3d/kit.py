@@ -49,7 +49,7 @@ import numpy as np
 from ..engine.facets import DRAG_COEFF
 from ..schema.model import ModelGroupConfig, ModelJointConfig, SpacecraftModelConfig
 from .geometry import rotation_matrix
-from .stock import _PANEL_ROTATIONS, BLACK, DARK, SILVER, WHITE, StockModel, _tidy, _unit, axis
+from .stock import _PANEL_ROTATIONS, BLACK, DARK, SILVER, WHITE, StockModel, _point, _tidy, _unit, axis
 
 AMBER = (0.88, 0.66, 0.24)  # aluminised Kapton blankets
 BLACK_KAPTON = (0.17, 0.17, 0.19)  # carbon-filled Kapton blankets
@@ -197,6 +197,8 @@ class Satellite(StockModel):
         self._subsystem = ""
         #: Where the centre of mass is brought to [m]: the bus's middle, unless a heavy payload stands outside it.
         self.target_m = np.zeros(3)
+        #: Where the body origin of the finished model lies [m]: every part and joint is moved by it (:meth:`build`).
+        self.origin_m = np.zeros(3)
         self._units: list[dict] = []
         self._taken: list[tuple[np.ndarray, np.ndarray]] = []  # inside the bus: the boxes no unit may enter
         self._bus.group, self._bus.subsystem = "structure", "structure"
@@ -409,6 +411,11 @@ class Satellite(StockModel):
         mass, _ = self.center_of_mass()
         if abs(mass - self.dry_mass_kg) > 1.0e-6:
             raise ValueError(f"the parts weigh {mass:.6f} kg, not {self.dry_mass_kg:g} kg")
+        for part in self.parts:
+            part.position_b_m = _point(np.asarray(part.position_b_m) - self.origin_m)
+        for joint in self.joints:
+            joint.origin_b_m = _point(np.asarray(joint.origin_b_m) - self.origin_m)
+        self.origin_m = np.zeros(3)
         used = {part.group for part in self.parts}
         return SpacecraftModelConfig(parts=list(self.parts), face_properties=list(self.face_properties),
                                      groups=[ModelGroupConfig(name) for name in self.groups if name in used],

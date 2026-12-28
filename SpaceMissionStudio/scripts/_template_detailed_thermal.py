@@ -203,8 +203,8 @@ END_OF_LIFE = {
     "radiator -y": "white_paint_a276_uv_1036esh",
 }
 MLI_COATING, MLI_COATING_AGED = "kapton_al_siox_1mil", "kapton_al_siox_1mil_uv_2400esh"
-# (face, fraction of the face's two edges, coating): 0.080 and 0.207 m^2, sized for the hot end-of-life case.
-RADIATORS = (("+z", 0.354, "white_paint_a276"), ("-y", 0.509, "white_paint_a276"))
+# (face, fraction of the face's two edges, coating): 0.091 and 0.217 m^2, sized for the hot end-of-life case.
+RADIATORS = (("+z", 0.377, "white_paint_a276"), ("-y", 0.521, "white_paint_a276"))
 
 RADIATOR_MASS_KG = 0.8  # [kg] each: its facesheet and paint
 SHELF_Z_M = 0.10  # [m] the shelf the wheels stand on
@@ -297,6 +297,10 @@ def model(spacecraft):
     aperture = telescope_front(m, "telescope", "-x", (-half_x - TELESCOPE_LENGTH_M, y, z), TELESCOPE_DIAMETER_M,
                                gap_m=0.004)
     aperture.mass_kg = 0.3  # [kg] with its ring
+    # On the tube's end, and a face of the model: the mirror sees the cold sky through it.
+    aperture.position_b_m = [-half_x - TELESCOPE_LENGTH_M - 0.002, y, z]  # [m]
+    aperture.in_surface_model, aperture.drag_coeff = True, m.drag_coeff
+    aperture.specular_coeff, aperture.diffuse_coeff = BUS_OPTICS
     for name, size, offset, mass in (("S-band patch", 0.15, (-0.25, 0.3), 0.3),
                                      ("X-band antenna", 0.12, (-0.25, -0.25), 0.4)):  # [m], [kg]
         m.group("power and data", "comms")

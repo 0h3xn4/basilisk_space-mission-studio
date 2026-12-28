@@ -191,19 +191,23 @@ def test_a_joint_with_an_angle_for_launch_is_a_stowed_configuration():
 
 def _covered_box():
     """A 1 m cube in the surface model with a drawn blanket 3 mm over its
-    +x face and a mast on its +z face, neither in the surface model."""
+    +x face, a mast on its +z face and a drawn sail beside it, level with
+    its +y face: none of the three in the surface model."""
+    cube = {"x": 1.0, "y": 1.0, "z": 1.0}  # [m]
     return SpacecraftModelConfig(parts=[
-        ModelPartConfig("bus", "box", mass_kg=10.0),  # [kg]
+        ModelPartConfig("bus", "box", dimensions_m=cube, mass_kg=10.0),  # [kg]
         ModelPartConfig("blanket", "box", dimensions_m={"x": 0.004, "y": 0.9, "z": 0.9}, position_b_m=[0.505, 0.0, 0.0],
                         in_surface_model=False),
         ModelPartConfig("mast", "box", dimensions_m={"x": 0.05, "y": 0.05, "z": 0.6}, position_b_m=[0.0, 0.0, 0.8],
+                        in_surface_model=False),
+        ModelPartConfig("sail", "box", dimensions_m={"x": 0.8, "y": 0.004, "z": 0.8}, position_b_m=[1.0, 0.503, 0.0],
                         in_surface_model=False)])  # [m]
 
 
 def test_a_drawn_blanket_does_not_shade_the_face_it_covers():
     """A thin part drawn on a face of the surface model is that surface: a
-    ray to the Sun starts above it. A mast on the face still shades
-    (decision SM-5)."""
+    ray to the Sun starts above it. A mast on the face and a sail beside
+    the cube still shade (decision SM-5)."""
     model = _covered_box()
     derived = model3d.derive(model)
     assert raycast.covers(model, derived) == {"blanket"}
