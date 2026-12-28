@@ -106,8 +106,10 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
 from .links import compact as compact_link
+from .docking import ApproachConfig, DockingConfig, validate_dockings  # noqa: F401 -- re-exported (schema 41, decision MB-13)
+from .contact import ContactStudyConfig, validate_contact_studies  # noqa: F401 -- re-exported (schema 42, decision MB-19)
 from . import arms as arms_schema
-from .arms import HingedSegmentConfig, SlidingSegmentConfig  # noqa: F401 -- re-exported (schema 39, decision MB-1)
+from .arms import HingedSegmentConfig, SlidingSegmentConfig, all_segments  # noqa: F401 -- re-exported (schema 39, decision MB-1)
 from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 32, OV-1)
 from .overrides import is_attribute_path
 from .tle_format import TLEError, check_lines
@@ -3666,6 +3668,14 @@ class Scenario:
     # Doppler, line of sight, margin and data volume, evaluated after the
     # run (engine.links). Written only when there is one.
     links: list = field(default_factory=list)  # list[LinkConfig]
+    # Two spacecraft joined at their ports for a part of the run
+    # (schema.docking.DockingConfig; schema 41, decision MB-13), built by
+    # engine.docking. Written only when there is one.
+    dockings: list = field(default_factory=list)  # list[DockingConfig]
+    # Studies of two bodies that touch (schema.contact.ContactStudyConfig;
+    # schema 42, decision MB-19), which engine.contact simulates beside the
+    # run. Written only when there is one.
+    contact_studies: list = field(default_factory=list)  # list[ContactStudyConfig]
     # The parameter sweep (schema 29, decision PS-1): schema.sweep.SweepConfig;
     # None (the default) saves and hashes as before.
     sweep: sweep_schema.SweepConfig | None = None
@@ -4133,6 +4143,9 @@ class Scenario:
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
         _require_attitude_for_body_fixed_antennas(self.links, self.simulation_mode)
+        self._validate_dockings()
+        validate_contact_studies(self.contact_studies, [docking.name for docking in self.dockings],
+                                 [sc.name for sc in self.spacecraft])
         _require(isinstance(self.overrides, list), "overrides must be a list")
         validate_overrides(self.overrides)
         # local import: schema.references only imports schema.scenario
@@ -4187,6 +4200,48 @@ class Scenario:
         otherwise the batch would draw a scale that changes nothing."""
         refusal = density_scale_refusal(self)
         _require(not refusal, f"monte_carlo dispersion of the atmosphere's {dispersion.quantity}: {refusal}")
+
+    def _validate_dockings(self) -> None:
+        """The dockings (schema 41), and what a run with them cannot have (decision MB-18)."""
+        validate_dockings(self.dockings, [sc.name for sc in self.spacecraft], [gs.name for gs in self.ground_stations])
+        if not self.dockings:
+            return
+        _require(self.simulation_mode == "full_attitude",
+                 "dockings are set but scenario.simulation_mode is 'orbit_only' -- a joined pair turns as one body, "
+                 "which 'full_attitude' mode simulates, or remove the dockings")
+        _require(self.sim_settings.integrator in ("rkf45", "rkf78"),
+                 f"dockings need an adaptive integrator (rkf45 or rkf78), not {self.sim_settings.integrator!r}")
+        _require(not runs_sequence(self.mission_sequence),
+                 "dockings do not run with a mission sequence: its burns change the speed of one spacecraft at once, "
+                 "which would tear a joined pair apart -- remove the sequence or the dockings")
+        self._validate_approaches()
+        configs = {sc.name: sc for sc in self.spacecraft}
+        for docking in self.dockings:
+            names = [segment.name for segment in all_segments(configs[docking.spacecraft_1])]
+            _require(not docking.port_1_segment or docking.port_1_segment in names,
+                     f"dockings[{docking.name}].port_1_segment {docking.port_1_segment!r} is not a segment of the arms and "
+                     f"booms of {docking.spacecraft_1}: {names}")
+        limit_days = SimSettings._MAX_SINGLE_RUN_DAYS  # [day]
+        _require(self.sim_settings.duration_days <= limit_days,
+                 f"a run with dockings is one simulation, at most {limit_days:g} days (sim_settings.duration_days; "
+                 "the time of a separation counts from the start of the run) -- shorten the run",
+                 rule_id="schema.single_run", actual=f"{self.sim_settings.duration_days:g} days",
+                 limit=f"{limit_days:g} days")
+
+    def _validate_approaches(self) -> None:
+        """What spacecraft 2 of a guided approach (schema 43) needs, and what would fly against it (decision MB-28)."""
+        configs = {sc.name: sc for sc in self.spacecraft}
+        for docking in self.dockings:
+            if docking.approach is None:
+                continue
+            craft, where = configs[docking.spacecraft_2], f"dockings[{docking.name}].approach"
+            _require(craft.fsw_mode is not None and craft.fsw_mode not in SCHEMA_18_FSW_MODES,
+                     f"{where}: {craft.name} needs an attitude control that can point (fsw_mode), to turn its port to "
+                     "the other one")
+            others = [name for name in ("station_keeping", "geo_station_keeping", "libration_station_keeping",
+                                        "phasing_keeping", "roe_formation") if getattr(craft, name) is not None]
+            _require(not others, f"{where}: {craft.name} also has {', '.join(others)}, whose thrust would work against the "
+                     "approach -- remove it")
 
     def _validate_sequence_time(self) -> None:
         """A Mission Sequence is one Basilisk run, so its clock may not pass
@@ -4286,9 +4341,10 @@ class Scenario:
             del data["monte_carlo"]["outcomes"]
         if data["monte_carlo"]["sampling"] == "random":  # the same (schema 9, decision MC-52)
             del data["monte_carlo"]["sampling"]
-        for key in ("value_marks", "presets", "imports", "links", "overrides"):  # the same (overrides: schema 32)
+        for key in ("value_marks", "presets", "imports", "links", "dockings", "contact_studies", "overrides"):  # the same
             if not data[key]:
                 del data[key]
+        _compact_dockings(data.get("dockings", []))
         for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
             compact_link(record)
         _compact_overrides(data.get("overrides", []))
@@ -4403,6 +4459,8 @@ class Scenario:
         presets = _records(PresetRecord, data.pop("presets", []), "presets")
         imports = _records(ImportRecord, data.pop("imports", []), "imports")
         links = _records(LinkConfig, data.pop("links", []), "links")
+        dockings = _docking_records(data.pop("dockings", []))
+        contact_studies = _records(ContactStudyConfig, data.pop("contact_studies", []), "contact_studies")
         overrides = _records(OverrideConfig, data.pop("overrides", []), "overrides")
         _optional_sections_from_dict(data)
         data["firmware"] = firmware_schema.section_from_dict(data.get("firmware"), _record, _records, _fields_of)
@@ -4410,7 +4468,8 @@ class Scenario:
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,
                     mission_sequence=mission_sequence, fsw_exports=fsw_exports, value_marks=value_marks,
-                    presets=presets, imports=imports, links=links, overrides=overrides)
+                    presets=presets, imports=imports, links=links, dockings=dockings, contact_studies=contact_studies,
+                    overrides=overrides)
         return _record(Scenario, data, "the scenario")
 
     def save(self, path: str | Path) -> None:
@@ -4752,6 +4811,23 @@ def _record(cls, data, where: str):
 def _records(cls, data, where: str) -> list:
     """``data``, a list of objects, as records of ``cls``."""
     return [_record(cls, item, f"{where}[{index}]") for index, item in enumerate(_items(data, where))]
+
+
+def _compact_dockings(records: list) -> None:
+    """A docking's approach (schema 43) and the segment that carries its port (schema 44): written only when set."""
+    for record in records:
+        for key in ("approach", "port_1_segment"):
+            if not record[key]:
+                del record[key]
+
+
+def _docking_records(data) -> list:
+    """The scenario's dockings, each with its approach (schema 43) if it has one."""
+    dockings = _records(DockingConfig, data, "dockings")
+    for index, item in enumerate(dockings):
+        if item.approach is not None:
+            item.approach = _record(ApproachConfig, item.approach, f"dockings[{index}].approach")
+    return dockings
 
 
 #: The spacecraft's optional single records, as (field, class).

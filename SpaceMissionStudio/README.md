@@ -62,7 +62,7 @@ The next steps are in [Run a template](docs/user-manual/run-a-template.md).
 
 | Area | What | How-to |
 |---|---|---|
-| Scenarios | A scenario is a JSON file. Edit it in forms, or as text with completion and quick fixes. Start from 52 templates. | [Build your own scenario](docs/user-manual/build-your-own-scenario.md) |
+| Scenarios | A scenario is a JSON file. Edit it in forms, or as text with completion and quick fixes. Start from 54 templates. | [Build your own scenario](docs/user-manual/build-your-own-scenario.md) |
 | Orbits | Detailed gravity of the Earth, the Moon, Mars, Venus, Mercury and Jupiter. The Sun and the Moon, drag from real space weather, solar pressure, the Earth's albedo and infrared. Runs of up to about 10 years. | [Orbit keeping and formations](docs/user-manual/orbit-keeping-and-formations.md) |
 | Orbit keeping | LEO and GEO station keeping, formations, Walker constellations | [Orbit keeping and formations](docs/user-manual/orbit-keeping-and-formations.md) |
 | Maneuvers | Burns, Lambert transfers, reports and conditions in a Mission Sequence | [Mission Sequence](docs/user-manual/mission-sequence.md) |

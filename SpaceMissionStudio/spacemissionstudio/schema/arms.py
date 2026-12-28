@@ -30,6 +30,12 @@ drawn once, in one pose, and the joints move it from there.
 is the spacecraft's body. A segment carries at most one other: Basilisk's
 effectors take a chain, not a tree. A spacecraft can have as many chains
 as it needs, each of hinged or of sliding segments only.
+
+**Deployment (schema 40, decisions MB-9 to MB-12).** A segment can be
+moved by a released spring in place of a motor (``drive``), can latch when
+it reaches its target (``latch_frequency_hz``) and can carry solar cells
+(``cell_area_m2``). Thus a stowed solar array is a chain of hinged
+segments that open.
 """
 
 from __future__ import annotations
@@ -43,6 +49,9 @@ from .base import _finite_vector, _is_direction_vector, _is_finite_number, _pref
 MAX_CHAIN = 36
 _MAX_MASS_KG = 1.0e6  # [kg]
 _MAX_INERTIA_KG_M2 = 1.0e9  # [kg*m^2]
+_MAX_CELL_AREA_M2 = 1.0e5  # [m^2]
+#: What moves a joint: a motor that follows a profile, or a spring that is released (decision MB-9).
+DRIVES = ("motor", "spring")
 
 
 def move_duration(distance: float, max_rate: float, max_acceleration: float) -> float:
@@ -83,6 +92,23 @@ class _Segment:
     drive_frequency_hz: float
     drive_damping_ratio: float
     moves: list
+    drive: str
+    latch_frequency_hz: float
+    latch_damping_ratio: float
+    cell_area_m2: float
+    cell_normal_b: list
+    cells_covered_until_move: bool
+
+    @property
+    def latches(self) -> bool:
+        """Whether the joint latches at the target of its move."""
+        return self.latch_frequency_hz > 0.0
+
+    @property
+    def held_first(self) -> bool:
+        """Whether the joint is locked until its move: one that a spring
+        opens, and one that latches (decision MB-9)."""
+        return self.latches or self.drive == "spring"
 
     @property
     def start(self) -> float:
@@ -122,6 +148,23 @@ class _Segment:
         _require(_is_finite_number(start) and abs(start) <= self._REACH,
                  f"{where}: {self._START} must be within {self._REACH:g} {self._UNIT}")
         self._validate_moves(where)
+        self._validate_deployment(where)
+
+    def _validate_deployment(self, where: str) -> None:
+        """The drive, the latch and the solar cells (schema 40)."""
+        _require(self.drive in DRIVES, f"{where}: drive must be one of {', '.join(DRIVES)}, not {self.drive!r}")
+        _require(_is_finite_number(self.latch_frequency_hz) and 0.0 <= self.latch_frequency_hz <= 100.0,
+                 f"{where}: latch_frequency_hz must be in [0, 100] Hz (0: the joint does not latch)")
+        _require(_is_finite_number(self.latch_damping_ratio) and 0.0 <= self.latch_damping_ratio <= 10.0,
+                 f"{where}: latch_damping_ratio must be in [0, 10]")
+        _require(not self.held_first or len(self.moves) <= 1,
+                 f"{where}: a joint that latches or that a spring opens moves once, so moves can have one entry: for more, "
+                 "use drive \"motor\" and latch_frequency_hz 0")
+        _require(isinstance(self.cells_covered_until_move, bool),
+                 f"{where}: cells_covered_until_move must be true or false")
+        _require(_is_finite_number(self.cell_area_m2) and 0.0 <= self.cell_area_m2 <= _MAX_CELL_AREA_M2,
+                 f"{where}: cell_area_m2 must be in [0, {_MAX_CELL_AREA_M2:g}] m^2")
+        _require(_is_direction_vector(self.cell_normal_b), f"{where}: cell_normal_b must be a non-zero [x, y, z]")
 
     def _validate_inertia(self, where: str) -> None:
         """The inertia of a body: symmetric, positive, and no moment above
@@ -162,7 +205,10 @@ class _Segment:
             at = target
 
     def commanded(self, time_s: float) -> float:
-        """The joint's commanded angle [deg] or extension [m] at ``time_s``."""
+        """The joint's commanded angle [deg] or extension [m] at ``time_s``:
+        a motor's profile, or where a spring pulls the joint."""
+        if self.drive == "spring":
+            return float(self.moves[0][1] if self.moves and time_s >= self.moves[0][0] else self.start)
         at = self.start
         for start_s, target in self.moves:
             if time_s < start_s:
@@ -187,6 +233,10 @@ def _origin() -> list:
     return [0.0, 0.0, 0.0]
 
 
+def _toward_z() -> list:
+    return [0.0, 0.0, 1.0]
+
+
 @dataclass
 class HingedSegmentConfig(_Segment):
     """One segment of a jointed arm (schema 39, ``engine.arms``, decisions
@@ -207,7 +257,21 @@ class HingedSegmentConfig(_Segment):
     ``SpacecraftConfig.inertia_kg_m2`` is the body's own, without the
     segments. A segment without mass, with zeros as its inertia, is a joint
     of its own: a shoulder that turns about two axes is a segment without
-    mass and one with mass, both at the same place."""
+    mass and one with mass, both at the same place.
+
+    ``drive`` "spring" (schema 40, decision MB-9) is a spring hinge: the
+    joint is locked until its one move starts, and then a spring with
+    ``drive_frequency_hz`` and a damper with ``drive_damping_ratio`` pull it
+    to the angle of the move; ``max_rate_deg_s`` and
+    ``max_acceleration_deg_s2`` do not count. With a
+    ``latch_frequency_hz``, the joint latches when it first reaches its
+    target: from then on a spring and a damper of that frequency and
+    ``latch_damping_ratio`` hold it there, the flexing of the deployed
+    structure (decision MB-10). A joint that latches or that a spring
+    opens is locked until its move, and moves once. With ``cell_area_m2`` and a power model, the segment is a solar
+    panel that faces ``cell_normal_b`` and turns with the joints (decision
+    MB-11); ``cells_covered_until_move`` leaves it dark until its first
+    move starts, as a panel that is folded against another one."""
 
     name: str
     attached_to: str = ""  # the hinged segment that carries it, or "" for the spacecraft's body
@@ -223,6 +287,12 @@ class HingedSegmentConfig(_Segment):
     drive_frequency_hz: float = 0.1  # [Hz] how stiffly the motor holds the joint, body held
     drive_damping_ratio: float = 1.0  # [-] of that motion
     moves: list = field(default_factory=list)  # [[s, deg], ...] when each move starts, and the angle it goes to
+    drive: str = "motor"  # "motor" (follows a profile) or "spring" (released by the move)
+    latch_frequency_hz: float = 0.0  # [Hz] of the latched joint, body held; 0: it does not latch
+    latch_damping_ratio: float = 0.02  # [-] of the latched joint
+    cell_area_m2: float = 0.0  # [m^2] of solar cells on the segment
+    cell_normal_b: list = field(default_factory=_toward_z)  # [-] the direction that the cells face, joints at zero
+    cells_covered_until_move: bool = False  # the cells make no power before the segment's first move
 
     _KIND, _START, _RATE, _ACCELERATION = "hinged", "initial_angle_deg", "max_rate_deg_s", "max_acceleration_deg_s2"
     _UNIT, _RATE_LIMIT, _REACH = "deg", 360.0, 3600.0  # [deg/s] and [deg/s^2], [deg]
@@ -251,6 +321,12 @@ class SlidingSegmentConfig(_Segment):
     drive_frequency_hz: float = 0.1  # [Hz] how stiffly the motor holds the joint, body held
     drive_damping_ratio: float = 1.0  # [-] of that motion
     moves: list = field(default_factory=list)  # [[s, m], ...] when each move starts, and the extension it goes to
+    drive: str = "motor"  # "motor" (follows a profile) or "spring" (released by the move)
+    latch_frequency_hz: float = 0.0  # [Hz] of the latched joint, body held; 0: it does not latch
+    latch_damping_ratio: float = 0.02  # [-] of the latched joint
+    cell_area_m2: float = 0.0  # [m^2] of solar cells on the segment
+    cell_normal_b: list = field(default_factory=_toward_z)  # [-] the direction that the cells face, joints at zero
+    cells_covered_until_move: bool = False  # the cells make no power before the segment's first move
 
     _KIND, _START, _RATE, _ACCELERATION = "sliding", "initial_extension_m", "max_speed_m_s", "max_acceleration_m_s2"
     _UNIT, _RATE_LIMIT, _REACH = "m", 10.0, 1000.0  # [m/s] and [m/s^2], [m]

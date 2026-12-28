@@ -149,6 +149,9 @@ PUBLISHED = {
                                  "moog-small-sat-solar-array-drive-assembly-datasheet.pdf",)),
 }
 
+#: [kg] The heaviest wing that hangs on the small drive: an estimate, as its data sheet names no wing.
+SMALL_DRIVE_WING_KG = 6.0
+
 _CLEAR_M = 0.0024  # [m] drawn covers float this far over what they cover: the thermal model takes the area where
 # two parts touch (within 2 mm) as covered, and a blanket or a cell is the surface itself, not a part on it
 _WALL_M = 0.02  # [m] the bus panels
@@ -209,6 +212,8 @@ class Satellite(StockModel):
         self.joints: list[ModelJointConfig] = []
         self.wing_parts: dict[str, list[str]] = {}  # each wing's parts beyond its root, for a drive's joint
         self.drive_parts: dict[str, list[str]] = {}  # the parts between a wing's drive and its root: they turn, too
+        #: Each wing on a drive: its root [m], its deploy direction and its cells' normal, body frame.
+        self.drive_axes: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
         self._group = ""
         self._subsystem = ""
         #: Where the centre of mass is brought to [m]: the bus's middle, unless a heavy payload stands outside it.
@@ -541,11 +546,14 @@ class Satellite(StockModel):
         two arms, drawn with ``cells`` (columns, rows) strings each. It
         folds flat onto the face for launch if ``stows``, from its root at
         ``plane_m`` along the normal (by default just inside the bus's
-        edge), and hangs on a drive motor with ``drive``. ``counts`` False:
-        the wing is an effector of its own (``solar_arrays``)."""
+        edge). With ``drive`` it hangs on a solar array drive mechanism
+        instead, ``arm_m`` off the face (:meth:`_array_drive`), and turns in
+        Results › 3D View. ``counts`` False: the wing is an effector of its
+        own (``solar_arrays``)."""
         d, n = np.asarray(axis(side)), np.asarray(axis(normal))
         w = np.abs(np.cross(d, n))
-        root = self.half(side) + (0.09 if drive else 0.035)  # [m] the hinge line
+        root = self.half(side) + (arm_m if drive else 0.035)  # [m] the hinge line
+        arm_m = 0.02 if drive else arm_m  # [m] from the hinge line to the first panel
         plane = self.half(normal) - 0.02 if plane_m is None else plane_m
         name = name or f"wing {side}"
         area = panels * width_m * length_m  # [m^2]
@@ -561,18 +569,19 @@ class Satellite(StockModel):
 
         moving: list[list[str]] = [[] for _ in range(panels)]
         if drive:
-            self.rod(f"{name} drive", 0.09, 0.075, at(self.half(side) + 0.0435, plane), d, color=ANODISED,
-                     mass_kg=round(0.4 * fittings, 3), segments=32)
-        else:
-            for k, s in ((1, 1.0), (2, -1.0)):
-                self.box(f"{name} hinge bracket {k}", dims(0.027, 0.05, 0.045),
-                         at(self.half(side) + 0.0195, plane, s * 0.2 * width_m), color=SILVER,
-                         mass_kg=round(0.2 * fittings, 3))
-        for k, s in ((1, 1.0), (2, -1.0)):
-            foot = at(root, plane, s * (0.03 if drive else 0.2 * width_m))
+            self._array_drive(name, "sun_tracking", mass, width_m, side, at(root, plane), (d, n, w))
+            self.group("solar array", "power")
+            fittings *= 0.3  # [kg] the panels' own hinges: the drive brings the yoke
+        brackets = () if drive else ((1, 1.0), (2, -1.0))
+        for k, s in brackets:
+            self.box(f"{name} hinge bracket {k}", dims(0.027, 0.05, 0.045),
+                     at(self.half(side) + 0.0195, plane, s * 0.2 * width_m), color=SILVER,
+                     mass_kg=round(0.2 * fittings, 3))
+        for k, s in brackets:
+            foot = at(root, plane, s * 0.2 * width_m)
             moving[0].append(self.strut(f"{name} yoke {k}", foot, at(root + arm_m, plane, s * 0.42 * width_m), 0.022,
                                         mass_kg=round(0.15 * fittings, 3) if counts else 0.0).name)
-        hinges = 0.3 * fittings / panels  # [kg] at the root of each panel
+        hinges = (1.0 if drive else 0.3) * fittings / panels  # [kg] at the root of each panel
         for j in range(panels):
             inner = root + arm_m + j * (length_m + 0.02)  # [m]
             centre = inner + 0.5 * length_m
@@ -662,34 +671,49 @@ class Satellite(StockModel):
                                    segments=12, counts=False).name)
         self.wing_parts[array.name] = moving
         if array.has_drive:
-            self._array_drive(array, side, hinge, d, n, w)
+            self._array_drive(array.name, array.drive, array.mass_kg, array.width_m, side, hinge, (d, n, w))
             return
         for k, s in ((1, 1.0), (2, -1.0)):
             self.box(f"{array.name} hinge fitting {k}", np.abs(d) * 0.05 + np.abs(n) * 0.06 + w * 0.05,
                      hinge + 0.033 * d + s * 0.32 * array.width_m * w - 0.045 * n, color=SILVER, mass_kg=0.4)
 
-    def _array_drive(self, array, side: str, hinge, d, n, w) -> None:
-        """The solar array drive mechanism of ``array`` on bus face
+    def _array_drive(self, name: str, drive: str, wing_kg: float, width_m: float, side: str, hinge, axes) -> None:
+        """The solar array drive mechanism of the wing ``name`` on bus face
         ``side``, between the face and the wing's root at ``hinge``
         (decision SM-11). It stands outside, so that it is seen and the bus
         keeps its room. One axis: a drive with a slip ring on a stand of
-        four legs, and a yoke. Two axes: a small drive on the face turns a
-        boom, and a second one at the end of the boom tips the wing. The
-        sizes and the masses of the drives follow :data:`PUBLISHED`; how a
-        drive's mass splits over its parts, the stand, the yoke and the
-        boom are estimates. All of it counts toward the hub."""
-        name, face = array.name, self.half(side)
+        four legs, and a yoke; for a wing of at most
+        :data:`SMALL_DRIVE_WING_KG` a small drive on the face, and a yoke
+        (decision SM-12). Two axes: a small drive on the face turns a boom,
+        and a second one at the end of the boom tips the wing. The sizes and
+        the masses of the drives follow :data:`PUBLISHED`; how a drive's
+        mass splits over its parts, the stand, the yoke and the boom are
+        estimates. All of it counts toward the hub."""
+        self.group("solar array", "power")
+        d, n, w = axes
+        face = self.half(side)
+        foot_at = np.asarray(hinge, dtype=float) - float(hinge @ d) * d  # [m] the drive's axis on the face
 
         def at(out: float, up: float = 0.0, along: float = 0.0) -> np.ndarray:
-            return (face + out) * d + up * n + along * w
+            return foot_at + (face + out) * d + up * n + along * w
 
         def drum(label: str, diameter_m: float, start: float, end: float, color, mass_kg: float) -> str:
             return self.rod(f"{name} {label}", diameter_m, end - start, at(0.5 * (start + end)), d, color=color,
                             mass_kg=mass_kg, segments=32).name
 
+        def yoke(start: float, spread: float, diameter_m: float, arm_kg: float, line_kg: float) -> list[str]:
+            """Two arms from the drive's plate to the hinge line at the wing's root, and that line."""
+            arms = [self.strut(f"{name} yoke {k}", at(start, 0.0, s * spread), at(root - 0.012, 0.0, s * 0.38 * width_m),
+                               diameter_m, mass_kg=arm_kg).name for k, s in ((1, 1.0), (2, -1.0))]
+            return [*arms, self.rod(f"{name} hinge line", 0.018, 0.86 * width_m, at(root - 0.012), w, color=SILVER,
+                                    mass_kg=line_kg, segments=12).name]
+
         root = float(hinge @ d) - face  # [m] from the face to the wing's root
-        if array.drive == "sun_tracking_two_axis":
-            turning = self._two_axis_drive(array, root, at, drum, (d, n, w))
+        if drive == "sun_tracking_two_axis":
+            turning = self._two_axis_drive(name, width_m, root, at, drum, axes)
+        elif wing_kg <= SMALL_DRIVE_WING_KG:
+            turning = [*self._small_drive(drum), drum("yoke plate", 0.092, 0.115, 0.122, SILVER, 0.08),
+                       *yoke(0.122, 0.028, 0.020, 0.10, 0.10)]
         else:
             for k, (up, along) in enumerate(((1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)), start=1):
                 foot, head = 0.095, 0.047  # [m] from the axis, along each edge of the face
@@ -701,23 +725,23 @@ class Satellite(StockModel):
             drum("drive flange", 0.144, 0.1625, 0.1725, SILVER, 0.3)
             drum("drive bearing", 0.104, 0.1725, 0.192, DARK, 0.4)
             turning = [drum("drive shaft", 0.092, 0.192, 0.212, TITANIUM, 0.3),
-                       drum("yoke plate", 0.110, 0.212, 0.220, SILVER, 0.1)]
-            turning += [self.strut(f"{name} yoke {k}", at(0.220, 0.0, s * 0.035),
-                                   at(root - 0.012, 0.0, s * 0.38 * array.width_m), 0.024, mass_kg=0.3).name
-                        for k, s in ((1, 1.0), (2, -1.0))]
-            turning.append(self.rod(f"{name} hinge line", 0.018, 0.86 * array.width_m, at(root - 0.012), w,
-                                    color=SILVER, mass_kg=0.2, segments=12).name)
+                       drum("yoke plate", 0.110, 0.212, 0.220, SILVER, 0.1), *yoke(0.220, 0.035, 0.024, 0.3, 0.2)]
         self.drive_parts[name] = turning
+        self.drive_axes[name] = (np.asarray(hinge, dtype=float), d, n)
 
-    def _two_axis_drive(self, array, root: float, at, drum, axes) -> list[str]:
-        """:meth:`_array_drive` with two axes; the parts its first axis
-        turns and its second does not. The second axis is the wing's
-        root, so its drive sits in the root's edge."""
-        name, (d, n, w) = array.name, axes
+    def _small_drive(self, drum) -> list[str]:
+        """A small satellite's drive on the face (:data:`PUBLISHED`); returns its shaft, which turns."""
         drum("drive base", 0.150, 0.008, 0.016, SILVER, 0.2)
         drum("drive housing", 0.1143, 0.016, 0.0947, ANODISED, 1.2)
         drum("drive bearing", 0.090, 0.0947, 0.100, DARK, 0.06)
-        turning = [drum("drive shaft", 0.070, 0.100, 0.115, TITANIUM, 0.1),
+        return [drum("drive shaft", 0.070, 0.100, 0.115, TITANIUM, 0.1)]
+
+    def _two_axis_drive(self, name: str, width_m: float, root: float, at, drum, axes) -> list[str]:
+        """:meth:`_array_drive` with two axes; the parts its first axis
+        turns and its second does not. The second axis is the wing's
+        root, so its drive sits in the root's edge."""
+        d, n, w = axes
+        turning = [*self._small_drive(drum),
                    drum("boom", 0.050, 0.115, root - 0.066, CARBON, 0.3),
                    drum("boom head", 0.092, root - 0.066, root - 0.055, SILVER, 0.1)]
         turning.append(self.rod(f"{name} elevation drive", 0.1143, 0.0787, at(root), w, color=ANODISED, mass_kg=1.26,
@@ -728,7 +752,7 @@ class Satellite(StockModel):
                                     color=TITANIUM, mass_kg=0.05, segments=32).name)
             tipping.append(self.box(f"{name} elevation arm {k}", 0.13 * np.abs(d) + 0.05 * np.abs(n) + 0.012 * w,
                                     at(root + 0.045, 0.0, s * 0.0594), color=SILVER, mass_kg=0.1).name)
-            reach = 0.48 * array.width_m - 0.066  # [m] from the arm to the wing's edge
+            reach = 0.48 * width_m - 0.066  # [m] from the arm to the wing's edge
             tipping.append(self.box(f"{name} root beam {k}", 0.03 * np.abs(d) + 0.036 * np.abs(n) + reach * w,
                                     at(root + 0.005, 0.0, s * (0.066 + 0.5 * reach)), color=CARBON,
                                     mass_kg=0.1).name)

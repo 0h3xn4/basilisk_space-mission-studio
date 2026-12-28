@@ -216,7 +216,8 @@ class ModelJointConfig:
     ``solar_array`` names the spacecraft's solar array the joint is (its
     hinge), for the glTF export, the editor's checks and Results › 3D
     View, which turns the parts with the array's recorded drive (decision
-    SAD-11); it changes no result. Joints may be nested (a panel hinge on a yoke): the parts one
+    SAD-11); it changes no result. A joint with the name of a hinged or
+    sliding segment does the same for the segment (decision MB-37). Joints may be nested (a panel hinge on a yoke): the parts one
     joint carries are all carried by the other, or none are. The inner
     joint turns first."""
 
@@ -713,6 +714,13 @@ class SpacecraftModelConfig:
         inside = {name for name in {part.group for part in self.parts}
                   if any(group.name in groups for group in self.group_chain(name))}
         return set(joint.parts) | {part.name for part in self.parts if part.group in inside}
+
+    def release_arrays(self) -> None:
+        """Take the solar arrays off the joints: for a spacecraft that keeps
+        its model but not its arrays, as in an orbit-only run. A joint's
+        array changes no result."""
+        for joint in self.joints:
+            joint.solar_array = ""
 
     def _validate_joints(self, where: str, part_names: list) -> None:
         names = [joint.name for joint in self.joints]

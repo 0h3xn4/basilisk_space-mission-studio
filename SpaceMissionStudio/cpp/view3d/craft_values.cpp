@@ -230,7 +230,7 @@ attitudeSheet(const MissionData& data, std::size_t craft, std::size_t frame, Ref
 {
     const CraftData& shown = data.crafts[craft];
     ValueSheet sheet{QStringLiteral("Attitude"), QStringLiteral("body from ") + referenceName(reference), {}};
-    if (shown.attitudes.empty()) {
+    if (shown.attitudes.empty() || shown.nominal) { // never the attitude the view made up to draw it
         sheet.rows.push_back({QStringLiteral("No attitude in this run"), {}, {}});
         return sheet;
     }

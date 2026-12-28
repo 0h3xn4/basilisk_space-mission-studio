@@ -59,6 +59,7 @@ from spacemissionstudio.engine.orbit_design import (
 )
 from spacemissionstudio.schema.scenario import (
     CommsPointingConfig,
+    ContactStudyConfig,
     ConstantThrustConfig,
     DataHandlingConfig,
     DetumbleConfig,
@@ -83,7 +84,11 @@ from spacemissionstudio.schema.scenario import (
     Scenario,
     SensorConfig,
     ActuatorConfig,
+    ApproachConfig,
+    DockingConfig,
+    HingedSegmentConfig,
     SimSettings,
+    SlidingSegmentConfig,
     SolarArrayConfig,
     SpacecraftConfig,
     SpaceWeatherConfig,
@@ -283,8 +288,10 @@ def build_02_elliptical_orbit_with_perturbations() -> Scenario:
 # all (its dry mass, which the 3D model holds: mass_in_model), each mass that of the model's parts (decision
 # SM-2). Same layout as _T23_EQUIPMENT; synthetic example values, like template 38's.
 _T03_EQUIPMENT = {
-    "structure": ("structure", "structure", "layout", 174.2, ()),
-    "solar wings (2)": ("power", "solar_array", "pre_release", 31.1, ()),
+    "structure": ("structure", "structure", "layout", 163.2, ()),
+    "solar wings (2)": ("power", "solar_array", "pre_release", 32.9, ()),
+    # 4.6 kg each with its stand; the second drive kit.PUBLISHED names needs 5 W
+    "solar array drives (2)": ("power", "mechanisms", "existing", 9.2, (("on", 10.0, None, 1.0),)),
     "battery": ("power", "battery", "existing", 18.0, ()),
     "PCDU": ("power", "electronics", "released", 14.0, (("on", 45.0, 55.0, 1.0),)),
     "OBC": ("OBC", "electronics", "existing", 2.3, (("on", 20.0, 25.0, 1.0),)),
@@ -310,6 +317,7 @@ _T03_EQUIPMENT = {
 # about 4 % of the time; safe mode is the small rest after an anomaly.
 _T03_ALWAYS_ON = {"PCDU": "on", "OBC": "on", "star tracker": "on", "Earth sensor": "on",
                   "sun sensors (6)": "on", "IMU": "on", "reaction wheels (4)": "on", "TT&C transponder": "on",
+                  "solar array drives (2)": "on",
                   "thermal hardware (heat pipes, radiators, heaters)": "on"}
 _T03_MODES = {
     "service": (0.95, {**_T03_ALWAYS_ON, "propulsion (tank, thrusters, valves)": "standby",
@@ -635,10 +643,13 @@ def build_06_attitude_pointing_basic() -> Scenario:
                                raan_deg=_template_raan_for_ltan_deg("2030-01-01T00:00:00"),
                                arg_periapsis_deg=0.0, true_anomaly_deg=0.0),
                 dry_mass_kg=_SMALLSAT_MASS_KG,
-                inertia_kg_m2=_box_inertia(_SMALLSAT_MASS_KG, _SMALLSAT_SIZE_M),
+                inertia_kg_m2=_box_inertia(_SMALLSAT_MASS_KG - 2 * _WING_MASS_KG, _SMALLSAT_SIZE_M),
                 sigma_bn_init=[0.1, 0.2, -0.15],
                 omega_bn_b_init_rad_s=[0.001, -0.001, 0.0005],
                 fsw_mode="hillPoint",
+                # As template 51's wing-1, 1.8 m long: no power budget here, so the drives only turn the wings.
+                solar_arrays=_wings_on_drives(_SMALLSAT_SIZE_M[2] / 2.0, 0.45, (1.8, 1.0), _WING_MASS_KG,
+                                              _WING_FIRST_MODE_HZ, _WING_DAMPING_RATIO, 0.0),
             ),
         ],
     )
@@ -1523,16 +1534,17 @@ _T23_MODES = {
 # Still 150 kg, now without an allocation: each mass is that of the units in
 # the satellite's 3D model (``model3d.smallsat``, decision SM-2), whose
 # published sizes and masses are named there. A 300 mm telescope weighs 42 kg.
-_T26_MASS_KG = {"structure": 52.3, "solar array": 7.0, "battery": 4.0, "harness": 10.0, "thermal hardware": 6.0,
-               "trim masses": 4.4}
+_T26_MASS_KG = {"structure": 52.3, "solar array": 5.5, "battery": 4.0, "harness": 10.0, "thermal hardware": 6.0,
+               "trim masses": 2.8}
 _T26_EQUIPMENT = {
     **{name: (*item[:3], _T26_MASS_KG.get(name, item[3]), item[4]) for name, item in _T23_EQUIPMENT.items()
        if name != "payload allocation"},
+    "solar array drives (2)": ("power", "mechanisms", "released", 3.1, (("on", 4.0, None, 1.0),)),  # 2 W each
     "camera": ("payload", "instrumentation", "pre_release", 42.0, (("off", 0.0, None, 1.0),
                                                                    ("imaging", 15.0, 18.0, 1.0))),
     "mass memory": ("payload", "electronics", "existing", 0.5, (("on", 3.0, 4.0, 1.0),)),
 }
-_T26_ALWAYS_ON = {**_T23_ALWAYS_ON, "mass memory": "on"}
+_T26_ALWAYS_ON = {**_T23_ALWAYS_ON, "mass memory": "on", "solar array drives (2)": "on"}
 _T26_MODES = {
     "safe": (0.1, {**_T26_ALWAYS_ON, "reaction wheels (4)": "idle", "S-band transceiver": "receive",
                    "camera": "off"}),
@@ -1662,7 +1674,7 @@ def build_37_monte_carlo_requirements_and_sensitivity() -> Scenario:
     return scenario
 
 
-def build_26_earth_observation_data_downlink(detailed: bool = True) -> Scenario:
+def build_26_earth_observation_data_downlink(detailed: bool = True, wings: list | None = None) -> Scenario:
     # The microsatellite preset turned to nadir (hillPoint: body x up, so
     # the camera and the S-band patch antenna sit on the -x face), with a
     # camera and housekeeping filling a 3 Gbit memory that Berlin's passes
@@ -1679,7 +1691,13 @@ def build_26_earth_observation_data_downlink(detailed: bool = True) -> Scenario:
     spacecraft.fsw_params = {}
     spacecraft.sigma_bn_init = [0.1, 0.2, -0.15]  # [-] MRP
     spacecraft.omega_bn_b_init_rad_s = [0.001, -0.001, 0.0005]  # [rad/s]
-    spacecraft.power.panel_normal_b = [1.0, 0.0, 0.0]  # zenith-facing array
+    spacecraft.power.panel_normal_b = [1.0, 0.0, 0.0]  # zenith-facing cells
+    if wings is None:
+        # 1.0 m^2 of cells as before SM-12: 0.9 m^2 on two wings that follow the Sun, 0.1 m^2 on the zenith face.
+        wings = _microsat_wings_on_drives()
+    spacecraft.solar_arrays = wings
+    spacecraft.power.panel_area_m2 = round(1.0 - sum(w.span_m * w.width_m for w in wings), 2)  # [m^2]
+    spacecraft.inertia_kg_m2 = _box_inertia(_MICROSAT_MASS_KG - sum(w.mass_kg for w in wings), _MICROSAT_SIZE_M)
     spacecraft.facets = box_facets(_MICROSAT_SIZE_M, spacecraft.power.panel_area_m2,
                                    spacecraft.power.panel_normal_b, drag_coeff=OPERATIONS_DRAG_COEFF)
     spacecraft.rf_link = RFLinkConfig(
@@ -1697,9 +1715,8 @@ def build_26_earth_observation_data_downlink(detailed: bool = True) -> Scenario:
     if detailed:
         spacecraft.budgets = _t23_budgets(_T26_EQUIPMENT, _T26_MODES, mass_in_model=True)
         # Template detail wave 3 (TD-W3-1): radiators on the +-y faces, the array's cells to the zenith.
-        wings = {f"wing {side}": ("+z", 3.5, (f"wing {side} inner panel", f"wing {side} outer panel"))
-                 for side in ("+z", "-z")}  # [kg] each wing with its yoke and hinges
-        spacecraft.thermal = _platform_thermal(spacecraft, ("+y", "-y"), wings, camera_kg=42.0, battery_kg=4.0)
+        nodes = {f"solar array {wing.name}": ("cells", wing.mass_kg) for wing in wings}  # [kg]
+        spacecraft.thermal = _platform_thermal(spacecraft, ("+y", "-y"), nodes, camera_kg=42.0, battery_kg=4.0)
     return Scenario(
         name="26 - Earth observation: data and its downlink",
         description=DESCRIPTIONS["26"],
@@ -2063,7 +2080,8 @@ def _platform_thermal(spacecraft, radiator_faces: tuple, arrays: dict, camera_kg
              *[ThermalFaceConfig("bus", face, node="radiator", radiator=True, **radiator)
                for face in radiator_faces]]
     for name, (cells, _mass, *_parts) in arrays.items():
-        back = ("-" if cells[0] == "+" else "+") + cells[1:]
+        # The faces of a wing on a drive or a flexible hinge are named, those of a part of the model have a side.
+        back = "back" if cells == "cells" else ("-" if cells[0] == "+" else "+") + cells[1:]
         for part in parts_of[name]:
             faces += [ThermalFaceConfig(part, cells, coating="solar_cell_triple_junction"),
                       ThermalFaceConfig(part, back, coating="black_paint_z306")]
@@ -3158,7 +3176,10 @@ def build_48_eo_detailed_thermal() -> Scenario:
 
     from spacemissionstudio.model3d import model as model3d
 
-    scenario = build_26_earth_observation_data_downlink(detailed=False)
+    # One wing, on the Sun side, on a small drive: 0.9 m^2 of cells, 4.2 kg (3.6 kg/m^2, hinges, wiring: an estimate).
+    wing = _microsat_wings_on_drives((1.2, 0.75), 4.2)[1]
+    wing.name = "wing"
+    scenario = build_26_earth_observation_data_downlink(detailed=False, wings=[wing])
     spacecraft = scenario.spacecraft[0]
     spacecraft.name = "eo-thermal"
     spacecraft.model = detailed_model(spacecraft)
@@ -3285,6 +3306,32 @@ def _hill_frame_start(orbit: OrbitIC) -> tuple[list[float], list[float]]:
     return [round(float(v), 6) for v in sigma], [0.0, 0.0, round(rate, 9)]
 
 
+def _wings_on_drives(half_m: float, out_m: float, size_m: tuple, mass_kg: float, first_mode_hz: float,
+                     damping_ratio: float, drive_power_w: float) -> list:
+    """Two wings along the orbit normal (+-z under hillPoint), each on a
+    one-axis solar array drive (decision SM-12): their roots ``out_m`` off
+    the bus faces at ``half_m``, cells up (+x) at drive angle 0."""
+    return [SolarArrayConfig(name=f"wing-{number}", mass_kg=mass_kg, span_m=size_m[0], width_m=size_m[1],
+                             hinge_position_b=[0.0, 0.0, sign * round(half_m + out_m, 6)],  # [m]
+                             deploy_direction_b=[0.0, 0.0, sign], normal_b=[1.0, 0.0, 0.0],
+                             first_mode_hz=first_mode_hz, damping_ratio=damping_ratio, drive="sun_tracking",
+                             drive_power_w=drive_power_w)
+            for number, sign in ((1, 1.0), (2, -1.0))]
+
+
+def _microsat_wings_on_drives(size_m: tuple = (0.84, 0.54), mass_kg: float = 2.2) -> list:
+    """The 150 kg satellites' wings on small drives: 0.45 m^2 of cells each,
+    the first mode and damping of template 34's wings (assumed), and 2 W
+    for a drive that turns (an estimate: its data sheet gives no power).
+    A wing's mass is panels of 3.6 kg/m^2 with hinges and wiring. Such a
+    drive has a twist capsule of +-184 deg, not a slip ring: the stops at
+    +-180 deg are at orbit midnight, so it turns back in the shadow."""
+    wings = _wings_on_drives(_MICROSAT_SIZE_M[2] / 2.0, 0.27, size_m, mass_kg, 0.8, 0.01, 2.0)
+    for wing in wings:
+        wing.drive_min_angle_deg, wing.drive_max_angle_deg = -180.0, 180.0  # [deg]
+    return wings
+
+
 def build_51_sun_tracking_solar_arrays() -> Scenario:
     # Template 27's 300 kg satellite held in the orbit frame (hillPoint:
     # +x up, +z along the orbit normal), its two wings deployed along +-z,
@@ -3347,11 +3394,15 @@ def build_52_microsat_detumble_after_separation() -> Scenario:
     # while the wheels rest; then the wheels hold it in the orbit frame
     # (hillPoint: +x up, +z along the orbit normal).
     axes = (("x", [1.0, 0.0, 0.0]), ("y", [0.0, 1.0, 0.0]), ("z", [0.0, 0.0, 1.0]))
+    wings = _microsat_wings_on_drives((1.05, 0.72), 3.4)  # [m], [kg] as large as its fixed wings were
+    for wing in wings:
+        wing.drive_power_w = 0.0  # [W] no power budget here
     spacecraft = SpacecraftConfig(
         name="sat-1",
         orbit=_starter_orbit(),
         dry_mass_kg=_MICROSAT_MASS_KG,
-        inertia_kg_m2=_box_inertia(_MICROSAT_MASS_KG, _MICROSAT_SIZE_M),
+        inertia_kg_m2=_box_inertia(_MICROSAT_MASS_KG - sum(w.mass_kg for w in wings), _MICROSAT_SIZE_M),
+        solar_arrays=wings,
         sigma_bn_init=[0.1, 0.2, -0.3],
         omega_bn_b_init_rad_s=[round(math.radians(rate), 6) for rate in _TIP_OFF_RATE_DEG_S],  # [rad/s]
         fsw_mode="hillPoint",
@@ -3369,9 +3420,151 @@ def build_52_microsat_detumble_after_separation() -> Scenario:
         description=DESCRIPTIONS["52"],
         epoch_utc=_STARTER_EPOCH_UTC,
         simulation_mode="full_attitude",
-        gravity=GravityConfig(central_body="earth", central_body_degree=0),
+        gravity=GravityConfig(central_body="earth", central_body_degree=0, third_body_perturbers=["sun"]),
         sim_settings=SimSettings(duration_days=2.5 / 24.0, dynamics_task_rate_s=1.0, integrator="rkf78"),
         spacecraft=[spacecraft],
+    )
+
+
+def _tube_inertia(mass_kg: float, length_m: float, radius_m: float, along: int = 0) -> list[float]:
+    """[kg*m^2] A thin tube about its center of mass, along body axis ``along``, row by row."""
+    across = mass_kg * (length_m ** 2 / 12.0 + radius_m ** 2 / 2.0)
+    moments = [across] * 3
+    moments[along] = mass_kg * radius_m ** 2
+    return [round(moments[i], 4) if i == j else 0.0 for i in range(3) for j in range(3)]
+
+
+def build_53_robotic_arm_catches_a_satellite() -> Scenario:
+    # Multi-body simulation in one mission (decisions MB-1 to MB-39): a 330 kg
+    # platform flies with +x up. A two-stage boom takes a camera out, an arm of
+    # three hinges unfolds, a 150 kg satellite flies to its gripper from below
+    # and is caught, moved and let go. All sizes and masses of the arm and the
+    # boom are estimates.
+    axes = (("x", [1.0, 0.0, 0.0]), ("y", [0.0, 1.0, 0.0]), ("z", [0.0, 0.0, 1.0]))
+    # When the arm unfolds, takes the satellite closer and brings it back, and when it lets go [s]
+    unfold_s, berth_s, back_s, release_s = 60.0, 960.0, 1380.0, 1740.0
+
+    def wheels(params: dict) -> list:
+        return [ActuatorConfig(kind="reaction_wheel", name=f"rw-{a}", params={"gsHat_B": axis, **params})
+                for a, axis in axes]
+
+    def hinge(name: str, on: str, x_m: float, length_m: float, mass_kg: float, start: float, out: float, berth: float):
+        # The joints share one time for a move with the satellite, so it keeps its attitude on the way
+        share = abs(berth - out) / 65.0  # [-] of the elbow's move
+        return HingedSegmentConfig(
+            name=name, attached_to=on, mass_kg=mass_kg, joint_position_b_m=[x_m, -0.4, 0.0],
+            joint_axis_b=[0.0, 0.0, -1.0], center_of_mass_b_m=[round(x_m - 0.5 * length_m, 3), -0.4, 0.0],
+            inertia_kg_m2=_tube_inertia(mass_kg, length_m, 0.05), initial_angle_deg=start,
+            max_rate_deg_s=round(0.325 * share, 6), max_acceleration_deg_s2=round(0.013 * share, 6), drive_frequency_hz=0.3,  # [deg/s], [deg/s^2], [Hz]
+            moves=[[unfold_s, out], [berth_s, berth], [back_s, out]])
+
+    def stage(name: str, on: str, mass_kg: float) -> SlidingSegmentConfig:
+        return SlidingSegmentConfig(
+            name=name, attached_to=on, mass_kg=mass_kg, joint_axis_b=[-1.0, 0.0, 0.0],
+            center_of_mass_b_m=[0.0, 0.678, 0.52], inertia_kg_m2=_tube_inertia(mass_kg, 0.95, 0.05),
+            max_speed_m_s=0.01, max_acceleration_m_s2=0.0005, drive_frequency_hz=0.2,  # [m/s], [m/s^2], [Hz]
+            moves=[[30.0, 0.8]], latch_frequency_hz=1.0)  # [s], [m], [Hz]
+
+    platform_orbit, client_orbit = _starter_orbit(), _starter_orbit()
+    platform_orbit.true_anomaly_deg = client_orbit.true_anomaly_deg = 290.0  # [deg] in sunlight to the end
+    client_orbit.true_anomaly_deg -= round(math.degrees(12.0 / (_STARTER_SMA_KM * 1000.0)), 8)  # [deg] 12 m behind
+    platform, client = _hill_frame_start(platform_orbit), _hill_frame_start(client_orbit)
+    arms_kg = 9.0 + 7.0 + 4.0 + 3.0 + 3.5  # [kg] the segments below
+    return Scenario(
+        name="53 - Robotic arm: catch, move and release a satellite",
+        description=DESCRIPTIONS["53"],
+        epoch_utc=_STARTER_EPOCH_UTC,
+        simulation_mode="full_attitude",
+        gravity=GravityConfig(central_body="earth", central_body_degree=0),
+        sim_settings=SimSettings(duration_days=2160.0 / 86400.0, dynamics_task_rate_s=0.1, integrator="rkf78"),
+        spacecraft=[
+            SpacecraftConfig(
+                name="servicer", orbit=platform_orbit, dry_mass_kg=330.0,
+                inertia_kg_m2=_box_inertia(330.0 - arms_kg, _SMALLSAT_SIZE_M),
+                sigma_bn_init=platform[0], omega_bn_b_init_rad_s=platform[1], fsw_mode="hillPoint",
+                hinged_segments=[hinge("upper arm", "", -0.72, 1.0, 9.0, 90.0, 50.0, 75.0),
+                                 hinge("forearm", "upper arm", -1.72, 1.0, 7.0, -165.0, -70.0, -135.0),
+                                 hinge("gripper", "forearm", -2.72, 0.3, 4.0, 0.0, 20.0, 60.0)],
+                sliding_segments=[stage("boom stage 1", "", 3.0), stage("boom stage 2", "boom stage 1", 3.5)],
+                actuators=wheels({"rw_type": "Honeywell_HR12", "maxMomentum": 12.0}),  # [N*m*s]
+            ),
+            SpacecraftConfig(
+                name="client", orbit=client_orbit, dry_mass_kg=_MICROSAT_MASS_KG,
+                inertia_kg_m2=_box_inertia(_MICROSAT_MASS_KG, _MICROSAT_SIZE_M),
+                sigma_bn_init=client[0], omega_bn_b_init_rad_s=client[1], fsw_mode="hillPoint",
+                actuators=wheels(_MICROSAT_WHEEL),
+            ),
+        ],
+        dockings=[DockingConfig(
+            name="capture", spacecraft_1="servicer", spacecraft_2="client", port_1_segment="gripper",
+            port_1_b_m=[-3.02, -0.4, 0.0], axis_1_b=[-1.0, 0.0, 0.0], port_2_b_m=[0.45, 0.0, 0.0], axis_2_b=[1.0, 0.0, 0.0],
+            starts_docked=False, capture_distance_m=0.02, capture_angle_deg=1.0, release_at_s=release_s,
+            frequency_hz=0.05, damping_ratio=0.05,  # [Hz] of the joined pair, assumed
+            approach=ApproachConfig(start_s=420.0, standoff_m=2.0, transfer_speed_m_s=0.1, hold_s=60.0,
+                                    closing_speed_m_s=0.02, frequency_hz=0.01, max_force_n=2.0))],
+    )
+
+
+def build_54_separation_and_solar_array_deployment() -> Scenario:
+    # Deployment and separation (decisions MB-9 to MB-24): a 330 kg carrier
+    # lets a 150 kg microsatellite go with a push; five minutes later its two
+    # folded wings open on spring hinges and latch, and their cells make
+    # power. A contact study beside the run shows a touch at the port.
+    # The hinges are those of the 3D model's wings (model3d.kit, wing()):
+    # panels of 0.72 x 0.56 m on a yoke of 0.10 m.
+    release_s, open_s = 120.0, 420.0
+    root_m, plane_m, panel_m, width_m = 0.535, 0.38, 0.56, 0.72  # [m] hinge line, cell plane, panel length and width
+    fold_m = root_m + 0.10 + panel_m + 0.01  # [m] the line between the two panels
+
+    def wing(side: float) -> list:
+        name = "wing +z" if side > 0 else "wing -z"
+
+        def panel(part: str, on: str, mass_kg: float, hinge: list, out_m: float, start: float) -> HingedSegmentConfig:
+            moments = [mass_kg * (a * a + b * b) / 12.0 for a, b in ((panel_m, width_m), (panel_m, 0.0), (width_m, 0.0))]
+            return HingedSegmentConfig(
+                name=f"{name} {part}", attached_to=on, mass_kg=mass_kg, joint_position_b_m=hinge,
+                joint_axis_b=[0.0, -side, 0.0], center_of_mass_b_m=[plane_m, 0.0, round(side * out_m, 4)],
+                inertia_kg_m2=[round(moments[i], 4) if i == j else 0.0 for i in range(3) for j in range(3)],
+                initial_angle_deg=start, moves=[[open_s, 0.0]], drive="spring", drive_frequency_hz=0.02,  # [Hz]
+                latch_frequency_hz=0.4, latch_damping_ratio=0.01,  # [Hz], [-] assumed
+                cell_area_m2=0.36, cell_normal_b=[1.0, 0.0, 0.0], cells_covered_until_move=True)  # [m^2]
+
+        return [panel("root", "", 2.2, [plane_m, 0.0, side * root_m], root_m + 0.10 + 0.5 * panel_m, 90.0),
+                panel("fold 1", f"{name} root", 1.8, [plane_m + 0.017, 0.0, round(side * fold_m, 4)],
+                      fold_m + 0.01 + 0.5 * panel_m, -180.0)]
+
+    orbit = _starter_orbit()
+    orbit.true_anomaly_deg = 280.0  # [deg] in sunlight from the start
+    sigma, omega = _hill_frame_start(orbit)
+    wings = [*wing(1.0), *wing(-1.0)]
+    return Scenario(
+        name="54 - Separation and solar array deployment",
+        description=DESCRIPTIONS["54"],
+        epoch_utc=_STARTER_EPOCH_UTC,
+        simulation_mode="full_attitude",
+        gravity=GravityConfig(central_body="earth", central_body_degree=0, third_body_perturbers=["sun"]),
+        sim_settings=SimSettings(duration_days=1800.0 / 86400.0, dynamics_task_rate_s=0.1, integrator="rkf78"),
+        spacecraft=[
+            SpacecraftConfig(name="carrier", orbit=orbit, dry_mass_kg=330.0, sigma_bn_init=sigma, omega_bn_b_init_rad_s=omega,
+                             inertia_kg_m2=_box_inertia(330.0, _SMALLSAT_SIZE_M)),
+            SpacecraftConfig(
+                name="sat-1", orbit=orbit, dry_mass_kg=_MICROSAT_MASS_KG,
+                inertia_kg_m2=_box_inertia(_MICROSAT_MASS_KG - sum(s.mass_kg for s in wings), _MICROSAT_SIZE_M),
+                sigma_bn_init=sigma, omega_bn_b_init_rad_s=omega, fsw_mode="hillPoint", hinged_segments=wings,
+                actuators=[ActuatorConfig(kind="reaction_wheel", name=f"rw-{a}", params={"gsHat_B": axis, **_MICROSAT_WHEEL})
+                           for a, axis in (("x", [1.0, 0.0, 0.0]), ("y", [0.0, 1.0, 0.0]), ("z", [0.0, 0.0, 1.0]))],
+                power=PowerConfig(panel_area_m2=0.2, panel_efficiency=0.28, panel_normal_b=[1.0, 0.0, 0.0],
+                                  bus_idle_power_w=60.0, battery_capacity_wh=150.0, battery_initial_soc=0.9),  # [W], [W*h], [-]
+            ),
+        ],
+        dockings=[DockingConfig(
+            name="separation", spacecraft_1="carrier", spacecraft_2="sat-1", port_1_b_m=[0.64, 0.0, 0.0],
+            axis_1_b=[1.0, 0.0, 0.0], port_2_b_m=[-0.4315, 0.0, 0.0], axis_2_b=[-1.0, 0.0, 0.0],
+            release_at_s=release_s, separation_speed_m_s=0.05, frequency_hz=0.5, damping_ratio=0.02)],  # [Hz], [-] assumed
+        contact_studies=[ContactStudyConfig(
+            name="touch", docking="separation", distance_m=0.05, offset_m=[0.02, 0.0], closing_speed_m_s=0.03,
+            tilt_deg=[0.0, 2.0, 0.0], parts_1=["carrier adapter"], parts_2=["separation ring"], latch=False,
+            duration_s=20.0)],
     )
 
 
@@ -3431,6 +3624,8 @@ def main() -> None:
     _save(build_50_sun_earth_l2_halo_orbit(), "50_sun_earth_l2_halo_orbit.json")
     _save(build_51_sun_tracking_solar_arrays(), "51_sun_tracking_solar_arrays.json")
     _save(build_52_microsat_detumble_after_separation(), "52_microsat_detumble_after_separation.json")
+    _save(build_53_robotic_arm_catches_a_satellite(), "53_robotic_arm_catches_a_satellite.json")
+    _save(build_54_separation_and_solar_array_deployment(), "54_separation_and_solar_array_deployment.json")
 
 
 if __name__ == "__main__":

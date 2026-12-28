@@ -26,9 +26,11 @@ previous activity. The time the slew starts is the activity's
 
 **Energy.** The power budget's model: the panel gives ``S (AU/r)^2 A eta
 max(0, cos theta) f_sun`` (``simpleSolarPanel``'s equation, the same
-``PowerConfig``, theta from the planned attitude), less the bus idle
-load, the instruments and transmitter while on and the activities' own
-power; the battery is integrated and kept within 0 and its capacity.
+``PowerConfig``, theta from the planned attitude), and so does each
+solar array that makes power (:meth:`SpacecraftModel.cells_cosine`);
+less the bus idle load, the array drives, the instruments and
+transmitter while on and the activities' own power; the battery is
+integrated and kept within 0 and its capacity.
 
 **Memory.** The instruments' data rate while on (always for an
 instrument no activity type switches), minus the downlink rate during a
@@ -104,6 +106,29 @@ def overlap(time_s: np.ndarray, step_s: float, start: float, end: float) -> np.n
     return np.clip((hi - lo) / step_s, 0.0, 1.0)
 
 
+def _array_cells(sc) -> dict:
+    """The solar arrays of ``sc`` that make power, as the planner takes
+    them: (body direction, reach) -> cell area [m^2]. A fixed array has the
+    direction its cells face and the reach None. A Sun-tracking one has the
+    axis its drive turns about and how far a second axis tips it [deg], 0
+    without one. Wings alike share an entry, so each costs one pass."""
+    cells: dict = {}
+    for array in sc.solar_arrays:
+        if not array.generates_power:
+            continue
+        axis = attitude.unit(np.asarray(array.deploy_direction_b, dtype=float))
+        if array.drive == "fixed":
+            normal = attitude.unit(np.asarray(array.normal_b, dtype=float))
+            angle = math.radians(array.drive_initial_angle_deg)  # [rad] about the axis, right hand
+            direction, reach = math.cos(angle) * normal + math.sin(angle) * np.cross(axis, normal), None
+        else:
+            direction = axis if tuple(axis) > (0.0, 0.0, 0.0) else -axis  # the axis has no sign
+            reach = array.drive_elevation_limit_deg if array.drive == "sun_tracking_two_axis" else 0.0  # [deg]
+        key = (tuple(float(v) + 0.0 for v in direction), reach)
+        cells[key] = cells.get(key, 0.0) + array.span_m * array.width_m
+    return cells
+
+
 class SpacecraftModel:
     """What the planner knows of one spacecraft: its track, its devices and
     its pointing; evaluates a list of activities."""
@@ -122,6 +147,7 @@ class SpacecraftModel:
         self.hill = attitude.hill_dcm(self.track.position_n, self.track.velocity_n)
         power = sc.power
         self.panel_b = attitude.unit(np.asarray(power.panel_normal_b, dtype=float)) if power is not None else None
+        self.cells = _array_cells(sc) if power is not None else {}
         self.sun_axis_b = self.panel_b if self.panel_b is not None else np.array([0.0, 0.0, 1.0])
         handling = sc.data_handling
         switched = {name for kind in section.activity_types for name in kind.instruments}
@@ -259,49 +285,73 @@ class SpacecraftModel:
 
     # -- resources ----------------------------------------------------------
     def panel_cosine(self, activities: list, timeline: list) -> np.ndarray:
-        """max(0, cos) of the panel to the Sun at each sample, from the
-        planned attitude (the activity's mode from ``point_from_s`` to its
-        end, the default mode elsewhere)."""
-        n = len(self.t)
+        """What the sunlight gives at each sample, in units of the panel
+        square to the Sun: max(0, cos) of the panel, plus the cosine of
+        each solar array times its area over the panel's."""
         if self.panel_b is None:
-            return np.zeros(n)
+            return np.zeros(len(self.t))
+        cosine = np.maximum(self.sun_component(self.panel_b, activities, timeline), 0.0)
+        for (direction_b, reach_deg), area in self.cells.items():
+            share = area / self.sc.power.panel_area_m2  # [-] of the panel's area
+            cosine = cosine + share * self.cells_cosine(direction_b, reach_deg, activities, timeline)
+        return cosine
+
+    def cells_cosine(self, direction_b: tuple, reach_deg: float | None, activities: list, timeline: list) -> np.ndarray:
+        """max(0, cos) of an array's cells to the Sun at each sample, as
+        :func:`_array_cells` describes them: fixed cells that face
+        ``direction_b`` (``reach_deg`` None), or cells a drive turns about
+        ``direction_b`` as near to the Sun as that axis allows, and up to
+        ``reach_deg`` [deg] nearer about a second one. The drive's rate, its
+        stops and the flexing are left out."""
+        along = self.sun_component(np.asarray(direction_b), activities, timeline)
+        if reach_deg is None:
+            return np.maximum(along, 0.0)
+        off = np.arcsin(np.clip(np.abs(along), 0.0, 1.0))  # [rad] the Sun's angle to the plane the drive turns in
+        return np.cos(np.maximum(off - math.radians(reach_deg), 0.0))
+
+    def sun_component(self, direction_b: np.ndarray, activities: list, timeline: list) -> np.ndarray:
+        """The cosine between the body direction ``direction_b`` and the Sun
+        at each sample, from the planned attitude (the activity's mode from
+        ``point_from_s`` to its end, the default mode elsewhere)."""
+        n = len(self.t)
         mode = self.settings.default_pointing
         if mode == "nadir":
-            cosine = np.einsum("nji,j,ni->n", self.hill, self.panel_b, self.sun_unit)
+            cosine = np.einsum("nji,j,ni->n", self.hill, direction_b, self.sun_unit)
         else:
-            cosine = np.full(n, float(np.dot(self.panel_b, self.sun_axis_b)))
+            cosine = np.full(n, float(np.dot(direction_b, self.sun_axis_b)))
         for activity, entry in zip(activities, timeline):
             kind = self.section.activity_type(activity.type)
             k0, k1 = self.index(entry["point_from_s"]), self.index(activity.occupied[1])
             if activity.pointing == "nadir":
-                cosine[k0:k1 + 1] = np.einsum("nji,j,ni->n", self.hill[k0:k1 + 1], self.panel_b,
+                cosine[k0:k1 + 1] = np.einsum("nji,j,ni->n", self.hill[k0:k1 + 1], direction_b,
                                               self.sun_unit[k0:k1 + 1])
                 continue
             if activity.pointing == "sun":
                 axis = self.boresight(kind)
-                cosine[k0:k1 + 1] = float(np.dot(self.panel_b, axis))
+                cosine[k0:k1 + 1] = float(np.dot(direction_b, axis))
                 continue
             if activity.pointing == "inertial":
-                panel_n = attitude.inertial_dcm(kind.sigma_rn).T @ self.panel_b
+                panel_n = attitude.inertial_dcm(kind.sigma_rn).T @ direction_b
                 cosine[k0:k1 + 1] = self.sun_unit[k0:k1 + 1] @ panel_n
                 continue
             current = entry["start_attitude"]
             axis, aim = self.boresight(kind), self.aim(activity)
             for k in range(k0, k1 + 1):
                 current = attitude.point_axis(current, axis, aim[k])
-                cosine[k] = float(np.dot(current.T @ self.panel_b, self.sun_unit[k]))
-        return np.maximum(cosine, 0.0)
+                cosine[k] = float(np.dot(current.T @ direction_b, self.sun_unit[k]))
+        return cosine
 
     def bus_load(self, activities: list, timeline: list) -> np.ndarray:
-        """The bus load at each sample [W]: ``power.bus_idle_power_w``, or
-        when the run follows the power budget the load of the system mode it
+        """The load of the bus and of the array drives at each sample [W]:
+        ``power.bus_idle_power_w``, or when the run follows the power budget the load of the system mode it
         starts in plus the hold power of the planned pointing. The Mission
         Sequence's mode changes are not in the plan."""
         n = len(self.t)
+        drives = sum(a.drive_power_w for a in self.sc.solar_arrays if a.drive != "fixed")  # [W] all the time
         if not power_modes.follows_budget(self.sc):
-            return np.full(n, float(self.sc.power.bus_idle_power_w))
+            return np.full(n, float(self.sc.power.bus_idle_power_w) + drives)
         loads = power_modes.run_loads(self.sc)
-        load = np.full(n, loads.load_w(loads.initial_mode, self.settings.default_pointing))
+        load = np.full(n, loads.load_w(loads.initial_mode, self.settings.default_pointing) + drives)
         for activity, entry in zip(activities, timeline):
             load += self.hold_change(activity, entry)
         return load

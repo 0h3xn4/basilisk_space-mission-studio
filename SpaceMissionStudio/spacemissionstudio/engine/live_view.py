@@ -91,6 +91,7 @@ class LiveSamples:
     sigma_BN: np.ndarray  # (n, k, 3) [-] MRP; NaN for a spacecraft without an attitude
     drive_rad: np.ndarray  # (n, d, 2) [rad] each solar array drive's angle and tip, in the order of LiveFeed.drives
     sunlight: np.ndarray  # (n, k) [-] 1 in full sunlight, 0 in the umbra; NaN in a run without the Sun
+    joints: np.ndarray  # (n, j) [rad] or [m] each joint of an arm or a boom, in the order of LiveFeed.joints
     omega_BN_B: np.ndarray  # (n, k, 3) [rad/s] of B relative to N, in B; NaN for a spacecraft without an attitude
 
 
@@ -119,6 +120,7 @@ class LiveFeed:
         self.names: list[str] = []
         self.attitude: list[bool] = []
         self.drives: list[tuple[str, str]] = []  # (spacecraft, solar array) of each drive
+        self.joints: list[tuple[str, str]] = []  # (spacecraft, segment) of each joint of an arm or a boom
         self.extent_m = 0.0  # [m] the largest apoapsis (or distance) at the start, for the view's first camera
         self.mu_m3_s2 = 0.0  # [m^3/s^2] the central body's GM the run uses, for the orbit's elements; 0: not known
         self.count = 0  # samples pushed
@@ -126,18 +128,19 @@ class LiveFeed:
 
     # -- the probe's side (the worker thread) ---------------------------------------
     def start(self, names: list[str], attitude: list[bool], extent_m: float,
-              drives: list[tuple[str, str]] | None = None) -> None:
+              drives: list[tuple[str, str]] | None = None, joints: list[tuple[str, str]] | None = None) -> None:
         with self._lock:
             if not self.names:
                 self.names, self.attitude, self.drives = list(names), list(attitude), list(drives or [])
+                self.joints = list(joints or [])
             self.extent_m = max(self.extent_m, float(extent_m))
 
     def push(self, t_s: float, position_m, velocity_m_s, sigma_BN, drive_rad=(), sunlight=None,
-             omega_BN_B=None) -> None:
-        """One sample of every spacecraft and every drive at ``t_s``."""
+             joints=(), omega_BN_B=None) -> None:
+        """One sample of every spacecraft, every drive and every joint at ``t_s``."""
         with self._lock:
             self._samples.append((float(t_s), position_m, velocity_m_s, sigma_BN, drive_rad,
-                                  (math.nan,) * len(position_m) if sunlight is None else sunlight,
+                                  (math.nan,) * len(position_m) if sunlight is None else sunlight, joints,
                                   ((math.nan,) * 3,) * len(position_m) if omega_BN_B is None else omega_BN_B))
             self.count += 1
 
@@ -195,7 +198,8 @@ class LiveFeed:
                            sigma_BN=np.array([s[3] for s in taken], dtype=float).reshape(-1, count, 3),
                            drive_rad=np.array([s[4] for s in taken], dtype=float).reshape(len(taken), -1, 2),
                            sunlight=np.array([s[5] for s in taken], dtype=float).reshape(-1, count),
-                           omega_BN_B=np.array([s[6] for s in taken], dtype=float).reshape(-1, count, 3))
+                           joints=np.array([s[6] for s in taken], dtype=float).reshape(len(taken), -1),
+                           omega_BN_B=np.array([s[7] for s in taken], dtype=float).reshape(-1, count, 3))
 
 
 def _orbit(mu: float | None, r_m: np.ndarray, v_m_s: np.ndarray) -> tuple[float | None, float]:
@@ -228,15 +232,15 @@ def _probe_class():
 
     class LiveProbe(sysModel.SysModel):
         """Reads each spacecraft's state (and attitude) and sunlight and
-        each solar array drive every ``interval_ns`` and pushes them to the feed;
-        reads only."""
+        each solar array drive and joint every ``interval_ns`` and pushes
+        them to the feed; reads only."""
 
-        def __init__(self, feed: LiveFeed, states, attitudes, drives, eclipses, mu, step_s: float,
-                     duration_s: float):
+        def __init__(self, feed: LiveFeed, states, attitudes, drives, joints, eclipses, mu,
+                     step_s: float, duration_s: float):
             super().__init__()
             self.ModelTag = "liveViewProbe"
             self.feed, self.states, self.attitudes, self.drives = feed, states, attitudes, drives
-            self.eclipses, self.mu = eclipses, mu
+            self.joints, self.eclipses, self.mu = joints, eclipses, mu
             self.stepS, self.durationS = step_s, duration_s
             self.intervalNs = 0
             self.nextNs = 0
@@ -279,7 +283,8 @@ def _probe_class():
                                [(angle.read().theta, 0.0 if tip is None else tip.read().theta)
                                 for angle, tip in self.drives],
                                [math.nan if m is None else _eclipse_illumination_fraction(m.read())
-                                for m in self.eclipses], omega)
+                                for m in self.eclipses],
+                               [float(getattr(m.read(), leaf)) for m, leaf in self.joints], omega)
                 self.feed.pace(t_s)
             except Exception:  # noqa: BLE001 -- the view must never break the run
                 _logger.exception("The live 3D View's probe failed; the run goes on without it")
@@ -316,6 +321,13 @@ def drive_sources(handle) -> dict[str, tuple[object, object | None]]:
             if recorder is not None}
 
 
+def joint_sources(handle) -> dict[str, tuple[object, str]]:
+    """Per segment of ``handle``'s arms and booms, the message with its
+    joint's position and the name of that in it (``arms.Chain``)."""
+    return {segment.name: (chain.state_message(index), "theta" if chain.kind == "hinged" else "rho")
+            for chain in handle.arm_chains for index, segment in enumerate(chain.segments)}
+
+
 def attach(service, feed: LiveFeed):
     """Add the probe to ``service``'s dynamics task, last in it
     (``SimulationService.initialize`` calls this after the seeds are
@@ -323,10 +335,12 @@ def attach(service, feed: LiveFeed):
     handles = list(service.spacecraft_handles.items())
     attitudes = [attitude_source(service, handle) for _name, handle in handles]
     drives = {(name, array): messages for name, handle in handles for array, messages in drive_sources(handle).items()}
-    feed.start([name for name, _handle in handles], [msg is not None for msg, _ in attitudes], 0.0, list(drives))
+    joints = {(name, segment): source for name, handle in handles for segment, source in joint_sources(handle).items()}
+    feed.start([name for name, _handle in handles], [msg is not None for msg, _ in attitudes], 0.0, list(drives),
+               list(joints))
     feed.mu_m3_s2 = float(service.mu or 0.0)
     probe = _probe_class()(feed, [handle.sc_object.scStateOutMsg for _name, handle in handles], attitudes,
-                           list(drives.values()), [handle.eclipse_out_msg for _name, handle in handles], service.mu,
+                           list(drives.values()), list(joints.values()), [handle.eclipse_out_msg for _name, handle in handles], service.mu,
                            service.scenario.sim_settings.dynamics_task_rate_s,
                            service.scenario.sim_settings.duration_days * 86400.0)
     service.scSim.AddModelToTask(service.dyn_task_name, probe)  # default priority: after every other model

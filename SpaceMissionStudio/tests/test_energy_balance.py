@@ -87,27 +87,28 @@ def test_the_budget_modes_are_set_against_the_generation():
     for mode in balance.modes:
         assert mode.generation_w == pytest.approx(75.0)
         assert mode.balance_w == pytest.approx(75.0 - mode.budget_w)
-    assert balance.budget_average_w == pytest.approx(67.82, abs=0.01)
+    assert balance.budget_average_w == pytest.approx(73.18, abs=0.01)
     assert any("system mode downlink" in text for text in balance.findings)
     assert not any("battery loses" in text for text in balance.findings)
 
 
 def test_the_findings_say_a_losing_battery_and_a_load_the_budget_does_not_have():
     """A net power below zero over the whole orbits, a generation below the
-    budget's duty-cycle average, and a simulated load (60 W) that differs
-    from the budget's load (50.70 W) by more than ten per cent are each a
+    budget's duty-cycle average, and a simulated load (65 W) that differs
+    from the budget's load (54.70 W) by more than ten per cent are each a
     finding; a run that agrees has none of them."""
     from spacemissionstudio.analyses import energy_balance as module
 
     spacecraft = _spacecraft()
     time_s = np.linspace(0.0, 6000.0, 121)  # [s]
+    spacecraft.power.bus_idle_power_w = 65.0  # [W]
     losing = module.energy_balance(_result("eo-sat", time_s, np.full(time_s.size, -3.0)), spacecraft, 6000.0)
     text = " ".join(losing.findings)
     assert "The battery loses 3.00 W on average over 1 whole orbit" in text
-    assert "below the budget's duty-cycle average with margins (67.82 W)" in text
-    assert "differs from the budget's duty-cycle average load (50.70 W) by +18 %" in text
+    assert "below the budget's duty-cycle average with margins (73.18 W)" in text
+    assert "differs from the budget's duty-cycle average load (54.70 W) by +19 %" in text
     spacecraft.power.bus_idle_power_w = 50.0  # [W] within ten per cent of the budget's load
-    agreeing = module.energy_balance(_result("eo-sat", time_s, np.full(time_s.size, 40.0)), spacecraft, 6000.0)
+    agreeing = module.energy_balance(_result("eo-sat", time_s, np.full(time_s.size, 45.0)), spacecraft, 6000.0)
     assert agreeing.findings == []
 
 

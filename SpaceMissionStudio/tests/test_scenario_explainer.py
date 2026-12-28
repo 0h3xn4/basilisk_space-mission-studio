@@ -301,6 +301,23 @@ def test_badges_use_plain_names_and_reserve_status_colours():
     assert stations.notes == ["berlin-gs: 2 passes, first at 10 min 30 s for 7 min 30 s (peak 60 deg)"]
 
 
+def test_a_slow_recording_warns_unless_every_array_follows_the_sun():
+    """Template 26 records every 10 s, too slow for its wings' 0.8 Hz: a
+    plain note, because both are there for the Sun (SM-12). With one of
+    them fixed it is the warning badge again."""
+    def arrays(scenario):
+        return next(s for s in explain(scenario).sections if s.title == "Flexible solar arrays")
+
+    scenario = _template_scenario("26")
+    section = arrays(scenario)
+    assert "eo-sat: recorded every 10 s, too slow to show how its arrays flex" in section.notes
+    assert {badge.kind for badge in section.badges} == {"accent"}
+    scenario.spacecraft[0].solar_arrays[0].drive = "fixed"
+    section = arrays(scenario)
+    assert Badge("eo-sat: samples every 10 s alias the flexing", "warning") in section.badges
+    assert not any("too slow" in note for note in section.notes)
+
+
 def test_sso_inclination_without_oblateness_is_not_called_sun_synchronous():
     """The precession that makes an orbit Sun-synchronous comes from J2;
     templates 01/09/10/12 use a Sun-synchronous inclination with point-mass

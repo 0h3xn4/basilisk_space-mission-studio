@@ -27,7 +27,7 @@ from datetime import datetime
 import numpy as np
 
 from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
-from ..engine import live_view, scene3d
+from ..engine import live_view, scene3d, scene_segments
 from ..schema.epochs import parse_epoch_utc
 
 _ORBIT_CRAFT_FRACTION = 0.04  # [-] in Whole orbit, a spacecraft is drawn this fraction of the scene's half-width
@@ -58,14 +58,18 @@ def turns_payload(craft) -> list:
     """``craft``'s driven solar arrays as the page's ``MV.turnArrays``
     takes them (decision SAD-11, ``engine.scene3d.array_turns``): the
     triangle runs it turns, the hinge [km], the drive's axis, a two-axis
-    drive's hinge line, and the angles [deg] per frame (null: the start)."""
+    drive's hinge line, and the angles [deg] per frame (null: the start).
+    Then its arms' and booms' segments (decision MB-37): their triangle
+    runs, and their turn and shift [km] per frame, or once."""
     return [{"array": turn["array"], "runs": _triangle_runs(craft.part_of_triangle, turn["parts"]),
              "o": _rows(turn["origin_km"], 8), "a": _rows(turn["axis"], 8),
              "h": None if turn["tip_axis"] is None else _rows(turn["tip_axis"], 8),
              "a0": turn["initial_deg"], "t0": turn["initial_tip_deg"],
              "angle": None if turn["angle_deg"] is None else _rows(turn["angle_deg"], 3),
              "tip": None if turn["tip_deg"] is None else _rows(turn["tip_deg"], 3)}
-            for turn in craft.turns]
+            for turn in craft.turns] + [
+                {"segment": segment["segment"], "runs": _triangle_runs(craft.part_of_triangle, segment["parts"]),
+                 "pose": _rows(scene_segments.poses_of(segment), 9)} for segment in craft.segments]
 
 
 def _small_body_radius_km(name: str) -> float:
@@ -105,7 +109,7 @@ def scene_payload(scene: scene3d.Scene) -> dict:
             "name": craft.name, "size": craft.size_km, "pos": craft.position_km.tolist(),
             "vel": craft.velocity_km_s.tolist(), "alt": None if craft.altitude_km is None
             else _rows(craft.altitude_km, 3), "dcm": None if craft.dcm_BN is None
-            else _rows(craft.dcm_BN.reshape(-1, 9), 9),
+            else _rows(craft.dcm_BN.reshape(-1, 9), 9), "nominal": craft.nominal_axes is not None,
             "mesh": {"p": _rows(positions.ravel(), 8), "n": _rows(normals.ravel(), 4),
                      "c": _rows(colours.ravel(), 4)},
             "rate": None if craft.omega_BN_B_rad_s is None else craft.omega_BN_B_rad_s.tolist(),
@@ -156,7 +160,9 @@ def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
                "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg[window], 3),
                "tt": None if craft.ground_track_deg is None else _rows(scene.times_s[window], 3),
                "turns": [{key: None if turn[f"{key}_deg"] is None else _rows(turn[f"{key}_deg"][window], 3)
-                          for key in ("angle", "tip")} for turn in craft.turns]}
+                          for key in ("angle", "tip")} for turn in craft.turns]
+               + [{"pose": None if segment["poses"] is None else _rows(segment["poses"][window], 9)}
+                  for segment in craft.segments]}
               for craft in scene.crafts]
     return {"times": _rows(scene.times_s[window], 3), "crafts": crafts,
             "rotation": None if scene.body_rotation_rad is None else _rows(scene.body_rotation_rad[window], 7),
@@ -183,7 +189,9 @@ def _turned_on(turn: dict, craft_name: str, feed: live_view.LiveFeed, samples: l
 def live_frames(scene: scene3d.Scene, feed: live_view.LiveFeed, samples: live_view.LiveSamples) -> scene3d.Scene:
     """``samples`` added to ``scene`` (``scene3d.extend_scene``): kilometres,
     each spacecraft's MRP as its DCM and its body rate where the run records
-    an attitude, and each solar array drive's angle."""
+    an attitude, each solar array drive's angle, and each segment of an arm
+    or a boom."""
+    joints = {key: samples.joints[:, column] for column, key in enumerate(feed.joints)}
     for k, craft in enumerate(scene.crafts):
         light = samples.sunlight[:, k]
         if len(light) and not np.isnan(light[0]):  # NaN: a run without the Sun
@@ -193,8 +201,9 @@ def live_frames(scene: scene3d.Scene, feed: live_view.LiveFeed, samples: live_vi
             craft.omega_BN_B_rad_s = (rate if craft.omega_BN_B_rad_s is None
                                       else np.concatenate([craft.omega_BN_B_rad_s, rate]))
         craft.turns = [_turned_on(turn, craft.name, feed, samples) for turn in craft.turns]
-    dcms = [scene3d.mrp_to_dcm(samples.sigma_BN[:, k]) if craft.dcm_BN is not None else None
-            for k, craft in enumerate(scene.crafts)]
+        craft.segments = scene_segments.extend(craft, joints)
+    dcms = [scene3d.mrp_to_dcm(samples.sigma_BN[:, k])
+            if craft.dcm_BN is not None and craft.nominal_axes is None else None for k, craft in enumerate(scene.crafts)]
     return scene3d.extend_scene(scene, samples.times_s, samples.position_m / 1000.0, samples.velocity_m_s / 1000.0,
                                 dcms)
 

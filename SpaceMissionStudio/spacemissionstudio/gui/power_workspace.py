@@ -73,6 +73,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine import power_modes
+from ..schema.arms import all_segments
 from ..schema.budgets import powered
 from .budgets_area import PLACEHOLDER_TEXT, UNKNOWN_TEXT, PowerPage
 from .data_table import DataTable, Row
@@ -154,16 +155,22 @@ def power_state(scenario, spacecraft) -> tuple[str, str]:
 
 
 def arrays_text(spacecraft) -> tuple[str, str]:
-    """The flexible solar arrays that make power ("2, Sun-tracking"), and
-    their names for the tooltip; "" for none."""
+    """The flexible solar arrays that make power ("2, Sun-tracking") and
+    the arm and boom segments with solar cells, and their names for the
+    tooltip; "" for none."""
     arrays = [array for array in spacecraft.solar_arrays if array.generates_power]
-    if not arrays:
+    folding = [segment for segment in all_segments(spacecraft) if segment.cell_area_m2 > 0.0]
+    if not arrays and not folding:
         return "", ""
     drives = {"sun_tracking": "Sun-tracking", "sun_tracking_two_axis": "two-axis Sun-tracking", "fixed": "fixed"}
     kinds = sorted({drives.get(array.drive, array.drive) for array in arrays})
-    names = ", ".join(f"{array.name} ({drives.get(array.drive, array.drive)}, "
-                      f"{array.span_m * array.width_m:.2f} m²)" for array in arrays)
-    return f"{len(arrays)}, {' and '.join(kinds)}", names
+    names = ", ".join([f"{array.name} ({drives.get(array.drive, array.drive)}, "
+                       f"{array.span_m * array.width_m:.2f} m²)" for array in arrays]
+                      + [f"{segment.name} (moving segment, {segment.cell_area_m2:.2f} m²)" for segment in folding])
+    found = [f"{len(arrays)}, {' and '.join(kinds)}"] if arrays else []
+    if folding:
+        found.append(f"{len(folding)} on moving segments")
+    return "; ".join(found), names
 
 
 def budget_average_w(spacecraft) -> tuple[str, str]:

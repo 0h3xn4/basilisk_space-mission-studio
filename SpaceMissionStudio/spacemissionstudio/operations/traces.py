@@ -88,8 +88,9 @@ def plan_traces(plan) -> dict:
                                  _resources_source(name, "min_soc")),
                         Quantity("battery capacity", "C", resources.get("capacity_wh"), "[W*h]",
                                  "scenario: power.battery_capacity_wh")),
-                notes=("the panel gives S (AU/r)^2 A eta max(0, cos theta) f_sun under the planned attitude; the "
-                       "bus, the instruments, the transmitter and the activities take their power; the battery is "
+                notes=("the panel gives S (AU/r)^2 A eta max(0, cos theta) f_sun under the planned attitude, and so does "
+                       "each solar array, a Sun-tracking one as near to the Sun as its axis allows; the "
+                       "bus, the array drives, the instruments, the transmitter and the activities take their power; the battery is "
                        "kept within 0 and C",),
                 equation_id="plan.lowest_soc", id=f"{prefix}{name}/min_soc")
         capacity = resources.get("capacity_bit")

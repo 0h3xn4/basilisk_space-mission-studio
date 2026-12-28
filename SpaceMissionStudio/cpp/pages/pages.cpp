@@ -27,6 +27,8 @@ constexpr std::pair<const char*, void (*)(Form&, const PageContext&)> kPages[] =
     { "orbit", orbitPage },
     { "params", paramsPage },
     { "scenario.dispersion", dispersionPage },
+    { "scenario.contact", contactPage },
+    { "scenario.docking", dockingPage },
     { "scenario.environment", environmentPage },
     { "scenario.ground_station", groundStationPage },
     { "scenario.link", linkPage },

@@ -17,6 +17,174 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: templates 53 and 54, and the approach error after a capture (decisions MB-40 and MB-41)
+
+**No number of an existing template changes.**
+
+- New template 53: the robotic arm of a 330 kg platform catches a 150 kg
+  satellite, moves it and lets it go. New template 54: a 150 kg
+  microsatellite leaves its carrier, and its two folded wings open and
+  charge its battery.
+- `docking.<name>.approach_error` is 0 from the capture on. Before, it went
+  on as the distance from the port, and grew
+  after a release. In template 53 it would have been 1.06 m at the end. This
+  affects scenarios with a guided approach (schema version 43).
+- Checked with the claim tests of both templates in
+  `tests/test_template_claims.py` and with their golden files.
+
+## 2026-12-28: arms and booms move in the 3D View (decisions MB-37 to MB-39)
+
+**No existing number changes.** The change is in the drawing only: Results
+› 3D View reads the recorded joints of a run.
+
+- Checked with `tests/test_scene_segments.py`, `tests/test_live_view.py`,
+  `cpp/tests/test_native_view3d.py` and the golden files, which do not
+  change.
+
+## 2026-12-28: the loads in the joints of arms and booms (decisions MB-34 to MB-36)
+
+**No existing number changes.** Each joint of an arm or a boom has two new
+series, `joint_force` and `joint_torque`. A scenario without segments has
+the same results and the same simulation as before.
+
+- Checked with `tests/test_joint_loads.py`, `tests/test_arms.py` and the
+  golden files, which do not change.
+
+## 2026-12-28: schema version 44, a port on an arm (decisions MB-30 to MB-33)
+
+**No existing number changes.** The scenario file moves to version 44 for
+the optional `port_1_segment` of a docking. A docking without it builds the
+same simulation as before.
+
+- **Affected:** only scenarios with a port on an arm or a boom. Each
+  template's saved text changes in its `schema_version` line only, so its
+  hash changes.
+- Checked with `tests/test_arm_docking.py`, `tests/test_docking.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
+## 2026-12-28: schema version 43, guided approach to a port (decisions MB-25 to MB-29)
+
+**No existing number changes.** The scenario file moves to version 43 for
+the optional `approach` of a docking. A docking without it builds the same
+simulation as before.
+
+- **Affected:** only scenarios that have an approach. Each template's saved
+  text changes in its `schema_version` line only, so its hash changes.
+- Checked with `tests/test_approach.py`, `tests/gui/test_docking_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
+## 2026-12-28: schema version 42, contact studies (decisions MB-19 to MB-24)
+
+**No existing number changes.** The scenario file moves to version 42 for
+the list `contact_studies`. A study is beside the run: also a scenario that
+has one gives the same run as before.
+
+- **Affected:** no run. Each template's saved text changes in its
+  `schema_version` line only, so its hash changes.
+- Checked with `tests/test_contact.py`, `tests/gui/test_contact_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
+## 2026-12-28: schema version 41, docking and separation (decisions MB-13 to MB-18)
+
+**No existing number changes.** The scenario file moves to version 41 for
+the list `dockings`. It is new and opt-in: a scenario without it builds
+the same simulation as before.
+
+- **Affected:** only scenarios that have a docking. Each template's saved
+  text changes in its `schema_version` line only, so its hash changes.
+- Checked with `tests/test_docking.py`, `tests/gui/test_docking_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
+## 2026-12-28: schema version 40, deployment (decisions MB-9 to MB-12)
+
+**No existing number changes.** The scenario file moves to version 40 for
+six new values of the segments of arms and booms: what moves the joint,
+its latch, and solar cells. Their defaults do what version 39 did.
+
+- **Affected:** only scenarios that use the new values. Each template's
+  saved text changes in its `schema_version` line only, so its hash
+  changes.
+- Checked with `tests/test_arms.py`, `tests/gui/test_arms_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
+## 2026-12-28: solar panels on drives on eight more satellites (decisions SM-12, SAD-13 and SAD-14)
+
+**Numbers change in templates 06, 26, 35, 36, 48 and 52.** Their solar
+panels were fixed to the body. They hang on solar array drives now and
+follow the Sun, as the owner asked on 2026-12-28 ("All of them"). The
+satellites of 03 and the relay of 49 have drives too, but these templates
+move each satellite as a point. Their runs give the same results, number
+for number.
+
+- **Power:** templates 26, 35, 36 and 48 keep 1.0 m² of cells. Before,
+  the cells looked away from the Earth. Now 0.9 m² of them turns to the
+  Sun, so the satellites make about twice the energy. Each small
+  drive needs 2 W (an estimate).
+- **Attitude:** the wings are bodies of their own that flex a little, so
+  the inertia and the gains that follow from it change. The pointing
+  stays the same.
+- **Detumbling, template 52:** the wings sit further out on their drives.
+  That makes the satellite about 10 % harder to turn, so the torque rods
+  need longer. With the drives held still it is 119.5 min. The run has the
+  Sun now, because the drives need it. So it also reports the Earth's
+  shadow.
+- **Temperatures:** the wings face the Sun for the whole sunlit part of
+  the orbit, so they get hotter. The bus of 26, 35 and 36 is 2 to 3 K
+  warmer. In 48 the bus would be about 1 K warmer. In 8 of the 20 hot runs
+  of its Monte Carlo the batteries would pass their 30 °C. So its
+  two radiators are 4 % larger, and the bus stays within 1 K of before.
+- **Budgets:** template 03 has 10 W more in its power budget for two
+  drives, and template 26 has 4 W more.
+
+| Template | Quantity | Before | After |
+|---|---|---|---|
+| 03 | Power in service, and at the source with margins | 1.68 and 2.37 kW | 1.69 and 2.39 kW |
+| 06 | Gains K and P | 0.466 N m, 4.00 N m s | 0.539 N m, 4.62 N m s |
+| 06 | Highest control torque about one axis | 0.226 N m | 0.262 N m |
+| 26 | Mean net power of the battery | 49.7 W | 156.9 W |
+| 26 | Lowest battery charge, of 300 Wh | 235.1 Wh | 252.6 Wh |
+| 26 | Highest wheel speed | 65.8 rad/s | 66.9 rad/s |
+| 26 | Camera, over all cases | 3 to 7 °C | 6 to 10 °C |
+| 26 | Avionics, over all cases | -5 to 1 °C | -3 to 3 °C |
+| 26 | Battery, over all cases | 16 to 21 °C | 19 to 23 °C |
+| 26 | Wings, over all cases | -57 to 85 °C | -64 to 89 °C |
+| 35 | Mean net power of the battery | 33.6 W | 135.7 W |
+| 35 | Lowest battery charge, of 300 Wh | 225.0 Wh | 246.1 Wh |
+| 35 | Highest wheel speed | 96.5 rad/s | 98.6 rad/s |
+| 35, 36 | Camera, over all cases | 12 to 16 °C | 14 to 18 °C |
+| 35, 36 | Battery, over all cases | 21 to 24 °C | 23 to 27 °C |
+| 48 | Radiators +z and -y | 0.091 and 0.217 m² | 0.095 and 0.225 m² |
+| 36 | Mean net power of the battery, `eo-a` | 33.3 W | 135.0 W |
+| 36 | Lowest battery charge, `eo-a`, of 300 Wh | 225.0 Wh | 247.2 Wh |
+| 36 | Highest wheel speed | 96.5 rad/s | 98.6 rad/s |
+| 48 | Bus in standby, nominal and cold | 6.3 and 4.8 °C | 6.7 and 5.2 °C |
+| 48 | Bus, hot at begin and at end of life | 19.5 and 27.5 °C | 19.6 and 27.7 °C |
+| 48 | Bus, cold safe mode | -7.0 °C | -6.2 °C |
+| 48 | Focal plane, hot end of life, of 35 °C | 32.5 °C | 32.5 °C |
+| 48 | Units out of range in cold safe mode | mirror, focal plane, tank, lines, thruster | mirror, focal plane, tank, thruster |
+| 48 | Size of each battery heater | 5.8 W | 5.5 W |
+| 48 | Mean net power of the battery | 49.9 W | 169.7 W |
+| 48 | Lowest battery charge, of 300 Wh | 236.6 Wh | 255.3 Wh |
+| 48 | Highest wheel speed | 88.0 rad/s | 91.6 rad/s |
+| 52 | Time to detumble | 102 min | 121 min |
+| 52 | Highest wheel speed | 57.5 rad/s | 59.4 rad/s |
+
+**A plan of Run › Plan can change for your own scenario** (decision
+SAD-14), when a satellite has solar arrays that make power. The planner
+left out their power and the load of their drives, so the planned battery
+was too low. Without the fix, templates 35 and 36 would plan an empty
+battery. A satellite without solar arrays gets the same plan as before.
+
+Checked with `tests/test_template_claims.py` and with
+`tests/test_operations_attitude_resources.py`, which compares the planned
+energy of the wings with a run. In one orbit of template 26 it is 358 Wh
+in the plan and 359 Wh in the run.
+
 ## 2026-12-28: schema version 39, arms and booms (decisions MB-1 to MB-8)
 
 **No existing number changes.** The scenario file moves to version 39 for

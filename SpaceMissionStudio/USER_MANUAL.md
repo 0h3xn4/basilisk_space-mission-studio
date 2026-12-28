@@ -349,11 +349,12 @@ file, the list says so.
 2. **Orbits and orbit keeping**
 3. **Maneuvers and Mission Sequence**
 4. **Attitude and control**
-5. **Power, communications and data**
-6. **Spacecraft model, thermal and budgets**
-7. **Operations planning**
-8. **Uncertainty (Monte Carlo)**
-9. **Deep space and navigation**
+5. **Robotic arms, booms and docking**
+6. **Power, communications and data**
+7. **Spacecraft model, thermal and budgets**
+8. **Operations planning**
+9. **Uncertainty (Monte Carlo)**
+10. **Deep space and navigation**
 
 Each group has a heading, with one line that tells what its templates
 show. Each group goes from simple to advanced.
@@ -410,6 +411,7 @@ category, or choose the template that you need:
 | Orbits and orbit keeping | 39, 42, 45, 18, 03, 40, 04, 05, 24, 29 | An orbit from a TLE or a state vector; drag from a tabular atmosphere and the lifetime; the Sun at the 95th percentile over a run past 104 days; station keeping against drag (low orbit) and drift (geostationary); continuous low thrust; a Walker constellation; a formation held by two different control laws; a passively safe formation in relative orbital elements |
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
 | Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 52, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; a microsatellite detumbled by its torque rods after separation; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
+| Robotic arms, booms and docking | 53, 54 | A robotic arm that catches a satellite, moves it and lets it go; a telescopic boom that latches; a guided approach to the gripper; the loads in the joints; a satellite that leaves its carrier and opens its folded solar arrays; a contact study |
 | Power, communications and data | 19, 26, 49 | Power and a radio link working together; data from instrument to ground; links through a relay, with Doppler |
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 51, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; wings on Sun-tracking drives, one with two axes and end stops; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
@@ -2273,6 +2275,8 @@ draws the items below.
     thrusters;
   * its solar arrays turned by their drives, also while the run goes
     on ([Sun-tracking arrays](#sun-tracking-arrays));
+  * its arms and booms, moved by their joints
+    ([Arms and booms](docs/models/arms-and-booms.md#in-the-3d-view));
 * the ground stations: a glyph with the name of the station. The glyph
   is a triangle on a mast, with an outline so that it shows on clouds
   and ice. Also:
@@ -2472,7 +2476,14 @@ in SIL mode.
   number, with the view or without it.
 
 Without an attitude in the run, the view draws a spacecraft aligned
-with the inertial axes, and the note says so. The turn of the Earth, the
+with the inertial axes, and the note says so. If the 3D model has solar
+arrays on drives, the view draws the spacecraft as such a satellite
+usually flies. The satellite faces the central body, and the arrays
+turn to the Sun (templates 03 and 49). This is only a drawing: the run
+calculates no attitude and no array angle. For your own model, give each
+array two joints, `<array> drive` and `<array> hinge`.
+
+The turn of the Earth, the
 Sun and the Moon come from standard formulas. They are sufficiently
 accurate to see where things are, but not to measure them. The plots
 and exports hold the numbers of the run.
@@ -5304,10 +5315,111 @@ The mass of the segments is a part of the dry mass. **Motor** says how
 stiffly a joint follows its plan. A stiff motor needs a short dynamics
 step. The checks name the step that works.
 
+To make a folded solar array that opens, use a chain of hinged segments:
+
+1. In **Start**, type the folded angle of each joint. In **Moves**, type
+   when it opens and the open angle, for example `60: 0`.
+2. In **Moved by**, select `spring` for a spring hinge or `motor` for a
+   motor. A spring joint is locked until its move.
+3. In **Latch**, type the frequency of the joint once it is open. With 0
+   it does not latch.
+4. In **Solar cells**, type the area, and in **Cells face** their
+   direction when the array is open. They need a power system on the
+   **Power** page.
+
 **Results** shows the angle or the extension of each joint, its rate and
-the torque or force of its motor. The 3D views do not move the segments
+the torque or force of its motor. It also shows when a joint is released
+and latches, and the power of its solar cells. The 3D views do not move the segments
 yet. The method and its limits are in
 [Arms and booms](docs/models/arms-and-booms.md).
+
+### Docking and separation
+
+Two spacecraft can be joined at their ports. They then move as one body.
+They can start the run joined, or join when they meet. They can separate
+during the run. Add a docking on the **Docking** page of the **Scenario**
+area, under **Links**.
+
+1. Select **Add**, and select the two spacecraft. Spacecraft 1 keeps its
+   own orbit and attitude.
+2. Type the position of the port of each spacecraft, in its body frame.
+   Then type the direction out of the port (**axis**) and a direction
+   across it (**up**). Joined, the two axes point at each other and the
+   two up directions agree.
+3. Keep **Joined at the start of the run** ticked to put spacecraft 2 on
+   the port. Its own orbit and attitude then do not count. Clear it to
+   let the ports join during the run. **Capture distance** and **Capture
+   angle** say how near they must be.
+4. To separate the two, tick **Separate during the run**. Type the time
+   from the start of the run, and the speed that the push gives.
+
+An arm can catch, hold and move a spacecraft. Give spacecraft 1 an arm on
+its page **Arms and booms** first. Then set **Port 1 is on** to the segment
+that has the port. Type the port in the body frame as it is with every
+joint at zero, as you typed the segments. The arm lets go without a push.
+When the motors are weak for what they carry, **Check scenario** says so.
+
+To let spacecraft 2 fly to the port by itself, tick **Guided approach**:
+
+1. Clear **Joined at the start of the run**, and give spacecraft 2 a
+   flight software mode.
+2. Type the **Approach start**. Let spacecraft 1 come to rest in
+   its attitude first.
+3. Type the **Standoff**, where spacecraft 2 waits in front of
+   the port, and the speeds.
+4. Type the **Largest force** that the spacecraft has.
+
+Spacecraft 2 then turns its port to the other one, flies to the standoff
+point, waits and closes in. When the ports join, its force ends and its
+attitude control lets go. The force is ideal: it acts in every direction,
+and no thrusters or tank stand behind it. The **Plots** catalog shows the
+distance from the path, the force, the velocity change and the propellant.
+
+**Port frequency** says how stiffly the port holds the pair. A stiff port
+needs a short dynamics step. The checks name the step that works. Set one
+of the two spacecraft to no attitude control, because two controls on one
+body work against each other. With a guided approach, both keep theirs.
+
+A docking needs a run with attitude, the integrator `rkf45` or `rkf78`,
+and no mission sequence. The **Plots** catalog shows when the ports are
+joined, the gap between them, and the force and the torque that they
+carry. A run does not simulate contact: spacecraft that miss the port go
+through each other. The method and its limits are in
+[Docking and separation](docs/models/docking-and-separation.md).
+
+### Contact studies
+
+A contact study shows how two spacecraft touch at the ports of a docking,
+or how one spacecraft touches flat ground. It gives the force, the
+rebound and whether the ports join. Studies are on the **Contact** page of
+the **Scenario** area, under **Docking**.
+
+A study is not a full run. Each spacecraft is one rigid body with its dry
+mass. It has no reaction wheels, thrusters, magnetic rods, propellant,
+moving arms or panels, flight software, drag or orbit. Each part of the
+3D model is filled to its convex hull. A study changes nothing in the run.
+
+1. Select **Add**. With a docking in the scenario, the study is about its
+   ports. Else it is about the first spacecraft over ground. Change that
+   with **Touches**.
+2. Type the start: the distance, the offset, the speeds, the tilt and the
+   rate. The tooltip of each field says from where it counts.
+3. Type the **Stiffness** and the **Restitution** of the contact. Take
+   them from a test or an analysis of the port. The largest force follows
+   from the stiffness.
+4. If only some parts can touch, type their names in **Parts of 1** and
+   **Parts of 2**.
+5. Select **Run study**. It takes some seconds. **Cancel** stops it.
+
+The page shows the first touch, the largest force, the impulse and the
+state at the end. The drawing shows one quantity over the time. Select
+**First touch** to see the touch itself, which often lasts only some
+milliseconds. **Save CSV...** writes every step. The command `contact`
+runs a study without the window.
+
+When the start or another part of the scenario changes, the numbers show
+as "not current" until you run the study again. The method and its limits
+are in [Contact studies](docs/models/contact.md).
 
 ### Running the flight software in the loop
 
@@ -5900,7 +6012,7 @@ document works in this way:
 
 | To do this | Read |
 |---|---|
-| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 52 templates teaches |
+| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 54 templates teaches |
 | Use the app from Python | [The Python API](docs/api.md) (`spacemissionstudio.api`) loads, checks and runs a scenario, and computes lifetimes, budgets and comparisons from a script. [`examples/`](examples/README.md) builds a scenario in code, runs templates, writes a Mission Sequence, sweeps a parameter and reads the summary of a Monte Carlo batch |
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |

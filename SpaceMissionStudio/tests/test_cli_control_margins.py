@@ -55,6 +55,8 @@ def test_the_test_runs_prints_the_margins_and_writes_the_record(tmp_path, capsys
     writes the record with every run."""
     data = json.loads((_TEMPLATES / "06_attitude_pointing_basic.json").read_text(encoding="utf-8"))
     sc = data["spacecraft"][0]
+    # the template's wings turn and swing: this loop is a rigid body
+    sc["solar_arrays"], sc["model"]["joints"] = [], []
     sc.update(fsw_mode="inertial3D", fsw_params={"sigma_R0N": [0.0, 0.0, 0.0]}, control_params={"K": 1.0, "P": 0.7},
               inertia_kg_m2=[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], sigma_bn_init=[0.01, 0.0, 0.0])
     data["sim_settings"]["dynamics_task_rate_s"] = 0.1

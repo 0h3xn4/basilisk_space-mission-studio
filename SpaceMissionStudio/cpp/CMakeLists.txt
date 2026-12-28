@@ -108,7 +108,7 @@ target_link_libraries(sms_controls PUBLIC Qt6::Widgets)
 
 # The pages of the scenario (decision CPP-12).
 add_library(sms_forms STATIC pages/attitude_control.cpp pages/attitude_page.cpp pages/attitude_timeline.cpp pages/communications_page.cpp pages/device_list.cpp
-                             pages/devices_page.cpp pages/environment_page.cpp pages/ground_station_page.cpp pages/link_page.cpp pages/mission_step_page.cpp pages/model_choice.cpp pages/model_part_page.cpp pages/mass_page.cpp pages/navigation_page.cpp
+                             pages/devices_page.cpp pages/contact_page.cpp pages/docking_page.cpp pages/environment_page.cpp pages/ground_station_page.cpp pages/link_page.cpp pages/mission_step_page.cpp pages/model_choice.cpp pages/model_part_page.cpp pages/mass_page.cpp pages/navigation_page.cpp
                              pages/orbit_page.cpp pages/pages.cpp pages/param_editor.cpp pages/params_page.cpp
                              pages/power_page.cpp pages/propulsion_page.cpp pages/spacecraft_tables.cpp pages/study_pages.cpp)
 target_include_directories(sms_forms PUBLIC pages)

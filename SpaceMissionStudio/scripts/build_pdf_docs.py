@@ -232,7 +232,7 @@ DOCUMENTS = {
             "how-spacemissionstudio-computes", "propellant-budget", "lifetime", "link-data-and-power",
             "reading-results", "dynamics-run-control",
             "environment-and-data", "orbit-control", "finite-burns", "roe-formation", "flight-software-and-navigation",
-            "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "wheel-jitter", "detumble", "arms-and-booms",
+            "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "wheel-jitter", "detumble", "arms-and-booms", "docking-and-separation", "contact",
             "orbit-design", "coverage", "tle-from-a-run", "orbit-knowledge", "sun-outages", "trapped-radiation", "radiation-dose", "reentry", "thermal", "firmware-in-the-loop", "operations", "materials",
             "scenario-limits", "value-marks", "constants")),
     ),

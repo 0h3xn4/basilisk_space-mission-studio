@@ -1027,6 +1027,21 @@ def test_dialog_orbit_only_mode_force_clears_attitude_fields(qtbot):
     sc.validate()  # must not raise
 
 
+def test_a_spacecraft_with_its_wings_on_drives_is_valid_in_an_orbit_only_scenario(qtbot):
+    """An orbit-only spacecraft keeps its 3D model without its solar arrays,
+    so the joints of the model must not name them: OK always failed."""
+    from spacemissionstudio import api
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+
+    existing = api.load(api.template("06_attitude_pointing_basic")).spacecraft[0]
+    dialog = SpacecraftEditorDialog(config=existing, simulation_mode="orbit_only")
+    qtbot.addWidget(dialog)
+    sc = dialog.to_dataclass()
+    assert sc.solar_arrays == [] and [joint.name for joint in sc.model.joints] == [
+        joint.name for joint in existing.model.joints]
+    assert not any(joint.solar_array for joint in sc.model.joints)
+
+
 @pytest.mark.parametrize("preset_index", range(4))
 def test_every_spacecraft_preset_is_valid_in_an_orbit_only_scenario(qtbot, preset_index):
     """New from template... in an orbit-only scenario: the presets carry a

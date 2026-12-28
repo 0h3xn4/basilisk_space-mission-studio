@@ -163,7 +163,10 @@ its results.
 ## Limits
 
 - A spacecraft without an attitude in the run (a translation-only run)
-  is drawn aligned with the inertial axes. The note tells so.
+  is drawn aligned with the inertial axes. The note tells so. If its 3D
+  model has solar arrays on drives, it is drawn facing the central body,
+  with the arrays turned to the Sun. The run did not calculate these
+  directions.
 - The Earth turns as in the run's Earth-fixed frame, computed with
   ERFA: ITRF93 with the Earth orientation files, IAU_EARTH without them.
   The Sun is ERFA's. The globe turns about the J2000 pole, about
