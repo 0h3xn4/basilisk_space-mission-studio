@@ -989,6 +989,8 @@ from below. Zoom in.
 - servicer.hinged.gripper.joint_force: 0.62 N at the catch, up to 0.06 N in the moves.
 - servicer.hinged.upper arm.angle: moves to 75 deg by 20 min, back to 50 deg by 27 min. The arm lets go at 29 min.
 - servicer.attitude_sigma_BN: the moves of the arm turn the platform by up to 3.5 deg, and its wheels bring it back.
+- The warning on the weak motors: with client on the arm, the joints swing at 0.017 Hz, not 0.11 Hz. So the arm \
+moves slowly.
 
 Try changing:
 - Scenario › Docking, closing speed to 0.05 m/s: the load at the catch goes up to 1.5 N.
