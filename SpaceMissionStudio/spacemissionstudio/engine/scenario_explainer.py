@@ -555,6 +555,8 @@ def _docking_section(scenario) -> ExplanationSection | None:
         if docking.approach is not None:
             start = (f"{docking.spacecraft_2} flies to {docking.approach.standoff_m:g} m in front of the port from "
                      f"{docking.approach.start_s:g} s on, then in at {docking.approach.closing_speed_m_s:g} m/s, {start}")
+        if docking.port_1_segment:
+            start = f"port 1 on the segment {docking.port_1_segment}, {start}"
         notes.append(f"{docking.name}: {docking.spacecraft_1} and {docking.spacecraft_2}, {start}{end}")
     return ExplanationSection(title="Docking and separation", badges=[Badge("Joined spacecraft", "accent")],
                               notes=notes) if notes else None

@@ -109,6 +109,42 @@ def test_an_approach_is_turned_on_and_off_in_the_form(editor):
     assert editor.to_scenario().dockings[0].approach is None
 
 
+def test_the_port_can_be_on_a_segment_of_the_arm_and_follows_its_new_name(editor):
+    """The form offers the segments of spacecraft 1 alone, the list names
+    the one that is chosen, and a new name of it goes into the docking."""
+    from spacemissionstudio.schema.arms import HingedSegmentConfig
+
+    editor.docking_list.add_button.click()
+    editor.docking_list.flush()
+    scenario = editor.to_scenario()
+    one, two = scenario.spacecraft[:2]
+    one.hinged_segments = [HingedSegmentConfig("upper"), HingedSegmentConfig("fore", attached_to="upper")]
+    two.hinged_segments = [HingedSegmentConfig("boom")]
+    editor.from_scenario(scenario)
+    for row in (-1, 0):
+        editor.docking_list.list_widget.setCurrentRow(row)
+    form = editor.docking_list.inline.form
+    combo = form.port_1_segment_combo
+    assert [combo.itemData(k) for k in range(combo.count())] == ["", "upper", "fore"]
+    combo.setCurrentIndex(2)
+    editor.docking_list.flush()
+    assert editor.to_scenario().dockings[0].port_1_segment == "fore"
+    assert editor.docking_list.list_widget.item(0).text() == "docking-1: rods-off (fore) and rods-on, joined from the start"
+
+    form = editor.docking_list.inline.form
+    form.spacecraft_1_combo.setCurrentIndex(form.spacecraft_1_combo.findData("rods-on"))
+    combo = form.port_1_segment_combo
+    assert [combo.itemData(k) for k in range(combo.count())] == ["", "boom", "fore"]
+    assert "not found" in combo.currentText()
+    form.spacecraft_1_combo.setCurrentIndex(form.spacecraft_1_combo.findData("rods-off"))
+
+    new = scenario.spacecraft[0]
+    old = type(new)(**vars(new))
+    new.hinged_segments = [new.hinged_segments[0], HingedSegmentConfig("hand", attached_to="upper")]
+    editor._rename_docking_segment(old, new)
+    assert editor.docking_list.to_list()[0].port_1_segment == "hand"
+
+
 def test_the_docking_follows_a_new_name_of_its_spacecraft(editor, qtbot):
     """A spacecraft renamed in its form keeps its docking, and the form of
     the docking offers the new name."""

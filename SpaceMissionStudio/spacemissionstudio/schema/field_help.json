@@ -237,6 +237,7 @@
   "damping_ratio": "[-]",
   "frequency_hz": "[Hz] the lowest of the joined pair",
   "port_1_b_m": "[m] in the body frame of spacecraft 1",
+  "port_1_segment": "the segment of an arm or a boom of spacecraft 1 that has its port; empty: the body",
   "port_2_b_m": "[m] in the body frame of spacecraft 2",
   "release_at_s": "[s] from the start of the run; None: they stay joined",
   "separation_speed_m_s": "[m/s] between the centers of mass, from the push",

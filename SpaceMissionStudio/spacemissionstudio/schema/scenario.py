@@ -109,7 +109,7 @@ from .links import compact as compact_link
 from .docking import ApproachConfig, DockingConfig, validate_dockings  # noqa: F401 -- re-exported (schema 41, decision MB-13)
 from .contact import ContactStudyConfig, validate_contact_studies  # noqa: F401 -- re-exported (schema 42, decision MB-19)
 from . import arms as arms_schema
-from .arms import HingedSegmentConfig, SlidingSegmentConfig  # noqa: F401 -- re-exported (schema 39, decision MB-1)
+from .arms import HingedSegmentConfig, SlidingSegmentConfig, all_segments  # noqa: F401 -- re-exported (schema 39, decision MB-1)
 from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 32, OV-1)
 from .overrides import is_attribute_path
 from .tle_format import TLEError, check_lines
@@ -4215,6 +4215,12 @@ class Scenario:
                  "dockings do not run with a mission sequence: its burns change the speed of one spacecraft at once, "
                  "which would tear a joined pair apart -- remove the sequence or the dockings")
         self._validate_approaches()
+        configs = {sc.name: sc for sc in self.spacecraft}
+        for docking in self.dockings:
+            names = [segment.name for segment in all_segments(configs[docking.spacecraft_1])]
+            _require(not docking.port_1_segment or docking.port_1_segment in names,
+                     f"dockings[{docking.name}].port_1_segment {docking.port_1_segment!r} is not a segment of the arms and "
+                     f"booms of {docking.spacecraft_1}: {names}")
         limit_days = SimSettings._MAX_SINGLE_RUN_DAYS  # [day]
         _require(self.sim_settings.duration_days <= limit_days,
                  f"a run with dockings is one simulation, at most {limit_days:g} days (sim_settings.duration_days; "
@@ -4338,9 +4344,7 @@ class Scenario:
         for key in ("value_marks", "presets", "imports", "links", "dockings", "contact_studies", "overrides"):  # the same
             if not data[key]:
                 del data[key]
-        for record in data.get("dockings", []):  # a docking's approach (schema 43): written only when set
-            if record["approach"] is None:
-                del record["approach"]
+        _compact_dockings(data.get("dockings", []))
         for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
             compact_link(record)
         _compact_overrides(data.get("overrides", []))
@@ -4807,6 +4811,14 @@ def _record(cls, data, where: str):
 def _records(cls, data, where: str) -> list:
     """``data``, a list of objects, as records of ``cls``."""
     return [_record(cls, item, f"{where}[{index}]") for index, item in enumerate(_items(data, where))]
+
+
+def _compact_dockings(records: list) -> None:
+    """A docking's approach (schema 43) and the segment that carries its port (schema 44): written only when set."""
+    for record in records:
+        for key in ("approach", "port_1_segment"):
+            if not record[key]:
+                del record[key]
 
 
 def _docking_records(data) -> list:

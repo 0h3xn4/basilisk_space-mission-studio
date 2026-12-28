@@ -415,12 +415,17 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     # Docking and separation (engine.docking, schema 41).
     Rule("docking.step_too_large", "The ports of a joined pair need a short dynamics step.",
          "The springs of the port move the two spacecraft against each other faster than a longer step can follow; the "
-         "run stops.", "Set the dynamics step at or below the size the message gives, or lower the port's frequency."),
+         "run stops.", "Set the dynamics step at or below the size the message gives, or lower the port's frequency or its damping."),
     Rule("docking.late_release", "A separation must be before the end of the run.",
          "A separation after the end does not happen.", "Separate earlier, or lengthen the run."),
     Rule("docking.two_controls", "One spacecraft of a joined pair should control the attitude.",
          "Two controls on one body work against each other, and the port carries their difference.",
          "Set the flight software mode of one of the two spacecraft to no control."),
+    Rule("docking.soft_arm", "The motors of an arm must hold what it carries.",
+         "A joint motor is set for the arm alone. With a spacecraft on its end the same motor moves much more mass, so "
+         "the arm swings slowly and far, and follows its moves late.",
+         "Raise the drive frequency of the arm's segments, with a dynamics step as short as the run then asks for, or "
+         "give the moves lower rates and accelerations."),
     Rule("docking.approach_step", "The position control of an approach needs a short step of the flight software.",
          "A longer step gives the force too late, and the control does not hold the path; the run stops.",
          "Set the step of the flight software at or below the size the message gives, or lower the frequency of the "

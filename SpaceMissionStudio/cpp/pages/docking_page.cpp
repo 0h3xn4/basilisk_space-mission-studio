@@ -21,6 +21,8 @@
 #include "number_field.h"
 
 #include <QCheckBox>
+#include <QJsonArray>
+#include <QSignalBlocker>
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -54,8 +56,35 @@ port(Form& form, const QString& side)
                      .arg(side));
 }
 
+/// What carries port 1: the body, or a segment of an arm or a boom of the spacecraft that is chosen as the first.
+void
+carrier(Form& form, const QJsonObject& segments)
+{
+    ChoiceField* field = form.choice(
+        "port_1_segment",
+        "Port 1 is on",
+        { { "", "The body" } },
+        "What carries port 1: the body of spacecraft 1, or a segment of its arms and booms, which then catches, holds "
+        "and moves spacecraft 2. On a segment, port 1 is given in the body frame with every joint at zero, and a "
+        "separation has no push.");
+    const auto offer = [&form, field, segments](const QJsonValue&) {
+        const QString current = form.record()["port_1_segment"_L1].toString();
+        const QSignalBlocker quiet(field);
+        field->clear();
+        field->addItem("The body", "");
+        for (const QJsonValue& name : segments[form.record()["spacecraft_1"_L1].toString()].toArray())
+            field->addItem(name.toString(), name.toString());
+        if (field->findData(current) < 0)
+            field->addItem(current + " (not found in this scenario)", current);
+        field->setCurrentIndex(field->findData(current));
+    };
+    form.on("spacecraft_1", offer);
+    form.on("port_1_segment", offer);
+}
+
 } // namespace
 
+/// Offers {"segments": {spacecraft: [names]}} beside the names of the spacecraft.
 void
 dockingPage(Form& form, const PageContext& context)
 {
@@ -102,6 +131,7 @@ dockingPage(Form& form, const PageContext& context)
                 "The damping of the port's stiffness: 0 rings on, 1 is critical.");
 
     form.column(1);
+    carrier(form, context.offers["segments"_L1].toObject());
     port(form, "1");
     port(form, "2");
     form.optionalNumber("release_at_s",

@@ -1372,8 +1372,9 @@ def _approach(writer: _Writer, model: Model, task: Task) -> None:
     writer.needs_scenario = True
     writer.imports.add("from spacemissionstudio.engine import approach")
     flies = model.class_name == "ApproachGuidanceModule"
+    first = [sc["name"] for sc in writer.data["spacecraft"]].index(writer.data["dockings"][int(place[1])]["spacecraft_1"])
     call = "guidance_module" if flies else "thrust_module"
-    central = f"{writer.central_body()}.mu, " if flies else ""
+    central = f"scenario.spacecraft[{first}], {writer.central_body()}.mu, " if flies else ""
     writer.body.append("")
     writer.emit(f"{name} = approach.{call}({_text(model.tag)}, scenario.dockings[{place[1]}], {central}"
                 "scenario.sim_settings.record_interval_s)",
@@ -2156,9 +2157,15 @@ def _docking(writer: _Writer, model: Model, task: Task) -> None:
     if len(craft) < len(names) or not all(index in writer.spacecraft_by_index for index in craft):
         return
     at = f"scenario.dockings[{place[1]}]"
+    arm = []
+    if joined.get("port_1_segment"):  # the effector of the arm that has the port, which the calls made before
+        effector = writer.modules.get(str(entries["firstInMsg"].value).split(".")[0])
+        if effector is None:
+            return
+        arm = [f"arm_effector={effector}"]
     _builder_call(writer, model, "docking.build_docking", [
         "sim", _text(task.name), at, *(f"scenario.spacecraft[{index}]" for index in craft[:2]),
-        *(writer.spacecraft_by_index[index] for index in craft), "scenario.sim_settings.dynamics_task_rate_s"],
+        *(writer.spacecraft_by_index[index] for index in craft), "scenario.sim_settings.dynamics_task_rate_s", *arm],
         f"dockings[{place[1]}]: Basilisk's effector between the two ports, the push of the separation and "
         "SpaceMissionStudio's control of both", variable=f"{model.tag}_joint", returns="control")
 

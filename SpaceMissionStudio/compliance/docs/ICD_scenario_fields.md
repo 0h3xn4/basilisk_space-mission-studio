@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `43` |  |
+| `schema_version` | int | `44` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -419,6 +419,7 @@ Two spacecraft and the port of each (schema 41, ``engine.docking``).
 | `frequency_hz` | float | `0.1` | [Hz] the lowest of the joined pair |
 | `damping_ratio` | float | `0.1` | [-] |
 | `approach` | ApproachConfig / None | `None` | spacecraft 2 flies to the port by itself (schema 43) |
+| `port_1_segment` | str | `''` | the segment of an arm or a boom of spacecraft 1 that has its port; empty: the body |
 
 ## DriveParameters
 

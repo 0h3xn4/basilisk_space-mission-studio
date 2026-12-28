@@ -215,6 +215,8 @@ def set_up(study: ContactStudyConfig, scenario, base_dir=None) -> Setup:
     docking = next((d for d in scenario.dockings if d.name == study.docking), None) if study.docking else None
     if study.docking and docking is None:
         raise ContactError(f"the scenario has no docking {study.docking!r}")
+    if docking is not None:  # a port on an arm: the arm as it is at the start of the run, held stiff
+        docking = docking_engine.at_start(docking, configs[docking.spacecraft_1])
     names = [docking.spacecraft_1, docking.spacecraft_2] if docking is not None else [study.spacecraft]
     crafts = [Craft(name, docking_engine.body_of(configs[name]), hulls(configs[name], base_dir, parts))
               for name, parts in zip(names, (study.parts_1, study.parts_2))]

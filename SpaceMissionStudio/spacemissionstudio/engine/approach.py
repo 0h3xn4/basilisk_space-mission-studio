@@ -59,7 +59,7 @@ import numpy as np
 from .. import constants
 from ..schema.findings import Finding
 from . import build_journal
-from .docking import _port_axes, joined_attitude
+from .docking import _port_axes, in_state, joined_attitude
 from .docking import module_tag as docking_tag
 
 #: [-] The peak of the speed and of the acceleration of the smooth way between two points at rest, over the mean speed
@@ -318,14 +318,14 @@ def _classes():
     class ApproachGuidanceModule(_Guidance, sysModel.SysModel):
         """The Basilisk module of :class:`_Guidance`."""
 
-        def __init__(self, name: str, docking, mu: float, record_interval_s: float | None):
+        def __init__(self, name: str, docking, config_1, mu: float, record_interval_s: float | None):
             super().__init__()
             self.ModelTag = name
             self.logInterval = float(record_interval_s or 0.0)
             self.tLog: list = []  # [s]
             self.errorLog: list = []  # [m]
             self.startNs, self.mu = round(docking.approach.start_s * 1.0e9), float(mu)
-            self._docking, self._messaging = docking, messaging
+            self._docking, self._messaging = in_state(docking, config_1), messaging
             self.targetInMsg, self.ownInMsg = messaging.SCStatesMsgReader(), messaging.SCStatesMsgReader()
             self.massInMsg = messaging.SCMassPropsMsgReader()
             self.navOutMsg, self.refOutMsg = messaging.NavTransMsg(), messaging.TransRefMsg()
@@ -363,9 +363,10 @@ def _modules():
     return _CLASSES
 
 
-def guidance_module(name: str, docking, mu: float, record_interval_s: float | None):
-    """The Basilisk module that flies the path of ``docking.approach``."""
-    return _modules()[0](name, docking, mu, record_interval_s)
+def guidance_module(name: str, docking, config_1, mu: float, record_interval_s: float | None):
+    """The Basilisk module that flies the path of ``docking.approach`` to
+    the port of spacecraft 1 (its settings ``config_1``)."""
+    return _modules()[0](name, docking, config_1, mu, record_interval_s)
 
 
 def thrust_module(name: str, docking, record_interval_s: float | None):
@@ -428,23 +429,23 @@ def findings(scenario) -> list[Finding]:
     return found
 
 
-def build(scSim, fsw_task: str, dyn_task: str, docking, sc_config, craft, nav, own_guid_msg, mu: float,
+def build(scSim, fsw_task: str, dyn_task: str, docking, configs, craft, nav, own_guid_msg, mu: float,
           record_interval_s: float | None) -> Flight:
     """The modules of the approach that ``craft``, spacecraft 2 of
     ``docking``, flies: in the flight software's task between the guidance
     (``own_guid_msg``) and the controller, which reads
-    ``flight.thrust.attGuidOutMsg`` in its place. :func:`connect` adds
-    spacecraft 1."""
+    ``flight.thrust.attGuidOutMsg`` in its place. ``configs``: the settings
+    of spacecraft 1 and 2. :func:`connect` adds spacecraft 1."""
     import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.fswAlgorithms import attTrackingError, inertialCartFeedback
     from Basilisk.simulation import extForceTorque
 
-    guidance = guidance_module(module_tag(docking, "Guidance"), docking, mu, record_interval_s)
+    guidance = guidance_module(module_tag(docking, "Guidance"), docking, configs[0], mu, record_interval_s)
     guidance.ownInMsg.subscribeTo(craft.scStateOutMsg)
     guidance.massInMsg.subscribeTo(craft.scMassOutMsg)
     law = inertialCartFeedback.InertialCartFeedback()
     law.ModelTag = module_tag(docking, "Control")
-    k, p = control_gains(docking.approach, float(sc_config.dry_mass_kg))
+    k, p = control_gains(docking.approach, float(configs[1].dry_mass_kg))
     law.setK((k * np.eye(3)).ravel().tolist())
     law.setP((p * np.eye(3)).ravel().tolist())
     law.setMu(float(mu))
@@ -468,16 +469,16 @@ def build(scSim, fsw_task: str, dyn_task: str, docking, sc_config, craft, nav, o
     effector.cmdTorqueInMsg.subscribeTo(thrust.torqueOutMsg)
     craft.addDynamicEffector(effector)
     scSim.AddModelToTask(dyn_task, effector)
-    return Flight(docking, guidance, law, tracking, thrust, effector, float(sc_config.dry_mass_kg))
+    return Flight(docking, guidance, law, tracking, thrust, effector, float(configs[1].dry_mass_kg))
 
 
-def journal(flight: Flight, at: str, sc_at: str, nav_tag: str, own_guid_link: str) -> None:
+def journal(flight: Flight, at: str, sc_at: str, target_link: str, nav_tag: str, own_guid_link: str) -> None:
     """Record in the build journal what :func:`build` and :func:`connect`
     set. ``at`` and ``sc_at``: the places of the docking and of spacecraft 2
-    in the scenario; ``own_guid_link``: the guidance of the spacecraft."""
+    in the scenario; ``target_link``: what carries port 1; ``own_guid_link``: the guidance of the spacecraft."""
     record, field_kind, default = build_journal.record, build_journal.FIELD, build_journal.ENGINE_DEFAULT
     docking, guidance, law, thrust = flight.docking, flight.guidance, flight.law, flight.thrust
-    one, two, made_by = docking.spacecraft_1, docking.spacecraft_2, "engine.approach.build"
+    two, made_by = docking.spacecraft_2, "engine.approach.build"
     gains = f"{at}.approach.frequency_hz, {sc_at}.dry_mass_kg"
     for module in (guidance, thrust):
         record(module, "startNs", module.startNs, field_kind, f"{at}.approach.start_s (s to ns)", unit="ns")
@@ -488,7 +489,7 @@ def journal(flight: Flight, at: str, sc_at: str, nav_tag: str, own_guid_link: st
         record(law, key, [float(v) for v in np.asarray(getter()).ravel()], field_kind, gains, unit=unit)
     record(law, "setMu", law.getMu(), field_kind, "gravity.central_body: its GM", unit="m^3/s^2")
     for module, key, link in (
-            (guidance, "targetInMsg", f"{one}.scStateOutMsg"), (guidance, "ownInMsg", f"{two}.scStateOutMsg"),
+            (guidance, "targetInMsg", target_link), (guidance, "ownInMsg", f"{two}.scStateOutMsg"),
             (guidance, "massInMsg", f"{two}.scMassOutMsg"), (law, "deputyNavInMsg", f"{guidance.ModelTag}.navOutMsg"),
             (law, "deputyRefInMsg", f"{guidance.ModelTag}.refOutMsg"),
             (law, "deputyVehicleConfigInMsg", f"{guidance.ModelTag}.configOutMsg"),
@@ -505,8 +506,8 @@ def journal(flight: Flight, at: str, sc_at: str, nav_tag: str, own_guid_link: st
         record(flight.effector, key, f"{thrust.ModelTag}.{output}", field_kind, f"{sc_at}.name, {at}.approach")
 
 
-def connect(flight: Flight, first, control) -> None:
-    """Gives the approach its target, the spacecraft object ``first``, and
-    the state of the ports from ``control`` (``engine.docking``)."""
-    flight.guidance.targetInMsg.subscribeTo(first.scStateOutMsg)
+def connect(flight: Flight, target_msg, control) -> None:
+    """Gives the approach the state of what carries port 1 and the state of
+    the ports from ``control`` (``engine.docking``)."""
+    flight.guidance.targetInMsg.subscribeTo(target_msg)
     flight.thrust.joinedInMsg.subscribeTo(control.joinedOutMsg)

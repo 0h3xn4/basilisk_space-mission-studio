@@ -646,8 +646,12 @@ class ScenarioEditorWidget(QWidget):
         Docking and Contact pages offer the spacecraft."""
         if not hasattr(self, "contact_list"):
             return
-        spacecraft = [sc.name for sc in self.spacecraft_list.to_list()]
-        self.docking_list.set_spacecraft(spacecraft)
+        from ..schema.arms import all_segments
+
+        configs = self.spacecraft_list.to_list()
+        spacecraft = [sc.name for sc in configs]
+        self.docking_list.set_spacecraft(spacecraft, {sc.name: [segment.name for segment in all_segments(sc)]
+                                                      for sc in configs if all_segments(sc)})
         self.contact_list.set_choices([docking.name for docking in self.docking_list.to_list()], spacecraft)
         self.link_list.set_terminals(spacecraft,
                                      [gs.name for gs in self.ground_station_list.to_list()])
@@ -1039,6 +1043,14 @@ class ScenarioEditorWidget(QWidget):
                 widget.from_list(renamed)
         self._rename_in_contact_studies("spacecraft", old_name, new_name)
 
+    def _rename_docking_segment(self, old, new) -> None:
+        """A port on an arm follows a new name of its segment (schema 44)."""
+        from ..schema import docking as docking_schema
+
+        dockings = self.docking_list.to_list()
+        if docking_schema.rename_segment(dockings, new.name, old, new):
+            self.docking_list.from_list(dockings)
+
     def _apply_node(self, node: _FormNode, kind: str, typing: bool = False) -> None:
         """A spacecraft's or station's form's values, when they validate:
         written into its list, and the node renamed when the name changed.
@@ -1111,6 +1123,8 @@ class ScenarioEditorWidget(QWidget):
 
             overrides_schema.rename(self._overrides, "spacecraft" if kind == "spacecraft" else "ground_station",
                                     node.config.name, config.name, [sc.name for sc in self.spacecraft_list.to_list()])
+        if kind == "spacecraft":
+            self._rename_docking_segment(node.config, config)
         node.config = config
         self._applying = True
         try:

@@ -644,10 +644,13 @@ def _tracking_arrays_slosh_and_arms(scenario) -> None:
 
 
 def _a_docking(scenario) -> None:
-    """The first two spacecraft joined during the run (schema 41, decisions MB-13 to MB-18): each field counts."""
+    """The first two spacecraft joined during the run (schema 41, decisions MB-13 to MB-18), the first with an arm that could
+    have the port: each field counts."""
+    from spacemissionstudio.schema.arms import HingedSegmentConfig
     from spacemissionstudio.schema.docking import ApproachConfig, DockingConfig
 
     names = [spacecraft.name for spacecraft in scenario.spacecraft]
+    scenario.spacecraft[0].hinged_segments = [HingedSegmentConfig("arm")]
     scenario.dockings = [DockingConfig("port", *names[:2], starts_docked=False, release_at_s=600.0,
                                        separation_speed_m_s=0.1, approach=ApproachConfig())]
 

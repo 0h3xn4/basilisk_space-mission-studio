@@ -5289,6 +5289,12 @@ area, under **Links**.
 4. To separate the two, tick **Separate during the run**. Type the time
    from the start of the run, and the speed that the push gives.
 
+An arm can catch, hold and move a spacecraft. Give spacecraft 1 an arm on
+its page **Arms and booms** first. Then set **Port 1 is on** to the segment
+that has the port. Type the port in the body frame as it is with every
+joint at zero, as you typed the segments. The arm lets go without a push.
+When the motors are weak for what they carry, **Check scenario** says so.
+
 To let spacecraft 2 fly to the port by itself, tick **Guided approach**:
 
 1. Clear **Joined at the start of the run**, and give spacecraft 2 a

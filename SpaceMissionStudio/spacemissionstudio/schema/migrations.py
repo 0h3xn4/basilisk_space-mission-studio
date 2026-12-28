@@ -518,10 +518,20 @@ def _migrate_41_to_42(data: dict) -> dict:
 
 def _migrate_42_to_43(data: dict) -> dict:
     """v42 -> v43: a docking can have a guided ``approach`` (decisions
-    MB-25 to MB-30). It is written only when set, so a version 42 file has
+    MB-25 to MB-29). It is written only when set, so a version 42 file has
     none: the step only sets the version. Version 43 marks the files that
     the versions before it cannot read."""
     data["schema_version"] = 43
+    return data
+
+
+def _migrate_43_to_44(data: dict) -> dict:
+    """v43 -> v44: port 1 of a docking can be on a segment of an arm or a
+    boom (``port_1_segment``; decisions MB-30 to MB-33). It is written only
+    when set, so a version 43 file has none: the step only sets the
+    version. Version 44 marks the files that the versions before it cannot
+    read."""
+    data["schema_version"] = 44
     return data
 
 
@@ -602,6 +612,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     40: _migrate_40_to_41,
     41: _migrate_41_to_42,
     42: _migrate_42_to_43,
+    43: _migrate_43_to_44,
 }
 
 

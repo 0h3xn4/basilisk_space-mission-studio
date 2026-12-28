@@ -214,6 +214,8 @@ results do not show.
 - The 3D views do not move the segments yet.
 - A run is at most 100 days, because the times of the moves count from the
   start of the run.
+- An arm can catch and carry another spacecraft. Set its port on a segment:
+  see [Docking and separation](docking-and-separation.md).
 - Segments do not touch each other or the body. Nothing stops an arm that
   is told to move through the body.
 

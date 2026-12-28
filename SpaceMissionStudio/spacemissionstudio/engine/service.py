@@ -2345,13 +2345,14 @@ class SimulationService:
             return
         try:
             self._joints = docking.build(self.scSim, ctx.dyn_task_name, ctx.scenario,
-                                         {name: handle.sc_object for name, handle in self._handles.items()}, self._record)
+                                         {name: handle.sc_object for name, handle in self._handles.items()}, self._record,
+                                         {name: handle.arm_chains for name, handle in self._handles.items()})
         except ValueError as problem:
             raise SimulationServiceError(str(problem)) from None
         for joint in self._joints:
             flight = self._flights.get(joint.docking.name)
             if flight is not None:
-                approach.connect(flight, self._handles[joint.docking.spacecraft_1].sc_object, joint.control)
+                approach.connect(flight, joint.carrier, joint.control)
                 joint.flight = flight
 
     def _build_hub(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
@@ -3146,12 +3147,13 @@ class SimulationService:
         if step_s > approach.longest_step(found.approach):
             raise SimulationServiceError(approach.step_problem(found, step_s))
         links = craft.fsw_links
-        flight = approach.build(self.scSim, ctx.fsw_task_name, ctx.dyn_task_name, found, craft.sc_config, craft.sc_object,
-                                nav, guid_msg, ctx.mu, ctx.scenario.sim_settings.record_interval_s)
+        config_1 = next(sc for sc in ctx.scenario.spacecraft if sc.name == found.spacecraft_1)
+        flight = approach.build(self.scSim, ctx.fsw_task_name, ctx.dyn_task_name, found, (config_1, craft.sc_config),
+                                craft.sc_object, nav, guid_msg, ctx.mu, ctx.scenario.sim_settings.record_interval_s)
         self._flights[found.name] = flight
         if links is not None:
             approach.journal(flight, f"dockings[{ctx.scenario.dockings.index(found)}]", f"spacecraft[{craft.sc_index}]",
-                             nav.ModelTag, links.get("guid", ""))
+                             ".".join(docking.carrier_link(found, config_1)), nav.ModelTag, links.get("guid", ""))
             links["guid"] = f"{flight.thrust.ModelTag}.attGuidOutMsg"
         return flight.thrust.attGuidOutMsg
 

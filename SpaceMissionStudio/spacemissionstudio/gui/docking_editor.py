@@ -18,7 +18,8 @@
 
 """Scenario › Docking: the pairs of spacecraft that are joined at their
 ports for a part of the run (:class:`schema.docking.DockingConfig`, schema
-41, decisions MB-13 to MB-18), or that one of them flies to (schema 43), a list with Add and Remove and the selected
+41, decisions MB-13 to MB-18), or that one of them flies to (schema 43) or
+catches with an arm (schema 44), a list with Add and Remove and the selected
 docking's form under it (:class:`InlineForm`, as Scenario › Links)."""
 
 from __future__ import annotations
@@ -72,24 +73,28 @@ _APPROACH = (
 FIELD_WIDGETS = {"name_edit": "name", "spacecraft_1_combo": "spacecraft_1", "spacecraft_2_combo": "spacecraft_2",
                  "starts_docked_check": "starts_docked", "capture_distance_m": "capture_distance_m",
                  "capture_angle_deg": "capture_angle_deg", "frequency_hz": "frequency_hz",
-                 "damping_ratio": "damping_ratio",
+                 "damping_ratio": "damping_ratio", "port_1_segment_combo": "port_1_segment",
                  **{f"{widget}_{axis}": f"{path}[{index}]" for widget, path in _VECTORS.items()
                     for index, axis in enumerate("xyz")},
                  "release_check": "release_at_s", "release_at_s": "release_at_s",
                  "separation_speed_m_s": "separation_speed_m_s", "approach_group": "approach",
                  **{f"approach_{name}": f"approach.{name}" for name, *_ in _APPROACH}}
+_BODY = "The body"
 _JOINED = "Off: the two are joined from the start of the run."
 
 
 class DockingEditorDialog(QDialog):
     """One docking's form (shown under the list, :class:`InlineForm`)."""
 
-    def __init__(self, item: DockingConfig, spacecraft: list, parent: QWidget | None = None):
+    def __init__(self, item: DockingConfig, spacecraft: list, parent: QWidget | None = None, segments: dict | None = None):
+        """``segments``: the names of the segments of the arms and booms of
+        each spacecraft that has some."""
         super().__init__(parent)
         self.setWindowTitle("Edit docking")
+        self._segments = dict(segments or {})
         layout = QVBoxLayout(self)
         self.page = native_pages.fill(self, "scenario.docking", item, FIELD_WIDGETS | {"release_check": "release_at_s?"},
-                                      {"otherSpacecraft": list(spacecraft)})
+                                      {"otherSpacecraft": list(spacecraft), "segments": self._segments})
         if self.page is not None:
             layout.addWidget(self.page)
         else:
@@ -142,6 +147,15 @@ class DockingEditorDialog(QDialog):
     def _ports(self, item: DockingConfig) -> QFormLayout:
         """The port of each spacecraft, and the separation."""
         form = QFormLayout()
+        self.port_1_segment_combo = ComboBox()
+        self.port_1_segment_combo.setToolTip(
+            "What carries port 1: the body of spacecraft 1, or a segment of its arms and booms, which then catches, holds "
+            "and moves spacecraft 2. On a segment, port 1 is given in the body frame with every joint at zero, and a "
+            "separation has no push.")
+        self._offer_segments(item.port_1_segment)
+        for combo in (self.spacecraft_1_combo, self.port_1_segment_combo):  # its own change drops a name that was not found
+            combo.currentIndexChanged.connect(lambda _index: self._offer_segments(self.port_1_segment_combo.currentData()))
+        form.addRow("Port 1 is on", self.port_1_segment_combo)
         for side in ("1", "2"):
             self._vector(form, f"Port {side} position [m]", f"port_{side}", getattr(item, f"port_{side}_b_m"), 1000.0, 4, 0.1,
                          f"Where the port is, in the body frame of spacecraft {side} [m].")
@@ -163,6 +177,18 @@ class DockingEditorDialog(QDialog):
             self.release_check.toggled.connect(field.setEnabled)
             field.setEnabled(self.release_check.isChecked())
         return form
+
+    def _offer_segments(self, current: str) -> None:
+        """The segments of spacecraft 1, and ``current`` even when it is not one of them."""
+        names = self._segments.get(self.spacecraft_1_combo.currentData(), [])
+        blocked = self.port_1_segment_combo.blockSignals(True)
+        self.port_1_segment_combo.clear()
+        for value, label in (("", _BODY), *((name, name) for name in names)):
+            self.port_1_segment_combo.addItem(label, userData=value)
+        if self.port_1_segment_combo.findData(current) < 0:
+            self.port_1_segment_combo.addItem(f"{current} (not found in this scenario)", userData=current)
+        self.port_1_segment_combo.setCurrentIndex(self.port_1_segment_combo.findData(current))
+        self.port_1_segment_combo.blockSignals(blocked)
 
     def _approach(self, approach: ApproachConfig | None) -> QGroupBox:
         """How spacecraft 2 flies to the port by itself, or off."""
@@ -212,6 +238,7 @@ class DockingEditorDialog(QDialog):
             release_at_s=self.release_at_s.value() if separates else None,
             separation_speed_m_s=self.separation_speed_m_s.value() if separates else 0.0,
             frequency_hz=self.frequency_hz.value(), damping_ratio=self.damping_ratio.value(),
+            port_1_segment=self.port_1_segment_combo.currentData(),
             approach=ApproachConfig(**{name: getattr(self, f"approach_{name}").value() for name, *_ in _APPROACH})
             if self.approach_group.isChecked() else None)
 
@@ -238,7 +265,8 @@ def docking_text(item: DockingConfig) -> str:
     joins = ("joined from the start" if item.starts_docked else
              "joins during the run" if item.approach is None else f"{item.spacecraft_2} flies to the port")
     leaves = "" if item.release_at_s is None else f", separates at {item.release_at_s:g} s"
-    return f"{item.name}: {item.spacecraft_1} and {item.spacecraft_2}, {joins}{leaves}"
+    holds = f" ({item.port_1_segment})" if item.port_1_segment else ""
+    return f"{item.name}: {item.spacecraft_1}{holds} and {item.spacecraft_2}, {joins}{leaves}"
 
 
 class DockingListWidget(QWidget):
@@ -252,6 +280,7 @@ class DockingListWidget(QWidget):
         super().__init__(parent)
         self._items: list = []
         self._spacecraft: list = []
+        self._segments: dict = {}
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -282,12 +311,13 @@ class DockingListWidget(QWidget):
         self.remove_button.clicked.connect(self._on_remove)
         self.list_stack.hide_while_empty(self.add_button, self.remove_button)
 
-    def set_spacecraft(self, spacecraft: list) -> None:
-        """The spacecraft that a docking can join."""
-        if list(spacecraft) == self._spacecraft:
+    def set_spacecraft(self, spacecraft: list, segments: dict | None = None) -> None:
+        """The spacecraft that a docking can join, and the names of the
+        segments of their arms and booms."""
+        if (list(spacecraft), segments or {}) == (self._spacecraft, self._segments):
             return
         self.inline.flush()
-        self._spacecraft = list(spacecraft)
+        self._spacecraft, self._segments = list(spacecraft), dict(segments or {})
         if self.inline.form is not None:
             self.inline.show_row(self.inline.row)
 
@@ -321,7 +351,7 @@ class DockingListWidget(QWidget):
         self.changed.emit()
 
     def _form_for(self, row: int) -> DockingEditorDialog:
-        form = DockingEditorDialog(self._items[row], self._spacecraft, parent=self)
+        form = DockingEditorDialog(self._items[row], self._spacecraft, parent=self, segments=self._segments)
         tag_fields(form, FIELD_WIDGETS)
         return form
 

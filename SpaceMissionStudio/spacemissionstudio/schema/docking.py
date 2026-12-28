@@ -17,7 +17,7 @@
 #
 
 """Docking and separation in the scenario file (schema 41, decisions MB-13
-to MB-18): two spacecraft with a port each, joined at the ports for a part
+to MB-18; the approach, schema 43; a port on an arm, schema 44): two spacecraft with a port each, joined at the ports for a part
 of the run (:class:`DockingConfig`). ``schema.scenario`` re-exports every
 name (audit CQ-08); ``engine.docking`` builds them.
 
@@ -30,6 +30,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from .arms import all_segments
 from .base import _finite_vector, _is_direction_vector, _is_finite_number, _require, name_error
 
 #: The first part of every series a docking records: ``docking.<name>.<field>``.
@@ -94,7 +95,12 @@ class DockingConfig:
     the push gives their centers of mass relative to each other.
 
     ``frequency_hz`` and ``damping_ratio`` are the lowest frequency of the
-    joined pair on the stiffness of the port, and its damping."""
+    joined pair on the stiffness of the port, and its damping.
+
+    ``port_1_segment`` (schema 44) names a segment of an arm or a boom of
+    spacecraft 1 that has port 1 and moves it. ``port_1_b_m``, ``axis_1_b``
+    and ``up_1_b`` are then in the body frame with every joint at zero, as
+    the segments are."""
 
     name: str
     spacecraft_1: str
@@ -113,6 +119,7 @@ class DockingConfig:
     frequency_hz: float = 0.1  # [Hz] the lowest of the joined pair
     damping_ratio: float = 0.1  # [-]
     approach: ApproachConfig | None = None  # spacecraft 2 flies to the port by itself (schema 43)
+    port_1_segment: str = ""  # the segment of an arm or a boom of spacecraft 1 that has its port; empty: the body
 
     def validate(self, spacecraft_names) -> None:
         problem = name_error("docking", self.name)
@@ -133,6 +140,9 @@ class DockingConfig:
             _require(_length(cross) > _SMALLEST_SINE * _length(axis) * _length(up),
                      f"{where}: up_{side}_b must not be along axis_{side}_b")
         _require(isinstance(self.starts_docked, bool), f"{where}.starts_docked must be true or false")
+        _require(isinstance(self.port_1_segment, str), f"{where}.port_1_segment must be the name of a segment, or empty")
+        _require(not self.port_1_segment or self.separation_speed_m_s == 0.0,
+                 f"{where}: an arm lets go without a push: set separation_speed_m_s to 0")
         self._validate_numbers(where)
         if self.approach is not None:
             _require(isinstance(self.approach, ApproachConfig), f"{where}.approach must be an object, or null")
@@ -222,6 +232,21 @@ def rename(dockings, old_name: str, new_name: str) -> int:
                 setattr(docking, key, new_name)
                 changed += 1
     return changed
+
+
+def rename_segment(dockings, spacecraft: str, old, new) -> int:
+    """Follow a new name of a segment of ``spacecraft``, from its settings
+    ``old`` to ``new``: the one segment at the same place with another
+    name. Returns how many dockings changed."""
+    before, after = ([segment.name for segment in all_segments(config)] for config in (old, new))
+    names = [pair for pair in zip(before, after) if pair[0] != pair[1]]
+    if len(before) != len(after) or len(names) != 1 or names[0][0] in after:
+        return 0
+    changed = [docking for docking in dockings or []
+               if docking.spacecraft_1 == spacecraft and docking.port_1_segment == names[0][0]]
+    for docking in changed:
+        docking.port_1_segment = names[0][1]
+    return len(changed)
 
 
 def references(dockings, name: str) -> list[str]:

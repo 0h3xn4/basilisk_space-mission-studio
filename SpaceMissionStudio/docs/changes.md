@@ -17,6 +17,19 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: schema version 44, a port on an arm (decisions MB-30 to MB-33)
+
+**No existing number changes.** The scenario file moves to version 44 for
+the optional `port_1_segment` of a docking. A docking without it builds the
+same simulation as before.
+
+- **Affected:** only scenarios with a port on an arm or a boom. Each
+  template's saved text changes in its `schema_version` line only, so its
+  hash changes.
+- Checked with `tests/test_arm_docking.py`, `tests/test_docking.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
 ## 2026-12-28: schema version 43, guided approach to a port (decisions MB-25 to MB-29)
 
 **No existing number changes.** The scenario file moves to version 43 for

@@ -3,10 +3,10 @@
 Two spacecraft can be joined at their ports for a part of the run. They
 then move as one body. A payload can start on its carrier and separate
 with a push. Two satellites can also meet and join during the run, and one
-of them can fly to the other by itself. This
-page tells how the app simulates that. Code: `engine/docking.py` and
+of them can fly to the other by itself. An arm can catch a spacecraft, move
+it and let it go. This page tells how the app simulates that. Code: `engine/docking.py` and
 `schema/docking.py`, and `engine/approach.py` for the guided approach.
-Decisions: MB-13 to MB-18 and MB-25 to MB-29.
+Decisions: MB-13 to MB-18 and MB-25 to MB-33.
 
 The motion comes from Basilisk's own `constraintDynamicEffector`, set up
 as Basilisk's example `scenarioConstrainedDynamics.py` sets it up. The app
@@ -45,6 +45,41 @@ They join once. After a separation they do not join again.
 
 A spacecraft can be in more than one docking, so a stack of satellites is
 possible. One that starts joined can be spacecraft 2 only once.
+
+## A port on an arm
+
+Port 1 can be on a segment of an [arm or a boom](arms-and-booms.md) of
+spacecraft 1 (`port_1_segment`, the name of the segment). The port then
+moves with the joints. Everything else on this page stays the same: the
+pair can start joined, or join during the run, also with a guided approach.
+
+You give `port_1_b_m`, `axis_1_b` and `up_1_b` in the body frame **with
+every joint at zero**, as you give the segments. The app turns them to the
+place that the joints have.
+
+**The force.** Basilisk connects the springs of the port to the segment.
+They push on the joints, and the joints push on the body. The app takes the
+place of the port from the state of the segment that Basilisk computes.
+
+**The stiffness.** `frequency_hz` is the lowest frequency of the pair with
+the joints held where they start. The motors of the joints give way as
+well, so the real pair swings slower than that.
+
+**The motors.** The gains of a joint are those of the arm alone
+([Arms and booms](arms-and-booms.md)). With a spacecraft on its end, the
+same motor moves much more mass. The arm then swings slowly and follows
+its moves late. The app computes the lowest frequency of the joints alone
+and with spacecraft 2. When the second is less than half of the first, the
+finding `docking.soft_arm` gives both. Raise `drive_frequency_hz`, or move
+the joints slower.
+
+**The step.** A light segment between two heavy spacecraft moves fast on
+the springs of the port. The app includes that motion in the longest step
+that works. A smaller `damping_ratio` often permits a longer step.
+
+**Letting go.** The arm opens at `release_at_s` and gives no push, so
+`separation_speed_m_s` must be 0. Spacecraft 2 keeps the speed that the
+arm gave it.
 
 ## Guided approach
 
@@ -175,8 +210,8 @@ the speed of one spacecraft at once.
 The findings `docking.late_release`, `docking.two_controls` and
 `docking.dispersion_unused` name a separation after the end of the run,
 two attitude controls on one joined pair, and a Monte Carlo dispersion
-that has no effect. `docking.approach_step` and `docking.late_approach`
-name an approach that the run refuses, and one that starts after its end.
+that has no effect. `docking.soft_arm` names an arm that is weak for the
+spacecraft on it. `docking.approach_step` and `docking.late_approach` name an approach that the run refuses, and one that starts after its end.
 
 ## How it was checked
 
@@ -204,6 +239,18 @@ name an approach that the run refuses, and one that starts after its end.
   Wiltshire, `3 m n² x` for the distance `x` above the other spacecraft.
 - The propellant is that of the rocket equation.
 
+`tests/test_arm_docking.py` has these checks for a port on an arm:
+
+- A port on two turned joints is at the place of the hand calculation.
+- A load on the end of an arm makes its frequency smaller by the root of
+  the ratio of the inertias.
+- An arm turns a spacecraft of 150 kg by 40 deg. The joint gets to its
+  target, and the momentum of the pair stays the same.
+- With stiff joints, the pair moves as with the same port on the body.
+- A boom that slides out catches a spacecraft and lets it go. After that
+  no force acts.
+- A guided approach comes in at a port that an arm has turned.
+
 ## Assumptions and limits
 
 - Both spacecraft are rigid at the port, and the joined port is a spring,
@@ -215,6 +262,12 @@ name an approach that the run refuses, and one that starts after its end.
   Keep the capture distance small.
 - A run has no contact. Spacecraft that miss the port go through each
   other. A [contact study](contact.md) shows the touch, beside the run.
+- An arm has no gripper with fingers. The segment with the port holds
+  spacecraft 2 as a docking port does.
+- Only spacecraft 1 can have its port on an arm.
+- The motors do not learn that they carry a spacecraft. Their gains stay.
+- A [contact study](contact.md) of a port on an arm takes the arm stiff, in
+  its pose at the start of the run.
 - The push is one short kick. A real spring pushes over a stroke.
 - The flight software does not learn that the two are joined. Its control
   gains are for its own spacecraft. Set one of the two to no attitude
@@ -248,7 +301,8 @@ name an approach that the run refuses, and one that starts after its end.
 - The check of the wait point: W. H. Clohessy and R. S. Wiltshire,
   "Terminal Guidance System for Satellite Rendezvous", Journal of the
   Aerospace Sciences 27(9), 1960.
-- The set-up follows Basilisk's example `scenarioConstrainedDynamics.py`.
+- The set-up follows Basilisk's example `scenarioConstrainedDynamics.py`,
+  and for a port on an arm the guide of `constraintDynamicEffector`.
   Basilisk is by the AVS Lab, University of Colorado Boulder (ISC licence).
 
 The formulas of the stiffness and the push are the usual ones of rigid

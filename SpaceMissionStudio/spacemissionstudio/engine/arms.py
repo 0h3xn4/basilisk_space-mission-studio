@@ -244,10 +244,30 @@ def joint_modes(sc_config, hub_mass_kg: float, opened: bool = False) -> np.ndarr
     ``2 pi drive_frequency_hz``: a light body or a light outer segment
     gives way to the motor. The joints are at their starts, or with
     ``opened`` at their last targets, latched where they latch."""
-    every = [chain for field_name, _word in KINDS for chain in chains_of(sc_config, field_name)]
-    count = sum(len(chain) for chain in every)
+    mass, springs, dampers = free_matrices(sc_config, hub_mass_kg, opened)
+    count = len(springs)
     if not count:
         return np.zeros(0)
+    joints = mass[6:, 6:] - mass[6:, :6] @ np.linalg.solve(mass[:6, :6], mass[:6, 6:])
+    motion = np.zeros((2 * count, 2 * count))
+    motion[:count, count:] = np.eye(count)
+    motion[count:, :count] = -np.linalg.solve(joints, np.diag(springs))
+    motion[count:, count:] = -np.linalg.solve(joints, np.diag(dampers))
+    return np.linalg.eigvals(motion)
+
+
+def positions_at(chain: list, opened: bool) -> list[float]:
+    """The joints of ``chain`` at their starts, or at their last targets."""
+    return [segment.moves[-1][1] if opened and segment.moves else segment.start for segment in chain]
+
+
+def free_matrices(sc_config, hub_mass_kg: float, opened: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The mass matrix of a free spacecraft with its arms and booms, and the
+    spring and the damper of each joint. The coordinates are the way (0-2)
+    and the turn (3-5) of the body about its origin and then the joints,
+    chain by chain as :func:`all_chains` gives them."""
+    every = all_chains(sc_config)
+    count = sum(len(chain) for chain in every)
     # The mass matrix of the hub's translation (0-2) and rotation (3-5) and of the joints, about the body origin.
     mass = np.zeros((6 + count, 6 + count))
     hub_center = np.asarray(sc_config.center_of_mass_b_m, dtype=float)
@@ -255,7 +275,7 @@ def joint_modes(sc_config, hub_mass_kg: float, opened: bool = False) -> np.ndarr
     springs, dampers = np.zeros(count), np.zeros(count)
     first = 0
     for chain in every:
-        positions = [segment.moves[-1][1] if opened and segment.moves else segment.start for segment in chain]
+        positions = positions_at(chain, opened)
         columns = _chain_columns(chain, positions)
         for index, (segment, (turn, shift)) in enumerate(zip(chain, poses(chain, positions))):
             center = turn @ np.asarray(segment.center_of_mass_b_m, dtype=float) + shift
@@ -265,20 +285,74 @@ def joint_modes(sc_config, hub_mass_kg: float, opened: bool = False) -> np.ndarr
                 chain, index, latched=opened and segment.latches)
         first += len(chain)
     for body_mass, center, inertia, carriers in bodies:
-        linear, angular = np.zeros((3, 6 + count)), np.zeros((3, 6 + count))
-        linear[:, :3], linear[:, 3:6], angular[:, 3:6] = np.eye(3), -_cross_matrix(center), np.eye(3)
-        for column, axis, point in carriers:
-            if point is None:
-                linear[:, 6 + column] = axis
-            else:
-                linear[:, 6 + column], angular[:, 6 + column] = np.cross(axis, center - point), axis
+        linear, angular = moves_of(center, carriers, count)
         mass += body_mass * linear.T @ linear + angular.T @ inertia @ angular
-    joints = mass[6:, 6:] - mass[6:, :6] @ np.linalg.solve(mass[:6, :6], mass[:6, 6:])
-    motion = np.zeros((2 * count, 2 * count))
-    motion[:count, count:] = np.eye(count)
-    motion[count:, :count] = -np.linalg.solve(joints, np.diag(springs))
-    motion[count:, count:] = -np.linalg.solve(joints, np.diag(dampers))
-    return np.linalg.eigvals(motion)
+    return mass, springs, dampers
+
+
+def moves_of(point_b, carriers: list, count: int) -> tuple[np.ndarray, np.ndarray]:
+    """How the coordinates of :func:`free_matrices` move a point of the
+    spacecraft at ``point_b`` and turn what it is on: two matrices of 3
+    rows. ``carriers``: ``(joint, axis, point)`` of each joint inboard."""
+    linear, angular = np.zeros((3, 6 + count)), np.zeros((3, 6 + count))
+    linear[:, :3], linear[:, 3:6], angular[:, 3:6] = np.eye(3), -_cross_matrix(point_b), np.eye(3)
+    for column, axis, point in carriers:
+        if point is None:
+            linear[:, 6 + column] = axis
+        else:
+            linear[:, 6 + column], angular[:, 6 + column] = np.cross(axis, point_b - point), axis
+    return linear, angular
+
+
+def all_chains(sc_config) -> list[list]:
+    """Every chain of ``sc_config``, the hinged ones first."""
+    return [chain for field_name, _word in KINDS for chain in chains_of(sc_config, field_name)]
+
+
+@dataclass
+class Place:
+    """Where a named segment is among the arms and booms of a spacecraft."""
+
+    chain: list
+    index: int  # in the chain, from the body outward
+    first: int  # the number of the chain's first joint in :func:`free_matrices`
+
+    @property
+    def segment(self):
+        return self.chain[self.index]
+
+    @property
+    def frame_origin_b(self) -> np.ndarray:
+        """[m] The origin of the segment's frame in Basilisk, zero pose: the
+        joint of a hinged one, the body origin of a sliding one."""
+        return np.asarray(self.segment.joint_position_b_m, dtype=float) if is_hinged(self.segment) else np.zeros(3)
+
+    @property
+    def state_output(self) -> str:
+        """The effector's message with the inertial state of the segment at
+        its center of mass, in the axes of its frame."""
+        kind = "spinningBody" if is_hinged(self.segment) else "translatingBody"
+        return f"{kind}ConfigLogOutMsgs[{self.index}]"
+
+    def pose(self, opened: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        """:func:`poses` of the segment at :func:`positions_at`."""
+        return poses(self.chain, positions_at(self.chain, opened))[self.index]
+
+    def carriers(self, opened: bool = False) -> list:
+        """The joints that carry the segment, for :func:`moves_of`."""
+        columns = _chain_columns(self.chain, positions_at(self.chain, opened))
+        return [(self.first + k, *columns[k]) for k in range(self.index + 1)]
+
+
+def find(sc_config, name: str) -> Place:
+    """The segment ``name`` of ``sc_config``. Raises KeyError."""
+    first = 0
+    for chain in all_chains(sc_config):
+        for index, segment in enumerate(chain):
+            if segment.name == name:
+                return Place(chain, index, first)
+        first += len(chain)
+    raise KeyError(name)
 
 
 def longest_step(sc_config, hub_mass_kg: float) -> float:

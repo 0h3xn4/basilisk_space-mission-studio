@@ -638,8 +638,20 @@ def _docking_sources(scenario, name: str, leaf: str) -> tuple[str, ...]:
         return ()
     if leaf == "approach_propellant":
         return (f"docking.{name}.approach_delta_v",)
-    return tuple(f"{craft}.{leaf}" for craft in (found.spacecraft_1, found.spacecraft_2)
-                 for leaf in ("position_N", "attitude_sigma_BN"))
+    return (*(f"{craft}.{leaf}" for craft in (found.spacecraft_1, found.spacecraft_2)
+              for leaf in ("position_N", "attitude_sigma_BN")), *_joints_to(scenario, found))
+
+
+def _joints_to(scenario, docking) -> list[str]:
+    """The series of the joints that move port 1, if an arm or a boom has it."""
+    from . import arms
+
+    if not docking.port_1_segment:
+        return []
+    config = next(sc for sc in scenario.spacecraft if sc.name == docking.spacecraft_1)
+    place = arms.find(config, docking.port_1_segment)
+    kind, leaf = ("hinged", "angle") if arms.is_hinged(place.segment) else ("sliding", "extension")
+    return [f"{config.name}.{kind}.{segment.name}.{leaf}" for segment in place.chain[:place.index + 1]]
 
 
 def _own_chain(rule: Rule, scenario, spacecraft: str) -> Rule:

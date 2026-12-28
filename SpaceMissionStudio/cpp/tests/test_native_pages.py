@@ -931,16 +931,20 @@ def test_a_link_is_as_before(pair):
 
 def test_a_docking_is_as_before(pair):
     """The page of a docking looks, takes and gives what the Python one does,
-    joined from the start and during the run, with an approach, and with a
-    spacecraft that is no longer there."""
+    joined from the start and during the run, with an approach, with the
+    port on an arm, and with a spacecraft and a segment that are no longer
+    there."""
+    segments = {"eo-sat": ["upper", "fore"], "servicer": ["boom"]}
     numbers = [name for name, path in docking_editor.FIELD_WIDGETS.items() if path.startswith("approach.")]
     names = [name for name in docking_editor.FIELD_WIDGETS if name != "approach_group"]
     joins = DockingConfig("dock", "eo-sat", "gone", port_1_b_m=[0.5, -0.25, 1.125], up_2_b=[0.0, 1.0, 0.0],
                           starts_docked=False, capture_distance_m=0.02, release_at_s=300.0, separation_speed_m_s=0.2)
     flies = DockingConfig("dock", "eo-sat", "servicer", starts_docked=False,
                           approach=ApproachConfig(start_s=300.0, standoff_m=12.5, closing_speed_m_s=0.05))
-    for docking in (DockingConfig("dock", "eo-sat", "servicer"), joins, flies):
-        python, native = pair(lambda docking=docking: docking_editor.DockingEditorDialog(docking, ["eo-sat", "servicer"]))
+    grips = [DockingConfig("dock", "eo-sat", "servicer", port_1_segment=name) for name in ("fore", "hand")]
+    for docking in (DockingConfig("dock", "eo-sat", "servicer"), joins, flies, *grips):
+        python, native = pair(lambda docking=docking: docking_editor.DockingEditorDialog(docking, ["eo-sat", "servicer"],
+                                                                                        segments=segments))
         assert native.to_dataclass() == python.to_dataclass() == docking
         assert native.approach_group.isChecked() == python.approach_group.isChecked() == (docking.approach is not None)
 

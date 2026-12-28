@@ -299,10 +299,9 @@ def test_a_boom_moves_the_body_back_by_the_ratio_of_the_masses():
     assert np.allclose(np.asarray(recorder.r_BN_N)[-1], [0.8 * 2.0 / 100.0, 0.0, 0.0], atol=1e-6)
 
 
-def _momentum(built, recorder, hub_mass, hub_inertia, at):
-    """``(H, r)`` at the record ``at``: the angular momentum about the
-    common center of mass and its place, inertial, summed part by part from
-    the recorded motion."""
+def _parts(built, recorder, hub_mass, hub_inertia, at):
+    """The mass, the place, the speed and the spin of the hub and of every
+    segment at the record ``at``, inertial, from the recorded motion."""
     from Basilisk.utilities import RigidBodyKinematics
 
     to_inertial = RigidBodyKinematics.MRP2C(recorder.sigma_BN[at]).T
@@ -322,11 +321,17 @@ def _momentum(built, recorder, hub_mass, hub_inertia, at):
             relative = np.array([spin[2, 1] - spin[1, 2], spin[0, 2] - spin[2, 0], spin[1, 0] - spin[0, 1]]) / 2.0
             inertia = turn @ np.asarray(segment.inertia_kg_m2).reshape(3, 3) @ turn.T
             parts.append((segment.mass_kg, place, speed + np.cross(omega, place), inertia @ (omega + relative)))
+    origin, along = np.asarray(recorder.r_BN_N[at]), np.asarray(recorder.v_BN_N[at])
+    return [(m, origin + to_inertial @ r, along + to_inertial @ v, to_inertial @ h) for m, r, v, h in parts]
+
+
+def _momentum(parts):
+    """``(H, r)`` of :func:`_parts`: the angular momentum about their common
+    center of mass and its place."""
     total = sum(part[0] for part in parts)
     middle = sum(part[0] * part[1] for part in parts) / total
     velocity = sum(part[0] * part[2] for part in parts) / total
-    spin_sum = sum(m * np.cross(r - middle, v - velocity) + h for m, r, v, h in parts)
-    return to_inertial @ spin_sum, to_inertial @ middle + np.asarray(recorder.r_BN_N[at])
+    return sum(m * np.cross(r - middle, v - velocity) + h for m, r, v, h in parts), middle
 
 
 def test_a_moving_arm_and_boom_keep_the_momentum_and_the_center_of_mass():
@@ -346,9 +351,9 @@ def test_a_moving_arm_and_boom_keep_the_momentum_and_the_center_of_mass():
             assert np.allclose(command * scale, [segment.commanded(t) for t in times], atol=1e-9), segment.name
             assert position[-1] * scale == pytest.approx(segment.moves[-1][1], abs=1e-2), segment.name
 
-    start, middle = _momentum(built, recorder, hub_mass, hub_inertia, 0)
+    start, middle = _momentum(_parts(built, recorder, hub_mass, hub_inertia, 0))
     for at in range(0, len(times), 20):
-        now, place = _momentum(built, recorder, hub_mass, hub_inertia, at)
+        now, place = _momentum(_parts(built, recorder, hub_mass, hub_inertia, at))
         assert np.linalg.norm(now - start) < 1e-6 * np.linalg.norm(start)
         assert np.linalg.norm(place - middle) < 1e-6  # [m]
 
@@ -373,9 +378,9 @@ def test_a_wing_that_opens_and_latches_keeps_the_momentum():
             assert np.allclose(position[times < released - 0.1] * scale, segment.start, atol=1e-12)
             assert latched[0] == 0.0 and latched[-1] == 1.0 and np.all(np.diff(latched) >= 0.0)
             assert position[-1] * scale == pytest.approx(segment.moves[0][1], abs=0.1), segment.name
-    start, middle = _momentum(built, recorder, hub_mass, hub_inertia, 0)
+    start, middle = _momentum(_parts(built, recorder, hub_mass, hub_inertia, 0))
     for at in range(0, len(times), 20):
-        now, place = _momentum(built, recorder, hub_mass, hub_inertia, at)
+        now, place = _momentum(_parts(built, recorder, hub_mass, hub_inertia, at))
         assert np.linalg.norm(now - start) < 1e-6 * np.linalg.norm(start)
         assert np.linalg.norm(place - middle) < 1e-6  # [m]
 

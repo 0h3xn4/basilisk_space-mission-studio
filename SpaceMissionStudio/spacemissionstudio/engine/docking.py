@@ -54,14 +54,14 @@ Everything above :func:`build` is Basilisk-free (tests, the GUI).
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
 
-from ..schema.findings import Finding
 from ..schema.docking import SERIES_PREFIX, groups, placement_order
-from . import build_journal, solar_arrays
+from ..schema.findings import Finding
+from . import arms, build_journal, solar_arrays
 from .arms import FASTEST_PER_STEP
 
 #: Task priorities: the control reads the states that the hubs (10) have just made, then the effectors read their
@@ -72,6 +72,8 @@ EFFECTOR_PRIORITY = 8
 PUSH_REACH = 1000.0
 #: [-] The effector multiplies the MRP of the angle and its rate, a quarter of both for small angles.
 MRP_PER_ANGLE = 4.0
+#: [-] A finding below this ratio of an arm's frequency with a spacecraft on it to that of the arm alone.
+SOFT_ARM = 0.5
 
 
 def _unit(vector) -> np.ndarray:
@@ -137,11 +139,18 @@ class Gains:
 
 def gains(docking, body_1: Body, body_2: Body) -> Gains:
     """The springs and dampers of ``docking`` (module docstring)."""
-    turn = joined_attitude(docking)
-    compliance = (port_compliance(body_1.mass_kg, body_1.inertia_kg_m2, body_1.center_of_mass_b_m, docking.port_1_b_m,
-                                  np.eye(3))
-                  + port_compliance(body_2.mass_kg, body_2.inertia_kg_m2, body_2.center_of_mass_b_m,
-                                    docking.port_2_b_m, turn.T))
+    return _gains_on(docking, port_compliance(body_1.mass_kg, body_1.inertia_kg_m2, body_1.center_of_mass_b_m,
+                                              docking.port_1_b_m, np.eye(3)) + _second_compliance(docking, body_2))
+
+
+def _second_compliance(docking, body_2: Body) -> np.ndarray:
+    """:func:`port_compliance` of spacecraft 2, in the body frame of 1."""
+    return port_compliance(body_2.mass_kg, body_2.inertia_kg_m2, body_2.center_of_mass_b_m, docking.port_2_b_m,
+                           joined_attitude(docking).T)
+
+
+def _gains_on(docking, compliance: np.ndarray) -> Gains:
+    """The springs and dampers for the ``compliance`` of both ports."""
     linear = 3.0 / float(np.trace(compliance[:3, :3]))  # [kg]
     angular = 3.0 / float(np.trace(compliance[3:, 3:]))  # [kg*m^2]
     scaled = compliance @ np.diag([linear] * 3 + [angular] * 3)
@@ -153,6 +162,129 @@ def gains(docking, body_1: Body, body_2: Body) -> Gains:
     poles = np.roots([1.0, damper * stiffest, spring * stiffest])
     return Gains(k_d=spring * linear, c_d=damper * linear, k_a=spring * angular, c_a=damper * angular,
                  fastest=float(np.max(np.abs(poles))))
+
+
+# -- a port on an arm or a boom of spacecraft 1 (schema 44, decisions MB-30 to MB-33) --------
+
+def _with_port_1(docking, turn, shift):
+    """``docking`` with port 1 turned and shifted into another frame."""
+    return replace(docking, port_1_b_m=[float(v) for v in turn @ np.asarray(docking.port_1_b_m, dtype=float) + shift],
+                   axis_1_b=[float(v) for v in turn @ np.asarray(docking.axis_1_b, dtype=float)],
+                   up_1_b=[float(v) for v in turn @ np.asarray(docking.up_1_b, dtype=float)])
+
+
+def at_start(docking, config_1):
+    """``docking`` with port 1 where it is in the body frame of spacecraft 1
+    at the start of the run."""
+    if not docking.port_1_segment:
+        return docking
+    return _with_port_1(docking, *arms.find(config_1, docking.port_1_segment).pose())
+
+
+def in_state(docking, config_1):
+    """``docking`` with port 1 from the point that the state message of what
+    carries it gives (:func:`carrier_state`): the body origin of spacecraft
+    1, or the center of mass of the segment."""
+    if not docking.port_1_segment:
+        return docking
+    segment = arms.find(config_1, docking.port_1_segment).segment
+    return _with_port_1(docking, np.eye(3), -np.asarray(segment.center_of_mass_b_m, dtype=float))
+
+
+def in_frame(docking, config_1):
+    """``docking`` with port 1 in Basilisk's frame of what carries it."""
+    if not docking.port_1_segment:
+        return docking
+    return _with_port_1(docking, np.eye(3), -arms.find(config_1, docking.port_1_segment).frame_origin_b)
+
+
+def carrier_link(docking, config_1) -> tuple[str, str]:
+    """``(tag, output)`` of the state message of what carries port 1."""
+    if not docking.port_1_segment:
+        return docking.spacecraft_1, "scStateOutMsg"
+    place = arms.find(config_1, docking.port_1_segment)
+    return arms.effector_tag(docking.spacecraft_1, place.chain), place.state_output
+
+
+def carrier_state(docking, config_1, first, arm_effector=None):
+    """The state message of what carries port 1: the body of spacecraft 1
+    (its object ``first``), or a segment of ``arm_effector``."""
+    if arm_effector is None:
+        return first.scStateOutMsg
+    name, _, index = arms.find(config_1, docking.port_1_segment).state_output.partition("[")
+    return getattr(arm_effector, name)[int(index[:-1])]
+
+
+def _loaded_arm(docking, config_1, config_2, opened: bool):
+    """The motion of spacecraft 1 with its joints and of spacecraft 2 about
+    their joined pose: the mass matrix, how port 1 moves relative to port 2,
+    and the springs and dampers of the joints (``engine.arms.free_matrices``)."""
+    hub_kg = float(config_1.dry_mass_kg) - arms.mass_kg(config_1)
+    mass_1, springs, dampers = arms.free_matrices(config_1, hub_kg, opened)
+    place, body_2 = arms.find(config_1, docking.port_1_segment), body_of(config_2)
+    turn, shift = place.pose(opened)
+    held = _with_port_1(docking, turn, shift)
+    back = joined_attitude(held).T
+    lever = back @ (np.asarray(held.port_2_b_m, dtype=float) - np.asarray(body_2.center_of_mass_b_m, dtype=float))
+    count = len(mass_1)
+    mass = np.zeros((count + 6, count + 6))
+    mass[:count, :count] = mass_1
+    mass[count:count + 3, count:count + 3] = body_2.mass_kg * np.eye(3)
+    mass[count + 3:, count + 3:] = back @ np.asarray(body_2.inertia_kg_m2, dtype=float).reshape(3, 3) @ back.T
+    # How port 1 moves relative to port 2, of which the coordinates are the way and the turn of its center of mass.
+    apart = np.zeros((6, count + 6))
+    apart[:3, :count], apart[3:, :count] = arms.moves_of(np.asarray(held.port_1_b_m), place.carriers(opened), len(springs))
+    apart[:3, count:count + 3], apart[:3, count + 3:], apart[3:, count + 3:] = -np.eye(3), _skew(lever), -np.eye(3)
+    return mass, apart, springs, dampers
+
+
+def _modes(mass, stiffness, damping) -> np.ndarray:
+    """[1/s] Every ``s`` of ``exp(s t)`` for ``mass x'' + damping x' + stiffness x = 0``."""
+    whole = len(mass)
+    motion = np.zeros((2 * whole, 2 * whole))
+    motion[:whole, whole:] = np.eye(whole)
+    motion[whole:, :whole], motion[whole:, whole:] = -np.linalg.solve(mass, stiffness), -np.linalg.solve(mass, damping)
+    return np.linalg.eigvals(motion)
+
+
+def arm_modes(docking, config_1, config_2, found: Gains, opened: bool = False) -> np.ndarray:
+    """[1/s] Every ``s`` of the motion ``exp(s t)`` of the joined pair with
+    the joints of spacecraft 1 on their motors, at their starts or with
+    ``opened`` at their last targets."""
+    mass, apart, springs, dampers = _loaded_arm(docking, config_1, config_2, opened)
+    stiffness = apart.T @ np.diag([found.k_d] * 3 + [found.k_a] * 3) @ apart
+    damping = apart.T @ np.diag([found.c_d] * 3 + [found.c_a] * 3) @ apart
+    joints = np.arange(6, 6 + len(springs))
+    stiffness[joints, joints] += springs
+    damping[joints, joints] += dampers
+    return _modes(mass, stiffness, damping)
+
+
+def config_gains(docking, config_1, config_2) -> Gains:
+    """:func:`gains` for the settings of the two spacecraft. For a port on
+    an arm, the frequency is that with the joints held where they start, and
+    the fastest motion is that of the joints with it."""
+    if not docking.port_1_segment:
+        return gains(docking, body_of(config_1), body_of(config_2))
+    held = at_start(docking, config_1)
+    mass, springs, _ = arms.free_matrices(config_1, float(config_1.dry_mass_kg) - arms.mass_kg(config_1))
+    linear, angular = arms.moves_of(np.asarray(held.port_1_b_m), [], 0)
+    port = np.vstack([linear, angular])
+    found = _gains_on(held, port @ np.linalg.solve(mass[:6, :6], port.T) + _second_compliance(held, body_of(config_2)))
+    fastest = max(float(np.max(np.abs(arm_modes(docking, config_1, config_2, found, opened)))) for opened in (False, True))
+    return replace(found, fastest=max(found.fastest, fastest))
+
+
+def arm_frequencies(docking, config_1, config_2) -> tuple[float, float]:
+    """[Hz] The lowest frequency of the joints of spacecraft 1 on their
+    motors where they start, alone and with spacecraft 2 on the port."""
+    alone = np.abs(arms.joint_modes(config_1, float(config_1.dry_mass_kg) - arms.mass_kg(config_1)))
+    mass, apart, springs, dampers = _loaded_arm(docking, config_1, config_2, opened=False)
+    count = 6 + len(springs)  # the ports do not move against each other, so spacecraft 1 gives the motion of spacecraft 2
+    whole = np.vstack([np.eye(count), -np.linalg.solve(apart[:, count:], apart[:, :count])])
+    joints = np.linalg.inv(whole.T @ mass @ whole)[6:, 6:]  # their inverse mass, with the pair free to react
+    loaded = np.abs(_modes(np.linalg.inv(joints), np.diag(springs), np.diag(dampers)))
+    return float(np.min(alone)) / (2.0 * math.pi), float(np.min(loaded)) / (2.0 * math.pi)
 
 
 def longest_step(found: Gains) -> float:
@@ -214,7 +346,8 @@ class _Control:
     secondMassInMsg: Any
     joinedOutMsg: Any
     pushOutMsg: Any
-    _docking: Any
+    _docking: Any  # port 1 from the point that firstInMsg gives (in_state)
+    _start: Any  # port 1 from the body origin of spacecraft 1, at the start (at_start)
     _first: Any
     _second: Any
     _push: Any
@@ -238,7 +371,7 @@ class _Control:
                     for name in (hub.nameOfHubPosition, hub.nameOfHubVelocity, hub.nameOfHubSigma, hub.nameOfHubOmega)]
 
         r, v, sigma, omega = (np.array(state.getState()).ravel() for state in states(self._first))
-        r_2, v_2, dcm_2, omega_2 = joined_state(self._docking, r, v, RigidBodyKinematics.MRP2C(sigma), omega)
+        r_2, v_2, dcm_2, omega_2 = joined_state(self._start, r, v, RigidBodyKinematics.MRP2C(sigma), omega)
         for state, value in zip(states(self._second), (r_2, v_2, RigidBodyKinematics.C2MRP(dcm_2), omega_2)):
             state.setState([[float(x)] for x in value])
         self._second.writeOutputStateMessages(now)
@@ -283,7 +416,7 @@ def _control_class():
     class DockingControlModule(_Control, sysModel.SysModel):
         """The Basilisk module of :class:`_Control`."""
 
-        def __init__(self, name: str, docking, first, second, push, step_s: float):
+        def __init__(self, name: str, docking, config_1, first, second, push, step_s: float):
             super().__init__()
             self.ModelTag = name
             self.startsDocked = bool(docking.starts_docked)
@@ -292,7 +425,8 @@ def _control_class():
             self.releaseNs = -1 if docking.release_at_s is None else macros.sec2nano(docking.release_at_s)
             self.separationSpeed = float(docking.separation_speed_m_s)
             self.pushStep = float(step_s)
-            self._docking, self._first, self._second, self._push = docking, first, second, push
+            self._docking, self._start = in_state(docking, config_1), at_start(docking, config_1)
+            self._first, self._second, self._push = first, second, push
             self._status = messaging.DeviceStatusMsgPayload
             self.firstInMsg, self.secondInMsg = messaging.SCStatesMsgReader(), messaging.SCStatesMsgReader()
             self.firstMassInMsg = messaging.SCMassPropsMsgReader()
@@ -305,14 +439,14 @@ def _control_class():
 _CONTROL = None
 
 
-def DockingControl(name: str, docking, first, second, push, step_s: float):  # noqa: N802 -- a Basilisk module
+def DockingControl(name: str, docking, config_1, first, second, push, step_s: float):  # noqa: N802 -- a Basilisk module
     """A :class:`DockingControlModule` (built on first use: Basilisk) for
     the spacecraft objects ``first`` and ``second``, with the ``push``
     effector and the step of the dynamics."""
     global _CONTROL
     if _CONTROL is None:
         _CONTROL = _control_class()
-    return _CONTROL(name, docking, first, second, push, step_s)
+    return _CONTROL(name, docking, config_1, first, second, push, step_s)
 
 
 @dataclass
@@ -324,6 +458,10 @@ class Joint:
     port: Any  # the constraintDynamicEffector of the joined ports
     push: Any  # the one of the separation, None without a push
     gains: Gains
+    seen: Any  # the docking with port 1 from the point that the state of its carrier gives (in_state)
+    first_link: str  # that state, for the journal
+    carrier: Any  # its message
+    carrier_recorder: Any = None  # of that state, for a port on an arm
     joined_recorder: Any = None
     load_recorder: Any = None
     flight: Any = None  # the approach of spacecraft 2 (engine.approach.Flight)
@@ -376,18 +514,21 @@ def _push_effector(docking):
     return push
 
 
-def build_docking(scSim, task_name: str, docking, config_1, config_2, first, second, lead, step_s: float) -> Joint:
+def build_docking(scSim, task_name: str, docking, config_1, config_2, first, second, lead, step_s: float,
+                  arm_effector=None) -> Joint:
     """The modules of one docking between the spacecraft objects ``first``
     and ``second``, in the task and wired. ``lead`` is the object that
     integrates their group (:func:`schema.docking.groups`): the first of
-    it in the task, so that every message of the group is of one time."""
+    it in the task, so that every message of the group is of one time.
+    ``arm_effector``: the effector of the arm that carries port 1."""
     for craft in (first, second):
         if craft is not lead and not craft.isDynamicsSynced:
             lead.syncDynamicsIntegration(craft)
-    found = gains(docking, body_of(config_1), body_of(config_2))
-    port, push = _port_effector(docking, found), _push_effector(docking)
-    control = DockingControl(module_tag(docking, "Control"), docking, first, second, push, step_s)
-    control.firstInMsg.subscribeTo(first.scStateOutMsg)
+    found = config_gains(docking, config_1, config_2)
+    local = in_frame(docking, config_1)
+    port, push = _port_effector(local, found), _push_effector(docking)
+    control = DockingControl(module_tag(docking, "Control"), docking, config_1, first, second, push, step_s)
+    control.firstInMsg.subscribeTo(carrier_state(docking, config_1, first, arm_effector))
     control.secondInMsg.subscribeTo(second.scStateOutMsg)
     control.firstMassInMsg.subscribeTo(first.scMassOutMsg)
     control.secondMassInMsg.subscribeTo(second.scMassOutMsg)
@@ -395,16 +536,20 @@ def build_docking(scSim, task_name: str, docking, config_1, config_2, first, sec
     for effector, switch in ((port, control.joinedOutMsg), (push, control.pushOutMsg)):
         if effector is not None:
             effector.effectorStatusInMsg.subscribeTo(switch)
-            first.addDynamicEffector(effector)
+            if arm_effector is None:
+                first.addDynamicEffector(effector)
+            else:
+                arm_effector.addDynamicEffector(effector, arms.find(config_1, docking.port_1_segment).index + 1)
             second.addDynamicEffector(effector)
             scSim.AddModelToTask(task_name, effector, EFFECTOR_PRIORITY)
-    return Joint(docking, control, port, push, found)
+    return Joint(docking, control, port, push, found, in_state(docking, config_1),
+                 ".".join(carrier_link(docking, config_1)), carrier_state(docking, config_1, first, arm_effector))
 
 
 def step_problem(docking, step_s: float, longest_s: float) -> str:
     """The message for a step of the dynamics that is too long."""
     return (f"docking {docking.name!r}: a dynamics step of {step_s:g} s is too long for the joined ports, which take "
-            f"{longest_s:.3g} s at most -- shorten sim_settings.dynamics_task_rate_s or lower frequency_hz")
+            f"{longest_s:.3g} s at most -- shorten sim_settings.dynamics_task_rate_s or lower frequency_hz or damping_ratio")
 
 
 #: What a Monte Carlo dispersion can change that spacecraft 2 of a docking that starts joined gets from spacecraft 1.
@@ -423,10 +568,17 @@ def findings(scenario) -> list[Finding]:
     found = []
     for docking in scenario.dockings:
         one, two = configs[docking.spacecraft_1], configs[docking.spacecraft_2]
-        longest_s = longest_step(gains(docking, body_of(one), body_of(two)))
+        longest_s = longest_step(config_gains(docking, one, two))
         if step_s > longest_s:
             found.append(Finding(step_problem(docking, step_s, longest_s), "docking.step_too_large",
                                  actual=f"{step_s:g} s", limit=f"{longest_s:.3g} s"))
+        if docking.port_1_segment:
+            alone_hz, loaded_hz = arm_frequencies(docking, one, two)
+            if loaded_hz < SOFT_ARM * alone_hz:
+                found.append(Finding(f"docking {docking.name!r}: with {two.name} on {docking.port_1_segment!r} the joints "
+                                     f"of {one.name} swing at {loaded_hz:.2g} Hz, alone at {alone_hz:.2g} Hz: their "
+                                     "motors are weak for this load", "docking.soft_arm",
+                                     actual=f"{loaded_hz:.2g} Hz", limit=f"{SOFT_ARM * alone_hz:.2g} Hz"))
         if docking.release_at_s is not None and docking.release_at_s >= run_s:
             found.append(Finding(f"docking {docking.name!r}: the separation at {docking.release_at_s:g} s is after the "
                                  f"end of the run at {run_s:g} s", "docking.late_release"))
@@ -441,9 +593,10 @@ def findings(scenario) -> list[Finding]:
     return found
 
 
-def build(scSim, task_name: str, scenario, objects: dict, record) -> list[Joint]:
+def build(scSim, task_name: str, scenario, objects: dict, record, chains: dict | None = None) -> list[Joint]:
     """Every docking of ``scenario`` between the spacecraft ``objects`` (by
-    name), with its recorders (``record`` of a message). Raises ValueError
+    name), with its recorders (``record`` of a message). ``chains``: the
+    built arms and booms (``engine.arms.Chain``) by spacecraft. Raises ValueError
     when the dynamics step is too long for one."""
     names = [sc.name for sc in scenario.spacecraft]
     configs = {sc.name: sc for sc in scenario.spacecraft}
@@ -453,13 +606,20 @@ def build(scSim, task_name: str, scenario, objects: dict, record) -> list[Joint]
     built = []
     for docking in [*placed, *(d for d in scenario.dockings if not d.starts_docked)]:
         one, two = docking.spacecraft_1, docking.spacecraft_2
+        arm = None
+        if docking.port_1_segment:
+            tag, _ = carrier_link(docking, configs[one])
+            arm = next(chain.effector for chain in (chains or {})[one] if chain.effector.ModelTag == tag)
         joint = build_docking(scSim, task_name, docking, configs[one], configs[two], objects[one], objects[two],
-                              objects[leads[one]], step_s)
+                              objects[leads[one]], step_s, arm)
         longest_s = longest_step(joint.gains)
         if step_s > longest_s:
             raise ValueError(step_problem(docking, step_s, longest_s))
         joint.joined_recorder = record(joint.control.joinedOutMsg)
         joint.load_recorder = record(joint.port.constraintElements)
+        if arm is not None:
+            joint.carrier_recorder = record(joint.carrier)
+            scSim.AddModelToTask(task_name, joint.carrier_recorder)
         for recorder in (joint.joined_recorder, joint.load_recorder):
             scSim.AddModelToTask(task_name, recorder)
         built.append(joint)
@@ -485,16 +645,15 @@ def _journal(joint: Joint, at: str, lead: str) -> None:
             ("separationSpeed", control.separationSpeed, "separation_speed_m_s", "m/s")):
         record(control, key, value, field_kind, f"{at}.{name}", unit=unit)
     record(control, "pushStep", control.pushStep, field_kind, "sim_settings.dynamics_task_rate_s", unit="s")
-    for key, name, message in (("firstInMsg", docking.spacecraft_1, "scStateOutMsg"),
-                               ("secondInMsg", docking.spacecraft_2, "scStateOutMsg"),
-                               ("firstMassInMsg", docking.spacecraft_1, "scMassOutMsg"),
-                               ("secondMassInMsg", docking.spacecraft_2, "scMassOutMsg")):
-        side = "1" if key.startswith("first") else "2"
-        record(control, key, f"{name}.{message}", field_kind, f"{at}.spacecraft_{side}")
+    for key, link in (("firstInMsg", joint.first_link), ("secondInMsg", f"{docking.spacecraft_2}.scStateOutMsg"),
+                      ("firstMassInMsg", f"{docking.spacecraft_1}.scMassOutMsg"),
+                      ("secondMassInMsg", f"{docking.spacecraft_2}.scMassOutMsg")):
+        record(control, key, link, field_kind, f"{at}.spacecraft_{'1' if key.startswith('first') else '2'}")
     for effector, switch in ((joint.port, "joinedOutMsg"), (joint.push, "pushOutMsg")):
         if effector is None:
             continue
-        record(effector, "setR_P1B1_B1", [float(v) for v in docking.port_1_b_m], field_kind, f"{at}.port_1_b_m", unit="m")
+        record(effector, "setR_P1B1_B1", np.asarray(effector.getR_P1B1_B1(), dtype=float).ravel().tolist(), field_kind,
+               f"{at}.port_1_b_m" + (" (from the origin of the segment's frame)" if docking.port_1_segment else ""), unit="m")
         record(effector, "setR_P2B2_B2", [float(v) for v in docking.port_2_b_m], field_kind, f"{at}.port_2_b_m", unit="m")
         record(effector, "effectorStatusInMsg", f"{control.ModelTag}.{switch}", default, made_by)
     record(joint.port, "setSigma_B2B1Init", _joined_mrp(docking), field_kind,
@@ -520,8 +679,8 @@ def series(built: list[Joint], states: dict) -> list:
 
     out = []
     for joint in built:
-        docking, prefix = joint.docking, f"{SERIES_PREFIX}.{joint.docking.name}"
-        one, two = states[docking.spacecraft_1], states[docking.spacecraft_2]
+        docking, prefix = joint.seen, f"{SERIES_PREFIX}.{joint.docking.name}"
+        one, two = joint.carrier_recorder or states[docking.spacecraft_1], states[docking.spacecraft_2]
         t = np.asarray(one.times(), dtype=float) * 1.0e-9  # [s]
         gaps, angles, forces, torques = (np.zeros(len(t)) for _ in range(4))
         port_2 = np.asarray(docking.port_2_b_m, dtype=float)
