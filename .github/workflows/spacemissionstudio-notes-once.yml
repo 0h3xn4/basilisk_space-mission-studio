@@ -1,0 +1,30 @@
+# Temporary: puts the text of new.md on the 2.34.0 release page, once. The
+# owner chose this on 2026-12-28. The next commit removes it.
+name: "SpaceMissionStudio 2.34.0 notes (once)"
+
+on:
+  push:
+    branches: [claude/project-thread-49iszu]
+    paths: [".github/workflows/spacemissionstudio-notes-once.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: spacemissionstudio-v2.34.0
+      OLD: 1d065ba1cb28b4704e6af32ca021c1afcdac53ec319c16871189aca95c3f68e9
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - name: The text of the page is still the one it replaces
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .body | head -c -1 > "$RUNNER_TEMP/old.md"
+          echo "$OLD  $RUNNER_TEMP/old.md" | sha256sum -c -
+      - name: The new text
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file .github/release-notes-once/new.md
