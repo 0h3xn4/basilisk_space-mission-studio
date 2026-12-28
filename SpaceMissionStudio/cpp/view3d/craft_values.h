@@ -1,0 +1,89 @@
+//
+//  SpaceMissionStudio
+//
+//  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+//
+//  Licensed under the EUPL
+//
+//  SPDX-License-Identifier: EUPL-1.2
+//
+//  The European Union Public Licence v. 1.2 is in the files LICENSE
+//  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+//  of every package. Third-party components, each under its own licence,
+//  are listed in THIRD_PARTY_NOTICES.
+//
+//
+// The numbers of one spacecraft at one frame, for the sheets over the picture: its orbit as osculating elements, and
+// its attitude as a quaternion and as 3-2-1 Euler angles. All from the positions, velocities and attitudes of the run
+// (decision OV-1): nothing here reaches back into it.
+
+#pragma once
+
+#include "mission_data.h"
+
+#include <optional>
+
+namespace sms {
+
+/// Classical elements of the orbit a spacecraft is on at one moment; NaN where one has no meaning.
+struct Elements
+{
+    double semiMajorAxis = 0.0; ///< [km], negative on a hyperbola
+    double eccentricity = 0.0;  ///< [-]
+    double inclination = 0.0;   ///< [rad]
+    double raan = 0.0;          ///< [rad] right ascension of the ascending node
+    double argPeriapsis = 0.0;  ///< [rad]
+    double trueAnomaly = 0.0;   ///< [rad]
+};
+
+/// The elements of the state `r` [km], `v` [km/s] about a body of `mu` [km^3/s^2].
+///
+/// The formulas are the usual ones (Schaub and Junkins, Analytical Mechanics of Space Systems, chapter 9); what a
+/// circular or an equatorial orbit does to the angles is as in the run's own recorded elements
+/// (engine/service.py, _fold_singular_angles), so that both say the same.
+Elements osculating(const Vec3& r, const Vec3& v, double mu);
+
+/// The quaternion of a direction cosine matrix, scalar first and not negative (Shepperd's method).
+std::array<double, 4> quaternion(const Turn& dcm);
+
+/// 3-2-1 Euler angles [rad] of a direction cosine matrix.
+struct EulerAngles
+{
+    double yaw = 0.0;
+    double pitch = 0.0;
+    double roll = 0.0; ///< 0 where the pitch is 90 degrees and only yaw and roll together have a meaning
+};
+EulerAngles yawPitchRoll(const Turn& dcm);
+
+/// What an attitude is measured from.
+enum class Reference
+{
+    Inertial, ///< EME2000
+    Rtn,      ///< x radial outwards, y along the track, z along the orbit normal
+    Lvlh,     ///< x along the track, y against the orbit normal, z to the body's centre
+};
+/// `inertial`, `rtn` or `lvlh`; any other name: EME2000.
+Reference referenceNamed(const QString& name);
+
+/// The matrix from EME2000 to `reference` at the state `r`, `v`; none where the state spans no orbit plane.
+std::optional<Turn> referenceAxes(Reference reference, const Vec3& r, const Vec3& v);
+
+/// One line of a sheet; only a name: a heading.
+struct ValueRow
+{
+    QString name;
+    QString value;
+    QString unit;
+};
+
+struct ValueSheet
+{
+    QString title;
+    QString frame; ///< what the numbers are measured from
+    std::vector<ValueRow> rows;
+};
+
+ValueSheet orbitSheet(const MissionData& data, std::size_t craft, std::size_t frame);
+ValueSheet attitudeSheet(const MissionData& data, std::size_t craft, std::size_t frame, Reference reference);
+
+} // namespace sms

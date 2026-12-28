@@ -14,6 +14,7 @@
 //
 
 
+#include "craft_values.h"
 #include "mission_view.h"
 #include "model_figure.h"
 
@@ -21,11 +22,14 @@
 #include <QTest>
 
 #include <cmath>
+#include <numbers>
 
 using sms::MissionData;
 using sms::MissionScene;
 using sms::MissionView;
 using sms::ModelFigure;
+using sms::Reference;
+using sms::Turn;
 using sms::Vec3;
 
 namespace {
@@ -95,6 +99,54 @@ craftOf(const QJsonObject& state)
     return state[u"crafts"][0].toObject();
 }
 
+constexpr double kDeg = std::numbers::pi / 180.0; // [rad]
+constexpr double kMu = 398600.4418;               // [km^3/s^2] the Earth's
+
+struct State
+{
+    Vec3 r; ///< [km]
+    Vec3 v; ///< [km/s]
+};
+
+/// The state on an orbit of semi-latus rectum `p` [km] and eccentricity `e`, at the angles [deg].
+State
+stateOf(double p, double e, double i, double raan, double periapsis, double anomaly)
+{
+    const double f = anomaly * kDeg, speed = std::sqrt(kMu / p);
+    const Vec3 r = Vec3{std::cos(f), std::sin(f), 0.0} * (p / (1.0 + e * std::cos(f)));
+    const Vec3 v = Vec3{-std::sin(f), e + std::cos(f), 0.0} * speed;
+    const Vec3 x{1, 0, 0}, z{0, 0, 1};
+    const Turn turn = Turn::about(z, raan * kDeg) * Turn::about(x, i * kDeg) * Turn::about(z, periapsis * kDeg);
+    return {turn * r, turn * v};
+}
+
+/// The turn from a reference to the body whose 3-2-1 Euler angles these are [deg], as a matrix [BR].
+Turn
+bodyFrom(double yaw, double pitch, double roll)
+{
+    return (Turn::about({0, 0, 1}, yaw * kDeg) * Turn::about({0, 1, 0}, pitch * kDeg) *
+            Turn::about({1, 0, 0}, roll * kDeg))
+      .back();
+}
+
+/// The value of the row `name` in the sheet `which` of what `view` shows.
+QString
+valueOf(const MissionView& view, int which, const QString& name)
+{
+    for (const QJsonValue row : view.state()[u"values"][u"sheets"][which][u"rows"].toArray()) {
+        if (row[0].toString() == name) {
+            return row[1].toString();
+        }
+    }
+    return QStringLiteral("no such row");
+}
+
+void
+near(double seen, double wanted, double within = 1e-9)
+{
+    QVERIFY2(std::abs(seen - wanted) <= within, qPrintable(QStringLiteral("%1, not %2").arg(seen).arg(wanted)));
+}
+
 } // namespace
 
 class TestView3d : public QObject
@@ -102,6 +154,154 @@ class TestView3d : public QObject
     Q_OBJECT
 
   private slots:
+    void theElementsOfAStateAreThoseItWasMadeFrom_data()
+    {
+        QTest::addColumn<double>("e");
+        QTest::addColumn<double>("i");
+        QTest::addColumn<double>("raan");
+        QTest::addColumn<double>("periapsis");
+        QTest::addColumn<double>("anomaly");
+        QTest::newRow("an ellipse") << 0.3 << 63.4 << 250.0 << 270.0 << 200.0;
+        QTest::newRow("a retrograde one") << 0.01 << 97.5 << 10.0 << 1.0 << 359.0;
+        QTest::newRow("a hyperbola, coming in") << 1.5 << 30.0 << 40.0 << 50.0 << -60.0;
+        QTest::newRow("a circle") << 0.0 << 51.6 << 120.0 << 0.0 << 300.0;
+        QTest::newRow("on the equator") << 0.2 << 0.0 << 0.0 << 80.0 << 20.0;
+        QTest::newRow("a circle on the equator") << 0.0 << 0.0 << 0.0 << 0.0 << 123.0;
+    }
+    void theElementsOfAStateAreThoseItWasMadeFrom()
+    {
+        QFETCH(double, e);
+        QFETCH(double, i);
+        QFETCH(double, raan);
+        QFETCH(double, periapsis);
+        QFETCH(double, anomaly);
+        constexpr double kParameter = 8000.0; // [km]
+        const State state = stateOf(kParameter, e, i, raan, periapsis, anomaly);
+        const sms::Elements orbit = sms::osculating(state.r, state.v, kMu);
+        near(orbit.semiMajorAxis, kParameter / (1.0 - e * e), 1e-6);
+        near(orbit.eccentricity, e);
+        near(orbit.inclination, i * kDeg);
+        near(orbit.raan, raan * kDeg);
+        near(orbit.argPeriapsis, periapsis * kDeg);
+        near(orbit.trueAnomaly, anomaly * kDeg);
+    }
+
+    void whatHasNoMeaningIsNoNumber()
+    {
+        const Vec3 r{7000, 0, 0};
+        QVERIFY(std::isnan(sms::osculating(r, {0, 7.5, 0}, 0.0).semiMajorAxis)); // a body of unknown GM
+        const sms::Elements falling = sms::osculating(r, {-3, 0, 0}, kMu);        // straight down: no plane
+        QVERIFY(falling.semiMajorAxis > 0.0 && std::isnan(falling.inclination) && std::isnan(falling.trueAnomaly));
+        const sms::Elements parabola = sms::osculating(r, {0, std::sqrt(2.0 * kMu / 7000.0), 0}, kMu);
+        QVERIFY(std::isnan(parabola.semiMajorAxis));
+        near(parabola.eccentricity, 1.0);
+        QVERIFY(!sms::referenceAxes(Reference::Rtn, r, {-3, 0, 0}));
+    }
+
+    void theQuaternionIsRightWhateverPartIsLargest()
+    {
+        for (const Vec3& axis : {Vec3{1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, 0, 1}, sms::unit(Vec3{1, -2, 3})}) {
+            for (const double angle : {0.0, 30.0, 170.0, 179.999, 190.0, 300.0}) {
+                const auto q = sms::quaternion(Turn::about(axis, angle * kDeg).back());
+                const double sign = angle > 180.0 ? -1.0 : 1.0; // the scalar part is never negative
+                near(q[0], sign * std::cos(angle * kDeg / 2.0));
+                near(q[1], sign * axis.x * std::sin(angle * kDeg / 2.0));
+                near(q[2], sign * axis.y * std::sin(angle * kDeg / 2.0));
+                near(q[3], sign * axis.z * std::sin(angle * kDeg / 2.0));
+            }
+        }
+    }
+
+    void theEulerAnglesAreYawPitchRoll()
+    {
+        const sms::EulerAngles seen = sms::yawPitchRoll(bodyFrom(130.0, -40.0, -160.0));
+        near(seen.yaw, 130.0 * kDeg);
+        near(seen.pitch, -40.0 * kDeg);
+        near(seen.roll, -160.0 * kDeg);
+        // Pitched straight up only roll less yaw is left: all of it is in the yaw.
+        const sms::EulerAngles locked = sms::yawPitchRoll(bodyFrom(50.0, 90.0, 20.0));
+        near(locked.pitch, 90.0 * kDeg, 1e-7);
+        near(locked.yaw, 30.0 * kDeg);
+        QCOMPARE(locked.roll, 0.0);
+    }
+
+    void theOrbitFramesAreAsTheirNamesSay()
+    {
+        const Vec3 r{0, 7000, 0}, v{0, 1, 7.5}; // going up north, on the +y side: the orbit normal is +x
+        const Turn rtn = *sms::referenceAxes(Reference::Rtn, r, v), lvlh = *sms::referenceAxes(Reference::Lvlh, r, v);
+        near(sms::length(rtn * Vec3{0, 1, 0} - Vec3{1, 0, 0}), 0.0); // out is its x
+        near(sms::length(rtn * Vec3{0, 0, 1} - Vec3{0, 1, 0}), 0.0); // along the track its y
+        near(sms::length(rtn * Vec3{1, 0, 0} - Vec3{0, 0, 1}), 0.0); // the normal its z
+        near(sms::length(lvlh * Vec3{0, 0, 1} - Vec3{1, 0, 0}), 0.0);
+        near(sms::length(lvlh * Vec3{1, 0, 0} - Vec3{0, -1, 0}), 0.0);
+        near(sms::length(lvlh * Vec3{0, -1, 0} - Vec3{0, 0, 1}), 0.0); // down is its z
+    }
+
+    void theSheetsSayWhatTheFrameShows()
+    {
+        QJsonObject run = runOf(QJsonArray{0.0});
+        QJsonObject body = run["body"].toObject();
+        body["mu"] = kMu;
+        run["body"] = body;
+        MissionView view(QStringLiteral("."));
+        view.resize(700, 600);
+        view.load(MissionData::read(run), false);
+        QVERIFY(view.state()[u"values"][u"sheets"].toArray().isEmpty());
+        QVERIFY(view.setToggle(QStringLiteral("orbitValues"), true));
+        QVERIFY(view.setToggle(QStringLiteral("attitudeValues"), true));
+        QCOMPARE(view.state()[u"values"][u"craft"].toString(), QStringLiteral("sat"));
+        QCOMPARE(view.state()[u"values"][u"sheets"][0][u"frame"].toString(), QStringLiteral("Earth, EME2000"));
+        QCOMPARE(valueOf(view, 0, QStringLiteral("Altitude")), QStringLiteral("622.000"));
+        QCOMPARE(valueOf(view, 0, QStringLiteral("Speed")), QStringLiteral("7.500000"));
+        QCOMPARE(valueOf(view, 0, QStringLiteral("Inclination")), QStringLiteral("0.000"));
+        QCOMPARE(valueOf(view, 1, QStringLiteral("q0 (scalar)")), QStringLiteral("1.000000"));
+        QCOMPARE(valueOf(view, 1, QStringLiteral("Yaw")), QStringLiteral("0.000"));
+        view.setFrame(1); // a quarter round: the body stays, the orbit frame has turned
+        view.setValues(0, QStringLiteral("rtn"));
+        QCOMPARE(view.state()[u"values"][u"sheets"][1][u"frame"].toString(), QStringLiteral("body from RTN"));
+        QCOMPARE(valueOf(view, 1, QStringLiteral("Yaw")), QStringLiteral("-90.000"));
+        QCOMPARE(valueOf(view, 1, QStringLiteral("q3")), QStringLiteral("-0.707107"));
+        view.setValues(7, QString()); // no such spacecraft: the last one
+        QCOMPARE(view.state()[u"values"][u"craft"].toString(), QStringLiteral("sat"));
+    }
+
+    void theSheetsKeepInsideTheView()
+    {
+        MissionView view(QStringLiteral("."));
+        view.load(MissionData::read(runOf(QJsonArray{0.0})), false);
+        view.setToggle(QStringLiteral("orbitValues"), true);
+        view.setToggle(QStringLiteral("attitudeValues"), true);
+        const auto box = [&](int which) { return view.state()[u"values"][u"sheets"][which][u"box"]; };
+        view.resize(900, 700); // one under the other
+        QCOMPARE(box(1)[0].toDouble(), box(0)[0].toDouble());
+        QVERIFY(box(1)[1].toDouble() >= box(0)[1].toDouble() + box(0)[3].toDouble());
+        view.resize(900, 330); // too low for that: side by side
+        QCOMPARE(box(1)[1].toDouble(), box(0)[1].toDouble());
+        QVERIFY(box(1)[0].toDouble() >= box(0)[0].toDouble() + box(0)[2].toDouble());
+        QVERIFY(box(1)[1].toDouble() + box(1)[3].toDouble() <= 330.0);
+        view.resize(300, 330); // and too narrow: the orbit's only
+        QVERIFY(box(0).isArray() && box(1).isNull());
+        view.resize(200, 100);
+        QVERIFY(box(0).isNull() && box(1).isNull());
+    }
+
+    void anotherFrameForTheElements()
+    {
+        QJsonObject run = runOf(QJsonArray{0.0});
+        QJsonObject body = run["body"].toObject(), craft = run["crafts"][0].toObject();
+        body["mu"] = kMu;
+        craft["element_dcm"] = QJsonArray{QJsonArray{1, 0, 0}, QJsonArray{0, 0, 1}, QJsonArray{0, -1, 0}};
+        craft["element_frame"] = "equator of epoch";
+        craft["alt"] = QJsonValue();
+        run["body"] = body;
+        run["crafts"] = QJsonArray{craft};
+        const sms::ValueSheet sheet = sms::orbitSheet(MissionData::read(run), 0, 0);
+        QCOMPARE(sheet.frame, QStringLiteral("Earth, equator of epoch"));
+        QCOMPARE(sheet.rows[0].name, QStringLiteral("Distance from centre"));
+        QCOMPARE(sheet.rows[0].value, QStringLiteral("7000.000"));
+        QCOMPARE(sheet.rows[4].value, QStringLiteral("90.000")); // the equator of EME2000 is upright in it
+    }
+
     void aDrivenArrayTurnsWithTheFrame()
     {
         MissionScene scene;

@@ -119,6 +119,7 @@ class LiveFeed:
         self.attitude: list[bool] = []
         self.drives: list[tuple[str, str]] = []  # (spacecraft, solar array) of each drive
         self.extent_m = 0.0  # [m] the largest apoapsis (or distance) at the start, for the view's first camera
+        self.mu_m3_s2 = 0.0  # [m^3/s^2] the central body's GM the run uses, for the orbit's elements; 0: not known
         self.count = 0  # samples pushed
         self.slept_s = 0.0  # [s] time spent waiting for the pace
 
@@ -315,6 +316,7 @@ def attach(service, feed: LiveFeed):
     attitudes = [attitude_source(service, handle) for _name, handle in handles]
     drives = {(name, array): messages for name, handle in handles for array, messages in drive_sources(handle).items()}
     feed.start([name for name, _handle in handles], [msg is not None for msg, _ in attitudes], 0.0, list(drives))
+    feed.mu_m3_s2 = float(service.mu or 0.0)
     probe = _probe_class()(feed, [handle.sc_object.scStateOutMsg for _name, handle in handles], attitudes,
                            list(drives.values()), [handle.eclipse_out_msg for _name, handle in handles], service.mu,
                            service.scenario.sim_settings.dynamics_task_rate_s,

@@ -84,6 +84,11 @@ readCraft(const QJsonObject& spec)
     add(craft.sunlight, spec[u"sunlight"]);
     add(craft.track, spec[u"track"]);
     add(craft.trackTimes, spec[u"tt"]);
+    const std::vector<double> axes = readNumbers(spec[u"element_dcm"]);
+    if (axes.size() == craft.elementAxes.m.size()) {
+        std::copy(axes.begin(), axes.end(), craft.elementAxes.m.begin());
+    }
+    craft.elementFrame = spec[u"element_frame"].toString();
     const QJsonObject mesh = spec[u"mesh"].toObject();
     add(craft.points, mesh[u"p"]);
     add(craft.normals, mesh[u"n"]);
@@ -139,6 +144,7 @@ MissionData::read(const QJsonObject& spec)
     data.bodyName = body[u"name"].toString();
     data.bodyRadius = body[u"radius"].toDouble();
     data.flattening = body[u"flattening"].toDouble();
+    data.mu = body[u"mu"].toDouble();
     data.earth = body[u"earth"].toBool();
     data.bodyPicture = body[u"picture"].toString();
     const QJsonObject shape = body[u"shape"].toObject();

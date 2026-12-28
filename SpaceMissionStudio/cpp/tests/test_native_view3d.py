@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QImage, QMouseEvent, QWheelEvent
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QWheelEvent
 from PySide6.QtWidgets import QApplication
 
 from spacemissionstudio import api
@@ -265,6 +265,110 @@ def test_without_opengl_the_view_says_so_and_goes_on():
     assert ran.returncode == 0, ran.stderr
     why, size = json.loads(ran.stdout.splitlines()[-1])
     assert "OpenGL" in why and size == 0
+
+
+def _values(view) -> dict:
+    """What the view's sheets say: each row's text by its name."""
+    return {row[0]: row[1] for sheet in view.native.state()["values"]["sheets"] for row in sheet["rows"]}
+
+
+def test_the_values_are_the_run_s_own_elements_and_attitude(qtbot):
+    """A real run with reaction wheels: at each frame the orbit's elements
+    in the view are those the run recorded, the quaternion and the 3-2-1
+    angles those of its recorded MRPs, to the last digit shown."""
+    from Basilisk.utilities import RigidBodyKinematics as rbk
+
+    scenario = api.load(api.template("07_attitude_pointing_with_adcs_hardware"))
+    scenario.sim_settings.duration_days = 0.01
+    result = api.run(scenario)
+    name = scenario.spacecraft[0].name
+    view = _open(qtbot, (scenario, result))
+    series = {key: result.series[f"{name}.{key}"] for key in (
+        "orbit_elements.semi_major_axis", "orbit_elements.eccentricity", "orbit_elements.inclination",
+        "orbit_elements.raan", "orbit_elements.arg_periapsis", "orbit_elements.true_anomaly", "attitude_sigma_BN")}
+    rows = ("Semi-major axis", "Eccentricity", "Inclination", "RAAN", "Arg. of periapsis", "True anomaly")
+    for frame in (0, len(view.scene.times_s) // 2, len(view.scene.times_s) - 1):
+        view.slider.setValue(frame)
+        shown = _values(view)
+        for row, item in zip(rows, series.values()):
+            k = int(np.searchsorted(item.time_s, view.scene.times_s[frame]))
+            assert item.time_s[k] == view.scene.times_s[frame]
+            wanted = float(item.data[k, 0]) / (1000.0 if item.units == "m" else 1.0)  # [km]
+            wanted = math.degrees(wanted) if item.units == "rad" else wanted
+            assert float(shown[row]) == pytest.approx(wanted, abs=6e-7 if row == "Eccentricity" else 6e-4), row
+        mrp = series["attitude_sigma_BN"]
+        dcm = rbk.MRP2C(mrp.data[int(np.searchsorted(mrp.time_s, view.scene.times_s[frame])), :3])
+        quaternion = rbk.C2EP(dcm)
+        np.testing.assert_allclose([float(shown[q]) for q in ("q0 (scalar)", "q1", "q2", "q3")],
+                                   quaternion * (1.0 if quaternion[0] >= 0.0 else -1.0), atol=6e-7)
+        np.testing.assert_allclose([float(shown[angle]) for angle in ("Yaw", "Pitch", "Roll")],
+                                   np.degrees(rbk.C2Euler321(dcm)), atol=6e-4)
+
+
+def test_the_values_go_on_with_a_live_run(qtbot):
+    """While a run goes on the sheets show its newest state; the orbit
+    frame as reference takes the turn of the orbit out of the attitude."""
+    from spacemissionstudio.engine.live_view import LiveFeed
+
+    scenario = api.load(api.template("01_two_body_circular_orbit"))
+    speed = math.sqrt(3.986004418e14 / RADIUS_M)  # [m/s]
+    feed = LiveFeed(duration_s=5800.0)
+    feed.start([scenario.spacecraft[0].name], [True], RADIUS_M)
+    feed.interval_used_s = 20.0  # [s]
+    feed.mu_m3_s2 = 3.986004418e14  # [m^3/s^2]
+
+    def push(start, stop):
+        for n in range(start, stop):
+            angle = 20.0 * n * speed / RADIUS_M  # [rad]
+            feed.push(20.0 * n, [(RADIUS_M * math.cos(angle), RADIUS_M * math.sin(angle), 0.0)],
+                      [(-speed * math.sin(angle), speed * math.cos(angle), 0.0)], [(0.0, 0.0, math.tan(angle / 4.0))])
+        return f"{math.degrees(angle):.3f}"
+
+    view = MissionViewWidget()
+    qtbot.addWidget(view)
+    view.resize(900, 640)
+    view.show()
+    view.start_live(scenario, feed)
+    for start, stop in ((0, 10), (10, 25)):
+        turned = push(start, stop)
+        wait_until_ready(qtbot, view)
+        qtbot.waitUntil(lambda: _values(view)["True anomaly"] == turned, timeout=20000)
+        shown = _values(view)
+        assert shown["Semi-major axis"] == "7000.000" and shown["Yaw"] == turned
+    view.values_menu.reference_group.actions()[1].trigger()
+    assert _values(view)["Yaw"] == "0.000" and _values(view)["q0 (scalar)"] == "1.000000"
+
+
+def test_the_values_are_drawn_and_leave_with_their_switches(qtbot):
+    """With the sheets on the view has their panel at the top left; V takes
+    them away, and the followed spacecraft's line comes back to the time."""
+    view = _open(qtbot, _run())
+    view.view_combo.setCurrentIndex(1)
+    boxes = [sheet["box"] for sheet in view.native.state()["values"]["sheets"]]
+    assert len(boxes) == 2 and all(boxes) and "altitude" not in view.native.state()["hud"]
+
+    def panel() -> bool:
+        wait_until_drawn(qtbot, view)
+        picture = _pixels(view.globe.grab().toImage())
+        ratio = picture.shape[1] / view.globe.width()
+        x, y, wide, high = (int(ratio * v) for v in boxes[0])
+        colour = np.array(QColor(view.native.state()["hudBackground"]).getRgb()[:3])
+        inside = picture[y + 2:y + high - 2, x + 2:x + wide - 2]
+        return float((np.abs(inside - colour).max(axis=2) < 4).mean()) > 0.5
+
+    qtbot.waitUntil(panel, timeout=20000)
+    view.values_menu.switch_action.trigger()
+    qtbot.waitUntil(lambda: not panel(), timeout=20000)
+    assert view.native.state()["values"]["sheets"] == [] and "altitude" in view.native.state()["hud"]
+
+
+def test_the_copied_values_are_those_of_the_frame(qtbot):
+    """Show › Copy values: the frame's numbers, as text for a spreadsheet."""
+    view = _open(qtbot, _run())
+    view.slider.setValue(30)
+    view.values_menu.copy_action.trigger()
+    text = QApplication.clipboard().text()
+    assert f"True anomaly\t{_values(view)['True anomaly']}\tdeg" in text and "T+00:05:00" in text
 
 
 def test_an_unknown_command_is_refused(qtbot):

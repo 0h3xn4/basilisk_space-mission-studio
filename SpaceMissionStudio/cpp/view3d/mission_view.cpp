@@ -50,6 +50,21 @@ elapsed(double seconds)
            u':' + two(rest % 60);
 }
 
+/// A sheet as `state()` gives it; `box`: where it is drawn, empty where the view has no room for it.
+QJsonObject
+described(const ValueSheet& sheet, const QRectF& box)
+{
+    QJsonArray rows;
+    for (const ValueRow& row : sheet.rows) {
+        rows.append(QJsonArray{row.name, row.value, row.unit});
+    }
+    const QJsonArray place{box.x(), box.y(), box.width(), box.height()};
+    return {{QStringLiteral("title"), sheet.title},
+            {QStringLiteral("frame"), sheet.frame},
+            {QStringLiteral("rows"), rows},
+            {QStringLiteral("box"), box.isEmpty() ? QJsonValue() : QJsonValue(place)}};
+}
+
 } // namespace
 
 MissionView::MissionView(const QString& pictures, QWidget* parent) : SceneWidget(true, parent), pictures_(pictures) {}
@@ -109,6 +124,9 @@ void
 MissionView::setView(const ViewChoice& view)
 {
     scene_.setView(view);
+    if (scene_.view().atCraft()) {
+        valuesOf_ = scene_.view().craft;
+    }
     change();
 }
 
@@ -129,9 +147,24 @@ MissionView::setCamera(const Vec3& position)
 bool
 MissionView::setToggle(const QString& name, bool on)
 {
-    const bool known = scene_.setToggle(name, on);
+    bool known = true;
+    if (name == u"orbitValues") {
+        orbitValues_ = on;
+    } else if (name == u"attitudeValues") {
+        attitudeValues_ = on;
+    } else {
+        known = scene_.setToggle(name, on);
+    }
     change();
     return known;
+}
+
+void
+MissionView::setValues(int craft, const QString& reference)
+{
+    valuesOf_ = static_cast<std::size_t>(std::max(0, craft));
+    reference_ = referenceNamed(reference);
+    change();
 }
 
 void
@@ -166,7 +199,7 @@ MissionView::build()
     scene.bodyPicture = QStringLiteral("%1/%2_%3.jpg").arg(pictures_, scene_.data().bodyPicture, kind);
     scene.starsPicture = QStringLiteral("%1/stars_%2.jpg").arg(pictures_, kind);
     scene.samples = samples();
-    asked_.push_back({scene.number, scene_.labels(), timeText(), craftText(), live_});
+    asked_.push_back({scene.number, scene_.labels(), timeText(), craftText(), live_, valuesCraft(), valueSheets()});
     return scene;
 }
 
@@ -205,7 +238,19 @@ MissionView::state() const
     said[u"starsTexture"] = size(last().stars);
     said[u"live"] = live_;
     said[u"badge"] = live_ ? QStringLiteral("LIVE") : QString();
-    said[u"hud"] = scene_.loaded() ? QString(timeText() + craftText()) : QString();
+    said[u"hud"] = QString();
+    said[u"values"] = QJsonValue();
+    if (scene_.loaded()) {
+        const Overlay now{0, {}, timeText(), craftText(), live_, valuesCraft(), valueSheets()};
+        const std::vector<SheetPlace> at = places(now);
+        said[u"hud"] = hud(now, orbitValues_ && !at.empty());
+        QJsonArray sheets;
+        for (std::size_t k = 0; k < now.sheets.size(); ++k) {
+            sheets.append(described(now.sheets[k], k < at.size() ? at[k].box : QRectF()));
+        }
+        said[u"values"] = QJsonObject{{QStringLiteral("craft"), scene_.data().crafts[now.valuesOf].name},
+                                      {QStringLiteral("sheets"), sheets}};
+    }
     said[u"hudBackground"] = look_.panel.name();
     said[u"clear"] = scene_.style().space.name();
     return said;
@@ -249,17 +294,146 @@ MissionView::paintPanel(QPainter& painter, const QRectF& box, int corner) const
     painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), corner, corner);
 }
 
-void
-MissionView::paintTime(QPainter& painter) const
+std::size_t
+MissionView::valuesCraft() const
 {
-    QFont mono(look_.mono);
-    mono.setPixelSize(look_.small);
-    QFont strong(look_.font);
-    strong.setPixelSize(look_.small);
-    strong.setWeight(QFont::DemiBold);
+    return std::min(valuesOf_, scene_.data().crafts.size() - 1);
+}
+
+std::vector<ValueSheet>
+MissionView::valueSheets() const
+{
+    std::vector<ValueSheet> sheets;
+    if (orbitValues_) {
+        sheets.push_back(orbitSheet(scene_.data(), valuesCraft(), scene_.frame()));
+    }
+    if (attitudeValues_) {
+        sheets.push_back(attitudeSheet(scene_.data(), valuesCraft(), scene_.frame(), reference_));
+    }
+    if (!sheets.empty()) { // the first one says whose they are
+        sheets.front().rows.insert(sheets.front().rows.begin(), {scene_.data().crafts[valuesCraft()].name, {}, {}});
+    }
+    return sheets;
+}
+
+QString
+MissionView::hud(const Overlay& over, bool orbitShown) const
+{
+    return orbitShown ? over.time : over.time + over.craft;
+}
+
+QFont
+MissionView::words(int weight) const
+{
+    QFont font(look_.font);
+    font.setPixelSize(look_.small);
+    font.setWeight(static_cast<QFont::Weight>(weight));
+    return font;
+}
+
+QFont
+MissionView::digits() const
+{
+    QFont font(look_.mono);
+    font.setPixelSize(look_.small);
+    return font;
+}
+
+std::vector<MissionView::SheetPlace>
+MissionView::places(const Overlay& over) const
+{
+    std::vector<SheetPlace> out;
+    const double margin = 3.0 * look_.gap, inner = 3.0 * look_.gap, between = 4.0 * look_.gap;
+    const QFontMetricsF plain(words(QFont::Normal)), strong(words(QFont::DemiBold)), mono(digits());
+    const double unitWidth = plain.horizontalAdvance(QStringLiteral("km/s"));
+    // Under the time, which has two lines while the orbit's sheet stands for the third.
+    const bool orbit = !over.sheets.empty() && orbitValues_;
+    const auto lines = static_cast<double>(hud(over, orbit).split(u'\n').size());
+    const double first = margin + lineHeight() * lines + 4.0 * look_.gap + 2.0 + 2.0 * look_.gap;
+    // One set of columns for both sheets, so that their numbers are in line.
+    SheetPlace columns;
+    // Room for the widest number there usually is: the sheets keep their width while the values change.
+    columns.values = mono.horizontalAdvance(QStringLiteral("-000000.000"));
+    double wide = 0.0;
+    for (const ValueSheet& sheet : over.sheets) {
+        wide = std::max(wide, strong.horizontalAdvance(sheet.title) + between + plain.horizontalAdvance(sheet.frame));
+        for (const ValueRow& row : sheet.rows) {
+            if (row.value.isEmpty()) {
+                wide = std::max(wide, strong.horizontalAdvance(row.name) + between);
+                continue;
+            }
+            columns.names = std::max(columns.names, plain.horizontalAdvance(row.name));
+            columns.values = std::max(columns.values, mono.horizontalAdvance(row.value));
+        }
+    }
+    const double table = columns.names + between + columns.values + 2.0 * look_.gap + unitWidth;
+    columns.names += std::max(0.0, wide - table);
+    const double outer = std::ceil(std::max(wide, table) + 2.0 * inner + 2.0);
+    double left = margin, top = first;
+    for (const ValueSheet& sheet : over.sheets) {
+        const double high = rowHeight() * static_cast<double>(sheet.rows.size() + 1) + 4.0 * look_.gap + 2.0;
+        if (!out.empty() && top + high + margin > height()) {
+            left = out.back().box.right() + 2.0 * look_.gap;
+            top = first;
+        }
+        SheetPlace place = columns;
+        place.box = QRectF(left, top, outer, high);
+        if (place.box.bottom() + margin > height() || place.box.right() + margin > width()) {
+            break;
+        }
+        top = place.box.bottom() + 2.0 * look_.gap;
+        out.push_back(place);
+    }
+    return out;
+}
+
+void
+MissionView::paintSheet(QPainter& painter, const ValueSheet& sheet, const SheetPlace& place) const
+{
+    paintPanel(painter, place.box, look_.corner);
+    const double inner = 3.0 * look_.gap + 1.0;
+    const double left = place.box.left() + inner, wide = place.box.width() - 2.0 * inner;
+    double top = place.box.top() + 2.0 * look_.gap + 1.0;
+    const auto put = [&](double from, double width, Qt::Alignment side, const QFont& font, const QColor& colour,
+                         const QString& text) {
+        painter.setFont(font);
+        painter.setPen(colour);
+        painter.drawText(QRectF(from, top, width, rowHeight()), side | Qt::AlignVCenter, text);
+    };
+    const QFont plain = words(QFont::Normal), strong = words(QFont::DemiBold), mono = digits();
+    auto row = sheet.rows.begin();
+    if (&sheet == &shown_.sheets.front()) { // whose values these are, with the colour of its orbit
+        const std::vector<QColor>& colours = scene_.style().crafts;
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(colours[shown_.valuesOf % colours.size()]);
+        painter.drawEllipse(QRectF(left, top + rowHeight() / 2.0 - look_.gap, 2.0 * look_.gap, 2.0 * look_.gap));
+        const double dot = 3.0 * look_.gap;
+        put(left + dot, wide - dot, Qt::AlignLeft, strong, look_.text, row->name);
+        top += rowHeight();
+        ++row;
+    }
+    put(left, wide, Qt::AlignLeft, strong, look_.text, sheet.title);
+    put(left, wide, Qt::AlignRight, plain, look_.muted, sheet.frame);
+    top += rowHeight();
+    const double numbers = left + place.names + 4.0 * look_.gap;
+    const double units = numbers + place.values + 2.0 * look_.gap;
+    for (; row != sheet.rows.end(); ++row) {
+        put(left, wide, Qt::AlignLeft, plain, look_.muted, row->name);
+        if (!row->value.isEmpty()) {
+            put(numbers, place.values, Qt::AlignRight, mono, look_.text, row->value);
+            put(units, place.box.right() - units, Qt::AlignLeft, plain, look_.muted, row->unit);
+        }
+        top += rowHeight();
+    }
+}
+
+void
+MissionView::paintTime(QPainter& painter, const QString& text) const
+{
+    const QFont mono = digits(), strong = words(QFont::DemiBold);
     const QFontMetricsF metrics(mono), badge(strong);
-    const QStringList lines = shown_.time.split(u'\n') + shown_.craft.split(u'\n', Qt::SkipEmptyParts);
-    const double lineHeight = look_.small + 2.0 * look_.gap;
+    const QStringList lines = text.split(u'\n');
+    const double high = lineHeight();
     const double liveWidth = shown_.live ? badge.horizontalAdvance(QStringLiteral("LIVE")) + 4.0 * look_.gap : 0.0;
     double wide = 0.0;
     for (qsizetype k = 0; k < lines.size(); ++k) {
@@ -267,26 +441,26 @@ MissionView::paintTime(QPainter& painter) const
     }
     const double left = 3.0 * look_.gap, inner = 3.0 * look_.gap;
     const QRectF box(left, left, wide + 2.0 * inner + 2.0,
-                     lineHeight * static_cast<double>(lines.size()) + 4.0 * look_.gap + 2.0);
+                     high * static_cast<double>(lines.size()) + 4.0 * look_.gap + 2.0);
     paintPanel(painter, box, look_.corner);
     double top = box.top() + 2.0 * look_.gap + 1.0;
     painter.setFont(mono);
     for (qsizetype k = 0; k < lines.size(); ++k) {
         painter.setPen(k < 2 ? look_.text : look_.muted);
-        painter.drawText(QRectF(box.left() + inner + 1.0, top, wide, lineHeight), Qt::AlignLeft | Qt::AlignVCenter,
+        painter.drawText(QRectF(box.left() + inner + 1.0, top, wide, high), Qt::AlignLeft | Qt::AlignVCenter,
                          lines[k]);
         if (k == 1 && shown_.live) {
             const double from = box.left() + inner + 1.0 + metrics.horizontalAdvance(lines[k]) + 2.0 * look_.gap;
             painter.setPen(Qt::NoPen);
             painter.setBrush(look_.live);
-            const QRectF place(from, top + 1.0, liveWidth - 2.0 * look_.gap, lineHeight - 2.0);
+            const QRectF place(from, top + 1.0, liveWidth - 2.0 * look_.gap, high - 2.0);
             painter.drawRoundedRect(place, look_.cornerSmall, look_.cornerSmall);
             painter.setPen(look_.text);
             painter.setFont(strong);
             painter.drawText(place, Qt::AlignCenter, QStringLiteral("LIVE"));
             painter.setFont(mono);
         }
-        top += lineHeight;
+        top += high;
     }
 }
 
@@ -352,7 +526,11 @@ MissionView::paintEvent(QPaintEvent*)
             paintLabel(painter, label);
         }
     }
-    paintTime(painter);
+    const std::vector<SheetPlace> at = places(shown_);
+    paintTime(painter, hud(shown_, orbitValues_ && !at.empty()));
+    for (std::size_t k = 0; k < at.size(); ++k) {
+        paintSheet(painter, shown_.sheets[k], at[k]);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ the user
