@@ -339,6 +339,16 @@ def test_the_values_are_the_run_s_own_elements_and_attitude(qtbot):
             rate.data[int(np.searchsorted(rate.time_s, view.scene.times_s[frame])), :3]), atol=6e-7)
 
 
+def test_a_run_without_attitude_has_none_in_its_values(qtbot):
+    """The view draws such a spacecraft facing the Earth (template 03);
+    that attitude is not the run's, so the sheet does not show it."""
+    scenario, result = _run("03_geo_station_keeping")
+    del result.series[f"{scenario.spacecraft[0].name}.attitude_sigma_BN"]
+    view = _open(qtbot, (scenario, result))
+    assert view.scene.crafts[0].nominal_axes is not None and view.scene.crafts[0].dcm_BN is not None
+    assert [row[0] for row in view.native.state()["values"]["sheets"][1]["rows"]] == ["No attitude in this run"]
+
+
 def test_the_values_go_on_with_a_live_run(qtbot):
     """While a run goes on the sheets show its newest state; the orbit
     frame as reference takes the turn of the orbit out of the attitude."""

@@ -22,7 +22,9 @@ the orbit (altitude, velocity, elements) in the 3D view during a run.
   `engine.body_rotation`, since SPICE belongs to the run. The attitude is
   from EME2000 at first, as in the plots, with RTN (`plot_frames.rtn_axes`)
   and LVLH as choices. The body rate is always `omega_BN_B`, relative to
-  EME2000 in body axes as the results record it, and its heading says so. The GM is the run's own. Without it, the elements
+  EME2000 in body axes as the results record it, and its heading says so. A run without an attitude has no values for
+  it, although the view draws the spacecraft facing its body. The GM is the
+  run's own. Without it, the elements
   are a dash, and never use the Earth's GM for another body.
 - **OV-5: the web page has no sheets.** It remains only for an install from
   source without the C++ libraries. Its entries are disabled and say why.
