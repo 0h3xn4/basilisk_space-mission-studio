@@ -50,7 +50,8 @@ are where ``fsw_params``' shape is enforced today.
 
 Minimum command set (per this project's current scope decision)
 -------------------------------------------------------------------
-``propagate``, ``maneuver`` (impulsive delta-V), ``lambert_transfer``
+``propagate``, ``maneuver`` (an impulsive delta-V, or a finite burn with
+thrust and Isp: schema 38), ``lambert_transfer``
 (solves for the impulsive delta-V that reaches a target position after a
 given time of flight, via Basilisk's own ``lambertPlanner``/
 ``lambertSolver``/``lambertValidator`` chain, then applies it immediately
@@ -80,9 +81,10 @@ from __future__ import annotations
 
 import ast
 import copy
+import math
 import operator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypeGuard
 
 from .epochs import parse_epoch_utc
 
@@ -92,22 +94,28 @@ SUPPORTED_COMMAND_KINDS = (
 
 # propagate.stop_condition
 SUPPORTED_STOP_CONDITIONS = ("duration", "epoch", "event")
-# propagate.stop_condition == "event": which orbital event to stop at.
-# Deliberately just these two for v1 -- the two orbital events that are
-# unambiguous from osculating elements alone (true anomaly wrapping through
-# 0 or pi), matching "at least one orbital-event condition if feasible"
-# from this feature's own scope. Both are meant to be implemented on top of
-# Basilisk's OWN event mechanism (SimulationBaseClass.EventHandlerClass's
-# conditionFunction/actionFunction/terminal=True -- verified against this
-# checkout's source during planning, see the project design discussion)
-# rather than a hand-rolled polling loop -- that's engine.mission_engine's
-# job, not this module's; this module only needs to capture enough
-# information for that engine code to do so later.
-SUPPORTED_EVENT_KINDS = ("periapsis", "apoapsis", "pass_start", "pass_end")
+# propagate.stop_condition == "event": what ends it, checked every dynamics
+# step (engine.stop_events; decisions SE-1 to SE-6). The apsides, the nodes on
+# the inertial equator, a true anomaly; a height or a distance from the centre
+# passed going up or down; a latitude passed northbound or southbound; the
+# start and end of a pass and of an eclipse.
+SUPPORTED_EVENT_KINDS = ("periapsis", "apoapsis", "pass_start", "pass_end", "ascending_node", "descending_node",
+                         "true_anomaly", "altitude_rising", "altitude_falling", "distance_rising",
+                         "distance_falling", "latitude_northbound", "latitude_southbound", "eclipse_start",
+                         "eclipse_end")
 # The event kinds that also need propagate.ground_station: the start or end
 # of the next pass over that station (its groundLocation access turning on,
 # or off). "pass_start" during a pass waits for the NEXT pass.
 PASS_EVENT_KINDS = ("pass_start", "pass_end")
+# The start or end of the next eclipse (any shading): the run needs the Sun.
+ECLIPSE_EVENT_KINDS = ("eclipse_start", "eclipse_end")
+# The event kinds that also need a value: the parameter that holds it, and its lowest and highest.
+EVENT_VALUES = {
+    "true_anomaly": ("true_anomaly_deg", -360.0, 360.0),
+    "altitude_rising": ("altitude_km", -1.0e4, 1.0e9), "altitude_falling": ("altitude_km", -1.0e4, 1.0e9),
+    "distance_rising": ("distance_km", 1.0e-3, 1.0e10), "distance_falling": ("distance_km", 1.0e-3, 1.0e10),
+    "latitude_northbound": ("latitude_deg", -90.0, 90.0), "latitude_southbound": ("latitude_deg", -90.0, 90.0),
+}
 
 # maneuver.frame -- "inertial" applies delta_v_m_s directly in the N frame
 # (matching Basilisk's own examples/scenarioOrbitManeuver.py exactly);
@@ -116,6 +124,22 @@ PASS_EVENT_KINDS = ("pass_start", "pass_end")
 # ConstantThrustConfig) to rotate delta_v_m_s into the inertial frame
 # before applying it -- engine.mission_engine's job, not this module's.
 SUPPORTED_MANEUVER_FRAMES = ("inertial", "vnb", "rtn")
+# maneuver.burn (schema 38, decisions FB-1 to FB-8): "impulsive" (the default)
+# changes the velocity at once; "finite" pushes with maneuver.thrust_n at
+# maneuver.isp_s for as long as the delta-V takes, or for maneuver.burn_time_s
+# along the direction of delta_v_m_s, and the mission clock runs meanwhile.
+SUPPORTED_BURNS = ("impulsive", "finite")
+# maneuver.timing of a finite burn: it starts where the step comes, or its
+# middle is there: the propagate just before the burn then stops half the burn
+# time early.
+SUPPORTED_BURN_TIMINGS = ("start", "centered")
+# maneuver.steering of a finite burn: the thrust keeps its inertial direction,
+# or turns with the orbit's frame ("vnb", "rtn").
+SUPPORTED_BURN_STEERINGS = ("inertial", "frame")
+
+
+def _is_number(value) -> TypeGuard[float]:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _collect(errors: list[str], path: str, condition: bool, message: str) -> None:
@@ -225,6 +249,11 @@ class Command:
                 _collect(errors, path, isinstance(ground_station, str) and bool(ground_station),
                           f"propagate.ground_station must name the station whose pass ends this propagate "
                           f"when event_kind is {event_kind!r}")
+            elif event_kind in EVENT_VALUES:
+                key, low, high = EVENT_VALUES[event_kind]
+                _collect(errors, path, _is_number(self.params.get(key)) and low <= self.params[key] <= high,
+                          f"propagate.{key} must be a number from {low:g} to {high:g} when event_kind is "
+                          f"{event_kind!r}")
 
     def _validate_maneuver(self, path: str, errors: list[str]) -> None:
         spacecraft = self.params.get("spacecraft")
@@ -237,6 +266,29 @@ class Command:
         frame = self.params.get("frame", "inertial")
         _collect(errors, path, frame in SUPPORTED_MANEUVER_FRAMES,
                   f"maneuver.frame {frame!r} must be one of {SUPPORTED_MANEUVER_FRAMES}")
+        burn = self.params.get("burn", "impulsive")
+        _collect(errors, path, burn in SUPPORTED_BURNS, f"maneuver.burn {burn!r} must be one of {SUPPORTED_BURNS}")
+        if burn == "finite":
+            self._validate_finite_burn(path, errors)
+
+    def _validate_finite_burn(self, path: str, errors: list[str]) -> None:
+        thrust_n, isp_s = self.params.get("thrust_n"), self.params.get("isp_s")
+        _collect(errors, path, _is_number(thrust_n) and thrust_n > 0,
+                  "maneuver.thrust_n must be a number > 0 [N] when burn is 'finite'")
+        _collect(errors, path, _is_number(isp_s) and isp_s > 0,
+                  "maneuver.isp_s must be a number > 0 [s] when burn is 'finite'")
+        burn_time_s = self.params.get("burn_time_s")
+        _collect(errors, path, burn_time_s is None or (_is_number(burn_time_s) and burn_time_s > 0),
+                  "maneuver.burn_time_s must be a number > 0 [s], or left out for the time that delta_v_m_s takes")
+        delta_v_m_s = self.params.get("delta_v_m_s")
+        if isinstance(delta_v_m_s, list) and len(delta_v_m_s) == 3 and all(_is_number(v) for v in delta_v_m_s):
+            _collect(errors, path, any(v != 0 for v in delta_v_m_s),
+                      "maneuver.delta_v_m_s must not be zero when burn is 'finite': it gives the direction")
+        timing, steering = self.params.get("timing", "start"), self.params.get("steering", "inertial")
+        _collect(errors, path, timing in SUPPORTED_BURN_TIMINGS,
+                  f"maneuver.timing {timing!r} must be one of {SUPPORTED_BURN_TIMINGS}")
+        _collect(errors, path, steering in SUPPORTED_BURN_STEERINGS,
+                  f"maneuver.steering {steering!r} must be one of {SUPPORTED_BURN_STEERINGS}")
 
     def _validate_lambert_transfer(self, path: str, errors: list[str]) -> None:
         spacecraft = self.params.get("spacecraft")
@@ -351,6 +403,66 @@ def report_before_propagate_errors(commands: list[Command], path: str = "mission
             return [f"{path}[{i}]: this report runs before any propagate, so nothing has been recorded yet -- "
                     "add a propagate command before it"]
     return []
+
+
+def is_finite_burn(command: Command) -> bool:
+    """True for a ``maneuver`` flown with thrust over time (``burn`` "finite")."""
+    # Not params.get(): a run records each default it reads that way, and an impulsive burn's record stays as it was.
+    return command.kind == "maneuver" and "burn" in command.params and command.params["burn"] == "finite"
+
+
+def is_centered_burn(command: Command) -> bool:
+    """True for a finite burn whose middle, not its start, is where the step comes."""
+    return is_finite_burn(command) and command.params.get("timing", "start") == "centered"
+
+
+def finite_burn_spacecraft(commands: list[Command]) -> list[str]:
+    """The spacecraft with an enabled finite burn in ``commands`` or their children, each once."""
+    found: list[str] = []
+    for command in commands:
+        if not command.enabled:
+            continue
+        if is_finite_burn(command) and command.params.get("spacecraft"):
+            found.append(str(command.params["spacecraft"]))
+        found += finite_burn_spacecraft(command.children)
+    return list(dict.fromkeys(found))
+
+
+def centered_burn_errors(commands: list[Command], path: str = "mission_sequence") -> list[str]:
+    """A centred burn needs the propagate just before it, which stops half
+    the burn time early: one error per centred burn whose step before it is
+    something else, or stops at a pass or an eclipse, whose time is known
+    only when it comes (decision FB-4)."""
+    errors: list[str] = []
+    before: Command | None = None
+    for i, command in enumerate(commands):
+        if not command.enabled:
+            continue
+        item = f"{path}[{i}]" + (f" ({command.label!r})" if command.label else "")
+        if is_centered_burn(command):
+            if before is None or before.kind != "propagate":
+                errors.append(f"{item}: a centered burn starts half its burn time early, so the step just before it "
+                              "must be a propagate; use timing 'start' here")
+            elif (before.params.get("stop_condition") == "event"
+                  and before.params.get("event_kind") in PASS_EVENT_KINDS + ECLIPSE_EVENT_KINDS):
+                errors.append(f"{item}: a centered burn cannot follow a propagate to {before.params['event_kind']}, "
+                              "whose time is known only when it comes; use timing 'start' here")
+        errors += centered_burn_errors(command.children, f"{path}[{i}].children")
+        before = command
+    return errors
+
+
+def order_errors(commands: list[Command], path: str = "mission_sequence") -> list[str]:
+    """What is wrong with the order of the steps, not with one step alone."""
+    return report_before_propagate_errors(commands, path) + centered_burn_errors(commands, path)
+
+
+def eclipse_stops(commands: list[Command]) -> bool:
+    """True when an enabled propagate in ``commands`` or their children stops at an eclipse."""
+    return any(command.enabled and (
+        (command.kind == "propagate" and command.params.get("stop_condition") == "event"
+         and command.params.get("event_kind") in ECLIPSE_EVENT_KINDS) or eclipse_stops(command.children))
+        for command in commands)
 
 
 def script_blocks(commands: list[Command], path: str = "mission_sequence") -> list[tuple[str, Command]]:

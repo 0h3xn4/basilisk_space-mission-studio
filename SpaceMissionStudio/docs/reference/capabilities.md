@@ -472,8 +472,8 @@ style of GMAT and FreeFlyer. The Mission Sequence has these commands:
 
 | Command | What it does |
 |---|---|
-| `propagate` | Propagates for a duration, to an epoch, or to a stop condition: periapsis, apoapsis, or the start or end of the next ground-station pass |
-| `maneuver` | An impulsive delta-V (inertial, VNB or RTN) |
+| `propagate` | Propagates for a duration, to an epoch, or to a stop condition: an apsis, a node, a true anomaly, an altitude, a distance, a latitude, or the start or end of the next ground-station pass or eclipse |
+| `maneuver` | An impulsive delta-V (inertial, VNB or RTN), or a finite burn: thrust over time, with its propellant and its gravity loss ([Finite burns](../models/finite-burns.md)) |
 | `lambert_transfer` | Solves for the impulsive delta-V that reaches a target position after a given time of flight, with Basilisk's own `lambertPlanner`, `lambertSolver` and `lambertValidator` |
 | `assignment`, `report` | Set a value, write a report |
 | `if`, `while` | Conditionals |

@@ -71,7 +71,11 @@ from PySide6.QtWidgets import (
 
 from ..schema.command import (
     SUPPORTED_COMMAND_KINDS,
+    EVENT_VALUES,
     PASS_EVENT_KINDS,
+    SUPPORTED_BURN_STEERINGS,
+    SUPPORTED_BURN_TIMINGS,
+    SUPPORTED_BURNS,
     SUPPORTED_EVENT_KINDS,
     SUPPORTED_MANEUVER_FRAMES,
     SUPPORTED_STOP_CONDITIONS,
@@ -138,9 +142,14 @@ _STEP_FIELDS = {
     "stop_condition_combo": "params.stop_condition", "duration_days_spin": "params.duration_days",
     "stop_epoch_edit": "params.stop_epoch_utc", "event_kind_combo": "params.event_kind",
     "propagate_event_spacecraft_combo": "params.spacecraft", "propagate_event_station_combo": "params.ground_station",
+    "event_true_anomaly_spin": "params.true_anomaly_deg", "event_altitude_spin": "params.altitude_km",
+    "event_distance_spin": "params.distance_km", "event_latitude_spin": "params.latitude_deg",
     "maneuver_spacecraft_combo": "params.spacecraft", "delta_v_x_spin": "params.delta_v_m_s[0]",
     "delta_v_y_spin": "params.delta_v_m_s[1]", "delta_v_z_spin": "params.delta_v_m_s[2]",
-    "maneuver_frame_combo": "params.frame", "lambert_spacecraft_combo": "params.spacecraft",
+    "maneuver_frame_combo": "params.frame", "maneuver_burn_combo": "params.burn",
+    "maneuver_thrust_spin": "params.thrust_n", "maneuver_isp_spin": "params.isp_s",
+    "maneuver_burn_time_spin": "params.burn_time_s", "maneuver_timing_combo": "params.timing",
+    "maneuver_steering_combo": "params.steering", "lambert_spacecraft_combo": "params.spacecraft",
     "lambert_target_x_spin": "params.target_position_m[0]", "lambert_target_y_spin": "params.target_position_m[1]",
     "lambert_target_z_spin": "params.target_position_m[2]", "lambert_tof_spin": "params.time_of_flight_s",
     "lambert_num_rev_spin": "params.num_revolutions", "lambert_max_dist_spin": "params.max_distance_target_m",
@@ -157,11 +166,16 @@ _PAGE_FIELDS = {
         "stop_condition_combo": "params.stop_condition", "duration_days_spin": "params.duration_days",
         "stop_epoch_edit": "params.stop_epoch_utc", "event_kind_combo": "params.event_kind",
         "propagate_event_spacecraft_combo": "params.spacecraft",
-        "propagate_event_station_combo": "params.ground_station"},
+        "propagate_event_station_combo": "params.ground_station",
+        "event_true_anomaly_spin": "params.true_anomaly_deg", "event_altitude_spin": "params.altitude_km",
+        "event_distance_spin": "params.distance_km", "event_latitude_spin": "params.latitude_deg"},
     "maneuver": {
         "maneuver_spacecraft_combo": "params.spacecraft", "delta_v_x_spin": "params.delta_v_m_s[0]",
         "delta_v_y_spin": "params.delta_v_m_s[1]", "delta_v_z_spin": "params.delta_v_m_s[2]",
-        "maneuver_frame_combo": "params.frame"},
+        "maneuver_frame_combo": "params.frame", "maneuver_burn_combo": "params.burn",
+        "maneuver_thrust_spin": "params.thrust_n", "maneuver_isp_spin": "params.isp_s",
+        "maneuver_burn_time_spin": "params.burn_time_s", "maneuver_timing_combo": "params.timing",
+        "maneuver_steering_combo": "params.steering"},
     "lambert_transfer": {
         "lambert_spacecraft_combo": "params.spacecraft", "lambert_target_x_spin": "params.target_position_m[0]",
         "lambert_target_y_spin": "params.target_position_m[1]", "lambert_target_z_spin": "params.target_position_m[2]",
@@ -197,7 +211,7 @@ class _CommandEditorDialog(QDialog):
             "in the tree) starting from the scenario's own initial conditions – each command "
             "picks up exactly where the previous one left off:\n\n"
             "propagate: just advance the simulation (no maneuver) until a stop condition.\n"
-            "maneuver: an instantaneous delta-V impulse.\n"
+            "maneuver: a burn, as an instantaneous delta-V impulse or with thrust over time.\n"
             "lambert_transfer: solve for, and apply, the delta-V to reach a target position by "
             "a given time.\n"
             "assignment: change a running controller's parameter (e.g. thrust) mid-mission.\n"
@@ -300,8 +314,8 @@ class _CommandEditorDialog(QDialog):
             "When this propagate step stops and moves on to the next command:\n"
             "duration: after a fixed number of days (below).\n"
             "epoch: at a specific calendar date/time (below).\n"
-            "event: as soon as a chosen spacecraft event happens (periapsis, apoapsis, or the start or "
-            "end of the next pass over a ground station) – below."
+            "event: as soon as a chosen spacecraft event happens (an apsis, a node, a true anomaly, a height, a "
+            "distance, a latitude, a ground station pass or an eclipse) – below."
         )
         self.stop_condition_combo.addItems(list(SUPPORTED_STOP_CONDITIONS))
         index = self.stop_condition_combo.findText(params.get("stop_condition", "duration"))
@@ -338,7 +352,16 @@ class _CommandEditorDialog(QDialog):
             "periapsis: stop at the next closest approach to the central body.\n"
             "apoapsis: stop at the next farthest point from the central body.\n"
             "pass_start: stop when the next pass over the ground station below begins.\n"
-            "pass_end: stop when the current (or next) pass over that station ends."
+            "pass_end: stop when the current (or next) pass over that station ends.\n"
+            "ascending_node, descending_node: stop when the spacecraft crosses the equator (the plane that the "
+            "RAAN counts in) northbound or southbound.\n"
+            "true_anomaly: stop at the true anomaly below; on a circular orbit use a node or a latitude.\n"
+            "altitude_rising, altitude_falling: stop when the height below is passed going up or down.\n"
+            "distance_rising, distance_falling: the same for the distance from the central body's centre.\n"
+            "latitude_northbound, latitude_southbound: stop when the latitude below is passed.\n"
+            "eclipse_start, eclipse_end: stop when the next eclipse begins or ends (any shading); the Sun must be "
+            "one of the third-body perturbers.\n"
+            "The run stops within one dynamics step after the event."
         )
         self.event_kind_combo.addItems(list(SUPPORTED_EVENT_KINDS))
         event_index = self.event_kind_combo.findText(params.get("event_kind", SUPPORTED_EVENT_KINDS[0]))
@@ -353,8 +376,28 @@ class _CommandEditorDialog(QDialog):
         _offer_names(self.propagate_event_station_combo, self._ground_station_names, params.get("ground_station", ""))
         event_form.addRow("Ground station", self.propagate_event_station_combo)
         self.propagate_event_station_label = event_form.labelForField(self.propagate_event_station_combo)
-        self.event_kind_combo.currentTextChanged.connect(self._update_event_station_visibility)
-        self._update_event_station_visibility(self.event_kind_combo.currentText())
+        self._event_form = event_form
+        self._event_value_spins: dict[str, QDoubleSpinBox] = {}
+        for attribute, key, title, decimals, default, tip in (
+                ("event_true_anomaly_spin", "true_anomaly_deg", "True anomaly [deg]", 4, 0.0,
+                 "The osculating true anomaly to stop at: 0 is the periapsis, 180 the apoapsis."),
+                ("event_altitude_spin", "altitude_km", "Altitude [km]", 6, 500.0,
+                 "The height over the central body's equatorial radius to stop at."),
+                ("event_distance_spin", "distance_km", "Distance [km]", 6, 7000.0,
+                 "The distance from the central body's centre to stop at."),
+                ("event_latitude_spin", "latitude_deg", "Latitude [deg]", 4, 0.0,
+                 "The latitude under the spacecraft to stop at, geodetic on the Earth. South is negative.")):
+            _key, low, high = next(limits for limits in EVENT_VALUES.values() if limits[0] == key)
+            spin = PreciseDoubleSpinBox()
+            spin.setRange(low, high)
+            spin.setDecimals(decimals)
+            spin.setValue(float(params.get(key, default)))
+            spin.setToolTip(tip)
+            setattr(self, attribute, spin)
+            self._event_value_spins[key] = spin
+            event_form.addRow(title, spin)
+        self.event_kind_combo.currentTextChanged.connect(self._update_event_rows)
+        self._update_event_rows(self.event_kind_combo.currentText())
         self.propagate_stop_stack.addWidget(event_page)
 
         self.stop_condition_combo.currentTextChanged.connect(
@@ -366,10 +409,14 @@ class _CommandEditorDialog(QDialog):
 
         self.stack.addWidget(page)
 
-    def _update_event_station_visibility(self, event_kind: str) -> None:
+    def _update_event_rows(self, event_kind: str) -> None:
+        """Show the fields that ``event_kind`` needs: a station, or its value."""
         visible = event_kind in PASS_EVENT_KINDS
         self.propagate_event_station_combo.setVisible(visible)
         self.propagate_event_station_label.setVisible(visible)
+        needed = EVENT_VALUES.get(event_kind, ("",))[0]
+        for key, spin in self._event_value_spins.items():
+            self._event_form.setRowVisible(spin, key == needed)
 
     def _build_maneuver_page(self, params: dict) -> None:
         page = QWidget()
@@ -385,9 +432,8 @@ class _CommandEditorDialog(QDialog):
         self.delta_v_y_spin = _spin_component(delta_v[1] if len(delta_v) > 1 else 0.0)
         self.delta_v_z_spin = _spin_component(delta_v[2] if len(delta_v) > 2 else 0.0)
         _delta_v_tip = (
-            "An INSTANTANEOUS velocity change applied the moment this command runs (an idealized "
-            "impulsive burn – no finite burn duration or propellant/thrust-hardware modeling), "
-            "in the frame chosen below."
+            "The velocity change of the burn, in the frame chosen below. An impulsive burn applies it at once, the "
+            "moment this command runs, and uses no propellant. A finite burn takes the time that the thrust needs."
         )
         for box in (self.delta_v_x_spin, self.delta_v_y_spin, self.delta_v_z_spin):
             box.setToolTip(_delta_v_tip)
@@ -409,8 +455,67 @@ class _CommandEditorDialog(QDialog):
             "rtn: radial/transverse/normal orbit frame."
         )
         form.addRow("Frame", self.maneuver_frame_combo)
+        self._build_finite_burn_rows(form, params)
 
         self.stack.addWidget(page)
+
+    def _build_finite_burn_rows(self, form: QFormLayout, params: dict) -> None:
+        """How the burn is flown, and what a finite burn needs."""
+        self._maneuver_form = form
+        self.maneuver_burn_combo = self._choice(SUPPORTED_BURNS, params.get("burn"), (
+            "impulsive: the velocity changes at once and the mass stays.\n"
+            "finite: the thrust below pushes until the delta-V is given. The mission clock runs meanwhile, and the "
+            "propellant leaves the spacecraft's mass. The attitude and the tanks have no part in it."))
+        form.addRow("Burn", self.maneuver_burn_combo)
+        self.maneuver_thrust_spin = PreciseDoubleSpinBox()
+        self.maneuver_thrust_spin.setRange(1.0e-9, 1.0e9)
+        self.maneuver_thrust_spin.setDecimals(9)
+        self.maneuver_thrust_spin.setValue(float(params.get("thrust_n", 1.0)))
+        self.maneuver_thrust_spin.setToolTip("The thrust while the engine burns. It acts at the body's origin: with "
+                                             "the centre of mass elsewhere it also turns the spacecraft.")
+        form.addRow("Thrust [N]", self.maneuver_thrust_spin)
+        self.maneuver_isp_spin = PreciseDoubleSpinBox()
+        self.maneuver_isp_spin.setRange(1.0e-3, 1.0e6)
+        self.maneuver_isp_spin.setDecimals(3)
+        self.maneuver_isp_spin.setValue(float(params.get("isp_s", 220.0)))
+        self.maneuver_isp_spin.setToolTip("The specific impulse of the engine: it sets the propellant that the burn "
+                                          "uses.")
+        form.addRow("Specific impulse [s]", self.maneuver_isp_spin)
+        self.maneuver_burn_time_spin = PreciseDoubleSpinBox()
+        self.maneuver_burn_time_spin.setRange(0.0, 1.0e8)
+        self.maneuver_burn_time_spin.setDecimals(3)
+        self.maneuver_burn_time_spin.setSpecialValueText("as the delta-V takes")
+        self.maneuver_burn_time_spin.setValue(float(params.get("burn_time_s") or 0.0))
+        self.maneuver_burn_time_spin.setToolTip("0: the burn lasts as long as the delta-V above takes. Any other "
+                                                "time: the burn lasts that long, and the delta-V gives only its "
+                                                "direction. A solve can change this time.")
+        form.addRow("Burn time [s]", self.maneuver_burn_time_spin)
+        self.maneuver_timing_combo = self._choice(SUPPORTED_BURN_TIMINGS, params.get("timing"), (
+            "start: the burn starts where the step before it ends.\n"
+            "centered: the middle of the burn is there. The propagate just before it stops half the burn time "
+            "early; it cannot be one that stops at a pass or an eclipse."))
+        form.addRow("Timing", self.maneuver_timing_combo)
+        self.maneuver_steering_combo = self._choice(SUPPORTED_BURN_STEERINGS, params.get("steering"), (
+            "inertial: the thrust keeps the direction that it has at the planned point.\n"
+            "frame: the thrust turns with the frame above during the burn."))
+        form.addRow("Steering", self.maneuver_steering_combo)
+        self._finite_burn_rows = (self.maneuver_thrust_spin, self.maneuver_isp_spin, self.maneuver_burn_time_spin,
+                                  self.maneuver_timing_combo, self.maneuver_steering_combo)
+        self.maneuver_burn_combo.currentTextChanged.connect(self._update_finite_burn_rows)
+        self._update_finite_burn_rows(self.maneuver_burn_combo.currentText())
+
+    @staticmethod
+    def _choice(choices: tuple[str, ...], value: str | None, tip: str) -> ComboBox:
+        """A list of ``choices`` at ``value``, or at the first."""
+        combo = ComboBox()
+        combo.addItems(list(choices))
+        combo.setCurrentIndex(max(combo.findText(value or choices[0]), 0))
+        combo.setToolTip(tip)
+        return combo
+
+    def _update_finite_burn_rows(self, burn: str) -> None:
+        for widget in self._finite_burn_rows:
+            self._maneuver_form.setRowVisible(widget, burn == "finite")
 
     def _build_lambert_transfer_page(self, params: dict) -> None:
         page = QWidget()
@@ -670,14 +775,24 @@ class _CommandEditorDialog(QDialog):
                 params["spacecraft"] = self.propagate_event_spacecraft_combo.currentText()
                 if params["event_kind"] in PASS_EVENT_KINDS:
                     params["ground_station"] = self.propagate_event_station_combo.currentText()
+                elif params["event_kind"] in EVENT_VALUES:
+                    key = EVENT_VALUES[params["event_kind"]][0]
+                    params[key] = self._event_value_spins[key].value()
             return params
         if kind == "maneuver":
-            return {
+            params = {
                 "spacecraft": self.maneuver_spacecraft_combo.currentText(),
                 "delta_v_m_s": [self.delta_v_x_spin.value(), self.delta_v_y_spin.value(),
                                 self.delta_v_z_spin.value()],
                 "frame": self.maneuver_frame_combo.currentText(),
             }
+            if self.maneuver_burn_combo.currentText() == "finite":  # an impulsive burn saves as before schema 38
+                params |= {"burn": "finite", "thrust_n": self.maneuver_thrust_spin.value(),
+                           "isp_s": self.maneuver_isp_spin.value(), "timing": self.maneuver_timing_combo.currentText(),
+                           "steering": self.maneuver_steering_combo.currentText()}
+                if self.maneuver_burn_time_spin.value() > 0.0:
+                    params["burn_time_s"] = self.maneuver_burn_time_spin.value()
+            return params
         if kind == "lambert_transfer":
             return {
                 "spacecraft": self.lambert_spacecraft_combo.currentText(),
@@ -742,11 +857,23 @@ class _CommandEditorDialog(QDialog):
 
 
 _KIND_TITLES = {
-    "propagate": "Propagate", "maneuver": "Maneuver (impulsive burn)", "lambert_transfer": "Lambert transfer",
+    "propagate": "Propagate", "maneuver": "Maneuver (burn)", "lambert_transfer": "Lambert transfer",
     "assignment": "Change a controller setting", "report": "Report", "if": "If", "while": "While",
     "script_block": "Python script",
 }
 _CONTAINER_KINDS = ("if", "while")
+# How a step says the stop events that have no name of their own to say; "{}" is the event's value.
+_EVENT_SENTENCES = {
+    "ascending_node": "crosses the equator northbound", "descending_node": "crosses the equator southbound",
+    "true_anomaly": "is at a true anomaly of {:g}°",
+    "altitude_rising": "climbs through {:g} km", "altitude_falling": "sinks through {:g} km",
+    "distance_rising": "is {:g} km from the centre, outbound",
+    "distance_falling": "is {:g} km from the centre, inbound",
+    "latitude_northbound": "passes latitude {:g}° northbound",
+    "latitude_southbound": "passes latitude {:g}° southbound",
+    "eclipse_start": "enters an eclipse", "eclipse_end": "leaves an eclipse",
+}
+_CENTERED = {"centered": ", centered"}
 
 
 def _duration_text(days: float) -> str:
@@ -764,6 +891,21 @@ def step_sentence(command: Command) -> str:
         return _KIND_TITLES.get(command.kind, command.kind)
 
 
+def _burn_sentence(spacecraft: str, p: dict) -> str:
+    """A ``maneuver`` step: "Burn 5 m/s with 22 N on sat-1 (VNB 3, 4, 0 m/s, centered)"."""
+    delta_v = [float(v) for v in p.get("delta_v_m_s", [0.0, 0.0, 0.0])]
+    frame = p.get("frame", "inertial")
+    axes = f"{frame if frame == 'inertial' else frame.upper()} {', '.join(f'{v:g}' for v in delta_v)}"
+    size = f"{sum(v * v for v in delta_v) ** 0.5:.3g} m/s"
+    if p.get("burn") != "finite":
+        return f"Burn {size} on {spacecraft} ({axes} m/s)"
+    how, middle = f"{float(p.get('thrust_n', 0.0)):g} N", _CENTERED.get(p.get("timing"), "")
+    if p.get("burn_time_s"):  # the delta-V gives only the direction
+        length = _duration_text(float(p["burn_time_s"]) / 86400.0)
+        return f"Burn {length} with {how} on {spacecraft} ({axes}{middle})"
+    return f"Burn {size} with {how} on {spacecraft} ({axes} m/s{middle})"
+
+
 def _sentence(kind: str, p: dict) -> str:
     spacecraft = p.get("spacecraft") or "(no spacecraft)"
     if kind == "propagate":
@@ -777,13 +919,12 @@ def _sentence(kind: str, p: dict) -> str:
             station = p.get("ground_station") or "(no station)"
             return (f"Propagate until {spacecraft}'s next pass over {station} "
                     f"{'starts' if event == 'pass_start' else 'ends'}")
+        if event in _EVENT_SENTENCES:
+            key = EVENT_VALUES[event][0] if event in EVENT_VALUES else ""
+            return f"Propagate until {spacecraft} {_EVENT_SENTENCES[event].format(p.get(key, ''))}"
         return f"Propagate until {spacecraft}'s next {event}"
     if kind == "maneuver":
-        delta_v = [float(v) for v in p.get("delta_v_m_s", [0.0, 0.0, 0.0])]
-        size = sum(v * v for v in delta_v) ** 0.5  # [m/s]
-        frame = p.get("frame", "inertial")
-        return (f"Burn {size:.3g} m/s on {spacecraft} "
-                f"({frame if frame == 'inertial' else frame.upper()} {', '.join(f'{v:g}' for v in delta_v)} m/s)")
+        return _burn_sentence(spacecraft, p)
     if kind == "lambert_transfer":
         return (f"Lambert transfer of {spacecraft} to the target in "
                 f"{_duration_text(float(p.get('time_of_flight_s', 0.0)) / 86400.0)}")

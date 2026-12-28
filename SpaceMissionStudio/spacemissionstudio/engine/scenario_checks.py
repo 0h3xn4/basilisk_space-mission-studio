@@ -52,7 +52,7 @@ import numpy as np
 from .. import constants
 from ..config import registry
 from ..durations import duration_text
-from ..schema.command import runs_sequence
+from ..schema.command import is_finite_burn, runs_sequence
 from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import SPACE_WEATHER_ATMOSPHERE_MODELS, usable_thread_count
 from . import environment_models, geodesy, small_bodies, time_system, tle
@@ -249,6 +249,7 @@ class SequenceSpan:
     runs (audit G4: the sequence, not the Duration, decides)."""
     fixed_s: float  # [s] where the steps that stop at a duration or an epoch end
     open_steps: int  # steps whose end is known only when they run: event stops, if/while with a propagate
+    burns: int = 0  # finite burns: their burn times come on top (FB-3)
 
 
 def _has_propagate(command) -> bool:
@@ -262,7 +263,7 @@ def sequence_span(scenario) -> SequenceSpan | None:
     if not runs_sequence(scenario.mission_sequence):
         return None
     start = parse_epoch_utc(scenario.epoch_utc)
-    elapsed_s, open_steps = 0.0, 0  # [s]
+    elapsed_s, open_steps, burns = 0.0, 0, 0  # [s], [-], [-]
     for command in scenario.mission_sequence:
         if not command.enabled:
             continue
@@ -277,16 +278,19 @@ def sequence_span(scenario) -> SequenceSpan | None:
                 open_steps += 1
         elif command.kind in ("if", "while") and _has_propagate(command):
             open_steps += 1
-    return SequenceSpan(elapsed_s, open_steps)
+        elif is_finite_burn(command):
+            burns += 1
+    return SequenceSpan(elapsed_s, open_steps, burns)
 
 
 def sequence_length_text(span: SequenceSpan) -> str:
     """"1 h 30 min", "58 min + 2 event or condition stops", or "2 event or
     condition stops"."""
-    stops = f"{span.open_steps} event or condition stop{'s' if span.open_steps != 1 else ''}"
-    if span.open_steps == 0:
-        return format_elapsed(span.fixed_s)
-    return f"{format_elapsed(span.fixed_s)} + {stops}" if span.fixed_s > 0.0 else stops
+    parts = [f"{count} {words}{'s' if count != 1 else ''}" for count, words in (
+        (span.open_steps, "event or condition stop"), (span.burns, "burn")) if count]
+    if span.fixed_s > 0.0 or not parts:
+        parts.insert(0, format_elapsed(span.fixed_s))
+    return " + ".join(parts)
 
 
 def pass_summary(scenario) -> list[str]:

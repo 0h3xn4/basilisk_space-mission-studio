@@ -23,6 +23,7 @@ Each rule is a named parameter.
 | The integrator's tolerances, the re-entry checks, the shadows, the conservation check | [Dynamics: integration and run control](dynamics-run-control.md) | `dynamics.*` |
 | The atmosphere models and tables, space weather past the prediction, Earth orientation, TLEs, mean elements | [Environment data](environment-and-data.md) | `space_weather.*`, `tle.*` |
 | Altitude station keeping, the thruster's firing model, phasing keeping, GEO station keeping, libration station keeping | [Orbit control](orbit-control.md) | `orbit_control.*`, `geo_station_keeping.*`, `libration_station_keeping.*` |
+| Finite burns of the Mission Sequence: burn time, propellant, steering, gravity loss; and the events at which a propagate stops | [Finite burns and stop events](finite-burns.md) | none (the fields of the step) |
 | The orbits that repeat their ground track, are Sun-synchronous or frozen, dwell or are geostationary: the rates, the start of a run, the accuracy | [Orbit design](orbit-design.md) | none (the choices of the page) |
 | Sun outages: the noise of the Sun at a ground station, the limit angle, the two seasons of a geostationary satellite | [Sun outages](sun-outages.md) | none (the choices of the page) |
 | ROE formation guidance: decisions, drifts, eclipse retries, differential drag | [ROE formation guidance](roe-formation.md) | `roe_formation.*` |

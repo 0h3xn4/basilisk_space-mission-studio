@@ -188,6 +188,7 @@ _WRITTEN = {
     "maneuver.delta_v_x_m_s": (2.0, lambda s, st: s.mission_sequence[0].params["delta_v_m_s"] == [2.0, 1.0, 0.0]),
     "maneuver.delta_v_y_m_s": (3.0, lambda s, st: s.mission_sequence[0].params["delta_v_m_s"] == [0.0, 3.0, 0.0]),
     "maneuver.delta_v_z_m_s": (-1.0, lambda s, st: s.mission_sequence[0].params["delta_v_m_s"] == [0.0, 1.0, -1.0]),
+    "maneuver.burn_time_s": (30.0, lambda s, st: s.mission_sequence[0].params["burn_time_s"] == 30.0),
     "propagate.duration_days": (0.01, lambda s, st: s.mission_sequence[1].params["duration_days"] == 0.01),
     "run.epoch_shift_days": (1.5, lambda s, st: s.epoch_utc == "2030-01-02T12:00:00"),
     "run.duration_days": (0.01, lambda s, st: s.sim_settings.duration_days == 0.01),
@@ -195,7 +196,8 @@ _WRITTEN = {
     "environment.density_scale": (2.0, lambda s, st: st == {"density_scale": 2.0}),
 }
 _TARGETS = {"ground_station.min_elevation_deg": "gs", "maneuver.delta_v_x_m_s": "burn",
-            "maneuver.delta_v_y_m_s": "burn", "maneuver.delta_v_z_m_s": "burn", "propagate.duration_days": "coast",
+            "maneuver.delta_v_y_m_s": "burn", "maneuver.delta_v_z_m_s": "burn", "maneuver.burn_time_s": "burn",
+            "propagate.duration_days": "coast",
             "lambert_transfer.time_of_flight_s": "transfer"}
 
 
@@ -217,6 +219,8 @@ def test_each_value_is_written_into_a_copy_and_the_scenario_is_not_changed(value
         _comms_scenario() if value.split(".")[0] in ("power", "rf_link") else _scenario()
     if value == "environment.density_scale":
         scenario.spacecraft[0].enable_drag = True
+    if value == "maneuver.burn_time_s":
+        scenario.mission_sequence[0].params.update(burn="finite", thrust_n=1.0, isp_s=220.0, burn_time_s=10.0)
     variable = SweepVariableConfig(value=value, target=target, values=[number])
     scenario.sweep = SweepConfig(variables=[variable])
     before = copy.deepcopy(scenario)

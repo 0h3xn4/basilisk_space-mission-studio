@@ -85,8 +85,8 @@ the explanation.
 - **Duration** (`explain.run_length`): the Duration, in days. With a
   Mission Sequence, the sum of its propagate steps with a duration. A
   step until an epoch ends at that epoch, if it is later. A note counts
-  the steps that stop at an event or a condition: they are not in the
-  sum.
+  the steps that stop at an event or a condition, and the finite burns:
+  they are not in the sum.
 - **Gravity** and **Mode** (`explain.setting`): the values as set, with
   their fields.
 - **Orbit** (`explain.sso_test`): the rule of the Sun-synchronous label

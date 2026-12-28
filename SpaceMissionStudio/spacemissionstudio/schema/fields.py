@@ -466,12 +466,28 @@ COMMAND_PARAMS = {
                "is \"event\".", refers="spacecraft"),
         _param("ground_station", "string", "", "The station whose pass starts or ends it, for pass_start and "
                "pass_end.", refers="ground_station"),
+        _param("true_anomaly_deg", "number", "", "[deg] The true anomaly to stop at, for true_anomaly."),
+        _param("altitude_km", "number", "", "[km] The height over the central body's equatorial radius, for "
+               "altitude_rising and altitude_falling."),
+        _param("distance_km", "number", "", "[km] The distance from the central body's centre, for distance_rising "
+               "and distance_falling."),
+        _param("latitude_deg", "number", "", "[deg] The latitude under the spacecraft (geodetic on the Earth), for "
+               "latitude_northbound and latitude_southbound."),
     ),
     "maneuver": (
         _param("spacecraft", "string", "", "The spacecraft that burns.", refers="spacecraft", required=True),
-        _param("delta_v_m_s", "array", "[0.0, 0.0, 0.0]", "[m/s] The impulsive burn [x, y, z], in frame.",
-               required=True),
+        _param("delta_v_m_s", "array", "[0.0, 0.0, 0.0]", "[m/s] The burn [x, y, z], in frame; with burn_time_s "
+               "only its direction counts.", required=True),
         _param("frame", "string", '"inertial"', "The frame of delta_v_m_s.", _command.SUPPORTED_MANEUVER_FRAMES),
+        _param("burn", "string", '"impulsive"', "At once, or with thrust over time.", _command.SUPPORTED_BURNS),
+        _param("thrust_n", "number", "", "[N] The thrust of a finite burn."),
+        _param("isp_s", "number", "", "[s] The specific impulse of a finite burn."),
+        _param("burn_time_s", "number", "", "[s] How long a finite burn lasts; left out: as long as delta_v_m_s "
+               "takes."),
+        _param("timing", "string", '"start"', "Whether a finite burn starts at this step, or has its middle there: "
+               "the propagate just before it then stops half the burn time early.", _command.SUPPORTED_BURN_TIMINGS),
+        _param("steering", "string", '"inertial"', "Whether the thrust of a finite burn keeps its inertial "
+               "direction, or turns with frame.", _command.SUPPORTED_BURN_STEERINGS),
     ),
     "lambert_transfer": (
         _param("spacecraft", "string", "", "The spacecraft that transfers.", refers="spacecraft", required=True),

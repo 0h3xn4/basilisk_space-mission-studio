@@ -184,6 +184,21 @@ def test_the_plots_keep_a_one_step_spike():
     assert len(ts) <= 640 and ys.max() == 7.0
 
 
+def test_a_stretch_without_numbers_is_left_out_of_a_long_plot():
+    """A busy computer drops steps, so a long run can have a stretch with no
+    number in it: the plot has a line for the rest, and a line with no
+    number at all is drawn empty."""
+    import numpy as np
+
+    t = np.arange(10_000) * 0.01  # [s]
+    y = np.sin(t)
+    y[2_000:4_000] = np.nan
+    ts, ys = fil_report._envelope(t, y)
+    assert np.isfinite(ys).all() and not ((ts > 20.0) & (ts < 39.9)).any()
+    svg = fil_report._svg("Speed", "rad/s", t, [("speed", y), ("none", np.full_like(t, np.nan))], [])
+    assert "nan" not in svg and svg.count("<polyline") == 2
+
+
 def test_the_line_names_clear_the_time_label_without_dx():
     """Each line's name has its x in full and no dx, which Qt's SVG renderer
     ignores (slice FIL-25: the name sat on the "0 s" label in the app)."""

@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple, Protocol
 
 from .base import _is_finite_number, _require
+from .command import is_finite_burn
 
 SWEEP_DESIGNS = ("grid", "paired")
 #: The points a sweep makes at most unless its ``point_limit`` says otherwise (decision PS-2).
@@ -92,6 +93,7 @@ SWEEPABLE_VALUES: dict[str, SweepableValue] = {
                                              -1.0e5, 1.0e5),
     "maneuver.delta_v_z_m_s": SweepableValue("Burn delta-V, third component (in its frame)", "m/s", "command",
                                              -1.0e5, 1.0e5),
+    "maneuver.burn_time_s": SweepableValue("Burn time of a finite burn", "s", "command", 1.0e-3, 1.0e8),
     "lambert_transfer.time_of_flight_s": SweepableValue("Lambert time of flight", "s", "command", 1.0, 1.0e9),
     "propagate.duration_days": SweepableValue("Propagate duration", "day", "command", 1.0e-6, 1.0e4),
     "run.epoch_shift_days": SweepableValue("Epoch shift from the scenario's epoch", "day", "run", -36500.0, 36500.0),
@@ -266,6 +268,9 @@ def _check_target(variable: _Targeted, scenario, where: str) -> None:
             _require(command.params.get("stop_condition", "duration") == "duration",
                      f"{where}: {variable.target!r} stops on {command.params.get('stop_condition')}, "
                      "not after a duration")
+        elif variable.value == "maneuver.burn_time_s":
+            _require(is_finite_burn(command) and command.params.get("burn_time_s") is not None,
+                     f"{where}: {variable.target!r} is not a finite burn given by its burn time")
     elif variable.value == "environment.density_scale":
         _require(any(sc.enable_drag for sc in scenario.spacecraft),
                  f"{where}: no spacecraft has drag, so the density scale does not act")

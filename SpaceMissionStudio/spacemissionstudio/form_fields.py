@@ -25,7 +25,15 @@ from __future__ import annotations
 import math
 
 from .schema import power_modes
-from .schema.command import PASS_EVENT_KINDS, SUPPORTED_EVENT_KINDS, Command
+from .schema.command import (
+    EVENT_VALUES,
+    PASS_EVENT_KINDS,
+    SUPPORTED_BURN_STEERINGS,
+    SUPPORTED_BURN_TIMINGS,
+    SUPPORTED_BURNS,
+    SUPPORTED_EVENT_KINDS,
+    Command,
+)
 from .schema.scenario import (
     ATMOSPHERE_DISPERSION_QUANTITIES,
     ATTRIBUTE_DISPERSION_QUANTITIES,
@@ -43,8 +51,11 @@ STEP_CONTROLLERS = ("station_keeping", "phasing_keeping", "constant_thrust", pow
 # once as a number and once as the name of a system mode.
 _NEW_STEPS = {
     "propagate": {"stop_condition": "duration", "duration_days": 1.0, "stop_epoch_utc": "",
-                  "event_kind": SUPPORTED_EVENT_KINDS[0], "spacecraft": "", "ground_station": ""},
-    "maneuver": {"spacecraft": "", "delta_v_m_s": [0.0, 0.0, 0.0], "frame": "inertial"},
+                  "event_kind": SUPPORTED_EVENT_KINDS[0], "spacecraft": "", "ground_station": "",
+                  "true_anomaly_deg": 0.0, "altitude_km": 500.0, "distance_km": 7000.0, "latitude_deg": 0.0},
+    "maneuver": {"spacecraft": "", "delta_v_m_s": [0.0, 0.0, 0.0], "frame": "inertial", "burn": SUPPORTED_BURNS[0],
+                 "thrust_n": 1.0, "isp_s": 220.0, "burn_time_s": 0.0, "timing": SUPPORTED_BURN_TIMINGS[0],
+                 "steering": SUPPORTED_BURN_STEERINGS[0]},
     "lambert_transfer": {"spacecraft": "", "target_position_m": [0.0, 0.0, 0.0], "time_of_flight_s": 3600.0,
                          "num_revolutions": 0, "max_distance_target_m": 1000.0, "min_orbit_radius_m": 0.0},
     "assignment": {"spacecraft": "", "controller": STEP_CONTROLLERS[0], "parameter": "thrust_n", "value": 0.0,
@@ -55,7 +66,8 @@ _NEW_STEPS = {
     "script_block": {"code": ""},
 }
 _STOP_FIELDS = {"duration": ("duration_days",), "epoch": ("stop_epoch_utc",),
-                "event": ("event_kind", "spacecraft", "ground_station")}
+                "event": ("event_kind", "spacecraft")}
+_FINITE_BURN_FIELDS = ("burn", "thrust_n", "isp_s", "burn_time_s", "timing", "steering")
 
 
 def step_fields(command: Command, spacecraft: list[str], stations: list[str]) -> dict:
@@ -63,6 +75,8 @@ def step_fields(command: Command, spacecraft: list[str], stations: list[str]) ->
     and what a new step has for those that it does not have. A step that
     names no spacecraft or station gets the scenario's first one."""
     fields = {name: command.params.get(name, value) for name, value in _NEW_STEPS[command.kind].items()}
+    if command.kind == "maneuver":
+        fields["burn_time_s"] = fields["burn_time_s"] or 0.0
     if command.kind == "assignment":
         parts = str(command.params.get("target", "")).split(".")
         if len(parts) == 3:
@@ -88,9 +102,15 @@ def step_params(kind: str, fields: dict) -> dict:
     if kind == "propagate":
         stop = held["stop_condition"]
         used = ["stop_condition", *_STOP_FIELDS[stop]]
-        if stop == "event" and held["event_kind"] not in PASS_EVENT_KINDS:
-            used.remove("ground_station")
+        if stop == "event" and held["event_kind"] in PASS_EVENT_KINDS:
+            used.append("ground_station")
+        elif stop == "event" and held["event_kind"] in EVENT_VALUES:
+            used.append(EVENT_VALUES[held["event_kind"]][0])
         held = {name: held[name] for name in used}
+    elif kind == "maneuver":
+        finite = held["burn"] == "finite"  # an impulsive burn is saved without what only a finite one has
+        left_out = [name for name in _FINITE_BURN_FIELDS if not finite or (name == "burn_time_s" and not held[name])]
+        held = {name: value for name, value in held.items() if name not in left_out}
     for name in {"delta_v_m_s", "target_position_m"} & held.keys():
         held[name] = [float(value) for value in held[name]]
     for name in {"stop_epoch_utc", "condition"} & held.keys():

@@ -84,14 +84,14 @@ from Basilisk.simulation import MtbEffector, spacecraft, svIntegrators
 from Basilisk.utilities import SimulationBaseClass, macros, orbitalMotion, simHelpers, simIncludeGravBody
 from Basilisk.utilities.supportDataTools.dataFetcher import DataFile
 
-from ..schema.command import runs_sequence
+from ..schema.command import finite_burn_spacecraft, runs_sequence
 from ..schema.epochs import parse_epoch_utc
 from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
 from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
-from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, formation_control, frames, fsw, fsw_chain,
+from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                magnetic_dipole,
                mid_step, mode_manager,
@@ -1167,6 +1167,7 @@ class _SpacecraftHandle:
     optical_navigation: object | None = None  # engine.optical_navigation chain, if sc_config.optical_navigation
     landmark_navigation: object | None = None  # engine.landmark_navigation chain, if sc_config.landmark_navigation
     constant_thrust_controller: object | None = None  # Phase 5: only set if sc_config.constant_thrust was configured
+    finite_burn_controller: object | None = None  # engine.finite_burn_controller, only with a finite burn to fly
     drag_effector: object | None = None  # only set if sc_config.enable_drag
     srp_effector: object | None = None  # only set if sc_config.enable_srp
     earth_radiation: object | None = None  # only set if sc_config.earth_radiation_pressure
@@ -1587,7 +1588,7 @@ class SimulationService:
             for controller in (handle.station_keeping_controller, handle.geo_station_keeping_controller,
                                handle.libration_station_keeping_controller,
                                handle.phasing_keeping_controller, handle.roe_formation_controller,
-                               handle.constant_thrust_controller,
+                               handle.constant_thrust_controller, handle.finite_burn_controller,
                                handle.comms_pointing_arbitrator,
                                handle.plan_executor.arbitrator if handle.plan_executor is not None else None,
                                handle.attitude_timeline, handle.mode_manager):
@@ -2738,6 +2739,11 @@ class SimulationService:
                 self.scSim, dyn_task_name, sc_config.name, sc_object,
                 sc_config.dry_mass_kg, sc_config.constant_thrust, sc_index=sc_index,
             )
+
+        # The Mission Sequence's finite burns (maneuver, burn "finite"; FB-1): only for a spacecraft that has one.
+        if sc_config.name in finite_burn_spacecraft(scenario.mission_sequence):
+            handle.finite_burn_controller = finite_burn_controller.build(
+                self.scSim, dyn_task_name, sc_config.name, sc_object, mu, sc_index=sc_index)
 
         # -- Phase 4: atmospheric drag (schema.scenario.SpacecraftConfig
         # .enable_drag) -- see the needs_drag/atmo_module/wind_model
@@ -4827,6 +4833,16 @@ class SimulationService:
                                    units="kg"))
             result.add(TimeSeries(f"{name}.constant_thrust.delta_v", ct_t_s, ("cumulative_delta_v",),
                                    np.asarray(ct_controller.deltaVLog), units="m/s"))
+
+        if handle.finite_burn_controller is not None:
+            burns = handle.finite_burn_controller
+            fb_t_s = np.asarray(burns.tLog)
+            for leaf, column, log, unit in (
+                    ("burn_on", "burn_on", burns.burnOnLog, "-"), ("thrust", "thrust", burns.thrustLog, "N"),
+                    ("delta_v", "cumulative_delta_v", burns.deltaVLog, "m/s"),
+                    ("propellant_used", "propellant_used", burns.propellantUsedLog, "kg"),
+                    ("gravity_loss", "cumulative_gravity_loss", burns.gravityLossLog, "m/s")):
+                result.add(TimeSeries(f"{name}.finite_burn.{leaf}", fb_t_s, (column,), np.asarray(log), units=unit))
 
         self._add_mission_results(result, name, handle)
 

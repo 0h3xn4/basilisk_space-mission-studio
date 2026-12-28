@@ -250,7 +250,7 @@ class _EventDetector:
     """The run's events, step by step (decision DR-6): each pass over a
     station (the access message's ``hasAccess``), the eclipse (the
     spacecraft's ``shadowFactor`` below full sunlight), burns (a
-    thruster's ``thrustFactor`` above 0, and the Mission Sequence's
+    thruster's ``thrustFactor`` above 0, a finite burn, and the Mission Sequence's
     impulsive burns) the attitude timeline's entry and the pointing mode. Only linked
     messages are read."""
 
@@ -273,6 +273,9 @@ class _EventDetector:
             if linked:
                 self._sources.append(("burn", name, "thrusters",
                                       lambda msgs=linked: any(float(m.read().thrustFactor) > 0.0 for m in msgs)))
+            finite = getattr(handle, "finite_burn_controller", None)
+            if finite is not None:
+                self._sources.append(("burn", name, "finite burn", lambda c=finite: c.burning))
             timeline = getattr(handle, "attitude_timeline", None)
             if timeline is not None:
                 self._sources.append(("mode", name, "attitude timeline", lambda t=timeline: int(t.active)))
