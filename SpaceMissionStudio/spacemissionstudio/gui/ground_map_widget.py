@@ -65,13 +65,14 @@ its own window (``gui.breakout``, view "map").
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QObject, QPointF, QRectF, QSettings, QThreadPool, QTimer, Qt, Signal
-from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPainter, QPainterPath, QPen, QPolygonF, QShortcut
+from PySide6.QtGui import QAction, QColor, QImage, QImageReader, QKeySequence, QPainter, QPainterPath, QPen, QPolygonF, QShortcut
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QStackedWidget, QToolButton,
                                QVBoxLayout, QWidget)
 
@@ -79,6 +80,8 @@ from ..engine import scene3d
 from .theme import SPACE, current_theme, icon, mono_font, on_change, set_role, ui_font
 from .theme.ground_map_style import ground_map_style
 from .widgets import EmptyState
+
+_logger = logging.getLogger(__name__)
 
 ASSETS = Path(__file__).resolve().parent / "assets" / "mission_view"
 TEXTURE_2K = ASSETS / "earth_day_2k.jpg"  # 2048 x 1024, -180 to 180 degrees
@@ -269,16 +272,24 @@ class MapRequest:
 
 
 def _texture(width: int, cache: dict) -> QImage:
+    """The Earth picture for a map ``width`` device pixels wide; a null image
+    when it cannot be read. A failed read is logged with Qt's reason and not
+    kept: the next paint tries again (decision MAP-1)."""
     path = TEXTURE_4K if width > _TEXTURE_2K_WIDTH else TEXTURE_2K
     images = cache.setdefault("textures", {})
     if path not in images:
-        image = QImage(str(path))
-        images[path] = image.convertToFormat(QImage.Format.Format_RGB32) if not image.isNull() else image
+        reader = QImageReader(str(path))
+        image = reader.read()
+        if image.isNull():
+            _logger.warning("Could not read the image %s: %s", path, reader.errorString())
+            return image
+        images[path] = image.convertToFormat(QImage.Format.Format_RGB32)
     return images[path]
 
 
-def _base_image(request: MapRequest, cache: dict) -> QImage:
-    """The Earth image at the map's size, with the grid."""
+def _base_image(request: MapRequest, cache: dict) -> tuple[QImage, bool]:
+    """The Earth image at the map's size, with the grid, and whether the
+    Earth picture is on it."""
     width, height, style = request.width, request.height, request.style
     image = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(QColor(style["night"]))
@@ -300,7 +311,7 @@ def _base_image(request: MapRequest, cache: dict) -> QImage:
             x = (lon + 180.0) / 360.0 * width
             painter.drawLine(QPointF(x, 0.0), QPointF(x, height))
     painter.end()
-    return image
+    return image, not texture.isNull()
 
 
 def _track_split(craft, count: int, split_s: float | None) -> int:
@@ -318,8 +329,8 @@ def render_map(request: MapRequest, cache: dict) -> QImage:
     width, height, style, scene = request.width, request.height, request.style, request.scene
     base_key = (width, height, style["mode"], "grid" in request.show)
     if cache.get("base_key") != base_key:
-        cache["base"] = _base_image(request, cache)
-        cache["base_key"] = base_key
+        cache["base"], textured = _base_image(request, cache)
+        cache["base_key"] = base_key if textured else None  # without the picture: made again at the next paint
     image = cache["base"].copy()
     painter = QPainter(image)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)

@@ -540,10 +540,11 @@ jobs:
       # files of its own (tests/crash_evidence.py, through
       # SMS_CRASH_EVIDENCE_DIR), and the controller prints them in the log
       # ("crash evidence (SRelD K-44)"). Windows Error Reporting keeps no
-      # dump on the hosted runner (decision K44-3), so each process attaches
-      # Sysinternals ProcDump to itself (SMS_PROCDUMP), which writes a dump
-      # of an unhandled exception or a fail-fast. A deliberate fail-fast
-      # checks that a dump is written; if not, the job fails (audit CQ-01).
+      # dump on the hosted runner (decision K44-3), so each process starts a
+      # small debugger of our own (tests/crash_debugger.py), which writes the
+      # native stacks at an unhandled exception or a fail-fast. A deliberate
+      # fail-fast checks that they are written; if not, the job fails (audit
+      # CQ-01, decision WIN-10). Nothing is downloaded for it.
       # The step changes no test and no result.
       - name: Keep crash evidence of test processes (SRelD K-44)
         run: pwsh scripts/windows_crash_evidence.ps1
@@ -573,13 +574,11 @@ jobs:
       - name: 3D View tests (software WebGL, own process)
         if: matrix.shard == 1 && (success() || failure())
         run: python -m pytest tests/gui/test_mission_view.py tests/gui/test_live_run_3d.py -q -p no:cacheprovider -o faulthandler_timeout=600 --junitxml=test-report-3d-${{ matrix.os }}.xml
-      # The native stacks of each dump a crashed test process left, with the
-      # debugger of the Windows SDK and Microsoft's symbols (Qt's and
-      # Python's exported names only).
+      # The native stacks that a crashed test process left (exported names
+      # only). Those of an xdist worker are in the log of its tests too.
       - name: Native stacks of crashed processes, if any
         if: always()
-        timeout-minutes: 20
-        run: pwsh scripts/print_dump_stacks.ps1 crash-evidence
+        run: pwsh scripts/print_native_stacks.ps1 crash-evidence
       # No strace on Windows: the same sessions, read from the guard's log
       # (Python code only; docs/reference/network.md has the Windows protocol).
       - name: Network audit of a full CLI and GUI session (guard log)
@@ -596,7 +595,7 @@ jobs:
             SpaceMissionStudio/test-report-3d-${{ matrix.os }}.xml
             SpaceMissionStudio/network-audit/report.md
       # The crash evidence (above), also when the tests failed or the job
-      # was cancelled at its limit. Kept a short time: a full dump is large.
+      # was cancelled at its limit. Kept a short time.
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         if: always()
         with:

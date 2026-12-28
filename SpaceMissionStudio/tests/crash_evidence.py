@@ -62,15 +62,14 @@ at the end of the session, the tests that process ran before it
 of them), from the order files; xdist and ``--dist worksteal`` put the
 tests in different processes on each run (decision CI-5).
 
-**A native dump on Windows.** Windows Error Reporting keeps no dump on
-the hosted runner (decision K44-3: not even of a deliberate fail-fast).
-When ``SMS_PROCDUMP`` also names Sysinternals ProcDump, each process
-attaches it to itself as a debugger (:func:`attach_procdump`): ProcDump
-writes ``<worker>-<pid>.dmp`` when the process has an unhandled
-exception or a fail-fast, which a debugger sees before the process
-ends, whatever the runner does with Windows Error Reporting. The CI job
-reads each dump with ``cdb`` into the log. ``python tests/crash_evidence.py
-self-check`` checks that a deliberate fail-fast leaves a dump this way.
+**The native stacks on Windows.** Windows Error Reporting keeps no dump
+on the hosted runner (decision K44-3: not even of a deliberate
+fail-fast). So each process there starts ``tests/crash_debugger.py``,
+which attaches to it as a debugger (:func:`attach_debugger`) and writes
+``<worker>-<pid>.native.log`` when the process has an unhandled
+exception or a fail-fast: the exception and the stack of every thread.
+``python tests/crash_evidence.py self-check`` checks that a deliberate
+fail-fast leaves such a file.
 
 Without the variable nothing happens. The files change no test and no
 result. ``tests/conftest.py`` registers the plugin (:func:`register`)."""
@@ -85,13 +84,12 @@ from pathlib import Path
 import pytest
 
 VARIABLE = "SMS_CRASH_EVIDENCE_DIR"
-PROCDUMP_VARIABLE = "SMS_PROCDUMP"
-ATTACH_TIMEOUT_S = 30.0  # [s] for ProcDump to attach
+ATTACH_TIMEOUT_S = 30.0  # [s] for the debugger to attach
 PLUGIN_NAME = "sms-crash-evidence"
 FATAL_MARK = "Qt fatal error:"
 ORDER_LINES = 12  # the order file's last lines in the report
 BEFORE_FAILURE = 40  # at most this many tests before a failed test in the report
-FAULT_LINES = 400  # at most this many lines of a faulthandler file in the report
+FAULT_LINES = 400  # at most this many lines of a faulthandler file, or of a file of native stacks, in the report
 
 # Exit codes of a crashed process and what they usually mean (Windows
 # NTSTATUS values; on POSIX a negative code is the signal).
@@ -145,79 +143,55 @@ def _exit_code(node) -> int | None:
         return None
 
 
-def attach_procdump(folder: Path, stem: str) -> str:
-    """On Windows, with :data:`PROCDUMP_VARIABLE` naming ProcDump, attach
-    it to this process: a minidump ``<folder>/<stem>.dmp`` (threads,
-    modules and the stacks' memory) on an unhandled exception or a
-    fail-fast. (ProcDump's ``-mp`` dump could not be read by cdb on the
-    runner: "Reload failure, partially initialized target".)
-    Waits until the debugger is attached. Returns what happened, for the
-    order file; "" when not asked for."""
-    exe = os.environ.get(PROCDUMP_VARIABLE, "").strip()
-    if sys.platform != "win32" or not exe:
+def attach_debugger(folder: Path, stem: str) -> str:
+    """On Windows, start ``crash_debugger.py`` for this process: the
+    native stacks go to ``<folder>/<stem>.native.log`` on an unhandled
+    exception or a fail-fast. Waits until the debugger is attached.
+    Returns what happened, for the order file; "" elsewhere."""
+    if sys.platform != "win32":
         return ""
     import ctypes
     import subprocess
     import time
 
-    log = open(folder / f"{stem}.procdump.log", "ab")  # noqa: SIM115 - ProcDump's own output, while it runs
     try:
-        subprocess.Popen(  # noqa: S603 - the CI job's own copy of ProcDump
-            [exe, "-accepteula", "-mm", "-e", "-n", "1", str(os.getpid()), str(folder / f"{stem}.dmp")],
-            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+        debugger = subprocess.Popen(  # noqa: S603 - this folder's own script
+            [sys.executable, "-I", str(Path(__file__).with_name("crash_debugger.py")), str(os.getpid()),
+             str((folder / f"{stem}.native.log").resolve())],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError as exc:
-        return f"ProcDump not started: {exc}"
-    finally:
-        log.close()
+        return f"debugger not started: {exc}"
     deadline = time.monotonic() + ATTACH_TIMEOUT_S
-    while time.monotonic() < deadline:
+    while time.monotonic() < deadline and debugger.poll() is None:
         if ctypes.windll.kernel32.IsDebuggerPresent():
-            return "ProcDump attached"
+            return "debugger attached"
         time.sleep(0.05)  # [s]
-    return f"ProcDump not attached after {ATTACH_TIMEOUT_S:.0f} s"
+    return f"debugger not attached (its exit code: {debugger.poll()})"
 
 
 def self_check(folder: Path) -> int:
-    """Crash a child process on purpose, with ProcDump attached as the
-    suite's processes attach it, and check that it left a dump. 0 when
-    it did; the CI job fails otherwise."""
+    """Crash a child process on purpose, with the debugger attached as the
+    suite's processes attach it, and check that it left the stack of the
+    thread that crashed. 0 when it did; the CI job fails otherwise."""
     import subprocess
 
     folder.mkdir(parents=True, exist_ok=True)
     child = (
-        "import os, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import crash_evidence; "
-        "print(crash_evidence.attach_procdump(Path(sys.argv[2]), 'self-check-' + str(os.getpid())), flush=True); "
+        "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import crash_evidence; "
+        "print(crash_evidence.attach_debugger(Path(sys.argv[2]), 'self-check'), flush=True); "
         "import ctypes; ctypes.windll.kernel32.RaiseFailFastException(None, None, 0)")
     run = subprocess.run([sys.executable, "-c", child, str(Path(__file__).resolve().parent), str(folder)],
                          capture_output=True, text=True, timeout=300)  # [s]
     print(f"Deliberate fail-fast: exit code {describe_exit_code(run.returncode)}; {run.stdout.strip()}")
-    import time
-
-    for _ in range(60):  # ProcDump writes the dump, then exits
-        dumps = sorted(folder.glob("self-check-*.dmp"))
-        if dumps and not list(folder.glob("self-check-*.dmp.tmp")):
-            break
-        time.sleep(1)  # [s]
-    for log in sorted(folder.glob("self-check-*.procdump.log")):
-        print(read_procdump_log(log))
-    if not dumps:
-        print("No dump written: a crashed test worker would leave no native stack.")
+    log = folder / "self-check.native.log"  # written before the process ends
+    text = "\n".join(_tail(log, FAULT_LINES))
+    print(text)
+    log.unlink(missing_ok=True)
+    if "RaiseFailFastException" not in text:
+        print("The stack does not name the function that crashed: a crashed test worker would leave no native stack.")
         return 1
-    print(f"Self-check dump written ({dumps[0].stat().st_size} bytes); deleted.")
-    for path in folder.glob("self-check-*"):
-        try:
-            path.unlink()
-        except OSError:  # ProcDump may still hold its log open a moment
-            pass
     return 0
-
-
-def read_procdump_log(path: Path) -> str:
-    """ProcDump's output: its banner in ANSI, the rest in UTF-16 (when it
-    writes to a file); the zero bytes of UTF-16 dropped."""
-    text = path.read_bytes().replace(b"\x00", b"").decode("utf-8", errors="replace").replace("\ufffd", "")
-    return "\n".join(line.rstrip() for line in text.replace("\r", "").splitlines() if line.strip())
 
 
 def _tail(path: Path, lines: int) -> list[str]:
@@ -240,7 +214,7 @@ class CrashEvidence:
         self.order = open(folder / f"{stem}.order.log", "a", buffering=1, encoding="utf-8")  # noqa: SIM115
         self.faults = open(folder / f"{stem}.faulthandler.log", "a", buffering=1, encoding="utf-8")  # noqa: SIM115
         self.order.write(f"{_now()} process {os.getpid()} worker {worker}\n")
-        attached = attach_procdump(folder, stem)
+        attached = attach_debugger(folder, stem)
         if attached:
             self.order.write(f"{_now()} {attached}\n")
         self.crashed: list[tuple[str, int | None, object]] = []  # the controller's: (worker, exit code, error)
@@ -376,12 +350,10 @@ class CrashEvidence:
                 text = _tail(faults, FAULT_LINES)
                 lines.append(f"--- {faults.name}" + ("" if text else ": empty (no Python fault, no Qt fatal error)"))
                 lines.extend(text)
-                procdump = order.with_name(order.name.replace(".order.log", ".procdump.log"))
-                if procdump.is_file():
-                    lines.extend(f"ProcDump: {line}" for line in read_procdump_log(procdump).splitlines()
-                                 if "Unhandled:" in line or "Dump 1 initiated" in line or "Dump 1 complete" in line)
-                for dump in sorted(order.parent.glob(order.name.replace(".order.log", "*.dmp"))):
-                    lines.append(f"--- {dump.name}: {dump.stat().st_size} bytes (its native stacks: the next step)")
+                native = order.with_name(order.name.replace(".order.log", ".native.log"))
+                if native.is_file():
+                    lines.append(f"--- {native.name}")
+                    lines.extend(_tail(native, FAULT_LINES))
         return lines
 
     def pytest_terminal_summary(self, terminalreporter) -> None:

@@ -48,7 +48,7 @@ tells when to run each one.
 | [`install_qt_runtime.sh`](install_qt_runtime.sh) | Installs the system libraries of Qt on Linux |
 | [`retry_download.py`](retry_download.py), [`ci_reference_data.py`](ci_reference_data.py) | Get the reference data, with retries and a cache |
 | [`test_durations.py`](test_durations.py) | Shares the tests over the CI computers |
-| [`print_core_backtraces.sh`](print_core_backtraces.sh), [`print_dump_stacks.ps1`](print_dump_stacks.ps1), [`windows_crash_evidence.ps1`](windows_crash_evidence.ps1) | Show where a test process crashed |
+| [`print_core_backtraces.sh`](print_core_backtraces.sh), [`print_native_stacks.ps1`](print_native_stacks.ps1), [`windows_crash_evidence.ps1`](windows_crash_evidence.ps1) | Show where a test process crashed |
 
 ---
 

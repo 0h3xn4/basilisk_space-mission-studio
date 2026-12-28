@@ -193,8 +193,7 @@ def test_without_the_variable_nothing_is_written(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir() if p.suffix == ".log") == []
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="a deliberate crash would leave a Windows Error Reporting "
-                                                    "dump that reads as a real one in the CI evidence")
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has a test of its own below, with the native stacks")
 def test_a_crashed_worker_leaves_its_stack_and_the_test_it_ran(tmp_path):
     """A worker that dies of a segmentation fault: its faulthandler file
     holds the fatal error and the crashing test's frame, and its order
@@ -230,8 +229,8 @@ def test_a_qt_fatal_error_leaves_its_message_the_stacks_and_a_report_in_the_log(
     assert "worker gw0:" in report and "exit code " in report, report
     assert "start test_small.py::test_qt_ends_the_process" in report, report
     assert "QThread: Destroyed while thread 'probe' is still running" in report, report
-    if sys.platform != "win32":  # on Windows the code depends on whether ProcDump is attached (CI)
-        assert "SIGABRT" in report, report
+    # On Windows the stack of the fail-fast, from outside the process
+    assert ("SIGABRT" if sys.platform != "win32" else "(the one that crashed)") in report, report
 
 
 @pytest.mark.requires_gui
@@ -268,11 +267,43 @@ def test_repeat_runs_each_test_n_times_in_one_process():
                                          for k in (1, 2, 3)]
 
 
-def test_procdump_s_log_is_read_whole(tmp_path):
-    """ProcDump writes its banner in ANSI and the rest in UTF-16 when its
-    output goes to a file: the report reads both."""
-    log = tmp_path / "gw0-1.procdump.log"
-    log.write_bytes(b"ProcDump v12.02 - Sysinternals process dump utility\r\n"
-                    + "\r\n[13:06:13] Unhandled: C0000602\r\n".encode("utf-16-le"))
-    assert crash_evidence.read_procdump_log(log).splitlines() == [
-        "ProcDump v12.02 - Sysinternals process dump utility", "[13:06:13] Unhandled: C0000602"]
+_CRASHING_IN_WINDOWS = """
+def test_crashes():
+    import ctypes
+
+    {call}
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the debugger is for Windows; Linux keeps core dumps")
+@pytest.mark.parametrize(("call", "exception"), [
+    ("ctypes.windll.kernel32.RaiseFailFastException(None, None, 0)", "0xC0000602"),
+    ("ctypes.memset(16, 1, 8)", "0xC0000005"),
+])
+def test_a_crashed_worker_on_windows_leaves_its_native_stacks_in_the_log(tmp_path, call, exception):
+    """A fail-fast, which no handler in the process sees, and a write to
+    memory that is not there: the report in the log holds the exception
+    and the stack of the thread that crashed, down to Python."""
+    run = _pytest(tmp_path, _CRASHING_IN_WINDOWS.format(call=call), "-n", "1", evidence=tmp_path / "evidence")
+    assert run.returncode != 0
+    report = run.stdout.split("crash evidence (SRelD K-44)", 1)[1]
+    assert "debugger attached" in report, report
+    crashed = report.split("(the one that crashed)", 1)[1].split("\nthread ", 1)[0]
+    assert f"exception {exception}" in report and "libpython" in crashed, report
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the debugger is for Windows")
+def test_a_handled_exception_and_a_normal_end_leave_no_native_stacks(tmp_path):
+    """The debugger passes on an exception that the process handles
+    itself, here the one behind Windows' check of an address, and the
+    process goes on and ends as without it."""
+    tests = """
+    def test_goes_on():
+        import ctypes
+
+        assert ctypes.windll.kernel32.IsBadReadPtr(ctypes.c_void_p(16), 8)
+    """
+    evidence = tmp_path / "evidence"
+    run = _pytest(tmp_path, tests, evidence=evidence)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert list(evidence.glob("*.native.log")) == []
