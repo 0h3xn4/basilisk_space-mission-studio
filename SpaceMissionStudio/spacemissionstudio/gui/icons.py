@@ -189,7 +189,36 @@ def _texture_array(path: Path):
     image = reader.read()
     if image.isNull():
         _logger.warning("Could not read the image %s: %s", path, reader.errorString())
-        _read_failures.append(f"{path}: {reader.errorString()}")
+        import os  # probe
+
+        state = [f"error={reader.error()}", f"canRead={reader.canRead()}", f"exists={path.exists()}",
+                 f"formats={[bytes(f).decode() for f in QImageReader.supportedImageFormats()]}",
+                 f"limit={QImageReader.allocationLimit()}", f"test={os.environ.get('PYTEST_CURRENT_TEST')}"]
+        try:
+            state.append(f"bytes={len(path.read_bytes())}")
+        except OSError as exc:
+            state.append(repr(exc))
+        again = QImage(str(path))
+        state.append(f"again={'null' if again.isNull() else again.size().toTuple()}")
+        try:
+            import ctypes
+            import ctypes.wintypes as w
+
+            class Counters(ctypes.Structure):
+                _fields_ = [("cb", w.DWORD), ("faults", w.DWORD)] + [(n, ctypes.c_size_t) for n in (
+                    "peak_ws", "ws", "a", "b", "c", "d", "pagefile", "peak_pagefile")]
+
+            c = Counters(cb=ctypes.sizeof(Counters))
+            k = ctypes.WinDLL("kernel32")
+            k.GetCurrentProcess.restype = w.HANDLE
+            k.K32GetProcessMemoryInfo.argtypes = [w.HANDLE, ctypes.c_void_p, w.DWORD]
+            k.K32GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(c), c.cb)
+            n = w.DWORD()
+            k.GetProcessHandleCount(w.HANDLE(k.GetCurrentProcess()), ctypes.byref(n))
+            state.append(f"commit_MB={c.pagefile >> 20} handles={n.value}")
+        except Exception as exc:  # noqa: BLE001
+            state.append(repr(exc))
+        _read_failures.append(f"{path}: {reader.errorString()} {state}")
         return None
     image = image.convertToFormat(QImage.Format.Format_RGB888)
     rows = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())
