@@ -164,6 +164,13 @@ def move_spacecraft_origin(sc, d) -> list[str]:
     if tank is not None:
         tank.tank_position_b_m = _moved(tank.tank_position_b_m, d)
         moved.append("the fuel tank")
+    return moved + _move_effectors(sc, d)
+
+
+def _move_effectors(sc, d) -> list[str]:
+    """:func:`move_spacecraft_origin` for what moves on the body: the solar
+    arrays, the slosh modes and the segments of arms and booms."""
+    moved = []
     arrays = getattr(sc, "solar_arrays", None) or []
     for array in arrays:
         array.hinge_position_b = _moved(array.hinge_position_b, d)

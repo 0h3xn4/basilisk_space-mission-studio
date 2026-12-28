@@ -1078,7 +1078,7 @@ def _navigation_restart_warnings(scenario) -> list[str]:
     return warnings
 
 
-def _arm_warnings(sc, scenario) -> list[str]:
+def _arm_warnings(sc, scenario) -> list[Finding]:
     """The arms and booms (engine.arms): a dynamics step that the run
     refuses, one that is long for a motor, and moves the run cuts off."""
     from . import arms, solar_arrays

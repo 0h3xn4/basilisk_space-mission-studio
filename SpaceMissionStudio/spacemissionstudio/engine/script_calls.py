@@ -2100,7 +2100,7 @@ def _arm(writer: _Writer, model: Model, task: Task) -> None:
         return
     index, field_name = place
     plans = sorted((tag for tag, name in writer.classes.items()
-                    if name == model.class_name and _chain_place(writer, tag) == place), key=writer.first_entry.get)
+                    if name == model.class_name and _chain_place(writer, tag) == place), key=lambda tag: writer.first_entry.get(tag, 0))
     craft = f"scenario.spacecraft[{index}]"
     _builder_call(writer, model, "arms.build_chain", [
         "sim", _text(task.name), f"{craft}.name", craft, writer.spacecraft_by_index[index], _text(field_name),

@@ -129,6 +129,7 @@ other, not both:
 | **Surface facets (attitude-dependent drag / SRP)**: drag and solar pressure that depend on the attitude and can turn the spacecraft | **Mass and drag** page. A 3D model of the spacecraft can make them, with its mass properties ([`model`](command-line.md#3d-models)) | **21** |
 | **Flexible solar arrays** that swing when the spacecraft turns | **Power** page | **27** |
 | **Propellant slosh**: liquid in a tank that moves as a spring-mass or a pendulum and pushes back on the body | **Power** page, under **Propellant slosh** | none yet |
+| **Arms and booms**: segments that turn or slide during the run and push back on the body | **Mass and drag** page, under **Arms and booms** | none yet |
 
 ## Make the navigation imperfect
 

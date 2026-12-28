@@ -4901,6 +4901,16 @@ class SimulationService:
                 result.add(TimeSeries(f"{prefix}.sun_angle", np.asarray(drive.tLog), ("sun_angle",),
                                        np.asarray(drive.sunAngleLog, dtype=float), units="rad"))
 
+    def _add_moving_part_results(self, result: ResultSet, name: str, handle) -> None:
+        """What moves on the body: the flexible arrays, the slosh modes, the arms and booms."""
+        if handle.solar_arrays is not None:
+            self._add_solar_array_results(result, name, handle.solar_arrays)
+        if handle.slosh_logger is not None:
+            for series in slosh.series(name, handle.slosh_logger):
+                result.add(series)
+        for series in arms.series(name, handle.arm_chains):
+            result.add(series)
+
     def _add_mission_results(self, result: ResultSet, name: str, handle) -> None:
         """The spacecraft's plan, comms pointing, flexible arrays, live link and data handling."""
         if handle.plan_executor is not None:
@@ -4923,15 +4933,7 @@ class SimulationService:
             for series in attitude_timeline.result_series(handle.attitude_timeline, name):
                 result.add(series)
 
-        if handle.solar_arrays is not None:
-            self._add_solar_array_results(result, name, handle.solar_arrays)
-
-        if handle.slosh_logger is not None:
-            for series in slosh.series(name, handle.slosh_logger):
-                result.add(series)
-
-        for series in arms.series(name, handle.arm_chains):
-            result.add(series)
+        self._add_moving_part_results(result, name, handle)
 
         if handle.link_gate is not None:
             gate = handle.link_gate

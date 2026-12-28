@@ -221,7 +221,7 @@ def fastest_rate(sc_config, hub_mass_kg: float) -> float:
     # The mass matrix of the hub's translation (0-2) and rotation (3-5) and of the joints, about the body origin.
     mass = np.zeros((6 + count, 6 + count))
     hub_center = np.asarray(sc_config.center_of_mass_b_m, dtype=float)
-    bodies = [(hub_mass_kg, hub_center, np.asarray(sc_config.inertia_kg_m2, dtype=float).reshape(3, 3), [])]
+    bodies: list[tuple] = [(hub_mass_kg, hub_center, np.asarray(sc_config.inertia_kg_m2, dtype=float).reshape(3, 3), [])]
     springs, dampers = np.zeros(count), np.zeros(count)
     first = 0
     for chain in every:

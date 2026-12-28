@@ -74,6 +74,15 @@ class _Segment:
     _KIND = _START = _RATE = _ACCELERATION = _UNIT = ""
     _RATE_LIMIT = _REACH = 0.0
     _POINTS: tuple[str, ...] = ("center_of_mass_b_m",)
+    # The fields of both (declared by the dataclasses below).
+    name: str
+    attached_to: str
+    mass_kg: float
+    joint_axis_b: list
+    inertia_kg_m2: list
+    drive_frequency_hz: float
+    drive_damping_ratio: float
+    moves: list
 
     @property
     def start(self) -> float:
