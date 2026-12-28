@@ -231,6 +231,30 @@ def test_the_map_style_comes_from_the_theme():
         assert style["glyph_px"] == 14
 
 
+def test_a_failed_read_of_the_earth_picture_is_logged_and_tried_again(qapp, monkeypatch, caplog, tmp_path):
+    """One failed read of the Earth picture does not leave the map without
+    it until a restart: the read is logged with Qt's reason, and the next
+    paint reads the picture again (decision MAP-1)."""
+    import logging
+
+    from spacemissionstudio.gui import ground_map_widget
+    from spacemissionstudio.gui.theme.ground_map_style import ground_map_style
+
+    request = ground_map_widget.MapRequest(width=360, height=180, ratio=1.0, style=ground_map_style("dark"),
+                                           scene=None, token=0, frame=0, split_s=None, show=frozenset({"grid"}))
+    cache: dict = {}
+    picture, missing = ground_map_widget.TEXTURE_2K, tmp_path / "earth_day_2k.jpg"
+    monkeypatch.setattr(ground_map_widget, "TEXTURE_2K", missing)
+    with caplog.at_level(logging.WARNING, logger=ground_map_widget.__name__):
+        without = ground_map_widget.render_map(request, cache)
+    assert str(missing) in caplog.text, caplog.text
+    assert missing not in cache["textures"]
+    monkeypatch.setattr(ground_map_widget, "TEXTURE_2K", picture)
+    painted = ground_map_widget.render_map(request, cache)
+    assert picture in cache["textures"] and not cache["textures"][picture].isNull()
+    assert painted != without, "the second paint still has no Earth picture"
+
+
 # -- the map in the 3D View ----------------------------------------------------------------------------------
 
 def test_without_a_run_the_map_shows_an_empty_state(qtbot):
