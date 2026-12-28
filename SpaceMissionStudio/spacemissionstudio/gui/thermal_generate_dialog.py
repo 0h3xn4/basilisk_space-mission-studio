@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
                                QHeaderView, QLabel, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -73,7 +73,17 @@ CONTACT_PRESETS = (("Bare bolted joint", library.BARE_JOINT_W_M2_K),
                    ("Joint with a filler", library.FILLED_JOINT_W_M2_K),
                    ("Typed", None))
 PREVIEW_DELAY_MS = 300  # a change waits this long for the next before the preview is made again
+PREVIEW_SIZE = QSize(800, 600)  # [px] the room the 3D preview asks for; it can still get smaller
 CAPTION = "Each node in its own colour; grey: left out"
+
+
+class _PreviewBox(QWidget):
+    """The preview's half of the dialog. The C++ 3D view asks for no room
+    of its own, as a web page does, so its box asks for it: without this
+    the dialog opened with a preview too small to see."""
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt's name
+        return super().sizeHint().expandedTo(PREVIEW_SIZE)
 
 
 class GenerateThermalDialog(QDialog):
@@ -223,7 +233,7 @@ class GenerateThermalDialog(QDialog):
     def _build_preview(self) -> QWidget:
         from .model_view_widget import ModelViewWidget
 
-        box = QWidget()
+        box = _PreviewBox()
         column = QVBoxLayout(box)
         column.setContentsMargins(0, 0, 0, 0)
         self.preview = ModelViewWidget()

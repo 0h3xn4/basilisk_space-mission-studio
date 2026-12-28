@@ -105,7 +105,7 @@ from .model_property_tabs import BudgetLauncherTab, FacePropertiesTable, Materia
 from .model_undo import SnapshotHistory
 from .model_view_widget import ModelViewWidget
 from .model_worker import SerialWorker
-from .theme import SPACE, icon, set_role
+from .theme import SPACE, TOKENS, icon, set_role
 from .theme.palettes import swatch_style
 from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, connect_while_alive, finish_form,
@@ -1716,7 +1716,7 @@ class ModelEditorDialog(QDialog):
         r, g, b = (int(round(255 * c)) for c in color)
         button = self.part_widgets["color"]
         button.setText(f"#{r:02X}{g:02X}{b:02X}")
-        button.setStyleSheet(swatch_style(f"#{r:02X}{g:02X}{b:02X}"))
+        button.setStyleSheet(swatch_style(f"#{r:02X}{g:02X}{b:02X}", TOKENS["border.strong"], TOKENS["border.focus"]))
 
     # -- bottom tabs -------------------------------------------------------------------------------------------
 

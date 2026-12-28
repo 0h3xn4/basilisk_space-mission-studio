@@ -332,6 +332,24 @@ def test_a_menu_has_room_for_its_entries(qtbot, look):
     assert menu.actionGeometry(long).width() >= needed + 36  # [px] and the entry's padding
 
 
+def test_a_button_shows_the_colour_the_user_picked(qtbot, look):
+    """The model editor's colour of a part: a button with its own style
+    sheet over the app's, the same size and the same colour."""
+    from spacemissionstudio.gui.theme.palettes import swatch_style
+
+    sizes = []
+    for native in (False, True):
+        look("light", native)
+        button = _button("#1E3C5A")
+        qtbot.addWidget(button)
+        sizes.append(button.sizeHint().toTuple())
+        button.setStyleSheet(swatch_style("#1E3C5A", TOKENS["border.strong"], TOKENS["border.focus"]))
+        button.show()
+        sizes.append(button.sizeHint().toTuple())
+        assert button.grab().toImage().pixelColor(6, button.height() // 2).name() == "#1e3c5a", native
+    assert len(set(sizes)) == 1, sizes
+
+
 def test_the_program_ends_without_a_crash():
     """The style outlives nothing and frees nothing twice when the program
     ends with windows open."""

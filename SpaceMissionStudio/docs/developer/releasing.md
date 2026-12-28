@@ -1427,6 +1427,15 @@ program at 23:47. The record of the publication sets the front-page
 before the last head: a run around the Moon showed a fault that the
 tests missed.
 
+2.35.0 was prepared on 2026-12-28 by this checklist, on the release
+pull request's branch from `develop`: the work since the 2.34.0 tag, #596
+to #612 and #614 to #619. It is a minor release because it adds features.
+The scenario file goes from schema version 36 to 38. Runs with pulsed
+thrusters give other results (SRelD K-59). It is for Linux and Windows:
+`packaging/releases_without_windows.txt` lists no version. #613 (Basilisk
+2.13.0) waits for a later release. The space weather is not refreshed: no
+package carries it since #440.
+
 <!-- check-writing: on -->
 
 ---

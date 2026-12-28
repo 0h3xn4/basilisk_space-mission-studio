@@ -114,9 +114,9 @@ PYTHON_BUILDS = {
         "d8faa1b588506b9e3e5a3f57807bb056d534a1641a6b10d15b6ea3f0b413b960",
     ),
     "windows": (
-        "https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/windows-stack-1/"
-        "sms-windows-stack-1.tar.gz",
-        "58328888c2cd144786f399c63984d9642b68ab46b0a5f4975564b2dbab0fd2cb",
+        "https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/windows-stack-2/"
+        "sms-windows-stack-2.tar.gz",
+        "6380aa0470d5f21bc4a792c339f666bd2b0cf434d0a80a08f821900438b56b7f",
     ),
 }
 

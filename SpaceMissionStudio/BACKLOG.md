@@ -4,7 +4,7 @@
 
 Nothing waits here. Transparency R1a to R6, Monte Carlo phase C and the
 firmware section's form are done (in "Done"), and so are the items of
-release 2.34.0, which was prepared on 2026-12-27.
+release 2.35.0, which was prepared on 2026-12-28.
 
 ## Later
 
@@ -13,7 +13,10 @@ compared the backlog, the known limitations and the December 2026
 reviews with the code. It found no other item that is not built than
 those here and in "Next release".
 
-The rebuild of the app's own part in C++ starts after release 2.34.0.
+The rebuild of the app's own part in C++ is in release 2.35.0 as far as
+the plots, the 3D views, the look, the scenario's forms and the slow
+calculations. The rest of the window stays in Python until the owner says
+what still feels slow (2026-12-27).
 
 ### Not started
 

@@ -114,10 +114,11 @@ item was checked against Basilisk's own source.
   * `"magnetic_torque_rod"` is only the desaturation hardware of
     `MagneticMomentumManagementConfig`: continuous RW momentum biasing
     through the real geomagnetic field, not a discrete burst.
-  * There is no attitude-control or detumble mode with magnetic torque
-    rods only. Thus the validation refuses a `"magnetic_torque_rod"`
-    actuator without `magnetic_momentum_management`, with a specific
-    error.
+  * The rods can also stop a tumbling spacecraft at the start of a run
+    (`detumble`, schema 37). Reaction wheels then take over.
+  * There is no attitude control with magnetic torque rods only. Thus the
+    validation refuses a `"magnetic_torque_rod"` actuator without
+    `magnetic_momentum_management` or `detumble`, with a specific error.
 * **By default, the attitude control loop closes on the true state.**
   * `simpleNav` is in the loop (not the raw `scStateOutMsg`). Its error
     is zero, except when you turn on **Navigation error** (User Manual
