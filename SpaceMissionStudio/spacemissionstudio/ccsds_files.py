@@ -103,6 +103,7 @@ def _central_mu(central_body: str) -> float:
 
     if central_body == "earth":
         return ccsds_odm.EARTH_GM_KM3_S2 * 1e9  # [m^3/s^2]
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities import simIncludeGravBody
 
     factory = simIncludeGravBody.gravBodyFactory()

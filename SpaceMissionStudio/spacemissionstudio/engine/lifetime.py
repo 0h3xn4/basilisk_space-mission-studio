@@ -170,6 +170,7 @@ def ring_states(orbit: MeanOrbit, points: int | None = None):
     back (Basilisk's ``clMeanOscMap``, mean -> osculating). Without them
     the ring sits several km below the real path (4.6 km at 300 km), and
     the density there is ~12% too high."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities import orbitalMotion
 
     points = rule("ring_points") if points is None else points
@@ -191,6 +192,7 @@ def mean_orbit_from_state(r_m, v_m_s) -> MeanOrbit:
     """Mean elements (Basilisk's ``clMeanOscMap``, J2 short-period terms
     removed; finite at the critical inclination, :mod:`.mean_elements`)
     from an inertial position and velocity [m, m/s]."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities import orbitalMotion
 
     osculating = orbitalMotion.rv2elem(MU_EARTH_M3_S2, np.asarray(r_m, dtype=float), np.asarray(v_m_s, dtype=float))
@@ -219,6 +221,7 @@ class MsisDensity:
 
     def __init__(self, space_weather_path, start_utc: datetime, points: int,
                  data_files: dict | None = None):
+        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.architecture import messaging
         from Basilisk.simulation import msisAtmosphere, spaceWeatherData
 

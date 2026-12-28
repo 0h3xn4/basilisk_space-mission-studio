@@ -354,6 +354,7 @@ def _wheel_capacity(sc, terms=None) -> np.ndarray | None:
 def _factory_momentum(params) -> float | None:
     """A wheel's maxMomentum as Basilisk's rwFactory sets it, or None."""
     try:
+        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.utilities import simIncludeRW
 
         from ..engine.fsw import _coerce_rw_kwargs

@@ -224,6 +224,7 @@ def analytic(scenario, start_s: float, end_s: float, step_s: float) -> PlanningG
     osculating initial state mapped by ``engine.mean_elements``); the
     short-period terms are left out (a few km), so this source is for quick
     what-ifs and is marked in the plan's provenance (O-03)."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities import orbitalMotion
 
     from ..engine import scenario_checks

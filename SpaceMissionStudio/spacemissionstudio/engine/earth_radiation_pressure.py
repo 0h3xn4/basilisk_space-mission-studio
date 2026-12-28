@@ -85,6 +85,7 @@ def authalic_radius_m() -> float:
     """The radius of the sphere over which Basilisk's ``earthRadiationModel``
     spreads its patches for the Earth: the authalic radius of its default
     ellipsoid (``REQ_EARTH``, ``RP_EARTH``), as its ``Reset`` computes it."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import astroConstants
 
     equatorial = astroConstants.REQ_EARTH * 1000.0  # [m]

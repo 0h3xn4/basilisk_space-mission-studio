@@ -35,6 +35,7 @@ import math
 from typing import Any
 
 import numpy as np
+import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 
 from ..schema.flight_software import ANY_MODE

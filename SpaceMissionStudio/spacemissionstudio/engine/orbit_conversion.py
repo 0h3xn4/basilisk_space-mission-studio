@@ -52,6 +52,7 @@ class OrbitConversionError(ValueError):
 
 def _basilisk():
     try:
+        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.utilities import orbitalMotion, simIncludeGravBody
     except ImportError as exc:  # pragma: no cover - depends on the install
         raise OrbitConversionError(f"converting an orbit needs Basilisk, which is not available: {exc}") from exc

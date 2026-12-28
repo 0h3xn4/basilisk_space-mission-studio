@@ -71,6 +71,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.simulation.gravityEffector import loadGravFromFileToList
 from Basilisk.simulation.sphericalHarmonicsGravityModel import SphericalHarmonicsGravityModel
 from Basilisk.utilities.supportDataTools.dataFetcher import DataFile

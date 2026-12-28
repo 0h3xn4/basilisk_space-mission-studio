@@ -86,6 +86,7 @@ import math
 
 import numpy as np
 
+import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 from Basilisk.fswAlgorithms import hillFrameRelativeControl, meanOEFeedback
 from Basilisk.simulation import simpleNav
