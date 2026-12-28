@@ -142,7 +142,7 @@ def test_arms_need_attitude_dynamics_an_adaptive_integrator_and_one_simulation()
     with pytest.raises(ScenarioValidationError, match="full_attitude"):
         scenario.validate()
     scenario = _scenario([_hinged()])
-    scenario.sim_settings.integrator = "rk4"
+    scenario.sim_settings.integrator = "rk2"
     with pytest.raises(ScenarioValidationError, match="rkf78"):
         scenario.validate()
     scenario = _scenario([_hinged()])
