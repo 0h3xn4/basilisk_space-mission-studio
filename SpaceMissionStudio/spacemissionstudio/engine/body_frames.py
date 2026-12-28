@@ -99,6 +99,7 @@ def pole_from_angles(right_ascension_deg: float, declination_deg: float) -> np.n
 
 @functools.lru_cache(maxsize=32)
 def _pole_n(central_body: str, epoch_utc: str) -> tuple[float, float, float]:
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.topLevelModules import pyswice
 
     from . import kernels

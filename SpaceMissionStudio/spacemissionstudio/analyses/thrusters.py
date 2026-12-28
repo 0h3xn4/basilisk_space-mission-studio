@@ -99,6 +99,7 @@ def _factory_thrust(params) -> float | None:
     if not kind:
         return None
     try:
+        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.utilities import simIncludeThruster
     except ImportError:
         return None

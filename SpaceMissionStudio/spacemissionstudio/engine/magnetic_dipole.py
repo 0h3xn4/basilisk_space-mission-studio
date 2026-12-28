@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import math
 
+import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.simulation import magneticFieldCenteredDipole
 from Basilisk.utilities import simSetPlanetEnvironment
 

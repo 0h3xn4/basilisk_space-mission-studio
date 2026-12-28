@@ -79,6 +79,7 @@ from datetime import datetime, UTC
 from pathlib import Path
 from collections.abc import Iterable
 
+import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.utilities.supportDataTools import dataFetcher
 from Basilisk.utilities.supportDataTools.dataFetcher import DataFile, get_path
 from .. import network

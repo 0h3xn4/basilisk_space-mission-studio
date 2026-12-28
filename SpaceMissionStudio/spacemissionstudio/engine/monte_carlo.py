@@ -274,6 +274,7 @@ from typing import Any
 
 import numpy as np
 
+import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.utilities import orbitalMotion, simIncludeGravBody
 from Basilisk.utilities.MonteCarlo.Controller import Controller, SimulationExecutor
 from Basilisk.utilities.MonteCarlo.Dispersions import (

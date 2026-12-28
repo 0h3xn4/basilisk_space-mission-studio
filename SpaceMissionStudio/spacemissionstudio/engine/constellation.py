@@ -309,6 +309,7 @@ def walker_value_marks(request: WalkerConstellationRequest, generated: list[Spac
 def osculating_orbit(mean_orbit: OrbitIC, req_m: float, j2: float) -> OrbitIC:
     """The osculating classical elements (true anomaly) whose J2 mean
     elements are ``mean_orbit``'s (classical elements, mean anomaly)."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities import orbitalMotion
 
     from .mean_elements import osculating_from_mean

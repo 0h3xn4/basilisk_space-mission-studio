@@ -179,6 +179,7 @@ def _mtime_utc(path: Path) -> str:
 
 def _support_files() -> list[ReferenceFile]:
     try:
+        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.utilities.supportDataTools import dataFetcher
 
         from . import kernels

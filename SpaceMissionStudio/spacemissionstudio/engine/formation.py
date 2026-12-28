@@ -243,6 +243,7 @@ def generate_phasing_follower(request: PhasingFormationRequest, chief: Spacecraf
              f"'classical_elements' (phasing_keeping needs its semi-major axis directly) -- "
              f"got {chief.orbit.type!r}")
 
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities import orbitalMotion, simIncludeGravBody
 
     grav_factory = simIncludeGravBody.gravBodyFactory()

@@ -945,6 +945,7 @@ def spice_states(epoch_utc: str, offsets_s, bodies=("sun", "moon")) -> dict:
     """States [m, m/s] relative to the Earth in J2000 of ``bodies`` at the scenario epoch plus each offset
     (TDB seconds, as a run's ``time_s``), from the bundled planetary ephemeris (DE430) through Basilisk's
     SPICE. Returns ``{body: n x 6 array}``."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.topLevelModules import pyswice
 
     from . import kernels

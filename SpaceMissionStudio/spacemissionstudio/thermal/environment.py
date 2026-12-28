@@ -219,6 +219,7 @@ def _orbit(geometry: RunGeometry, velocity: np.ndarray, pole_n: np.ndarray):
 def albedo_map_path(central_body: str):
     """The installed albedo map of ``central_body`` (the one the coarse sun
     sensors use), or None when it is not installed; never downloads."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.utilities.supportDataTools.dataFetcher import DataFile
 
     from ..engine import kernels

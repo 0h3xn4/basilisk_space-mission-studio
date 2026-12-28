@@ -55,6 +55,7 @@ def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None, cent
     state is rotated into N.
     """
     if orbit.type == "classical_elements":
+        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.utilities import orbitalMotion  # here: importing this module needs no Basilisk
 
 
