@@ -113,6 +113,8 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   wheel speeds by 1.04e-6 of their scale on one commit, where the
   development machine that recorded them and an earlier CI run matched
   within 1e-6 (PR 559). Both have the same tolerance as template 27's.
+  On another library, the least and greatest rod command of templates 34
+  and 51 are not compared (:data:`SPIKED_SERIES`).
 - On another standard library (another platform: the baseline is written
   on Linux), every number is held to :data:`CROSS_LIBRARY_DEFAULT_TOLERANCE`
   (1e-5, measured on Windows, audit CQ-06), and the templates in
@@ -214,12 +216,16 @@ CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
     "51_sun_tracking_solar_arrays": 5e-4,
 }
 
-# Outputs held to more than their template on another library. The commanded
-# dipole of template 34 leaves its curve for a single step where Basilisk's
-# svdcmp does not converge; which step it is depends on the last bits. On
-# Linux that step now sets the smallest value (-15 A*m^2 at 28 s), on Windows
-# the curve does (-14.29 A*m^2): 0.0474 of the scale (PR 613).
-CROSS_LIBRARY_SERIES = {("34_microsat_flexible_thermal.json", "mtb_dipole_commanded"): 0.1}  # [-]
+# Outputs whose least and greatest values are not compared on another library.
+# The commanded dipole leaves its curve for a single step where Basilisk's
+# svdcmp does not converge, and the last bits decide which step that is. A
+# change of the start by 1e-14 of itself moves it on Linux too: by up to
+# 4.9 A*m^2 for one step of 0.5 s, 1 to 3 steps in 17,281 (template 51). In the
+# other templates with such rods, the rods' limit sets both values. Measured
+# on Windows: 0.0474 of the scale (34) and 0.0901 (51, PR 613). The samples,
+# the mean, the first and the last value keep the template's tolerance.
+SPIKED_SERIES = {("34_microsat_flexible_thermal.json", "mtb_dipole_commanded"),
+                 ("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded")}
 
 # The long cases (audit CQ-06): a few templates run over their whole span,
 # so that effects that build up over days are seen (drag decay, station
@@ -543,6 +549,7 @@ class _Rule:
     wraps: bool = False  # an angle that wraps at 2*pi [rad] or 360 [deg]
     period: float = 2.0 * math.pi
     noise_only_shape: bool = False  # a sensor output recorded on another standard library
+    spiked: bool = False  # one of SPIKED_SERIES, recorded on another standard library
     template: str = ""  # the fingerprint's template, for AMPLIFIED_SERIES
 
 
@@ -557,10 +564,9 @@ def _series_rule(name: str, series: dict, column: str, other_library: bool, base
     units = series.get("units", "")
     floor = ANGLE_DERIVED_FLOORS.get(kind, ABSOLUTE_FLOORS.get(units, 0.0))
     relative = max(base.relative, AMPLIFIED_SERIES.get((base.template, kind), 0.0))
-    if other_library:
-        relative = max(relative, CROSS_LIBRARY_SERIES.get((base.template, kind), 0.0))
     wraps = units in ("rad", "deg") and (column in WRAPPING_COLUMNS or kind in WRAPPING_SERIES)
     return dataclasses.replace(base, relative=relative, floor=floor, wraps=wraps, period=360.0 if units == "deg" else 2.0 * math.pi,
+                               spiked=other_library and (base.template, kind) in SPIKED_SERIES,
                                noise_only_shape=other_library and (_is_noise(kind)
                                                                    or _steered(name, base.template)))
 
@@ -633,6 +639,8 @@ def compare(golden, actual, path: str = "", rule: _Rule | None = None,
             elif rule.noise_only_shape and key not in ("n", "non_finite"):
                 continue
             elif rule.wraps and key in ("min", "max", "mean"):
+                continue
+            elif rule.spiked and key in ("min", "max"):
                 continue
             else:
                 problems.extend(compare(golden[key], actual[key], f"{path}/{key}", rule))

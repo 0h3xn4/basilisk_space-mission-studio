@@ -26156,3 +26156,46 @@ made in copies that hold only the newest commits.
 
 The space weather is not refreshed: no package carries it since #440,
 and the app fetches it on its first start.
+
+After the merge of #620 as `d9cc93e`, one of the Windows test jobs on
+`develop` failed twice: the Earth picture of the app icon could not be
+read. So that commit was not tagged. #622 corrects the icon (decision
+ICON-1) and puts its records under 2.35.0. The tag goes on its merge.
+
+## Release 2.35.0 published (2026-12-28)
+
+2.35.0 is published for Linux and Windows:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.35.0>.
+
+- The release pull request #620 was merged at 03:24:49 UTC as `d9cc93e`,
+  with a merge commit and the tree of its last head `a875130`. On that
+  head, the pull request's runs of "SpaceMissionStudio" (run
+  52210931119) and of the C++ parts (run 52210931228) passed.
+- CI on `d9cc93e` failed twice in the Windows shard 5/5: the app icon's
+  Earth picture did not load. That commit was not tagged. #622 makes the
+  icon read the picture again and was merged at 05:49 UTC as `1bf506f`.
+  The cause was found after the tag: a test read a picture without an
+  application object, and Qt then had no JPEG reader (QAPP-1). The app
+  makes that object first and is not affected.
+- CI on `1bf506f` (run 52234446556) passed at 06:39 UTC.
+- The tag workflow (run 52245176646) passed the release check and
+  tagged `spacemissionstudio-v2.35.0` on `1bf506f` at 07:09:02 UTC. The
+  tag is annotated and not signed (tag object `15093a9`).
+- The release workflow (run 52245320236) passed on its second attempt.
+  It attached the 11 files and published the release at 08:38:50 UTC.
+  It was never public without its files.
+
+The release was checked after the publication: all 11 files were
+downloaded into an empty folder, their sizes and SHA-256 equal GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux`, `SHA256SUMS-windows`
+and `SHA256SUMS-sources`. Both installers hold the five C++ libraries.
+
+The pictures were taken with the C++ parts before the merge. They showed
+two faults, which #620 corrects: a tiny 3D preview in the **Generate**
+dialog of a thermal model, and a part's colour missing on its button in
+the 3D model editor.
+
+The records: SRelD issue 94 ("How 2.35.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md`, the front-page `README.md` and the examples in the issue
+forms (2.35.0).
