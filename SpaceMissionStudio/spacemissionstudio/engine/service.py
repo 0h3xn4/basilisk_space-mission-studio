@@ -2674,7 +2674,7 @@ class SimulationService:
                 for k, (mode, effector) in enumerate(zip(sc_config.slosh, handle.slosh_effectors)):
                     build_journal.record(effector, "massInit", float(mode.mass_kg), build_journal.FIELD,
                                          f"spacecraft[{sc_index}].slosh[{k}].mass_kg", unit="kg")
-        self._build_arms(craft, dyn_task_name)
+        self._build_arms(ctx, craft)
         # Solar-array degradation (power.degradation, engine.solar_degradation): each panel's efficiency,
         # set every step before the panels (50) read it.
         if degradation is not None and handle.solar_panels:
@@ -2689,9 +2689,10 @@ class SimulationService:
         # -- independent of fsw_mode/sensors/power like the blocks
         # above; see engine.orbit_maintenance's module docstring.
 
-    def _build_arms(self, craft: _SpacecraftBuild, dyn_task_name: str) -> None:
-        """The spacecraft's arms and booms (``engine.arms``, schema 39). A
-        dynamics step too long for their motors is refused (decision MB-5)."""
+    def _build_arms(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
+        """The spacecraft's arms and booms (``engine.arms``, schema 39) and
+        their solar cells (schema 40). A dynamics step too long for their
+        motors is refused (decision MB-5)."""
         sc_config = craft.sc_config
         if not all_segments(sc_config):
             return
@@ -2699,8 +2700,17 @@ class SimulationService:
         longest_s = arms.longest_step(sc_config, solar_arrays.hub_mass_kg(sc_config))
         if step_s > longest_s:
             raise SimulationServiceError(arms.step_problem(sc_config.name, step_s, longest_s))
-        craft.handle.arm_chains = arms.build(self.scSim, dyn_task_name, sc_config.name, sc_config, craft.sc_object,
+        craft.handle.arm_chains = arms.build(self.scSim, ctx.dyn_task_name, sc_config.name, sc_config, craft.sc_object,
                                              self._record, sc_index=craft.sc_index)
+        if sc_config.power is None:
+            return
+        body_names = ctx.body_names
+        craft.handle.solar_panels += arms.build_cells(
+            self.scSim, ctx.dyn_task_name, sc_config.name, craft.handle.arm_chains, self._record,
+            craft.handle.battery_module, self._sun_state_out_msg, craft.sc_eclipse_out_msg,
+            sc_config.power.panel_efficiency, sc_index=craft.sc_index,
+            links=({"sun": _spice_link(body_names, "sun"), "eclipse": craft.eclipse_link}
+                   if build_journal.enabled() and "sun" in body_names else None))
 
     def _build_orbit_control(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Build the spacecraft's station keeping and constant thrust."""

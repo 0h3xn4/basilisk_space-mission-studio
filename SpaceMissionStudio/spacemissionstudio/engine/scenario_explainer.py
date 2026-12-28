@@ -530,9 +530,13 @@ def _arms_section(scenario) -> ExplanationSection | None:
         segments = all_segments(sc)
         if segments:
             moves = sum(len(segment.moves) for segment in segments)
+            area_m2 = sum(segment.cell_area_m2 for segment in segments)  # [m^2]
+            latches = sum(1 for segment in segments if segment.latches)
+            more = [f"{latches} that latch{'es' if latches == 1 else ''}"] if latches else []
+            more += [f"{area_m2:g} m^2 of solar cells"] if area_m2 > 0.0 else []
             notes.append(f"{sc.name}: {len(sc.hinged_segments)} hinged and {len(sc.sliding_segments)} sliding "
                          f"segment{'s' if len(segments) > 1 else ''}, {sum(s.mass_kg for s in segments):g} kg, "
-                         f"{moves} move{'' if moves == 1 else 's'} in the plan")
+                         f"{moves} move{'' if moves == 1 else 's'} in the plan" + "".join(f", {part}" for part in more))
     return ExplanationSection(title="Arms and booms", badges=[Badge("Moving segments", "accent")],
                               notes=notes) if notes else None
 

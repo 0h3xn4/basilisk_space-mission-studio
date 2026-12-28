@@ -462,12 +462,14 @@ _DATA_HANDLING_DISPLAYS = {
 }
 
 
-_JOINT = re.compile(r"\.(?:hinged|sliding)\.(?P<segment>[^.]+)\.(?P<leaf>angle|rate|motor_torque|extension|speed|motor_force)$")
+_JOINT = re.compile(r"\.(?:hinged|sliding)\.(?P<segment>[^.]+)\."
+                    r"(?P<leaf>angle|rate|motor_torque|extension|speed|motor_force|hold|power)$")
 _JOINT_PLOTS = {  # the last part of the name -> title, axis label, unit, factor
     "angle": ("Joint Angle", "Angle", "deg", _RAD2DEG), "rate": ("Joint Rate", "Rate", "deg/s", _RAD2DEG),
     "motor_torque": ("Joint Motor Torque", "Torque", "N*m", 1.0),
     "extension": ("Joint Extension", "Extension", "m", 1.0), "speed": ("Joint Speed", "Speed", "m/s", 1.0),
-    "motor_force": ("Joint Motor Force", "Force", "N", 1.0)}
+    "motor_force": ("Joint Motor Force", "Force", "N", 1.0),
+    "hold": ("Joint Held or Latched", "State", "", 1.0), "power": ("Segment Solar Cells Power", "Power", "W", 1.0)}
 
 
 def _joint_display(name: str) -> SeriesDisplay | None:
@@ -477,7 +479,8 @@ def _joint_display(name: str) -> SeriesDisplay | None:
         return None
     title, label, unit, factor = _JOINT_PLOTS[found["leaf"]]
     return SeriesDisplay(f"{title}: {found['segment']}", label, unit, factor,
-                         {found["leaf"]: label, "command": "Command"})
+                         {found["leaf"]: label, "command": "Command", "held": "Held for its move",
+                          "latched": "Latched"})
 
 
 def _solar_array_display(name: str) -> SeriesDisplay | None:

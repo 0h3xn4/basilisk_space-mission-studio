@@ -99,13 +99,14 @@ def test_arms_round_trip_and_are_left_out_when_unset():
     assert again.spacecraft[0].sliding_segments == scenario.spacecraft[0].sliding_segments
 
 
-def test_the_step_from_38_only_sets_the_version():
-    """The migration to schema 39 changes only the version number."""
+@pytest.mark.parametrize("version", [38, 39])
+def test_the_steps_from_38_and_39_only_set_the_version(version):
+    """The migrations to schema 39 and 40 change only the version number."""
     from spacemissionstudio.schema import migrations
 
     data = json.loads((_TEMPLATES / "01_two_body_circular_orbit.json").read_text(encoding="utf-8"))
-    data["schema_version"] = 38
-    assert migrations.MIGRATIONS[38](copy.deepcopy(data)) == {**data, "schema_version": 39}
+    data["schema_version"] = version
+    assert migrations.MIGRATIONS[version](copy.deepcopy(data)) == {**data, "schema_version": version + 1}
 
 
 @pytest.mark.parametrize("hinged, sliding, match", [
@@ -127,6 +128,14 @@ def test_the_step_from_38_only_sets_the_version():
     ([_hinged("a")], [_sliding("a")], "unique"),
     ([], [_sliding(mass_kg=500.0)], "dry_mass_kg"),
     ([], [_sliding(max_speed_m_s=100.0)], "max_speed_m_s"),
+    ([_hinged(drive="rope")], [], "drive must be one of motor, spring"),
+    ([_hinged(drive="spring", moves=[[1.0, 30.0], [90.0, 0.0]])], [], "moves once"),
+    ([_hinged(latch_frequency_hz=1.0, moves=[[1.0, 30.0], [90.0, 0.0]])], [], "moves once"),
+    ([_hinged(latch_frequency_hz=-1.0)], [], "latch_frequency_hz"),
+    ([_hinged(latch_damping_ratio=-0.1)], [], "latch_damping_ratio"),
+    ([], [_sliding(cell_area_m2=-1.0)], "cell_area_m2"),
+    ([], [_sliding(cell_normal_b=[0.0, 0.0, 0.0])], "cell_normal_b"),
+    ([], [_sliding(cells_covered_until_move="yes")], "cells_covered_until_move"),
 ])
 def test_bad_segments_are_refused(hinged, sliding, match):
     """Each bad segment is refused with a message that names the problem."""
@@ -211,6 +220,34 @@ def test_the_checks_name_a_long_step_and_a_move_after_the_end():
     assert rules(scenario) == {"arms.late_move"}
 
 
+def _wing():
+    """A folded solar array of three panels, 1 m each, that open along +y on
+    spring hinges and latch; the cells face +z when it is open."""
+    names = ("inner", "middle", "outer")
+    return [_hinged(name, attached_to=names[k - 1] if k else "", mass_kg=3.0, joint_position_b_m=[0.0, 0.4 + k, 0.4],
+                    joint_axis_b=[1.0, 0.0, 0.0], center_of_mass_b_m=[0.0, 0.9 + k, 0.4],
+                    inertia_kg_m2=_diagonal(0.25, 0.12, 0.37), initial_angle_deg=(-90.0, 180.0, -180.0)[k],
+                    moves=[[20.0, 0.0]], drive="spring", drive_frequency_hz=0.02, latch_frequency_hz=0.3,
+                    cell_area_m2=0.8, cells_covered_until_move=True)
+            for k, name in enumerate(names)]
+
+
+def test_a_released_spring_pulls_to_the_target_from_its_move_on():
+    """A spring joint has no profile: its command is the start, then the target."""
+    segment = _hinged(drive="spring", initial_angle_deg=-90.0, moves=[[10.0, 0.0]])
+    assert [segment.commanded(t) for t in (0.0, 9.9, 10.0, 50.0)] == [-90.0, -90.0, 0.0, 0.0]
+    assert segment.held_first and not segment.latches and not _hinged().held_first
+
+
+def test_the_longest_step_counts_the_latches():
+    """A latch that is stiffer than the motor shortens the step that a run
+    takes."""
+    slow, latching = (_scenario([_hinged(latch_frequency_hz=f)]).spacecraft[0] for f in (0.0, 1.0))
+    longest = arms.longest_step(slow, 150.0)
+    # 10 times the motor's frequency; the motor's damping, which the latch does not have, makes the motor's |s| larger.
+    assert longest / 10.0 < arms.longest_step(latching, 150.0) < longest / 5.0
+
+
 # -- with Basilisk ------------------------------------------------------------------
 
 def _free_run(hinged, sliding, duration_s, hub_mass_kg, hub_inertia, step_s=0.5, rate=(0.0, 0.0, 0.0)):
@@ -262,6 +299,36 @@ def test_a_boom_moves_the_body_back_by_the_ratio_of_the_masses():
     assert np.allclose(np.asarray(recorder.r_BN_N)[-1], [0.8 * 2.0 / 100.0, 0.0, 0.0], atol=1e-6)
 
 
+def _momentum(built, recorder, hub_mass, hub_inertia, at):
+    """``(H, r)`` at the record ``at``: the angular momentum about the
+    common center of mass and its place, inertial, summed part by part from
+    the recorded motion."""
+    from Basilisk.utilities import RigidBodyKinematics
+
+    to_inertial = RigidBodyKinematics.MRP2C(recorder.sigma_BN[at]).T
+    omega = np.asarray(recorder.omega_BN_B[at])
+    parts = [(hub_mass, np.zeros(3), np.zeros(3), hub_inertia @ omega)]
+    small = 1.0e-6  # [s] of the numerical rates of the segments
+    for chain in built:
+        names, scale = (("theta", "thetaDot"), 180.0 / math.pi) if chain.kind == "hinged" else (("rho", "rhoDot"), 1.0)
+        q, qd = ([float(np.asarray(getattr(r, name))[at]) * scale for r in chain.state_recorders] for name in names)
+        now = arms.poses(chain.segments, q)
+        later = arms.poses(chain.segments, [a + small * b for a, b in zip(q, qd)])
+        for segment, (turn, shift), (turn_2, shift_2) in zip(chain.segments, now, later):
+            center = np.asarray(segment.center_of_mass_b_m)
+            place = turn @ center + shift
+            speed = (turn_2 @ center + shift_2 - place) / small
+            spin = (turn_2 - turn) / small @ turn.T
+            relative = np.array([spin[2, 1] - spin[1, 2], spin[0, 2] - spin[2, 0], spin[1, 0] - spin[0, 1]]) / 2.0
+            inertia = turn @ np.asarray(segment.inertia_kg_m2).reshape(3, 3) @ turn.T
+            parts.append((segment.mass_kg, place, speed + np.cross(omega, place), inertia @ (omega + relative)))
+    total = sum(part[0] for part in parts)
+    middle = sum(part[0] * part[1] for part in parts) / total
+    velocity = sum(part[0] * part[2] for part in parts) / total
+    spin_sum = sum(m * np.cross(r - middle, v - velocity) + h for m, r, v, h in parts)
+    return to_inertial @ spin_sum, to_inertial @ middle + np.asarray(recorder.r_BN_N[at])
+
+
 def test_a_moving_arm_and_boom_keep_the_momentum_and_the_center_of_mass():
     """An arm with three joints and a boom with two move on a slowly
     turning body in free space. The angular momentum about the common
@@ -270,8 +337,6 @@ def test_a_moving_arm_and_boom_keep_the_momentum_and_the_center_of_mass():
     ends on its target and its profile is the plan."""
     hub_mass, hub_inertia = 150.0, np.diag([30.0, 40.0, 35.0])  # [kg], [kg*m^2]
     built, recorder = _free_run(_arm(), _boom(), 200.0, hub_mass, hub_inertia, rate=(0.01, 0.0, 0.0))
-    from Basilisk.utilities import RigidBodyKinematics
-
     times = np.asarray(recorder.times()) * 1.0e-9
     for chain in built:
         for k, segment in enumerate(chain.segments):
@@ -281,36 +346,94 @@ def test_a_moving_arm_and_boom_keep_the_momentum_and_the_center_of_mass():
             assert np.allclose(command * scale, [segment.commanded(t) for t in times], atol=1e-9), segment.name
             assert position[-1] * scale == pytest.approx(segment.moves[-1][1], abs=1e-2), segment.name
 
-    def momentum(at):
-        """``(H, r)``: about the common center of mass, and its place, inertial."""
-        to_inertial = RigidBodyKinematics.MRP2C(recorder.sigma_BN[at]).T
-        omega = np.asarray(recorder.omega_BN_B[at])
-        parts = [(hub_mass, np.zeros(3), np.zeros(3), hub_inertia @ omega)]
-        small = 1.0e-6  # [s] of the numerical rates of the segments
-        for chain in built:
-            names, scale = (("theta", "thetaDot"), 180.0 / math.pi) if chain.kind == "hinged" else (("rho", "rhoDot"), 1.0)
-            q, qd = ([float(np.asarray(getattr(r, name))[at]) * scale for r in chain.state_recorders] for name in names)
-            now = arms.poses(chain.segments, q)
-            later = arms.poses(chain.segments, [a + small * b for a, b in zip(q, qd)])
-            for segment, (turn, shift), (turn_2, shift_2) in zip(chain.segments, now, later):
-                center = np.asarray(segment.center_of_mass_b_m)
-                place = turn @ center + shift
-                speed = (turn_2 @ center + shift_2 - place) / small
-                spin = (turn_2 - turn) / small @ turn.T
-                relative = np.array([spin[2, 1] - spin[1, 2], spin[0, 2] - spin[2, 0], spin[1, 0] - spin[0, 1]]) / 2.0
-                inertia = turn @ np.asarray(segment.inertia_kg_m2).reshape(3, 3) @ turn.T
-                parts.append((segment.mass_kg, place, speed + np.cross(omega, place), inertia @ (omega + relative)))
-        total = sum(part[0] for part in parts)
-        middle = sum(part[0] * part[1] for part in parts) / total
-        velocity = sum(part[0] * part[2] for part in parts) / total
-        spin_sum = sum(m * np.cross(r - middle, v - velocity) + h for m, r, v, h in parts)
-        return to_inertial @ spin_sum, to_inertial @ middle + np.asarray(recorder.r_BN_N[at])
-
-    start, middle = momentum(0)
+    start, middle = _momentum(built, recorder, hub_mass, hub_inertia, 0)
     for at in range(0, len(times), 20):
-        now, place = momentum(at)
+        now, place = _momentum(built, recorder, hub_mass, hub_inertia, at)
         assert np.linalg.norm(now - start) < 1e-6 * np.linalg.norm(start)
         assert np.linalg.norm(place - middle) < 1e-6  # [m]
+
+
+def test_a_wing_that_opens_and_latches_keeps_the_momentum():
+    """Three panels on spring hinges and a boom that latches, on a turning
+    body in free space: each joint stays locked until its move, latches at
+    its target, and stays there. The momentum and the common center of
+    mass stay the same through the releases and the latches."""
+    hub_mass, hub_inertia = 150.0, np.diag([30.0, 40.0, 35.0])  # [kg], [kg*m^2]
+    mast = _sliding(latch_frequency_hz=0.3)
+    built, recorder = _free_run(_wing(), [mast], 300.0, hub_mass, hub_inertia, step_s=0.25, rate=(0.01, 0.0, 0.005))
+    times = np.asarray(recorder.times()) * 1.0e-9
+    for chain in built:
+        for index, segment in enumerate(chain.segments):
+            hold = arms.series("sat", built)
+            held, latched = next(s for s in hold if s.name.endswith(f".{segment.name}.hold")).data.T
+            released = segment.moves[0][0]
+            assert np.array_equal(held > 0.0, times < released), segment.name
+            position = np.asarray(getattr(chain.state_recorders[index], "theta" if chain.kind == "hinged" else "rho"))
+            scale = 180.0 / math.pi if chain.kind == "hinged" else 1.0
+            assert np.allclose(position[times < released - 0.1] * scale, segment.start, atol=1e-12)
+            assert latched[0] == 0.0 and latched[-1] == 1.0 and np.all(np.diff(latched) >= 0.0)
+            assert position[-1] * scale == pytest.approx(segment.moves[0][1], abs=0.1), segment.name
+    start, middle = _momentum(built, recorder, hub_mass, hub_inertia, 0)
+    for at in range(0, len(times), 20):
+        now, place = _momentum(built, recorder, hub_mass, hub_inertia, at)
+        assert np.linalg.norm(now - start) < 1e-6 * np.linalg.norm(start)
+        assert np.linalg.norm(place - middle) < 1e-6  # [m]
+
+
+def test_a_latched_joint_rings_at_its_frequency_with_no_energy_from_the_latch():
+    """A segment that turns about its own center of mass, at the body's,
+    comes to its target with a rate and latches: it then swings with
+    w = 2 pi f sqrt((J + I) / I), and no farther than rate / w."""
+    j, body = 5.0, 15.0  # [kg*m^2]
+    segment = _hinged(joint_position_b_m=[0.0] * 3, center_of_mass_b_m=[0.0] * 3, inertia_kg_m2=_diagonal(4.0, 4.0, j),
+                      drive="spring", drive_frequency_hz=0.01, drive_damping_ratio=0.2, moves=[[10.0, 60.0]],
+                      latch_frequency_hz=0.1, latch_damping_ratio=0.0)
+    built, _recorder = _free_run([segment], [], 150.0, 100.0, np.diag([20.0, 20.0, body]), step_s=0.05)
+    angle, rate = (np.asarray(getattr(built[0].state_recorders[0], name)) for name in ("theta", "thetaDot"))
+    times = np.asarray(built[0].state_recorders[0].times()) * 1.0e-9
+    first = int(np.argmax(arms._flags(built[0].hold_recorders[1], 0))) - 1  # the latch acts on the step that ends there
+    assert first > 0 and rate[first] > 0.01  # [rad/s] it latches in motion
+    w = 2.0 * math.pi * segment.latch_frequency_hz * math.sqrt((j + body) / body)
+    after = angle[first + 1:] - angle[first]
+    assert np.max(np.abs(after)) == pytest.approx(rate[first] / w, rel=0.01)
+    turns = times[first + 1:][:-1][np.diff(np.signbit(rate[first + 1:])) != 0]  # [s] the ends of the swings
+    assert np.mean(np.diff(turns)) == pytest.approx(math.pi / w, rel=0.01)
+
+
+def test_the_cells_of_a_wing_make_power_once_it_opens_and_the_script_builds_the_same():
+    """A run of template 32 with the folded wing: the cells make no power
+    before the move, then what the Sun gives a panel at the segment's
+    angle. Every series has a lineage, and the script's calls build the
+    wing as the app does."""
+    pytest.importorskip("Basilisk")
+    from spacemissionstudio.engine import script_calls, script_export
+    from spacemissionstudio.engine.lineage import lineage_of
+    from spacemissionstudio.engine.series_names import expected_series_names
+    from spacemissionstudio.engine.service import SimulationService
+
+    scenario = _scenario(_wing())
+    scenario.sim_settings.duration_days = 150.0 / 86400.0
+    scenario.sim_settings.dynamics_task_rate_s = 0.25
+    scenario.sim_settings.record_interval_s = 0.0
+    scenario.validate()
+    result = SimulationService(scenario).run()
+    name = scenario.spacecraft[0].name
+    ours = {series for series in result.series if ".hinged." in series}
+    assert ours == {series for series in expected_series_names(scenario) if ".hinged." in series}
+    assert {lineage_of(series, scenario).model_tag for series in ours} == {
+        f"{name}Hinged_inner", f"{name}HingedPlan_inner", *(f"{name}HingedCells_{s.name}" for s in _wing())}
+    for segment in _wing():
+        power = result.series[f"{name}.hinged.{segment.name}.power"]
+        assert np.all(power.data[power.time_s < 20.0] == 0.0) and power.data[-1, 0] > 100.0  # [W]
+    # Open and flat, the three panels see the Sun as one plane does.
+    ends = [result.series[f"{name}.hinged.{segment.name}.power"].data[-1, 0] for segment in _wing()]
+    assert max(ends) - min(ends) < 0.05 * max(ends)
+    text = script_export.export(scenario, _TEMPLATES, "wing.json")
+    namespace = {"__name__": "wing_script"}
+    exec(compile(text, "wing_script.py", "exec"), namespace)
+    report = script_calls.check_build(namespace["build_basilisk"](), namespace["scenario_from_values"](), _TEMPLATES)
+    assert report.ok, report.differences
+    assert report.modules_not_shown == []
 
 
 def test_a_run_records_every_joint_and_the_calls_of_the_script_build_the_same():
@@ -349,7 +472,7 @@ def test_a_run_records_every_joint_and_the_calls_of_the_script_build_the_same():
 
 
 def test_a_step_that_the_motors_cannot_take_is_refused_with_the_step_that_works():
-    """The run refuses a dynamics step that is too long for the motors, and
+    """The run refuses a dynamics step that is too long for the joints, and
     runs with the step that its message gives."""
     pytest.importorskip("Basilisk")
     from spacemissionstudio.engine.service import SimulationService, SimulationServiceError
@@ -358,7 +481,7 @@ def test_a_step_that_the_motors_cannot_take_is_refused_with_the_step_that_works(
                                   moves=[[1.0, 10.0]])])
     scenario.sim_settings.duration_days = 5.0 / 86400.0
     scenario.sim_settings.record_interval_s = 0.0
-    with pytest.raises(SimulationServiceError, match="too long for the motors") as refused:
+    with pytest.raises(SimulationServiceError, match="too long for the joints") as refused:
         SimulationService(scenario).run()
     step_s = float(str(refused.value).split("take ")[1].split(" s")[0])  # [s]
     assert 0.0 < step_s < 1.0

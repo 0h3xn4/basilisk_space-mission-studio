@@ -319,14 +319,25 @@ RULES: tuple[Rule, ...] = (
          "spinningBodyNDOFStateEffector.SpinningBodyNDOFStateEffector", "{sc}Hinged_{first}",
          "spinningBodyOutMsgs", "theta", function="engine.arms.series", docs=_DOCS_ARMS,
          note="one module for each arm, named after its first segment; theta and thetaDot of the segment's joint. The "
-              "command is the joint's profile (prescribedRotation1DOF {sc}HingedProfile_{name}); the motor's torque is "
-              "its spring and damper on the difference"),
+              "command is the joint's profile (prescribedRotation1DOF {sc}HingedProfile_{name}), or the target that a "
+              "spring pulls it to; the motor's torque is its spring and damper on the difference, and the latch's once "
+              "the joint has latched"),
     Rule(rf"^{_SC}\.sliding\.(?P<name>[^.]+)\.(?:extension|speed|motor_force)$", "basilisk_message",
          "linearTranslationNDOFStateEffector.LinearTranslationNDOFStateEffector", "{sc}Sliding_{first}",
          "translatingBodyOutMsgs", "rho", function="engine.arms.series", docs=_DOCS_ARMS,
          note="one module for each boom, named after its first segment; rho and rhoDot of the segment's joint. The "
-              "command is the joint's profile (prescribedLinearTranslation {sc}SlidingProfile_{name}); the motor's "
-              "force is its spring and damper on the difference"),
+              "command is the joint's profile (prescribedLinearTranslation {sc}SlidingProfile_{name}), or the target "
+              "that a spring pulls it to; the motor's force is its spring and damper on the difference, and the latch's "
+              "once the joint has latched"),
+    *(Rule(rf"^{_SC}\.{kind.lower()}\.(?P<name>[^.]+)\.hold$", "sms_module", "arms.MovePlanModule",
+           f"{{sc}}{kind}Plan_{{first}}", message="lockOutMsg / latchedOutMsg", field="effectorLockFlag",
+           function="engine.arms", docs=_DOCS_ARMS,
+           note="held: the joint is locked until its move (the effector's motorLockInMsg); latched: it has reached its "
+                "target and the latch holds it (decision MB-10)") for kind in ("Hinged", "Sliding")),
+    *(Rule(rf"^{_SC}\.{kind.lower()}\.(?P<name>[^.]+)\.power$", "basilisk_message", "simpleSolarPanel.SimpleSolarPanel",
+           f"{{sc}}{kind}Cells_{{name}}", "nodePowerOutMsg", "netPower", docs=_DOCS_ARMS,
+           note="the solar cells on the segment, on its own state; stamped with the time of the state it read, one step "
+                "before the tick (audit 2026-12 SIM-06)") for kind in ("Hinged", "Sliding")),
     Rule(rf"^{_SC}\.facet_shadowing\.(?:flow|sun)_shaded_fraction$", "sms_module",
          "facet_shadowing.ShadowedFacetForce", "{sc}Drag / {sc}Srp", function="engine.facet_shadowing",
          docs="docs/user-manual/3d-model.md", note="the facets' area toward the flow or the Sun that the 3D model shades, from the "

@@ -486,6 +486,17 @@ def _migrate_38_to_39(data: dict) -> dict:
     return data
 
 
+def _migrate_39_to_40(data: dict) -> dict:
+    """v39 -> v40: a segment of an arm or a boom can be opened by a spring,
+    latch and carry solar cells (``drive``, ``latches``, ``cell_area_m2``,
+    ``cell_normal_b``, ``cells_covered_until_move``; decisions MB-9 to
+    MB-12). A version 39 file has none of them, and their defaults are what
+    it did: the step only sets the version. Version 40 marks the files that
+    the versions before it cannot read."""
+    data["schema_version"] = 40
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -559,6 +570,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     36: _migrate_36_to_37,
     37: _migrate_37_to_38,
     38: _migrate_38_to_39,
+    39: _migrate_39_to_40,
 }
 
 

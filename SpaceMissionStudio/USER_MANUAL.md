@@ -5251,8 +5251,21 @@ The mass of the segments is a part of the dry mass. **Motor** says how
 stiffly a joint follows its plan. A stiff motor needs a short dynamics
 step. The checks name the step that works.
 
+To make a folded solar array that opens, use a chain of hinged segments:
+
+1. In **Start**, type the folded angle of each joint. In **Moves**, type
+   when it opens and the open angle, for example `60: 0`.
+2. In **Moved by**, select `spring` for a spring hinge or `motor` for a
+   motor. A spring joint is locked until its move.
+3. In **Latch**, type the frequency of the joint once it is open. With 0
+   it does not latch.
+4. In **Solar cells**, type the area, and in **Cells face** their
+   direction when the array is open. They need a power system on the
+   **Power** page.
+
 **Results** shows the angle or the extension of each joint, its rate and
-the torque or force of its motor. The 3D views do not move the segments
+the torque or force of its motor. It also shows when a joint is released
+and latches, and the power of its solar cells. The 3D views do not move the segments
 yet. The method and its limits are in
 [Arms and booms](docs/models/arms-and-booms.md).
 

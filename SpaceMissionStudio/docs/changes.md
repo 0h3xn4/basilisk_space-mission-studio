@@ -17,6 +17,19 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: schema version 40, deployment (decisions MB-9 to MB-12)
+
+**No existing number changes.** The scenario file moves to version 40 for
+six new values of the segments of arms and booms: what moves the joint,
+its latch, and solar cells. Their defaults do what version 39 did.
+
+- **Affected:** only scenarios that use the new values. Each template's
+  saved text changes in its `schema_version` line only, so its hash
+  changes.
+- Checked with `tests/test_arms.py`, `tests/gui/test_arms_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
 ## 2026-12-28: schema version 39, arms and booms (decisions MB-1 to MB-8)
 
 **No existing number changes.** The scenario file moves to version 39 for

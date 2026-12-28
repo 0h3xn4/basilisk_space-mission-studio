@@ -1,10 +1,10 @@
 # Arms and booms
 
 A spacecraft can carry segments that move during the run: a robotic arm
-that turns at its joints, or a boom that slides out. Their mass moves
-with them, so each move turns and shifts the body. This page tells how
+that turns at its joints, a boom that slides out, or a folded solar array
+that opens. Their mass moves with them, so each move turns and shifts the body. This page tells how
 the app simulates that. Code: `engine/arms.py` and `schema/arms.py`.
-Decisions: MB-1 to MB-8.
+Decisions: MB-1 to MB-12.
 
 The app does not add equations of its own here. The motion comes from
 Basilisk's own multi-body parts, set up as Basilisk's examples set them
@@ -16,6 +16,8 @@ up.
 | A chain of sliding segments | `linearTranslationNDOFStateEffector` |
 | The planned motion of a hinge | `prescribedRotation1DOF` |
 | The planned motion of a slider | `prescribedLinearTranslation` |
+| A joint held for its release | the `motorLockInMsg` of the two chains |
+| Solar cells on a segment | `simpleSolarPanel` |
 
 ## One pose describes the segments
 
@@ -79,6 +81,55 @@ faster, because the body gives way.
 | `drive_frequency_hz` | 0.1 Hz | How stiffly the motor holds the joint. |
 | `drive_damping_ratio` | 1 | 1: no overshoot of its own. |
 
+## Deployment: springs, latches and solar cells
+
+A folded solar array is a chain of hinged segments. Three groups of
+values make it open as real ones do.
+
+**What moves the joint (`drive`).** A `motor` follows the plan, as above.
+A `spring` is a spring hinge. The joint is locked until its move starts.
+Then the spring and the damper, with `drive_frequency_hz` and
+`drive_damping_ratio`, pull it to the angle of the move. The largest rate
+and acceleration do not count.
+
+**The latch (`latch_frequency_hz`).** Above 0, the joint latches when it
+first comes within 0.05 deg or 0.5 mm of its target, or goes past it.
+From then on it has the spring and the damper of the latch:
+
+    k = J (2π f_latch)²        c = 2 ζ_latch J (2π f_latch)
+
+The latch holds the joint at the angle that it has at that time. Thus the
+latch adds no energy, and the joint is at most one step's motion from its
+target. The latch pushes on both sides of the joint, so the angular
+momentum does not change. The body feels the shock, and the open array
+then swings. Use the frequency of the open structure from its analysis or
+test. A chain of more than one joint swings more slowly than that,
+because each joint gives way.
+
+A joint that latches, or that a spring opens, moves once. It is locked
+until its move.
+
+**Solar cells (`cell_area_m2`).** With a power system, a segment with
+cells is a solar panel. It faces `cell_normal_b`, given with every joint
+at zero, and turns with the segment. Its power is
+
+    P = S A η cos θ
+
+`S` is the sunlight at that place, with the eclipse, `A` the area, `η` the
+`panel_efficiency` of the power system and `θ` the angle to the Sun. It is
+0 when the Sun is behind the cells. With `cells_covered_until_move` the
+cells make no power before the segment's first move, as for a panel that
+is folded against another one.
+
+| Value | Default | Meaning |
+|---|---|---|
+| `drive` | `motor` | `motor` or `spring`. |
+| `latch_frequency_hz` | 0 Hz | How stiff the latched joint is. 0: it does not latch. |
+| `latch_damping_ratio` | 0.02 | The damping of the latched joint. |
+| `cell_area_m2` | 0 m² | The area of the solar cells. |
+| `cell_normal_b` | +z | The direction that the cells face. |
+| `cells_covered_until_move` | no | The cells are dark before the first move. |
+
 ## The step of the run
 
 The motor gets its command once per dynamics step. Two checks use that
@@ -90,10 +141,12 @@ step, `dt`:
   refused (`arms.step_too_large`). The app computes that motion for the
   free body at the start pose. The message names the longest step that
   works. In test runs, `rkf78` was right up to `6 / dt` and stopped from
-  `8 / dt` on (decision MB-5).
+  `8 / dt` on (decision MB-5). Latched joints count at the end of their
+  moves.
 
-The scenario needs the integrator `rkf45` or `rkf78`. The finding
-`arms.late_move` names a move that ends after the run.
+The scenario needs the integrator `rkf45` or `rkf78`. A release or a
+latch happens at a dynamics step, so its time is right to one step. The
+finding `arms.late_move` names a move that ends after the run.
 
 ## The body and the flight software
 
@@ -108,16 +161,23 @@ The scenario needs the integrator `rkf45` or `rkf78`. The finding
 
 ## Results
 
-Each joint has three series.
+Each joint has three series, and up to two more.
 
 | Series | Unit | Meaning |
 |---|---|---|
 | `<name>.hinged.<segment>.angle` | deg | The angle, and its command. |
 | `<name>.hinged.<segment>.rate` | deg/s | The rate. |
 | `<name>.hinged.<segment>.motor_torque` | N·m | The torque of the motor on the joint. |
+| `<name>.hinged.<segment>.hold` | - | 1 while the joint is held for its move, and 1 when it has latched. Only for a joint that latches or that a spring opens. |
+| `<name>.hinged.<segment>.power` | W | The power of the segment's solar cells. Only with cells and a power system. |
 | `<name>.sliding.<segment>.extension` | m | The extension, and its command. |
 | `<name>.sliding.<segment>.speed` | m/s | The speed. |
 | `<name>.sliding.<segment>.motor_force` | N | The force of the motor on the joint. |
+
+A sliding segment has `hold` and `power` too. The torque or the force is
+that of the motor or the spring, and that of the latch once the joint has
+latched. While the joint is held, the lock carries the load, which the
+results do not show.
 
 ## How it was checked
 
@@ -131,6 +191,13 @@ Each joint has three series.
   The angular momentum is summed part by part from the recorded motion,
   without Basilisk's equations. It stays the same to one part in a
   million. The common center of mass stays within a micrometre.
+- A folded array of three panels opens on spring hinges and latches, next
+  to a boom that latches. The same sum stays the same to one part in a
+  million through the releases and the latches.
+- A segment latches in motion. It then swings with the period and the
+  size that the hand calculation gives, to one percent.
+- The cells of a folded array make no power before the move. Open and
+  flat, the three panels make the same power, to 5 percent.
 
 ## Assumptions and limits
 
@@ -138,7 +205,12 @@ Each joint has three series.
 - Drag, solar pressure and shadows do not see the segments. They use the
   body's areas or facets.
 - Gravity gradient torque does not see the segments.
-- The segments carry no solar cells and no instruments.
+- Segments do not shade each other's cells or the body's. The segments
+  carry no instruments.
+- A spring hinge has a torque that goes to zero at the target, and a
+  viscous damper. Real hinges can have a torque that stays, friction and
+  cables that push back.
+- The flight software does not learn that the array has opened.
 - The 3D views do not move the segments yet.
 - A run is at most 100 days, because the times of the moves count from the
   start of the run.
@@ -155,8 +227,9 @@ Each joint has three series.
   Method For Spacecraft With Generally Translating Appendages", AAS
   Astrodynamics Specialist Conference, Broomfield, CO, 2024
   ([paper](https://hanspeterschaub.info/Papers/VazCarneiro2024b.pdf)).
-- The set-up follows Basilisk's examples `scenarioRoboticArm.py` and
-  `scenarioExtendingBoom.py`. Basilisk is by the AVS Lab, University of
+- The set-up follows Basilisk's examples `scenarioRoboticArm.py`,
+  `scenarioExtendingBoom.py` and, for the solar cells on a panel that
+  opens, `scenarioDeployingPanel.py`. Basilisk is by the AVS Lab, University of
   Colorado Boulder (ISC licence).
 
 The formulas of the motor are the usual ones of a spring, a mass and a
@@ -166,5 +239,5 @@ damper. This page is written in this project's own words.
 
 This model is a design aid. It is not validated against flight data or a
 test of real hardware. Check the reaction on the body, the loads of the
-joints and the clearances of a real mission with your own analysis and
-tests. The app comes without any warranty, as its licence says.
+joints, the latch-up shock and the clearances of a real mission with your
+own analysis and tests. The app comes without any warranty, as its licence says.

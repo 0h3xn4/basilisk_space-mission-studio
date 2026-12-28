@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `39` |  |
+| `schema_version` | int | `40` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -579,6 +579,12 @@ One segment of a jointed arm (schema 39, ``engine.arms``, decisions MB-1 to MB-8
 | `drive_frequency_hz` | float | `0.1` | [Hz] how stiffly the motor holds the joint, body held |
 | `drive_damping_ratio` | float | `1.0` | [-] of that motion |
 | `moves` | list | `[]` | [[s, deg], ...] when each move starts, and the angle it goes to |
+| `drive` | str | `'motor'` | "motor" (follows a profile) or "spring" (released by the move) |
+| `latch_frequency_hz` | float | `0.0` | [Hz] of the latched joint, body held; 0: it does not latch |
+| `latch_damping_ratio` | float | `0.02` | [-] of the latched joint |
+| `cell_area_m2` | float | `0.0` | [m^2] of solar cells on the segment |
+| `cell_normal_b` | list | `[0.0, 0.0, 1.0]` | [-] the direction that the cells face, joints at zero |
+| `cells_covered_until_move` | bool | `False` | the cells make no power before the segment's first move |
 
 ## ImportRecord
 
@@ -1387,6 +1393,12 @@ One segment of a telescopic boom (schema 39, ``engine.arms``, decisions MB-1 to 
 | `drive_frequency_hz` | float | `0.1` | [Hz] how stiffly the motor holds the joint, body held |
 | `drive_damping_ratio` | float | `1.0` | [-] of that motion |
 | `moves` | list | `[]` | [[s, m], ...] when each move starts, and the extension it goes to |
+| `drive` | str | `'motor'` | "motor" (follows a profile) or "spring" (released by the move) |
+| `latch_frequency_hz` | float | `0.0` | [Hz] of the latched joint, body held; 0: it does not latch |
+| `latch_damping_ratio` | float | `0.02` | [-] of the latched joint |
+| `cell_area_m2` | float | `0.0` | [m^2] of solar cells on the segment |
+| `cell_normal_b` | list | `[0.0, 0.0, 1.0]` | [-] the direction that the cells face, joints at zero |
+| `cells_covered_until_move` | bool | `False` | the cells make no power before the segment's first move |
 
 ## SloshConfig
 
