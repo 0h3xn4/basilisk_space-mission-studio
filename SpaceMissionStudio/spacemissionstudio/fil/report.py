@@ -390,13 +390,16 @@ _WIDTH, _HEIGHT, _LEFT, _BOTTOM, _BUCKETS = 640, 170, 70, 24, 320
 
 def _envelope(t: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """At most ``2 * _BUCKETS`` points that keep each bucket's minimum and
-    maximum, so a one-step spike stays visible."""
+    maximum, so a one-step spike stays visible. A bucket without a number
+    (dropped steps) gives no point."""
     if len(t) <= 2 * _BUCKETS:
         return t, y
     edges = np.linspace(0, len(t), _BUCKETS + 1).astype(int)
     ts, ys = [], []
     for a, b in zip(edges[:-1], edges[1:], strict=True):
         part = y[a:b]
+        if np.isnan(part).all():
+            continue
         lo, hi = a + int(np.nanargmin(part)), a + int(np.nanargmax(part))
         for k in sorted((lo, hi)):
             ts.append(t[k])
