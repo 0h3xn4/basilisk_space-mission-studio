@@ -136,6 +136,17 @@ PUBLISHED = {
     "tube amplifier supply": ("1.25 kg for each travelling-wave tube's power supply",
                               ("https://resilience.esa.int/archives/projects/epc-medium-power-3g",)),
     "ship-tracking receiver": ("under 135 g", ("https://satsearch.co/products/alenspace-ais-payload",)),
+    "solar array drive": ("a one-axis drive with a slip ring: 4.0 kg, a mounting flange 144 mm across, 162.5 mm behind "
+                          "the flange's front and 202 mm in all, its output bolted on a 76 mm circle; another one "
+                          "of 3.8 to 4.5 kg that needs 5 W",
+                          ("https://beyondgravity.com/sites/default/files/media_document/2025-03/"
+                           "SEPTA36_Datasheet_Feb2025.pdf",
+                           "https://www.kongsberg.com/globalassets/kongsberg-defence--aerospace/2.-what-we-do/"
+                           "1.4-space-and-surveillance/product-sheets/karma-4-tg-product-data-sheet.pdf")),
+    "small solar array drive": ("a drive for small satellites of at most 1.36 kg, 114.3 mm across and 78.7 mm long, "
+                                "with a twist capsule for +-184 deg",
+                                ("https://www.moog.com/content/dam/moog/literature/sdg/space/spacecraft-mechanisms/"
+                                 "moog-small-sat-solar-array-drive-assembly-datasheet.pdf",)),
 }
 
 _CLEAR_M = 0.0024  # [m] drawn covers float this far over what they cover: the thermal model takes the area where
@@ -197,6 +208,7 @@ class Satellite(StockModel):
         self.groups: list[str] = []
         self.joints: list[ModelJointConfig] = []
         self.wing_parts: dict[str, list[str]] = {}  # each wing's parts beyond its root, for a drive's joint
+        self.drive_parts: dict[str, list[str]] = {}  # the parts between a wing's drive and its root: they turn, too
         self._group = ""
         self._subsystem = ""
         #: Where the centre of mass is brought to [m]: the bus's middle, unless a heavy payload stands outside it.
@@ -626,7 +638,8 @@ class Satellite(StockModel):
     def effector_wing(self, array) -> None:
         """The wing of a solar array that is an effector of its own
         (``solar_arrays``): one panel of the array's span and width from its
-        hinge, named as the array, with its hinge fittings on the bus. The
+        hinge, named as the array, with its hinge fittings on the bus, or on
+        its solar array drive when it has one (:meth:`_array_drive`). The
         panel's mass is the effector's, so it does not count here."""
         self.group("solar array", "power")
         d, n = (np.asarray(v, dtype=float) for v in (array.deploy_direction_b, array.normal_b))
@@ -648,9 +661,79 @@ class Satellite(StockModel):
             moving.append(self.rod(f"{array.name} fold line {k}", 0.018, 0.9 * array.width_m, at, w, color=SILVER,
                                    segments=12, counts=False).name)
         self.wing_parts[array.name] = moving
+        if array.has_drive:
+            self._array_drive(array, side, hinge, d, n, w)
+            return
         for k, s in ((1, 1.0), (2, -1.0)):
             self.box(f"{array.name} hinge fitting {k}", np.abs(d) * 0.05 + np.abs(n) * 0.06 + w * 0.05,
                      hinge + 0.033 * d + s * 0.32 * array.width_m * w - 0.045 * n, color=SILVER, mass_kg=0.4)
+
+    def _array_drive(self, array, side: str, hinge, d, n, w) -> None:
+        """The solar array drive mechanism of ``array`` on bus face
+        ``side``, between the face and the wing's root at ``hinge``
+        (decision SM-11). It stands outside, so that it is seen and the bus
+        keeps its room. One axis: a drive with a slip ring on a stand of
+        four legs, and a yoke. Two axes: a small drive on the face turns a
+        boom, and a second one at the end of the boom tips the wing. The
+        sizes and the masses of the drives follow :data:`PUBLISHED`; how a
+        drive's mass splits over its parts, the stand, the yoke and the
+        boom are estimates. All of it counts toward the hub."""
+        name, face = array.name, self.half(side)
+
+        def at(out: float, up: float = 0.0, along: float = 0.0) -> np.ndarray:
+            return (face + out) * d + up * n + along * w
+
+        def drum(label: str, diameter_m: float, start: float, end: float, color, mass_kg: float) -> str:
+            return self.rod(f"{name} {label}", diameter_m, end - start, at(0.5 * (start + end)), d, color=color,
+                            mass_kg=mass_kg, segments=32).name
+
+        root = float(hinge @ d) - face  # [m] from the face to the wing's root
+        if array.drive == "sun_tracking_two_axis":
+            turning = self._two_axis_drive(array, root, at, drum, (d, n, w))
+        else:
+            for k, (up, along) in enumerate(((1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)), start=1):
+                foot, head = 0.095, 0.047  # [m] from the axis, along each edge of the face
+                self.strut(f"{name} drive stand leg {k}", at(0.008, up * foot, along * foot),
+                           at(0.158, up * head, along * head), 0.014, color=SILVER, mass_kg=0.1)
+            drum("drive stand ring", 0.160, 0.1545, 0.1615, SILVER, 0.2)
+            drum("drive slip ring", 0.085, 0.010, 0.0825, ALODINE, 1.0)
+            drum("drive housing", 0.116, 0.0825, 0.1545, ANODISED, 2.0)
+            drum("drive flange", 0.144, 0.1625, 0.1725, SILVER, 0.3)
+            drum("drive bearing", 0.104, 0.1725, 0.192, DARK, 0.4)
+            turning = [drum("drive shaft", 0.092, 0.192, 0.212, TITANIUM, 0.3),
+                       drum("yoke plate", 0.110, 0.212, 0.220, SILVER, 0.1)]
+            turning += [self.strut(f"{name} yoke {k}", at(0.220, 0.0, s * 0.035),
+                                   at(root - 0.012, 0.0, s * 0.38 * array.width_m), 0.024, mass_kg=0.3).name
+                        for k, s in ((1, 1.0), (2, -1.0))]
+            turning.append(self.rod(f"{name} hinge line", 0.018, 0.86 * array.width_m, at(root - 0.012), w,
+                                    color=SILVER, mass_kg=0.2, segments=12).name)
+        self.drive_parts[name] = turning
+
+    def _two_axis_drive(self, array, root: float, at, drum, axes) -> list[str]:
+        """:meth:`_array_drive` with two axes; the parts its first axis
+        turns and its second does not. The second axis is the wing's
+        root, so its drive sits in the root's edge."""
+        name, (d, n, w) = array.name, axes
+        drum("drive base", 0.150, 0.008, 0.016, SILVER, 0.2)
+        drum("drive housing", 0.1143, 0.016, 0.0947, ANODISED, 1.2)
+        drum("drive bearing", 0.090, 0.0947, 0.100, DARK, 0.06)
+        turning = [drum("drive shaft", 0.070, 0.100, 0.115, TITANIUM, 0.1),
+                   drum("boom", 0.050, 0.115, root - 0.066, CARBON, 0.3),
+                   drum("boom head", 0.092, root - 0.066, root - 0.055, SILVER, 0.1)]
+        turning.append(self.rod(f"{name} elevation drive", 0.1143, 0.0787, at(root), w, color=ANODISED, mass_kg=1.26,
+                                segments=32).name)
+        tipping = []
+        for k, s in ((1, 1.0), (2, -1.0)):
+            tipping.append(self.rod(f"{name} elevation shaft {k}", 0.060, 0.014, at(root, 0.0, s * 0.0464), w,
+                                    color=TITANIUM, mass_kg=0.05, segments=32).name)
+            tipping.append(self.box(f"{name} elevation arm {k}", 0.13 * np.abs(d) + 0.05 * np.abs(n) + 0.012 * w,
+                                    at(root + 0.045, 0.0, s * 0.0594), color=SILVER, mass_kg=0.1).name)
+            reach = 0.48 * array.width_m - 0.066  # [m] from the arm to the wing's edge
+            tipping.append(self.box(f"{name} root beam {k}", 0.03 * np.abs(d) + 0.036 * np.abs(n) + reach * w,
+                                    at(root + 0.005, 0.0, s * (0.066 + 0.5 * reach)), color=CARBON,
+                                    mass_kg=0.1).name)
+        self.wing_parts[name] += tipping
+        return turning
 
     def body_panel(self, face: str, size, offset=(0.0, 0.0), *, cells=(6, 2), name: str | None = None) -> None:
         """Solar cells on a carbon panel fixed flat to bus face ``face``."""

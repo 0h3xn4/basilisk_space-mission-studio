@@ -195,6 +195,10 @@ boom. The parts are placed as usual: that is the joint at 0°.
 | **Deploy** slider | Shows every joint between its stowed angle (0 %) and its deployed angle (100 %) in the 3D view only. It changes nothing in the model |
 | **Remove joint** | Removes the joint. Its parts go back to where they are placed |
 
+A solar array with a two-axis drive can have a joint for each axis. The
+parts that only the joint along the drive axis carries, such as a boom,
+turn with the drive but do not tip.
+
 Angles are positive about the hinge direction (right hand). A joint can
 sit on another joint, such as a panel hinge on a yoke. One joint must
 then carry all the parts of the other. The inner joint turns first.

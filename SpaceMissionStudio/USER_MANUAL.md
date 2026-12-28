@@ -3510,8 +3510,13 @@ it lies in the array's panel, from the hinge to the tip and over its
 width. A joint that names the array sets the parts itself. Use one when
 the array has a part outside that place. Click its **Solar array**
 button to take the hinge from the array
-([3D model](docs/user-manual/3d-model.md)). Template 51 has a joint at
-each wing.
+([3D model](docs/user-manual/3d-model.md)).
+
+A two-axis drive can have two joints that name the array. The joint along
+the drive's axis carries the shaft, the boom and the wing. The joint
+along the hinge line carries the wing alone. The view then turns the boom
+with the first axis and does not tip it. Template 51 has these joints on
+both wings, with the drives, the yoke and the boom as parts of the model.
 
 The model must show the array at drive angle 0, with its cells along
 the cell normal. The view does not show the flexing of the panel. If the

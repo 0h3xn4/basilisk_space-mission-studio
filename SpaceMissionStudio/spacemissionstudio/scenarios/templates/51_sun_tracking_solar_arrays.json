@@ -32,15 +32,15 @@
       },
       "dry_mass_kg": 300.0,
       "inertia_kg_m2": [
-        74.33522559,
-        -0.8530684137,
-        2.13731322,
-        -0.8530684137,
-        97.44699254,
-        1.346804957,
-        2.13731322,
-        1.346804957,
-        79.01028853
+        81.69121428,
+        -0.8232009236,
+        1.069858415,
+        -0.8232009236,
+        101.2079243,
+        -2.156037046,
+        1.069858415,
+        -2.156037046,
+        77.54824512
       ],
       "center_of_mass_b_m": [
         0.0,
@@ -177,7 +177,7 @@
           "location_b": [
             0.0125,
             -7.654042494670958e-19,
-            1.95
+            2.4
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.16,
@@ -194,7 +194,7 @@
           "location_b": [
             -0.0125,
             7.654042494670958e-19,
-            1.95
+            2.4
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.0,
@@ -211,7 +211,7 @@
           "location_b": [
             0.0125,
             -7.654042494670958e-19,
-            -1.95
+            -2.4
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.16,
@@ -228,7 +228,7 @@
           "location_b": [
             -0.0125,
             7.654042494670958e-19,
-            -1.95
+            -2.4
           ],
           "drag_coeff": 3.0,
           "specular_coeff": 0.0,
@@ -866,7 +866,7 @@
           "hinge_position_b": [
             0.0,
             0.0,
-            0.75
+            1.2
           ],
           "deploy_direction_b": [
             0.0,
@@ -894,7 +894,7 @@
           "hinge_position_b": [
             0.0,
             0.0,
-            -0.75
+            -1.2
           ],
           "deploy_direction_b": [
             0.0,
@@ -972,7 +972,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 63.574,
+            "mass_kg": 55.954,
             "distribution": "shell",
             "counts_toward_mass": true,
             "in_surface_model": true,
@@ -4407,7 +4407,7 @@
             "position_b_m": [
               0.0,
               0.0,
-              1.95
+              2.4
             ],
             "rotation_deg": [
               90.0,
@@ -4451,7 +4451,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              1.1102
+              1.5602
             ],
             "rotation_deg": [
               0.0,
@@ -4495,7 +4495,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              1.47492
+              1.92492
             ],
             "rotation_deg": [
               0.0,
@@ -4539,7 +4539,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              1.83964
+              2.28964
             ],
             "rotation_deg": [
               0.0,
@@ -4583,7 +4583,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              2.20436
+              2.65436
             ],
             "rotation_deg": [
               0.0,
@@ -4627,7 +4627,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              2.56908
+              3.01908
             ],
             "rotation_deg": [
               0.0,
@@ -4671,7 +4671,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              2.9338
+              3.3838
             ],
             "rotation_deg": [
               0.0,
@@ -4715,7 +4715,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              1.1102
+              1.5602
             ],
             "rotation_deg": [
               0.0,
@@ -4759,7 +4759,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              1.47492
+              1.92492
             ],
             "rotation_deg": [
               0.0,
@@ -4803,7 +4803,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              1.83964
+              2.28964
             ],
             "rotation_deg": [
               0.0,
@@ -4847,7 +4847,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              2.20436
+              2.65436
             ],
             "rotation_deg": [
               0.0,
@@ -4891,7 +4891,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              2.56908
+              3.01908
             ],
             "rotation_deg": [
               0.0,
@@ -4935,7 +4935,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              2.9338
+              3.3838
             ],
             "rotation_deg": [
               0.0,
@@ -4979,7 +4979,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              1.1102
+              1.5602
             ],
             "rotation_deg": [
               0.0,
@@ -5023,7 +5023,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              1.47492
+              1.92492
             ],
             "rotation_deg": [
               0.0,
@@ -5067,7 +5067,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              1.83964
+              2.28964
             ],
             "rotation_deg": [
               0.0,
@@ -5111,7 +5111,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              2.20436
+              2.65436
             ],
             "rotation_deg": [
               0.0,
@@ -5155,7 +5155,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              2.56908
+              3.01908
             ],
             "rotation_deg": [
               0.0,
@@ -5199,7 +5199,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              2.9338
+              3.3838
             ],
             "rotation_deg": [
               0.0,
@@ -5243,7 +5243,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              1.1102
+              1.5602
             ],
             "rotation_deg": [
               0.0,
@@ -5287,7 +5287,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              1.47492
+              1.92492
             ],
             "rotation_deg": [
               0.0,
@@ -5331,7 +5331,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              1.83964
+              2.28964
             ],
             "rotation_deg": [
               0.0,
@@ -5375,7 +5375,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              2.20436
+              2.65436
             ],
             "rotation_deg": [
               0.0,
@@ -5419,7 +5419,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              2.56908
+              3.01908
             ],
             "rotation_deg": [
               0.0,
@@ -5463,7 +5463,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              2.9338
+              3.3838
             ],
             "rotation_deg": [
               0.0,
@@ -5507,7 +5507,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              1.1102
+              1.5602
             ],
             "rotation_deg": [
               0.0,
@@ -5551,7 +5551,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              1.47492
+              1.92492
             ],
             "rotation_deg": [
               0.0,
@@ -5595,7 +5595,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              1.83964
+              2.28964
             ],
             "rotation_deg": [
               0.0,
@@ -5639,7 +5639,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              2.20436
+              2.65436
             ],
             "rotation_deg": [
               0.0,
@@ -5683,7 +5683,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              2.56908
+              3.01908
             ],
             "rotation_deg": [
               0.0,
@@ -5727,7 +5727,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              2.9338
+              3.3838
             ],
             "rotation_deg": [
               0.0,
@@ -5770,7 +5770,7 @@
             "position_b_m": [
               -0.0145,
               0.0,
-              1.55
+              2.0
             ],
             "rotation_deg": [
               -90.0,
@@ -5813,7 +5813,7 @@
             "position_b_m": [
               -0.0145,
               0.0,
-              2.35
+              2.8
             ],
             "rotation_deg": [
               -90.0,
@@ -5843,21 +5843,192 @@
             "group": "solar array"
           },
           {
-            "name": "wing-1 hinge fitting 1",
-            "shape": "box",
+            "name": "wing-1 drive stand leg 1",
+            "shape": "cylinder",
             "dimensions_m": {
-              "x": 0.06,
-              "y": 0.05,
-              "z": 0.05
+              "diameter": 0.014,
+              "height": 0.164645073
             },
             "sides": 8,
-            "segments": 16,
+            "segments": 12,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.045,
-              0.32,
-              0.783
+              0.071,
+              0.071,
+              0.833
+            ],
+            "rotation_deg": [
+              16.949948887,
+              -17.744671625,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 drive stand leg 2",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.014,
+              "height": 0.164645073
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.071,
+              0.071,
+              0.833
+            ],
+            "rotation_deg": [
+              16.949948887,
+              17.744671625,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 drive stand leg 3",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.014,
+              "height": 0.164645073
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.071,
+              -0.071,
+              0.833
+            ],
+            "rotation_deg": [
+              -16.949948887,
+              17.744671625,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 drive stand leg 4",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.014,
+              "height": 0.164645073
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.071,
+              -0.071,
+              0.833
+            ],
+            "rotation_deg": [
+              -16.949948887,
+              -17.744671625,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 drive stand ring",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.16,
+              "height": 0.007
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.908
             ],
             "rotation_deg": [
               0.0,
@@ -5873,6 +6044,178 @@
               0.78,
               0.78,
               0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.2,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 drive slip ring",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.085,
+              "height": 0.0725
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.79625
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.72,
+              0.62,
+              0.36
+            ],
+            "visible": true,
+            "mass_kg": 1.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 drive housing",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.116,
+              "height": 0.072
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.8685
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 2.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 drive flange",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.144,
+              "height": 0.01
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.9175
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.3,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 drive bearing",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.104,
+              "height": 0.0195
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.93225
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
             ],
             "visible": true,
             "mass_kg": 0.4,
@@ -5887,21 +6230,63 @@
             "group": "solar array"
           },
           {
-            "name": "wing-1 hinge fitting 2",
-            "shape": "box",
+            "name": "wing-1 drive shaft",
+            "shape": "cylinder",
             "dimensions_m": {
-              "x": 0.06,
-              "y": 0.05,
-              "z": 0.05
+              "diameter": 0.092,
+              "height": 0.02
             },
             "sides": 8,
-            "segments": 16,
+            "segments": 32,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.045,
-              -0.32,
-              0.783
+              0.0,
+              0.0,
+              0.952
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.3,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 yoke plate",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.11,
+              "height": 0.008
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.966
             ],
             "rotation_deg": [
               0.0,
@@ -5919,7 +6304,136 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.4,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 yoke 1",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.024,
+              "height": 0.408104153
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.2075,
+              1.079
+            ],
+            "rotation_deg": [
+              -57.711860695,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 0.3,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 yoke 2",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.024,
+              "height": 0.408104153
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.2075,
+              1.079
+            ],
+            "rotation_deg": [
+              57.711860695,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 0.3,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-1 hinge line",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.018,
+              "height": 0.86
+            },
+            "sides": 8,
+            "segments": 12,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              1.188
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.2,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -5945,7 +6459,7 @@
             "position_b_m": [
               0.0,
               0.0,
-              -1.95
+              -2.4
             ],
             "rotation_deg": [
               90.0,
@@ -5989,7 +6503,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              -2.9338
+              -3.3838
             ],
             "rotation_deg": [
               0.0,
@@ -6033,7 +6547,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              -2.56908
+              -3.01908
             ],
             "rotation_deg": [
               0.0,
@@ -6077,7 +6591,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              -2.20436
+              -2.65436
             ],
             "rotation_deg": [
               0.0,
@@ -6121,7 +6635,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              -1.83964
+              -2.28964
             ],
             "rotation_deg": [
               0.0,
@@ -6165,7 +6679,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              -1.47492
+              -1.92492
             ],
             "rotation_deg": [
               0.0,
@@ -6209,7 +6723,7 @@
             "position_b_m": [
               0.0157,
               -0.388,
-              -1.1102
+              -1.5602
             ],
             "rotation_deg": [
               0.0,
@@ -6253,7 +6767,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              -2.9338
+              -3.3838
             ],
             "rotation_deg": [
               0.0,
@@ -6297,7 +6811,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              -2.56908
+              -3.01908
             ],
             "rotation_deg": [
               0.0,
@@ -6341,7 +6855,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              -2.20436
+              -2.65436
             ],
             "rotation_deg": [
               0.0,
@@ -6385,7 +6899,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              -1.83964
+              -2.28964
             ],
             "rotation_deg": [
               0.0,
@@ -6429,7 +6943,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              -1.47492
+              -1.92492
             ],
             "rotation_deg": [
               0.0,
@@ -6473,7 +6987,7 @@
             "position_b_m": [
               0.0157,
               -0.194,
-              -1.1102
+              -1.5602
             ],
             "rotation_deg": [
               0.0,
@@ -6517,7 +7031,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              -2.9338
+              -3.3838
             ],
             "rotation_deg": [
               0.0,
@@ -6561,7 +7075,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              -2.56908
+              -3.01908
             ],
             "rotation_deg": [
               0.0,
@@ -6605,7 +7119,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              -2.20436
+              -2.65436
             ],
             "rotation_deg": [
               0.0,
@@ -6649,7 +7163,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              -1.83964
+              -2.28964
             ],
             "rotation_deg": [
               0.0,
@@ -6693,7 +7207,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              -1.47492
+              -1.92492
             ],
             "rotation_deg": [
               0.0,
@@ -6737,7 +7251,7 @@
             "position_b_m": [
               0.0157,
               0.0,
-              -1.1102
+              -1.5602
             ],
             "rotation_deg": [
               0.0,
@@ -6781,7 +7295,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              -2.9338
+              -3.3838
             ],
             "rotation_deg": [
               0.0,
@@ -6825,7 +7339,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              -2.56908
+              -3.01908
             ],
             "rotation_deg": [
               0.0,
@@ -6869,7 +7383,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              -2.20436
+              -2.65436
             ],
             "rotation_deg": [
               0.0,
@@ -6913,7 +7427,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              -1.83964
+              -2.28964
             ],
             "rotation_deg": [
               0.0,
@@ -6957,7 +7471,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              -1.47492
+              -1.92492
             ],
             "rotation_deg": [
               0.0,
@@ -7001,7 +7515,7 @@
             "position_b_m": [
               0.0157,
               0.194,
-              -1.1102
+              -1.5602
             ],
             "rotation_deg": [
               0.0,
@@ -7045,7 +7559,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              -2.9338
+              -3.3838
             ],
             "rotation_deg": [
               0.0,
@@ -7089,7 +7603,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              -2.56908
+              -3.01908
             ],
             "rotation_deg": [
               0.0,
@@ -7133,7 +7647,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              -2.20436
+              -2.65436
             ],
             "rotation_deg": [
               0.0,
@@ -7177,7 +7691,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              -1.83964
+              -2.28964
             ],
             "rotation_deg": [
               0.0,
@@ -7221,7 +7735,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              -1.47492
+              -1.92492
             ],
             "rotation_deg": [
               0.0,
@@ -7265,7 +7779,7 @@
             "position_b_m": [
               0.0157,
               0.388,
-              -1.1102
+              -1.5602
             ],
             "rotation_deg": [
               0.0,
@@ -7308,7 +7822,7 @@
             "position_b_m": [
               -0.0145,
               0.0,
-              -1.55
+              -2.0
             ],
             "rotation_deg": [
               -90.0,
@@ -7351,7 +7865,7 @@
             "position_b_m": [
               -0.0145,
               0.0,
-              -2.35
+              -2.8
             ],
             "rotation_deg": [
               -90.0,
@@ -7381,25 +7895,24 @@
             "group": "solar array"
           },
           {
-            "name": "wing-2 hinge fitting 1",
-            "shape": "box",
+            "name": "wing-2 drive base",
+            "shape": "cylinder",
             "dimensions_m": {
-              "x": 0.06,
-              "y": 0.05,
-              "z": 0.05
+              "diameter": 0.15,
+              "height": 0.008
             },
             "sides": 8,
-            "segments": 16,
+            "segments": 32,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.045,
-              0.32,
-              -0.783
+              0.0,
+              0.0,
+              -0.762
             ],
             "rotation_deg": [
               0.0,
-              0.0,
+              180.0,
               0.0
             ],
             "scale": [
@@ -7413,7 +7926,7 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.4,
+            "mass_kg": 0.2,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -7425,21 +7938,322 @@
             "group": "solar array"
           },
           {
-            "name": "wing-2 hinge fitting 2",
+            "name": "wing-2 drive housing",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.1143,
+              "height": 0.0787
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.80535
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 1.2,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-2 drive bearing",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.09,
+              "height": 0.0053
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.84735
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.06,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-2 drive shaft",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.07,
+              "height": 0.015
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.8575
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-2 boom",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.05,
+              "height": 0.269
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.9995
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 0.3,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-2 boom head",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.092,
+              "height": 0.011
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -1.1395
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-2 elevation drive",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.1143,
+              "height": 0.0787
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -1.2
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.36,
+              0.4,
+              0.46
+            ],
+            "visible": true,
+            "mass_kg": 1.26,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-2 elevation shaft 1",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.06,
+              "height": 0.014
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0464,
+              -1.2
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.05,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-2 elevation arm 1",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.06,
-              "y": 0.05,
-              "z": 0.05
+              "x": 0.05,
+              "y": 0.012,
+              "z": 0.13
             },
             "sides": 8,
             "segments": 16,
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.045,
-              -0.32,
-              -0.783
+              0.0,
+              0.0594,
+              -1.245
             ],
             "rotation_deg": [
               0.0,
@@ -7457,7 +8271,182 @@
               0.8
             ],
             "visible": true,
-            "mass_kg": 0.4,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-2 root beam 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.036,
+              "y": 0.414,
+              "z": 0.03
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.273,
+              -1.205
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-2 elevation shaft 2",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.06,
+              "height": 0.014
+            },
+            "sides": 8,
+            "segments": 32,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.0464,
+              -1.2
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.62,
+              0.6,
+              0.57
+            ],
+            "visible": true,
+            "mass_kg": 0.05,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-2 elevation arm 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.05,
+              "y": 0.012,
+              "z": 0.13
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.0594,
+              -1.245
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 0.1,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "power",
+            "group": "solar array"
+          },
+          {
+            "name": "wing-2 root beam 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.036,
+              "y": 0.414,
+              "z": 0.03
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.273,
+              -1.205
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.1,
+              0.1,
+              0.12
+            ],
+            "visible": true,
+            "mass_kg": 0.1,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -8558,9 +9547,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.43,
+              0.44,
               0.0,
-              -0.2385
+              -0.4375
             ],
             "rotation_deg": [
               0.0,
@@ -8647,7 +9636,7 @@
             "mesh_group": "",
             "position_b_m": [
               0.48,
-              -0.01,
+              -0.3,
               -0.4165
             ],
             "rotation_deg": [
@@ -8691,7 +9680,7 @@
             "mesh_group": "",
             "position_b_m": [
               0.48,
-              0.01,
+              0.38,
               0.398
             ],
             "rotation_deg": [
@@ -8735,8 +9724,8 @@
             "mesh_group": "",
             "position_b_m": [
               0.26,
-              0.0,
-              -0.398
+              0.01,
+              0.398
             ],
             "rotation_deg": [
               0.0,
@@ -8777,9 +9766,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
+              -0.03,
               0.0,
-              -0.32,
-              0.485929586
+              -0.485929586
             ],
             "rotation_deg": [
               -35.264389683,
@@ -8820,9 +9809,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
+              -0.03,
               0.0,
-              -0.32,
-              0.485929586
+              -0.485929586
             ],
             "rotation_deg": [
               -35.264389683,
@@ -8865,7 +9854,7 @@
             "position_b_m": [
               0.0,
               0.32,
-              -0.485929586
+              0.485929586
             ],
             "rotation_deg": [
               -35.264389683,
@@ -8908,7 +9897,7 @@
             "position_b_m": [
               0.0,
               0.32,
-              -0.485929586
+              0.485929586
             ],
             "rotation_deg": [
               -35.264389683,
@@ -8949,9 +9938,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.32,
               0.0,
-              0.485929586
+              -0.32,
+              -0.485929586
             ],
             "rotation_deg": [
               35.264389683,
@@ -8992,9 +9981,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.32,
               0.0,
-              0.485929586
+              -0.32,
+              -0.485929586
             ],
             "rotation_deg": [
               35.264389683,
@@ -9035,9 +10024,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.26,
               0.0,
-              -0.574070414
+              -0.32,
+              0.485929586
             ],
             "rotation_deg": [
               35.264389683,
@@ -9078,9 +10067,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.26,
               0.0,
-              -0.574070414
+              -0.32,
+              0.485929586
             ],
             "rotation_deg": [
               35.264389683,
@@ -9113,8 +10102,8 @@
             "name": "propellant feed plate",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.16,
-              "y": 0.22,
+              "x": 0.22,
+              "y": 0.16,
               "z": 0.08
             },
             "sides": 8,
@@ -9122,9 +10111,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.27,
-              -0.01,
-              0.665
+              0.01,
+              0.47,
+              -0.665
             ],
             "rotation_deg": [
               0.0,
@@ -9166,8 +10155,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.21,
-              0.0,
+              -0.01,
+              0.26,
               -0.38
             ],
             "rotation_deg": [
@@ -9201,8 +10190,8 @@
             "name": "S-band transceiver",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.16,
-              "y": 0.095,
+              "x": 0.095,
+              "y": 0.16,
               "z": 0.06
             },
             "sides": 8,
@@ -9210,8 +10199,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
+              -0.24,
               0.0,
-              0.24,
               0.385
             ],
             "rotation_deg": [
@@ -9245,8 +10234,8 @@
             "name": "torque rod x",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.45,
-              "y": 0.035,
+              "x": 0.035,
+              "y": 0.45,
               "z": 0.035
             },
             "sides": 8,
@@ -9254,9 +10243,9 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.01,
-              -0.35,
-              0.3035
+              0.36,
+              0.0,
+              -0.3035
             ],
             "rotation_deg": [
               0.0,
@@ -9300,7 +10289,7 @@
             "position_b_m": [
               0.0,
               0.0,
-              -0.3035
+              0.3035
             ],
             "rotation_deg": [
               0.0,
@@ -9344,7 +10333,7 @@
             "position_b_m": [
               0.07,
               0.0,
-              0.096
+              -0.096
             ],
             "rotation_deg": [
               0.0,
@@ -9386,8 +10375,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              -0.14,
-              0.24,
+              -0.24,
+              0.14,
               0.4
             ],
             "rotation_deg": [
@@ -9430,8 +10419,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.1,
-              -0.42,
+              0.26,
+              -0.25,
               -0.685
             ],
             "rotation_deg": [
@@ -9474,8 +10463,8 @@
             "mesh_index": null,
             "mesh_group": "",
             "position_b_m": [
-              0.23,
-              0.0,
+              -0.23,
+              -0.14,
               0.37
             ],
             "rotation_deg": [
@@ -9509,7 +10498,7 @@
             "name": "trim mass 1",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.03107884,
+              "x": 0.032493263,
               "y": 0.075,
               "z": 0.075
             },
@@ -9538,7 +10527,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 1.372325021,
+            "mass_kg": 1.43478066,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9553,7 +10542,7 @@
             "name": "trim mass 2",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.032077877,
+              "x": 0.033033521,
               "y": 0.075,
               "z": 0.075
             },
@@ -9582,7 +10571,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 1.416438757,
+            "mass_kg": 1.458636402,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9597,7 +10586,7 @@
             "name": "trim mass 3",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.033243801,
+              "x": 0.032638986,
               "y": 0.075,
               "z": 0.075
             },
@@ -9626,7 +10615,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 1.4679216,
+            "mass_kg": 1.441215226,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9641,7 +10630,7 @@
             "name": "trim mass 4",
             "shape": "box",
             "dimensions_m": {
-              "x": 0.032233594,
+              "x": 0.030468342,
               "y": 0.075,
               "z": 0.075
             },
@@ -9670,7 +10659,7 @@
               0.25
             ],
             "visible": true,
-            "mass_kg": 1.423314622,
+            "mass_kg": 1.345367712,
             "distribution": "solid",
             "counts_toward_mass": true,
             "in_surface_model": false,
@@ -9851,6 +10840,63 @@
         ],
         "joints": [
           {
+            "name": "wing-1 drive",
+            "parts": [
+              "wing-1 drive shaft",
+              "wing-1 yoke plate",
+              "wing-1 yoke 1",
+              "wing-1 yoke 2",
+              "wing-1 hinge line",
+              "wing-1",
+              "wing-1 cells 1a",
+              "wing-1 cells 1b",
+              "wing-1 cells 1c",
+              "wing-1 cells 1d",
+              "wing-1 cells 1e",
+              "wing-1 cells 1f",
+              "wing-1 cells 2a",
+              "wing-1 cells 2b",
+              "wing-1 cells 2c",
+              "wing-1 cells 2d",
+              "wing-1 cells 2e",
+              "wing-1 cells 2f",
+              "wing-1 cells 3a",
+              "wing-1 cells 3b",
+              "wing-1 cells 3c",
+              "wing-1 cells 3d",
+              "wing-1 cells 3e",
+              "wing-1 cells 3f",
+              "wing-1 cells 4a",
+              "wing-1 cells 4b",
+              "wing-1 cells 4c",
+              "wing-1 cells 4d",
+              "wing-1 cells 4e",
+              "wing-1 cells 4f",
+              "wing-1 cells 5a",
+              "wing-1 cells 5b",
+              "wing-1 cells 5c",
+              "wing-1 cells 5d",
+              "wing-1 cells 5e",
+              "wing-1 cells 5f",
+              "wing-1 fold line 1",
+              "wing-1 fold line 2"
+            ],
+            "origin_b_m": [
+              0.0,
+              0.0,
+              1.2
+            ],
+            "axis_b": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "angle_deg": 0.0,
+            "min_deg": -180.0,
+            "max_deg": 180.0,
+            "solar_array": "wing-1"
+          },
+          {
             "name": "wing-1 hinge",
             "parts": [
               "wing-1",
@@ -9890,7 +10936,7 @@
             "origin_b_m": [
               0.0,
               0.0,
-              0.75
+              1.2
             ],
             "axis_b": [
               0.0,
@@ -9901,6 +10947,68 @@
             "min_deg": -180.0,
             "max_deg": 180.0,
             "solar_array": "wing-1"
+          },
+          {
+            "name": "wing-2 drive",
+            "parts": [
+              "wing-2 drive shaft",
+              "wing-2 boom",
+              "wing-2 boom head",
+              "wing-2 elevation drive",
+              "wing-2",
+              "wing-2 cells 1a",
+              "wing-2 cells 1b",
+              "wing-2 cells 1c",
+              "wing-2 cells 1d",
+              "wing-2 cells 1e",
+              "wing-2 cells 1f",
+              "wing-2 cells 2a",
+              "wing-2 cells 2b",
+              "wing-2 cells 2c",
+              "wing-2 cells 2d",
+              "wing-2 cells 2e",
+              "wing-2 cells 2f",
+              "wing-2 cells 3a",
+              "wing-2 cells 3b",
+              "wing-2 cells 3c",
+              "wing-2 cells 3d",
+              "wing-2 cells 3e",
+              "wing-2 cells 3f",
+              "wing-2 cells 4a",
+              "wing-2 cells 4b",
+              "wing-2 cells 4c",
+              "wing-2 cells 4d",
+              "wing-2 cells 4e",
+              "wing-2 cells 4f",
+              "wing-2 cells 5a",
+              "wing-2 cells 5b",
+              "wing-2 cells 5c",
+              "wing-2 cells 5d",
+              "wing-2 cells 5e",
+              "wing-2 cells 5f",
+              "wing-2 fold line 1",
+              "wing-2 fold line 2",
+              "wing-2 elevation shaft 1",
+              "wing-2 elevation arm 1",
+              "wing-2 root beam 1",
+              "wing-2 elevation shaft 2",
+              "wing-2 elevation arm 2",
+              "wing-2 root beam 2"
+            ],
+            "origin_b_m": [
+              0.0,
+              0.0,
+              -1.2
+            ],
+            "axis_b": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "angle_deg": 0.0,
+            "min_deg": -170.0,
+            "max_deg": 170.0,
+            "solar_array": "wing-2"
           },
           {
             "name": "wing-2 hinge",
@@ -9937,12 +11045,18 @@
               "wing-2 cells 5e",
               "wing-2 cells 5f",
               "wing-2 fold line 1",
-              "wing-2 fold line 2"
+              "wing-2 fold line 2",
+              "wing-2 elevation shaft 1",
+              "wing-2 elevation arm 1",
+              "wing-2 root beam 1",
+              "wing-2 elevation shaft 2",
+              "wing-2 elevation arm 2",
+              "wing-2 root beam 2"
             ],
             "origin_b_m": [
               0.0,
               0.0,
-              -0.75
+              -1.2
             ],
             "axis_b": [
               0.0,
@@ -10004,6 +11118,6 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "A 300 kg satellite held in the orbit frame, its two wings along the orbit normal, each on a solar array drive. wing-1 turns about one axis on a slip ring and draws 5 W. wing-2 turns about two axes, between end stops at +-170 deg. 2.4 hours.\n\nWhat to look at:\n- track-sat.solar_array.wing-1.sun_angle: 17 deg once turned, the Sun's angle to the orbit plane, which one axis cannot take out.\n- wing-2.sun_angle: 0 deg. Its second axis tips the wing by up to 18 deg (wing-2.drive_elevation).\n- wing-2.drive_angle: at 38 min, in eclipse, it reaches its +170 deg stop, then turns back the long way.\n- wing-2 faces the Sun again at 51 min, before the eclipse ends at 58 min. At 2.3 hours it reaches the stop again, in sunlight.\n- Over the run, wing-2 makes 1365 Wh and wing-1 1306 Wh. Both wings flex by at most about 0.4 deg.\n- Results \u203a 3D View: both wings turn with their drives, as a joint at each hinge names its array.\n\nTry changing:\n- wing-2's end stops to -180 and 180 deg: it still turns back once an orbit, as the stops never let it cross.\n- wing-2's elevation limit to 10 deg: it then stays 7 deg off the Sun.",
+  "description": "A 300 kg satellite held in the orbit frame, its two wings along the orbit normal, each on a solar array drive. wing-1 turns about one axis on a slip ring and draws 5 W. wing-2 turns about two axes, between end stops at +-170 deg. 2.4 hours.\n\nWhat to look at:\n- track-sat.solar_array.wing-1.sun_angle: 17 deg once turned, the Sun's angle to the orbit plane, which one axis cannot take out.\n- wing-2.sun_angle: 0 deg. Its second axis tips the wing by up to 18 deg (wing-2.drive_elevation).\n- wing-2.drive_angle: at 38 min, in eclipse, it reaches its +170 deg stop, then turns back the long way.\n- wing-2 faces the Sun again at 51 min, before the eclipse ends at 58 min. At 2.3 hours it reaches the stop again, in sunlight.\n- Over the run, wing-2 makes 1365 Wh and wing-1 1306 Wh. Both wings flex by at most about 0.4 deg.\n- Results \u203a 3D View: both wings turn on their drives. wing-1 hangs on one drive with a slip ring, wing-2 on two small ones, which turn its boom and tip the wing.\n\nTry changing:\n- wing-2's end stops to -180 and 180 deg: it still turns back once an orbit, as the stops never let it cross.\n- wing-2's elevation limit to 10 deg: it then stays 7 deg off the Sun.",
   "schema_version": 38
 }

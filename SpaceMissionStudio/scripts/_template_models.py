@@ -405,9 +405,10 @@ def flexible_wings(sc):
 
 def tracking_wings(sc):
     """Template 51's 300 kg imager in the orbit frame (-x to the nadir): its
-    two wings (2.4 x 1.0 m) along the orbit normal, each on a drive at the
-    middle of a +-z face. A joint at each drive names its array (decision
-    SAD-11), so Results › 3D View turns the wing."""
+    two wings (2.4 x 1.0 m) along the orbit normal, each on a solar array
+    drive that stands on the middle of a +-z face (decision SM-11). The
+    joints of each drive name its array (decision SAD-11), so Results › 3D
+    View turns the wing."""
     m = _flexible(sc, "+x", tracker=("+x", (0.36, 0.50), (0.8, 0.6, 0.0)), patch=("-x", (-0.42, 0.52)),
                   gnss=("+x", (-0.42, 0.50)), connectors=("+x", (0.0, -0.55)), ring=("+x", 0.61),
                   magnetometer=("-y", (0.52, -0.52), (0, 0, 1)), openings={("-x", "middle"): 0.24},
@@ -810,21 +811,28 @@ KEEP_CANNONBALL = {"44"}
 
 
 def array_joints(sc, satellite) -> list:
-    """A joint at each solar array's hinge, along its hinge line, carrying
-    the array's parts and naming the array (decision SAD-11): at
-    angle 0 it moves nothing, and Results › 3D View turns them with
-    the array's drive."""
+    """The joints of each solar array on a drive, which name the array
+    (decisions SAD-11 and SM-11): the drive's own along the deploy
+    direction, carrying the shaft, the yoke and the wing, and the wing's
+    hinge on it, along the hinge line, carrying the wing. At angle 0 they
+    move nothing, and Results › 3D View turns their parts with the array's
+    drive."""
     joints = []
     for array in sc.solar_arrays:
         e = np.asarray(array.deploy_direction_b, dtype=float)
         n = np.asarray(array.normal_b, dtype=float)
-        joints.append(ModelJointConfig(name=f"{array.name} hinge", parts=list(satellite.wing_parts[array.name]),
-                                       origin_b_m=[float(v) for v in array.hinge_position_b],
+        wing, origin = list(satellite.wing_parts[array.name]), [float(v) for v in array.hinge_position_b]
+        stops = {} if array.drive_min_angle_deg is None else {"min_deg": array.drive_min_angle_deg,
+                                                              "max_deg": array.drive_max_angle_deg}
+        joints.append(ModelJointConfig(name=f"{array.name} drive", parts=satellite.drive_parts[array.name] + wing,
+                                       origin_b_m=origin, axis_b=[float(v) for v in e], solar_array=array.name,
+                                       **stops))
+        joints.append(ModelJointConfig(name=f"{array.name} hinge", parts=wing, origin_b_m=list(origin),
                                        axis_b=[float(v) for v in np.cross(e, n)], solar_array=array.name))
     return joints
 
 
-# Templates whose model gets a joint at each solar array's hinge (array_joints).
+# Templates whose model gets the joints of its solar array drives (array_joints).
 ARRAY_JOINTS = {"51"}
 
 

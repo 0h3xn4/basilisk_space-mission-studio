@@ -3305,13 +3305,14 @@ def build_51_sun_tracking_solar_arrays() -> Scenario:
     # rather than an acquisition slew that would swing the wings.
     spacecraft.sigma_bn_init, spacecraft.omega_bn_b_init_rad_s = _hill_frame_start(spacecraft.orbit)
     span_m, width_m = _WING_SIZE_M
-    half_z = _SMALLSAT_SIZE_M[2] / 2.0  # [m] the +-z faces
+    # The wings' roots: 0.45 m off the +-z faces, the drive, its stand and the yoke between them (decision SM-11).
+    root_z = _SMALLSAT_SIZE_M[2] / 2.0 + 0.45  # [m]
     common = dict(mass_kg=_WING_MASS_KG, span_m=span_m, width_m=width_m, normal_b=[1.0, 0.0, 0.0],  # cells up
                   first_mode_hz=_WING_FIRST_MODE_HZ, damping_ratio=_WING_DAMPING_RATIO)
     spacecraft.solar_arrays = [
-        SolarArrayConfig(name="wing-1", hinge_position_b=[0.0, 0.0, half_z], deploy_direction_b=[0.0, 0.0, 1.0],
+        SolarArrayConfig(name="wing-1", hinge_position_b=[0.0, 0.0, root_z], deploy_direction_b=[0.0, 0.0, 1.0],
                          drive="sun_tracking", drive_power_w=5.0, **common),  # [m], [-], [W]
-        SolarArrayConfig(name="wing-2", hinge_position_b=[0.0, 0.0, -half_z], deploy_direction_b=[0.0, 0.0, -1.0],
+        SolarArrayConfig(name="wing-2", hinge_position_b=[0.0, 0.0, -root_z], deploy_direction_b=[0.0, 0.0, -1.0],
                          drive="sun_tracking_two_axis", drive_min_angle_deg=-170.0, drive_max_angle_deg=170.0,
                          drive_elevation_limit_deg=45.0, **common),  # [m], [-], [deg]
     ]

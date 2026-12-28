@@ -200,8 +200,8 @@
   "scenario_sha256": "38c1920cae61f0dd0ccba132d70e3bfd58abb87584f9dd85b9f76dd6f53efa66"
  },
  "51_sun_tracking_solar_arrays": {
-  "saved_text_sha256": "047db7520f1faf21850bbed941fb3d51c2ce6c6c2648ffbb700c7a458e383f56",
-  "scenario_sha256": "a5f5de5b46103ff95747ffec3d6d6cd2d57db9d22c1d641bc429177a9f168fea"
+  "saved_text_sha256": "2313dadabce54ff04ae292df2f655e9ebbed0633b67361f60306bc52e393fe16",
+  "scenario_sha256": "bc59824f383ab2a3b28c3e27146b7d6508bafd26af7d97f13aa387454495cae9"
  },
  "52_microsat_detumble_after_separation": {
   "saved_text_sha256": "9f65726009f084535c3a807cca3b35d844ef09ba8694c2c05f4e2dc7c076eadf",

@@ -80,6 +80,13 @@ the tests of:
   such a worker ended the test process. A new test in
   `tests/gui/test_collection_on_the_gui_thread.py` checks it, and fails
   without the change.
+- `tests/test_scene3d.py`: the wings of template 51 have drives now
+  (SM-11). The roots of the wings are at 1.2 m, not at 0.75 m. The two-axis
+  wing gives two groups of parts that turn: the wing, and the boom that
+  does not tip. Without a joint, only the panel turns. The two hinge
+  fittings of that test do not exist any more.
+- `tests/gui/test_mission_view.py`: the page and a live run turn this boom
+  as a third group of template 51.
 - `tests/golden_capture.py`: on Windows, the outputs of template 33 may
   differ by 0.1 %, as those of template 34 may. Both have magnetic rods
   for which Basilisk's `svdcmp` does not converge in some steps (B213-11).

@@ -141,6 +141,8 @@ companies.
 | Radio occultation receiver | 30 kg with its antennas, 30 W | [WMO OSCAR, GRAS](https://space.oscar.wmo.int/instruments/view/gras) |
 | Tube amplifier supply | 1.25 kg for each travelling-wave tube's power supply | [ESA](https://resilience.esa.int/archives/projects/epc-medium-power-3g) |
 | Ship-tracking receiver | under 135 g | [Alén Space, on satsearch](https://satsearch.co/products/alenspace-ais-payload) |
+| Solar array drive | a one-axis drive with a slip ring: 4.0 kg, a mounting flange 144 mm across, 162.5 mm behind the flange's front and 202 mm in all, its output bolted on a 76 mm circle; another one of 3.8 to 4.5 kg that needs 5 W | [Beyond Gravity](https://beyondgravity.com/sites/default/files/media_document/2025-03/SEPTA36_Datasheet_Feb2025.pdf), [Kongsberg](https://www.kongsberg.com/globalassets/kongsberg-defence--aerospace/2.-what-we-do/1.4-space-and-surveillance/product-sheets/karma-4-tg-product-data-sheet.pdf) |
+| Small solar array drive | a drive for small satellites of at most 1.36 kg, 114.3 mm across and 78.7 mm long, with a twist capsule for +-184 deg | [Moog](https://www.moog.com/content/dam/moog/literature/sdg/space/spacecraft-mechanisms/moog-small-sat-solar-array-drive-assembly-datasheet.pdf) |
 
 ## Standards
 

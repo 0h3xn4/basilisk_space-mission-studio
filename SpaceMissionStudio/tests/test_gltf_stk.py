@@ -99,6 +99,21 @@ def test_the_scene_has_articulations_attach_points_and_solar_panel_groups():
     assert extensions["AGI_stk_metadata"]["solarPanelGroups"] == [{"name": "wing +y"}]
 
 
+@pytest.mark.parametrize("inner_first", [True, False])
+def test_an_array_with_a_drive_and_a_hinge_has_the_hinge_s_parts_as_panels(inner_first):
+    """Both joints name the array (decision SM-11): its solar panel group
+    is what the inner one carries, not the yoke, in any order of the
+    joints."""
+    spacecraft = _spacecraft()
+    spacecraft.model.joints[1].solar_array = "wing +y"
+    if not inner_first:
+        spacecraft.model.joints.reverse()
+    nodes, _roots, extensions, _used = stk_scene(spacecraft)
+    grouped = [node.name for node in nodes if "AGI_stk_metadata" in node.extensions]
+    assert grouped == ["panel"]
+    assert [group["name"] for group in extensions["AGI_stk_metadata"]["solarPanelGroups"]] == ["wing +y"]
+
+
 def test_the_geometry_reads_back_where_the_model_places_it_at_angle_zero(tmp_path):
     """Read back as glTF (+y up, the node transforms applied), every part
     lies where the model places it with its joints at 0, so STK turns

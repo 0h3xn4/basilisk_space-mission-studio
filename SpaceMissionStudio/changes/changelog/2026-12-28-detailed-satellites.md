@@ -4,6 +4,14 @@
   sources has a table of the published sizes and masses that the
   satellites of the templates follow, with a link for each.
 
+- **Solar array drives that you can see** (decision SM-11). The satellite
+  of template 51 now has its drive mechanisms in the 3D model. One wing
+  turns on a drive with a slip ring and a yoke. The other one has two
+  small drives, one for each axis. Results › 3D View turns the shaft, the
+  yoke and the boom with the wing, in the results and in a live run. The
+  wings sit 0.45 m further out for this, so the results of template 51
+  change a little.
+
 ### Changed
 
 - **Detailed satellites in every template** (decisions SM-1 to SM-4).

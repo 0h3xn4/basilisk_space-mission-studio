@@ -1,4 +1,4 @@
-## Detailed satellites for the templates (SM-1 to SM-10, 2026-12-28)
+## Detailed satellites for the templates (SM-1 to SM-11, 2026-12-28)
 
 The owner found the 3D models too simple in shape and in content
 (2026-12-27). On 2026-12-28 the owner saw one new model with its changed
@@ -63,6 +63,28 @@ These decisions replace MDL-1 and the part of MDL-2 about the hidden
   once for a round. The key of the kept results is made without a copy of
   every value. The checks take 16 to 48 ms, and every finding, position and
   mass is the same to the last bit.
+- **SM-11 (solar array drive mechanisms):** the wings of template 51 hang
+  on drives that are parts of the model. wing-1 has a one-axis drive with
+  a slip ring. It stands on four legs and turns a yoke. wing-2 has two
+  small drives. The first turns a boom, and the second sits in the root of
+  the wing and tips it.
+
+  The sizes and masses of the drives are published
+  (`docs/sources.md`). The stand, the yoke, the boom and the split of a
+  drive's mass over its parts are estimates.
+
+  Rationale: the owner asked for a satellite with a dedicated drive
+  mechanism on 2026-12-28. Template 51 already has arrays that follow the
+  Sun. The drives stand outside the bus, so they can be seen, and the tank
+  keeps its place inside. The roots of the wings move out by 0.45 m for
+  them, which changes the results (`docs/changes.md`). The mass of the
+  drives, the yoke and the boom stays with the body. The run takes it at
+  the drive's angle 0.
+
+  Two joints name each array, one along the drive's axis and one along the
+  hinge line. For a two-axis drive, the parts that only the first one
+  carries turn in the view and do not tip. An array with one joint moves
+  as before. The glTF export for STK takes the panels of the inner joint.
 - **K44-17 (garbage collection in the window tests):** the fixture that
   collects garbage on the GUI thread only now covers a whole test file.
   Rationale: pytest makes a file's shared window before the fixtures of its

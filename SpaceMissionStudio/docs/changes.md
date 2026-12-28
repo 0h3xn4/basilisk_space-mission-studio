@@ -17,7 +17,7 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-28: a detailed satellite in every template (PR #626, decisions SM-1 to SM-10)
+## 2026-12-28: a detailed satellite in every template (PR #626, decisions SM-1 to SM-11)
 
 **Numbers change in the templates with an attitude, a thermal model, a
 budget or a surface model.** Every template has a new 3D model with its
@@ -41,6 +41,9 @@ gives the same results as before, but for the two items at the end.
 - **Templates 23 and 33, thermal step:** 5 s instead of 10 s. The sheets
   of the wings are light, and the check of the step size asks for it.
 - **Template 50:** the origin of the body axes is now the centre of mass.
+- **Template 51:** the wings hang on modelled solar array drives, so their
+  roots are 0.45 m further out. The energy of both wings, the battery
+  charge and the times in the description stay the same.
 
 | Template | Quantity | Before | After |
 |---|---|---|---|
@@ -56,6 +59,9 @@ gives the same results as before, but for the two items at the end.
 | 48 | Radiators +z and -y | 0.080 and 0.207 m² | 0.091 and 0.217 m² |
 | 48 | Bus, hot end of life | 27.6 °C | 27.5 °C |
 | 48 | Bus, cold safe mode | -7.1 °C | -7.0 °C |
+| 51 | Inertia, diagonal | 84.1, 84.1, 65.6 kg m² | 81.7, 101.2, 77.5 kg m² |
+| 51 | Highest wheel speed | 5.10 rad/s | 5.87 rad/s |
+| 51 | Highest control torque | 10.4 mN m | 11.7 mN m |
 
 Two changes can reach a scenario of your own (decisions SM-5 and SM-6):
 

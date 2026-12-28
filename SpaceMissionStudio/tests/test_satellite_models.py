@@ -184,6 +184,29 @@ def test_wings_fold_against_the_bus_for_launch():
     assert reach["stowed"] < 0.6 * reach["deployed"]
 
 
+def test_a_driven_wing_hangs_on_a_drive_mechanism():
+    """Decision SM-11: template 51's wings hang on solar array drives of
+    the published masses, each between the bus's face and the wing's root;
+    the shaft and what follows it turn with the wing, the housing does not,
+    and nothing that turns touches the bus at any angle."""
+    craft = load_scenario(TEMPLATES / "51_sun_tracking_solar_arrays.json").spacecraft[0]
+    parts, joints = {part.name: part for part in craft.model.parts}, {joint.name: joint for joint in craft.model.joints}
+    built = {part.name: part.mesh.vertices for part in model3d.derive(craft.model).parts if part.mesh is not None}
+    face = float(built["bus"][:, 2].max())  # [m]
+    for array, drives, mass_kg in ((craft.solar_arrays[0], ("drive slip ring", "drive housing", "drive flange",
+                                                            "drive bearing", "drive shaft"), 4.0),  # [kg]
+                                   (craft.solar_arrays[1], ("drive housing", "drive bearing", "drive shaft"), 1.36),
+                                   (craft.solar_arrays[1], ("elevation drive", "elevation shaft 1",
+                                                            "elevation shaft 2"), 1.36)):
+        assert sum(parts[f"{array.name} {part}"].mass_kg for part in drives) == pytest.approx(mass_kg)
+        turning = craft.model.joint_parts(joints[f"{array.name} drive"])
+        assert set(craft.model.joint_parts(joints[f"{array.name} hinge"])) < set(turning)
+        assert f"{array.name} drive shaft" in turning and f"{array.name} drive housing" not in turning
+        assert min(np.abs(built[name][:, 2]).min() for name in turning) > face + 0.05  # [m] clear of the bus
+        root = abs(array.hinge_position_b[2])  # [m]
+        assert np.abs(built[f"{array.name} drive housing"][:, 2]).max() < root
+
+
 def test_a_joint_with_an_angle_for_launch_is_a_stowed_configuration():
     """``has_stowed``: a joint without an angle for launch gives none."""
     parts = [ModelPartConfig("bus", "box"), ModelPartConfig("wing", "box", position_b_m=[0.0, 1.0, 0.0])]  # [m]
