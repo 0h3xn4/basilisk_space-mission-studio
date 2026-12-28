@@ -159,7 +159,7 @@ def test_an_arm_and_a_boom_are_seen_to_move(qtbot):
 
     scenario, result = _run("51_sun_tracking_solar_arrays", still=True)
     (craft,) = scenario.spacecraft
-    slender = [0.02, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]  # [kg*m^2] about 1.7 m long
+    slender = [0.1, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]  # [kg*m^2] about 1.7 m long and 0.4 m thick
     craft.hinged_segments = [HingedSegmentConfig("arm", mass_kg=4.0, center_of_mass_b_m=[1.2, 0.0, 0.5], inertia_kg_m2=slender,
                                                  joint_position_b_m=[0.4, 0.0, 0.5])]
     craft.sliding_segments = [SlidingSegmentConfig("mast", mass_kg=4.0, center_of_mass_b_m=[-1.2, 0.0, 0.5],
