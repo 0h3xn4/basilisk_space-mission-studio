@@ -52,13 +52,13 @@ import shiboken6
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
-from ..schema import fields as schema_fields
+from ..operations.new_target import unique_name
 from ..schema import operations as schema
 from .data_table import DataTable, Row
 from .feedback import bring_into_view, clear_field_error, show_field_error, show_toast
 from .field_paths import scope, tag
 from .field_text import labelled
-from .operations_inputs import FieldError, RecordForm
+from .operations_inputs import FieldError, RecordForm, help_of
 from .operations_specs import LISTS, OVERVIEW, SCHEDULER, VERIFICATION, ListKind
 from .problem_location import OPERATIONS, locate
 from .theme import CONTENT_MAX_WIDTH_PX, ROW_HEIGHT, SPACE, set_role
@@ -71,20 +71,6 @@ _PATH = re.compile(r"^operations(?:\.(\w+))?(?:\[([^\]]*)\])?(?:\.(.+))?$")
 _MAKERS = {"detector": schema.DetectorConfig, "agility": schema.AgilityConfig,
            "contingency": schema.ContingencyConfig}
 _REQUEST_KINDS = ("calibration", "momentum_management", "maneuver", "user")
-
-
-def _help_for(record: type) -> Callable[[str], str]:
-    """The schema's description of a field of ``record`` by its key
-    (``"agility.max_rate_deg_s"``): what the JSON page's hover shows."""
-    def describe(key: str) -> str:
-        cls, info = record, None
-        for part in key.split("."):
-            info = schema_fields.field(cls, part) if cls is not None else None
-            if info is None:
-                break
-            cls = schema_fields.field_record(cls, part)
-        return info.describe() if info is not None else ""
-    return describe
 
 
 def _scroll_page() -> tuple[QScrollArea, QVBoxLayout]:
@@ -106,17 +92,6 @@ def _scroll_page() -> tuple[QScrollArea, QVBoxLayout]:
     scroll.setFrameShape(QScrollArea.Shape.NoFrame)
     scroll.setWidget(holder)
     return scroll, layout
-
-
-def _unique(name: str, taken) -> str:
-    taken = set(taken)
-    if name not in taken:
-        return name
-    base = re.sub(r"-\d+$", "", name)
-    number = 2
-    while f"{base}-{number}" in taken:
-        number += 1
-    return f"{base}-{number}"
 
 
 def rename_references(section, group: str, old: str, new: str) -> int:
@@ -277,7 +252,7 @@ class _SettingsPage(_Page):
         if self.form is not None:
             self.form.setParent(None)
             self.form.deleteLater()
-        self.form = RecordForm(self.specs, section, self.owner.names, _help_for(schema.OperationsConfig),
+        self.form = RecordForm(self.specs, section, self.owner.names, help_of(schema.OperationsConfig),
                                _MAKERS)
         scope(self.form, "operations")  # gui.field_paths
         self.form.edited.connect(self._poke)
@@ -474,7 +449,7 @@ class _ListPage(_Page):
             finally:
                 self._refreshing = False
             item = self.items[self.row]
-            self.form = RecordForm(self.kind.specs, item, self.owner.names, _help_for(self.kind.record), _MAKERS)
+            self.form = RecordForm(self.kind.specs, item, self.owner.names, help_of(self.kind.record), _MAKERS)
             scope(self.form, f"operations.{self.kind.group}[{self.row}]")  # gui.field_paths
             self.form.edited.connect(self._poke)
             self.form_holder.layout().addWidget(self.form)
@@ -558,14 +533,14 @@ class _ListPage(_Page):
         taken = [self.item_name(row) for row in range(len(self.items))]
         group = self.kind.group
         if group == "activity_types":
-            return schema.ActivityTypeConfig(name=_unique("activity", taken), kind="user", pointing="sun")
+            return schema.ActivityTypeConfig(name=unique_name("activity", taken), kind="user", pointing="sun")
         if group == "targets":
             acquisitions = names("activity:acquisition")
-            return schema.TargetConfig(name=_unique("target", taken), priority=1,
+            return schema.TargetConfig(name=unique_name("target", taken), priority=1,
                                        activity=acquisitions[0] if acquisitions else "", max_off_nadir_deg=None)
         if group == "requests":
             activities, planned = names("activity:request"), names("planned")
-            return schema.RequestConfig(name=_unique("request", taken), activity=activities[0] if activities else "",
+            return schema.RequestConfig(name=unique_name("request", taken), activity=activities[0] if activities else "",
                                         spacecraft=planned[0] if planned else "", priority=1)
         if group == "stations":
             return schema.StationPlanningConfig(station=self._free_keys()[0])
@@ -597,7 +572,7 @@ class _ListPage(_Page):
             return
         item = copy.deepcopy(self.items[self.row])
         if self.kind.key == "name":
-            item.name = _unique(item.name, [self.item_name(row) for row in range(len(self.items))])
+            item.name = unique_name(item.name, [self.item_name(row) for row in range(len(self.items))])
         elif self.kind.key in ("station", "spacecraft"):
             free = self._free_keys()
             if not free:

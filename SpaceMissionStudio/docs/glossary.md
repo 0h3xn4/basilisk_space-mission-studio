@@ -8,7 +8,7 @@ shorter list (**Help**, `F1`, section 12).
 [A](#a) · [B](#b) · [C](#c) · [D](#d) · [E](#e) · [F](#f) · [G](#g) ·
 [H](#h) · [I](#i) · [J](#j) · [K](#k) · [L](#l) · [M](#m) · [N](#n) ·
 [O](#o) · [P](#p) · [R](#r) · [S](#s) · [T](#t) · [U](#u) · [V](#v) ·
-[W](#w)
+[W](#w) · [X](#x)
 
 ## A
 
@@ -51,6 +51,10 @@ It can move the estimate of the Sun direction (template 14).
 in the [Van Allen belts](#v). Each has a version for the solar minimum
 and one for the solar maximum
 ([Trapped radiation belts](models/trapped-radiation.md)).
+
+**APID (application process identifier):** the number that says which
+[space packet](#s) this is, for example `0x201` for the wheels. Each kind of
+packet of the [ground link](#g) has its own.
 
 **Assumptions:** the page **Scenario › Assumptions**. It lists each
 [parameter](#p) with its value, unit, source and rationale.
@@ -129,6 +133,10 @@ line.
 - the [RAAN](#r) and the argument of periapsis: the orientation;
 - an anomaly: the start point of the spacecraft on the orbit.
 
+**Command (ground link):** an instruction that a ground tool sends to a run,
+for example to switch a wheel off. The run takes it at the start of a step,
+answers it and records it ([The ground link](models/ground-link.md#the-commands)).
+
 **Contact:** the part of a station [pass](#p) that a plan uses to send
 data down or up. A station serves a limited number of spacecraft at the
 same time. When more spacecraft want the same pass, the pass is
@@ -146,6 +154,10 @@ velocity are known ([Orbit knowledge](models/orbit-knowledge.md)).
 **CSS (coarse sun sensor):** a small, simple light sensor. Several of
 them, in different directions, give an approximate direction to the
 Sun.
+
+**CUC time code:** the CCSDS unsegmented time code: the seconds and the
+fraction of a second since an epoch, as a binary number. The packets of the
+[ground link](#g) count from 1958 in [TAI](#t).
 
 ## D
 
@@ -268,9 +280,17 @@ the same point on the ground.
 two views of a spacecraft
 ([Coverage and revisit](models/coverage.md)).
 
+**Ground link:** the connection of a run to a ground tool on the same
+computer. The run sends its [telemetry](#t) and takes [commands](#c)
+([See a run in a ground tool](user-manual/ground-link.md)).
+
 **Ground station:** an antenna at a fixed point on Earth.
 SpaceMissionStudio calculates when each spacecraft can see each station
 (a **pass**), and the range and elevation.
+
+**Ground tool:** a program that shows the telemetry of a spacecraft and sends
+its commands, for example Yamcs or AIT-Core. SpaceMissionStudio contains no
+ground tool.
 
 ## H
 
@@ -632,6 +652,9 @@ ready-made scenario.
 you first save it. Each run records it, so the runs of two studies made
 from one template stay apart. **Save As** gives the copy a new ID.
 
+**Sequence count:** a number in each [space packet](#s). It goes up by one
+for each packet of an [APID](#a), so a ground tool sees when one is lost.
+
 **SHA-256:** a checksum of the bytes of a file. The provenance records
 one for the scenario and for each data file of a run. Thus a changed
 file shows.
@@ -646,6 +669,9 @@ simulated spacecraft.
 **South Atlantic Anomaly:** the region over South America and the South
 Atlantic where the magnetic field is weak. The inner
 [Van Allen belt](#v) comes down to low orbits there.
+
+**Space packet:** the CCSDS format for one block of telemetry or one command:
+a short header with the [APID](#a), then the data.
 
 **Space weather:** solar activity ([F10.7](#f)) and geomagnetic activity
 ([Ap](#a)) over time. SpaceMissionStudio uses only real data: measured
@@ -698,7 +724,10 @@ satellites often use it.
 counts the seconds of Barycentric Dynamical Time since the epoch of the
 scenario (t0, in UTC). The comment lines at the top of the file name t0.
 
-**Template:** one of the 54 ready-made scenarios of the app, in ten
+**Telemetry:** the values that a spacecraft sends to the ground. The
+[ground link](#g) sends those of a run.
+
+**Template:** one of the 55 ready-made scenarios of the app, in ten
 categories. Each one shows one idea or a complete mission. See the
 [template catalog](../spacemissionstudio/scenarios/templates/README.md).
 
@@ -772,6 +801,13 @@ satellites [phasing keeping](#p), which holds their positions.
 instrument and has the necessary light. The reach is set by the
 off-nadir angle and the elevation. The light is set by the elevation of
 the Sun. A window is an [opportunity](#o) for an acquisition.
+
+## X
+
+**XTCE:** a CCSDS and OMG standard for a file that describes telemetry and
+commands. It gives each packet as a *container*, and each value in it as a
+*parameter* with its type and unit. A ground tool reads the file and then
+knows the packets of the [ground link](#g).
 
 ---
 

@@ -200,6 +200,55 @@ how two spacecraft touch at their ports, or how one touches flat ground.
 It is beside the run and leaves out all devices. See
 [Contact studies](../models/contact.md).
 
+### Payloads
+
+A scenario can hold the payloads of its spacecraft (`Scenario.payloads`,
+schema 45). A payload is beside the run and changes nothing in it. The app
+computes what it gives in a design case, and along a run with the recorded
+position and attitude. You can pass its data, power, heat and detector on
+to the parts that a run and a plan count with. See
+[Payloads](../models/payloads.md).
+
+- **Camera for reflected sunlight:** a line scanner or a frame camera with
+  one band or more. The image: ground resolution, strip, signal-to-noise
+  ratio, full well and sharpness (MTF). The operation: data, area in a day
+  and mean power. See
+  [Payload: camera for reflected sunlight](../models/payload-camera.md).
+- **Thermal infrared camera:** with a cooled detector or a
+  microbolometer. The image: the smallest temperature difference (NEdT),
+  the smallest fire, saturation and sharpness. The operation: data and the
+  power of the cooler. See
+  [Payload: thermal infrared camera](../models/payload-infrared.md).
+- **Imaging radar (SAR):** one beam to the side, in strip or spotlight
+  mode. The image: resolution, strip, noise (NESZ) and false images. The
+  operation: pulse repetition, data, area in a day, power and heat. See
+  [Payload: imaging radar (SAR)](../models/payload-radar.md).
+- **Signal receiver:** for ships (AIS), aircraft (ADS-B) or devices on the
+  ground (IoT). The radio link, the area in reach, the messages lost in
+  collisions, and the transmitters noticed in a pass. Along a run, the same
+  for each region that you type. See
+  [Payload: signal receiver](../models/payload-receiver.md).
+- **Weather profiles from GNSS (radio occultation):** a receiver that hears
+  GPS, Galileo, GLONASS or BeiDou satellites rise and set. The profiles in a
+  day, their time, movement and resolution. Along a run, a map and a file
+  with each profile. See
+  [Payload: weather profiles from GNSS](../models/payload-occultation.md).
+- **Altimeter:** with radar for the sea or a laser for ice and land. The
+  error of the height, the footprint, and the distance between the ground
+  tracks when they repeat. Along a run, a map of the track and the gaps at
+  five latitudes. See
+  [Payload: radar or laser altimeter](../models/payload-altimeter.md).
+- **Camera for other satellites and debris:** the faintest and the smallest
+  target that it detects. Along a run, which of the other spacecraft and of
+  your own targets are in sunlight, over the limb, in the picture and
+  bright enough. See
+  [Payload: camera for other satellites and debris](../models/payload-surveillance.md).
+- **Broadband antenna with several beams:** up to 127 beams, drawn on the
+  ground. The capacity of each one counts with the disturbance by the beams
+  of the same colour. Along a run, how long each of your places has a
+  link and how fast it is. See
+  [Payload: broadband antenna with several beams](../models/payload-broadband.md).
+
 ### 3D spacecraft models
 
 A spacecraft can have a 3D model (`SpacecraftConfig.model`). You build
@@ -463,6 +512,22 @@ records each export. It flags the export as stale when the
 flight-software settings change. See the User Manual, chapter 16,
 "Exporting the flight software".
 
+### Ground link
+
+A run can send its telemetry to a ground tool on the same computer while it
+goes on. It can take commands from the tool (`spacemissionstudio.ground_link`,
+C++ in `cpp/ground_link`). It uses CCSDS space packets over TCP or UDP and an XTCE
+1.2 file, so it works with each tool that reads them.
+
+- The packets hold the ports of the flight software, the state of the
+  spacecraft and its parts, the events and the limits.
+- The commands act on the wheels' availability, the instruments, the
+  transmitter and a flight software program in a SIL run.
+- The app writes the configuration files of Yamcs and of AIT-Core
+  (telemetry only), and a plugin can add a writer for another tool.
+- Each command is recorded, and a repeat of the run with the record gives the
+  same bits. See [The ground link](../models/ground-link.md).
+
 ### Software in the loop
 
 The run mode **SIL (flight software in the loop)** (or
@@ -476,6 +541,8 @@ flight-software program in lock-step (`spacemissionstudio.sil`):
   dropped steps.
 - The run can send its messages live as CCSDS space packets to ground
   software on the same computer (`sil --telemetry-port`).
+- A ground tool can send commands to the program and get its events
+  (`sil --ground-link tcp:10015 --ground-commands`).
 - One run can hold the programs of several spacecraft, each with its own
   comparison (`sil --also`).
 - A Monte Carlo batch can fly each case with the programs, and gives the
@@ -702,7 +769,7 @@ The playback uses the shared time cursor. The view can show:
 
 - Four spacecraft "bus" templates: 100 kg ESPA-class, 150 kg
   microsatellite, 300 kg and 500 kg small satellites.
-- Fifty-four complete example scenarios. Most show one concept each,
+- Fifty-five complete example scenarios. Most show one concept each,
   several show a whole system, and four are starting points for your own
   mission. See the
   [template catalog](../../spacemissionstudio/scenarios/templates/README.md).
@@ -844,7 +911,7 @@ validation runs against GMAT, IERS and SOFA, and the compliance matrix.
   `tests/test_template_claims.py` runs templates 03, 07, 08, 10-14, 16,
   17, 19-24 and 26-47 in Basilisk. It checks the headline numbers that
   their descriptions quote. Template 25 runs in `tests/test_examples.py`.
-  `tests/test_golden_outputs.py` checks that all 54 templates still give
+  `tests/test_golden_outputs.py` checks that all 55 templates still give
   the outputs recorded in `tests/golden/`.
 - **The thermal model** is verified against closed forms, hand
   calculations and Basilisk's own `sensorThermal` module

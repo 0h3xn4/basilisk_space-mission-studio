@@ -248,6 +248,10 @@ states or modes beyond those in 5.5.
 |  | The tool shall add the scenario's star trackers, gyroscopes and sun sensors as knowledge contributors with the source of their noise (the catalog product, or the scenario), a gyroscope with the angle error that its rate noise builds up over the budget's sourced time between attitude fixes (a random walk, "TBD" while that time is not given), show the budget in the Budgets area's Pointing tab, print it on the command line and return it from the API. |  |
 |  | The run shall not use it. |  |
 |  | After a run that records the angle of the attitude error, the tool shall show beside the budget's value of each performance requirement its absolute, mean and relative error measured from that run at the requirement's probability, with its margin and status, and otherwise "not measured" or "TBD" with the reason. |  |
+| SRS-F-33 | On request, a run shall exchange CCSDS space packets with a ground tool on the same computer over TCP or UDP while it goes on: telemetry of the spacecraft, its parts and its flight software, and the events of the run. | Tool |
+|  | The tool shall write an XTCE 1.2 file that describes each packet with its units and limits, and files for the ground tools that it knows or that a plug-in adds. It shall not start a ground tool or have code of one. |  |
+|  | The link shall change no result of the run. No step of the run shall call Python for it. |  |
+|  | On a second request, the run shall take commands from the ground tool: it shall check each one, answer it with the reason when it refuses it, and write those that acted into a record. A run with this record shall give the same results bit for bit. |  |
 | SRS-F-21 | A follower shall hold, or move through a schedule of, a formation around a chief given as quasi-nonsingular relative orbital elements, measured from both spacecraft's mean elements. | Tool |
 |  | Two laws shall be selectable: impulsive burns planned with a J2 state transition matrix and fired only in sunlight, and Basilisk's `meanOEFeedback`. |  |
 |  | The tool shall offer a passively safe formation (parallel eccentricity and inclination vectors) and show each target's closest radial/cross-track approach, and shall place a new follower on a formation from the chief's orbit. |  |
@@ -497,6 +501,12 @@ Methods: T = test, A = analysis, I = inspection, R = review of design.
 |  |  | `tests/gui/test_budgets_pointing.py` (Budgets › Pointing: empty states, edits into the scenario saved and undone, the result's status as an icon and a word, Add Scenario Sensors, Copy as CSV, both themes, 1280 x 720, under 50 ms, the errors measured from the last run and over the Monte Carlo batch shown), |
 |  |  | `tests/test_budgets_import_and_cli.py` (`budgets --pointing --run N`: the measured errors as text and CSV, the refusals), |
 |  |  | `tests/test_template_claims.py::test_38_the_power_mass_and_pointing_budgets_are_complete` (template 38's three requirements met) |
+| SRS-F-33 | T | `cpp/tests/test_native_ground_link.py`, `cpp/tests/test_second_reader.py` (the packets of the templates against the results, read with the XTCE file by two readers), |
+|  |  | `cpp/tests/test_ground_link_run.py` (the same results with the link and without, no loss with TCP, the count with UDP, this computer only, a tool that does not read or sends other bytes), |
+|  |  | `cpp/tests/test_ground_commands.py` (each command, each refusal, the record and the repeated run), |
+|  |  | `cpp/tests/test_ground_tools.py`, `cpp/tests/test_how_to.py` (Yamcs and AIT-Core with the files written for them), |
+|  |  | `tests/test_ground_link_description.py`, `tests/test_ground_link_command.py`, `tests/test_ground_tool_writers.py`, `tests/test_schema_ground_link.py`, `tests/test_no_ground_tool.py`, |
+|  |  | `tests/gui/test_ground_link_window.py`, `tests/gui/test_ground_link_section.py`, `tests/gui/test_ground_link_view.py`, `tests/gui/test_ground_link_editor.py` |
 | SRS-F-21 | T | `tests/test_roe.py` (the ROE, the J2 state transition matrix against secular J2 propagation, the burns through Gauss's equations, the planner, passive safety against a brute-force minimum), |
 |  |  | `tests/test_roe_schema.py` (validation), |
 |  |  | `tests/test_roe_formation_run.py` (placement, hold, both laws' reconfiguration in Basilisk; differential drag: the estimate against a left-alone follower's decay, the compensated hold against the uncompensated one, twins compensating nothing), |

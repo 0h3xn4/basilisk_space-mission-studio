@@ -79,11 +79,13 @@ from .json_view import ScenarioJsonView
 from . import mission_guide
 from .mission_guide import MissionGuide
 from .assumptions_page import AssumptionsPage
+from .payload_editor import PayloadsGroup
 from .page_tree import PageTree, embed_dialog, watch_edits
 from .ground_station_editor import GroundStationListWidget
 from .link_editor import LinkListWidget
 from .contact_editor import ContactListWidget
 from .contact_result import ContactResultSection
+from .ground_link_editor import GroundLinkEditor
 from .docking_editor import DockingListWidget
 from .mission_sequence_editor import MissionSequenceEditorWidget
 from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
@@ -270,6 +272,10 @@ class ScenarioEditorWidget(QWidget):
         self.links_page = _page(self._build_links_group(), top=True)
         self.docking_page = _page(self._build_docking_group(), top=True)  # schema 41 (decision MB-13)
         self.contact_page = _page(self._build_contact_group(), top=True)  # schema 42 (decision MB-19)
+        self.payloads_page = _page(self._build_payloads_group(), top=True)  # schema 45 (decision PAY-1)
+        self.ground_link_editor = GroundLinkEditor()  # schema 46 (docs/ground-link/GROUND_LINK_PLAN.md)
+        self.ground_link_editor.section_changed.connect(self.set_ground_link)
+        self.ground_link_page = _page(self.ground_link_editor, top=True)
         # Its tree and form scroll themselves: in a plain page, which the area insets.
         self.mission_sequence_page = QWidget()
         QVBoxLayout(self.mission_sequence_page).addWidget(self._build_mission_sequence_group())
@@ -300,6 +306,8 @@ class ScenarioEditorWidget(QWidget):
         self.links_item = tree.add_page("Links", self.links_page)
         self.docking_item = tree.add_page("Docking", self.docking_page)
         self.contact_item = tree.add_page("Contact", self.contact_page)
+        self.payloads_item = tree.add_page("Payloads", self.payloads_page)
+        self.ground_link_item = tree.add_page("Ground link", self.ground_link_page)
         self.mission_sequence_item = tree.add_page("Mission sequence", self.mission_sequence_page)
         self.monte_carlo_item = tree.add_page("Monte Carlo", self.monte_carlo_page)
         self.sweep_item = tree.add_page("Sweep", self.sweep_page)
@@ -632,6 +640,14 @@ class ScenarioEditorWidget(QWidget):
         layout.addStretch(1)
         return group
 
+    def _build_payloads_group(self) -> PayloadsGroup:
+        """Scenario › Payloads (schema 45, decision PAY-1): the instruments, beside the run."""
+        self.payloads_group = PayloadsGroup()
+        scope(self.payloads_group.list, "payloads.items")
+        self.payloads_group.list.changed.connect(self.changed)
+        self.payloads_group.pass_on.asked.connect(self.pass_payload_on)
+        return self.payloads_group
+
     def _rename_in_contact_studies(self, key: str, old_name: str, new_name: str) -> None:
         """A contact study follows its renamed docking or spacecraft."""
         from ..schema import contact as contact_schema
@@ -643,8 +659,8 @@ class ScenarioEditorWidget(QWidget):
     def _refresh_link_choices(self) -> None:
         """The Links page offers the scenario's spacecraft and stations as a
         link's ends, and its third bodies as the bodies that block it; the
-        Docking and Contact pages offer the spacecraft."""
-        if not hasattr(self, "contact_list"):
+        Docking, Contact and Payloads pages offer the spacecraft."""
+        if not hasattr(self, "payloads_group"):
             return
         from ..schema.arms import all_segments
 
@@ -653,6 +669,7 @@ class ScenarioEditorWidget(QWidget):
         self.docking_list.set_spacecraft(spacecraft, {sc.name: [segment.name for segment in all_segments(sc)]
                                                       for sc in configs if all_segments(sc)})
         self.contact_list.set_choices([docking.name for docking in self.docking_list.to_list()], spacecraft)
+        self.payloads_group.list.set_spacecraft(configs)
         self.link_list.set_terminals(spacecraft,
                                      [gs.name for gs in self.ground_station_list.to_list()])
         self.link_list.set_third_bodies([body for body in self._gravity.third_body_perturbers
@@ -739,6 +756,24 @@ class ScenarioEditorWidget(QWidget):
         self.from_scenario(scenario)
         self.changed.emit()
         return len(config.variables)
+
+    def pass_payload_on(self, name: str, spacecraft: str, parts: list, node: str) -> bool:
+        """Give the values of the payload ``name`` to ``parts`` of ``spacecraft`` as one edit, which Undo takes back
+        (decision PAY-7); False, with the reason shown, when that cannot be."""
+        from ..payloads import pass_on
+        from .feedback import report
+
+        self.flush_forms()
+        try:
+            scenario = pass_on.pass_on(self._draft_scenario(), name, spacecraft, parts, node)
+            scenario.validate()
+        except (pass_on.PayloadError, ScenarioValidationError) as exc:
+            report(self, f"Not passed on: {exc}", kind="error")
+            return False
+        self.from_scenario(scenario)
+        self.changed.emit()
+        report(self, f"{spacecraft} has the values of {name}", kind="success")
+        return True
 
     def set_orbit(self, name: str, orbit) -> bool:
         """Make ``orbit`` (an ``OrbitIC``) the initial orbit of spacecraft
@@ -1042,6 +1077,7 @@ class ScenarioEditorWidget(QWidget):
             if schema.rename(renamed, old_name, new_name):
                 widget.from_list(renamed)
         self._rename_in_contact_studies("spacecraft", old_name, new_name)
+        self.payloads_group.list.rename_spacecraft(old_name, new_name)
 
     def _rename_docking_segment(self, old, new) -> None:
         """A port on an arm follows a new name of its segment (schema 44)."""
@@ -1192,6 +1228,8 @@ class ScenarioEditorWidget(QWidget):
             self.docking_list.flush()
         if hasattr(self, "contact_list"):
             self.contact_list.flush()
+        if hasattr(self, "payloads_group"):
+            self.payloads_group.list.flush()
 
     # -- the JSON page ---------------------------------------------------------
     def _on_changed_for_json(self) -> None:
@@ -1287,9 +1325,9 @@ class ScenarioEditorWidget(QWidget):
         """Whether ``page`` is one of the editor's own (not Templates or an
         analysis, which MainWindow adds)."""
         return page in (self.scenario_page, self.environment_page, self.spacecraft_page, self.ground_station_page,
-                        self.links_page, self.docking_page, self.contact_page, self.mission_sequence_page,
-                        self.monte_carlo_page, self.sweep_page, self.solve_page, self.assumptions_page,
-                        self.json_page) or self._node_of(page) is not None or self.operations_editor.owns(page)
+                        self.links_page, self.docking_page, self.contact_page, self.payloads_page, self.ground_link_page,
+                        self.mission_sequence_page, self.monte_carlo_page, self.sweep_page, self.solve_page,
+                        self.assumptions_page, self.json_page) or self._node_of(page) is not None or self.operations_editor.owns(page)
 
     def _show_node(self, nodes: list, row: int):
         node = nodes[row]
@@ -1356,7 +1394,12 @@ class ScenarioEditorWidget(QWidget):
 
     def show_spacecraft_problem(self, name: str, path: str = "", message: str = "") -> None:
         """The page of spacecraft ``name``, at the problem ``message`` about
-        its field ``path`` (Problems, U-12)."""
+        its field ``path`` (Problems, U-12). The ground link has a page of
+        its own, for all spacecraft."""
+        if path.split(".")[0] == "ground_link":
+            self.page_tree.tree.setCurrentItem(self.ground_link_item)
+            self.ground_link_editor.show_problem(name, message)
+            return
         rows = [node.config.name for node in self._spacecraft_nodes]
         if name in rows:
             node = self._show_node(self._spacecraft_nodes, rows.index(name))
@@ -1532,6 +1575,7 @@ class ScenarioEditorWidget(QWidget):
             links=self.link_list.to_list(),
             dockings=self.docking_list.to_list(),
             contact_studies=self.contact_list.to_list(),
+            payloads=self.payloads_group.list.to_section(),
             monte_carlo=self.monte_carlo_group.to_dataclass(),
             mission_sequence=self.mission_sequence_editor.to_command_list(),
             fsw_exports=list(self._fsw_exports),
@@ -1679,6 +1723,11 @@ class ScenarioEditorWidget(QWidget):
         removes it), as :meth:`set_budgets`."""
         return self._set_spacecraft_section(spacecraft, "flight_software", section)
 
+    def set_ground_link(self, spacecraft: str, section) -> bool:
+        """Replaces the ``ground_link`` section of the spacecraft named
+        ``spacecraft`` (the page Ground link; None removes it)."""
+        return self._set_spacecraft_section(spacecraft, "ground_link", section)
+
     def set_budgets(self, spacecraft: str, section) -> bool:
         """Replaces the ``budgets`` section of the spacecraft named
         ``spacecraft`` (the Budgets area's Equipment page; None removes it).
@@ -1808,6 +1857,7 @@ class ScenarioEditorWidget(QWidget):
         self.link_list.from_list(list(getattr(scenario, "links", [])))
         self.docking_list.from_list(list(getattr(scenario, "dockings", [])))
         self.contact_list.from_list(list(getattr(scenario, "contact_studies", [])))
+        self.payloads_group.list.from_section(copy.deepcopy(getattr(scenario, "payloads", None)))
         self._refresh_monte_carlo_spacecraft_names()
         self.monte_carlo_group.from_dataclass(scenario.monte_carlo)
         self.mission_sequence_editor.from_command_list(scenario.mission_sequence)

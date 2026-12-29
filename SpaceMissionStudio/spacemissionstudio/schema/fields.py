@@ -56,7 +56,9 @@ from . import budgets as _budgets
 from . import command as _command
 from . import firmware as _firmware
 from . import flight_software as _flight_software
+from . import ground_link as _ground_link
 from . import operations as _operations
+from . import payloads as _payloads
 from . import scenario as _scenario
 from . import solve as _solve
 from . import sweep as _sweep
@@ -123,6 +125,12 @@ LIST_ITEMS = {
     ("Scenario", "mission_sequence"): "Command",
     ("Command", "children"): "Command",
     ("OperationsConfig", "targets"): "TargetConfig",
+    ("PayloadsConfig", "items"): "PayloadConfig",
+    ("OpticalConfig", "bands"): "OpticalBandConfig",
+    ("InfraredConfig", "bands"): "InfraredBandConfig",
+    ("ReceiverConfig", "regions"): "TrafficRegionConfig",
+    ("SurveillanceConfig", "targets"): "SpaceTargetConfig",
+    ("BroadbandConfig", "places"): "UserPlaceConfig",
     ("OperationsConfig", "activity_types"): "ActivityTypeConfig",
     ("OperationsConfig", "requests"): "RequestConfig",
     ("OperationsConfig", "stations"): "StationPlanningConfig",
@@ -135,6 +143,9 @@ LIST_ITEMS = {
     ("FlightSoftwareConfig", "chain"): "FswModuleConfig",
     ("FlightSoftwareConfig", "modes"): "FswModeConfig",
     ("FlightSoftwareConfig", "transitions"): "ModeTransitionConfig",
+    ("GroundLinkConfig", "packets"): "LinkPacketConfig",
+    ("GroundLinkConfig", "commands"): "ProgramCommandConfig",
+    ("ProgramCommandConfig", "arguments"): "CommandArgumentConfig",
     ("FirmwareConfig", "projects"): "FirmwareProject",
     ("FirmwareConfig", "sil"): "SilSetup",
     ("SilSetup", "criteria"): "CriterionConfig",
@@ -208,6 +219,15 @@ CHOICES = {
     ("PointingContributorConfig", "distribution"): "POINTING_DISTRIBUTIONS",
     ("GeometryConfig", "source"): "GEOMETRY_SOURCES",
     ("TargetConfig", "kind"): "TARGET_KINDS",
+    ("PayloadConfig", "kind"): "PAYLOAD_KINDS",
+    ("OpticalConfig", "scan"): "SCAN_MODES",
+    ("RadarConfig", "mode"): "RADAR_MODES",
+    ("OccultationConfig", "antennas"): "OCCULTATION_ANTENNAS",
+    ("AltimeterConfig", "sensor"): "ALTIMETER_SENSORS",
+    ("SurveillanceConfig", "tracking"): "SURVEILLANCE_TRACKING",
+    ("BroadbandConfig", "colours"): "BROADBAND_COLOURS",
+    ("InfraredConfig", "scan"): "SCAN_MODES",
+    ("InfraredConfig", "detector"): "INFRARED_DETECTORS",
     ("ActivityTypeConfig", "kind"): "ACTIVITY_KINDS",
     ("ActivityTypeConfig", "pointing"): "POINTING_MODES",
     ("ActivityTypeConfig", "frame"): "MANEUVER_FRAMES",
@@ -269,7 +289,8 @@ def record(name: str) -> type | None:
     cls = (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
            or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None)
            or getattr(_sweep, name, None) or getattr(_flight_software, name, None)
-           or getattr(_solve, name, None))
+           or getattr(_solve, name, None) or getattr(_payloads, name, None)
+           or getattr(_ground_link, name, None))
     return cls if isinstance(cls, type) and dataclasses.is_dataclass(cls) else None
 
 
@@ -278,7 +299,7 @@ def constant(name: str):
     return (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
             or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None)
             or getattr(_sweep, name, None) or getattr(_flight_software, name, None)
-            or getattr(_solve, name, ()))
+            or getattr(_solve, name, None) or getattr(_payloads, name, ()))
 
 
 @cache
@@ -532,7 +553,7 @@ def command_params(kind) -> tuple[FieldInfo, ...] | None:
 #: (the longest ending first).
 NAME_UNITS = (
     ("_km_s", "km/s"), ("_m_s2", "m/s²"), ("_mps2_per_sqrt_hz", "m/s^1.5"), ("_mps", "m/s"), ("_m_s", "m/s"),
-    ("_rad_s", "rad/s"), ("_deg_s2", "deg/s²"), ("_deg_s", "deg/s"), ("_kg_m2", "kg·m²"), ("_kg_m3", "kg/m³"),
+    ("_rad_s", "rad/s"), ("_deg_s2", "deg/s²"), ("_deg_s", "deg/s"), ("_arcsec_s", "arcsec/s"), ("_db_k", "dB/K"), ("_kg_m2", "kg·m²"), ("_kg_m3", "kg/m³"),
     ("_j_kg_k", "J/(kg·K)"), ("_j_kg", "J/kg"), ("_w_m2_k", "W/(m²·K)"), ("_w_m_k", "W/(m·K)"), ("_w_m2", "W/m²"),
     ("_w_k", "W/K"), ("_j_k", "J/K"), ("_a_m2", "A·m²"), ("_cm3_atom", "cm³/atom"), ("_m2", "m²"), ("_km", "km"),
     ("_mm", "mm"), ("_um", "µm"), ("_m", "m"), ("_deg", "deg"), ("_rad", "rad"), ("_arcsec", "arcsec"),

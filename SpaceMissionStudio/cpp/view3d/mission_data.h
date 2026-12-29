@@ -24,6 +24,7 @@
 #include <QString>
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace sms {
@@ -56,6 +57,15 @@ struct Equipment
     bool sunSensor = false;    ///< its field of view has a switch of its own (decision VAL-8)
 };
 
+/// What looks at the ground: a camera (spacemissionstudio/engine/footprint.py).
+struct GroundLook
+{
+    QString name;
+    std::vector<Vec3> loop;       ///< the edge of its field of view: unit vectors in the body frame, right-handed
+    Vec3 axis;                    ///< a unit vector inside it
+    double leastElevation = -1.0; ///< [deg] 0 or more: it sees everything from where it is so high, whatever the loop
+};
+
 /// What moves on a spacecraft: a solar array on its drive, with the triangles that turn and the angles of each frame,
 /// or a segment of an arm or a boom, with where it is in each frame (decision MB-37).
 struct ArrayDrive
@@ -86,6 +96,7 @@ struct CraftData
     Table points{{}, 3}, normals{{}, 3}, colours{{}, 3}; ///< the model's triangles in the body frame
     std::vector<Equipment> equipment;
     std::vector<ArrayDrive> drives;
+    std::vector<GroundLook> looks;
 };
 
 struct StationData
@@ -102,6 +113,8 @@ struct PlanetData
     Table positions{{}, 3}, orbit{{}, 3}; ///< from the Sun
 };
 
+struct Ellipsoid;
+
 struct MissionData
 {
     double epochMs = 0.0;
@@ -116,6 +129,7 @@ struct MissionData
     Table bodyPoints{{}, 3}, bodyNormals{{}, 3}; ///< a small body's own shape, in the frame it turns with
     std::vector<std::uint32_t> bodyTriangles;
     Table bodyAxes{{}, 9};          ///< [PN] of another body than the Earth
+    Table fixedDcm{{}, 9};          ///< [FN] of the Earth-fixed frame that the run used, for places on the ground
     Table rotation, sun{{}, 3}, moon{{}, 3};
     double moonRadius = 0.0;
     std::vector<CraftData> crafts;
@@ -126,6 +140,10 @@ struct MissionData
     Table bodyFromSun{{}, 3};
     double orreryExtent = 0.0;
     std::vector<PlanetData> planets;
+
+    /// The turn from N to the frame that turns with the body, for places on its ellipsoid; none: no such ground.
+    std::optional<Turn> fixedAxes(std::size_t k) const;
+    Ellipsoid ellipsoid() const;
 
     static MissionData read(const QJsonObject& spec);
     /// More frames of a live run.

@@ -72,7 +72,11 @@ sender cannot see it.** The loss is in the receive buffer of the reader.
 - The sender of today (Python, 6 packets) takes 22 µs. The C++ sender takes
   16 µs for 7 packets in the same test, where nobody reads.
 - A profiler counted the Python calls while Basilisk runs: 50 without the
-  link and 50 with it. **The link adds no Python call to the run.**
+  link and 50 with it. **These two figures are too low.** Basilisk steps in a
+  thread of its own, and `sys.setprofile` does not see that thread. A count
+  in all threads (`sys.monitoring`, 2026-12-29, the built link) gives 194
+  calls in each step of template 07, with the link and without it. They come
+  from the app's own models. The conclusion stays: the link adds none.
 
 ### Commands
 

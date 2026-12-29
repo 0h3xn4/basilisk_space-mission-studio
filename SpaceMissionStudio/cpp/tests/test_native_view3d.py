@@ -22,6 +22,7 @@ into the web page (``web_3d``)."""
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -34,13 +35,13 @@ from PySide6.QtWidgets import QApplication
 
 from spacemissionstudio import api
 from spacemissionstudio.constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
-from spacemissionstudio.engine import small_bodies
+from spacemissionstudio.engine import footprint, small_bodies
 from spacemissionstudio.engine.results import ResultSet, TimeSeries
-from spacemissionstudio.gui import native_view3d
+from spacemissionstudio.gui import mission_view_widget, native_view3d
 from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "gui"))
-from run_view import state, wait_until_drawn, wait_until_ready  # noqa: E402
+from run_view import set_camera, state, wait_until_drawn, wait_until_ready, with_camera  # noqa: E402
 
 RADIUS_M = 7000e3  # [m]
 
@@ -414,6 +415,176 @@ def test_the_copied_values_are_those_of_the_frame(qtbot):
     view.values_menu.copy_action.trigger()
     text = QApplication.clipboard().text()
     assert f"True anomaly\t{_values(view)['True anomaly']}\tdeg" in text and "T+00:05:00" in text
+
+
+@pytest.mark.parametrize("fov_deg, boresight", [(20.0, (-1.0, 0.0, 0.0)), (60.0, (-0.5, 0.2, 0.8)), (170.0, (-1.0, 0.0, 0.0))])
+def test_the_cameras_outlines_are_those_of_the_2d_map(qtbot, fov_deg, boresight):
+    """FOV-2: the outline that the view works out from its samples is
+    ``engine.footprint``'s, straight down, over the horizon and as wide as
+    the Earth, to a few metres."""
+    scenario, result = _run()
+    view = _open(qtbot, (with_camera(scenario, fov_deg, boresight), result))
+    craft = view.scene.crafts[0]
+    for frame in (0, 33, 60):
+        view.show_frame(frame)
+        wait_until_drawn(qtbot, view, frame)
+        (look,) = state(qtbot, view)["crafts"][0]["looks"]
+        at, dcm = footprint.standpoints(view.scene, craft, np.array([frame]))
+        (outline,) = footprint.outlines(craft.looks[0], at, dcm, footprint.ellipsoid(view.scene))
+        assert look["name"] == "camera"
+        np.testing.assert_allclose(look["outline"], outline, atol=0.01)  # [km]
+
+
+def test_the_ground_covered_grows_with_the_time_and_goes_with_its_switch(qtbot):
+    """FOV-4: the strip is as long as the time shown says, also when the
+    time goes back; it is seen on the globe, and not with its switch off."""
+    scenario, result = _run()
+    view = _open(qtbot, (with_camera(scenario, 60.0), result))
+
+    def strip(frame):
+        view.show_frame(frame)
+        wait_until_drawn(qtbot, view, frame)
+        return state(qtbot, view)["crafts"][0]["looks"][0]["strip"]
+
+    first, half, whole = strip(0), strip(30), strip(60)
+    assert first < half < whole and strip(30) == half
+    for key in ("footprints", "groundTrack", "labels"):
+        view.toggle_actions[key].setChecked(False)
+    with_it = _frame(view, 60)
+    view.toggle_actions["strips"].setChecked(False)
+    assert (np.abs(_frame(view, 60) - with_it).max(axis=2) > 8).sum() > 200
+
+
+def test_where_a_camera_looks_is_not_drawn_from_an_attitude_that_is_not_the_run_s(qtbot):
+    """FOV-5: no outline without a recorded attitude."""
+    scenario, result = _run("03_geo_station_keeping")
+    del result.series[f"{scenario.spacecraft[0].name}.attitude_sigma_BN"]
+    view = _open(qtbot, (with_camera(scenario), result))
+    (look,) = state(qtbot, view)["crafts"][0]["looks"]
+    assert look["outline"] == [] and look["strip"] == 0
+
+
+def test_a_live_run_s_camera_is_drawn_from_the_samples_as_they_come(qtbot):
+    """NP-1: outline and strip follow a run that goes on, worked out in the view."""
+    from spacemissionstudio.engine.live_view import LiveFeed
+
+    scenario = with_camera(api.load(api.template("01_two_body_circular_orbit")))
+    speed = 7546.0  # [m/s]
+    feed = LiveFeed(duration_s=5800.0)
+    feed.start([scenario.spacecraft[0].name], [True], RADIUS_M)
+    feed.interval_used_s = 20.0  # [s]
+    view = MissionViewWidget()
+    qtbot.addWidget(view)
+    view.resize(900, 640)
+    view.show()
+    view.start_live(scenario, feed)
+    strips = []
+    for start, stop in ((0, 10), (10, 60)):
+        for n in range(start, stop):
+            angle = 20.0 * n * speed / RADIUS_M  # [rad]
+            feed.push(20.0 * n, [(RADIUS_M * math.cos(angle), RADIUS_M * math.sin(angle), 0.0)],
+                      [(-speed * math.sin(angle), speed * math.cos(angle), 0.0)], [(0.0, 0.0, math.tan(angle / 4.0))])
+        wait_until_ready(qtbot, view)
+        qtbot.waitUntil(lambda: state(qtbot, view)["frames"] == stop, timeout=20000)
+        wait_until_drawn(qtbot, view)
+        (look,) = state(qtbot, view)["crafts"][0]["looks"]
+        at, dcm = footprint.standpoints(view.scene, view.scene.crafts[0], np.array([stop - 1]))
+        (outline,) = footprint.outlines(view.scene.crafts[0].looks[0], at, dcm, footprint.ellipsoid(view.scene))
+        np.testing.assert_allclose(look["outline"], outline, atol=0.01)  # [km]
+        strips.append(look["strip"])
+    assert 0 < strips[0] < strips[1]
+
+
+def _near_the_ground(qtbot, view, altitude_km: float = 500.0) -> dict:
+    """The camera goes to ``altitude_km`` above the coast of Greece; the state once all squares are there."""
+    lon, lat = np.radians([23.0, 38.0]) + np.array([state(qtbot, view)["rotation"], 0.0])
+    away = CENTRAL_BODY_EQUATORIAL_RADIUS_KM["earth"] + altitude_km
+    set_camera(qtbot, view, away * np.array([math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon),
+                                             math.sin(lat)]))
+
+    def there():
+        said = state(qtbot, view)
+        return not said["waiting"] and said["squares"]["waiting"] == 0 and said["squares"]["level"] > 3
+
+    qtbot.waitUntil(there, timeout=30000)
+    return state(qtbot, view)
+
+
+def _detail(picture: np.ndarray) -> float:
+    """How much neighbouring pixels differ in the middle of ``picture``."""
+    height, width, _ = picture.shape
+    middle = picture[height // 4:3 * height // 4, width // 4:3 * width // 4].sum(axis=2)
+    return float(np.abs(np.diff(middle, axis=0)).mean() + np.abs(np.diff(middle, axis=1)).mean())
+
+
+def _summer(run):
+    """``run`` on a July noon, with the Mediterranean in the Sun."""
+    run[0].epoch_utc = "2026-07-05T11:00:00"
+    return run
+
+
+def test_the_earth_gets_sharper_as_the_camera_comes_nearer(qtbot):
+    """Decision GLB-1: from far away its picture as a whole is enough,
+    near the ground the finest squares are drawn, no more than the
+    graphics memory may hold; less of both in the reduced quality."""
+    view = _open(qtbot, _summer(_run(still=True)))
+    view.native.do("configure", json.dumps({"auto_quality": False}))
+    view.native.do("setQuality", '"full"')
+    set_camera(qtbot, view, [400000.0, 0.0, 0.0])
+    wait_until_drawn(qtbot, view)
+    assert state(qtbot, view)["squares"]["level"] == -1
+    said = _near_the_ground(qtbot, view)["squares"]
+    assert said["level"] == 6 and 0 < said["drawn"] <= said["kept"] <= 128
+    view.native.do("setQuality", '"reduced"')
+    said = _near_the_ground(qtbot, view)["squares"]
+    assert 0 < said["drawn"] <= said["kept"] <= 32
+
+
+def test_without_its_squares_the_earth_is_drawn_from_one_picture(qtbot, monkeypatch, tmp_path):
+    """An installation without the folder of squares: the same place in
+    the same light, with far less detail, and no fault."""
+    sharp = _open(qtbot, _summer(_run(still=True)))
+    _near_the_ground(qtbot, sharp)
+    pictures = tmp_path / "pictures"
+    pictures.mkdir()
+    for path in mission_view_widget.ASSETS.glob("*.jpg"):
+        shutil.copy(path, pictures)
+    monkeypatch.setattr(mission_view_widget, "ASSETS", pictures)
+    plain = _open(qtbot, _summer(_run(still=True)))
+    set_camera(qtbot, plain, state(qtbot, sharp)["camera"])
+    fine, coarse = _frame(sharp, 0), _frame(plain, 0)
+    said = state(qtbot, plain)
+    assert said["squares"] == {"level": -1, "drawn": 0, "waiting": 0, "kept": 0} and not said["fault"]
+    middle = np.s_[fine.shape[0] // 4:3 * fine.shape[0] // 4, fine.shape[1] // 4:3 * fine.shape[1] // 4]
+    np.testing.assert_allclose(fine[middle].mean(axis=(0, 1)), coarse[middle].mean(axis=(0, 1)), atol=6.0)
+    assert _detail(fine) > 3.0 * _detail(coarse)
+
+
+@pytest.mark.parametrize("key, toggles", [("orbit_px", ("paths", "trails")), ("track_px", ("groundTrack",)),
+                                          ("arrow_px", ("axes",))])
+def test_the_lines_to_follow_have_a_width_of_their_own(qtbot, key, toggles):
+    """Decision GLB-5: orbits, ground tracks and arrows are as wide as the
+    style says, at least 2 px, and twice as wide covers about twice as much."""
+    from spacemissionstudio.gui.theme.mission_view_style import mission_view_style
+
+    view = _open(qtbot, _run())
+    if key == "arrow_px":
+        view.native.do("setView", json.dumps({"mode": "follow", "craft": 0}))
+    style = mission_view_style("light")
+    assert style[key] >= 2.0
+
+    def covered(width: float) -> int:
+        view.native.do("setStyle", json.dumps({**style, key: width}))
+        for name in ("paths", "trails", "groundTrack", "axes", "headings", "labels"):
+            view.toggle_actions[name].setChecked(name in toggles)
+        shown = _frame(view, 30)
+        for name in toggles:
+            view.toggle_actions[name].setChecked(False)
+        return int((np.abs(shown - _frame(view, 30)).max(axis=2) > 8).sum())
+
+    heads = covered(1e-3)  # what does not get wider: the arrows' heads
+    narrow, wide = covered(4.0) - heads, covered(8.0) - heads
+    assert narrow > 100 and wide == pytest.approx(2.0 * narrow, rel=0.3)
 
 
 def test_an_unknown_command_is_refused(qtbot):

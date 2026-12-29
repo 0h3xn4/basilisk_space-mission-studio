@@ -412,7 +412,7 @@ category, or choose the template that you need:
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
 | Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 52, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; a microsatellite detumbled by its torque rods after separation; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
 | Robotic arms, booms and docking | 53, 54 | A robotic arm that catches a satellite, moves it and lets it go; a telescopic boom that latches; a guided approach to the gripper; the loads in the joints; a satellite that leaves its carrier and opens its folded solar arrays; a contact study |
-| Power, communications and data | 19, 26, 49 | Power and a radio link working together; data from instrument to ground; links through a relay, with Doppler |
+| Power, communications and data | 19, 26, 55, 49 | Power and a radio link working together; data from instrument to ground; what a camera payload gives; links through a relay, with Doppler |
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 51, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; wings on Sun-tracking drives, one with two axes and end stops; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
 | Uncertainty (Monte Carlo) | 09, 25, 37, 44 | Monte Carlo batches: mass, orbit insertion, drag; requirements, statistics and sensitivity; attitude, inertia, body rate, SRP and density |
@@ -506,7 +506,7 @@ names the mode. Under them are these tabs:
 
 | Tab | What it holds |
 |---|---|
-| **Run** | What the next run uses, for the mode that you chose. A single run has **Live plot**, and **Show in 3D View while running** with its pace. A Monte Carlo batch has the archive folder. A SIL run has the spacecraft and the program. Each change applies at once |
+| **Run** | What the next run uses, for the mode that you chose. A single run has **Live plot**, and **Show in 3D View while running** with its pace. A Monte Carlo batch has the archive folder. A SIL run has the spacecraft and the program. Single and SIL runs have the [ground link](#the-ground-link). Each change applies at once |
 | **Thermal** | The thermal analysis ([Thermal analysis](#thermal-analysis)) |
 | **Plan** | The operations plan ([Operations planning](#operations-planning)) |
 | **Pipeline** | The Basilisk modules that the scenario builds, in the order that they run ([The pipeline of a run](#the-pipeline-of-a-run)) |
@@ -525,6 +525,7 @@ The **Results** area shows the results of a run
 | **Sky View** | After the **3D View**, when a spacecraft has a sensor, camera or antenna: the Sun, the Earth and the Moon in the body frame, against the fields of view and exclusion cones ([The Sky View](#the-sky-view)) |
 | **Relative Motion** | After the **3D View** and the **Sky View**, when the run has two spacecraft or more: one spacecraft seen from another ([Relative motion and proximity operations](#relative-motion-and-proximity-operations)) |
 | **Compare** | Your saved runs side by side. These are the runs of the open scenario, from this session and from earlier sessions. It shows a summary with the differences, the inputs that are different, the events and the plots on top of each other |
+| **Ground Link** | When the run had a [ground link](#the-ground-link): what it sent, each command that came, and the button to repeat the run with them |
 | **Monte Carlo** | Last, when the scenario has Monte Carlo on or a batch is open ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 
 ### The Spacecraft model area
@@ -1786,7 +1787,10 @@ The **Timeline** area lists what occurred during the run:
 - eclipses (umbra or penumbra);
 - station-keeping, GEO and phasing burns, with the delta-V of each;
 - thruster firings;
-- mode changes (Sun or ground-station pointing, phasing drift).
+- mode changes (Sun or ground-station pointing, phasing drift);
+- targets in view of a camera ([Targets on the map](#targets-on-the-map)),
+  and the planned activities when there is a plan
+  ([Operations planning](#operations-planning)).
 
 It draws them as a timeline, with one row for each spacecraft and kind.
 Under it is a table that you can sort by each column. Each heading gives
@@ -2254,7 +2258,10 @@ draws the items below.
 
 * the Earth (NASA's Blue Marble), turning and lit by the Sun, with the
   thin blue edge of its atmosphere, under the star map of NASA. Also the
-  glow of the Sun, and the Moon (in runs around Earth);
+  glow of the Sun, and the Moon (in runs around Earth). The Earth gets
+  sharper as you zoom in, down to 0.6 km for each pixel at the equator.
+  The picture shows July 2004, without clouds. The blue of the sea shows
+  how deep it is. An install from source has 10 km for each pixel;
 * another central body as itself, turning about its own axis and lit by
   the Sun. Mars, Mercury, Venus, the Moon and Jupiter have their maps,
   and the asteroid Eros has its own shape. The map of Venus is a radar
@@ -2290,6 +2297,8 @@ draws the items below.
   default. It is lighter than the orbit and in another colour. It is
   solid where the spacecraft has flown, and dashed where it has yet to
   fly;
+* the ground that each camera sees now, and the ground that it has
+  covered so far ([What the cameras see](#what-the-cameras-see));
 * labels, and a panel with the time (ISO 8601 UTC), the time since the
   start and the playback speed;
 * the orbit and the attitude of one spacecraft in numbers, at the top
@@ -2327,6 +2336,129 @@ without a graphics card.
 On a computer without a graphics card (a software renderer such as
 SwiftShader or llvmpipe), the view starts in reduced quality. A choice
 in **Show** stays, and the view does not change it.
+
+#### What the cameras see
+
+A camera that is mounted on a spacecraft shows on the ground, on the
+globe and on the [2D map](#the-2d-map). This helps to see which places a
+camera covers, and when:
+
+* **the outline** is the edge of what the camera sees at the time shown.
+  On the globe, a faint cone goes from the spacecraft down to it. The
+  outline follows the recorded attitude: when the spacecraft turns, the
+  outline moves. When the camera sees past the horizon, the outline
+  closes along the horizon;
+* **the strip** is the ground that the camera has covered from the start
+  of the run to the time shown. Ground that it covered twice looks the
+  same as ground that it covered once.
+
+Both have the colour of the ground track of the spacecraft. They also
+grow while a run is in progress. The **Show** menu has a switch for each:
+**What the cameras see on the ground**, and **Ground the cameras have
+covered**. The map has the same two switches.
+
+**To add a camera:** open **3D model**, then **Equipment**. Add an item
+of the kind **camera** and give it a position, a boresight and a field of
+view. The field of view is the full angle of the cone. Templates 35, 36
+and 43 have such a camera.
+
+**A payload** of [Scenario › Payloads](#payloads) shows in the same way: a
+camera, a radar, an altimeter or a broadband antenna. It has the form of
+its own field of view, and takes the place of the mounted camera whose
+look direction it uses. The view draws a line of pixels or a laser spot at
+least 0.2° wide. Receivers are not drawn, because they reach to the
+horizon. Template 55 has several payloads.
+
+**When there is nothing to see:**
+
+* the spacecraft has no camera with a boresight and a field of view, and
+  no payload that looks at the ground;
+* the run has no attitude. The view then draws the spacecraft facing the
+  Earth, but this is not where the camera points;
+* the camera looks away from the ground, for example during a slew;
+* the view does not know how the central body turns below the spacecraft.
+
+**How it is worked out.** The app cuts each direction on the edge of the
+field of view with the ellipsoid of the Earth (WGS-84). It uses the
+attitude of the run and the Earth-fixed frame of the run. The scaling of
+the ellipsoid to a sphere is that of the algorithm SIGHT in D. A. Vallado,
+*Fundamentals of Astrodynamics and Applications*. Know these limits:
+
+* the ground is smooth, without mountains. Light goes in straight lines,
+  without refraction;
+* the camera is at the centre of the spacecraft. The ground is hundreds of
+  kilometres away, so the metres in between do not show;
+* the edge of the cone is a polygon of 48 points. Its error is at most
+  about 0.2 % of its radius;
+* between two frames of the view, the spacecraft follows its orbit and
+  turns steadily. The app does not join frames that are more than 45°
+  apart, along the orbit or in attitude. The strip then has gaps;
+* clouds, daylight and the quality of a picture play no part.
+
+The outline and the strip are for planning and for reading, not for
+operations. For access times and revisit in numbers, use
+[Coverage and revisit](#coverage-and-revisit).
+
+#### Targets on the map
+
+The globe and the [2D map](#the-2d-map) show the targets of
+**Scenario › Operations › Targets**. A ring marks each target:
+
+| Mark | Meaning at the time shown |
+|---|---|
+| A small, empty ring | No camera has seen the target yet |
+| A large, green ring with a cross and the name | A camera sees the target now |
+| A ring with a dot in it | A camera has seen the target before |
+
+An area also shows its edge. Hold the pointer on a target on the map to
+read its name and its state. The **Timeline** lists each time that a
+camera had a target in view (**Targets in view**). There you can compare
+these times with the planned activities. **Show › Targets (Scenario ›
+Operations)** sets the targets on or off, on the globe and on the map.
+
+These times come from the attitude that the run recorded: they tell what
+the camera really saw. They are not a plan. The targets are those of the
+scenario as it is now. After you change a target, the app looks at the
+run again. You do not have to run the scenario again.
+
+**To find picture times for a place and to add it as a target:**
+
+1. Click the place on the map. A panel opens with the place and a name.
+   You can also click **Add target** on the bar of the map and type the
+   place.
+2. Change the limits if necessary: the farthest angle off nadir and the
+   lowest elevation of the Sun at the place. They start with the values
+   of the last target of the scenario. Without a target, they start at
+   30° and 15°, as in templates 35 and 36.
+3. Read **Picture times in this run**. Each row is one possibility. It
+   shows the best time, the angle off nadir and the elevation of the Sun.
+   The next one after the time shown is bold and has the word "next".
+   Click a row to go to its time.
+4. Click **Add target**. The target goes into **Scenario › Operations**.
+   `Ctrl+Z` takes it out again.
+
+When the scenario has no operations section, the app adds one. The new
+section has an activity for the picture, which takes 20 s. It points the
+camera of the spacecraft, or looks straight down without a camera. The
+message at the bottom right tells this, and which values you must still
+type. Change these values on **Scenario › Operations**.
+
+Click a target on the map to see its picture times. **Edit target** opens
+its page.
+
+**How it is worked out, and the limits:**
+
+* **in view**: some part of the target is in the field of view and above
+  the horizon. The app looks at steps of 0.1° over the ground or less.
+  For a circular test orbit, the length of a view was right to 2 s;
+* **a picture time** is a time at which the spacecraft can take the
+  picture if it turns to the target. It is the window that **Run › Plan**
+  also uses, each 10 s. It does not look at the time to turn, the
+  battery, the memory or other activities. The plan does;
+* clouds, mountains and refraction play no part. The limits of
+  [What the cameras see](#what-the-cameras-see) apply here too;
+* the views need the attitude of the run, the picture times only its
+  orbit. Both are for planning, not for operations.
 
 #### Orbit and attitude values
 
@@ -2413,7 +2545,8 @@ libraries does not have the sheets.
 
 | Part of the view | Source |
 |---|---|
-| The Earth and the stars | "Blue Marble" (data courtesy of Reto Stockli, NASA/GSFC) and "Deep Star Maps 2020", NASA Goddard Space Flight Center Scientific Visualization Studio |
+| The Earth | "Blue Marble: Next Generation", July 2004, NASA Earth Observatory (R. Stockli, E. Vermote, N. Saleous, R. Simmon and D. Herring). Relief: SRTM, GTOPO30, RAMP II. Sea floor: GEBCO |
+| The stars | "Deep Star Maps 2020", NASA Goddard Space Flight Center Scientific Visualization Studio |
 | Mars and Venus | Mosaics of the Viking and Magellan missions, USGS Astrogeology Science Center |
 | Mercury | MESSENGER mosaic, MESSENGER Team, Arizona State University; USGS Astrogeology |
 | The Moon as the central body | LRO LROC WAC mosaic, LROC Team, Arizona State University; USGS Astrogeology |
@@ -2455,12 +2588,18 @@ The map is NASA's Blue Marble in an equirectangular projection
   `acos(R / (R + h) cos e) - e` (Wertz and Larson, *Space Mission
   Analysis and Design*, section 5.2). The circle is green and thicker
   while the spacecraft is in view;
+* the outline of what each camera sees at the time shown, and the ground
+  that it has covered so far ([What the cameras see](#what-the-cameras-see));
+* the targets of the scenario ([Targets on the map](#targets-on-the-map));
 * the night side, shaded, and a 30° grid with its labels.
 
 Latitudes are geocentric, as on the globe. They are different from
 geodetic latitudes by approximately 0.19° at most. The **Show** menu of
-the map sets the tracks, the stations, day and night, the grid and the
-labels on or off. The app keeps the choice.
+the map sets each of these parts on or off, and also the tracks and the
+labels. The app keeps the choice.
+
+Click a place to see when a spacecraft can take a picture of it. You can
+then make it a target ([Targets on the map](#targets-on-the-map)).
 
 The map follows **Play**,
 the slider and the time cursor. The app draws it live while a run is in
@@ -4329,6 +4468,127 @@ Templates 35 and 36 show it. See
 `plan` (`plan schedule`, `verify`, `export`, `replan`, `robustness`,
 `compare`).
 
+### Payloads
+
+A payload is the instrument that a mission is flown for. The **Payloads**
+page of the **Scenario** area tells what it gives, before you run
+anything. There are these kinds:
+
+- **Camera (sunlight):** a line scanner or a frame camera, with one band or
+  more.
+- **Thermal infrared camera:** it sees the heat of the ground and of fires,
+  by day and night. Its detector is cooled or uncooled.
+- **Imaging radar (SAR):** it makes images with its own radio pulses, also
+  at night and through clouds.
+- **Signal receiver:** it listens to ships (AIS), aircraft (ADS-B) or
+  devices on the ground (IoT). **Add** has an entry for each of the three.
+- **Weather profiles from GNSS (radio occultation):** it hears navigation
+  satellites rise and set, and measures the air in between.
+- **Altimeter:** it measures the height of the sea with radar, or that of
+  ice and land with a laser. **Add** has an entry for each.
+- **Camera for other satellites and debris:** it watches them in sunlight,
+  against the dark sky.
+- **Broadband antenna with several beams:** it sends data to many users on
+  the ground.
+
+A payload changes nothing in a run by itself. It uses no power, memory or
+mass of the spacecraft until you pass its values on.
+
+1. Select **Add** and the kind. The new payload has values that you can
+   start from. A payload keeps its kind.
+2. Under **Carried by**, tick the spacecraft that carry it. With none
+   ticked, all spacecraft carry it.
+3. Type the look direction, or choose a camera or an antenna of the 3D
+   model under **Mounted equipment**. **Flight direction** says which body
+   axis lies along the flight. The line of pixels or the strip is across it.
+4. Type the values of the instrument. A camera has one row for each band.
+   **Stages** is the number of lines that add up the light of one place
+   (TDI).
+5. Read **What it gives**. It follows each edit.
+
+**In its design case** has the ground resolution, the width of the strip,
+the area, the data and the mean power. The payload looks down from the
+**Altitude**, turned to the side by **Angle off nadir**. A note tells when
+something does not fit.
+
+- **For a camera**, the table has a row for each band. A note tells when a
+  pixel gets too much light, or when the image moves too far.
+- **For an infrared camera**, **NEdT** is the smallest temperature
+  difference that it sees. **Cooler power** is what the cooler draws all
+  the time, so count it at work and in standby.
+- **For a radar**, **Noise-equivalent backscatter** says how dark the
+  ground can be before it is lost in the noise. The two **ambiguities** say
+  how strong false images are. Lower numbers are better. A note tells when
+  the echoes arrive while the radar sends.
+- **For a receiver**, **Messages read** is the part that no other message
+  hits. **Noticed in a pass** is the part of the transmitters from which one
+  message or more arrives. Seas with many ships go into the table **Regions
+  with more transmitters**.
+- **For weather profiles**, **Profiles in a day** counts each rising and
+  setting that the antennas can hear. The table has a row for each
+  navigation system.
+- **For an altimeter**, **Turns of the repeat** is the number of days after
+  which the ground track is the same again. **Distance between tracks** and
+  **Change of the altitude** follow from it.
+- **For a camera for other satellites**, **Faintest target** is a magnitude:
+  a larger number is fainter. **Smallest target** is the size that belongs
+  to it. Give your own targets in the table **Targets along a run**.
+- **For a broadband antenna**, **Capacity** is the data of all beams
+  together. **Colours** is the number of parts into which the band is cut,
+  so that neighbouring beams do not disturb each other. The drawing shows
+  the beams on the ground. Give your places in the table **Places along a
+  run**.
+
+A radar must look to the side by more than half its beam. Its **Spotlight**
+mode follows one scene at a time, for a finer image.
+
+**Along the last run** shows the same payload with the position and the
+attitude of the run. It draws where the payload looks, the distance, the
+width of the strip and the elevation of the Sun. For a receiver, it draws
+the transmitters in reach, and a table has a row for each region. For
+weather profiles, a map has a dot for each profile. For an altimeter, the
+map has the ground track. For a camera for other satellites, a table tells
+which targets it detected.
+
+For a broadband antenna, a table tells how long each place has a link, and a
+map shows the places.
+
+**Can work** is the part of the time in which
+it sees the ground, in enough sunlight when it needs it. You can change the payload after
+the run. Another edit of the scenario needs a new run. **Save CSV...**
+writes each value at each time.
+
+**Pass on to the run** gives the values of the payload to a spacecraft, so
+that the next run counts with them. Tick what you want and select **Pass
+on**:
+
+- **Data and power:** an instrument in the memory of the spacecraft, with
+  its power on the battery. It gets the mean of an orbit.
+- **Heat:** a heat source in the node of the thermal model that you choose.
+  For a radar, it is the power less the radiated part.
+- **Detector:** the pixel, the focal length and the field of view for the
+  operations plan.
+
+**Undo** takes it back. When you edit the payload later, the row shows the
+two values, and a warning in **Problems** says that they differ. Select
+**Pass on** again. The rules are in [Payloads](docs/models/payloads.md).
+
+The numbers are those of an ideal instrument, so a real one is worse. The
+method, its check against real instruments and its limits are in these
+pages:
+
+- [Payload: camera for reflected sunlight](docs/models/payload-camera.md)
+- [Payload: thermal infrared camera](docs/models/payload-infrared.md)
+- [Payload: imaging radar (SAR)](docs/models/payload-radar.md)
+- [Payload: signal receiver](docs/models/payload-receiver.md)
+- [Payload: weather profiles from GNSS](docs/models/payload-occultation.md)
+- [Payload: radar or laser altimeter](docs/models/payload-altimeter.md)
+- [Payload: camera for other satellites and debris](docs/models/payload-surveillance.md)
+- [Payload: broadband antenna with several beams](docs/models/payload-broadband.md)
+
+The command `payloads` gives the same numbers without the window. Template
+55 shows it.
+
 ## 15. The spacecraft model, thermal analysis and budgets
 
 ### A 3D model of the spacecraft
@@ -5418,6 +5678,30 @@ carry. A run does not simulate contact: spacecraft that miss the port go
 through each other. The method and its limits are in
 [Docking and separation](docs/models/docking-and-separation.md).
 
+### The ground link
+
+The ground link sends the telemetry of a run to a ground tool while the run
+goes on, for example to Yamcs. The ground tool can send commands to the run.
+The link uses standards: CCSDS space packets over TCP or UDP, and an XTCE 1.2
+file that describes them.
+
+| Where | What it holds |
+|---|---|
+| **Run › Run**, **Ground link** | The link of the next runs: transport, port, commands, how long the run waits, and the files for the ground tool. It is off each time the app starts |
+| **Run › Run**, **Ground link of this run** | While the run goes on: the state of the link, each packet with its values, and each command with its result |
+| **Results › Ground Link** | After the run: the same tables, and **Repeat with these commands** |
+| **Scenario › Ground link** | How often each packet goes out, and what the numbers of your flight software program's commands mean |
+
+- The results are the same with the link and without it, until a command
+  changes them. The run records each command. A run that repeats them gives
+  the same results, bit for bit.
+- The link uses this computer only (`127.0.0.1`).
+- Monte Carlo batches, sweeps, solves and debug runs have no ground link.
+
+[See a run in a ground tool](docs/user-manual/ground-link.md) has the steps.
+[The ground link](docs/models/ground-link.md) describes the packets, the
+commands and the limits.
+
 ### Contact studies
 
 A contact study shows how two spacecraft touch at the ports of a docking,
@@ -5771,7 +6055,7 @@ skips no step. The summary and the report (`pacing`) say how many steps
 were late and by how much.
 
 **Watch the run in ground software.** The run can send its messages live
-to a telemetry tool on this computer, such as Yamcs, COSMOS or Open MCT.
+to a telemetry tool on this computer, such as Yamcs or COSMOS.
 They go out as CCSDS space packets over UDP, one packet for each input,
 output and telemetry message. `icd.xtce.xml` of the export describes the
 packets, so the tool needs no other definition.
@@ -5794,6 +6078,8 @@ line: `--telemetry-port 10015 --telemetry-interval 1`.
 
 The packets are tested with a reader that knows the XTCE file only. They
 are not tested with the telemetry tools themselves.
+[The ground link](#the-ground-link) sends more, takes commands, and is tested
+with Yamcs and AIT-Core.
 
 **Debug the program.** `--debug` removes the handshake and step time
 limits and the deadline, so the program can stop at a breakpoint for as
@@ -6043,7 +6329,7 @@ document works in this way:
 
 | To do this | Read |
 |---|---|
-| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 54 templates teaches |
+| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 55 templates teaches |
 | Use the app from Python | [The Python API](docs/api.md) (`spacemissionstudio.api`) loads, checks and runs a scenario, and computes lifetimes, budgets and comparisons from a script. [`examples/`](examples/README.md) builds a scenario in code, runs templates, writes a Mission Sequence, sweeps a parameter and reads the summary of a Monte Carlo batch |
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |

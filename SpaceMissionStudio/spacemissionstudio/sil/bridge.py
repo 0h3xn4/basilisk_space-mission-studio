@@ -75,9 +75,13 @@ def _exchange(bridge, time_ns: int) -> None:
     if bridge.pacer is not None:
         bridge.pacer.wait(time_ns)
     bridge.commands.send(bridge.session, time_ns)
+    if bridge.ground is not None:  # what a ground tool sends to the program (ground_link.commands)
+        bridge.ground.send(bridge.session, time_ns, bridge.commands)
     bridge.steps_sent += 1
     bridge.last_sent = ("step", bridge.steps_sent, time_ns, inputs)
     reply = bridge.session.step(time_ns, inputs)
+    if bridge.ground is not None:
+        bridge.ground.report(bridge.session)
     reference = [bytes_at(a, s) for a, s in bridge.reference]
     bridge.recorder.step(time_ns, inputs, reply, reference)
     if reply is None:
@@ -137,6 +141,8 @@ def make_classes():
             self.recorder = NoRecorder()
             self.faults = None
             self.commands = CommandPlan()
+            self.declared: list = []  # the commands the program takes
+            self.ground = None  # ground_link.commands.ProgramCommands of a run with a ground link
 
         def configure(self, graph, session, comparator, reset_tap, report, stop_above=None, recorder=None,
                       hold_steps: int = 1, faults=None, pacer=None, commands=None):

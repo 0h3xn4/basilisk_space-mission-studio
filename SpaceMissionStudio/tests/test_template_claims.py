@@ -1728,3 +1728,157 @@ def test_54_try_changing_stiffer_hinge_springs():
     assert last - 420.0 == pytest.approx(0.5 * (549.7 - 420.0), abs=2.0)
     torque = np.abs(result.series["sat-1.hinged.wing +z root.joint_torque"].data).max()
     assert torque == pytest.approx(4.0 * 0.0497, rel=0.05)
+
+
+@pytest.mark.slow
+def test_55_the_camera_gives_what_the_description_says():
+    """Template 55 (decision PAY-6): the camera's design case, the run, and
+    what a change of its values does."""
+    from spacemissionstudio.payloads import design, over_run
+
+    def bands(change=lambda payload: None):
+        scenario = _template("55")
+        change(scenario.payloads.items[0])
+        case = design.design_case(scenario, "camera")
+        return case, {name: dict(zip([head[0] for head in case.table.heads], row))
+                      for name, row in zip(case.table.names, case.table.rows)}
+
+    case, table = bands()
+    pan = table["panchromatic"]
+    assert (round(pan["Pixel along"], 1), round(table["red"]["Pixel along"], 1)) == (1.5, 6.2)  # [m]
+    assert (round(case.value("Swath")), round(case.value("Data rate")), round(case.value("Data in a day"))) == (12, 136, 588)
+    ratios = [round(row["SNR"]) for row in table.values()]
+    assert (min(ratios), max(ratios)) == (188, 309)
+    assert round(table["near infrared"]["Full well"]) == 96 and not case.notes
+
+    side, rows = bands(lambda payload: setattr(payload, "off_nadir_deg", 30.0))
+    assert round(side.value("Swath")) == 17
+    assert [round(rows["panchromatic"][f"Pixel {way}"], 1) for way in ("along", "across")] == [1.8, 2.1]  # [m]
+    full, rows = bands(lambda payload: setattr(payload.optical.bands[0], "tdi_stages", 24))
+    assert round(rows["panchromatic"]["Full well"]) == 140 and "panchromatic" in full.notes[0]
+    _case, rows = bands(lambda payload: setattr(payload.optical, "aperture_mm", 150.0))
+    assert rows["panchromatic"]["SNR"] == pytest.approx(pan["SNR"] / 2.0, rel=0.03)
+    assert rows["panchromatic"]["MTF along"] < pan["MTF along"] / 2.0
+
+    scenario = _template("55")
+    found = over_run.payload_over_run(_run(scenario), scenario, "camera", "imager")
+    assert 100.0 * found.usable_part == pytest.approx(47.0, abs=0.5) and found.work_part == 0.05
+    assert np.max(found.off_nadir_deg) < 0.05
+
+
+@pytest.mark.slow
+def test_55_the_radar_gives_what_the_description_says():
+    """Template 55 (decision PAY-11): the radar's design case, the run, and its two "Try changing" lines."""
+    from spacemissionstudio.payloads import design, over_run
+
+    def radar(change=lambda payload: None):
+        scenario = _template("55")
+        change(scenario.payloads.payload("radar"))
+        return design.design_case(scenario, "radar")
+
+    case = radar()
+    assert round(case.value("Resolution along the flight"), 1) == 2.4 and not case.notes
+    assert [round(case.value(f"Resolution across, {edge}"), 1) for edge in ("far", "near")] == [3.1, 3.3]
+    assert (round(case.value("Swath")), round(case.value("Noise-equivalent backscatter"))) == (30, -21)
+    spot = radar(lambda payload: setattr(payload.radar, "mode", "spotlight"))
+    assert round(spot.value("Resolution along the flight"), 1) == 1.1
+    assert 100.0 * spot.value("Area rate") / case.value("Area rate") == pytest.approx(32.0, abs=0.5)
+    assert "echoes of the strip" in radar(lambda payload: setattr(payload, "off_nadir_deg", 35.0)).notes[0]
+
+    scenario = _template("55")
+    found = over_run.payload_over_run(_run(scenario), scenario, "radar", "imager")
+    assert found.usable.all() and np.min(found.sun_elevation_deg) < -30.0
+    assert np.max(np.abs(found.off_nadir_deg - 30.0)) < 0.05
+
+
+@pytest.mark.slow
+def test_55_the_infrared_camera_gives_what_the_description_says():
+    """Template 55 (decision PAY-13): the infrared camera's design case, and a warmer detector."""
+    from spacemissionstudio.payloads import design
+
+    def infrared(detector_k):
+        scenario = _template("55")
+        scenario.payloads.payload("infrared").infrared.detector_k = detector_k
+        case = design.design_case(scenario, "infrared")
+        return case, dict(zip(case.table.names, [row[0] for row in case.table.rows]))  # NEdT [K]
+
+    case, noise = infrared(65.0)
+    assert (round(min(noise.values()), 2), round(max(noise.values()), 2)) == (0.05, 0.07)
+    assert (round(case.value("Swath")), round(case.value("Cooler power"))) == (73, 36) and not case.notes
+    warm, worse = infrared(90.0)
+    assert warm.value("Cooler power") / case.value("Cooler power") == pytest.approx(2.0 / 3.0, abs=0.04)
+    assert worse["thermal 1"] / noise["thermal 1"] == pytest.approx(6.0, abs=0.5)
+
+
+@pytest.mark.slow
+def test_55_the_receiver_gives_what_the_description_says():
+    """Template 55 (decisions PAY-15 to PAY-17): the ships in reach, and those of the North Sea that are noticed."""
+    from spacemissionstudio.payloads import design, over_run
+
+    scenario = _template("55")
+    case = design.design_case(scenario, "ships")
+    assert (round(case.value("Transmitters in reach")), round(case.value("Messages read"))) == (406, 29) and not case.notes
+    result = _run(scenario)
+
+    def north_sea():
+        table = over_run.payload_over_run(result, scenario, "ships", "imager").table
+        return round(dict(zip(table.names, (row[2] for row in table.rows)))["North Sea"])
+
+    assert north_sea() == 54
+    scenario.payloads.payload("ships").receiver.separable = 2
+    assert north_sea() == 96
+
+
+@pytest.mark.slow
+def test_55_the_weather_profiles_are_as_many_as_the_description_says():
+    """Template 55 (decisions PAY-18 to PAY-20): the profiles of a day, with GLONASS too, and those of the run."""
+    from spacemissionstudio.payloads import design, over_run
+
+    scenario = _template("55")
+    assert design.design_case(scenario, "profiler").value("Profiles in a day") == pytest.approx(1189, abs=2)
+    assert over_run.payload_over_run(_run(scenario), scenario, "profiler", "imager").value("Profiles") == pytest.approx(168, abs=1)
+    scenario.payloads.payload("profiler").occultation.glonass = True
+    assert design.design_case(scenario, "profiler").value("Profiles in a day") == pytest.approx(1847, abs=3)
+
+
+@pytest.mark.slow
+def test_55_the_altimeter_gives_what_the_description_says():
+    """Template 55 (decisions PAY-21 to PAY-23): the error of the height, and the tracks after 10 and 91 turns."""
+    from spacemissionstudio.payloads import design
+
+    scenario = _template("55")
+    case = design.design_case(scenario, "altimeter")
+    assert round(case.value("Height error"), 1) == 4.1 and case.value("Orbits of the repeat") == 151
+    assert round(case.value("Distance between tracks")) == 265
+    scenario.payloads.payload("altimeter").altimeter.repeat_turns = 91
+    assert round(design.design_case(scenario, "altimeter").value("Distance between tracks")) == 29
+
+
+@pytest.mark.slow
+def test_55_the_watcher_detects_what_the_description_says():
+    """Template 55 (decisions PAY-24 to PAY-26): three pieces of debris along the run, and two with a smaller aperture."""
+    from spacemissionstudio.payloads import design, over_run
+
+    scenario = _template("55")
+    result = _run(scenario)
+    assert round(design.design_case(scenario, "watcher").value("Faintest target"), 1) == 10.2
+    assert over_run.payload_over_run(result, scenario, "watcher", "imager").value("Targets detected") == 3
+    scenario.payloads.payload("watcher").surveillance.aperture_mm = 40.0
+    found = over_run.payload_over_run(result, scenario, "watcher", "imager")
+    assert dict(zip(found.table.names, (row[0] > 0 for row in found.table.rows))) == {
+        "upper stage": True, "old satellite": True, "fragment": False}
+
+
+@pytest.mark.slow
+def test_55_the_broadband_antenna_gives_what_the_description_says():
+    """Template 55 (decisions PAY-27 to PAY-30): the capacity with four colours and with one, and the time of a place."""
+    from spacemissionstudio.payloads import design, over_run
+
+    scenario = _template("55")
+    case = design.design_case(scenario, "broadband")
+    assert round(case.value("Capacity")) == 38 and case.value("Beams") == 37
+    found = over_run.payload_over_run(_run(scenario), scenario, "broadband", "imager")
+    served = dict(zip(found.table.names, (60.0 * row[1] for row in found.table.rows)))
+    assert served["Athens"] == pytest.approx(40.0, abs=1.0) and served["Berlin"] == 0.0
+    scenario.payloads.payload("broadband").broadband.colours = 1
+    assert round(design.design_case(scenario, "broadband").value("Capacity")) == 18

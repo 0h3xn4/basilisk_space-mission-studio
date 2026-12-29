@@ -34,6 +34,15 @@ Each rule is a named parameter.
 | Analyses built on the 3D model: fields of view, thrusters, mass budget, launcher, disturbance torques, blinding, shading, exposure, brightness | [Analyses built on the 3D model](model-analyses.md) | `analyses.*` |
 | The pointing jitter of the reaction wheels' imbalance: the model, the rigid-hub swing, the check run | [Wheel imbalance jitter](wheel-jitter.md) | none (the wheels' `U_s`, `U_d` and speeds) |
 | The B-dot detumble with the torque rods: the law, its gain, the discrete step, the hand-over to the wheels | [B-dot detumble](detumble.md) | none (the spacecraft's `detumble` section) |
+| Payloads: the design case, the way along a run, and passing the values on to the memory, the battery, the thermal model and the planner | [Payloads](payloads.md) | none (the scenario's `payloads`) |
+| A thermal infrared camera, cooled or uncooled: the smallest temperature difference and fire, its sharpness, its data and the power of its cooler | [Payload: thermal infrared camera](payload-infrared.md) | none (the scenario's `payloads`) |
+| An imaging radar (SAR) in strip and spotlight mode: its resolution, noise, false images, pulse repetition and data | [Payload: imaging radar (SAR)](payload-radar.md) | none (the scenario's `payloads`) |
+| A receiver for the signals of ships, aircraft or devices on the ground: who is in reach, the messages lost in collisions, and the transmitters noticed in a pass and in each region | [Payload: signal receiver](payload-receiver.md) | none (the scenario's `payloads`) |
+| A receiver of weather profiles from navigation satellites: when, where and how many it measures in a day and along a run | [Payload: weather profiles from GNSS](payload-occultation.md) | none (the scenario's `payloads`) |
+| A radar or laser altimeter: the error of the height, the footprint, and when and how densely its ground track repeats | [Payload: radar or laser altimeter](payload-altimeter.md) | none (the scenario's `payloads`) |
+| A camera that watches other satellites and debris: the faintest and the smallest target, and which targets it detects along a run | [Payload: camera for other satellites and debris](payload-surveillance.md) | none (the scenario's `payloads`) |
+| A broadband antenna with several beams: the beams on the ground, the capacity of each, and when a place has a link along a run | [Payload: broadband antenna with several beams](payload-broadband.md) | none (the scenario's `payloads`) |
+| A camera for reflected sunlight, its ground resolution, strip, signal-to-noise ratio, sharpness and data, from the design and along a run | [Payload: camera for reflected sunlight](payload-camera.md) | none (the scenario's `payloads`) |
 | Contact studies: two spacecraft that touch at their ports, or one that touches flat ground, the spring, the damper and the latch | [Contact studies](contact.md) | none (the scenario's `contact_studies`) |
 | Docking and separation: two spacecraft joined at their ports, the capture, the stiffness of the port, the push | [Docking and separation](docking-and-separation.md) | none (the scenario's `dockings`) |
 | Arms and booms: segments that turn or slide during the run, their motors and plans, the reaction on the body | [Arms and booms](arms-and-booms.md) | none (the spacecraft's `hinged_segments` and `sliding_segments`) |
@@ -43,6 +52,7 @@ Each rule is a named parameter.
 | A TLE from a run: the fit, the drag term, how far the TLE is from the run | [A TLE from a run](tle-from-a-run.md) | none (the choices of the page) |
 | The dose of the trapped protons and electrons behind an aluminium shield: what it covers, the method, the accuracy | [Radiation dose behind a shield](radiation-dose.md) | none (the choices of the page) |
 | The preliminary re-entry casualty estimate: break-up, demise, casualty area, risk | [Preliminary re-entry casualty estimate](reentry.md) | `reentry.*` |
+| The ground link: the packets of a run, their time and limits, the XTCE file | [The ground link](ground-link.md) | `ground_link.*` |
 | Firmware in the loop: the wheel bench and how each test metric is computed | [Firmware in the loop](firmware-in-the-loop.md) | none (the scenario's `firmware` section) |
 | The thermal model: nodes, conductors, heat pipes, heaters, the environment on every face, cases, the solver | [Thermal model](thermal.md) | none (the scenario's `thermal` section) |
 | Operations planning: geometry, opportunities, slews, resources, the scheduler and its score, flying and verifying a plan, the plan file, activity timeline and command schedule | [Operations planning](operations.md) | `results.pointing_converged_deg` (and the scenario's `operations` section) |

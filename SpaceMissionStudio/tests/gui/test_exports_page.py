@@ -113,9 +113,10 @@ def test_the_calculation_report_is_written_from_the_exports_page(qtbot, tmp_path
     assert logged == [("calculation_report", str(tmp_path))]
 
 
-def _slow_report(monkeypatch, before_s: float = 0.0, after_s: float = 0.0) -> list:  # [s]
-    """The report worker's run(), slowed before it starts or after its
-    last emit, as on a loaded CI runner; the list gets each worker."""
+def _slow_report(monkeypatch, start=None, after_s: float = 0.0) -> list:  # [s]
+    """The report worker's run(), which waits for the event ``start`` or is
+    slowed after its last emit, as on a loaded CI runner; the list gets
+    each worker."""
     import time
 
     from spacemissionstudio.gui import exports_page
@@ -124,7 +125,7 @@ def _slow_report(monkeypatch, before_s: float = 0.0, after_s: float = 0.0) -> li
 
     def run(self):
         workers.append(self)
-        time.sleep(before_s)
+        assert start is None or start.wait(30)
         original(self)
         time.sleep(after_s)
 
@@ -159,12 +160,15 @@ def test_the_page_can_go_while_the_report_is_written(qtbot, tmp_path, monkeypatc
     """The page is deleted while the worker writes: the worker is no child
     of the page, ends and writes the report; no slot of the deleted page
     runs."""
+    import threading
+
     from shiboken6 import delete
     from test_plot_workspace import _result
 
     from spacemissionstudio.gui import export_log, exports_page, feedback
 
-    workers = _slow_report(monkeypatch, before_s=0.5)
+    page_is_gone = threading.Event()  # not a time: a loaded runner took longer than it
+    workers = _slow_report(monkeypatch, start=page_is_gone)
     monkeypatch.setattr(feedback, "show_toast", lambda *a, **k: None)
     logged = []
     monkeypatch.setattr(export_log, "record", lambda key, path: logged.append(key))
@@ -173,6 +177,7 @@ def test_the_page_can_go_while_the_report_is_written(qtbot, tmp_path, monkeypatc
     assert page.write_report(tmp_path)
     qtbot.waitUntil(lambda: bool(workers), timeout=30000)
     delete(page)  # as when its window closes
+    page_is_gone.set()
     assert all(worker.wait(30000) for worker in workers)
     qtbot.waitUntil(lambda: not exports_page._REPORTS, timeout=30000)
     assert (tmp_path / "calculation_report.md").is_file()

@@ -36,11 +36,9 @@ import xml.etree.ElementTree as ET
 from .documents import payload_descriptions, payload_units
 from .model import FswCapture, Port, decode, leaves
 from .packets import SCALARS, Packet, packets
+from .xtce import PRIMARY_HEADER, XtceDocument, clean_text
 
 JSON_FORMAT = "sms-fsw-icd/1"
-XTCE_NAMESPACE = "http://www.omg.org/spec/XTCE/20180204"
-# XML 1.0 has no place for these, not even escaped.
-_NOT_IN_XML = re.compile(r"[^\t\n\r -\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
 
 def _scalar_name(kind: str) -> str:
@@ -112,65 +110,7 @@ def _finite(value):
 # --------------------------------------------------------------- icd.xtce.xml
 
 
-def _text(value) -> str:
-    return " ".join(_NOT_IN_XML.sub("?", str(value)).split())
-
-
-class _Xtce:
-    """Collects the parameter types, parameters and containers of one file."""
-
-    def __init__(self, name: str, description: str):
-        self.root = ET.Element("SpaceSystem", {
-            "xmlns": XTCE_NAMESPACE, "xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
-            "xsi:schemaLocation": f"{XTCE_NAMESPACE} https://www.omg.org/spec/XTCE/20180204/SpaceSystem.xsd",
-            "name": name, "shortDescription": description})
-        telemetry = ET.SubElement(self.root, "TelemetryMetaData")
-        self.types = ET.SubElement(telemetry, "ParameterTypeSet")
-        self.parameters = ET.SubElement(telemetry, "ParameterSet")
-        self.containers = ET.SubElement(telemetry, "ContainerSet")
-        self._type_names: dict[tuple, str] = {}
-
-    def type_of(self, sort: str, bits: int, unit: str | None = None) -> str:
-        """The name of the parameter type of this encoding and unit."""
-        key = (sort, bits, unit or "")
-        if key in self._type_names:
-            return self._type_names[key]
-        name = f"{sort}{bits}" + (f"_unit{len(self._type_names)}" if unit else "")
-        tag = "FloatParameterType" if sort == "float" else "IntegerParameterType"
-        attributes = {"name": name, "sizeInBits": str(bits)}
-        if sort != "float":
-            attributes["signed"] = "true" if sort == "int" else "false"
-        element = ET.SubElement(self.types, tag, attributes)
-        units = ET.SubElement(element, "UnitSet")
-        if unit:
-            ET.SubElement(units, "Unit").text = _text(unit)
-        if sort == "float":
-            ET.SubElement(element, "FloatDataEncoding", {"sizeInBits": str(bits), "encoding": "IEEE754_1985"})
-        else:
-            ET.SubElement(element, "IntegerDataEncoding", {
-                "sizeInBits": str(bits), "encoding": "twosComplement" if sort == "int" else "unsigned"})
-        self._type_names[key] = name
-        return name
-
-    def parameter(self, name: str, type_name: str, description: str | None = None) -> None:
-        attributes = {"name": name, "parameterTypeRef": type_name}
-        if description:
-            attributes["shortDescription"] = _text(description)
-        ET.SubElement(self.parameters, "Parameter", attributes)
-
-    def container(self, name: str, parameters: list[str], **attributes: str) -> ET.Element:
-        element = ET.SubElement(self.containers, "SequenceContainer", {"name": name, **attributes})
-        entries = ET.SubElement(element, "EntryList")
-        for parameter in parameters:
-            ET.SubElement(entries, "ParameterRefEntry", {"parameterRef": parameter})
-        return element
-
-
-_PRIMARY_HEADER = (("CCSDS_VERSION", 3), ("CCSDS_TYPE", 1), ("CCSDS_SECONDARY_HEADER_FLAG", 1), ("CCSDS_APID", 11),
-                   ("CCSDS_SEQUENCE_FLAGS", 2), ("CCSDS_SEQUENCE_COUNT", 14), ("CCSDS_DATA_LENGTH", 16))
-
-
-def _packet_container(xtce: _Xtce, cap: FswCapture, packet: Packet) -> None:
+def _packet_container(xtce: XtceDocument, cap: FswCapture, packet: Packet) -> None:
     port = packet.port
     units, descriptions = payload_units(port.message_type), payload_descriptions(port.message_type)
     written = f"{port.name}__written"
@@ -193,13 +133,13 @@ def _packet_container(xtce: _Xtce, cap: FswCapture, packet: Packet) -> None:
 def icd_xtce(cap: FswCapture) -> str:
     """``icd.xtce.xml``'s text: one container per port's packet."""
     name = re.sub(r"[^A-Za-z0-9_-]", "_", cap.spacecraft) or "spacecraft"
-    xtce = _Xtce(name, _text(f"Flight software interfaces of {cap.spacecraft}, configuration {cap.config_digest[:12]}"))
-    for parameter, bits in _PRIMARY_HEADER:
+    xtce = XtceDocument(name, clean_text(f"Flight software interfaces of {cap.spacecraft}, configuration "
+                                         f"{cap.config_digest[:12]}"))
+    for parameter, bits in PRIMARY_HEADER:
         xtce.parameter(parameter, xtce.type_of("uint", bits))
     xtce.parameter("SIMULATION_TIME", xtce.type_of("uint", 64, "ns"), "Simulation time since the scenario's start")
-    xtce.container("CCSDSPacket", [p for p, _ in _PRIMARY_HEADER] + ["SIMULATION_TIME"], abstract="true",
+    xtce.container("CCSDSPacket", [p for p, _ in PRIMARY_HEADER] + ["SIMULATION_TIME"], abstract="true",
                    shortDescription="CCSDS primary header, and the simulation time as the secondary header")
     for packet in packets(cap):
         _packet_container(xtce, cap, packet)
-    ET.indent(xtce.root)
-    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(xtce.root, encoding="unicode") + "\n"
+    return xtce.text()

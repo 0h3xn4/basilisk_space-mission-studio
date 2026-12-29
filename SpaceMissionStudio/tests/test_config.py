@@ -66,7 +66,7 @@ _MODEL_PAGES = {"propellant_budget": "propellant-budget.md", "lifetime": "lifeti
                 "navigation": "flight-software-and-navigation.md", "checks": "pre-run-checks.md",
                 "explain": "explain.md", "monte_carlo": "monte-carlo-statistics.md",
                 "power": "link-data-and-power.md", "analyses": "model-analyses.md",
-                "reentry": "reentry.md"}
+                "reentry": "reentry.md", "ground_link": "ground-link.md"}
 
 
 def test_every_parameter_is_documented_on_its_models_page():
@@ -345,6 +345,8 @@ _GUI_CASES = {
 }
 # A choice of model (config.models): its case is a named test that runs each model.
 _MODEL_CASES = {
+    "ground_link.send_limit_s": "../cpp/tests/test_ground_link_run.py::test_a_ground_tool_that_does_not_read_cannot_stop_the_run",
+    "ground_link.warning_fraction": "test_ground_link_description.py::test_the_limits_are_those_of_the_scenario",
     "monte_carlo.spread_statistic": "test_model_registry.py::test_each_spread_statistic_is_the_one_it_declares",
     "monte_carlo.probability_bound":
         "test_monte_carlo_requirements.py::test_a_batch_reads_its_bound_and_refuses_one_it_does_not_know",

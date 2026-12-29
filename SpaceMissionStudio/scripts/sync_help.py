@@ -19,7 +19,8 @@
 the help the app shows offline (UX/UI guidelines, "help built in"). The
 model pages of ``docs/models/`` go with them: the Trace panel's **Open
 model page** shows them (slice TR-R1a-11). So do the disclaimer and the
-sources, for Help › Disclaimer and Sources (CRD-6).
+sources, for Help › Disclaimer and Sources (CRD-6), and the how-to of the
+ground link, which Run › Run opens (GL-58).
 
 The help links to pages of the repository that are not bundled (the
 how-to guides, troubleshooting, the reference). ``help/page_map.json``
@@ -52,7 +53,8 @@ TOOL = Path(__file__).resolve().parent.parent
 MANUAL = TOOL / "USER_MANUAL.md"
 HELP = TOOL / "spacemissionstudio" / "help"
 MODELS = TOOL / "docs" / "models"
-SINGLE_PAGES = (TOOL / "docs" / "disclaimer.md", TOOL / "docs" / "sources.md")
+SINGLE_PAGES = (TOOL / "docs" / "disclaimer.md", TOOL / "docs" / "sources.md",
+                TOOL / "docs" / "user-manual" / "ground-link.md")
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
 PAGE_MAP = HELP / "page_map.json"
 HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
@@ -180,6 +182,7 @@ def main() -> int:
     for page in pages:
         shutil.copyfile(page, HELP / "models" / page.name)
     for page in SINGLE_PAGES:
+        (HELP / page.relative_to(TOOL)).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(page, HELP / page.relative_to(TOOL))
     mapped = page_map()
     PAGE_MAP.write_text(json.dumps(mapped, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

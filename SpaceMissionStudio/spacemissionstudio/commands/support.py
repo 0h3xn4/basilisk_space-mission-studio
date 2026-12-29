@@ -79,6 +79,21 @@ def _print_run_warnings(warnings, explain: bool) -> None:
                 print(f"  {line}", file=sys.stderr)
 
 
+def _warn_of_other_files(args, before: set, written: set, result) -> None:
+    """Files of an earlier run in the same folder, ``before`` this run, get a warning."""
+    if getattr(args, "ground_commands", False):  # the run itself writes these while it goes on
+        from ..ground_link.session import record_name
+
+        written.update(record_name(report.spacecraft) for report in result.ground_link)
+    # Files an earlier run left: not this run's, though they sit beside it
+    # (a stale events.csv and another spacecraft's series, audit R7).
+    stale = sorted(before - written)
+    if stale:
+        shown = ", ".join(stale[:5]) + (f" and {len(stale) - 5} more" if len(stale) > 5 else "")
+        print(f"WARNING: {args.out_dir} also holds {len(stale)} file(s) this run did not write: {shown}. They are "
+              "not this run's results; use an empty --out-dir to keep runs apart.", file=sys.stderr)
+
+
 def _write_run_outputs(args, scenario, result, command_summary) -> None:
     """The CSV files, OEMs, events and Mission Sequence summary of a run,
     and the scenario as run: after loading and migration, as the app saves
@@ -146,13 +161,7 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
             for trace in budget.traces.values():
                 print("\n".join(f"  {line}" for line in trace.text()))
 
-    # Files an earlier run left: not this run's, though they sit beside it
-    # (a stale events.csv and another spacecraft's series, audit R7).
-    stale = sorted(before - written)
-    if stale:
-        shown = ", ".join(stale[:5]) + (f" and {len(stale) - 5} more" if len(stale) > 5 else "")
-        print(f"WARNING: {args.out_dir} also holds {len(stale)} file(s) this run did not write: {shown}. They are "
-              "not this run's results; use an empty --out-dir to keep runs apart.", file=sys.stderr)
+    _warn_of_other_files(args, before, written, result)
 
 
 def _load_hashed(path: Path, explain: bool = False) -> tuple | int:

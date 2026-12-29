@@ -46,18 +46,21 @@ nothing and sends nothing.
 
 | Item | What you see |
 |---|---|
-| The Earth | NASA's Blue Marble, turning, lit by the Sun, with the rim of its atmosphere, under NASA's star map |
+| The Earth | NASA's Blue Marble (July 2004), turning, lit by the Sun, with the rim of its atmosphere, under NASA's star map. When you zoom in, it gets sharper, down to 0.6 km for each pixel at the equator. The blue of the sea shows how deep it is |
 | The Moon | At its position |
 | Each spacecraft | Its [3D model](3d-model.md), or a 1 m cube without one, turned by the attitude of the run |
 | For each spacecraft | Its path and trail, its body axes, arrows to the Sun, to nadir and along the velocity, the fields of view of its instruments and the plumes of its thrusters. **Show › Sun sensor fields of view** adds those of its Sun sensors, which are off at first because they are wide |
 | On-board estimates | With navigation error, a faint outline of the spacecraft at the attitude its flight software believes. With a Sun estimate or navigation error, a thinner Sun arrow where the flight software thinks the Sun is. **Show › On-board estimates** hides them |
 | Each ground station | A glyph and a name, a line to each spacecraft that it sees, and a ring on the surface: what it sees above its minimum elevation at the altitude of the spacecraft. The ring is brighter while the spacecraft is in view |
 | The ground track | In a lighter colour than the orbit, the same as on the [2D map](#the-2d-map). Solid where flown, dashed where still to fly. On by default |
+| Each target of **Scenario › Operations** | A ring: empty, green with a cross while a camera sees it, with a dot when a camera has seen it. Also on the 2D map, where you can click a place to get its picture times and to make it a target ([Targets on the map](../../USER_MANUAL.md#targets-on-the-map)) |
+| Each camera | The outline of the ground that it sees now, with a faint cone from the spacecraft, and the ground that it has covered so far. Also on the 2D map. The camera is an item of the kind **camera** on the [3D model](3d-model.md), and the run needs an attitude. How it is worked out, and its limits: [What the cameras see](../../USER_MANUAL.md#what-the-cameras-see) |
 | The panel | The UTC time and the speed |
 | Orbit values, Attitude values | The numbers of one spacecraft: see [Read the orbit and the attitude](#read-the-orbit-and-the-attitude) |
 
 **Reduced quality** comes on by itself without a graphics card, or when
-the frames are slow. When you set it yourself, the app keeps your
+the frames are slow. The Earth is then about half as sharp, and uses a
+quarter of the graphics memory. When you set it yourself, the app keeps your
 choice.
 
 ## Read the orbit and the attitude

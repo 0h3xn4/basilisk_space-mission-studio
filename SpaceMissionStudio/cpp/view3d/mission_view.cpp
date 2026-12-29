@@ -40,6 +40,29 @@ stationSign()
     return sign;
 }
 
+/// A target's sign: a ring, open until a camera has seen the place, with a cross around it while one does.
+void
+paintTarget(QPainter& painter, const Label& label, const QPointF& at, const MissionStyle& style)
+{
+    const double r = style.targetPx * (label.contact || label.picked ? 0.4 : 0.28);
+    QPainterPath sign;
+    sign.addEllipse(at, r, r);
+    if (label.contact || label.picked) {
+        for (const QPointF& way : {QPointF(1, 0), QPointF(0, 1), QPointF(-1, 0), QPointF(0, -1)}) {
+            sign.moveTo(at + way * r * 0.6);
+            sign.lineTo(at + way * r * 1.7);
+        }
+    }
+    const QColor colour = label.contact ? style.link : style.station;
+    painter.strokePath(sign, QPen(style.stationOutline, 4.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.strokePath(sign, QPen(colour, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (label.covered) {
+        QPainterPath full;
+        full.addEllipse(at, r * 0.55, r * 0.55);
+        painter.fillPath(full, colour);
+    }
+}
+
 QString
 elapsed(double seconds)
 {
@@ -175,6 +198,13 @@ MissionView::setTemperatures(const QJsonObject& spec)
 }
 
 void
+MissionView::setTargets(const QJsonObject& spec)
+{
+    scene_.setTargets(spec);
+    change();
+}
+
+void
 MissionView::setPlayback(const QString& speed, bool playing)
 {
     speed_ = speed;
@@ -198,6 +228,12 @@ MissionView::build()
     const QString kind = reduced() ? QStringLiteral("2k") : QStringLiteral("4k");
     scene.bodyPicture = QStringLiteral("%1/%2_%3.jpg").arg(pictures_, scene_.data().bodyPicture, kind);
     scene.starsPicture = QStringLiteral("%1/stars_%2.jpg").arg(pictures_, kind);
+    if (!scene_.data().bodyPicture.isEmpty()) {
+        scene.bodySquares = QStringLiteral("%1/%2_tiles").arg(pictures_, scene_.data().bodyPicture);
+        scene.bodyRadius = scene_.data().bodyRadius;
+        scene.bodyFlattening = scene_.data().flattening;
+    }
+    scene.reduced = reduced();
     scene.samples = samples();
     asked_.push_back({scene.number, scene_.labels(), timeText(), craftText(), live_, valuesCraft(), valueSheets()});
     return scene;
@@ -236,6 +272,9 @@ MissionView::state() const
     }
     said[u"earthTexture"] = size(last().body);
     said[u"starsTexture"] = size(last().stars);
+    const Globe::Said& globe = last().globe;
+    said[u"squares"] = QJsonObject{{QStringLiteral("level"), globe.level}, {QStringLiteral("drawn"), globe.pictures},
+                                   {QStringLiteral("waiting"), globe.waiting}, {QStringLiteral("kept"), globe.kept}};
     said[u"live"] = live_;
     said[u"badge"] = live_ ? QStringLiteral("LIVE") : QString();
     said[u"hud"] = QString();
@@ -470,7 +509,9 @@ MissionView::paintLabel(QPainter& painter, const Label& label) const
 {
     const QPointF at(label.at.x() * width(), label.at.y() * height());
     const MissionStyle& style = scene_.style();
-    if (label.glyph) { // its foot is on the station
+    if (label.glyph && label.kind == Label::Kind::Target) {
+        paintTarget(painter, label, at, style);
+    } else if (label.glyph) { // its foot is on the station
         static const QPainterPath kSign = stationSign();
         const double size = style.stationPx / kGlyphBox;
         painter.save();
@@ -490,7 +531,8 @@ MissionView::paintLabel(QPainter& painter, const Label& label) const
     const bool dotted = label.kind == Label::Kind::Craft;
     const double dot = dotted ? 3.0 * look_.gap : 0.0;
     const double high = std::ceil(metrics.height()) + 2.0;
-    const double left = label.kind == Label::Kind::Station ? style.stationPx / 2.0 + look_.gap : 2.0 * look_.gap;
+    const double beside = label.kind == Label::Kind::Station ? style.stationPx / 2.0 + look_.gap : 2.0 * look_.gap;
+    const double left = label.kind == Label::Kind::Target ? style.targetPx : beside;
     const double top = label.kind == Label::Kind::Station ? -style.stationPx - look_.gap : -high / 2.0;
     const QRectF box(at + QPointF(left, top),
                      QSizeF(metrics.horizontalAdvance(label.text) + dot + 2.0 * look_.gap + 2.0, high));

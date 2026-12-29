@@ -185,8 +185,13 @@ its own comparison in **Software › SIL runs**.
 Give a UDP port at **Telemetry to UDP port**, or `--telemetry-port
 10015`. The run then sends each message as a CCSDS space packet to that
 port of this computer. Load `icd.xtce.xml` of the export in your
-telemetry tool (Yamcs, COSMOS, Open MCT) to read them. With **Pace** at
+telemetry tool (Yamcs, COSMOS) to read them. With **Pace** at
 1, you watch the run at its real speed.
+
+`--ground-link tcp:10015` sends more: also the orbit, the wheels, the power
+and the events of the run, over TCP without a loss. It has its own file for
+the ground tool. In the app it is on **Run › Run**
+([See a run in a ground tool](ground-link.md)).
 
 ## In a Monte Carlo batch
 

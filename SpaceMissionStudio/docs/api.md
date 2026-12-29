@@ -62,6 +62,8 @@ Without Basilisk, these functions work: `template`, `load`, `validate`,
 | `plan_robustness(scenario, plan, runs=20, seed=0, result=None, **settings)` | `(draws, MonteCarloBatch)` | A seeded robustness batch: lost passes, link margin offset, slew time factor, initial state of charge |
 | `plan_compare(a, b)` | `dict` | Two plans side by side: the requests each holds, and per spacecraft the activities, contact time, lowest state of charge and data lost |
 | `record(scenario, analysis, spacecraft=None, result=None)` | `dict` | A lifetime's, budget's, sweep's, trade's, design report's, model analyses' or re-entry estimate's JSON record, as `--out` writes it; `result` is the run the analysis took its inputs from |
+| `ground_link_description(scenario, base_dir=None, programs=None)` | list of `Description` | The packets that a run sends over the [ground link](models/ground-link.md), for each spacecraft: `packets`, their `values`, units and limits, and `commands`. `programs` (`{spacecraft: program}`) adds the commands that a flight software program takes |
+| `ground_link_files(scenario, folder, ground_link=None, base_dir=None, programs=None, tool=None)` | list of `Path` | Writes the files that a ground tool needs: for each spacecraft an XTCE 1.2 file and a page of text. `tool` (`"yamcs"`, `"ait"` or that of a plugin) adds the files of that tool |
 | `write(path, data)` | `Path` | Writes a record as JSON |
 
 ## Load, check and run
@@ -83,6 +85,18 @@ print(result.provenance.scenario_sha256)
 `out_dir` holds one CSV file for each series and `provenance.json`. The
 CSV files use SI units and elapsed TDB seconds from the epoch.
 `spacemissionstudio run --out-dir` writes the same files.
+
+`api.run(scenario, ground_link=LinkSettings(port=10015))` sends the
+telemetry of the run to a ground tool on this computer
+([The ground link](models/ground-link.md)). `LinkSettings` comes from
+`spacemissionstudio.ground_link.session`. The run waits up to 60 s for the
+ground tool (`wait_s`). When none connects, it raises `GroundLinkError`.
+`result.ground_link` then has the count of the packets.
+
+`LinkSettings(commands=True)` lets the ground tool send commands. The
+`record` of each `LinkReport` in `result.ground_link` has those that acted,
+and `LinkSettings(port=None, repeat=((spacecraft, record),))` gives the same
+run again.
 
 `result.lineage` tells what made each series: `{series name:
 SeriesLineage}` (`engine/lineage.py`). A lineage names its producer:

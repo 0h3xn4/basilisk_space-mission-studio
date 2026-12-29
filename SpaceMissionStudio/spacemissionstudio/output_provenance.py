@@ -147,6 +147,17 @@ def scenario_sha256_except_thermal(scenario) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
 
 
+def scenario_sha256_except_payloads(scenario) -> str:
+    """SHA-256 of the scenario as :func:`scenario_sha256` hashes it, without
+    its payloads (``schema.payloads``). The run does not read them, so
+    Scenario › Payloads can show an edited payload along a run made before
+    the edit (decision PAY-5)."""
+    data = scenario.to_dict()
+    data.pop("scenario_id", None)
+    data.pop("payloads", None)
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
+
+
 def scenario_record(scenario) -> dict:
     """Provenance of an output made from a scenario without a simulation
     run (an OPM export, a budget, a lifetime, a Monte Carlo archive)."""

@@ -14,6 +14,8 @@ on:
     paths:
       - "SpaceMissionStudio/packaging/legal/**"
       - "SpaceMissionStudio/packaging/bundle_python.py"
+      - "SpaceMissionStudio/packaging/check_no_ground_tool.py"
+      - "SpaceMissionStudio/spacemissionstudio/ground_link/**"
       - "SpaceMissionStudio/pyproject.toml"
       - "SpaceMissionStudio/THIRD_PARTY_NOTICES"
       - "SpaceMissionStudio/LICENSE"
@@ -26,6 +28,8 @@ on:
     paths:
       - "SpaceMissionStudio/packaging/legal/**"
       - "SpaceMissionStudio/packaging/bundle_python.py"
+      - "SpaceMissionStudio/packaging/check_no_ground_tool.py"
+      - "SpaceMissionStudio/spacemissionstudio/ground_link/**"
       - "SpaceMissionStudio/pyproject.toml"
       - "SpaceMissionStudio/THIRD_PARTY_NOTICES"
       - "SpaceMissionStudio/LICENSE"
@@ -72,6 +76,8 @@ jobs:
           notices=$(ls "$RUNNER_TEMP"/wheelx/spacemissionstudio-*.dist-info/licenses/THIRD_PARTY_NOTICES)
           python packaging/legal/licences.py check --sbom "$RUNNER_TEMP/wheel.cdx.json" \
             --root "$RUNNER_TEMP/wheelx" --notices "$notices"
+      - name: No code of a ground tool in the wheel (Yamcs, AIT-Core and others)
+        run: python packaging/check_no_ground_tool.py "$RUNNER_TEMP"/dist/spacemissionstudio-*.whl
       - name: The committed THIRD_PARTY_NOTICES is what the wheel generates
         run: |
           python packaging/legal/licences.py notices --sbom "$RUNNER_TEMP/wheel.cdx.json" \

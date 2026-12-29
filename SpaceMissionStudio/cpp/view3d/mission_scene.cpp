@@ -35,8 +35,11 @@ constexpr double kRingStep = 0.01; // [deg] a ring is made again when its radius
 constexpr double kSkyRadius = 5.0e6;
 constexpr double kSunAway = 1.0e7; // [km] from the camera: behind everything a run shows
 constexpr double kWidestLens = 150.0;
+constexpr std::size_t kStripPiece = 900'000; // [-] corners in one piece of a strip (11 MB)
+constexpr std::size_t kStripPieces = 6;       // [-] of them; then the oldest goes
 constexpr double kPlanetPx = 7.0, kSunDotPx = 14.0;
-constexpr double kHead = 0.2, kHeadWidth = 0.04; // [-] of an arrow's length: the head's length and radius
+constexpr double kBeforeGround = 0.003; // [-] of its distance: a wide line on the ground is drawn nearer than it is
+constexpr double kHead = 0.2, kHeadWidth = 0.055; // [-] of an arrow's length: the head's length and radius
 const Vec3 kOrbitView = unit({1.0, 1.0, 0.6});
 
 QColor
@@ -71,6 +74,13 @@ surfacePoint(const MissionData& data, const Vec3& u)
 {
     const double a = data.bodyRadius * kAboveSurface, b = a * (1.0 - data.flattening);
     return u * (1.0 / std::sqrt((u.x * u.x + u.y * u.y) / (a * a) + u.z * u.z / (b * b)));
+}
+
+/// A point of the ellipsoid, as high above it as surfacePoint().
+Vec3
+raised(const Vec3& p)
+{
+    return p * kAboveSurface;
 }
 
 /// The Earth central angle [deg] from a station to the edge of what it sees above its elevation mask eps, for a
@@ -127,7 +137,8 @@ toggleNames()
     static const QStringList names{
       QStringLiteral("paths"),    QStringLiteral("trails"),     QStringLiteral("axes"),  QStringLiteral("headings"),
       QStringLiteral("estimates"), QStringLiteral("cones"),     QStringLiteral("stations"), QStringLiteral("labels"),
-      QStringLiteral("stars"),    QStringLiteral("groundTrack"), QStringLiteral("sunSensors")};
+      QStringLiteral("stars"),    QStringLiteral("groundTrack"), QStringLiteral("sunSensors"),
+      QStringLiteral("footprints"), QStringLiteral("strips"),    QStringLiteral("targets")};
     return names;
 }
 
@@ -172,7 +183,15 @@ MissionStyle::read(const QJsonObject& spec)
     style.ringContactOpacity = spec[u"ring_contact_opacity"].toDouble(style.ringContactOpacity);
     style.trackOpacity = spec[u"track_opacity"].toDouble(style.trackOpacity);
     style.futureTrackOpacity = spec[u"future_track_opacity"].toDouble(style.futureTrackOpacity);
+    style.footprintOpacity = spec[u"footprint_opacity"].toDouble(style.footprintOpacity);
+    style.stripOpacity = spec[u"strip_opacity"].toDouble(style.stripOpacity);
+    style.beamOpacity = spec[u"beam_opacity"].toDouble(style.beamOpacity);
+    style.footprintPx = spec[u"footprint_px"].toDouble(style.footprintPx);
+    style.orbitPx = spec[u"orbit_px"].toDouble(style.orbitPx);
+    style.trackPx = spec[u"track_px"].toDouble(style.trackPx);
+    style.arrowPx = spec[u"arrow_px"].toDouble(style.arrowPx);
     style.sunPx = spec[u"sun_px"].toDouble(style.sunPx);
+    style.targetPx = spec[u"target_px"].toDouble(style.targetPx);
     style.stationPx = spec[u"station_px"].toDouble(style.stationPx);
     style.dashPx = spec[u"track_dash_px"][0].toDouble(style.dashPx);
     style.gapPx = spec[u"track_dash_px"][1].toDouble(style.gapPx);
@@ -350,15 +369,28 @@ MissionScene::load(MissionData data, bool keepCamera)
             dropped_.push_back(craft.elements->shape);
         }
     }
+    for (const Ground& ground : grounds_) {
+        dropped_.insert(dropped_.end(), {ground.outline, ground.area, ground.tail, ground.beam});
+        for (const Ground::Piece& piece : ground.pieces) {
+            dropped_.push_back(piece.shape);
+        }
+    }
     for (const Ring& ring : rings_) {
         dropped_.push_back(ring.shape);
     }
     for (const Link& link : links_) {
         dropped_.push_back(link.shape);
     }
+    for (const Target& target : targets_) {
+        if (target.shape != 0) {
+            dropped_.push_back(target.shape);
+        }
+    }
+    targets_.clear();
     dropped_.insert(dropped_.end(), orbits_.begin(), orbits_.end());
     dropped_.insert(dropped_.end(), {body_, moon_});
     crafts_.clear();
+    grounds_.clear();
     rings_.clear();
     links_.clear();
     orbits_.clear();
@@ -387,6 +419,15 @@ MissionScene::load(MissionData data, bool keepCamera)
     for (std::size_t n = 0; n < data_.crafts.size(); ++n) {
         addCraft(data_.crafts[n]);
         labels_.push_back({Label::Kind::Craft, data_.crafts[n].name, n, {}});
+        for (std::size_t k = 0; k < data_.crafts[n].looks.size(); ++k) {
+            Ground& ground = grounds_.emplace_back();
+            ground.craft = n;
+            ground.look = k;
+            ground.outline = newShape();
+            ground.area = newShape();
+            ground.tail = newShape();
+            ground.beam = newShape();
+        }
     }
     for (std::size_t k = 0; k < data_.planets.size(); ++k) {
         const Table& orbit = data_.planets[k].orbit;
@@ -713,6 +754,13 @@ MissionScene::origin() const
     return {};
 }
 
+/// How the body is turned, as it is drawn.
+Turn
+MissionScene::bodyTurn() const
+{
+    return data_.bodyAxes.empty() ? Turn::about(kNorth, rotation()) : data_.bodyAxes.bodyTurn(frame_);
+}
+
 double
 MissionScene::rotation() const
 {
@@ -744,12 +792,22 @@ MissionScene::line(int shape, const QColor& colour, double opacity, const Place&
     return item;
 }
 
+/// The same in a width on the screen [px], for what the eye is to follow: the orbits, the ground tracks and the arrows.
+Item
+MissionScene::wideLine(int shape, const QColor& colour, double opacity, double width, const Place& place) const
+{
+    Item item = line(shape, colour, opacity, place);
+    item.shade = Shade::Wide;
+    item.sizePx = width;
+    return item;
+}
+
 void
 MissionScene::drawArrow(Scene& scene, const Place& place, const Vec3& to, double size, const QColor& colour,
                         double opacity) const
 {
     const Place along{place.at, place.turn * Turn::alongX(to), place.scale * size};
-    scene.items.push_back(line(arrowLine_, colour, opacity, along));
+    scene.items.push_back(wideLine(arrowLine_, colour, opacity, style_.arrowPx, along));
     Item head;
     head.shape = arrowHead_;
     head.place = along;
@@ -773,7 +831,7 @@ MissionScene::drawBody(Scene& scene, bool reduced, const Vec3& light)
         Item body;
         body.shape = body_;
         body.shade = data_.bodyName == u"Sun" ? Shade::Plain : Shade::Matt;
-        body.place.turn = data_.bodyAxes.empty() ? Turn::about(kNorth, rotation()) : data_.bodyAxes.bodyTurn(frame_);
+        body.place.turn = bodyTurn();
         body.picture = data_.bodyPicture.isEmpty() ? Picture::None : Picture::Body;
         body.colour = !data_.bodyPicture.isEmpty() ? linear(Qt::white) : linear(data_.bodyName == u"Sun" ? style_.sun : style_.plain);
         scene.items.push_back(body);
@@ -819,13 +877,13 @@ MissionScene::drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear)
     const auto on = [this](const char* name) { return toggles_.value(QLatin1String(name)); };
     const Vec3 at = data.positions.vector(frame_);
     if (on("paths")) {
-        clear.push_back(line(craft.path, colour, style_.pathOpacity));
+        clear.push_back(wideLine(craft.path, colour, style_.pathOpacity, style_.orbitPx));
     }
     if (on("trails")) {
         const auto frames = static_cast<double>(data_.times.rows());
         const int trail = data_.trailFrames > 0 ? data_.trailFrames
                                                 : std::max(2, static_cast<int>(std::lround(kTrailPart * frames)) + 1);
-        Item item = line(craft.flight, colour, 1.0);
+        Item item = wideLine(craft.flight, colour, 1.0, style_.orbitPx);
         item.first = std::max(0, static_cast<int>(frame_) - trail + 1);
         item.count = static_cast<int>(frame_) - item.first + 1;
         scene.items.push_back(item);
@@ -844,9 +902,11 @@ MissionScene::drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear)
         if (on("groundTrack")) {
             const QColor& ground = style_.tracks[n % style_.tracks.size()];
             const Place turned{{}, Turn::about(kNorth, rotation())};
-            Item past = line(craft.track, ground, style_.trackOpacity, turned);
+            Item past = wideLine(craft.track, ground, style_.trackOpacity, style_.trackPx, turned);
+            past.before = kBeforeGround;
             past.count = craft.trackSplit.first;
-            Item future = line(craft.track, ground, style_.futureTrackOpacity, turned);
+            Item future = wideLine(craft.track, ground, style_.futureTrackOpacity, style_.trackPx, turned);
+            future.before = kBeforeGround;
             future.first = split;
             future.count = craft.trackSplit.second;
             future.dash = style_.dashPx * kmPerPx_;
@@ -950,6 +1010,74 @@ MissionScene::drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear)
     }
 }
 
+/// The labels of the targets, after another run or other targets.
+void
+MissionScene::nameTargets()
+{
+    std::erase_if(labels_, [](const Label& label) { return label.kind == Label::Kind::Target; });
+    for (std::size_t k = 0; k < targets_.size(); ++k) {
+        Label label{Label::Kind::Target, targets_[k].name, k, {}};
+        label.picked = targets_[k].picked;
+        labels_.push_back(label);
+    }
+}
+
+void
+MissionScene::setTargets(const QJsonObject& spec)
+{
+    for (const Target& target : targets_) {
+        if (target.shape != 0) {
+            dropped_.push_back(target.shape);
+        }
+    }
+    targets_.clear();
+    for (const QJsonValue& given : spec[u"targets"].toArray()) {
+        Target& target = targets_.emplace_back();
+        target.at = readVector(given[u"p"]);
+        target.name = given[u"name"].toString();
+        target.picked = given[u"picked"].toBool();
+        std::vector<Vec3> corners;
+        for (const QJsonValue& corner : given[u"corners"].toArray()) {
+            corners.push_back(readVector(corner));
+        }
+        if (corners.size() > 2 && data_.bodyRadius > 0.0) {
+            std::vector<Vec3> edge = dense(corners, data_.ellipsoid());
+            std::transform(edge.begin(), edge.end(), edge.begin(), raised);
+            target.shape = newShape();
+            putPoints(target.shape, edge);
+        }
+        for (const QJsonValue& view : given[u"views"].toArray()) {
+            target.views.push_back({view[0].toDouble(), view[1].toDouble()});
+        }
+    }
+    nameTargets();
+}
+
+/// Which targets are in view at the frame, or were on the way to it from the one before, and the edges of the areas.
+void
+MissionScene::drawTargets(std::vector<Item>& clear)
+{
+    const double now = data_.times.number(frame_);
+    const double before = frame_ > 0 ? data_.times.number(frame_ - 1) : now;
+    const Place turned{{}, bodyTurn()};
+    for (Label& label : labels_) {
+        if (label.kind != Label::Kind::Target) {
+            continue;
+        }
+        const Target& target = targets_[label.index];
+        label.contact = label.covered = false;
+        for (const Target::View& view : target.views) {
+            label.covered = label.covered || view.start <= now;
+            label.contact = label.contact || (view.start <= now && (view.end >= now || view.end > before));
+        }
+        if (target.shape != 0 && toggles_[QStringLiteral("targets")] && view_.mode != ViewChoice::Mode::Orrery) {
+            Item item = line(target.shape, label.contact ? style_.link : style_.station, 0.9, turned);
+            item.form = Form::Loop;
+            clear.push_back(item);
+        }
+    }
+}
+
 /// The circle on the surface inside which a station sees a spacecraft at its altitude.
 void
 MissionScene::placeRing(Ring& ring, const StationData& station, double angle)
@@ -1000,6 +1128,128 @@ MissionScene::drawStations(std::vector<Item>& clear)
             }
         }
     }
+}
+
+/// The strip's triangles of the frames that are new, in pieces of a size that the graphics card takes well.
+void
+MissionScene::growStrip(Ground& ground)
+{
+    if (ground.strip.frames() == data_.times.rows()) {
+        return;
+    }
+    const CraftData& craft = data_.crafts[ground.craft];
+    const std::vector<Vec3> made = ground.strip.grow(data_, craft, craft.looks[ground.look]);
+    for (std::size_t done = 0; done < made.size();) {
+        if (ground.pieces.empty() || ground.pieces.back().count == kStripPiece) {
+            const std::size_t first = ground.pieces.empty() ? 0 : ground.pieces.back().first + kStripPiece;
+            ground.pieces.push_back({newShape(), first, 0});
+        }
+        Ground::Piece& piece = ground.pieces.back();
+        const std::size_t count = std::min(kStripPiece - piece.count, made.size() - done);
+        std::vector<float> values;
+        values.reserve(3 * count);
+        for (std::size_t i = done; i < done + count; ++i) {
+            push(values, raised(made[i]));
+        }
+        put(piece.shape, Part::Position, std::move(values), 3 * piece.count);
+        piece.count += count;
+        done += count;
+    }
+    if (ground.pieces.size() > kStripPieces) {
+        const auto old = ground.pieces.begin() + std::ssize(ground.pieces) - static_cast<std::ptrdiff_t>(kStripPieces);
+        std::for_each(ground.pieces.begin(), old, [this](const Ground::Piece& piece) { dropped_.push_back(piece.shape); });
+        ground.pieces.erase(ground.pieces.begin(), old);
+    }
+}
+
+/// What the cameras see of the ground now, and what they have covered (decisions FOV-1 to FOV-4).
+void
+MissionScene::drawGround(std::vector<Item>& clear)
+{
+    const bool outlines = toggles_[QStringLiteral("footprints")], strips = toggles_[QStringLiteral("strips")];
+    const Place turned{{}, bodyTurn()};
+    const Ellipsoid body = data_.ellipsoid();
+    std::vector<Item> edges;
+    int layer = 0;
+    for (Ground& ground : grounds_) {
+        layer = layer % 255 + 1;
+        ground.edge.clear();
+        ground.drawn = 0;
+        if ((!outlines && !strips) || view_.mode == ViewChoice::Mode::Orrery) {
+            continue;
+        }
+        const CraftData& craft = data_.crafts[ground.craft];
+        const GroundLook& look = craft.looks[ground.look];
+        const QColor& colour = style_.tracks[ground.craft % style_.tracks.size()];
+        const std::optional<Standpoint> now = standpoint(data_, craft, frame_);
+        if (now) {
+            ground.edge = groundOutline(look, *now, body);
+        }
+        const auto area = [&](int shape, double opacity) {
+            Item item;
+            item.shape = shape;
+            item.place = turned;
+            item.colour = linear(colour, opacity);
+            item.solid = false;
+            return item;
+        };
+        const auto show = [&](int shape, std::vector<Vec3> triangles, double opacity, int number) {
+            for (Vec3& p : triangles) {
+                p = raised(p);
+            }
+            const auto corners = static_cast<int>(triangles.size());
+            putPoints(shape, triangles);
+            Item item = area(shape, opacity);
+            item.count = corners; // the shape keeps what a larger one had
+            item.layer = number;
+            clear.push_back(item);
+        };
+        if (strips) {
+            growStrip(ground);
+            const std::size_t corners = ground.strip.corners(frame_);
+            ground.drawn = corners;
+            for (const Ground::Piece& piece : ground.pieces) {
+                if (piece.first < corners) {
+                    Item item = area(piece.shape, style_.stripOpacity);
+                    item.count = static_cast<int>(std::min(piece.count, corners - piece.first));
+                    item.layer = layer;
+                    clear.push_back(item);
+                }
+            }
+            std::vector<Vec3> tail; // from the strip's last outline to the one of now
+            addSwept(tail, ground.strip.end(frame_, look, body), ground.edge, body);
+            if (!tail.empty()) {
+                show(ground.tail, std::move(tail), style_.stripOpacity, layer);
+            }
+        }
+        if (outlines && !ground.edge.empty()) {
+            show(ground.area, filled(ground.edge, body), style_.footprintOpacity, 0);
+            Strokes strokes;
+            const std::array<float, 4> tint = linear(colour);
+            const std::vector<Vec3> edge = dense(ground.edge, body);
+            for (std::size_t k = 0; k < edge.size(); ++k) {
+                strokes.line(raised(edge[k]), raised(edge[(k + 1) % edge.size()]), 0.0, tint);
+            }
+            put(ground.outline, Part::Position, std::move(strokes.position));
+            put(ground.outline, Part::Normal, std::move(strokes.normal));
+            put(ground.outline, Part::Texture, std::move(strokes.texture));
+            changes_.push_back({ground.outline, Part::Position, 0, {}, std::move(strokes.triangles)});
+            Item item = area(ground.outline, 1.0);
+            item.shade = Shade::Stroke;
+            item.sizePx = style_.footprintPx;
+            edges.push_back(item);
+            if (view_.mode != ViewChoice::Mode::Instrument || view_.craft != ground.craft) { // from the spacecraft down
+                const Vec3 eye = turned.inside(craft.positions.vector(frame_));
+                std::vector<Vec3> sides;
+                for (std::size_t k = 0; k < ground.edge.size(); ++k) {
+                    sides.insert(sides.end(), {eye, raised(ground.edge[k]), raised(ground.edge[(k + 1) % ground.edge.size()])});
+                }
+                putPoints(ground.beam, sides);
+                clear.push_back(area(ground.beam, style_.beamOpacity));
+            }
+        }
+    }
+    clear.insert(clear.end(), edges.begin(), edges.end());
 }
 
 void
@@ -1054,10 +1304,12 @@ MissionScene::scene(QSize size, double ratio, bool reduced)
         scene.light = data_.sun.empty() ? unit(camera_.position, kNorth) : unit(data_.sun.vector(frame_), kNorth);
         std::vector<Item> clear;
         drawBody(scene, reduced, scene.light);
+        drawGround(clear);
         for (std::size_t n = 0; n < crafts_.size(); ++n) {
             drawCraft(scene, n, clear);
         }
         drawStations(clear);
+        drawTargets(clear);
         drawOrrery(scene, clear);
         // What is seen through is drawn over what is solid.
         scene.items.insert(scene.items.end(), clear.begin(), clear.end());
@@ -1082,11 +1334,13 @@ MissionScene::placeLabels(double aspect)
     const double lens = 1.0 / std::tan(camera_.fieldOfView * kDegree / 2.0);
     const bool orrery = view_.mode == Mode::Orrery;
     const bool names = toggles_[QStringLiteral("labels")], stations = toggles_[QStringLiteral("stations")];
+    const bool targets = toggles_[QStringLiteral("targets")];
     for (Label& label : labels_) {
         const bool station = label.kind == Kind::Station;
-        bool show = station ? stations : names;
+        const bool target = label.kind == Kind::Target;
+        bool show = station ? stations : target ? targets && !orrery : names;
         show = show && !(label.kind == Kind::Craft && view_.atCraft() && view_.craft == label.index);
-        show = show && (label.kind == Kind::Craft || (label.kind == Kind::Planet) == orrery);
+        show = show && (label.kind == Kind::Craft || (label.kind == Kind::Planet) == orrery || target);
         Vec3 at;
         if (station) {
             const StationData& data = data_.stations[label.index];
@@ -1094,6 +1348,8 @@ MissionScene::placeLabels(double aspect)
             label.contact = std::any_of(data.visible.begin(), data.visible.end(), [this](const Table& seen) {
                 return !seen.empty() && seen.number(frame_) != 0.0;
             });
+        } else if (target) {
+            at = bodyTurn() * targets_[label.index].at;
         } else if (label.kind == Kind::Craft) {
             at = data_.crafts[label.index].positions.vector(frame_);
         } else if (label.kind == Kind::Moon) {
@@ -1111,8 +1367,8 @@ MissionScene::placeLabels(double aspect)
         const double x = seen.x * lens / aspect / -seen.z, y = seen.y * lens / -seen.z;
         show = show && seen.z < 0.0 && std::abs(x) <= 1.05 && std::abs(y) <= 1.05;
         label.at = {(x + 1.0) / 2.0, (1.0 - y) / 2.0};
-        label.glyph = station && show;
-        label.shown = show && names;
+        label.glyph = (station || target) && show;
+        label.shown = show && names && (!target || label.contact || label.picked); // no crowd of names
     }
 }
 
@@ -1171,6 +1427,20 @@ MissionScene::state() const
                                                length(data.estimatedSun.vector(frame_)) > 0.0);
         said[u"track"] = craft.track == 0 ? QJsonValue() : QJsonValue(on("groundTrack"));
         said[u"trackFuture"] = said[u"track"];
+        QJsonArray looks;
+        for (const Ground& ground : grounds_) {
+            if (ground.craft != n) {
+                continue;
+            }
+            QJsonArray edge;
+            for (const Vec3& p : ground.edge) {
+                edge.append(list(p));
+            }
+            looks.append(QJsonObject{{QStringLiteral("name"), data.looks[ground.look].name},
+                                     {QStringLiteral("outline"), edge}, // [km] fixed to the body
+                                     {QStringLiteral("strip"), static_cast<qint64>(ground.drawn)}});
+        }
+        said[u"looks"] = looks;
         said[u"meshColour"] = colourOf(craft.firstColour);
         crafts.append(said);
         trackPoints.append(data.track.empty() ? QJsonValue() : QJsonValue(static_cast<qint64>(data.track.rows())));
@@ -1182,9 +1452,18 @@ MissionScene::state() const
                                         {QStringLiteral("modelShown"), false},
                                         {QStringLiteral("colour"), colourOf(craft.elements->firstColour)}});
     }
+    QJsonArray targets;
     for (const Label& label : labels_) {
         if (label.shown) {
             names.append(label.text);
+        }
+        if (label.kind == Label::Kind::Target) {
+            targets.append(QJsonObject{{QStringLiteral("name"), label.text},
+                                       {QStringLiteral("glyph"), label.glyph},
+                                       {QStringLiteral("label"), label.shown},
+                                       {QStringLiteral("at"), QJsonArray{label.at.x(), label.at.y()}},
+                                       {QStringLiteral("inView"), label.contact},
+                                       {QStringLiteral("covered"), label.covered}});
         }
         if (label.kind == Label::Kind::Station) {
             stations.append(QJsonObject{{QStringLiteral("name"), label.text},
@@ -1222,6 +1501,7 @@ MissionScene::state() const
             {QStringLiteral("moon"), moon_ == 0 ? QJsonValue() : QJsonValue(list(data_.moon.vector(frame_) - origin()))},
             {QStringLiteral("links"), links},
             {QStringLiteral("stations"), stations},
+            {QStringLiteral("targets"), targets},
             {QStringLiteral("rings"), rings},
             {QStringLiteral("labels"), names},
             {QStringLiteral("orrery"),

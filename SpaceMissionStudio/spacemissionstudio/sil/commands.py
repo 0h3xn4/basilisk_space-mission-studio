@@ -71,11 +71,15 @@ class CommandPlan:
         while self.waiting and round(self.waiting[0].time_s * 1e9) <= time_ns:
             command = self.waiting.pop(0)
             arguments = [float(a) for a in command.arguments]
-            accepted, text = session.command(time_ns, command.name, arguments)
-            self.rows.append({"time_s": time_ns / 1e9, "name": command.name, "arguments": arguments,
-                              "accepted": accepted, "text": text})
-            self.lines.append(" ".join([str(time_ns), command.name, str(len(arguments)),
-                                        *(f"{a:.17g}" for a in arguments)]))
+            self.send_one(session, time_ns, command.name, arguments)
+
+    def send_one(self, session, time_ns: int, name: str, arguments: list[float]) -> bool:
+        """Sends one command now and keeps it for the report; whether the program takes it."""
+        accepted, text = session.command(time_ns, name, arguments)
+        self.rows.append({"time_s": time_ns / 1e9, "name": name, "arguments": arguments, "accepted": accepted,
+                          "text": text})
+        self.lines.append(" ".join([str(time_ns), name, str(len(arguments)), *(f"{a:.17g}" for a in arguments)]))
+        return accepted
 
     def write(self, folder: Path | None) -> None:
         """``commands.txt`` in a recorded run's folder, when any was sent."""

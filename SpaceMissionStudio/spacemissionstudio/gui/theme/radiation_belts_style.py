@@ -36,6 +36,7 @@ _TRACK_ALPHA = 0.60  # [-] the ground track
 _TRACK_PX = 1.0  # [px] a run of a day crosses the map 15 times: thin
 _LINE_PX = 1.5  # [px] the flux line of the chart
 _CURSOR_PX = 1.0  # [px] the time cursor's line
+_DOT_PX = 5.0  # [px] a place among many
 _MARKER_PX = 11  # [px] the spacecraft at the time shown (diameter)
 _SWATCH_PX = 12  # [px] a legend swatch
 
@@ -52,6 +53,18 @@ def radiation_belts_style(mode: str, bands: int = 1) -> dict:
         "text": t["text.primary"], "text_secondary": t["text.secondary"], "border_px": BORDER,
         "pad_px": SPACE["xs"], "gap_px": SPACE["sm"],
     }
+
+
+def places_map_style(mode: str) -> dict:
+    """The map of the places of a payload: the map above, with a categorical colour for the dots of each group. The map is
+    dark in both themes, so the colours are the ones for a dark ground."""
+    return {**radiation_belts_style(mode), "dots": categorical("dark"), "dot_px": _DOT_PX}
+
+
+def beam_pattern_style(mode: str) -> dict:
+    """The drawing of a payload's beams on the ground: the theme's surfaces and text, and a categorical colour for the
+    outlines of each group."""
+    return {**radiation_belts_style(mode), "outlines": categorical(mode), "dot_px": _DOT_PX}
 
 
 def radiation_dose_style(mode: str) -> dict:

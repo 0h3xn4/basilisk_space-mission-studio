@@ -31,10 +31,12 @@ and the command line use the same engine.
 | [`model3d/`](model3d/) | The 3D model of a spacecraft and its mass properties |
 | [`analyses/`](analyses/) | The design checks and the analyses that use the 3D model |
 | [`thermal/`](thermal/) | The thermal model and its solver |
+| [`payloads/`](payloads/) | What the payloads of a scenario give, from their design and along a run |
 | [`operations/`](operations/) | The planner of images, passes and calibrations |
 | [`fsw_export/`](fsw_export/) | The export of the flight software as a C project |
 | [`sil/`](sil/) | Software in the loop: your flight software against the simulation |
 | [`fil/`](fil/) | Firmware in the loop: your device firmware against a simulated device |
+| [`ground_link/`](ground_link/) | The ground link: a run's packets and their description for a ground tool |
 | [`idm/`](idm/) | The reader of IDM-CIC models |
 | [`data/`](data/) | Data files that come with the app: gravity, radiation, space weather |
 | [`help/`](help/) | A copy of the User Manual for the app. A script writes it: change [`USER_MANUAL.md`](../USER_MANUAL.md) instead. |

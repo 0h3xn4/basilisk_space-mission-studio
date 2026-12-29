@@ -36,13 +36,23 @@ from .typography import (BORDER, MONO_FONT_FAMILY, RADIUS, SIZE, SPACE, UI_FONT_
 
 _CONE_OPACITY = 0.22  # [-] a field of view or a plume
 _PATH_OPACITY = 0.45  # [-] the whole path, under the trail
+_TARGET_PX = 14  # [px] a target's sign, about its height on screen at any zoom
 _STATION_MARKER_PX = 14  # [px] a station's glyph (a triangle on a mast), its height on screen at any zoom
 _SUN_GLOW_PX = 96  # [px] the Sun's glow
 _RING_OPACITY = 0.5  # [-] a station's visibility circle with no spacecraft in view
 _RING_CONTACT_OPACITY = 0.95  # [-] the same, while the spacecraft is in view
 _TRACK_OPACITY = 0.9  # [-] the ground track flown
 _FUTURE_TRACK_OPACITY = 0.6  # [-] the ground track still to come (dashed)
+_ORBIT_PX = 2.0  # [px] an orbit's width (C++ view; WebGL has no line wider than one pixel)
+_TRACK_PX = 2.0  # [px] a ground track's width (C++ view)
+_ARROW_PX = 2.5  # [px] the width of an arrow's shaft (C++ view)
 _TRACK_DASH_PX = (6, 4)  # [px] dash and gap of the track still to come, on screen
+
+
+_FOOTPRINT_OPACITY = 0.3  # [-] the ground a camera sees now, inside its outline
+_STRIP_OPACITY = 0.25  # [-] the ground it has covered so far
+_BEAM_OPACITY = 0.1  # [-] each side of the cone from the spacecraft down to that ground
+_FOOTPRINT_PX = 2.0  # [px] the outline's width
 
 
 def overlay_css(t: dict[str, str]) -> str:
@@ -97,8 +107,11 @@ def mission_view_style(mode: str) -> dict:
         "tracks": ground_tracks(), "sun": SUN_COLOUR, "plain": PLAIN_BODY_COLOUR, "atmosphere": ATMOSPHERE_COLOUR,
         "axes": list(AXIS_COLOURS), "nadir": NADIR_COLOUR, "velocity": VELOCITY_COLOUR,
         "station": STATION_COLOUR, "link": LINE_OF_SIGHT_COLOUR, "fov": t["accent"], "plume": t["status.caution"],
-        "cone_opacity": _CONE_OPACITY, "path_opacity": _PATH_OPACITY, "station_px": _STATION_MARKER_PX,
+        "cone_opacity": _CONE_OPACITY, "path_opacity": _PATH_OPACITY, "station_px": _STATION_MARKER_PX, "target_px": _TARGET_PX,
         "sun_px": _SUN_GLOW_PX, "station_outline": STATION_OUTLINE_COLOUR, "ring_opacity": _RING_OPACITY,
         "ring_contact_opacity": _RING_CONTACT_OPACITY, "track_opacity": _TRACK_OPACITY,
+        "footprint_opacity": _FOOTPRINT_OPACITY, "strip_opacity": _STRIP_OPACITY, "footprint_px": _FOOTPRINT_PX,
+        "beam_opacity": _BEAM_OPACITY,
         "future_track_opacity": _FUTURE_TRACK_OPACITY, "track_dash_px": list(_TRACK_DASH_PX),
+        "orbit_px": _ORBIT_PX, "track_px": _TRACK_PX, "arrow_px": _ARROW_PX,
     }

@@ -20,6 +20,8 @@
 #   sms_view3d  the 3D views (cpp/view3d, decisions CPP-9 and CPP-10)
 #   sms_style   the app's look (cpp/style, decision CPP-11)
 #   sms_pages   the scenario's forms (cpp/controls, cpp/pages, decision CPP-12)
+#   ground_link the ground link, an extension of Basilisk (cpp/ground_link,
+#               decision GL-28), as a folder of one library and two .py files
 #
 # Usage:
 #   ./build_core.sh FOLDER
@@ -28,7 +30,8 @@
 # must run on every system the package is for, so a newer C library than
 # the one control.in asks for stops the build. Needs GCC 13 or later, CMake
 # 3.25 or later and OpenGL's headers (libgl-dev), which Qt's CMake files
-# look for. Qt itself, with its headers, comes from qt_for_cpp.sh, or from
+# look for, and python3 has to be the Python of the bundle, 3.14 with its
+# headers (SMS_PYTHON names another one). Qt itself, with its headers, comes from qt_for_cpp.sh, or from
 # the folder SMS_QT names.
 #
 # Windows: run it in MSYS2's UCRT64 shell, with the packages that
@@ -46,8 +49,9 @@ test -d "$package" || { echo "no spacemissionstudio in $1" >&2; exit 1; }
 
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
-windows=""
-case "$(uname -s)" in MINGW* | MSYS*) windows=yes ;; esac
+windows="" library=so extension=so
+case "$(uname -s)" in MINGW* | MSYS*) windows=yes library=dll extension=pyd ;; esac
+cpp="${SMS_CPP:-$script_dir/../cpp}"
 qt="${SMS_QT:-}"
 if [ -z "$qt" ] && [ -n "$windows" ]; then
     test "${MSYSTEM:-}" = UCRT64 || { echo "run this in MSYS2's UCRT64 shell, not in ${MSYSTEM:-another one}" >&2; exit 1; }
@@ -55,24 +59,49 @@ if [ -z "$qt" ] && [ -n "$windows" ]; then
 elif [ -z "$qt" ]; then
     qt=$("$script_dir/qt_for_cpp.sh" "$build/qt" | tail -1)
 fi
-cmake ${windows:+-G Ninja} -S "${SMS_CPP:-$script_dir/../cpp}" -B "$build/cpp" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$qt" >/dev/null
+cmake ${windows:+-G Ninja} -S "$cpp" -B "$build/cpp" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$qt" >/dev/null
 cmake --build "$build/cpp" --parallel --target sms_core sms_plots sms_view3d sms_style sms_pages
 
 allowed=$(sed -n 's/^Depends: libc6 (>= \([0-9.]*\)).*/\1/p' "$script_dir/deb/DEBIAN/control.in")
-for name in libsms_core libsms_plots libsms_view3d libsms_style libsms_pages; do
+install_library() {  # FILE FOLDER: checks FILE and puts it into FOLDER, without its debug names
+    local made needed
     if [ -n "$windows" ]; then
-        library="$build/cpp/bin/$name.dll"
         made="GCC $(gcc -dumpfullversion), Qt $(qmake6 -query QT_VERSION)"
     else
-        library="$build/cpp/bin/$name.so"
-        needed=$(objdump -T "$library" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
+        needed=$(objdump -T "$1" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
         if [ "$(printf '%s\n' "$allowed" "$needed" | sort -V | tail -1)" != "$allowed" ]; then
-            echo "$name needs glibc $needed, the package promises $allowed (control.in)" >&2
+            echo "$(basename "$1") needs glibc $needed, the package promises $allowed (control.in)" >&2
             exit 1
         fi
-        made="glibc $needed"
+        made="glibc $needed, $(objdump -T "$1" | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -1)"
     fi
-    installed="$package/_native/$(basename "$library")"
-    install -D -m 644 --strip --strip-program=strip "$library" "$installed"
-    echo "C++: $installed ($made)"
+    install -D -m 644 --strip --strip-program=strip "$1" "$2/$(basename "$1")"
+    echo "C++: $2/$(basename "$1") ($made)"
+}
+for name in libsms_core libsms_plots libsms_view3d libsms_style libsms_pages; do
+    install_library "$build/cpp/bin/$name.$library" "$package/_native"
 done
+# The extension has a build of its own: it needs Basilisk's bsk-sdk, SWIG, NumPy and Python, and no Qt.
+build_ground_link() {
+    local python="${SMS_PYTHON:-python3}"
+    "$python" -c "import sys; sys.exit(sys.version_info[:2] != (3, 14))" \
+        || { echo "the ground link needs Python 3.14, $python is $("$python" --version)" >&2; exit 1; }
+    local tools="$build/tools" name
+    local install=("$python" -m pip install --quiet --disable-pip-version-check)
+    "$python" -m pip --version >/dev/null 2>&1 || install=(uv pip install --quiet --python "$python")  # as build_wheel.sh
+    # On Windows, MSYS2 has SWIG and NumPy (windows/gcc/packages.lock).
+    local wanted=(bsk-sdk)
+    [ -n "$windows" ] || wanted+=(numpy swig)
+    for name in "${wanted[@]}"; do grep "^$name==" "$script_dir/constraints-extension-hashes.txt"; done > "$build/tools.txt"
+    "${install[@]}" --require-hashes --only-binary :all: --no-deps --target "$tools" -r "$build/tools.txt"
+    [ -z "$windows" ] || tools=$(cygpath -m "$tools")
+    export PYTHONPATH="$tools"
+    cmake ${windows:+-G Ninja} -S "$cpp/ground_link" -B "$build/link" \
+        -DPython3_EXECUTABLE="$("$python" -c "import pathlib, sys; print(pathlib.Path(sys.executable).as_posix())")" >/dev/null
+    cmake --build "$build/link" --parallel
+    unset PYTHONPATH
+    install_library "$build/link/ground_link/_sms_ground_link.$extension" "$package/_native/ground_link"
+    install -m 644 "$build/link/ground_link/sms_ground_link.py" "$build/link/ground_link/_bsk_compatibility.py" \
+        "$package/_native/ground_link/"
+}
+if [ -d "$cpp/ground_link" ]; then build_ground_link; else echo "no ground link in this release's C++ code"; fi

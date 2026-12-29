@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 277 |
+| OK | 289 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 296 |
+| All | 308 |
 
 The audit fixed these items:
 
@@ -121,6 +121,9 @@ targets from a CSV or GeoJSON file.
 | Links between two terminals: crosslinks, downlinks and uplinks with Doppler, light time and data volume | **Scenario › Links** | [§14](../../USER_MANUAL.md#links-between-two-terminals) | `tests/gui/test_link_editor.py` | OK |
 | Docking: two spacecraft joined at their ports, the capture and the separation | **Scenario › Docking** | [§16](../../USER_MANUAL.md#docking-and-separation) | `tests/gui/test_docking_editor.py` | OK |
 | Contact studies: how two spacecraft touch at their ports, or how one touches flat ground | **Scenario › Contact** › **Run study** | [§16](../../USER_MANUAL.md#contact-studies) | `tests/gui/test_contact_editor.py` | OK |
+| Payloads: what an instrument of each kind gives (camera, thermal infrared camera, imaging radar, signal receiver, weather profiles from GNSS, altimeter, camera for other satellites and debris, broadband antenna with several beams), in its design case and along the last run | **Scenario › Payloads** › **Add** | [§14](../../USER_MANUAL.md#payloads) | `tests/gui/test_payload_editor.py` | OK |
+| Payloads: pass the data, the power, the heat and the detector on to the run and the plan | **Scenario › Payloads** › **Pass on** | [§14](../../USER_MANUAL.md#payloads) | `tests/gui/test_payload_editor.py` | OK |
+| What a run sends to a ground tool, and the names, units and ranges of a program's commands | **Scenario › Ground link** › List the packets, **Apply** | [Ground link](../user-manual/ground-link.md#change-what-the-run-sends) | `tests/gui/test_ground_link_editor.py` | OK |
 | Add a ground station | Tools › Scenario › Add ground station (`scenario.add_ground_station`) | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
 | Project configuration and parameters | **Scenario › Assumptions** | [Project configuration](../user-manual/project-configuration.md) | `tests/gui/test_assumptions_page.py` | OK |
 | Plugins loaded | **Scenario › Assumptions** (the plugins line) | [Plugins](../user-manual/plugins.md) | `tests/gui/test_assumptions_page.py` | OK |
@@ -250,6 +253,8 @@ targets from a CSV or GeoJSON file.
 | Run a debug run to a time | Run › Debug › Run to (`run.debug.run_to`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
 | Live plot while running | Run › Live plot (`run.live_plot`) | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_run_page.py` | OK |
 | The 3D View while running | **Run › Run** › Show in 3D View while running | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_live_run_3d.py` | OK |
+| A run that a ground tool follows and commands | **Run › Run** › Ground link: the switch, Transport, Port, Take commands from the ground tool; during the run, **Ground link of this run** | [Ground link](../user-manual/ground-link.md) | `tests/gui/test_ground_link_window.py`, `tests/gui/test_ground_link_section.py` | OK |
+| Files for a ground tool: XTCE, Yamcs, AIT-Core | **Run › Run** › Ground link: Write files... | [Ground link](../user-manual/ground-link.md) | `tests/gui/test_ground_link_section.py` | OK |
 | Reference data check | Tools › Check reference data (`run.check_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
 | Reference data downloads and imports | Tools › Reference Data... (`tools.reference_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
 | The modules of the scenario in execution order: sort, filter, copy | **Run › Pipeline** (Go to › Run › Pipeline in the palette) | [See the pipeline](../user-manual/see-the-pipeline.md#read-the-table) | `tests/gui/test_pipeline_view.py::test_run_pipeline_is_reachable_from_the_palette` | OK |
@@ -278,6 +283,9 @@ targets from a CSV or GeoJSON file.
 | Run from an empty run view | **Results › Plots**, **3D View**, the map, **Timeline**, **Compare**, **Dashboard**: the empty state's Run | [§7](../../USER_MANUAL.md#open-the-results-of-a-run) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | 3D View | **Results › 3D View** | [§10](../../USER_MANUAL.md#the-3d-view) | `tests/gui/test_mission_view.py` | OK |
 | Orbit and attitude values in the 3D View | **Results › 3D View** › Show › Orbit values, Attitude values, Values of, Attitude relative to, Copy values (`V`) | [§10](../../USER_MANUAL.md#orbit-and-attitude-values) | `tests/gui/test_mission_view.py`, `cpp/tests/test_native_view3d.py` | OK |
+| What the cameras see on the ground, and the ground they have covered | **Results › 3D View** › Show › What the cameras see on the ground, Ground the cameras have covered (the globe and the 2D map) | [§10](../../USER_MANUAL.md#what-the-cameras-see) | `tests/test_footprint.py`, `tests/gui/test_ground_map.py`, `cpp/tests/test_native_view3d.py` | OK |
+| Targets on the globe and the 2D map, and when a camera has them in view | **Results › 3D View** › Show › Targets (Scenario › Operations); **Timeline** › Targets in view | [§10](../../USER_MANUAL.md#targets-on-the-map) | `tests/test_target_views.py`, `tests/gui/test_map_targets.py` | OK |
+| Picture times of a place, and a target from it | Click a place on the map of **Results › 3D View**; **Add target** on its bar | [§10](../../USER_MANUAL.md#targets-on-the-map) | `tests/gui/test_map_targets.py` | OK |
 | Show the globe | View › 3D View › Show globe (`view.3d_view.globe`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |
 | Show the 2D map | View › 3D View › Show map (`view.3d_view.map`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |
 | Show the globe and the map | View › 3D View › Show globe and map (`view.3d_view.both`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |
@@ -290,6 +298,7 @@ targets from a CSV or GeoJSON file.
 | When the Sun stands behind a spacecraft, as a ground station sees it | **Comms › Sun outages**: The run shown or A geostationary satellite; Save CSV...; the outages of a run on the Timeline | [§14](../../USER_MANUAL.md#sun-outages) | `tests/gui/test_sun_outage_page.py` | OK |
 | Mission output (Report steps) | **Results › Output**; empty: Go to Mission Sequence | [§7](../../USER_MANUAL.md#the-output-view) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_compare_tab.py` | OK |
+| The packets, commands and events of the ground link, and the run again with its commands | **Results › Ground Link** › Repeat with these commands | [Ground link](../user-manual/ground-link.md) | `tests/gui/test_ground_link_view.py` | OK |
 | Events: passes, eclipses, burns | Go › Go to Timeline (`go.timeline`, `Ctrl+6`) | [§7](../../USER_MANUAL.md#the-timeline) | `tests/gui/test_event_timeline_widget.py` | OK |
 | Results shown are from an older scenario | the banner over the run views, with Re-run | [§6](../../USER_MANUAL.md#when-the-scenario-changed-after-a-run) | `tests/gui/test_stale_results_and_window_size.py` | OK |
 | Next sample | Go › Time Cursor › Next sample (`cursor.next_sample`, `Alt+Right`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
@@ -401,7 +410,7 @@ result in another way. No command is CLI only (FA-15).
 | Command | Flags | GUI counterpart | Test | Status |
 |---|---|---|---|---|
 | `validate` | `--explain` | The Problems panel (`Ctrl+J`); a problem's rule in its tooltip | `tests/test_cli.py` | OK |
-| `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` | Run (`Ctrl+R`); Results › Plots › Export... › Export all (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts | `tests/test_cli.py` | OK |
+| `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` `--ground-link` `--ground-commands` `--repeat-commands` `--ground-link-wait` | Run (`Ctrl+R`); Results › Plots › Export... › Export all (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts; **Run › Run** › Ground link (`--ground-link`, `--ground-commands`); **Results › Ground Link** › Repeat with these commands (`--repeat-commands`); in the app the wait ends with **Start without it**, not with a time (`--ground-link-wait`) | `tests/test_cli.py` | OK |
 | `pipeline` | `--format` | **Run › Pipeline**: the table (`text`), the graph (`dot`), and the module inspector's parameters as built (the journal of `json`). Run › Log shows the build summary of each run | `tests/test_cli.py` | OK |
 | `export-script` | `--out` | File › Export script...: the file that `--out` names | `tests/gui/test_script_export_gui.py::test_export_script_writes_what_export_script_writes` | OK |
 | `import-script` | `--out` `--dry-run` | File › Import script values...: the differences first (`--dry-run`), then Apply into the open scenario, saved with File › Save or Save as (`--out`) | `tests/gui/test_script_export_gui.py::test_import_shows_the_differences_and_apply_is_one_undoable_edit` | OK |
@@ -454,11 +463,14 @@ result in another way. No command is CLI only (FA-15).
 | `fil test` | `--project` `--device` `--compiler` `--expect-sources` `--run-build-commands` `--case` `--seed` `--out` `--junit` `--summary-md` `--also-32-bit` | **Software › Firmware** › Tests › Run Tests (Ctrl+Shift+B there; the palette's Run firmware tests): every case of the project with seed 0 (`--case`, `--seed` are the command line's alone); Report › Export Evidence... (`--out`); `--junit` and `--summary-md` are the command line's alone, for CI (slice SW-13); `--also-32-bit` is the command line's alone for now (slice FIL-40) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
 | `fil size` | `--project` `--device` `--target` `--zig` `--max-flash` `--fixed-point` | Command line only for now: the size and the fixed-point checks need zig, which the installers do not carry yet (slice FIL-22) | `tests/test_fil_budget.py`, `tests/test_fil_fixed_point.py` | OK |
 | `fil report` | `--html` | **Software › Firmware** › Report › Open Report... (a saved `fil_report.json`); Export Evidence... writes its HTML page (`--html`) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
-| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--wheel-firmware` `--trace-dir` `--tests` `--junit` `--summary-md` `--pace` `--also` `--telemetry-port` `--telemetry-interval` `--run-build-commands` | Run Mode › SIL; **Run › Run** (spacecraft, program, options, Pace, Telemetry to UDP port, Also fly: `--also`); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`); `--wheel-firmware`, with its `--run-build-commands`, only on the command line for now (slice FIL-19); the test files and their JUnit and Markdown outputs (`--tests`, `--junit`, `--summary-md`, slice SW-13) are for scripted checks in CI; **Run › Run** › Checks runs one test file after its own tick, and the SIL runs page shows the scenario's criteria verdicts and the checks' | `tests/gui/test_sil_widgets.py` | OK |
+| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--wheel-firmware` `--trace-dir` `--tests` `--junit` `--summary-md` `--pace` `--also` `--telemetry-port` `--telemetry-interval` `--run-build-commands` `--ground-link` `--ground-commands` `--repeat-commands` `--ground-link-wait` | Run Mode › SIL; **Run › Run** (spacecraft, program, options, Pace, Telemetry to UDP port, Also fly: `--also`); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`); `--wheel-firmware`, with its `--run-build-commands`, only on the command line for now (slice FIL-19); the test files and their JUnit and Markdown outputs (`--tests`, `--junit`, `--summary-md`, slice SW-13) are for scripted checks in CI; **Run › Run** › Checks runs one test file after its own tick, and the SIL runs page shows the scenario's criteria verdicts and the checks'; **Run › Run** › Ground link (`--ground-link`, `--ground-commands`); **Results › Ground Link** › Repeat with these commands (`--repeat-commands`); in the app the wait ends with **Start without it**, not with a time (`--ground-link-wait`) | `tests/gui/test_sil_widgets.py` | OK |
+| `ground-link files` | `--out` `--ground-link` `--tool` `--sil` | **Run › Run** › Ground link: Write files..., with the transport, the port and the programs of the page | `tests/test_ground_link_command.py`, `tests/gui/test_ground_link_section.py` | OK |
+| `ground-link describe` | `--sil` | **Scenario › Ground link** › List the packets | `tests/test_ground_link_command.py`, `tests/gui/test_ground_link_editor.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `sun-outages` | `--longitude-deg` `--from` `--days` `--frequency-ghz` `--loss-db` `--angle-deg` `--csv` | **Comms › Sun outages**: each option in the page; Save CSV... (`--csv`) | `tests/test_sun_outage.py` | OK |
 | `contact` | `--study` `--csv` | **Scenario › Contact**: **Run study** and **Save CSV...** | OK |
+| `payloads` | `--payload` `--along-run` `--run` `--store` `--spacecraft` `--csv` `--pass-on` `--node` `--out` | **Scenario › Payloads**, its **Save CSV...** and **Pass on** | OK |
 | `orbit-knowledge` | `--run` `--store` `--spacecraft` `--stations` `--range-m` `--range-bias-m` `--range-rate-m-s` `--angle-deg` `--gnss-m` `--interval-s` `--until-day` `--start-position-m` `--start-velocity-m-s` `--drag-pct` `--acceleration-m-s2` `--csv` | **Orbit › Orbit knowledge**: each option in the page; Save CSV... (`--csv`) | `tests/test_orbit_knowledge.py` | OK |
 | `make-tle` | `--spacecraft` `--from-day` `--to-day` `--epoch` `--number` `--designator` `--store` `--out` | **Orbit › TLE from a run**: each option in the page; Save TLE... (`--out`) | `tests/test_tle_fit.py` | OK |
 | `coverage` | `--run` `--store` `--spacecraft` `--elevation-deg` `--cone-deg` `--item` `--at-least` `--sun-elevation-deg` `--latitude-deg` `--longitude-deg` `--cell-deg` `--csv` | **Orbit › Coverage**: each option in the page (the last run, or the run opened); Save CSV... (`--csv`) | `tests/test_coverage.py` | OK |
@@ -487,13 +499,13 @@ In the app, the file dialogs do the work of the other `--out` and
 of the scenario file through its widget, as a user does. Then it reads
 the scenario back as Save does.
 
-The file has 976 fields. 693 pass the test. 27 always hold a record and
-pass through that record's fields. 256 are on this list, with their
+The file has 1318 fields. 1019 pass the test. 32 always hold a record and
+pass through that record's fields. 267 are on this list, with their
 reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 
 | Field | Why the strict test does not change it in a form | Status |
 |---|---|---|
-| `schema_version`, and `version` of the thermal, budgets and operations sections | The format version: written on save, one value | OK |
+| `schema_version`, and `version` of the thermal, budgets, operations and payloads sections | The format version: written on save, one value | OK |
 | `configuration` | Not in the file: read from the file that `config_file` names | OK |
 | `config_file` | Scenario › Assumptions picks the file in a file dialog | OK |
 | `fsw_exports[]` (`spacecraft`, `path`, `config_digest`, `exported_utc`, `basilisk_revision`, `parts`) | Written by Software › Projects › Export...; a record, not an input | OK |
@@ -503,7 +515,8 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `meshes[]` of a 3D model (4 fields), a part's `mesh_index` and `mesh_group` | Set by Import mesh... and the units and axis it asks for; a mesh goes with its last part | OK |
 | `source_id` of a part, an equipment item and a budget item | The item's ID in an imported IDM-CIC model | OK |
 | `source_file`, `source_sha256`, `source_path` of a model's mass properties | Set by Import mass properties... | OK |
-| `parts[].shape`, `mission_sequence[].kind` | Chosen in Add's menu, which offers each value; an item keeps it | OK |
+| `payloads.items[].optical`, `.infrared`, `.radar`, `.receiver`, `.occultation`, `.altimeter`, `.surveillance`, `.broadband` | The record of the kind: it is there when the kind is, and the form has its fields | OK |
+| `parts[].shape`, `mission_sequence[].kind`, `payloads.items[].kind` | Chosen in Add's menu, which offers each value; an item keeps it | OK |
 | `parts[].color` | The colour button opens the colour dialog, which its own test drives | OK |
 | `mission_sequence[].children` | Add inside and Remove on the step picked; its own test drives them | OK |
 | `element_frame` of an orbit | Element plane converts the elements as it switches, so the other fields change with it; its own test drives it | OK |

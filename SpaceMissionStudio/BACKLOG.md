@@ -26,6 +26,14 @@ what still feels slow (2026-12-27).
   step is 0.8 mm from its reference after 6 h, and with it 0.53 m. For
   F-07, Basilisk computes geodetic altitudes itself. For F-16, it no
   longer asks github.com at import. The first two move results a little.
+- **The weather profiles of a payload from an almanac** (decision PAY-18).
+  The navigation satellites are in their nominal slots. To predict single
+  profiles, read a YUMA or SEM almanac file into the scenario.
+- **More of the payloads** (decisions PAY-1 to PAY-30):
+  - **Orbit › Coverage** with the field of view of a payload.
+  - Beams that hop, or that follow a place on the ground.
+  - An altimeter in delay-Doppler (SAR) mode, and one around another body.
+  - The page **Payloads** in C++, with the other forms.
 - **More of the radiation dose.** Solar protons, and the thickness in each
   direction from the 3D model. A review of clause 9 of
   ECSS-E-ST-10-04C, which the tailoring leaves out: it needs the
@@ -51,7 +59,7 @@ what still feels slow (2026-12-27).
     The place is the app or the fork's copy of the module. The rest of
     Basilisk stays as it is.
   - It changes the rod command and the wheel speeds of the templates with
-    rods. These are 13, 21, 23, 26, 27, 33 to 36, 48, 51 and 52. Their
+    rods. These are 13, 21, 23, 26, 27, 33 to 36, 48, 51, 52 and 55. Their
     baselines are recorded again, so the owner has to agree first. The
     wider tolerances can then go.
 
@@ -111,26 +119,17 @@ The owner put three items here on 2026-12-27, to start after the
 multi-body simulation. The first one, the rule on Python in time-critical
 features, is in "Done". These two follow, in this order.
 
-- **Ground link, phase 2: in work.** The owner gave a brief
-  on 2026-12-27. It comes after the rule on Python (decision NP-1).
-  - Goal: a ground tool shows a run and commands it. A run sends its
-    telemetry as CCSDS space packets. These are the ports of the flight
-    software, the state of the spacecraft and the events. Today only the
-    ports go out, and nothing comes in.
-  - Commands: a ground tool sends CCSDS command packets. SMS records each
-    one with its simulation time, so that a replay gives the same run.
-  - Neutral: SMS depends on standards, not on one ground tool. One XTCE
-    file describes all packets and commands. An optional writer makes the
-    configuration files of a tool, Yamcs first.
-  - Limits: SMS contains no code of a ground tool. The link is C++, on
-    this computer only. Without the link, no result changes.
-  - Result of phase 1: one pull request with the brief, the trial and the
-    design. It has no production code.
-  - Approved: on 2026-12-29 the owner approved the design with all its
-    recommendations (decisions GL-11 to GL-20). Phase 2 builds it in six
-    milestones: `docs/ground-link/GROUND_LINK_PLAN.md`, section 12.
-
-  The C++ code for packets and transport must also fit the link to cFS below.
+- **Ground link: built, with these items left.** A run sends its telemetry
+  to a ground tool, takes commands from it and repeats a run with them
+  (`docs/models/ground-link.md`, decisions GL-1 to GL-64). Its C++ code for
+  packets and transport must also fit the link to cFS below.
+  - Before the release that has it: a person who does not know Yamcs does the
+    how-to `docs/user-manual/ground-link.md` once. Write down the steps that
+    were not clear and the time (GL-17).
+  - Later: a ground tool on another computer (GL-14), commands for the
+    pointing mode (GL-19), a pace for a run without the 3D view.
+  - Left out: OpenC3 COSMOS, because its licence is not an open-source one
+    (GL-20).
 - **An interface to NASA's core Flight System (cFS).** The owner gave a brief
   on 2026-12-27. It comes after the ground link, with the same gate.
   Phase 1 is a trial and a design in one pull request, and it waits for
@@ -146,8 +145,11 @@ features, is in "Done". These two follow, in this order.
     as long as its simulated time. Without cFS, no result changes.
   - Later than this: cFS on a flight computer in an emulator (QEMU)
 
-  The brief was written for Basilisk 2.12.0 and `bsk-sdk`. Check both
-  against the Basilisk version of that time.
+  - Result of phase 1: the design with its questions for the owner is
+    `docs/cfs/CFS_PLAN.md`, the trial is `docs/developer/cfs-trial/`.
+    The owner approved it with all its recommendations on 2026-12-29
+    (decisions CFS-11 to CFS-19). Phase 2 builds it in eight milestones,
+    after the ground link is in `develop`.
 
 ### Drop unless a user asks
 
@@ -205,6 +207,12 @@ features, is in "Done". These two follow, in this order.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **The thermal orbit-periodic start stays as it is** (decided by the
+  owner on 2026-12-29, decision TSP-3). It stops while its real distance
+  to the periodic state is 3 to 15 times its estimate: 0.03 to 0.2 K on
+  the thermal templates (26, 33 to 36 and 48). That is small, so the
+  results and the golden files stay. No code change.
 
 - **The rule: no Python in time-critical features.** Recorded on
   2026-12-29 (decisions NP-1 and NP-2): one item in the hard rules of

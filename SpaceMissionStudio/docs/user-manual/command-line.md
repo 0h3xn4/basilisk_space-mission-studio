@@ -49,7 +49,7 @@ reason.
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 44, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 46, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -131,7 +131,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 44, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 46, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```
@@ -355,6 +355,28 @@ octa-sat: 3D model, 6 part(s): bus (prism, 232 kg), panel +y (panel, 10 kg), pan
 `validate` also warns when the stored values are different from the
 model. The ICD gives the file formats (`compliance/docs/ICD.md`, 5.3.11).
 
+## Ground link
+
+A run can send its telemetry to a ground tool on this computer, as CCSDS
+space packets. [The ground link](../models/ground-link.md) describes the
+packets.
+
+| Command | What it does |
+|---|---|
+| `ground-link describe scenario.json` | Lists the packets and the commands of a run: each value with its unit and limits, each argument with its range. `--sil sat-1=prog` adds the commands of a flight software program: it starts the program, asks for them and ends it |
+| `ground-link files scenario.json --out FOLDER` | Writes a folder for each spacecraft. `ground_link.xtce.xml` describes the packets in XTCE 1.2. `ground_link.txt` has the address and the packets as text. `--ground-link udp:PORT` or `tcp:PORT` gives the address of the run for this text. `--tool yamcs` or `--tool ait` also writes the files of that ground tool ([The ground link](../models/ground-link.md#files-for-a-ground-tool)). `--sil` as above |
+| `run scenario.json --out-dir out --ground-link tcp:10015` | Runs the scenario and sends the packets. The run listens on port 10015 of this computer and waits for the ground tool. `--ground-link-wait SECONDS` says how long (60; 0 does not wait). `udp:10015` sends the packets to the port and does not wait. Each other spacecraft has the next port. `sil` has the same options |
+| `run scenario.json --out-dir out --ground-link tcp:10015 --ground-commands` | The same, and the ground tool can send commands. The run writes them into `ground_commands_<spacecraft>.txt` in the folder. Over UDP, `--ground-link udp:10015:10025` gives the port for the commands. `sil` writes the record into its `--trace-dir` |
+| `run scenario.json --out-dir out2 --repeat-commands out/ground_commands_sat-1.txt` | Repeats the commands of a record at their steps. The results are the same as those of the first run. With more spacecraft, write `--repeat-commands sat-1=FILE`, once for each |
+
+At its end the run prints how many packets went out and how many commands it
+accepted and refused. Without a command, the results are the same as those of
+a run without the link.
+
+The link needs its part in C++. The installers for Linux and Windows have
+it. An installation from source needs a build
+([cpp/README.md](../../cpp/README.md)).
+
 ## Orbit files (CCSDS)
 
 | Command | What it does |
@@ -362,6 +384,7 @@ model. The ICD gives the file formats (`compliance/docs/ICD.md`, 5.3.11).
 | `ccsds-validate file.opm ...` | Checks OPM, OMM or OEM files against the standard |
 | `ccsds-export scenario.json --out dir` | Writes the start state of each spacecraft as an OPM (an OMM for a TLE spacecraft) |
 | `contact scenario.json` | How two spacecraft touch at the ports of a docking, or how one touches flat ground: the force, the rebound and whether the ports join. It runs a contact study of the scenario, beside the run. Options: `--study NAME` (which one, when there are more), `--csv FILE.csv` (the course of every step). In the app: **Scenario › Contact**. See [Contact studies](../models/contact.md) |
+| `payloads scenario.json` | What each payload of the scenario gives in its design case: ground resolution, strip, signal-to-noise ratio, data and power. Options: `--payload NAME` (only this one), `--along-run` (run the scenario, and show what the payload saw), `--run ID` (the same from a saved run; `--store DIR` tells where it is), `--spacecraft NAME` (which carrier), `--csv FILE.csv` (every value at every time), `--pass-on instrument heat detector` with `--out NEW.json` (write a scenario in which the spacecraft has the values of the payload; one of the three or more), `--node NAME` (the thermal node for the heat). In the app: **Scenario › Payloads**. See [Payload: camera for reflected sunlight](../models/payload-camera.md) |
 | `orbit-knowledge scenario.json` | How well the orbit can be known with the ground stations of the scenario, and how fast it is lost. Options: `--run N` (read a saved run), `--store`, `--spacecraft`, `--stations`, `--range-m`, `--range-rate-m-s`, `--angle-deg` and `--gnss-m` (the noise, or `none`), `--range-bias-m`, `--interval-s`, `--until-day` (the last measurement), `--start-position-m`, `--start-velocity-m-s`, `--drag-pct`, `--acceleration-m-s2`, `--csv FILE.csv`. In the app: **Orbit › Orbit knowledge**. See [Orbit knowledge](../models/orbit-knowledge.md) |
 | `make-tle 12 --out sat.tle` | A TLE that stays close to saved run 12, or to a CCSDS OEM file given in its place, and how far it is from it. Options: `--spacecraft`, `--from-day` and `--to-day` (the part to fit), `--epoch start` or `end`, `--number`, `--designator`, `--store`. In the app: **Orbit › TLE from a run**. See [A TLE from a run](../models/tle-from-a-run.md) |
 | `coverage scenario.json` | How often the spacecraft see each place on the Earth, and how long it waits in between. It runs the scenario first, or reads a saved run with `--run N`. Options: `--spacecraft`, `--elevation-deg` (10), `--cone-deg` or `--item` (the field of view), `--at-least` (spacecraft at once), `--sun-elevation-deg` (daylight), `--latitude-deg SOUTH NORTH`, `--longitude-deg WEST EAST`, `--cell-deg` (2), `--store`, `--csv FILE`. In the app: **Orbit › Coverage**. See [Coverage and revisit](../models/coverage.md) |

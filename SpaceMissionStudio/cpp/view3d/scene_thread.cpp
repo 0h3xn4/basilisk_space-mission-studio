@@ -22,8 +22,8 @@
 namespace sms {
 
 SceneThread::SceneThread(std::unique_ptr<GlContext> context, QObject* receiver,
-                         std::function<void(const Drawn&)> done)
-  : context_(std::move(context)), receiver_(receiver), done_(std::move(done))
+                         std::function<void(const Drawn&)> done, std::function<void()> arrived)
+  : context_(std::move(context)), receiver_(receiver), done_(std::move(done)), arrived_(std::move(arrived))
 {
     context_->giveTo(this);
     start();
@@ -75,7 +75,11 @@ void
 SceneThread::run()
 {
     {
-        Renderer renderer(*context_);
+        Renderer renderer(*context_, [this] {
+            if (arrived_) {
+                QMetaObject::invokeMethod(receiver_, arrived_, Qt::QueuedConnection);
+            }
+        });
         QMutexLocker lock(&guard_);
         while (true) {
             while (!next_ && !stop_) {
@@ -90,8 +94,9 @@ SceneThread::run()
             QElapsedTimer clock;
             clock.start();
             renderer.change(scene.changes, scene.dropped);
-            Drawn drawn{renderer.draw(scene), scene.number, 0.0, {}, renderer.fault(),
-                        renderer.pictureSize(Picture::Body), renderer.pictureSize(Picture::Stars)};
+            Drawn drawn{renderer.draw(scene, waited), scene.number, 0.0, {}, renderer.fault(),
+                        renderer.pictureSize(Picture::Body), renderer.pictureSize(Picture::Stars),
+                        renderer.globe()};
             drawn.renderer = renderer.name();
             drawn.tookMs = static_cast<double>(clock.nsecsElapsed()) / 1.0e6;
             if (!waited) {

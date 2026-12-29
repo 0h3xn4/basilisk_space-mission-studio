@@ -689,7 +689,7 @@ file.
 | Commands | From Yamcs, over TCP and UDP | Both work, with the answer | Answer in the same step |
 | Exact replay | 20 random runs, a long run in segments, a program | 0 of 20 differ | Identical bits |
 | Writers | A clean Yamcs with only the files. Two runs, both in the archive | 427 and 427 packets | All packets |
-| No Python in the step | A count of the Python calls during a run | 50 and 50 | The same count |
+| No Python in the step | A count of the Python calls in each step, in all threads | 194 and 194, template 07 (GL-65) | The link adds none |
 | Time in the step | 7 packets in each step | 23 µs median, 62 µs for 99 % | A median below 100 µs in CI |
 | Robustness | The four cases of the trial, and random bytes | The run went on in each | The run goes on, with its text |
 | Network | Section 10.1 | - | Refused |

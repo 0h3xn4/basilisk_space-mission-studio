@@ -59,6 +59,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..engine import run_store
+from ..operations.new_target import with_target
 from ..schema.scenario import Scenario, ScenarioValidationError, new_scenario_id
 from .actions import ActionRegistry
 from .menu_bar import build_menu_bar, place_command
@@ -99,7 +100,8 @@ from .thermal_widget import ThermalWidget
 from .thermal_workspace import ThermalWorkspace
 from .pipeline_view import PipelineView
 from .main_window_power import add_power_area, build_power_area
-from . import main_window_solve, main_window_sweep
+from . import main_window_ground_link, main_window_solve, main_window_sweep
+from .operations_editor import default_section
 from .plan_widget import PlanWidget
 from .scenario_explainer_widget import ScenarioExplainerWidget
 from .settings_page import SettingsPage
@@ -619,6 +621,12 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.plots_share = share_plots(self.results_widget, "Plots", (self.results_views, 1), [], parent=self)
         # The run in 3D, inside the app (the web view is made when first shown).
         self.mission_view_widget = MissionViewWidget()
+        targets = self.mission_view_widget.targets  # the map's: seen by the cameras, or added by a click
+        targets.watch.events_changed.connect(functools.partial(self.event_timeline_widget.set_extra_events,
+                                                               source="targets"))
+        targets.panel.add_requested.connect(self._add_map_target)
+        targets.panel.edit_requested.connect(self._edit_map_target)
+        targets.set_section(self.scenario_editor.operations())
         self.mission_view_widget.set_time_cursor(self.time_cursor)
         self.results_views.addTab(self.mission_view_widget, "3D View")
         yield
@@ -665,6 +673,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.libration_view_widget = LibrationViewWidget(self)
         self.libration_view_widget.set_time_cursor(self.time_cursor)
         self.libration_view_widget.hide()
+        self.ground_link_results = main_window_ground_link.build_results(self)  # in Results after a run with a ground link
         yield
 
         # Compare is a view of the results (§5.2), after them.
@@ -718,6 +727,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         monte_carlo_enabled.toggled.connect(self.run_page.set_monte_carlo_enabled)
         self.run_page.set_monte_carlo_enabled(monte_carlo_enabled.isChecked())
         self.run_page.enable_monte_carlo.connect(self._enable_monte_carlo)
+        main_window_ground_link.connect(self)
         self.run_views.addTab(self.run_page, "Run")
         self.run_views.addTab(self.plan_scroll, "Plan")
         self.run_views.addTab(self.pipeline_view, "Pipeline")
@@ -1996,7 +2006,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             self._model_dialog = ManualDialog(self, path)
         else:
             self._model_dialog.load(path)
-        self._model_dialog.setWindowTitle(f"Model page: {path.stem}")
+        self._model_dialog.setWindowTitle("How-to" if path.parent.name == "user-manual" else f"Model page: {path.stem}")
         show_window(self._model_dialog)
         if anchor:
             self._model_dialog.show_section(anchor)
@@ -2338,6 +2348,33 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
     def _on_add_operations_section(self) -> None:
         self.show_view(self.scenario_editor)
         self.scenario_editor.add_operations_section()
+
+    def _add_map_target(self, target) -> None:
+        """Add target on the 3D View's map: into the scenario's operations
+        section, a new one for a scenario without (decision FOV-8)."""
+        editor = self.scenario_editor
+        scenario = editor.draft_scenario()
+        section = editor.operations()
+        if section is None:
+            section = default_section(scenario)
+            turning = [item for item in section.spacecraft if item.agility.source != "limits"]
+            section.spacecraft = turning or section.spacecraft  # the others need values that only the user has
+        section, added = with_target(scenario, section, target)
+        editor.set_operations(section)
+        self.mission_view_widget.targets.set_section(section)
+        self.mission_view_widget.targets.added(target.name)
+        text = f"Added {target.name} to Scenario › Operations" + (f", and {added[0]}" if added else "")
+        scenario.operations = section
+        try:
+            scenario.validate()
+        except ScenarioValidationError as exc:
+            show_toast(self, f"{text}. Still to fill in: {exc}", kind="warning")
+        else:
+            show_toast(self, text)
+
+    def _edit_map_target(self, _name: str) -> None:
+        self.show_view(self.scenario_editor)
+        self.scenario_editor.show_operations("targets")
 
     def _on_operations_command(self) -> None:
         """A Tools › Scenario command of the operations section: its page,
@@ -2774,6 +2811,11 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._refresh_stale_banner(scenario)
         self._refresh_top_bar()
         self.scenario_editor.contact_result.set_scenario(scenario)
+        self.scenario_editor.payloads_group.result.set_scenario(scenario)
+        self.scenario_editor.ground_link_editor.set_scenario(scenario)
+        self.run_page.ground_link.refresh()
+        if hasattr(self, "mission_view_widget"):  # built after the first screen
+            self.mission_view_widget.targets.set_section(self.scenario_editor.operations())
         self.lifetime_widget.set_scenario(scenario)
         self.plan_widget.set_scenario(scenario)
         self.thermal_widget.set_scenario(scenario)  # Solve solves the editor's thermal model (thermal review TH-01)

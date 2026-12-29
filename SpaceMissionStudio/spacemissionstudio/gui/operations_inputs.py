@@ -52,6 +52,7 @@ from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QPlainTextEdit, QWidget)
 
+from ..schema import fields as schema_fields
 from . import units
 from .field_paths import tag
 from .theme import FIELD_WIDTH, ROW_HEIGHT, SPACE, set_role
@@ -138,6 +139,20 @@ def set_value(record, key: str, value, makers: dict | None = None) -> None:
         node[parts[-1]] = value
     else:
         setattr(node, parts[-1], value)
+
+
+def help_of(record: type) -> Callable[[str], str]:
+    """The schema's description of a field of ``record`` by its key
+    (``"agility.max_rate_deg_s"``): what the JSON page's hover shows."""
+    def describe(key: str) -> str:
+        cls, info = record, None
+        for part in key.split("."):
+            info = schema_fields.field(cls, part) if cls is not None else None
+            if info is None:
+                break
+            cls = schema_fields.field_record(cls, part)
+        return info.describe() if info is not None else ""
+    return describe
 
 
 def _same(new, old) -> bool:

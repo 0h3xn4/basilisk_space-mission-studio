@@ -41,6 +41,7 @@ uniform vec3 eye;         // the camera in the item's own coordinates, in two pa
 uniform vec3 eyeRemainder;
 uniform vec2 lens;
 uniform vec2 disc;        // half the size of a glow, in parts of the picture
+uniform vec4 window;      // the part of the picture that is on this shape: where it begins, and its size
 uniform float dotPx;
 uniform float nearest;
 uniform float level;      // the distance everything is drawn at with parallel rays; 0: the farther, the smaller
@@ -57,7 +58,7 @@ void main() {
   toSurface = p;
   surfaceNormal = normalTurn * normal;
   pointColour = ownColour;
-  at = texturePlace;
+  at = window.xy + window.zw * texturePlace;
   plane = position.xy;
   way = along;
   away = -p.z;
@@ -90,6 +91,66 @@ void main() {
 }
 )";
 
+// A piece of a line as two triangles of a width on the screen. Its ends come from kPoints under the names of kAsEnds.
+constexpr const char* kWide = R"(#version 330 core
+layout(lines) in;
+layout(triangle_strip, max_vertices = 4) out;
+in vec3 endToSurface[];
+in vec3 endColour[];
+in float endWay[];
+uniform vec2 lens;
+uniform float dotPx;
+uniform float nearest;
+uniform float level;
+uniform vec2 pixels;
+out vec3 toSurface;
+out vec3 surfaceNormal;
+out vec3 pointColour;
+out vec2 at;
+out vec2 plane;
+out float way;
+out float away;
+vec2 onScreen(vec3 p) { return vec2(p.x, -p.y) * lens * pixels / (level > 0.0 ? level : -p.z); }
+void corners(vec3 p, float along, vec3 tint, vec2 aside) {
+  for (int side = -1; side <= 1; side += 2) {
+    toSurface = p;
+    surfaceNormal = vec3(0.0);
+    pointColour = tint;
+    at = plane = vec2(0.0);
+    way = along;
+    away = -p.z;
+    float w = level > 0.0 ? level : away;
+    gl_Position = vec4(p.x * lens.x, -p.y * lens.y, level > 0.0 ? 0.0 : away - 2.0 * nearest, w);
+    gl_Position.xy += float(side) * aside / pixels * w;
+    EmitVertex();
+  }
+}
+void main() {
+  vec3 a = endToSurface[0], b = endToSurface[1];
+  float wayA = endWay[0], wayB = endWay[1];
+  if (level == 0.0) {  // what is behind the camera is cut off
+    if (max(-a.z, -b.z) <= nearest) return;
+    float cut = clamp((nearest + a.z) / (a.z - b.z), 0.0, 1.0);
+    if (-a.z < nearest) {
+      a = vec3(mix(a.xy, b.xy, cut), -nearest);
+      wayA = mix(wayA, wayB, cut);
+    } else if (-b.z < nearest) {
+      b = vec3(mix(a.xy, b.xy, cut), -nearest);
+      wayB = mix(wayA, wayB, cut);
+    }
+  }
+  vec2 ahead = onScreen(b) - onScreen(a);
+  if (length(ahead) < 1e-6) return;
+  vec2 aside = normalize(vec2(-ahead.y, ahead.x)) * dotPx;
+  corners(a, wayA, endColour[0], aside);
+  corners(b, wayB, endColour[1], aside);
+  EndPrimitive();
+}
+)";
+constexpr const char* kAsEnds = "#define toSurface endToSurface\n#define pointColour endColour\n#define way endWay\n"
+                                "#define surfaceNormal endNormal\n#define at endAt\n#define plane endPlane\n"
+                                "#define away endAway\n";
+
 constexpr const char* kColours = R"(#version 330 core
 in vec3 toSurface;
 in vec3 surfaceNormal;
@@ -109,6 +170,7 @@ uniform vec2 reach;       // with parallel rays: the end of all distances and th
 uniform vec3 lighting;
 uniform float sunlight;   // the part of the Sun's light that a spacecraft gets
 uniform int mark;         // the number of a Dot
+uniform float before;     // the part of its distance that a wide line is drawn nearer
 out vec4 result;
 const float kPi = 3.14159265358979;
 const float kSun = 2.6;
@@ -177,6 +239,9 @@ void main() {
 #ifdef STROKE
   from -= 0.003 * (reach.x > 0.0 ? reach.y : away);  // before the surface it is on
 #endif
+#ifdef WIDE
+  from -= before * (reach.x > 0.0 ? reach.y : away);
+#endif
 #ifdef DOTS
   from -= 0.006 * (reach.x > 0.0 ? reach.y : away);  // and a marker before the line it is on
 #endif
@@ -197,6 +262,7 @@ settings(Shade shade)
         case Shade::Dots: return "#define DOTS\n";
         case Shade::Facet: return "#define FACET\n";
         case Shade::Stroke: return "#define STROKE\n";
+        case Shade::Wide: return "#define WIDE\n";
         case Shade::Plain: break;
     }
     return "";
@@ -246,7 +312,10 @@ Strokes::line(const Vec3& from, const Vec3& to, double way, const std::array<flo
     }
 }
 
-Renderer::Renderer(GlContext& context) : context_(context), gl(context.gl) {}
+Renderer::Renderer(GlContext& context, std::function<void()> arrived)
+  : context_(context), gl(context.gl), globe_(context.gl, std::move(arrived))
+{
+}
 
 Renderer::~Renderer()
 {
@@ -307,6 +376,7 @@ Renderer::forget()
     }
     programs_ = {};
     pictures_ = {};
+    globe_.forget();
     none_ = drawn_ = drawnColour_ = drawnDepth_ = read_ = readColour_ = 0;
     size_ = {};
     samples_ = -1;
@@ -338,8 +408,16 @@ Renderer::program(Shade shade)
         return made;
     }
     made.id = gl.glCreateProgram();
-    for (const auto& [kind, source] : {std::pair{GL_VERTEX_SHADER, kPoints}, {GL_FRAGMENT_SHADER, kColours}}) {
+    const bool wide = shade == Shade::Wide;
+    for (const auto& [kind, source] :
+         {std::pair{GL_VERTEX_SHADER, kPoints}, {GL_GEOMETRY_SHADER, kWide}, {GL_FRAGMENT_SHADER, kColours}}) {
+        if (kind == GL_GEOMETRY_SHADER && !wide) {
+            continue;
+        }
         QByteArray text(source);
+        if (wide && kind == GL_VERTEX_SHADER) {
+            text.insert(text.indexOf('\n') + 1, kAsEnds);
+        }
         text.insert(text.indexOf('\n') + 1, settings(shade)); // after the version
         const GLuint part = gl.glCreateShader(static_cast<GLenum>(kind));
         const char* line = text.constData();
@@ -423,7 +501,7 @@ Renderer::target(QSize size, int samples)
         gl.glRenderbufferStorageMultisample(GL_RENDERBUFFER, smooth, format, size.width(), size.height());
     };
     buffer(drawnColour_, GL_RGBA8, samples);
-    buffer(drawnDepth_, GL_DEPTH_COMPONENT24, samples);
+    buffer(drawnDepth_, GL_DEPTH24_STENCIL8, samples);
     buffer(readColour_, GL_RGBA8, 0);
     gl.glGenFramebuffers(1, &read_);
     gl.glBindFramebuffer(GL_FRAMEBUFFER, read_);
@@ -431,7 +509,7 @@ Renderer::target(QSize size, int samples)
     gl.glGenFramebuffers(1, &drawn_);
     gl.glBindFramebuffer(GL_FRAMEBUFFER, drawn_);
     gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, drawnColour_);
-    gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, drawnDepth_);
+    gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, drawnDepth_);
     size_ = size;
     samples_ = samples;
     return gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
@@ -481,7 +559,7 @@ Renderer::send(Shape& shape)
 }
 
 void
-Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const Vec3& eye)
+Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const Vec3& eye, bool complete)
 {
     Shape* shape = nullptr;
     if (item.shade != Shade::Glow) {
@@ -532,6 +610,8 @@ Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const
     gl.glUniform1i(place(with, "picture"), 0);
     vector("light", view * scene.light);
     pair("dash", item.dash, item.gap);
+    number("before", item.before);
+    gl.glUniform4f(place(with, "window"), 0.0F, 0.0F, 1.0F, 1.0F);
     pair("depth", kDepthFine, 1.0 / std::log2(1.0 + kDepthFine * scene.camera.farthest));
     gl.glActiveTexture(GL_TEXTURE0);
     gl.glBindTexture(GL_TEXTURE_2D, texture);
@@ -544,6 +624,20 @@ Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const
     (clear ? gl.glEnable : gl.glDisable)(GL_BLEND);
     gl.glBlendFunc(GL_SRC_ALPHA, adds ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
 
+    (item.layer > 0 ? gl.glEnable : gl.glDisable)(GL_STENCIL_TEST);
+    if (item.layer > 0) { // where this layer has been drawn already, nothing more
+        gl.glStencilFunc(GL_NOTEQUAL, item.layer, 0xFF);
+        gl.glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+    }
+
+    if (item.picture == Picture::Body && texture != 0 && globe_.open(scene.bodySquares)) {
+        const GlobeView from{item.place.inside(eye), turn, height * scene.pixels.height() / scene.pixels.width(), height,
+                             level, scene.pixels.height(), scene.bodyRadius, scene.bodyFlattening};
+        const int whole = std::max(0, static_cast<int>(std::lround(std::log2(pictureSize(Picture::Body).height() / 512.0))));
+        globe_.look(from, whole, scene.reduced, complete);
+        globe_.draw(place(with, "window"), texture);
+        return;
+    }
     if (shape == nullptr) {
         gl.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         return;
@@ -571,7 +665,7 @@ Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const
 }
 
 QImage
-Renderer::draw(const Scene& scene)
+Renderer::draw(const Scene& scene, bool complete)
 {
     if (scene.pixels.isEmpty() || !start() || !target(scene.pixels, scene.samples)) {
         return {};
@@ -582,14 +676,14 @@ Renderer::draw(const Scene& scene)
     gl.glDepthMask(GL_TRUE);
     gl.glClearColor(static_cast<float>(scene.background.redF()), static_cast<float>(scene.background.greenF()),
                     static_cast<float>(scene.background.blueF()), 1.0F);
-    gl.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    gl.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     const Turn view = scene.camera.axes().back();
     Vec3 eye = scene.origin + scene.camera.position;
     if (scene.camera.parallel) { // from so far that nothing is behind it
         eye = eye + scene.camera.axes() * Vec3{0.0, 0.0, scene.camera.farthest};
     }
     for (const Item& item : scene.items) {
-        drawItem(item, scene, view, eye);
+        drawItem(item, scene, view, eye, complete);
     }
     gl.glBindVertexArray(0);
     gl.glBindFramebuffer(GL_READ_FRAMEBUFFER, drawn_);

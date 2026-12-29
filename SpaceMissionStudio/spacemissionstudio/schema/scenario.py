@@ -80,7 +80,9 @@ from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
 from . import firmware as firmware_schema
 from . import flight_software as flight_software_schema
+from . import ground_link as ground_link_schema
 from . import operations as operations_schema
+from . import payloads as payloads_schema
 from . import solve as solve_schema
 from . import sweep as sweep_schema
 from . import thermal as thermal_schema
@@ -2295,6 +2297,10 @@ class SpacecraftConfig:
     # (schema.flight_software.FlightSoftwareConfig, slice SW-22). Written
     # only when set.
     flight_software: flight_software_schema.FlightSoftwareConfig | None = None
+    # What its ground link sends, and the arguments of its flight software
+    # program's commands (schema.ground_link.GroundLinkConfig, schema 46).
+    # Written only when set.
+    ground_link: ground_link_schema.GroundLinkConfig | None = None
 
     power: PowerConfig | None = None
     rf_link: RFLinkConfig | None = None
@@ -2484,6 +2490,7 @@ class SpacecraftConfig:
         timeline_errors = attitude_timeline_errors(self)
         _require(not timeline_errors, timeline_errors[0] if timeline_errors else "")
         flight_software_schema.validate_spacecraft(self)
+        ground_link_schema.validate_spacecraft(self)
         if self.fsw_mode == "sunSafePoint" and self.fsw_params.get("use_css_estimation"):
             _require(any(s.kind == "coarse_sun_sensor" for s in self.sensors),
                       f"{self.name}: fsw_params['use_css_estimation'] is set but this spacecraft has no "
@@ -3676,6 +3683,10 @@ class Scenario:
     # schema 42, decision MB-19), which engine.contact simulates beside the
     # run. Written only when there is one.
     contact_studies: list = field(default_factory=list)  # list[ContactStudyConfig]
+    # The payloads and who carries them (schema 45, decision PAY-1):
+    # schema.payloads.PayloadsConfig; None (the default) saves and hashes
+    # as before.
+    payloads: payloads_schema.PayloadsConfig | None = None
     # The parameter sweep (schema 29, decision PS-1): schema.sweep.SweepConfig;
     # None (the default) saves and hashes as before.
     sweep: sweep_schema.SweepConfig | None = None
@@ -4316,7 +4327,7 @@ class Scenario:
 
     # -- (de)serialization -------------------------------------------------
     def _validate_optional_sections(self) -> None:
-        """Each set optional section (operations, sweep, solve) is its config
+        """Each set optional section (operations, payloads, sweep, solve) is its config
         record, valid against this scenario."""
         for name, _module, config_class in _optional_sections():
             section = getattr(self, name)
@@ -4393,6 +4404,8 @@ class Scenario:
             sc["attitude_timeline"] = _attitude_timeline(sc.pop("attitude_timeline", []), f"{where}.attitude_timeline")
             sc["flight_software"] = flight_software_schema.from_dict(
                 sc.pop("flight_software", None), f"{where}.flight_software", _record, _records, _fields_of)
+            sc["ground_link"] = ground_link_schema.from_dict(
+                sc.pop("ground_link", None), f"{where}.ground_link", _record, _records, _fields_of)
             for name in ("sensors", "actuators"):
                 for k, item in enumerate(sc[name]):
                     if item.mount is not None:
@@ -4535,6 +4548,7 @@ def _optional_sections() -> tuple:
     config class)``: None (the default) is left out of a saved file, so a
     scenario without one saves, and hashes, as before."""
     return (("operations", operations_schema, operations_schema.OperationsConfig),
+            ("payloads", payloads_schema, payloads_schema.PayloadsConfig),
             ("sweep", sweep_schema, sweep_schema.SweepConfig),
             ("solve", solve_schema, solve_schema.SolveConfig))
 
@@ -4632,6 +4646,9 @@ def _compact_spacecraft(sc: dict) -> None:
     section = flight_software_schema.compact(sc.pop("flight_software", None) or {})
     if section:  # written only when set (slice SW-22)
         sc["flight_software"] = section
+    link = ground_link_schema.compact(sc.pop("ground_link", None) or {})
+    if link:  # written only when set (schema 46)
+        sc["ground_link"] = link
     if not sc.get("slosh"):  # written only when set (schema 20)
         sc.pop("slosh", None)
     arms_schema.compact(sc)
@@ -4948,13 +4965,15 @@ def scenario_text(scenario: Scenario) -> str:
     return json.dumps(scenario.to_dict(), indent=2) + "\n"
 
 
-def parse_scenario_text(text: str, source: str) -> Scenario:
+def parse_scenario_text(text: str, source: str, *, leave_out_models: bool = False) -> Scenario:
     """A scenario file's text, parsed, migrated and type-checked but NOT
     validated (``load_scenario`` validates it; the editor's JSON view loads
     it into the editor, which shows its problems). Raises
     :class:`ScenarioJSONError` for text that is not JSON, and
     :class:`ScenarioValidationError` for one that is not a scenario; both
-    messages start with ``source``."""
+    messages start with ``source``. ``leave_out_models``: each spacecraft's
+    3D model is dropped after the migration, for a list that shows only
+    what the scenario is (:func:`load_scenario_summary`, decision PERF-1)."""
     from . import migrations  # local import: avoids a cycle at module load time
 
     try:
@@ -4972,6 +4991,10 @@ def parse_scenario_text(text: str, source: str) -> Scenario:
 
     try:
         raw = migrations.migrate(raw)
+        if leave_out_models:
+            for spacecraft in raw.get("spacecraft") or []:
+                if isinstance(spacecraft, dict):
+                    spacecraft.pop("model", None)
         scenario = Scenario.from_dict(raw)
     except ScenarioValidationError:
         raise
@@ -4984,13 +5007,10 @@ def parse_scenario_text(text: str, source: str) -> Scenario:
     return scenario
 
 
-def load_scenario(path: str | Path) -> Scenario:
-    """Load, migrate (if needed), and validate a scenario file. Raises
-    :class:`ScenarioValidationError` with a specific message on anything
-    malformed -- never returns a partially-populated or silently-defaulted
-    :class:`Scenario`.
-    """
-    path = Path(path)
+def _read_scenario_file(path: Path) -> str:
+    """The text of the scenario file ``path``, read at most
+    ``MAX_SCENARIO_FILE_BYTES`` deep; a refusal naming the file when it
+    cannot be read, is too large or is not UTF-8."""
     try:
         with path.open("rb") as stream:  # bounded: a 50 MB file, or /dev/zero, is refused, not read (audit R9)
             data = stream.read(MAX_SCENARIO_FILE_BYTES + 1)
@@ -5007,7 +5027,29 @@ def load_scenario(path: str | Path) -> Scenario:
         raise ScenarioValidationError(f"{path}: could not read file ({exc.strerror or exc})") from exc
     except UnicodeDecodeError as exc:
         raise ScenarioValidationError(f"{path}: not a scenario file (not UTF-8 text: {exc.reason})") from exc
-    scenario = parse_scenario_text(text, str(path))
+    return text
+
+
+def load_scenario_summary(path: str | Path) -> Scenario:
+    """The scenario file ``path`` for a list that shows what it is (Home's
+    template cards: name, description, mode, spacecraft, orbit): read,
+    migrated and type-checked like :func:`load_scenario`, but without the
+    spacecraft's 3D models and NOT validated. Opening a scenario still
+    goes through :func:`load_scenario`, which checks the whole model. A
+    detailed model made the 54 templates 17 MB, and Home took 0.8 s to
+    read them all in full (decision PERF-1)."""
+    path = Path(path)
+    return parse_scenario_text(_read_scenario_file(path), str(path), leave_out_models=True)
+
+
+def load_scenario(path: str | Path) -> Scenario:
+    """Load, migrate (if needed), and validate a scenario file. Raises
+    :class:`ScenarioValidationError` with a specific message on anything
+    malformed -- never returns a partially-populated or silently-defaulted
+    :class:`Scenario`.
+    """
+    path = Path(path)
+    scenario = parse_scenario_text(_read_scenario_file(path), str(path))
     from ..config import files as config_files  # local import: config is a sibling package
 
     config_files.attach(scenario, path.resolve().parent)

@@ -15,20 +15,32 @@
 
 
 #include "craft_values.h"
+#include "globe.h"
 #include "mission_view.h"
 #include "model_figure.h"
 
+#include <QBuffer>
+#include <QFile>
 #include <QJsonArray>
+#include <QTemporaryDir>
 #include <QTest>
+#include <QtEndian>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <set>
+#include <vector>
 
+using sms::GlobePiece;
+using sms::GlobeView;
 using sms::MissionData;
 using sms::MissionScene;
 using sms::MissionView;
 using sms::ModelFigure;
 using sms::Reference;
+using sms::Tile;
+using sms::TilePack;
 using sms::Turn;
 using sms::Vec3;
 
@@ -62,6 +74,83 @@ runOf(const QJsonValue& angles)
             {"crafts", QJsonArray{craft}},
             {"extent", 7700.0},
             {"orbit_fraction", 0.05}};
+}
+
+/// The colour of a square: another one for each.
+QColor
+colourOf(const Tile& tile)
+{
+    return {40 * tile.level, 10 * tile.x, 10 * tile.y};
+}
+
+/// A file of squares of 8 x 8 pixels in `folder`, as globe.h describes it.
+void
+writeSquares(const QString& folder, const std::vector<Tile>& tiles)
+{
+    QByteArray head = "SMSTILE1", pictures;
+    const auto add = [&](auto number) {
+        const auto bytes = qToLittleEndian(number);
+        head.append(reinterpret_cast<const char*>(&bytes), sizeof(bytes));
+    };
+    add(std::uint32_t{8});
+    add(static_cast<std::uint32_t>(tiles.size()));
+    const std::size_t start = 16 + 24 * tiles.size();
+    for (const Tile& tile : tiles) {
+        QImage picture(8, 8, QImage::Format_RGB32);
+        picture.fill(colourOf(tile));
+        QByteArray bytes;
+        QBuffer buffer(&bytes);
+        picture.save(&buffer, "PNG");
+        for (const int number : {tile.level, tile.x, tile.y}) {
+            add(static_cast<std::uint32_t>(number));
+        }
+        add(static_cast<std::uint32_t>(bytes.size()));
+        add(static_cast<std::uint64_t>(start + static_cast<std::size_t>(pictures.size())));
+        pictures += bytes;
+    }
+    QFile file(folder + QStringLiteral("/01.tiles"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(head + pictures);
+}
+
+/// Levels 1 to 4, but nothing finer than level 1 west of Greenwich.
+std::vector<Tile>
+manySquares()
+{
+    std::vector<Tile> tiles;
+    for (int level = 1; level <= 4; ++level) {
+        for (int y = 0; y < 1 << level; ++y) {
+            for (int x = level == 1 ? 0 : 1 << level; x < 2 << level; ++x) {
+                tiles.push_back({level, x, y});
+            }
+        }
+    }
+    return tiles;
+}
+
+/// Seen from `away` [Earth radii] above longitude 90 degrees west or east on the equator, straight down.
+GlobeView
+above(double away, bool east)
+{
+    const double y = east ? 1.0 : -1.0;
+    GlobeView view;
+    view.eye = {0.0, y * away * 6378.137, 0.0};
+    view.toCamera = Turn{-y, 0, 0, 0, 0, 1, 0, y, 0}; // west to the left, north up
+    view.lensAcross = view.lensUp = 2.0;
+    view.high = 600;
+    view.radius = 6378.137;
+    view.flattening = 0.00335;
+    return view;
+}
+
+int
+finest(const std::vector<GlobePiece>& pieces)
+{
+    int level = -1;
+    for (const GlobePiece& piece : pieces) {
+        level = std::max(level, piece.picture.level);
+    }
+    return level;
 }
 
 /// Two unit squares across x, "near" 1 m before "behind", and a dashed line with words between them, seen from +x.
@@ -484,6 +573,105 @@ class TestView3d : public QObject
         QVERIFY(items.back().dash > 0.0);
         QCOMPARE(figure.firstShape(), 1);
         QCOMPARE(figure.lastShape(), 9);
+    }
+
+    void aFolderOfSquaresIsRead()
+    {
+        const QTemporaryDir folder;
+        QVERIFY(TilePack::open(folder.path()) == nullptr); // nothing in it
+        writeSquares(folder.path(), {{1, 0, 0}, {1, 3, 1}, {2, 7, 3}});
+        const auto pack = TilePack::open(folder.path());
+        QVERIFY(pack != nullptr);
+        QCOMPARE(pack->pixels(), 8);
+        QCOMPARE(pack->coarsest(), 1);
+        QCOMPARE(pack->finest(), 2);
+        QVERIFY(pack->has({2, 7, 3}) && !pack->has({2, 0, 0}));
+        for (const Tile& tile : {Tile{1, 0, 0}, Tile{1, 3, 1}, Tile{2, 7, 3}}) {
+            QCOMPARE(pack->load(tile).pixelColor(4, 4), colourOf(tile));
+        }
+        QVERIFY(pack->load({2, 0, 0}).isNull());
+    }
+
+    void aFileThatIsSomethingElseIsLeftAlone_data()
+    {
+        QTest::addColumn<QByteArray>("bytes");
+        QTest::newRow("empty") << QByteArray();
+        QTest::newRow("another file") << QByteArray(200, 'x');
+        QTest::newRow("cut in its list") << QByteArray("SMSTILE1\x08\0\0\0\xff\0\0\0", 16);
+        QTest::newRow("too many squares") << QByteArray("SMSTILE1\x08\0\0\0\xff\xff\xff\xff", 16);
+    }
+
+    void aFileThatIsSomethingElseIsLeftAlone()
+    {
+        QFETCH(QByteArray, bytes);
+        const QTemporaryDir folder;
+        QFile file(folder.path() + QStringLiteral("/01.tiles"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(bytes);
+        file.close();
+        QVERIFY(TilePack::open(folder.path()) == nullptr);
+    }
+
+    void theNearerTheFinerTheSquares()
+    {
+        const QTemporaryDir folder;
+        writeSquares(folder.path(), manySquares());
+        const auto pack = TilePack::open(folder.path());
+        QVERIFY(pack != nullptr);
+        const auto from = [&](double away) { return finest(piecesFor(above(away, true), *pack, 0, 1.0, 1000)); };
+        QCOMPARE(from(400.0), -1); // the picture of the whole Earth is fine enough
+        QCOMPARE(from(1.2), 4);
+        int last = 4;
+        for (const double away : {1.5, 3.0, 10.0, 30.0, 100.0, 400.0}) {
+            const int level = from(away);
+            QVERIFY2(level <= last, qPrintable(QStringLiteral("%1 radii: %2").arg(away).arg(level)));
+            last = level;
+        }
+    }
+
+    void whatIsNotSeenHasNoSquares()
+    {
+        const QTemporaryDir folder;
+        writeSquares(folder.path(), manySquares());
+        const auto pack = TilePack::open(folder.path());
+        QVERIFY(pack != nullptr);
+        const auto pieces = piecesFor(above(1.1, true), *pack, 0, 1.0, 1000);
+        QVERIFY(!pieces.empty());
+        for (const GlobePiece& piece : pieces) { // 24.6 degrees to the horizon, around 90 degrees east on the equator
+            const double size = 180.0 / (1 << piece.patch.level);
+            const double west = -180.0 + size * piece.patch.x, north = 90.0 - size * piece.patch.y;
+            QVERIFY(west < 90.0 + 45.0 && west + size > 90.0 - 45.0);
+            QVERIFY(north > -45.0 && north - size < 45.0);
+        }
+    }
+
+    void withoutAFinerSquareTheCoarserOneIsShown()
+    {
+        const QTemporaryDir folder;
+        writeSquares(folder.path(), manySquares());
+        const auto pack = TilePack::open(folder.path());
+        QVERIFY(pack != nullptr);
+        QCOMPARE(finest(piecesFor(above(1.05, false), *pack, 0, 1.0, 1000)), 1);
+    }
+
+    void aViewNeverWantsMoreSquaresThanAllowed()
+    {
+        const QTemporaryDir folder;
+        writeSquares(folder.path(), manySquares());
+        const auto pack = TilePack::open(folder.path());
+        QVERIFY(pack != nullptr);
+        for (const std::size_t most : {std::size_t{0}, std::size_t{3}, std::size_t{20}}) {
+            std::set<Tile> pictures;
+            double covered = 0.0; // of the view: whatever the number, no hole
+            for (const GlobePiece& piece : piecesFor(above(1.3, true), *pack, 0, 0.1, most)) {
+                if (piece.picture.level >= 0) {
+                    pictures.insert(piece.picture);
+                }
+                covered += std::pow(4.0, -piece.patch.level);
+            }
+            QVERIFY(pictures.size() <= most);
+            QVERIFY(covered >= 0.5); // two squares of level 1 or more are in sight
+        }
     }
 
     void theWidgetDrawsWhatItIsGiven()
