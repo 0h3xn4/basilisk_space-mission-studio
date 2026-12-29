@@ -136,12 +136,12 @@
   "scenario_sha256": "3e6ece622c0b8b272642359418f17e05869e5216fab0f74f254846540c6a28b8"
  },
  "35_eo_operations_week": {
-  "saved_text_sha256": "dbbc3d39f324c279c5ab9771e37ddb84e40081298a220c74ffe06421802a4ae2",
-  "scenario_sha256": "5e81731e260507de43c3c7b77565e37302ef65b985542d4d34b2c19ce1af27bb"
+  "saved_text_sha256": "3fe5b9f743544bf1c8bcd49f3031cdbb94ad62a9c4477f76d4ea5ccaa2382ab6",
+  "scenario_sha256": "ffccbc64e36e2d45226906d38a31dc80df987f06b510ee4e11e899d8fbf4b259"
  },
  "36_constellation_operations": {
-  "saved_text_sha256": "52974abfaafeb9bfd307db68b73ccc6782a600857336d50200116fb96003ebb8",
-  "scenario_sha256": "a55f18855cd208f6c11bad1b6e8c78a255afb112dd0112836b4c8407d74784fc"
+  "saved_text_sha256": "bdfad133a6051e539c8bfb35a957d8fb9cbd347016e924bf1b705018c5fd609b",
+  "scenario_sha256": "02bb1c1765c434ff7e4ee575f8f007200d7dffbf8a83cf68bf3c2b20852dc0d6"
  },
  "37_monte_carlo_requirements_and_sensitivity": {
   "saved_text_sha256": "457beee119a0b70de6b9d1bee4dd91cef12b8bc2a49d25fb5dc2d9f75c7ba860",

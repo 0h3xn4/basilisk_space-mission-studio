@@ -173,6 +173,8 @@ contains no software of CNES.
 | Orbits | Vallado, *Fundamentals of Astrodynamics and Applications*; Curtis, *Orbital Mechanics for Engineering Students*; Schaub and Junkins, *Analytical Mechanics of Space Systems* |
 | Orbit design | Brouwer, The Astronomical Journal 64, 1959; Capderou, *Handbook of Satellite Orbits*, 2014 |
 | Coverage and revisit | Wertz, *Mission Geometry; Orbit and Constellation Design and Management*, 2001; Januszewski, Annual of Navigation 23, 2016; Copernicus SentiWiki, *S2 Mission* |
+| Ground that a camera sees, in the 3D View and the 2D map | Vallado, *Fundamentals of Astrodynamics and Applications*, algorithm SIGHT (the Earth scaled to a sphere) |
+| Field of view of the camera in templates 35 and 36 (15°) | From the 185 km swath and the 705 km altitude of Landsat 8: NASA, [*Operational Land Imager*](https://science.nasa.gov/mission/landsat/oli); USGS, [*Landsat 8*](https://www.usgs.gov/landsat-missions/landsat-8). 2 atan(92.5 / 705) = 14.95°. The example satellites are not Landsat 8, and NASA and USGS do not endorse this software |
 | Mission design | Wertz and Larson, *Space Mission Analysis and Design*, 3rd ed. |
 | SGP4, and a TLE from a run | Vallado et al., *Revisiting Spacetrack Report #3*, 2006, AIAA 2006-6753; Hoots and Roehrich, *Spacetrack Report No. 3*, 1980 |
 | Numerical integration | Prince and Dormand, J. Comput. Appl. Math. 7(1), 1981; Dormand and Prince, 1980 |

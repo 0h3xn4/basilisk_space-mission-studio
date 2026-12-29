@@ -29,6 +29,18 @@ _PAGE_STATE = ("JSON.stringify(Object.assign(MV.state(), {waiting: MV.dirty, aut
                "badge: MV.live ? document.getElementById('live').textContent : ''}))")
 
 
+def with_camera(scenario, fov_deg: float = 20.0, boresight=(-1.0, 0.0, 0.0)):
+    """``scenario`` with a camera of ``fov_deg`` mounted on its first spacecraft, looking along ``boresight``."""
+    from spacemissionstudio.schema.model import MountConfig, MountedEquipmentConfig, SpacecraftModelConfig
+
+    craft = scenario.spacecraft[0]
+    if craft.model is None:
+        craft.model = SpacecraftModelConfig()
+    craft.model.equipment = [MountedEquipmentConfig(name="camera", kind="camera", mount=MountConfig(
+        position_m=[0.0, 0.0, 0.0], field_of_view_deg=fov_deg, boresight=list(boresight)))]
+    return scenario
+
+
 def ask_page(qtbot, view, script: str):
     """The value of ``script`` in the web page of ``view``."""
     out = []

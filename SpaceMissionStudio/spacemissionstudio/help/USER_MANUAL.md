@@ -1786,7 +1786,10 @@ The **Timeline** area lists what occurred during the run:
 - eclipses (umbra or penumbra);
 - station-keeping, GEO and phasing burns, with the delta-V of each;
 - thruster firings;
-- mode changes (Sun or ground-station pointing, phasing drift).
+- mode changes (Sun or ground-station pointing, phasing drift);
+- targets in view of a camera ([Targets on the map](#targets-on-the-map)),
+  and the planned activities when there is a plan
+  ([Operations planning](#operations-planning)).
 
 It draws them as a timeline, with one row for each spacecraft and kind.
 Under it is a table that you can sort by each column. Each heading gives
@@ -2290,6 +2293,8 @@ draws the items below.
   default. It is lighter than the orbit and in another colour. It is
   solid where the spacecraft has flown, and dashed where it has yet to
   fly;
+* the ground that each camera sees now, and the ground that it has
+  covered so far ([What the cameras see](#what-the-cameras-see));
 * labels, and a panel with the time (ISO 8601 UTC), the time since the
   start and the playback speed;
 * the orbit and the attitude of one spacecraft in numbers, at the top
@@ -2327,6 +2332,121 @@ without a graphics card.
 On a computer without a graphics card (a software renderer such as
 SwiftShader or llvmpipe), the view starts in reduced quality. A choice
 in **Show** stays, and the view does not change it.
+
+#### What the cameras see
+
+A camera that is mounted on a spacecraft shows on the ground, on the
+globe and on the [2D map](#the-2d-map). This helps to see which places a
+camera covers, and when:
+
+* **the outline** is the edge of what the camera sees at the time shown.
+  On the globe, a faint cone goes from the spacecraft down to it. The
+  outline follows the recorded attitude: when the spacecraft turns, the
+  outline moves. When the camera sees past the horizon, the outline
+  closes along the horizon;
+* **the strip** is the ground that the camera has covered from the start
+  of the run to the time shown. Ground that it covered twice looks the
+  same as ground that it covered once.
+
+Both have the colour of the ground track of the spacecraft. They also
+grow while a run is in progress. The **Show** menu has a switch for each:
+**What the cameras see on the ground**, and **Ground the cameras have
+covered**. The map has the same two switches.
+
+**To add a camera:** open **3D model**, then **Equipment**. Add an item
+of the kind **camera** and give it a position, a boresight and a field of
+view. The field of view is the full angle of the cone. Templates 35, 36
+and 43 have such a camera.
+
+**When there is nothing to see:**
+
+* the spacecraft has no camera with a boresight and a field of view;
+* the run has no attitude. The view then draws the spacecraft facing the
+  Earth, but this is not where the camera points;
+* the camera looks away from the ground, for example during a slew;
+* the view does not know how the central body turns below the spacecraft.
+
+**How it is worked out.** The app cuts each direction on the edge of the
+field of view with the ellipsoid of the Earth (WGS-84). It uses the
+attitude of the run and the Earth-fixed frame of the run. The scaling of
+the ellipsoid to a sphere is that of the algorithm SIGHT in D. A. Vallado,
+*Fundamentals of Astrodynamics and Applications*. Know these limits:
+
+* the ground is smooth, without mountains. Light goes in straight lines,
+  without refraction;
+* the camera is at the centre of the spacecraft. The ground is hundreds of
+  kilometres away, so the metres in between do not show;
+* the edge of the cone is a polygon of 48 points. Its error is at most
+  about 0.2 % of its radius;
+* between two frames of the view, the spacecraft follows its orbit and
+  turns steadily. The app does not join frames that are more than 45°
+  apart, along the orbit or in attitude. The strip then has gaps;
+* clouds, daylight and the quality of a picture play no part.
+
+The outline and the strip are for planning and for reading, not for
+operations. For access times and revisit in numbers, use
+[Coverage and revisit](#coverage-and-revisit).
+
+#### Targets on the map
+
+The globe and the [2D map](#the-2d-map) show the targets of
+**Scenario › Operations › Targets**. A ring marks each target:
+
+| Mark | Meaning at the time shown |
+|---|---|
+| A small, empty ring | No camera has seen the target yet |
+| A large, green ring with a cross and the name | A camera sees the target now |
+| A ring with a dot in it | A camera has seen the target before |
+
+An area also shows its edge. Hold the pointer on a target on the map to
+read its name and its state. The **Timeline** lists each time that a
+camera had a target in view (**Targets in view**). There you can compare
+these times with the planned activities. **Show › Targets (Scenario ›
+Operations)** sets the targets on or off, on the globe and on the map.
+
+These times come from the attitude that the run recorded: they tell what
+the camera really saw. They are not a plan. The targets are those of the
+scenario as it is now. After you change a target, the app looks at the
+run again. You do not have to run the scenario again.
+
+**To find picture times for a place and to add it as a target:**
+
+1. Click the place on the map. A panel opens with the place and a name.
+   You can also click **Add target** on the bar of the map and type the
+   place.
+2. Change the limits if necessary: the farthest angle off nadir and the
+   lowest elevation of the Sun at the place. They start with the values
+   of the last target of the scenario. Without a target, they start at
+   30° and 15°, as in templates 35 and 36.
+3. Read **Picture times in this run**. Each row is one possibility. It
+   shows the best time, the angle off nadir and the elevation of the Sun.
+   The next one after the time shown is bold and has the word "next".
+   Click a row to go to its time.
+4. Click **Add target**. The target goes into **Scenario › Operations**.
+   `Ctrl+Z` takes it out again.
+
+When the scenario has no operations section, the app adds one. The new
+section has an activity for the picture, which takes 20 s. It points the
+camera of the spacecraft, or looks straight down without a camera. The
+message at the bottom right tells this, and which values you must still
+type. Change these values on **Scenario › Operations**.
+
+Click a target on the map to see its picture times. **Edit target** opens
+its page.
+
+**How it is worked out, and the limits:**
+
+* **in view**: some part of the target is in the field of view and above
+  the horizon. The app looks at steps of 0.1° over the ground or less.
+  For a circular test orbit, the length of a view was right to 2 s;
+* **a picture time** is a time at which the spacecraft can take the
+  picture if it turns to the target. It is the window that **Run › Plan**
+  also uses, each 10 s. It does not look at the time to turn, the
+  battery, the memory or other activities. The plan does;
+* clouds, mountains and refraction play no part. The limits of
+  [What the cameras see](#what-the-cameras-see) apply here too;
+* the views need the attitude of the run, the picture times only its
+  orbit. Both are for planning, not for operations.
 
 #### Orbit and attitude values
 
@@ -2455,12 +2575,18 @@ The map is NASA's Blue Marble in an equirectangular projection
   `acos(R / (R + h) cos e) - e` (Wertz and Larson, *Space Mission
   Analysis and Design*, section 5.2). The circle is green and thicker
   while the spacecraft is in view;
+* the outline of what each camera sees at the time shown, and the ground
+  that it has covered so far ([What the cameras see](#what-the-cameras-see));
+* the targets of the scenario ([Targets on the map](#targets-on-the-map));
 * the night side, shaded, and a 30° grid with its labels.
 
 Latitudes are geocentric, as on the globe. They are different from
 geodetic latitudes by approximately 0.19° at most. The **Show** menu of
-the map sets the tracks, the stations, day and night, the grid and the
-labels on or off. The app keeps the choice.
+the map sets each of these parts on or off, and also the tracks and the
+labels. The app keeps the choice.
+
+Click a place to see when a spacecraft can take a picture of it. You can
+then make it a target ([Targets on the map](#targets-on-the-map)).
 
 The map follows **Play**,
 the slider and the time cursor. The app draws it live while a run is in

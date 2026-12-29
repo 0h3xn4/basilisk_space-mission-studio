@@ -54,7 +54,7 @@ from spacemissionstudio.model3d.satellites import PYRAMID, preset_payload, servi
 from spacemissionstudio.model3d.smallsat import earth_observation_satellite
 from spacemissionstudio.model3d.stock import BLACK, DARK, SILVER, _tidy, axis
 from spacemissionstudio.schema.arms import all_segments
-from spacemissionstudio.schema.model import ModelJointConfig
+from spacemissionstudio.schema.model import ModelJointConfig, MountConfig, MountedEquipmentConfig
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "spacemissionstudio" / "scenarios" / "templates"
 
@@ -829,6 +829,23 @@ def eo_satellite(sc):
                                        drag_coeff=_FACET_CD)
 
 
+#: Full field of view of the camera of 35 and 36 [deg]: Landsat 8's 185 km swath from 705 km (NASA, USGS;
+#: docs/sources.md), 2 atan(92.5 / 705) = 14.95 deg. Decision FOV-9.
+OPERATIONS_CAMERA_FOV_DEG = 15.0  # [deg]
+
+
+def imager(model) -> MountedEquipmentConfig:
+    """The camera of 35 and 36 as equipment just before its telescope (its
+    foremost part, the secondary mirror, blocks nothing there), so that the
+    3D View and the map show what it sees. Its mass is the telescope
+    parts' (as the camera of 43)."""
+    mirror = next(part for part in model.parts if part.name == "camera secondary mirror")
+    front = mirror.position_b_m[0] - 0.5 * mirror.dimensions_m["height"] - 0.001  # [m]
+    return MountedEquipmentConfig("imager", "camera", MountConfig(
+        position_m=[round(front, 4), 0.0, 0.0], boresight=[-1.0, 0.0, 0.0],
+        field_of_view_deg=OPERATIONS_CAMERA_FOV_DEG))
+
+
 # The model builder of each spacecraft of each template, by template number
 # (a spacecraft name maps to its builder; "*" stands for every spacecraft).
 BUILDERS = {
@@ -922,6 +939,8 @@ def model_for(number: str, sc):
     satellite = builder(sc)
     model = satellite.build()
     model.joints = [*array_joints(sc, satellite), *model.joints]
+    if number in ("35", "36"):
+        model.equipment.append(imager(model))
     if number in KEEP_CANNONBALL or not (sc.enable_drag or sc.enable_srp):
         model.apply_facets = False  # nothing for facets to shape: they would only be unused (facets.unused)
     return model

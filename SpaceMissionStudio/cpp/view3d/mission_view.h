@@ -45,6 +45,7 @@ class MissionView : public SceneWidget
     /// (referenceNamed()).
     void setValues(int craft, const QString& reference);
     void setTemperatures(const QJsonObject& spec);
+    void setTargets(const QJsonObject& spec);
     void setPlayback(const QString& speed, bool playing);
     void setLive(bool on);
     /// Frame `frame` drawn now, without the time and the names; null where nothing can be drawn.
