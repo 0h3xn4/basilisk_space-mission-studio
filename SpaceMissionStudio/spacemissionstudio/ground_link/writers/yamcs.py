@@ -185,7 +185,8 @@ def next_steps(run: RunLinks) -> str:
     names = " and ".join(template_name(craft) for craft in run.spacecraft)
     return "\n".join((
         "1. Start Yamcs with this folder, from the folder of its package:",
-        f'   bin/yamcsd --etc-dir "{run.folder}"',
+        f'   Linux:    bin/yamcsd --etc-dir "{run.folder}"',
+        f'   Windows:  java -cp "lib/*" org.yamcs.YamcsServer --etc-dir "{run.folder}"',
         f"2. Open http://127.0.0.1:{HTTP_PORT} in a browser on this computer.",
         f"3. Choose Create instance and the template {names}. Give the instance a name, one for each run.",
         "4. Start the run with the ground link on. Yamcs shows its packets, parameters, alarms and events.",

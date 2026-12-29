@@ -1471,7 +1471,7 @@ before `metrics.py`: it counts the corrective commits from it.
 
 2.37.0 was prepared on 2026-12-29 by this checklist, on the release
 pull request's branch from `develop`: the work since the 2.36.0 tag,
-#637, #640 to #646 and #648 to #652. It is a minor release because it adds
+#637, #640 to #646 and #648 to #653. It is a minor release because it adds
 features. The scenario file goes from schema version 44 to 46. No result of
 a run changes. It is for Linux and Windows:
 `packaging/releases_without_windows.txt` lists no version. Its new pictures

@@ -22039,6 +22039,13 @@ Milestone 6 of `docs/ground-link/GROUND_LINK_PLAN.md`.
   may send commands. The app's model of the stored data then reads one more
   message for each of its two instruments that a command can switch, as it
   does for a plan. It works in simulated time, so NP-1 does not apply to it.
+- **GL-66. The how-to has steps for Yamcs on Windows.** The makers of Yamcs
+  give a package for Linux only. Its one part that needs Linux is the library
+  of its database. The same library on Maven Central, from the same makers,
+  also has the version for Windows. So step 1 replaces that file, and Yamcs
+  starts with `java` in place of its script. The app contains neither file.
+  The check for code of ground tools (GL-63) lets this one page have the
+  address of the file, which has a class name of Yamcs in it.
 
 ## The ground link, phase 1: trial and design (GL-1 to GL-20, 2026-12-29)
 

@@ -230,6 +230,9 @@ from GEBCO.
   security analysis** (ground link, milestone 6): SRS-F-33, ICD-13 and S-20.
   A check in the installer builds makes sure that no code of a ground tool is
   in a package.
+- **The how-to for a run in Yamcs has steps for Windows.** The makers of
+  Yamcs give a package for Linux only. The page says which file of theirs to
+  add, and `next_steps.txt` has the command that starts Yamcs on Windows.
 - The manual, the glossary and the sources define the convention of the
   quaternions. The developer documentation asks for it in new work.
 

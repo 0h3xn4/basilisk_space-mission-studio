@@ -26283,7 +26283,8 @@ goes from schema version 44 to 46.
 
 Contents since 2.36.0 (`git log 7823428..develop`):
 - the ground link: its design (#637), the link itself (#644) and the test
-  that no Python runs in a step (#652), GL-1 to GL-65;
+  that no Python runs in a step (#652), and the steps for Windows in its
+  how-to (#653), GL-1 to GL-66;
 - eight kinds of payload with template 55 (#643 and #649, PAY-1 to PAY-31);
 - the ground that the cameras see, targets, and picture times on the map
   (#642, FOV-1 to FOV-9);
@@ -26300,6 +26301,9 @@ Corrected on the way, with a test for each. The new pictures showed both:
 - the plots could stop short of the end of a run (LIVE-1, SRelD K-63);
 - the 3D view hid ground stations and targets near the camera, away from
   the equator (LBL-1, SRelD K-64).
+
+The spacecraft form dropped the ground link settings (FORM-1). No release
+had this fault.
 
 New in the release workflow: `packaging/check_ground_link.py` runs in each
 installed package and receives the packets of a run (GL-67).

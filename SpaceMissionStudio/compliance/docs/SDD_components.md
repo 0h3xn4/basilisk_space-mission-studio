@@ -319,7 +319,7 @@ Identifiers are module paths: `engine/service` is `spacemissionstudio/engine/ser
 | `ground_link/writers` | Files for one ground tool, beside the XTCE file that any tool can read. | SRS-F-33 | `writers`, `writer` | ground_link/model, ground_link/writers/ait, ground_link/writers/interface, ground_link/writers/yamcs, plugins | - | 58 |
 | `ground_link/writers/ait` | Files for AIT-Core (NASA's AMMOS Instrument Toolkit), tested with version 3.1.2 | SRS-F-33 | `write`, `next_steps` | fsw_export/packets, ground_link/model, ground_link/writers/interface | - | 135 |
 | `ground_link/writers/interface` | What a writer for a ground tool gets, what it is, and which there are (:mod:`..writers`). | SRS-F-33 | `SpacecraftLink`, `RunLinks`, `GroundToolWriter`, `register`, `unregister` | ground_link/model | - | 73 |
-| `ground_link/writers/yamcs` | A configuration folder for Yamcs, tested with version 5.14.3. | SRS-F-33 | `template_name`, `write`, `next_steps` | ground_link/writers/interface | - | 195 |
+| `ground_link/writers/yamcs` | A configuration folder for Yamcs, tested with version 5.14.3. | SRS-F-33 | `template_name`, `write`, `next_steps` | ground_link/writers/interface | - | 196 |
 | `ground_link/xtce` | ``ground_link.xtce.xml`` | SRS-F-33 | `xtce` | fsw_export/packets, fsw_export/xtce, ground_link/commands, ground_link/model | - | 181 |
 | `gui/about_dialog` | Help › About SpaceMissionStudio (UI audit UI-48) | - | `about_rows`, `AboutDialog` | dependencies, gui/theme, gui/widgets, legal | PySide6 | 128 |
 | `gui/actions` | The main window's action registry, every command in one place (UI overhaul plan §5.1). | - | `Command`, `tooltip_text`, `ActionRegistry` | - | PySide6 | 229 |
