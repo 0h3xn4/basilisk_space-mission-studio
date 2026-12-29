@@ -41,6 +41,7 @@ Numpy only.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -235,50 +236,87 @@ def _triangles(mesh):
     return a[keep], b[keep], c[keep], normals, np.einsum("ij,ij->i", normals, a[keep])
 
 
-def _clip(polygon: np.ndarray, edge_a: np.ndarray, edge_b: np.ndarray) -> np.ndarray:
-    """``polygon`` (k, 2) clipped to the left of the edge a -> b
-    (Sutherland-Hodgman, one edge)."""
-    if len(polygon) == 0:
+def _clip(polygon: list, ax: float, ay: float, bx: float, by: float) -> list:
+    """``polygon`` (a list of ``(x, y)``) clipped to the left of the edge
+    a -> b (Sutherland-Hodgman, one edge). Plain floats: a triangle pair
+    is far too small for numpy to pay off (a detailed 3D model has
+    thousands of them)."""
+    if not polygon:
         return polygon
-    d = edge_b - edge_a
-    side = d[0] * (polygon[:, 1] - edge_a[1]) - d[1] * (polygon[:, 0] - edge_a[0])
+    dx, dy = bx - ax, by - ay
+    side = [dx * (y - ay) - dy * (x - ax) for x, y in polygon]
     out = []
-    for i in range(len(polygon)):
-        j = (i + 1) % len(polygon)
-        p, q, sp, sq = polygon[i], polygon[j], side[i], side[j]
+    count = len(polygon)
+    for i in range(count):
+        j = (i + 1) % count
+        (px, py), (qx, qy), sp, sq = polygon[i], polygon[j], side[i], side[j]
         if sp >= 0.0:
-            out.append(p)
+            out.append((px, py))
         if (sp >= 0.0) != (sq >= 0.0):
-            out.append(p + (q - p) * (sp / (sp - sq)))
-    return np.asarray(out).reshape(-1, 2)
+            f = sp / (sp - sq)
+            out.append((px + (qx - px) * f, py + (qy - py) * f))
+    return out
 
 
-def _area(polygon: np.ndarray) -> float:
-    if len(polygon) < 3:
-        return 0.0
-    x, y = polygon[:, 0], polygon[:, 1]
-    return 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+def _twice_signed_area(polygon: list) -> float:
+    count = len(polygon)
+    twice = 0.0
+    for i in range(count):
+        (x0, y0), (x1, y1) = polygon[i], polygon[(i + 1) % count]
+        twice += x0 * y1 - y0 * x1
+    return twice
 
 
-def _ccw(triangle: np.ndarray) -> np.ndarray:
-    (x0, y0), (x1, y1), (x2, y2) = triangle
-    return triangle if (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0) >= 0.0 else triangle[::-1]
+def _area(polygon: list) -> float:
+    return 0.5 * abs(_twice_signed_area(polygon)) if len(polygon) >= 3 else 0.0
+
+
+def _ccw(polygon: list) -> list:
+    """A convex ``polygon`` with its corners counter-clockwise."""
+    return polygon if _twice_signed_area(polygon) >= 0.0 else polygon[::-1]
+
+
+def _plane_axes(normal) -> tuple[tuple, tuple]:
+    """Two unit axes ``u``, ``v`` in the plane of the unit ``normal``."""
+    nx, ny, nz = (float(c) for c in normal)
+    ux, uy, uz = 0.0, nz, -ny  # normal x (1, 0, 0)
+    if math.sqrt(ux * ux + uy * uy + uz * uz) < 0.1:
+        ux, uy, uz = -nz, 0.0, nx  # normal x (0, 1, 0)
+    length = math.sqrt(ux * ux + uy * uy + uz * uz)
+    ux, uy, uz = ux / length, uy / length, uz / length
+    return (ux, uy, uz), (ny * uz - nz * uy, nz * ux - nx * uz, nx * uy - ny * ux)
+
+
+def _projected(corners, u: tuple, v: tuple) -> list:
+    """The corners ``[(x, y, z), ...]`` of a convex polygon in the plane
+    axes ``u``, ``v``, counter-clockwise."""
+    return _ccw([(x * u[0] + y * u[1] + z * u[2], x * v[0] + y * v[1] + z * v[2]) for x, y, z in corners])
+
+
+def _shared(pa: list, pb: list) -> float:
+    """The area two convex counter-clockwise polygons share."""
+    polygon = pa
+    count = len(pb)
+    for i in range(count):
+        (ax, ay), (bx, by) = pb[i], pb[(i + 1) % count]
+        polygon = _clip(polygon, ax, ay, bx, by)
+        if not polygon:
+            return 0.0
+    return _area(polygon)
+
+
+def polygon_overlap(corners_a, corners_b, normal) -> float:
+    """The area [m^2] two convex coplanar polygons (k, 3) share, in the
+    plane of the unit ``normal``."""
+    u, v = _plane_axes(normal)
+    return _shared(_projected(np.asarray(corners_a, float).tolist(), u, v),
+                   _projected(np.asarray(corners_b, float).tolist(), u, v))
 
 
 def overlap_area(tri_a: np.ndarray, tri_b: np.ndarray, normal: np.ndarray) -> float:
     """The area [m^2] two coplanar triangles (3, 3) share, in the plane of
     ``normal``."""
-    u = np.cross(normal, [1.0, 0.0, 0.0])
-    if np.linalg.norm(u) < 0.1:
-        u = np.cross(normal, [0.0, 1.0, 0.0])
-    u /= np.linalg.norm(u)
-    v = np.cross(normal, u)
-    pa = _ccw(np.column_stack([tri_a @ u, tri_a @ v]))
-    pb = _ccw(np.column_stack([tri_b @ u, tri_b @ v]))
-    polygon = pa
-    for i in range(3):
-        polygon = _clip(polygon, pb[i], pb[(i + 1) % 3])
-    return _area(polygon)
+    return polygon_overlap(tri_a, tri_b, normal)
 
 
 def _pair_contact(mesh_a, mesh_b) -> tuple[float, list, list]:
@@ -290,13 +328,24 @@ def _pair_contact(mesh_a, mesh_b) -> tuple[float, list, list]:
         return 0.0, [], []
     opposed = (na @ nb.T) < _OPPOSED_COS
     coplanar = np.abs(da[:, None] + db[None, :]) < _COPLANAR_M
+    first, second = np.nonzero(opposed & coplanar)
+    if not len(first):
+        return 0.0, [], []
+    # Only the pairs whose boxes meet: all at once, before the triangle clipping in plain floats.
+    low_a, high_a = np.minimum(np.minimum(a0, a1), a2), np.maximum(np.maximum(a0, a1), a2)
+    low_b, high_b = np.minimum(np.minimum(b0, b1), b2), np.maximum(np.maximum(b0, b1), b2)
+    apart = ((high_a[first] < low_b[second] - _COPLANAR_M) | (high_b[second] < low_a[first] - _COPLANAR_M)).any(1)
+    first, second = first[~apart], second[~apart]
+    corners_a = np.stack([a0, a1, a2], axis=1).tolist()
+    corners_b = np.stack([b0, b1, b2], axis=1).tolist()
     total, side_a, side_b = 0.0, [], []
-    for i, j in zip(*np.nonzero(opposed & coplanar), strict=True):
-        tri_a = np.vstack([a0[i], a1[i], a2[i]])
-        tri_b = np.vstack([b0[j], b1[j], b2[j]])
-        if (tri_a.max(0) < tri_b.min(0) - _COPLANAR_M).any() or (tri_b.max(0) < tri_a.min(0) - _COPLANAR_M).any():
-            continue
-        shared = overlap_area(tri_a, tri_b, na[i])
+    axes: dict[int, tuple] = {}
+    projected_a: dict[int, list] = {}
+    for i, j in zip(first.tolist(), second.tolist(), strict=True):
+        if i not in axes:
+            axes[i] = _plane_axes(na[i])
+            projected_a[i] = _projected(corners_a[i], *axes[i])
+        shared = _shared(projected_a[i], _projected(corners_b[j], *axes[i]))
         if shared > 0.0:
             total += shared
             side_a.append((na[i], shared))

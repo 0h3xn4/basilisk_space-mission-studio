@@ -799,31 +799,9 @@ class Touch:
     area_m2: float
 
 
-def _plane_axes(normal: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    u = np.cross(normal, [1.0, 0.0, 0.0])
-    if np.linalg.norm(u) < 0.1:
-        u = np.cross(normal, [0.0, 1.0, 0.0])
-    u /= np.linalg.norm(u)
-    return u, np.cross(normal, u)
-
-
-def _ccw(points: np.ndarray) -> np.ndarray:
-    x, y = points[:, 0], points[:, 1]
-    signed = float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
-    return points if signed >= 0.0 else points[::-1]
-
-
 def overlap(corners_a: np.ndarray, corners_b: np.ndarray, normal: np.ndarray) -> float:
     """The area [m^2] two convex coplanar polygons share."""
-    u, v = _plane_axes(normal)
-    pa = _ccw(np.column_stack([corners_a @ u, corners_a @ v]))
-    pb = _ccw(np.column_stack([corners_b @ u, corners_b @ v]))
-    polygon = pa
-    for i in range(len(pb)):
-        polygon = geometry_module._clip(polygon, pb[i], pb[(i + 1) % len(pb)])
-        if not len(polygon):
-            return 0.0
-    return geometry_module._area(polygon)
+    return geometry_module.polygon_overlap(corners_a, corners_b, normal)
 
 
 def contacts(mesh: MeshModel) -> list[Touch]:
