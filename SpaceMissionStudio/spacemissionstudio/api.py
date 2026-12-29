@@ -116,6 +116,7 @@ def run(scenario, out_dir=None, allow_scripts: bool = False, ground_link=None):
     :param ground_link: a ``ground_link.session.LinkSettings``: the run sends
         its telemetry to a ground tool on this computer
         (:func:`ground_link_files` writes the files the tool needs).
+        ``result.ground_link`` then tells what each link did.
     :raises GroundLinkError: the ground link cannot start: its part in C++ is
         not in this installation, the port is in use, or no ground tool
         connected in time.
@@ -124,7 +125,9 @@ def run(scenario, out_dir=None, allow_scripts: bool = False, ground_link=None):
         from .ground_link.session import GroundLinkSession
 
         with GroundLinkSession(ground_link) as session:
-            return _run(scenario, out_dir, allow_scripts, session)
+            result = _run(scenario, out_dir, allow_scripts, session)
+            result.ground_link = session.reports()
+            return result
     return _run(scenario, out_dir, allow_scripts, None)
 
 

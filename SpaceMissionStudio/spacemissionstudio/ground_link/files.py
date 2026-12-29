@@ -72,7 +72,7 @@ def packet_lines(packet: Packet) -> list[str]:
     lines = [f"0x{packet.apid:03X}  {packet.name}: {packet.text}"]
     for name, value in zip(names, packet.values):
         limits = f"; {limit_words(value.limits)}" if value.limits is not None else ""
-        lines.append(f"  {name:<{width}}  [{value.unit or '-'}]  {value.text}{limits}")
+        lines.append(f"  {name:<{width}}  {f'[{value.unit}]  ' if value.unit else ''}{value.text}{limits}")
     return lines
 
 

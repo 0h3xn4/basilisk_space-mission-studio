@@ -43,6 +43,7 @@ sys.path.insert(0, str(_ROOT / "tests"))
 
 from ground_link_packets import Reader  # noqa: E402 -- the folder is on the path only now
 
+from spacemissionstudio import api, cli  # noqa: E402
 from spacemissionstudio.config.registry import Configuration  # noqa: E402
 from spacemissionstudio.engine import events, long_run  # noqa: E402
 from spacemissionstudio.engine.service import SimulationService  # noqa: E402
@@ -264,15 +265,37 @@ def test_udp_counts_what_went_out(port):
     assert report.packets_sent >= sum(count + 1 for count in last.values()) >= len(packets) > 300
 
 
-def test_a_run_without_a_ground_tool_goes_on(port):
-    """The packets then count as not sent; over UDP nobody can know."""
+def test_a_run_waits_for_its_ground_tool_and_then_says_that_none_came(port):
     flown, asked = scenario("07", 20), []
-    with GroundLinkSession(LinkSettings(port, interval_s=0.0, wait_s=0.2), on_waiting=lambda *a: asked.append(a)) as session:
+    with pytest.raises(GroundLinkError, match=f"port {port}, in 0.2 s. Start it first"), \
+            GroundLinkSession(LinkSettings(port, wait_s=0.2), on_waiting=lambda *a: asked.append(a)) as session:
         fly(flown, session)
+    assert asked == [(flown.spacecraft[0].name, port)]
+
+
+def test_a_run_that_does_not_wait_goes_without_a_ground_tool(port):
+    """Its packets count as not sent."""
+    with GroundLinkSession(LinkSettings(port, interval_s=0.0, wait_s=0.0)) as session:
+        fly(scenario("07", 20), session)
         assert not any(session.connected().values())
     report = session.reports()[0]
-    assert asked == [(flown.spacecraft[0].name, port)]
     assert report.packets_sent == 0 and report.packets_not_sent > 100
+    assert session.summary_lines() == [f"Ground link of {report.spacecraft} (TCP, 127.0.0.1, port {port}): 0 packets sent, "
+                                       f"{report.packets_not_sent} not sent"]
+
+
+def test_the_command_and_the_api_run_with_the_link(port, tmp_path, capsys):
+    flown = scenario("07", 50)
+    flown.save(tmp_path / "short.json")
+    first = GroundTool(port)
+    assert cli.main(["run", str(tmp_path / "short.json"), "--out-dir", str(tmp_path / "out"), "--ground-link",
+                     f"tcp:{port}"]) == 0
+    sent = len(first.packets())
+    assert f"port {port}): {sent} packets sent, 0 not sent" in capsys.readouterr().out
+    second = GroundTool(port)
+    result = api.run(flown, ground_link=LinkSettings(port))
+    assert [report.packets_sent for report in result.ground_link] == [sent] == [len(second.packets())]
+    assert differences(api.run(flown), result) == []
 
 
 def test_the_wait_ends_when_the_user_says_so(port):

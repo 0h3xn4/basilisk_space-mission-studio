@@ -345,6 +345,7 @@ _GUI_CASES = {
 }
 # A choice of model (config.models): its case is a named test that runs each model.
 _MODEL_CASES = {
+    "ground_link.send_limit_s": "../cpp/tests/test_ground_link_run.py::test_a_ground_tool_that_does_not_read_cannot_stop_the_run",
     "ground_link.warning_fraction": "test_ground_link_description.py::test_the_limits_are_those_of_the_scenario",
     "monte_carlo.spread_statistic": "test_model_registry.py::test_each_spread_statistic_is_the_one_it_declares",
     "monte_carlo.probability_bound":

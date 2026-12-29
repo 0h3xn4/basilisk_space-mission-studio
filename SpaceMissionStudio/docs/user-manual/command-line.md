@@ -355,6 +355,25 @@ octa-sat: 3D model, 6 part(s): bus (prism, 232 kg), panel +y (panel, 10 kg), pan
 `validate` also warns when the stored values are different from the
 model. The ICD gives the file formats (`compliance/docs/ICD.md`, 5.3.11).
 
+## Ground link
+
+A run can send its telemetry to a ground tool on this computer, as CCSDS
+space packets. [The ground link](../models/ground-link.md) describes the
+packets.
+
+| Command | What it does |
+|---|---|
+| `ground-link describe scenario.json` | Lists the packets of a run: each value with its unit and limits |
+| `ground-link files scenario.json --out FOLDER` | Writes a folder for each spacecraft. `ground_link.xtce.xml` describes the packets in XTCE 1.2. `ground_link.txt` has the address and the packets as text. `--ground-link udp:PORT` or `tcp:PORT` gives the address of the run for this text |
+| `run scenario.json --out-dir out --ground-link tcp:10015` | Runs the scenario and sends the packets. The run listens on port 10015 of this computer and waits for the ground tool. `--ground-link-wait SECONDS` says how long (60; 0 does not wait). `udp:10015` sends the packets to the port and does not wait. Each other spacecraft has the next port. `sil` has the same two options |
+
+At its end the run prints how many packets went out. The results are the
+same as those of a run without the link.
+
+The link needs its part in C++. The installers for Linux and Windows have
+it. An installation from source needs a build
+([cpp/README.md](../../cpp/README.md)).
+
 ## Orbit files (CCSDS)
 
 | Command | What it does |

@@ -1,7 +1,9 @@
 # The ground link
 
 A run can send its telemetry to a ground tool. This page describes the
-packets, the limits and the file that describes them. The design is in
+packets, the events, the connection, the limits and the file for the ground
+tool. [Command line](../user-manual/command-line.md#ground-link) has the
+commands. The design is in
 [A neutral ground link](../ground-link/GROUND_LINK_PLAN.md).
 
 SpaceMissionStudio knows no ground tool. The packets are CCSDS space
@@ -27,6 +29,8 @@ wheels has no packet of wheels.
 | `0x205` | `TANKS_AND_THRUSTERS` | Propellant and its change, thrust of each thruster |
 | `0x206` | `CONTACTS` | For each ground station: visible or not, elevation, distance |
 | `0x207` | `JOINTS` | Position and rate of each array drive and of each joint of an arm or a boom |
+| `0x301` | `EVENT` | Something that happened in the run: its kind, severity and part, whether it begins or ends, and a text |
+| `0x302` | `LINK_STATUS` | How many packets went out and how many did not |
 
 - **Names.** A value has the name `<packet>__<value>_<index>`, for example
   `WHEELS__speed_0`. The index starts at 0, as in the results. The
@@ -69,6 +73,47 @@ the XTCE file. Two scenarios with the same packets have the same identifier.
   the step. The results give them the time of the start. The packet has the
   time of its step, so the two times differ by one step.
 
+## The events
+
+A run compares some values in each step. It sends an `EVENT` packet when one
+gets into its range or out of it.
+
+| Kind | Begins when | Severity |
+|---|---|---|
+| `ECLIPSE` | The illumination gets below 1 | Info |
+| `CONTACT` | A ground station gets visible | Info |
+| `THRUSTER` | A thruster starts to push | Info |
+| `WHEEL_LIMIT` | A wheel gets to its largest speed | Error |
+| `BATTERY_LIMIT` | The charge gets below the lowest planned charge | Error |
+
+- An event has the time of its step. **Results › Events** finds the time
+  between two steps after the run. So an event of the ground link is later
+  by at most one step.
+- A state that the run has from its first step is an event of that step.
+
+## The connection
+
+The link works on this computer only (`127.0.0.1`).
+
+- **TCP** is the default. The run listens on the port, and the ground tool
+  connects. One ground tool has the connection at a time. It can connect
+  again during the run. No packet is lost while it is connected.
+- **UDP** sends the packets to the port. The run cannot see whether a
+  ground tool is there. The sequence counts of the packets show a loss.
+- Each other spacecraft has the next port.
+- The run waits before its first step for the ground tool (TCP). When none
+  connects in time, the run stops with a message.
+- A step waits when the ground tool reads more slowly than the run sends.
+  After `send_limit_s` the run closes the connection and goes on.
+- The interval between two packets of a kind is 1 s of simulated time. An
+  event does not wait for it.
+- A long run has more than one segment. The connection, the counts and the
+  time go on over all of them.
+
+The link reads the simulation and writes nothing into it. The results of a
+run are the same bits with the link and without it. A Monte Carlo batch, a
+sweep and a solve have no ground link.
+
 ## The limits
 
 A ground tool shows an alarm when a value is outside its limits. The limits
@@ -85,12 +130,18 @@ up.
 | Parameter (`ground_link.*`) | Default | Unit | What it controls | Source |
 |---|---|---|---|---|
 | `warning_fraction` | 0.9 | [-] | The packets warn at this fraction of a wheel's largest speed and of the memory's capacity. | SpaceMissionStudio's own choice: 90 % leaves time to act and is not reached in quiet operation |
+| `send_limit_s` | 5.0 | [s] | A step waits at most this long for a ground tool that reads more slowly than the run sends (TCP). Then the run closes the connection and goes on. | SpaceMissionStudio's own choice: long enough for a tool that is busy for a moment |
 
 ## How it is checked
 
 - `tests/test_ground_link_description.py` makes the file of every template.
   It reads packets with the file alone and compares each value with the
   results of the run. All values are the same bits.
+- `cpp/tests/test_ground_link_run.py` flies templates with a ground tool of
+  the test on a socket. The results are the same bits as without the link.
+  Every packet arrives. The events are those of the results.
+- `cpp/tests/test_second_reader.py` reads the packets of every template with
+  `space-packet-parser`, which other people wrote.
 - The file is valid against the XTCE 1.2 schema for every template.
 
 ## Disclaimer
