@@ -196,9 +196,13 @@ jobs:
       # The timing tests (marker "timing", design rule 6) run alone after the
       # parallel ones, as in spacemissionstudio.yml (audit CQ-07): beside
       # other workers a 50 ms step took 51 to 58 ms (2026-12-14).
+      # --dist worksteal: a worker with nothing left takes queued tests from
+      # the others, as in spacemissionstudio.yml; without it the run sat 35 to
+      # 43 min in its last few percent on 2026-12-29 and hit the 120 min limit.
+      # --durations=25 names the slowest tests (decision CI-14).
       - name: GUI tests (run ${{ matrix.run }})
         id: gui-tests
-        run: python -m pytest tests/gui -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
+        run: python -m pytest tests/gui -q -n auto --dist worksteal --durations=25 -p no:cacheprovider -o faulthandler_timeout=600 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
       - name: GUI timing tests alone (run ${{ matrix.run }})
         if: (success() || failure()) && steps.gui-tests.conclusion != 'skipped'
         run: python -m pytest tests/gui -q -n 0 -p no:cacheprovider -o faulthandler_timeout=600 -m timing --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py

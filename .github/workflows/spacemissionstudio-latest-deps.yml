@@ -93,5 +93,5 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 \
+          python -m pytest tests -q -n auto --dist worksteal --durations=25 -p no:cacheprovider -o faulthandler_timeout=600 \
             --shard ${{ matrix.shard }}/2 -m "not timing"

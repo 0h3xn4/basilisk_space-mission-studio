@@ -173,7 +173,7 @@ jobs:
       # other workers a 50 ms step took 51 to 58 ms (2026-12-14).
       - name: Tests (run ${{ matrix.run }})
         id: tests
-        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
+        run: python -m pytest tests -q -n auto --dist worksteal --durations=25 -p no:cacheprovider -o faulthandler_timeout=600 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
       - name: Timing tests alone (run ${{ matrix.run }})
         if: (success() || failure()) && steps.tests.conclusion != 'skipped'
         run: python -m pytest tests -q -n 0 -p no:cacheprovider -o faulthandler_timeout=600 -m timing --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
