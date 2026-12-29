@@ -51,7 +51,7 @@ Processing (``spacemissionstudio/gui/assets/mission_view/``):
   (``cpp/view3d/globe.h`` describes the files). Each of the eight
   pictures is resized to 16384 x 16384 (Lanczos), its deep sea made
   lighter (:data:`SEA_LIFT`), then halved three times: levels 6 to 3, 0.6 to 4.9 km per pixel at the equator, cut into
-  squares of 512 x 512, WebP quality :data:`TILE_QUALITY`. A square that
+  squares of 512 x 512, JPEG quality :data:`TILE_QUALITY`. A square that
   says no more than the one of twice its size (:data:`TILE_DETAIL`) is
   left out: the open sea and the ice.
 * ``earth_day_4k.jpg``: level 3 halved, 4096 x 2048, longitude -180 to
@@ -123,7 +123,7 @@ SEA_LIFT = (6.0, 10.0, 34.0)
 SEA_BRIGHT, SEA_LEAD = 110.0, 14.0
 TILE_PX = 512
 TILE_LEVELS = (6, 5, 4, 3)  # a level has 2^(level + 1) x 2^level squares; level 2 is earth_day_4k.jpg
-TILE_QUALITY = {6: 76, 5: 80, 4: 84, 3: 88}  # [-] of WebP, by level
+TILE_QUALITY = {6: 60, 5: 68, 4: 76, 3: 84}  # [-] of JPEG, by level
 TILE_DETAIL = 4.0  # [of 255] rms of what a square adds, in its busiest 32 x 32 pixels; less is not kept
 TILE_FILE_BYTES = 9_000_000  # [bytes] a file is closed after this: the repository takes none over 10 MB
 TILE_MAGIC = b"SMSTILE1"
@@ -199,7 +199,7 @@ def _adds(square, coarser) -> bool:
 
 
 def _square_tiles(sources: Path, name: str) -> tuple[dict, bytes]:
-    """The tiles ``{(level, x, y): WebP bytes}`` of one of the Earth's
+    """The tiles ``{(level, x, y): JPEG bytes}`` of one of the Earth's
     eight pictures, x from longitude -180 degrees to the east and y from the
     north pole to the south, and its part of the 4k picture (1024 x 1024, RGB)."""
     from PIL import Image
@@ -223,7 +223,7 @@ def _square_tiles(sources: Path, name: str) -> tuple[dict, bytes]:
                 finer = any((level + 1, 2 * at[0] + a, 2 * at[1] + b) in tiles for a in (0, 1) for b in (0, 1))
                 if level == TILE_LEVELS[-1] or finer or _adds(square, half.crop([v // 2 for v in box])):
                     data = io.BytesIO()
-                    square.save(data, "WEBP", quality=TILE_QUALITY[level], method=6)
+                    square.save(data, "JPEG", quality=TILE_QUALITY[level], optimize=True, progressive=True)
                     tiles[level, *at] = data.getvalue()
         picture = half
     return tiles, picture.tobytes()

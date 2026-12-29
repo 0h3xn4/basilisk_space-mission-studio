@@ -19,9 +19,11 @@
   NASA asks for its credit only (`docs/legal/DATA_TERMS.md`, item 10).
   July has the least snow in the north. Squares that say no more than the
   next coarser one are left out, which is most of the open sea. That makes
-  about 75 MB, in files below the 10 MB that the repository takes. Finer sources (Landsat, Sentinel-2) would add several
-  GB for the whole Earth, and a download on request; the app works without
-  the internet.
+  about 90 MB, in files below the 10 MB that the repository takes. The
+  squares are JPEG. WebP would save 15 MB, but the Qt of the Windows
+  version cannot read it without one more package. Finer sources (Landsat,
+  Sentinel-2) would add several GB for the whole Earth, and a download on
+  request; the app works without the internet.
 - **GLB-3: the dark blue of the deep sea is made lighter.** In the source
   it is almost black, and on the globe one could not tell the sea from the
   night. Land and shallow sea keep their colours. The manual says that the

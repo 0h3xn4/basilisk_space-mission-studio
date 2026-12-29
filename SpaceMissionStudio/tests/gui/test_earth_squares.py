@@ -70,6 +70,17 @@ def test_the_whole_earth_has_its_coarsest_squares_and_each_finer_one_a_coarser()
     assert not [(level, x, y) for level, x, y in places if level > COARSEST and (level - 1, x // 2, y // 2) not in places]
 
 
+def test_every_square_is_a_jpeg():
+    """The Qt of the Windows version reads JPEG and no WebP: with that, the
+    Earth stayed blurred there."""
+    kinds = set()
+    for path, at, _length in _index().values():
+        with path.open("rb") as file:
+            file.seek(at)
+            kinds.add(file.read(3))
+    assert kinds == {b"\xff\xd8\xff"}
+
+
 def test_each_square_is_where_its_number_says(qapp):
     """Every coarsest square, and some of the finest, has the colours that
     the picture of the whole Earth has there."""

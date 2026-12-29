@@ -84,7 +84,7 @@ recorded here and in `docs/DECISIONS.md`.
   copies: Blue Marble's eight pictures of 21600 x 21600, 90 degrees each,
   resized to 16384 x 16384, the dark blue of the deep sea made lighter
   (decision GLB-3), then halved three times, cut into squares of
-  512 x 512 (WebP; decision GLB-2), and the whole Earth at 4096 x 2048
+  512 x 512 (JPEG; decision GLB-2), and the whole Earth at 4096 x 2048
   (JPEG quality 88) and 2048 x 1024 (quality 85);
   the star map's half-float linear values clipped to [0, 1], encoded with
   the sRGB curve, 4096 x 2048 and (2 x 2 averaged) 2048 x 1024, JPEG
@@ -92,7 +92,7 @@ recorded here and in `docs/DECISIONS.md`.
   increasing to the left). Pillow 13.0.0 and OpenEXR 3.5.3 made them;
   neither is a dependency of the app. The page's own `mission_view.html`
   and `mission_view.js` are the app's code (EUPL-1.2). 4.7 MB in all,
-  75 MB of squares of the Earth (2026-12-29) and 9.4 MB of maps of the
+  90 MB of squares of the Earth (2026-12-29) and 9.4 MB of maps of the
   other bodies (2026-12-27).
 
 ### Checksums (SHA-256)
@@ -143,15 +143,16 @@ Files in the package:
 | `mission_view/THREE_LICENSE.txt` | `8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc` |
 | `mission_view/earth_day_4k.jpg` (1,199,581 bytes) | `a3997d5a26790747d29fd03756daf5ac5d3724efaab9c74ddfee26b83e259cf0` |
 | `mission_view/earth_day_2k.jpg` (303,143 bytes) | `fa04110c3a37ad1e01b5cbe370a719ca4f94ac905eb0c686bdfa1de87a59b684` |
-| `mission_view/earth_day_tiles/01.tiles` (8,993,238 bytes) | `be11777c308e7c837c94413559066575feea090b1e3bb5a81b93a4ee642a42da` |
-| `mission_view/earth_day_tiles/02.tiles` (9,010,042 bytes) | `3a80e614cd9d7352c2faf96f375f35090c79d3dc8d2e6bbddc031a8aaaf47a6a` |
-| `mission_view/earth_day_tiles/03.tiles` (9,009,526 bytes) | `9fa753e94b9f33be9433ab2a3a47c04d28540517533636d4bf803065faeccf50` |
-| `mission_view/earth_day_tiles/04.tiles` (9,000,400 bytes) | `a9d3890bf1ca124ff5f03fe53d475a0828f04942b4ad86beb393566518a869bf` |
-| `mission_view/earth_day_tiles/05.tiles` (9,012,814 bytes) | `afed2a769e9d635ca5ca17b183fde410efc17eb65feddaacb42865050ee91a49` |
-| `mission_view/earth_day_tiles/06.tiles` (9,005,820 bytes) | `935f554f34f66d02579266d4acb28baafba21f9b9275b78bc46e727287c59501` |
-| `mission_view/earth_day_tiles/07.tiles` (9,013,218 bytes) | `7cc22faa762d36071974b9c7ab5e214d1ceef4dc4c3da1629e54118b4d2732ab` |
-| `mission_view/earth_day_tiles/08.tiles` (9,009,522 bytes) | `8765617e77efb5415d3bf4224d2f38cea744810c0c9c423ed912b2b3f9988799` |
-| `mission_view/earth_day_tiles/09.tiles` (3,007,048 bytes) | `66fd5ca81ef2e14c837dbf5034d95ce6dd65e5b1fd5bff54cfbcde3e828f51ac` |
+| `mission_view/earth_day_tiles/01.tiles` (8,989,110 bytes) | `a113d71addd20bb8ac9b725c2f5bcdb500bbb2805895797754abaca34e4d197c` |
+| `mission_view/earth_day_tiles/02.tiles` (8,963,313 bytes) | `5b42b85cfc57f7cce0d542af82e137101768c5a891ef18eee8a46a7f00f3f683` |
+| `mission_view/earth_day_tiles/03.tiles` (8,993,243 bytes) | `0b6225502e2182e74f07e06ef3751d1313078d7e7bb0faf1adac78cb6617ff84` |
+| `mission_view/earth_day_tiles/04.tiles` (9,011,754 bytes) | `bdcbe757cb5f6180763061f404c657dc9fb156fde76d7881320d211956143cec` |
+| `mission_view/earth_day_tiles/05.tiles` (9,010,344 bytes) | `24db8410b4514312324bd4eac060db71a283a3eca8baa6da160009166b9e8380` |
+| `mission_view/earth_day_tiles/06.tiles` (8,997,097 bytes) | `2ab1f2af48cd109f0956e7049b813a6f42fd46f330e9e2b1bc2cec4cbd30929a` |
+| `mission_view/earth_day_tiles/07.tiles` (9,000,513 bytes) | `826ddbb733cd03c34689f165d0e10249b24b59182ed29001a3c6679db7c8cc6f` |
+| `mission_view/earth_day_tiles/08.tiles` (8,962,169 bytes) | `41e6372ae8cdc945b1e46c26ba3732d3a60d9c637d1aa719a6861cc3df1e144d` |
+| `mission_view/earth_day_tiles/09.tiles` (9,009,540 bytes) | `14a16e45729dfe67d95d0421412a7e2cdb2449e0c8c121ce648f1a3341adfd4e` |
+| `mission_view/earth_day_tiles/10.tiles` (8,744,872 bytes) | `da1b3520a99074866a98c29d9b57577ae754037b1f1cc12b1a69f7c57e81ee7b` |
 | `mission_view/stars_4k.jpg` (1,969,330 bytes) | `84a3c7f1c3e3bc1c599bf3ba79b64713c752d69f26fecd1bbd6075d295038b44` |
 | `mission_view/stars_2k.jpg` (439,343 bytes) | `27ec5f012197a30cb34a8a68fadb71ba8e8cd175925c51eac36bcb5dc74a6da7` |
 | `mission_view/mars_4k.jpg` (858,732 bytes) | `e31c3e5cec2084b06e35bccde76df242ba11fdc650ab96655ab513b1fa2dca2b` |

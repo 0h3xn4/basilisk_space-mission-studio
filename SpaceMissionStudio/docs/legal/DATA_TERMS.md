@@ -132,7 +132,7 @@ Used, in the repository, the wheel and the installers:
 * The page of the visualization (<https://svs.gsfc.nasa.gov/4851>; its API record `/api/4851`, read 2026-11-10) notes no exception. The only exception the help page names is licensed music in some videos; these are still images.
 * Credits asked: "NASA Goddard Space Flight Center Scientific Visualization Studio"; the star map names its catalogues (Hipparcos, Tycho-2, UCAC3, Gaia DR2). All are in `NASA_IMAGES.txt` beside the images and in `THIRD_PARTY_NOTICES`.
 
-* **What the project does with both:** ships resized copies (JPEG and WebP; the dark blue of the deep sea is made lighter) made by `scripts/prepare_mission_view_textures.py` from originals checked by SHA-256 (`docs/THIRD_PARTY_ASSETS.md`); does not use the NASA insignia; does not suggest NASA endorsement.
+* **What the project does with both:** ships resized copies (JPEG; the dark blue of the deep sea is made lighter) made by `scripts/prepare_mission_view_textures.py` from originals checked by SHA-256 (`docs/THIRD_PARTY_ASSETS.md`); does not use the NASA insignia; does not suggest NASA endorsement.
 
 ## 11. NASA trapped proton maps AP8 MIN and AP8 MAX: VERIFIED
 

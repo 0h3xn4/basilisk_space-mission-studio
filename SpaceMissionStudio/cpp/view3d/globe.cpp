@@ -208,7 +208,10 @@ TilePack::load(const Tile& tile) const
     QImageReader reader(&buffer);
     const QImage picture = reader.read();
     if (picture.size() != QSize(pixels_, pixels_)) {
-        qWarning("Could not read a square of %s: %s", qUtf8Printable(file.fileName()), qUtf8Printable(reader.errorString()));
+        if (!told_.exchange(true)) {
+            qWarning("Could not read a square of %s: %s", qUtf8Printable(file.fileName()),
+                     qUtf8Printable(reader.errorString()));
+        }
         return {};
     }
     return picture.convertToFormat(QImage::Format_RGB32);

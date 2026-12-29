@@ -20,7 +20,8 @@
 // A folder of squares holds files `*.tiles`, all numbers little endian:
 //   8 bytes "SMSTILE1", uint32 pixels along a square, uint32 number of squares n,
 //   n times: uint32 level, uint32 x, uint32 y, uint32 bytes, uint64 where they start in the file,
-//   then the squares, each a WebP (or any other picture that Qt reads), north up.
+//   then the squares, each a JPEG (or any other picture that the app's Qt reads everywhere; on Windows
+//   it reads no WebP), north up.
 // Level L has 2^(L+1) squares from longitude -180 degrees to the east (x) and 2^L from the north pole to the south
 // (y). A square that is missing says no more than the one of twice its size; what is finer is missing as well.
 
@@ -35,6 +36,7 @@
 #include <QString>
 #include <QThreadPool>
 
+#include <atomic>
 #include <compare>
 #include <cstdint>
 #include <deque>
@@ -78,6 +80,7 @@ class TilePack
     std::vector<QString> files_;
     std::map<Tile, Place> places_;
     int pixels_ = 0;
+    mutable std::atomic_bool told_ = false; ///< that a square cannot be read: once is enough
 };
 
 /// From where a body is seen, in its own axes [km].
