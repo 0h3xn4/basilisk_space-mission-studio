@@ -20,6 +20,7 @@ profiles of a payload along a run (Scenario › Payloads)."""
 
 from __future__ import annotations
 
+import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QWidget
@@ -43,6 +44,7 @@ class PlacesMap(EarthMapCanvas):
     def set_places(self, places) -> None:
         """``places``: a ``payloads.design.Places``."""
         self.places = places
+        self.track_deg = np.zeros((0, 2)) if places.track_deg is None else places.track_deg
         self.setAccessibleName(f"Map: {places.title}")
         self.redraw()
 

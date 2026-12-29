@@ -27,15 +27,18 @@ from .operations_inputs import Spec
 
 #: The kinds in the order of the Add menu, and in the list.
 KIND_LABELS = (("optical", "Camera (sunlight)"), ("infrared", "Thermal infrared camera"), ("radar", "Imaging radar (SAR)"),
-               ("receiver", "Signal receiver"), ("occultation", "Weather profiles from GNSS (radio occultation)"))
+               ("receiver", "Signal receiver"), ("occultation", "Weather profiles from GNSS (radio occultation)"),
+               ("altimeter", "Altimeter"))
 #: What a new payload of a kind is named after.
-NOUNS = {"optical": "camera", "infrared": "infrared", "radar": "radar", "receiver": "receiver", "occultation": "profiler"}
+NOUNS = {"optical": "camera", "infrared": "infrared", "radar": "radar", "receiver": "receiver", "occultation": "profiler",
+         "altimeter": "altimeter"}
 #: The shared values of a new payload that are not the defaults of the record.
 NEW: dict[str, dict] = {
     "infrared": {"power_w": 60.0, "standby_power_w": 45.0, "duty_cycle": 0.5},
     "radar": {"off_nadir_deg": 30.0, "power_w": 1500.0, "standby_power_w": 100.0, "duty_cycle": 0.03},
     "receiver": {"power_w": 8.0, "standby_power_w": 1.0, "duty_cycle": 1.0},
     "occultation": {"power_w": 30.0, "standby_power_w": 5.0, "duty_cycle": 1.0},
+    "altimeter": {"power_w": 80.0, "standby_power_w": 10.0, "duty_cycle": 1.0},
 }
 #: Several entries of the Add menu for one kind: (label, noun, the values of its record that are not the defaults).
 STARTS: dict[str, tuple] = {
@@ -49,6 +52,11 @@ STARTS: dict[str, tuple] = {
             "frequency_mhz": 868.0, "tx_power_w": 0.025, "message_ms": 682.0, "message_bits": 200, "interval_s": 3600.0,
             "channels": 8, "overlap": 2.0, "rx_gain_dbi": 5.0, "beam_deg": 90.0, "noise_k": 400.0, "bandwidth_khz": 125.0,
             "snr_db": -20.0, "losses_db": 3.0, "density_per_mkm2": 1000.0})),
+    "altimeter": (
+        ("Radar altimeter", "altimeter", {}),
+        ("Laser altimeter", "laser", {
+            "sensor": "laser", "prf_hz": 10000.0, "output_hz": 175.0, "pointing_arcsec": 2.7, "orbit_error_cm": 3.0,
+            "other_error_cm": 2.0, "repeat_turns": 91, "rate_kbps": 3000.0, "beams": 3})),
 }
 
 
@@ -63,6 +71,16 @@ RADAR_LABELS = (("strip", "Strip (the beam stays at its angle)"), ("spotlight", 
 
 
 ANTENNA_LABELS = (("both", "Ahead and behind"), ("fore", "Ahead only (they rise)"), ("aft", "Behind only (they set)"))
+
+SENSOR_LABELS = (("radar", "Radar (echoes of the sea)"), ("laser", "Laser (counts photons)"))
+
+
+def _altimeter_radar(value_of) -> bool:
+    return value_of("altimeter.sensor") == "radar"
+
+
+def _altimeter_laser(value_of) -> bool:
+    return value_of("altimeter.sensor") == "laser"
 
 
 def _frame(value_of) -> bool:
@@ -307,8 +325,75 @@ OCCULTATION = (
          high=1.0e6, decimals=3, step=10.0),
 )
 
+ALTIMETER = (
+    Spec("", "Altimeter", "title"),
+    Spec("altimeter.sensor", "Pulses", "choice", "Radar for the sea, through clouds. Laser for ice, land and trees, in a small "
+         "spot, but not through clouds.", choices=SENSOR_LABELS),
+    Spec("altimeter.prf_hz", "Pulse repetition", "number", "Pulses in a second, that make heights.", low=0.001, high=1.0e8,
+         decimals=3, step=100.0, suffix="Hz"),
+    Spec("altimeter.output_hz", "Heights in a second [Hz]", "number", "The pulses in between are averaged: 1 or 20 for the "
+         "sea.", low=0.001, high=1.0e8, decimals=3, step=1.0),
+    Spec("altimeter.repeat_turns", "Turns of the repeat [-]", "int", "The ground track is the same again after so many turns of "
+         "the Earth under the orbit's plane. A turn is about a day.", low=1, high=1000),
+    Spec("altimeter.rate_kbps", "Data [kbit/s]", "number", "While it works.", low=0.001, high=1.0e7, decimals=3, step=10.0),
+    Spec("altimeter.frequency_ghz", "Frequency", "number", "13.6 GHz for Ku band, 35.75 GHz for Ka band.", low=0.1, high=300.0,
+         decimals=3, step=1.0, suffix="GHz", when=_altimeter_radar),
+    Spec("altimeter.bandwidth_mhz", "Bandwidth", "number", "Of a pulse. More gives a shorter pulse after the compression.",
+         low=0.001, high=1.0e5, decimals=3, step=10.0, suffix="MHz", when=_altimeter_radar),
+    Spec("altimeter.pulse_us", "Length of a pulse", "number", "Before the compression.", low=0.001, high=1.0e5, decimals=3,
+         step=5.0, suffix="µs", when=_altimeter_radar),
+    Spec("altimeter.peak_power_w", "Peak power [W]", "number", "Radiated in a pulse.", low=0.001, high=1.0e6, decimals=3,
+         step=1.0, when=_altimeter_radar),
+    Spec("altimeter.antenna_diameter_m", "Antenna diameter [m]", "number", "A larger one has a narrower beam.", low=0.01,
+         high=100.0, decimals=3, step=0.1, when=_altimeter_radar),
+    Spec("altimeter.antenna_efficiency", "Antenna efficiency [-]", "number", "Its gain over the one that its whole area could "
+         "have.", low=0.001, high=1.0, decimals=3, step=0.05, when=_altimeter_radar),
+    Spec("altimeter.noise_figure_db", "Noise figure", "number", "Of the receiver.", low=0.0, high=50.0, decimals=2, step=0.5,
+         suffix="dB", when=_altimeter_radar),
+    Spec("altimeter.losses_db", "Losses", "number", "Of the electronics and the air, both ways together.", low=0.0, high=50.0,
+         decimals=2, step=0.5, suffix="dB", when=_altimeter_radar),
+    Spec("altimeter.wavelength_nm", "Wavelength", "number", "532 nm is green, 1064 nm is infrared.", low=100.0, high=20000.0,
+         decimals=1, step=1.0, suffix="nm", when=_altimeter_laser),
+    Spec("altimeter.pulse_energy_uj", "Energy of a pulse", "number", "Of one beam.", low=0.001, high=1.0e9, decimals=3,
+         step=10.0, suffix="µJ", when=_altimeter_laser),
+    Spec("altimeter.pulse_ns", "Length of a pulse", "number", "At half of its peak.", low=0.001, high=1.0e6, decimals=3,
+         step=0.5, suffix="ns", when=_altimeter_laser),
+    Spec("altimeter.divergence_urad", "Beam divergence", "number", "The full angle. It sets the size of the spot.",
+         low=0.001, high=1.0e5, decimals=3, step=5.0, suffix="µrad", when=_altimeter_laser),
+    Spec("altimeter.telescope_m", "Telescope diameter [m]", "number", "It collects the photons.", low=0.001, high=100.0,
+         decimals=3, step=0.1, when=_altimeter_laser),
+    Spec("altimeter.optics_efficiency", "Transmission of the optics [-]", "number", "Of the telescope, the filters and the "
+         "fibres.", low=0.001, high=1.0, decimals=3, step=0.05, when=_altimeter_laser),
+    Spec("altimeter.detector_efficiency", "Detector efficiency [-]", "number", "The part of the photons that it counts.",
+         low=0.001, high=1.0, decimals=3, step=0.05, when=_altimeter_laser),
+    Spec("altimeter.timing_ps", "Timing error", "number", "Of the detector and the clock for one photon.", low=0.0,
+         high=1.0e6, decimals=1, step=50.0, suffix="ps", when=_altimeter_laser),
+    Spec("altimeter.beams", "Beams [-]", "int", "Next to each other, each with its own pulses.", low=1, high=1000,
+         when=_altimeter_laser),
+    Spec("altimeter.beam_spacing_km", "Distance between the beams [km]", "number", "On the ground, across the flight.", low=0.0,
+         high=1000.0, decimals=3, step=0.5, when=_altimeter_laser),
+    Spec("", "Ground and errors", "title"),
+    Spec("altimeter.backscatter_db", "Backscatter of the sea", "number", "From straight above: 11 dB in the mean, less in strong "
+         "wind.", low=-50.0, high=60.0, decimals=2, step=1.0, suffix="dB", when=_altimeter_radar),
+    Spec("altimeter.wave_height_m", "Wave height [m]", "number", "The significant wave height: the mean of the highest third of "
+         "the waves.", low=0.0, high=50.0, decimals=2, step=0.5, when=_altimeter_radar),
+    Spec("altimeter.reflectance", "Reflectance of the ground [-]", "number", "At the laser's wavelength: 0.9 for snow, 0.2 for "
+         "land.", low=0.001, high=1.0, decimals=3, step=0.05, when=_altimeter_laser),
+    Spec("altimeter.air_transmission", "Transmission of the air [-]", "number", "One way, without clouds.", low=0.001, high=1.0,
+         decimals=3, step=0.05, when=_altimeter_laser),
+    Spec("altimeter.slope_deg", "Slope of the ground [deg]", "number", "On it, an error of the place is also an error of the "
+         "height.", low=0.0, high=80.0, decimals=2, step=1.0, when=_altimeter_laser),
+    Spec("altimeter.pointing_arcsec", "Pointing knowledge", "number", "How well the direction of the beam is known, one "
+         "standard deviation.", low=0.0, high=36000.0, decimals=2, step=1.0, suffix="arcsec", when=_altimeter_laser),
+    Spec("altimeter.orbit_error_cm", "Error of the orbit", "number", "Of its height, one standard deviation.", low=0.0,
+         high=1.0e5, decimals=2, step=0.5, suffix="cm"),
+    Spec("altimeter.other_error_cm", "Error of the corrections", "number", "For the air, the tides and the waves, one "
+         "standard deviation.", low=0.0, high=1.0e5, decimals=2, step=0.5, suffix="cm"),
+)
+
 #: The rows of each kind's own record.
-FORMS = {"optical": OPTICAL, "infrared": INFRARED, "radar": RADAR, "receiver": RECEIVER, "occultation": OCCULTATION}
+FORMS = {"optical": OPTICAL, "infrared": INFRARED, "radar": RADAR, "receiver": RECEIVER, "occultation": OCCULTATION,
+         "altimeter": ALTIMETER}
 
 
 @dataclass(frozen=True)

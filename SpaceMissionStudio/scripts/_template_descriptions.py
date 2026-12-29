@@ -1021,11 +1021,13 @@ What to look at in Scenario › Payloads:
 - infrared: temperature differences of 0.05 to 0.07 K in a strip 73 km wide. The cooler needs 36 W.
 - ships (AIS): 29 % of the messages are read. After Run: 54 % of the ships of the North Sea are noticed.
 - profiler: 1189 weather profiles a day with GPS and Galileo. After Run: a map with 168 of them.
+- altimeter: the height of the sea to 4.1 cm. Its tracks are 265 km apart, and repeat after 151 orbits.
 
 Try changing:
 - camera, angle off nadir 30 deg: panchromatic pixels of 1.8 x 2.1 m.
 - radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.
 - infrared, detector temperature 90 K: the cooler needs a third less, and thermal 1 is six times as noisy.
 - ships, messages at the same time 2: 96 % of the North Sea are noticed.
-- profiler, GLONASS too: 1847 profiles a day.""",
+- profiler, GLONASS too: 1847 profiles a day.
+- altimeter, turns of the repeat 91: tracks 29 km apart.""",
 }

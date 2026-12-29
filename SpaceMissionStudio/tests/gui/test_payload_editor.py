@@ -67,6 +67,7 @@ def test_every_field_of_a_payload_has_a_row_or_a_column():
     assert {mode for mode, _label in specs.RADAR_LABELS} == set(payloads.RADAR_MODES)
     assert {name for name, _label in specs.DETECTOR_LABELS} == set(payloads.INFRARED_DETECTORS)
     assert {name for name, _label in specs.ANTENNA_LABELS} == set(payloads.OCCULTATION_ANTENNAS)
+    assert {name for name, _label in specs.SENSOR_LABELS} == set(payloads.ALTIMETER_SENSORS)
 
 
 def test_a_camera_is_added_edited_and_removed(editor):
@@ -122,13 +123,13 @@ def test_a_radar_is_added_from_the_menu_and_its_rows_follow_the_mode(editor, qtb
 @pytest.mark.parametrize("entry", ["Camera (sunlight)", "Thermal infrared camera", "Imaging radar (SAR)",
                                    "Receiver for ships (AIS)", "Receiver for aircraft (ADS-B)",
                                    "Receiver for devices on the ground (IoT)",
-                                   "Weather profiles from GNSS (radio occultation)"])
+                                   "Weather profiles from GNSS (radio occultation)", "Radar altimeter", "Laser altimeter"])
 def test_a_new_payload_of_each_entry_has_numbers_and_no_note(editor, qtbot, entry):
     """What Add makes is a design that works: numbers in each row, nothing to correct, and a change is applied."""
     pytest.importorskip("Basilisk")
     from spacemissionstudio.gui.payload_specs import add_entries
 
-    assert len(add_entries()) == 7  # the number of the cases above
+    assert len(add_entries()) == 9  # the number of the cases above
     kind = next(kind for kind, label, *_rest in add_entries() if label == entry)
     next(action for action in editor.payloads_group.list.add_menu.actions() if action.text() == entry).trigger()
     editor.to_scenario().validate()
@@ -178,6 +179,21 @@ def test_the_profiles_of_a_run_are_on_a_map(editor, qtbot, tmp_path):
     editor.payloads_group.list.add("receiver")
     scenario.payloads = editor.to_scenario().payloads
     assert _computed(editor, qtbot, scenario).map.isHidden()
+
+
+def test_the_ground_track_of_an_altimeter_is_on_the_map(editor, qtbot):
+    """A line, and a dot for each crossing of the equator. The rows of the form follow the kind of pulses (PAY-21)."""
+    pytest.importorskip("Basilisk")
+    editor.payloads_group.list.add("altimeter")
+    rows = editor.payloads_group.list.inline.form.forms[1].inputs
+    assert not rows["altimeter.wave_height_m"].widget.isHidden() and rows["altimeter.telescope_m"].widget.isHidden()
+    scenario = editor.to_scenario()
+    scenario.sim_settings.duration_days = 0.07
+    section = editor.payloads_group.result
+    section.set_run(scenario, api.run(scenario))
+    drawing = _computed(editor, qtbot, scenario).map
+    assert not drawing.isHidden() and len(drawing.track_deg) > 100 and drawing.places.groups == ["Northward", "Southward"]
+    assert not drawing.grab().isNull()
 
 
 def test_a_wrong_cell_of_a_band_is_not_applied_and_is_named(editor):

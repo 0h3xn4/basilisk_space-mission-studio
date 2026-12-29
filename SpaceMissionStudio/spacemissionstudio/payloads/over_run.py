@@ -126,6 +126,19 @@ class RunView:
     velocity_n: np.ndarray  # (n, 3) [m/s]
     flight_n: np.ndarray  # (n, 3) the payload's flight direction, inertial unit vectors
     dcm: np.ndarray  # (n, 3, 3) from the inertial axes to the body's own
+    off_nadir_deg: np.ndarray  # (n,) of the look direction
+    ellipsoid: geodesy.Ellipsoid
+
+    def below(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The geodetic latitude and longitude [deg] of the place straight below, and the height [m] over the ellipsoid."""
+        fixed = np.einsum("nij,nj->ni", self.dcm, self.position_n)
+        z, around, ratio = fixed[:, 2], np.hypot(fixed[:, 0], fixed[:, 1]), self.ellipsoid.eccentricity_squared
+        latitude, axis = np.arctan2(z, around * (1.0 - ratio)), self.ellipsoid.semi_major_axis_m
+        for _ in range(8):  # to 1e-9 m for a low orbit
+            normal = axis / np.sqrt(1.0 - ratio * np.sin(latitude) ** 2)
+            latitude = np.arctan2(z + ratio * normal * np.sin(latitude), around)
+        height = (around * np.cos(latitude) + z * np.sin(latitude) - axis * np.sqrt(1.0 - ratio * np.sin(latitude) ** 2))
+        return np.degrees(latitude), np.degrees(np.arctan2(fixed[:, 1], fixed[:, 0])), height
 
 
 def _time_part(t: np.ndarray, mask: np.ndarray) -> float:
@@ -255,7 +268,7 @@ def payload_over_run(result, scenario, name: str, spacecraft_name: str) -> OverR
             usable &= np.nan_to_num(elevation, nan=-90.0) >= lowest
     own = (kind.along(payload, RunView(
         t, origin, look_f, place, ellipsoid.semi_major_axis_m, TimeBase(scenario.epoch_utc).epoch, case.view.mu_m3_s2, r, v,
-        np.cross(right, look), dcm))
+        np.cross(right, look), dcm, off_nadir, ellipsoid))
            if kind.along is not None else AlongRun())
     notes += own.notes
     if own.usable is not None:

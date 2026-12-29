@@ -1839,3 +1839,16 @@ def test_55_the_weather_profiles_are_as_many_as_the_description_says():
     assert over_run.payload_over_run(_run(scenario), scenario, "profiler", "imager").value("Profiles") == pytest.approx(168, abs=1)
     scenario.payloads.payload("profiler").occultation.glonass = True
     assert design.design_case(scenario, "profiler").value("Profiles in a day") == pytest.approx(1847, abs=3)
+
+
+@pytest.mark.slow
+def test_55_the_altimeter_gives_what_the_description_says():
+    """Template 55 (decisions PAY-21 to PAY-23): the error of the height, and the tracks after 10 and 91 turns."""
+    from spacemissionstudio.payloads import design
+
+    scenario = _template("55")
+    case = design.design_case(scenario, "altimeter")
+    assert round(case.value("Height error"), 1) == 4.1 and case.value("Orbits of the repeat") == 151
+    assert round(case.value("Distance between tracks")) == 265
+    scenario.payloads.payload("altimeter").altimeter.repeat_turns = 91
+    assert round(design.design_case(scenario, "altimeter").value("Distance between tracks")) == 29

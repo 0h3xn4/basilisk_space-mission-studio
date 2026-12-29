@@ -57,9 +57,9 @@ from spacemissionstudio.engine.orbit_design import (
     geostationary_elements_deg,
     sun_synchronous_inclination_deg,
 )
-from spacemissionstudio.schema.payloads import (InfraredBandConfig, InfraredConfig, OccultationConfig, OpticalBandConfig,
-                                                OpticalConfig, PayloadConfig, PayloadsConfig, RadarConfig, ReceiverConfig,
-                                                TrafficRegionConfig)
+from spacemissionstudio.schema.payloads import (AltimeterConfig, InfraredBandConfig, InfraredConfig, OccultationConfig,
+                                                OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig, RadarConfig,
+                                                ReceiverConfig, TrafficRegionConfig)
 from spacemissionstudio.schema.scenario import (
     CommsPointingConfig,
     ContactStudyConfig,
@@ -3623,7 +3623,9 @@ def build_55_earth_observation_payloads() -> Scenario:
             "ships", "receiver", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=6.0,  # [W]
             standby_power_w=1.0, duty_cycle=1.0, receiver=receiver), PayloadConfig(  # [W], [-]
             "profiler", "occultation", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=25.0,  # [W]
-            standby_power_w=5.0, duty_cycle=1.0, occultation=OccultationConfig())]),  # [W], [-]
+            standby_power_w=5.0, duty_cycle=1.0, occultation=OccultationConfig()), PayloadConfig(  # [W], [-]
+            "altimeter", "altimeter", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=80.0,  # [W]
+            standby_power_w=10.0, duty_cycle=1.0, altimeter=AltimeterConfig())]),  # [W], [-]
     )
 
 

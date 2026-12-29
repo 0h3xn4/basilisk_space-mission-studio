@@ -233,6 +233,11 @@ to the parts that a run and a plan count with. See
   day, their time, movement and resolution. Along a run, a map and a file
   with each profile. See
   [Payload: weather profiles from GNSS](../models/payload-occultation.md).
+- **Altimeter:** with radar for the sea or a laser for ice and land. The
+  error of the height, the footprint, and the distance between the ground
+  tracks when they repeat. Along a run, a map of the track and the gaps at
+  five latitudes. See
+  [Payload: radar or laser altimeter](../models/payload-altimeter.md).
 
 ### 3D spacecraft models
 

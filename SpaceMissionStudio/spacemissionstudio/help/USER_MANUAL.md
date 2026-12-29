@@ -4345,6 +4345,8 @@ anything. There are these kinds:
   devices on the ground (IoT). **Add** has an entry for each of the three.
 - **Weather profiles from GNSS (radio occultation):** it hears navigation
   satellites rise and set, and measures the air in between.
+- **Altimeter:** it measures the height of the sea with radar, or that of
+  ice and land with a laser. **Add** has an entry for each.
 
 A payload changes nothing in a run by itself. It uses no power, memory or
 mass of the spacecraft until you pass its values on.
@@ -4382,6 +4384,9 @@ something does not fit.
 - **For weather profiles**, **Profiles in a day** counts each rising and
   setting that the antennas can hear. The table has a row for each
   navigation system.
+- **For an altimeter**, **Turns of the repeat** is the number of days after
+  which the ground track is the same again. **Distance between tracks** and
+  **Change of the altitude** follow from it.
 
 A radar must look to the side by more than half its beam. Its **Spotlight**
 mode follows one scene at a time, for a finer image.
@@ -4390,7 +4395,8 @@ mode follows one scene at a time, for a finer image.
 attitude of the run. It draws where the payload looks, the distance, the
 width of the strip and the elevation of the Sun. For a receiver, it draws
 the transmitters in reach, and a table has a row for each region. For
-weather profiles, a map has a dot for each profile.
+weather profiles, a map has a dot for each profile. For an altimeter, the
+map has the ground track.
 
 **Can work** is the part of the time in which
 it sees the ground, in enough sunlight when it needs it. You can change the payload after
@@ -4421,6 +4427,7 @@ pages:
 - [Payload: imaging radar (SAR)](docs/models/payload-radar.md)
 - [Payload: signal receiver](docs/models/payload-receiver.md)
 - [Payload: weather profiles from GNSS](docs/models/payload-occultation.md)
+- [Payload: radar or laser altimeter](docs/models/payload-altimeter.md)
 
 The command `payloads` gives the same numbers without the window. Template
 55 shows it.

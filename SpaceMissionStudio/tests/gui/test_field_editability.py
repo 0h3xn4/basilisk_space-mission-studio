@@ -49,8 +49,8 @@ import pytest
 from spacemissionstudio.schema import firmware as firmware_schema
 from spacemissionstudio.schema.flight_software import (FlightSoftwareConfig, FswModeConfig, FswModuleConfig,
                                                       ModeTransitionConfig)
-from spacemissionstudio.schema.payloads import (PAYLOAD_KINDS, InfraredConfig, OccultationConfig, PayloadConfig, PayloadsConfig,
-                                                 RadarConfig, ReceiverConfig, TrafficRegionConfig)
+from spacemissionstudio.schema.payloads import (PAYLOAD_KINDS, AltimeterConfig, InfraredConfig, OccultationConfig, PayloadConfig,
+                                                 PayloadsConfig, RadarConfig, ReceiverConfig, TrafficRegionConfig)
 from spacemissionstudio.schema.scenario import DispersionConfig, SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
@@ -700,6 +700,18 @@ def _an_infrared(detector: str, scan: str = "line"):
     return change
 
 
+def _an_altimeter(sensor: str):
+    """An altimeter with these pulses: each kind of them has rows of its own (PAY-21)."""
+    def change(scenario) -> None:
+        scenario.payloads = PayloadsConfig(items=[PayloadConfig("altimeter", "altimeter", altimeter=AltimeterConfig(sensor=sensor))])
+    return change
+
+
+#: The rows of a radar altimeter only.
+_RADAR_PULSES = ("frequency_ghz", "bandwidth_mhz", "pulse_us", "peak_power_w", "antenna_diameter_m", "antenna_efficiency",
+                 "noise_figure_db", "losses_db", "backscatter_db", "wave_height_m")
+
+
 def _an_occultation(scenario) -> None:
     """A receiver of weather profiles: with one system, its tick could not be taken away."""
     scenario.payloads = PayloadsConfig(items=[PayloadConfig("profiler", "occultation", occultation=OccultationConfig())])
@@ -770,6 +782,10 @@ PAGES: dict[str, tuple] = {
                                   if f.name not in ("netd_mk", "netd_f_number", "time_constant_ms", "pixels_along")))),
     "payloads, uncooled infrared": ("editor", "32", ("payloads",), _an_infrared("bolometer", "frame"),
          tuple(f"InfraredConfig.{name}" for name in ("netd_mk", "netd_f_number", "time_constant_ms", "pixels_along"))),
+    "payloads, radar altimeter": ("editor", "32", ("payloads",), _an_altimeter("radar"),
+         tuple(f"AltimeterConfig.{name}" for name in _RADAR_PULSES)),
+    "payloads, laser altimeter": ("editor", "32", ("payloads",), _an_altimeter("laser"),
+         tuple(f"AltimeterConfig.{f.name}" for f in dataclasses.fields(AltimeterConfig) if f.name not in _RADAR_PULSES)),
     "payloads, occultation": ("editor", "32", ("payloads",), _an_occultation, ("OccultationConfig",)),
     "payloads, receiver": ("editor", "32", ("payloads",), _a_receiver, ("ReceiverConfig", "TrafficRegionConfig")),
     "payloads, strip radar": ("editor", "32", ("payloads",), _a_radar("strip"),

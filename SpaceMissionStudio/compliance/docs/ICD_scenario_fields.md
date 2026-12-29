@@ -48,6 +48,44 @@ One actuator instance. ``kind`` is one of :data:`SUPPORTED_ACTUATOR_KINDS`. See 
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
 
+## AltimeterConfig
+
+An altimeter, with radar or laser pulses. The defaults of the radar are those of Poseidon-3B on Jason-3, and those of the laser are close to a strong beam of ATLAS on ICESat-2.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `sensor` | str | `'radar'` | one of ALTIMETER_SENSORS |
+| `prf_hz` | float | `2000.0` | [Hz] pulses in a second |
+| `output_hz` | float | `1.0` | [Hz] heights in a second: the pulses between them are averaged |
+| `pointing_arcsec` | float | `360.0` | [arcsec] how well the direction is known, 1 sigma |
+| `orbit_error_cm` | float | `1.5` | [cm] of the height of the orbit, 1 sigma |
+| `other_error_cm` | float | `2.5` | [cm] of the corrections for the air, the tides and the waves, 1 sigma |
+| `repeat_turns` | int | `10` | [-] turns of the Earth under the orbit's plane after which the track repeats: about days |
+| `rate_kbps` | float | `25.0` | [kbit/s] of its data |
+| `frequency_ghz` | float | `13.575` | [GHz] |
+| `bandwidth_mhz` | float | `320.0` | [MHz] |
+| `pulse_us` | float | `105.0` | [us] |
+| `peak_power_w` | float | `7.0` | [W] |
+| `antenna_diameter_m` | float | `1.2` | [m] |
+| `antenna_efficiency` | float | `0.6` | [-] |
+| `noise_figure_db` | float | `3.5` | [dB] |
+| `losses_db` | float | `2.0` | [dB] both ways together |
+| `backscatter_db` | float | `11.0` | [dB] of the sea from straight above |
+| `wave_height_m` | float | `2.0` | [m] the significant wave height |
+| `wavelength_nm` | float | `532.0` | [nm] |
+| `pulse_energy_uj` | float | `120.0` | [uJ] of one beam |
+| `pulse_ns` | float | `1.5` | [ns] full width at half maximum |
+| `divergence_urad` | float | `35.0` | [urad] of the beam, full angle |
+| `telescope_m` | float | `0.8` | [m] |
+| `optics_efficiency` | float | `0.4` | [-] |
+| `detector_efficiency` | float | `0.15` | [-] |
+| `timing_ps` | float | `480.0` | [ps] of the detector and the clock for one photon, 1 sigma |
+| `reflectance` | float | `0.9` | [-] of the ground: 0.9 for snow |
+| `air_transmission` | float | `0.8` | [-] one way |
+| `slope_deg` | float | `1.0` | [deg] of the ground |
+| `beams` | int | `1` | [-] |
+| `beam_spacing_km` | float | `3.3` | [km] between them, across the flight |
+
 ## ApproachConfig
 
 The guided approach of spacecraft 2 to the port of spacecraft 1 (schema 43, ``engine.approach``).
@@ -1272,6 +1310,7 @@ One payload and who carries it.
 | `infrared` | InfraredConfig / None | `None` | of kind "infrared" |
 | `receiver` | ReceiverConfig / None | `None` | of kind "receiver" |
 | `occultation` | OccultationConfig / None | `None` | of kind "occultation" |
+| `altimeter` | AltimeterConfig / None | `None` | of kind "altimeter" |
 
 ## PayloadsConfig
 
@@ -1279,7 +1318,7 @@ The section: its version and the payloads.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `5` |  |
+| `version` | int | `6` |  |
 | `items` | list | `[]` | list[PayloadConfig] |
 
 ## PhasingKeepingConfig

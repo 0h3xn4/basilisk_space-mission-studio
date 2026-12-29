@@ -125,6 +125,7 @@ GROUP_4 = (
     "docs/models/value-marks.md",
     "docs/models/wheel-jitter.md",
     "docs/models/payloads.md",
+    "docs/models/payload-altimeter.md",
     "docs/models/payload-camera.md",
     "docs/models/payload-infrared.md",
     "docs/models/payload-occultation.md",

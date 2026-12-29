@@ -32,10 +32,11 @@ from dataclasses import dataclass, field
 
 from .base import _is_direction_vector, _is_finite_number, _require, _StructureError, name_error
 
-PAYLOADS_VERSION = 5
+PAYLOADS_VERSION = 6
 SCAN_MODES = ("line", "frame")
 RADAR_MODES = ("strip", "spotlight")
 OCCULTATION_ANTENNAS = ("both", "fore", "aft")
+ALTIMETER_SENSORS = ("radar", "laser")
 INFRARED_DETECTORS = ("photon", "bolometer")
 MAX_PAYLOADS = 100
 MAX_BANDS = 50
@@ -389,11 +390,86 @@ class OccultationConfig:
         _in(self, where, "rate_kbps", 0.0, 1.0e6, "kbit/s", above=True)
 
 
+@dataclass
+class AltimeterConfig:
+    """An altimeter, with radar or laser pulses. The defaults of the radar
+    are those of Poseidon-3B on Jason-3, and those of the laser are close to
+    a strong beam of ATLAS on ICESat-2."""
+
+    sensor: str = "radar"  # one of ALTIMETER_SENSORS
+    prf_hz: float = 2000.0  # [Hz] pulses in a second
+    output_hz: float = 1.0  # [Hz] heights in a second: the pulses between them are averaged
+    pointing_arcsec: float = 360.0  # [arcsec] how well the direction is known, 1 sigma
+    orbit_error_cm: float = 1.5  # [cm] of the height of the orbit, 1 sigma
+    other_error_cm: float = 2.5  # [cm] of the corrections for the air, the tides and the waves, 1 sigma
+    repeat_turns: int = 10  # [-] turns of the Earth under the orbit's plane after which the track repeats: about days
+    rate_kbps: float = 25.0  # [kbit/s] of its data
+    # radar
+    frequency_ghz: float = 13.575  # [GHz]
+    bandwidth_mhz: float = 320.0  # [MHz]
+    pulse_us: float = 105.0  # [us]
+    peak_power_w: float = 7.0  # [W]
+    antenna_diameter_m: float = 1.2  # [m]
+    antenna_efficiency: float = 0.6  # [-]
+    noise_figure_db: float = 3.5  # [dB]
+    losses_db: float = 2.0  # [dB] both ways together
+    backscatter_db: float = 11.0  # [dB] of the sea from straight above
+    wave_height_m: float = 2.0  # [m] the significant wave height
+    # laser
+    wavelength_nm: float = 532.0  # [nm]
+    pulse_energy_uj: float = 120.0  # [uJ] of one beam
+    pulse_ns: float = 1.5  # [ns] full width at half maximum
+    divergence_urad: float = 35.0  # [urad] of the beam, full angle
+    telescope_m: float = 0.8  # [m]
+    optics_efficiency: float = 0.4  # [-]
+    detector_efficiency: float = 0.15  # [-]
+    timing_ps: float = 480.0  # [ps] of the detector and the clock for one photon, 1 sigma
+    reflectance: float = 0.9  # [-] of the ground: 0.9 for snow
+    air_transmission: float = 0.8  # [-] one way
+    slope_deg: float = 1.0  # [deg] of the ground
+    beams: int = 1  # [-]
+    beam_spacing_km: float = 3.3  # [km] between them, across the flight
+
+    def validate(self, where: str) -> None:
+        _require(self.sensor in ALTIMETER_SENSORS, f"{where}.sensor must be one of {list(ALTIMETER_SENSORS)}")
+        _in(self, where, "prf_hz", 0.0, 1.0e8, "Hz", above=True)
+        _in(self, where, "output_hz", 0.0, 1.0e8, "Hz", above=True)
+        _require(self.output_hz <= self.prf_hz, f"{where}.output_hz must not be more than prf_hz")
+        _in(self, where, "pointing_arcsec", 0.0, 36000.0, "arcsec")
+        _in(self, where, "orbit_error_cm", 0.0, 1.0e5, "cm")
+        _in(self, where, "other_error_cm", 0.0, 1.0e5, "cm")
+        _count(self, where, "repeat_turns", 1, 1000)
+        _in(self, where, "rate_kbps", 0.0, 1.0e7, "kbit/s", above=True)
+        _in(self, where, "frequency_ghz", 0.1, 300.0, "GHz")
+        _in(self, where, "bandwidth_mhz", 0.0, 1.0e5, "MHz", above=True)
+        _in(self, where, "pulse_us", 0.0, 1.0e5, "us", above=True)
+        _in(self, where, "peak_power_w", 0.0, 1.0e6, "W", above=True)
+        _in(self, where, "antenna_diameter_m", 0.01, 100.0, "m")
+        _in(self, where, "antenna_efficiency", 0.0, 1.0, "-", above=True)
+        _in(self, where, "noise_figure_db", 0.0, 50.0, "dB")
+        _in(self, where, "losses_db", 0.0, 50.0, "dB")
+        _in(self, where, "backscatter_db", -50.0, 60.0, "dB")
+        _in(self, where, "wave_height_m", 0.0, 50.0, "m")
+        _in(self, where, "wavelength_nm", 100.0, 20000.0, "nm")
+        _in(self, where, "pulse_energy_uj", 0.0, 1.0e9, "uJ", above=True)
+        _in(self, where, "pulse_ns", 0.0, 1.0e6, "ns", above=True)
+        _in(self, where, "divergence_urad", 0.0, 1.0e5, "urad", above=True)
+        _in(self, where, "telescope_m", 0.001, 100.0, "m")
+        _in(self, where, "optics_efficiency", 0.0, 1.0, "-", above=True)
+        _in(self, where, "detector_efficiency", 0.0, 1.0, "-", above=True)
+        _in(self, where, "timing_ps", 0.0, 1.0e6, "ps")
+        _in(self, where, "reflectance", 0.0, 1.0, "-", above=True)
+        _in(self, where, "air_transmission", 0.0, 1.0, "-", above=True)
+        _in(self, where, "slope_deg", 0.0, 80.0, "deg")
+        _count(self, where, "beams", 1, 1000)
+        _in(self, where, "beam_spacing_km", 0.0, 1000.0, "km")
+
+
 #: The kinds of payload, each with the record of its own values.
 KIND_RECORDS = {"optical": OpticalConfig, "radar": RadarConfig, "infrared": InfraredConfig, "receiver": ReceiverConfig,
-                "occultation": OccultationConfig}
+                "occultation": OccultationConfig, "altimeter": AltimeterConfig}
 #: The version of the section that brought each kind: a file has the lowest one that its payloads need.
-_KIND_SINCE = {"optical": 1, "radar": 2, "infrared": 3, "receiver": 4, "occultation": 5}
+_KIND_SINCE = {"optical": 1, "radar": 2, "infrared": 3, "receiver": 4, "occultation": 5, "altimeter": 6}
 PAYLOAD_KINDS = tuple(KIND_RECORDS)
 #: The records of a kind that are lists: (kind, field, the record of an item).
 _KIND_LISTS = (("optical", "bands", OpticalBandConfig), ("infrared", "bands", InfraredBandConfig),
@@ -428,6 +504,7 @@ class PayloadConfig:
     infrared: InfraredConfig | None = None  # of kind "infrared"
     receiver: ReceiverConfig | None = None  # of kind "receiver"
     occultation: OccultationConfig | None = None  # of kind "occultation"
+    altimeter: AltimeterConfig | None = None  # of kind "altimeter"
 
     @property
     def design(self):

@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .. import constants
-from . import infrared, occultation, optical, radar, receiver
+from . import altimeter, infrared, occultation, optical, radar, receiver
 from .geometry import SECONDS_PER_DAY, PayloadError, View
 
 __all__ = ["DesignCase", "PayloadError", "Table", "Value", "design_case", "half_angles_deg", "number_text", "view_of"]
@@ -75,6 +75,7 @@ class Places:
     longitude_deg: list
     group: list  # the index of the place's group
     groups: list  # their names
+    track_deg: object | None = None  # (n, 2) latitude and longitude of a line on the map
 
 
 @dataclass
@@ -287,6 +288,66 @@ def _occultation_along(payload, run) -> AlongRun:
           "time of the profile [s]", "movement [km]"], listing))
 
 
+def _altimeter_part(payload, view: View) -> Part:
+    design = payload.altimeter
+    found = altimeter.altimeter_result(design, view)
+    track = found.repeat
+    values = [Value("Height error", 100.0 * found.height_m, "cm", "One standard deviation, of all the errors below and those of "
+                    "the orbit and the corrections."),
+              Value("Height error, noise", 100.0 * found.precision_m, "cm", "Of one height, after its pulses are averaged."),
+              Value("Footprint", found.footprint_m, "m", "The diameter of the place that one pulse measures."),
+              Value("Distance between heights", found.spacing_m, "m", "Along the track.")]
+    if design.sensor == "radar":
+        ratio = altimeter.signal_to_noise_db(design, view.altitude_m, view.radius_m, view.off_nadir_deg)
+        values += [Value("Beam", altimeter.beam_deg(design), "deg", "At half the power, from edge to edge."),
+                   Value("Signal over noise", ratio, "dB", "Of one pulse."),
+                   Value("Loss by pointing", altimeter.pointing_loss_db(design, view.off_nadir_deg), "dB", "Of the echo from "
+                         "straight below, for the angle off nadir.")]
+    else:
+        values += [Value("Height error, pointing", 100.0 * found.pointing_m, "cm", "The place moves on the slope."),
+                   Value("Error of the place", found.place_m, "m", "One standard deviation, from the pointing."),
+                   Value("Photons of a pulse", altimeter.photons(design, view.slant_range_m), "", "Counted, for one beam."),
+                   Value("Error of one photon", 100.0 * altimeter.photon_m(design, view.slant_range_m), "cm", "Of the height."),
+                   Value("Width of the beams", (design.beams - 1) * design.beam_spacing_km, "km", "Across the flight, from the "
+                         "first to the last.")]
+    values += [Value("Orbits of the repeat", track.orbits, "", "After them, the track is the same."),
+               Value("Time of the repeat", track.days, "days", ""),
+               Value("Distance between tracks", track.spacing_km, "km", "Neighbours of one direction, at the equator."),
+               Value("Change of the altitude", track.change_km, "km", "For an exact repeat. Without it, the track moves on "
+                     "slowly.")]
+    return Part(values, None, design.rate_kbps * 1e3, list(found.notes))
+
+
+def _altimeter_along(payload, run) -> AlongRun:
+    design = payload.altimeter
+    latitude, longitude, height = run.below()
+    radius_km = run.radius_m / 1e3
+    heads = [("Crossings", "", "Of this latitude, northward."), ("Mean distance", "km", "Between neighbouring tracks."),
+             ("Widest gap", "km", "Between two neighbouring tracks.")]
+    names, rows = [], []
+    for at in (60, 30, 0, -30, -60):
+        found = [item for item in altimeter.crossings(run.time_s, latitude, longitude, at) if item.north]
+        names.append(f"{abs(at)} deg {'north' if at > 0 else 'south'}" if at else "Equator")
+        rows.append([len(found), *altimeter.gaps_km(found, radius_km)])
+    equator = altimeter.crossings(run.time_s, latitude, longitude, 0.0)
+    climb = np.gradient(height, run.time_s)
+    usable = np.isfinite(run.place_m[:, 0])
+    if design.sensor == "radar":
+        usable = run.off_nadir_deg <= altimeter.beam_deg(design) / 2.0
+    return AlongRun(
+        [("Height over the ellipsoid", "km", height / 1e3)],
+        [Value("Height over the ellipsoid, least", float(height.min()) / 1e3, "km", ""),
+         Value("Height over the ellipsoid, most", float(height.max()) / 1e3, "km", ""),
+         Value("Fastest change of the height", float(np.abs(climb).max()), "m/s", "That the altimeter must follow."),
+         Value("Angle off nadir, most", float(run.off_nadir_deg.max()), "deg", "")],
+        Table(heads, names, rows, "Latitude"), usable, None,
+        [] if usable.any() else ["The altimeter never looks down in this run: check its look direction, and the pointing of the "
+                                 "spacecraft."],
+        Places("The ground track, and where it crosses the equator", [item.latitude_deg for item in equator],
+               [item.longitude_deg for item in equator], [0 if item.north else 1 for item in equator],
+               ["Northward", "Southward"], np.column_stack([latitude, longitude])))
+
+
 def _radar_part(payload, view: View) -> Part:
     design = payload.radar
     found = radar.radar_result(design, view)
@@ -348,6 +409,8 @@ KINDS = {
     "receiver": Kind(_receiver_part, lambda d: (receiver.half_angle_deg(d), receiver.half_angle_deg(d)), images=False,
                      along=_receiver_along),
     "occultation": Kind(_occultation_part, lambda d: (min(d.azimuth_deg, 89.0), 1.0), images=False, along=_occultation_along),
+    "altimeter": Kind(_altimeter_part, lambda d: (altimeter.half_angle_deg(d), altimeter.half_angle_deg(d)), images=False,
+                      along=_altimeter_along),
 }
 
 
@@ -376,7 +439,22 @@ def view_of(scenario, payload) -> tuple[View, str]:
     altitude_m = axis_km * 1e3 - radius_m
     if altitude_m <= 0.0:
         raise PayloadError(f"the mean altitude of {carriers[0].name} is below the surface: give the altitude")
-    return View(altitude_m, payload.off_nadir_deg, radius_m, mu, *_plane(scenario, carriers)), carriers[0].name
+    return View(altitude_m, payload.off_nadir_deg, radius_m, mu, *_plane(scenario, carriers),
+                _mean_axis_m(scenario, carriers[0])), carriers[0].name
+
+
+def _mean_axis_m(scenario, carrier) -> float:
+    """[m] The semi-major axis of the orbit without its swing by J2 in an orbit (Brouwer's first-order term)."""
+    from ..engine.orbit_conversion import to_classical
+
+    body = scenario.gravity.central_body
+    orbit = to_classical(carrier.orbit, body, scenario.epoch_utc)
+    axis, radius = orbit.semi_major_axis_km * 1e3, constants.CENTRAL_BODY_EQUATORIAL_RADIUS_KM[body] * 1e3
+    latitude = math.radians(orbit.arg_periapsis_deg + orbit.true_anomaly_deg)
+    tilt, form = math.sin(math.radians(orbit.inclination_deg)) ** 2, 1.0 - orbit.eccentricity ** 2
+    near = ((1.0 + orbit.eccentricity * math.cos(math.radians(orbit.true_anomaly_deg))) / form) ** 3  # (axis over distance)^3
+    swing = near * (1.0 - 1.5 * tilt + 1.5 * tilt * math.cos(2.0 * latitude)) - (1.0 - 1.5 * tilt) / form ** 1.5
+    return axis - constants.CENTRAL_BODY_J2.get(body, 0.0) * radius ** 2 / axis * swing
 
 
 def _plane(scenario, carriers: list) -> tuple[float, float]:

@@ -78,6 +78,8 @@ item was checked against Basilisk's own source.
   * The weather profiles use the nominal slots of the navigation satellites.
     The number and the spread of the profiles are right, but the time and the
     place of a single one are an example.
+  * The altimeter has no delay-Doppler (SAR) mode. Its repeat has only J2,
+    without drag, and you give the errors of the orbit and the corrections.
 * **Small bodies and landmark navigation (`engine.small_bodies`,
   `engine.polyhedron`, `engine.landmarks`, `engine.landmark_navigation`).**
   * 433 Eros only, and only as the central body. One run of at most 100
