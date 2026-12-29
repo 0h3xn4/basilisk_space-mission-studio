@@ -399,7 +399,7 @@ class ResultSet:
     # SimulationService._extract_results; empty for a hand-built ResultSet
     # and for a simulation without a connection graph.
     pipeline: dict = field(default_factory=dict)
-    # What the run's ground link did, for each spacecraft (ground_link.session.LinkReport); empty without one.
+    # What the run's ground link did, for each spacecraft (ground_link.report.LinkReport); empty without one.
     ground_link: list = field(default_factory=list, compare=False)
     # The controllers' decisions in a debug run (engine.decision_log, slice TR-R5-17), in time order;
     # empty in every other run. Point traces of a logged series show them (TR-R5-18).

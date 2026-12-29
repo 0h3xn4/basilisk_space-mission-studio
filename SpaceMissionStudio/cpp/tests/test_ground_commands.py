@@ -205,6 +205,17 @@ def test_each_refusal_has_its_reason_and_changes_nothing(port):
     assert [a["COMMAND_ANSWER__sequence_count"] for a in answers] == list(range(7, 14))
     assert (answers[-1]["COMMAND_ANSWER__accepted"], answers[-1]["COMMAND_ANSWER__refused"]) == (1, 6)
     assert (report.commands_accepted, report.commands_refused) == (1, 6) and report.record.count("\n") == 1
+    step_s = flown.sim_settings.dynamics_task_rate_s
+    assert [seen.time_s for seen in report.commands] == pytest.approx([a["SIMULATION_TIME"] / 1e9 for a in answers])
+    assert report.commands[0].time_s >= 20 * step_s
+    assert [(seen.name, seen.arguments, seen.refused) for seen in report.commands] == [
+        ("-", (), "It is no command packet of this link"),
+        ("code 2", (), "The ground tool has the files of another scenario. Write the files again and load them"),
+        ("code 99", (), "This run has no such command"),
+        ("SET_WHEEL_AVAILABLE", (), "Its length is not that of the command"),
+        ("SET_WHEEL_AVAILABLE", ("WHEEL WHEEL_1", "AVAILABLE 2"), "AVAILABLE is 2, allowed NO to YES"),
+        ("SET_WHEEL_AVAILABLE", ("WHEEL 127",), "WHEEL is 127, allowed WHEEL_0 to WHEEL_3"),
+        ("LINK_TEST", (), "")]
     assert differences(fly(flown), result) == []
 
 

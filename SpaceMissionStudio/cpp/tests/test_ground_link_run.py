@@ -26,6 +26,7 @@ The workflow "SpaceMissionStudio C++" runs this on Linux and on Windows."""
 from __future__ import annotations
 
 import copy
+import json
 import os
 import socket
 import statistics
@@ -55,6 +56,7 @@ from spacemissionstudio.fsw_export.records import export_flight_software  # noqa
 from spacemissionstudio.ground_link import extension  # noqa: E402
 from spacemissionstudio.ground_link.description import description_of  # noqa: E402
 from spacemissionstudio.ground_link.events import EVENT_APID, LINK_STATUS_APID  # noqa: E402
+from spacemissionstudio.ground_link.report import LinkReport  # noqa: E402
 from spacemissionstudio.ground_link.session import ADDRESS, GroundLinkError, GroundLinkSession, LinkSettings  # noqa: E402
 from spacemissionstudio.ground_link.xtce import xtce  # noqa: E402
 from spacemissionstudio.schema.ground_link import GroundLinkConfig, LinkPacketConfig  # noqa: E402
@@ -108,6 +110,33 @@ def test_the_link_changes_no_result_and_loses_no_packet(number, port):
         of_events = sum(apid(packet) == EVENT_APID for packet in packets)
         # The counters are those before the packets of the last step.
         assert len(packets) - per_step - of_events <= status["LINK_STATUS__packets_sent"] <= len(packets) - per_step
+
+
+def test_the_report_shows_the_packets_as_the_ground_tool_got_them(port):
+    """The table of the window: how many of each packet, when the last one was, and its values."""
+    flown = scenario("07", 100)
+    name = flown.spacecraft[0].name
+    tool = GroundTool(port)
+    with GroundLinkSession(LinkSettings(port)) as session:
+        result = fly(flown, session)
+        assert session.reports()[0].state == "connected" and result.ground_link[0].state == "closed"
+    packets = tool.packets()
+    reader = Reader(xtce(description_of(flown, name)))
+    (report,) = session.reports()
+    assert (report.state, report.transport) == ("closed", "tcp")
+    assert {seen.apid: seen.sent for seen in report.packets} == {
+        seen.apid: sum(apid(packet) == seen.apid for packet in packets) for seen in report.packets}
+    for seen in report.packets:
+        last = next((reader.read(packet) for packet in reversed(packets) if apid(packet) == seen.apid), None)
+        values = session.values(name, seen.apid)
+        if last is None:
+            assert (seen.last_s, values) == (None, [])
+            continue
+        assert seen.last_s == last["SIMULATION_TIME"] / 1e9
+        for value, text in values:
+            sent = last[f"{seen.name}__{value.name}"]
+            assert text == (f"{sent:.9g}" if isinstance(sent, float) else str(sent))
+    assert LinkReport.from_dict(json.loads(json.dumps(report.to_dict()))) == report
 
 
 def test_the_interval_is_in_simulated_time(port):

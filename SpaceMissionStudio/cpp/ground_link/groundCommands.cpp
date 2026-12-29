@@ -24,6 +24,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <string>
 
 using sms::link::Command;
 using sms::link::Refusal;
@@ -145,7 +146,7 @@ void GroundCommands::UpdateState(std::uint64_t currentSimNanos)
             take(command, true, currentSimNanos);
         } else {
             link_->count(GroundLink::CommandsRefused);
-            answer(command);
+            done(command, true);
         }
     }
 }
@@ -175,9 +176,7 @@ void GroundCommands::take(const Command& command, bool answers, std::uint64_t cu
         }
     }
     link_->count(GroundLink::CommandsAccepted);
-    if (answers) {
-        answer(command);
-    }
+    done(command, answers);
 }
 
 void GroundCommands::writeDevice(std::size_t index, std::uint64_t currentSimNanos)
@@ -206,13 +205,19 @@ void GroundCommands::answerProgram(bool accepted)
         first.command.refusal = Refusal::RefusedByTheProgram;
     }
     link_->count(accepted ? GroundLink::CommandsAccepted : GroundLink::CommandsRefused);
-    if (first.answer) {
-        answer(first.command);
-    }
+    done(first.command, first.answer);
 }
 
-void GroundCommands::answer(const Command& command)
+/// Keeps the command for a person to see, and answers it when it came from the ground tool.
+void GroundCommands::done(const Command& command, bool answers)
 {
+    std::string line = std::to_string(static_cast<int>(command.refusal)) + ' ' + std::to_string(command.bad_argument) + ' ' +
+                       std::to_string(command.code) + ' ';
+    link_->noteCommand(line + (command.spec != nullptr ? sms::link::CommandTable::line(nowNs_, command)
+                                                       : std::to_string(nowNs_) + " ? 0\n"));
+    if (!answers) {
+        return;
+    }
     std::vector<std::uint8_t> data;
     const std::uint16_t apid = state_->answerApid_;
     sms::link::Writer to = sms::link::start_packet<sms::link::GroundHeader>(data, apid, link_->stream(apid).next(),

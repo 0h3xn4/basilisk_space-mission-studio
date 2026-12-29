@@ -27,6 +27,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -71,7 +72,7 @@ class GroundLink {
     /// @brief A counter of LINK_STATUS.
     /// @param which its number
     /// @return its value
-    std::uint64_t counter(int which) const { return counters_.at(static_cast<std::size_t>(which)); }
+    std::uint64_t counter(int which) const;
     /// @brief Where a counter is, for GroundTelemetry::addValue.
     /// @param which its number
     /// @return the address
@@ -96,6 +97,25 @@ class GroundLink {
     /// @return their number
     std::uint64_t closedInvalid() const;
 
+    // What a person sees while the run goes on. Another thread may ask for it: a step waits for no more than a copy.
+
+    /// @brief The packets of an APID that went out.
+    /// @param apid the identifier
+    /// @return their number
+    std::uint64_t packetsOf(int apid) const;
+    /// @brief The last packet of an APID, also when it did not go out.
+    /// @param apid the identifier
+    /// @return its bytes as hexadecimal digits; "" when there was none
+    std::string lastPacketOf(int apid) const;
+    /// @brief Every command that came, in its order.
+    /// @return their number
+    std::uint64_t commandsSeen() const;
+    /// @brief The last CommandsKept of them.
+    /// @return a line for each: refusal, bad argument, code, then the line of the record
+    std::string lastCommands() const;
+    /// @brief How many commands lastCommands() has at most.
+    static constexpr std::size_t CommandsKept = 500;
+
 #ifndef SWIG
     /// The packets of `apid` so far.
     sms::link::Stream& stream(std::uint16_t apid) { return streams_[apid]; }
@@ -104,7 +124,9 @@ class GroundLink {
     /// The packets that have arrived since the last call.
     std::deque<std::vector<std::uint8_t>> take();
     /// Adds 1 to a counter.
-    void count(Counter which) { ++counters_[which]; }
+    void count(Counter which);
+    /// Keeps a line for lastCommands().
+    void noteCommand(std::string line);
     /// The program's events since the last call: the severity and the text of each.
     std::vector<std::pair<int, std::string>> takeEvents() { return std::exchange(events_, {}); }
     /// Sends the packets in `data`, each up to its entry in `ends`, and counts them.
@@ -112,6 +134,11 @@ class GroundLink {
 #endif
 
   private:
+    struct Seen {
+        std::uint64_t sent = 0;
+        std::vector<std::uint8_t> last;
+    };
+
     static std::uint64_t address(const void* what) { return reinterpret_cast<std::uintptr_t>(what); }
 
     std::unique_ptr<sms::link::Transport> transport_;
@@ -120,4 +147,9 @@ class GroundLink {
     std::uint64_t taiStartNs_ = 0, closedSlow_ = 0, closedInvalid_ = 0, commandsLate_ = 0;
     std::vector<std::pair<int, std::string>> events_;
     MsgHeader written_{};
+    // The step changes these and transport_ only with it held; it reads them without it.
+    mutable std::mutex shown_;
+    std::map<std::uint16_t, Seen> seen_;
+    std::deque<std::string> lastCommands_;
+    std::uint64_t commandsSeen_ = 0;
 };

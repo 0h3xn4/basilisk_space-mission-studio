@@ -47,7 +47,8 @@ from pathlib import Path
 from ..config import registry
 from . import commands, extension
 from .description import describe
-from .model import GroundLinkError
+from .model import Description, GroundLinkError, Value
+from .report import LinkReport, commands_seen, decode, packets_seen
 
 ADDRESS = "127.0.0.1"  # this computer only (decision TLM-2)
 DEFAULT_PORT = 10015
@@ -92,23 +93,6 @@ class LinkSettings:
             raise ValueError("the time to wait for the ground tool must be 0 s or more")
 
 
-@dataclass(frozen=True)
-class LinkReport:
-    """What the link of one spacecraft did."""
-
-    spacecraft: str
-    port: int | None
-    packets_sent: int
-    packets_not_sent: int
-    closed_slow: int  # connections that ended because the ground tool was too slow
-    closed_invalid: int  # and because it sent bytes that are no packet
-    commands_accepted: int = 0
-    commands_refused: int = 0
-    commands_late: int = 0  # that came after the last step; known once the session is closed
-    commands_not_reached: int = 0  # of the record that the run repeats, after its last step
-    record: str = ""  # the commands that acted, a line each
-
-
 def settings_from(text: str) -> LinkSettings:
     """``"tcp:10015"``, ``"udp:10015"`` or, with a port for commands,
     ``"udp:10015:10025"``, as the command line takes it."""
@@ -147,9 +131,9 @@ class GroundLinkSession:
         self._should_cancel, self._on_waiting = should_cancel, on_waiting
         self._links: dict[str, object] = {}  # spacecraft -> GroundLink of the extension
         self._states: dict[str, object] = {}  # spacecraft -> its CommandState
-        self._identifiers: dict[str, int] = {}
+        self._described: dict[str, Description] = {}
         self._modules: list = []  # of the simulation that runs now: Basilisk keeps no reference
-        self._start_now = False
+        self._start_now = self._closed = False
 
     def __enter__(self) -> GroundLinkSession:
         return self
@@ -187,8 +171,8 @@ class GroundLinkSession:
             if first:
                 self._links[spacecraft] = self._open(index, spacecraft, service)
                 self._states[spacecraft] = self._commands(spacecraft, found.description)
-                self._identifiers[spacecraft] = found.description.identifier
-            elif self._identifiers.get(spacecraft) != found.description.identifier:
+                self._described[spacecraft] = found.description
+            elif spacecraft not in self._described or self._described[spacecraft].identifier != found.description.identifier:
                 raise GroundLinkError(f"the packets of {spacecraft} changed between two segments of the run, "
                                       "so the ground tool's file would be wrong for the rest of it")
             self._add_commands(service, spacecraft, offset_ns, bridge)
@@ -310,7 +294,7 @@ class GroundLinkSession:
 
     def note(self, result) -> None:
         """Into the results: what the links did, and which commands took part."""
-        result.ground_link = self.reports()
+        result.ground_link = [replace(report, state="closed") for report in self.reports()]
         if result.provenance is not None:
             result.provenance = replace(result.provenance, ground_commands=[
                 {"spacecraft": report.spacecraft, "record": record_name(report.spacecraft),
@@ -318,16 +302,36 @@ class GroundLinkSession:
                 for report in result.ground_link if report.record])
 
     def reports(self) -> list[LinkReport]:
-        """What each link has done so far."""
+        """What each link has done so far, from any thread."""
         counters = extension.extension().GroundLink
         return [LinkReport(spacecraft, self.port_of(spacecraft), link.counter(counters.PacketsSent),
                            link.counter(counters.PacketsNotSent), link.closedSlow(), link.closedInvalid(),
                            link.counter(counters.CommandsAccepted), link.counter(counters.CommandsRefused),
-                           link.commandsLate(), self._states[spacecraft].notReached(), self._states[spacecraft].record())
-                for spacecraft, link in self._links.items()]
+                           link.commandsLate(), self._states[spacecraft].notReached(), self._states[spacecraft].record(),
+                           self.settings.transport if self.settings.port is not None else "",
+                           self._state_of(link),
+                           any(name == spacecraft for name, _ in self.settings.repeat),
+                           packets_seen(description, link, self.settings.interval_s),
+                           commands_seen(description, link.lastCommands()))
+                for spacecraft, description in list(self._described.items()) for link in [self._links[spacecraft]]]
+
+    def _state_of(self, link) -> str:
+        if self._closed:
+            return "closed"
+        if self.settings.port is None:
+            return "repeating"
+        if self.settings.transport == "udp":
+            return "sending"
+        return "connected" if link.connected() else "waiting"
+
+    def values(self, spacecraft: str, apid: int) -> list[tuple[Value, str]]:
+        """The values of the last packet of ``apid``, from any thread; ``[]`` before the first."""
+        packet = next(packet for packet in self._described[spacecraft].packets if packet.apid == apid)
+        return decode(packet, bytes.fromhex(self._links[spacecraft].lastPacketOf(apid)))
 
     def close(self) -> None:
         """End the connections once the last packets have gone out."""
+        self._closed = True
         for link in self._links.values():
             link.close()
         self._modules = []

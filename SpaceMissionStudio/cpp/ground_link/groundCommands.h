@@ -135,7 +135,7 @@ class GroundCommands : public SysModel {
 
     void take(const sms::link::Command& command, bool answer, std::uint64_t currentSimNanos);
     void writeDevice(std::size_t index, std::uint64_t currentSimNanos);
-    void answer(const sms::link::Command& command);
+    void done(const sms::link::Command& command, bool answers);
 
     GroundLink* link_ = nullptr;
     CommandState* state_ = nullptr;
