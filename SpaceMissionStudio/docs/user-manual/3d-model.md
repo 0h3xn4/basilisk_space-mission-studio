@@ -203,6 +203,10 @@ Angles are positive about the hinge direction (right hand). A joint can
 sit on another joint, such as a panel hinge on a yoke. One joint must
 then carry all the parts of the other. The inner joint turns first.
 
+To see an arm or a boom move in **Results › 3D View**, give the joint the
+name of the hinged or sliding segment. See
+[Arms and booms](../models/arms-and-booms.md#in-the-3d-view).
+
 When you rename a part or a group, its joints follow. When you delete
 the last part of a joint, the joint goes too. The handles and the
 **Place** row move a part where it is placed, at joint angle 0.

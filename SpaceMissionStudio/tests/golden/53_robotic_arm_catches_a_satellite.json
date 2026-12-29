@@ -1,0 +1,4771 @@
+{
+ "budget": {
+  "client": {
+   "refused": "BudgetError: client: set propellant_budget.isp_s, or give it an orbit thruster"
+  },
+  "servicer": {
+   "refused": "BudgetError: servicer: set propellant_budget.isp_s, or give it an orbit thruster"
+  }
+ },
+ "explain": {
+  "explanation": {
+   "formation_diagrams": [],
+   "headline": "53 - Robotic arm: catch, move and release a satellite",
+   "roe_diagrams": [],
+   "sections": [
+    {
+     "badges": [
+      {
+       "kind": "warning",
+       "label": "1 to check",
+       "spacecraft": ""
+      }
+     ],
+     "notes": [
+      "docking 'capture': with client on 'gripper' the joints of servicer swing at 0.017 Hz, alone at 0.11 Hz: their motors are weak for this load"
+     ],
+     "title": "Check before running"
+    },
+    {
+     "badges": [
+      {
+       "kind": "accent",
+       "label": "Orbit-frame (nadir) pointing",
+       "spacecraft": ""
+      }
+     ],
+     "notes": [],
+     "title": "Attitude control"
+    },
+    {
+     "badges": [
+      {
+       "kind": "neutral",
+       "label": "servicer: 3D model, 196 parts",
+       "spacecraft": "servicer"
+      },
+      {
+       "kind": "neutral",
+       "label": "client: 3D model, 177 parts",
+       "spacecraft": "client"
+      }
+     ],
+     "notes": [
+      "Earth orientation: IAU rotation model, no IERS data installed"
+     ],
+     "title": "Environment"
+    },
+    {
+     "badges": [
+      {
+       "kind": "accent",
+       "label": "Moving segments",
+       "spacecraft": ""
+      }
+     ],
+     "notes": [
+      "servicer: 3 hinged and 2 sliding segments, 26.5 kg, 11 moves in the plan, 2 that latch"
+     ],
+     "title": "Arms and booms"
+    },
+    {
+     "badges": [
+      {
+       "kind": "accent",
+       "label": "Joined spacecraft",
+       "spacecraft": ""
+      }
+     ],
+     "notes": [
+      "capture: servicer and client, port 1 on the segment gripper, client flies to 2 m in front of the port from 420 s on, then in at 0.02 m/s, join when the ports are within 0.02 m and 1 deg, separate at 1740 s"
+     ],
+     "title": "Docking and separation"
+    }
+   ],
+   "spacecraft_table": [
+    {
+     "facts": {
+      "Control": "Orbit-frame (nadir) pointing",
+      "Orbit": "Classical 97.59 deg, 550 km alt",
+      "Propellant": "-"
+     },
+     "name": "servicer, client"
+    }
+   ],
+   "stat_tiles": [
+    {
+     "label": "Spacecraft",
+     "value": "2"
+    },
+    {
+     "label": "Duration",
+     "value": "36 min"
+    },
+    {
+     "label": "Gravity",
+     "value": "Point-mass Earth"
+    }
+   ]
+  },
+  "passes": [],
+  "plausibility": [],
+  "warnings": [
+   "docking 'capture': with client on 'gripper' the joints of servicer swing at 0.017 Hz, alone at 0.11 Hz: their motors are weak for this load"
+  ]
+ },
+ "lifetime": {},
+ "mission_output": null,
+ "rng_library": "libstdc++",
+ "run": {
+  "events": [
+   {
+    "detail": "closest 2.2 m",
+    "end_s": 2160.0,
+    "kind": "close approach",
+    "label": "close approach",
+    "note": "",
+    "other": "client",
+    "quantities": [
+     [
+      "closest_range",
+      2.247
+     ]
+    ],
+    "spacecraft": "servicer",
+    "start_s": 0.0
+   }
+  ],
+  "provenance": {
+   "basilisk_qualified": true,
+   "central_body": "earth",
+   "central_body_mu_m3_s2": 398600436000000.0,
+   "configuration": {
+    "file": null,
+    "overrides": {}
+   },
+   "device_parameters": {
+    "spacecraft[client].actuators[rw-x]": {
+     "Jg": 0.00477464829275686,
+     "Js": 0.00954929658551372,
+     "Jt": 0.00477464829275686,
+     "Omega_max": 628.3185307179587,
+     "P_max": -1.0,
+     "RWModel": 0,
+     "U_d": 0.0,
+     "U_s": 0.0,
+     "betaStatic": -1.0,
+     "cViscous": 0.0,
+     "fCoulomb": 0.0,
+     "fStatic": 0.0,
+     "mass": 1.0,
+     "u_max": 0.05,
+     "u_min": 0.0
+    },
+    "spacecraft[client].actuators[rw-y]": {
+     "Jg": 0.00477464829275686,
+     "Js": 0.00954929658551372,
+     "Jt": 0.00477464829275686,
+     "Omega_max": 628.3185307179587,
+     "P_max": -1.0,
+     "RWModel": 0,
+     "U_d": 0.0,
+     "U_s": 0.0,
+     "betaStatic": -1.0,
+     "cViscous": 0.0,
+     "fCoulomb": 0.0,
+     "fStatic": 0.0,
+     "mass": 1.0,
+     "u_max": 0.05,
+     "u_min": 0.0
+    },
+    "spacecraft[client].actuators[rw-z]": {
+     "Jg": 0.00477464829275686,
+     "Js": 0.00954929658551372,
+     "Jt": 0.00477464829275686,
+     "Omega_max": 628.3185307179587,
+     "P_max": -1.0,
+     "RWModel": 0,
+     "U_d": 0.0,
+     "U_s": 0.0,
+     "betaStatic": -1.0,
+     "cViscous": 0.0,
+     "fCoulomb": 0.0,
+     "fStatic": 0.0,
+     "mass": 1.0,
+     "u_max": 0.05,
+     "u_min": 0.0
+    },
+    "spacecraft[servicer].actuators[rw-x]": {
+     "Jg": 0.00954929658551372,
+     "Js": 0.01909859317102744,
+     "Jt": 0.00954929658551372,
+     "Omega_max": 628.3185307179587,
+     "P_max": -1.0,
+     "RWModel": 0,
+     "U_d": 2.2e-07,
+     "U_s": 1.5e-06,
+     "betaStatic": -1.0,
+     "cViscous": 0.0,
+     "fCoulomb": 0.0,
+     "fStatic": 0.0,
+     "mass": 6.0,
+     "u_max": 0.2,
+     "u_min": 0.0
+    },
+    "spacecraft[servicer].actuators[rw-y]": {
+     "Jg": 0.00954929658551372,
+     "Js": 0.01909859317102744,
+     "Jt": 0.00954929658551372,
+     "Omega_max": 628.3185307179587,
+     "P_max": -1.0,
+     "RWModel": 0,
+     "U_d": 2.2e-07,
+     "U_s": 1.5e-06,
+     "betaStatic": -1.0,
+     "cViscous": 0.0,
+     "fCoulomb": 0.0,
+     "fStatic": 0.0,
+     "mass": 6.0,
+     "u_max": 0.2,
+     "u_min": 0.0
+    },
+    "spacecraft[servicer].actuators[rw-z]": {
+     "Jg": 0.00954929658551372,
+     "Js": 0.01909859317102744,
+     "Jt": 0.00954929658551372,
+     "Omega_max": 628.3185307179587,
+     "P_max": -1.0,
+     "RWModel": 0,
+     "U_d": 2.2e-07,
+     "U_s": 1.5e-06,
+     "betaStatic": -1.0,
+     "cViscous": 0.0,
+     "fCoulomb": 0.0,
+     "fStatic": 0.0,
+     "mass": 6.0,
+     "u_max": 0.2,
+     "u_min": 0.0
+    }
+   },
+   "dynamics_task_rate_s": 0.1,
+   "effective_config_note": "effective_defaults: each key the engine read that the file does not give, with the value it used; null: the engine set nothing, so the Basilisk module keeps its own value or the option is off. device_parameters: the values Basilisk's factories gave each wheel and thruster, in Basilisk's SI units (kg, kg*m^2, rad/s, N*m, N, s, W)",
+   "effective_defaults": {
+    "spacecraft[client].control_params": {
+     "K": 0.11247603011296298,
+     "Ki": -1.0,
+     "P": 0.9640802581111112,
+     "integral_limit": 0.0
+    },
+    "spacecraft[client].fsw_params": {
+     "target_body": null
+    },
+    "spacecraft[servicer].control_params": {
+     "K": 0.5823075645217861,
+     "Ki": -1.0,
+     "P": 4.991207695901023,
+     "integral_limit": 0.0
+    },
+    "spacecraft[servicer].fsw_params": {
+     "target_body": null
+    }
+   },
+   "effective_record_interval_s": 0.1,
+   "frames": {
+    "B": {
+     "axes": "fixed to the spacecraft structure, as given by inertia_kg_m2 and device axes",
+     "epoch": "-",
+     "mnemonic": "B",
+     "name": "Spacecraft body",
+     "origin": "spacecraft body point B (Basilisk hub frame origin)",
+     "realisation": "-",
+     "time_scale": "-"
+    },
+    "H": {
+     "axes": "x radial out, z orbit normal, y completes (along-track)",
+     "epoch": "-",
+     "mnemonic": "H",
+     "name": "Hill (orbit)",
+     "origin": "spacecraft",
+     "realisation": "-",
+     "time_scale": "-"
+    },
+    "L": {
+     "axes": "South-East-Zenith; elevation/azimuth from the geodetic horizon, azimuth from North to East",
+     "epoch": "-",
+     "mnemonic": "L",
+     "name": "Topocentric (ground station)",
+     "origin": "ground station site (WGS-84 geodetic, engine.geodesy)",
+     "realisation": "-",
+     "time_scale": "-"
+    },
+    "N": {
+     "axes": "Earth mean equator and equinox of J2000 (SPICE J2000, treated as ICRF-aligned by SPICE)",
+     "epoch": "J2000.0 = 2000-01-01T12:00:00 TT",
+     "mnemonic": "N",
+     "name": "Inertial (EME2000 / SPICE J2000)",
+     "origin": "Earth centre of mass",
+     "realisation": "SPICE with DE430",
+     "time_scale": "TDB (ephemerides, propagation)"
+    },
+    "P": {
+     "axes": "IAU_EARTH: Earth-fixed, z = rotation pole, x = prime meridian",
+     "epoch": "-",
+     "mnemonic": "P",
+     "name": "Earth-fixed",
+     "origin": "Earth centre of mass",
+     "realisation": "SPICE PCK (engine.earth_orientation for Earth)",
+     "time_scale": "TDB"
+    },
+    "TEME": {
+     "axes": "SGP4 output frame, converted to N at the scenario epoch (engine.tle)",
+     "epoch": "-",
+     "mnemonic": "TEME",
+     "name": "True equator, mean equinox of date (TLE input only)",
+     "origin": "Earth centre of mass",
+     "realisation": "-",
+     "time_scale": "UTC"
+    }
+   },
+   "integrator": "rkf78",
+   "integrator_absolute_tolerance": 1e-08,
+   "integrator_relative_tolerance": 1e-10,
+   "record_interval_s": 0.0,
+   "rng_seed": 0,
+   "rng_seed_note": "each model's RNGSeed is derived from the scenario's seed (sim_settings.seed) and the model's name (SHA-256); a navigation error's own seed is kept, and a Monte Carlo run disperses them per run",
+   "rng_seeds": {
+    "Rec:ArrayEffectorLockMsg": 146963925,
+    "Rec:ArrayEffectorLockMsg#2": 3407045285,
+    "Rec:CmdTorqueBodyMsg": 4214472608,
+    "Rec:CmdTorqueBodyMsg#2": 3499089187,
+    "Rec:ConstDynEffectorMsg": 3384453519,
+    "Rec:DeviceStatusMsg": 3998205126,
+    "Rec:HingedRigidBodyMsg": 3332325262,
+    "Rec:HingedRigidBodyMsg#2": 3455658746,
+    "Rec:HingedRigidBodyMsg#3": 3385480089,
+    "Rec:HingedRigidBodyMsg#4": 1796570522,
+    "Rec:HingedRigidBodyMsg#5": 279654060,
+    "Rec:HingedRigidBodyMsg#6": 541434825,
+    "Rec:LinearTranslationRigidBodyMsg": 2139063817,
+    "Rec:LinearTranslationRigidBodyMsg#2": 283600904,
+    "Rec:LinearTranslationRigidBodyMsg#3": 3245177144,
+    "Rec:LinearTranslationRigidBodyMsg#4": 2607585015,
+    "Rec:LinearTranslationRigidBodyMsg#5": 466254782,
+    "Rec:LinearTranslationRigidBodyMsg#6": 1783499264,
+    "Rec:NavAttMsg": 371790668,
+    "Rec:NavAttMsg#2": 3133543517,
+    "Rec:RWSpeedMsg": 3665585116,
+    "Rec:RWSpeedMsg#2": 184843997,
+    "Rec:SCStatesMsg": 455511093,
+    "Rec:SCStatesMsg#2": 1115533435,
+    "Rec:SCStatesMsg#3": 742660393,
+    "SpiceInterfaceData": 193139944,
+    "captureApproachAttitude": 1207436109,
+    "captureApproachControl": 2837461949,
+    "captureApproachForce": 3699500456,
+    "captureApproachGuidance": 3312992528,
+    "captureApproachThrust": 2177628222,
+    "captureDockingControl": 1388043367,
+    "captureDockingPort": 1758845661,
+    "client": 2314756714,
+    "client_attTrackingError": 1692432697,
+    "client_hillPoint": 2665032195,
+    "client_mrpFeedback": 3410968034,
+    "client_reactionWheels": 2976368002,
+    "client_rwMotorTorque": 3350716854,
+    "client_simpleNav": 1773122853,
+    "midStepOrientation_earth": 2740032469,
+    "servicer": 3100480528,
+    "servicerHingedPlan_upper arm": 1325111628,
+    "servicerHingedProfile_forearm": 451779041,
+    "servicerHingedProfile_gripper": 21488484,
+    "servicerHingedProfile_upper arm": 79522193,
+    "servicerHinged_upper arm": 1954313559,
+    "servicerHinged_upper arm_loads": 32774574,
+    "servicerSlidingPlan_boom stage 1": 2960582015,
+    "servicerSlidingProfile_boom stage 1": 500183332,
+    "servicerSlidingProfile_boom stage 2": 4234345923,
+    "servicerSliding_boom stage 1": 4038945400,
+    "servicerSliding_boom stage 1_loads": 2412880283,
+    "servicer_attTrackingError": 2730154874,
+    "servicer_hillPoint": 2303212487,
+    "servicer_mrpFeedback": 2747761633,
+    "servicer_reactionWheels": 3160949616,
+    "servicer_rwMotorTorque": 2713383241,
+    "servicer_simpleNav": 1384936693
+   },
+   "scenario_file": "",
+   "scenario_file_migrations": [],
+   "scenario_file_sha256": "",
+   "series_frames": {
+    "client.attitude_sigma_BN": "B relative to N",
+    "client.body_rate_omega_BN_B": "B",
+    "client.orbit_elements.arg_periapsis": "N",
+    "client.orbit_elements.eccentricity": "N",
+    "client.orbit_elements.inclination": "N",
+    "client.orbit_elements.raan": "N",
+    "client.orbit_elements.semi_major_axis": "N",
+    "client.orbit_elements.true_anomaly": "N",
+    "client.position_N": "N",
+    "client.sun_heading_body": "B",
+    "client.velocity_N": "N",
+    "servicer.attitude_sigma_BN": "B relative to N",
+    "servicer.body_rate_omega_BN_B": "B",
+    "servicer.orbit_elements.arg_periapsis": "N",
+    "servicer.orbit_elements.eccentricity": "N",
+    "servicer.orbit_elements.inclination": "N",
+    "servicer.orbit_elements.raan": "N",
+    "servicer.orbit_elements.semi_major_axis": "N",
+    "servicer.orbit_elements.true_anomaly": "N",
+    "servicer.position_N": "N",
+    "servicer.sun_heading_body": "B",
+    "servicer.velocity_N": "N"
+   },
+   "time_system": {
+    "conversions": "ERFA (SOFA): dat, utctai, taitt, dtdb",
+    "epoch_tdb_seconds_past_j2000": 946758669.1839365,
+    "epoch_utc": "2030-01-01T08:30:00",
+    "last_leap_second_utc": "2017-01-01",
+    "tai_minus_utc_s": 37.0,
+    "tdb_minus_tt_s": -6.343412076977751e-05,
+    "time_variable": "TDB seconds since the scenario epoch",
+    "tt_minus_tai_s": 32.184
+   },
+   "transformations": {
+    "N -> B": "dcm_BN from the spacecraft MRP sigma_BN (integrated by Basilisk)",
+    "N -> H": "dcm_HN from r_BN_N, v_BN_N (Basilisk hillFrame convention)",
+    "N -> P": "dcm_PN = J20002Pfix from SPICE pxform(J2000, P frame, ET) each step; time dependent; SPICE evaluates the PCK Chebyshev/rotation model at ET (no further interpolation)",
+    "P -> L": "dcm_LP from the site's geodetic latitude and longitude (engine.geodesy)",
+    "TEME -> N": "P^T N^T R3(-Eq) at the scenario epoch, IAU 1976/1980 (engine.tle)"
+   }
+  },
+  "series": {
+   "client.attitude_sigma_BN": {
+    "columns": [
+     "s1",
+     "s2",
+     "s3"
+    ],
+    "data": [
+     {
+      "first": 0.688486,
+      "last": 0.05600345610087148,
+      "max": 0.688486,
+      "mean": 0.35689615962110255,
+      "min": 0.05600345610087148,
+      "non_finite": 0,
+      "samples": [
+       0.688486,
+       0.6164041092157909,
+       0.546145893169743,
+       0.47842683609907877,
+       0.4130365472397161,
+       0.3557801809610297,
+       0.27291597053324546,
+       0.2282980613413431,
+       0.17892534934355375,
+       0.11168891767834689,
+       0.05600345610087148
+      ]
+     },
+     {
+      "first": -0.18821900000000003,
+      "last": -0.4586948533909141,
+      "max": -0.18821900000000003,
+      "mean": -0.37741240588498765,
+      "min": -0.4586948533909141,
+      "non_finite": 0,
+      "samples": [
+       -0.18821900000000003,
+       -0.2498554750017404,
+       -0.3009152440048386,
+       -0.34255387529811177,
+       -0.3763381009367833,
+       -0.4007972833406121,
+       -0.42831594305015847,
+       -0.4396444871391851,
+       -0.44883407401759823,
+       -0.4566807657728606,
+       -0.4586948533909141
+      ]
+     },
+     {
+      "first": -0.6228400000000001,
+      "last": -0.12194467868526808,
+      "max": -0.12194467868526808,
+      "mean": -0.36787622556716487,
+      "min": -0.6228400000000001,
+      "non_finite": 0,
+      "samples": [
+       -0.6228400000000001,
+       -0.5707086337880792,
+       -0.5184521488822661,
+       -0.4668194102743913,
+       -0.4162903227132725,
+       -0.3705327344177427,
+       -0.30399181990787066,
+       -0.26722749069926727,
+       -0.2259651939409134,
+       -0.16954874295124103,
+       -0.12194467868526808
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "-"
+   },
+   "client.body_rate_omega_BN_B": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 2.4499116830943904e-08,
+      "max": 1.0937349461997364e-05,
+      "mean": -1.4873274641048252e-08,
+      "min": -1.0431620955468602e-05,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       7.232620434388833e-10,
+       5.867397477426239e-07,
+       -2.24216649838758e-07,
+       1.5683058273749012e-06,
+       1.1865319320961973e-06,
+       3.897716518165828e-06,
+       -3.5677903186964904e-06,
+       -4.681836751604091e-07,
+       6.003005852920828e-07,
+       2.4499116830943904e-08
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 2.9445482575614294e-08,
+      "max": 9.932447611854253e-05,
+      "mean": 1.839794506473164e-08,
+      "min": -0.00012594786536905048,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       1.1850755137333793e-09,
+       -2.390512869595289e-06,
+       -6.812123867162708e-07,
+       -2.6595680970018904e-05,
+       1.5037429141063644e-05,
+       -1.0696697306556766e-05,
+       5.539794154595835e-06,
+       -7.348838035616078e-07,
+       5.65320531329988e-07,
+       2.9445482575614294e-08
+      ]
+     },
+     {
+      "first": 0.001094856,
+      "last": 0.0010947988700939055,
+      "max": 0.002522387707810767,
+      "mean": 0.001094855266329996,
+      "min": -0.00033550008420326906,
+      "non_finite": 0,
+      "samples": [
+       0.001094856,
+       0.0010948561711220828,
+       0.0011672075690782855,
+       0.0011124920669064633,
+       0.0016067797511717505,
+       0.0012913551630971717,
+       0.0005451780225413659,
+       0.0011330976538071955,
+       0.0012614409633976496,
+       0.0010894633091558814,
+       0.0010947988700939055
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad/s"
+   },
+   "client.control_torque": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": -1.570951072186297e-07,
+      "last": -1.940951678443132e-08,
+      "max": 3.2378725996423197e-06,
+      "mean": -1.0935055821212917e-07,
+      "min": -6.78192625037786e-06,
+      "non_finite": 0,
+      "samples": [
+       -1.570951072186297e-07,
+       -1.5323682141510072e-07,
+       -3.831688073634912e-07,
+       -9.868767222130183e-07,
+       2.8133542320819935e-07,
+       -4.898917067511598e-07,
+       2.9531206838104036e-08,
+       -2.47158162301945e-07,
+       -1.4041680339194642e-07,
+       -6.692612539505989e-07,
+       -1.940951678443132e-08
+      ]
+     },
+     {
+      "first": -1.532157075722084e-07,
+      "last": 1.2751044978402928e-07,
+      "max": 4.0551610276023835e-06,
+      "mean": 5.040437300857997e-08,
+      "min": -1.3634681292721552e-05,
+      "non_finite": 0,
+      "samples": [
+       -1.532157075722084e-07,
+       -9.845464636371075e-08,
+       -5.030870232136838e-06,
+       -1.4057895858217467e-06,
+       -8.099322684867598e-08,
+       1.7936253048548025e-08,
+       1.0007147014545298e-07,
+       9.262031379396431e-08,
+       1.6012339201318907e-07,
+       -4.1368722994432977e-07,
+       1.2751044978402928e-07
+      ]
+     },
+     {
+      "first": -7.1136491167369945e-09,
+      "last": 9.480115585394367e-08,
+      "max": 0.0008831324068469116,
+      "mean": -2.3988367368553204e-06,
+      "min": -0.00027246146720677635,
+      "non_finite": 0,
+      "samples": [
+       -7.1136491167369945e-09,
+       -5.693586386031493e-11,
+       8.760511291804038e-05,
+       -3.1052840003436566e-06,
+       -1.6152120436989162e-09,
+       2.412636182197892e-10,
+       1.7523266033734994e-09,
+       -1.2310553877800933e-09,
+       4.116818289747433e-11,
+       1.206935762288803e-05,
+       9.480115585394367e-08
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N*m"
+   },
+   "client.orbit_elements.arg_periapsis": {
+    "columns": [
+     "argp"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 3.882644892626192,
+      "max": 6.2816972212693525,
+      "mean": 3.16109587797714,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       5.795054571197413,
+       2.2825974565941625,
+       3.2072551962775533,
+       3.643890555574904,
+       3.740823989401321,
+       3.562943377410405,
+       3.879557243164317,
+       3.8826448919098753,
+       3.882644892626192
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad"
+   },
+   "client.orbit_elements.eccentricity": {
+    "columns": [
+     "e"
+    ],
+    "data": [
+     {
+      "first": 5.928593550334434e-17,
+      "last": 1.902346060869442e-06,
+      "max": 2.382096698870024e-05,
+      "mean": 2.6553917941705748e-06,
+      "min": 5.721958498152797e-17,
+      "non_finite": 0,
+      "samples": [
+       5.928593550334434e-17,
+       2.759309856867875e-15,
+       8.754397821074252e-07,
+       7.97520096980139e-07,
+       1.3661976006098075e-06,
+       2.0473819697849495e-06,
+       1.2778478319999972e-06,
+       1.3185642976605465e-06,
+       1.8736769364885448e-06,
+       1.9023460557220283e-06,
+       1.902346060869442e-06
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "-"
+   },
+   "client.orbit_elements.inclination": {
+    "columns": [
+     "i"
+    ],
+    "data": [
+     {
+      "first": 1.7032668170212664,
+      "last": 1.7032668162744813,
+      "max": 1.70326682087838,
+      "mean": 1.703266816521438,
+      "min": 1.7032668072599115,
+      "non_finite": 0,
+      "samples": [
+       1.7032668170212664,
+       1.703266817021268,
+       1.7032668176969898,
+       1.7032668167748402,
+       1.7032668124937602,
+       1.703266820531122,
+       1.7032668149585437,
+       1.703266817965652,
+       1.703266816421279,
+       1.703266816274481,
+       1.7032668162744813
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad"
+   },
+   "client.orbit_elements.raan": {
+    "columns": [
+     "raan"
+    ],
+    "data": [
+     {
+      "first": 4.5277331455236896,
+      "last": 4.5277331463007116,
+      "max": 4.527733153444993,
+      "mean": 4.527733146873213,
+      "min": 4.527733144383945,
+      "non_finite": 0,
+      "samples": [
+       4.5277331455236896,
+       4.527733145523689,
+       4.527733144883372,
+       4.527733147365269,
+       4.527733148551863,
+       4.527733146822017,
+       4.527733146574535,
+       4.527733147522271,
+       4.527733146419549,
+       4.5277331463007116,
+       4.5277331463007116
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad"
+   },
+   "client.orbit_elements.semi_major_axis": {
+    "columns": [
+     "a"
+    ],
+    "data": [
+     {
+      "first": 6928000.0,
+      "last": 6927987.435707695,
+      "max": 6928159.028015828,
+      "mean": 6928000.7621043045,
+      "min": 6927980.19191492,
+      "non_finite": 0,
+      "samples": [
+       6928000.0,
+       6927999.99999999,
+       6928005.852932195,
+       6927989.881207019,
+       6927988.329618034,
+       6927986.598452137,
+       6927991.908402075,
+       6927991.250273709,
+       6927987.6316124,
+       6927987.435707746,
+       6927987.435707695
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m"
+   },
+   "client.orbit_elements.true_anomaly": {
+    "columns": [
+     "true_anomaly"
+    ],
+    "data": [
+     {
+      "first": 5.061453098718806,
+      "last": 3.5436981717648255,
+      "max": 6.075529954228313,
+      "mean": 3.7183642157347903,
+      "min": 2.017085643771354,
+      "non_finite": 0,
+      "samples": [
+       5.061453098718806,
+       5.297942029279698,
+       6.022561697636418,
+       3.4883241630912836,
+       2.8001553570679194,
+       2.6000088582552734,
+       2.739564191193509,
+       3.1539335717282344,
+       3.073808431784923,
+       3.307209460339978,
+       3.5436981717648255
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad"
+   },
+   "client.position_N": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 410209.5380510212,
+      "last": -1346056.8447629637,
+      "max": 410209.5380510212,
+      "mean": -967216.4491085791,
+      "min": -1557951.02538344,
+      "non_finite": 0,
+      "samples": [
+       410209.5380510212,
+       46658.47125890929,
+       -319489.9281116026,
+       -667855.2747144373,
+       -979041.1353530535,
+       -1235726.8536700683,
+       -1423623.5880820337,
+       -1532271.6356255838,
+       -1555623.0506817673,
+       -1492377.9278316074,
+       -1346056.8447629637
+      ]
+     },
+     {
+      "first": -2487104.1370882434,
+      "last": -2671471.2608875646,
+      "max": -2487104.1370882434,
+      "mean": -5331484.415183331,
+      "min": -6812291.647608761,
+      "non_finite": 0,
+      "samples": [
+       -2487104.1370882434,
+       -3903763.9390011323,
+       -5103113.513661145,
+       -6018390.086406675,
+       -6598639.755279912,
+       -6811563.530494754,
+       -6645309.220485803,
+       -6109131.012520971,
+       -5232877.225334385,
+       -4065326.1682810653,
+       -2671471.2608875646
+      ]
+     },
+     {
+      "first": -6453156.215850544,
+      "last": 6248883.918806889,
+      "max": 6248883.918806889,
+      "mean": -211114.03478497177,
+      "min": -6453156.215850544,
+      "non_finite": 0,
+      "samples": [
+       -6453156.215850544,
+       -5723253.803179975,
+       -4674755.8814738365,
+       -3366016.3242593505,
+       -1869913.8234178787,
+       -269718.61677503533,
+       1345490.9929705006,
+       2885801.6624939055,
+       4265468.9005370345,
+       5407690.938895042,
+       6248883.918806889
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m"
+   },
+   "client.rw_speeds": {
+    "columns": [
+     "wheel_0",
+     "wheel_1",
+     "wheel_2"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.024735430906118648,
+      "max": 0.043867339744287095,
+      "mean": 0.0164123000353891,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.003151829937465666,
+       0.005832303865698836,
+       0.011562621113401124,
+       0.011332145441168775,
+       0.015186754319301962,
+       0.021829774933027814,
+       0.024675260880611772,
+       0.028032496618922854,
+       0.022365309803002876,
+       0.024735430906118648
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": -0.011400422565118622,
+      "max": 0.020093241789880485,
+      "mean": 0.00179263410145763,
+      "min": -0.01155546930945999,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.002572321191673405,
+       0.012467581742214271,
+       0.007641839601977138,
+       0.003644268037410035,
+       0.003255643916332554,
+       0.0042860447742646725,
+       0.002179736707807439,
+       -0.0010565328336293411,
+       -0.010442971434840192,
+       -0.011400422565118622
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 0.5426302570607985,
+      "max": 0.6745714991074884,
+      "mean": 0.06453481308216118,
+      "min": -1.0622626965249764,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       -3.6334409070154994e-07,
+       -0.16162163778195068,
+       -0.03939995403511399,
+       -0.0003186919576216919,
+       -1.8781287031904237e-06,
+       0.0007544331582041979,
+       0.00016188541673247544,
+       4.586211187932237e-05,
+       0.5545521459098692,
+       0.5426302570607985
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad/s"
+   },
+   "client.sun_heading_body": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "mean": 0.0,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "mean": 0.0,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "mean": 0.0,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "-"
+   },
+   "client.velocity_N": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": -1645.5433821534834,
+      "last": 858.846311760595,
+      "max": 858.846311760595,
+      "mean": -813.0668561238073,
+      "min": -1705.7321553201396,
+      "non_finite": 0,
+      "samples": [
+       -1645.5433821534834,
+       -1704.9670332985083,
+       -1669.481179478783,
+       -1541.0578377382342,
+       -1326.8502229079988,
+       -1038.7818042487002,
+       -692.8868392535228,
+       -308.42081637027525,
+       93.21282091769075,
+       489.65838557941885,
+       858.846311760595
+      ]
+     },
+     {
+      "first": -6943.636623224665,
+      "last": 6861.048006704858,
+      "max": 6861.048006704858,
+      "mean": -85.35311006207044,
+      "min": -6943.636623224665,
+      "non_finite": 0,
+      "samples": [
+       -6943.636623224665,
+       -6112.392790589142,
+       -4940.892142881533,
+       -3494.3327666615596,
+       -1853.2714525632186,
+       -109.04599100142777,
+       1641.2570585375497,
+       3300.195669929758,
+       4775.416989675804,
+       5984.810063276903,
+       6861.048006704858
+      ]
+     },
+     {
+      "first": 2571.536969872688,
+      "last": 3118.174326150313,
+      "max": 7518.700619093361,
+      "mean": 5880.433594525332,
+      "min": 2571.536969872688,
+      "non_finite": 0,
+      "samples": [
+       2571.536969872688,
+       4155.2914162880525,
+       5507.7373863478,
+       6553.585426802018,
+       7234.60483789622,
+       7512.899288532177,
+       7372.979041186067,
+       6822.624938711666,
+       5892.4779607403,
+       4634.315113708077,
+       3118.174326150313
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m/s"
+   },
+   "docking.capture.approach_delta_v": {
+    "columns": [
+     "approach_delta_v"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.22937392314436075,
+      "max": 0.22937392314436075,
+      "mean": 0.16951108760885053,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0036485420353295195,
+       0.19801624935347714,
+       0.22937392314436075,
+       0.22937392314436075,
+       0.22937392314436075,
+       0.22937392314436075,
+       0.22937392314436075,
+       0.22937392314436075,
+       0.22937392314436075
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m/s"
+   },
+   "docking.capture.approach_error": {
+    "columns": [
+     "approach_error"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.01004589526043051,
+      "mean": 0.000601252182656302,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0026564091411847434,
+       0.0022171455533807395,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m"
+   },
+   "docking.capture.approach_force": {
+    "columns": [
+     "approach_force"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.2864889717369542,
+      "mean": 0.015928007255059516,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.08607714339593706,
+       0.10265291111274254,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N"
+   },
+   "docking.capture.approach_propellant": {
+    "columns": [
+     "approach_propellant"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.01594662785361911,
+      "max": 0.01594662785361911,
+      "mean": 0.011784839388298952,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.00025366870372578454,
+       0.01376666685375394,
+       0.01594662785361911,
+       0.01594662785361911,
+       0.01594662785361911,
+       0.01594662785361911,
+       0.01594662785361911,
+       0.01594662785361911,
+       0.01594662785361911
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "kg"
+   },
+   "docking.capture.force": {
+    "columns": [
+     "force"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.6292994739480351,
+      "mean": 0.012038743226112593,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.3516013655838457,
+       0.007307061228123123,
+       0.002086394529020368,
+       0.0015512837537757873,
+       0.0014856559530748322,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N"
+   },
+   "docking.capture.gap": {
+    "columns": [
+     "gap"
+    ],
+    "data": [
+     {
+      "first": 11.424890344014386,
+      "last": 1.0635200726919714,
+      "max": 12.443957955884128,
+      "mean": 3.234705977661684,
+      "min": 1.0555317174951211e-05,
+      "non_finite": 0,
+      "samples": [
+       11.424890344014386,
+       11.909751350878755,
+       12.343829042983495,
+       1.9913466025821125,
+       0.028989734073239633,
+       0.0006318569225977237,
+       0.00017352502521689536,
+       0.00010588207873296226,
+       0.0001324593226239366,
+       0.25428402695376495,
+       1.0635200726919714
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m"
+   },
+   "docking.capture.joined": {
+    "columns": [
+     "joined"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 1.0,
+      "mean": 0.4209527336697375,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "-"
+   },
+   "docking.capture.misalignment": {
+    "columns": [
+     "misalignment"
+    ],
+    "data": [
+     {
+      "first": 75.00007856327892,
+      "last": 0.002747067314808574,
+      "max": 75.00007856327892,
+      "mean": 6.534228897800617,
+      "min": 3.440154803134393e-05,
+      "non_finite": 0,
+      "samples": [
+       75.00007856327892,
+       26.316067492916694,
+       0.016259526338302212,
+       0.016198732009564634,
+       0.017913082451664508,
+       0.0057960263467929166,
+       0.010868646144086388,
+       0.0014992001888431818,
+       0.006869268048299062,
+       0.008880500076706382,
+       0.002747067314808574
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "deg"
+   },
+   "docking.capture.torque": {
+    "columns": [
+     "torque"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.006467498185048057,
+      "mean": 0.00038679728027512844,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.00195710680773805,
+       0.0006112411955181053,
+       0.0011307732731502156,
+       0.00020839155875241507,
+       0.0007185930063782015,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N*m"
+   },
+   "servicer.attitude_sigma_BN": {
+    "columns": [
+     "s1",
+     "s2",
+     "s3"
+    ],
+    "data": [
+     {
+      "first": 0.688485,
+      "last": 0.055995567486126135,
+      "max": 0.688485,
+      "mean": 0.3569498299751603,
+      "min": 0.055995567486126135,
+      "non_finite": 0,
+      "samples": [
+       0.688485,
+       0.6155103367841278,
+       0.5462083815761009,
+       0.47833510785203087,
+       0.4118896413912337,
+       0.35524377921912037,
+       0.2739667012160764,
+       0.22833327490042135,
+       0.17824082644070352,
+       0.11170397765905005,
+       0.055995567486126135
+      ]
+     },
+     {
+      "first": -0.188219,
+      "last": -0.45870731815689003,
+      "max": -0.188219,
+      "mean": -0.37734225886125367,
+      "min": -0.45870731815689003,
+      "non_finite": 0,
+      "samples": [
+       -0.188219,
+       -0.25025867468283924,
+       -0.3009053676778323,
+       -0.34259889091401385,
+       -0.3768344973333597,
+       -0.4010050852289639,
+       -0.42802177880656106,
+       -0.4396368789250147,
+       -0.44894257138490357,
+       -0.4567070532134632,
+       -0.45870731815689003
+      ]
+     },
+     {
+      "first": -0.62284,
+      "last": -0.12194421850937051,
+      "max": -0.12194421850937051,
+      "mean": -0.36791310694159557,
+      "min": -0.62284,
+      "non_finite": 0,
+      "samples": [
+       -0.62284,
+       -0.5719493060282185,
+       -0.5185606172061632,
+       -0.46677740936928375,
+       -0.41527630205190147,
+       -0.37010464365282547,
+       -0.3048481745917953,
+       -0.26725622776604824,
+       -0.22539369894405267,
+       -0.1695848468029304,
+       -0.12194421850937051
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "-"
+   },
+   "servicer.body_rate_omega_BN_B": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 1.944113952028861e-07,
+      "max": 1.2449906245962593e-05,
+      "mean": -2.602281507296024e-08,
+      "min": -1.673965118471036e-05,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       6.369373103131013e-06,
+       -1.066004863773415e-06,
+       -2.6640171839343996e-07,
+       -1.5330137766206456e-07,
+       1.2317873659975444e-06,
+       3.862003330928557e-06,
+       -3.5697372984767863e-06,
+       -4.84582827704984e-07,
+       2.470214798869013e-06,
+       1.944113952028861e-07
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": -1.0902985848821074e-08,
+      "max": 0.0002033299104214848,
+      "mean": -4.461704134666735e-08,
+      "min": -0.00030218887553938145,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       7.908418866115208e-05,
+       -3.2064141798041233e-06,
+       -6.26556821695924e-07,
+       -1.2575903764834572e-05,
+       1.4885889675354543e-05,
+       -1.0326899073591542e-05,
+       5.868133593493607e-06,
+       -1.0007524921321747e-06,
+       2.9244523588602745e-06,
+       -1.0902985848821074e-08
+      ]
+     },
+     {
+      "first": 0.001094856,
+      "last": 0.001093440016129639,
+      "max": 0.002165197076708225,
+      "mean": 0.0010950677665056163,
+      "min": 0.0003919433227288869,
+      "non_finite": 0,
+      "samples": [
+       0.001094856,
+       0.0009952306924981226,
+       0.001264990664919938,
+       0.001101188069092703,
+       0.0010914416243146053,
+       0.0012353960995718492,
+       0.0005736572506586257,
+       0.0010490733486888742,
+       0.001263512398516939,
+       0.0010624545940782386,
+       0.001093440016129639
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad/s"
+   },
+   "servicer.control_torque": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 1.9852386196971345e-06,
+      "last": -1.2510690556073982e-05,
+      "max": 0.00010140888081923408,
+      "mean": 1.955136168688963e-06,
+      "min": -6.861633799051216e-05,
+      "non_finite": 0,
+      "samples": [
+       1.9852386196971345e-06,
+       -1.41261934770547e-05,
+       -4.306575292146697e-06,
+       -3.91908687009198e-06,
+       4.137967018541697e-06,
+       -2.483875418039209e-05,
+       5.412456962785947e-05,
+       2.6907847721946248e-05,
+       -4.644318199107491e-05,
+       -1.9767378110086534e-05,
+       -1.2510690556073982e-05
+      ]
+     },
+     {
+      "first": -7.005233230621269e-06,
+      "last": -5.140204078263373e-06,
+      "max": 0.0013730996050445399,
+      "mean": -6.175349738614713e-06,
+      "min": -0.0013724847557900818,
+      "non_finite": 0,
+      "samples": [
+       -7.005233230621269e-06,
+       0.00010967548003243953,
+       2.7682581838678732e-05,
+       -8.233552600001184e-06,
+       0.00012754037027735586,
+       -0.00010392622241092859,
+       6.076167231668953e-05,
+       -9.117894309768936e-06,
+       -9.456962331413334e-05,
+       -1.3402336909429039e-05,
+       -5.140204078263373e-06
+      ]
+     },
+     {
+      "first": 1.5446913311738245e-08,
+      "last": 4.290797321838546e-06,
+      "max": 0.006728308461913516,
+      "mean": 0.00016564013643028002,
+      "min": -0.011301874904051561,
+      "non_finite": 0,
+      "samples": [
+       1.5446913311738245e-08,
+       0.0004309183025502503,
+       -0.0008814291662913492,
+       -1.4131308895205866e-05,
+       -0.00025167664239670196,
+       0.002849883212323106,
+       -0.004668514495193942,
+       0.0010743446227527303,
+       0.004890448901192088,
+       0.00021284572734587965,
+       4.290797321838546e-06
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N*m"
+   },
+   "servicer.hinged.forearm.angle": {
+    "columns": [
+     "angle",
+     "command"
+    ],
+    "data": [
+     {
+      "first": -2.8797932657906435,
+      "last": -1.221730203418694,
+      "max": -1.2156865923922489,
+      "mean": -1.6101525825764726,
+      "min": -2.8797936047724173,
+      "non_finite": 0,
+      "samples": [
+       -2.8797932657906435,
+       -2.0655283817266357,
+       -1.221733515636628,
+       -1.2217302679513984,
+       -1.2180917231209172,
+       -1.8315806988733851,
+       -2.356275905122346,
+       -1.678043782657911,
+       -1.2216261960203723,
+       -1.2217294114123731,
+       -1.221730203418694
+      ]
+     },
+     {
+      "first": -2.8797932657906435,
+      "last": -1.2217304763960306,
+      "max": -1.2217304763960306,
+      "mean": -1.61018452713425,
+      "min": -2.8797932657906435,
+      "non_finite": 0,
+      "samples": [
+       -2.8797932657906435,
+       -2.065815335891788,
+       -1.2217304763960306,
+       -1.2217304763960306,
+       -1.2217304763960306,
+       -1.831504883811549,
+       -2.356194490192345,
+       -1.6783522419490473,
+       -1.2217304763960306,
+       -1.2217304763960306,
+       -1.2217304763960306
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad"
+   },
+   "servicer.hinged.forearm.joint_force": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 3.128238988162834e-06,
+      "last": 2.3180684592308537e-05,
+      "max": 0.4781964609259451,
+      "mean": -0.0002829100247961646,
+      "min": -0.5717465540908824,
+      "non_finite": 0,
+      "samples": [
+       3.128238988162834e-06,
+       -2.331148065852894e-05,
+       7.955284461384588e-05,
+       2.4520896798800703e-05,
+       0.3181497267919605,
+       0.005142888745051085,
+       0.002079626863810291,
+       0.0010868367196367626,
+       5.5855353667100264e-05,
+       1.0473706014922299e-05,
+       2.3180684592308537e-05
+      ]
+     },
+     {
+      "first": -2.8363370554490678e-06,
+      "last": -1.068165621957184e-05,
+      "max": 0.21703107961939616,
+      "mean": 0.00020230811381664963,
+      "min": -0.1767467886090894,
+      "non_finite": 0,
+      "samples": [
+       -2.8363370554490678e-06,
+       -0.00012214028803105383,
+       9.75590768235296e-05,
+       -8.505125506978185e-06,
+       -0.11991710657856794,
+       -0.005104285983467108,
+       0.00013876101087551476,
+       -0.0011421503638209352,
+       -0.0015504235889693607,
+       -3.643853875552822e-05,
+       -1.068165621957184e-05
+      ]
+     },
+     {
+      "first": 7.125130466709617e-09,
+      "last": 1.7877127993576313e-07,
+      "max": 0.0016831805238625658,
+      "mean": -9.640877403992418e-07,
+      "min": -0.002338881255622243,
+      "non_finite": 0,
+      "samples": [
+       7.125130466709617e-09,
+       1.3754120984671118e-05,
+       2.5913406072441434e-06,
+       -1.4715410316802195e-07,
+       0.0010734179209556213,
+       -5.814662984351032e-06,
+       2.157195495460253e-05,
+       7.174080045895844e-06,
+       -1.8499500210820136e-05,
+       -2.604739009442137e-07,
+       1.7877127993576313e-07
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N"
+   },
+   "servicer.hinged.forearm.joint_torque": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 3.159594056536962e-11,
+      "last": 4.1646099684920736e-09,
+      "max": 0.0009476124053613361,
+      "mean": -1.1162979145522852e-06,
+      "min": -0.0009930240098433578,
+      "non_finite": 0,
+      "samples": [
+       3.159594056536962e-11,
+       3.2959560710049007e-07,
+       6.070098755944714e-08,
+       -3.400912593750249e-09,
+       0.0007413623243772727,
+       -2.332173572593933e-06,
+       2.0357492855403728e-05,
+       5.729022019860452e-06,
+       -7.917397187521e-06,
+       -6.042734523702065e-09,
+       4.1646099684920736e-09
+      ]
+     },
+     {
+      "first": 3.884480147303235e-09,
+      "last": 1.4385202004857298e-07,
+      "max": 0.003885977191227932,
+      "mean": -1.6689110472278199e-06,
+      "min": -0.004237005075270713,
+      "non_finite": 0,
+      "samples": [
+       3.884480147303235e-09,
+       1.1377360795615789e-05,
+       2.1522320428949707e-06,
+       -1.1589370157866168e-07,
+       0.003101155849354319,
+       5.742540225393643e-06,
+       2.482404340123831e-05,
+       5.972492451166257e-06,
+       -3.225558544558473e-05,
+       -1.906217254606152e-07,
+       1.4385202004857298e-07
+      ]
+     },
+     {
+      "first": 1.3376922560207733e-06,
+      "last": 7.444570248900416e-06,
+      "max": 0.17437188751826652,
+      "mean": -0.00017578099423213575,
+      "min": -0.2172257333401978,
+      "non_finite": 0,
+      "samples": [
+       1.3376922560207733e-06,
+       9.415031831771195e-05,
+       -8.248023747420105e-05,
+       5.6245403286562505e-06,
+       0.12157564604986405,
+       0.005895605104482359,
+       -0.001823667124895505,
+       0.0009572784689587236,
+       0.0026742377146642842,
+       2.8821631862303132e-05,
+       7.444570248900416e-06
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N*m"
+   },
+   "servicer.hinged.forearm.motor_torque": {
+    "columns": [
+     "motor_torque"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": -7.444930536712899e-06,
+      "max": 0.21722806729268015,
+      "mean": -0.0007046109535540458,
+      "min": -0.17438144467053818,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       -0.006736223965710239,
+       8.250432720083196e-05,
+       -5.622122614994045e-06,
+       -0.12209663484846306,
+       0.0006863666230875001,
+       0.0018050167455336311,
+       -0.007419946242547552,
+       -0.00266659701222071,
+       -2.8811961081100214e-05,
+       -7.444930536712899e-06
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N*m"
+   },
+   "servicer.hinged.forearm.rate": {
+    "columns": [
+     "rate"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 2.967752460575336e-10,
+      "max": 0.005778992516425693,
+      "mean": 0.0007618564754934736,
+      "min": -0.005763654332719934,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0056349249111808265,
+       1.0019093674837934e-08,
+       -1.9461696029082094e-09,
+       0.0007947264168614453,
+       -0.005624612245033891,
+       1.4283698378306212e-05,
+       0.0056383115095778175,
+       -6.025827941898623e-06,
+       -6.917611948040788e-09,
+       2.967752460575336e-10
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad/s"
+   },
+   "servicer.hinged.gripper.angle": {
+    "columns": [
+     "angle",
+     "command"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.3490659490741411,
+      "max": 1.0495533563880044,
+      "mean": 0.46507405601275387,
+      "min": -9.668993636150985e-05,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.3490812807428573,
+       0.34904747278765036,
+       0.3490655784328131,
+       0.3506622653176161,
+       0.7261927667988163,
+       1.0433846569692247,
+       0.6297499276470352,
+       0.3516171071670015,
+       0.3490703309181117,
+       0.3490659490741411
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 0.3490658503988659,
+      "max": 1.0471975511965976,
+      "mean": 0.4650036747443435,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.3490658503988659,
+       0.3490658503988659,
+       0.3490658503988659,
+       0.3490658503988659,
+       0.7243116395776463,
+       1.0471975511965976,
+       0.6300638599699528,
+       0.3490658503988659,
+       0.3490658503988659,
+       0.3490658503988659
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad"
+   },
+   "servicer.hinged.gripper.joint_force": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 3.1207925130661394e-06,
+      "last": 1.114795483476183e-05,
+      "max": 0.5194779883188769,
+      "mean": -0.0005286823315505516,
+      "min": -0.6228614061408627,
+      "non_finite": 0,
+      "samples": [
+       3.1207925130661394e-06,
+       1.8236462188885786e-05,
+       1.5115813164073683e-05,
+       1.1310447267108777e-05,
+       0.3464768883110524,
+       0.007300675737161552,
+       0.0009376354535002041,
+       0.0015326170180869768,
+       0.0005863770998146177,
+       1.0488930832336916e-05,
+       1.114795483476183e-05
+      ]
+     },
+     {
+      "first": -2.491999779410067e-07,
+      "last": -2.9031302205423077e-07,
+      "max": 0.013383160825765223,
+      "mean": -2.856063397618142e-05,
+      "min": -0.008235377326253889,
+      "non_finite": 0,
+      "samples": [
+       -2.491999779410067e-07,
+       -4.5747601794010045e-05,
+       5.282299059183667e-05,
+       8.149969073334236e-07,
+       -0.0036623400660514963,
+       -0.0004411151315817078,
+       0.0018621743514621507,
+       -0.0002070916891891847,
+       -0.0014052520999775747,
+       -1.2822920090276214e-05,
+       -2.9031302205423077e-07
+      ]
+     },
+     {
+      "first": 1.2650766435924446e-09,
+      "last": 7.766614640304173e-08,
+      "max": 0.0017175958621932707,
+      "mean": -9.108882214702193e-07,
+      "min": -0.002439468873370761,
+      "non_finite": 0,
+      "samples": [
+       1.2650766435924446e-09,
+       6.268203014067033e-06,
+       1.1871010110139491e-06,
+       -6.162738601493352e-08,
+       0.0011635421118260665,
+       -4.365724706447388e-06,
+       2.0958407247934226e-05,
+       6.57171226230432e-06,
+       -1.82377246234528e-05,
+       -9.595208800377888e-08,
+       7.766614640304173e-08
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N"
+   },
+   "servicer.hinged.gripper.joint_torque": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 1.1488091290557829e-11,
+      "last": 1.1071285115189253e-11,
+      "max": 7.256377685614502e-05,
+      "mean": -3.404909411028731e-08,
+      "min": -6.879758923573525e-05,
+      "non_finite": 0,
+      "samples": [
+       1.1488091290557829e-11,
+       -1.7622542177192118e-09,
+       -9.5817665992572e-10,
+       -4.569982122087271e-11,
+       1.4110175846862259e-05,
+       -8.943444447217062e-06,
+       7.11407769368108e-06,
+       5.144225312980552e-06,
+       -2.652600057213685e-06,
+       -3.721717554737698e-10,
+       1.1071285115189253e-11
+      ]
+     },
+     {
+      "first": 1.618342999104905e-10,
+      "last": 1.1943437603075119e-08,
+      "max": 0.0026305976095217327,
+      "mean": -1.3115447942493764e-06,
+      "min": -0.002654179197703471,
+      "non_finite": 0,
+      "samples": [
+       1.618342999104905e-10,
+       9.642601564066272e-07,
+       1.8251747466695008e-07,
+       -9.477808419182235e-09,
+       0.0021193709917818665,
+       6.565081865283776e-06,
+       1.941128841796681e-05,
+       2.6659092672089126e-06,
+       -1.5753177378512448e-05,
+       -1.4723242738620039e-08,
+       1.1943437603075119e-08
+      ]
+     },
+     {
+      "first": 7.580962750422083e-09,
+      "last": 4.452132304093806e-08,
+      "max": 0.004363125898684829,
+      "mean": 2.7799427087545064e-05,
+      "min": -0.005015248394348348,
+      "non_finite": 0,
+      "samples": [
+       7.580962750422083e-09,
+       6.926343239727017e-06,
+       -8.119066315588439e-06,
+       -1.254533602538674e-07,
+       0.0002343075047999684,
+       0.000749520926448727,
+       -0.0016877273638117596,
+       -0.0001500950537986052,
+       0.0011356843486995112,
+       1.9715541152633087e-06,
+       4.452132304093806e-08
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N*m"
+   },
+   "servicer.hinged.gripper.motor_torque": {
+    "columns": [
+     "motor_torque"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": -4.455306181684474e-08,
+      "max": 0.005015276323444277,
+      "mean": -3.697272096753783e-05,
+      "min": -0.004363702018818308,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       -5.0289917451842e-05,
+       8.118817531719008e-06,
+       1.25675189245807e-07,
+       -0.0002182516557874217,
+       -0.0007980011847460728,
+       0.0016872465523293297,
+       0.0001620994696711433,
+       -0.0011358099166292501,
+       -1.9705603762329176e-06,
+       -4.455306181684474e-08
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N*m"
+   },
+   "servicer.hinged.gripper.rate": {
+    "columns": [
+     "rate"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 1.5452776490348603e-09,
+      "max": 0.0038195806270020886,
+      "mean": 0.0001737228469743165,
+      "min": -0.004213201147879218,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       9.21757627375024e-05,
+       9.182461912135638e-08,
+       -1.036906852564798e-08,
+       -0.001041441216160557,
+       0.0034111489750470853,
+       1.3119761182666825e-05,
+       -0.003538770018444412,
+       5.760645865694531e-06,
+       -4.1130910202488445e-08,
+       1.5452776490348603e-09
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad/s"
+   },
+   "servicer.hinged.upper arm.angle": {
+    "columns": [
+     "angle",
+     "command"
+    ],
+    "data": [
+     {
+      "first": 1.5707963267948966,
+      "last": 0.872664518109715,
+      "max": 1.5707971386492812,
+      "mean": 1.0326482430890853,
+      "min": 0.871209578380056,
+      "non_finite": 0,
+      "samples": [
+       1.5707963267948966,
+       1.2576192824302865,
+       0.8726630254854773,
+       0.8726644872954414,
+       0.871870924046962,
+       1.1073006465117152,
+       1.3089734898953498,
+       1.0481800260181955,
+       0.8726869577377949,
+       0.8726648694104286,
+       0.872664518109715
+      ]
+     },
+     {
+      "first": 1.5707963267948966,
+      "last": 0.8726646259971648,
+      "max": 1.5707963267948966,
+      "mean": 1.0326618939384256,
+      "min": 0.8726646259971648,
+      "non_finite": 0,
+      "samples": [
+       1.5707963267948966,
+       1.2577278922184136,
+       0.8726646259971648,
+       0.8726646259971648,
+       0.8726646259971648,
+       1.1071932442339025,
+       1.3089969389957472,
+       1.0482883819790942,
+       0.8726646259971648,
+       0.8726646259971648,
+       0.8726646259971648
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad"
+   },
+   "servicer.hinged.upper arm.joint_force": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": -1.2018220422225744e-06,
+      "last": 2.4227884954130355e-05,
+      "max": 0.3223504166837397,
+      "mean": -0.0002134581469233499,
+      "min": -0.3840596441233979,
+      "non_finite": 0,
+      "samples": [
+       -1.2018220422225744e-06,
+       0.00017411904063520072,
+       -9.357879118734819e-05,
+       2.195404450798963e-05,
+       0.2156482772816455,
+       0.0035063749733559853,
+       -0.0015622184940656484,
+       0.0010621737542971879,
+       0.001477447972051177,
+       5.2537769452254376e-05,
+       2.4227884954130355e-05
+      ]
+     },
+     {
+      "first": 9.028344546444612e-06,
+      "last": 2.581016809961054e-05,
+      "max": 0.37690378418186093,
+      "mean": -0.0005016892850190142,
+      "min": -0.45422566467468606,
+      "non_finite": 0,
+      "samples": [
+       9.028344546444612e-06,
+       3.522685615918743e-05,
+       0.00014756916818932638,
+       2.8528888682124724e-05,
+       0.25070695752011274,
+       0.006118669272712602,
+       0.0013499358639628212,
+       0.001164254402092714,
+       -0.00048080053757655784,
+       -2.2137864264159287e-06,
+       2.581016809961054e-05
+      ]
+     },
+     {
+      "first": 1.340926175536971e-08,
+      "last": 2.4740186626070906e-07,
+      "max": 0.0023067078500154485,
+      "mean": -9.641345736706368e-07,
+      "min": -0.0023251387965331663,
+      "non_finite": 0,
+      "samples": [
+       1.340926175536971e-08,
+       1.805775996203716e-05,
+       3.6787906776753574e-06,
+       -2.0014734873456467e-07,
+       0.0009963132229268675,
+       -6.5290669558631795e-06,
+       2.189101611261797e-05,
+       7.423896989702939e-06,
+       -1.8369190196549014e-05,
+       -3.3433371316409307e-07,
+       2.4740186626070906e-07
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N"
+   },
+   "servicer.hinged.upper arm.joint_torque": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": -1.0562242752319226e-09,
+      "last": -1.3388343317613432e-07,
+      "max": 0.0037580845248751348,
+      "mean": 1.613058457339781e-06,
+      "min": -0.003316718357292022,
+      "non_finite": 0,
+      "samples": [
+       -1.0562242752319226e-09,
+       -1.0177989900739364e-05,
+       -2.0052398917284723e-06,
+       1.0779386920707098e-07,
+       -0.002654149240269512,
+       -4.948662475961838e-06,
+       -3.19492826580672e-05,
+       -6.552170523582613e-06,
+       2.760028128334319e-05,
+       1.7665113415452318e-07,
+       -1.3388343317613432e-07
+      ]
+     },
+     {
+      "first": 7.336265322062099e-09,
+      "last": 2.7091555014075676e-07,
+      "max": 0.003669320250677995,
+      "mean": -3.067514305774617e-07,
+      "min": -0.0043476680681061785,
+      "non_finite": 0,
+      "samples": [
+       7.336265322062099e-09,
+       1.1091887855736901e-05,
+       3.932441594646625e-06,
+       -2.2276990352702837e-07,
+       0.0027988247418759063,
+       -1.007887965847652e-05,
+       1.8731633743002325e-05,
+       1.2473313738686778e-05,
+       -3.697377248116156e-05,
+       -3.9317062913132576e-07,
+       2.7091555014075676e-07
+      ]
+     },
+     {
+      "first": -4.596179404160662e-06,
+      "last": -1.4504127490716916e-05,
+      "max": 0.24526556047999154,
+      "mean": 0.00033761282158298897,
+      "min": -0.2078369434691402,
+      "non_finite": 0,
+      "samples": [
+       -4.596179404160662e-06,
+       5.970640642278521e-05,
+       -0.00021464854117059204,
+       -1.8775633170830256e-05,
+       -0.13247881280682652,
+       -0.0003064926943691381,
+       -0.003189132522587336,
+       -0.00022358953769536905,
+       0.003157427468711666,
+       3.228272126668284e-05,
+       -1.4504127490716916e-05
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N*m"
+   },
+   "servicer.hinged.upper arm.motor_torque": {
+    "columns": [
+     "motor_torque"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 1.4503461016210246e-05,
+      "max": 0.2078810262814487,
+      "mean": 0.001238075908941849,
+      "min": -0.24528280005971848,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.010959457920971919,
+       0.0002147830629476141,
+       1.878015501623418e-05,
+       0.13308904272483346,
+       -0.010487162385721557,
+       0.0031904050891708126,
+       0.010943375059832876,
+       -0.003164301243281372,
+       -3.2260060119918625e-05,
+       1.4503461016210246e-05
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N*m"
+   },
+   "servicer.hinged.upper arm.rate": {
+    "columns": [
+     "rate"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 1.1512713368836638e-10,
+      "max": 0.0021777304805316662,
+      "mean": -0.00031899866695443105,
+      "min": -0.0021752216471533146,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       -0.002156047323437802,
+       4.340763897474697e-09,
+       -7.923975330434637e-10,
+       -0.00018396381644846375,
+       0.0021538779330602547,
+       -2.4185588176974835e-07,
+       -0.002156173923172555,
+       1.112139829439121e-06,
+       -3.497373269677932e-09,
+       1.1512713368836638e-10
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad/s"
+   },
+   "servicer.orbit_elements.arg_periapsis": {
+    "columns": [
+     "argp"
+    ],
+    "data": [
+     {
+      "first": 5.061454844458327,
+      "last": 4.044288490023927,
+      "max": 6.278382713980867,
+      "mean": 4.6362047897178185,
+      "min": 3.9345231518540924,
+      "non_finite": 0,
+      "samples": [
+       5.061454844458327,
+       4.744960373844615,
+       5.527668150997838,
+       5.770630598652763,
+       4.448887346354245,
+       4.613697751610566,
+       4.129918514228066,
+       4.283152759199986,
+       4.106396232228006,
+       4.073302700143955,
+       4.044288490023927
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad"
+   },
+   "servicer.orbit_elements.eccentricity": {
+    "columns": [
+     "e"
+    ],
+    "data": [
+     {
+      "first": 2.1646589314346847e-08,
+      "last": 4.212999233588092e-07,
+      "max": 1.5236517709751082e-06,
+      "mean": 3.81258641216624e-07,
+      "min": 2.1215394904691024e-08,
+      "non_finite": 0,
+      "samples": [
+       2.1646589314346847e-08,
+       3.862856845580972e-08,
+       5.7934972435177854e-08,
+       5.269701400400682e-08,
+       9.701616740643727e-07,
+       5.003101173571807e-07,
+       7.526285049876095e-07,
+       7.861890455513345e-07,
+       4.304862247451506e-07,
+       4.20954752371666e-07,
+       4.212999233588092e-07
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "-"
+   },
+   "servicer.orbit_elements.inclination": {
+    "columns": [
+     "i"
+    ],
+    "data": [
+     {
+      "first": 1.7032668184105155,
+      "last": 1.7032668162880622,
+      "max": 1.703266822202921,
+      "mean": 1.703266817264491,
+      "min": 1.7032668154331074,
+      "non_finite": 0,
+      "samples": [
+       1.7032668184105155,
+       1.7032668176728571,
+       1.703266818066429,
+       1.7032668177554176,
+       1.70326681994755,
+       1.703266815548806,
+       1.703266818055777,
+       1.7032668161785172,
+       1.7032668166572391,
+       1.703266816437677,
+       1.7032668162880622
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad"
+   },
+   "servicer.orbit_elements.raan": {
+    "columns": [
+     "raan"
+    ],
+    "data": [
+     {
+      "first": 4.527733146033804,
+      "last": 4.527733146418601,
+      "max": 4.527733147504447,
+      "mean": 4.527733146707128,
+      "min": 4.527733143264333,
+      "non_finite": 0,
+      "samples": [
+       4.527733146033804,
+       4.527733147137704,
+       4.527733146576145,
+       4.527733146818383,
+       4.527733146147757,
+       4.527733147064793,
+       4.527733147158106,
+       4.527733146563841,
+       4.527733146936915,
+       4.527733146677079,
+       4.527733146418601
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad"
+   },
+   "servicer.orbit_elements.semi_major_axis": {
+    "columns": [
+     "a"
+    ],
+    "data": [
+     {
+      "first": 6928000.199956772,
+      "last": 6928000.8324922165,
+      "max": 6928001.274060396,
+      "mean": 6928000.279746392,
+      "min": 6927998.357198999,
+      "non_finite": 0,
+      "samples": [
+       6928000.199956772,
+       6928000.327446823,
+       6928000.522601071,
+       6928000.486314036,
+       6928000.413826102,
+       6928001.216988714,
+       6927998.600532186,
+       6927999.024467498,
+       6928000.777870774,
+       6928000.825649555,
+       6928000.8324922165
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m"
+   },
+   "servicer.orbit_elements.true_anomaly": {
+    "columns": [
+     "true_anomaly"
+    ],
+    "data": [
+     {
+      "first": 6.28318529178629,
+      "last": 3.3820545473153065,
+      "max": 6.28318529178629,
+      "mean": 2.3811303703150952,
+      "min": 1.3959164466943316e-08,
+      "non_finite": 0,
+      "samples": [
+       6.28318529178629,
+       0.5529833853287015,
+       0.006764538550529109,
+       0.0002910214824114679,
+       1.5585232031815666,
+       1.6302016769003884,
+       2.3504697262320944,
+       2.4337242051787586,
+       2.8469694216462247,
+       3.1165516463703833,
+       3.3820545473153065
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad"
+   },
+   "servicer.position_N": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 410206.95042141713,
+      "last": -1346057.6630012242,
+      "max": 410206.95042141713,
+      "mean": -967217.543969395,
+      "min": -1557951.7093048724,
+      "non_finite": 0,
+      "samples": [
+       410206.95042141713,
+       46655.78801646898,
+       -319492.55846485065,
+       -667855.7615972625,
+       -979041.5685902741,
+       -1235727.3434979804,
+       -1423624.0805001257,
+       -1532272.2551227128,
+       -1555623.7354206853,
+       -1492378.641954604,
+       -1346057.6630012242
+      ]
+     },
+     {
+      "first": -2487115.130415955,
+      "last": -2671473.0128265866,
+      "max": -2487115.130415955,
+      "mean": -5331488.683071139,
+      "min": -6812294.215507678,
+      "non_finite": 0,
+      "samples": [
+       -2487115.130415955,
+       -3903773.65348832,
+       -5103121.406870019,
+       -6018394.4695097925,
+       -6598642.6855526045,
+       -6811566.157090795,
+       -6645311.251491811,
+       -6109133.415733348,
+       -5232879.620976988,
+       -4065328.140163521,
+       -2671473.0128265866
+      ]
+     },
+     {
+      "first": -6453152.197068677,
+      "last": 6248887.542871771,
+      "max": 6248887.542871771,
+      "mean": -211111.81884860387,
+      "min": -6453152.197068677,
+      "non_finite": 0,
+      "samples": [
+       -6453152.197068677,
+       -5723247.3196085915,
+       -4674747.275702375,
+       -3366018.771609254,
+       -1869914.6788801895,
+       -269718.6201603146,
+       1345491.8249400123,
+       2885802.91531448,
+       4265470.664300821,
+       5407693.495259146,
+       6248887.542871771
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m"
+   },
+   "servicer.rw_speeds": {
+    "columns": [
+     "wheel_0",
+     "wheel_1",
+     "wheel_2"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": -0.22119662857855377,
+      "max": 0.0,
+      "mean": -0.32782903315643225,
+      "min": -0.7715337469346956,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       -0.3079617273688239,
+       -0.19854215930854568,
+       -0.19783103986051576,
+       -0.16016675029352348,
+       -0.22746229693213157,
+       -0.7181384320876754,
+       -0.5636607895134269,
+       -0.45424261087010104,
+       -0.3781008168969206,
+       -0.22119662857855377
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 0.6984210323114549,
+      "max": 3.4421296344178516,
+      "mean": 0.17225771827589886,
+      "min": -1.0354938913144314,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       -0.8267948299387898,
+       0.22095702984174778,
+       0.25513225592197813,
+       0.12180987024683554,
+       -0.9093613632105693,
+       0.1708338560182814,
+       -0.457926274398336,
+       0.43952782553103503,
+       0.5624685978074493,
+       0.6984210323114549
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": -18.734301494143395,
+      "max": 41.47385436250027,
+      "mean": -1.3225040191629347,
+      "min": -27.44157468308652,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.11263966356098759,
+       -4.210185471246969,
+       -2.878105896831163,
+       -2.3188792543374883,
+       -24.293031449851444,
+       36.25084236392854,
+       30.074297836363776,
+       -17.62241672124735,
+       -18.481834327297392,
+       -18.734301494143395
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "rad/s"
+   },
+   "servicer.sliding.boom stage 1.extension": {
+    "columns": [
+     "extension",
+     "command"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.7995250652120417,
+      "max": 0.7997167488698463,
+      "mean": 0.7699244982943926,
+      "min": -2.676111107951281e-10,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.7995251154643127,
+       0.7995251564600738,
+       0.7995250674693978,
+       0.7994995439272131,
+       0.7995245013085226,
+       0.7995250639217661,
+       0.7995248806594331,
+       0.7995249515581319,
+       0.7995250406852539,
+       0.7995250652120417
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 0.8,
+      "max": 0.8,
+      "mean": 0.7703532243877599,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m"
+   },
+   "servicer.sliding.boom stage 1.hold": {
+    "columns": [
+     "held",
+     "latched"
+    ],
+    "data": [
+     {
+      "first": 1.0,
+      "last": 0.0,
+      "max": 1.0,
+      "mean": 0.013888245914540994,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 1.0,
+      "max": 1.0,
+      "mean": 0.9406971899449099,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "-"
+   },
+   "servicer.sliding.boom stage 1.joint_force": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": -2.696829171772056e-07,
+      "last": 8.52737356055184e-06,
+      "max": 0.049494799534616024,
+      "mean": 1.9825729511071523e-05,
+      "min": -0.045321648879552014,
+      "non_finite": 0,
+      "samples": [
+       -2.696829171772056e-07,
+       2.7985831113627434e-05,
+       3.301916395553155e-05,
+       9.105967261574003e-06,
+       -0.0065422140962621824,
+       -0.00013783701847329118,
+       8.496766463538445e-06,
+       -3.6629710301782017e-05,
+       -2.1019469594719464e-05,
+       2.2302894662332315e-06,
+       8.52737356055184e-06
+      ]
+     },
+     {
+      "first": -5.200711136363604e-06,
+      "last": -5.337576586324781e-06,
+      "max": 0.002144000344690847,
+      "mean": -1.2679724341615044e-05,
+      "min": -0.002026866408186983,
+      "non_finite": 0,
+      "samples": [
+       -5.200711136363604e-06,
+       -1.956054275406652e-05,
+       3.4541223231076426e-05,
+       -4.540376714719108e-06,
+       0.0006464265652811387,
+       3.4731230872977705e-06,
+       3.268020308950745e-06,
+       -2.5942755528991244e-05,
+       -1.4958163972834356e-05,
+       -1.4595271906663358e-05,
+       -5.337576586324781e-06
+      ]
+     },
+     {
+      "first": 4.3409864755187134e-09,
+      "last": 6.471119523284802e-08,
+      "max": 0.0009238212322014613,
+      "mean": 9.916284393591132e-08,
+      "min": -0.0009067049853330962,
+      "non_finite": 0,
+      "samples": [
+       4.3409864755187134e-09,
+       2.8687982916418627e-06,
+       4.906016241308728e-07,
+       -7.011454178560025e-08,
+       -6.464309923241963e-05,
+       -1.1215623498643523e-06,
+       1.239290950174548e-06,
+       6.743494866434756e-07,
+       -2.874283891984138e-07,
+       -2.199812644714913e-07,
+       6.471119523284802e-08
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N"
+   },
+   "servicer.sliding.boom stage 1.joint_torque": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 1.740486075145862e-11,
+      "last": 1.8046660807370774e-11,
+      "max": 1.1436651525610724e-07,
+      "mean": 5.0689702973520035e-12,
+      "min": -9.390398140265216e-08,
+      "non_finite": 0,
+      "samples": [
+       1.740486075145862e-11,
+       -2.1586061919411444e-09,
+       -1.5619079595156513e-09,
+       -7.449059763020028e-11,
+       -8.790532760552762e-09,
+       -2.8866795121984205e-09,
+       3.171317810105468e-09,
+       1.963919915288104e-09,
+       -1.1513029960000286e-09,
+       -6.066432712930711e-10,
+       1.8046660807370774e-11
+      ]
+     },
+     {
+      "first": 4.4883369044392766e-10,
+      "last": 4.060220371766602e-08,
+      "max": 0.0005927753813791122,
+      "mean": 1.3685827490281156e-08,
+      "min": -0.0005829157219326008,
+      "non_finite": 0,
+      "samples": [
+       4.4883369044392766e-10,
+       1.922220306195838e-06,
+       4.0637947032190497e-07,
+       -4.027932638565995e-08,
+       -3.591394830871005e-05,
+       -5.956989851799629e-07,
+       7.065141484512339e-07,
+       3.462132059607467e-07,
+       -1.945817944239288e-07,
+       -1.1025678971757345e-07,
+       4.060220371766602e-08
+      ]
+     },
+     {
+      "first": 9.603324740489797e-09,
+      "last": 2.3403449866527975e-06,
+      "max": 0.0012825340458469065,
+      "mean": 4.179188847931043e-06,
+      "min": -0.0013589821741960097,
+      "non_finite": 0,
+      "samples": [
+       9.603324740489797e-09,
+       1.2186155949300765e-05,
+       -2.359430426070405e-05,
+       1.8159251264424832e-06,
+       -0.0003897845186140994,
+       -1.7468792148894902e-06,
+       -1.006803775004186e-05,
+       1.669354255435461e-05,
+       1.396648265712048e-05,
+       8.381221694493843e-06,
+       2.3403449866527975e-06
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N*m"
+   },
+   "servicer.sliding.boom stage 1.motor_force": {
+    "columns": [
+     "motor_force"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": -8.527277710648228e-06,
+      "max": 0.0444086973158982,
+      "mean": -0.00020018460444007447,
+      "min": -0.049743631485984756,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       -1.697055088178004e-05,
+       -3.18040512886198e-05,
+       -9.10662821759449e-06,
+       0.0065406827831607055,
+       0.00013245150639459565,
+       -8.153448165130527e-06,
+       4.2605562283462165e-05,
+       2.0582444667098807e-05,
+       -2.2339306928549407e-06,
+       -8.527277710648228e-06
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N"
+   },
+   "servicer.sliding.boom stage 1.speed": {
+    "columns": [
+     "speed"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": -7.315147238419145e-12,
+      "max": 0.010178583313042755,
+      "mean": 0.00036930022558601187,
+      "min": -0.0009087705563116219,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       -2.725197659720154e-06,
+       -8.47009381017646e-08,
+       4.8393940772133526e-11,
+       -1.2270914444482267e-07,
+       2.279787403447891e-06,
+       -2.6165228458143402e-08,
+       -2.31072149148033e-06,
+       3.3644754749592675e-08,
+       2.7732814053766843e-10,
+       -7.315147238419145e-12
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m/s"
+   },
+   "servicer.sliding.boom stage 2.extension": {
+    "columns": [
+     "extension",
+     "command"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.7995684809385292,
+      "max": 0.7997933326659001,
+      "mean": 0.7699651152786219,
+      "min": -4.4901651201203216e-11,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.799568573524709,
+       0.7995685693803457,
+       0.7995684833549019,
+       0.7995431347402763,
+       0.7995679129665455,
+       0.7995684715039864,
+       0.7995683023160675,
+       0.7995683711056273,
+       0.7995684557870751,
+       0.7995684809385292
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 0.8,
+      "max": 0.8,
+      "mean": 0.7703532243877599,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8,
+       0.8
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m"
+   },
+   "servicer.sliding.boom stage 2.hold": {
+    "columns": [
+     "held",
+     "latched"
+    ],
+    "data": [
+     {
+      "first": 1.0,
+      "last": 0.0,
+      "max": 1.0,
+      "mean": 0.013888245914540994,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 1.0,
+      "max": 1.0,
+      "mean": 0.9407434840979584,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "-"
+   },
+   "servicer.sliding.boom stage 2.joint_force": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": -1.4521387848003374e-07,
+      "last": 6.135923203301034e-06,
+      "max": 0.03100671820274813,
+      "mean": 1.2266182642035386e-05,
+      "min": -0.02860545791686765,
+      "non_finite": 0,
+      "samples": [
+       -1.4521387848003374e-07,
+       2.2620797757552546e-05,
+       1.9157656657677774e-05,
+       6.4694571335381055e-06,
+       -0.0035028867585262516,
+       -7.228962275977494e-05,
+       4.994878373770804e-06,
+       -1.830298302865642e-05,
+       -9.246895418418593e-06,
+       2.6587155623688536e-06,
+       6.135923203301034e-06
+      ]
+     },
+     {
+      "first": -2.8003829195804017e-06,
+      "last": -2.9098093047291433e-06,
+      "max": 0.001522286167893096,
+      "mean": -8.141621602534288e-06,
+      "min": -0.0014379243899726901,
+      "non_finite": 0,
+      "samples": [
+       -2.8003829195804017e-06,
+       -1.371067543030293e-05,
+       2.5964500267361733e-05,
+       -2.327560529011596e-06,
+       0.00044220465338923196,
+       2.082581875035044e-06,
+       9.072560097533048e-06,
+       -1.8633458270973604e-05,
+       -1.4409309319720427e-05,
+       -9.629920197704253e-06,
+       -2.9098093047291433e-06
+      ]
+     },
+     {
+      "first": 2.337454256048533e-09,
+      "last": 4.5600839688194613e-08,
+      "max": 0.000662127493958515,
+      "mean": 6.851804277150094e-08,
+      "min": -0.0006508296763288578,
+      "non_finite": 0,
+      "samples": [
+       2.337454256048533e-09,
+       2.1247500105522813e-06,
+       4.2896723699015006e-07,
+       -4.627198239492965e-08,
+       -4.1633203156785366e-05,
+       -6.992021334271833e-07,
+       8.133119655177923e-07,
+       4.1034471515754565e-07,
+       -2.1456861441186254e-07,
+       -1.3161446321128182e-07,
+       4.5600839688194613e-08
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N"
+   },
+   "servicer.sliding.boom stage 2.joint_torque": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 9.396494959405088e-12,
+      "last": 9.742763445386323e-12,
+      "max": 6.174384414892465e-08,
+      "mean": 2.7232180450887555e-12,
+      "min": -5.0696144863499254e-08,
+      "non_finite": 0,
+      "samples": [
+       9.396494959405088e-12,
+       -1.165458958662771e-09,
+       -8.432385853689385e-10,
+       -4.021574652355153e-11,
+       -4.745823747947527e-09,
+       -1.5584339720147374e-09,
+       1.7121222974378033e-09,
+       1.0602677038694293e-09,
+       -6.215624832391142e-10,
+       -3.275128325012148e-10,
+       9.742763445386323e-12
+      ]
+     },
+     {
+      "first": 2.4166578721866435e-10,
+      "last": 2.229758510201611e-09,
+      "max": 3.417972841523912e-05,
+      "mean": 1.455791040988599e-10,
+      "min": -3.360444374309563e-05,
+      "non_finite": 0,
+      "samples": [
+       2.4166578721866435e-10,
+       1.2025157525019596e-07,
+       3.413148599945589e-08,
+       -1.7669786358689388e-09,
+       -1.41413929795974e-06,
+       -1.9727738261587166e-08,
+       3.0268219758386314e-08,
+       9.753354128312849e-09,
+       -1.2394426649521365e-08,
+       -2.7039455625077056e-09,
+       2.229758510201611e-09
+      ]
+     },
+     {
+      "first": 5.170723743512095e-09,
+      "last": 7.405133213909552e-09,
+      "max": 7.136773360750193e-05,
+      "mean": -1.8517063093726202e-10,
+      "min": -7.650491192917522e-05,
+      "non_finite": 0,
+      "samples": [
+       5.170723743512095e-09,
+       6.587861655946499e-07,
+       -1.5258615248393877e-06,
+       -2.429340279742516e-08,
+       -1.950349229285504e-05,
+       -4.3997087678845276e-08,
+       -1.5150923644341814e-06,
+       9.663859339257906e-07,
+       1.3165999111206014e-06,
+       3.6690882221715157e-07,
+       7.405133213909552e-09
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N*m"
+   },
+   "servicer.sliding.boom stage 2.motor_force": {
+    "columns": [
+     "motor_force"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": -6.13587353614963e-06,
+      "max": 0.029164842161427867,
+      "mean": -0.0001146488794674623,
+      "min": -0.03132583982642613,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       -1.831433480610552e-05,
+       -1.8253332347937517e-05,
+       -6.469804341513441e-06,
+       0.0034954373028618017,
+       7.237050144709611e-05,
+       -4.808637611982058e-06,
+       1.8560922627924413e-05,
+       9.0102420171143e-06,
+       -2.660869098317192e-06,
+       -6.13587353614963e-06
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "N"
+   },
+   "servicer.sliding.boom stage 2.speed": {
+    "columns": [
+     "speed"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": -7.183118466236735e-12,
+      "max": 0.010256073254957178,
+      "mean": 0.00037015059271774947,
+      "min": -0.001597511894811638,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       -6.986795143048223e-07,
+       -1.1703332676794435e-07,
+       4.942944136777922e-11,
+       7.095069052452149e-07,
+       -3.0874065089541686e-08,
+       -2.6862363310253503e-08,
+       -1.7893566773031022e-08,
+       3.408213714081054e-08,
+       3.1588059551755167e-10,
+       -7.183118466236735e-12
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m/s"
+   },
+   "servicer.sun_heading_body": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "mean": 0.0,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "mean": 0.0,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "mean": 0.0,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "-"
+   },
+   "servicer.velocity_N": {
+    "columns": [
+     "x",
+     "y",
+     "z"
+    ],
+    "data": [
+     {
+      "first": -1645.5441711280882,
+      "last": 858.8456434165984,
+      "max": 858.8456434165984,
+      "mean": -813.0660370253528,
+      "min": -1705.7321661004078,
+      "non_finite": 0,
+      "samples": [
+       -1645.5441711280882,
+       -1704.9671291787258,
+       -1669.4799745351397,
+       -1541.0581014152965,
+       -1326.8514006589894,
+       -1038.78169096638,
+       -692.8869377809016,
+       -308.4217099118357,
+       93.21283184274061,
+       489.6580830558084,
+       858.8456434165984
+      ]
+     },
+     {
+      "first": -6943.631961730119,
+      "last": 6861.0486135728215,
+      "max": 6861.0486135728215,
+      "mean": -85.34883160518362,
+      "min": -6943.631961730119,
+      "non_finite": 0,
+      "samples": [
+       -6943.631961730119,
+       -6112.385542355506,
+       -4940.881761454772,
+       -3494.3346781887726,
+       -1853.2759620620766,
+       -109.0418152903429,
+       1641.2575105439728,
+       3300.19277022885,
+       4775.419309204181,
+       5984.811522580823,
+       6861.0486135728215
+      ]
+     },
+     {
+      "first": 2571.549213324717,
+      "last": 3118.180086346064,
+      "max": 7518.705890396832,
+      "mean": 5880.433412306891,
+      "min": 2571.549213324717,
+      "non_finite": 0,
+      "samples": [
+       2571.549213324717,
+       4155.302166935735,
+       5507.742852173904,
+       6553.584673700928,
+       7234.606863394819,
+       7512.904493054684,
+       7372.980209928257,
+       6822.627650937264,
+       5892.481047344318,
+       4634.319333591152,
+       3118.180086346064
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 2160.0,
+     "max": 2160.0,
+     "mean": 1080.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      216.0,
+      432.0,
+      648.0,
+      864.0,
+      1080.0,
+      1296.0,
+      1512.0,
+      1728.0,
+      1944.0000000000002,
+      2160.0
+     ]
+    },
+    "units": "m/s"
+   }
+  },
+  "summary": [
+   {
+    "decimals": 2,
+    "key": "run_length",
+    "label": "Run length",
+    "note": "",
+    "unit": "h",
+    "value": 0.6
+   }
+  ],
+  "warnings": [
+   "Earth orientation: IAU rotation model, no IERS data installed",
+   "client: orbital energy drifted 1.1e-05 (limit 1e-06) -- try a smaller dynamics step or a higher-order integrator",
+   "client: angular momentum drifted 1.1e-05 (limit 1e-06) -- try a smaller dynamics step or a higher-order integrator"
+  ]
+ },
+ "span_days": 0.025,
+ "template": "53_robotic_arm_catches_a_satellite.json"
+}

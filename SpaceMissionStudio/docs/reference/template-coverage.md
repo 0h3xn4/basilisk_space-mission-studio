@@ -22,12 +22,12 @@ Every other feature has a template.
 | Feature | Where | Templates |
 |---|---|---|
 | Orbit only | Scenario › General | 01-05, 08, 09, 16, 18, 22, 24, 25, 29-31, 37, 39, 40, 42, 45, 46 |
-| Full attitude | Scenario › General | 06, 07, 10-15, 17, 19-21, 23, 26-28, 32-36, 41, 43, 44, 47 |
+| Full attitude | Scenario › General | 06, 07, 10-15, 17, 19-21, 23, 26-28, 32-36, 41, 43, 44, 47, 53, 54 |
 | Earth as the central body | Scenario › Environment | all except 30 and 31 |
 | Mars as the central body | Scenario › Environment | 30 |
 | A small body (433 Eros) with polyhedral gravity | Scenario › Environment | 31 |
 | Spherical-harmonics gravity | Scenario › Environment | 02-08, 15, 18-29, 32-37, 39-45 (45: J2 only) |
-| Sun and Moon as third bodies | Scenario › Environment | 02-08, 14, 15, 18-37, 39-44, 47, 52 (14, 47 and 52: the Sun only) |
+| Sun and Moon as third bodies | Scenario › Environment | 02-08, 14, 15, 18-37, 39-44, 47, 52, 54 (14, 47, 52 and 54: the Sun only) |
 | Drag, NRLMSISE-00 with real space weather | Scenario › Environment | 04, 05, 07, 08, 18, 21-29, 32-37, 40, 43-45 |
 | Drag, tabular atmosphere (a published profile) | Scenario › Environment | 42 |
 | Drag, exponential atmosphere | Scenario › Environment | 42 ("Try changing" only) |
@@ -72,7 +72,7 @@ Every other feature has a template.
 | Feature | Where | Templates |
 |---|---|---|
 | `inertial3D` pointing | Attitude | 11, 12, 13, 17 |
-| `hillPoint` pointing | Attitude | 06, 26, 35, 36 |
+| `hillPoint` pointing | Attitude | 06, 26, 35, 36, 53, 54 |
 | `velocityPoint` pointing | Attitude | 41 |
 | `sunSafePoint` pointing | Attitude | 07, 14, 20, 21, 23, 27, 28, 32-34, 44, 47 |
 | `locationPointing` at a body | Attitude | 15 |
@@ -85,7 +85,7 @@ Every other feature has a template.
 | Magnetometer | Sensors and actuators | 07, 23, 26, 27, 35, 36, 41, 47 |
 | Thermal sensor | Sensors and actuators | 20, 47 |
 | Sensor faults | Sensors and actuators | 47 (a sun sensor stuck at its largest output, a spiking magnetometer axis, a thermal reading stuck at a value) |
-| Reaction wheels | Sensors and actuators | 07, 12-14, 20, 21, 23, 26-28, 32-36, 41, 44, 47 |
+| Reaction wheels | Sensors and actuators | 07, 12-14, 20, 21, 23, 26-28, 32-36, 41, 44, 47, 53, 54 |
 | Wheel motor temperature | Sensors and actuators | 20 |
 | Magnetic torque rods and momentum management | Sensors and actuators; Attitude (momentum management) | 13, 21, 23, 26, 27, 33-36 |
 | Momentum dumping with thrusters | Attitude | 12 |
@@ -95,11 +95,24 @@ Every other feature has a template.
 | Solar array drives that follow the Sun | Power | 06, 26, 35, 36, 48, 51, 52; 51 has a two-axis drive |
 | Solar arrays on drives, drawn only (a run without attitude) | 3D model | 03, 49 |
 
+## Moving parts, docking and contact
+
+| Feature | Where | Templates |
+|---|---|---|
+| Hinged segments: a robotic arm with motors | Mass and drag, Arms and booms | 53 |
+| Sliding segments: a telescopic boom with latches | Mass and drag, Arms and booms | 53 |
+| Spring hinges and latches that open a folded solar array, and its power | Mass and drag, Arms and booms | 54 |
+| The force and the torque that each joint carries | Results › Plots | 53, 54 |
+| Docking, with a port on an arm | Scenario › Docking | 53 |
+| Separation with a push | Scenario › Docking | 54; 53 lets go without one |
+| Guided approach to a port | Scenario › Docking | 53 |
+| Contact study of two bodies that touch | Scenario › Contact | 54 |
+
 ## Power, link, data and operations
 
 | Feature | Where | Templates |
 |---|---|---|
-| Power: panels, battery, eclipses | Power | 07, 19, 20, 23, 26-28, 32-36 |
+| Power: panels, battery, eclipses | Power | 07, 19, 20, 23, 26-28, 32-36, 54 |
 | Radio link margin | Communications | 19, 23, 26, 35, 36 |
 | Instruments, memory and downlink | Data handling | 26, 35, 36 |
 | Operations planning (targets, passes, scheduler, flying the plan) | Run › Plan | 35, 36 |

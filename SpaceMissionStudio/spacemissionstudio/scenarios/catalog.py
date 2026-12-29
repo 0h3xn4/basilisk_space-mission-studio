@@ -50,7 +50,9 @@ budgets", after 34. 49 (links between two terminals, decision XL-1) in
 "Deep space and navigation", first. 51 (Sun-tracking solar array drives,
 decisions SAD-8 to SAD-10) in "Spacecraft model, thermal and budgets",
 after 27. 52 (a microsatellite detumble after separation, decision BD-8) in
-"Attitude and control", after 13.
+"Attitude and control", after 13. 53 (a robotic arm that catches a satellite)
+and 54 (separation and solar arrays that open), decision MB-40, in
+"Robotic arms, booms and docking".
 """
 
 from __future__ import annotations
@@ -113,6 +115,10 @@ CATEGORIES: tuple[Category, ...] = (
               "14_css_sun_heading_estimation.json",
               "47_sensor_faults.json",
               "21_disturbance_torques.json")),
+    Category("multi-body", "Robotic arms, booms and docking",
+             "Spacecraft with moving parts, and spacecraft that meet, join and separate.",
+             ("53_robotic_arm_catches_a_satellite.json",
+              "54_separation_and_solar_array_deployment.json")),
     Category("power-comms-data", "Power, communications and data",
              "Power, radio links to ground stations and other spacecraft, and the data on board.",
              ("19_sun_pointing_comms_link.json",

@@ -121,6 +121,26 @@ class TestView3d : public QObject
         QCOMPARE(craftOf(scene.state())[u"turned"][0].toString(), QStringLiteral("5 0"));
     }
 
+    /// Decision MB-37: a segment of an arm goes where its pose puts it, and stays at its only pose.
+    void aSegmentOfAnArmGoesWhereItsJointsPutIt()
+    {
+        const QJsonArray start{1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0}, turned{0, -1, 0, 1, 0, 0, 0, 0, 1, 0.5, 0.25, 0};
+        for (const auto& [poses, at] : {std::pair{QJsonArray{start, turned, start}, QJsonArray{0.5, 0.25, 0.0}},
+                                        {QJsonArray{turned}, QJsonArray{0.5, 0.25, 0.0}},
+                                        {QJsonArray{start}, QJsonArray{0.0, 0.0, 0.0}}}) {
+            QJsonObject run = runOf(QJsonValue());
+            QJsonObject craft = run[u"crafts"][0].toObject();
+            craft[u"turns"] = QJsonArray{
+              QJsonObject{{"segment", "fore"}, {"runs", QJsonArray{QJsonArray{0, 1}}}, {"pose", poses}}};
+            run[u"crafts"] = QJsonArray{craft};
+            MissionScene scene;
+            scene.load(MissionData::read(run), false);
+            scene.setFrame(1);
+            (void)scene.scene(QSize(200, 100), 1.0, true);
+            QCOMPARE(craftOf(scene.state())[u"segments"][0].toArray(), at);
+        }
+    }
+
     void newFramesComeBehindTheOldOnes()
     {
         MissionScene scene;

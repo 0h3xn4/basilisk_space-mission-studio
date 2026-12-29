@@ -216,7 +216,8 @@ class ModelJointConfig:
     ``solar_array`` names the spacecraft's solar array the joint is (its
     hinge), for the glTF export, the editor's checks and Results › 3D
     View, which turns the parts with the array's recorded drive (decision
-    SAD-11); it changes no result. Joints may be nested (a panel hinge on a yoke): the parts one
+    SAD-11); it changes no result. A joint with the name of a hinged or
+    sliding segment does the same for the segment (decision MB-37). Joints may be nested (a panel hinge on a yoke): the parts one
     joint carries are all carried by the other, or none are. The inner
     joint turns first."""
 

@@ -29,13 +29,21 @@ from PySide6.QtWidgets import QTableWidgetItem, QWidget
 
 from ..schema.arms import HingedSegmentConfig, SlidingSegmentConfig
 from .data_handling_editor import _TableEditor
+from .solar_array_editor import WordDelegate
 
-# (header, attribute, kind): "text", "number", "vector" ("x, y, z"), "matrix" ("Ixx, Iyy, Izz" or all nine) or
-# "moves" ("time: target; time: target")
+# How what moves a joint (schema.arms.DRIVES) reads in the table; a test checks that it covers them all.
+_DRIVE_TEXT = {"motor": "motor", "spring": "spring"}
+
+# (header, attribute, kind): "text", "number", "vector" ("x, y, z"), "matrix" ("Ixx, Iyy, Izz" or all nine), "moves"
+# ("time: target; time: target"), "drive" (a word) or "yesno"
 _START = (("Name", "name", "text"), ("Attached to", "attached_to", "text"), ("Mass [kg]", "mass_kg", "number"))
 _BODY = (("Center of mass [m] (x, y, z)", "center_of_mass_b_m", "vector"),
          ("Inertia [kg*m^2] (Ixx, Iyy, Izz)", "inertia_kg_m2", "matrix"))
-_MOTOR = (("Motor [Hz]", "drive_frequency_hz", "number"), ("Damping ratio", "drive_damping_ratio", "number"))
+_MOTOR = (("Motor or spring [Hz]", "drive_frequency_hz", "number"), ("Damping ratio", "drive_damping_ratio", "number"))
+_DEPLOYMENT = (("Moved by", "drive", "drive"), ("Latch [Hz]", "latch_frequency_hz", "number"),
+               ("Latch damping ratio", "latch_damping_ratio", "number"), ("Solar cells [m^2]", "cell_area_m2", "number"),
+               ("Cells face (x, y, z)", "cell_normal_b", "vector"),
+               ("Cells covered until the move", "cells_covered_until_move", "yesno"))
 HINGED_COLUMNS = (
     *_START,
     ("Joint at [m] (x, y, z)", "joint_position_b_m", "vector"),
@@ -46,6 +54,7 @@ HINGED_COLUMNS = (
     ("Max acceleration [deg/s^2]", "max_acceleration_deg_s2", "number"),
     *_MOTOR,
     ("Moves (s: °; ...)", "moves", "moves"),
+    *_DEPLOYMENT,
 )
 SLIDING_COLUMNS = (
     *_START,
@@ -56,11 +65,14 @@ SLIDING_COLUMNS = (
     ("Max acceleration [m/s^2]", "max_acceleration_m_s2", "number"),
     *_MOTOR,
     ("Moves (s: m; ...)", "moves", "moves"),
+    *_DEPLOYMENT,
 )
 _COMMON_TIP = (" All positions and directions are in the body frame, with every joint at zero. Attached to: the "
                "segment that carries it, empty for the body. The mass is part of the dry mass; a segment without mass "
                "is only a joint. Motor: how stiffly the joint follows its command. Moves: when each move starts and "
-               "where it goes, such as 10: 30; 120: 0.")
+               "where it goes, such as 10: 30; 120: 0. Moved by: a motor follows the plan; a spring is released at the "
+               "one move. Latch: how stiff the joint is once it has reached its target, 0 for no latch. Solar cells "
+               "make power with a power system, and turn with the segment.")
 _KEPT = Qt.ItemDataRole.UserRole  # the text that the cell was shown with, and the record's value for it
 
 
@@ -69,6 +81,10 @@ def _shown(value, kind: str) -> str:
         return value
     if kind == "number":
         return f"{value:g}"
+    if kind == "yesno":
+        return "yes" if value else "no"
+    if kind == "drive":
+        return _DRIVE_TEXT.get(value, value)
     if kind == "moves":
         return "; ".join(f"{time_s:g}: {target:g}" for time_s, target in value)
     if kind == "matrix" and len(value) == 9 and not any(value[k] for k in (1, 2, 3, 5, 6, 7)):
@@ -94,6 +110,11 @@ def _read(text: str, kind: str):
         if len(found) != 1:
             raise ValueError("is not a number")
         return found[0]
+    if kind in ("yesno", "drive"):
+        words = {"yes": True, "no": False} if kind == "yesno" else {words: key for key, words in _DRIVE_TEXT.items()}
+        if text.lower() not in words:
+            raise ValueError(f"must be {' or '.join(words)}")
+        return words[text.lower()]
     if kind == "vector":
         found = _numbers(text, ",")
         if len(found) != 3:
@@ -122,6 +143,8 @@ class _SegmentTable(_TableEditor):
     def __init__(self, parent: QWidget | None = None):
         super().__init__([header for header, _, _ in self._COLUMNS], parent)
         self.table.setToolTip(self._TIP + _COMMON_TIP)
+        self._drive_delegate = WordDelegate(_DRIVE_TEXT, self.table)
+        self.table.setItemDelegateForColumn([kind for _, _, kind in self._COLUMNS].index("drive"), self._drive_delegate)
 
     def _append_entry(self, segment) -> None:
         row = self.table.rowCount()

@@ -39,7 +39,10 @@ def _spacecraft(**changes):
                                 center_of_mass_b_m=[1.0, 0.0, 0.0],
                                 inertia_kg_m2=[0.02, 0.01, 0.0, 0.01, 0.4, 0.0, 0.0, 0.0, 0.4]),
         ],
-        sliding_segments=[SlidingSegmentConfig("mast", mass_kg=2.0, moves=[[5.0, 0.8]])],
+        sliding_segments=[SlidingSegmentConfig("mast", mass_kg=2.0, moves=[[5.0, 0.8]], drive="spring",
+                                               latch_frequency_hz=0.3123456789, latch_damping_ratio=0.01,
+                                               cell_area_m2=0.8, cell_normal_b=[0.0, 1.0, 0.0],
+                                               cells_covered_until_move=True)],
     )
     values.update(changes)
     return SpacecraftConfig(**values)
@@ -79,6 +82,8 @@ def test_segments_come_back_unchanged_and_read_as_typed(qtbot):
     ("Inertia [kg*m^2] (Ixx, Iyy, Izz)", "1, 2", "must be Ixx, Iyy, Izz"),
     ("Joint at [m] (x, y, z)", "1, 2", "must be three numbers"),
     ("Mass [kg]", "heavy", "is not a number"),
+    ("Moved by", "rope", "must be motor or spring"),
+    ("Cells covered until the move", "maybe", "must be yes or no"),
 ])
 def test_a_bad_cell_is_named(qtbot, header, text, problem):
     """The form's error names the table, the row, the column and the text."""
@@ -89,11 +94,21 @@ def test_a_bad_cell_is_named(qtbot, header, text, problem):
     assert header in str(raised.value) and repr(text) in str(raised.value) and problem in str(raised.value)
 
 
+def test_the_table_has_a_word_for_every_drive():
+    """Each drive of the schema can be chosen in the Moved by column."""
+    from spacemissionstudio.gui import arms_editor
+    from spacemissionstudio.schema.arms import DRIVES
+
+    assert tuple(arms_editor._DRIVE_TEXT) == DRIVES
+
+
 def test_a_typed_cell_and_a_new_row_go_into_the_spacecraft(qtbot):
     """Typed moves, inertia and the name of the segment that carries it are
     read in both tables, and an added row is a valid segment."""
     dialog = _open(qtbot, _spacecraft())
     _cell(dialog.sliding_segment_table, 0, "Moves (s: m; ...)").setText("5: 0.8; 60: 0.2")
+    _cell(dialog.sliding_segment_table, 0, "Moved by").setText("motor")
+    _cell(dialog.sliding_segment_table, 0, "Latch [Hz]").setText("0")
     _cell(dialog.sliding_segment_table, 0, "Inertia [kg*m^2] (Ixx, Iyy, Izz)").setText("0.1, 0.2, 0.25")
     dialog.sliding_segment_table.add_button.click()
     _cell(dialog.sliding_segment_table, 1, "Attached to").setText("mast")

@@ -95,6 +95,7 @@ from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_
 from .commands.orbit_design import add_orbit_design_command
 from .commands.orbit_knowledge import add_orbit_knowledge_command
 from .commands.coverage import add_coverage_command
+from .commands.contact import add_contact_command
 from .commands.sun_outages import add_sun_outages_command
 from .commands.tle_from_run import add_make_tle_command
 from .commands.planning import cmd_plan
@@ -2355,6 +2356,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_space_weather_commands(subparsers)
     add_orbit_design_command(subparsers)
     add_sun_outages_command(subparsers)
+    add_contact_command(subparsers)
     add_make_tle_command(subparsers)
     add_coverage_command(subparsers)
     add_orbit_knowledge_command(subparsers)

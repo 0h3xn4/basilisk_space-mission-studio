@@ -57,22 +57,16 @@ what still feels slow (2026-12-27).
 
 ### After the rebuild in C++
 
-- **Multi-body simulation.** The owner asked on 2026-12-26 for all four
-  cases. Today a spacecraft is one rigid body with certain moving parts:
-  flexible and Sun-tracking arrays, wheels, control moment gyros and
-  propellant slosh.
-  - Freely jointed bodies: robotic arms and booms of several stages,
-    with the user's own joints
-  - Deployment during a run: the mass properties change from the stowed
-    to the deployed ones
-  - Separation: one spacecraft becomes two in a run
-  - Docking and contact between bodies
-
-  Check Basilisk's MuJoCo dynamics (`Basilisk.simulation.mujoco`) first.
-  The bsk 2.13.0 package has it, with MuJoCo 3.17.0. A first trial on
-  Linux, with bsk 2.12.0, ran a hub with a hinged arm, and the hub moved in reaction. Its
-  licence, Apache-2.0, allows it. Not checked yet: Windows, contact, the
-  accuracy, and how it works with the app's own effectors.
+- **More of the multi-body simulation.** Arms and booms, deployment,
+  separation, docking and contact studies are done (decisions MB-1 to
+  MB-41, templates 53 and 54). These parts are not in it:
+  - Contact in a full run. A contact study is beside the run, because
+    the wheels, the thrusters and the control of the app cannot act on
+    the bodies of Basilisk's `MJScene`.
+  - An arm that has branches, or hinges and sliders in one chain
+  - A port on an arm of the second spacecraft, and a gripper with fingers
+  - Drag, solar pressure and shadows of the parts that move
+  - Control gains that change when two spacecraft join
 
 - **Tutorial videos.** The owner asked for them on 2026-12-27. They come
   after the refresh of the repository, so that they do not show an old
