@@ -136,6 +136,8 @@ def test_every_series_a_template_points_at_exists(path):
     owners = [sc.name for sc in scenario.spacecraft] + [gs.name for gs in scenario.ground_stations]
     featured = featured_series(scenario)
     for line in _what_to_look_at(scenario.description):
+        for name in featured:  # one with a segment's name of several words is no token of the pattern below
+            line = line.replace(name, "") if " " in name else line
         for token in re.findall(r"(?<![\w.-])[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+", line):
             if token.split(".", 1)[0] in owners:
                 assert token in featured, (path.name, token)

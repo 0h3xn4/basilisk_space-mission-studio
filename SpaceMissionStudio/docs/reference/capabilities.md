@@ -181,7 +181,24 @@ A spacecraft can have arms and booms (`SpacecraftConfig.hinged_segments`
 and `sliding_segments`, schema 39). Each is a chain of rigid segments
 (`spinningBodyNDOFStateEffector`, `linearTranslationNDOFStateEffector`).
 You plan the moves of each joint. The body turns and shifts with them.
-See [Arms and booms](../models/arms-and-booms.md).
+A joint can also open on a released spring and latch, and a segment can
+carry solar cells (`simpleSolarPanel`, schema 40). Thus a folded solar
+array opens during the run.
+
+Each joint records the force and the torque that it carries. See [Arms and booms](../models/arms-and-booms.md).
+
+Two spacecraft can be joined at their ports (`Scenario.dockings`, schema
+41, `constraintDynamicEffector`). They start joined, or join during the
+run when the ports are near enough. They can separate with a push. One can
+fly to the port of the other by itself (`DockingConfig.approach`, schema
+43, `inertialCartFeedback`), with an ideal force. The port can be on an arm
+or a boom that moves (`DockingConfig.port_1_segment`, schema 44). See
+[Docking and separation](../models/docking-and-separation.md).
+
+A contact study (`Scenario.contact_studies`, schema 42, `MJScene`) shows
+how two spacecraft touch at their ports, or how one touches flat ground.
+It is beside the run and leaves out all devices. See
+[Contact studies](../models/contact.md).
 
 ### 3D spacecraft models
 
@@ -671,6 +688,7 @@ The fuel tank is Basilisk's own effector.
 - paths, trails and ground tracks;
 - spacecraft models, turned by their attitude, with their fields of view
   and thruster plumes;
+- arms and booms that move with their joints;
 - ground stations with their line of sight.
 
 The playback uses the shared time cursor. The view can show:
@@ -684,7 +702,7 @@ The playback uses the shared time cursor. The view can show:
 
 - Four spacecraft "bus" templates: 100 kg ESPA-class, 150 kg
   microsatellite, 300 kg and 500 kg small satellites.
-- Forty-seven complete example scenarios. Most show one concept each,
+- Fifty-four complete example scenarios. Most show one concept each,
   several show a whole system, and four are starting points for your own
   mission. See the
   [template catalog](../../spacemissionstudio/scenarios/templates/README.md).
@@ -826,7 +844,7 @@ validation runs against GMAT, IERS and SOFA, and the compliance matrix.
   `tests/test_template_claims.py` runs templates 03, 07, 08, 10-14, 16,
   17, 19-24 and 26-47 in Basilisk. It checks the headline numbers that
   their descriptions quote. Template 25 runs in `tests/test_examples.py`.
-  `tests/test_golden_outputs.py` checks that all 52 templates still give
+  `tests/test_golden_outputs.py` checks that all 54 templates still give
   the outputs recorded in `tests/golden/`.
 - **The thermal model** is verified against closed forms, hand
   calculations and Basilisk's own `sensorThermal` module

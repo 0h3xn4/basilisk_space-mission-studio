@@ -93,7 +93,7 @@ here and in every document of the list in `tests/test_writing_style.py`.
 
 | Area | Pages and main buttons |
 |---|---|
-| **Home** | The template cards in nine categories; in a card's details **Open template** and **Customize and open...**; **New blank scenario**; **Open a scenario file...**; the card **Fetch or update reference data?** with **Fetch now** and **Not now** |
+| **Home** | The template cards in ten categories; in a card's details **Open template** and **Customize and open...**; **New blank scenario**; **Open a scenario file...**; the card **Fetch or update reference data?** with **Fetch now** and **Not now** |
 | **Scenario** | **Form** and **JSON** (the JSON page); **3D Model**; **Change History**. The tree: **Overview** (Explain), **General**, **Environment**, **Spacecraft** (each spacecraft: **Orbit**, **Orbit control and propulsion**, **Mass and drag**, **Attitude** and **Sensors and actuators** in full attitude, **Navigation**, **Power**, **Communications**, **3D model**, **Thermal model**), **Ground stations**, **Mission sequence**, **Operations** (while the scenario has an operations section: **Activity types**, **Targets**, **Requests**, **Station planning**, **Spacecraft planning**, **Scheduler**, **What-if events**, **Verification**), **Monte Carlo**, **Assumptions** |
 | **Run** | Tabs **Run**, **End of Life**, **Thermal**, **Plan**, **History**, **Log**; buttons **Run**, **Cancel Run**, **Check Reference Data** |
 | **Results** | Tabs **Overview**, **Plots**, **3D View**, **Dashboard**, **Output**, **Compare**, and **Model Analyses** and **Monte Carlo** when the run has them |
@@ -132,7 +132,7 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | Name | What it is |
 |---|---|
 | scenario | One mission set-up, saved as a JSON file (`.json`) |
-| template | A ready-made scenario that comes with the app (52, in nine categories) |
+| template | A ready-made scenario that comes with the app (54, in ten categories) |
 | run | One simulation of a scenario; its results |
 | Monte Carlo batch | Many runs of one scenario with drawn inputs |
 | reference data | The data files that runs need: SPICE kernels, gravity fields, the magnetic model, Earth orientation, space weather |

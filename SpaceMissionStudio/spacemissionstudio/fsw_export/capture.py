@@ -172,6 +172,12 @@ def check_exportable(scenario, spacecraft_name: str):
         raise CaptureError(f"{spacecraft_name}: the detumble and its hand-over to the wheels run in a Python module "
                            "(engine.detumble), which cannot be exported as C. Turn the detumble off to export the "
                            "flight software or to fly it in the loop.")
+    flown = next((docking.name for docking in scenario.dockings
+                  if docking.approach is not None and docking.spacecraft_2 == spacecraft_name), None)
+    if flown is not None:
+        raise CaptureError(f"{spacecraft_name}: its guided approach (docking {flown!r}) gives the attitude guidance with "
+                           "a Python module (engine.approach), which cannot be exported as C. Turn the approach off to "
+                           "export the flight software or to fly it in the loop.")
     if spacecraft.flight_software is not None and spacecraft.flight_software.modes:
         raise CaptureError(f"{spacecraft_name}: its further pointing modes are switched by a Python module "
                            "(engine.mode_manager), which cannot be exported as C. Remove the modes in Software › "

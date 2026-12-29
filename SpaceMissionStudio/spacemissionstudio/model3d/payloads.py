@@ -30,8 +30,9 @@ import math
 
 import numpy as np
 
+from ..schema.model import ModelJointConfig
 from .kit import ALODINE, ANODISED, CARBON, MIRROR, TITANIUM, Satellite, _across
-from .stock import BLACK, DARK, SILVER, WHITE, _unit, axis
+from .stock import BLACK, DARK, SILVER, WHITE, _tidy, _unit, axis
 
 GOLD_FOIL = (0.80, 0.62, 0.22)  # gold-coated reflectors and doors
 
@@ -408,3 +409,85 @@ def ranging_instrument(m: Satellite, face: str, offset=(0.0, 0.0)) -> None:
         m.stud(f"ranging laser {k} lens", face, (a + side, b), 0.05, 0.003, lift_m=0.0565, color=MIRROR)
     m.unit("ranging processor", (0.26, 0.22, 0.12), 9.0, color=ALODINE)
     m.unit("accelerometer", (0.22, 0.22, 0.20), 9.0, color=GOLD_FOIL, bays="tmb")  # 9 kg: estimate
+
+
+def _segment_joint(m: Satellite, name: str, parts: list, origin, axis_b) -> None:
+    """The joint that says which ``parts`` the arm's or boom's segment
+    ``name`` moves in Results › 3D View (decision MB-37)."""
+    m.joints.append(ModelJointConfig(name=name, parts=[part.name for part in parts],
+                                     origin_b_m=[_tidy(float(v)) for v in origin], axis_b=[_tidy(float(v)) for v in axis_b]))
+
+
+def robotic_arm(m: Satellite, segments, face: str = "-x", *, fingers_at_m: float = 0.0) -> None:
+    """A robotic arm of three hinged ``segments`` (upper arm, forearm,
+    gripper; ``SpacecraftConfig.hinged_segments``) on ``face``, drawn
+    straight out from it, as with every joint at zero. The upper arm is two
+    tubes beside each other, so the forearm folds in between them. The
+    masses are the segments' own, so only the foot on the bus counts here.
+    ``fingers_at_m``: how far the fingers reach past the port. All sizes are
+    estimates."""
+    out = np.asarray(axis(face))
+    side = np.asarray(segments[0].joint_axis_b, dtype=float)  # the hinge lines, all along one axis
+    side = np.abs(side / np.linalg.norm(side))
+    across = np.cross(side, out)
+    joints = [np.asarray(segment.joint_position_b_m, dtype=float) for segment in segments]
+    tip = 2.0 * np.asarray(segments[-1].center_of_mass_b_m, dtype=float) - joints[-1]
+    upper, fore, grip = (segment.name for segment in segments)
+    m.group("robotic arm", "payload")
+    foot = float(joints[0] @ out) - m.half(face)  # [m] from the face to the shoulder
+    m.rod("arm foot plate", 0.26, 0.02, joints[0] - (foot - 0.0165) * out, out, color=SILVER, mass_kg=1.5, segments=32)
+    m.rod("arm foot", 0.14, foot - 0.10, joints[0] - (0.5 * foot + 0.03) * out, out, color=ANODISED, mass_kg=2.5, segments=32)
+
+    def drawn(name: str, diameter_m: float, start, end, color):
+        return m.rod(name, diameter_m, float(np.linalg.norm(end - start)), 0.5 * (start + end), end - start, color=color,
+                     segments=24, counts=False, surface=False)
+
+    moved = [drawn(f"{upper} shoulder drive", 0.13, joints[0] - 0.14 * side, joints[0] + 0.14 * side, ANODISED),
+             *(drawn(f"{upper} tube {k}", 0.06, joints[0] + s * 0.10 * side, joints[1] + s * 0.10 * side, WHITE)
+               for k, s in ((1, 1.0), (2, -1.0))),
+             drawn(f"{upper} elbow drive", 0.11, joints[1] - 0.14 * side, joints[1] + 0.14 * side, ANODISED)]
+    _segment_joint(m, upper, moved, joints[0], segments[0].joint_axis_b)
+    moved = [drawn(f"{fore} tube", 0.08, joints[1] + 0.055 * out, joints[2], WHITE),
+             drawn(f"{fore} wrist drive", 0.10, joints[2] - 0.07 * side, joints[2] + 0.07 * side, ANODISED)]
+    _segment_joint(m, fore, moved, joints[1], segments[1].joint_axis_b)
+    palm = tip - 0.05 * out
+    moved = [drawn(f"{grip} body", 0.12, joints[2] + 0.05 * out, palm, SILVER),
+             drawn(f"{grip} camera", 0.05, palm - 0.09 * out + 0.085 * across, palm - 0.02 * out + 0.085 * across, DARK)]
+    for k in range(3):
+        angle = math.radians(120.0 * k)
+        place = 0.052 * (math.cos(angle) * across + math.sin(angle) * side)
+        moved.append(drawn(f"{grip} finger {k + 1}", 0.016, palm + place, tip + fingers_at_m * out + place, TITANIUM))
+    _segment_joint(m, grip, moved, joints[2], segments[2].joint_axis_b)
+
+
+def camera_boom(m: Satellite, segments, face: str, offset, *, length_m: float = 0.95) -> None:
+    """A telescopic boom of two sliding ``segments``
+    (``SpacecraftConfig.sliding_segments``) that lies along ``face`` and
+    carries an inspection camera at its end, drawn retracted. The masses of
+    the stages are the segments' own; the outer tube counts here. All sizes
+    are estimates."""
+    along = np.asarray(segments[0].joint_axis_b, dtype=float)
+    along = along / np.linalg.norm(along)
+    middle = np.asarray(m.on_face(face, offset, 0.0775))
+    m.group("camera boom", "payload")
+    m.rod("boom outer tube", 0.142, length_m, middle, along, color=CARBON, mass_kg=2.4, segments=32)
+    first, second = (segment.name for segment in segments)
+    for name, diameter_m, reach_m in ((first, 0.11, 0.51), (second, 0.08, 0.53)):
+        stage = m.rod(f"{name} tube", diameter_m, length_m + 2.0 * (reach_m - 0.5), middle, along, color=SILVER,
+                      segments=32, counts=False, surface=False)
+        moved = [stage]
+        if name == second:
+            head = middle + (0.5 * length_m + 0.09) * along
+            moved.append(m.box(f"{name} camera head", (0.12, 0.12, 0.12), head, color=ANODISED, counts=False, surface=False))
+            look = np.asarray(axis(face)) * -1.0
+            moved.append(m.rod(f"{name} camera lens", 0.06, 0.02, head + 0.07 * look, look, color=MIRROR, segments=24,
+                               counts=False, surface=False))
+        _segment_joint(m, name, moved, middle, along)
+
+
+def grapple_fixture(m: Satellite, face: str, height_m: float = 0.05) -> None:
+    """What the gripper of another satellite holds: a knob in the middle of
+    ``face``, its top ``height_m`` off it (an estimate)."""
+    m.group("structure", "structure")
+    m.stud("grapple fixture", face, (0.0, 0.0), 0.05, height_m - 0.0165, color=TITANIUM, mass_kg=0.5)
+    m.stud("grapple fixture knob", face, (0.0, 0.0), 0.08, 0.010, lift_m=height_m - 0.010, color=TITANIUM, mass_kg=0.2)

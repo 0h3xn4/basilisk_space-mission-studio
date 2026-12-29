@@ -37,6 +37,7 @@ body:
         - Orbits and orbit keeping
         - Maneuvers and Mission Sequence
         - Attitude and control
+        - Robotic arms, booms and docking
         - Power, communications and data
         - Spacecraft model, thermal and budgets
         - Operations planning

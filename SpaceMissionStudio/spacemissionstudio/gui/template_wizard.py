@@ -2628,6 +2628,66 @@ _SPECS: dict[str, TemplateWizardSpec] = {
             _duration_page("The detumble ends at about 73 min.", SimSettings._MAX_SINGLE_RUN_DAYS),
         ],
     ),
+    "53_robotic_arm_catches_a_satellite.json": TemplateWizardSpec(
+        template_filename="53_robotic_arm_catches_a_satellite.json",
+        pages=[
+            WizardPageSpec(
+                title="Catch and release",
+                intro="The satellite flies to the gripper, and the arm holds it until it lets go.",
+                fields=[
+                    WizardField(
+                        "Closing speed", "How fast the satellite comes along the last 2 m to the gripper.",
+                        lambda s: s.dockings[0].approach.closing_speed_m_s,
+                        lambda s, v: setattr(s.dockings[0].approach, "closing_speed_m_s", v),
+                        0.015, 0.1, decimals=3, step=0.005, suffix=" m/s", hint="Faster: more load in the arm at the catch",
+                    ),
+                    WizardField(
+                        "Release time", "When the arm lets go, from the start of the run.",
+                        lambda s: s.dockings[0].release_at_s,
+                        lambda s, v: setattr(s.dockings[0], "release_at_s", v),
+                        900.0, 100000.0, decimals=0, step=60.0, suffix=" s", hint="After the end of the run: it keeps the satellite",
+                    ),
+                    WizardField(
+                        "Arm stiffness", "The frequency at which the motors of the three hinges hold the arm alone.",
+                        lambda s: _sc(s).hinged_segments[0].drive_frequency_hz,
+                        lambda s, v: [setattr(hinge, "drive_frequency_hz", v) for hinge in _sc(s).hinged_segments],
+                        0.03, 0.3, decimals=2, step=0.05, suffix=" Hz", hint="Lower: the satellite swings more on the arm",
+                    ),
+                ],
+            ),
+            _duration_page("The arm lets go at 29 min.", SimSettings._MAX_SINGLE_RUN_DAYS),
+        ],
+    ),
+    "54_separation_and_solar_array_deployment.json": TemplateWizardSpec(
+        template_filename="54_separation_and_solar_array_deployment.json",
+        pages=[
+            WizardPageSpec(
+                title="Separation and wings",
+                intro="The carrier pushes the satellite away, and the satellite then opens its wings.",
+                fields=[
+                    WizardField(
+                        "Separation speed", "How fast the two spacecraft move apart after the push.",
+                        lambda s: s.dockings[0].separation_speed_m_s,
+                        lambda s, v: setattr(s.dockings[0], "separation_speed_m_s", v),
+                        0.01, 0.5, decimals=2, step=0.01, suffix=" m/s", hint="Faster: a longer way from the carrier when the wings open",
+                    ),
+                    WizardField(
+                        "Wings open at", "When the hinges of the wings let go, from the start of the run.",
+                        lambda s: s.spacecraft[1].hinged_segments[0].moves[0][0],
+                        lambda s, v: [setattr(hinge, "moves", [[v, 0.0]]) for hinge in s.spacecraft[1].hinged_segments],
+                        180.0, 1500.0, decimals=0, step=60.0, suffix=" s", hint="After the release at 120 s",
+                    ),
+                    WizardField(
+                        "Hinge springs", "The frequency of the spring of each hinge with the panels that it moves.",
+                        lambda s: s.spacecraft[1].hinged_segments[0].drive_frequency_hz,
+                        lambda s, v: [setattr(hinge, "drive_frequency_hz", v) for hinge in s.spacecraft[1].hinged_segments],
+                        0.01, 0.05, decimals=2, step=0.01, suffix=" Hz", hint="Higher: the wings open faster, with more torque",
+                    ),
+                ],
+            ),
+            _duration_page("The wings are open at about 9 min.", SimSettings._MAX_SINGLE_RUN_DAYS),
+        ],
+    ),
 }
 
 

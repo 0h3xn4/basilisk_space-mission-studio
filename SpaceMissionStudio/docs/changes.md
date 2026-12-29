@@ -17,6 +17,101 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-28: templates 53 and 54, and the approach error after a capture (decisions MB-40 and MB-41)
+
+**No number of an existing template changes.**
+
+- New template 53: the robotic arm of a 330 kg platform catches a 150 kg
+  satellite, moves it and lets it go. New template 54: a 150 kg
+  microsatellite leaves its carrier, and its two folded wings open and
+  charge its battery.
+- `docking.<name>.approach_error` is 0 from the capture on. Before, it went
+  on as the distance from the port, and grew
+  after a release. In template 53 it would have been 1.06 m at the end. This
+  affects scenarios with a guided approach (schema version 43).
+- Checked with the claim tests of both templates in
+  `tests/test_template_claims.py` and with their golden files.
+
+## 2026-12-28: arms and booms move in the 3D View (decisions MB-37 to MB-39)
+
+**No existing number changes.** The change is in the drawing only: Results
+› 3D View reads the recorded joints of a run.
+
+- Checked with `tests/test_scene_segments.py`, `tests/test_live_view.py`,
+  `cpp/tests/test_native_view3d.py` and the golden files, which do not
+  change.
+
+## 2026-12-28: the loads in the joints of arms and booms (decisions MB-34 to MB-36)
+
+**No existing number changes.** Each joint of an arm or a boom has two new
+series, `joint_force` and `joint_torque`. A scenario without segments has
+the same results and the same simulation as before.
+
+- Checked with `tests/test_joint_loads.py`, `tests/test_arms.py` and the
+  golden files, which do not change.
+
+## 2026-12-28: schema version 44, a port on an arm (decisions MB-30 to MB-33)
+
+**No existing number changes.** The scenario file moves to version 44 for
+the optional `port_1_segment` of a docking. A docking without it builds the
+same simulation as before.
+
+- **Affected:** only scenarios with a port on an arm or a boom. Each
+  template's saved text changes in its `schema_version` line only, so its
+  hash changes.
+- Checked with `tests/test_arm_docking.py`, `tests/test_docking.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
+## 2026-12-28: schema version 43, guided approach to a port (decisions MB-25 to MB-29)
+
+**No existing number changes.** The scenario file moves to version 43 for
+the optional `approach` of a docking. A docking without it builds the same
+simulation as before.
+
+- **Affected:** only scenarios that have an approach. Each template's saved
+  text changes in its `schema_version` line only, so its hash changes.
+- Checked with `tests/test_approach.py`, `tests/gui/test_docking_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
+## 2026-12-28: schema version 42, contact studies (decisions MB-19 to MB-24)
+
+**No existing number changes.** The scenario file moves to version 42 for
+the list `contact_studies`. A study is beside the run: also a scenario that
+has one gives the same run as before.
+
+- **Affected:** no run. Each template's saved text changes in its
+  `schema_version` line only, so its hash changes.
+- Checked with `tests/test_contact.py`, `tests/gui/test_contact_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
+## 2026-12-28: schema version 41, docking and separation (decisions MB-13 to MB-18)
+
+**No existing number changes.** The scenario file moves to version 41 for
+the list `dockings`. It is new and opt-in: a scenario without it builds
+the same simulation as before.
+
+- **Affected:** only scenarios that have a docking. Each template's saved
+  text changes in its `schema_version` line only, so its hash changes.
+- Checked with `tests/test_docking.py`, `tests/gui/test_docking_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
+## 2026-12-28: schema version 40, deployment (decisions MB-9 to MB-12)
+
+**No existing number changes.** The scenario file moves to version 40 for
+six new values of the segments of arms and booms: what moves the joint,
+its latch, and solar cells. Their defaults do what version 39 did.
+
+- **Affected:** only scenarios that use the new values. Each template's
+  saved text changes in its `schema_version` line only, so its hash
+  changes.
+- Checked with `tests/test_arms.py`, `tests/gui/test_arms_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
 ## 2026-12-28: solar panels on drives on eight more satellites (decisions SM-12, SAD-13 and SAD-14)
 
 **Numbers change in templates 06, 26, 35, 36, 48 and 52.** Their solar

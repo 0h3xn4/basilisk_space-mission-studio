@@ -65,6 +65,7 @@ readDrive(const QJsonObject& spec)
     drive.startTip = spec[u"t0"].toDouble();
     add(drive.angles, spec[u"angle"]);
     add(drive.tipAngles, spec[u"tip"]);
+    add(drive.poses, spec[u"pose"]);
     return drive;
 }
 
@@ -127,6 +128,15 @@ Table::bodyTurn(std::size_t k) const
     Turn turn;
     std::copy_n(row(k), 9, turn.m.begin());
     return turn.back();
+}
+
+Place
+Table::pose(std::size_t k) const
+{
+    const double* from = row(k);
+    Place place{{from[9], from[10], from[11]}, {}};
+    std::copy_n(from, 9, place.turn.m.begin());
+    return place;
 }
 
 MissionData
@@ -204,6 +214,7 @@ MissionData::append(const QJsonObject& more)
         for (std::size_t k = 0; k < craft.drives.size(); ++k) {
             addTo(craft.drives[k].angles, turns[static_cast<qsizetype>(k)][u"angle"]);
             addTo(craft.drives[k].tipAngles, turns[static_cast<qsizetype>(k)][u"tip"]);
+            addTo(craft.drives[k].poses, turns[static_cast<qsizetype>(k)][u"pose"]);
         }
     }
     for (std::size_t k = 0; k < stations.size(); ++k) {

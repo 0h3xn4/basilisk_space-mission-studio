@@ -44,7 +44,7 @@ def test_no_template_gives_a_budget_finding_or_an_equipment_list_line(path):
     golden texts are unchanged), and none has a line of kind "equipment
     list" in its mass budget: the parts of its 3D model hold the mass
     (decision SM-2) and add up to the dry mass the run uses, but for the
-    flexible arrays."""
+    flexible arrays and the segments of arms and booms."""
     scenario = load_scenario(path)
     warnings = scenario_checks.plausibility_warnings(scenario, path.parent) + scenario_checks.scenario_warnings(
         scenario)
@@ -53,7 +53,8 @@ def test_no_template_gives_a_budget_finding_or_an_equipment_list_line(path):
         lines = mass_budget.mass_budget(sc).lines
         assert lines and all(line.kind != "equipment list" for line in lines)
         assert sum(line.mass_kg for line in lines if line.kind == "part") == pytest.approx(
-            sc.dry_mass_kg - sum(array.mass_kg for array in sc.solar_arrays))  # [kg]
+            sc.dry_mass_kg - sum(part.mass_kg for part in
+                              [*sc.solar_arrays, *sc.hinged_segments, *sc.sliding_segments]))  # [kg]
 
 
 def test_a_section_without_listed_items_changes_no_mass_line():

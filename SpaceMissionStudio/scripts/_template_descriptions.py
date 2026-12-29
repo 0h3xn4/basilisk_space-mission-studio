@@ -977,4 +977,38 @@ Try changing:
 - Detumble › End below rate: a lower limit takes longer, and the wheels start with less to take out.
 - The torque rods' largest dipole: smaller rods take longer to detumble. At half \
 of it, the detumble does not end within the run.""",
+    "53": """\
+A 330 kg platform catches a 150 kg satellite with a robotic arm, takes it closer, brings it back and lets it go. \
+A telescopic boom takes a camera out first. 36 minutes, all in sunlight. The arm and the boom are this example's own.
+
+What to look at:
+- Results › 3D View, Follow servicer: the boom slides out by 1.6 m until 2 min, the arm unfolds, and client comes up \
+from below. Zoom in.
+- docking.capture.gap: client starts 11 m from the gripper and closes in at 0.02 m/s. The gripper catches it at 13.8 min.
+- docking.capture.approach_propellant: the approach takes 16 g.
+- servicer.hinged.gripper.joint_force: 0.62 N at the catch, up to 0.06 N in the moves.
+- servicer.hinged.upper arm.angle: moves to 75 deg by 20 min, back to 50 deg by 27 min. The arm lets go at 29 min.
+- servicer.attitude_sigma_BN: the moves of the arm turn the platform by up to 3.5 deg, and its wheels bring it back.
+- The warning on the weak motors: with client on the arm, the joints swing at 0.017 Hz, not 0.11 Hz. So the arm \
+moves slowly.
+
+Try changing:
+- Scenario › Docking, closing speed to 0.05 m/s: the load at the catch goes up to 1.5 N.
+- The drive frequency of the three hinges to 0.05 Hz: the forearm then follows up to 1.7 deg late, and client swings \
+by up to 17 deg, not 4 deg.""",
+    "54": """\
+A 330 kg carrier lets a 150 kg microsatellite go with a push of 0.05 m/s. Five minutes later the two folded wings of the microsatellite open on spring hinges, latch and charge its battery. 30 minutes, all in sunlight. A contact study shows a touch at the port.
+
+What to look at:
+- Results › 3D View, Follow sat-1: sat-1 leaves at 2 min, and its wings unfold at 7 min. Zoom in.
+- docking.separation.gap: 16 m when the wings start to open, 130 m at the end.
+- sat-1.hinged.wing +z root.angle: 90 deg to 0. The root hinges latch at 8.9 min, the outer hinges at 9.2 min.
+- sat-1.hinged.wing +z root.power: the cells make no power while they are folded. The four panels give up to 543 W.
+- sat-1.battery_charge: it falls to 134.5 W*h, and the battery is full 2 min after the wings start to open.
+- Scenario › Contact, touch, Run study: the rings touch twice at 0.03 m/s, with up to 78 N, and part again.
+
+Try changing:
+- Mass and drag › Arms and booms: clear the moves of both wing -z hinges. This wing stays folded: half the power, and \
+the satellite turns by 1.2 deg while the other wing opens, not 0.04 deg.
+- The drive frequency of the four hinges to 0.04 Hz: the wings open in half the time, with four times the torque.""",
 }

@@ -113,7 +113,7 @@ _FACTORS = {
     "A*m^2": 1.0, "A·m²": 1.0, "W/m^2": 1.0, "W/m²": 1.0, "W/K": 1.0, "J/K": 1.0, "J/kg": 1.0,
     "J/(kg*K)": 1.0, "J/(kg·K)": 1.0, "W/(m*K)": 1.0, "W/(m·K)": 1.0, "W/(m^2*K)": 1.0, "W/(m²·K)": 1.0,
     "kg/m^3": 1.0, "kg/m³": 1.0, "cm^3/atom": 1.0, "cm³/atom": 1.0, "m^2/s^3": 1.0, "m²/s³": 1.0,
-    "m/s^1.5": 1.0, "1/s": 1.0, "1/s^2": 1.0, "1/s²": 1.0, "m/s^2": 1.0, "m/s²": 1.0,
+    "m/s^1.5": 1.0, "N/m": 1.0, "1/s": 1.0, "1/s^2": 1.0, "1/s²": 1.0, "m/s^2": 1.0, "m/s²": 1.0,
 }
 # degC is an offset unit: a value in °C is the same number in degC.
 _SAME = {("degC", "°C"), ("deg C", "°C")}
@@ -123,7 +123,7 @@ _NAME_UNITS = (
     ("_km_s", "km/s"), ("_m_s2", "m/s^2"), ("_mps2_per_sqrt_hz", "m/s^1.5"), ("_mps", "m/s"), ("_m_s", "m/s"),
     ("_rad_s", "rad/s"), ("_deg_s2", "deg/s^2"), ("_deg_s", "deg/s"), ("_kg_m2", "kg m^2"), ("_kg_m3", "kg/m^3"),
     ("_j_kg_k", "J/(kg*K)"), ("_j_kg", "J/kg"), ("_w_m2_k", "W/(m^2*K)"), ("_w_m_k", "W/(m*K)"), ("_w_m2", "W/m^2"),
-    ("_w_k", "W/K"), ("_j_k", "J/K"), ("_a_m2", "A*m^2"), ("_cm3_atom", "cm^3/atom"),
+    ("_w_k", "W/K"), ("_n_m", "N/m"), ("_j_k", "J/K"), ("_a_m2", "A*m^2"), ("_cm3_atom", "cm^3/atom"),
     ("_m2", "m^2"), ("_km", "km"), ("_m", "m"), ("_mm", "mm"), ("_um", "um"), ("_deg", "deg"), ("_rad", "rad"),
     ("_arcsec", "arcsec"), ("_kg", "kg"), ("_s", "s"), ("_days", "day"), ("_years", "year"),
     ("_hz", "Hz"), ("_bps", "bit/s"), ("_gbit", "Gbit"), ("_dbi", "dBi"), ("_db", "dB"), ("_wh", "Wh"),
@@ -407,6 +407,8 @@ def matches(new, expected, scale: float | None) -> bool:
     text = str(expected).strip()
     if isinstance(new, bool) and text.lower() in ("yes", "no"):
         return new == (text.lower() == "yes")
+    if isinstance(new, (list, tuple)) and len(new) == 1 and new[0] == text:  # one name in a line of names
+        return True
     if isinstance(new, (list, tuple)) and "," in text and not text.startswith(("[", "{")):
         try:
             numbers = [float(part) for part in text.split(",")]

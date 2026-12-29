@@ -532,10 +532,35 @@ def _arms_section(scenario) -> ExplanationSection | None:
         segments = all_segments(sc)
         if segments:
             moves = sum(len(segment.moves) for segment in segments)
+            area_m2 = sum(segment.cell_area_m2 for segment in segments)  # [m^2]
+            latches = sum(1 for segment in segments if segment.latches)
+            more = [f"{latches} that latch{'es' if latches == 1 else ''}"] if latches else []
+            more += [f"{area_m2:g} m^2 of solar cells"] if area_m2 > 0.0 else []
             notes.append(f"{sc.name}: {len(sc.hinged_segments)} hinged and {len(sc.sliding_segments)} sliding "
                          f"segment{'s' if len(segments) > 1 else ''}, {sum(s.mass_kg for s in segments):g} kg, "
-                         f"{moves} move{'' if moves == 1 else 's'} in the plan")
+                         f"{moves} move{'' if moves == 1 else 's'} in the plan" + "".join(f", {part}" for part in more))
     return ExplanationSection(title="Arms and booms", badges=[Badge("Moving segments", "accent")],
+                              notes=notes) if notes else None
+
+
+def _docking_section(scenario) -> ExplanationSection | None:
+    """Joined spacecraft (engine.docking): who, from when and until when."""
+    notes = []
+    for docking in getattr(scenario, "dockings", None) or []:
+        start = ("joined from the start" if docking.starts_docked else
+                 f"join when the ports are within {docking.capture_distance_m:g} m and {docking.capture_angle_deg:g} deg")
+        end = ""
+        if docking.release_at_s is not None:
+            end = f", separate at {docking.release_at_s:g} s"
+            if docking.separation_speed_m_s > 0.0:
+                end += f" with {docking.separation_speed_m_s:g} m/s"
+        if docking.approach is not None:
+            start = (f"{docking.spacecraft_2} flies to {docking.approach.standoff_m:g} m in front of the port from "
+                     f"{docking.approach.start_s:g} s on, then in at {docking.approach.closing_speed_m_s:g} m/s, {start}")
+        if docking.port_1_segment:
+            start = f"port 1 on the segment {docking.port_1_segment}, {start}"
+        notes.append(f"{docking.name}: {docking.spacecraft_1} and {docking.spacecraft_2}, {start}{end}")
+    return ExplanationSection(title="Docking and separation", badges=[Badge("Joined spacecraft", "accent")],
                               notes=notes) if notes else None
 
 
@@ -1123,6 +1148,7 @@ def _explain(scenario) -> ScenarioExplanation:
     sections = []
     for build in (_checks_section, _value_marks_section, _overrides_section, _formation_section, _attitude_section,
                   _environment_section, _power_comms_section, _data_handling_section, _solar_array_section, _arms_section,
+                  _docking_section,
                   _optical_navigation_section, _small_body_section, _ground_stations_section,
                   _monte_carlo_section):
         try:

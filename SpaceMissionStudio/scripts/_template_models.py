@@ -43,15 +43,17 @@ import numpy as np
 
 from spacemissionstudio.model3d import model as model3d
 from spacemissionstudio.model3d.kit import ALODINE, ANODISED, CARBON, MIRROR, Satellite
-from spacemissionstudio.model3d.payloads import (GOLD_FOIL, feed_horns, high_gain_antenna, ion_spectrometer,
+from spacemissionstudio.model3d.payloads import (GOLD_FOIL, camera_boom, feed_horns, grapple_fixture,
+                                                 high_gain_antenna, ion_spectrometer,
                                                  laser_terminal, navigation_camera, occultation_sounder,
                                                  offset_reflector, phased_array, ranging_instrument,
-                                                 rendezvous_sensors, retroreflectors, ship_tracking,
+                                                 rendezvous_sensors, retroreflectors, robotic_arm, ship_tracking,
                                                  side_scan_radar, space_physics, sun_observatory, sunshield,
                                                  telescope)
 from spacemissionstudio.model3d.satellites import PYRAMID, preset_payload, services, sun_pointing_satellite
 from spacemissionstudio.model3d.smallsat import earth_observation_satellite
 from spacemissionstudio.model3d.stock import BLACK, DARK, SILVER, _tidy, axis
+from spacemissionstudio.schema.arms import all_segments
 from spacemissionstudio.schema.model import ModelJointConfig
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "spacemissionstudio" / "scenarios" / "templates"
@@ -74,7 +76,7 @@ def bus_size(sc, mass_kg: float | None = None) -> tuple[float, float, float]:
 
 
 def _hub_mass(sc) -> float:
-    return sc.dry_mass_kg - sum(array.mass_kg for array in sc.solar_arrays)
+    return sc.dry_mass_kg - sum(part.mass_kg for part in [*sc.solar_arrays, *all_segments(sc)])
 
 
 # -- shared by several designs --------------------------------------------------------------------------------------
@@ -562,6 +564,75 @@ def rendezvous_satellite(sc):
     return m
 
 
+def servicing_platform(sc):
+    """Template 53's 330 kg platform, which flies with +x up: a robotic arm
+    and two docking cameras on -x, its work side, and a telescopic camera
+    boom along +y. The wings lie along z, the orbit normal, cells up."""
+    m = _large(sc, ring=("+x", 0.66), batteries=2, pcdu_kg=8.0, tracker=("+x", (0.42, 0.45), (0.8, 0.6, 0.0)),
+               patch=("-x", (0.45, 0.62)), gnss=("+x", (-0.45, 0.45)), connectors=("+x", (0.0, -0.55)),
+               magnetometer=None, openings={}, radiators=(("-y", "top"), ("-y", "bottom"), ("+y", "bottom")))
+    _wings(m, "+x", ("+z", "-z"), panels=2, width_m=1.0, length_m=0.95, cells=(6, 2))
+    robotic_arm(m, sc.hinged_segments)
+    camera_boom(m, sc.sliding_segments, "+y", (0.0, 0.52))
+    for k, z in ((1, 0.45), (2, -0.45)):
+        navigation_camera(m, "-x", (0.30, z), name=f"docking camera {k}")
+    m.tank(0.484)
+    m.feed_system(6.0)
+    _hosted(m, (26.0, 24.0), name="tool unit")
+    return m
+
+
+def visiting_microsat(sc):
+    """Template 53's 150 kg satellite, which comes to the platform from
+    below: a camera on -x, its nadir side, the knob that the arm holds in
+    the middle of the separation ring on +x, wings along z."""
+    m = _satellite(sc)
+    services(m, _wheels(sc), tracker=("+x", (0.24, 0.32), (0.8, 0.6, 0.0)), patch=("-x", (-0.26, 0.34)),
+             gnss=("+x", (-0.28, 0.32)), connectors=("+x", (0.0, -0.36)), magnetometer=("-y", (0.33, -0.36), (0, 0, 1)),
+             ring=("+x", 0.40), radiators=(("+y", "top"), ("+y", "bottom"), ("-y", "top"), ("-y", "bottom")),
+             openings={("-x", "middle"): 0.13}, radiator_share=0.68)
+    _wings(m, "+x", ("+z", "-z"), panels=2, width_m=0.72, length_m=0.56, cells=(5, 2))
+    telescope(m, "-x", diameter_m=0.36, out_m=0.22, inside_m=0.20, mass_kg=36.0, name="camera")
+    grapple_fixture(m, "+x")
+    _hydrazine(m, 0.327, 2.5)
+    return m
+
+
+def carrier_satellite(sc):
+    """Template 54's 330 kg carrier, which takes a microsatellite to its
+    orbit: the adapter for it on +x, its own wings along y, cells up, the
+    main engine on -x."""
+    m = _large(sc, finish="white", ring=("-x", 0.66), batteries=2, pcdu_kg=8.0, magnetometer=None,
+               tracker=("+z", (0.36, 0.0), (0.6, 0.0, 0.8)), patch=("-x", (0.45, 0.62)), gnss=("+x", (0.50, 0.64)),
+               connectors=("+z", (-0.30, 0.0)), openings={},
+               radiators=(("+y", "top"), ("+y", "bottom"), ("-y", "top"), ("-y", "bottom")))
+    _wings(m, "+x", ("+z", "-z"), panels=2, width_m=1.0, length_m=0.95, cells=(6, 2), plane_m=0.30)
+    m.group("payload", "payload")
+    m.stud("carrier adapter", "+x", (0.0, 0.0), 0.44, 0.0335, color=ANODISED, mass_kg=4.0, segments=40)
+    m.main_engine("-x")
+    m.tank(0.589)
+    m.feed_system(7.0)
+    _hosted(m, (36.0, 34.0), name="payload unit")
+    return m
+
+
+def deployed_microsat(sc):
+    """Template 54's 150 kg satellite, which rides on the carrier with its
+    separation ring on -x and opens two folded wings along z, cells to +x.
+    The scenario's hinged segments have the names of the wings' joints and
+    move them, so the wings' masses are the segments' own."""
+    m = _satellite(sc)
+    services(m, _wheels(sc), tracker=("+x", (0.24, 0.32), (0.8, 0.6, 0.0)), patch=("-x", (-0.30, 0.38)),
+             gnss=("+x", (-0.28, 0.40)), connectors=("-x", (0.30, -0.36)), magnetometer=None, ring=("-x", 0.40),
+             radiators=(("+y", "top"), ("+y", "bottom"), ("-y", "top"), ("-y", "bottom")), openings={})
+    _wings(m, "+x", ("+z", "-z"), panels=2, width_m=0.72, length_m=0.56, cells=(5, 2), mass_kg=4.0, counts=False)
+    m.body_panel("+x", (0.50, 0.40), (0.0, -0.10), cells=(4, 3))
+    occultation_sounder(m, "+y", 0.46)
+    _hosted(m, (16.0, 14.0), size=(0.26, 0.22, 0.14), name="receiver unit")
+    _hydrazine(m, 0.327, 2.5)
+    return m
+
+
 def formation(sc):
     """The 400 kg pair of 05 and 24: each looks at the other with a K-band
     ranging link, the chief ahead (+x), the follower behind (-x), and keeps
@@ -806,6 +877,8 @@ BUILDERS = {
     "50": {"*": observatory},
     "51": {"*": tracking_wings},
     "52": {"*": nadir_microsat},
+    "53": {"servicer": servicing_platform, "client": visiting_microsat},
+    "54": {"carrier": carrier_satellite, "sat-1": deployed_microsat},
 }
 
 # Templates whose run must keep the spacecraft's own flat-plate (cannonball)
