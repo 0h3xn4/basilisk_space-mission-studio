@@ -1011,4 +1011,22 @@ Try changing:
 - Mass and drag › Arms and booms: clear the moves of both wing -z hinges. This wing stays folded: half the power, and \
 the satellite turns by 1.2 deg while the other wing opens, not 0.04 deg.
 - The drive frequency of the four hinges to 0.04 Hz: the wings open in half the time, with four times the torque.""",
+    "55": """\
+What the payloads of an Earth observation satellite give: resolution, swath, signal, sharpness, data and power, \
+from the design and along the run. The satellite is that of template 26. Its payload is a camera with a 300 mm \
+telescope, a panchromatic band and four colour bands. 3.4 hours, pointing at nadir. The camera's values are this \
+example's own.
+
+What to look at:
+- Scenario › Payloads, camera: 1.5 m panchromatic and 6.2 m colour pixels, in a strip 12 km wide.
+- The bands: signal-to-noise ratios of 188 to 309. The near infrared fills 96 % of the full well.
+- Data: 136 Mbit/s after a compression of 4 to 1, and 588 Gbit a day at a duty cycle of 5 %.
+- Along the last run, after Run: the camera can work 47 % of the time, on the day side. It stays within 0.05 deg \
+of nadir.
+- imager.attitude_sigma_BN: the pointing that these numbers come from.
+
+Try changing:
+- Angle off nadir 30 deg: the strip is 17 km wide, but the panchromatic pixels grow to 1.8 x 2.1 m.
+- Stages of the panchromatic band 24: the light fills 140 % of the full well, and the page says so.
+- Aperture 150 mm: half the signal-to-noise ratio, and an image less than half as sharp.""",
 }

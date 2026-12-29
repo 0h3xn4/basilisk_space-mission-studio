@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import copy
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QDialog, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
                                QVBoxLayout, QWidget)
 
@@ -176,6 +176,7 @@ class PayloadDialog(QDialog):
                       for specs in (CARRIER, OPTICAL)]
         for form in self.forms:
             columns.addWidget(form, 1)
+            columns.setAlignment(form, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(columns)
         layout.addWidget(set_role(QLabel("Bands"), role="section-title"))
         self.bands = BandTableWidget()

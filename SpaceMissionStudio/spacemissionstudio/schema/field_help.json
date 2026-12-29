@@ -637,6 +637,33 @@
   "targets": "list[TargetConfig]",
   "what_if": "list[WhatIfConfig]"
  },
+ "OpticalBandConfig": {
+  "center_nm": "[nm]",
+  "pixel_pitch_um": "[um] None: the camera's",
+  "quantum_efficiency": "[-] electrons for each photon that reaches the pixel",
+  "radiance_w_m2_sr_um": "[W/(m^2 sr um)] at the camera, for the signal-to-noise ratio",
+  "tdi_stages": "[-] lines that add up the light of one place",
+  "width_nm": "[nm]"
+ },
+ "OpticalConfig": {
+  "aperture_mm": "[mm] the diameter of the entrance pupil",
+  "bands": "list[OpticalBandConfig]",
+  "bits": "[-] for each pixel",
+  "compression": "[-] the data before over the data after",
+  "dark_current_e_s": "[e-/s] of a pixel, at the detector's temperature",
+  "focal_length_mm": "[mm]",
+  "full_well_e": "[e-]",
+  "integration_ms": "[ms] of one stage; None: the time in which the image moves one pixel",
+  "min_sun_elevation_deg": "[deg] of the Sun at the place in view; lower: no picture",
+  "obscuration": "[-] the diameter of the central obstruction over the aperture's",
+  "pixel_pitch_um": "[um]",
+  "pixels_across": "[-] in a line, across the flight direction",
+  "pixels_along": "[-] of a frame, along the flight direction",
+  "rate_error_deg_s": "[deg/s] what the pointing turns too much while a pixel takes light",
+  "read_noise_e": "[e-] rms, once for each value: the stages of a line add up before the read",
+  "scan": "one of SCAN_MODES",
+  "transmission": "[-] of the optics with the filter"
+ },
  "OpticalNavigationConfig": {
   "camera_mrp_cb": "[-] MRP of the camera frame (boresight +z) relative to the body frame",
   "center_noise_px": "[px] 1 sigma on the disk centre, each axis",
@@ -671,6 +698,22 @@
  "PartPoseConfig": {
   "position_b_m": "[m]",
   "rotation_deg": "[deg] roll, pitch, yaw (3-2-1)"
+ },
+ "PayloadConfig": {
+  "along_b": "[-] the flight direction",
+  "altitude_km": "[km] above the equator's radius; None: the first carrier's mean altitude",
+  "boresight_b": "[-] the look direction without equipment",
+  "duty_cycle": "[-] the part of an orbit in which it works",
+  "equipment": "a camera or an antenna of the carrier's 3D model; empty: boresight_b",
+  "kind": "one of PAYLOAD_KINDS",
+  "off_nadir_deg": "[deg] to the right of the ground track; negative: to the left",
+  "optical": "of kind \"optical\"",
+  "power_w": "[W] while it works",
+  "spacecraft": "the names of its carriers; empty: every spacecraft",
+  "standby_power_w": "[W] while it does not"
+ },
+ "PayloadsConfig": {
+  "items": "list[PayloadConfig]"
  },
  "PhasingKeepingConfig": {
   "control_law": "one of PHASING_CONTROL_LAWS: drift_orbit, mean_oe, hill_pd meanOEFeedback outputs a force, so its K is this per-kilogram gain times the follower's mass at the start of the run.",
@@ -821,6 +864,7 @@
   "mission_sequence": "list[Command]",
   "operations": "The operations planner's inputs (schema.operations.OperationsConfig; the user manual, chapter 14, \"Operations planning\"); None, as every scenario before it, and then not written.",
   "overrides": "list[OverrideConfig]",
+  "payloads": "The payloads and who carries them (schema 45, decision PAY-1): schema.payloads.PayloadsConfig; None (the default) saves and hashes as before.",
   "presets": "list[PresetRecord]",
   "scenario_id": "Which study this file is (audit HF-06, schema 10): a random ID (:func:`new_scenario_id`) the app writes on a file's first save and gives anew on Save As, so a copy is a study of its own. The app lists a file's earlier runs by it, not by the scenario's name. Written only when set; left out of the scenario's hash and of comparisons, as it says nothing about what is flown.",
   "simulation_mode": "Chosen up front (the GUI's scenario editor puts it at the top of the form, \"before starting with anything else\" per the feature request this responds to): \"full_attitude\" (the default, and everything this schema always supported) simulates attitude/sensors/actuators/FSW/ power normally. \"orbit_only\" is a beginner-friendly, deliberately STRICTER mode for pure orbit-propagation questions (delta-V budgets, orbit lifetime, station-keeping cadence, ...) where attitude doesn't matter and modeling it is only friction: no spacecraft may set fsw_mode/sensors/actuators/power in this mode (Scenario.validate() rejects it with a specific error naming the offending spacecraft and field, same \"don't let something look configured that isn't\" honesty as everywhere else in this schema) -- the spacecraft is simulated as a cannonball with SpacecraftConfig.drag_area_m2/srp_area_m2 as its average cross-section. station_keeping/phasing_keeping/ constant_thrust remain available in EITHER mode: none of them need attitude knowledge (their thrust directions are prograde or orbit-frame-relative, not a commanded body axis).",

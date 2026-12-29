@@ -54,6 +54,7 @@ def _sentinel_2():
 
 
 def test_the_view_straight_down_is_the_altitude_and_a_known_ground_speed():
+    """Straight down, the slant range is the altitude and the ground speed is the one of a circular orbit."""
     view = _view(786.0)
     assert view.slant_range_m == pytest.approx(786e3)
     assert view.incidence_deg == 0.0
@@ -71,6 +72,7 @@ def test_a_view_to_the_side_closes_the_triangle_with_the_centre():
 
 
 def test_a_view_past_the_horizon_says_where_the_horizon_is():
+    """The message gives the angle of the horizon, so the user knows what fits."""
     with pytest.raises(geometry.PayloadError, match=r"65 deg off nadir is past the horizon, which is at 64\.\d+ deg"):
         _view(700.0, 65.0)
 
@@ -79,6 +81,7 @@ def test_a_view_past_the_horizon_says_where_the_horizon_is():
 
 
 def test_sentinel_2_has_its_published_resolution_swath_and_noise():
+    """10 m, 290 km and 20.6 deg of Sentinel-2 MSI, and its signal-to-noise ratios (docs/models/payload-camera.md)."""
     camera, view = _sentinel_2(), _view(786.0)
     bands = {band.name: optical.band_result(camera, band, view) for band in camera.bands}
     assert bands["B4"].gsd_along_m == pytest.approx(10.0, rel=0.005)
@@ -123,6 +126,7 @@ def _numeric_mtf(frequency, obscuration, count=2001):
 
 @pytest.mark.parametrize("obscuration", [0.0, 0.3, 0.6])
 def test_the_diffraction_mtf_is_the_overlap_of_two_pupils(obscuration):
+    """O'Neill's formula against the overlap of two rings that is counted on a grid."""
     for frequency in (0.05, 0.25, 0.4, 0.496):  # the grid holds shifts up to half the diameter
         assert optical.diffraction_mtf(frequency, obscuration) == pytest.approx(
             _numeric_mtf(frequency, obscuration), abs=0.003), frequency
@@ -131,6 +135,7 @@ def test_the_diffraction_mtf_is_the_overlap_of_two_pupils(obscuration):
 
 
 def test_a_camera_that_is_limited_by_light_gains_with_the_root_of_the_stages():
+    """Four times the stages: four times the signal and, with little other noise, twice the signal-to-noise ratio."""
     camera, view = _sentinel_2(), _view(786.0)
     camera.read_noise_e = 0.0
     camera.bits = 16
@@ -143,6 +148,7 @@ def test_a_camera_that_is_limited_by_light_gains_with_the_root_of_the_stages():
 
 
 def test_the_motion_and_a_rate_error_lower_the_sharpness():
+    """The motion lowers the MTF along the flight only, a rate error in both directions."""
     camera, view = _sentinel_2(), _view(786.0)
     still = optical.band_result(camera, camera.bands[2], view)
     assert still.motion_px == pytest.approx(1.0)
@@ -154,6 +160,7 @@ def test_the_motion_and_a_rate_error_lower_the_sharpness():
 
 
 def test_the_camera_says_when_it_saturates_and_when_it_loses_lines():
+    """A note names each band that gets too much light or loses lines."""
     camera, view = _sentinel_2(), _view(786.0)
     camera.full_well_e, camera.integration_ms = 5000.0, 3.0
     found = optical.notes(camera, [optical.band_result(camera, camera.bands[0], view)])
@@ -172,6 +179,7 @@ def scenario():
 
 
 def test_the_section_is_saved_and_read_back_the_same(scenario):
+    """A round trip through the file keeps every value, and a scenario without payloads has no section."""
     scenario.validate()
     data = json.loads(json.dumps(scenario.to_dict()))
     assert "altitude_km" not in data["payloads"]["items"][0]
@@ -181,6 +189,7 @@ def test_the_section_is_saved_and_read_back_the_same(scenario):
 
 
 def test_a_file_of_a_newer_section_is_refused_with_what_to_do(scenario):
+    """A section of a later version is refused, and the message says to update the app (decision PAY-1)."""
     data = scenario.to_dict()
     data["payloads"]["version"] = payloads.PAYLOADS_VERSION + 1
     with pytest.raises(ValueError, match="update SpaceMissionStudio"):
@@ -199,12 +208,14 @@ def test_a_file_of_a_newer_section_is_refused_with_what_to_do(scenario):
     (lambda p: p.optical.bands.append(copy.copy(p.optical.bands[0])), "must be unique"),
 ])
 def test_a_payload_that_makes_no_sense_is_refused(scenario, change, message):
+    """Each check of the values names the field that is wrong."""
     change(scenario.payloads.items[0])
     with pytest.raises(ScenarioValidationError, match=message):
         scenario.validate()
 
 
 def test_a_payload_follows_its_renamed_spacecraft(scenario):
+    """A new name of a spacecraft goes into the list of the carriers."""
     from spacemissionstudio.schema import references
 
     name = scenario.spacecraft[0].name
@@ -218,6 +229,7 @@ def test_a_payload_follows_its_renamed_spacecraft(scenario):
 
 
 def test_the_design_case_takes_the_altitude_of_the_carriers_orbit(scenario):
+    """Without an altitude, the design case is at the mean altitude of the first carrier's orbit."""
     pytest.importorskip("Basilisk")
     case = design.design_case(scenario, "camera")
     assert case.carrier == scenario.spacecraft[0].name
@@ -231,6 +243,7 @@ def test_the_design_case_takes_the_altitude_of_the_carriers_orbit(scenario):
 
 
 def test_an_outline_is_closed_goes_round_the_look_direction_and_has_the_camera_angles(scenario):
+    """The edge of the field of view, as the views of the Earth draw it."""
     payload = scenario.payloads.items[0]
     loop = outline.directions_b(payload, scenario.spacecraft[0])
     along, right, look = outline.axes(payload, scenario.spacecraft[0])
@@ -266,6 +279,7 @@ class _Run:
 
 
 def test_over_a_run_without_attitude_the_payload_does_what_its_design_says(scenario):
+    """Looking down on a sphere without rotation, the run gives the numbers of the design case."""
     pytest.importorskip("Basilisk")
     payload, name = scenario.payloads.items[0], scenario.spacecraft[0].name
     payload.altitude_km = 786.0
@@ -280,6 +294,7 @@ def test_over_a_run_without_attitude_the_payload_does_what_its_design_says(scena
 
 
 def test_to_the_right_of_an_eastward_flight_is_south(scenario):
+    """The sign of the angle off nadir: positive is to the right of the flight."""
     pytest.importorskip("Basilisk")
     payload, name = scenario.payloads.items[0], scenario.spacecraft[0].name
     payload.off_nadir_deg = 20.0
@@ -289,6 +304,7 @@ def test_to_the_right_of_an_eastward_flight_is_south(scenario):
 
 
 def test_with_the_attitude_of_the_run_a_payload_that_looks_up_sees_nothing(scenario):
+    """With the attitude fixed in space, the camera sees the ground on one side of the orbit only."""
     pytest.importorskip("Basilisk")
     payload, name = scenario.payloads.items[0], scenario.spacecraft[0].name
 
@@ -305,3 +321,15 @@ def test_with_the_attitude_of_the_run_a_payload_that_looks_up_sees_nothing(scena
     assert text[0].startswith("time [s],Angle off nadir [deg]") and text[middle + 1].endswith(",no")
     labels = [value.label for value in over_run.summary(found)]
     assert "Area in a day" in labels
+
+
+def test_the_command_prints_the_design_case_and_refuses_what_is_not_there(capsys):
+    """``payloads FILE`` prints the design case, and an unknown payload ends with status 1."""
+    from spacemissionstudio.cli import main
+
+    path = api.template("55_earth_observation_payloads")
+    assert main(["payloads", str(path)]) == 0
+    text = capsys.readouterr().out
+    assert "Swath" in text and "panchromatic" in text and "Along" not in text
+    assert main(["payloads", str(path), "--payload", "radar"]) == 1
+    assert "no payload 'radar', only camera" in capsys.readouterr().err

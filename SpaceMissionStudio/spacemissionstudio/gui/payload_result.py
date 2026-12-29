@@ -201,10 +201,12 @@ class PayloadResultSection(QGroupBox):
         if table is not None:
             self.table.set_table(["Band", *(_head(label, unit) for label, unit, _help in table.heads)],
                                  [Row((name, *(design.number_text(value) for value in row)))
-                                  for name, row in zip(table.names, table.rows)], numeric=range(1, len(table.heads) + 1))
+                                  for name, row in zip(table.names, table.rows)], numeric=range(1, len(table.heads) + 1), stretch=-1)
             self.table.set_header_marks(tooltips={index: text for index, (_label, _unit, text)
                                                   in enumerate(table.heads, start=1)})
             self.table.fit_rows()
+            view = self.table.view  # with room for its scroll bar, where the columns are wider than the page
+            view.setFixedHeight(view.height() + view.horizontalScrollBar().sizeHint().height())
         self.run_label.setText(why)
         self.run_label.setVisible(bool(why))
         self.run_body.setVisible(self.along is not None)

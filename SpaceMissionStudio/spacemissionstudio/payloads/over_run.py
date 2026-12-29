@@ -213,6 +213,11 @@ def payload_over_run(result, scenario, name: str, spacecraft_name: str) -> OverR
             notes.append("The run did not record the Sun: day and night count alike.")
         else:
             usable &= np.nan_to_num(elevation, nan=-90.0) >= lowest
+    if not np.isfinite(swath).any():
+        notes.append("It never sees the ground with its whole width: check its look direction, and the pointing of "
+                     "the spacecraft in the run.")
+    elif not usable.any():
+        notes.append(f"It sees the ground only where the Sun is lower than {lowest:g} deg.")
     down = -_unit(r)
     return OverRun(
         name, spacecraft_name, t, np.degrees(np.arcsin(np.clip(up[:, 2], -1.0, 1.0))),

@@ -50,6 +50,7 @@ def _computed(editor, qtbot, scenario=None):
 
 
 def test_every_field_of_a_payload_has_a_row_or_a_column():
+    """No field of the section is without a widget."""
     from spacemissionstudio.gui import payload_editor as page
 
     keys = {spec.key for spec in (*page.CARRIER, *page.OPTICAL) if spec.kind != "title"}
@@ -62,6 +63,7 @@ def test_every_field_of_a_payload_has_a_row_or_a_column():
 
 
 def test_a_camera_is_added_edited_and_removed(editor):
+    """Add, an edit and Remove reach the scenario, and the numbers show only with a payload."""
     page = editor.payloads_group.list
     assert editor.to_scenario().payloads is None and editor.payloads_group.result.isHidden()
     page.add_button.click()
@@ -83,6 +85,7 @@ def test_a_camera_is_added_edited_and_removed(editor):
 
 
 def test_a_wrong_cell_of_a_band_is_not_applied_and_is_named(editor):
+    """A band that does not parse keeps the last good values, and the message names its row."""
     page = editor.payloads_group.list
     page.add_button.click()
     page.inline.form.bands.table.item(1, 2).setText("wide")
@@ -92,6 +95,7 @@ def test_a_wrong_cell_of_a_band_is_not_applied_and_is_named(editor):
 
 
 def test_a_payload_follows_its_renamed_spacecraft(editor):
+    """A new name of the spacecraft goes into the payload that it carries."""
     page, name = editor.payloads_group.list, editor.to_scenario().spacecraft[0].name
     page.from_section(payloads.PayloadsConfig(items=[
         payloads.PayloadConfig("camera", spacecraft=[name], optical=payloads.OpticalConfig())]))
@@ -103,6 +107,7 @@ def test_a_payload_follows_its_renamed_spacecraft(editor):
 
 
 def test_the_numbers_follow_the_design_and_say_what_is_wrong(editor, qtbot):
+    """The numbers change with an edit, and a payload past the horizon shows the reason in their place."""
     pytest.importorskip("Basilisk")
     page = editor.payloads_group.list
     page.add_button.click()
@@ -124,6 +129,7 @@ def test_the_numbers_follow_the_design_and_say_what_is_wrong(editor, qtbot):
 
 
 def test_a_payload_along_a_run_is_drawn_saved_and_not_shown_for_another_orbit(editor, qtbot, tmp_path):
+    """The drawing, the CSV file and the script of a run; another orbit asks for a new run (decision PAY-5)."""
     pytest.importorskip("Basilisk")
     editor.payloads_group.list.add_button.click()
     scenario = editor.to_scenario()
@@ -147,6 +153,7 @@ def test_a_payload_along_a_run_is_drawn_saved_and_not_shown_for_another_orbit(ed
 
 
 def test_the_drawing_has_a_gap_where_a_value_is_missing(qtbot):
+    """No line joins the times on both sides of a missing value."""
     from spacemissionstudio.gui.course_chart import CourseChart
 
     chart = CourseChart()
