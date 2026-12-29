@@ -102,7 +102,7 @@ class GroundLinkView(QWidget):
         self.spacecraft_combo = ComboBox()
         self.spacecraft_combo.setToolTip("Each spacecraft has a link of its own, on a port of its own.")
         self.spacecraft_combo.currentIndexChanged.connect(lambda _index: self._show())
-        form.addRow("Spacecraft", self.spacecraft_combo)
+        form.addRow("Spacecraft shown", self.spacecraft_combo)
         layout.addWidget(self.spacecraft_row)
         state_row = QHBoxLayout()
         state_row.setSpacing(SPACE["sm"])
