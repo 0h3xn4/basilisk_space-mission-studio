@@ -1898,6 +1898,10 @@ def test_56_the_battery_changes_the_pointing_mode():
     assert (charge.min(), charge.max()) == pytest.approx((74.2, 78.4), abs=0.1)
     assert np.abs(result.series["sat-1.rw_speeds"].data).max() * 60.0 / (2.0 * np.pi) == pytest.approx(562.0, abs=5.0)
     assert result.series["sat-1.eclipse.illumination_factor"].data.min() == 1.0
+    downlinked = result.series["sat-1.data_handling.data_downlinked"]  # [bit]
+    sending_s = downlinked.time_s[1:][np.diff(downlinked.data[:, 0]) > 0.0]
+    assert (sending_s[0], sending_s[-1]) == pytest.approx((417, 806), abs=2)
+    assert downlinked.data[-1, 0] == pytest.approx(0.81e9, abs=0.01e9)
 
 
 @pytest.mark.parametrize("change, times_s", [

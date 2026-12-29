@@ -95,6 +95,7 @@ def test_a_run_shows_its_link_and_takes_a_command(window, qtbot):
     window.run_action.trigger()
     qtbot.waitUntil(lambda: live.view.report is not None and live.view.report.version != "", timeout=_LONG_MS)
     assert window.current_view() is window.run_page and live.isVisibleTo(window)
+    assert window.run_progress.phase_label.text() == "Propagating"
     dialog = CfsCommandDialog(live.software, live)
     qtbot.addWidget(dialog)
     dialog.command_combo.setCurrentText("SET_MODE")

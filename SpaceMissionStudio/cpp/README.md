@@ -137,6 +137,8 @@ The workflow `.github/workflows/spacemissionstudio-cpp.yml` does both on each ch
   ground link says no to another Basilisk than the one it was built for.
 - A change to a header of `ground_link/` alone does not run SWIG again. Touch `sms_ground_link.i` too.
 - Take a C++ object into Python with `native_widgets.adopt`, never with `wrapInstance` alone.
+- The packages promise glibc 2.34. With a newer GCC, `std::strtoll` and its family, `std::hypot` and `std::fmod`
+  ask for a later one. For numbers use `std::from_chars`. `packaging/build_core.sh` stops when a library needs more.
 - Use only Qt modules under the LGPL: Core, Gui, Widgets, Svg. Qt Graphs and Qt Quick 3D are GPL only
   (decision CPP-6). Nothing uses web views.
 - Format the code with the repository's `.clang-format` (`pre-commit` does it).

@@ -205,6 +205,33 @@ More findings:
 - `apps/sc/config/default_sc_fcncode_values.h` of this cFS holds the names of
   another app. The function codes are in `apps/sc/fsw/inc/sc_fcncodes.h`.
 
+## The how-to, done once with a clean installation
+
+On 2026-12-29, for milestone M7, Claude did the page
+[Connect a run to NASA cFS](../../user-manual/cfs.md) from its first line. The
+clone of cFS was new. The app came from its built package, in an environment
+and a home folder without anything else. The steps in the window were real
+clicks.
+
+| Step | Time |
+|---|---|
+| Get cFS with its submodules | 50 s |
+| Build it | 200 s, while the app was compiled on the same computer |
+| Connection tested, from the start of the app | 6 s |
+| Connected in the run, after **Run** | 4 s |
+| `SET_MODE` accepted | 0.2 s |
+| The whole 15 minutes again without cFS | 22 s |
+
+The connection answered in 10 ms, and the repeat had the same bits. Four
+things were wrong, and are corrected:
+
+- The package needed glibc 2.38 (CFS-71). Its own build refused it.
+- The page did not ask for the reference data (CFS-70).
+- `Ctrl+C` ended the run only at its end (CFS-72).
+- The window said "Building the simulation" for the first 15 s of the run.
+
+This is not yet the trial by a person (CFS-17).
+
 ## What the trial did not try
 
 - **Windows, and cFS in WSL.** The message layer compiles with the GCC for

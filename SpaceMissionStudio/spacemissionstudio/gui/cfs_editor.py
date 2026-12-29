@@ -148,6 +148,7 @@ class CfsEditor(QWidget):
         self.sample = NumberField("s", 0.001, 1.0e7, decimals=3, step=1.0)
         self.sample.setToolTip("The time of the simulation between two looks of LC at the limits. It must be a multiple of the step "
                                "of the run.")
+        self.sample.setValue(CfsLimitsConfig().sample_s)  # a new field has 0, which is outside its range
         form.addRow("LC looks every", self.sample)
         self.sequences = SpinBox()
         self.sequences.setRange(1, MOST_SEQUENCES)

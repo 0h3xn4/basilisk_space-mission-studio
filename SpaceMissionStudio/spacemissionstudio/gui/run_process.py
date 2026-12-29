@@ -132,6 +132,7 @@ class _Look(threading.Thread):
         super().__init__(daemon=True)
         self._worker, self._pipe = worker, pipe
         self._tell_start, self._tell_seen = teller("cfs_started"), teller("cfs_seen")
+        self._tell_phase = teller("phase")
         self._over = threading.Event()
         self._shown: int | None = None  # the message ID whose last octets the window shows
         self._told = False
@@ -165,4 +166,5 @@ class _Look(threading.Thread):
         if not self._told:
             self._told = True
             self._tell_start(session.software)
+            self._tell_phase("Propagating")  # at real time the first progress comes after a 60th of the run
         self._tell_seen(session.report(), session.last_message(self._shown) if self._shown is not None else "")

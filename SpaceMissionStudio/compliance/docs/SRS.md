@@ -514,7 +514,7 @@ Methods: T = test, A = analysis, I = inspection, R = review of design.
 |  |  | `cpp/tests/test_cfs_real.py` (with a NASA cFS: each message comes back with the same octets, the clocks, a command, a cFS that is killed), |
 |  |  | `cpp/tests/test_cfs_how_to.py` (the steps of the how-to with a NASA cFS), |
 |  |  | `tests/gui/test_cfs_window.py`, `tests/gui/test_cfs_editor.py` (the window, with a stand-in for cFS), |
-|  |  | `tests/test_no_python_in_timed_paths.py` |
+|  |  | `tests/test_no_python_in_timed_paths.py`, `tests/test_no_ground_tool.py` (no code of cFS in a package) |
 | SRS-F-21 | T | `tests/test_roe.py` (the ROE, the J2 state transition matrix against secular J2 propagation, the burns through Gauss's equations, the planner, passive safety against a brute-force minimum), |
 |  |  | `tests/test_roe_schema.py` (validation), |
 |  |  | `tests/test_roe_formation_run.py` (placement, hold, both laws' reconfiguration in Basilisk; differential drag: the estimate against a left-alone follower's decay, the compensated hold against the uncompensated one, twins compensating nothing), |

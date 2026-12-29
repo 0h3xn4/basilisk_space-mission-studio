@@ -18,6 +18,7 @@
 /// steps; Python uses it before and after the run, and reads what it shows at any time.
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -70,6 +71,9 @@ class CfsBus {
     /// @param limitS how long to wait for it [s]
     /// @return its octets as hexadecimal digits; "" when none came
     std::string waitFor(int id, double limitS);
+
+    /// @brief The next step of the run fails, so the run ends there. From any thread.
+    void stopRun() { stop_run_ = true; }
 
     // What a person sees, from any thread.
 
@@ -124,6 +128,7 @@ class CfsBus {
 
     bool is_open() const { return transport_ != nullptr || repeats_; }
     bool repeats() const { return repeats_; }
+    bool is_to_stop() const { return stop_run_; }
     /// Whether cFS took the time of the run that is repeated.
     bool time_was_set() const;
 
@@ -172,6 +177,7 @@ class CfsBus {
     std::unique_ptr<sms::cfs::RecordWriter> writer_;
     sms::cfs::Record record_;  // that is repeated; lines leave it at their steps
     bool repeats_ = false, whole_ = true;
+    std::atomic<bool> stop_run_{false};
     std::uint64_t now_ns_ = 0;  // the step of the last receive()
     std::map<std::uint16_t, std::uint16_t> counts_;
     std::vector<std::uint16_t> kept_ids_;

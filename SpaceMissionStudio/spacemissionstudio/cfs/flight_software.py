@@ -274,6 +274,7 @@ def _flat(value) -> list[float]:
 def _places_of_fields(module, fields, graph) -> dict[str, int]:
     """The address of each field of the module's settings, by the rules of C.
     Basilisk gives the address of a message or a structure itself."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import messaging
 
     start = int(module.getConfig().this)

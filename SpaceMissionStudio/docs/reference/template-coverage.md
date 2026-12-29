@@ -34,7 +34,7 @@ Every other feature has a template.
 | Solar activity at the 95th or 5th percentile, or a local space-weather file | Scenario › Environment | 45 (the 95th percentile; the 5th and a local file in its "Try changing") |
 | Solar radiation pressure | Mass and drag | 03-05, 07, 08, 21-24, 26-29, 32-36, 43, 44 |
 | Sunlight that Earth reflects onto the sun sensors (albedo) | Scenario › Environment | 07, 23, 26; 14 in its "Try changing" |
-| Ground stations and passes | Ground stations | 04, 19, 22, 23, 26, 35, 36 |
+| Ground stations and passes | Ground stations | 04, 19, 22, 23, 26, 35, 36, 56 |
 | Random seed of the noise | Scenario › Environment | 41 (navigation error seed), 47 (seed 47: the magnetometer's spikes); the other templates with sensors use the default |
 | Long runs chained past Basilisk's 104 days | Scenario › Environment, Duration | 45 (110 days: 90 and 20) |
 
@@ -113,7 +113,7 @@ Every other feature has a template.
 | Feature | Where | Templates |
 |---|---|---|
 | Power: panels, battery, eclipses | Power | 07, 19, 20, 23, 26-28, 32-36, 54, 56 |
-| Radio link margin | Communications | 19, 23, 26, 35, 36 |
+| Radio link margin | Communications | 19, 23, 26, 35, 36, 56 |
 | Instruments, memory and downlink | Data handling | 26, 35, 36, 56 |
 | Payloads: a camera, a thermal infrared camera, an imaging radar, a receiver for ships, one for weather profiles, an altimeter, a camera for debris and a broadband antenna, from their design and along the run | Scenario › Payloads | 55 |
 | Operations planning (targets, passes, scheduler, flying the plan) | Run › Plan | 35, 36 |

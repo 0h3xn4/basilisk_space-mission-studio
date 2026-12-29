@@ -29,10 +29,12 @@ import contextlib
 import copy
 import json
 import os
+import signal
 import socket
 import struct
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -688,6 +690,27 @@ def test_the_command_line(tmp_path, capsys):
     assert cli.main(["cfs", "send", "NOOP", "--cfs", ports]) == 3
     assert cli.main(["run", str(path), "--out-dir", str(tmp_path / "out"), "--cfs-copy", "9"]) == 3
     assert "need --cfs" in capsys.readouterr().err
+
+
+def test_ctrl_c_ends_a_run_at_real_time(tmp_path, capsys):
+    """The run is one call into Basilisk, so Python alone acts on the signal after 10 minutes."""
+    path = _saved(tmp_path, 600.0)
+    with StandIn() as bus:
+        def interrupt() -> None:
+            while len(bus.seen[NAVIGATION]) < 5:
+                time.sleep(0.01)
+            signal.raise_signal(signal.SIGINT)
+
+        typed = threading.Thread(target=interrupt)
+        typed.start()
+        started_s = time.monotonic()
+        assert cli.main(["run", str(path), "--out-dir", str(tmp_path / "out"), "--cfs",
+                         f"127.0.0.1:{bus.command_port}:{bus.telemetry_port}"]) == 130
+        typed.join()
+    assert time.monotonic() - started_s < 120.0
+    assert "Interrupted." in capsys.readouterr().err
+    assert (tmp_path / "out" / record.MESSAGES_NAME).read_text(encoding="utf-8").endswith("\n"), "the record is whole"
+    assert signal.set_wakeup_fd(-1) == -1, "the run leaves nothing behind"
 
 
 def test_the_api_and_the_run_store(tmp_path):

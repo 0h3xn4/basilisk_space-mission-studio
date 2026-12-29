@@ -68,6 +68,7 @@ Without Basilisk, these functions work: `template`, `load`, `validate`,
 | `cfs_description(scenario, spacecraft=None, base_dir=None)` | `FlightSoftware` | What a run has for [cFS](models/cfs.md): `ports`, `parameters`, `modes`, `wheels` and `devices`, with their numbers |
 | `cfs_files(scenario, folder, spacecraft=None, base_dir=None)` | `list[Path]` | Writes the [files for a cFS](models/cfs.md#files-for-the-cfs): message IDs and structures in C, an entry for its schedule, XTCE, the commands and the parameters |
 | `cfs_send(command, *arguments, cfs=None)` | `None` | Sends one command to cFS, for example `cfs_send("SET_WHEEL_AVAILABLE", 1, 0)` |
+| `cfs_start_plan(cfs=None)` | `None` | During a run, cFS loads and starts the [stored commands of its plan](models/cfs.md#a-plan-as-stored-commands) |
 | `write(path, data)` | `Path` | Writes a record as JSON |
 
 ## Load, check and run

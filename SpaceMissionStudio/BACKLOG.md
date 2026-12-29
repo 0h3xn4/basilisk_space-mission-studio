@@ -154,8 +154,8 @@ features, is in "Done". These two follow, in this order.
     (`docs/models/cfs.md`, `docs/user-manual/cfs.md`); M4, the exchange with
     a flight software program in C++, and such a program with cFS; M5, the
     stored commands of a plan and the mode changes as limits; M6, the record
-    of a run and its repeat without cFS.
-  - Next: M7 and M8 of the plan's section 15.
+    of a run and its repeat without cFS; M7, the packages and the records.
+  - Next: M8 of the plan's section 15.
   - Before the release that has it: the owner or a person who does not know
     cFS does the how-to once, and a person with Windows tries it with WSL.
 

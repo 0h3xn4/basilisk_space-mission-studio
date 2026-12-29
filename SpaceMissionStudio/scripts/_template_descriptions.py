@@ -1020,6 +1020,7 @@ What to look at:
 - sat-1.pointing_modes.mode: 0 for nadir, 1 for charge. It changes at 78 s, 463 s and 687 s.
 - sat-1.battery_charge: 74.2 to 78.4 W*h of 150 W*h.
 - sat-1.rw_speeds: up to 562 RPM in the turns between the two directions.
+- sat-1.data_handling.data_downlinked: Tokyo receives 0.81 Gbit from 417 s to 806 s.
 - The command "cfs describe" with this scenario: its messages and commands on the Software Bus of cFS.
 
 Try changing:

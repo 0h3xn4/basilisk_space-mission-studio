@@ -21,6 +21,10 @@ your cFS then get its messages, and they can command it.
 
 - Linux, with SpaceMissionStudio from its installer. The link is a part in
   C++ that a source install does not have.
+- The reference data. A new installation does not have all of it. On the
+  first start, **Home** shows the card **Fetch or update reference data?**.
+  Leave **Support data** and **Space weather** ticked, then click
+  **Fetch now**.
 - The tools that build cFS: Git, CMake, Make and GCC. On Debian and Ubuntu:
   `sudo apt install git cmake build-essential`.
 - **Close UDP port 1234 in the firewall, or use a computer without a
@@ -155,7 +159,9 @@ this file. The cFS runs in another terminal.
    spacemissionstudio cfs send SET_MODE 1
    ```
 
-At its end the run prints how many commands it accepted.
+At its end the run prints how many commands it accepted. To end it earlier,
+press `Ctrl+C`. It then writes no results. The messages up to there stay in
+`out`, and you can [repeat them](#repeat-a-run-without-cfs).
 [Use the command line](command-line.md#a-run-on-the-software-bus-of-cfs)
 has all the options.
 

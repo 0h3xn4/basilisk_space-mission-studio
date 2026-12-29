@@ -15,10 +15,11 @@
 
 #include "cfsRecord.hpp"
 
+#include <charconv>
 #include <chrono>
-#include <cstdlib>
 #include <filesystem>
 #include <stdexcept>
+#include <system_error>
 #include <utility>
 
 namespace sms::cfs {
@@ -37,16 +38,15 @@ int digit(char one)
     return one >= 'a' && one <= 'f' ? one - 'a' + 10 : -1;
 }
 
-/// The number at `at`, and `at` behind the space after it.
+/// The number at `at`, and `at` behind the space after it. Not with strtoll: GCC then asks for glibc 2.38.
 bool number(const std::string& line, std::size_t& at, long long& value)
 {
-    const char* begin = line.c_str() + at;
-    char* end = nullptr;
-    value = std::strtoll(begin, &end, 10);
-    if (end == begin || (*end != ' ' && *end != '\0')) {
+    const char* const last = line.data() + line.size();
+    const auto [end, error] = std::from_chars(line.data() + at, last, value);
+    if (error != std::errc() || (end != last && *end != ' ')) {
         return false;
     }
-    at += static_cast<std::size_t>(end - begin) + (*end == ' ' ? 1 : 0);
+    at = static_cast<std::size_t>(end - line.data()) + (end != last ? 1 : 0);
     return true;
 }
 

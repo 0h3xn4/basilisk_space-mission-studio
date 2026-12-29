@@ -50,6 +50,7 @@ _NO_UNIT = {
     "Camera mounting (MRP, camera from body)": "an MRP [-]",
     "Random seed": "a seed",
     "Landmarks": "a count",
+    "Relative sequences of SC": "a count (NASA cFS)",
     "Control periods between firings": "a count",
     "<checkbox> Antenna boresight (body frame)": "a direction [-]",
     "Antenna boresight (body frame B)": "a direction [-]",

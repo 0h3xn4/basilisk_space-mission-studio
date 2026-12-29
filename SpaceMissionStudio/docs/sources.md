@@ -16,6 +16,7 @@ SpaceMissionStudio. The [disclaimer](disclaimer.md) applies.
 - [Satellites of the templates](#satellites-of-the-templates)
 - [Standards](#standards)
 - [Books and papers](#books-and-papers)
+- [Programs that a run can work with](#programs-that-a-run-can-work-with)
 - [Fonts, icons and images](#fonts-icons-and-images)
 - [Libraries and tools](#libraries-and-tools)
 - [A source is missing](#a-source-is-missing)
@@ -214,6 +215,18 @@ contains no software of CNES.
 
 The sources of the default values for the 3D model analyses are in
 [a separate list](developer/model-analyses-sources.md).
+
+## Programs that a run can work with
+
+The app writes files for these programs and exchanges messages with them.
+They are separate programs, and no installer has code of them. You get each
+one from its makers, with its own licence.
+
+| Program | Makers | Licence |
+|---|---|---|
+| [cFS](https://github.com/nasa/cFS) (core Flight System), flight software. The app writes its messages, commands and tables ([the link](models/cfs.md)) | NASA | Apache-2.0 |
+| [Yamcs](https://yamcs.org/), a ground tool ([the link](models/ground-link.md)) | Space Applications Services | AGPL-3.0 |
+| [AIT-Core](https://github.com/NASA-AMMOS/AIT-Core), a ground tool | NASA AMMOS | MIT |
 
 ## Fonts, icons and images
 

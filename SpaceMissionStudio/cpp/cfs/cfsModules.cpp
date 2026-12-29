@@ -251,6 +251,9 @@ void CfsCommands::Reset(std::uint64_t currentSimNanos)
 
 void CfsCommands::UpdateState(std::uint64_t currentSimNanos)
 {
+    if (bus_->is_to_stop()) {
+        throw BasiliskError("cFS link: the run was stopped");
+    }
     if (bus_->origin_ns() != 0) {
         time_step(monotonic_ns(), currentSimNanos);
     }

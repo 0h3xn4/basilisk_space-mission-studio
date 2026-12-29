@@ -78,7 +78,7 @@ jobs:
           notices=$(ls "$RUNNER_TEMP"/wheelx/spacemissionstudio-*.dist-info/licenses/THIRD_PARTY_NOTICES)
           python packaging/legal/licences.py check --sbom "$RUNNER_TEMP/wheel.cdx.json" \
             --root "$RUNNER_TEMP/wheelx" --notices "$notices"
-      - name: No code of a ground tool in the wheel (Yamcs, AIT-Core and others)
+      - name: No code of a ground tool (Yamcs, AIT-Core and others) or of NASA cFS in the wheel
         run: python packaging/check_no_ground_tool.py "$RUNNER_TEMP"/dist/spacemissionstudio-*.whl
       - name: The committed THIRD_PARTY_NOTICES is what the wheel generates
         run: |

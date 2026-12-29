@@ -49,6 +49,7 @@ from ..schema.scenario import SimSettings
 from . import control, flight_software, messages, stored
 from .control import ADDRESS, CfsStatus
 from .errors import CfsError
+from .interrupt import Interrupt
 from .record import COMMANDS_NAME, Recorded, start as start_record
 from .report import CfsReport, CommandSeen, EventSeen, MessageSeen, Spread, mode_changes
 
@@ -188,12 +189,15 @@ class CfsSession:
         self._frozen = False  # the garbage collector leaves out what was there before the run
         self._hurried = self._over = False
         self._switch = None  # between the attitude modes; None: the run has none
+        self._interrupt = Interrupt(self.bus.stopRun)
 
     def __enter__(self) -> CfsSession:
+        self._interrupt.listen()
         return self
 
     def __exit__(self, *_error) -> None:
         self.close()
+        self._interrupt.close()  # the last: it raises KeyboardInterrupt after Ctrl+C
 
     def close(self) -> None:
         """The report keeps what it has; the record is whole from now on."""
@@ -270,6 +274,7 @@ class CfsSession:
 
     def _first_modules(self, service):
         """The time of cFS, the pace and the commands, in this order."""
+        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.simulation import simSynch
 
         ext, sim = extension.extension(), service.scSim

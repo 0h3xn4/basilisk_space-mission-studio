@@ -66,6 +66,11 @@
        "kind": "accent",
        "label": "Power budget",
        "spacecraft": ""
+      },
+      {
+       "kind": "accent",
+       "label": "RF link budget",
+       "spacecraft": ""
       }
      ],
      "notes": [],
@@ -77,17 +82,26 @@
        "kind": "accent",
        "label": "Data handling",
        "spacecraft": ""
-      },
+      }
+     ],
+     "notes": [
+      "sat-1: 86.4 Gbit/day; memory full in 0.833 h",
+      "sat-1: 5 Mbit/s, 3 Gbit per 10-min pass"
+     ],
+     "title": "Data handling"
+    },
+    {
+     "badges": [
       {
-       "kind": "warning",
-       "label": "sat-1: no downlink (no RF link)",
+       "kind": "neutral",
+       "label": "tokyo-gs",
        "spacecraft": ""
       }
      ],
      "notes": [
-      "sat-1: 86.4 Gbit/day; memory full in 0.833 h"
+      "tokyo-gs: 1 pass, first at 7 min for 6 min (peak 25 deg)"
      ],
-     "title": "Data handling"
+     "title": "Ground stations"
     }
    ],
    "spacecraft_table": [],
@@ -110,7 +124,9 @@
     }
    ]
   },
-  "passes": [],
+  "passes": [
+   "tokyo-gs: 1 pass, first at 7 min for 6 min (peak 25 deg)"
+  ],
   "plausibility": [
    "Earth orientation: no IERS files installed -- the Earth-fixed frame is IAU_EARTH (about 160 m/day of error at 400 km); Settings > Reference data downloads them"
   ],
@@ -290,6 +306,38 @@
     "quantities": [],
     "spacecraft": "sat-1",
     "start_s": 77.5
+   },
+   {
+    "detail": "0.805 Gbit",
+    "end_s": 806.5,
+    "kind": "downlink",
+    "label": "downlink to tokyo-gs",
+    "note": "",
+    "other": "tokyo-gs",
+    "quantities": [
+     [
+      "data",
+      0.8055
+     ]
+    ],
+    "spacecraft": "sat-1",
+    "start_s": 418.5
+   },
+   {
+    "detail": "max elevation 24.6 deg",
+    "end_s": 806.5,
+    "kind": "pass",
+    "label": "pass over tokyo-gs",
+    "note": "",
+    "other": "tokyo-gs",
+    "quantities": [
+     [
+      "max_elevation",
+      24.554488600607
+     ]
+    ],
+    "spacecraft": "sat-1",
+    "start_s": 418.5
    },
    {
     "detail": "mode manager",
@@ -497,6 +545,7 @@
    "rng_seed": 0,
    "rng_seed_note": "each model's RNGSeed is derived from the scenario's seed (sim_settings.seed) and the model's name (SHA-256); a navigation error's own seed is kept, and a Monte Carlo run disperses them per run",
    "rng_seeds": {
+    "Rec:AccessMsg": 3250102459,
     "Rec:CSSRawDataMsg": 3335757366,
     "Rec:CSSRawDataMsg#2": 685972359,
     "Rec:CSSRawDataMsg#3": 2572732164,
@@ -518,7 +567,9 @@
     "Rec:TAMSensorMsg": 665099601,
     "SpiceInterfaceData": 193139944,
     "eclipse": 3106495040,
+    "geodeticAccess_tokyo-gs": 2432220183,
     "geodeticProxy_sat-1": 757385222,
+    "groundStation_tokyo-gs": 64276002,
     "magneticFieldWMM": 569455582,
     "midStepOrientation_earth": 2740032469,
     "midStepOrientation_moon": 3302786954,
@@ -529,11 +580,13 @@
     "sat-1BusPowerSink": 3489790893,
     "sat-1DataLedger": 3751887025,
     "sat-1DataStorage": 405439961,
+    "sat-1DownlinkGate": 3810400798,
     "sat-1Drag": 3058776556,
     "sat-1Instrument_camera": 2946657442,
     "sat-1InstrumentsPowerSink": 2806836511,
     "sat-1SolarPanel": 3704240750,
     "sat-1Srp": 4221493043,
+    "sat-1Transmitter": 977242914,
     "sat-1_attTrackingError": 4263504293,
     "sat-1_css-1": 2917230832,
     "sat-1_css-2": 41383697,
@@ -576,7 +629,9 @@
     "sat-1.orbit_elements_mean.true_anomaly": "N",
     "sat-1.position_N": "N",
     "sat-1.sun_heading_body": "B",
-    "sat-1.velocity_N": "N"
+    "sat-1.velocity_N": "N",
+    "tokyo-gs.access_to_sat-1.azimuth": "L",
+    "tokyo-gs.access_to_sat-1.elevation": "L"
    },
    "time_system": {
     "conversions": "ERFA (SOFA): dat, utctai, taitt, dtdb",
@@ -986,9 +1041,9 @@
     "data": [
      {
       "first": 0.0,
-      "last": 0.0,
-      "max": 0.0,
-      "mean": 0.0,
+      "last": 805500000.0,
+      "max": 805500000.0,
+      "mean": 323632630.41065484,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -997,12 +1052,12 @@
        0.0,
        0.0,
        0.0,
-       0.0,
-       0.0,
-       0.0,
-       0.0,
-       0.0,
-       0.0
+       160000000.0,
+       539500000.0,
+       629500000.0,
+       719500000.0,
+       805500000.0,
+       805500000.0
       ]
      }
     ],
@@ -1137,8 +1192,8 @@
      {
       "first": 0.0,
       "last": 0.0,
-      "max": 0.0,
-      "mean": 0.0,
+      "max": 5000000.000001705,
+      "mean": 577136.5149833435,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -1147,7 +1202,7 @@
        0.0,
        0.0,
        0.0,
-       0.0,
+       5000000.000001705,
        0.0,
        0.0,
        0.0,
@@ -1187,9 +1242,9 @@
     "data": [
      {
       "first": 0.0,
-      "last": 900000000.0,
-      "max": 900000000.0,
-      "mean": 450000000.0,
+      "last": 94500000.0,
+      "max": 418000000.0,
+      "mean": 126367369.58934517,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -1198,19 +1253,19 @@
        180000000.0,
        270000000.0,
        360000000.0,
-       450000000.0,
-       540000000.0,
-       630000000.0,
-       720000000.0,
-       810000000.0,
-       900000000.0
+       290000000.0,
+       500000.0,
+       500000.0,
+       500000.0,
+       4500000.0,
+       94500000.0
       ]
      },
      {
       "first": 0.0,
-      "last": 900000000.0,
-      "max": 900000000.0,
-      "mean": 450000000.0,
+      "last": 94500000.0,
+      "max": 418000000.0,
+      "mean": 126367369.58934517,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -1219,12 +1274,12 @@
        180000000.0,
        270000000.0,
        360000000.0,
-       450000000.0,
-       540000000.0,
-       630000000.0,
-       720000000.0,
-       810000000.0,
-       900000000.0
+       290000000.0,
+       500000.0,
+       500000.0,
+       500000.0,
+       4500000.0,
+       94500000.0
       ]
      }
     ],
@@ -3534,6 +3589,356 @@
      ]
     },
     "units": "m/s"
+   },
+   "tokyo-gs.access_to_sat-1.antenna_off_boresight": {
+    "columns": [
+     "antenna_off_boresight"
+    ],
+    "data": [
+     {
+      "first": "nan",
+      "last": "nan",
+      "max": 0.0,
+      "mean": 0.0,
+      "min": 0.0,
+      "non_finite": 513,
+      "samples": [
+       "nan",
+       "nan",
+       "nan",
+       "nan",
+       "nan",
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       "nan",
+       "nan"
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 900.0,
+     "max": 900.0,
+     "mean": 450.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      90.0,
+      180.0,
+      270.0,
+      360.0,
+      450.0,
+      540.0,
+      630.0,
+      720.0,
+      810.0,
+      900.0
+     ]
+    },
+    "units": "deg"
+   },
+   "tokyo-gs.access_to_sat-1.azimuth": {
+    "columns": [
+     "azimuth"
+    ],
+    "data": [
+     {
+      "first": 2.605157763334689,
+      "last": 0.1075447226511162,
+      "max": 2.605157763334689,
+      "mean": 1.6950241062765603,
+      "min": 0.1075447226511162,
+      "non_finite": 0,
+      "samples": [
+       2.605157763334689,
+       2.565149280599751,
+       2.5116332561063537,
+       2.4350440243400535,
+       2.315673108836976,
+       2.1090470998656525,
+       1.7202502324333997,
+       1.1014198477731565,
+       0.5644706245556232,
+       0.2678494760495065,
+       0.1075447226511162
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 900.0,
+     "max": 900.0,
+     "mean": 450.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      90.0,
+      180.0,
+      270.0,
+      360.0,
+      450.0,
+      540.0,
+      630.0,
+      720.0,
+      810.0,
+      900.0
+     ]
+    },
+    "units": "rad"
+   },
+   "tokyo-gs.access_to_sat-1.elevation": {
+    "columns": [
+     "elevation"
+    ],
+    "data": [
+     {
+      "first": -0.23382899508935334,
+      "last": 0.054162332543467896,
+      "max": 0.42855667222400706,
+      "mean": 0.12521027195369405,
+      "min": -0.23382899508935334,
+      "non_finite": 0,
+      "samples": [
+       -0.23382899508935334,
+       -0.16546350730066522,
+       -0.09068254047218655,
+       -0.005753601122551847,
+       0.09580220896754377,
+       0.22315433705107893,
+       0.3686653502814624,
+       0.42407636396149384,
+       0.3111787600761629,
+       0.16932462983940305,
+       0.054162332543467896
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 900.0,
+     "max": 900.0,
+     "mean": 450.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      90.0,
+      180.0,
+      270.0,
+      360.0,
+      450.0,
+      540.0,
+      630.0,
+      720.0,
+      810.0,
+      900.0
+     ]
+    },
+    "units": "rad"
+   },
+   "tokyo-gs.access_to_sat-1.has_access": {
+    "columns": [
+     "has_access"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 1.0,
+      "mean": 0.4306326304106548,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 900.0,
+     "max": 900.0,
+     "mean": 450.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      90.0,
+      180.0,
+      270.0,
+      360.0,
+      450.0,
+      540.0,
+      630.0,
+      720.0,
+      810.0,
+      900.0
+     ]
+    },
+    "units": "-"
+   },
+   "tokyo-gs.access_to_sat-1.link_closed": {
+    "columns": [
+     "link_closed"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 1.0,
+      "mean": 0.4306326304106548,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 900.0,
+     "max": 900.0,
+     "mean": 450.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      90.0,
+      180.0,
+      270.0,
+      360.0,
+      450.0,
+      540.0,
+      630.0,
+      720.0,
+      810.0,
+      900.0
+     ]
+    },
+    "units": "-"
+   },
+   "tokyo-gs.access_to_sat-1.link_margin_db": {
+    "columns": [
+     "link_margin_db"
+    ],
+    "data": [
+     {
+      "first": "nan",
+      "last": "nan",
+      "max": 15.345351367533482,
+      "mean": 13.735688762488655,
+      "min": 11.273955642337626,
+      "non_finite": 513,
+      "samples": [
+       "nan",
+       "nan",
+       "nan",
+       "nan",
+       "nan",
+       12.206672503803475,
+       14.529205629524029,
+       15.281726039762816,
+       13.623719016662903,
+       "nan",
+       "nan"
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 900.0,
+     "max": 900.0,
+     "mean": 450.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      90.0,
+      180.0,
+      270.0,
+      360.0,
+      450.0,
+      540.0,
+      630.0,
+      720.0,
+      810.0,
+      900.0
+     ]
+    },
+    "units": "dB"
+   },
+   "tokyo-gs.access_to_sat-1.slant_range": {
+    "columns": [
+     "slant_range"
+    ],
+    "data": [
+     {
+      "first": 4547537.811885919,
+      "last": 2406968.0933774016,
+      "max": 4547537.811885919,
+      "mean": 2290569.274046785,
+      "min": 1147823.0986283787,
+      "non_finite": 0,
+      "samples": [
+       4547537.811885919,
+       3943597.214179679,
+       3339132.250776137,
+       2742094.778903195,
+       2167345.1696049143,
+       1647437.332801883,
+       1260904.6521716914,
+       1156261.9296369369,
+       1399447.3939449615,
+       1857088.2828640516,
+       2406968.0933774016
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 900.0,
+     "max": 900.0,
+     "mean": 450.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      90.0,
+      180.0,
+      270.0,
+      360.0,
+      450.0,
+      540.0,
+      630.0,
+      720.0,
+      810.0,
+      900.0
+     ]
+    },
+    "units": "m"
    }
   },
   "summary": [
@@ -3547,11 +3952,35 @@
    },
    {
     "decimals": 2,
+    "key": "sat-1.lowest_link_margin",
+    "label": "Lowest link margin",
+    "note": "",
+    "unit": "dB",
+    "value": 11.273955642337626
+   },
+   {
+    "decimals": 2,
     "key": "sat-1.lowest_battery_charge",
     "label": "Lowest battery charge",
     "note": "",
     "unit": "W*h",
     "value": 74.20776962600245
+   },
+   {
+    "decimals": 0,
+    "key": "sat-1.passes",
+    "label": "Passes",
+    "note": "",
+    "unit": "-",
+    "value": 1.0
+   },
+   {
+    "decimals": 1,
+    "key": "sat-1.contact_time",
+    "label": "Contact time",
+    "note": "each pass edge \u00b10.5 s",
+    "unit": "min",
+    "value": 6.466666666666667
    },
    {
     "decimals": 0,
@@ -3575,7 +4004,7 @@
     "label": "Data downlinked",
     "note": "",
     "unit": "Gbit",
-    "value": 0.0
+    "value": 0.8055
    }
   ],
   "warnings": [

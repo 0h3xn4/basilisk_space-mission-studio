@@ -3660,6 +3660,8 @@ def build_56_flight_software_modes_with_cfs() -> Scenario:
     spacecraft.power.battery_initial_soc = 0.51  # [-]
     spacecraft.data_handling = DataHandlingConfig(
         storage_capacity_gbit=3.0, instruments=[InstrumentConfig("camera", data_rate_bps=1.0e6, power_w=40.0)])  # [Gbit],
+    spacecraft.rf_link = RFLinkConfig(tx_power_w=5.0, frequency_hz=2.2e9, data_rate_bps=5.0e6,  # [W], [Hz], [bit/s]
+                                      tx_antenna_gain_dbi=6.0, required_ebno_db=10.0)  # [dBi], [dB]
     spacecraft.flight_software = FlightSoftwareConfig(  # [bit/s], [W]
         modes=[FswModeConfig("charge", "sunSafePoint")],
         transitions=[ModeTransitionConfig("nominal", "charge", "battery_fraction", "below", 0.5, hold_s=5.0),  # [-], [s]
@@ -3675,6 +3677,7 @@ def build_56_flight_software_modes_with_cfs() -> Scenario:
         sim_settings=SimSettings(duration_days=900.0 / 86400.0, dynamics_task_rate_s=0.1, integrator="rkf78",
                                  record_interval_s=1.0),  # [day], [s], [s]
         space_weather=_real_space_weather(),
+        ground_stations=[_station("tokyo-gs", 35.68, 139.77, 40.0, 10.0)],  # it has a pass in the 15 minutes
         spacecraft=[spacecraft],
     )
 
