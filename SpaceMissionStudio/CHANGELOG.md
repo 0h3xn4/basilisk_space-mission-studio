@@ -265,6 +265,9 @@ from GEBCO.
   simulation, not for a real spacecraft. AIT-Core gets the telemetry, but
   cannot send commands. The app contains no ground tool: get it from its
   makers.
+- **Nobody who is new to Yamcs has tried the how-to yet.** Tests on Linux
+  ran its commands with the real Yamcs. Its steps for Windows were tried on
+  Windows Server, not on Windows 10 or 11.
 - **A payload is beside the run.** Its data, power and heat count in a run
   only after you select **Pass on**. The numbers are first estimates. The
   page of each kind lists what it leaves out.

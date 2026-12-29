@@ -22458,6 +22458,10 @@ options/alternatives". This is the shared part and the first type.
   minute of template 07 with the installed app, on Linux and Windows,
   and receives its packets as a ground tool does. On Linux the installed app
   still has no network: only the loopback device is up.
+- **GL-68: the try of the how-to comes after the release.** GL-17 asked for
+  it before the release. The owner decided on 2026-12-29 to publish 2.37.0
+  first. Nobody who is new to Yamcs has done the how-to yet. The release
+  notes say so, and the try stays in `BACKLOG.md`.
 - **FORM-1: a spacecraft's form hands on every field of the schema.** An
   edit in the form, for example a new mass, dropped the spacecraft's
   settings of **Scenario › Ground link**, and the next save wrote the file

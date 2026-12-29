@@ -1478,8 +1478,8 @@ a run changes. It is for Linux and Windows:
 showed two faults that the tests missed (LIVE-1, LBL-1). It is the first
 release with the ground link, so the release workflow receives packets from
 each installed package (GL-67). The pull request changes that workflow, so
-CI built both installers before the merge. By GL-17, a person
-who is new to Yamcs does the how-to once before the release.
+CI built both installers before the merge. The try of the how-to by a
+person who is new to Yamcs comes after the release (GL-68).
 
 <!-- check-writing: on -->
 
