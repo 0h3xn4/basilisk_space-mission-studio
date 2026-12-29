@@ -29,8 +29,10 @@ times each second.
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
-from PySide6.QtCore import QThread, QTimer, Signal
+from PySide6.QtCore import QThread, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget
 
 from ..cfs.describe import values
@@ -55,6 +57,8 @@ _ALL_APPS = "All apps"
 
 def state_of(report: CfsReport) -> tuple:
     """The kind of the badge, its word, and what is beside it."""
+    if report.repeats:
+        return SUCCESS, "Repeated", f"The messages of cFE {report.version} come from the record of a run of {report.repeats_run_of}"
     if report.problem:
         return WARNING, "Not connected", report.problem
     where = f"cFE {report.version}, port {report.command_port}, answer in {report.answer_s * 1e3:.1f} ms"
@@ -286,8 +290,9 @@ class CfsLive(QWidget):
 
     def set_software(self, software) -> None:
         self.software = software
-        self.send_button.setEnabled(True)
-        self.plan_button.setEnabled(True)
+        if self.link.repeat is None:
+            self.send_button.setEnabled(True)
+            self.plan_button.setEnabled(True)
 
     def show_seen(self, report: CfsReport, octets: str) -> None:
         """What the link has done by now."""
@@ -356,7 +361,9 @@ class CfsLive(QWidget):
 
 
 class CfsResults(QWidget):
-    """Results › cFS: what the link of the run shown did."""
+    """Results › cFS: what the link of the run shown did, and its record."""
+
+    repeat_requested = Signal(str, str)  # the file with the messages, and the run's name
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -370,7 +377,20 @@ class CfsResults(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         self.record_label = set_role(QLabel(), tone="secondary")
         self.record_label.setWordWrap(True)
-        layout.addWidget(self.record_label)
+        self.folder_button = QPushButton("Open folder")
+        self.folder_button.setToolTip("Open the folder with the record: cfs_messages.txt has each message, cfs_commands.txt the "
+                                      "commands of cFS.")
+        self.folder_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._record.parent))))
+        self.repeat_button = QPushButton("Repeat without cFS")
+        self.repeat_button.setToolTip("Set the next run to repeat the messages of cFS from the record, each at its step. The same "
+                                      "scenario gives the same results, bit for bit, and quicker than real time.")
+        self.repeat_button.clicked.connect(lambda: self.repeat_requested.emit(str(self._record), self._run_name))
+        row = QHBoxLayout()
+        row.addWidget(self.record_label, 1)
+        row.addWidget(self.folder_button)
+        row.addWidget(self.repeat_button)
+        layout.addLayout(row)
+        self._record, self._run_name = Path(), ""
         self.view = CfsView()
         layout.addWidget(self.view, 1)
         outer.addWidget(self.body, 1)
@@ -383,9 +403,14 @@ class CfsResults(QWidget):
             self.view.clear("")
             return
         self.view.show_report(report)
+        self._record, self._run_name = Path(report.record or report.repeats), run_name or "this run"
+        there = self._record.is_file()
+        self.folder_button.setVisible(there)
+        self.repeat_button.setVisible(there and not report.problem)
         count = report.accepted
+        gone = "" if there or not count else " Its record is not there any more, so the run cannot be repeated without cFS."
         self.record_label.setText(
-            f"{count:,} command{'s' * (count != 1)} from cFS took part in {run_name or 'this run'}. The scenario alone gives other results."
+            f"{count:,} command{'s' * (count != 1)} from cFS took part in {self._run_name}. The scenario alone gives other results.{gone}"
             if count else "No command from cFS took part in this run: its results are those of the scenario alone.")
 
 

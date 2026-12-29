@@ -113,10 +113,11 @@ class StandIn:
 
     def _work(self) -> None:
         while True:
+            last = self._stop.is_set()  # before the wait: a message can come between its end and this question
             try:
                 message = self._in.recv(65536)
             except (TimeoutError, ConnectionResetError):  # Windows tells here that nobody listens at the other port
-                if self._stop.is_set():  # and nothing waits any more
+                if last:  # and nothing waits any more
                     return
                 continue
             if not self.deaf:

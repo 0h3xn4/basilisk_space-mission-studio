@@ -159,7 +159,7 @@
   "docs/user-manual/orbit-files.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 36, Exchange orbits with other tools (CCSDS and TLE)",
+   "part": "chapter 37, Exchange orbits with other tools (CCSDS and TLE)",
    "sections": {}
   },
   "docs/user-manual/overrides.md": {
@@ -205,7 +205,7 @@
   "docs/user-manual/reference-data.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 37, Manage the reference data, and work offline",
+   "part": "chapter 38, Manage the reference data, and work offline",
    "sections": {
     "work-offline": "Work offline"
    }

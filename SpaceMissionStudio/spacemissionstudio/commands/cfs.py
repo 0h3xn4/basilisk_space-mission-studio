@@ -106,10 +106,11 @@ def _add_address(parser: argparse.ArgumentParser, text: str) -> None:
     parser.add_argument("--cfs", type=link_arg, metavar="127.0.0.1:1234:2234", default=None, help=text)
 
 
-def add_cfs_arguments(parser: argparse.ArgumentParser) -> None:
-    """The options for cFS of a command that runs a scenario."""
+def add_cfs_arguments(parser: argparse.ArgumentParser, records: str) -> None:
+    """The options for cFS of a command that runs a scenario. ``records``: the folder for its messages."""
     _add_address(parser, "the run is on the Software Bus of the NASA cFS that you have started on this computer: the ports of "
-                         "CI_LAB and TO_LAB. The run then takes as long as its simulated time")
+                         "CI_LAB and TO_LAB. The run then takes as long as its simulated time. It writes its messages into "
+                         f"cfs_messages.txt in {records}, and --repeat-commands repeats the run with them, without cFS")
     parser.add_argument("--cfs-spacecraft", metavar="NAME", default=None,
                         help="whose flight software is on the bus (default: the only spacecraft)")
     parser.add_argument("--cfs-copy", type=int, metavar="PORT", default=None,
@@ -123,28 +124,39 @@ def add_cfs_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 @contextlib.contextmanager
-def cfs_session_of(args: argparse.Namespace, scenario, spacecraft: str | None = None):
-    """The run's link to cFS as ``args`` ask for it, or None. Prints what it did after the run. ``spacecraft``: whose
-    flight software it is when ``args`` do not say so."""
+def cfs_session_of(args: argparse.Namespace, scenario, record_dir, spacecraft: str | None = None):
+    """The run's link to cFS as ``args`` ask for it, or None. Prints what it did after the run. ``record_dir``: the
+    folder for its messages, or None. ``spacecraft``: whose flight software it is when ``args`` do not say so."""
     from dataclasses import replace
 
     from ..cfs.errors import CfsError
 
-    if args.cfs is None:
-        if args.cfs_spacecraft or args.cfs_copy or args.cfs_lockstep or args.cfs_plan:
-            raise CfsError("--cfs-spacecraft, --cfs-copy, --cfs-lockstep and --cfs-plan need --cfs")
+    records = cfs_records(args.repeat_commands)
+    if records and (args.cfs is not None or len(records) > 1):
+        raise CfsError("a run has a cFS or repeats the record of one, and of one spacecraft only")
+    if args.cfs is None and (args.cfs_spacecraft or args.cfs_copy or args.cfs_lockstep or args.cfs_plan):
+        raise CfsError("--cfs-spacecraft, --cfs-copy, --cfs-lockstep and --cfs-plan need --cfs")
+    if args.cfs is None and not records:
         yield None
         return
-    from ..cfs.session import CfsSession
+    from ..cfs.session import CfsLink, CfsSession
 
     try:
-        link = replace(args.cfs, spacecraft=args.cfs_spacecraft or spacecraft, copy_port=args.cfs_copy, wait_for=args.cfs_lockstep,
+        link = CfsLink(repeat=records[0], record_dir=record_dir) if records else replace(
+            args.cfs, record_dir=record_dir, spacecraft=args.cfs_spacecraft or spacecraft, copy_port=args.cfs_copy, wait_for=args.cfs_lockstep,
                        pace=args.cfs_lockstep is None, start_plan=args.cfs_plan)
     except ValueError as exc:
         raise CfsError(str(exc)) from None
     with CfsSession(link, scenario) as session:
         yield session
     print("\n".join(session.summary_lines()))
+
+
+def cfs_records(repeat_commands: list[str]) -> list[str]:
+    """Those of ``--repeat-commands [SPACECRAFT=]FILE`` that are records of a run with cFS."""
+    from ..cfs.record import is_record
+
+    return [file for text in repeat_commands for file in (text, text.partition("=")[2]) if file and is_record(file)]
 
 
 def add_cfs_command(subparsers) -> None:

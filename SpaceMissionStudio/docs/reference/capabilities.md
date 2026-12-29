@@ -541,6 +541,8 @@ The user builds and starts the cFS.
 - The clock of cFS shows the time of the scenario.
 - The app SC of cFS flies the commands of an operations plan.
 - The app LC of cFS decides the mode changes, when the scenario says so.
+- A run writes its messages to a file. A repeat from this file needs no cFS,
+  and gives the same bits.
 - The window shows the messages with their values, the commands and the
   events while the run goes on. It writes C headers, tables and an XTCE file
   for the scenario.

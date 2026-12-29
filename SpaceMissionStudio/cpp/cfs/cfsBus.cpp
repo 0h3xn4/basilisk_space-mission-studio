@@ -27,6 +27,8 @@
 #include <stdexcept>
 #include <utility>
 
+using sms::cfs::hexadecimal;
+using sms::cfs::Way;
 using sms::link::Arrival;
 using sms::link::monotonic_ns;
 
@@ -35,36 +37,10 @@ namespace {
 constexpr std::int64_t kSecond = 1'000'000'000;
 constexpr std::int64_t kWindow = 10 * kSecond;  // one line of clock() for each
 
-std::string hexadecimal(const sms::link::Bytes& octets)
-{
-    static constexpr char kDigits[] = "0123456789abcdef";
-    std::string text;
-    for (const std::uint8_t octet : octets) {
-        text.push_back(kDigits[octet >> 4]);
-        text.push_back(kDigits[octet & 0xF]);
-    }
-    return text;
-}
-
-int digit(char one)
-{
-    if (one >= '0' && one <= '9') {
-        return one - '0';
-    }
-    return one >= 'a' && one <= 'f' ? one - 'a' + 10 : -1;
-}
-
 sms::link::Bytes octets_of(const std::string& text)
 {
     sms::link::Bytes octets;
-    for (std::size_t i = 0; i + 1 < text.size(); i += 2) {
-        const int high = digit(text[i]), low = digit(text[i + 1]);
-        if (high < 0 || low < 0) {
-            break;
-        }
-        octets.push_back(static_cast<std::uint8_t>(high << 4 | low));
-    }
-    if (octets.size() * 2 != text.size() || octets.size() > SMS_CFS_LARGEST - SMS_CFS_COMMAND_HEADER) {
+    if (!sms::cfs::from_hexadecimal(text, octets) || octets.size() > SMS_CFS_LARGEST - SMS_CFS_COMMAND_HEADER) {
         throw BasiliskError("cFS link: these are no arguments of a command");
     }
     return octets;
@@ -113,7 +89,53 @@ void CfsBus::open(int commandPort, int telemetryPort, int copyPort)
     }
 }
 
-void CfsBus::close() { transport_.reset(); }
+void CfsBus::close()
+{
+    transport_.reset();
+    if (writer_) {
+        const auto last = std::move(writer_);
+        whole_ = !last->failed();
+    }
+}
+
+void CfsBus::recordTo(const std::string& path)
+{
+    try {
+        writer_ = std::make_unique<sms::cfs::RecordWriter>(path);
+    } catch (const std::exception& error) {
+        throw BasiliskError(error.what());
+    }
+    for (const Arrival& one : waiting_) {  // the first step acts on them
+        writer_->add(0, Way::Before, one.at_ns, hexadecimal(one.data));
+    }
+}
+
+void CfsBus::repeat(const std::string& path)
+{
+    close();
+    try {
+        record_ = sms::cfs::read_record(path);
+    } catch (const std::exception& error) {
+        throw BasiliskError(error.what());
+    }
+    repeats_ = true;
+}
+
+bool CfsBus::recordIsWhole() const { return whole_ && !(writer_ && writer_->failed()); }
+
+int CfsBus::notReached() const
+{
+    const std::lock_guard held(shown_);
+    return static_cast<int>(std::count_if(record_.lines.begin(), record_.lines.end(),
+                                          [this](const auto& line) { return line.run_ns > now_ns_; }));
+}
+
+bool CfsBus::time_was_set() const
+{
+    const auto start = std::find_if(record_.lines.begin(), record_.lines.end(),
+                                    [](const auto& line) { return line.way == Way::ClockStart; });
+    return start != record_.lines.end() && start->set;
+}
 
 bool CfsBus::command(int id, int function, const std::string& arguments)
 {
@@ -133,7 +155,10 @@ bool CfsBus::command(std::uint16_t id, std::uint8_t function, const void* argume
 
 bool CfsBus::send(const Bytes& message)
 {
-    const bool done = transport_ && transport_->send(message, {message.size()}) == 1;
+    const bool done = repeats_ || (transport_ && transport_->send(message, {message.size()}) == 1);
+    if (writer_ && done) {
+        writer_->add(now_ns_, Way::Sent, monotonic_ns(), hexadecimal(message));
+    }
     const std::lock_guard held(shown_);
     if (done) {
         Seen& seen = sent_[sms_cfs_id(message.data())];
@@ -151,10 +176,10 @@ std::string CfsBus::waitFor(int id, double limitS)
     return hexadecimal(wait_for(static_cast<std::uint16_t>(id), monotonic_ns() + static_cast<std::int64_t>(limitS * 1e9), 0).data);
 }
 
-Arrival CfsBus::wait_for(std::uint16_t id, std::int64_t deadline_ns, std::uint64_t run_ns)
+Arrival CfsBus::wait_for(std::uint16_t id, std::int64_t deadline_ns, std::uint64_t run_ns, bool after)
 {
-    while (transport_) {
-        receive(run_ns);
+    while (is_open()) {
+        receive(run_ns, after);
         for (auto one = waiting_.begin(); one != waiting_.end(); ++one) {
             if (sms_cfs_id(one->data.data()) == id) {
                 Arrival found = std::move(*one);
@@ -162,7 +187,7 @@ Arrival CfsBus::wait_for(std::uint16_t id, std::int64_t deadline_ns, std::uint64
                 return found;
             }
         }
-        if (!transport_->wait_for_packet(deadline_ns)) {
+        if (repeats_ || !transport_->wait_for_packet(deadline_ns)) {
             break;
         }
     }
@@ -189,26 +214,60 @@ CfsBus::Bytes CfsBus::next(std::uint16_t id)
     return {};
 }
 
-void CfsBus::receive(std::uint64_t run_ns)
+void CfsBus::receive(std::uint64_t run_ns, bool after)
 {
-    if (!transport_) {
+    now_ns_ = run_ns;
+    if (repeats_) {
+        repeat_until(run_ns, after);
+    } else if (transport_) {
+        for (Arrival& arrival : transport_->take()) {
+            if (writer_) {
+                writer_->add(run_ns, after ? Way::After : Way::Before, arrival.at_ns, hexadecimal(arrival.data));
+            }
+            take_in(std::move(arrival), run_ns);
+        }
+    }
+}
+
+void CfsBus::take_in(Arrival arrival, std::uint64_t run_ns)
+{
+    if (!good(arrival)) {
         return;
     }
-    for (Arrival& arrival : transport_->take()) {
-        if (!good(arrival)) {
-            continue;
+    const std::uint16_t id = sms_cfs_id(arrival.data.data());
+    if (id == SMS_CFE_TIME_HOUSEKEEPING) {
+        read_time(arrival, run_ns);
+    } else if (id == SMS_CFE_EVENT) {
+        read_event(arrival.data, run_ns);
+    }
+    if (kept_ids_.empty() || std::find(kept_ids_.begin(), kept_ids_.end(), id) != kept_ids_.end()) {
+        waiting_.push_back(std::move(arrival));
+        if (waiting_.size() > 10 * LinesKept) {  // before a run, nobody may ask for them
+            waiting_.pop_front();
         }
-        const std::uint16_t id = sms_cfs_id(arrival.data.data());
-        if (id == SMS_CFE_TIME_HOUSEKEEPING) {
-            read_time(arrival, run_ns);
-        } else if (id == SMS_CFE_EVENT) {
-            read_event(arrival.data, run_ns);
+    }
+}
+
+/// The lines of the record up to this moment of the run. A run with another step has them in the first step that is not
+/// before their own.
+void CfsBus::repeat_until(std::uint64_t run_ns, bool after)
+{
+    while (!record_.lines.empty()) {
+        const sms::cfs::Record::Line& next = record_.lines.front();
+        if (next.run_ns > run_ns || (next.run_ns == run_ns && next.way == Way::After && !after)) {
+            return;
         }
-        if (kept_ids_.empty() || std::find(kept_ids_.begin(), kept_ids_.end(), id) != kept_ids_.end()) {
-            waiting_.push_back(std::move(arrival));
-            if (waiting_.size() > 10 * LinesKept) {  // before a run, nobody may ask for them
-                waiting_.pop_front();
-            }
+        sms::cfs::Record::Line line;
+        {
+            const std::lock_guard held(shown_);
+            line = std::move(record_.lines.front());
+            record_.lines.pop_front();
+        }
+        if (line.way == Way::ClockStart) {
+            clock_seconds_ = line.seconds;
+            clock_origin_ns_ = line.arrival.at_ns;
+        } else {
+            take_in(std::move(line.arrival), line.run_ns);
         }
     }
 }
@@ -243,11 +302,19 @@ bool CfsBus::good(const Arrival& arrival)
     return false;
 }
 
-void CfsBus::start_clock(std::uint32_t seconds, std::int64_t origin_ns)
+void CfsBus::start_clock(std::uint32_t seconds, std::int64_t origin_ns, bool set)
 {
     start_seconds_ = seconds;
     origin_ns_ = origin_ns;
     window_open_ = false;
+    if (repeats_) {
+        return;  // the clock of the first run is in the record
+    }
+    clock_seconds_ = seconds;
+    clock_origin_ns_ = origin_ns;
+    if (writer_) {
+        writer_->add(now_ns_, Way::ClockStart, origin_ns, std::to_string(seconds).append(set ? " 1" : " 0"));
+    }
 }
 
 sms_cfs_time CfsBus::time_at(std::uint64_t run_ns) const
@@ -256,18 +323,23 @@ sms_cfs_time CfsBus::time_at(std::uint64_t run_ns) const
     return {start_seconds_ + static_cast<std::uint32_t>(run_ns / kSecond), static_cast<std::uint16_t>((rest << 16) / kSecond)};
 }
 
-void CfsBus::ask_time() { command(SMS_CFE_TIME_SEND_HOUSEKEEPING, 0, nullptr, 0); }
+void CfsBus::ask_time()
+{
+    if (!repeats_) {
+        command(SMS_CFE_TIME_SEND_HOUSEKEEPING, 0, nullptr, 0);
+    }
+}
 
 /// An answer is always a little late, never early. Thus the least late one of a window tells the difference best.
 void CfsBus::read_time(const Arrival& arrival, std::uint64_t run_ns)
 {
-    if (origin_ns_ == 0) {
+    if (clock_origin_ns_ == 0) {
         return;
     }
     const sms_cfs_time time = sms_cfs_time_of(arrival.data.data());
-    const std::int64_t of_cfs = (static_cast<std::int64_t>(time.seconds) - start_seconds_) * kSecond +
+    const std::int64_t of_cfs = (static_cast<std::int64_t>(time.seconds) - clock_seconds_) * kSecond +
                                 (static_cast<std::int64_t>(time.subseconds) * kSecond >> 16);
-    const std::int64_t difference = of_cfs - (arrival.at_ns - origin_ns_);
+    const std::int64_t difference = of_cfs - (arrival.at_ns - clock_origin_ns_);
     if (!window_open_) {
         window_open_ = true;
         window_until_ns_ = arrival.at_ns + kWindow;
@@ -307,7 +379,14 @@ void CfsBus::read_event(const Bytes& message, std::uint64_t run_ns)
 void CfsBus::note_command(std::string line)
 {
     const std::lock_guard held(shown_);
+    all_commands_.append(line);
     keep(commands_, std::move(line));
+}
+
+std::string CfsBus::allCommands() const
+{
+    const std::lock_guard held(shown_);
+    return all_commands_;
 }
 
 double CfsBus::silenceS() const

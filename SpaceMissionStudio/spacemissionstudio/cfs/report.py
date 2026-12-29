@@ -142,6 +142,13 @@ class CfsReport:
     silent_since_s: float | None = None  # [s] of real time since the last message at the end of the run, when it stopped
     left_out: tuple[str, ...] = ()  # ports that do not go to cFS, and why
     changes: tuple[ChangeSeen, ...] = ()  # the mode changes, in a run where LC decides them
+    record: str = ""  # the file with the messages of the run (cfs.record); "" when it wrote none
+    record_is_whole: bool = True
+    repeats: str = ""  # the record that this run repeated in place of a cFS; "" for a run with one
+    repeats_run_of: str = ""  # when the run of this record started, UTC
+    scenario_changed: bool = False  # it is not that of the record
+    record_end_s: float = 0.0
+    not_reached: int = 0  # messages of the record after the end of this run
 
     @property
     def notes(self) -> list[str]:
@@ -155,7 +162,7 @@ class CfsReport:
             found.append(f"No message from cFS in the last {self.silent_since_s:.0f} s of the run. The run went on.")
         if self.wrong_messages:
             found.append(f"{self.wrong_messages} message(s) from cFS were wrong and not used. The last: {self.last_wrong}.")
-        found += self._change_notes()
+        found += self._record_notes() + self._change_notes()
         if self.not_sent:
             found.append(f"The computer did not take {self.not_sent} message(s) for cFS.")
         if self.late_answers:
@@ -168,6 +175,16 @@ class CfsReport:
         worst = max((abs(value) for _, value in self.clock_ms), default=0.0)
         if self.paced and worst > LATE_CLOCK_MS:
             found.append(f"The time of cFS was up to {worst:.1f} ms from that of the run.")
+        return found
+
+    def _record_notes(self) -> list[str]:
+        found = []
+        if not self.record_is_whole:
+            found.append(f"The computer could not write all messages into {self.record}. A repeat has only those before.")
+        if self.scenario_changed:
+            found.append("The scenario is not that of the record. cFS did not see the change: its commands are those of the first run.")
+        if self.not_reached:
+            found.append(f"{self.not_reached} message(s) of the record are after the end of this run.")
         return found
 
     def _change_notes(self) -> list[str]:
@@ -191,7 +208,8 @@ class CfsReport:
         """For the command line."""
         if self.problem:
             return [f"cFS and {self.spacecraft}: not connected", *(f"  {note}" for note in self.notes)]
-        lines = [f"cFS and {self.spacecraft}: cFE {self.version}, {self.apps} apps, answer in {self.answer_s * 1e3:.1f} ms",
+        state = f"repeated from {self.repeats}, without cFS" if self.repeats else f"answer in {self.answer_s * 1e3:.1f} ms"
+        lines = [f"cFS and {self.spacecraft}: cFE {self.version}, {self.apps} apps, {state}",
                  f"  {sum(each.count for each in self.sent)} messages sent, {sum(each.count for each in self.received)} received",
                  f"  {self.accepted} command(s) accepted, {self.refused} refused"]
         waits = [each.done_s - each.cfs_s for each in self.changes if each.done_s is not None]
@@ -200,6 +218,8 @@ class CfsReport:
         if self.paced and self.step_late.count:
             lines.append(f"  steps started {self.step_late.median_ms:.2f} ms late (median), 99 % less than "
                          f"{self.step_late.p99_ms:.2f} ms")
+        if self.record:
+            lines.append(f"  messages written: {self.record}")
         return lines + [f"  {note}" for note in self.notes]
 
     def to_dict(self) -> dict:

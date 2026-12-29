@@ -86,9 +86,14 @@ void CfsStart::UpdateState(std::uint64_t)
         return;
     }
     started_ = true;
+    if (bus_->repeats()) {
+        set_ = bus_->time_was_set();
+        bus_->start_clock(seconds_, 0);
+        return;
+    }
     set_ = set_time();
     if (!paced_) {
-        bus_->start_clock(seconds_, 0);
+        bus_->start_clock(seconds_, 0, set_);
     } else if (!set_) {
         bus_->start_clock(seconds_, monotonic_ns());
     }
@@ -160,7 +165,7 @@ bool CfsStart::set_time()
     const auto back_us = static_cast<std::uint64_t>(std::llround(std::fabs(back_s) * 1e6));
     const std::uint32_t adjust[2] = {static_cast<std::uint32_t>(back_us / 1'000'000), static_cast<std::uint32_t>(back_us % 1'000'000)};
     bus_->command(SMS_CFE_TIME_COMMANDS, back_s > 0 ? SMS_CFE_TIME_SUB_ADJUST : SMS_CFE_TIME_ADD_ADJUST, adjust, sizeof adjust);
-    bus_->start_clock(seconds_, origin);
+    bus_->start_clock(seconds_, origin, true);
     if (sequence_ != 0) {
         sleep_until(origin - kSecond / 4);  // cFE TIME has the new time by then, and SC leaves out what is past
         const std::uint16_t start[2] = {sequence_, 0};
@@ -525,7 +530,7 @@ void CfsTelemetry::UpdateState(std::uint64_t currentSimNanos)
     add(TimeInModule, sent - start);
     if (answer_id_ != 0) {
         const auto limit = static_cast<std::int64_t>(answer_limit_s_ * 1e9);
-        const sms::link::Arrival answer = bus.wait_for(answer_id_, sent + limit, currentSimNanos);
+        const sms::link::Arrival answer = bus.wait_for(answer_id_, sent + limit, currentSimNanos, true);
         if (answer.data.empty()) {
             const std::lock_guard held(shown_);
             ++late_answers_;

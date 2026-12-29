@@ -49,7 +49,7 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" -c
 find_package(bsk-sdk CONFIG REQUIRED)
 
 set(sources groundCommands.cpp groundLink.cpp groundTelemetry.cpp portTelemetry.cpp ../link/transport.cpp
-    ../cfs/adapter.c ../cfs/cfsBus.cpp ../cfs/cfsModules.cpp ../cfs/modeSwitch.cpp  # the link to NASA cFS
+    ../cfs/adapter.c ../cfs/cfsBus.cpp ../cfs/cfsRecord.cpp ../cfs/cfsModules.cpp ../cfs/modeSwitch.cpp  # the link to NASA cFS
     ../sil/silExchange.cpp ../sil/stream.cpp)  # the exchange with a flight software program
 set(folder "${CMAKE_BINARY_DIR}/ground_link")
 bsk_add_swig_module(

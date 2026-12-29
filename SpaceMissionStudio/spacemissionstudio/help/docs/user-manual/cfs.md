@@ -13,6 +13,7 @@ your cFS then get its messages, and they can command it.
 - [Change what goes to cFS](#change-what-goes-to-cfs)
 - [Fly a plan from cFS](#fly-a-plan-from-cfs)
 - [Let cFS decide the mode changes](#let-cfs-decide-the-mode-changes)
+- [Repeat a run without cFS](#repeat-a-run-without-cfs)
 - [Command a program of your own](#command-a-program-of-your-own)
 - [If it does not work](#if-it-does-not-work)
 
@@ -113,8 +114,8 @@ run are the same as without cFS, bit for bit, until a command changes them.
 The command goes the same way as one from an app of cFS: to CI_LAB, over the
 Software Bus, and back to the run. **Events** shows the events of all apps.
 
-A run with commands cannot be repeated exactly. A command comes at real
-time, so the next run can get it at another step.
+A command comes at real time, so the next run with cFS can get it at another
+step. To see the same run again, [repeat it](#repeat-a-run-without-cfs).
 
 [The commands from cFS](../models/cfs.md#the-commands-from-cfs) lists the
 commands.
@@ -255,6 +256,28 @@ app. Template 56 has two.
 A run of this scenario now needs cFS. Set **Decided by** back to **The app**
 to run it alone.
 
+## Repeat a run without cFS
+
+Each run writes the messages of cFS to a file. A repeat takes them from
+there. It needs no cFS, and it is faster than real time.
+
+1. Open **Results › cFS** of a run, and click **Repeat without cFS**.
+   **Run › Run** says which run comes again.
+2. Click **Run**.
+   You should see **Repeated** on **Results › cFS**, with the same commands
+   and events. The results are the same, bit for bit.
+3. To stop this, click **Do not repeat it** on **Run › Run**.
+
+You can change a value of the scenario before the repeat. cFS does not see
+the change, so its commands stay those of the first run. **Open folder** has the
+files. The app keeps those of the last 10 runs.
+
+From the command line, `run` writes them into the folder of `--out-dir`:
+
+```bash
+spacemissionstudio run mission.json --out-dir out2 --repeat-commands out/cfs_messages.txt
+```
+
 ## Command a program of your own
 
 Your own flight software program can be the one that cFS commands. First
@@ -286,6 +309,7 @@ From the command line, type
 | The time of cFS is 10 ms or more from that of the run | The computer had too much to do, and cFS lost a tick of its clock. Close other programs |
 | "cFS cannot load the stored commands of the plan" | Its build does not have the tables of the plan. Copy them and build it again |
 | "cFS did not find ... mode change(s) of the scenario" | Its tables are from an older scenario. Write the files again, copy them and build it |
+| "the record ... does not fit this scenario" | The scenario has other wheels, modes or parameters than the run of the record. Open the scenario of that run, or run with cFS again |
 | A command is refused | The table **Commands** gives the reason |
 | A command has no answer | Look at **Events**. CI_LAB drops a message that it cannot read |
 

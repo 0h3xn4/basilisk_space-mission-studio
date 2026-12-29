@@ -510,7 +510,7 @@ Methods: T = test, A = analysis, I = inspection, R = review of design.
 |  |  | `cpp/tests/test_ground_tools.py`, `cpp/tests/test_how_to.py` (Yamcs and AIT-Core with the files written for them), |
 |  |  | `tests/test_ground_link_description.py`, `tests/test_ground_link_command.py`, `tests/test_ground_tool_writers.py`, `tests/test_schema_ground_link.py`, `tests/test_no_ground_tool.py`, |
 |  |  | `tests/gui/test_ground_link_window.py`, `tests/gui/test_ground_link_section.py`, `tests/gui/test_ground_link_view.py`, `tests/gui/test_ground_link_editor.py` |
-| SRS-F-34 | T | `cpp/tests/test_cfs_run.py` (with a stand-in for cFS: each command and refusal, the messages, the time, the same results with the link and without, no Python in a step), |
+| SRS-F-34 | T | `cpp/tests/test_cfs_run.py` (with a stand-in for cFS: each command and refusal, the messages, the time, the same results with the link and without, the same bits in 20 repeats from the record, no Python in a step), |
 |  |  | `cpp/tests/test_cfs_real.py` (with a NASA cFS: each message comes back with the same octets, the clocks, a command, a cFS that is killed), |
 |  |  | `cpp/tests/test_cfs_how_to.py` (the steps of the how-to with a NASA cFS), |
 |  |  | `tests/gui/test_cfs_window.py`, `tests/gui/test_cfs_editor.py` (the window, with a stand-in for cFS), |

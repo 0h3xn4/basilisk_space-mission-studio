@@ -28,6 +28,7 @@
 #include <vector>
 
 #ifndef SWIG
+#include "cfsRecord.hpp"
 #include "cfs_message.h"
 #include "spread.hpp"
 #include "transport.hpp"
@@ -48,6 +49,13 @@ class CfsBus {
     void open(int commandPort, int telemetryPort, int copyPort);
     /// @brief Closes them. What was seen stays.
     void close();
+
+    /// @brief Writes each message from now on into a file that is there, in both directions.
+    /// @param path the file, in UTF-8
+    void recordTo(const std::string& path);
+    /// @brief In place of the sockets: the messages of a record come at their steps again, and nothing is sent.
+    /// @param path the file that recordTo() wrote, in UTF-8
+    void repeat(const std::string& path);
 
     // Before and after a run.
 
@@ -84,6 +92,18 @@ class CfsBus {
     /// @brief The last LinesKept commands to the adapter.
     /// @return a line for each: simulation time [ns], name, arguments, result
     std::string commands() const;
+    /// @brief All commands to the adapter that acted or were refused.
+    /// @return as commands(), without a limit
+    std::string allCommands() const;
+    /// @brief Whether the file of recordTo() has everything.
+    /// @return false when the computer could not write it
+    bool recordIsWhole() const;
+    /// @brief The last step of the record that is repeated.
+    /// @return its time [ns]
+    std::uint64_t recordEndNs() const { return record_.end_ns; }
+    /// @brief Messages of the record whose step the run has not reached.
+    /// @return their number
+    int notReached() const;
     /// @brief The time of cFS against that of the run.
     /// @return a line for each measurement: simulation time [ns], cFS minus run [ns]
     std::string clock() const;
@@ -102,10 +122,13 @@ class CfsBus {
 #ifndef SWIG
     using Bytes = sms::link::Bytes;
 
-    bool is_open() const { return transport_ != nullptr; }
+    bool is_open() const { return transport_ != nullptr || repeats_; }
+    bool repeats() const { return repeats_; }
+    /// Whether cFS took the time of the run that is repeated.
+    bool time_was_set() const;
 
-    /// The time of cFS when the clock of the run is at 0, and that moment on the monotonic clock.
-    void start_clock(std::uint32_t seconds, std::int64_t origin_ns);
+    /// The time of cFS when the clock of the run is at 0, and that moment on the monotonic clock. `set`: cFS took it.
+    void start_clock(std::uint32_t seconds, std::int64_t origin_ns, bool set = false);
     sms_cfs_time time_at(std::uint64_t run_ns) const;
     std::int64_t origin_ns() const { return origin_ns_; }
 
@@ -116,13 +139,14 @@ class CfsBus {
     bool command(std::uint16_t id, std::uint8_t function, const void* arguments, std::size_t octets);
 
     /// Takes in what has arrived: counts it, reads the events and the time of cFS, and keeps the rest for next().
-    void receive(std::uint64_t run_ns);
+    /// `after`: after the models of the step, so the next step acts on it.
+    void receive(std::uint64_t run_ns, bool after = false);
     /// The next message with `id` that receive() kept; empty: none.
     Bytes next(std::uint16_t id);
     /// Which messages receive() keeps for next(). Without it, all of them.
     void keep_only(std::vector<std::uint16_t> ids);
     /// The next message with `id`; empty: none came until the deadline.
-    sms::link::Arrival wait_for(std::uint16_t id, std::int64_t deadline_ns, std::uint64_t run_ns);
+    sms::link::Arrival wait_for(std::uint16_t id, std::int64_t deadline_ns, std::uint64_t run_ns, bool after = false);
 
     /// Asks cFS for its time; the answer goes into clock(), and shows that cFS is there.
     void ask_time();
@@ -138,15 +162,22 @@ class CfsBus {
         Bytes last;
     };
 
+    void take_in(sms::link::Arrival arrival, std::uint64_t run_ns);
+    void repeat_until(std::uint64_t run_ns, bool after);
     bool good(const sms::link::Arrival& arrival);
     void read_time(const sms::link::Arrival& arrival, std::uint64_t run_ns);
     void read_event(const Bytes& message, std::uint64_t run_ns);
 
     std::unique_ptr<sms::link::Transport> transport_;
+    std::unique_ptr<sms::cfs::RecordWriter> writer_;
+    sms::cfs::Record record_;  // that is repeated; lines leave it at their steps
+    bool repeats_ = false, whole_ = true;
+    std::uint64_t now_ns_ = 0;  // the step of the last receive()
     std::map<std::uint16_t, std::uint16_t> counts_;
     std::vector<std::uint16_t> kept_ids_;
     std::deque<sms::link::Arrival> waiting_;
-    std::uint32_t start_seconds_ = 0;
+    std::uint32_t start_seconds_ = 0, clock_seconds_ = 0;
+    std::int64_t clock_origin_ns_ = 0;  // as origin_ns_, in a repeat that of the first run
     std::int64_t origin_ns_ = 0;  // 0: the clock of the run does not go with real time
     std::int64_t window_until_ns_ = 0, best_ns_ = 0;
     bool window_open_ = false;
@@ -154,7 +185,7 @@ class CfsBus {
     mutable std::mutex shown_;  // held for each change of what follows
     std::map<std::uint16_t, Seen> received_, sent_;
     std::deque<std::string> events_, commands_;
-    std::string clock_, problem_;
+    std::string clock_, problem_, all_commands_;
     std::int64_t last_ns_ = 0, last_sent_ns_ = 0;
     std::uint64_t wrong_ = 0, not_sent_ = 0;
 #endif

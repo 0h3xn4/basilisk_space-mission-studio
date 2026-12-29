@@ -85,6 +85,10 @@ def _warn_of_other_files(args, before: set, written: set, result) -> None:
         from ..ground_link.session import record_name
 
         written.update(record_name(report.spacecraft) for report in result.ground_link)
+    if result.cfs is not None:
+        from ..cfs.record import COMMANDS_NAME, MESSAGES_NAME
+
+        written.update({COMMANDS_NAME, MESSAGES_NAME})
     # Files an earlier run left: not this run's, though they sit beside it
     # (a stale events.csv and another spacecraft's series, audit R7).
     stale = sorted(before - written)

@@ -558,7 +558,7 @@ class RunMixin:
         plain = case is None and point is None and not debug
         if not (self._confirm_module_overrides(scenario)
                 and main_window_ground_link.choose_settings(self, scenario, sil, plain)
-                and main_window_cfs.choose_link(self, plain)):
+                and main_window_cfs.choose_link(self, scenario, sil, plain)):
             return
 
         # engine.mission_engine.MissionEngine (used when scenario.

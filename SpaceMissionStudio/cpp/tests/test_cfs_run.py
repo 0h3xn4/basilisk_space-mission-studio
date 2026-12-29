@@ -45,7 +45,7 @@ from cfs_stand_in import StandIn, command, message_id, run_time, own_program, te
 from ground_link_runs import TEMPLATES, differences, fly, python_in_the_steps, scenario
 
 from spacemissionstudio import api, cli, engine_host
-from spacemissionstudio.cfs import describe, stored
+from spacemissionstudio.cfs import describe, record, stored
 from spacemissionstudio.cfs.errors import CfsError
 from spacemissionstudio.cfs.report import CfsReport
 from spacemissionstudio.cfs.flight_software import seconds_at
@@ -421,6 +421,82 @@ def test_the_plan_is_loaded_and_started_with_the_run():
 # -- cFS is not there, stops, or says something wrong ----------------------------------------------------------------------
 
 
+# -- the record of a run, and a run that repeats it ------------------------------------------------------------------------
+
+
+def repeat(path, what):
+    """The results of a run of ``what`` that repeats the record at ``path``."""
+    service = SimulationService(copy.deepcopy(what), model_base_dir=str(TEMPLATES))
+    with CfsSession(CfsLink(repeat=str(path)), what) as service.cfs:
+        return service.run()
+
+
+def test_a_run_from_the_record_is_the_same_run(tmp_path):
+    """20 repeats of a run with a command in each other step, one before the first step and one that is refused. Each
+    series, event, command and count is that of the first run, and none of the repeats needs a cFS."""
+    flown = scenario("07", 60)
+    steps = {step: [command(COMMANDS, 8, struct.pack("<HH", 1, step // 2 % 2))] for step in range(3, 55, 2)}
+    with at_steps(steps | {20: [command(COMMANDS, 99)]}, flown) as bus:
+        at_each = bus.on
+
+        def on(message: bytes) -> None:
+            if message_id(message) == 0x1805 and message[6] != 7:  # the clock is set: the run starts now
+                bus.event("SC", 7, 2, "a text")
+                bus.send(command(COMMANDS, 0))
+            at_each(message)
+
+        bus.on = on
+        first = fly_with(flown, bus, record_dir=str(tmp_path))
+    path, report = tmp_path / record.MESSAGES_NAME, first.cfs
+    assert (report.accepted, report.refused, report.record) == (27, 1, str(path)) and record.is_record(path)
+    assert report.events[0].text == "a text" and report.commands[0].time_s == 0.0
+    assert differences(first, fly(flown))
+    lines = (tmp_path / record.COMMANDS_NAME).read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 28 and lines[0] == "0 NOOP: accepted" and lines[1].endswith(" SET_WHEEL_AVAILABLE 1 1: accepted")
+
+    for _ in range(20):
+        again = repeat(path, flown)
+        assert not differences(first, again)
+    assert replace(again.cfs, sent=(), received=()) == replace(
+        report, sent=(), received=(), record="", repeats=str(path), repeats_run_of=again.cfs.repeats_run_of, late_answers=0,
+        record_end_s=again.cfs.record_end_s, **{name: getattr(again.cfs, name) for name in ("in_module", "round_trip", "command_port", "telemetry_port")})
+    assert not again.cfs.notes and again.cfs.record_end_s == max(report.commands[-1].time_s, again.cfs.record_end_s)
+    asked = {0x1808, 0x180D, 0x1880, 0x1805}  # what the link itself asks of cFS
+    assert [each for each in report.sent if each.id not in asked] == list(again.cfs.sent)
+    assert first.provenance.ground_commands == again.provenance.ground_commands
+    assert first.provenance.ground_commands[0]["from"] == "cFS" and first.provenance.ground_commands[0]["count"] == 27
+
+
+def test_a_record_and_another_scenario(tmp_path):
+    """Another value runs, and the report says that cFS did not see it; another wheel does not. A shorter run has messages
+    left, and a line that was cut off is left out."""
+    flown = scenario("07", 20)
+    with at_steps({15: [command(COMMANDS, 8, struct.pack("<HH", 1, 0))]}, flown) as bus:
+        fly_with(flown, bus, record_dir=str(tmp_path))
+    path = tmp_path / record.MESSAGES_NAME
+
+    other = copy.deepcopy(flown)
+    other.spacecraft[0].dry_mass_kg += 1.0
+    found = repeat(path, other).cfs
+    assert found.accepted == 1 and any("cFS did not see the change" in note for note in found.notes)
+    short = scenario("07", 10)
+    found = repeat(path, short).cfs
+    assert found.accepted == 0 and any("after the end of this run" in note for note in found.notes)
+    less = copy.deepcopy(flown)
+    del less.spacecraft[0].actuators[3]  # a wheel
+    with pytest.raises(CfsError, match="does not fit this scenario: .*the wheels.* changed"):
+        repeat(path, less)
+
+    whole = path.read_text(encoding="utf-8")
+    path.write_text(whole + "99000000000000 < 5 0a", encoding="utf-8")
+    assert repeat(path, flown).cfs.accepted == 1
+    path.write_text(whole + "5 < x\n", encoding="utf-8")
+    with pytest.raises(CfsError, match=r"line \d+ of the record is no message"):
+        repeat(path, flown)
+    with pytest.raises(CfsError, match="cfs_messages.txt beside it"):
+        CfsSession(CfsLink(repeat=str(tmp_path / record.COMMANDS_NAME)), flown)
+
+
 def test_without_cfs_the_run_goes_on_and_says_so():
     flown = scenario("07", 30)
     with StandIn() as bus:
@@ -587,7 +663,8 @@ def test_the_command_line(tmp_path, capsys):
         assert cli.main(["cfs", "status", "--cfs", ports]) == 0
         assert "Connected: cFE 7.0.2, 19 apps" in capsys.readouterr().out
         assert cli.main(["run", str(path), "--out-dir", str(tmp_path / "out"), "--cfs", ports, "--cfs-lockstep", "0x0A10"]) == 0
-        assert "0 command(s) accepted" in capsys.readouterr().out
+        said = capsys.readouterr().out
+        assert "0 command(s) accepted" in said and "messages written: " in said
         assert cli.main(["cfs", "send", "SET_WHEEL_AVAILABLE", "1", "0", "--cfs", ports]) == 0
         assert cli.main(["cfs", "send", "0x1808:0", "--cfs", ports]) == 0
         assert cli.main(["cfs", "start-plan", "--cfs", ports]) == 0
@@ -599,6 +676,14 @@ def test_the_command_line(tmp_path, capsys):
     assert bus.seen[COMMANDS] == [command(COMMANDS, 8, struct.pack("<HH", 1, 0))]
     assert cli.main(["cfs", "describe", str(path)]) == 0
     assert "0x0A11  reactionWheels_rwSpeedOutMsg" in capsys.readouterr().out
+    messages = str(tmp_path / "out" / record.MESSAGES_NAME)
+    for number, text in enumerate((messages, f"sat-1={messages}")):
+        assert cli.main(["run", str(path), "--out-dir", str(tmp_path / f"again{number}"), "--repeat-commands", text]) == 0
+        found = capsys.readouterr()
+        assert "without cFS" in found.out and "did not write" not in found.err
+        assert (tmp_path / f"again{number}" / record.COMMANDS_NAME).read_text(encoding="utf-8") == ""
+    assert cli.main(["run", str(path), "--out-dir", str(tmp_path / "out"), "--cfs", ports, "--repeat-commands", messages]) == 3
+    assert "a run has a cFS or repeats the record of one" in capsys.readouterr().err
     assert cli.main(["cfs", "status", "--cfs", ports]) == 3
     assert cli.main(["cfs", "send", "NOOP", "--cfs", ports]) == 3
     assert cli.main(["run", str(path), "--out-dir", str(tmp_path / "out"), "--cfs-copy", "9"]) == 3
@@ -654,8 +739,8 @@ def program(tmp_path_factory) -> str:
     return own_program(scenario("07", 5), tmp_path_factory.mktemp("program") / "export")
 
 
-def sil_with(flown, bus: StandIn, program: str, **options):
-    link = CfsLink(**bus.ports(), pace=False, wait_for=NAVIGATION, wait_limit_s=5.0, interval_s=0.0)
+def sil_with(flown, bus: StandIn, program: str, record_dir: str | None = None, **options):
+    link = CfsLink(**bus.ports(), pace=False, wait_for=NAVIGATION, wait_limit_s=5.0, interval_s=0.0, record_dir=record_dir)
     with CfsSession(link, flown) as session:
         return run_sil(flown, flown.spacecraft[0].name, SilOptions(program, cfs=session, **options))
 
@@ -664,12 +749,13 @@ def test_commands_from_cfs_reach_the_users_own_program(program, tmp_path):
     """Each acts in its step and is answered after the program has answered; what cannot act on a program is refused."""
     flown = scenario("07", 60)
     torque = [command(COMMANDS, 32, struct.pack("<d", value)) for value in (0.002, 0.5)]
+    folder = tmp_path / "trace"
     bus = at_steps({5: [torque[0]], 10: [torque[1], command(COMMANDS, 1)], 20: [command(COMMANDS, 33)], 25: [torque[0]],
                     30: [command(COMMANDS, 2)], 35: [torque[0]], 40: [command(COMMANDS, 4)], 50: [command(COMMANDS, 3)],
                     55: [command(COMMANDS, 34), command(COMMANDS, 32), command(COMMANDS, 6),
                          command(COMMANDS, 8, struct.pack("<HH", 1, 0))]}, flown)
     with bus:
-        result, report = sil_with(flown, bus, program, trace_dir=str(tmp_path / "trace"))
+        result, report = sil_with(flown, bus, program, trace_dir=str(folder), record_dir=str(folder))
     step_s = flown.sim_settings.dynamics_task_rate_s
     assert [(round(each.time_s / step_s), each.text, each.result) for each in result.cfs.commands] == [
         (5, "program torque 0.002", "accepted"), (10, "RESET_COUNTERS", "accepted"),
@@ -694,6 +780,10 @@ def test_commands_from_cfs_reach_the_users_own_program(program, tmp_path):
     assert [(each["name"], each["accepted"]) for each in report.commands] == [
         ("torque", True), ("torque", False), ("safe", True), ("torque", True), ("torque", True)]
     assert "cFS reset the program 1 time(s)" in " ".join(report.warnings)
+    # The record gives the program the same commands without cFS.
+    with CfsSession(CfsLink(repeat=str(folder / record.MESSAGES_NAME)), flown) as session:
+        again, _ = run_sil(copy.deepcopy(flown), flown.spacecraft[0].name, SilOptions(program, cfs=session))
+    assert not differences(result, again) and again.cfs.commands == result.cfs.commands
 
 
 def test_the_link_changes_no_result_of_a_run_with_a_program(program):

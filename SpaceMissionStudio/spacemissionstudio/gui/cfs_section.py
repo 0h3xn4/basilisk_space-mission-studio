@@ -125,6 +125,7 @@ class CfsSection(QWidget):
         self._run_of: Callable[[], CfsRun] = CfsRun
         self._worker: LinkWorker | None = None
         self._test: _Test | None = None
+        self._repeat = ""  # the record that the next runs repeat
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SPACE["sm"])
@@ -135,6 +136,7 @@ class CfsSection(QWidget):
         self.on_check = QCheckBox("Connect the run to cFS")
         self.on_check.setToolTip("The next runs are connected until you turn it off. It is off when the app starts.")
         layout.addWidget(self.on_check)
+        layout.addWidget(self._build_repeat())
         self.options = QWidget()
         options = QVBoxLayout(self.options)
         options.setContentsMargins(0, 0, 0, 0)
@@ -152,7 +154,7 @@ class CfsSection(QWidget):
             signal.connect(lambda *_args: self._show())
         for signal in (self.command_spin.valueChanged, self.telemetry_spin.valueChanged):
             signal.connect(lambda *_args: self._say_test(""))
-        self.on_check.toggled.connect(lambda _on: self.switched.emit())
+        self.on_check.toggled.connect(self._on_switched)
         self.spacecraft_combo.currentIndexChanged.connect(lambda _index: self.refresh())
         self._show()
 
@@ -196,6 +198,21 @@ class CfsSection(QWidget):
         self.time_label = _note("")
         self.options.layout().addWidget(self.time_label)
 
+    def _build_repeat(self) -> QWidget:
+        part = QWidget()
+        row = QHBoxLayout(part)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.repeat_label = QLabel()
+        self.repeat_label.setWordWrap(True)
+        self.forget_button = QPushButton("Do not repeat it")
+        self.forget_button.setToolTip("The next run is one of the scenario alone, unless you connect it to cFS.")
+        self.forget_button.clicked.connect(lambda: self.set_repeat("", ""))
+        row.addWidget(self.repeat_label, 1)
+        row.addWidget(self.forget_button)
+        self.repeat_part = part
+        part.setVisible(False)
+        return part
+
     def _build_files(self) -> QWidget:
         part = QWidget()
         column = QVBoxLayout(part)
@@ -229,11 +246,32 @@ class CfsSection(QWidget):
     # -- the run --------------------------------------------------------------------------------
     @property
     def wanted(self) -> bool:
-        """The next run has a cFS."""
-        return self.on_check.isChecked()
+        """The next run has a cFS, or repeats the record of one."""
+        return self.on_check.isChecked() or bool(self._repeat)
+
+    @property
+    def repeats(self) -> bool:
+        return bool(self._repeat)
+
+    def set_repeat(self, record: str, run_name: str) -> None:
+        """The next runs repeat the messages of ``run_name``, from its ``record``; "": they do not."""
+        self._repeat = record
+        if record:
+            self.on_check.setChecked(False)
+        self.repeat_label.setText(f"The next run repeats the messages that cFS sent in {run_name}. It needs no cFS, and does not "
+                                  "wait for real time.")
+        self.repeat_part.setVisible(bool(record))
+        self.switched.emit()
+
+    def _on_switched(self, on: bool) -> None:
+        if on and self._repeat:
+            self.set_repeat("", "")
+        self.switched.emit()
 
     def settings(self) -> CfsLink:
         """The link of the next run. ValueError when the ports do not fit."""
+        if self._repeat:
+            return CfsLink(repeat=self._repeat)
         return CfsLink(self.spacecraft_combo.currentText() or None, self.command_spin.value(), self.telemetry_spin.value(),
                        self.copy_spin.value() if self.copy_check.isChecked() else None, start_plan=self.plan_check.isChecked())
 

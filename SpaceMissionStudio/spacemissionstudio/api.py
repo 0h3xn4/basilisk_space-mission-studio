@@ -118,7 +118,9 @@ def run(scenario, out_dir=None, allow_scripts: bool = False, ground_link=None, c
         (:func:`ground_link_files` writes the files the tool needs).
         ``result.ground_link`` then tells what each link did.
     :param cfs: a ``cfs.session.CfsLink``: the run is on the Software Bus of
-        a NASA cFS on this computer, and goes at real time.
+        a NASA cFS on this computer, and goes at real time. With ``out_dir``
+        it writes its messages there. ``CfsLink(repeat=...)`` takes this
+        file: the run then needs no cFS, and gives the same results.
         ``result.cfs`` then tells what the link did.
     :raises CfsError: the run cannot have cFS; the text says why.
     :raises GroundLinkError: the ground link cannot start: its part in C++ is
@@ -126,11 +128,14 @@ def run(scenario, out_dir=None, allow_scripts: bool = False, ground_link=None, c
         connected in time.
     """
     from contextlib import nullcontext
+    from dataclasses import replace
 
     link_session, cfs_session = nullcontext(), nullcontext()
     if cfs is not None:
         from .cfs.session import CfsSession
 
+        if out_dir is not None and cfs.record_dir is None:
+            cfs = replace(cfs, record_dir=str(out_dir))
         cfs_session = CfsSession(cfs, scenario)
     if ground_link is not None:
         from .ground_link.session import GroundLinkSession

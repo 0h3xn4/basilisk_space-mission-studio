@@ -5713,13 +5713,15 @@ Its apps get the messages of the flight software, and they can command it.
 |---|---|
 | **Run › Run**, **NASA cFS** | The link of the next runs: the ports of cFS, a test of the connection, and the files for the cFS. It is off each time the app starts |
 | **Run › Run**, **cFS in this run** | While the run goes on: the state, each message with its values, each command with its result, the events of cFS, and **Send a command...** |
-| **Results › cFS** | After the run: the same tables |
+| **Results › cFS** | After the run: the same tables, the folder with its messages, and **Repeat without cFS** |
 | **Scenario › NASA cFS** | How often each message goes, with which message ID, and how your cFS counts its time |
 
 - **A run with cFS takes as long as its simulated time.** Use a short
   scenario, for example the template 56.
 - The results are the same with cFS and without it, until a command changes
-  them. A run with commands cannot be repeated exactly.
+  them.
+- **Repeat without cFS** runs again with the recorded messages, and gives the
+  same results.
 - **The cFS of the sample mission has no password and listens on each network
   of the computer.** Close its port in the firewall.
 - The app has no code of cFS. cFS runs on Linux.

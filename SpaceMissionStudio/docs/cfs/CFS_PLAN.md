@@ -655,6 +655,13 @@ port changed, it refuses. If only a value changed, it runs and says: "cFS did
 not see this change." The ground link proved the exact replay with 20 runs and
 240 commands. The cFS link uses the same code.
 
+**What M6 built in another way**
+(`changes/decisions/2026-12-29-cfs-record.md`, CFS-64 to CFS-68):
+
+- The replay reads `cfs_messages.txt`, not the commands. So the same code
+  acts on the same octets, and the events and the clock are there again.
+- `cfs_commands.txt` also has the refused commands with their reasons.
+
 ## 12. Network, build and licences
 
 ### 12.1 This computer

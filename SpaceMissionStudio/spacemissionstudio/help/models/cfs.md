@@ -268,11 +268,51 @@ for the message that you name, for at most 0.5 s.
 
 - Without a command from cFS, a run has the same results as without cFS, bit
   for bit. So the link itself changes nothing.
-- **A run with commands cannot be repeated exactly.** A command comes at real
-  time, so the next run can get it at another step. The report lists each
-  command with its time.
+- A command comes at real time, so the next run with cFS can get it at another
+  step. The report lists each command with its time. The
+  [record](#the-record-and-a-repeat-without-cfs) gives the same run again.
 - The modules that send and receive are C++ (`cpp/cfs`). They call no Python
   function in a step.
+
+## The record, and a repeat without cFS
+
+A run writes two text files into its folder:
+
+- `cfs_messages.txt`: each message in both directions, in a line of its own.
+- `cfs_commands.txt`: each command to the run, with its time in ns and its
+  result, for you to read.
+
+| Column of `cfs_messages.txt` | What it is |
+|---|---|
+| 1 | The time of the run [ns] |
+| 2 | `>`: to cFS. `<`: from cFS, there before the models of this step. `+`: from cFS after them, so the next step acts on it. `=`: the clock of the run starts |
+| 3 | The clock of the computer [ns]. Only differences have a meaning |
+| 4 | The octets. The first two are the message ID |
+
+The lines that start with `#` have the version of cFS and some hashes. The
+hashes are of the scenario, and of the lists behind the numbers of the
+commands. A run of `sil` writes the files only with `--trace-dir`.
+
+`run --repeat-commands cfs_messages.txt` and **Repeat without cFS** repeat a
+run from this file.
+
+| A repeat | |
+|---|---|
+| gives | The same results, bit for bit, with the same scenario. The same commands, events and mode changes |
+| needs | No cFS and no port. It does not wait for real time |
+| cannot | Show what cFS would do in another scenario, take new commands, or measure the timing again |
+
+- **Another value in the scenario:** the run goes on, and the report says that
+  cFS did not see the change.
+- **Other messages, parameters, modes, wheels or devices:** the run does not
+  start. A command names them by number, and the number would mean another
+  one.
+- **A longer run:** it goes on without commands after the end of the record.
+- **A shorter run:** the report says how many messages are left.
+- A thread of its own writes the file, so no step waits for the disk. A run
+  that is killed loses the last 0.2 s at most.
+- An hour of template 56 takes about 25 MB. With each message in each step of
+  0.1 s, template 07 takes about 100 MB.
 
 ## When something is wrong
 
@@ -315,6 +355,9 @@ for the message that you name, for at most 0.5 s.
   when cFS is killed.
 - The same tests build the tables of SC and LC with the tools of cFS. LC then
   finds each mode change in the sample of the app, and SC flies a plan.
+  A repeat of each of these runs from its record gives the same bits.
+- `cpp/tests/test_cfs_run.py` repeats a run with 28 commands 20 times. Each
+  repeat has the same bits.
 - `tests/test_no_python_in_timed_paths.py` lists the modules that may look at
   a clock.
 

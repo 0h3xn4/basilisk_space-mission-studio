@@ -24,6 +24,9 @@ from __future__ import annotations
 
 import logging
 import weakref
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
 
 from ..schema.base import ScenarioValidationError
 from .cfs_section import CfsRun
@@ -40,6 +43,7 @@ def connect(window) -> None:
     section.how_to_requested.connect(lambda: _show_how_to(me()))
     section.switched.connect(lambda: _switched(me()))
     window.run_page.cfs_live.message_wanted.connect(lambda number: show_values_of(me(), number))
+    window.cfs_results.repeat_requested.connect(lambda path, name: _repeat(me(), path, name))
 
 
 def build_results(window) -> CfsResults:
@@ -73,7 +77,27 @@ def _run_of(window) -> CfsRun:
                   window.run_page.sil_programs() if window.run_mode == "sil" else {})
 
 
-def choose_link(window, plain: bool) -> bool:
+def records_folder() -> Path:
+    """Where the runs of the window write what cFS sent; the newest are kept (``sil.trace.KEEP_RUNS``)."""
+    return Path.home() / ".spacemissionstudio" / "cfs_records"
+
+
+def _repeat(window, record: str, run_name: str) -> None:
+    window.run_page.cfs.set_repeat(record, run_name)
+    window.set_run_mode("sil" if window._last_run_sil else "single")
+    window.show_view(window.run_page)
+
+
+def _record_folder(link, scenario, sil) -> str:
+    """Beside the traces of a SIL run, else a folder of its own."""
+    from ..sil.trace import new_run_folder
+
+    if sil is not None and sil[1].trace_dir:
+        return str(sil[1].trace_dir)
+    return str(new_run_folder(link.spacecraft or scenario.spacecraft[0].name, datetime.now(UTC), records_folder()))
+
+
+def choose_link(window, scenario, sil, plain: bool) -> bool:
     """The link of the run that starts, kept for :func:`worker_options`. ``plain``: a run of the scenario as it is,
     also with a flight software program; no other kind has one. False when it cannot run, with the reason in the Problems panel."""
     section = window.run_page.cfs
@@ -84,8 +108,9 @@ def choose_link(window, plain: bool) -> bool:
         if window.run_page.ground_link.wanted:
             raise ValueError("a run of the window has either cFS or a ground link. Turn one of them off on Run › Run. A ground "
                              "tool can get a copy of the messages for cFS")
-        window._cfs_link = section.settings()
-    except ValueError as exc:
+        link = section.settings()
+        window._cfs_link = link if section.repeats else replace(link, record_dir=_record_folder(link, scenario, sil))
+    except (ValueError, OSError) as exc:
         window._report_run_problem(f"Cannot run with cFS: {exc}.", level=logging.WARNING)
         return False
     section.remember()

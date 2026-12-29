@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 300 |
+| OK | 301 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 319 |
+| All | 320 |
 
 The audit fixed these items:
 
@@ -305,6 +305,7 @@ targets from a CSV or GeoJSON file.
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_compare_tab.py` | OK |
 | The packets, commands and events of the ground link, and the run again with its commands | **Results › Ground Link** › Repeat with these commands | [Ground link](../user-manual/ground-link.md) | `tests/gui/test_ground_link_view.py` | OK |
 | The messages, commands and events of cFS in a run | **Results › cFS** | [cFS](../user-manual/cfs.md) | `tests/gui/test_cfs_window.py` | OK |
+| A run with cFS again, without cFS | **Results › cFS** › Repeat without cFS, then **Run** | [cFS](../user-manual/cfs.md#repeat-a-run-without-cfs) | `tests/gui/test_cfs_window.py` | OK |
 | Events: passes, eclipses, burns | Go › Go to Timeline (`go.timeline`, `Ctrl+6`) | [§7](../../USER_MANUAL.md#the-timeline) | `tests/gui/test_event_timeline_widget.py` | OK |
 | Results shown are from an older scenario | the banner over the run views, with Re-run | [§6](../../USER_MANUAL.md#when-the-scenario-changed-after-a-run) | `tests/gui/test_stale_results_and_window_size.py` | OK |
 | Next sample | Go › Time Cursor › Next sample (`cursor.next_sample`, `Alt+Right`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |

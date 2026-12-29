@@ -393,6 +393,7 @@ the commands and what the cFS needs.
 | `run scenario.json --out-dir out --cfs 127.0.0.1:1234:2234 --cfs-lockstep 0x0A12` | The same, but not at real time: each step waits until cFS has sent the message with this ID |
 | `run scenario.json --out-dir out --cfs 127.0.0.1:1234:2234 --cfs-plan` | The app SC of cFS also loads the commands of the plan and starts them with the run |
 | `cfs start-plan` | Does this during a run. SC leaves out the commands whose time is past |
+| `run scenario.json --out-dir out2 --repeat-commands out/cfs_messages.txt` | Repeats a run with cFS from the file that it wrote, without cFS and faster than real time. The results are the same, bit for bit |
 | `sil scenario.json --spacecraft sat-1 --binary prog --cfs 127.0.0.1:1234:2234` | The same with a flight software program of your own in the loop. Not together with `--pace` |
 | `cfs send SET_WHEEL_AVAILABLE 1 0` | Sends a command through cFS to the run that is connected: here, wheel 1 is not available. `cfs describe` lists the commands. `cfs send 32 0.002` sends the first command of a flight software program. `cfs send 0x1808:0` sends function code 0 to an app of cFS. `--command-base ID` is for a scenario with another ID for its commands |
 

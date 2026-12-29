@@ -192,7 +192,7 @@ class RunProvenance:
     # set_message_field, slice TR-R5-19): each one's mission time and UTC, kind ("state" or "message"),
     # target, field, index, value before and after, unit. Empty for every other run, and in a record from before.
     debug_edits: list[dict[str, object]] = field(default_factory=list)
-    # Commands of a ground tool took part, live or from a record (ground_link, decision GL-7): for each
+    # Commands of a ground tool, or of a NASA cFS ("from" then says so), took part, live or from a record: for each
     # spacecraft with some, their count, the name of the record and its SHA-256. The scenario alone does not
     # give this run again, the record does. Empty for every other run, and in a record from before.
     ground_commands: list[dict[str, object]] = field(default_factory=list)

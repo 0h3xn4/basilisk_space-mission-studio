@@ -256,3 +256,36 @@ def test_the_files_get_the_plan_and_a_run_starts_it(window, qtbot, tmp_path, bus
     timeline = window.event_timeline_widget
     assert any(event.kind == events.CFS_EVENT and "ATS A" in event.label for event in timeline.events)
     assert not timeline.kind_boxes[CFS_BOX].isHidden()
+
+
+def test_a_run_is_repeated_without_cfs(window, qtbot, bus):
+    """Results › cFS sets the next run to repeat the messages of the run shown. The run then needs no cFS, and to connect it
+    again forgets the record."""
+    section, page = window.run_page.cfs, window.cfs_results
+    before = window.run_history.next_number
+    window.run_action.trigger()
+    live = window.run_page.cfs_live
+    qtbot.waitUntil(lambda: live.send_button.isEnabled() and live.view.report is not None, timeout=_LONG_MS)
+    live.send("SET_WHEEL_AVAILABLE", [1, 0])
+    qtbot.waitUntil(lambda: live.view.report.accepted == 1, timeout=_LONG_MS)
+    _end(window, qtbot, before)
+    first = page.view.report
+    assert not page.repeat_button.isHidden() and not page.folder_button.isHidden() and first.accepted == 1
+    bus.stop()
+
+    page.repeat_button.click()
+    assert section.wanted and not section.on_check.isChecked() and not section.repeat_part.isHidden()
+    assert f"Run {before}" in section.repeat_label.text()
+    window.run_action.trigger()
+    _end(window, qtbot, before + 1)
+    again = page.view.report
+    assert again.commands == first.commands and again.repeats == first.record and page.view.state_badge.text() == "Repeated"
+    Path(first.record).unlink()
+    page.set_run(first, "Run 1")
+    assert page.repeat_button.isHidden() and "not there any more" in page.record_label.text()
+
+    section.on_check.setChecked(True)
+    assert not section.repeats and section.repeat_part.isHidden() and section.wanted
+    section.set_repeat(first.record, "Run 1")
+    section.forget_button.click()
+    assert not section.wanted

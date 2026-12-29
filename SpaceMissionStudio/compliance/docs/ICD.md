@@ -1450,6 +1450,7 @@ When the user chooses them:
 | Address | UDP on 127.0.0.1 only: to the port of CI_LAB (1234), and from TO_LAB to a port of the run (2234). |
 | Messages | cFS messages with version 1 of the message IDs, from `0x0A00`: the counters, events and parameters of the link, what the mode changes look at, and one message for each port of the flight software. |
 | Commands | The message ID `0x1A00`, with function codes. Each has an answer as an event, with the reason of a refusal. |
+| Record | `cfs_messages.txt`: each message, with the step's time [ns], its way, the clock of the computer [ns] and its octets. `--repeat-commands` reads it. `cfs_commands.txt`: the step's time [ns], each command and its result. |
 | Normative definition | [cFS on the Software Bus](../../docs/models/cfs.md). `cfs describe` lists the numbers for a scenario. |
 | Time | The seconds of the cFS mission, TAI from 1980-01-01 in its sample mission, in steps of 1/65536 s. |
 | Errors | A wrong message is counted and not used. Without a cFS, or when it stops, the run goes on and says so. A run that needs the cFS for its mode changes or its plan does not start without one. |

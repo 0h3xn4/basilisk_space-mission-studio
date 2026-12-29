@@ -30,15 +30,18 @@ A run without one has none of its modules. With one, the modules in C++
 tasks of their own: the first in a step sets the time of cFS, waits for real
 time and takes the commands, the last sends the messages. Without a command
 the results are the same, bit for bit. Without an answer from cFS the run
-goes on, and the report says so.
+goes on, and the report says so. A run can write its messages down and
+another one repeat them without cFS (:mod:`.record`).
 """
 
 from __future__ import annotations
 
 import gc
+import hashlib
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 from ..ground_link import commands as ground_commands
 from ..ground_link import extension
@@ -46,6 +49,7 @@ from ..schema.scenario import SimSettings
 from . import control, flight_software, messages, stored
 from .control import ADDRESS, CfsStatus
 from .errors import CfsError
+from .record import COMMANDS_NAME, Recorded, start as start_record
 from .report import CfsReport, CommandSeen, EventSeen, MessageSeen, Spread, mode_changes
 
 _logger = logging.getLogger(__name__)
@@ -74,6 +78,8 @@ class CfsLink:
     start_plan: bool = False  # SC loads the stored commands of the plan (cfs.stored) and starts them with the run
     wait_limit_s: float = 0.5  # [s] and at most so long
     connect_s: float = 5.0  # [s] for the first answer of cFS
+    record_dir: str | None = None  # the folder for the record of the run (cfs.record); None: the run writes none
+    repeat: str | None = None  # a cfs_messages.txt: the run repeats its messages, needs no cFS and does not wait for real time
 
     def __post_init__(self):
         ports = [port for port in (self.command_port, self.telemetry_port, self.copy_port) if port is not None]
@@ -88,6 +94,11 @@ class CfsLink:
             raise ValueError("the time to wait for cFS must be more than 0 s")
         if self.start_plan and not self.pace:
             raise ValueError("stored commands follow the clock of cFS, so the run must go at real time")
+
+    @property
+    def paced(self) -> bool:
+        """Whether the run goes at real time."""
+        return self.pace and self.repeat is None
 
 
 def link_from(text: str) -> CfsLink:
@@ -134,13 +145,32 @@ def open_bus(link: CfsLink, listen: bool = True):
     return bus
 
 
+def _repeating_bus(recorded: Recorded):
+    """A ``CfsBus`` that has the messages of the record in place of the sockets."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
+    from Basilisk.architecture.bskLogging import BasiliskError
+
+    reason = unavailable()
+    if reason is not None:
+        raise CfsError(reason)
+    bus = extension.extension().CfsBus()
+    try:
+        bus.repeat(str(recorded.path))
+    except BasiliskError as error:
+        raise CfsError(f"{recorded.path}: {error}") from None
+    return bus
+
+
 class CfsSession:
     """The link of one run, from before its first step to after its last."""
 
     def __init__(self, link: CfsLink | None, scenario):
         """Raises :class:`CfsError` when the scenario cannot have cFS or the ports are in use."""
         self.link = link or CfsLink()
-        self.spacecraft = spacecraft_of(scenario, self.link.spacecraft)
+        self._repeated = Recorded(self.link.repeat) if self.link.repeat is not None else None
+        self.spacecraft = spacecraft_of(scenario, self.link.spacecraft or (self._repeated.spacecraft if self._repeated else None))
+        self._scenario = scenario
+        self._record: Path | None = None  # the file with the messages of this run
         config = flight_software.config_of(scenario, self.spacecraft)
         self._bases = int(config.telemetry_base, 16), int(config.command_base, 16)
         if scenario.sim_settings.duration_days > SimSettings._MAX_SINGLE_RUN_DAYS:
@@ -148,7 +178,7 @@ class CfsSession:
         self._limits = stored.limits_in(scenario, self.spacecraft)
         self._cfs_decides = config.limits.decided_by == "cfs"
         self._start_s = flight_software.seconds_at(config.mission, scenario.epoch_utc)
-        self.bus = open_bus(self.link)
+        self.bus = open_bus(self.link) if self._repeated is None else _repeating_bus(self._repeated)
         self.status = CfsStatus(problem="The run did not start.")
         self.software: flight_software.FlightSoftware | None = None
         self._flight = self._start = self._commands = self._telemetry = None
@@ -166,6 +196,7 @@ class CfsSession:
         self.close()
 
     def close(self) -> None:
+        """The report keeps what it has; the record is whole from now on."""
         if self._plan_runs:  # its commands are not for the next run
             self._plan_runs = False
             self.bus.command(messages.SC_COMMANDS, messages.SC_STOP, "")
@@ -183,10 +214,12 @@ class CfsSession:
 
         if self._telemetry is not None:
             raise CfsError("a run with cFS cannot have segments")
-        if service.ground_link is not None and service.ground_link.settings.commands:
+        if service.ground_link is not None and (service.ground_link.settings.commands or service.ground_link.settings.repeat):
             raise CfsError("commands can come from cFS or from a ground tool, not from both in one run")
         graph = flight_software.graph_of(service, self.spacecraft)
         self.software = flight_software.read(service, self.spacecraft, graph)
+        if self._repeated is not None:
+            self._repeated.check(self.software)
         sim = service.scSim
         period_ns = macros.sec2nano(service.scenario.sim_settings.dynamics_task_rate_s)
         sim.procList[0].addTask(sim.CreateNewTask(_FIRST_TASK, period_ns), _PRIORITY)
@@ -246,7 +279,7 @@ class CfsSession:
         commands.ModelTag = "CfsCommands"
         commands.configure(self.bus, self._flight)
         sim.AddModelToTask(_FIRST_TASK, self._start, 3)
-        if self.link.pace:
+        if self.link.paced:
             pace = simSynch.ClockSynch()
             pace.ModelTag = "cfsPace"
             pace.accelFactor = 1.0  # [-]
@@ -280,11 +313,18 @@ class CfsSession:
         """Before the first step: is cFS there, and does it send what the run needs. The objects that Python has by now
         stay for the whole run, so its garbage collector leaves them out: to look at them all takes 0.1 s, and a step
         would wait for it."""
+        link = self.link
+        if self._repeated is not None:
+            self.status = self._repeated.status
+            self._start.configure(self.bus, self._start_s, _SET_TIME_S, False)
+            return
         gc.collect()
         gc.freeze()
         self._frozen = True
-        link = self.link
         self.status = control.status(self.bus, link.command_port, link.telemetry_port, link.connect_s)
+        if link.record_dir is not None:
+            self._record = start_record(link.record_dir, self._scenario, self.software, self.status)
+            self.bus.recordTo(str(self._record))
         if self.status.connected:
             control.add_message(self.bus, self.software.command_base)
             if link.wait_for is not None:
@@ -326,12 +366,22 @@ class CfsSession:
 
     def silent(self) -> bool:
         """Whether cFS has stopped, from any thread."""
-        return self.status.connected and self.bus.silenceS() > _SILENT_S
+        return self._repeated is None and self.status.connected and self.bus.silenceS() > _SILENT_S
 
     def note(self, result) -> None:
         """Into the results, after the last step."""
         self._over = True
-        result.cfs = self.report()
+        result.cfs = report = self.report()
+        commands = self.bus.allCommands().encode("utf-8")
+        if self.link.record_dir is not None:
+            try:
+                (Path(self.link.record_dir) / COMMANDS_NAME).write_bytes(commands)
+            except OSError as exc:
+                _logger.warning("The commands of cFS were not written: %s", exc)
+        if report.accepted and result.provenance is not None:
+            result.provenance = replace(result.provenance, ground_commands=[
+                {"spacecraft": self.spacecraft, "from": "cFS", "record": COMMANDS_NAME, "sha256": hashlib.sha256(commands).hexdigest(),
+                 "count": report.accepted}])
 
     def report(self) -> CfsReport:
         """What the link has done so far, from any thread."""
@@ -343,12 +393,21 @@ class CfsSession:
         silence_s = bus.silenceS()
         return CfsReport(
             self.spacecraft, link.command_port, link.telemetry_port, status.version, status.apps, status.answer_s,
-            status.problem, self._start.timeIsSet(), link.pace,
+            status.problem, self._start.timeIsSet(), link.paced,
             _messages(bus.sent(), names), _messages(bus.received(), names), bus.notSent(), bus.wrongMessages(), bus.lastProblem(),
             self._flight.accepted(), self._flight.refused(), _commands(bus.commands(), self.software), _events(bus.events()),
             tuple((int(at) / 1e9, int(difference) / 1e6) for at, difference in map(str.split, bus.clock().splitlines())),
             self._commands.lateSteps(), 0 if self._hurried else self._commands.earlySteps(), step, sending, module, trip, telemetry.lateAnswers(),
-            silence_s if self.silent() else None, self.software.left_out, self._changes())
+            silence_s if self.silent() else None, self.software.left_out, self._changes(),
+            str(self._record or ""), self.bus.recordIsWhole(), **self._repeat_report())
+
+    def _repeat_report(self) -> dict:
+        """What the report says about the record that is repeated."""
+        if self._repeated is None:
+            return {}
+        return {"repeats": str(self._repeated.path), "repeats_run_of": self._repeated.written,
+                "scenario_changed": not self._repeated.is_of(self._scenario),
+                "record_end_s": self.bus.recordEndNs() / 1e9, "not_reached": self.bus.notReached() if self._over else 0}
 
     def _changes(self) -> tuple:
         """The mode changes that LC decided, beside those that the app would have made. After the run: a step writes the

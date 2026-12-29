@@ -222,7 +222,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # With the build journal: trace.json's lineage takes configured_by from it (TR-99).
     service = SimulationService(scenario, model_base_dir=str(args.scenario.resolve().parent), journal=True)
     try:
-        with cfs_session_of(args, scenario) as service.cfs, session_of(args, scenario, args.out_dir) as service.ground_link:
+        with cfs_session_of(args, scenario, args.out_dir) as service.cfs, session_of(args, scenario, args.out_dir) as service.ground_link:
             result, command_summary = _run_service(scenario, service, args.allow_scripts)
     except Exception as exc:  # noqa: BLE001 -- report ANY run failure with a specific message, not a bare traceback
         print(f"ERROR: run failed: {exc}", file=sys.stderr)
@@ -1307,7 +1307,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
         # handler, not SIG_IGN, so the wrapper itself starts with the default action.
         previous_sigint = signal.signal(signal.SIGINT, lambda signum, frame: None)
     try:
-        with cfs_session_of(args, scenario, args.spacecraft) as options.cfs, \
+        with cfs_session_of(args, scenario, args.trace_dir, args.spacecraft) as options.cfs, \
                 session_of(args, scenario, args.trace_dir) as options.ground_link:
             result, report = _sil_runner(args, scenario, run_sil)(scenario, args.spacecraft, options,
                                                                   on_started=started)
@@ -1526,7 +1526,7 @@ def _add_run_commands(subparsers) -> None:
     p_run.add_argument("--store", type=Path, default=None,
                        help="the run store's folder (default: ~/.spacemissionstudio/runs, the app's)")
     add_link_arguments(p_run, "the folder of --out-dir")
-    add_cfs_arguments(p_run)
+    add_cfs_arguments(p_run, "the folder of --out-dir")
     p_run.set_defaults(func=cmd_run)
 
     p_pipeline = subparsers.add_parser(
@@ -2198,7 +2198,7 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--summary-md", type=Path, default=None, metavar="PATH",
                        help="write the checks as a Markdown table (for a CI job summary)")
     add_link_arguments(p_sil, "the folder of --trace-dir")
-    add_cfs_arguments(p_sil)
+    add_cfs_arguments(p_sil, "the folder of --trace-dir")
     p_sil.set_defaults(func=cmd_sil)
 
 

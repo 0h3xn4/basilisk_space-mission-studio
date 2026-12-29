@@ -42,6 +42,7 @@ from ground_link_runs import differences, fly, scenario
 
 from spacemissionstudio import api
 from spacemissionstudio.cfs.files import SCHEDULE_COMMAND
+from spacemissionstudio.cfs import record
 from spacemissionstudio.cfs.session import ADDRESS, CfsLink, CfsSession
 from spacemissionstudio.sil.runner import SilOptions, run_sil
 
@@ -84,6 +85,18 @@ def short(seconds: float, step_s: float = 0.1):
     return flown
 
 
+def repeats(flown, folder: Path, first) -> None:
+    """A run from the record in ``folder``, without cFS, is ``first`` again."""
+    begin_s = time.monotonic()
+    again = api.run(flown, cfs=CfsLink(repeat=str(folder / record.MESSAGES_NAME)))
+    print(f"repeated in {time.monotonic() - begin_s:.1f} s")
+    assert differences(first, again) == []
+    for name in ("commands", "events", "clock_ms", "changes", "accepted", "refused"):
+        assert getattr(again.cfs, name) == getattr(first.cfs, name)
+    # The test of the connection asks for the first ones, before the record starts.
+    assert [each for each in again.cfs.received if each.id != 0x0800] == [each for each in first.cfs.received if each.id != 0x0800]
+
+
 def test_each_message_comes_back_from_cfs_as_it_went(cfs):
     """Through CI_LAB, the Software Bus and TO_LAB, for each port of the flight software."""
     flown = short(10.0)
@@ -104,11 +117,11 @@ def test_each_message_comes_back_from_cfs_as_it_went(cfs):
         assert len(went[port]) == 101 and went[port] == came[port]
 
 
-def test_the_time_the_steps_and_the_results_at_real_time(cfs):
+def test_the_time_the_steps_and_the_results_at_real_time(cfs, tmp_path):
     """In a process of its own, as each run with cFS (docs/cfs/CFS_PLAN.md, section 3.3). The bounds are wide: the
     computer of a CI job does other work. The numbers of a quiet one are in docs/developer/cfs-trial/README.md."""
     flown = short(25.0)
-    result = api.run(flown, cfs=CfsLink(interval_s=0.0))
+    result = api.run(flown, tmp_path / "out", cfs=CfsLink(interval_s=0.0))
     report = result.cfs
     print("\n".join(report.summary_lines()), report.step_late, report.send_late, report.in_module, report.clock_ms, sep="\n")
     assert differences(fly(flown), result) == []
@@ -116,6 +129,7 @@ def test_the_time_the_steps_and_the_results_at_real_time(cfs):
     assert len(report.clock_ms) == 2 and max(abs(value) for _, value in report.clock_ms) < 5.0
     assert report.in_module.median_ms < 0.5
     assert any("1577923237" in event.text for event in report.events if event.app == "CFE_TIME")
+    repeats(flown, tmp_path / "out", result)
 
 
 def test_a_command_through_cfs_acts_in_the_run(cfs):
@@ -197,7 +211,8 @@ def test_lc_decides_the_mode_changes_when_the_app_would(tmp_path):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as copy:
             copy.bind((ADDRESS, 0))
             copy.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 22)
-            report = api.run(flown, cfs=CfsLink(copy_port=copy.getsockname()[1])).cfs
+            result = api.run(flown, tmp_path / "out", cfs=CfsLink(copy_port=copy.getsockname()[1]))
+            report = result.cfs
             copy.settimeout(0.2)
             decided_s = []
             with contextlib.suppress(TimeoutError):
@@ -215,6 +230,7 @@ def test_lc_decides_the_mode_changes_when_the_app_would(tmp_path):
     for change, at in zip(report.changes, decided_s):
         sample = -(-round(change.app_s, 6) // 1.0)  # the first look of LC at or after the time of the app
         assert 0.0 <= at - sample < 0.1
+    repeats(flown, tmp_path / "out", result)
 
 
 def test_sc_flies_the_plan_from_its_stored_commands(tmp_path):
@@ -223,11 +239,13 @@ def test_sc_flies_the_plan_from_its_stored_commands(tmp_path):
     plan = with_plan(flown, [(2.0, 5.0), (7.4, 10.0)])
     running = Cfs(with_tables(tmp_path, flown, plan), tmp_path / "cfs.log")
     try:
-        report = api.run(flown, cfs=CfsLink(start_plan=True)).cfs
+        result = api.run(flown, tmp_path / "out", cfs=CfsLink(start_plan=True))
+        report = result.cfs
         print("\n".join(report.summary_lines()), *report.commands, sep="\n")
         assert [(each.text, each.result) for each in report.commands] == [
             ("SET_MODE 1", "accepted"), ("SET_MODE 0", "accepted")] * 2
         assert all(-0.05 < each.time_s - at_s < 1.1 for each, at_s in zip(report.commands, (2.0, 5.0, 8.0, 10.0)))
+        repeats(flown, tmp_path / "out", result)
         starter = threading.Timer(1.0, api.cfs_start_plan)  # during a run: SC leaves out what is past
         starter.start()
         report = api.run(flown, cfs=CfsLink()).cfs
