@@ -2774,6 +2774,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._refresh_stale_banner(scenario)
         self._refresh_top_bar()
         self.scenario_editor.contact_result.set_scenario(scenario)
+        self.scenario_editor.payloads_group.result.set_scenario(scenario)
         self.lifetime_widget.set_scenario(scenario)
         self.plan_widget.set_scenario(scenario)
         self.thermal_widget.set_scenario(scenario)  # Solve solves the editor's thermal model (thermal review TH-01)

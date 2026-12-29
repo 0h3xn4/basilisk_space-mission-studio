@@ -1,0 +1,156 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""Scenario › Payloads (gui.payload_editor and gui.payload_result, schema
+45, decisions PAY-1 to PAY-6): every field is a form row, a payload follows
+a renamed spacecraft, and its numbers follow the edits and the last run."""
+
+from dataclasses import fields
+
+import numpy as np
+import pytest
+
+from spacemissionstudio import api
+from spacemissionstudio.schema import load_scenario, payloads
+
+pytestmark = pytest.mark.requires_gui
+
+
+@pytest.fixture
+def editor(qtbot):
+    from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
+
+    widget = ScenarioEditorWidget()
+    qtbot.addWidget(widget)
+    widget.from_scenario(load_scenario(api.template("26_earth_observation_data_downlink.json")))
+    return widget
+
+
+def _computed(editor, qtbot, scenario=None):
+    """The result section with the numbers of the scenario as it is."""
+    section = editor.payloads_group.result
+    section.set_scenario(scenario or editor.to_scenario())
+    section.wait()
+    qtbot.waitUntil(lambda: not section.worker.busy, timeout=20000)  # [ms]
+    return section
+
+
+def test_every_field_of_a_payload_has_a_row_or_a_column():
+    from spacemissionstudio.gui import payload_editor as page
+
+    keys = {spec.key for spec in (*page.CARRIER, *page.OPTICAL) if spec.kind != "title"}
+    assert keys == ({field.name for field in fields(payloads.PayloadConfig)} - {"optical"}
+                    | {f"optical.{field.name}" for field in fields(payloads.OpticalConfig)} - {"optical.bands"})
+    assert {field for _head, field, _tip in page._BAND_COLUMNS} == {
+        field.name for field in fields(payloads.OpticalBandConfig)}
+    assert {kind for kind, _label in page.KIND_LABELS} == set(payloads.PAYLOAD_KINDS)
+    assert {mode for mode, _label in page.SCAN_LABELS} == set(payloads.SCAN_MODES)
+
+
+def test_a_camera_is_added_edited_and_removed(editor):
+    page = editor.payloads_group.list
+    assert editor.to_scenario().payloads is None and editor.payloads_group.result.isHidden()
+    page.add_button.click()
+    item = editor.to_scenario().payloads.items[0]
+    assert (item.name, item.kind, item.spacecraft) == ("camera-1", "optical", [])
+    assert not editor.payloads_group.result.isHidden()
+
+    carrier, camera = page.inline.form.forms
+    carrier.inputs["duty_cycle"].boxes[0].setValue(0.25)
+    camera.inputs["optical.focal_length_mm"].boxes[0].setValue(900.0)
+    page.inline.form.bands.table.item(0, 1).setText("443")
+    page.flush()
+    item = editor.to_scenario().payloads.items[0]
+    assert (item.duty_cycle, item.optical.focal_length_mm, item.optical.bands[0].center_nm) == (0.25, 900.0, 443.0)
+    assert item.optical.bands[0].pixel_pitch_um is None
+
+    page.remove_button.click()
+    assert editor.to_scenario().payloads is None and editor.payloads_group.result.isHidden()
+
+
+def test_a_wrong_cell_of_a_band_is_not_applied_and_is_named(editor):
+    page = editor.payloads_group.list
+    page.add_button.click()
+    page.inline.form.bands.table.item(1, 2).setText("wide")
+    page.flush()
+    assert "Band row 2: Width [nm] 'wide' is not a number" in page.inline.banner.label.text()
+    assert editor.to_scenario().payloads.items[0].optical.bands[1].width_nm == 35.0
+
+
+def test_a_payload_follows_its_renamed_spacecraft(editor):
+    page, name = editor.payloads_group.list, editor.to_scenario().spacecraft[0].name
+    page.from_section(payloads.PayloadsConfig(items=[
+        payloads.PayloadConfig("camera", spacecraft=[name], optical=payloads.OpticalConfig())]))
+    editor.show_spacecraft(0)
+    editor._spacecraft_nodes[0].form.name_edit.setText("eye")
+    editor.flush_forms()
+    assert editor.to_scenario().payloads.items[0].spacecraft == ["eye"]
+    assert "on eye" in page.list_widget.item(0).text()
+
+
+def test_the_numbers_follow_the_design_and_say_what_is_wrong(editor, qtbot):
+    pytest.importorskip("Basilisk")
+    page = editor.payloads_group.list
+    page.add_button.click()
+    section = _computed(editor, qtbot)
+    swath = section.case.value("Swath")
+    assert dict((label, value) for label, value, _unit in section.sheet.rows)["Swath"] == f"{swath:.4g}"
+    assert section.table.row_count() == 4 and section.table.header_text(1) == "Pixel along [m]"
+    assert section.run_body.isHidden() and "Run the scenario" in section.run_label.text()
+    assert "design.design_case(scenario, name='camera-1')" in section.script_text().replace(chr(34), "'")
+
+    page.inline.form.forms[1].inputs["optical.pixels_across"].boxes[0].setValue(4000)
+    page.flush()
+    assert _computed(editor, qtbot).case.value("Swath") == pytest.approx(swath / 2.0, rel=0.01)
+
+    page.inline.form.forms[0].inputs["off_nadir_deg"].boxes[0].setValue(85.0)
+    page.flush()
+    section = _computed(editor, qtbot)
+    assert "past the horizon" in section.status_label.text() and section.body.isHidden()
+
+
+def test_a_payload_along_a_run_is_drawn_saved_and_not_shown_for_another_orbit(editor, qtbot, tmp_path):
+    pytest.importorskip("Basilisk")
+    editor.payloads_group.list.add_button.click()
+    scenario = editor.to_scenario()
+    scenario.sim_settings.duration_days = 0.01
+    result = api.run(scenario)
+    section = editor.payloads_group.result
+    section.set_run(scenario, result)
+    section = _computed(editor, qtbot, scenario)
+    assert section.along is not None, section.run_label.text()
+    t_s, angle_deg = section.chart.course()
+    assert len(t_s) == len(section.along.time_s) and np.nanmin(angle_deg) >= 0.0
+    assert not section.chart.grab().isNull()
+    assert section.save(tmp_path / "camera.csv").read_text(encoding="utf-8").startswith("time [s],Angle off nadir [deg]")
+    assert "over_run.payload_over_run(result, scenario" in section.script_text().replace(chr(34), "'")
+
+    scenario.payloads.items[0].optical.focal_length_mm = 900.0  # the payload is no part of the run
+    assert _computed(editor, qtbot, scenario).along is not None
+    scenario.spacecraft[0].dry_mass_kg += 1.0
+    section = _computed(editor, qtbot, scenario)
+    assert section.along is None and "Run it again" in section.run_label.text()
+
+
+def test_the_drawing_has_a_gap_where_a_value_is_missing(qtbot):
+    from spacemissionstudio.gui.course_chart import CourseChart
+
+    chart = CourseChart()
+    qtbot.addWidget(chart)
+    chart.set_course("Swath [km]", np.arange(8.0), [1.0, 2.0, 3.0, np.nan, np.nan, 5.0, 6.0, 7.0])
+    assert [len(t_s) for t_s, _values in chart._pieces(100)] == [3, 3]
+    assert not chart.grab().isNull()
