@@ -58,6 +58,16 @@ void send(CfsBus& bus, Made make)
     bus.send(message);
 }
 
+/// Whether the housekeeping of cFE TIME says that its clock has no 1 Hz signal.
+bool flywheel(const sms::link::Arrival& answer)
+{
+    std::uint16_t flags = 0;
+    if (answer.data.size() >= SMS_CFE_TIME_FLAGS + sizeof flags) {
+        std::memcpy(&flags, answer.data.data() + SMS_CFE_TIME_FLAGS, sizeof flags);
+    }
+    return (flags & SMS_CFE_TIME_FLYWHEEL) != 0;
+}
+
 }  // namespace
 
 // -- the time of cFS ---------------------------------------------------------------------------------------------
@@ -104,7 +114,14 @@ bool CfsStart::set_time()
 {
     const std::int64_t until = monotonic_ns() + static_cast<std::int64_t>(limit_s_ * 1e9);
     // Its counter of commands tells later whether an answer has the old or the new time: cFS may have that of another run.
-    const sms::link::Arrival before = time_answer(-1, until);
+    sms::link::Arrival before = time_answer(-1, until);
+    // The clock of a cFS that has just started has no 1 Hz signal yet and jumps with the first one. A cFS without this
+    // signal keeps its clock, so the wait has an end.
+    const std::int64_t settled = monotonic_ns() + 3 * kSecond;
+    while (flywheel(before) && monotonic_ns() < settled) {
+        sleep_until(monotonic_ns() + kSecond / 20);
+        before = time_answer(-1, until);
+    }
     if (before.data.empty()) {
         return false;
     }

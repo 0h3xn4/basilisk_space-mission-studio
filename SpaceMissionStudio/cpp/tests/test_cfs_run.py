@@ -35,6 +35,7 @@ import struct
 import subprocess
 import sys
 import threading
+import time
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -248,8 +249,8 @@ def with_modes(steps: int):
     craft.flight_software = FlightSoftwareConfig(
         modes=[FswModeConfig("inertial", "inertial3D"), FswModeConfig("nadir", "hillPoint")],
         transitions=[ModeTransitionConfig("nominal", "inertial", "pointing_error_deg", "below", 60.0, 10.0),
-                     ModeTransitionConfig("inertial", "nadir", "time_in_mode_s", "above", 40.0),
-                     ModeTransitionConfig("any", "nominal", "wheel_speed_fraction", "above", 0.03, 5.0),
+                     ModeTransitionConfig("inertial", "nadir", "time_in_mode_s", "above", 20.0),
+                     ModeTransitionConfig("any", "nominal", "wheel_speed_fraction", "above", 0.05, 5.0),
                      ModeTransitionConfig("nadir", "nominal", "body_rate_deg_s", "above", 0.4),
                      ModeTransitionConfig("any", "inertial", "battery_fraction", "below", 0.1),
                      ModeTransitionConfig("any", "nadir", "sunlight_fraction", "below", 0.5),
@@ -412,6 +413,16 @@ def test_at_real_time_the_steps_keep_the_time_and_cfs_has_that_of_the_run():
     assert report.time_is_set and report.step_late.count == 121 and report.step_late.median_ms < 5.0
     assert len(report.clock_ms) == 1 and abs(report.clock_ms[0][1]) < 20.0  # a stand-in in Python is not quick
     assert differences(fly(flown), result) == []
+
+
+@pytest.mark.parametrize("signal_after_s", [1.0, 60.0])
+def test_cfs_gets_the_time_after_its_clock_has_a_signal(signal_after_s):
+    """Before the first 1 Hz signal the clock of cFS jumps. A cFS that never has one gets the time after 3 s."""
+    with StandIn(signal_after_s=signal_after_s) as bus:
+        began_s = time.monotonic()
+        report = fly_with(scenario("07", 3), bus).cfs
+        assert report.time_is_set
+        assert bus.set_s > bus.signal_s if signal_after_s < 3.0 else bus.set_s - began_s > 3.0
 
 
 def python_in_the_steps(run) -> dict[tuple[str, str], int]:

@@ -29,7 +29,10 @@ enum {
     SMS_CFE_TIME_ADD_ADJUST = 11,
     SMS_CFE_TIME_SUB_ADJUST = 12,
     /* where the housekeeping of cFE TIME has its counter of commands, one octet */
-    SMS_CFE_TIME_COMMAND_COUNTER = 16
+    SMS_CFE_TIME_COMMAND_COUNTER = 16,
+    /* and its flags, two octets in the order of the processor; the bit of a clock without its 1 Hz signal */
+    SMS_CFE_TIME_FLAGS = 18,
+    SMS_CFE_TIME_FLYWHEEL = 0x4000
 };
 
 #endif

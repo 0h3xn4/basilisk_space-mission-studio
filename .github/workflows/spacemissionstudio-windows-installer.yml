@@ -30,6 +30,7 @@ on:
       - "SpaceMissionStudio/packaging/build_core.sh"
       - "SpaceMissionStudio/cpp/ground_link/**"  # the extension of Basilisk is built and bundled here
       - "SpaceMissionStudio/cpp/link/**"
+      - "SpaceMissionStudio/cpp/cfs/**"
       - ".github/actions/sms-windows-cpp/**"
       - "SpaceMissionStudio/packaging/constraints-build-hashes.txt"
       - "SpaceMissionStudio/packaging/constraints-extension-hashes.txt"

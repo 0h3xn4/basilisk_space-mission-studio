@@ -60,9 +60,11 @@ def run_time(message: bytes) -> float:
 
 
 class StandIn:
-    """``on(message)`` gets each message for the bus before TO_LAB sends it on; ``deaf`` makes it silent."""
+    """``on(message)`` gets each message for the bus before TO_LAB sends it on; ``deaf`` makes it silent. As with a cFS
+    that has just started, the clock has no 1 Hz signal for ``signal_after_s``."""
 
-    def __init__(self, on=None):
+    def __init__(self, on=None, signal_after_s: float = 0.0):
+        self.signal_s, self.set_s = time.monotonic() + signal_after_s, 0.0
         self._in = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._in.bind((ADDRESS, 0))
         self._in.settimeout(0.05)
@@ -128,10 +130,12 @@ class StandIn:
             self._time_commands += 1
             seconds = sum(value * scale for value, scale in zip(struct.unpack("<2I", message[8:16]), (1.0, 1e-6)))
             if message[6] == 7:
-                self.offset_s = seconds - time.monotonic()
+                self.set_s = time.monotonic()
+                self.offset_s = seconds - self.set_s
             else:
                 self.offset_s += seconds if message[6] == 11 else -seconds
         elif number == SEND_TIME:
-            self.send(telemetry(TIME, bytes([self._time_commands % 256]).ljust(32, b"\0"), self._now()))
+            flags = 0x4000 if time.monotonic() < self.signal_s else 0
+            self.send(telemetry(TIME, struct.pack("<BxH", self._time_commands % 256, flags).ljust(32, b"\0"), self._now()))
         if number in self.subscribed:
             self.send(message)
