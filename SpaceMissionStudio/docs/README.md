@@ -75,7 +75,7 @@ The design of each large feature:
 |---|---|
 | Analyses on the 3D model | [Design](developer/model-analyses-design.md), [decisions](developer/model-analyses-decisions.md), [progress](developer/model-analyses-progress.md), [sources](developer/model-analyses-sources.md) |
 | Firmware in the loop | [Design](developer/firmware-in-the-loop-design.md), [trial in Renode](developer/renode-trial/README.md) |
-| Ground link (a plan, not in the app) | [Brief](ground-link/GROUND_LINK_BRIEF.md), [plan](ground-link/GROUND_LINK_PLAN.md), [trial with Yamcs and AIT](developer/ground-link-trial/README.md) |
+| Ground link (approved, not yet in the app) | [Brief](ground-link/GROUND_LINK_BRIEF.md), [plan](ground-link/GROUND_LINK_PLAN.md), [trial with Yamcs and AIT](developer/ground-link-trial/README.md) |
 | IDM-CIC import | [Design](developer/idm-cic-integration.md) |
 | JSON page | [Design](developer/json-editor.md) |
 | Monte Carlo | [Plan](developer/monte-carlo-plan.md) |

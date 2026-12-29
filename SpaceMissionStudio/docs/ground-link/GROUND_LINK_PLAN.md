@@ -8,9 +8,9 @@ measurements are in the
 [trial](../developer/ground-link-trial/README.md). Phase 1 adds no
 production code, no schema change and no dependency.
 
-**Status: Phase 1 finished on 2026-12-29. Phase 2 starts only after the
-owner approves this design in writing.** The questions of section 14 are
-open.
+**Status: approved by the owner in writing on 2026-12-29, with the
+recommendation of each question in section 14.** Phase 2 follows the
+milestones of section 12.
 
 **Contents**
 
@@ -736,6 +736,9 @@ the XTCE file. Open MCT shows data and needs a telemetry source behind it.
 | A command reaches the wrong scenario | A wrong run | The identifier in each command |
 
 ## 14. Questions for the owner
+
+**Answered on 2026-12-29: "As per your recommendations".** Thus the right
+column is the decision (GL-11 to GL-20).
 
 | # | Question | Recommendation |
 |---|---|---|

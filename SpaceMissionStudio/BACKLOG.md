@@ -111,7 +111,7 @@ The owner put three items here on 2026-12-27, to start after the
 multi-body simulation. The first one, the rule on Python in time-critical
 features, is in "Done". These two follow, in this order.
 
-- **Ground link, phase 1: a trial and a design.** The owner gave a brief
+- **Ground link, phase 2: in work.** The owner gave a brief
   on 2026-12-27. It comes after the rule on Python (decision NP-1).
   - Goal: a ground tool shows a run and commands it. A run sends its
     telemetry as CCSDS space packets. These are the ports of the flight
@@ -126,16 +126,11 @@ features, is in "Done". These two follow, in this order.
     this computer only. Without the link, no result changes.
   - Result of phase 1: one pull request with the brief, the trial and the
     design. It has no production code.
-  - State, 2026-12-29: phase 1 is finished. The design is
-    `docs/ground-link/GROUND_LINK_PLAN.md`. Its section 14 has the questions
-    for the owner.
-  - Gate: do not merge the pull request, and do not start phase 2, until
-    the owner approves the design in writing. The general permission to
-    merge does not apply here.
+  - Approved: on 2026-12-29 the owner approved the design with all its
+    recommendations (decisions GL-11 to GL-20). Phase 2 builds it in six
+    milestones: `docs/ground-link/GROUND_LINK_PLAN.md`, section 12.
 
-  The brief is based on commit `795bbc3` (2.34.0). Check its statements on
-  the code first. It reopens the decision TLM-3 ("Out only"). The C++ code
-  for packets and transport must also fit the link to cFS below.
+  The C++ code for packets and transport must also fit the link to cFS below.
 - **An interface to NASA's core Flight System (cFS).** The owner gave a brief
   on 2026-12-27. It comes after the ground link, with the same gate.
   Phase 1 is a trial and a design in one pull request, and it waits for
