@@ -2169,9 +2169,9 @@ def test_the_form_hands_on_every_field_of_a_spacecraft(qtbot, monkeypatch):
 
     handed_on = {}
     complete = spacecraft_editor.SpacecraftConfig
+    dialog = spacecraft_editor.SpacecraftEditorDialog()  # built first: the Python pages read the class's defaults
+    qtbot.addWidget(dialog)
     monkeypatch.setattr(spacecraft_editor, "SpacecraftConfig",
                         lambda **values: handed_on.update(values) or complete(**values))
-    dialog = spacecraft_editor.SpacecraftEditorDialog()
-    qtbot.addWidget(dialog)
     dialog.to_dataclass()
     assert {field.name for field in fields(complete)} == set(handed_on)

@@ -346,6 +346,7 @@ def test_both_installed_apps_deliver_a_run_s_telemetry():
 
 
 def test_the_ground_link_check_counts_whole_packets_only():
+    """Bytes that end inside a packet are an error, not a packet less."""
     check = _load("check_ground_link")
     packet = bytes([0x0A, 0, 0xC0, 0, 0, 3]) + b"abcd"  # the length field: 4 bytes of data, less one
     assert check.count_packets(packet * 3) == 3 and check.count_packets(b"") == 0

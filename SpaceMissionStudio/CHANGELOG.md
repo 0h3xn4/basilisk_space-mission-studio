@@ -12,7 +12,7 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
-## 2.37.0 (2026-12-29)
+## 2.37.0 (2026-12-30)
 
 SpaceMissionStudio 2.37.0 connects a run to a ground tool, and tells what
 the payloads of your satellite deliver.
