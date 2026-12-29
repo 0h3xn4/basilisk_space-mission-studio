@@ -315,6 +315,17 @@ jobs:
         run: |
           python -m pytest tests/gui/test_ground_link_window.py -q -p no:cacheprovider
           exit $LASTEXITCODE
+      # The makers of Yamcs give no package for Windows, so the page has its own first step there (GL-66).
+      - name: The steps for Windows of the how-to "See a run in a ground tool"
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        shell: pwsh
+        env:
+          SMS_GROUND_LINK_LIBRARY: C:/sms-native/spacemissionstudio/_native/ground_link
+          SMS_HOW_TO: "1"
+        run: |
+          $env:PATH = "$env:JAVA_HOME_17_X64\bin;$env:PATH"
+          python -m pytest cpp/tests/test_how_to.py -q -p no:cacheprovider
+          exit $LASTEXITCODE
       # The runner has no OpenGL of its own that the 3D views can use: Mesa draws in the processor, in this test only.
       - name: Mesa's OpenGL for the tests of the 3D views
         env: *msys
