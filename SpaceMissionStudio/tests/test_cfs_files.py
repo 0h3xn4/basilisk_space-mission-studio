@@ -161,7 +161,7 @@ def test_the_command_writes_the_files_and_loses_none_of_the_user(tmp_path, capsy
     assert "README.txt has the steps." in capsys.readouterr().out
     assert sorted(path.relative_to(out).as_posix() for path in out.rglob("*") if path.is_file()) == sorted([
         files.ENTRY_NAME, files.IDS_NAME, files.STRUCTURES_NAME, files.XTCE_NAME, files.COMMANDS_NAME, files.PARAMETERS_NAME,
-        files.SOURCES_NAME, files.STEPS_NAME, files.RECORD_NAME])
+        files.SOURCES_NAME, files.STEPS_NAME, files.RECORD_NAME, "tables/hk_ds_entries.txt"])
     (out / files.IDS_NAME).write_text("mine", encoding="utf-8")
     assert cli.main(arguments) == 3
     assert "inc/sms_msgids.h. Move them" in capsys.readouterr().err

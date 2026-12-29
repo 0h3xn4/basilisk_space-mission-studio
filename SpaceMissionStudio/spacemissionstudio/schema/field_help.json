@@ -173,9 +173,15 @@
  "CfsConfig": {
   "command_base": "the message ID of the commands to the flight software",
   "interval_s": "[s] of the simulation between two messages of a port; 0: one in each step",
+  "limits": "the mode changes as limits of cFS",
   "messages": "CfsMessageConfig: the ports that differ",
   "mission": "how the user's cFS counts its time",
   "telemetry_base": "the first message ID of the telemetry; the ports start 0x10 after it"
+ },
+ "CfsLimitsConfig": {
+  "decided_by": "app: the run decides the mode changes; cfs: the app LC of cFS does, so a run needs a cFS",
+  "sample_s": "[s] of the simulation between two looks of LC at the limits",
+  "sequences": "how many relative sequences the user's cFS has (SC_NUMBER_OF_RTS)"
  },
  "CfsMessageConfig": {
   "id": "its message ID in cFS, such as 0x0A13; None: the next free one",
@@ -551,6 +557,12 @@
   "min_delta_v_m_s": "[m/s] smaller planned burns are skipped",
   "propellant_kg": "[kg] initial propellant, on top of dry_mass_kg",
   "thrust_n": "[N]"
+ },
+ "Limit": {
+  "count": "LC decides when it has seen the signal past the value in so many looks, one after the other",
+  "from_mode": "the number of the mode in which it applies",
+  "number": "of the actionpoint, from 0; that of its sequence is one more",
+  "transition": "its place in flight_software.transitions"
  },
  "LinkConfig": {
   "data_rate_bps": "[bit/s] data rate while the link closes",

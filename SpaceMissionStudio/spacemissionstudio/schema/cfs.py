@@ -24,13 +24,17 @@
   go. ``cfs describe`` lists the names of the ports of a scenario.
 * ``telemetry_base`` and ``command_base``: the first message IDs, as cFS
   writes them.
+* ``limits``: whether the mode changes are decided by the app or by the Limit
+  Checker app (LC) of cFS, and how often LC looks at them.
 * ``mission``: how the user's cFS counts its time (its mission
   configuration), so that it shows the time of the scenario.
 
 Whether a run is on a Software Bus, and its ports, belong to the run and are
 not here: a scenario from another person never opens a port and never
 commands a cFS. Without this block the values are those of the sample
-mission of cFS. It changes no result of a run.
+mission of cFS. It changes no result of a run, with one exception: with
+``limits.decided_by`` ``cfs``, a run needs a cFS, and its commands make the
+mode changes.
 
 Pure data and checks, no Basilisk import. ``cfs.flight_software`` and
 ``cfs.session`` use it.
@@ -38,16 +42,21 @@ Pure data and checks, no Basilisk import. ``cfs.flight_software`` and
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from .base import _is_finite_number, _require
+from .base import ScenarioValidationError, _is_finite_number, _require
+from .flight_software import ANY_MODE
 
 DEFAULT_INTERVAL_S = 1.0  # [s]
 LONGEST_INTERVAL_S = 1.0e7  # [s]
 SAMPLE_EPOCH, SAMPLE_LEAP_SECONDS = "1980-01-01T00:00:00", 37  # of the sample mission of cFS
 TIME_SCALES = ("TAI", "UTC")
+DECIDERS = ("app", "cfs")  # who decides the mode changes
+SAMPLE_SEQUENCES, MOST_SEQUENCES = 4, 176  # relative sequences of SC in the sample mission; actionpoints of LC
+LARGEST_LIMIT = 3.4e38  # of a number of 32 bits
 _HEX = re.compile(r"0x[0-9A-Fa-f]{4}")
 _PORT = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
 #: Version 1 of the cFS message ID: bit 0x0800 says that the message has a secondary header, bit 0x1000 a command.
@@ -93,6 +102,22 @@ class CfsMissionConfig:
 
 
 @dataclass
+class CfsLimitsConfig:
+    """The mode changes (``flight_software.transitions``) as limits of cFS."""
+
+    decided_by: str = "app"  # app: the run decides the mode changes; cfs: the app LC of cFS does, so a run needs a cFS
+    sample_s: float = 1.0  # [s] of the simulation between two looks of LC at the limits
+    sequences: int = SAMPLE_SEQUENCES  # how many relative sequences the user's cFS has (SC_NUMBER_OF_RTS)
+
+    def validate(self, where: str) -> None:
+        _require(self.decided_by in DECIDERS, f"{where}.decided_by must be one of {', '.join(DECIDERS)}")
+        _require(_is_finite_number(self.sample_s) and 0.0 < self.sample_s <= LONGEST_INTERVAL_S,
+                 f"{where}.sample_s must be more than 0 s and at most {LONGEST_INTERVAL_S:g} s")
+        _require(isinstance(self.sequences, int) and not isinstance(self.sequences, bool) and 1 <= self.sequences <= MOST_SEQUENCES,
+                 f"{where}.sequences must be a whole number from 1 to {MOST_SEQUENCES}")
+
+
+@dataclass
 class CfsConfig:
     """A spacecraft on the Software Bus of cFS (module docstring)."""
 
@@ -101,6 +126,7 @@ class CfsConfig:
     command_base: str = "0x1A00"  # the message ID of the commands to the flight software
     mission: CfsMissionConfig = field(default_factory=CfsMissionConfig)  # how the user's cFS counts its time
     messages: list = field(default_factory=list)  # CfsMessageConfig: the ports that differ
+    limits: CfsLimitsConfig = field(default_factory=CfsLimitsConfig)  # the mode changes as limits of cFS
 
     @property
     def empty(self) -> bool:
@@ -113,6 +139,7 @@ class CfsConfig:
             _require(getattr(self, name).endswith("00"), f"{where}.{name} must end with 00, for example "
                                                          f"0x{_FIRST[kind] + 0x200:04X}")
         self.mission.validate(f"{where}.mission")
+        self.limits.validate(f"{where}.limits")
         for index, message in enumerate(self.messages):
             message.validate(f"{where}.messages[{index}]")
         for key in ("message", "id"):
@@ -133,10 +160,65 @@ def _require_interval(value, where: str) -> None:
              f"{where}.interval_s must be in [0, {LONGEST_INTERVAL_S:g}] s")
 
 
+def require_cfs(scenario) -> None:
+    """Raise when a run without cFS would have no mode changes, because the scenario says that cFS decides them."""
+    for sc in scenario.spacecraft:
+        if sc.cfs is not None and sc.cfs.limits.decided_by == "cfs":
+            raise ScenarioValidationError(f"{sc.name}: cFS decides the mode changes of this scenario (cfs.limits.decided_by), and "
+                                          "this run has no cFS. Connect one, or set the field to app")
+
+
 def validate_spacecraft(sc) -> None:
     """Check ``sc``'s block, when it has one."""
-    if sc.cfs is not None:
-        sc.cfs.validate(f"{sc.name}: cfs")
+    if sc.cfs is None:
+        return
+    sc.cfs.validate(f"{sc.name}: cfs")
+    if sc.cfs.limits.decided_by == "cfs":
+        problem = limits_problem(sc.flight_software, sc.cfs.limits)
+        _require(not problem, f"{sc.name}: cfs.limits.decided_by is cfs, but {problem}")
+
+
+@dataclass(frozen=True)
+class Limit:
+    """One mode change from one mode, as cFS has it: an actionpoint of LC and a relative sequence of SC."""
+
+    number: int  # of the actionpoint, from 0; that of its sequence is one more
+    transition: int  # its place in flight_software.transitions
+    from_mode: int  # the number of the mode in which it applies
+    to_mode: int
+    count: int  # LC decides when it has seen the signal past the value in so many looks, one after the other
+
+
+def limits_of(section, config: CfsLimitsConfig) -> list[Limit]:
+    """The mode changes of ``section`` (a ``FlightSoftwareConfig``). One that applies in any mode gives a limit for
+    each mode that it can start from: LC then counts anew after another change, and SC cannot make a change that was
+    decided in a mode that is over."""
+    if section is None:
+        return []
+    names = section.mode_names()
+    found: list[Limit] = []
+    for place, change in enumerate(section.transitions):
+        count = math.ceil(change.hold_s / config.sample_s - 1e-9) + 1
+        for number, name in enumerate(names):
+            if change.from_mode in (name, ANY_MODE) and name != change.to_mode:
+                found.append(Limit(len(found), place, number, names.index(change.to_mode), count))
+    return found
+
+
+def limits_problem(section, config: CfsLimitsConfig) -> str:
+    """Why cFS cannot decide the mode changes of ``section``; "" when it can."""
+    found = limits_of(section, config)
+    if not found:
+        return "the flight software has no mode changes (flight_software.transitions)"
+    if len(found) > config.sequences:
+        return (f"its mode changes need {len(found)} relative sequences, one for each mode that a change can start from. "
+                f"This cFS has {config.sequences} (cfs.limits.sequences). SC_NUMBER_OF_RTS in the configuration of its "
+                "app SC gives more")
+    if any(limit.count > 0xFFFF for limit in found):
+        return "LC cannot count that far: make cfs.limits.sample_s larger or hold_s shorter"
+    if any(abs(change.value) > LARGEST_LIMIT for change in section.transitions):
+        return f"LC compares numbers of 32 bits, and a value is over {LARGEST_LIMIT:g}"
+    return ""
 
 
 def from_dict(data, where: str, record, records, fields_of) -> CfsConfig | None:
@@ -145,18 +227,20 @@ def from_dict(data, where: str, record, records, fields_of) -> CfsConfig | None:
         return None
     data = fields_of(data, where)
     data["mission"] = record(CfsMissionConfig, fields_of(data.get("mission") or {}, f"{where}.mission"), f"{where}.mission")
+    data["limits"] = record(CfsLimitsConfig, fields_of(data.get("limits") or {}, f"{where}.limits"), f"{where}.limits")
     data["messages"] = records(CfsMessageConfig, data.get("messages", []), f"{where}.messages")
     return record(CfsConfig, data, where)
 
 
 def compact(section: dict) -> dict:
     """The block as saved: only what differs from its defaults."""
-    own, mission = CfsConfig(), CfsMissionConfig()
+    own = CfsConfig()
     out = {name: section[name] for name in ("interval_s", "telemetry_base", "command_base")
            if section.get(name, getattr(own, name)) != getattr(own, name)}
-    differs = {name: value for name, value in (section.get("mission") or {}).items() if value != getattr(mission, name)}
-    if differs:
-        out["mission"] = differs
+    for part, defaults in (("mission", own.mission), ("limits", own.limits)):
+        differs = {name: value for name, value in (section.get(part) or {}).items() if value != getattr(defaults, name)}
+        if differs:
+            out[part] = differs
     if section.get("messages"):
         out["messages"] = [{key: value for key, value in message.items() if value is not None and (key, value) != ("sent", True)}
                            for message in section["messages"]]

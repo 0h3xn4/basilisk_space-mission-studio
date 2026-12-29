@@ -47,7 +47,7 @@ from pathlib import Path
 API_VERSION = 1
 
 __all__ = ["API_VERSION", "template", "load", "validate", "assumptions", "run", "summary", "ground_link_description",
-           "ground_link_files", "cfs_description", "cfs_files", "cfs_status", "cfs_send", "lifetime", "budget",
+           "ground_link_files", "cfs_description", "cfs_files", "cfs_status", "cfs_send", "cfs_start_plan", "lifetime", "budget",
            "launch_delays", "altitude_trade", "monte_carlo", "monte_carlo_case", "compare", "design_checks", "power_budget", "pointing_budget",
            "budget_report",
            "model_analyses",
@@ -199,15 +199,17 @@ def cfs_description(scenario, spacecraft=None, base_dir=None, program=None):
     return describe(scenario, spacecraft, str(base_dir) if base_dir is not None else None, program)
 
 
-def cfs_files(scenario, folder, spacecraft=None, base_dir=None, program=None) -> list[Path]:
+def cfs_files(scenario, folder, spacecraft=None, base_dir=None, program=None, plan=None) -> list[Path]:
     """Write what a NASA cFS needs for a run of ``scenario`` into
     ``folder``: the change of its schedule table, C headers, the XTCE file,
     the lists of commands and parameters, and the steps. Returns the paths
     (``cfs.files.write_files``). ``program``: as in
-    :func:`cfs_description`."""
+    :func:`cfs_description`. ``plan``: a plan of :func:`plan_schedule` or
+    :func:`plan_load`, whose command schedule becomes stored commands of the
+    app SC. The mode changes of the scenario become limits of the app LC."""
     from .cfs.files import write_files
 
-    return write_files(scenario, folder, spacecraft, str(base_dir) if base_dir is not None else None, program)
+    return write_files(scenario, folder, spacecraft, str(base_dir) if base_dir is not None else None, program, plan)
 
 
 def cfs_status(cfs=None):
@@ -226,6 +228,15 @@ def cfs_send(command: str, *arguments: float, cfs=None) -> None:
     from .cfs.describe import send
 
     send(command, list(arguments), cfs)
+
+
+def cfs_start_plan(cfs=None) -> None:
+    """The app SC of cFS loads the stored commands of the plan and starts
+    them, during a run. With ``start_plan`` of a ``cfs.session.CfsLink`` this
+    is done with the start of the run."""
+    from .cfs.describe import start_plan
+
+    start_plan(cfs)
 
 
 def summary(result) -> list:

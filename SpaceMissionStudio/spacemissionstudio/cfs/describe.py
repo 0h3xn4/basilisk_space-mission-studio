@@ -22,6 +22,7 @@ commands, the test of the connection, and one command."""
 from __future__ import annotations
 
 import struct
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
 from ..fsw_export.packets import SCALARS
@@ -48,7 +49,8 @@ def lines(software: FlightSoftware) -> list[str]:
     """``software`` for a person."""
     found = [f"{software.spacecraft} on the Software Bus of cFS", "Messages to cFS:"]
     found += [f"  0x{software.telemetry_base + number:04X}  {name:<40} {text}" for number, name, text in (
-        (messages.HOUSEKEEPING, "SMS_HK", "counters, mode"), (messages.EVENT, "SMS_EVENT", "the answer to a command"),
+        (messages.HOUSEKEEPING, "SMS_HK", "counters, mode"), (messages.MONITOR, "SMS_MONITOR", "what the mode changes look at, for the app LC"),
+        (messages.EVENT, "SMS_EVENT", "the answer to a command"),
         (messages.PARAMETER, "SMS_PARAMETER", "the value of a parameter"))]
     found += [f"  0x{port.id:04X}  {port.name:<40} {port.message_type}, {port.octets} octets, {port.direction}"
               for port in software.ports]
@@ -88,9 +90,6 @@ def send(command: str, arguments: list, link=None, command_base: int = messages.
     ``"32"``, the function code of a command of the user's own program.
     ``command_base``: the message ID of the adapter, when the scenario has
     another one."""
-    from .session import CfsLink, open_bus
-
-    link = link or CfsLink()
     identifier, separator, function = command.partition(":")
     try:
         if separator:
@@ -102,11 +101,28 @@ def send(command: str, arguments: list, link=None, command_base: int = messages.
         raise CfsError(f"{command}: {error}") from None
     if not 0x1800 <= number <= 0x1FFF or not 0 <= code <= 127:
         raise CfsError(f"{command}: a command has a message ID from 0x1800 to 0x1FFF and a function code from 0 to 127")
+    with _sending(link) as bus:
+        bus.command(number, code, octets.hex())
+
+
+def start_plan(link=None) -> None:
+    """The app SC loads the stored commands of the plan and starts them, for the run that is connected. It takes about
+    3 s, and the events of the run say how it went."""
+    with _sending(link) as bus:
+        control.start_plan(bus)
+
+
+@contextmanager
+def _sending(link):
+    """To cFS during a run, which has the port of the telemetry."""
+    from .session import CfsLink, open_bus
+
+    link = link or CfsLink()
     if not control.port_is_used(link.command_port):
         raise CfsError(f"cFS does not answer at {control.ADDRESS}, port {link.command_port}. Start core-cpu1, then try again.")
-    bus = open_bus(replace(link, copy_port=None), listen=False)  # the run has the port of the telemetry
+    bus = open_bus(replace(link, copy_port=None), listen=False)
     try:
-        bus.command(number, code, octets.hex())
+        yield bus
     finally:
         bus.close()
 

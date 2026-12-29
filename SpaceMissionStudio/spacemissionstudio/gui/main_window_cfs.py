@@ -68,7 +68,8 @@ def _run_of(window) -> CfsRun:
         scenario = window.scenario_editor.to_scenario()
     except ScenarioValidationError:
         scenario = None
-    return CfsRun(scenario, str(path.parent) if path else None, key,
+    plan = window.plan_widget
+    return CfsRun(scenario, str(path.parent) if path else None, key, None if plan.is_stale() else plan.plan,
                   window.run_page.sil_programs() if window.run_mode == "sil" else {})
 
 

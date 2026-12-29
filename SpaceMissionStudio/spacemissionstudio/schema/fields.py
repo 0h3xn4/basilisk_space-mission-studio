@@ -147,6 +147,7 @@ LIST_ITEMS = {
     ("GroundLinkConfig", "packets"): "LinkPacketConfig",
     ("GroundLinkConfig", "commands"): "ProgramCommandConfig",
     ("ProgramCommandConfig", "arguments"): "CommandArgumentConfig",
+    ("CfsConfig", "messages"): "CfsMessageConfig",
     ("FirmwareConfig", "projects"): "FirmwareProject",
     ("FirmwareConfig", "sil"): "SilSetup",
     ("SilSetup", "criteria"): "CriterionConfig",

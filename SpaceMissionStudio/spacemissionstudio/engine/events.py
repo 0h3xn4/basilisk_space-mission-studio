@@ -82,7 +82,10 @@ PLAN_KINDS = (PLANNED,)
 # A camera had a target of the operations section in its field of view (analyses.target_views, decision FOV-7).
 TARGET_SEEN = "target in view"
 TARGET_KINDS = (TARGET_SEEN,)
-ALL_KINDS = KINDS + MODEL_KINDS + THERMAL_KINDS + PLAN_KINDS + TARGET_KINDS
+# What came from the NASA cFS of the run (cfs.report.CfsReport): commands for the flight software, and events of its apps.
+CFS_COMMAND, CFS_EVENT = "cFS command", "cFS event"
+CFS_KINDS = (CFS_COMMAND, CFS_EVENT)
+ALL_KINDS = KINDS + MODEL_KINDS + THERMAL_KINDS + PLAN_KINDS + TARGET_KINDS + CFS_KINDS
 
 # The measured values an event can carry (Event.quantities): key -> (column
 # heading, unit, format). The Events table gives each its own column and the
@@ -514,8 +517,18 @@ def _link_contacts(result: ResultSet) -> list[Event]:
     return events
 
 
+def _from_cfs(result: ResultSet) -> list[Event]:
+    """The commands and the events of cFS, each at the time of the step in which it came."""
+    report = result.cfs
+    if report is None:
+        return []
+    return [Event(CFS_COMMAND, report.spacecraft, each.time_s, each.time_s, each.meaning or each.text, each.result)
+            for each in report.commands] + [
+        Event(CFS_EVENT, report.spacecraft, each.time_s, each.time_s, f"{each.app}: {each.text}", each.kind) for each in report.events]
+
+
 _EXTRACTORS = (_passes, _eclipses, _burns, _thruster_firings, _modes, _downlinks, _proximity, _link_contacts,
-               _blinding, _obstructions, _visibility)
+               _blinding, _obstructions, _visibility, _from_cfs)
 
 
 # -- how one event was found ---------------------------------------------------------------------

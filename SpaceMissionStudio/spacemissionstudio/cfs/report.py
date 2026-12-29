@@ -25,6 +25,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 
 LATE_CLOCK_MS = 1.0  # [ms] between cFS and the run: over this, the report says so (CFS_PLAN.md, section 6.2)
+FIRST_LIMIT_EVENT = 1000  # the number of the event of LC for its first actionpoint
+_EVENT_S, _COMMAND_S = 0.5, 3.0  # [s] an event is so late at most; a command of SC comes so much after it at most
 MOST_LATE_STEPS = 0.01  # the part of the steps that may be late without a note
 
 
@@ -57,6 +59,43 @@ class CommandSeen:
     text: str  # name and arguments
     result: str
     meaning: str = ""  # the same with the names of the modes, devices and parameters
+
+
+@dataclass(frozen=True)
+class ChangeSeen:
+    """One mode change that the app LC of cFS decides, and what the app finds for the same run."""
+
+    text: str
+    app_s: float | None = None  # [s] when the app would have made it
+    cfs_s: float | None = None  # [s] when the event of LC came
+    done_s: float | None = None  # [s] when the command SET_MODE of SC made it
+
+
+def mode_changes(limits, due: list[tuple[float, int]], events, switches: list[tuple[float, int]],
+                 end_s: float) -> tuple[ChangeSeen, ...]:
+    """``limits``: ``cfs.stored.Limits``. ``due``: time [s] and transition, when the app would have made a change.
+    ``events``: those of cFS. ``switches``: time [s] and mode of each command that was accepted.
+    When LC finds two changes at once, SC makes the first, as the app does: the other one is no difference.
+    ``end_s``: of the run; LC had no time to find a change just before it."""
+    known = {FIRST_LIMIT_EVENT + limit.number: limit for limit in limits.limits}
+    found = [(event.time_s, known[event.number]) for event in events if event.app == "LC" and event.number in known]
+    rows, made, near_s = [], [], limits.sample_s + _EVENT_S
+    for app_s, transition in due:
+        match = next(((at, limit) for at, limit in found if limit.transition == transition and abs(at - app_s) <= near_s), None)
+        if match is None:
+            rows += [ChangeSeen(limits.about(transition), app_s)] if app_s + near_s < end_s else []
+        else:
+            found.remove(match)
+            made.append(match)
+            rows.append(ChangeSeen(limits.text(match[1]), app_s, match[0], _done(match, switches)))
+    rows += [ChangeSeen(limits.text(limit), None, at, _done((at, limit), switches)) for at, limit in found
+             if not any(limit.from_mode == other.from_mode and abs(at - when) <= _EVENT_S for when, other in made)]
+    return tuple(sorted(rows, key=lambda row: row.app_s if row.app_s is not None else row.cfs_s))
+
+
+def _done(found, switches) -> float | None:
+    at, limit = found
+    return next((when for when, mode in switches if mode == limit.to_mode and 0.0 <= when - at <= _COMMAND_S), None)
 
 
 @dataclass(frozen=True)
@@ -102,6 +141,7 @@ class CfsReport:
     late_answers: int = 0
     silent_since_s: float | None = None  # [s] of real time since the last message at the end of the run, when it stopped
     left_out: tuple[str, ...] = ()  # ports that do not go to cFS, and why
+    changes: tuple[ChangeSeen, ...] = ()  # the mode changes, in a run where LC decides them
 
     @property
     def notes(self) -> list[str]:
@@ -115,6 +155,7 @@ class CfsReport:
             found.append(f"No message from cFS in the last {self.silent_since_s:.0f} s of the run. The run went on.")
         if self.wrong_messages:
             found.append(f"{self.wrong_messages} message(s) from cFS were wrong and not used. The last: {self.last_wrong}.")
+        found += self._change_notes()
         if self.not_sent:
             found.append(f"The computer did not take {self.not_sent} message(s) for cFS.")
         if self.late_answers:
@@ -129,6 +170,23 @@ class CfsReport:
             found.append(f"The time of cFS was up to {worst:.1f} ms from that of the run.")
         return found
 
+    def _change_notes(self) -> list[str]:
+        """A mode change in cFS that is not that of the scenario: its tables are of an older version, or not there."""
+        alone = [each for each in self.changes if each.cfs_s is None]
+        extra = [each for each in self.changes if each.app_s is None]
+        undone = [each for each in self.changes if each.cfs_s is not None and each.done_s is None]
+        found = []
+        if alone:
+            found.append(f"cFS did not find {len(alone)} mode change(s) of the scenario. The first: {alone[0].text}, at "
+                         f"{alone[0].app_s:.1f} s. Write the files again and build cFS with them.")
+        if extra:
+            found.append(f"cFS found {len(extra)} mode change(s) that the scenario does not have then. The first: {extra[0].text}, "
+                         f"at {extra[0].cfs_s:.1f} s.")
+        if undone:
+            found.append(f"{len(undone)} mode change(s) were found by LC, but no command made them in {_COMMAND_S:g} s. The first: {undone[0].text}, "
+                         f"at {undone[0].cfs_s:.1f} s.")
+        return found
+
     def summary_lines(self) -> list[str]:
         """For the command line."""
         if self.problem:
@@ -136,6 +194,9 @@ class CfsReport:
         lines = [f"cFS and {self.spacecraft}: cFE {self.version}, {self.apps} apps, answer in {self.answer_s * 1e3:.1f} ms",
                  f"  {sum(each.count for each in self.sent)} messages sent, {sum(each.count for each in self.received)} received",
                  f"  {self.accepted} command(s) accepted, {self.refused} refused"]
+        waits = [each.done_s - each.cfs_s for each in self.changes if each.done_s is not None]
+        if waits:
+            lines.append(f"  {len(waits)} mode change(s) by the limits of cFS, the command at most {max(waits):.1f} s after LC's decision")
         if self.paced and self.step_late.count:
             lines.append(f"  steps started {self.step_late.median_ms:.2f} ms late (median), 99 % less than "
                          f"{self.step_late.p99_ms:.2f} ms")
@@ -147,7 +208,8 @@ class CfsReport:
     @classmethod
     def from_dict(cls, data: dict) -> CfsReport:
         """The report from JSON. Raises TypeError or ValueError when it is none."""
-        parts = {"sent": MessageSeen, "received": MessageSeen, "commands": CommandSeen, "events": EventSeen}
+        parts = {"sent": MessageSeen, "received": MessageSeen, "commands": CommandSeen, "events": EventSeen,
+                 "changes": ChangeSeen}
         return cls(**{**data, **{name: tuple(kind(**each) for each in data.get(name, ())) for name, kind in parts.items()},
                       **{name: Spread(**data.get(name, {})) for name in ("step_late", "send_late", "in_module", "round_trip")},
                       "clock_ms": tuple((float(at), float(value)) for at, value in data.get("clock_ms", ())),

@@ -38,15 +38,24 @@ python3 "$here/../../docs/developer/cfs-trial/cfs_tables.py" "$folder"
 cd "$folder"
 make native_std.prep
 make -j"$(nproc)" native_std.install
-# For the test of the files that the app writes: the schedule table as cFS has it, and the headers that an app
-# of the sample mission compiles with, one folder for each -I.
+# For the tests of the files that the app writes: the schedule table as cFS has it, and the headers that an app
+# of the sample mission (include_*) and the tables of SC, LC, HK and DS (table_include_*) compile with, one folder
+# for each -I; and the tool that makes a table file.
 beside=build-native_std/exe/cpu1/for_tests
 rm -rf "$beside"
 mkdir -p "$beside"
 git show HEAD:./sample_defs/tables/sch_lab_table.c > "$beside/sch_lab_table.c"
-number=100
-for include in $(tr ' ' '\n' < build-native_std/native/default_cpu1/apps/sch_lab/CMakeFiles/sch_lab.dir/flags.make | sed -n 's/^-I//p'); do
-  number=$((number + 1))
-  mkdir "$beside/include_$number"
-  find "$include" -maxdepth 1 -name '*.h' -exec cp {} "$beside/include_$number/" \;
-done
+cp build-native_std/exe/host/elf2cfetbl "$beside/"
+headers() {  # NAME APP...: the folders of headers of these apps, each once
+  local name=$1 number=100 app include
+  shift
+  for include in $(for app in "$@"; do
+      tr ' ' '\n' < "build-native_std/native/default_cpu1/apps/$app/CMakeFiles/$app.dir/flags.make" | sed -n 's/^-I//p'
+    done | awk '!seen[$0]++'); do
+    number=$((number + 1))
+    mkdir "$beside/${name}_$number"
+    find "$include" -maxdepth 1 -name '*.h' -exec cp {} "$beside/${name}_$number/" \;
+  done
+}
+headers include sch_lab
+headers table_include sc lc hk ds

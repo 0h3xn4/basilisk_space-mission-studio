@@ -23,12 +23,22 @@ from __future__ import annotations
 
 import struct
 
+from ..schema.flight_software import MODE_SIGNALS
 from .errors import CfsError
 
 #: The message IDs of cFE and of the apps of the cFS bundle that the app uses (cFS at 015aaa3; cpp/cfs/cfs_ids.h).
 ES_SEND_HOUSEKEEPING, ES_HOUSEKEEPING = 0x1808, 0x0800
 TO_LAB_COMMANDS = 0x1880
 TO_LAB_ADD_MESSAGE, TO_LAB_REMOVE_MESSAGE, TO_LAB_ENABLE_OUTPUT = 2, 3, 6  # function codes
+
+TABLE_COMMANDS, SC_COMMANDS, LC_COMMANDS = 0x1804, 0x18A9, 0x18A4  # of cFE TBL and of the apps SC and LC
+TABLE_LOAD, TABLE_VALIDATE, TABLE_ACTIVATE = 2, 4, 5  # function codes
+SC_START, SC_STOP, SC_SWITCH, SC_ENABLE_GROUP = 2, 3, 8, 16
+LC_SET_STATE, LC_SET_ACTIONPOINT, LC_RESET_ACTIONPOINT, LC_ACTIVE = 2, 3, 5, 1  # and the state of one that acts
+SC_WAKEUP = 0x18AB  # SC sends what is due, once a second
+LC_SAMPLE = 0x18A6  # LC looks at its actionpoints
+LC_ALL = 0xFFFF  # all actionpoints
+EVENTS = 0x0808  # of cFE EVS: one event of an app
 
 TELEMETRY_BASE, COMMAND_BASE = 0x0A00, 0x1A00
 HOUSEKEEPING, MONITOR, EVENT, PARAMETER = 0, 1, 2, 3  # from the telemetry base
@@ -64,6 +74,10 @@ LINK_MESSAGES = (
         ("last_code", "|u1", 1, "The function code of the last command"),
         ("last_result", "|u1", 1, "0 when the last command acted, else the number of the reason"),
         ("version", "|u1", 1, "The version of the adapter"), ("spare", "<u2", 1, "0"))),
+    (MONITOR, "SMS_MONITOR", "What the mode changes look at, for the app LC. A run without modes does not send it", (
+        *((name, "<f4", 1, f"[{signal.unit}] {signal.description}; no number when the run does not have it")
+          for name, signal in MODE_SIGNALS.items()),
+        ("mode", "<u4", 1, "The number of the attitude mode in force"))),
     (EVENT, "SMS_EVENT", "The answer to a command", (
         ("number", "<u4", 1, "How many events there were before"),
         ("kind", "<u4", 1, "2 for information, 3 for an error, as the event types of cFE"),

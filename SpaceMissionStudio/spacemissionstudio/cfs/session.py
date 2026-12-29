@@ -39,16 +39,14 @@ import gc
 import logging
 import re
 from dataclasses import dataclass
-from datetime import datetime
 
 from ..ground_link import commands as ground_commands
 from ..ground_link import extension
-from ..schema.cfs import CfsMissionConfig
 from ..schema.scenario import SimSettings
-from . import control, flight_software, messages
+from . import control, flight_software, messages, stored
 from .control import ADDRESS, CfsStatus
 from .errors import CfsError
-from .report import CfsReport, CommandSeen, EventSeen, MessageSeen, Spread
+from .report import CfsReport, CommandSeen, EventSeen, MessageSeen, Spread, mode_changes
 
 _logger = logging.getLogger(__name__)
 
@@ -60,7 +58,6 @@ _ACCURACY_NS = 100_000  # [ns] of simSynch: its default of 10 ms starts the step
 _NO_PACE = 1.0e9  # [-] simulated seconds in a real one: no step waits
 _SET_TIME_S = 5.0  # [s] for cFS to take the time of the run
 _SILENT_S = 3.0  # [s] the link asks each second; no message for so long: cFS has stopped
-_LARGEST_TIME_S = 2 ** 32  # [s] cFS counts its seconds in 32 bits
 
 
 @dataclass(frozen=True)
@@ -74,6 +71,7 @@ class CfsLink:
     interval_s: float | None = None  # [s] of simulated time between two messages of each port; 0: each step; None: as the scenario says
     pace: bool = True  # at real time; False: as fast as the run goes, for tests with wait_for
     wait_for: int | None = None  # each step waits until cFS sends this message ID
+    start_plan: bool = False  # SC loads the stored commands of the plan (cfs.stored) and starts them with the run
     wait_limit_s: float = 0.5  # [s] and at most so long
     connect_s: float = 5.0  # [s] for the first answer of cFS
 
@@ -88,17 +86,8 @@ class CfsLink:
             raise ValueError("the interval between the messages must be 0 s or more")
         if not (self.wait_limit_s > 0.0 and self.connect_s > 0.0):
             raise ValueError("the time to wait for cFS must be more than 0 s")
-
-
-def seconds_at(mission: CfsMissionConfig, epoch_utc: str) -> int:
-    """[s] what the clock of cFS shows at the start of a run."""
-    seconds = (datetime.fromisoformat(epoch_utc.replace("Z", "")) - datetime.fromisoformat(mission.epoch)).total_seconds()
-    seconds += mission.leap_seconds if mission.time_scale == "TAI" else 0
-    if not 0 <= seconds < _LARGEST_TIME_S:
-        raise CfsError(f"cFS has no time for {epoch_utc}: it counts from {mission.epoch} in 32 bits. Choose a later "
-                       "epoch" if seconds < 0 else f"cFS has no time for {epoch_utc}: it is more than 136 years after "
-                       f"{mission.epoch}")
-    return round(seconds)
+        if self.start_plan and not self.pace:
+            raise ValueError("stored commands follow the clock of cFS, so the run must go at real time")
 
 
 def link_from(text: str) -> CfsLink:
@@ -156,15 +145,19 @@ class CfsSession:
         self._bases = int(config.telemetry_base, 16), int(config.command_base, 16)
         if scenario.sim_settings.duration_days > SimSettings._MAX_SINGLE_RUN_DAYS:
             raise CfsError(f"a run with cFS can be {SimSettings._MAX_SINGLE_RUN_DAYS:g} days long at most")
-        self._start_s = seconds_at(config.mission, scenario.epoch_utc)
+        self._limits = stored.limits_in(scenario, self.spacecraft)
+        self._cfs_decides = config.limits.decided_by == "cfs"
+        self._start_s = flight_software.seconds_at(config.mission, scenario.epoch_utc)
         self.bus = open_bus(self.link)
         self.status = CfsStatus(problem="The run did not start.")
         self.software: flight_software.FlightSoftware | None = None
         self._flight = self._start = self._commands = self._telemetry = None
+        self._plan_runs = False
         self._modules: list = []  # Basilisk keeps no reference
         self._pace = None  # Basilisk's simSynch, in a run at real time
         self._frozen = False  # the garbage collector leaves out what was there before the run
-        self._hurried = False
+        self._hurried = self._over = False
+        self._switch = None  # between the attitude modes; None: the run has none
 
     def __enter__(self) -> CfsSession:
         return self
@@ -173,6 +166,9 @@ class CfsSession:
         self.close()
 
     def close(self) -> None:
+        if self._plan_runs:  # its commands are not for the next run
+            self._plan_runs = False
+            self.bus.command(messages.SC_COMMANDS, messages.SC_STOP, "")
         self.bus.close()
         if self._frozen:
             self._frozen = False
@@ -195,6 +191,7 @@ class CfsSession:
         period_ns = macros.sec2nano(service.scenario.sim_settings.dynamics_task_rate_s)
         sim.procList[0].addTask(sim.CreateNewTask(_FIRST_TASK, period_ns), _PRIORITY)
         sim.procList[0].addTask(sim.CreateNewTask(_LAST_TASK, period_ns), -_PRIORITY)
+        self._check_limits(service.scenario.sim_settings.dynamics_task_rate_s)
         self._flight = self._flight_software(service, graph)
         self._commands = commands = self._first_modules(service)
         self._telemetry = self._last_module(service)
@@ -205,6 +202,17 @@ class CfsSession:
         self._modules += ground_commands.connect(service, self.spacecraft, _Connected(commands, self._flight),
                                                  service.dyn_task_name, self.software.wheels > 0)
         self._set_up()
+
+    def _check_limits(self, step_s: float) -> None:
+        """Whether this run can send LC what the mode changes look at."""
+        if not self._cfs_decides:
+            return
+        if not self.software.modes:
+            raise CfsError("cfs.limits.decided_by is cfs, but the user's own program has the modes in this run")
+        steps = self._limits.sample_s / step_s
+        if abs(steps - round(steps)) > 1e-6 * steps or round(steps) < 1:
+            raise CfsError(f"cfs.limits.sample_s is {self._limits.sample_s:g} s. It must be a multiple of the step of the run, "
+                           f"{step_s:g} s")
 
     def _flight_software(self, service, graph):
         """What the commands act on."""
@@ -222,6 +230,8 @@ class CfsSession:
         switch = service.spacecraft_handles[self.spacecraft].mode_manager
         if self.software.modes:
             flight.setModes(switch, len(switch.names))
+            switch.decides = not self._cfs_decides
+            self._switch = switch
         self._modules += [flight, *graph.fsw_models]
         return flight
 
@@ -258,6 +268,8 @@ class CfsSession:
             telemetry.addMessage(port.id, port.payload, port.octets, port.written,
                                  0 if port.id == self.link.wait_for else round(interval_s * 1e9))
         telemetry.setHousekeeping(1_000_000_000)
+        if self._switch is not None:
+            telemetry.setMonitor(round(self._limits.sample_s * 1e9), len(self._limits.limits) if self._cfs_decides else 0)
         if self.link.wait_for is not None:
             telemetry.waitForAnswer(self.link.wait_for, self.link.wait_limit_s)
         service.scSim.AddModelToTask(_LAST_TASK, telemetry)
@@ -277,8 +289,21 @@ class CfsSession:
             control.add_message(self.bus, self.software.command_base)
             if link.wait_for is not None:
                 control.add_message(self.bus, link.wait_for)
+            if link.pace and (self._cfs_decides or link.start_plan):
+                control.add_message(self.bus, messages.SC_WAKEUP)
+                self._start.startBefore(messages.SC_WAKEUP)
+            if self._cfs_decides:
+                control.arm_limits(self.bus, len(self._limits.limits))
+            if link.start_plan:
+                control.load_plan(self.bus)
+                self._start.startSequence(1)
+                self._plan_runs = True
             self._start.configure(self.bus, self._start_s, _SET_TIME_S, link.pace)
             _logger.info("%s", self.status.text())
+        elif self._cfs_decides or link.start_plan:
+            raise CfsError(f"{self.status.problem} This run needs cFS: it {'decides the mode changes' if self._cfs_decides else ''}"
+                           f"{' and ' if self._cfs_decides and link.start_plan else ''}"
+                           f"{'has the commands of the plan' if link.start_plan else ''}")
         else:
             _logger.warning("%s The run goes on without cFS", self.status.problem)
 
@@ -304,7 +329,8 @@ class CfsSession:
         return self.status.connected and self.bus.silenceS() > _SILENT_S
 
     def note(self, result) -> None:
-        """Into the results."""
+        """Into the results, after the last step."""
+        self._over = True
         result.cfs = self.report()
 
     def report(self) -> CfsReport:
@@ -322,15 +348,27 @@ class CfsSession:
             self._flight.accepted(), self._flight.refused(), _commands(bus.commands(), self.software), _events(bus.events()),
             tuple((int(at) / 1e9, int(difference) / 1e6) for at, difference in map(str.split, bus.clock().splitlines())),
             self._commands.lateSteps(), 0 if self._hurried else self._commands.earlySteps(), step, sending, module, trip, telemetry.lateAnswers(),
-            silence_s if self.silent() else None, self.software.left_out)
+            silence_s if self.silent() else None, self.software.left_out, self._changes())
+
+    def _changes(self) -> tuple:
+        """The mode changes that LC decided, beside those that the app would have made. After the run: a step writes the
+        logs of the switch."""
+        if not (self._cfs_decides and self._over and self._switch is not None):
+            return ()
+        due, switches = list(self._switch.dueLog), self._switch.switches
+        return mode_changes(self._limits, list(zip(due[::2], map(int, due[1::2]))), _events(self.bus.events()),
+                            [(at, mode) for at, change, mode in switches if change == -1], max(self._switch.tLog, default=0.0))
 
     def names(self) -> dict[int, str]:
         """The name of each message ID of the link."""
         first, commands = self._bases
         return {messages.ES_SEND_HOUSEKEEPING: "CFE_ES send housekeeping", messages.ES_HOUSEKEEPING: "CFE_ES housekeeping",
                 messages.TO_LAB_COMMANDS: "TO_LAB commands", 0x1805: "CFE_TIME commands", 0x180D: "CFE_TIME send housekeeping",
-                0x0805: "CFE_TIME housekeeping", 0x0808: "CFE_EVS event",
-                commands: "SMS commands", first + messages.HOUSEKEEPING: "SMS_HK", first + messages.EVENT: "SMS_EVENT",
+                0x0805: "CFE_TIME housekeeping", messages.EVENTS: "CFE_EVS event",
+                messages.SC_WAKEUP: "SC wakeup", messages.LC_SAMPLE: "LC sample", messages.SC_COMMANDS: "SC commands", messages.LC_COMMANDS: "LC commands",
+                messages.TABLE_COMMANDS: "CFE_TBL commands",
+                commands: "SMS commands", first + messages.HOUSEKEEPING: "SMS_HK", first + messages.MONITOR: "SMS_MONITOR",
+                first + messages.EVENT: "SMS_EVENT",
                 first + messages.PARAMETER: "SMS_PARAMETER", **{port.id: port.name for port in self.software.ports}}
 
     def summary_lines(self) -> list[str]:

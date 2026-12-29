@@ -33,6 +33,11 @@ from spacemissionstudio.cfs.control import ADDRESS
 
 TIME_COMMANDS, SEND_TIME, TIME = 0x1805, 0x180D, 0x0805
 SEND_STATE, STATE, TO_LAB, EVENT = 0x1808, 0x0800, 0x1880, 0x0808
+#: What cFE TBL and the apps SC and LC say after a command: message ID and function code -> app and event.
+SAID = {(0x18A9, 16): ("SC", "Enable RTS group: FirstID=1"), (0x18A4, 2): ("LC", "Set LC state command: new state = 1"),
+        (0x18A4, 5): ("LC", "Reset AP stats command: AP = 65535"), (0x18A4, 3): ("LC", "Set AP state command: AP = 65535"),
+        (0x1804, 2): ("CFE_TBL", "Successful load into working buffer"), (0x1804, 4): ("CFE_TBL", "SC validation successful"),
+        (0x1804, 5): ("CFE_TBL", "SC Successfully Updated"), (0x18A9, 2): ("SC", "ATS A Execution Started")}
 
 
 def telemetry(message_id: int, data: bytes, seconds: float = 0.0, count: int = 0) -> bytes:
@@ -75,6 +80,7 @@ class StandIn:
             self.telemetry_port = free.getsockname()[1]
         self.on, self.deaf, self.output = on, False, False
         self.subscribed: set[int] = set()
+        self.said = dict(SAID)
         self.seen: dict[int, list[bytes]] = collections.defaultdict(list)
         self.offset_s, self._time_commands = -time.monotonic(), 0  # its clock starts at 0
         self._stop = threading.Event()
@@ -139,6 +145,9 @@ class StandIn:
         elif number == SEND_TIME:
             flags = 0x4000 if time.monotonic() < self.signal_s else 0
             self.send(telemetry(TIME, struct.pack("<BxH", self._time_commands % 256, flags).ljust(32, b"\0"), self._now()))
+        elif number >> 12 == 1 and (number, message[6]) in self.said:
+            app, text = self.said[number, message[6]]
+            self.event(app, 1, 3 if "cannot" in text else 2, text)
         if number in self.subscribed:
             self.send(message)
 
@@ -179,3 +188,34 @@ def own_program(flown, folder) -> str:
     path = folder / "python" / "fsw_starter.py"
     path.write_text(_PROGRAM, encoding="utf-8")
     return str(path)
+
+
+# -- mode changes and a plan for a run of some seconds ---------------------------------------------------------------------
+
+
+def with_changes(flown, decided_by: str = "cfs"):
+    """Template 56 with changes by time: to ``charge`` 4 s after the start and back 3 s later, each held for a while."""
+    craft = flown.spacecraft[0]
+    first, second = craft.flight_software.transitions
+    first.signal, first.test, first.value, first.hold_s = "time_in_mode_s", "above", 2.0, 2.0  # [s]
+    second.signal, second.test, second.value, second.hold_s = "time_in_mode_s", "above", 2.5, 0.0  # [s]
+    craft.cfs.limits.decided_by = decided_by
+    return flown
+
+
+def with_plan(flown, times_s: list[tuple[float, float]]):
+    """``flown`` (template 56) without mode changes of its own, and a plan that points to the Sun between ``times_s``."""
+    from spacemissionstudio.operations.plan import Activity, Plan
+    from spacemissionstudio.schema.operations import ActivityTypeConfig, HorizonConfig, OperationsConfig, SpacecraftPlanningConfig
+
+    craft, start = flown.spacecraft[0], flown.epoch_utc
+    for never in craft.flight_software.transitions:
+        never.signal, never.test, never.value = "time_s", "above", 1.0e9  # [s]
+    craft.cfs.limits.decided_by = "app"
+    end = start[:-1].replace("00:00:0", "00:20:0") + start[-1]
+    flown.operations = OperationsConfig(
+        horizon=HorizonConfig(start, end), activity_types=[ActivityTypeConfig("bask", "calibration", "sun", duration_s=1.0)],
+        spacecraft=[SpacecraftPlanningConfig(craft.name, default_pointing="nadir")])
+    activities = [Activity(f"bask-{place}", craft.name, "bask", "calibration", start_s, end_s, pointing="sun")
+                  for place, (start_s, end_s) in enumerate(times_s, 1)]
+    return Plan(start, 0.0, 1200.0, activities=activities)

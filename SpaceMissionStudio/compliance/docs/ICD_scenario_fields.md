@@ -293,6 +293,17 @@ A spacecraft on the Software Bus of cFS (module docstring).
 | `command_base` | str | `'0x1A00'` | the message ID of the commands to the flight software |
 | `mission` | CfsMissionConfig | `CfsMissionConfig(epoch='1980-01-01T00:00:00', time_scale='TA` | how the user's cFS counts its time |
 | `messages` | list | `[]` | CfsMessageConfig: the ports that differ |
+| `limits` | CfsLimitsConfig | `CfsLimitsConfig(decided_by='app', sample_s=1.0, sequences=4)` | the mode changes as limits of cFS |
+
+## CfsLimitsConfig
+
+The mode changes (``flight_software.transitions``) as limits of cFS.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `decided_by` | str | `'app'` | app: the run decides the mode changes; cfs: the app LC of cFS does, so a run needs a cFS |
+| `sample_s` | float | `1.0` | [s] of the simulation between two looks of LC at the limits |
+| `sequences` | int | `4` | how many relative sequences the user's cFS has (SC_NUMBER_OF_RTS) |
 
 ## CfsMessageConfig
 
@@ -948,6 +959,18 @@ Station keeping on a libration-point orbit (``engine.libration_station_keeping``
 | `propellant_kg` | float | `required` | [kg] initial propellant, on top of dry_mass_kg |
 | `min_delta_v_m_s` | float | `0.0` | [m/s] smaller planned burns are skipped |
 | `maneuver_interval_days` | float / None | `None` |  |
+
+## Limit
+
+One mode change from one mode, as cFS has it: an actionpoint of LC and a relative sequence of SC.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `number` | int | `required` | of the actionpoint, from 0; that of its sequence is one more |
+| `transition` | int | `required` | its place in flight_software.transitions |
+| `from_mode` | int | `required` | the number of the mode in which it applies |
+| `to_mode` | int | `required` |  |
+| `count` | int | `required` | LC decides when it has seen the signal past the value in so many looks, one after the other |
 
 ## LinkPacketConfig
 

@@ -46,6 +46,7 @@ _ACCEPTED = ("circle-check", "status.normal", "status.normal.text")
 _REFUSED = ("circle-x", "status.critical", "status.critical.text")
 _MESSAGE_HEADERS = ["ID", "Message", "Way", "Count", "Octets"]
 _COMMAND_HEADERS = ["Time [s]", "Command", "Result"]
+_CHANGE_HEADERS = ["Mode change", "The app [s]", "LC of cFS [s]", "Command [s]"]
 _EVENT_HEADERS = ["Time [s]", "App", "Kind", "Text"]
 _VALUE_HEADERS = ["Value", "Now", "Unit", "What it is"]
 _NO_ANSWER_MS = 5000  # [ms] for a command to go through cFS and come back
@@ -109,6 +110,9 @@ class CfsView(QWidget):
         self.app_combo.currentIndexChanged.connect(lambda _index: self._show_events())
         self.events = _table("Events", "No event yet." if live else "No event came from cFS.")
         self.tabs.addTab(_page(self.app_combo, self.events), "Events")
+        self.changes = _table("Mode changes", "No mode change yet.")
+        self.tabs.addTab(_page(self.changes), "Mode changes")
+        self.tabs.setTabVisible(self.tabs.count() - 1, False)
         self.command_row.setVisible(live)
         if live:
             self.messages.set_single_pick()
@@ -121,8 +125,9 @@ class CfsView(QWidget):
         self.state_label.setText(text)
         self.notes.set_notes([])
         self.status.set_rows([])
-        for table in (self.messages, self.values, self.commands, self.events):
+        for table in (self.messages, self.values, self.commands, self.events, self.changes):
             table.clear()
+        self.tabs.setTabVisible(self.tabs.count() - 1, False)
 
     def show_report(self, report: CfsReport) -> None:
         self.report = report
@@ -138,6 +143,10 @@ class CfsView(QWidget):
         _fill(self.commands, _COMMAND_HEADERS, [
             Row([f"{each.time_s:,.1f}", each.meaning or each.text, each.result],
                 marks={2: _ACCEPTED if each.result == "accepted" else _REFUSED}) for each in report.commands], stretch=1)
+        self.changes.update_table(_CHANGE_HEADERS, [Row([each.text, *(
+            "-" if at is None else f"{at:,.1f}" for at in (each.app_s, each.cfs_s, each.done_s))]) for each in report.changes],
+            numeric=(1, 2, 3), stretch=0)
+        self.tabs.setTabVisible(self.tabs.count() - 1, bool(report.changes))
         self._show_events()
 
     def _show_events(self) -> None:
@@ -203,17 +212,30 @@ class _Sender(QThread):
         super().__init__()  # no parent: background_threads.start_detached
         self._what = (command, arguments, link, command_base)
 
+    def _send(self, describe) -> None:
+        describe.send(*self._what)
+
     def run(self) -> None:
         from ..cfs.errors import CfsError
 
         try:
             with FIRST_IMPORTS:
                 from ..cfs import describe
-            describe.send(*self._what)
+            self._send(describe)
         except (CfsError, ImportError) as exc:
             self.sent.emit(str(exc))
             return
         self.sent.emit("")
+
+
+class _PlanStarter(_Sender):
+    """Starts the commands of the plan. This takes some seconds."""
+
+    def __init__(self, link) -> None:
+        super().__init__("", [], link, 0)
+
+    def _send(self, describe) -> None:
+        describe.start_plan(self._what[2])
 
 
 class CfsLive(QWidget):
@@ -237,9 +259,14 @@ class CfsLive(QWidget):
         self.send_button = QPushButton("Send a command...")
         self.send_button.setToolTip("Choose a command of the flight software and send it through cFS, as an app of cFS does.")
         self.send_button.clicked.connect(self._choose)
+        self.plan_button = QPushButton("Start the plan")
+        self.plan_button.setToolTip("The app SC of cFS loads the commands of the plan and starts them now. It leaves out those whose "
+                                    "time is past. Your cFS must have the files for the plan.")
+        self.plan_button.clicked.connect(self.start_plan)
         self.send_label = set_role(QLabel(), tone="secondary")
         self.send_label.setWordWrap(True)
         row.addWidget(self.send_button)
+        row.addWidget(self.plan_button)
         row.addWidget(self.send_label, 1)
         self._waiting: tuple[str, int] | None = None  # the command sent, and how many had acted or not before it
         self._no_answer = QTimer(self)
@@ -254,11 +281,13 @@ class CfsLive(QWidget):
         self.view.clear("The simulation is being built.")
         self.send_label.setText("")
         self.send_button.setEnabled(False)
+        self.plan_button.setEnabled(False)
         self.setVisible(True)
 
     def set_software(self, software) -> None:
         self.software = software
         self.send_button.setEnabled(True)
+        self.plan_button.setEnabled(True)
 
     def show_seen(self, report: CfsReport, octets: str) -> None:
         """What the link has done by now."""
@@ -298,6 +327,20 @@ class CfsLive(QWidget):
         self.send_label.setText(f"{command}: sent at {time.strftime('%H:%M:%S')}.")
         self._no_answer.start()
         start_detached(sender)
+
+    def start_plan(self) -> None:
+        """SC starts the commands of the plan. Its events tell how it went."""
+        if self.software is None:
+            return
+        starter = _PlanStarter(self.link)
+        connect_while_alive(starter.sent, self._on_plan_started)
+        self.plan_button.setEnabled(False)
+        self.send_label.setText("cFS loads the commands of the plan...")
+        start_detached(starter)
+
+    def _on_plan_started(self, problem: str) -> None:
+        self.plan_button.setEnabled(self.software is not None)
+        self.send_label.setText(f"Not started: {problem}" if problem else "The plan is sent. The events of SC say whether it started.")
 
     def _on_sent(self, problem: str) -> None:
         if problem:

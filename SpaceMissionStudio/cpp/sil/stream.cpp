@@ -80,7 +80,10 @@ std::ptrdiff_t read_from(Handle s, std::uint8_t* data, std::size_t octets)
 }
 std::ptrdiff_t write_to(Handle s, bool, const std::uint8_t* data, std::size_t octets)
 {
-    return ::send(s, reinterpret_cast<const char*>(data), static_cast<int>(std::min<std::size_t>(octets, 1U << 30)), 0);
+    // Windows takes the whole of one call into its memory, however long it is, also when the other side reads nothing.
+    // In parts, the send ends at its limit as on Linux.
+    constexpr std::size_t kPart = 1U << 18;
+    return ::send(s, reinterpret_cast<const char*>(data), static_cast<int>(std::min(octets, kPart)), 0);
 }
 void poll_for(pollfd* what, unsigned count, nanoseconds left)
 {

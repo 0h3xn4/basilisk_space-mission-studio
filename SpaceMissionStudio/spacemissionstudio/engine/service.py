@@ -84,6 +84,7 @@ from Basilisk.simulation import MtbEffector, spacecraft, svIntegrators
 from Basilisk.utilities import SimulationBaseClass, macros, orbitalMotion, simHelpers, simIncludeGravBody
 from Basilisk.utilities.supportDataTools.dataFetcher import DataFile
 
+from ..schema import cfs as schema_cfs
 from ..schema.arms import all_segments
 from ..schema.command import finite_burn_spacecraft, runs_sequence
 from ..schema.epochs import parse_epoch_utc
@@ -4135,6 +4136,8 @@ class SimulationService:
             self.ground_link.attach(self)
         if self.cfs is not None:  # after the seeds and the ground link: it has none and changes no result
             self.cfs.attach(self)
+        else:
+            schema_cfs.require_cfs(self.scenario)
         if self.debug is not None:  # after the seeds and the live probe: last in the task, not in the provenance
             self.debug.attach(self)
         try:

@@ -116,11 +116,12 @@ def written_for(folder, record_name: str = RECORD_NAME) -> tuple[str, dict]:
 
 
 def write_texts(folder: Path, texts: dict[str, str], what_for: dict, record_name: str = RECORD_NAME,
-                error: type[Exception] = GroundLinkError) -> list[Path]:
+                error: type[Exception] = GroundLinkError, tidy: bool = False) -> list[Path]:
     """Write ``texts`` (path in the folder -> text), and which they are and
     ``what_for`` into ``record_name``, so that the next call knows its own
     files. Raises ``error`` before it writes anything when another file is
-    in the way."""
+    in the way. ``tidy``: a file of an earlier call that ``texts`` does not
+    have goes away, when it is still as the app wrote it."""
     record = folder / record_name
     try:
         ours = dict(json.loads(record.read_text(encoding="utf-8"))["files"])
@@ -132,6 +133,10 @@ def write_texts(folder: Path, texts: dict[str, str], what_for: dict, record_name
     if in_the_way:
         raise error(f"{folder} has files that would be lost, because they are not as the app wrote them: "
                     f"{', '.join(in_the_way)}. Move them, or choose another folder")
+    for name in [name for name in ours if tidy and name not in texts]:
+        if (folder / name).is_file() and _digest((folder / name).read_bytes()) == ours[name]:
+            (folder / name).unlink()
+            del ours[name]
     for name, text in texts.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)

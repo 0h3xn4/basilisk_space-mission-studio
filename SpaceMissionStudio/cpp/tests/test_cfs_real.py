@@ -24,6 +24,8 @@ import collections
 import contextlib
 import importlib.util
 import os
+import re
+import shutil
 import signal
 import socket
 import struct
@@ -35,7 +37,7 @@ from pathlib import Path
 
 import pytest
 
-from cfs_stand_in import message_id, own_program
+from cfs_stand_in import message_id, own_program, run_time, with_changes, with_plan
 from ground_link_runs import differences, fly, scenario
 
 from spacemissionstudio import api
@@ -161,6 +163,105 @@ def test_when_cfs_is_killed_the_run_goes_on(cfs):
     result = api.run(flown, cfs=CfsLink())
     assert any("No message from cFS in the last" in note for note in result.cfs.notes), result.cfs.notes
     assert differences(fly(flown), result) == []
+
+
+def with_tables(tmp_path: Path, flown, plan=None) -> Path:
+    """A cFS like that of the tests, with the tables that the app writes for ``flown``."""
+    made, folder, files = Path(os.environ["SMS_CFS"]).resolve(), tmp_path / "cpu1", tmp_path / "files"
+    shutil.copytree(made / "cf", folder / "cf")
+    shutil.copy2(made / "core-cpu1", folder)
+    api.cfs_files(flown, files, plan=plan)
+    includes = [f"-I{include}" for include in sorted((made / "for_tests").glob("table_include_*"))]
+    sources = sorted((files / "tables").glob("*.c"))
+    for source in sources:
+        built = tmp_path / f"{source.stem}.o"
+        done = subprocess.run(["gcc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-c", source, "-o", built, *includes],
+                              capture_output=True, text=True, timeout=60, check=False)
+        assert done.returncode == 0, done.stderr
+        subprocess.run([made / "for_tests" / "elf2cfetbl", built], cwd=folder / "cf", check=True, timeout=60, capture_output=True)
+    assert sources and all((folder / "cf" / f"{source.stem}.tbl").stat().st_mtime >= source.stat().st_mtime for source in sources)
+    return folder
+
+
+def seconds(flown, duration_s: float):
+    flown.sim_settings.duration_days = duration_s / 86400.0  # [day]
+    return flown
+
+
+def test_lc_decides_the_mode_changes_when_the_app_would(tmp_path):
+    """With the generated tables, LC finds each change in the sample in which the app finds it, and SC makes it within
+    1.1 s (CFS-12)."""
+    flown = seconds(with_changes(scenario("56", 1)), 24.0)
+    running = Cfs(with_tables(tmp_path, flown), tmp_path / "cfs.log")
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as copy:
+            copy.bind((ADDRESS, 0))
+            copy.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 22)
+            report = api.run(flown, cfs=CfsLink(copy_port=copy.getsockname()[1])).cfs
+            copy.settimeout(0.2)
+            decided_s = []
+            with contextlib.suppress(TimeoutError):
+                while True:
+                    message = copy.recv(65536)
+                    if message_id(message) == 0x0808 and message[16:19] == b"LC\0" and 1000 <= struct.unpack_from("<H", message, 36)[0]:
+                        decided_s.append(run_time(message) - 1577923237.0)
+    finally:
+        running.stop()
+    print("\n".join(report.summary_lines()), *report.changes, decided_s, sep="\n")
+    assert len(report.changes) >= 4 and not any("mode change" in note for note in report.notes)
+    assert [each.text.split(":")[0] for each in report.changes[:3]] == ["nominal to charge", "charge to nominal", "nominal to charge"]
+    done = [each for each in report.changes if each.done_s is not None]
+    assert len(done) >= 3 and all(each.done_s - each.cfs_s < 1.1 for each in done)
+    for change, at in zip(report.changes, decided_s):
+        sample = -(-round(change.app_s, 6) // 1.0)  # the first look of LC at or after the time of the app
+        assert 0.0 <= at - sample < 0.1
+
+
+def test_sc_flies_the_plan_from_its_stored_commands(tmp_path):
+    """The command schedule as an absolute time sequence, started with the run: each command at its second."""
+    flown = seconds(scenario("56", 1), 14.0)
+    plan = with_plan(flown, [(2.0, 5.0), (7.4, 10.0)])
+    running = Cfs(with_tables(tmp_path, flown, plan), tmp_path / "cfs.log")
+    try:
+        report = api.run(flown, cfs=CfsLink(start_plan=True)).cfs
+        print("\n".join(report.summary_lines()), *report.commands, sep="\n")
+        assert [(each.text, each.result) for each in report.commands] == [
+            ("SET_MODE 1", "accepted"), ("SET_MODE 0", "accepted")] * 2
+        assert all(-0.05 < each.time_s - at_s < 1.1 for each, at_s in zip(report.commands, (2.0, 5.0, 8.0, 10.0)))
+        starter = threading.Timer(1.0, api.cfs_start_plan)  # during a run: SC leaves out what is past
+        starter.start()
+        report = api.run(flown, cfs=CfsLink()).cfs
+        starter.join()
+        assert [each.text for each in report.commands][-3:] == ["SET_MODE 0", "SET_MODE 1", "SET_MODE 0"]
+        assert len(report.commands) == 3
+    finally:
+        running.stop()
+
+
+def test_a_cfs_with_other_limits_is_named(cfs):
+    """The sample mission has other limits: the run says that LC finds other things than the scenario."""
+    report = api.run(seconds(with_changes(scenario("56", 1)), 12.0), cfs=CfsLink()).cfs
+    assert any("cFS did not find 1 mode change(s) of the scenario" in note for note in report.notes), report.notes
+
+
+def test_the_entries_for_hk_and_ds_compile_in_their_tables(tmp_path):
+    api.cfs_files(scenario("56", 1), tmp_path / "out")
+    text = (tmp_path / "out" / "tables" / "hk_ds_entries.txt").read_text(encoding="utf-8")
+    entries = re.findall(r"^ +(?:\{ CFE_SB_MSGID_WRAP_VALUE|/\*).*?(?=\n\n|\Z)", text, re.MULTILINE | re.DOTALL)
+    assert len(entries) == 2
+    (tmp_path / "tables.c").write_text(f"""#include "cfe.h"
+#include "hk_msgids.h"
+#include "hk_tbl.h"
+#include "ds_platform_cfg.h"
+#include "ds_tbl.h"
+enum {{ FILE_ALL_APP_HK_PKTS, FILE_ALL_APP_TLM_PKTS }};
+HK_CopyTable_Array_t copies = {{ {entries[0]} }};
+DS_PacketEntry_t packets[] = {{ {entries[1]} }};
+""", encoding="utf-8")
+    includes = [f"-I{folder}" for folder in sorted((Path(os.environ["SMS_CFS"]).resolve() / "for_tests").glob("table_include_*"))]
+    done = subprocess.run(["gcc", "-std=c99", "-Wall", "-c", tmp_path / "tables.c", "-o", tmp_path / "tables.o", *includes],
+                          capture_output=True, text=True, timeout=60, check=False)
+    assert done.returncode == 0, done.stderr
 
 
 def test_the_housekeeping_of_the_run_is_on_the_bus(cfs):

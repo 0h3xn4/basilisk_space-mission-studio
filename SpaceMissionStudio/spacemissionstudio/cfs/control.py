@@ -38,6 +38,12 @@ _PIPE_DEPTH = 16  # messages with one ID that TO_LAB keeps between two of its re
 #: memory, in 64 or in 32 bits as the user's cFS has them.
 _STATE_64, _STATE_32 = struct.Struct("<4x4B40x2I"), struct.Struct("<4x4B32x2I")
 _HIGH_WORD_AT = messages.TELEMETRY_HEADER + 20  # of the first size: 0 in 64 bits; in 32 bits the second size, never 0
+_EVENT = struct.Struct("<20sHH8x122s")  # of cFE EVS after its header: app, number, kind, (two IDs), text
+_ERROR = 3  # the kind from which on an event is a failure
+TABLE_WAIT_S = 0.5  # [s] for one step with a table when nothing tells its end
+_EVENT_S = 3.0  # [s] for an app of cFS to say what it did
+#: The tables of SC with the stored commands of a plan, and their files (cfs/stored.py).
+PLAN_TABLES = (("SC.ATS_TBL1", "/cf/sc_ats1.tbl"), ("SC.ATS_TBL2", "/cf/sc_ats2_test.tbl"))
 _MOST_APPS = 1000  # more: the numbers are in another byte order or layout
 
 
@@ -97,6 +103,71 @@ def status(bus, command_port: int, telemetry_port: int, limit_s: float) -> CfsSt
     again = bytes.fromhex(bus.waitFor(messages.ES_HOUSEKEEPING, 2 * _ANSWER_S))
     version, apps = housekeeping(again or answer)
     return CfsStatus(version, apps, time.monotonic() - asked_s)
+
+
+def _ask(bus, command: tuple[int, int, bytes], app: str, words: str, purpose: str) -> None:
+    """Send ``command`` and wait until ``app`` says ``words`` in an event. Raises :class:`CfsError` when it, or SC about its
+    tables, says that this failed, or says nothing."""
+    while bus.waitFor(messages.EVENTS, 0.0):
+        pass  # what was said before
+    message_id, function, octets = command
+    bus.command(message_id, function, octets.hex())
+    end_s = time.monotonic() + _EVENT_S
+    while (left_s := end_s - time.monotonic()) > 0.0:
+        message = bytes.fromhex(bus.waitFor(messages.EVENTS, left_s))[messages.TELEMETRY_HEADER:]
+        if len(message) < _EVENT.size:
+            continue
+        name, _number, kind, text = (part.split(b"\0")[0].decode("ascii", "replace") if isinstance(part, bytes) else part
+                                     for part in _EVENT.unpack_from(message))
+        if name == app and words in text:
+            return
+        if kind >= _ERROR and name in (app, "SC"):
+            raise CfsError(f"cFS cannot {purpose}. {name} says: {text}")
+    raise CfsError(f"cFS cannot {purpose}: its app {app} did not answer")
+
+
+def arm_limits(bus, sequences: int) -> None:
+    """LC and SC decide the mode changes from now on. Both are off when cFS starts."""
+    purpose = "decide the mode changes"
+    _ask(bus, (messages.SC_COMMANDS, messages.SC_ENABLE_GROUP, struct.pack("<2H", 1, sequences)), "SC", "Enable RTS group", purpose)
+    _ask(bus, (messages.LC_COMMANDS, messages.LC_SET_STATE, struct.pack("<2H", messages.LC_ACTIVE, 0)), "LC", "Set LC state", purpose)
+    _ask(bus, (messages.LC_COMMANDS, messages.LC_RESET_ACTIONPOINT, struct.pack("<2H", messages.LC_ALL, 0)), "LC", "Reset AP stats",
+         purpose)
+    _ask(bus, (messages.LC_COMMANDS, messages.LC_SET_ACTIONPOINT, struct.pack("<2H", messages.LC_ALL, messages.LC_ACTIVE)), "LC",
+         "Set AP state", purpose)
+
+
+def _table_commands(table: str, file: str) -> tuple[tuple[int, bytes], ...]:
+    """Load, validate, activate: function code and arguments."""
+    return ((messages.TABLE_LOAD, struct.pack("64s", file.encode())),
+            (messages.TABLE_VALIDATE, struct.pack("<H40s", 0, table.encode())),
+            (messages.TABLE_ACTIVATE, struct.pack("40s", table.encode())))
+
+
+def load_plan(bus) -> None:
+    """SC has the stored commands of the plan, and none runs. The second table is not there when one is enough."""
+    purpose = "load the stored commands of the plan"
+    bus.command(messages.SC_COMMANDS, messages.SC_STOP, "")
+    for place, (table, file) in enumerate(PLAN_TABLES):
+        said = "Successful load", "validation successful", "Successfully Updated"
+        for (function, octets), words in zip(_table_commands(table, file), said):
+            try:
+                _ask(bus, (messages.TABLE_COMMANDS, function, octets), "CFE_TBL", words, purpose)
+            except CfsError as problem:
+                if place == 0:
+                    raise CfsError(f"{problem}. Build cFS with the tables that 'cfs files --plan' writes") from None
+                return
+
+
+def start_plan(bus) -> None:
+    """The same for a run that has started, and SC starts them. Nothing comes back here: the run has the port. SC leaves
+    out what is past."""
+    bus.command(messages.SC_COMMANDS, messages.SC_STOP, "")
+    for table, file in PLAN_TABLES:
+        for function, octets in _table_commands(table, file):
+            bus.command(messages.TABLE_COMMANDS, function, octets.hex())
+            time.sleep(TABLE_WAIT_S)
+    bus.command(messages.SC_COMMANDS, messages.SC_START, struct.pack("<2H", 1, 0).hex())
 
 
 def _silence(command_port: int, telemetry_port: int) -> str:

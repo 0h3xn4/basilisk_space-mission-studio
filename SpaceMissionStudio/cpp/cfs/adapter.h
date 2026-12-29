@@ -64,7 +64,7 @@ typedef enum {
 
 /* What a scenario has. */
 typedef struct {
-    uint16_t command_id, housekeeping_id, event_id, parameter_id;
+    uint16_t command_id, housekeeping_id, monitor_id, event_id, parameter_id;
     uint8_t can_disable;
     uint16_t modes, wheels, devices;
     uint32_t parameters;
@@ -77,7 +77,7 @@ typedef struct {
     uint32_t accepted, refused;
     uint16_t mode; /* in force; the caller keeps it up to date */
     uint8_t enabled, last_code, last_result;
-    uint16_t housekeeping_count, event_count, parameter_count;
+    uint16_t housekeeping_count, monitor_count, event_count, parameter_count;
     uint32_t events;
 } sms_adapter;
 
@@ -89,7 +89,7 @@ typedef struct {
     const uint8_t* arguments; /* of a program's command, in the message */
 } sms_command;
 
-/* SMS_HK, SMS_EVENT and SMS_PARAMETER after their header of 16 octets. */
+/* SMS_HK, SMS_MONITOR, SMS_EVENT and SMS_PARAMETER after their header of 16 octets. */
 typedef struct {
     uint32_t accepted, refused, heartbeat;
     uint16_t mode;
@@ -97,7 +97,13 @@ typedef struct {
     uint16_t spare;
 } sms_housekeeping;
 
-enum { SMS_EVENT_TEXT = 104 };
+enum { SMS_SIGNALS = 7, SMS_EVENT_TEXT = 104 };
+/* What the mode changes of a scenario look at, for the app LC of cFS, which compares numbers of 32 bits. */
+typedef struct {
+    float signals[SMS_SIGNALS]; /* in the order of schema/flight_software.py MODE_SIGNALS; no number: not in this run */
+    uint32_t mode;
+} sms_monitor;
+
 typedef enum { SMS_DEBUG = 1, SMS_INFORMATION = 2, SMS_ERROR = 3 } sms_event_kind; /* as the event types of cFE */
 typedef struct {
     uint32_t number;
@@ -126,6 +132,7 @@ const char* sms_result_text(sms_result result);
 
 /* Each writes one message to `out` and returns its octets. */
 size_t sms_adapter_housekeeping(sms_adapter* adapter, uint32_t heartbeat, sms_cfs_time time, uint8_t* out);
+size_t sms_adapter_monitor(sms_adapter* adapter, const sms_monitor* monitor, sms_cfs_time time, uint8_t* out);
 size_t sms_adapter_event(sms_adapter* adapter, sms_event_kind kind, const char* text, sms_cfs_time time, uint8_t* out);
 size_t sms_adapter_parameter(sms_adapter* adapter, uint32_t number, double value, sms_cfs_time time, uint8_t* out);
 

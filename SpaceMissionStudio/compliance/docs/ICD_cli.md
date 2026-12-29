@@ -41,6 +41,7 @@ run a scenario headlessly and export results to CSV
 | `--cfs-spacecraft` | whose flight software is on the bus (default: the only spacecraft) |
 | `--cfs-copy` | send a copy of each message of cFS and of the run to this port, for a ground tool |
 | `--cfs-lockstep` | do not run at real time: each step waits until cFS has sent the message with this ID, such as 0x0A12, for at most 0.5 s ('cfs describe' lists them) |
+| `--cfs-plan` | the app SC of cFS loads the stored commands of the plan, which 'cfs files --plan' wrote and the build of cFS has, and starts them with the run |
 
 ## `pipeline`
 
@@ -563,6 +564,11 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--ground-commands` | the ground tool may send commands. Each one is recorded in ground_commands_<spacecraft>.txt in the folder of --trace-dir (over udp, '--ground-link udp:PORT:PORT' gives the port for them) |
 | `--repeat-commands` | repeat the commands of a record at their steps: the run is then the same as the recorded one. Repeat the option for each spacecraft with a record |
 | `--ground-link-wait` | how long the run waits before its first step for the ground tool to connect (tcp; default 60; 0: start at once) |
+| `--cfs` | the run is on the Software Bus of the NASA cFS that you have started on this computer: the ports of CI_LAB and TO_LAB. The run then takes as long as its simulated time |
+| `--cfs-spacecraft` | whose flight software is on the bus (default: the only spacecraft) |
+| `--cfs-copy` | send a copy of each message of cFS and of the run to this port, for a ground tool |
+| `--cfs-lockstep` | do not run at real time: each step waits until cFS has sent the message with this ID, such as 0x0A12, for at most 0.5 s ('cfs describe' lists them) |
+| `--cfs-plan` | the app SC of cFS loads the stored commands of the plan, which 'cfs files --plan' wrote and the build of cFS has, and starts them with the run |
 
 ## `fil`
 
@@ -647,7 +653,7 @@ NASA cFS, the open flight software framework: test the connection, list the mess
 
 | Argument | Help |
 |---|---|
-| `action {status,describe,files,send}` |  |
+| `action {status,describe,files,send,start-plan}` |  |
 
 ## `make-tle`
 

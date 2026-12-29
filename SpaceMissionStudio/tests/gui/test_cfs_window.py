@@ -217,3 +217,42 @@ def test_the_how_to_opens_in_the_app(window):
     """The button shows the bundled page."""
     window.run_page.cfs.how_to_button.click()
     assert window._model_dialog.windowTitle() == "How-to" and window._model_dialog.path.name == "cfs.md"
+
+
+def test_the_files_get_the_plan_and_a_run_starts_it(window, qtbot, tmp_path, bus):
+    """The choice needs a plan of this scenario. The button in the run does the same later, and the Timeline has the events."""
+    from spacemissionstudio.engine import events
+    from spacemissionstudio.gui.event_timeline_widget import CFS_BOX
+    from cfs_stand_in import with_plan
+
+    section, live, folder = window.run_page.cfs, window.run_page.cfs_live, tmp_path / "files"
+    folder.mkdir()
+    window.show_view(window.run_page)
+    assert not section.plan_files_check.isEnabled() and "has no plan" in section.plan_files_check.toolTip()
+    flown = window.scenario_editor.to_scenario()
+    plan = with_plan(flown, [(2.0, 5.0)])
+    path = tmp_path / "planned.json"
+    flown.save(path)
+    assert window.open_path(path)
+    window.plan_widget._set_plan(plan)
+    window.show_view(window.run_page)
+    section.refresh()
+    section.plan_files_check.setChecked(True)
+    section.write_files(str(folder))
+    qtbot.waitUntil(lambda: section._worker is None, timeout=_LONG_MS)
+    assert "They fit this scenario" in section.files_label.text(), section.files_label.text()
+    assert (folder / "tables" / "sc_ats1.c").exists()
+    section.plan_files_check.setChecked(False)
+    assert "for another plan" in section.files_label.text()
+
+    section.plan_check.setChecked(True)
+    before = window.run_history.next_number
+    window.run_action.trigger()
+    qtbot.waitUntil(lambda: live.plan_button.isEnabled() and len(bus.seen[0x18A9]) == 2, timeout=_LONG_MS)
+    live.plan_button.click()
+    qtbot.waitUntil(lambda: live.send_label.text().startswith("The plan is sent"), timeout=_LONG_MS)
+    _end(window, qtbot, before)
+    assert [message[6] for message in bus.seen[0x18A9]] == [3, 2, 3, 2, 3]
+    timeline = window.event_timeline_widget
+    assert any(event.kind == events.CFS_EVENT and "ATS A" in event.label for event in timeline.events)
+    assert not timeline.kind_boxes[CFS_BOX].isHidden()

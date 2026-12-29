@@ -40,6 +40,10 @@ def cmd_cfs(args: argparse.Namespace) -> int:
             found = describe.status(args.cfs)
             print(found.text())
             return 0 if found.connected else 3
+        if args.action == "start-plan":
+            describe.start_plan(args.cfs)
+            print("Sent. The events of SC in the run say whether it started")
+            return 0
         if args.action == "send":
             describe.send(args.command, args.arguments, args.cfs, args.command_base)
             print("Sent. The run shows the result as an event" if ":" not in args.command else "Sent")
@@ -48,7 +52,7 @@ def cmd_cfs(args: argparse.Namespace) -> int:
         if args.action == "files":
             from ..cfs.files import STEPS_NAME, write_files
 
-            written = write_files(scenario, args.out, args.spacecraft, str(args.scenario.resolve().parent), args.sil)
+            written = write_files(scenario, args.out, args.spacecraft, str(args.scenario.resolve().parent), args.sil, _plan(args))
             print("\n".join(f"written: {path}" for path in written))
             print(f"{STEPS_NAME} has the steps.")
             return 0
@@ -67,6 +71,18 @@ def cmd_cfs(args: argparse.Namespace) -> int:
         print(f"ERROR: could not describe the link to cFS: {exc}", file=sys.stderr)
         return 3
     return 0
+
+
+def _plan(args: argparse.Namespace):
+    from ..cfs.errors import CfsError
+    from ..operations.plan import Plan
+
+    if args.plan is None:
+        return None
+    try:
+        return Plan.load(args.plan)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise CfsError(f"{args.plan} is not a plan of 'plan schedule': {exc}") from None
 
 
 def link_arg(text: str):
@@ -101,6 +117,9 @@ def add_cfs_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--cfs-lockstep", type=_id_arg, metavar="ID", default=None,
                         help="do not run at real time: each step waits until cFS has sent the message with this ID, such as "
                              "0x0A12, for at most 0.5 s ('cfs describe' lists them)")
+    parser.add_argument("--cfs-plan", action="store_true",
+                        help="the app SC of cFS loads the stored commands of the plan, which 'cfs files --plan' wrote and the build "
+                             "of cFS has, and starts them with the run")
 
 
 @contextlib.contextmanager
@@ -112,15 +131,15 @@ def cfs_session_of(args: argparse.Namespace, scenario, spacecraft: str | None = 
     from ..cfs.errors import CfsError
 
     if args.cfs is None:
-        if args.cfs_spacecraft or args.cfs_copy or args.cfs_lockstep:
-            raise CfsError("--cfs-spacecraft, --cfs-copy and --cfs-lockstep need --cfs")
+        if args.cfs_spacecraft or args.cfs_copy or args.cfs_lockstep or args.cfs_plan:
+            raise CfsError("--cfs-spacecraft, --cfs-copy, --cfs-lockstep and --cfs-plan need --cfs")
         yield None
         return
     from ..cfs.session import CfsSession
 
     try:
         link = replace(args.cfs, spacecraft=args.cfs_spacecraft or spacecraft, copy_port=args.cfs_copy, wait_for=args.cfs_lockstep,
-                       pace=args.cfs_lockstep is None)
+                       pace=args.cfs_lockstep is None, start_plan=args.cfs_plan)
     except ValueError as exc:
         raise CfsError(str(exc)) from None
     with CfsSession(link, scenario) as session:
@@ -129,7 +148,7 @@ def cfs_session_of(args: argparse.Namespace, scenario, spacecraft: str | None = 
 
 
 def add_cfs_command(subparsers) -> None:
-    """``cfs status``, ``cfs describe``, ``cfs files`` and ``cfs send``."""
+    """``cfs status``, ``cfs describe``, ``cfs files``, ``cfs send`` and ``cfs start-plan``."""
     parser = subparsers.add_parser("cfs", help="NASA cFS, the open flight software framework: test the connection, list the "
                                                "messages and commands of a run, write its files, or send a command ('run --cfs' connects)")
     actions = parser.add_subparsers(dest="action", required=True)
@@ -137,8 +156,10 @@ def add_cfs_command(subparsers) -> None:
     describe = actions.add_parser("describe", help="list what a run of a scenario has for cFS: message IDs, parameters, modes, "
                                                    "devices and commands")
     files = actions.add_parser("files", help="write what a cFS needs for a scenario: the change of its schedule table, C headers, "
-                                             "the lists of commands and parameters, and the steps")
+                                             "the stored commands of a plan and the mode changes as tables of its apps SC and LC, the lists of commands and parameters, and the steps")
     files.add_argument("--out", type=Path, required=True, metavar="FOLDER", help="the folder for the files")
+    files.add_argument("--plan", type=Path, metavar="PLAN.json", default=None,
+                       help="a plan of 'plan schedule': its command schedule becomes stored commands of the app SC")
     for action in (describe, files):
         action.add_argument("scenario", type=Path)
         action.add_argument("--spacecraft", metavar="NAME", default=None, help="which one (default: the only one)")
@@ -152,7 +173,9 @@ def add_cfs_command(subparsers) -> None:
                       help="its numbers; for MESSAGE_ID:FUNCTION_CODE its octets as hexadecimal digits")
     send.add_argument("--command-base", type=_id_arg, metavar="ID", default=messages.COMMAND_BASE,
                       help="the message ID of the run's commands, when the scenario has another one than 0x1A00")
-    for action in (status, send):
+    start = actions.add_parser("start-plan", help="the app SC of cFS loads the stored commands of the plan and starts them, during a "
+                                                  "run. 'run --cfs-plan' does it with the start of the run")
+    for action in (status, send, start):
         _add_address(action, "the ports of CI_LAB and TO_LAB (default: 127.0.0.1:1234:2234)")
-    for action in (status, describe, files, send):
+    for action in (status, describe, files, send, start):
         action.set_defaults(func=cmd_cfs)

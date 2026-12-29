@@ -25,6 +25,7 @@
 #include "architecture/msgPayloadDefC/PowerStorageStatusMsgPayload.h"
 #include "architecture/msgPayloadDefC/RWSpeedMsgPayload.h"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <vector>
@@ -42,6 +43,8 @@ class ModeSwitch : public SysModel {
     enum Signal { PointingError, BodyRate, WheelSpeed, Battery, Sunlight, TimeInMode, ElapsedTime };
     /// @brief A transition from any mode.
     static constexpr int AnyMode = -1;
+    /// @brief How many signals there are.
+    static constexpr int Signals = ElapsedTime + 1;
 
     /// @brief The next mode; it must live longer than this module.
     /// @param guidance its guidance
@@ -76,11 +79,18 @@ class ModeSwitch : public SysModel {
     double battery_capacity_ws = 0.0;         //!< [W*s] of the battery
     std::vector<double> wheel_limits_rad_s;   //!< [rad/s] each wheel's largest speed
     double record_interval_s = 0.0;           //!< [s] between two entries of the logs; 0: each step
+    bool decides = true;                      //!< false: the app LC of cFS decides, and dueLog tells when this would have
     int active = 0;                           //!< the mode in force
     std::vector<double> tLog;                 //!< [s] when each entry of the logs was made
     std::vector<double> modeLog;              //!< the mode in force
     std::vector<double> pointingErrorDegLog;  //!< [deg] the angle from the attitude it asks for
     std::vector<double> switchLog;            //!< of each switch: time [s], transition (-1: a command), mode
+    std::vector<double> dueLog;               //!< while another one decides: time [s], transition
+
+#ifndef SWIG
+    /// The value of each Signal in the last step, in this order; no number: this run does not have it.
+    const std::array<float, Signals>& signals() const { return signals_; }
+#endif
 
   private:
 #ifndef SWIG
@@ -91,6 +101,7 @@ class ModeSwitch : public SysModel {
     };
 
     double error_deg();
+    void read_signals(double t);
     double signal(int which, double t);
     bool due(std::size_t index, double t);
     void start(int mode, int transition, double t);
@@ -98,6 +109,8 @@ class ModeSwitch : public SysModel {
     std::vector<ModeGuidance*> guidance_;
     std::vector<Transition> transitions_;
     std::map<std::size_t, double> held_from_;  // transition: since when its condition holds [s]
+    std::array<float, Signals> signals_{};
+    bool told_ = false;                        // dueLog has the change that the mode in force waits for
     double since_s_ = 0.0;                     // when the mode in force began
     bool logged_ = false;
     double last_log_s_ = 0.0;

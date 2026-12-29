@@ -196,6 +196,11 @@ size_t sms_adapter_housekeeping(sms_adapter* adapter, uint32_t heartbeat, sms_cf
     return telemetry(adapter->table.housekeeping_id, &adapter->housekeeping_count, time, &data, sizeof data, out);
 }
 
+size_t sms_adapter_monitor(sms_adapter* adapter, const sms_monitor* monitor, sms_cfs_time time, uint8_t* out)
+{
+    return telemetry(adapter->table.monitor_id, &adapter->monitor_count, time, monitor, sizeof *monitor, out);
+}
+
 size_t sms_adapter_event(sms_adapter* adapter, sms_event_kind kind, const char* text, sms_cfs_time time, uint8_t* out)
 {
     sms_event data;

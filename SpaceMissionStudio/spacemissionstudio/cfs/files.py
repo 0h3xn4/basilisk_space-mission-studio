@@ -17,7 +17,8 @@
 #
 
 """The files that the user of a cFS needs for a scenario (docs/cfs/CFS_PLAN.md,
-section 8): the entry for its schedule table, two C headers with the message
+section 8): the entry for its schedule table, the stored commands and limits
+as tables of its apps SC and LC (:mod:`.stored`), two C headers with the message
 IDs and the structures, the XTCE file for a ground tool, the lists of
 commands and parameters, where each entry comes from, and the steps.
 
@@ -35,7 +36,8 @@ from pathlib import Path
 
 from ..fsw_export.packets import SCALARS, flat_name
 from ..ground_link.files import write_texts, written_for
-from . import messages
+from ..schema.cfs import SAMPLE_SEQUENCES
+from . import messages, stored
 from .errors import CfsError
 from .flight_software import FlightSoftware, PortMessage, config_of
 from .session import COMMAND_PORT, TELEMETRY_PORT
@@ -64,45 +66,58 @@ SCHEDULE_COMMAND = (
 
 
 def write_files(scenario, folder, spacecraft: str | None = None, model_base_dir: str | None = None,
-                program: str | None = None) -> list[Path]:
+                program: str | None = None, plan=None) -> list[Path]:
     """Write the files for ``spacecraft`` (None: the only one) of ``scenario``
     into ``folder``; returns their paths. A file that an earlier call wrote
     is replaced. Any other file that is in the way stops the call before it
-    writes anything. ``program``: as in :func:`~.describe.describe`."""
+    writes anything. ``program``: as in :func:`~.describe.describe`.
+    ``plan``: the ``operations.plan.Plan`` whose command schedule becomes
+    stored commands."""
     from .describe import describe
 
     software = describe(scenario, spacecraft, model_base_dir, program)
-    return write_texts(Path(folder).resolve(), texts(scenario, software), what_for(scenario, software.spacecraft, program),
-                       RECORD_NAME,
-                       CfsError)
+    schedule = stored.schedule_of(scenario, software, plan) if plan is not None else None
+    return write_texts(Path(folder).resolve(), texts(scenario, software, schedule),
+                       what_for(scenario, software.spacecraft, program, plan), RECORD_NAME, CfsError, tidy=True)
 
 
-def what_for(scenario, spacecraft: str, program: str | None = None) -> dict:
+def what_for(scenario, spacecraft: str, program: str | None = None, plan=None) -> dict:
     """What the files were written for: they fit a run while it is the same."""
     text = json.dumps(scenario.to_dict(), sort_keys=True)
-    return {"scenario": hashlib.sha256(text.encode("utf-8")).hexdigest(), "spacecraft": spacecraft} | (
-        {"program": str(program)} if program else {})
+    found = {"scenario": hashlib.sha256(text.encode("utf-8")).hexdigest(), "spacecraft": spacecraft}
+    if program:
+        found["program"] = str(program)
+    if plan is not None:
+        from ..operations.exports import plan_sha256
+
+        found["plan"] = plan_sha256(plan)
+    return found
 
 
-def files_text(folder, scenario, spacecraft: str, program: str | None = None) -> str:
+def files_text(folder, scenario, spacecraft: str, program: str | None = None, plan=None) -> str:
     """Whether the files in ``folder`` are for this run, in words; "" when the app wrote none there."""
     written, made_for = written_for(folder, RECORD_NAME)
     if not written:
         return ""
-    if made_for == what_for(scenario, spacecraft, program):
+    wanted = what_for(scenario, spacecraft, program, plan)
+    if made_for == wanted:
         return f"Written {written}. They fit this scenario."
     if made_for.get("spacecraft") != spacecraft:
         return f"Written {written} for the spacecraft {made_for.get('spacecraft')}. Write them again."
     if made_for.get("program") != (str(program) if program else None):
         return f"Written {written} for another flight software: the program is a different one. Write them again."
+    if made_for.get("scenario") == wanted["scenario"]:
+        return (f"Written {written} for another plan. Write them again." if made_for.get("plan") else
+                f"Written {written} without the plan. Write them again when cFS must fly it.")
     return f"Written {written} for an older version of the scenario. Write them again."
 
 
-def texts(scenario, software: FlightSoftware) -> dict[str, str]:
+def texts(scenario, software: FlightSoftware, schedule: stored.Schedule | None = None) -> dict[str, str]:
     """Each file's place in the folder and its text."""
     return {ENTRY_NAME: schedule_entry(), IDS_NAME: message_ids(scenario, software), STRUCTURES_NAME: structures(software),
             XTCE_NAME: xtce(software), COMMANDS_NAME: commands(software), PARAMETERS_NAME: parameters(software),
-            SOURCES_NAME: sources(scenario, software), STEPS_NAME: steps(scenario, software)}
+            **stored.tables(scenario, software, schedule),
+            SOURCES_NAME: sources(scenario, software, schedule), STEPS_NAME: steps(scenario, software, schedule)}
 
 
 # -- the table ---------------------------------------------------------------------------------------------------
@@ -299,7 +314,7 @@ def _plain(text: str) -> str:
     return text.lstrip("- ").strip()
 
 
-def sources(scenario, software: FlightSoftware) -> str:
+def sources(scenario, software: FlightSoftware, schedule: stored.Schedule | None = None) -> str:
     """``SOURCES.md``: where each entry comes from."""
     index = next(number for number, each in enumerate(scenario.spacecraft) if each.name == software.spacecraft)
     craft, config = f"spacecraft[{index}]", config_of(scenario, software.spacecraft)
@@ -327,10 +342,40 @@ def sources(scenario, software: FlightSoftware) -> str:
         lines += ["", "## Parameters", "", "| Number | Parameter | Field |", "|---|---|---|"]
         lines += [f"| {each.number} | {each.name} | {f'{craft}.{each.scenario_path}' if each.scenario_path else 'the default of the module'} |"
                   for each in software.parameters]
+    lines += _limit_sources(scenario, software) + (_command_sources(schedule) if schedule is not None else [])
     mission = config.mission
     lines += ["", "## Time", "", f"The run starts at {scenario.epoch_utc} UTC (epoch_utc). cFS counts {mission.time_scale} from "
               f"{mission.epoch}, with {mission.leap_seconds} leap seconds ({craft}.cfs.mission).", ""]
     return "\n".join(lines)
+
+
+def _limit_sources(scenario, software: FlightSoftware) -> list[str]:
+    """The mode changes as cFS has them."""
+    limits = stored.limits_in(scenario, software.spacecraft)
+    if not limits.changes:
+        return []
+    lines = ["", "## Mode changes as limits", ""]
+    if limits.problem or not software.modes:
+        return [*lines, f"No tables: {limits.problem or 'the program of a SIL run has the modes'}."]
+    lines += ["| Actionpoint of LC | Sequence of SC | Mode change | LC compares with | Looks | Field |", "|---|---|---|---|---|---|"]
+    for limit in limits.limits:
+        value = limits.changes[limit.transition].value
+        lines.append(f"| {limit.number} | {limit.number + 1} | {_cell(limits.text(limit))} | {stored.as_seen(value):.9g} | {limit.count} | "
+                     f"{limits.field}[{limit.transition}] |")
+    return [*lines, "", f"LC looks each {limits.sample_s:g} s of the simulation (cfs.limits.sample_s)."]
+
+
+def _command_sources(schedule: stored.Schedule) -> list[str]:
+    """The commands of the plan."""
+    lines = ["", "## Stored commands", "", "| Sequence | Number | Time [s] | After the plan [s] | Command | Activity and request |",
+             "|---|---|---|---|---|---|"]
+    lines += [f"| {place} | {number} | {command.time_s} | {command.waits_s:.2f} | {command.name} {command.first} "
+              f"{'any' if command.second == messages.ANY_MODE else command.second} | {_cell(command.source)} |"
+              for place, sequence in enumerate(schedule.sequences, 1) for number, command in enumerate(sequence, 1)]
+    for title, texts_ in (("Not in the sequences:", schedule.left_out), ("SC is later than the plan:", stored.schedule_notes(schedule))):
+        if texts_:
+            lines += ["", title, "", *(f"- {_cell(text)}" for text in texts_)]
+    return lines
 
 
 def _because(name: str, craft: str) -> str:
@@ -343,10 +388,37 @@ def _cell(text: str) -> str:
     return text.replace("|", "\\|")
 
 
-def steps(scenario, software: FlightSoftware) -> str:
+def _table_steps(scenario, software: FlightSoftware, schedule: stored.Schedule | None) -> tuple[str, str, list[tuple[str, str]]]:
+    """What the tables of SC and LC add to the second step and to the last one, and to the list of files."""
+    names = [name for name in stored.tables(scenario, software, schedule) if name.endswith(".c")]
+    if not names:
+        return "", "", []
+    build = ("   Copy each file that ends with .c from the folder tables into\n   sample_defs/tables. They take the place of the "
+             "examples there.\n")
+    more = [name.removeprefix("tables/") for name in names if re.search(r"sc_rts\d+", name) and int(name[-5:-2]) > SAMPLE_SEQUENCES]
+    if more:
+        build += (f"   The app SC of the sample mission has {SAMPLE_SEQUENCES} relative sequences. Set\n   SC_NUMBER_OF_RTS to more, and "
+                  "add to sample_defs/cpu1/install_custom.cmake:\n" + "".join(f"     add_cfe_tables(sc {name})\n" for name in more))
+    listed, run = [], ""
+    if schedule is not None and schedule.sequences:
+        listed.append(("tables/sc_ats*.c", "the plan as stored commands of SC"))
+        run += ('   With "--cfs-plan" SC loads the stored commands of the plan and starts them\n   with the run. Later, in a second '
+                "terminal, this does the same. SC then leaves\n   out what is past:\n     spacemissionstudio cfs start-plan"
+                + (" --sequences 2" if len(schedule.sequences) > 1 else "") + "\n")
+    if any("lc_def" in name for name in names):
+        listed += [("tables/lc_def_*.c", "the mode changes as limits of LC"), ("tables/sc_rts*.c", "what SC does when LC finds one")]
+        decides = config_of(scenario, software.spacecraft).limits.decided_by == "cfs"
+        run += ("   LC decides the mode changes of this scenario (cfs.limits.decided_by).\n" if decides else
+                "   The app decides the mode changes. LC does, when cfs.limits.decided_by is cfs.\n")
+    return build, run, listed
+
+
+def steps(scenario, software: FlightSoftware, schedule: stored.Schedule | None = None) -> str:
     """``README.txt``: what to do with the files."""
+    build, run, tables_listed = _table_steps(scenario, software, schedule)
     listed = "\n".join(f"  {name:<25} {text}" for name, text in (
-        (ENTRY_NAME, "the change of the schedule table"),
+        (ENTRY_NAME, "the change of the schedule table"), *tables_listed,
+        ("tables/hk_ds_entries.txt", "entries for the apps HK and DS, if you use them"),
         (IDS_NAME, "message IDs, function codes and numbers, for C"),
         (STRUCTURES_NAME, "the messages as C structures"),
         (XTCE_NAME, 'the messages in XTCE 1.2, for a ground tool. "--cfs-copy PORT"'),
@@ -369,7 +441,7 @@ firewall, or use a computer without a network.
      git checkout {TESTED_COMMIT}
      git submodule update --init --recursive
 2. Change the schedule table as {ENTRY_NAME} says.
-3. For an app of your own that uses the messages, copy the two headers of the
+{build}3. For an app of your own that uses the messages, copy the two headers of the
    folder inc into sample_defs/inc. A run needs no such app.
 4. Build:
      make native_std.prep
@@ -383,7 +455,7 @@ firewall, or use a computer without a network.
      spacemissionstudio cfs status
 7. Start the run. It takes as long as its simulated time:
      spacemissionstudio run SCENARIO.json --out-dir out --cfs 127.0.0.1:{COMMAND_PORT}:{TELEMETRY_PORT}
-
+{run}
 The files:
 {listed}
 

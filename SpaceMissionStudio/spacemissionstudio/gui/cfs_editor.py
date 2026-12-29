@@ -17,8 +17,9 @@
 #
 
 """Scenario › NASA cFS: how often the messages of a spacecraft's flight
-software go to the Software Bus of cFS, with which message IDs, and how the
-user's cFS counts its time (``schema.cfs``, decision CFS-19). One spacecraft
+software go to the Software Bus of cFS, with which message IDs, who decides
+the mode changes, and how the user's cFS counts its time (``schema.cfs``,
+decision CFS-19). One spacecraft
 at a time; Apply checks the values as Validate does and hands them on
 (``section_changed``: the window gives them to the Scenario editor, one Undo
 step).
@@ -35,7 +36,8 @@ from collections.abc import Callable
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFormLayout, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from ..schema.cfs import TIME_SCALES, CfsConfig, CfsMessageConfig, CfsMissionConfig
+from ..schema.cfs import (MOST_SEQUENCES, TIME_SCALES, CfsConfig, CfsLimitsConfig, CfsMessageConfig, CfsMissionConfig,
+                          limits_problem)
 from .background_threads import start_detached
 from .firmware_editor import RecordList, _ApplyBar, _heading, _note
 from .ground_link_process import LinkWorker
@@ -86,7 +88,7 @@ class CfsEditor(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(SPACE["md"])
         column.addWidget(_note("How the messages of the flight software go to the Software Bus of a cFS (core Flight System of "
-                               "NASA). It changes no result. Run › Run connects a run to cFS."))
+                               "NASA). It changes no result, but for the mode changes when cFS decides them. Run › Run connects a run to cFS."))
         column.addLayout(self._build_form())
         self.messages = RecordList("Messages with values of their own", CfsMessageConfig, MESSAGE_COLUMNS, self._new_message,
                                    "message", section=SECTION)
@@ -99,6 +101,10 @@ class CfsEditor(QWidget):
         column.addWidget(self.messages)
         self.message_note = _note("")
         column.addWidget(self.message_note)
+        column.addWidget(_heading("Mode changes"))
+        column.addLayout(self._build_limits())
+        self.limits_note = _note("")
+        column.addWidget(self.limits_note)
         column.addWidget(_heading("Time of your cFS"))
         column.addLayout(self._build_time())
         column.addWidget(_note("The run sets the time of cFS to that of the scenario. These values are those of the sample "
@@ -129,6 +135,33 @@ class CfsEditor(QWidget):
         self.command_base = _text("The message ID of the commands that the apps of cFS send to the flight software, such as 0x1A00.")
         form.addRow("Message ID of the commands", self.command_base)
         return form
+
+    def _build_limits(self) -> QFormLayout:
+        form = QFormLayout()
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
+        self.decided_by = ComboBox()
+        for name, value in (("The app", "app"), ("cFS", "cfs")):
+            self.decided_by.addItem(name, value)
+        self.decided_by.setToolTip("Who decides the mode changes of Software › Modules and modes. cFS: its apps LC (Limit Checker) "
+                                   "and SC (Stored Command) do, with the tables of the files for cFS.")
+        form.addRow("Decided by", self.decided_by)
+        self.sample = NumberField("s", 0.001, 1.0e7, decimals=3, step=1.0)
+        self.sample.setToolTip("The time of the simulation between two looks of LC at the limits. It must be a multiple of the step "
+                               "of the run.")
+        form.addRow("LC looks every", self.sample)
+        self.sequences = SpinBox()
+        self.sequences.setRange(1, MOST_SEQUENCES)
+        self.sequences.setToolTip("How many relative sequences the app SC of your cFS has (SC_NUMBER_OF_RTS). A mode change needs one "
+                                  "for each mode that it can start from.")
+        form.addRow("Relative sequences of SC", self.sequences)
+        self.decided_by.currentIndexChanged.connect(lambda _index: self._show_limits())
+        return form
+
+    def _show_limits(self) -> None:
+        by_cfs = self.decided_by.currentData() == "cfs"
+        self.limits_note.setText("Each run needs a cFS that was built with the files for this scenario. A run without one does not "
+                                 "start." if by_cfs else "The files for cFS have the mode changes as limits of LC too. LC does not "
+                                 "look at them.")
 
     def _build_time(self) -> QFormLayout:
         form = QFormLayout()
@@ -242,7 +275,8 @@ class CfsEditor(QWidget):
     def _values(self) -> CfsConfig:
         """The fields as edited, without the table."""
         return CfsConfig(self.interval.value(), self.telemetry_base.text().strip(), self.command_base.text().strip(),
-                         CfsMissionConfig(self.epoch.text().strip(), self.scale.currentText(), self.leaps.value()))
+                         CfsMissionConfig(self.epoch.text().strip(), self.scale.currentText(), self.leaps.value()),
+                         limits=CfsLimitsConfig(self.decided_by.currentData(), self.sample.value(), self.sequences.value()))
 
     def _show_spacecraft(self, name: str) -> None:
         table = self.messages.table
@@ -256,7 +290,11 @@ class CfsEditor(QWidget):
         self.epoch.setText(section.mission.epoch)
         self.scale.setCurrentText(section.mission.time_scale)
         self.leaps.setValue(section.mission.leap_seconds)
+        self.decided_by.setCurrentIndex(max(0, self.decided_by.findData(section.limits.decided_by)))
+        self.sample.setValue(section.limits.sample_s)
+        self.sequences.setValue(section.limits.sequences)
         self._show_scale()
+        self._show_limits()
         if texts is None:
             table.set_records([_shown(message) for message in section.messages])
         else:
@@ -271,6 +309,12 @@ class CfsEditor(QWidget):
             message.id = message.id or None
         return None if section.empty else section
 
+    def _check_limits(self, name: str, section: CfsConfig) -> None:
+        craft = next(sc for sc in self._scenario.spacecraft if sc.name == name)
+        problem = limits_problem(craft.flight_software, section.limits) if section.limits.decided_by == "cfs" else ""
+        if problem:
+            raise ValueError(f"cFS cannot decide the mode changes: {problem}")
+
     def apply(self) -> bool:
         """Check the values of the spacecraft shown and hand them on; a
         refusal is shown and nothing changes."""
@@ -281,6 +325,7 @@ class CfsEditor(QWidget):
             section = self.edited_section()
             if section is not None:
                 section.validate(SECTION)
+                self._check_limits(name, section)
         except ValueError as exc:
             self.bar.say(f"Not applied: {exc}", refused=True)
             return False

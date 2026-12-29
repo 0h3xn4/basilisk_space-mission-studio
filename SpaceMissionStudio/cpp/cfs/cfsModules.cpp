@@ -109,6 +109,18 @@ sms::link::Arrival CfsStart::time_answer(int counter, std::int64_t until)
     }
 }
 
+/// When the run starts: half a second from now, or up to a second later, just before a beat of cFS.
+std::int64_t CfsStart::start_time()
+{
+    const std::int64_t beat = beat_id_ == 0 ? 0 : bus_->wait_for(beat_id_, monotonic_ns() + 3 * kSecond / 2, 0).at_ns;
+    const std::int64_t soonest = monotonic_ns() + kSecond / 2;
+    if (beat == 0) {
+        return soonest;
+    }
+    const std::int64_t before = beat - kSecond / 20;
+    return before + (std::max<std::int64_t>(soonest - before, 0) + kSecond - 1) / kSecond * kSecond;
+}
+
 /// Sets the time of cFS, measures how late cFS did it, and corrects it once. The run starts when cFS shows `seconds_`.
 bool CfsStart::set_time()
 {
@@ -143,12 +155,17 @@ bool CfsStart::set_time()
     if (!std::isfinite(late_s)) {
         return false;
     }
-    const std::int64_t origin = monotonic_ns() + kSecond / 2;
+    const std::int64_t origin = start_time();
     const double back_s = static_cast<double>(origin - sent) / 1e9 - late_s;
     const auto back_us = static_cast<std::uint64_t>(std::llround(std::fabs(back_s) * 1e6));
     const std::uint32_t adjust[2] = {static_cast<std::uint32_t>(back_us / 1'000'000), static_cast<std::uint32_t>(back_us % 1'000'000)};
     bus_->command(SMS_CFE_TIME_COMMANDS, back_s > 0 ? SMS_CFE_TIME_SUB_ADJUST : SMS_CFE_TIME_ADD_ADJUST, adjust, sizeof adjust);
     bus_->start_clock(seconds_, origin);
+    if (sequence_ != 0) {
+        sleep_until(origin - kSecond / 4);  // cFE TIME has the new time by then, and SC leaves out what is past
+        const std::uint16_t start[2] = {sequence_, 0};
+        bus_->command(SMS_SC_COMMANDS, SMS_SC_START_SEQUENCE, start, sizeof start);
+    }
     sleep_until(origin);
     return true;
 }
@@ -160,6 +177,7 @@ CfsFlightSoftware::CfsFlightSoftware(int commandId, int telemetryId)
     sms_adapter_table table{};
     table.command_id = static_cast<std::uint16_t>(commandId);
     table.housekeeping_id = static_cast<std::uint16_t>(telemetryId);
+    table.monitor_id = static_cast<std::uint16_t>(telemetryId + 1);
     table.event_id = static_cast<std::uint16_t>(telemetryId + 2);
     table.parameter_id = static_cast<std::uint16_t>(telemetryId + 3);
     sms_adapter_start(&adapter_, &table);
@@ -414,6 +432,29 @@ void CfsTelemetry::addMessage(int id, std::uint64_t payload, std::uint32_t octet
                          reinterpret_cast<const std::int64_t*>(written), intervalNs});
 }
 
+void CfsTelemetry::setMonitor(std::uint64_t intervalNs, int actionpoints)
+{
+    if (intervalNs == 0 || actionpoints < 0 || flight_ == nullptr || flight_->modes_ == nullptr) {
+        throw BasiliskError("cFS link: the monitor needs an interval and a run with modes");
+    }
+    monitor_ns_ = intervalNs;
+    actionpoints_ = actionpoints;
+}
+
+/// LC takes in the message, then looks at its actionpoints: they come one after the other, on one pipe.
+void CfsTelemetry::send_monitor(const sms_cfs_time& time)
+{
+    static_assert(ModeSwitch::Signals == SMS_SIGNALS);
+    sms_monitor monitor{};
+    std::copy(flight_->modes_->signals().begin(), flight_->modes_->signals().end(), monitor.signals);
+    monitor.mode = static_cast<std::uint32_t>(flight_->modes_->active);
+    send(*bus_, [&](std::uint8_t* out) { return sms_adapter_monitor(&flight_->adapter_, &monitor, time, out); });
+    if (actionpoints_ > 0) {
+        const std::uint16_t sample[4] = {0, static_cast<std::uint16_t>(actionpoints_ - 1), 1, 0};
+        bus_->command(SMS_LC_SAMPLE, 0, sample, sizeof sample);
+    }
+}
+
 void CfsTelemetry::waitForAnswer(int id, double limitS)
 {
     answer_id_ = static_cast<std::uint16_t>(id);
@@ -467,6 +508,10 @@ void CfsTelemetry::UpdateState(std::uint64_t currentSimNanos)
         char text[40];
         std::snprintf(text, sizeof text, "mode %d is in force", last_mode_);
         send(bus, [&](std::uint8_t* out) { return sms_adapter_event(&adapter, SMS_INFORMATION, text, time, out); });
+    }
+    if (monitor_ns_ != 0 && currentSimNanos >= monitor_due_ns_) {
+        monitor_due_ns_ = currentSimNanos + monitor_ns_;
+        send_monitor(time);
     }
     if (currentSimNanos >= housekeeping_due_ns_) {
         housekeeping_due_ns_ = currentSimNanos + housekeeping_ns_;

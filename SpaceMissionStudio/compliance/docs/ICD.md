@@ -266,7 +266,7 @@ The scenario file's `schema_version` is currently 47.
 | 44 | A docking can have `port_1_segment`, the name of a segment of an arm or a boom of spacecraft 1 that carries its port. `port_1_b_m`, `axis_1_b` and `up_1_b` are then in the body frame with every joint at zero. `separation_speed_m_s` must then be 0. Written only when set (decisions MB-30 to MB-33) | 2.35.0 or earlier |
 | 45 | The optional `payloads`, the instruments that the mission is flown for: `version` (of the section: the lowest one that its kinds need, 1 for `optical`, 2 for `radar`, 3 for `infrared`, 4 for `receiver`, 5 for `occultation`, 6 for `altimeter`, 7 for `surveillance`, 8 for `broadband`) and `items`, each with `name`, `kind`, `spacecraft` (names; empty: all), `equipment` or `boresight_b`, `along_b`, `altitude_km` [km], `off_nadir_deg` [deg], `power_w` and `standby_power_w` [W], `duty_cycle`, and one record under the name of its kind (`optical`, a camera with its `bands`; `radar`, an imaging radar; `infrared`, a thermal infrared camera with its `bands`; `receiver`, a receiver for the signals of ships, aircraft or devices, with its `regions`; `occultation`, a receiver of weather profiles from navigation satellites; `altimeter`, a radar or laser altimeter; `surveillance`, a camera for other satellites and debris, with its `targets`; `broadband`, an antenna with several beams for users on the ground, with its `places`). A new kind steps the section's version. Written only when there is one (decisions PAY-1 to PAY-6 and PAY-10) | 2.36.0 or earlier |
 | 46 | A spacecraft can have a `ground_link`: `interval_s`, the time between two telemetry packets of a kind; `packets` with a `packet`, its own `interval_s` and `sent`; `commands` with a `command` of the flight software program and its `arguments` (`name`, `unit`, `minimum`, `maximum`). Written only when set. It changes no result (decision GL-18) | 2.36.0 or earlier |
-| 47 | A spacecraft can have the block `cfs`, how it is on the Software Bus of a NASA cFS: `interval_s` [s], the time between two messages of a port; `telemetry_base` and `command_base`, the first message IDs as text (`0x0A00`, `0x1A00`); `mission` with the `epoch`, `time_scale` (`TAI` or `UTC`) and `leap_seconds` [s] of this cFS; `messages` with a `message`, its own `id` and `interval_s`, and `sent`. Written only when set. It changes no result (decision CFS-19) | 2.36.0 or earlier |
+| 47 | A spacecraft can have the block `cfs`, how it is on the Software Bus of a NASA cFS: `interval_s` [s], the time between two messages of a port; `telemetry_base` and `command_base`, the first message IDs as text (`0x0A00`, `0x1A00`); `mission` with the `epoch`, `time_scale` (`TAI` or `UTC`) and `leap_seconds` [s] of this cFS; `messages` with a `message`, its own `id` and `interval_s`, and `sent`; `limits` with who decides the mode changes (`decided_by`, `app` or `cfs`), how often the app LC of cFS looks at them (`sample_s` [s]) and its relative `sequences`. Written only when set. It changes no result, except with `decided_by` `cfs`: then a run needs a cFS, whose commands make the mode changes (decisions CFS-19 and CFS-55) | 2.36.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 4.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1, 2 or 3
@@ -1445,14 +1445,14 @@ When the user chooses them:
 
 | Item | Definition |
 |---|---|
-| Service | `run --cfs` starts it for one run. `cfs status`, `cfs describe` and `cfs send` are its other commands. |
+| Service | `run --cfs` starts it for one run. `cfs status`, `cfs describe`, `cfs files`, `cfs send` and `cfs start-plan` are its other commands. |
 | Parties | A NASA cFS with the apps CI_LAB and TO_LAB, a separate program that the user builds and starts. The app never starts one. |
 | Address | UDP on 127.0.0.1 only: to the port of CI_LAB (1234), and from TO_LAB to a port of the run (2234). |
-| Messages | cFS messages with version 1 of the message IDs, from `0x0A00`: the counters, events and parameters of the link, and one message for each port of the flight software. |
+| Messages | cFS messages with version 1 of the message IDs, from `0x0A00`: the counters, events and parameters of the link, what the mode changes look at, and one message for each port of the flight software. |
 | Commands | The message ID `0x1A00`, with function codes. Each has an answer as an event, with the reason of a refusal. |
 | Normative definition | [cFS on the Software Bus](../../docs/models/cfs.md). `cfs describe` lists the numbers for a scenario. |
 | Time | The seconds of the cFS mission, TAI from 1980-01-01 in its sample mission, in steps of 1/65536 s. |
-| Errors | A wrong message is counted and not used. Without a cFS, or when it stops, the run goes on and says so. |
+| Errors | A wrong message is counted and not used. Without a cFS, or when it stops, the run goes on and says so. A run that needs the cFS for its mode changes or its plan does not start without one. |
 
 ## 6 Validation requirements (E.2.1<6>)
 

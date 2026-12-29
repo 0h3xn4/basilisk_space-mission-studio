@@ -152,8 +152,9 @@ features, is in "Done". These two follow, in this order.
   - Built: M1, the link, the commands and the time; M2, the files for a cFS
     and the settings in the scenario file; M3, the window and the how-to
     (`docs/models/cfs.md`, `docs/user-manual/cfs.md`); M4, the exchange with
-    a flight software program in C++, and such a program with cFS.
-  - Next: M5 to M8 of the plan's section 15.
+    a flight software program in C++, and such a program with cFS; M5, the
+    stored commands of a plan and the mode changes as limits.
+  - Next: M6 to M8 of the plan's section 15.
   - Before the release that has it: the owner or a person who does not know
     cFS does the how-to once, and a person with Windows tries it with WSL.
 

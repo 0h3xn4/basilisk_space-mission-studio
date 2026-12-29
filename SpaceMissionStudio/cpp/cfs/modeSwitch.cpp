@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <optional>
 
 namespace {
@@ -45,6 +46,8 @@ void ModeSwitch::Reset(std::uint64_t currentSimNanos)
     since_s_ = static_cast<double>(currentSimNanos) / 1.0e9;
     held_from_.clear();
     switchLog.clear();
+    dueLog.clear();
+    told_ = false;
 }
 
 double ModeSwitch::error_deg()
@@ -78,6 +81,19 @@ double ModeSwitch::signal(int which, double t)
     }
 }
 
+/// For the app LC. A signal of a device that this spacecraft has, or that no transition looks at, may have no message.
+void ModeSwitch::read_signals(double t)
+{
+    signals_.fill(std::numeric_limits<float>::quiet_NaN());
+    const bool there[Signals] = {true, navInMsg.isLinked(), rwSpeedsInMsg.isLinked(), batteryInMsg.isLinked(),
+                                 eclipseInMsg.isLinked(), true, true};
+    for (int i = 0; i < Signals; ++i) {
+        if (there[i]) {
+            signals_[static_cast<std::size_t>(i)] = static_cast<float>(signal(i, t));
+        }
+    }
+}
+
 /// Whether the condition of the transition has held for long enough.
 bool ModeSwitch::due(std::size_t index, double t)
 {
@@ -95,6 +111,7 @@ void ModeSwitch::start(int mode, int transition, double t)
     active = mode;
     since_s_ = t;
     held_from_.clear();
+    told_ = false;
     switchLog.insert(switchLog.end(), {t, static_cast<double>(transition), static_cast<double>(mode)});
 }
 
@@ -115,9 +132,13 @@ void ModeSwitch::UpdateState(std::uint64_t currentSimNanos)
             first = i;
         }
     }
-    if (first) {
+    if (first && decides) {
         start(transitions_[*first].to, static_cast<int>(*first), t);
+    } else if (first && !told_) {
+        told_ = true;
+        dueLog.insert(dueLog.end(), {t, static_cast<double>(*first)});
     }
+    read_signals(t);
     AttGuidMsgPayload guidance = guidance_[static_cast<std::size_t>(active)]->guidInMsg();
     attGuidOutMsg.write(&guidance, moduleID, currentSimNanos);
     if (record_interval_s <= 0.0 || !logged_ || t - last_log_s_ >= record_interval_s - 1.0e-6) {

@@ -23,13 +23,14 @@ from pathlib import Path
 import pytest
 
 from spacemissionstudio.schema import load_scenario
-from spacemissionstudio.schema.cfs import CfsConfig, CfsMessageConfig, CfsMissionConfig
+from spacemissionstudio.schema.cfs import CfsConfig, CfsLimitsConfig, CfsMessageConfig, CfsMissionConfig
 
 pytestmark = pytest.mark.requires_gui
 
 _TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
 _WHEELS = next(_TEMPLATES.glob("07_*.json"))
 _TWO = next(_TEMPLATES.glob("49_*.json"))
+_MODES = next(_TEMPLATES.glob("56_*.json"))
 _SPEEDS = "reactionWheels_rwSpeedOutMsg"
 
 
@@ -63,10 +64,13 @@ def test_each_value_is_edited_and_applied(qtbot):
     page.epoch.setText("2000-01-01T00:00:00")
     page.leaps.setValue(32)
     page.scale.setCurrentText("UTC")
+    page.sample.setValue(0.5)
+    page.sequences.setValue(20)
     assert not page.leaps.isEnabled(), "the seconds of a UTC clock have the leap seconds in them"
     assert page.apply(), page.bar.message.text()
     expected = CfsConfig(0.5, "0x0B00", "0x1B00", CfsMissionConfig("2000-01-01T00:00:00", "UTC", 32),
-                         [CfsMessageConfig(_SPEEDS, "0x0B42", 0.1), CfsMessageConfig("simpleNav_attOutMsg", None, None, False)])
+                         [CfsMessageConfig(_SPEEDS, "0x0B42", 0.1), CfsMessageConfig("simpleNav_attOutMsg", None, None, False)],
+                         CfsLimitsConfig("app", 0.5, 20))
     assert applied == [(scenario.spacecraft[0].name, expected)]
     assert not page.apply() and page.bar.message.text() == "No change to apply."
 
@@ -82,6 +86,8 @@ def test_each_value_is_edited_and_applied(qtbot):
     page.epoch.setText(default.mission.epoch)
     page.scale.setCurrentText(default.mission.time_scale)
     page.leaps.setValue(default.mission.leap_seconds)
+    page.sample.setValue(default.limits.sample_s)
+    page.sequences.setValue(default.limits.sequences)
     while page.messages.table.row_count():
         page.messages.table.selectRow(0)
         page.messages.remove_button.click()
@@ -94,6 +100,7 @@ def test_each_value_is_edited_and_applied(qtbot):
     (lambda page: page.epoch.setText("yesterday"), "cfs.mission.epoch 'yesterday' must be a date and time"),
     (lambda page: (page.messages.add_button.click(), _type(page.messages.table, 0, interval_s="often")),
      "cfs.messages[0].interval_s"),
+    (lambda page: page.decided_by.setCurrentText("cFS"), "the flight software has no mode changes"),
     (lambda page: (page.messages.add_button.click(), page.messages.add_button.click()), "is there more than once"),
 ])
 def test_a_value_that_does_not_fit_is_refused_with_its_place(qtbot, change, said):
@@ -103,6 +110,17 @@ def test_a_value_that_does_not_fit_is_refused_with_its_place(qtbot, change, said
     assert not page.apply() and said in page.bar.message.text(), page.bar.message.text()
     page.revert()
     assert not page.apply() and page.bar.message.text() == "No change to apply." and applied == []
+
+
+def test_cfs_can_decide_the_mode_changes(qtbot):
+    """Template 56 has two, for which the four sequences of the sample mission are enough, and one is not."""
+    page, _scenario, applied = _editor(qtbot, _MODES)
+    page.decided_by.setCurrentText("cFS")
+    assert "A run without one does not start" in page.limits_note.text()
+    page.sequences.setValue(1)
+    assert not page.apply() and "need 2 relative sequences" in page.bar.message.text()
+    page.sequences.setValue(4)
+    assert page.apply() and applied[-1][1].limits == CfsLimitsConfig("cfs")
 
 
 def test_each_spacecraft_keeps_its_edits_while_another_is_shown(qtbot):

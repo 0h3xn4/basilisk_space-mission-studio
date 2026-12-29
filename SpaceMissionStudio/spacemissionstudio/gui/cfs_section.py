@@ -58,6 +58,7 @@ class CfsRun:
     scenario: object | None = None  # None while it does not validate
     base_dir: str | None = None
     key: str = ""  # the scenario's identity, for the folder of its files
+    plan: object | None = None  # the operations.plan.Plan of Analyses › Plan, when it is of this scenario
     programs: dict[str, str] = field(default_factory=dict)  # spacecraft -> its flight software program, in SIL mode
 
 
@@ -76,14 +77,16 @@ def time_text(seconds: float) -> str:
 
 
 def write_child(scenario_dict: dict, folder: str, spacecraft: str, base_dir: str | None, program: str | None,
-                results) -> None:
+                plan: dict | None, results) -> None:
     """In a process of its own: write the files, and put how many they are."""
     from ..cfs.errors import CfsError
     from ..cfs.files import write_files
+    from ..operations.plan import Plan
     from ..schema.scenario import Scenario
 
     try:
-        results.put(("ok", len(write_files(Scenario.from_dict(scenario_dict), folder, spacecraft, base_dir, program))))
+        results.put(("ok", len(write_files(Scenario.from_dict(scenario_dict), folder, spacecraft, base_dir, program,
+                                           None if plan is None else Plan.from_dict(plan)))))
     except CfsError as exc:
         results.put(("error", str(exc)))
     except Exception as exc:  # noqa: BLE001 -- any failure of the build is said with its text, never raised
@@ -145,7 +148,7 @@ class CfsSection(QWidget):
         layout.addWidget(self._build_files())
         self._recall()
         set_off_reason(self.on_check, extension.installed(), NOT_INSTALLED)
-        for signal in (self.on_check.toggled, self.copy_check.toggled):
+        for signal in (self.on_check.toggled, self.copy_check.toggled, self.plan_files_check.toggled):
             signal.connect(lambda *_args: self._show())
         for signal in (self.command_spin.valueChanged, self.telemetry_spin.valueChanged):
             signal.connect(lambda *_args: self._say_test(""))
@@ -175,6 +178,10 @@ class CfsSection(QWidget):
         line.addWidget(self.copy_spin)
         line.addStretch(1)
         self._form.addRow("Ground tool", row)
+        self.plan_check = QCheckBox("Start them with the run")
+        self.plan_check.setToolTip("The app SC (Stored Command) of cFS loads the commands of the plan and starts them with the run. "
+                                   "Build your cFS with the files for the plan first.")
+        self._form.addRow("Commands of the plan", self.plan_check)
         test, line = QWidget(), QHBoxLayout()
         test.setLayout(line)
         line.setContentsMargins(0, 0, 0, 0)
@@ -211,6 +218,9 @@ class CfsSection(QWidget):
             row.addWidget(widget)
         row.addStretch(1)
         column.addLayout(row)
+        self.plan_files_check = QCheckBox("With the commands of the plan")
+        self.plan_files_check.setToolTip("The command schedule of Analyses › Plan becomes stored commands of the app SC of cFS.")
+        column.addWidget(self.plan_files_check)
         self.files_label = _note("")
         column.addWidget(self.files_label)
         self.cancel_button.setVisible(False)
@@ -225,7 +235,7 @@ class CfsSection(QWidget):
     def settings(self) -> CfsLink:
         """The link of the next run. ValueError when the ports do not fit."""
         return CfsLink(self.spacecraft_combo.currentText() or None, self.command_spin.value(), self.telemetry_spin.value(),
-                       self.copy_spin.value() if self.copy_check.isChecked() else None)
+                       self.copy_spin.value() if self.copy_check.isChecked() else None, start_plan=self.plan_check.isChecked())
 
     def remember(self) -> None:
         """Keep the ports for the user's next session, but not that the link is on."""
@@ -311,12 +321,17 @@ class CfsSection(QWidget):
         if self._worker is not None:
             return
         folder, text = self.folder, ""
+        set_off_reason(self.plan_files_check, run.plan is not None, "Analyses › Plan has no plan for this scenario.")
         self.folder_button.setVisible(folder is not None)
         if folder is not None and run.scenario is not None:
             text = files_text(folder, run.scenario, self.spacecraft_combo.currentText(),
-                              run.programs.get(self.spacecraft_combo.currentText()))
+                              run.programs.get(self.spacecraft_combo.currentText()), self._plan_of(run))
         self._say(text or "Not written yet for this scenario.")
         set_off_reason(self.write_button, run.scenario is not None, "The scenario has errors: the Problems panel lists them.")
+
+    def _plan_of(self, run: CfsRun):
+        """The plan that the files have."""
+        return run.plan if self.plan_files_check.isChecked() else None
 
     def _show_spacecraft(self, scenario) -> None:
         names = [spacecraft.name for spacecraft in scenario.spacecraft] if scenario is not None else []
@@ -355,9 +370,9 @@ class CfsSection(QWidget):
         if run.scenario is None or self._worker is not None:
             return
         self._show_spacecraft(run.scenario)
-        spacecraft = self.spacecraft_combo.currentText()
+        spacecraft, plan = self.spacecraft_combo.currentText(), self._plan_of(run)
         worker = self._worker = LinkWorker(write_child, (run.scenario.to_dict(), folder, spacecraft, run.base_dir,
-                                                         run.programs.get(spacecraft)))
+                                                         run.programs.get(spacecraft), None if plan is None else plan.to_dict()))
         connect_while_alive(worker.finished_ok, self._on_written)
         connect_while_alive(worker.failed, self._on_failed)
         self._writing = (self._folder_key(run), folder)

@@ -11,6 +11,8 @@ your cFS then get its messages, and they can command it.
 - [Use the messages in an app of your own](#use-the-messages-in-an-app-of-your-own)
 - [See the messages in a ground tool](#see-the-messages-in-a-ground-tool)
 - [Change what goes to cFS](#change-what-goes-to-cfs)
+- [Fly a plan from cFS](#fly-a-plan-from-cfs)
+- [Let cFS decide the mode changes](#let-cfs-decide-the-mode-changes)
 - [Command a program of your own](#command-a-program-of-your-own)
 - [If it does not work](#if-it-does-not-work)
 
@@ -199,7 +201,59 @@ The copy goes to this computer only, over UDP.
   mission.
 
 Click **List the messages** to choose them by name. Click **Apply**, then
-write the files again. This changes no result of a run.
+write the files again. This changes no result of a run, except when cFS
+decides the mode changes ([below](#let-cfs-decide-the-mode-changes)).
+
+## Fly a plan from cFS
+
+The app SC (Stored Command) of cFS holds commands with a time, and sends each
+one when its time comes. It can fly the commands of an
+[operations plan](operations.md).
+
+1. Make the plan on **Analyses › Plan**.
+2. On **Run › Run**, below **NASA cFS**, tick **With the commands of the
+   plan**. Click **Write files for cFS...** and choose a folder.
+   `SOURCES.md` lists each command, and what cFS cannot do with the reason.
+3. Copy the tables into your cFS and build it again. `FOLDER` is the folder
+   of step 2:
+
+   ```bash
+   cp FOLDER/tables/*.c sample_defs/tables/
+   make native_std.install
+   ```
+
+4. Start `core-cpu1`. Tick **Connect the run to cFS** and **Start them with
+   the run**, then click **Run** in the app.
+   You should see "ATS A Execution Started" in **Events**, and each command
+   in **Commands** at its time.
+
+To start the plan later, leave the second tick out. Click **Commands**, then
+**Start the plan** during the run. SC leaves out the commands whose time is
+past.
+
+From the command line, `spacemissionstudio plan schedule mission.json
+--plan-out plan.json` makes the plan. `cfs files mission.json --out FOLDER --plan
+plan.json` writes the files, and `run ... --cfs-plan` starts it.
+
+## Let cFS decide the mode changes
+
+The app LC (Limit Checker) of cFS can look at the
+[mode changes](../models/flight-software-and-navigation.md#the-pointing-modes) of the scenario in place of the
+app. Template 56 has two.
+
+1. On **Scenario › NASA cFS**, set **Decided by** to **cFS** and click
+   **Apply**.
+   When "Not applied" says that the changes need more relative sequences,
+   it also says which setting of your cFS gives more.
+2. Click **Write files for cFS...** on **Run › Run**. Copy the tables and
+   build cFS again, as in step 3 above.
+3. Start `core-cpu1` and run the scenario with cFS.
+   You should see the events of LC and SC in **Events**. **Mode changes** has
+   three times for each change: that of the app, that of LC and that of the
+   command.
+
+A run of this scenario now needs cFS. Set **Decided by** back to **The app**
+to run it alone.
 
 ## Command a program of your own
 
@@ -230,6 +284,8 @@ From the command line, type
 | The port is in use | Another program has the port of TO_LAB, for example a second run or a ground tool. Close it |
 | "No answer" during a run | cFS stopped, or it is busy. The run goes on without it. Start cFS again before the next run |
 | The time of cFS is 10 ms or more from that of the run | The computer had too much to do, and cFS lost a tick of its clock. Close other programs |
+| "cFS cannot load the stored commands of the plan" | Its build does not have the tables of the plan. Copy them and build it again |
+| "cFS did not find ... mode change(s) of the scenario" | Its tables are from an older scenario. Write the files again, copy them and build it |
 | A command is refused | The table **Commands** gives the reason |
 | A command has no answer | Look at **Events**. CI_LAB drops a message that it cannot read |
 

@@ -30,6 +30,7 @@ import ctypes
 import math
 import struct
 from dataclasses import dataclass
+from datetime import datetime
 
 from ..fsw_export import cdecl, sources
 from ..fsw_export.capture import CaptureError, read_graph
@@ -37,12 +38,13 @@ from ..fsw_export.catalog import MODULES
 from ..fsw_export.documents import payload_descriptions, payload_units
 from ..fsw_export.model import leaves
 from ..fsw_export.packets import PacketField
-from ..schema.cfs import CfsConfig
+from ..schema.cfs import CfsConfig, CfsMissionConfig
 from .errors import CfsError
 from .messages import (ADAPTER_COMMANDS, ANY_MODE, FIRST_PORT, FIRST_PROGRAM_COMMAND, LARGEST, LAST_FUNCTION_CODE, PARAMETER,
                        TELEMETRY_HEADER, check_bases)
 
 _POINTER = 8  # [octets]
+_LARGEST_TIME_S = 2 ** 32  # [s] cFS counts its seconds in 32 bits
 #: The octets of the numbers that a module's settings can have. Only a "double" is a parameter here.
 _OCTETS = {"double": 8, "uint64_t": 8, "int64_t": 8, "float": 4, "int": 4, "int32_t": 4, "uint32_t": 4, "boolean_t": 4}
 
@@ -101,6 +103,7 @@ class FlightSoftware:
     telemetry_base: int  # the first message ID of the telemetry
     command_base: int  # the message ID of the commands
     program: tuple = ()  # the commands of the user's own program (sil.contract.CommandSpec), from function code 32 on
+    start_s: int = 0  # [s] what the clock of cFS shows at the start of the run
 
     @property
     def commands(self) -> tuple[tuple[int, str, str, tuple[str, ...]], ...]:
@@ -114,6 +117,17 @@ class FlightSoftware:
         return bool({"DISABLE": self.can_disable, "SET_PARAMETER": self.parameters, "DUMP_PARAMETERS": self.parameters,
                      "SET_MODE": self.modes, "SET_WHEEL_AVAILABLE": self.wheels, "SET_DEVICE_POWER": self.devices,
                      }.get(command, True))
+
+
+def seconds_at(mission: CfsMissionConfig, epoch_utc: str) -> int:
+    """[s] what the clock of cFS shows at the start of a run."""
+    seconds = (datetime.fromisoformat(epoch_utc.replace("Z", "")) - datetime.fromisoformat(mission.epoch)).total_seconds()
+    seconds += mission.leap_seconds if mission.time_scale == "TAI" else 0
+    if not 0 <= seconds < _LARGEST_TIME_S:
+        raise CfsError(f"cFS has no time for {epoch_utc}: it counts from {mission.epoch} in 32 bits. Choose a later "
+                       "epoch" if seconds < 0 else f"cFS has no time for {epoch_utc}: it is more than 136 years after "
+                       f"{mission.epoch}")
+    return round(seconds)
 
 
 def config_of(scenario, spacecraft: str) -> CfsConfig:
@@ -147,7 +161,7 @@ def read(service, spacecraft: str, graph) -> FlightSoftware:
         values = tuple(parameters(graph))
     return FlightSoftware(spacecraft, tuple(found), tuple(left_out), values, modes, wheels,
                           tuple(name for name, _node, _power_w in devices(service, spacecraft)), can_disable(service, graph),
-                          telemetry_base, command_base, program)
+                          telemetry_base, command_base, program, seconds_at(config.mission, service.scenario.epoch_utc))
 
 
 def graph_of(service, spacecraft: str):

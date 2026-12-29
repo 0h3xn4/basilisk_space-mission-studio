@@ -47,7 +47,7 @@ from pathlib import Path
 import pytest
 
 from spacemissionstudio.schema import firmware as firmware_schema
-from spacemissionstudio.schema.cfs import CfsConfig, CfsMessageConfig, CfsMissionConfig
+from spacemissionstudio.schema.cfs import CfsConfig, CfsLimitsConfig, CfsMessageConfig, CfsMissionConfig
 from spacemissionstudio.schema.flight_software import (FlightSoftwareConfig, FswModeConfig, FswModuleConfig,
                                                       ModeTransitionConfig)
 from spacemissionstudio.schema.ground_link import (CommandArgumentConfig, GroundLinkConfig, LinkPacketConfig,
@@ -1172,7 +1172,8 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     # A spacecraft's settings for NASA cFS (schema 47): a page of the Scenario area, with a table and Apply.
     **{(record, f): ("Scenario › NASA cFS (tests/gui/test_cfs_editor.py::test_each_value_is_edited_and_applied)")
        for record, f in [("SpacecraftConfig", "cfs")] + [
-           (cls.__name__, f.name) for cls in (CfsConfig, CfsMissionConfig, CfsMessageConfig) for f in dataclasses.fields(cls)]},
+           (cls.__name__, f.name) for cls in (CfsConfig, CfsLimitsConfig, CfsMissionConfig, CfsMessageConfig)
+           for f in dataclasses.fields(cls)]},
 }
 
 

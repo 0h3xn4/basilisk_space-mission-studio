@@ -727,6 +727,7 @@
    {"attribute": "addPowerNodeToModel", "module": "SimpleBattery", "templates": ["07", "19", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36", "48", "51", "54", "55", "56"], "unit": "", "with": []}
   ],
   "spacecraft[].power.battery_capacity_wh": [
+   {"attribute": "battery_capacity_ws", "module": "ModeManager", "templates": ["56"], "unit": "W*s", "with": []},
    {"attribute": "storageCapacity", "module": "SimpleBattery", "templates": ["07", "19", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36", "48", "51", "54", "55", "56"], "unit": "W*s", "with": []},
    {"attribute": "storedCharge_Init", "module": "SimpleBattery", "templates": ["07", "19", "20", "23", "26", "27", "28", "32", "33", "34", "35", "36", "48", "51", "54", "55", "56"], "unit": "W*s", "with": ["spacecraft[].power.battery_initial_soc"]}
   ],

@@ -32,7 +32,12 @@ enum {
     SMS_CFE_TIME_COMMAND_COUNTER = 16,
     /* and its flags, two octets in the order of the processor; the bit of a clock without its 1 Hz signal */
     SMS_CFE_TIME_FLAGS = 18,
-    SMS_CFE_TIME_FLYWHEEL = 0x4000
+    SMS_CFE_TIME_FLYWHEEL = 0x4000,
+    /* the app SC (stored commands) */
+    SMS_SC_COMMANDS = 0x18A9,
+    SMS_SC_START_SEQUENCE = 2, /* uint16 number, uint16 0 */
+    /* the app LC (limits) looks at its actionpoints: uint16 first, uint16 last, uint16 1: old values become stale, uint16 0 */
+    SMS_LC_SAMPLE = 0x18A6
 };
 
 #endif

@@ -45,22 +45,26 @@ from cfs_stand_in import StandIn, command, message_id, run_time, own_program, te
 from ground_link_runs import TEMPLATES, differences, fly, python_in_the_steps, scenario
 
 from spacemissionstudio import api, cli, engine_host
-from spacemissionstudio.cfs import describe
+from spacemissionstudio.cfs import describe, stored
 from spacemissionstudio.cfs.errors import CfsError
 from spacemissionstudio.cfs.report import CfsReport
-from spacemissionstudio.cfs.session import ADDRESS, CfsLink, CfsSession, link_from, seconds_at
+from spacemissionstudio.cfs.flight_software import seconds_at
+from spacemissionstudio.cfs.session import ADDRESS, CfsLink, CfsSession, link_from
 from spacemissionstudio.engine import run_store
 from spacemissionstudio.engine.service import SimulationService
 from spacemissionstudio.engine.service_errors import SimulationServiceError
 from spacemissionstudio.ground_link import extension
-from spacemissionstudio.schema.cfs import CfsConfig, CfsMessageConfig, CfsMissionConfig
-from spacemissionstudio.schema.flight_software import FlightSoftwareConfig, FswModeConfig, ModeTransitionConfig
+from spacemissionstudio.schema import ScenarioValidationError
+from spacemissionstudio.schema.cfs import CfsConfig, CfsLimitsConfig, CfsMessageConfig, CfsMissionConfig
+from spacemissionstudio.schema.flight_software import (MODE_SIGNAL_NAMES, FlightSoftwareConfig, FswModeConfig,
+                                                       ModeTransitionConfig)
 from spacemissionstudio.sil.runner import SilOptions, run_sil
 
 if not os.environ.get("SMS_GROUND_LINK_LIBRARY"):
     pytest.skip("SMS_GROUND_LINK_LIBRARY names no build of cpp/ground_link", allow_module_level=True)
 
 COMMANDS, HOUSEKEEPING, EVENTS, PARAMETERS = 0x1A00, 0x0A00, 0x0A02, 0x0A03
+MONITOR, LC_SAMPLE = 0x0A01, 0x18A6
 NAVIGATION, WHEELS, MOTORS = 0x0A10, 0x0A11, 0x0A12  # the ports of template 07 (test_a_scenario_is_described)
 START_S = seconds_at(CfsMissionConfig(), "2030-01-01T00:00:00")
 
@@ -313,6 +317,107 @@ def test_a_command_sets_the_mode_and_can_ask_for_the_one_it_starts_from():
     assert describe.describe(flown).modes == ("nominal", "inertial", "nadir")
 
 
+# -- the mode changes and the plan in cFS ----------------------------------------------------------------------------------
+
+
+class Checker(StandIn):
+    """As the apps LC and SC with the tables of ``flown`` (test_cfs_real.py has them): it counts on each sample command, tells
+    in an event which limit it found, and sends the command of the first. ``values``: what the messages for LC had."""
+
+    def __init__(self, flown):
+        super().__init__(self.look)
+        self.limits = stored.limits_in(flown, flown.spacecraft[0].name)
+        self.found = dict.fromkeys(self.limits.limits, 0)
+        self.values: list[tuple] = []
+
+    def look(self, message: bytes) -> None:
+        if message_id(message) == MONITOR:
+            self.values.append(struct.unpack("<7fI", message[16:]))
+        elif message_id(message) == LC_SAMPLE:
+            assert struct.unpack("<4H", message[8:]) == (0, len(self.limits.limits) - 1, 1, 0)
+            *signals, mode = self.values[-1]
+            due = []
+            for limit in self.limits.limits:
+                change = self.limits.changes[limit.transition]
+                value, bound = signals[MODE_SIGNAL_NAMES.index(change.signal)], stored.as_seen(change.value)
+                holds = mode == limit.from_mode and (value > bound if change.test == "above" else value < bound)
+                self.found[limit] = self.found[limit] + 1 if holds else 0
+                due += [limit] if self.found[limit] == limit.count else []
+            for limit in due:
+                self.event("LC", 1000 + limit.number, 2, "found")
+            for limit in due[:1]:
+                self.send(command(COMMANDS, 7, struct.pack("<HH", limit.to_mode, limit.from_mode)))
+
+
+def decided_by_cfs(steps: int):
+    flown = with_modes(steps)
+    flown.spacecraft[0].cfs = CfsConfig(limits=CfsLimitsConfig("cfs", 1.0, 20))
+    return flown
+
+
+def test_lc_gets_what_the_mode_changes_look_at_and_its_commands_make_them():
+    """Each change that the app finds is found in the messages in the same step, also those from any mode and with a
+    time to hold. The command acts one step later."""
+    flown = decided_by_cfs(400)
+    with Checker(flown) as bus:
+        result = fly_with(flown, bus, answer=LC_SAMPLE)
+    report, modes = result.cfs, result.series["sat-1.pointing_modes.mode"]
+    assert len(report.changes) >= 3 and report.refused == 0 and report.accepted == len(report.changes)
+    assert all(each.app_s == each.cfs_s and each.done_s == each.cfs_s + 1.0 for each in report.changes), report.changes
+    assert not any("mode change" in note for note in report.notes)
+    assert len(bus.values) == 401
+    seen = np.array(bus.values)
+    assert seen[:, 7].tolist() == modes.data[:, 0].tolist() and set(seen[:, 7]) == {0.0, 1.0, 2.0}
+    assert np.allclose(seen[:, 0], result.series["sat-1.pointing_modes.pointing_error_deg"].data[:, 0], rtol=1e-6)
+    assert np.array_equal(seen[:, 6], np.arange(401.0)) and CfsReport.from_dict(json.loads(json.dumps(report.to_dict()))) == report
+
+
+def test_a_cfs_with_other_limits_or_none_is_named():
+    """LC says nothing: the modes stay, and the report has the changes that are missing."""
+    flown = decided_by_cfs(100)
+    with StandIn() as bus:
+        result = fly_with(flown, bus, answer=LC_SAMPLE)
+    assert set(result.series["sat-1.pointing_modes.mode"].data[:, 0]) == {0.0}
+    assert any("cFS did not find 1 mode change(s) of the scenario. The first: nominal to inertial" in note for note in result.cfs.notes)
+
+
+def test_a_run_whose_mode_changes_are_in_cfs_needs_one():
+    flown = decided_by_cfs(10)
+    with pytest.raises(ScenarioValidationError, match="this run has no cFS"):
+        api.run(flown)
+    with StandIn() as bus:
+        bus.deaf = True
+        with pytest.raises(CfsError, match="This run needs cFS: it decides the mode changes"):
+            fly_with(flown, bus, answer=None, connect_s=0.5)
+    flown.spacecraft[0].cfs.limits.sample_s = 0.75
+    with StandIn() as bus, pytest.raises(CfsError, match="must be a multiple of the step of the run, 1 s"):
+        fly_with(flown, bus, answer=None)
+    flown.spacecraft[0].cfs.limits.sample_s = 1.0
+    with StandIn() as bus:
+        bus.said[0x18A9, 16] = "SC", "it cannot: Invalid RTS ID"
+        with pytest.raises(CfsError, match="cFS cannot decide the mode changes. SC says: it cannot"):
+            fly_with(flown, bus, answer=None)
+
+
+def test_the_plan_is_loaded_and_started_with_the_run():
+    """Load, validate and activate, one after the other; the start comes after the time. The run ends what it started."""
+    flown = scenario("07", 1)
+    flown.sim_settings.duration_days = 1.0 / 86400.0  # [day]
+    with StandIn() as bus:
+        result = fly_with(flown, bus, answer=None, pace=True, start_plan=True)
+        sequence = [message[6] for message in bus.seen[0x18A9]]
+        tables = [(message[6], message[8:].split(b"\0")[0].decode()) for message in bus.seen[0x1804]]
+    assert sequence == [3, 2, 3] and result.cfs.time_is_set
+    assert [function for function, _ in tables] == [2, 4, 5] * 2 and tables[0][1] == "/cf/sc_ats1.tbl"
+    assert tables[2][1] == "SC.ATS_TBL1" and tables[3][1] == "/cf/sc_ats2_test.tbl"
+    with StandIn() as bus:
+        bus.said[0x1804, 2] = "CFE_TBL", "it cannot open the file"
+        with pytest.raises(CfsError, match="cannot load the stored commands of the plan.*cfs files --plan"):
+            fly_with(flown, bus, answer=None, pace=True, start_plan=True)
+    with pytest.raises(ValueError, match="must go at real time"):
+        CfsLink(pace=False, start_plan=True)
+
+
 # -- cFS is not there, stops, or says something wrong ----------------------------------------------------------------------
 
 
@@ -413,7 +518,7 @@ def test_each_template_with_flight_software_is_described():
             left_out = (f"{craft.cfs.messages[1].message}: the scenario says so",) if craft.cfs else ()  # template 56
             assert software.ports and software.left_out == left_out and all(port.octets <= 752 for port in software.ports)
             assert len({port.id for port in software.ports}) == len(software.ports)
-            assert "\n".join(describe.lines(software)).count("0x0A") == len(software.ports) + 3
+            assert "\n".join(describe.lines(software)).count("0x0A") == len(software.ports) + 4
     assert found >= 20
 
 
@@ -485,6 +590,10 @@ def test_the_command_line(tmp_path, capsys):
         assert "0 command(s) accepted" in capsys.readouterr().out
         assert cli.main(["cfs", "send", "SET_WHEEL_AVAILABLE", "1", "0", "--cfs", ports]) == 0
         assert cli.main(["cfs", "send", "0x1808:0", "--cfs", ports]) == 0
+        assert cli.main(["cfs", "start-plan", "--cfs", ports]) == 0
+        while len(bus.seen[0x18A9]) < 2:  # the test's limit of time ends it
+            time.sleep(0.01)
+        assert [message[6] for message in bus.seen[0x18A9]] == [3, 2] and len(bus.seen[0x1804]) == 6
         assert cli.main(["cfs", "send", "SET_WHEEL_AVAILABLE", "1", "--cfs", ports]) == 3
         assert "takes 2 argument(s): wheel, available" in capsys.readouterr().err
     assert bus.seen[COMMANDS] == [command(COMMANDS, 8, struct.pack("<HH", 1, 0))]

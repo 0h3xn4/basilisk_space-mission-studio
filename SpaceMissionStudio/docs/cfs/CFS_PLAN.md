@@ -940,6 +940,20 @@ CFS-20 to CFS-28):
 - A port that is too large stays out of the bus. It does not stop the run
   (section 5.3).
 
+**What M5 built in another way**
+(`changes/decisions/2026-12-29-cfs-stored-commands.md`, CFS-55 to CFS-63):
+
+- The run starts 0.05 s before the wake-up of SC, so SC has no phase of its own
+  any more (section 8.1). A command came 0.1 s after its time, not up to 1 s.
+- A sequence holds 800 commands, not 1000: the buffer of SC is full before
+  (section 8.1).
+- The loads of a plan get no command. They belong to an activity, not to a
+  device (section 8.1).
+- A change from any mode needs one relative sequence for each mode that it
+  can start from (section 8.2).
+- The second table of a long plan has the name of an example of the sample
+  mission, `sc_ats2_test`, because its build already has this file.
+
 **Authorisations of the brief's section 4.** Phase 1 used one: `bsk-sdk` as a
 build tool, in the trial only. It cloned cFS to a temporary folder.
 

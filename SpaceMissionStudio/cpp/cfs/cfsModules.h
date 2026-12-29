@@ -51,6 +51,13 @@ class CfsStart : public SysModel {
     /// @param limitS how long cFS may take to answer; without an answer the run starts then [s]
     /// @param paced whether the run goes at real time; else nothing compares the two clocks
     void configure(CfsBus* bus, std::uint32_t seconds, double limitS, bool paced);
+    /// @brief With the time of the run, the app SC starts a sequence of stored commands that it has loaded.
+    /// @param number the number of the sequence, from 1; 0: none
+    void startSequence(int number) { sequence_ = static_cast<std::uint16_t>(number); }
+    /// @brief The run starts just before cFS sends the message `id`, which it sends once a second: the wake-up of the app
+    /// SC then comes 0.05 s after each whole second of the run, and its commands are not late by up to a second.
+    /// @param id its message ID; TO_LAB must send it
+    void startBefore(int id) { beat_id_ = static_cast<std::uint16_t>(id); }
     /// @brief Acts in the first step only.
     /// @param currentSimNanos the time in ns
     void UpdateState(std::uint64_t currentSimNanos) override;
@@ -62,6 +69,7 @@ class CfsStart : public SysModel {
   private:
 #ifndef SWIG
     bool set_time();
+    std::int64_t start_time();
     /// The next answer of cFE TIME that has another counter of commands than `counter`; none came until the deadline: empty.
     sms::link::Arrival time_answer(int counter, std::int64_t until);
 
@@ -71,6 +79,7 @@ class CfsStart : public SysModel {
     CfsBus* bus_ = nullptr;
     std::uint32_t seconds_ = 0;
     double limit_s_ = 0.0;
+    std::uint16_t sequence_ = 0, beat_id_ = 0;
     bool paced_ = true, started_ = false, set_ = false;
 };
 
@@ -234,6 +243,10 @@ class CfsTelemetry : public SysModel {
     /// @brief The adapter's housekeeping.
     /// @param intervalNs simulated time between two of them
     void setHousekeeping(std::uint64_t intervalNs) { housekeeping_ns_ = intervalNs; }
+    /// @brief What the mode changes look at, for the app LC. The run must have modes.
+    /// @param intervalNs simulated time between two of them
+    /// @param actionpoints how many actionpoints LC checks after each one, from its first; 0: it is not told to
+    void setMonitor(std::uint64_t intervalNs, int actionpoints);
     /// @brief After the messages of a step, waits until cFS sends the message `id`.
     /// @param id its message ID
     /// @param limitS how long at most; then the run goes on and the answer counts as late [s]
@@ -265,6 +278,7 @@ class CfsTelemetry : public SysModel {
     };
 
     void add(Timing which, std::int64_t ns);
+    void send_monitor(const sms_cfs_time& time);
 
     std::vector<Data> messages_;
     mutable std::mutex shown_;
@@ -273,6 +287,8 @@ class CfsTelemetry : public SysModel {
     CfsBus* bus_ = nullptr;
     CfsFlightSoftware* flight_ = nullptr;
     std::uint64_t housekeeping_ns_ = 1000000000, housekeeping_due_ns_ = 0;
+    std::uint64_t monitor_ns_ = 0, monitor_due_ns_ = 0;  // 0: no monitor
+    int actionpoints_ = 0;
     std::uint32_t heartbeat_ = 0;
     int last_mode_ = 0;
     std::uint16_t answer_id_ = 0;
