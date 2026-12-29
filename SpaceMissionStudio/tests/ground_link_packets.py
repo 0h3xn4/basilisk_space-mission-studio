@@ -38,7 +38,7 @@ def encode(packet, places, time_ns: int, tai_ns: int, count: int = 0) -> bytes:
     data = b"\x1f" + time_code.to_bytes(7, "big") + struct.pack(">QB", time_ns, written)
     for value, place in zip(packet.values, places, strict=True):
         raw = ctypes.string_at(place.address, value.octets) if written else bytes(value.octets)
-        data += raw[::-1]
+        data += raw if value.is_text else raw[::-1]
     return struct.pack(">HHH", 0x0800 | packet.apid, 0xC000 | count & 0x3FFF, len(data) - 1) + data
 
 
@@ -47,7 +47,7 @@ class Reader:
 
     def __init__(self, text: str):
         root = ET.fromstring(text)  # noqa: S314 -- the app's own file
-        self.types = {element.get("name"): element for kind in ("Integer", "Float", "AbsoluteTime")
+        self.types = {element.get("name"): element for kind in ("Integer", "Float", "AbsoluteTime", "Enumerated", "String")
                       for element in root.iter(f"{_XTCE}{kind}ParameterType")}
         self.type_of = {p.get("name"): self.types[p.get("parameterTypeRef")] for p in root.iter(f"{_XTCE}Parameter")}
         self.containers = {c.get("name"): c for c in root.iter(f"{_XTCE}SequenceContainer")}
@@ -70,15 +70,21 @@ class Reader:
             assert name not in found
             element = self.type_of[name]
             encoding = next(e for e in element.iter() if e.tag.endswith("DataEncoding"))
-            size = int(encoding.get("sizeInBits"))
+            fixed = encoding.findtext(f".//{_XTCE}FixedValue")  # of a text
+            size = int(fixed or encoding.get("sizeInBits"))
             raw = (int.from_bytes(data, "big") >> (8 * len(data) - at - size)) & ((1 << size) - 1)
             at += size
-            if encoding.tag == f"{_XTCE}FloatDataEncoding":
+            if fixed:
+                found[name] = raw.to_bytes(size // 8, "big").split(b"\0")[0].decode(encoding.get("encoding"))
+            elif encoding.tag == f"{_XTCE}FloatDataEncoding":
                 found[name] = struct.unpack({32: ">f", 64: ">d"}[size], raw.to_bytes(size // 8, "big"))[0]
             elif encoding.get("encoding") == "twosComplement" and raw >> (size - 1):
                 found[name] = raw - (1 << size)
             else:
                 found[name] = raw
+            if element.tag == f"{_XTCE}EnumeratedParameterType":
+                labels = {int(e.get("value")): e.get("label") for e in element.iter(f"{_XTCE}Enumeration")}
+                found[name] = labels[raw]
             if element.tag == f"{_XTCE}AbsoluteTimeParameterType":
                 assert element.findtext(f".//{_XTCE}Epoch") == "TAI"
                 found[name] *= float(element.find(f"{_XTCE}Encoding").get("scale"))  # [s]

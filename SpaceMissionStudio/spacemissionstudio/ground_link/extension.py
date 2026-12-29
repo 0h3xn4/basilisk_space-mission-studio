@@ -36,6 +36,9 @@ from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
 
+from .events import EVENT, LINK_STATUS
+from .model import Place
+
 _log = logging.getLogger(__name__)
 
 _PACKAGE = "_sms_native_ground_link"
@@ -60,17 +63,27 @@ def extension() -> ModuleType | None:
         return None
 
 
-def telemetry(described, tai_start_ns: int, interval_ns: dict[int, int] | None = None):
-    """The module that makes the packets of ``described``
-    (:func:`~.description.describe`) in each step: ``interval_ns`` from one
-    packet of an APID to the next, 0 (the default) for one in each step.
-    ``tai_start_ns`` is the start of the run as TAI since 1958. Add it to a
-    task after every module whose messages it reads."""
+def telemetry(described, link, interval_ns: dict[int, int] | None = None, offset_ns: int = 0):
+    """The module that makes and sends the packets of ``described``
+    (:func:`~.description.describe`) through ``link``, a ``GroundLink`` of
+    the extension that must live longer: ``interval_ns`` from one packet of
+    an APID to the next, 0 (the default) for one in each step; ``offset_ns``
+    is the time from the start of the run to that of this simulation. Add it
+    to a task after every module whose messages it reads."""
     module = extension().GroundTelemetry()
     module.ModelTag = "GroundTelemetry"
-    module.setStart(tai_start_ns)
+    module.setLink(link, offset_ns)
+    intervals = interval_ns or {}
     for packet in described.description.packets:
-        module.addPacket(packet.apid, (interval_ns or {}).get(packet.apid, 0))
-        for value, place in zip(packet.values, described.places[packet.apid], strict=True):
+        if packet.apid == EVENT.apid:
+            module.setEventApid(packet.apid)
+            continue
+        module.addPacket(packet.apid, intervals.get(packet.apid, 0))
+        places = described.places.get(packet.apid) or [Place(link.counterAddress(number), link.writtenHeader())
+                                                       for number in range(len(LINK_STATUS.values))]
+        for value, place in zip(packet.values, places, strict=True):
             module.addValue(place.address, value.octets, place.header)
+    for watch in described.watches:
+        module.addWatch(watch.place.address, watch.kind != "<f8", watch.place.header, watch.lowest, watch.highest,
+                        watch.event, watch.severity, watch.part, watch.begins, watch.ends)
     return module

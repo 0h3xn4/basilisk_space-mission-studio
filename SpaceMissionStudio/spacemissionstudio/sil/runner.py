@@ -112,6 +112,8 @@ class SilOptions:
     # The run's messages as CCSDS packets to a UDP port of this computer, for ground software (slice SW-21).
     # None: not sent.
     telemetry: TelemetryLink | None = None
+    # The run's ground link (ground_link.session.GroundLinkSession); its packets hold what the programs wrote. None: none.
+    ground_link: object | None = None
     # The programs of more spacecraft, flown in the same run (slice SW-25). They take these options too,
     # without the wrapper, the log path, the pacing and the test files, which are the first program's.
     others: tuple[OtherProgram, ...] = ()
@@ -429,7 +431,8 @@ class SilLoop:
             try:
                 for flight in flights:
                     flight.connect(cancel)
-                service.initialize()
+                service.ground_link = self.options.ground_link
+                _initialize(service)
                 progress = _with_live(on_progress, on_live, main.spacecraft, main.comparator, main.report,
                                       main.expected_steps, self.options.stop_above)
                 try:
@@ -451,6 +454,16 @@ class SilLoop:
         finally:
             for flight in reversed(flights):  # the first last: its record's report holds the others'
                 flight.close()
+
+
+def _initialize(service) -> None:
+    """The run made ready; a ground link that cannot open ends it like a program that does not connect."""
+    from ..ground_link.session import GroundLinkError
+
+    try:
+        service.initialize()
+    except GroundLinkError as exc:
+        raise SilError(str(exc)) from None
 
 
 @contextlib.contextmanager

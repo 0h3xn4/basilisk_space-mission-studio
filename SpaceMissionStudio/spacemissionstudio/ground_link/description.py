@@ -26,7 +26,7 @@ tables of the link in C++ both come from this one object.
 :func:`description_of` does the same for a scenario, with a simulation
 built for it alone.
 
-A packet (layout :data:`VERSION`) is the 6-byte primary header, the time as
+A packet (layout :data:`~.model.VERSION`) is the 6-byte primary header, the time as
 a CCSDS unsegmented time code with its preamble (1 + 7 bytes, TAI from
 1958), the simulation time (unsigned 64-bit count of nanoseconds), one byte
 that is 1 once every message behind the packet has been written, and then
@@ -37,6 +37,8 @@ each value, big-endian and without padding.
   (decision GL-21), when the export can take this flight software.
 * From :data:`STATE_APID`: the state of the spacecraft and its parts, with
   only the parts that exist (:data:`STATE_PACKETS`).
+* From ``0x301``: the events of the run and the counters of the link
+  (:mod:`.events`), which the link makes itself.
 
 The values are those of Basilisk's messages at the end of the step, in the
 units of the messages: SI units, joules and bits. A model that runs before
@@ -53,97 +55,37 @@ have the scalar first.
 from __future__ import annotations
 
 import copy
-import hashlib
-import json
+import math
 from collections.abc import Callable
-from dataclasses import dataclass
 
 from ..config import registry
-from ..fsw_export.packets import FIRST_APID, SCALARS, PacketField, flat_name
+from ..fsw_export.packets import FIRST_APID, PacketField, flat_name
+from . import events
+from .model import Described, Description, Limits, Packet, Place, Value, Watch
 
-#: The layout of the packets. 1 is that of the flight software export and of ``sil --telemetry-port``.
-VERSION = 2
 STATE_APID = 0x200
 WARNING_FRACTION = "ground_link.warning_fraction"
 #: The fields of Basilisk's messages that are a quaternion.
 QUATERNIONS = ("qInrtl2Case",)
 
 
-@dataclass(frozen=True)
-class Limits:
-    """The values outside which a ground tool warns: ``(lowest, highest)``,
-    None where there is no limit on that side. A value on the limit is
-    outside it, unless ``inclusive``."""
-
-    source: str  # where the scenario sets it, for a person
-    critical: tuple[float | None, float | None]
-    warning: tuple[float | None, float | None] = (None, None)
-    inclusive: bool = False  # a value on the limit is still a good one
-
-
-@dataclass(frozen=True)
-class Value:
-    """One number of a packet."""
-
-    name: str  # an identifier, e.g. "speed_0"
-    kind: str  # a key of fsw_export.packets.SCALARS, e.g. "<f8"
-    unit: str | None
-    text: str
-    limits: Limits | None = None
-
-    @property
-    def octets(self) -> int:
-        return SCALARS[self.kind][1] // 8
-
-
-@dataclass(frozen=True)
-class Packet:
-    apid: int
-    name: str
-    text: str
-    values: tuple[Value, ...]
-
-    def parameter(self, value: Value) -> str:
-        """The value's name in the ground tool."""
-        return f"{self.name}__{value.name}"
-
-
-@dataclass(frozen=True)
-class Description:
-    spacecraft: str
-    scenario: str
-    packets: tuple[Packet, ...]
-    left_out: str = ""  # why there is no packet of a flight software port; "" when there is
-
-    @property
-    def identifier(self) -> int:
-        """32 bits of a hash of all that the bytes depend on."""
-        layout = {"version": VERSION, "packets": [[p.apid, p.name, [[v.name, v.kind, v.unit] for v in p.values]]
-                                                  for p in self.packets]}
-        return int(hashlib.sha256(json.dumps(layout).encode()).hexdigest()[:8], 16)
-
-
-@dataclass(frozen=True)
-class Place:
-    """Where a value is in the memory of a built simulation."""
-
-    address: int
-    header: int  # address of the message's MsgHeader, which says whether it is written
-
-
-@dataclass(frozen=True)
-class Described:
-    description: Description
-    places: dict[int, tuple[Place, ...]]  # APID -> the place of each value of the packet
-
-
 def description_of(scenario, spacecraft: str, model_base_dir: str | None = None) -> Description:
     """The packets of ``spacecraft`` in a run of ``scenario``."""
+    return describe(_built(scenario, model_base_dir), spacecraft).description
+
+
+def descriptions_of(scenario, model_base_dir: str | None = None) -> list[Description]:
+    """The packets of each spacecraft in a run of ``scenario``."""
+    service = _built(scenario, model_base_dir)
+    return [describe(service, spacecraft).description for spacecraft in service.spacecraft_handles]
+
+
+def _built(scenario, model_base_dir: str | None):
     from ..engine.service import SimulationService
 
     service = SimulationService(copy.deepcopy(scenario), model_base_dir=model_base_dir)
     service.build(initialize=False)
-    return describe(service, spacecraft).description
+    return service
 
 
 def describe(service, spacecraft: str) -> Described:
@@ -156,8 +98,10 @@ def describe(service, spacecraft: str) -> Described:
     kept = [draft for draft in found.drafts if draft.values]
     return Described(
         Description(spacecraft, service.scenario.name,
-                    tuple(Packet(draft.apid, draft.name, draft.text, tuple(draft.values)) for draft in kept), left_out),
-        {draft.apid: tuple(draft.places) for draft in kept})
+                    tuple(Packet(draft.apid, draft.name, draft.text, tuple(draft.values)) for draft in kept)
+                    + events.LINK_PACKETS, left_out),
+        {draft.apid: tuple(draft.places) for draft in kept},
+        tuple(watch for draft in kept for watch in draft.watches))
 
 
 class _Draft:
@@ -167,6 +111,13 @@ class _Draft:
         self.apid, self.name, self.text = apid, "", ""
         self.values: list[Value] = []
         self.places: list[Place] = []
+        self.watches: list[Watch] = []
+
+    def watch(self, event: str, severity: str, part: int, begins: str, ends: str, lowest: float = -math.inf,
+              highest: float = math.inf) -> None:
+        """The value added last gives an ``event`` while it is from ``lowest`` to ``highest``."""
+        self.watches.append(Watch(self.places[-1], self.values[-1].kind, events.KINDS.index(event),
+                                  events.SEVERITIES.index(severity), part, begins, ends, lowest, highest))
 
     def add(self, value: Value, message, field: str, element: int = 0) -> None:
         """``value`` is ``element`` of ``field`` in Basilisk's ``message``."""
@@ -294,6 +245,10 @@ def _wheels(draft: _Draft, service, spacecraft: str) -> None:
                         ) if largest > 0.0 else None
         # The wheels' own speed message: rwOutMsgs are written before the step moves the wheels.
         draft.add(Value(f"speed_{i}", "<f8", "rad/s", f"Speed of {name}", limits), effector.rwSpeedOutMsg, "wheelSpeeds", i)
+        if limits is not None:
+            for side in ({"lowest": largest}, {"highest": -largest}):
+                draft.watch("WHEEL_LIMIT", "warning", i, f"{name} is at its largest speed",
+                            f"{name} is below its largest speed", **side)
         draft.add(Value(f"motor_torque_{i}", "<f8", "N*m", f"Motor torque of {name} during this step"), message,
                   "u_current")
 
@@ -303,8 +258,14 @@ def _power(draft: _Draft, service, spacecraft: str) -> None:
     handle = service.spacecraft_handles[spacecraft]
     if handle.battery_module is not None:
         battery = handle.battery_module.batPowerOutMsg
-        draft.add(Value("battery_charge", "<f8", "J", "Energy in the battery", _battery_limits(service, spacecraft)),
-                  battery, "storageLevel")
+        limits = _battery_limits(service, spacecraft)
+        draft.add(Value("battery_charge", "<f8", "J", "Energy in the battery", limits), battery, "storageLevel")
+        if limits is None:
+            draft.watch("BATTERY_LIMIT", "warning", 0, "The battery is empty", "The battery is no longer empty", highest=0.0)
+        else:  # the lowest planned charge itself is allowed
+            draft.watch("BATTERY_LIMIT", "warning", 0, "The battery is below its lowest planned charge",
+                        "The battery is above its lowest planned charge again",
+                        highest=math.nextafter(limits.critical[0], -math.inf))
         draft.add(Value("battery_capacity", "<f8", "J", "Energy in the full battery"), battery, "storageCapacity")
         draft.add(Value("net_power", "<f8", "W", "Power into the battery, less than 0 when it discharges"),
                   battery, "currentNetPower")
@@ -332,6 +293,8 @@ def _sun(draft: _Draft, service, spacecraft: str) -> None:
     if handle.eclipse_out_msg is not None:
         draft.add(Value("illumination", "<f8", None, "1 in full sunlight, 0 in the umbra"), handle.eclipse_out_msg,
                   "shadowFactor")
+        # Any shading, as in the list of events of the results.
+        draft.watch("ECLIPSE", "info", 0, "The eclipse begins", "The eclipse ends", highest=math.nextafter(1.0, 0.0))
     attitude, from_state = attitude_source(service, handle)
     if attitude is not None and not from_state and service.sun_is_tracked:
         _vector(draft, "direction", None, "Unit vector to the Sun in the body frame", attitude, "vehSunPntBdy")
@@ -368,6 +331,7 @@ def _tanks_and_thrusters(draft: _Draft, service, spacecraft: str) -> None:
             draft.add(Value(f"thrust_factor_{i}", "<f8", None, f"Part of its full thrust that {name} gives, 0 to 1"),
                       message, "thrustFactor")
             draft.add(Value(f"thrust_{i}", "<f8", "N", f"Thrust of {name}"), message, "thrustForce")
+            draft.watch("THRUSTER", "info", i, f"{name} fires", f"{name} stops", lowest=math.nextafter(0.0, 1.0))
 
 
 def _contacts(draft: _Draft, service, spacecraft: str) -> None:
@@ -375,6 +339,8 @@ def _contacts(draft: _Draft, service, spacecraft: str) -> None:
     messages = {station: message for (station, craft), message in service.access_messages.items() if craft == spacecraft}
     for i, (station, message) in enumerate(messages.items()):
         draft.add(Value(f"visible_{i}", "<u8", None, f"1 while {station} sees the spacecraft"), message, "hasAccess")
+        draft.watch("CONTACT", "info", i, f"{station} sees the spacecraft", f"{station} no longer sees the spacecraft",
+                    lowest=1.0)
         draft.add(Value(f"elevation_{i}", "<f8", "rad", f"Elevation of the spacecraft at {station}"), message, "elevation")
         draft.add(Value(f"range_{i}", "<f8", "m", f"Distance from {station} to the spacecraft"), message, "slantRange")
 

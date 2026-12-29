@@ -26,7 +26,7 @@ import xml.etree.ElementTree as ET
 
 from ..fsw_export.packets import SCALARS
 from ..fsw_export.xtce import PRIMARY_HEADER, XtceDocument, clean_text
-from .description import VERSION, Description, Limits, Value
+from .model import VERSION, Description, Limits, Value
 
 FILE_NAME = "ground_link.xtce.xml"
 _SORTS = {"float": "float", "signed": "int", "unsigned": "uint"}
@@ -71,8 +71,12 @@ def _header(document: XtceDocument) -> None:
 
 
 def _type_of(document: XtceDocument, name: str, value: Value) -> str:
-    """The value's type; one with limits has a type of its own."""
+    """The value's type; one with limits or meanings has a type of its own."""
+    if value.is_text:
+        return document.text_type(value.octets)
     _, bits, sort = SCALARS[value.kind]
+    if value.meanings:
+        return document.enumeration(f"{name}_type", bits, value.meanings)
     if value.limits is None:
         return document.type_of(_SORTS[sort], bits, value.unit)
     own = document.new_type(f"{name}_type", _SORTS[sort], bits, value.unit)

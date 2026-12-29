@@ -1369,6 +1369,9 @@ class SimulationService:
         # probe (live_view.attach) is added by initialize(), only then.
         self.live_feed = None
         self._live_probe = None
+        # A ground_link.session.GroundLinkSession: the run sends its telemetry to a ground tool. Its modules are
+        # added by initialize(), only then.
+        self.ground_link = None
         # An engine.run_control.DebugSession: a debug run (decision TR-4, slice TR-R5-01). Its parts (the
         # watch probe, the Cancel event) are added by initialize(), only then; a normal run builds none.
         self.debug = None
@@ -4090,6 +4093,8 @@ class SimulationService:
             from . import live_view
 
             self._live_probe = live_view.attach(self, self.live_feed)
+        if self.ground_link is not None:  # after the seeds, as the probe: it has none and changes no result
+            self.ground_link.attach(self)
         if self.debug is not None:  # after the seeds and the live probe: last in the task, not in the provenance
             self.debug.attach(self)
         try:
@@ -4185,7 +4190,8 @@ class SimulationService:
     def _run_segmented(self, on_progress=None, should_cancel=None) -> ResultSet:
         try:
             return long_run.run_segmented(self.scenario, on_progress, should_cancel, self.model_base_dir,
-                                          live_feed=self.live_feed, debug=self.debug, service_class=type(self))
+                                          live_feed=self.live_feed, debug=self.debug, ground_link=self.ground_link,
+                                          service_class=type(self))
         except long_run.LongRunError as exc:
             raise SimulationServiceError(str(exc)) from None
 

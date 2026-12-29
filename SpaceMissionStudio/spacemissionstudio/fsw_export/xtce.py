@@ -81,6 +81,29 @@ class XtceDocument:
                 "sizeInBits": str(bits), "encoding": "twosComplement" if sort == "int" else "unsigned"})
         return element
 
+    def text_type(self, octets: int) -> str:
+        """The name of the type of a UTF-8 text in ``octets`` bytes, which
+        ends at the first byte that is 0."""
+        name = f"text{octets}"
+        if name not in self._type_names.values():
+            self._type_names[(name,)] = name
+            element = ET.SubElement(self.types, "StringParameterType", {"name": name})
+            ET.SubElement(element, "UnitSet")
+            size = ET.SubElement(ET.SubElement(element, "StringDataEncoding", {"encoding": "UTF-8"}), "SizeInBits")
+            ET.SubElement(ET.SubElement(size, "Fixed"), "FixedValue").text = str(8 * octets)
+            ET.SubElement(size, "TerminationChar").text = "00"
+        return name
+
+    def enumeration(self, name: str, bits: int, labels: tuple[str, ...]) -> str:
+        """A type called ``name`` that shows the numbers 0, 1, ... as ``labels``."""
+        element = ET.SubElement(self.types, "EnumeratedParameterType", {"name": name})
+        ET.SubElement(element, "UnitSet")
+        ET.SubElement(element, "IntegerDataEncoding", {"sizeInBits": str(bits), "encoding": "unsigned"})
+        listed = ET.SubElement(element, "EnumerationList")
+        for number, label in enumerate(labels):
+            ET.SubElement(listed, "Enumeration", {"value": str(number), "label": label})
+        return name
+
     def parameter(self, name: str, type_name: str, description: str | None = None) -> None:
         attributes = {"name": name, "parameterTypeRef": type_name}
         if description:

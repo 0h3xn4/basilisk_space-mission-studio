@@ -46,7 +46,8 @@ from pathlib import Path
 
 API_VERSION = 1
 
-__all__ = ["API_VERSION", "template", "load", "validate", "assumptions", "run", "summary", "lifetime", "budget",
+__all__ = ["API_VERSION", "template", "load", "validate", "assumptions", "run", "summary", "ground_link_description",
+           "ground_link_files", "lifetime", "budget",
            "launch_delays", "altitude_trade", "monte_carlo", "monte_carlo_case", "compare", "design_checks", "power_budget", "pointing_budget",
            "budget_report",
            "model_analyses",
@@ -104,7 +105,7 @@ def assumptions(scenario=None) -> dict:
     return {parameter.name: registry.value(parameter.name, scenario) for parameter in registry.parameters()}
 
 
-def run(scenario, out_dir=None, allow_scripts: bool = False):
+def run(scenario, out_dir=None, allow_scripts: bool = False, ground_link=None):
     """Run ``scenario`` (its Mission Sequence when it has one) and return the
     results (``engine.results.ResultSet``, with ``provenance`` and
     ``warnings``). With ``out_dir``, also write one CSV per series and
@@ -112,11 +113,27 @@ def run(scenario, out_dir=None, allow_scripts: bool = False):
 
     :param allow_scripts: run the scenario's script blocks (they are Python
         code from the scenario file: only for files you trust).
+    :param ground_link: a ``ground_link.session.LinkSettings``: the run sends
+        its telemetry to a ground tool on this computer
+        (:func:`ground_link_files` writes the files the tool needs).
+    :raises GroundLinkError: the ground link cannot start: its part in C++ is
+        not in this installation, the port is in use, or no ground tool
+        connected in time.
     """
+    if ground_link is not None:
+        from .ground_link.session import GroundLinkSession
+
+        with GroundLinkSession(ground_link) as session:
+            return _run(scenario, out_dir, allow_scripts, session)
+    return _run(scenario, out_dir, allow_scripts, None)
+
+
+def _run(scenario, out_dir, allow_scripts: bool, session):
     from .engine.service import SimulationService
     from .schema.command import runs_sequence
 
     service = SimulationService(scenario, journal=True)  # the lineage's configured_by (TR-99)
+    service.ground_link = session
     if runs_sequence(scenario.mission_sequence):
         from .engine.mission_engine import MissionEngine
 
@@ -126,6 +143,32 @@ def run(scenario, out_dir=None, allow_scripts: bool = False):
     if out_dir is not None:
         result.export_csv(out_dir)
     return result
+
+
+def ground_link_description(scenario, base_dir=None) -> list:
+    """The packets that a run of ``scenario`` sends over the ground link: a
+    ``ground_link.model.Description`` for each spacecraft, with ``packets``,
+    their ``values``, units and limits.
+
+    :param base_dir: the folder of the scenario file, for files it names.
+    """
+    from .ground_link.description import descriptions_of
+
+    return descriptions_of(scenario, str(base_dir) if base_dir is not None else None)
+
+
+def ground_link_files(scenario, folder, ground_link=None, base_dir=None) -> list[Path]:
+    """Write the files a ground tool needs into ``folder``: for each
+    spacecraft a folder with ``ground_link.xtce.xml`` (XTCE 1.2) and a page of
+    text. Returns their paths.
+
+    :param ground_link: the ``ground_link.session.LinkSettings`` of the run,
+        for the page of text.
+    :param base_dir: the folder of the scenario file, for files it names.
+    """
+    from .ground_link.files import write_files
+
+    return write_files(scenario, folder, ground_link, str(base_dir) if base_dir is not None else None)
 
 
 def summary(result) -> list:

@@ -41,7 +41,9 @@ from ground_link_packets import encode  # noqa: E402 -- the folder is on the pat
 
 from spacemissionstudio.engine.time_system import tai_ns_since_1958  # noqa: E402
 from spacemissionstudio.ground_link import extension as extension_module  # noqa: E402
-from spacemissionstudio.ground_link.description import Described, Description, Packet, Place, Value, describe  # noqa: E402
+from spacemissionstudio.ground_link.description import describe  # noqa: E402
+from spacemissionstudio.ground_link.events import EVENT_APID, LINK_PACKETS  # noqa: E402
+from spacemissionstudio.ground_link.model import Described, Description, Packet, Place, Value  # noqa: E402
 
 if not os.environ.get("SMS_GROUND_LINK_LIBRARY"):
     pytest.skip("SMS_GROUND_LINK_LIBRARY names no build of cpp/ground_link", allow_module_level=True)
@@ -62,6 +64,10 @@ def _split(data: bytes) -> list[bytes]:
         packets.append(data[:octets])
         data = data[octets:]
     return packets
+
+
+def _apid(packet: bytes) -> int:
+    return struct.unpack(">H", packet[:2])[0] & 0x7FF
 
 
 def _made(module) -> list[bytes]:
@@ -86,19 +92,21 @@ def test_the_packets_of_a_run_are_those_of_its_description(number):
     service = SimulationService(scenario, model_base_dir=str(path.parent))
     service.build(initialize=False)
     found = describe(service, scenario.spacecraft[0].name)
-    slow = found.description.packets[-1].apid
+    slow = found.description.packets[-1 - len(LINK_PACKETS)].apid
     start_ns, interval_ns = tai_ns_since_1958(scenario.epoch_utc), round(3 * step_s * 1e9)
-    module = extension_module.telemetry(found, start_ns, {slow: interval_ns})
+    link = extension_module.extension().GroundLink()
+    link.setStart(start_ns)
+    module = extension_module.telemetry(found, link, {slow: interval_ns})
     steps, wanted, made = [], [], []
 
     class Tap(sysModel.SysModel):
         def UpdateState(self, now_ns):
-            for packet in found.description.packets:
+            for packet in found.description.packets[:-len(LINK_PACKETS)]:
                 every = 3 if packet.apid == slow else 1
                 if len(steps) % every == 0:
                     wanted.append(encode(packet, found.places[packet.apid], now_ns, start_ns + now_ns, len(steps) // every))
             steps.append(now_ns)
-            made.extend(_made(module))
+            made.extend(packet for packet in _made(module) if _apid(packet) < EVENT_APID)
 
     tap = Tap()
     service.scSim.AddModelToTask(service.dyn_task_name, module, -10**5)
@@ -124,7 +132,9 @@ def _memory(**values):
 def test_every_kind_of_number_and_the_count():
     """Integers with a sign, singles, infinity and the 14-bit count that starts again."""
     found, kept, header = _memory(flag=200, number=0xABCD, integer=-2, single=-1.5, double=-math.inf)
-    module = extension_module.telemetry(found, 10**18 + 999_999_999)
+    link = extension_module.extension().GroundLink()
+    link.setStart(10**18 + 999_999_999)
+    module = extension_module.telemetry(found, link)
     (packet,), places = found.description.packets, found.places[0x7FF]
     for count in range(0x4000 + 2):
         module.UpdateState(count)
@@ -147,6 +157,8 @@ def test_a_wrong_table_is_refused():
         module.addValue(1, 8, 1)
     with pytest.raises(BasiliskError, match="11 bits"):
         module.addPacket(0x800, 0)
+    with pytest.raises(BasiliskError, match="no link"):
+        module.UpdateState(0)
 
 
 def test_an_extension_for_another_basilisk_is_left_out(tmp_path, monkeypatch, caplog):

@@ -35,6 +35,7 @@ from spacemissionstudio.config.registry import Configuration
 from spacemissionstudio.engine.time_system import elapsed_to_utc, tai_ns_since_1958
 from spacemissionstudio.fsw_export.packets import FIRST_APID, PacketField
 from spacemissionstudio.ground_link.description import QUATERNIONS, _port_values
+from spacemissionstudio.ground_link.events import LINK_PACKETS, SEVERITIES
 from spacemissionstudio.schema import load_scenario
 
 pytestmark = pytest.mark.requires_basilisk
@@ -81,10 +82,11 @@ def test_every_template_has_a_description_and_a_file(path, eros_files_if_install
         assert bool(ports) != bool(description.left_out)
         blank = (np.zeros(32, dtype=np.int64)).ctypes.data  # a header that says: not written
         for packet in description.packets:
-            assert len(found.places[packet.apid]) == len(packet.values)
+            assert packet in LINK_PACKETS or len(found.places[packet.apid]) == len(packet.values)
             read = reader.read(encode(packet, [Place(blank, blank)] * len(packet.values), 0, 0))
             assert read["container"] == packet.name and read[f"{packet.name}__written"] == 0
-            assert [read[packet.parameter(value)] for value in packet.values] == [0] * len(packet.values)
+            assert [read[packet.parameter(value)] for value in packet.values] == [
+                "" if value.is_text else value.meanings[0] if value.meanings else 0 for value in packet.values]
 
 
 def _fly(scenario, spacecraft: str):
@@ -104,7 +106,7 @@ def _fly(scenario, spacecraft: str):
     class Tap(sysModel.SysModel):
         def UpdateState(self, now_ns):
             steps.append({packet.name: reader.read(encode(packet, found.places[packet.apid], now_ns, start_ns + now_ns,
-                                                          len(steps))) for packet in found.description.packets})
+                                                          len(steps))) for packet in found.description.packets if packet.apid in found.places})
 
     tap = Tap()
     service.scSim.AddModelToTask(service.dyn_task_name, tap, -10**5)
@@ -213,6 +215,13 @@ def test_the_file_gives_the_limits_as_alarms():
     assert set(ranges["WHEELS__speed_0_type"]) == {"CriticalRange", "WarningRange"}
     assert set(ranges["POWER__battery_charge_type"]) == {"CriticalRange"}
     assert set(ranges["POWER__battery_charge_type"]["CriticalRange"]) == {"minInclusive"}
+
+
+def test_an_event_has_the_severities_of_a_program():
+    """The events of a flight software program go out with the same numbers."""
+    from spacemissionstudio.sil import contract
+
+    assert SEVERITIES == contract.SEVERITIES
 
 
 def test_a_quaternion_has_its_scalar_last():

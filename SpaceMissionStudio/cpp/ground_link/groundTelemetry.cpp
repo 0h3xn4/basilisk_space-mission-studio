@@ -18,12 +18,39 @@
 #include "architecture/messaging/msgHeader.h"
 #include "architecture/utilities/bskLogging.h"
 
-void GroundTelemetry::addPacket(int apid, std::uint64_t intervalNs)
+#include <cstring>
+
+namespace {
+
+const void* at(std::uint64_t address)
+{
+    return reinterpret_cast<const void*>(static_cast<std::uintptr_t>(address));
+}
+
+const std::int64_t* writtenFlag(std::uint64_t header)
+{
+    return &static_cast<const MsgHeader*>(at(header))->isWritten;
+}
+
+std::uint16_t checked(int apid)
 {
     if (apid < 0 || apid > 0x7FF) {
         throw BasiliskError("ground link: an APID has 11 bits");
     }
-    packets_.emplace_back(static_cast<std::uint16_t>(apid), intervalNs);
+    return static_cast<std::uint16_t>(apid);
+}
+
+}  // namespace
+
+void GroundTelemetry::setLink(GroundLink* link, std::uint64_t offsetNs)
+{
+    link_ = link;
+    offsetNs_ = offsetNs;
+}
+
+void GroundTelemetry::addPacket(int apid, std::uint64_t intervalNs)
+{
+    packets_.push_back({sms::link::TelemetryPacket<sms::link::GroundHeader>(checked(apid)), intervalNs});
 }
 
 void GroundTelemetry::addValue(std::uint64_t address, int octets, std::uint64_t header)
@@ -31,17 +58,76 @@ void GroundTelemetry::addValue(std::uint64_t address, int octets, std::uint64_t 
     if (packets_.empty() || octets < 1 || octets > 8) {
         throw BasiliskError("ground link: a value needs a packet and has 1 to 8 bytes");
     }
-    packets_.back().add_value(reinterpret_cast<const void*>(static_cast<std::uintptr_t>(address)),
-                              static_cast<std::uint32_t>(octets));
-    packets_.back().needs(&reinterpret_cast<const MsgHeader*>(static_cast<std::uintptr_t>(header))->isWritten);
+    packets_.back().packet.add_value(at(address), static_cast<std::uint32_t>(octets));
+    packets_.back().packet.needs(writtenFlag(header));
+}
+
+void GroundTelemetry::setEventApid(int apid)
+{
+    eventApid_ = checked(apid);
+}
+
+void GroundTelemetry::addWatch(std::uint64_t address, bool isInteger, std::uint64_t header, double lowest, double highest,
+                               int kind, int severity, int part, const std::string& begins, const std::string& ends)
+{
+    watches_.push_back({at(address), isInteger, writtenFlag(header), lowest, highest, static_cast<std::uint8_t>(kind),
+                        static_cast<std::uint8_t>(severity), static_cast<std::uint16_t>(part), begins, ends});
+}
+
+bool GroundTelemetry::Watch::now() const
+{
+    double number = 0.0;
+    if (is_integer) {
+        std::uint64_t whole = 0;
+        std::memcpy(&whole, value, sizeof whole);
+        number = static_cast<double>(whole);
+    } else {
+        std::memcpy(&number, value, sizeof number);
+    }
+    return number >= lowest && number <= highest;
+}
+
+void GroundTelemetry::look(const sms::link::Time& time)
+{
+    for (Watch& watch : watches_) {
+        if (*watch.written == 0) {
+            continue;
+        }
+        const bool inside = watch.now();
+        if (watch.known && inside != watch.inside) {
+            const auto apid = static_cast<std::uint16_t>(eventApid_);
+            sms::link::Writer to = sms::link::start_packet<sms::link::GroundHeader>(
+                buffer_, apid, link_->stream(apid).next(), time, true, 5 + EventTextOctets);
+            to.number(watch.kind, 1);
+            to.number(watch.severity, 1);
+            to.number(inside ? 1 : 0, 1);
+            to.number(watch.part, 2);
+            to.text(inside ? watch.begins : watch.ends, EventTextOctets);
+            ends_.push_back(buffer_.size());
+        }
+        watch.known = true;
+        watch.inside = inside;
+    }
 }
 
 void GroundTelemetry::UpdateState(std::uint64_t currentSimNanos)
 {
+    if (link_ == nullptr) {
+        throw BasiliskError("ground link: the telemetry has no link");
+    }
     buffer_.clear();
-    for (auto& packet : packets_) {
-        if (packet.due(currentSimNanos)) {
-            packet.append(buffer_, {currentSimNanos, taiStartNs_ + currentSimNanos}, counts_[packet.apid()]++);
+    ends_.clear();
+    const std::uint64_t now = offsetNs_ + currentSimNanos;
+    const sms::link::Time time = link_->timeAt(now);
+    for (const Entry& entry : packets_) {
+        sms::link::Stream& stream = link_->stream(entry.packet.apid());
+        if (stream.due(now, entry.interval_ns)) {
+            entry.packet.append(buffer_, time, stream.next());
+            ends_.push_back(buffer_.size());
         }
     }
+    if (eventApid_ >= 0) {
+        look(time);
+    }
+    link_->send(buffer_, ends_);
 }

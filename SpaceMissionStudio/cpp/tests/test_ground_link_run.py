@@ -1,0 +1,359 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+
+"""Runs with the ground link, and a ground tool of the test on a socket: the
+packets hold the results, the results are those of a run without the link,
+and what the ground tool does cannot stop a run (milestone M2 of
+docs/ground-link/GROUND_LINK_PLAN.md).
+
+The workflow "SpaceMissionStudio C++" runs this on Linux and on Windows."""
+
+from __future__ import annotations
+
+import copy
+import os
+import socket
+import statistics
+import struct
+import sys
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(_ROOT / "tests"))
+
+from ground_link_packets import Reader  # noqa: E402 -- the folder is on the path only now
+
+from spacemissionstudio.config.registry import Configuration  # noqa: E402
+from spacemissionstudio.engine import events, long_run  # noqa: E402
+from spacemissionstudio.engine.service import SimulationService  # noqa: E402
+from spacemissionstudio.ground_link import extension  # noqa: E402
+from spacemissionstudio.ground_link.description import description_of  # noqa: E402
+from spacemissionstudio.ground_link.events import EVENT_APID, LINK_STATUS_APID  # noqa: E402
+from spacemissionstudio.ground_link.session import ADDRESS, GroundLinkError, GroundLinkSession, LinkSettings  # noqa: E402
+from spacemissionstudio.ground_link.xtce import xtce  # noqa: E402
+from spacemissionstudio.schema import load_scenario  # noqa: E402
+from spacemissionstudio.schema.scenario import SimSettings  # noqa: E402
+
+if not os.environ.get("SMS_GROUND_LINK_LIBRARY"):
+    pytest.skip("SMS_GROUND_LINK_LIBRARY names no build of cpp/ground_link", allow_module_level=True)
+
+_TEMPLATES = _ROOT / "spacemissionstudio" / "scenarios" / "templates"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _loaded():
+    assert extension.extension() is not None
+
+
+@pytest.fixture
+def port() -> int:
+    """The first of two ports that nobody uses."""
+    while True:
+        with socket.socket() as first, socket.socket() as second:
+            first.bind((ADDRESS, 0))
+            found = first.getsockname()[1]
+            try:
+                second.bind((ADDRESS, found + 1))
+            except (OSError, OverflowError):
+                continue
+            return found
+
+
+class GroundTool:
+    """Connects to a run and keeps what it gets; ``then(socket)`` is called once connected."""
+
+    def __init__(self, port: int, then=None, reads: bool = True):
+        self.data, self.error, self._reads, self._then = b"", None, reads, then
+        self._thread = threading.Thread(target=self._work, args=(port,), daemon=True)
+        self._thread.start()
+
+    def _work(self, port: int) -> None:
+        end_s = time.monotonic() + 30.0
+        while True:
+            try:
+                connection = socket.create_connection((ADDRESS, port), timeout=30.0)
+                break
+            except OSError as error:  # the run has not opened its port yet
+                if time.monotonic() > end_s:
+                    self.error = error
+                    return
+                time.sleep(0.01)
+        with connection:
+            if self._then is not None:
+                self._then(connection)
+            try:
+                while self._reads and (block := connection.recv(65536)):
+                    self.data += block
+                if not self._reads:
+                    threading.Event().wait(3.0)  # connected, and deaf
+            except OSError as error:
+                self.error = error
+
+    def packets(self) -> list[bytes]:
+        self._thread.join(30.0)
+        assert not self._thread.is_alive()
+        return split(self.data)
+
+
+def split(data: bytes) -> list[bytes]:
+    packets, at = [], 0
+    while at < len(data):
+        octets = struct.unpack_from(">H", data, at + 4)[0] + 7
+        packets.append(data[at:at + octets])
+        at += octets
+    assert at == len(data)
+    return packets
+
+
+def apid(packet: bytes) -> int:
+    return struct.unpack(">H", packet[:2])[0] & 0x7FF
+
+
+def counts_are_complete(packets: list[bytes]) -> None:
+    """The sequence count of each APID starts at 0 and misses none."""
+    seen: dict[int, int] = {}
+    for packet in packets:
+        count = struct.unpack(">H", packet[2:4])[0] & 0x3FFF
+        assert count == seen.get(apid(packet), 0) & 0x3FFF
+        seen[apid(packet)] = seen.get(apid(packet), 0) + 1
+
+
+def scenario(number: str, steps: int):
+    path = next(_TEMPLATES.glob(f"{number}_*.json"))
+    found = load_scenario(path)
+    found.sim_settings.duration_days = steps * found.sim_settings.dynamics_task_rate_s / 86400.0  # [day]
+    found.sim_settings.record_interval_s = 0.0  # [s]
+    found.mission_sequence = []
+    return found
+
+
+def fly(run_scenario, session=None):
+    service = SimulationService(copy.deepcopy(run_scenario), model_base_dir=str(_TEMPLATES))
+    service.ground_link = session
+    return service.run()
+
+
+def differences(a, b) -> list[str]:
+    """The series of two results that are not the same, bit for bit."""
+    assert a.series.keys() == b.series.keys()
+    return [name for name in a.series if a.series[name].time_s.tobytes() != b.series[name].time_s.tobytes()
+            or a.series[name].data.tobytes() != b.series[name].data.tobytes()]
+
+
+@pytest.mark.parametrize("number", ["07", "15", "20", "32", "49"])
+def test_the_link_changes_no_result_and_loses_no_packet(number, port):
+    flown = scenario(number, 200)
+    names = [spacecraft.name for spacecraft in flown.spacecraft]
+    tools = [GroundTool(port + k) for k in range(len(names))]
+    with GroundLinkSession(LinkSettings(port, interval_s=0.0)) as session:
+        result = fly(flown, session)
+        assert all(session.connected().values())
+    assert differences(fly(flown), result) == []
+    for name, report, tool in zip(names, session.reports(), tools):
+        packets = tool.packets()
+        assert (report.spacecraft, report.packets_sent, report.packets_not_sent) == (name, len(packets), 0)
+        assert (report.closed_slow, report.closed_invalid) == (0, 0)
+        counts_are_complete(packets)
+        reader = Reader(xtce(description_of(flown, name, str(_TEMPLATES))))
+        states = [reader.read(packet) for packet in packets if apid(packet) == 0x200]
+        position = result.series[f"{name}.position_N"]
+        assert [state["SIMULATION_TIME"] for state in states] == [round(t * 1e9) for t in position.time_s]
+        sent = np.array([[state[f"ORBIT_AND_ATTITUDE__position_{axis}"] for axis in range(3)] for state in states])
+        assert sent.tobytes() == np.ascontiguousarray(position.data).tobytes()
+        status = reader.read([packet for packet in packets if apid(packet) == LINK_STATUS_APID][-1])
+        per_step = len({apid(packet) for packet in packets} - {EVENT_APID})
+        of_events = sum(apid(packet) == EVENT_APID for packet in packets)
+        # The counters are those before the packets of the last step.
+        assert len(packets) - per_step - of_events <= status["LINK_STATUS__packets_sent"] <= len(packets) - per_step
+
+
+def test_the_interval_is_in_simulated_time(port):
+    flown = scenario("07", 100)
+    step_s = flown.sim_settings.dynamics_task_rate_s
+    tool = GroundTool(port)
+    with GroundLinkSession(LinkSettings(port, interval_s=7 * step_s)) as session:
+        fly(flown, session)
+    reader = Reader(xtce(description_of(flown, flown.spacecraft[0].name)))
+    times = [reader.read(packet)["SIMULATION_TIME"] for packet in tool.packets() if apid(packet) == 0x200]
+    assert times == [round(7 * k * step_s * 1e9) for k in range(15)]
+
+
+def test_live_events_are_those_of_the_results(port):
+    """An orbit with eclipses and contacts: each edge of the results' lists comes as an event, in the step after it."""
+    flown = scenario("22", 2880)  # a day
+    name, step_s = flown.spacecraft[0].name, flown.sim_settings.dynamics_task_rate_s
+    tool = GroundTool(port)
+    with GroundLinkSession(LinkSettings(port, interval_s=600.0)) as session:
+        result = fly(flown, session)
+    reader = Reader(xtce(description_of(flown, name)))
+    live = [reader.read(packet) for packet in tool.packets() if apid(packet) == EVENT_APID]
+    listed = [event for event in events.extract_events(result) if event.kind in (events.ECLIPSE, events.ACCESS)]
+    end_s = float(result.series[f"{name}.position_N"].time_s[-1])
+    for kind, label in ((events.ECLIPSE, "ECLIPSE"), (events.ACCESS, "CONTACT")):
+        of_kind = [event for event in listed if event.kind == kind and event.spacecraft == name]
+        starts = sorted(event.start_s for event in of_kind if event.start_s > 0.0)
+        ends = sorted(event.end_s for event in of_kind if event.end_s < end_s)
+        for state, edges in (("BEGINS", starts), ("ENDS", ends)):
+            times = sorted(read["SIMULATION_TIME"] / 1e9 for read in live
+                           if read["EVENT__kind"] == label and read["EVENT__state"] == state)
+            assert len(times) == len(edges)
+            assert all(0.0 <= time_s - edge <= step_s for time_s, edge in zip(times, edges)), (label, state)
+    assert any(read["EVENT__text"] == "The eclipse begins" for read in live)
+    assert all(read["EVENT__severity"] == "INFO" for read in live if read["EVENT__kind"] == "ECLIPSE")
+
+
+def test_a_long_run_keeps_one_connection(port, monkeypatch):
+    """Over its segments the counts, the time and the connection go on, and no step is sent twice."""
+    flown = scenario("01", 300)
+    step_s = flown.sim_settings.dynamics_task_rate_s
+    monkeypatch.setattr(long_run, "SEGMENT_DAYS", 100 * step_s / 86400.0)  # [day]
+    monkeypatch.setattr(SimSettings, "_MAX_SINGLE_RUN_DAYS", 100 * step_s / 86400.0)  # [day]
+    built = []
+    tool = GroundTool(port)
+    with GroundLinkSession(LinkSettings(port, interval_s=0.0)) as session:
+        attach = session.attach
+        monkeypatch.setattr(session, "attach", lambda service: (built.append(service), attach(service)))
+        fly(flown, session)
+    packets = tool.packets()
+    counts_are_complete(packets)
+    assert len(built) == 3 and session.reports()[0].packets_sent == len(packets)
+    times = [struct.unpack(">Q", packet[14:22])[0] for packet in packets if apid(packet) == 0x200]
+    assert times == [round(k * step_s * 1e9) for k in range(301)]
+    codes = [int.from_bytes(packet[7:14], "big") for packet in packets if apid(packet) == 0x200]
+    assert np.diff(codes) == pytest.approx(step_s * 2**24, abs=1)
+
+
+def test_udp_counts_what_went_out(port):
+    """The sender's count and the receiver's sequence counts together give the packets on the way."""
+    flown = scenario("07", 50)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+        receiver.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
+        receiver.bind((ADDRESS, port))
+        receiver.settimeout(0.5)
+        with GroundLinkSession(LinkSettings(port, "udp", interval_s=0.0)) as session:
+            fly(flown, session)
+        packets = []
+        while True:
+            try:
+                packets.append(receiver.recv(65536))
+            except TimeoutError:
+                break
+    report = session.reports()[0]
+    assert report.packets_not_sent == 0
+    last = {apid(packet): struct.unpack(">H", packet[2:4])[0] & 0x3FFF for packet in packets}
+    assert report.packets_sent >= sum(count + 1 for count in last.values()) >= len(packets) > 300
+
+
+def test_a_run_without_a_ground_tool_goes_on(port):
+    """The packets then count as not sent; over UDP nobody can know."""
+    flown, asked = scenario("07", 20), []
+    with GroundLinkSession(LinkSettings(port, interval_s=0.0, wait_s=0.2), on_waiting=lambda *a: asked.append(a)) as session:
+        fly(flown, session)
+        assert not any(session.connected().values())
+    report = session.reports()[0]
+    assert asked == [(flown.spacecraft[0].name, port)]
+    assert report.packets_sent == 0 and report.packets_not_sent > 100
+
+
+def test_the_wait_ends_when_the_user_says_so(port):
+    for how in ("cancel", "start"):
+        session = GroundLinkSession(LinkSettings(port, wait_s=30.0), should_cancel=lambda how=how: how == "cancel")
+        started_s = time.monotonic()
+        with session:
+            if how == "start":
+                threading.Timer(0.2, session.start_now).start()
+            fly(scenario("07", 5), session)
+        assert time.monotonic() - started_s < 15.0
+
+
+def test_a_ground_tool_that_does_not_read_cannot_stop_the_run(port):
+    """After the limit the connection counts as broken, and the results are the same."""
+    flown = scenario("07", 6000)
+    flown.configuration = Configuration(overrides={"ground_link.send_limit_s": 0.3})  # [s]
+    GroundTool(port, then=lambda s: s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2048), reads=False)
+    with GroundLinkSession(LinkSettings(port, interval_s=0.0)) as session:
+        result = fly(flown, session)
+    report = session.reports()[0]
+    assert report.closed_slow == 1 and report.packets_not_sent > 0
+    assert differences(fly(flown), result) == []
+
+
+def test_bytes_that_are_no_packet_end_the_connection(port):
+    """A web browser on the port, for example; the next ground tool is served."""
+    flown = scenario("07", 3000)
+    second: list[GroundTool] = []
+
+    def talk(connection) -> None:
+        connection.sendall(b"GET / HTTP/1.1\r\n\r\n")
+        second.append(GroundTool(port))
+
+    first = GroundTool(port, then=talk)
+    with GroundLinkSession(LinkSettings(port, interval_s=0.0)) as session:
+        fly(flown, session)
+    first._thread.join(30.0)
+    report = session.reports()[0]
+    assert report.closed_invalid == 1
+    packets = second[0].packets()
+    assert 0 < len(packets) < report.packets_sent + 1
+    assert packets[-1][14:22] == struct.pack(">Q", round(3000 * flown.sim_settings.dynamics_task_rate_s * 1e9))
+
+
+def test_a_port_in_use_is_said_before_the_run(port):
+    with socket.socket() as other:
+        other.bind((ADDRESS, port))
+        other.listen()
+        with pytest.raises(GroundLinkError, match=f"TCP port {port} is in use"), GroundLinkSession(LinkSettings(port)) as session:
+            fly(scenario("07", 5), session)
+    with pytest.raises(GroundLinkError, match="over 65535"), GroundLinkSession(LinkSettings(65535, "udp")) as session:
+        fly(scenario("49", 5), session)
+
+
+def test_the_port_answers_on_this_computer_only(port):
+    """TLM-2: the address is no input. Another address of this computer refuses."""
+    host = socket.gethostbyname(socket.gethostname())
+    link = extension.extension().GroundLink()
+    link.open(True, port, 0, 1.0)
+    try:
+        socket.create_connection((ADDRESS, port), timeout=5.0).close()
+        if not host.startswith("127."):
+            with pytest.raises(OSError):
+                socket.create_connection((host, port), timeout=1.0)
+    finally:
+        link.close()
+
+
+def test_a_step_is_short(port):
+    """The plan's limit: a median below 100 µs for the packets of a step, with a ground tool that reads."""
+    flown = scenario("07", 10)
+    tool = GroundTool(port)
+    with GroundLinkSession(LinkSettings(port, interval_s=0.0)) as session:
+        fly_service = SimulationService(copy.deepcopy(flown))
+        fly_service.ground_link = session
+        fly_service.run()
+        module, times_ns = session._modules[0], []
+        for step in range(2000):
+            start_ns = time.perf_counter_ns()
+            module.UpdateState((11 + step) * 10**9)
+            times_ns.append(time.perf_counter_ns() - start_ns)
+    assert len(tool.packets()) > 2000
+    assert statistics.median(times_ns) < 100_000

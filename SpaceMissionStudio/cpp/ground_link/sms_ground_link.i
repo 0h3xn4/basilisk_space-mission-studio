@@ -22,6 +22,7 @@
 %default_bsk_exception();
 
 %{
+#include "groundLink.h"
 #include "groundTelemetry.h"
 %}
 
@@ -32,6 +33,7 @@ from Basilisk.architecture.swig_common_model import *
 %include "stdint.i"
 %include "swig_conly_data.i"
 %include "sys_model.i"
+%include "groundLink.h"
 %include "groundTelemetry.h"
 
 %pythoncode %{

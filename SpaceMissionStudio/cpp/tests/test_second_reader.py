@@ -73,11 +73,16 @@ def test_an_independent_reader_reads_every_packet(path, tmp_path):
 
 def _memory(packet):
     """A different number for each value, in memory of the test."""
-    memory, header, wanted = ctypes.create_string_buffer(8 * len(packet.values)), (ctypes.c_int64 * 2)(0, 1), []
+    memory, header, wanted = ctypes.create_string_buffer(8 * len(packet.values) + 512), (ctypes.c_int64 * 2)(0, 1), []
     for k, value in enumerate(packet.values):
+        if value.is_text:  # the last value of its packet, so it has the room after it
+            struct.pack_into(f"{value.octets}s", memory, 8 * k, "Größe: 1 µm".encode())
+            wanted.append("Größe: 1 µm")
+            continue
         code, bits, encoding = SCALARS[value.kind]
         number = (k + 1.5) * (-1) ** k if encoding == "float" else -(k % 100) - 1 if encoding == "signed" else k % 200 + 1
+        number = k % len(value.meanings) if value.meanings else number
         struct.pack_into("<" + code, memory, 8 * k, number)
         assert bits <= 64
-        wanted.append(number)
+        wanted.append(value.meanings[number] if value.meanings else number)
     return memory, header, wanted

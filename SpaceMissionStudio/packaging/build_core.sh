@@ -73,7 +73,7 @@ install_library() {  # FILE FOLDER: checks FILE and puts it into FOLDER, without
             echo "$(basename "$1") needs glibc $needed, the package promises $allowed (control.in)" >&2
             exit 1
         fi
-        made="glibc $needed"
+        made="glibc $needed, $(objdump -T "$1" | grep -o 'GLIBCXX_[0-9.]*' | sort -uV | tail -1)"
     fi
     install -D -m 644 --strip --strip-program=strip "$1" "$2/$(basename "$1")"
     echo "C++: $2/$(basename "$1") ($made)"
