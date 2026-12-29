@@ -456,6 +456,35 @@ def test_what_is_drawn_on_space_takes_the_dark_steps():
     assert all(tokens.contrast(colour, palettes.SPACE_COLOUR) >= 3.0 for colour in palettes.depicted())
 
 
+def test_a_ground_track_never_has_the_colour_of_an_orbit():
+    """Decision GT-1: each spacecraft's ground track has a colour of its
+    own, clearly another than its orbit's (also with a colour-vision
+    deficiency) and than every other spacecraft's orbit and track, a
+    station's white and the line of sight's green; light enough for the
+    Earth's image; the same on the globe and the map."""
+    import itertools
+
+    from spacemissionstudio.gui.theme import palettes, tokens
+    from spacemissionstudio.gui.theme.ground_map_style import ground_map_style
+    from spacemissionstudio.gui.theme.mission_view_style import mission_view_style
+
+    def difference(a, b, cvd=None):
+        return _ciede2000(_cielab(a, cvd), _cielab(b, cvd))
+
+    tracks, orbits = palettes.ground_tracks(), palettes.depicted()
+    for mode in tokens.MODES:
+        assert mission_view_style(mode)["tracks"] == ground_map_style(mode)["tracks"] == tracks
+    assert len(tracks) == len(orbits)
+    for track, orbit in zip(tracks, orbits):
+        assert difference(track, orbit) >= 19.0
+        assert min(difference(track, orbit, cvd) for cvd in _CVD) >= 14.0
+        assert tokens.contrast(track, palettes.SPACE_COLOUR) >= 9.0
+    together = tracks[:palettes.SHOWN_TOGETHER]
+    assert min(difference(a, b) for a, b in itertools.combinations(together, 2)) >= 20.0
+    others = (*orbits, palettes.STATION_COLOUR, palettes.LINE_OF_SIGHT_COLOUR)
+    assert min(difference(track, other) for track in tracks for other in others) >= 12.0
+
+
 def test_the_charts_share_the_live_series_colours(restored_theme):
     """Plots and the event timeline read the theme's categorical palette,
     one slot per event kind, and follow a theme change."""

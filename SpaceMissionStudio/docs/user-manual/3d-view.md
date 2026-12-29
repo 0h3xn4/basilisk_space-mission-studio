@@ -52,7 +52,7 @@ nothing and sends nothing.
 | For each spacecraft | Its path and trail, its body axes, arrows to the Sun, to nadir and along the velocity, the fields of view of its instruments and the plumes of its thrusters |
 | On-board estimates | With navigation error, a faint outline of the spacecraft at the attitude its flight software believes. With a Sun estimate or navigation error, a thinner Sun arrow where the flight software thinks the Sun is. **Show › On-board estimates** hides them |
 | Each ground station | A glyph and a name, a line to each spacecraft that it sees, and a ring on the surface: what it sees above its minimum elevation at the altitude of the spacecraft. The ring is brighter while the spacecraft is in view |
-| The ground track | Solid where flown, dashed where still to fly. On by default |
+| The ground track | In a lighter colour than the orbit, the same as on the [2D map](#the-2d-map). Solid where flown, dashed where still to fly. On by default |
 | The panel | The UTC time and the speed |
 | Orbit values, Attitude values | The numbers of one spacecraft: see [Read the orbit and the attitude](#read-the-orbit-and-the-attitude) |
 
@@ -117,7 +117,7 @@ Blue Marble, flat (equirectangular: longitude across, latitude up).
 
 | Item | What you see |
 |---|---|
-| Each spacecraft | Its ground track in its colour: solid where flown, dashed where still to fly. A dot with a light and a dark ring shows where it is now. The legend names the colours |
+| Each spacecraft | Its ground track, in the same colour as on the globe: solid where flown, dashed where still to fly. A dot in the colour of the orbit, with a light and a dark ring, shows where it is now. The legend shows both colours for each spacecraft |
 | Each ground station | Its glyph and name, and a line to each spacecraft that it sees |
 | The visibility circle | For each spacecraft, at its altitude now: where the spacecraft is above the minimum elevation of the station. The circle is green and thicker while the spacecraft is in view |
 | The night side | Shaded |
