@@ -88,8 +88,9 @@ MODELS = HELP_DIR / "models"  # the copy of docs/models/
 PAGE_MAP = HELP_DIR / "page_map.json"  # where the pages that are not bundled are in the PDF editions
 _MODELS_SOURCE = posixpath.join("docs", MODELS.name)  # where the model pages live in the repository (never shown)
 DISCLAIMER_DOCS = posixpath.join("docs", "disclaimer.md")  # Help › Disclaimer and Sources (never shown)
+GROUND_LINK_DOCS = posixpath.join("docs", "user-manual", "ground-link.md")  # the how-to that Run › Run opens (never shown)
 #: The other bundled pages, each at its repository path under ``help/``.
-_SINGLE_PAGES = (DISCLAIMER_DOCS, posixpath.join("docs", "sources.md"))
+_SINGLE_PAGES = (DISCLAIMER_DOCS, posixpath.join("docs", "sources.md"), GROUND_LINK_DOCS)
 
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 _FENCE = re.compile(r"^[ \t]{0,3}(```|~~~)")

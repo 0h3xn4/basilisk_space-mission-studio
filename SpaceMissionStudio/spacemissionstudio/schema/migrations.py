@@ -544,6 +544,16 @@ def _migrate_44_to_45(data: dict) -> dict:
     return data
 
 
+def _migrate_45_to_46(data: dict) -> dict:
+    """v45 -> v46: a spacecraft can have a ``ground_link`` (decision GL-18):
+    which packets its ground link sends and how often, and the arguments of
+    its flight software program's commands. It is written only when set, so
+    a version 45 file has none: the step only sets the version. Version 46
+    marks the files that the versions before it cannot read."""
+    data["schema_version"] = 46
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -623,6 +633,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     42: _migrate_42_to_43,
     43: _migrate_43_to_44,
     44: _migrate_44_to_45,
+    45: _migrate_45_to_46,
 }
 
 

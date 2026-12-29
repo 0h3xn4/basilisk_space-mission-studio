@@ -117,6 +117,15 @@ def tai_minus_utc_s(epoch_utc) -> float:
     return float(_quiet(erfa.dat, epoch.year, epoch.month, epoch.day, 0.0))
 
 
+def tai_ns_since_1958(epoch_utc) -> int:
+    """[ns] of TAI from 1958-01-01 to ``epoch_utc``: the start of the CCSDS
+    unsegmented time code (CCSDS 301.0-B-4)."""
+    epoch = _naive_utc(epoch_utc)
+    since = epoch - datetime(1958, 1, 1)
+    return ((since.days * 86400 + since.seconds) * 10**9 + since.microseconds * 1000
+            + round(tai_minus_utc_s(epoch) * 1e9))
+
+
 def utc_to_tdb_jd(epoch_utc):
     """Two-part TDB Julian date of a UTC epoch (ISO string or naive datetime)."""
     epoch = _naive_utc(epoch_utc)

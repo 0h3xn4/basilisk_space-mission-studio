@@ -17,6 +17,19 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-29: schema version 46, the ground link of a spacecraft (decision GL-18)
+
+**No existing number changes.** The scenario file moves to version 46 for
+the optional `ground_link` of a spacecraft: which telemetry packets go to a
+ground tool and how often, and the arguments of its flight software
+program's commands.
+
+- **Affected:** no result. Each template's saved text changes in its
+  `schema_version` line only, so its hash changes.
+- Checked with `tests/test_schema_ground_link.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
 ## 2026-12-29: schema version 45, payloads (decisions PAY-1 to PAY-6)
 
 **No existing number changes.** The scenario file moves to version 45 for

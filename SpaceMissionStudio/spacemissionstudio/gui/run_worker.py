@@ -84,10 +84,12 @@ from __future__ import annotations
 
 import logging
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
+from ..ground_link.model import GroundLinkError
 from ..schema.command import runs_sequence
 from .background_threads import FIRST_IMPORTS, import_pandas
 from .monte_carlo_process import BatchCancelled, failure_text, run_addition, run_batch
@@ -152,13 +154,17 @@ class RunWorker(QThread):
     # A debug run (engine.run_control, release R5): where and why it stopped; it goes on again; it ended.
     debug_stopped = Signal(object)  # engine.run_control.Stop
     debug_resumed = Signal()
+    link_started = Signal(object)  # the ground_link.session.GroundLinkSession of this run: it may be read from now on
 
     def __init__(self, scenario: Scenario, model_base_dir: str | None = None, live: bool = False,
                  parent=None, allow_scripts: bool = False, sil: tuple | None = None, live_feed=None,
                  case: tuple | None = None, service_settings: dict | None = None,
-                 debug=None):
+                 debug=None, ground_link=None):
         super().__init__(parent)
         self.scenario = scenario
+        # A ground_link.session.LinkSettings: the run sends its telemetry to a ground tool and takes its commands.
+        self.ground_link = ground_link
+        self._session = None  # the GroundLinkSession, while the run goes on
         # A sweep point's settings of the run's service (engine.sweep_values.SERVICE_VALUES: the density
         # scale), built in as a sweep builds them (engine.sweep.fly); {} for every other run.
         self.service_settings = dict(service_settings or {})
@@ -210,10 +216,35 @@ class RunWorker(QThread):
 
     def run(self) -> None:
         try:
-            self._run()
+            if self.ground_link is None:
+                self._run()
+            else:
+                self._run_with_link()
         finally:
             if self.debug is not None:
                 self.debug.ended()
+
+    def _run_with_link(self) -> None:
+        from ..ground_link.session import ADDRESS, GroundLinkSession
+
+        def waiting(_spacecraft: str, port: int) -> None:
+            self.phase.emit(f"Waiting for a ground tool on {ADDRESS}, port {port}")
+
+        try:
+            with FIRST_IMPORTS:  # the session loads Basilisk and the link's extension of it
+                self._session = GroundLinkSession(self.ground_link, self._should_cancel, waiting)
+        except (GroundLinkError, ImportError) as exc:
+            self.failed.emit(str(exc))
+            return
+        self.link_started.emit(self._session)
+        with self._session:
+            self._run()
+
+    def _end_link(self, result) -> None:
+        """The last packets go out, and the results have the counts to the end."""
+        if self._session is not None and result is not None:
+            self._session.close()
+            result.ground_link = self._session.reports()
 
     def _run(self) -> None:
         if self.case is not None:
@@ -254,6 +285,7 @@ class RunWorker(QThread):
                 # lineage takes configured_by from it (decision TR-99).
                 service.journal = build_journal.BuildJournal()
                 service.live_feed = self.live_feed
+                service.ground_link = self._session
                 service.debug = self.debug  # None: a normal run, with no debug part (TR-4)
                 if scale is not None:  # a sweep point of the density scale (engine.sweep.fly)
                     service.build(initialize=False)
@@ -268,6 +300,7 @@ class RunWorker(QThread):
                         allow_scripts=self.allow_scripts, on_step=self._on_step,
                     ).run()
                 except MissionEngineCancelled as exc:
+                    self._end_link(exc.partial_result)
                     self.cancelled.emit(self._marked(exc.partial_result, case_record), exc.summary)
                     return
             else:
@@ -279,8 +312,12 @@ class RunWorker(QThread):
                 try:
                     result = service.run_live(on_progress, should_cancel=self._should_cancel)
                 except SimulationCancelled as exc:
+                    self._end_link(exc.partial_result)
                     self.cancelled.emit(self._marked(exc.partial_result, case_record), None)
                     return
+        except GroundLinkError as exc:  # no ground tool came, or a port is in use: said, and no fault of the app
+            self.failed.emit(str(exc))
+            return
         except (Exception, SystemExit) as exc:  # noqa: BLE001 -- surface ANY failure (Basilisk's exit() too) to the GUI, never end the worker silently
             # Full traceback to the log file/terminal -- see
             # logging_setup's own module docstring for why str(exc) alone
@@ -290,6 +327,7 @@ class RunWorker(QThread):
             _logger.exception("RunWorker failed")
             self.failed.emit(failure_text(exc))
             return
+        self._end_link(result)
         self.finished_ok.emit(self._marked(result, case_record), command_summary)
 
     @staticmethod
@@ -324,6 +362,8 @@ class RunWorker(QThread):
         from ..sil.runner import SilCancelled, SilRunError, run_sil
 
         name, options = self.sil
+        if self._session is not None:
+            options = replace(options, ground_link=self._session)
         doing = [f"Propagating with {name}'s flight software in the loop"]
 
         def on_started(pid: int, hint: str) -> None:
@@ -352,6 +392,7 @@ class RunWorker(QThread):
             self.refused.emit(str(exc))
             return
         except SilCancelled as exc:
+            self._end_link(exc.partial_result)
             self.sil_report.emit(exc.report, "")
             self.cancelled.emit(exc.partial_result, None)
             return
@@ -363,6 +404,7 @@ class RunWorker(QThread):
         except SilError as exc:
             self.failed.emit(f"SIL run failed: {exc}")
             return
+        self._end_link(result)
         for flown in (report, *report.others):
             self._judge(flown, result)
         self._run_checks(report, result, name, options.test_files)

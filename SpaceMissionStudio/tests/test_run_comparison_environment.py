@@ -67,6 +67,15 @@ def test_versions_data_files_and_configuration_that_differ_are_listed():
     ]  # the same de430.bsp in another folder is the same file
 
 
+def test_commands_from_the_ground_are_a_difference():
+    """A run that took commands is not the run of its scenario alone; the same record is no difference."""
+    commands = [{"spacecraft": "sat-1", "record": "ground_commands_sat-1.txt", "sha256": "f" * 64, "count": 2}]
+    plain, commanded = _provenance().to_dict(), _provenance(ground_commands=commands).to_dict()
+    assert run_comparison.environment(plain, commanded) == [
+        ("Commands from the ground to sat-1", "(none)", "2, record SHA-256 ffffffffffff")]
+    assert run_comparison.environment(commanded, commanded) == []
+
+
 def test_a_run_without_provenance_says_so():
     assert run_comparison.environment(None, None) == []
     assert run_comparison.environment(_provenance().to_dict(), None) == [("Provenance", "recorded", "(not recorded)")]

@@ -138,7 +138,9 @@ Yes, through standard files:
 | Scenarios | JSON | [Build your own scenario](user-manual/build-your-own-scenario.md) |
 | Attitude flight software | A C project with an interface control document (Markdown, JSON and XTCE), and starters in C, C++ and Python | [Flight software and SIL](user-manual/flight-software-and-sil.md) |
 
-There is no direct link to other applications. [Tips](tips.md#files-the-app-reads-and-writes)
+A run can also send its telemetry to a ground tool, such as Yamcs, and take
+its commands ([See a run in a ground tool](user-manual/ground-link.md)). There
+is no other direct link. [Tips](tips.md#files-the-app-reads-and-writes)
 lists each file that the app reads and writes.
 
 ## Can I use it from Python?

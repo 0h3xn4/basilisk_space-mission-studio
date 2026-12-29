@@ -28,6 +28,8 @@ chosen, on one page instead of menus and dialogs.
 - Debug run: the run's controls (Continue, Pause, Step, Run to) and the
   Inspect panel (``inspect_panel``): messages, states, watches and
   breakpoints at a stop (transparency R5).
+- Single and SIL: the ground link of the run (:mod:`.ground_link_section`),
+  and while such a run goes on, what the link does (:mod:`.ground_link_view`).
 
 The mode is chosen beside the top bar's Run, the one place to choose it
 (audit 2026-12 UX-12); the page names it. The main window owns the run;
@@ -45,6 +47,9 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QWidget)
 
 from ..engine.live_view import PACING
+from .ground_link_section import MODES as LINK_MODES
+from .ground_link_section import GroundLinkSection
+from .ground_link_view import GroundLinkLive
 from .page_tree import embed_dialog
 from .shell import INSET_INSIDE
 from .theme import CONTENT_MAX_WIDTH_PX, PAGE_INSET, set_role
@@ -89,6 +94,10 @@ class RunPage(QWidget):
         layout.addWidget(self.mode_label)
         self.stack = QStackedWidget()
         layout.addWidget(self.stack)
+        self.ground_link = GroundLinkSection()
+        layout.addWidget(self.ground_link)
+        self.ground_live = GroundLinkLive()
+        layout.addWidget(self.ground_live)
         layout.addStretch(1)
         self.pages = {}
         self._build_single()
@@ -379,6 +388,8 @@ class RunPage(QWidget):
             page.setSizePolicy(policy, policy)
         self.stack.setCurrentWidget(self.pages[mode])
         self.stack.adjustSize()
+        self.ground_link.setVisible(mode in LINK_MODES)
+        self.ground_link.refresh()
         doing = {
             "single": "Run builds the scenario in Basilisk and runs it once.",
             "monte_carlo": "Run runs the scenario's Monte Carlo batch.",
@@ -454,6 +465,13 @@ class RunPage(QWidget):
         if self.sil_form is not None:
             self.sil_form.refresh_program()
             self._show_batch_sil()
+
+    def sil_programs(self) -> dict[str, str]:
+        """The programs of the SIL form that may run: ``{spacecraft: path}``; none until each has its tick."""
+        if self.sil_form is None or not self.sil_form.run_button.isEnabled():
+            return {}
+        options = self.sil_form.to_options()
+        return {self.sil_combo.currentText(): options.binary} | {other.name: other.binary for other in options.others}
 
     def sil_choice(self):
         """(spacecraft, options) for Run, or (None, why not): one reason

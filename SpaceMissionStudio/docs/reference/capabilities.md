@@ -512,6 +512,22 @@ records each export. It flags the export as stale when the
 flight-software settings change. See the User Manual, chapter 16,
 "Exporting the flight software".
 
+### Ground link
+
+A run can send its telemetry to a ground tool on the same computer while it
+goes on. It can take commands from the tool (`spacemissionstudio.ground_link`,
+C++ in `cpp/ground_link`). It uses CCSDS space packets over TCP or UDP and an XTCE
+1.2 file, so it works with each tool that reads them.
+
+- The packets hold the ports of the flight software, the state of the
+  spacecraft and its parts, the events and the limits.
+- The commands act on the wheels' availability, the instruments, the
+  transmitter and a flight software program in a SIL run.
+- The app writes the configuration files of Yamcs and of AIT-Core
+  (telemetry only), and a plugin can add a writer for another tool.
+- Each command is recorded, and a repeat of the run with the record gives the
+  same bits. See [The ground link](../models/ground-link.md).
+
 ### Software in the loop
 
 The run mode **SIL (flight software in the loop)** (or
@@ -525,6 +541,8 @@ flight-software program in lock-step (`spacemissionstudio.sil`):
   dropped steps.
 - The run can send its messages live as CCSDS space packets to ground
   software on the same computer (`sil --telemetry-port`).
+- A ground tool can send commands to the program and get its events
+  (`sil --ground-link tcp:10015 --ground-commands`).
 - One run can hold the programs of several spacecraft, each with its own
   comparison (`sil --also`).
 - A Monte Carlo batch can fly each case with the programs, and gives the

@@ -88,7 +88,7 @@ BITS_PER_GBIT = 1.0e9  # [bit/Gbit]
 
 # Higher runs first within a task (Basilisk): engine.service's power sinks
 # run at 50, before the battery at 40.
-_PRIORITY_SINKS = 50
+PRIORITY_SINKS = 50
 
 
 def antenna_boresight_b(sc_config) -> np.ndarray | None:
@@ -380,7 +380,7 @@ def build_data_handling(scSim, task_name: str, tag: str, config: DataHandlingCon
                 sink.ModelTag = f"{tag}InstrumentPowerSink_{instrument.name}"
                 sink.nodePowerOut = -instrument.power_w  # [W] while on
                 sink.nodeStatusInMsg.subscribeTo(device_status[instrument.name][1])
-                scSim.AddModelToTask(task_name, sink, _PRIORITY_SINKS)
+                scSim.AddModelToTask(task_name, sink, PRIORITY_SINKS)
                 battery.addPowerNodeToModel(sink.nodePowerOutMsg)
                 handle.keep_alive.append(sink)
         instruments_w = sum(i.power_w for i in config.instruments if i.name not in device_status)  # [W]
@@ -388,14 +388,14 @@ def build_data_handling(scSim, task_name: str, tag: str, config: DataHandlingCon
             sink = simplePowerSink.SimplePowerSink()
             sink.ModelTag = f"{tag}InstrumentsPowerSink"
             sink.nodePowerOut = -instruments_w  # [W] constant
-            scSim.AddModelToTask(task_name, sink, _PRIORITY_SINKS)
+            scSim.AddModelToTask(task_name, sink, PRIORITY_SINKS)
             battery.addPowerNodeToModel(sink.nodePowerOutMsg)
             handle.keep_alive.append(sink)
         if transmitter is not None and config.transmitter_power_w > 0:
             transmitter_sink = simplePowerSink.SimplePowerSink()
             transmitter_sink.ModelTag = f"{tag}TransmitterPowerSink"
             transmitter_sink.nodePowerOut = 0.0  # [W] the ledger switches it while transmitting
-            scSim.AddModelToTask(task_name, transmitter_sink, _PRIORITY_SINKS)
+            scSim.AddModelToTask(task_name, transmitter_sink, PRIORITY_SINKS)
             battery.addPowerNodeToModel(transmitter_sink.nodePowerOutMsg)
             handle.keep_alive.append(transmitter_sink)
 

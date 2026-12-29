@@ -133,6 +133,7 @@ This is a requalification, described in
    | `spacemissionstudio/dependencies.py` | `QUALIFIED_BASILISK_VERSION` |
    | `packaging/bundle_python.py` | The `bsk[all]==` pin of the installers (`BASILISK_REQUIREMENT`) |
    | `packaging/constraints.txt` | `bsk==` and `bsk-opnav==`; then run `python packaging/hash_constraints.py` to rewrite `constraints-hashes.txt` (it also names a new dependency that has no pin) |
+   | `packaging/constraints-extension.txt` | `bsk-sdk==`, the same version as Basilisk, and the `swig==` it asks for; then run `python packaging/hash_constraints.py --extension-tools`. Without it the ground link is left out at run time |
    | `.github/workflows/spacemissionstudio.yml`, `spacemissionstudio-sil-stress.yml` | The `bsk==` of the install steps |
    | The documentation | The `bsk[all]==` commands (`grep -rn "bsk\[all\]==" --include=*.md .`) |
 
