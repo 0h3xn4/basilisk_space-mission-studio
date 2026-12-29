@@ -27,7 +27,9 @@ enum {
     /* function codes of cFE TIME */
     SMS_CFE_TIME_SET = 7,
     SMS_CFE_TIME_ADD_ADJUST = 11,
-    SMS_CFE_TIME_SUB_ADJUST = 12
+    SMS_CFE_TIME_SUB_ADJUST = 12,
+    /* where the housekeeping of cFE TIME has its counter of commands, one octet */
+    SMS_CFE_TIME_COMMAND_COUNTER = 16
 };
 
 #endif

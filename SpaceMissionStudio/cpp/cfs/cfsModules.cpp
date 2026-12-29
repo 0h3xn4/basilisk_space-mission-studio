@@ -84,20 +84,38 @@ void CfsStart::UpdateState(std::uint64_t)
     }
 }
 
+sms::link::Arrival CfsStart::time_answer(int counter, std::int64_t until)
+{
+    bus_->ask_time();
+    while (true) {
+        sms::link::Arrival answer = bus_->wait_for(SMS_CFE_TIME_HOUSEKEEPING, until, 0);
+        if (answer.data.empty()) {
+            return answer;
+        }
+        if (answer.data.size() > SMS_CFE_TIME_COMMAND_COUNTER && answer.data[SMS_CFE_TIME_COMMAND_COUNTER] != counter) {
+            return answer;
+        }
+        bus_->ask_time();
+    }
+}
+
 /// Sets the time of cFS, measures how late cFS did it, and corrects it once. The run starts when cFS shows `seconds_`.
 bool CfsStart::set_time()
 {
-    const std::int64_t sent = monotonic_ns(), until = sent + static_cast<std::int64_t>(limit_s_ * 1e9);
+    const std::int64_t until = monotonic_ns() + static_cast<std::int64_t>(limit_s_ * 1e9);
+    // Its counter of commands tells later whether an answer has the old or the new time: cFS may have that of another run.
+    const sms::link::Arrival before = time_answer(-1, until);
+    if (before.data.empty()) {
+        return false;
+    }
+    const int counter = before.data[SMS_CFE_TIME_COMMAND_COUNTER];
+    const std::int64_t sent = monotonic_ns();
     const std::uint32_t time[2] = {seconds_, 0};  // seconds, microseconds
     bus_->command(SMS_CFE_TIME_COMMANDS, SMS_CFE_TIME_SET, time, sizeof time);
-    sleep_until(sent + kSecond / 20);
     // An answer comes a little after cFS read its clock. The quickest one tells best what the clock shows.
     double late_s = std::numeric_limits<double>::infinity();
     for (int i = 0; i < 8; ++i) {
-        while (!bus_->next(SMS_CFE_TIME_HOUSEKEEPING).empty()) {
-        }
-        bus_->ask_time();
-        const sms::link::Arrival answer = bus_->wait_for(SMS_CFE_TIME_HOUSEKEEPING, until, 0);
+        const sms::link::Arrival answer = time_answer(counter, until);
         if (answer.data.empty()) {
             break;
         }
@@ -199,6 +217,8 @@ void CfsCommands::UpdateState(std::uint64_t currentSimNanos)
         char what[80];
         if (command.code == SMS_SET_PARAMETER) {
             std::snprintf(what, sizeof what, "%s %u %.15g", sms_function_name(command.code), command.number, command.value);
+        } else if (result == SMS_UNKNOWN_CODE) {
+            std::snprintf(what, sizeof what, "function code %u", command.code);
         } else if (command.code == SMS_SET_MODE) {
             std::snprintf(what, sizeof what, "%s %u", sms_function_name(command.code), command.number);
         } else if (command.code > SMS_SET_MODE && command.code <= SMS_SET_DEVICE_POWER) {

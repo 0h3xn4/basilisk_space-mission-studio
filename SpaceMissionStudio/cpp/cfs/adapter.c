@@ -66,13 +66,13 @@ static sms_result check(const sms_adapter* adapter, const uint8_t* message, size
     int expected;
     const sms_cfs_problem problem = sms_cfs_check(message, octets);
 
-    if (problem == SMS_CFS_WRONG_CHECKSUM) {
-        return SMS_WRONG_CHECKSUM;
-    }
-    if (problem != SMS_CFS_GOOD || !sms_cfs_is_command(message)) {
+    if ((problem != SMS_CFS_GOOD && problem != SMS_CFS_WRONG_CHECKSUM) || !sms_cfs_is_command(message)) {
         return SMS_NOT_A_COMMAND;
     }
     command->code = message[6];
+    if (problem == SMS_CFS_WRONG_CHECKSUM) {
+        return SMS_WRONG_CHECKSUM;
+    }
     expected = arguments_of(table, command->code);
     if (expected < 0) {
         return SMS_UNKNOWN_CODE;

@@ -23,11 +23,7 @@ for a run without one. A command can set the mode only in this one."""
 from __future__ import annotations
 
 from ..ground_link.extension import extension
-from ..schema.flight_software import ANY_MODE
-
-#: The signals in the order of ``ModeSwitch::Signal``.
-SIGNALS = ("pointing_error_deg", "body_rate_deg_s", "wheel_speed_fraction", "battery_fraction", "sunlight_fraction",
-           "time_in_mode_s", "elapsed_time_s")
+from ..schema.flight_software import ANY_MODE, MODE_SIGNAL_NAMES  # the order of ``ModeSwitch::Signal``
 
 
 class _LogInterval:
@@ -52,6 +48,10 @@ def make(name: str, names: list[str], transitions: list, record_interval_s: floa
     class ModeSwitch(ext.ModeSwitch):
         """What the service and the results read of ``ModeManager``."""
 
+        # Basilisk lets a module have only the attributes that its class has.
+        names = transitions = guidance = guidInMsgs = ()
+        logThinner = None
+
         def __init__(self) -> None:
             super().__init__()
             self.ModelTag = name
@@ -64,7 +64,7 @@ def make(name: str, names: list[str], transitions: list, record_interval_s: floa
                 self.addMode(guidance)
             for each in transitions:
                 start = ext.ModeSwitch.AnyMode if each.from_mode == ANY_MODE else names.index(each.from_mode)
-                self.addTransition(start, names.index(each.to_mode), SIGNALS.index(each.signal), each.test == "above",
+                self.addTransition(start, names.index(each.to_mode), MODE_SIGNAL_NAMES.index(each.signal), each.test == "above",
                                    float(each.value), float(each.hold_s))
 
         @property

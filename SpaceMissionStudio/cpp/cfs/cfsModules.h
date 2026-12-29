@@ -56,7 +56,11 @@ class CfsStart : public SysModel {
     bool timeIsSet() const { return set_; }
 
   private:
+#ifndef SWIG
     bool set_time();
+    /// The next answer of cFE TIME that has another counter of commands than `counter`; none came until the deadline: empty.
+    sms::link::Arrival time_answer(int counter, std::int64_t until);
+#endif
 
     CfsBus* bus_ = nullptr;
     std::uint32_t seconds_ = 0;

@@ -63,6 +63,7 @@ struct NavAttMsg_C;
 struct PowerStorageStatusMsg_C;
 struct RWSpeedMsg_C;
 %include "cfsBus.h"
+%naturalvar ModeSwitch::wheel_limits_rad_s;  /* a list of Python for it */
 %include "modeSwitch.h"
 %include "cfsModules.h"
 

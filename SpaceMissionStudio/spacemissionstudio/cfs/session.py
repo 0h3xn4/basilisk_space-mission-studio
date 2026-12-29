@@ -52,6 +52,7 @@ NOT_INSTALLED = ("This installation has no cFS link: its part in C++ comes with 
                  "cpp/README.md says how to build it.")
 _FIRST_TASK, _LAST_TASK, _PRIORITY = "cfsCommandTask", "cfsTelemetryTask", 1000
 _ACCURACY_NS = 100_000  # [ns] of simSynch: its default of 10 ms starts the steps early (CFS_PLAN.md, section 6.3)
+_SET_TIME_S = 5.0  # [s] for cFS to take the time of the run
 _SILENT_S = 3.0  # [s] the link asks each second; no message for so long: cFS has stopped
 _LARGEST_TIME_S = 2 ** 32  # [s] cFS counts its seconds in 32 bits
 
@@ -259,7 +260,7 @@ class CfsSession:
             control.add_message(self.bus, link.command_base)
             if link.wait_for is not None:
                 control.add_message(self.bus, link.wait_for)
-            self._start.configure(self.bus, link.seconds_at(epoch_utc), 2.0, link.pace)
+            self._start.configure(self.bus, link.seconds_at(epoch_utc), _SET_TIME_S, link.pace)
 
     # -- what it did ----------------------------------------------------------
 
