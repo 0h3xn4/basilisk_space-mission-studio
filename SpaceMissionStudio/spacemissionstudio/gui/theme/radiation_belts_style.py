@@ -61,6 +61,12 @@ def places_map_style(mode: str) -> dict:
     return {**radiation_belts_style(mode), "dots": categorical("dark"), "dot_px": _DOT_PX}
 
 
+def beam_pattern_style(mode: str) -> dict:
+    """The drawing of a payload's beams on the ground: the theme's surfaces and text, and a categorical colour for the
+    outlines of each group."""
+    return {**radiation_belts_style(mode), "outlines": categorical(mode), "dot_px": _DOT_PX}
+
+
 def radiation_dose_style(mode: str) -> dict:
     """The chart of the dose behind a shield: the chart above, with a line per part of the dose in the categorical
     colours, and the total, the line that counts, in the text's colour and thicker."""

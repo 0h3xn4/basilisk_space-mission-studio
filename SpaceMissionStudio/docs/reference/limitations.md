@@ -83,6 +83,9 @@ item was checked against Basilisk's own source.
   * The camera for other satellites and debris takes each target as a sphere
     without shine. The app has no catalogue of satellites. It is not for
     collision warnings.
+  * The beams of the broadband antenna are fixed to it, and all send at the
+    same time. Rain is only a margin. The limits of the radio rules are not
+    checked.
 * **Small bodies and landmark navigation (`engine.small_bodies`,
   `engine.polyhedron`, `engine.landmarks`, `engine.landmark_navigation`).**
   * 433 Eros only, and only as the central body. One run of at most 100

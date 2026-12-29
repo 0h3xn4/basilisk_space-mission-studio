@@ -49,9 +49,9 @@ import pytest
 from spacemissionstudio.schema import firmware as firmware_schema
 from spacemissionstudio.schema.flight_software import (FlightSoftwareConfig, FswModeConfig, FswModuleConfig,
                                                       ModeTransitionConfig)
-from spacemissionstudio.schema.payloads import (PAYLOAD_KINDS, AltimeterConfig, InfraredConfig, OccultationConfig, PayloadConfig,
+from spacemissionstudio.schema.payloads import (BroadbandConfig, PAYLOAD_KINDS, AltimeterConfig, InfraredConfig, OccultationConfig, PayloadConfig,
                                                  PayloadsConfig, RadarConfig, ReceiverConfig, SpaceTargetConfig,
-                                                 SurveillanceConfig, TrafficRegionConfig)
+                                                 SurveillanceConfig, TrafficRegionConfig, UserPlaceConfig)
 from spacemissionstudio.schema.scenario import DispersionConfig, SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
@@ -724,6 +724,12 @@ def _a_watcher(scenario) -> None:
         targets=[SpaceTargetConfig("stage", 4.0), SpaceTargetConfig("fragment", 0.1)]))])
 
 
+def _a_broadband(scenario) -> None:
+    """A broadband antenna with two places, so Remove leaves one."""
+    scenario.payloads = PayloadsConfig(items=[PayloadConfig("beams", "broadband", power_w=250.0, broadband=BroadbandConfig(
+        places=[UserPlaceConfig("north", 50.0, 10.0), UserPlaceConfig("south", -50.0, 10.0)]))])
+
+
 def _a_receiver(scenario) -> None:
     """A receiver with two regions, so Remove leaves one."""
     scenario.payloads = PayloadsConfig(items=[PayloadConfig("receiver", "receiver", receiver=ReceiverConfig(
@@ -795,6 +801,7 @@ PAGES: dict[str, tuple] = {
          tuple(f"AltimeterConfig.{f.name}" for f in dataclasses.fields(AltimeterConfig) if f.name not in _RADAR_PULSES)),
     "payloads, occultation": ("editor", "32", ("payloads",), _an_occultation, ("OccultationConfig",)),
     "payloads, surveillance": ("editor", "32", ("payloads",), _a_watcher, ("SurveillanceConfig", "SpaceTargetConfig")),
+    "payloads, broadband": ("editor", "32", ("payloads",), _a_broadband, ("BroadbandConfig", "UserPlaceConfig")),
     "payloads, receiver": ("editor", "32", ("payloads",), _a_receiver, ("ReceiverConfig", "TrafficRegionConfig")),
     "payloads, strip radar": ("editor", "32", ("payloads",), _a_radar("strip"),
          ("Scenario.payloads", *(f"RadarConfig.{f.name}" for f in dataclasses.fields(RadarConfig)

@@ -129,6 +129,7 @@ LIST_ITEMS = {
     ("InfraredConfig", "bands"): "InfraredBandConfig",
     ("ReceiverConfig", "regions"): "TrafficRegionConfig",
     ("SurveillanceConfig", "targets"): "SpaceTargetConfig",
+    ("BroadbandConfig", "places"): "UserPlaceConfig",
     ("OperationsConfig", "activity_types"): "ActivityTypeConfig",
     ("OperationsConfig", "requests"): "RequestConfig",
     ("OperationsConfig", "stations"): "StationPlanningConfig",
@@ -220,6 +221,7 @@ CHOICES = {
     ("OccultationConfig", "antennas"): "OCCULTATION_ANTENNAS",
     ("AltimeterConfig", "sensor"): "ALTIMETER_SENSORS",
     ("SurveillanceConfig", "tracking"): "SURVEILLANCE_TRACKING",
+    ("BroadbandConfig", "colours"): "BROADBAND_COLOURS",
     ("InfraredConfig", "scan"): "SCAN_MODES",
     ("InfraredConfig", "detector"): "INFRARED_DETECTORS",
     ("ActivityTypeConfig", "kind"): "ACTIVITY_KINDS",
@@ -546,7 +548,7 @@ def command_params(kind) -> tuple[FieldInfo, ...] | None:
 #: (the longest ending first).
 NAME_UNITS = (
     ("_km_s", "km/s"), ("_m_s2", "m/s²"), ("_mps2_per_sqrt_hz", "m/s^1.5"), ("_mps", "m/s"), ("_m_s", "m/s"),
-    ("_rad_s", "rad/s"), ("_deg_s2", "deg/s²"), ("_deg_s", "deg/s"), ("_arcsec_s", "arcsec/s"), ("_kg_m2", "kg·m²"), ("_kg_m3", "kg/m³"),
+    ("_rad_s", "rad/s"), ("_deg_s2", "deg/s²"), ("_deg_s", "deg/s"), ("_arcsec_s", "arcsec/s"), ("_db_k", "dB/K"), ("_kg_m2", "kg·m²"), ("_kg_m3", "kg/m³"),
     ("_j_kg_k", "J/(kg·K)"), ("_j_kg", "J/kg"), ("_w_m2_k", "W/(m²·K)"), ("_w_m_k", "W/(m·K)"), ("_w_m2", "W/m²"),
     ("_w_k", "W/K"), ("_j_k", "J/K"), ("_a_m2", "A·m²"), ("_cm3_atom", "cm³/atom"), ("_m2", "m²"), ("_km", "km"),
     ("_mm", "mm"), ("_um", "µm"), ("_m", "m"), ("_deg", "deg"), ("_rad", "rad"), ("_arcsec", "arcsec"),

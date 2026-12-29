@@ -4349,6 +4349,8 @@ anything. There are these kinds:
   ice and land with a laser. **Add** has an entry for each.
 - **Camera for other satellites and debris:** it watches them in sunlight,
   against the dark sky.
+- **Broadband antenna with several beams:** it sends data to many users on
+  the ground.
 
 A payload changes nothing in a run by itself. It uses no power, memory or
 mass of the spacecraft until you pass its values on.
@@ -4392,6 +4394,11 @@ something does not fit.
 - **For a camera for other satellites**, **Faintest target** is a magnitude:
   a larger number is fainter. **Smallest target** is the size that belongs
   to it. Give your own targets in the table **Targets along a run**.
+- **For a broadband antenna**, **Capacity** is the data of all beams
+  together. **Colours** is the number of parts into which the band is cut,
+  so that neighbouring beams do not disturb each other. The drawing shows
+  the beams on the ground. Give your places in the table **Places along a
+  run**.
 
 A radar must look to the side by more than half its beam. Its **Spotlight**
 mode follows one scene at a time, for a finer image.
@@ -4403,6 +4410,9 @@ the transmitters in reach, and a table has a row for each region. For
 weather profiles, a map has a dot for each profile. For an altimeter, the
 map has the ground track. For a camera for other satellites, a table tells
 which targets it detected.
+
+For a broadband antenna, a table tells how long each place has a link, and a
+map shows the places.
 
 **Can work** is the part of the time in which
 it sees the ground, in enough sunlight when it needs it. You can change the payload after
@@ -4435,6 +4445,7 @@ pages:
 - [Payload: weather profiles from GNSS](docs/models/payload-occultation.md)
 - [Payload: radar or laser altimeter](docs/models/payload-altimeter.md)
 - [Payload: camera for other satellites and debris](docs/models/payload-surveillance.md)
+- [Payload: broadband antenna with several beams](docs/models/payload-broadband.md)
 
 The command `payloads` gives the same numbers without the window. Template
 55 shows it.

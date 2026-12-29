@@ -1867,3 +1867,18 @@ def test_55_the_watcher_detects_what_the_description_says():
     found = over_run.payload_over_run(result, scenario, "watcher", "imager")
     assert dict(zip(found.table.names, (row[0] > 0 for row in found.table.rows))) == {
         "upper stage": True, "old satellite": True, "fragment": False}
+
+
+@pytest.mark.slow
+def test_55_the_broadband_antenna_gives_what_the_description_says():
+    """Template 55 (decisions PAY-27 to PAY-30): the capacity with four colours and with one, and the time of a place."""
+    from spacemissionstudio.payloads import design, over_run
+
+    scenario = _template("55")
+    case = design.design_case(scenario, "broadband")
+    assert round(case.value("Capacity")) == 38 and case.value("Beams") == 37
+    found = over_run.payload_over_run(_run(scenario), scenario, "broadband", "imager")
+    served = dict(zip(found.table.names, (60.0 * row[1] for row in found.table.rows)))
+    assert served["Athens"] == pytest.approx(40.0, abs=1.0) and served["Berlin"] == 0.0
+    scenario.payloads.payload("broadband").broadband.colours = 1
+    assert round(design.design_case(scenario, "broadband").value("Capacity")) == 18

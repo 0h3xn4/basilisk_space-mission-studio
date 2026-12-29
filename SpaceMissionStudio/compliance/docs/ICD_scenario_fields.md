@@ -152,6 +152,32 @@ One fault of a bench case (slice FIL-42): ``kind`` from ``start_s`` to ``end_s``
 | `bit` | int | `0` | bit_flip: 0 to 31 of the input's 32-bit word |
 | `unit` | int / None | `None` | UNIT_FAULT_KINDS of the rods or thrusters: the one, from 0; None: each |
 
+## BroadbandConfig
+
+An antenna with several beams that sends to users on the ground. Its beams are a honeycomb around the look direction. The user terminal has the values that del Portillo et al. (2019) give for OneWeb.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `frequency_ghz` | float | `13.5` | [GHz] of the link to the users |
+| `bandwidth_mhz` | float | `1000.0` | [MHz] of the whole band, on one polarisation |
+| `polarisations` | int | `2` | [-] that carry signals of their own: 1 or 2 |
+| `colours` | int | `4` | [-] one of BROADBAND_COLOURS: the parts into which the band is cut for neighbouring beams |
+| `roll_off` | float | `0.1` | [-] the part of the band that the edges of the signal's spectrum take |
+| `rings` | int | `2` | [-] of beams around the first one: 0 is one beam, 1 is 7, 2 is 19, 3 is 37 |
+| `beam_deg` | float | `5.0` | [deg] the full width of a beam where its gain is 3 dB down |
+| `spacing` | float | `0.866` | [-] the angle between neighbouring beams over beam_deg |
+| `antenna_efficiency` | float | `0.6` | [-] |
+| `sidelobe_db` | float | `-20.0` | [dB] the level of the first side lobes over the peak gain |
+| `power_w` | float | `2.5` | [W] that one beam sends |
+| `losses_db` | float | `2.5` | [dB] between the amplifier and the antenna, with the back-off |
+| `terminal_g_t_db_k` | float | `12.9` | [dB/K] the user terminal's gain over its noise temperature |
+| `air_loss_db` | float | `0.35` | [dB] of the air, straight up |
+| `margin_db` | float | `1.0` | [dB] kept for rain, and for a modem that is not ideal |
+| `other_disturbance_db` | float | `20.0` | [dB] the signal over the disturbances that are not from the same colour |
+| `min_elevation_deg` | float | `25.0` | [deg] of the spacecraft above the user's horizon |
+| `user_mbps` | float | `50.0` | [Mbit/s] that one user gets |
+| `places` | list | `[]` | list[UserPlaceConfig] |
+
 ## BudgetBusConfig
 
 A power bus: its converter efficiency, the share of the bus load the source must deliver through the converter (absent: unknown).
@@ -1312,6 +1338,7 @@ One payload and who carries it.
 | `occultation` | OccultationConfig / None | `None` | of kind "occultation" |
 | `altimeter` | AltimeterConfig / None | `None` | of kind "altimeter" |
 | `surveillance` | SurveillanceConfig / None | `None` | of kind "surveillance" |
+| `broadband` | BroadbandConfig / None | `None` | of kind "broadband" |
 
 ## PayloadsConfig
 
@@ -1319,7 +1346,7 @@ The section: its version and the payloads.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `7` |  |
+| `version` | int | `8` |  |
 | `items` | list | `[]` | list[PayloadConfig] |
 
 ## PhasingKeepingConfig
@@ -2329,6 +2356,16 @@ A circle on the ground with many transmitters, over the even spread of :class:`R
 | `longitude_deg` | float | `0.0` | [deg] |
 | `radius_km` | float | `300.0` | [km] along the ground |
 | `transmitters` | float | `500.0` | [-] in it |
+
+## UserPlaceConfig
+
+A place on the ground with users of a :class:`BroadbandConfig`.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `latitude_deg` | float | `0.0` | [deg] |
+| `longitude_deg` | float | `0.0` | [deg] |
 
 ## ValueMark
 

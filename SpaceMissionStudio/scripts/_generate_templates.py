@@ -57,9 +57,10 @@ from spacemissionstudio.engine.orbit_design import (
     geostationary_elements_deg,
     sun_synchronous_inclination_deg,
 )
-from spacemissionstudio.schema.payloads import (AltimeterConfig, InfraredBandConfig, InfraredConfig, OccultationConfig,
-                                                OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig, RadarConfig,
-                                                ReceiverConfig, SpaceTargetConfig, SurveillanceConfig, TrafficRegionConfig)
+from spacemissionstudio.schema.payloads import (AltimeterConfig, BroadbandConfig, InfraredBandConfig, InfraredConfig,
+                                                OccultationConfig, OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig,
+                                                RadarConfig, ReceiverConfig, SpaceTargetConfig, SurveillanceConfig,
+                                                TrafficRegionConfig, UserPlaceConfig)
 from spacemissionstudio.schema.scenario import (
     CommsPointingConfig,
     ContactStudyConfig,
@@ -3611,6 +3612,8 @@ def build_55_earth_observation_payloads() -> Scenario:
             SpaceTargetConfig("upper stage", 4.0, 600.0, 97.6, 259.4, 15.0),  # [m], [km], [deg] x 3: made up for this example
             SpaceTargetConfig("old satellite", 1.5, 780.0, 98.5, 250.0, 20.0),
             SpaceTargetConfig("fragment", 0.1, 560.0, 97.6, 259.4, 8.0)])
+    broadband = BroadbandConfig(rings=3, places=[  # [deg], [deg]
+        UserPlaceConfig("Athens", 38.0, 23.7), UserPlaceConfig("Madrid", 40.4, -3.7), UserPlaceConfig("Berlin", 52.5, 13.4)])
     return Scenario(
         name="55 - Payloads of an Earth observation satellite",
         description=DESCRIPTIONS["55"],
@@ -3635,7 +3638,9 @@ def build_55_earth_observation_payloads() -> Scenario:
             "altimeter", "altimeter", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=80.0,  # [W]
             standby_power_w=10.0, duty_cycle=1.0, altimeter=AltimeterConfig()), PayloadConfig(  # [W], [-]
             "watcher", "surveillance", boresight_b=[0.0, 1.0, 0.0], along_b=[-1.0, 0.0, 0.0], power_w=15.0,  # [W]
-            standby_power_w=3.0, duty_cycle=0.2, surveillance=watcher)]),  # [W], [-]
+            standby_power_w=3.0, duty_cycle=0.2, surveillance=watcher), PayloadConfig(  # [W], [-]
+            "broadband", "broadband", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=250.0,  # [W]
+            standby_power_w=50.0, duty_cycle=0.2, broadband=broadband)]),  # [W], [-]
     )
 
 

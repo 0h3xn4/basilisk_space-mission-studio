@@ -108,7 +108,7 @@ _FACTORS = {
     "GHz": 1e9, "bit/s": 1.0, "bps": 1.0, "kbit/s": 1e3, "Mbit/s": 1e6, "Gbit/s": 1e9, "bit": 1.0, "Gbit": 1e9,
     "Mbit": 1e6, "m/s": 1.0, "km/s": 1e3, "mm/s": 1e-3, "deg/s": _PI / 180, "°/s": _PI / 180, "rad/s": 1.0,
     "deg/s^2": _PI / 180, "°/s²": _PI / 180, "rad/s^2": 1.0, "rad/s²": 1.0, "m^2": 1.0, "m²": 1.0, "cm^2": 1e-4,
-    "N": 1.0, "mN": 1e-3, "K": 1.0, "dB": 1.0, "dBi": 1.0, "px": 1.0, "Wh": 3600.0, "W*hr": 3600.0, "W*h": 3600.0,
+    "N": 1.0, "mN": 1e-3, "K": 1.0, "dB": 1.0, "dBi": 1.0, "dB/K": 1.0, "px": 1.0, "Wh": 3600.0, "W*hr": 3600.0, "W*h": 3600.0,
     "kg m^2": 1.0, "kg·m²": 1.0, "kg*m^2": 1.0, "N*m": 1.0, "N·m": 1.0, "N m": 1.0, "N*m*s": 1.0, "N·m·s": 1.0,
     "A*m^2": 1.0, "A·m²": 1.0, "W/m^2": 1.0, "W/m²": 1.0, "W/K": 1.0, "J/K": 1.0, "J/kg": 1.0,
     "J/(kg*K)": 1.0, "J/(kg·K)": 1.0, "W/(m*K)": 1.0, "W/(m·K)": 1.0, "W/(m^2*K)": 1.0, "W/(m²·K)": 1.0,
@@ -122,7 +122,7 @@ _SAME = {("degC", "°C"), ("deg C", "°C")}
 # The unit a field's name ends in (a field without "[unit]" in its help).
 _NAME_UNITS = (
     ("_km_s", "km/s"), ("_m_s2", "m/s^2"), ("_mps2_per_sqrt_hz", "m/s^1.5"), ("_mps", "m/s"), ("_m_s", "m/s"),
-    ("_rad_s", "rad/s"), ("_deg_s2", "deg/s^2"), ("_deg_s", "deg/s"), ("_arcsec_s", "arcsec/s"), ("_kg_m2", "kg m^2"), ("_kg_m3", "kg/m^3"),
+    ("_rad_s", "rad/s"), ("_deg_s2", "deg/s^2"), ("_deg_s", "deg/s"), ("_arcsec_s", "arcsec/s"), ("_db_k", "dB/K"), ("_kg_m2", "kg m^2"), ("_kg_m3", "kg/m^3"),
     ("_j_kg_k", "J/(kg*K)"), ("_j_kg", "J/kg"), ("_w_m2_k", "W/(m^2*K)"), ("_w_m_k", "W/(m*K)"), ("_w_m2", "W/m^2"),
     ("_w_k", "W/K"), ("_n_m", "N/m"), ("_j_k", "J/K"), ("_a_m2", "A*m^2"), ("_cm3_atom", "cm^3/atom"),
     ("_m2", "m^2"), ("_km", "km"), ("_m", "m"), ("_mm", "mm"), ("_um", "um"), ("_deg", "deg"), ("_rad", "rad"),

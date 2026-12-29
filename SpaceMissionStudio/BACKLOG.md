@@ -29,6 +29,11 @@ what still feels slow (2026-12-27).
 - **The weather profiles of a payload from an almanac** (decision PAY-18).
   The navigation satellites are in their nominal slots. To predict single
   profiles, read a YUMA or SEM almanac file into the scenario.
+- **More of the payloads** (decisions PAY-1 to PAY-30):
+  - **Orbit › Coverage** with the field of view of a payload.
+  - Beams that hop, or that follow a place on the ground.
+  - An altimeter in delay-Doppler (SAR) mode, and one around another body.
+  - The page **Payloads** in C++, with the other forms.
 - **More of the radiation dose.** Solar protons, and the thickness in each
   direction from the 3D model. A review of clause 9 of
   ECSS-E-ST-10-04C, which the tailoring leaves out: it needs the
@@ -54,7 +59,7 @@ what still feels slow (2026-12-27).
     The place is the app or the fork's copy of the module. The rest of
     Basilisk stays as it is.
   - It changes the rod command and the wheel speeds of the templates with
-    rods. These are 13, 21, 23, 26, 27, 33 to 36, 48, 51 and 52. Their
+    rods. These are 13, 21, 23, 26, 27, 33 to 36, 48, 51, 52 and 55. Their
     baselines are recorded again, so the owner has to agree first. The
     wider tolerances can then go.
 

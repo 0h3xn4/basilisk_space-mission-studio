@@ -28,10 +28,11 @@ from .operations_inputs import Spec
 #: The kinds in the order of the Add menu, and in the list.
 KIND_LABELS = (("optical", "Camera (sunlight)"), ("infrared", "Thermal infrared camera"), ("radar", "Imaging radar (SAR)"),
                ("receiver", "Signal receiver"), ("occultation", "Weather profiles from GNSS (radio occultation)"),
-               ("altimeter", "Altimeter"), ("surveillance", "Camera for other satellites and debris"))
+               ("altimeter", "Altimeter"), ("surveillance", "Camera for other satellites and debris"),
+               ("broadband", "Broadband antenna with several beams"))
 #: What a new payload of a kind is named after.
 NOUNS = {"optical": "camera", "infrared": "infrared", "radar": "radar", "receiver": "receiver", "occultation": "profiler",
-         "altimeter": "altimeter", "surveillance": "watcher"}
+         "altimeter": "altimeter", "surveillance": "watcher", "broadband": "broadband"}
 #: The shared values of a new payload that are not the defaults of the record.
 NEW: dict[str, dict] = {
     "infrared": {"power_w": 60.0, "standby_power_w": 45.0, "duty_cycle": 0.5},
@@ -40,6 +41,7 @@ NEW: dict[str, dict] = {
     "occultation": {"power_w": 30.0, "standby_power_w": 5.0, "duty_cycle": 1.0},
     "altimeter": {"power_w": 80.0, "standby_power_w": 10.0, "duty_cycle": 1.0},
     "surveillance": {"power_w": 60.0, "standby_power_w": 10.0, "duty_cycle": 1.0},
+    "broadband": {"power_w": 250.0, "standby_power_w": 50.0, "duty_cycle": 1.0},
 }
 #: Several entries of the Add menu for one kind: (label, noun, the values of its record that are not the defaults).
 STARTS: dict[str, tuple] = {
@@ -76,6 +78,9 @@ ANTENNA_LABELS = (("both", "Ahead and behind"), ("fore", "Ahead only (they rise)
 SENSOR_LABELS = (("radar", "Radar (echoes of the sea)"), ("laser", "Laser (counts photons)"))
 
 TRACKING_LABELS = (("hold", "Holds its direction (targets make streaks)"), ("follow", "Follows the target"))
+
+COLOUR_LABELS = ((1, "1: each beam has the whole band"), (3, "3: neighbours have other parts"),
+                 (4, "4: neighbours have other parts"), (7, "7: also the neighbours of neighbours"))
 
 
 def _altimeter_radar(value_of) -> bool:
@@ -455,9 +460,51 @@ SURVEILLANCE = (
          "some hundreds and more for a near one.", low=0.0, high=1.0e6, decimals=2, step=10.0),
 )
 
+BROADBAND = (
+    Spec("", "Beams", "title"),
+    Spec("broadband.beam_deg", "Beam width [deg]", "number", "Of one beam, where its gain is 3 dB down. A narrow one has more "
+         "gain and covers less.", low=0.05, high=60.0, decimals=3, step=0.5),
+    Spec("broadband.rings", "Rings of beams [-]", "int", "Around the first beam: 0 is one beam, 1 is 7, 2 is 19, 3 is 37.",
+         low=0, high=6),
+    Spec("broadband.spacing", "Distance of the beams [-]", "number", "The angle between neighbours over the beam width. At "
+         "0.866, three beams meet where their gain is 3 dB down.", low=0.3, high=3.0, decimals=3, step=0.05),
+    Spec("broadband.antenna_efficiency", "Antenna efficiency [-]", "number", "Its gain over the one that its whole area could "
+         "have.", low=0.001, high=1.0, decimals=3, step=0.05),
+    Spec("broadband.sidelobe_db", "Side lobes", "number", "The first ones, over the peak gain. Lower ones disturb the other "
+         "beams less.", low=-30.0, high=-15.0, decimals=1, step=1.0, suffix="dB"),
+    Spec("broadband.power_w", "Radio power of a beam [W]", "number", "That one beam sends.", low=0.0001, high=1.0e6,
+         decimals=4, step=0.5),
+    Spec("broadband.losses_db", "Losses", "number", "Between the amplifier and the antenna, with the back-off of the "
+         "amplifier.", low=0.0, high=50.0, decimals=2, step=0.5, suffix="dB"),
+    Spec("", "Band", "title"),
+    Spec("broadband.frequency_ghz", "Frequency", "number", "Of the link to the users: 10.7 to 12.7 GHz is Ku band, 17.7 to 20.2 "
+         "GHz is Ka band.", low=0.1, high=300.0, decimals=3, step=1.0, suffix="GHz"),
+    Spec("broadband.bandwidth_mhz", "Whole band", "number", "That the antenna may use for all users, on one polarisation.",
+         low=0.001, high=1.0e6, decimals=3, step=50.0, suffix="MHz"),
+    Spec("broadband.polarisations", "Polarisations [-]", "int", "That carry signals of their own.", low=1, high=2),
+    Spec("broadband.colours", "Colours", "choice", "The parts into which the band is cut. More colours: less disturbance, but "
+         "less band for each beam.", choices=COLOUR_LABELS),
+    Spec("broadband.roll_off", "Roll-off [-]", "number", "The part of the band that the edges of the spectrum take.", low=0.0,
+         high=1.0, decimals=3, step=0.05),
+    Spec("", "Users", "title"),
+    Spec("broadband.terminal_g_t_db_k", "Gain over noise temperature", "number", "Of the user's terminal (G/T).", low=-50.0,
+         high=60.0, decimals=2, step=0.5, suffix="dB/K"),
+    Spec("broadband.min_elevation_deg", "Lowest elevation [deg]", "number", "Of the spacecraft above the user's horizon.",
+         low=0.0, high=89.0, decimals=2, step=1.0),
+    Spec("broadband.air_loss_db", "Loss in the air", "number", "Straight up. It grows towards the horizon.", low=0.0, high=50.0,
+         decimals=3, step=0.1, suffix="dB"),
+    Spec("broadband.margin_db", "Margin", "number", "Kept for rain, and for a modem that is not ideal.", low=0.0, high=50.0,
+         decimals=2, step=0.5, suffix="dB"),
+    Spec("broadband.other_disturbance_db", "Signal over other disturbances", "number", "Those that do not come from beams of the "
+         "same colour: the amplifier, the other polarisation, other satellites.", low=0.0, high=100.0, decimals=2, step=1.0,
+         suffix="dB"),
+    Spec("broadband.user_mbps", "Speed of one user", "number", "For the number of users at a time.", low=0.0001, high=1.0e6,
+         decimals=4, step=10.0, suffix="Mbit/s"),
+)
+
 #: The rows of each kind's own record.
 FORMS = {"optical": OPTICAL, "infrared": INFRARED, "radar": RADAR, "receiver": RECEIVER, "occultation": OCCULTATION,
-         "altimeter": ALTIMETER, "surveillance": SURVEILLANCE}
+         "altimeter": ALTIMETER, "surveillance": SURVEILLANCE, "broadband": BROADBAND}
 
 
 @dataclass(frozen=True)
@@ -519,4 +566,9 @@ LISTS = {
         ListColumn("Node [deg]", "raan_deg", "The right ascension of the ascending node, at the start of the run."),
         ListColumn("Angle from the node [deg]", "latitude_arg_deg", "Where it is in its orbit, at the start of the run."),
     ), ("1", "800", "98", "0", "0")),),
+    "broadband": (ListSpec("places", "Places along a run", "place", schema.UserPlaceConfig, (
+        ListColumn("Name", "name", "The place's name.", "text"),
+        ListColumn("Latitude [deg]", "latitude_deg", "North positive."),
+        ListColumn("Longitude [deg]", "longitude_deg", "East positive."),
+    ), ("0", "0")),),
 }

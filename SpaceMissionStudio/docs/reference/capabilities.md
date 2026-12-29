@@ -243,6 +243,11 @@ to the parts that a run and a plan count with. See
   your own targets are in sunlight, over the limb, in the picture and
   bright enough. See
   [Payload: camera for other satellites and debris](../models/payload-surveillance.md).
+- **Broadband antenna with several beams:** up to 127 beams, drawn on the
+  ground. The capacity of each one counts with the disturbance by the beams
+  of the same colour. Along a run, how long each of your places has a
+  link and how fast it is. See
+  [Payload: broadband antenna with several beams](../models/payload-broadband.md).
 
 ### 3D spacecraft models
 

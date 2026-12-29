@@ -72,6 +72,7 @@ class OverRun:
     notes: list = field(default_factory=list)
     images: bool = True  # it makes images of a strip
     ground: bool = True  # it looks at the ground
+    stores: bool = True  # its data goes into the memory
     own: AlongRun = field(default_factory=AlongRun)  # what its kind adds
 
     @property
@@ -297,7 +298,8 @@ def payload_over_run(result, scenario, name: str, spacecraft_name: str) -> OverR
         off_nadir, incidence, distance / 1e3,
         np.broadcast_to(along, t.shape).astype(float), across, swath / 1e3,
         swath * speed / 1e6 * kind.area_part(payload.design, distance), elevation, usable, payload.duty_cycle,
-        case.rate_bps if own.rate_bps is None else own.rate_bps, notes, kind.images, kind.ground, own)
+        case.rate_bps if own.rate_bps is None else own.rate_bps, notes, kind.images, kind.ground, kind.stores,
+        own)
 
 
 def summary(found: OverRun) -> list[Value]:
@@ -314,8 +316,9 @@ def summary(found: OverRun) -> list[Value]:
         mean_rate = float(rate.mean()) if len(rate) else 0.0
         values.append(Value("Area in a day", mean_rate * found.work_part * SECONDS_PER_DAY, "km²/day",
                             "Places seen twice count twice."))
-    values.append(Value("Data in a day", found.rate_bps * found.work_part * SECONDS_PER_DAY / 1e9, "Gbit",
-                        "After the compression."))
+    if found.stores:
+        values.append(Value("Data in a day", found.rate_bps * found.work_part * SECONDS_PER_DAY / 1e9, "Gbit",
+                            "After the compression."))
     values += found.own.values
     for name, label, unit in CHANNELS[:6] if found.images else ():
         numbers = getattr(found, name)[found.usable]

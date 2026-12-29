@@ -37,6 +37,7 @@ from ..payloads import design, over_run
 from . import copy_as_script, units
 from .course_chart import CourseChart
 from .data_table import DataTable, Row
+from .beam_pattern import BeamPattern
 from .feedback import report
 from .model_worker import SerialWorker
 from .payload_pass_on import offer
@@ -85,6 +86,8 @@ class PayloadResultSection(QGroupBox):
         body.addWidget(self.sheet)
         self.table = DataTable("No band.")
         body.addWidget(self.table)
+        self.pattern = BeamPattern()
+        body.addWidget(self.pattern)
         self.notes = NoteList("warning")
         body.addWidget(self.notes)
         self._build_run(body)
@@ -202,6 +205,9 @@ class PayloadResultSection(QGroupBox):
         self.notes.set_notes(self.case.notes)
         table = self.case.table
         self._show_table(self.table, table)
+        self.pattern.setVisible(self.case.pattern is not None)
+        if self.case.pattern is not None:
+            self.pattern.set_pattern(self.case.pattern)
         self.run_label.setText(why)
         self.run_label.setVisible(bool(why))
         self.run_body.setVisible(self.along is not None)

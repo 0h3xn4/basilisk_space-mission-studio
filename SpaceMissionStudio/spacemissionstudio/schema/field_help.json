@@ -92,6 +92,27 @@
   "unit": "UNIT_FAULT_KINDS of the rods or thrusters: the one, from 0; None: each",
   "value": "[A] or [N*m]"
  },
+ "BroadbandConfig": {
+  "air_loss_db": "[dB] of the air, straight up",
+  "antenna_efficiency": "[-]",
+  "bandwidth_mhz": "[MHz] of the whole band, on one polarisation",
+  "beam_deg": "[deg] the full width of a beam where its gain is 3 dB down",
+  "colours": "[-] one of BROADBAND_COLOURS: the parts into which the band is cut for neighbouring beams",
+  "frequency_ghz": "[GHz] of the link to the users",
+  "losses_db": "[dB] between the amplifier and the antenna, with the back-off",
+  "margin_db": "[dB] kept for rain, and for a modem that is not ideal",
+  "min_elevation_deg": "[deg] of the spacecraft above the user's horizon",
+  "other_disturbance_db": "[dB] the signal over the disturbances that are not from the same colour",
+  "places": "list[UserPlaceConfig]",
+  "polarisations": "[-] that carry signals of their own: 1 or 2",
+  "power_w": "[W] that one beam sends",
+  "rings": "[-] of beams around the first one: 0 is one beam, 1 is 7, 2 is 19, 3 is 37",
+  "roll_off": "[-] the part of the band that the edges of the signal's spectrum take",
+  "sidelobe_db": "[dB] the level of the first side lobes over the peak gain",
+  "spacing": "[-] the angle between neighbouring beams over beam_deg",
+  "terminal_g_t_db_k": "[dB/K] the user terminal's gain over its noise temperature",
+  "user_mbps": "[Mbit/s] that one user gets"
+ },
  "BudgetBusConfig": {
   "converter_efficiency": "[-] ratio in (0, 1]"
  },
@@ -779,6 +800,7 @@
   "altimeter": "of kind \"altimeter\"",
   "altitude_km": "[km] above the equator's radius; None: the first carrier's mean altitude",
   "boresight_b": "[-] the look direction without equipment",
+  "broadband": "of kind \"broadband\"",
   "duty_cycle": "[-] the part of an orbit in which it works",
   "equipment": "a camera or an antenna of the carrier's 3D model; empty: boresight_b",
   "infrared": "of kind \"infrared\"",
@@ -1406,6 +1428,10 @@
   "longitude_deg": "[deg]",
   "radius_km": "[km] along the ground",
   "transmitters": "[-] in it"
+ },
+ "UserPlaceConfig": {
+  "latitude_deg": "[deg]",
+  "longitude_deg": "[deg]"
  },
  "ValueMark": {
   "reason": "why the scenario's value replaces it: required when overridden",

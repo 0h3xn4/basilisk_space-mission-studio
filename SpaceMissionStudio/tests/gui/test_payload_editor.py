@@ -69,6 +69,7 @@ def test_every_field_of_a_payload_has_a_row_or_a_column():
     assert {name for name, _label in specs.ANTENNA_LABELS} == set(payloads.OCCULTATION_ANTENNAS)
     assert {name for name, _label in specs.SENSOR_LABELS} == set(payloads.ALTIMETER_SENSORS)
     assert {name for name, _label in specs.TRACKING_LABELS} == set(payloads.SURVEILLANCE_TRACKING)
+    assert tuple(number for number, _label in specs.COLOUR_LABELS) == payloads.BROADBAND_COLOURS
 
 
 def test_a_camera_is_added_edited_and_removed(editor):
@@ -125,13 +126,14 @@ def test_a_radar_is_added_from_the_menu_and_its_rows_follow_the_mode(editor, qtb
                                    "Receiver for ships (AIS)", "Receiver for aircraft (ADS-B)",
                                    "Receiver for devices on the ground (IoT)",
                                    "Weather profiles from GNSS (radio occultation)", "Radar altimeter", "Laser altimeter",
-                                   "Camera for other satellites and debris"])
+                                   "Camera for other satellites and debris",
+                                   "Broadband antenna with several beams"])
 def test_a_new_payload_of_each_entry_has_numbers_and_no_note(editor, qtbot, entry):
     """What Add makes is a design that works: numbers in each row, nothing to correct, and a change is applied."""
     pytest.importorskip("Basilisk")
     from spacemissionstudio.gui.payload_specs import add_entries
 
-    assert len(add_entries()) == 10  # the number of the cases above
+    assert len(add_entries()) == 11  # the number of the cases above
     kind = next(kind for kind, label, *_rest in add_entries() if label == entry)
     next(action for action in editor.payloads_group.list.add_menu.actions() if action.text() == entry).trigger()
     editor.to_scenario().validate()
@@ -196,6 +198,36 @@ def test_the_ground_track_of_an_altimeter_is_on_the_map(editor, qtbot):
     drawing = _computed(editor, qtbot, scenario).map
     assert not drawing.isHidden() and len(drawing.track_deg) > 100 and drawing.places.groups == ["Northward", "Southward"]
     assert not drawing.grab().isNull()
+
+
+def test_the_beams_of_a_broadband_antenna_are_drawn(editor, qtbot):
+    """Each beam's outline, in the colour of its part of the band; other kinds have no drawing (decision PAY-29)."""
+    from PySide6.QtGui import QColor
+
+    pytest.importorskip("Basilisk")
+    from spacemissionstudio.gui.beam_pattern import BeamPattern
+    from spacemissionstudio.gui.payload_specs import add_entries
+
+    page = editor.payloads_group.list
+    for wanted in ("altimeter", "broadband"):
+        entry = next(label for kind, label, *_rest in add_entries() if kind == wanted)
+        next(action for action in page.add_menu.actions() if action.text() == entry).trigger()
+        page.flush()
+        section = _computed(editor, qtbot)
+        assert section.case.kind == wanted and section.pattern.isHidden() == (wanted == "altimeter")
+    drawing = BeamPattern()
+    qtbot.addWidget(drawing)
+    drawing.set_pattern(section.case.pattern)
+    drawing.resize(500, 400)
+    assert len(drawing.pattern.outlines_km) == 19 and set(drawing.pattern.group) == {0, 1, 2, 3}
+    scale, below, _edges = drawing.view()
+    picture = drawing.grab().toImage()
+    for outline, group in zip(drawing.pattern.outlines_km[:4], drawing.pattern.group):
+        x, y = round(below.x() + scale * outline[0][0]), round(below.y() - scale * outline[0][1])
+        wanted = QColor(drawing.style["outlines"][group])
+        near = [picture.pixelColor(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+        assert min(abs(c.red() - wanted.red()) + abs(c.green() - wanted.green()) + abs(c.blue() - wanted.blue())
+                   for c in near) < 60
 
 
 def test_a_wrong_cell_of_a_band_is_not_applied_and_is_named(editor):

@@ -32,15 +32,17 @@ from dataclasses import dataclass, field
 
 from .base import _is_direction_vector, _is_finite_number, _require, _StructureError, name_error
 
-PAYLOADS_VERSION = 7
+PAYLOADS_VERSION = 8
 SCAN_MODES = ("line", "frame")
 RADAR_MODES = ("strip", "spotlight")
 OCCULTATION_ANTENNAS = ("both", "fore", "aft")
 ALTIMETER_SENSORS = ("radar", "laser")
 SURVEILLANCE_TRACKING = ("hold", "follow")
+BROADBAND_COLOURS = (1, 3, 4, 7)
 INFRARED_DETECTORS = ("photon", "bolometer")
 MAX_PAYLOADS = 100
 MAX_BANDS = 50
+MAX_PLACES = 50  # [-] of a broadband antenna
 MAX_TARGETS = 50  # [-] of a surveillance camera
 MAX_REGIONS = 50
 
@@ -568,16 +570,89 @@ class SurveillanceConfig:
         _require(len(set(names)) == len(names), f"{where}.targets: the names must be unique, also without their case")
 
 
+@dataclass
+class UserPlaceConfig:
+    """A place on the ground with users of a :class:`BroadbandConfig`."""
+
+    name: str
+    latitude_deg: float = 0.0  # [deg]
+    longitude_deg: float = 0.0  # [deg]
+
+    def validate(self, where: str) -> None:
+        problem = name_error("place", self.name)
+        _require(problem is None, f"{where}: {problem}")
+        _in(self, f"{where}[{self.name}]", "latitude_deg", -90.0, 90.0, "deg")
+        _in(self, f"{where}[{self.name}]", "longitude_deg", -180.0, 360.0, "deg")
+
+
+@dataclass
+class BroadbandConfig:
+    """An antenna with several beams that sends to users on the ground. Its
+    beams are a honeycomb around the look direction. The user terminal has
+    the values that del Portillo et al. (2019) give for OneWeb."""
+
+    frequency_ghz: float = 13.5  # [GHz] of the link to the users
+    bandwidth_mhz: float = 1000.0  # [MHz] of the whole band, on one polarisation
+    polarisations: int = 2  # [-] that carry signals of their own: 1 or 2
+    colours: int = 4  # [-] one of BROADBAND_COLOURS: the parts into which the band is cut for neighbouring beams
+    roll_off: float = 0.1  # [-] the part of the band that the edges of the signal's spectrum take
+    rings: int = 2  # [-] of beams around the first one: 0 is one beam, 1 is 7, 2 is 19, 3 is 37
+    beam_deg: float = 5.0  # [deg] the full width of a beam where its gain is 3 dB down
+    spacing: float = 0.866  # [-] the angle between neighbouring beams over beam_deg
+    antenna_efficiency: float = 0.6  # [-]
+    sidelobe_db: float = -20.0  # [dB] the level of the first side lobes over the peak gain
+    power_w: float = 2.5  # [W] that one beam sends
+    losses_db: float = 2.5  # [dB] between the amplifier and the antenna, with the back-off
+    terminal_g_t_db_k: float = 12.9  # [dB/K] the user terminal's gain over its noise temperature
+    air_loss_db: float = 0.35  # [dB] of the air, straight up
+    margin_db: float = 1.0  # [dB] kept for rain, and for a modem that is not ideal
+    other_disturbance_db: float = 20.0  # [dB] the signal over the disturbances that are not from the same colour
+    min_elevation_deg: float = 25.0  # [deg] of the spacecraft above the user's horizon
+    user_mbps: float = 50.0  # [Mbit/s] that one user gets
+    places: list = field(default_factory=list)  # list[UserPlaceConfig]
+
+    def validate(self, where: str) -> None:
+        _in(self, where, "frequency_ghz", 0.1, 300.0, "GHz")
+        _in(self, where, "bandwidth_mhz", 0.0, 1.0e6, "MHz", above=True)
+        _count(self, where, "polarisations", 1, 2)
+        _require(self.colours in BROADBAND_COLOURS and not isinstance(self.colours, (bool, float)),
+                 f"{where}.colours must be one of {list(BROADBAND_COLOURS)}")
+        _in(self, where, "roll_off", 0.0, 1.0, "-")
+        _count(self, where, "rings", 0, 6)
+        _in(self, where, "beam_deg", 0.05, 60.0, "deg")
+        _in(self, where, "spacing", 0.3, 3.0, "-")
+        _require(self.rings * self.spacing * self.beam_deg < 90.0, f"{where}: the outer beams must be less than 90 deg from the "
+                                                                   "look direction: use fewer rings or narrower beams")
+        _in(self, where, "antenna_efficiency", 0.0, 1.0, "-", above=True)
+        _in(self, where, "sidelobe_db", -30.0, -15.0, "dB")
+        _in(self, where, "power_w", 0.0, 1.0e6, "W", above=True)
+        _in(self, where, "losses_db", 0.0, 50.0, "dB")
+        _in(self, where, "terminal_g_t_db_k", -50.0, 60.0, "dB/K")
+        _in(self, where, "air_loss_db", 0.0, 50.0, "dB")
+        _in(self, where, "margin_db", 0.0, 50.0, "dB")
+        _in(self, where, "other_disturbance_db", 0.0, 100.0, "dB")
+        _in(self, where, "min_elevation_deg", 0.0, 89.0, "deg")
+        _in(self, where, "user_mbps", 0.0, 1.0e6, "Mbit/s", above=True)
+        _require(isinstance(self.places, list) and len(self.places) <= MAX_PLACES,
+                 f"{where}.places must hold at most {MAX_PLACES} places")
+        for item in self.places:
+            _require(isinstance(item, UserPlaceConfig), f"{where}.places: each place must be an object")
+            item.validate(f"{where}.places")
+        names = [item.name.casefold() for item in self.places]
+        _require(len(set(names)) == len(names), f"{where}.places: the names must be unique, also without their case")
+
+
 #: The kinds of payload, each with the record of its own values.
 KIND_RECORDS = {"optical": OpticalConfig, "radar": RadarConfig, "infrared": InfraredConfig, "receiver": ReceiverConfig,
                 "occultation": OccultationConfig, "altimeter": AltimeterConfig,
-                "surveillance": SurveillanceConfig}
+                "surveillance": SurveillanceConfig, "broadband": BroadbandConfig}
 #: The version of the section that brought each kind: a file has the lowest one that its payloads need.
-_KIND_SINCE = {"optical": 1, "radar": 2, "infrared": 3, "receiver": 4, "occultation": 5, "altimeter": 6, "surveillance": 7}
+_KIND_SINCE = {"optical": 1, "radar": 2, "infrared": 3, "receiver": 4, "occultation": 5, "altimeter": 6, "surveillance": 7, "broadband": 8}
 PAYLOAD_KINDS = tuple(KIND_RECORDS)
 #: The records of a kind that are lists: (kind, field, the record of an item).
 _KIND_LISTS = (("optical", "bands", OpticalBandConfig), ("infrared", "bands", InfraredBandConfig),
-               ("receiver", "regions", TrafficRegionConfig), ("surveillance", "targets", SpaceTargetConfig))
+               ("receiver", "regions", TrafficRegionConfig), ("surveillance", "targets", SpaceTargetConfig),
+               ("broadband", "places", UserPlaceConfig))
 
 
 @dataclass
@@ -610,6 +685,7 @@ class PayloadConfig:
     occultation: OccultationConfig | None = None  # of kind "occultation"
     altimeter: AltimeterConfig | None = None  # of kind "altimeter"
     surveillance: SurveillanceConfig | None = None  # of kind "surveillance"
+    broadband: BroadbandConfig | None = None  # of kind "broadband"
 
     @property
     def design(self):

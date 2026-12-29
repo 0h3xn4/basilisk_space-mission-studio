@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .. import constants
-from . import altimeter, infrared, occultation, optical, radar, receiver, surveillance
+from . import altimeter, broadband, infrared, occultation, optical, radar, receiver, surveillance
 from .geometry import SECONDS_PER_DAY, PayloadError, View
 
 __all__ = ["DesignCase", "PayloadError", "Table", "Value", "design_case", "half_angles_deg", "number_text", "view_of"]
@@ -67,6 +67,16 @@ class Table:
 
 
 @dataclass
+class Pattern:
+    """What a payload has on the ground in its design case: outlines, in groups that have a colour each."""
+
+    title: str
+    outlines_km: list  # (n, 2) arrays: to the right and along the flight, from the point below the spacecraft
+    group: list  # the index of the outline's group
+    groups: list  # their names
+
+
+@dataclass
 class Places:
     """Places on the ground for a map, in groups that have a colour each."""
 
@@ -87,6 +97,7 @@ class Part:
     rate_bps: float = 0.0  # [bit/s] while it works, after its compression
     notes: list = field(default_factory=list)
     radiated_w: float = 0.0  # [W] that leaves through its antenna while it works, so it is no heat
+    pattern: Pattern | None = None
 
 
 @dataclass
@@ -117,6 +128,7 @@ class DesignCase:
     mean_power_w: float
     notes: list = field(default_factory=list)
     mean_heat_w: float = 0.0  # [W] the mean power without what it radiates
+    pattern: Pattern | None = None  # to draw
 
     def value(self, label: str) -> float:
         return next(value.value for value in self.values if value.label == label)
@@ -402,6 +414,71 @@ def _surveillance_along(payload, run) -> AlongRun:
                     Table(heads, [item.name for item in targets], rows, "Target") if targets else None, back, None, notes)
 
 
+def _broadband_part(payload, view: View) -> Part:
+    design = payload.broadband
+    found = broadband.broadband_result(design, view)
+    sent = len(found.beams) * design.power_w
+    first = found.beams[0]
+    values = [Value("Beams", len(found.beams), "", ""),
+              Value("Capacity", found.speed_bps / 1e9, "Gbit/s", "Of all beams together, with users spread evenly on the ground."),
+              Value("Users at a time", found.speed_bps / (design.user_mbps * 1e6), "", "That get their speed at the same time."),
+              Value("Ground covered", found.area_km2, "km²", "By the cells of all beams that have a link."),
+              Value("Width of the first beam", found.middle_width_km, "km", "On the ground, where its gain is 3 dB down."),
+              Value("Band of a beam", broadband.beam_band_hz(design) / 1e6, "MHz", "On all its polarisations."),
+              Value("Peak gain", broadband.peak_gain_dbi(design), "dBi", "Of one beam."),
+              Value("Antenna diameter", broadband.antenna_diameter_m(design), "m", "Of a round antenna with such a beam."),
+              Value("Radiated power of a beam", broadband.eirp_dbw(design), "dBW", "Power times gain (EIRP), before the losses."),
+              Value("Signal over noise", first.over_noise_db, "dB", "In the middle of the first beam."),
+              Value("Signal over disturbances", first.over_others_db, "dB", "There, from the beams of the same colour and the "
+                    "other causes."),
+              Value("Least elevation", found.lowest_elevation_deg, "deg", "Of the spacecraft, in the middle of a beam with a "
+                    "link."),
+              Value("Radio power", sent, "W", "Of all beams.")]
+    heads = [("Colour", "", "The part of the band. Beams of the same colour disturb each other."),
+             ("Off the look direction", "deg", ""), ("Elevation", "deg", "Of the spacecraft, in the middle of the beam."),
+             ("Signal over noise", "dB", "In the middle of the beam."),
+             ("Signal over disturbances", "dB", "In the middle of the beam."),
+             ("Capacity", "Mbit/s", "The mean of the cell."), ("Ground covered", "km²", "Of its cell.")]
+    rows = [[beam.colour + 1, beam.off_look_deg, beam.elevation_deg, beam.over_noise_db, beam.over_others_db,
+             beam.speed_bps / 1e6, beam.area_km2] for beam in found.beams]
+    notes = list(found.notes)
+    if payload.power_w < sent:
+        notes.append(f"The beams send {sent:.4g} W, more than the power of the payload at work.")
+    whole = [index for index, beam in enumerate(found.beams) if np.isfinite(beam.edge_km).all()]
+    pattern = Pattern("The beams on the ground, where their gain is 3 dB down", [found.beams[index].edge_km for index in whole],
+                      [found.beams[index].colour for index in whole], [f"Colour {k + 1}" for k in range(design.colours)])
+    return Part(values, Table(heads, [str(index + 1) for index in range(len(rows))], rows, "Beam"), 0.0, notes,
+                min(sent, payload.power_w), pattern)
+
+
+def _broadband_along(payload, run) -> AlongRun:
+    design = payload.broadband
+    latitude, longitude, _height = run.below()
+    track = np.column_stack([latitude, longitude])
+    usable = np.isfinite(run.place_m[:, 0])
+    if not design.places:
+        return AlongRun([], [], None, usable, 0.0, ["There are no places: add some to the table to see when they have a link."],
+                        Places("The ground track", [], [], [], [], track))
+    t, speeds = broadband.along_run(design, run)
+    heads = [("Times served", "", "Passes with a link."), ("Served", "min", "The time with a link."),
+             ("Longest wait", "min", "Without a link, also before the first and after the last one."),
+             ("Mean speed", "Mbit/s", "Of the beam, while there is a link."), ("Fastest", "Mbit/s", "Of the beam.")]
+    weight = np.gradient(t) if len(t) > 1 else np.ones(1)
+    rows, channels = [], []
+    for index, place in enumerate(design.places):
+        speed = speeds[:, index]
+        linked = speed > 0.0
+        rows.append([surveillance.spells(linked), float(weight[linked].sum()) / 60.0, broadband.longest_wait_s(t, linked) / 60.0,
+                     float(np.average(speed[linked], weights=weight[linked])) / 1e6 if linked.any() else math.nan,
+                     float(speed.max()) / 1e6])
+        channels.append((f"Speed at {place.name}", "Mbit/s", np.interp(run.time_s, t, speed) / 1e6))
+    served = [int(row[0] == 0) for row in rows]
+    return AlongRun(channels, [Value("Places served", served.count(0), "", f"Of {len(served)}.")],
+                    Table(heads, [place.name for place in design.places], rows, "Place"), usable, 0.0, [],
+                    Places("The places of the users, and the ground track", [place.latitude_deg for place in design.places],
+                           [place.longitude_deg for place in design.places], served, ["Served", "Never served"], track))
+
+
 def _radar_part(payload, view: View) -> Part:
     design = payload.radar
     found = radar.radar_result(design, view)
@@ -452,6 +529,8 @@ class Kind:
     along: Callable | None = None
     #: whether it looks at the ground: a distance, a place, an incidence
     ground: bool = True
+    #: whether its data goes into the memory of the spacecraft
+    stores: bool = True
 
 
 KINDS = {
@@ -470,6 +549,8 @@ KINDS = {
     "surveillance": Kind(_surveillance_part, lambda d: (surveillance.half_angle_deg(d, d.pixels_across),
                                                         surveillance.half_angle_deg(d, d.pixels_along)), images=False,
                          along=_surveillance_along, ground=False),
+    "broadband": Kind(_broadband_part, lambda d: (broadband.half_angle_deg(d), broadband.half_angle_deg(d)), images=False,
+                      along=_broadband_along, stores=False),
 }
 
 
@@ -560,9 +641,10 @@ def design_case(scenario, name: str) -> DesignCase:
            Value("Ground speed", view.ground_speed_m_s / 1e3, "km/s", "Of the place seen, without the body's rotation.")]
           if kind.ground else ()),
         *(_strip_values(payload, view, part) if kind.images else part.values),
-        Value("Data rate", part.rate_bps / 1e6, "Mbit/s", "While it works, after the compression."),
-        Value("Data in an orbit", part.rate_bps * work_s / 1e9, "Gbit", "With the duty cycle."),
-        Value("Data in a day", part.rate_bps * payload.duty_cycle * SECONDS_PER_DAY / 1e9, "Gbit", "With the duty cycle."),
+        *([Value("Data rate", part.rate_bps / 1e6, "Mbit/s", "While it works, after the compression."),
+           Value("Data in an orbit", part.rate_bps * work_s / 1e9, "Gbit", "With the duty cycle."),
+           Value("Data in a day", part.rate_bps * payload.duty_cycle * SECONDS_PER_DAY / 1e9, "Gbit", "With the duty cycle.")]
+          if kind.stores else ()),
         Value("Mean power", mean_power, "W", "Over an orbit, with the duty cycle and the standby power."),
         Value("Energy in an orbit", mean_power * view.period_s / 3600.0, "Wh", ""),
     ]
@@ -570,4 +652,4 @@ def design_case(scenario, name: str) -> DesignCase:
     if kind.images and view.past_horizon(across):
         notes.append("A part of what it sees is past the horizon.")
     return DesignCase(payload.name, payload.kind, carrier, view, values, part.table, part.rate_bps, mean_power, notes,
-                      mean_power - payload.duty_cycle * part.radiated_w)
+                      mean_power - payload.duty_cycle * part.radiated_w, part.pattern)
