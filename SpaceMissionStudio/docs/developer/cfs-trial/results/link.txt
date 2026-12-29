@@ -1,0 +1,66 @@
+quiet: cFS connected and silent: the results are those of a run without it.
+  1806 messages sent, 0 not, 301 answers, 0 late, 0 with other octets, link state: connected
+  send time after its due time [ms]: n 301, min 0.088, median 0.168, 99 % 0.331, max 0.829
+  round trip [ms]: n 301, min 0.861, median 9.779, 99 % 10.188, max 11.613
+  time of the module in a step [ms]: n 301, min 0.044, median 0.060, 99 % 0.084, max 0.277
+  series that differ from the run without cFS: 0 of 45
+limits: A limit of the run, checked by LC, starts a sequence of SC, whose command changes the run.
+  3208 messages sent, 0 not, 0 answers, 0 late, 0 with other octets, link state: connected
+  send time after its due time [ms]: n 401, min 0.084, median 0.113, 99 % 0.264, max 0.900
+  time of the module in a step [ms]: n 401, min 0.041, median 0.063, 99 % 0.094, max 0.119
+  command at 21.700000 2 1
+  the third sample under 60 deg: 21.2 s
+  series that differ from the run without cFS: 4 of 45
+lockstep: Without real time: each step waits for the answer to its message.
+  601 steps in 6.0 s
+  3606 messages sent, 0 not, 601 answers, 0 late, 0 with other octets, link state: connected
+  round trip [ms]: n 601, min 0.288, median 8.188, 99 % 9.025, max 10.302
+  time of the module in a step [ms]: n 601, min 0.019, median 0.030, 99 % 0.089, max 0.219
+absent: cFS stops in the run, is not there, or its port is in use; a message is not a cFS message.
+  cFS killed in the run: 0 series differ
+  606 messages sent, 0 not, 32 answers, 69 late, 0 with other octets, link state: connected
+  send time after its due time [ms]: n 101, min 0.092, median 0.223, 99 % 0.374, max 0.378
+  round trip [ms]: n 32, min 9.544, median 9.762, 99 % 9.952, max 9.980
+  time of the module in a step [ms]: n 101, min 0.051, median 0.080, 99 % 0.107, max 0.117
+cFS does not answer; the run goes on without it
+  no cFS: 0 series differ, 5.6 s with 5 s to look for it, link state: not connected
+  three messages of a wrong layout: 0 series differ, 3 refused, the last: the header says 65542 octets, 16 arrived
+  port in use: BasiliskError: cannot use the port 2234 for the telemetry of cFS: Address already in use
+copy: A second program on this computer gets a copy of each message.
+  0x0805: 8, 0x0808: 6, 0x0A02: 101, 0x0A03: 101, 0x0A04: 101, 0x0A05: 202, 0x0A06: 101, 0x0A07: 101, 0x1805: 2, 0x180D: 8, 0x1880: 3, 0x18A4: 1, 0x18A9: 1
+  606 messages sent, 0 not, 101 answers, 0 late, 0 with other octets, link state: connected
+  round trip [ms]: n 101, min 0.391, median 8.087, 99 % 10.021, max 10.152
+  time of the module in a step [ms]: n 101, min 0.028, median 0.045, 99 % 0.102, max 0.105
+pacing: Four ways to hold real time, and what the window's thread notices of it.
+  simSynch, 10 ms (its default)
+    step after its due time [ms]: n 121, min -2.894, median -2.648, 99 % -1.471, max 0.000
+    time between two turns of another Python thread that asks for 5 ms [ms]: n 2275, min 5.072, median 5.168, 99 % 10.235, max 15.238
+  simSynch, 0.1 ms
+    step after its due time [ms]: n 121, min 0.000, median 0.040, 99 % 0.206, max 0.218
+    time between two turns of another Python thread that asks for 5 ms [ms]: n 2275, min 5.070, median 5.169, 99 % 9.825, max 14.893
+  the link's own wait
+    step after its due time [ms]: n 121, min 0.000, median 0.207, 99 % 0.292, max 0.600
+    time between two turns of another Python thread that asks for 5 ms [ms]: n 2271, min 5.078, median 5.176, 99 % 9.498, max 16.567
+  sil/pacing.py
+    step after its due time [ms]: n 121, min 0.000, median 0.238, 99 % 0.357, max 0.601
+    time between two turns of another Python thread that asks for 5 ms [ms]: n 2276, min 5.078, median 5.168, 99 % 9.903, max 14.371
+busy: The same four ways while another Python thread computes, as the window or an analysis does, and one
+  simSynch, 10 ms (its default)
+    step after its due time [ms]: n 61, min -7.802, median 77.180, 99 % 568.092, max 586.509
+  simSynch, 0.1 ms
+    step after its due time [ms]: n 61, min 0.000, median 656.490, 99 % 1503.013, max 1515.847
+  the link's own wait
+    step after its due time [ms]: n 61, min 0.000, median 425.825, 99 % 693.781, max 713.247
+  sil/pacing.py
+    step after its due time [ms]: n 61, min 0.000, median 758.300, 99 % 1396.188, max 1437.562
+  the link's own wait, the computation in another process
+    step after its due time [ms]: n 61, min 0.000, median 0.192, 99 % 0.258, max 0.260
+calls: The Python functions that a step calls, with the link and without it, and the app's models among them.
+  without the link: 194.1 Python functions in a step
+    GeodeticProxy.UpdateState [ms]: n 500, min 0.062, median 0.078, 99 % 0.223, max 1.635
+    MidStepPlanetOrientation.UpdateState [ms]: n 1500, min 0.042, median 0.071, 99 % 0.221, max 0.594
+    MidStepState.UpdateState [ms]: n 500, min 0.084, median 0.135, 99 % 0.339, max 0.648
+  with the link: 194.1 Python functions in a step
+    GeodeticProxy.UpdateState [ms]: n 500, min 0.066, median 0.110, 99 % 0.187, max 0.245
+    MidStepPlanetOrientation.UpdateState [ms]: n 1500, min 0.042, median 0.086, 99 % 0.192, max 0.407
+    MidStepState.UpdateState [ms]: n 500, min 0.099, median 0.183, 99 % 0.270, max 0.394

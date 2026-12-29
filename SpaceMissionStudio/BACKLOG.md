@@ -146,8 +146,9 @@ features, is in "Done". These two follow, in this order.
     as long as its simulated time. Without cFS, no result changes.
   - Later than this: cFS on a flight computer in an emulator (QEMU)
 
-  The brief was written for Basilisk 2.12.0 and `bsk-sdk`. Check both
-  against the Basilisk version of that time.
+  - Result of phase 1: the design with its questions for the owner is
+    `docs/cfs/CFS_PLAN.md`, the trial is `docs/developer/cfs-trial/`.
+    Phase 2 starts after the owner's approval.
 
 ### Drop unless a user asks
 
