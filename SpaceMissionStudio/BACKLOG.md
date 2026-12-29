@@ -206,6 +206,12 @@ features, is in "Done". These two follow, in this order.
 
 ## Done
 
+- **The thermal orbit-periodic start stays as it is** (decided by the
+  owner on 2026-12-29, decision TSP-3). It stops while its real distance
+  to the periodic state is 3 to 15 times its estimate: 0.03 to 0.2 K on
+  the thermal templates (26, 33 to 36 and 48). That is small, so the
+  results and the golden files stay. No code change.
+
 - **The rule: no Python in time-critical features.** Recorded on
   2026-12-29 (decisions NP-1 and NP-2): one item in the hard rules of
   `CLAUDE.md`, the definition in `docs/developer/architecture.md`, and the
@@ -1321,22 +1327,6 @@ features, is in "Done". These two follow, in this order.
   template 25: HISTORY.md, "Monte Carlo phase A, part 1".
 
 ## Needs human
-
-- The thermal orbit-periodic start stops too early (found 2026-12-29,
-  decision TSP-2). `solver._periodic_start` stops when its estimate of
-  what is left to go is under `solver.tolerance_k`. The estimate is 3 to
-  15 times too small. Measured with the C++ solver on 0.15-day runs: each
-  case solved with the template's tolerance and again with 1e-4 K and up
-  to 400 orbits; the largest difference of a named node over the run
-  window:
-  - 26, 35 and 36 (tolerance 0.02 K, reported 0.006 to 0.014 K):
-    0.05 to 0.11 K;
-  - 33 and 34 (tolerance 0.01 K, reported 0.001 to 0.006 K): 0.03 to
-    0.11 K;
-  - 48 (tolerance 0.02 K, reported 0.011 to 0.015 K): 0.16 to 0.20 K.
-  Needs a human: a fix changes thermal results (by these amounts) and the
-  golden files of 26, 33 to 36 and 48, and costs about twice the
-  orbits. The owner decides.
 
 - The rest of SRelD K-44 (fix/k44-thread-crashes, 2026-11-20). The
   access violation in `_SpaceWeatherWarmUp` and the export test's
