@@ -297,7 +297,7 @@ RECEIVER = (
     Spec("", "Receiver", "title"),
     Spec("receiver.rx_gain_dbi", "Antenna gain", "number", "In the whole beam.", low=-50.0, high=80.0, decimals=2, step=0.5,
          suffix="dBi"),
-    Spec("receiver.beam_deg", "Beam width [deg]", "number", "From edge to edge. 180 deg sees everything below.", low=0.1,
+    Spec("receiver.beam_deg", "Beam width [deg]", "number", "From edge to edge. 180° sees everything below.", low=0.1,
          high=180.0, decimals=2, step=5.0),
     Spec("receiver.min_elevation_deg", "Lowest elevation [deg]", "number", "Of the spacecraft above the horizon of the "
          "transmitter.", low=0.0, high=89.0, decimals=2, step=1.0),
