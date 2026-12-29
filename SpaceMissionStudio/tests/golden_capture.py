@@ -126,7 +126,9 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   development machine that recorded them and an earlier CI run matched
   within 1e-6 (PR 559). Both have the same tolerance as template 27's.
   On another library, the least and greatest rod command of templates 34
-  and 51 are not compared (:data:`SPIKED_SERIES`).
+  and 51 are not compared (:data:`SPIKED_SERIES`). There its rod command
+  is held to 1e-3 of its scale (:data:`CROSS_LIBRARY_SERIES`): it moved by
+  7.47e-4 on one Windows runner and by 0 on another (decision CI-12).
 - On another standard library (another platform: the baseline is written
   on Linux), every number is held to :data:`CROSS_LIBRARY_DEFAULT_TOLERANCE`
   (1e-5, measured on Windows, audit CQ-06), and the templates in
@@ -233,6 +235,11 @@ CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
     # OpenBLAS's kernels for AVX-512 processors, 0 there with those for Haswell, Sandy Bridge and Zen
     "51_sun_tracking_solar_arrays": 5e-4,
 }
+# Series held to more than their template on another library (decision CI-12), by (template, series kind). The
+# rods' command of template 51 moved by 7.47e-4 of its scale on one Windows runner (develop d2e76b73, 2026-12-29),
+# where the same tree gave 0 on another; its other outputs stayed within 5e-4. As templates 33 and 34, which solve
+# the same field-rod system (svdcmp), it is held to 1e-3.
+CROSS_LIBRARY_SERIES = {("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded"): 1e-3}
 
 # Outputs whose least and greatest values are not compared on another library.
 # The commanded dipole leaves its curve for a single step where Basilisk's
@@ -573,6 +580,7 @@ class _Rule:
     noise_only_shape: bool = False  # a sensor output recorded on another standard library
     spiked: bool = False  # one of SPIKED_SERIES, recorded on another standard library
     template: str = ""  # the fingerprint's template, for AMPLIFIED_SERIES
+    cross_library_series: bool = False  # on another library, with CROSS_LIBRARY_SERIES (not when measuring the spread)
 
 
 def _unit_of_header(header: str) -> str:
@@ -587,6 +595,8 @@ def _series_rule(name: str, series: dict, column: str, other_library: bool, base
     floor = ANGLE_DERIVED_FLOORS.get(kind, ABSOLUTE_FLOORS.get(units, 0.0))
     floor = max(floor, SERIES_FLOORS.get((base.template, kind), 0.0))
     relative = max(base.relative, AMPLIFIED_SERIES.get((base.template, kind), 0.0))
+    if base.cross_library_series:
+        relative = max(relative, CROSS_LIBRARY_SERIES.get((base.template, kind), 0.0))
     wraps = units in ("rad", "deg") and (column in WRAPPING_COLUMNS or kind in WRAPPING_SERIES)
     return dataclasses.replace(base, relative=relative, floor=floor, wraps=wraps, period=360.0 if units == "deg" else 2.0 * math.pi,
                                spiked=other_library and (base.template, kind) in SPIKED_SERIES,
@@ -628,7 +638,8 @@ def compare(golden, actual, path: str = "", rule: _Rule | None = None,
         if other_library:
             relative = (cross_library_relative if cross_library_relative is not None
                         else cross_library_tolerance(template))
-        base = _Rule(relative=relative, template=template)
+        base = _Rule(relative=relative, template=template,
+                     cross_library_series=other_library and cross_library_relative is None)
         problems = []
         for key in sorted(set(golden) | set(actual)):
             if key == "rng_library":

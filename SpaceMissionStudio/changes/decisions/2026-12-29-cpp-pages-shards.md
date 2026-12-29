@@ -1,4 +1,4 @@
-## The tests of the C++ pages run on three runners (CI-12, 2026-12-29)
+## The tests of the C++ pages run on three runners, and template 51 on Windows (CI-12, 2026-12-29)
 
 - **Decision CI-12: the step "The C++ pages in today's window" runs as
   three jobs of its own.** In the Linux C++ job it came after six other
@@ -15,3 +15,16 @@
   15 slowest tests.
 - The Linux C++ job without the step has a limit of 50 minutes, and
   each new job 40.
+- **The rod command of template 51 is held to 1e-3 on Windows.** On
+  develop d2e76b73 it moved by 7.47e-4 of its scale on one Windows
+  runner, where the template is held to 5e-4. On another runner the same
+  tree gave 0. Its rods solve the ill-conditioned field-rod system of
+  templates 33 and 34, which are held to 1e-3 there as a whole. Only the
+  rod command gets the wider tolerance (`CROSS_LIBRARY_SERIES` in
+  `tests/golden_capture.py`). The template's other outputs keep 5e-4,
+  and Linux keeps 1e-5.
+- The spread in the log still shows the full move.
+- **No other template with rods needed it.** We read 9 Windows runs of
+  2026-12-28 and 2026-12-29. Templates 13, 21, 23, 26, 27, 34 to 36, 48
+  and 52 had a spread of 0 there. Template 33 had 5.17e-5, against its
+  limit of 1e-3.
