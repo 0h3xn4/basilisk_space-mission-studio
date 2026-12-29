@@ -188,6 +188,10 @@ port of this computer. Load `icd.xtce.xml` of the export in your
 telemetry tool (Yamcs, COSMOS, Open MCT) to read them. With **Pace** at
 1, you watch the run at its real speed.
 
+`--ground-link tcp:10015` sends more: also the orbit, the wheels, the power
+and the events of the run, over TCP without a loss. It has its own file for
+the ground tool ([Ground link](command-line.md#ground-link)).
+
 ## In a Monte Carlo batch
 
 A batch can fly each case with your program in the loop. In the run mode

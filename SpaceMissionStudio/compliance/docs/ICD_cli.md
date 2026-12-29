@@ -33,6 +33,8 @@ run a scenario headlessly and export results to CSV
 | `--explain` | after the run, its headline figures (Results > Overview) and its data-handling totals, and how each was computed: the series, parameters and constants it came from; each warning is followed by its rule. With --out-dir, also the calculation report (calculation_report.md and .html) in that folder |
 | `--save` | also keep the run in the run store, as the app does, for 'runs' and 'compare' |
 | `--store` | the run store's folder (default: ~/.spacemissionstudio/runs, the app's) |
+| `--ground-link` | send the run's telemetry to a ground tool on this computer as CCSDS packets ('ground-link files' writes their description). tcp: the tool connects to PORT; udp: the packets go to PORT. Each other spacecraft has the next port |
+| `--ground-link-wait` | how long the run waits before its first step for the ground tool to connect (tcp; default 60; 0: start at once) |
 
 ## `pipeline`
 
@@ -551,6 +553,8 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--tests` | Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; running them runs their code |
 | `--junit` | write the checks (criteria, --max-error, --tests) as JUnit XML, also when the run fails |
 | `--summary-md` | write the checks as a Markdown table (for a CI job summary) |
+| `--ground-link` | send the run's telemetry to a ground tool on this computer as CCSDS packets ('ground-link files' writes their description). tcp: the tool connects to PORT; udp: the packets go to PORT. Each other spacecraft has the next port |
+| `--ground-link-wait` | how long the run waits before its first step for the ground tool to connect (tcp; default 60; 0: start at once) |
 
 ## `fil`
 
@@ -620,6 +624,14 @@ how two spacecraft touch at their ports, or how one touches ground: the force, t
 | `scenario` | scenario file with contact studies |
 | `--study` | which of its contact studies (without it: the only one, or their list) |
 | `--csv` | also write the course of every step as CSV |
+
+## `ground-link`
+
+the telemetry packets of a run for a ground tool: list them, or write their XTCE file ('run --ground-link' sends them)
+
+| Argument | Help |
+|---|---|
+| `action {describe,files}` |  |
 
 ## `make-tle`
 

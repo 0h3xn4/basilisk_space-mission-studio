@@ -16,3 +16,8 @@
   `sil` has the option too. The API has `api.run(..., ground_link=...)`,
   `api.ground_link_files` and `api.ground_link_description`. The results of
   a run are the same with the link and without it.
+
+### Changed
+
+- **The telemetry of a SIL run leaves from C++** (ground link, milestone
+  2). `sil --telemetry-port` sends the same bytes as before.

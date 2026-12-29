@@ -1,4 +1,4 @@
-## 2026-12-29: ground link, live telemetry (GL-30 to GL-36)
+## 2026-12-29: ground link, live telemetry (GL-30 to GL-37)
 
 Milestone 2 of `docs/ground-link/GROUND_LINK_PLAN.md`.
 
@@ -25,3 +25,7 @@ Milestone 2 of `docs/ground-link/GROUND_LINK_PLAN.md`.
 - **GL-36. The link counts what it does not send.** The packet
   `LINK_STATUS`, the report at the end of the run and `result.ground_link`
   have the count.
+- **GL-37. `sil --telemetry-port` sends from C++, with the bytes of
+  version 1.** A test compares them with those of the sender in Python. That
+  sender stays for an installation from source without the part in C++: the
+  option worked there before, and a user keeps it.

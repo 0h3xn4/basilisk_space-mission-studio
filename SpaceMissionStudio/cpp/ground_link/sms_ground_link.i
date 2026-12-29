@@ -24,6 +24,7 @@
 %{
 #include "groundLink.h"
 #include "groundTelemetry.h"
+#include "portTelemetry.h"
 %}
 
 %pythoncode %{
@@ -35,6 +36,7 @@ from Basilisk.architecture.swig_common_model import *
 %include "sys_model.i"
 %include "groundLink.h"
 %include "groundTelemetry.h"
+%include "portTelemetry.h"
 
 %pythoncode %{
 import sys

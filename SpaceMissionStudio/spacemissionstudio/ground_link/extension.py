@@ -36,6 +36,7 @@ from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
 
+from ..fsw_export.packets import SCALARS
 from .events import EVENT, LINK_STATUS
 from .model import Place
 
@@ -87,3 +88,22 @@ def telemetry(described, link, interval_ns: dict[int, int] | None = None, offset
         module.addWatch(watch.place.address, watch.kind != "<f8", watch.place.header, watch.lowest, watch.highest,
                         watch.event, watch.severity, watch.part, watch.begins, watch.ends)
     return module
+
+
+def port_telemetry(link, ports, interval_ns: int):
+    """What makes and sends the packets of version 1 (``fsw_export.packets``)
+    through ``link``, and the offset of each port's payload in its buffer.
+    ``ports`` has a packet and its payload's size for each port. 8 bytes in
+    front of a payload tell whether the port is written."""
+    offsets, end = [], 0
+    for _, size in ports:
+        offsets.append(end + 8)
+        end += 8 + (size + 7) // 8 * 8
+    module = extension().PortTelemetry(link, interval_ns, end)
+    for (packet, _), offset in zip(ports, offsets, strict=True):
+        module.addPort(packet.apid, offset - 8)
+        for value in packet.fields:
+            octets = SCALARS[value.kind][1] // 8
+            for index in range(value.count):
+                module.addValue(offset + value.offset + index * octets, octets)
+    return module, offsets
