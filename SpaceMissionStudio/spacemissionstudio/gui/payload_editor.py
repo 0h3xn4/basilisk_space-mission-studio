@@ -38,62 +38,59 @@ from .feedback import show_toast
 from .field_paths import tag
 from .inline_form import InlineForm
 from .operations_inputs import RecordForm, help_of
-from .payload_specs import CARRIER, FORMS, KIND_LABELS, NEW, NOUNS
+from .payload_specs import CARRIER, FORMS, KIND_LABELS, LISTS, NEW, NOUNS, ListSpec
 from .theme import set_role
 from .widgets import EmptyStack, EmptyState
 
 #: What the page says about every payload.
 LIMITS = "A payload changes nothing in a run. Its numbers are those of an ideal instrument, so a real one is worse."
 
-# (header, field, its tooltip); the name is text, an empty pixel is the camera's
-_BAND_COLUMNS = (
-    ("Name", "name", "The band's name."),
-    ("Middle [nm]", "center_nm", "The wavelength in the middle of the band."),
-    ("Width [nm]", "width_nm", "The width of the band."),
-    ("Radiance [W/(m² sr µm)]", "radiance_w_m2_sr_um", "The light at the camera for which the signal-to-noise ratio "
-                                                        "counts."),
-    ("Quantum efficiency", "quantum_efficiency", "The electrons for each photon that reaches the pixel."),
-    ("Pixel [µm]", "pixel_pitch_um", "The pixel pitch of this band. Empty: the camera's."),
-    ("Stages", "tdi_stages", "The lines that add up the light of one place (TDI): 1 is none."),
-)
+class ListTable(_TableEditor):
+    """The entries of a list in a kind's record (a camera's bands), one per
+    row, with the columns of its :class:`payload_specs.ListSpec`."""
 
+    def __init__(self, spec: ListSpec, parent: QWidget | None = None):
+        super().__init__([column.header for column in spec.columns], parent)
+        self.spec = spec
+        for index, column in enumerate(spec.columns):
+            self.table.horizontalHeaderItem(index).setToolTip(column.tip)
+        self.table.setAccessibleName(spec.title)
 
-class BandTableWidget(_TableEditor):
-    """The bands of a camera, one per row."""
-
-    def __init__(self, parent: QWidget | None = None):
-        super().__init__([header for header, _field, _tip in _BAND_COLUMNS], parent)
-        for column, (_header, _field, tip) in enumerate(_BAND_COLUMNS):
-            self.table.horizontalHeaderItem(column).setToolTip(tip)
-        self.table.setAccessibleName("Bands")
-
-    def from_list(self, bands: list) -> None:
+    def from_list(self, items: list) -> None:
         self.table.setRowCount(0)
-        for band in bands:
-            values = [getattr(band, field) for _header, field, _tip in _BAND_COLUMNS]
+        for item in items:
+            values = [getattr(item, column.field) for column in self.spec.columns]
             self._append_row(["" if value is None else value if isinstance(value, str) else f"{value:.12g}"
                               for value in values])
 
     def to_list(self) -> list:
-        """Raises ValueError naming the cell when a number doesn't parse."""
-        bands = []
+        """Raises ValueError naming the cell when a number doesn't parse, or the list is empty."""
+        noun = self.spec.noun
+        items = []
         for row in range(self.table.rowCount()):
-            values = {"name": self._cell(row, 0)}
-            for column, (_header, field, _tip) in enumerate(_BAND_COLUMNS[1:], start=1):
-                empty = field == "pixel_pitch_um" and not self._cell(row, column)
-                values[field] = None if empty else self._number(row, column, "Band")
-            if values["tdi_stages"] != int(values["tdi_stages"]):
-                raise ValueError(f"Band row {row + 1}: Stages must be a whole number")
-            values["tdi_stages"] = int(values["tdi_stages"])
-            bands.append(schema.OpticalBandConfig(**values))
-        return bands
+            values = {}
+            for index, column in enumerate(self.spec.columns):
+                if column.kind == "text":
+                    values[column.field] = self._cell(row, index)
+                    continue
+                empty = column.kind == "optional" and not self._cell(row, index)
+                value = None if empty else self._number(row, index, noun.capitalize())
+                if column.kind == "int":
+                    if value != int(value):
+                        raise ValueError(f"{noun.capitalize()} row {row + 1}: {column.header} must be a whole number")
+                    value = int(value)
+                values[column.field] = value
+            items.append(self.spec.record(**values))
+        if not items:
+            raise ValueError(f"the payload needs a {noun}")
+        return items
 
     def _on_add(self) -> None:
         names = {self._cell(row, 0) for row in range(self.table.rowCount())}
         number = self.table.rowCount() + 1
-        while f"band-{number}" in names:
+        while f"{self.spec.noun}-{number}" in names:
             number += 1
-        self._append_row([f"band-{number}", "665", "30", "100", "0.7", "", "1"])
+        self._append_row([f"{self.spec.noun}-{number}", *self.spec.new])
 
 
 class PayloadDialog(QDialog):
@@ -111,14 +108,13 @@ class PayloadDialog(QDialog):
             columns.addWidget(form, 1)
             columns.setAlignment(form, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(columns)
-        self.bands = None
-        if item.optical is not None:
-            layout.addWidget(set_role(QLabel("Bands"), role="section-title"))
-            self.bands = BandTableWidget()
-            for widget in (self.bands.table, self.bands.add_button, self.bands.remove_button):
-                tag(widget, "optical.bands")
-            self.bands.from_list(item.optical.bands)
-            layout.addWidget(self.bands)
+        self.lists = [ListTable(spec) for spec in LISTS.get(item.kind, ())]
+        for table in self.lists:
+            layout.addWidget(set_role(QLabel(table.spec.title), role="section-title"))
+            for widget in (table.table, table.add_button, table.remove_button):
+                tag(widget, f"{item.kind}.{table.spec.field}")
+            table.from_list(getattr(item.design, table.spec.field))
+            layout.addWidget(table)
         self.resize(self.sizeHint())
 
     def to_dataclass(self) -> schema.PayloadConfig:
@@ -128,12 +124,10 @@ class PayloadDialog(QDialog):
             item = form.read(item)
         if not item.name:
             raise ValueError("a payload needs a name")
-        if self.bands is not None:
-            bands = self.bands.to_list()
-            if not bands:
-                raise ValueError("a camera needs a band")
-            if bands != item.optical.bands:
-                item.optical.bands = bands
+        for table in self.lists:
+            entries = table.to_list()
+            if entries != getattr(item.design, table.spec.field):
+                setattr(item.design, table.spec.field, entries)
         return item
 
 

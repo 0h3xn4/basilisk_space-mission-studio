@@ -51,7 +51,6 @@ def _computed(editor, qtbot, scenario=None):
 
 def test_every_field_of_a_payload_has_a_row_or_a_column():
     """No field of the section is without a widget."""
-    from spacemissionstudio.gui import payload_editor as page
     from spacemissionstudio.gui import payload_specs as specs
 
     shared = {field.name for field in fields(payloads.PayloadConfig)} - {"kind", *payloads.PAYLOAD_KINDS}
@@ -59,11 +58,14 @@ def test_every_field_of_a_payload_has_a_row_or_a_column():
     assert set(specs.FORMS) == set(specs.NOUNS) == {kind for kind, _label in specs.KIND_LABELS} == set(payloads.PAYLOAD_KINDS)
     for kind, form in specs.FORMS.items():
         assert {spec.key for spec in form if spec.kind != "title"} == {
-            f"{kind}.{field.name}" for field in fields(payloads.KIND_RECORDS[kind])} - {"optical.bands"}, kind
-    assert {field for _head, field, _tip in page._BAND_COLUMNS} == {
-        field.name for field in fields(payloads.OpticalBandConfig)}
+            f"{kind}.{field.name}" for field in fields(payloads.KIND_RECORDS[kind])} - {
+            f"{kind}.{table.field}" for table in specs.LISTS.get(kind, ())}, kind
+        for table in specs.LISTS.get(kind, ()):
+            assert [column.field for column in table.columns] == [field.name for field in fields(table.record)]
+            assert len(table.new) == len(table.columns) - 1
     assert {mode for mode, _label in specs.SCAN_LABELS} == set(payloads.SCAN_MODES)
     assert {mode for mode, _label in specs.RADAR_LABELS} == set(payloads.RADAR_MODES)
+    assert {name for name, _label in specs.DETECTOR_LABELS} == set(payloads.INFRARED_DETECTORS)
 
 
 def test_a_camera_is_added_edited_and_removed(editor):
@@ -78,7 +80,7 @@ def test_a_camera_is_added_edited_and_removed(editor):
     carrier, camera = page.inline.form.forms
     carrier.inputs["duty_cycle"].boxes[0].setValue(0.25)
     camera.inputs["optical.focal_length_mm"].boxes[0].setValue(900.0)
-    page.inline.form.bands.table.item(0, 1).setText("443")
+    page.inline.form.lists[0].table.item(0, 1).setText("443")
     page.flush()
     item = editor.to_scenario().payloads.items[0]
     assert (item.duty_cycle, item.optical.focal_length_mm, item.optical.bands[0].center_nm) == (0.25, 900.0, 443.0)
@@ -91,17 +93,19 @@ def test_a_camera_is_added_edited_and_removed(editor):
 def test_a_radar_is_added_from_the_menu_and_its_rows_follow_the_mode(editor, qtbot):
     """Each kind is in Add's menu and opens its own form, which has numbers from the start (decision PAY-10)."""
     pytest.importorskip("Basilisk")
+    from spacemissionstudio.gui.payload_specs import KIND_LABELS
+
     page = editor.payloads_group.list
-    assert [action.data() for action in page.add_menu.actions()] == list(payloads.PAYLOAD_KINDS)
+    assert [action.data() for action in page.add_menu.actions()] == [kind for kind, _label in KIND_LABELS]
     page.add("optical")
-    page.add_menu.actions()[1].trigger()
+    next(action for action in page.add_menu.actions() if action.data() == "radar").trigger()
     item = editor.to_scenario().payloads.items[1]
     assert (item.name, item.kind, item.optical, item.radar) == ("radar-1", "radar", None, payloads.RadarConfig())
     section = _computed(editor, qtbot)
     assert section.case.value("Noise-equivalent backscatter") < -15.0 and section.table.isHidden()
 
     form = page.inline.form
-    assert form.bands is None and form.forms[1].inputs["radar.scene_length_km"].widget.isHidden()
+    assert not form.lists and form.forms[1].inputs["radar.scene_length_km"].widget.isHidden()
     mode = form.forms[1].inputs["radar.mode"].widget
     mode.setCurrentIndex(mode.findData("spotlight"))
     assert not form.forms[1].inputs["radar.scene_length_km"].widget.isHidden()
@@ -110,14 +114,26 @@ def test_a_radar_is_added_from_the_menu_and_its_rows_follow_the_mode(editor, qtb
     assert _computed(editor, qtbot).case.value("Time of a scene") > 1.0
 
     page.list_widget.setCurrentRow(0)
-    assert page.inline.form.bands is not None
+    assert page.inline.form.lists
+
+
+@pytest.mark.parametrize("kind", payloads.PAYLOAD_KINDS)
+def test_a_new_payload_of_each_kind_has_numbers_and_no_note(editor, qtbot, kind):
+    """What Add makes is a design that works: numbers in each row, and nothing to correct."""
+    pytest.importorskip("Basilisk")
+    editor.payloads_group.list.add(kind)
+    editor.to_scenario().validate()
+    section = _computed(editor, qtbot)
+    assert section.case is not None and section.case.kind == kind
+    assert all(np.isfinite(value.value) for value in section.case.values)
+    assert not section.case.notes
 
 
 def test_a_wrong_cell_of_a_band_is_not_applied_and_is_named(editor):
     """A band that does not parse keeps the last good values, and the message names its row."""
     page = editor.payloads_group.list
     page.add("optical")
-    page.inline.form.bands.table.item(1, 2).setText("wide")
+    page.inline.form.lists[0].table.item(1, 2).setText("wide")
     page.flush()
     assert "Band row 2: Width [nm] 'wide' is not a number" in page.inline.banner.label.text()
     assert editor.to_scenario().payloads.items[0].optical.bands[1].width_nm == 35.0

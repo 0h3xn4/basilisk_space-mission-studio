@@ -32,9 +32,10 @@ from dataclasses import dataclass, field
 
 from .base import _is_direction_vector, _is_finite_number, _require, _StructureError, name_error
 
-PAYLOADS_VERSION = 2
+PAYLOADS_VERSION = 3
 SCAN_MODES = ("line", "frame")
 RADAR_MODES = ("strip", "spotlight")
+INFRARED_DETECTORS = ("photon", "bolometer")
 MAX_PAYLOADS = 100
 MAX_BANDS = 50
 
@@ -193,13 +194,105 @@ class RadarConfig:
         _in(self, where, "scene_length_km", 0.0, 10000.0, "km", above=True)
 
 
+@dataclass
+class InfraredBandConfig:
+    """One spectral band of a thermal infrared camera."""
+
+    name: str
+    center_um: float = 10.9  # [um]
+    width_um: float = 0.6  # [um]
+    quantum_efficiency: float = 0.6  # [-] electrons for each photon that reaches the pixel (photon detector)
+    reads: int = 1  # [-] values of one place that are averaged
+
+    def validate(self, where: str) -> None:
+        problem = name_error("band", self.name)
+        _require(problem is None, f"{where}: {problem}")
+        where = f"{where}[{self.name}]"
+        _in(self, where, "center_um", 1.0, 100.0, "um")
+        _in(self, where, "width_um", 0.0, 100.0, "um", above=True)
+        _require(self.width_um < 2.0 * self.center_um, f"{where}.width_um must be less than twice its center_um")
+        _in(self, where, "quantum_efficiency", 0.0, 1.0, "-", above=True)
+        _count(self, where, "reads", 1, 10000)
+
+
+def _example_infrared_bands() -> list:
+    """The two thermal bands of Landsat 8 and 9 (docs/models/payload-infrared.md)."""
+    return [InfraredBandConfig("thermal 1", 10.9, 0.6), InfraredBandConfig("thermal 2", 12.0, 1.0)]
+
+
+@dataclass
+class InfraredConfig:
+    """A camera for the heat that the ground radiates, by day and night.
+    ``detector`` "photon": a cooled one that counts photons. "bolometer": an
+    uncooled one that warms up in the light."""
+
+    scan: str = "line"  # one of SCAN_MODES
+    detector: str = "photon"  # one of INFRARED_DETECTORS
+    aperture_mm: float = 120.0  # [mm] the diameter of the entrance pupil
+    focal_length_mm: float = 240.0  # [mm]
+    obscuration: float = 0.0  # [-] the diameter of the central obstruction over the aperture's
+    transmission: float = 0.7  # [-] of the optics with the filter; the rest of 1 is what the warm optics radiate
+    pixel_pitch_um: float = 25.0  # [um]
+    pixels_across: int = 1280  # [-] in a line, across the flight direction
+    pixels_along: int = 512  # [-] of a frame, along the flight direction
+    integration_ms: float | None = None  # [ms] of a read; None: half a full well, at most the line time (photon)
+    detector_k: float = 65.0  # [K] (photon)
+    dark_current_e_s: float | None = None  # [e-/s] of a pixel; None: that of a HgCdTe detector at detector_k (photon)
+    read_noise_e: float = 500.0  # [e-] rms, of a read (photon)
+    full_well_e: float = 5.0e6  # [e-] (photon)
+    optics_k: float = 290.0  # [K] of the warm optics (photon)
+    netd_mk: float = 50.0  # [mK] of the datasheet, from 8 to 14 um at 300 K (bolometer)
+    netd_f_number: float = 1.0  # [-] for which the datasheet has it (bolometer)
+    time_constant_ms: float = 10.0  # [ms] in which it follows the light (bolometer)
+    bits: int = 14  # [-] for each pixel
+    compression: float = 1.0  # [-] the data before over the data after
+    scene_k: float = 300.0  # [K] of the ground, for the smallest temperature difference
+    background_k: float = 1.0  # [K] rms from pixel to pixel of the ground, which can hide a fire
+    fire_k: float = 800.0  # [K] of a fire
+    cold_load_w: float = 0.5  # [W] that the cooler takes from the detector (photon)
+    reject_k: float = 300.0  # [K] of the radiator of the cooler (photon)
+    cooler_efficiency: float = 0.05  # [-] of Carnot's limit (photon)
+    bands: list = field(default_factory=_example_infrared_bands)  # list[InfraredBandConfig]
+
+    def validate(self, where: str) -> None:
+        _require(self.scan in SCAN_MODES, f"{where}.scan {self.scan!r} must be one of {SCAN_MODES}")
+        _require(self.detector in INFRARED_DETECTORS,
+                 f"{where}.detector {self.detector!r} must be one of {INFRARED_DETECTORS}")
+        _in(self, where, "aperture_mm", 0.0, 2.0e4, "mm", above=True)
+        _in(self, where, "focal_length_mm", 0.0, 1.0e6, "mm", above=True)
+        _in(self, where, "obscuration", 0.0, 0.95, "-")
+        _in(self, where, "transmission", 0.0, 1.0, "-", above=True)
+        _in(self, where, "pixel_pitch_um", 0.0, 1000.0, "um", above=True)
+        _count(self, where, "pixels_across", 1, 1000000)
+        _count(self, where, "pixels_along", 1, 1000000)
+        _in(self, where, "integration_ms", 0.0, 1.0e6, "ms", above=True, optional=True)
+        _in(self, where, "detector_k", 1.0, 400.0, "K")
+        _in(self, where, "dark_current_e_s", 0.0, 1.0e15, "e-/s", optional=True)
+        _in(self, where, "read_noise_e", 0.0, 1.0e6, "e-")
+        _in(self, where, "full_well_e", 0.0, 1.0e12, "e-", above=True)
+        _in(self, where, "optics_k", 1.0, 400.0, "K")
+        _in(self, where, "netd_mk", 0.0, 1.0e4, "mK", above=True)
+        _in(self, where, "netd_f_number", 0.1, 100.0, "-")
+        _in(self, where, "time_constant_ms", 0.0, 1.0e4, "ms", above=True)
+        _count(self, where, "bits", 1, 32)
+        _in(self, where, "compression", 1.0, 1000.0, "-")
+        _in(self, where, "scene_k", 100.0, 1000.0, "K")
+        _in(self, where, "background_k", 0.0, 100.0, "K")
+        _in(self, where, "fire_k", 300.0, 3000.0, "K")
+        _require(self.fire_k > self.scene_k, f"{where}.fire_k must be more than scene_k")
+        _in(self, where, "cold_load_w", 0.0, 1000.0, "W")
+        _in(self, where, "reject_k", 100.0, 400.0, "K")
+        _in(self, where, "cooler_efficiency", 0.0, 1.0, "-", above=True)
+        _bands(self.bands, InfraredBandConfig, f"{where}.bands")
+
+
 #: The kinds of payload, each with the record of its own values.
-KIND_RECORDS = {"optical": OpticalConfig, "radar": RadarConfig}
+KIND_RECORDS = {"optical": OpticalConfig, "radar": RadarConfig, "infrared": InfraredConfig}
 #: The version of the section that brought each kind: a file has the lowest one that its payloads need.
-_KIND_SINCE = {"optical": 1, "radar": 2}
+_KIND_SINCE = {"optical": 1, "radar": 2, "infrared": 3}
 PAYLOAD_KINDS = tuple(KIND_RECORDS)
 #: The records of a kind that are lists: (kind, field, the record of an item).
-_KIND_LISTS = (("optical", "bands", OpticalBandConfig),)
+_KIND_LISTS = (("optical", "bands", OpticalBandConfig), ("infrared", "bands", InfraredBandConfig))
 
 
 @dataclass
@@ -227,6 +320,7 @@ class PayloadConfig:
     duty_cycle: float = 0.1  # [-] the part of an orbit in which it works
     optical: OpticalConfig | None = None  # of kind "optical"
     radar: RadarConfig | None = None  # of kind "radar"
+    infrared: InfraredConfig | None = None  # of kind "infrared"
 
     @property
     def design(self):

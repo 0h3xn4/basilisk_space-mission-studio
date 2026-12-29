@@ -57,7 +57,8 @@ from spacemissionstudio.engine.orbit_design import (
     geostationary_elements_deg,
     sun_synchronous_inclination_deg,
 )
-from spacemissionstudio.schema.payloads import OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig, RadarConfig
+from spacemissionstudio.schema.payloads import (InfraredBandConfig, InfraredConfig, OpticalBandConfig, OpticalConfig, PayloadConfig,
+                                                PayloadsConfig, RadarConfig)
 from spacemissionstudio.schema.scenario import (
     CommsPointingConfig,
     ContactStudyConfig,
@@ -3593,6 +3594,10 @@ def build_55_earth_observation_payloads() -> Scenario:
     radar = RadarConfig(
         frequency_ghz=9.65, antenna_length_m=4.0, antenna_height_m=0.7, peak_power_w=2500.0, pulse_duty=0.15,  # [GHz],
         bandwidth_mhz=100.0, noise_figure_db=4.0, losses_db=3.0)  # [m], [m], [W], [-], [MHz], [dB], [dB]
+    infrared = InfraredConfig(
+        aperture_mm=120.0, focal_length_mm=240.0, detector_k=65.0, cold_load_w=0.5, compression=2.0,  # [mm], [mm], [K], [W]
+        bands=[InfraredBandConfig("fire", 3.8, 0.4, 0.7), InfraredBandConfig("thermal 1", 10.9, 0.6),  # [um], [um], [-]
+               InfraredBandConfig("thermal 2", 12.0, 1.0)])
     return Scenario(
         name="55 - Payloads of an Earth observation satellite",
         description=DESCRIPTIONS["55"],
@@ -3607,7 +3612,9 @@ def build_55_earth_observation_payloads() -> Scenario:
             "camera", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=60.0, standby_power_w=8.0,  # [W]
             duty_cycle=0.05, optical=camera), PayloadConfig(
             "radar", "radar", boresight_b=[-0.8660254, 0.0, -0.5], along_b=[0.0, 1.0, 0.0],  # 30 deg to the right
-            off_nadir_deg=30.0, power_w=1200.0, standby_power_w=50.0, duty_cycle=0.02, radar=radar)]),  # [deg], [W], [W]
+            off_nadir_deg=30.0, power_w=1200.0, standby_power_w=50.0, duty_cycle=0.02, radar=radar), PayloadConfig(
+            "infrared", "infrared", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=55.0,  # [W]
+            standby_power_w=45.0, duty_cycle=0.5, infrared=infrared)]),  # [W], [-]
     )
 
 

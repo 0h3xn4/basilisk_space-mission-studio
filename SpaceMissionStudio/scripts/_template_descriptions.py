@@ -1012,9 +1012,8 @@ Try changing:
 the satellite turns by 1.2 deg while the other wing opens, not 0.04 deg.
 - The drive frequency of the four hinges to 0.04 Hz: the wings open in half the time, with four times the torque.""",
     "55": """\
-What the payloads of a satellite give, from the design and along the run. The satellite is that of template 26. It \
-has a camera and an X-band radar, with values of this example's own. 3.4 hours, pointing at nadir. The run does not \
-count with the payloads.
+What the payloads of a satellite give, from the design and along the run. The satellite is that of template 26. Its \
+instruments have values of this example's own. 3.4 hours, pointing at nadir. The run does not count with them.
 
 What to look at in Scenario › Payloads:
 - camera: 1.5 m panchromatic and 6.2 m colour pixels, in a strip 12 km wide. The signal-to-noise ratios are 188 to 309.
@@ -1022,10 +1021,12 @@ What to look at in Scenario › Payloads:
 - camera, along the last run, after Run: it can work 47 % of the time, on the day side.
 - radar: 2.4 m along the flight and 3.1 to 3.3 m across, in a strip 30 km wide, by day and night. It is as noisy as \
 ground of -21 dB.
+- infrared: temperature differences of 0.05 to 0.07 K in a strip 73 km wide. The cooler needs 36 W all the time.
 
 Try changing:
 - camera, angle off nadir 30 deg: the strip is 17 km wide, but the panchromatic pixels grow to 1.8 x 2.1 m.
-- camera, stages of the panchromatic band 24: the light fills 140 % of the full well, and the page says so.
+- camera, stages of the panchromatic band 24: the light fills 140 % of the full well.
 - radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.
-- radar, angle off nadir 35 deg: no pulse repetition has clear echoes, and the page says so.""",
+- radar, angle off nadir 35 deg: no pulse repetition has clear echoes, and the page says so.
+- infrared, detector temperature 90 K: the cooler needs a third less, and thermal 1 is six times as noisy.""",
 }

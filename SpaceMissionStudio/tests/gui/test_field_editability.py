@@ -49,7 +49,7 @@ import pytest
 from spacemissionstudio.schema import firmware as firmware_schema
 from spacemissionstudio.schema.flight_software import (FlightSoftwareConfig, FswModeConfig, FswModuleConfig,
                                                       ModeTransitionConfig)
-from spacemissionstudio.schema.payloads import PAYLOAD_KINDS, PayloadConfig, PayloadsConfig, RadarConfig
+from spacemissionstudio.schema.payloads import PAYLOAD_KINDS, InfraredConfig, PayloadConfig, PayloadsConfig, RadarConfig
 from spacemissionstudio.schema.scenario import DispersionConfig, SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
@@ -691,6 +691,14 @@ def _a_radar(mode: str):
     return change
 
 
+def _an_infrared(detector: str, scan: str = "line"):
+    """A payload with the values of an infrared camera with this detector: each one has rows of its own (PAY-13)."""
+    def change(scenario) -> None:
+        scenario.payloads = PayloadsConfig(items=[PayloadConfig(
+            "infrared", "infrared", infrared=InfraredConfig(detector=detector, scan=scan))])
+    return change
+
+
 def _no_pointing_budget(scenario) -> None:
     """The budgets section without its pointing budget, so Add pointing budget makes one."""
     scenario.spacecraft[0].budgets.pointing = None
@@ -745,6 +753,11 @@ PAGES: dict[str, tuple] = {
              f"PayloadConfig.{f.name}" for f in dataclasses.fields(PayloadConfig)
              if f.name not in ("kind", *PAYLOAD_KINDS)),
           "OpticalConfig", "OpticalBandConfig")),
+    "payloads, cooled infrared": ("editor", "32", ("payloads",), _an_infrared("photon"),
+         ("InfraredBandConfig", *(f"InfraredConfig.{f.name}" for f in dataclasses.fields(InfraredConfig)
+                                  if f.name not in ("netd_mk", "netd_f_number", "time_constant_ms", "pixels_along")))),
+    "payloads, uncooled infrared": ("editor", "32", ("payloads",), _an_infrared("bolometer", "frame"),
+         tuple(f"InfraredConfig.{name}" for name in ("netd_mk", "netd_f_number", "time_constant_ms", "pixels_along"))),
     "payloads, strip radar": ("editor", "32", ("payloads",), _a_radar("strip"),
          ("Scenario.payloads", *(f"RadarConfig.{f.name}" for f in dataclasses.fields(RadarConfig)
                                  if f.name not in ("steering_deg", "scene_length_km")))),

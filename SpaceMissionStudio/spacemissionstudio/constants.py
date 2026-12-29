@@ -57,6 +57,7 @@ STANDARD_GRAVITY_M_S2 = 9.80665  # [m/s^2] g0, CGPM 1901 (Basilisk's EARTH_GRAV)
 SPEED_OF_LIGHT_M_S = 299792458.0  # [m/s] SI definition
 PLANCK_CONSTANT_J_S = 6.62607015e-34  # [J s] SI definition
 BOLTZMANN_CONSTANT_J_K = 1.380649e-23  # [J/K] SI definition
+ELEMENTARY_CHARGE_C = 1.602176634e-19  # [C] SI definition
 
 # -- the central bodies a run can use (schema.scenario.SUPPORTED_CENTRAL_BODIES) ---------------
 CENTRAL_BODY_EQUATORIAL_RADIUS_KM = {  # [km] REQ_*

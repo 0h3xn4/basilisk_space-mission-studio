@@ -4337,6 +4337,8 @@ anything. There are these kinds:
 
 - **Camera (sunlight):** a line scanner or a frame camera, with one band or
   more.
+- **Thermal infrared camera:** it sees the heat of the ground and of fires,
+  by day and night. Its detector is cooled or uncooled.
 - **Imaging radar (SAR):** it makes images with its own radio pulses, also
   at night and through clouds.
 
@@ -4362,6 +4364,9 @@ something does not fit.
 
 - **For a camera**, the table has a row for each band. A note tells when a
   pixel gets too much light, or when the image moves too far.
+- **For an infrared camera**, **NEdT** is the smallest temperature
+  difference that it sees. **Cooler power** is what the cooler draws all
+  the time, so count it at work and in standby.
 - **For a radar**, **Noise-equivalent backscatter** says how dark the
   ground can be before it is lost in the noise. The two **ambiguities** say
   how strong false images are. Lower numbers are better. A note tells when
@@ -4399,6 +4404,7 @@ method, its check against real instruments and its limits are in these
 pages:
 
 - [Payload: camera for reflected sunlight](docs/models/payload-camera.md)
+- [Payload: thermal infrared camera](docs/models/payload-infrared.md)
 - [Payload: imaging radar (SAR)](docs/models/payload-radar.md)
 
 The command `payloads` gives the same numbers without the window. Template

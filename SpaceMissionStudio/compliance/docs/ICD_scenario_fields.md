@@ -693,6 +693,52 @@ The IMU's converters and calibration on the sensor bench (slice FIL-32, ``fil.se
 | `stale_steps` | float | `2.0` | [-] steps without a new sample before the data is stale |
 | `noise_scale` | float | `1.0` | [-] |
 
+## InfraredBandConfig
+
+One spectral band of a thermal infrared camera.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `center_um` | float | `10.9` | [um] |
+| `width_um` | float | `0.6` | [um] |
+| `quantum_efficiency` | float | `0.6` | [-] electrons for each photon that reaches the pixel (photon detector) |
+| `reads` | int | `1` | [-] values of one place that are averaged |
+
+## InfraredConfig
+
+A camera for the heat that the ground radiates, by day and night. ``detector`` "photon": a cooled one that counts photons. "bolometer": an uncooled one that warms up in the light.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `scan` | str | `'line'` | one of SCAN_MODES |
+| `detector` | str | `'photon'` | one of INFRARED_DETECTORS |
+| `aperture_mm` | float | `120.0` | [mm] the diameter of the entrance pupil |
+| `focal_length_mm` | float | `240.0` | [mm] |
+| `obscuration` | float | `0.0` | [-] the diameter of the central obstruction over the aperture's |
+| `transmission` | float | `0.7` | [-] of the optics with the filter; the rest of 1 is what the warm optics radiate |
+| `pixel_pitch_um` | float | `25.0` | [um] |
+| `pixels_across` | int | `1280` | [-] in a line, across the flight direction |
+| `pixels_along` | int | `512` | [-] of a frame, along the flight direction |
+| `integration_ms` | float / None | `None` | [ms] of a read; None: half a full well, at most the line time (photon) |
+| `detector_k` | float | `65.0` | [K] (photon) |
+| `dark_current_e_s` | float / None | `None` | [e-/s] of a pixel; None: that of a HgCdTe detector at detector_k (photon) |
+| `read_noise_e` | float | `500.0` | [e-] rms, of a read (photon) |
+| `full_well_e` | float | `5000000.0` | [e-] (photon) |
+| `optics_k` | float | `290.0` | [K] of the warm optics (photon) |
+| `netd_mk` | float | `50.0` | [mK] of the datasheet, from 8 to 14 um at 300 K (bolometer) |
+| `netd_f_number` | float | `1.0` | [-] for which the datasheet has it (bolometer) |
+| `time_constant_ms` | float | `10.0` | [ms] in which it follows the light (bolometer) |
+| `bits` | int | `14` | [-] for each pixel |
+| `compression` | float | `1.0` | [-] the data before over the data after |
+| `scene_k` | float | `300.0` | [K] of the ground, for the smallest temperature difference |
+| `background_k` | float | `1.0` | [K] rms from pixel to pixel of the ground, which can hide a fire |
+| `fire_k` | float | `800.0` | [K] of a fire |
+| `cold_load_w` | float | `0.5` | [W] that the cooler takes from the detector (photon) |
+| `reject_k` | float | `300.0` | [K] of the radiator of the cooler (photon) |
+| `cooler_efficiency` | float | `0.05` | [-] of Carnot's limit (photon) |
+| `bands` | list | `[InfraredBandConfig(name='thermal 1', center_um=10.9, width_` | list[InfraredBandConfig] |
+
 ## InstrumentConfig
 
 One source of onboard data -- a payload instrument, or the platform's housekeeping telemetry -- as Basilisk's ``simpleInstrument``: a constant data rate, so give the instrument's orbit-average rate if it does not run all the time.
@@ -1207,6 +1253,7 @@ One payload and who carries it.
 | `duty_cycle` | float | `0.1` | [-] the part of an orbit in which it works |
 | `optical` | OpticalConfig / None | `None` | of kind "optical" |
 | `radar` | RadarConfig / None | `None` | of kind "radar" |
+| `infrared` | InfraredConfig / None | `None` | of kind "infrared" |
 
 ## PayloadsConfig
 
@@ -1214,7 +1261,7 @@ The section: its version and the payloads.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `2` |  |
+| `version` | int | `3` |  |
 | `items` | list | `[]` | list[PayloadConfig] |
 
 ## PhasingKeepingConfig

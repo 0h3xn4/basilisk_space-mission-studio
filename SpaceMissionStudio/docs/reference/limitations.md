@@ -68,6 +68,8 @@ item was checked against Basilisk's own source.
     only after you pass them on, as the mean of an orbit.
   * The camera has perfect optics, a clear sky and the radiance that you
     type. A real camera is less sharp.
+  * The infrared camera has a clear sky and a black ground, and no sunlight
+    in a band near 4 µm.
   * The radar has one beam and an ideal antenna and processing. It has no
     wide mode with several beams, and the app does not make an image.
 * **Small bodies and landmark navigation (`engine.small_bodies`,

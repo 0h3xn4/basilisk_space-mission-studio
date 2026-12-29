@@ -214,6 +214,11 @@ to the parts that a run and a plan count with. See
   ratio, full well and sharpness (MTF). The operation: data, area in a day
   and mean power. See
   [Payload: camera for reflected sunlight](../models/payload-camera.md).
+- **Thermal infrared camera:** with a cooled detector or a
+  microbolometer. The image: the smallest temperature difference (NEdT),
+  the smallest fire, saturation and sharpness. The operation: data and the
+  power of the cooler. See
+  [Payload: thermal infrared camera](../models/payload-infrared.md).
 - **Imaging radar (SAR):** one beam to the side, in strip or spotlight
   mode. The image: resolution, strip, noise (NESZ) and false images. The
   operation: pulse repetition, data, area in a day, power and heat. See

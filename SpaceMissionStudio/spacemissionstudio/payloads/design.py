@@ -30,7 +30,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .. import constants
-from . import optical, radar
+from . import infrared, optical, radar
 from .geometry import SECONDS_PER_DAY, PayloadError, View
 
 __all__ = ["DesignCase", "PayloadError", "Table", "Value", "design_case", "half_angles_deg", "number_text", "view_of"]
@@ -48,6 +48,8 @@ class Value:
 
 def number_text(value: float) -> str:
     """``value`` with four significant digits, without an exponent where it reads well."""
+    if math.isnan(value):  # an uncooled detector has no full well
+        return "-"
     short = float(f"{value:.4g}")
     return f"{short:.10g}" if short == 0.0 or 1e-4 <= abs(short) < 1e9 else f"{short:.3e}"
 
@@ -104,21 +106,61 @@ _BAND_HEADS = [
 ]
 
 
-def _optical_part(payload, view: View) -> Part:
-    design = payload.optical
-    bands = [optical.band_result(design, band, view) for band in design.bands]
+def _camera_values(design, view: View, picture_bits: float) -> list[Value]:
+    """What a camera of each kind has: its optics, and the pictures of one that takes frames."""
     values = [Value("F-number", optical.f_number(design), "", "Focal length over aperture."),
               Value("Field of view", 2.0 * optical.half_angle_deg(design), "deg", "Across the flight direction.")]
     if design.scan == "frame":
         along_m = 2.0 * view.slant_range_m * math.tan(math.radians(optical.half_angle_along_deg(design)))
         values += [Value("Length of a picture", along_m / 1e3, "km", "Along the flight direction."),
-                   Value("Data of a picture", optical.picture_bits(design) / 1e9, "Gbit", "All bands, compressed."),
+                   Value("Data of a picture", picture_bits / 1e9, "Gbit", "All bands, compressed."),
                    Value("Time between pictures", along_m / view.ground_speed_m_s, "s",
                          "For pictures that touch each other.")]
+    return values
+
+
+def _optical_part(payload, view: View) -> Part:
+    design = payload.optical
+    bands = [optical.band_result(design, band, view) for band in design.bands]
+    values = _camera_values(design, view, optical.picture_bits(design))
     rows = [[b.gsd_along_m, b.gsd_across_m, b.line_time_s * 1e3, b.snr, 100.0 * b.full_well_part, b.mtf_along,
              b.mtf_across, b.q, b.rate_bps / 1e6] for b in bands]
     return Part(values, Table(_BAND_HEADS, [b.name for b in bands], rows), sum(b.rate_bps for b in bands),
                 optical.notes(design, bands))
+
+
+_INFRARED_HEADS = [
+    ("NEdT", "K", "Noise-equivalent temperature difference: the smallest one that is above the noise. Lower is better."),
+    ("Integration time", "ms", "In which a pixel takes light, or the time constant of a microbolometer."),
+    ("Full well", "%", "The part of the pixel's capacity that the scene, the optics and the dark current fill."),
+    ("Saturates at", "K", "The temperature of a scene that fills the pixel."),
+    ("Smallest fire", "m²", "Seen in one pixel, over the noise and the variation of the ground."),
+    ("MTF along", "", "Contrast at the Nyquist frequency, with the motion. An upper limit: the optics are perfect."),
+    ("Q", "", "Wavelength times f-number over the pixel. Under 2, the pixels limit the resolution, not the optics."),
+]
+
+
+def _infrared_part(payload, view: View) -> Part:
+    design = payload.infrared
+    bands = [infrared.band_result(design, band, view) for band in design.bands]
+    along, across = infrared.resolution_m(design, view.slant_range_m, view.incidence_deg)
+    values = [Value("Pixel along the flight", float(along), "m", "What one pixel covers on the ground."),
+              Value("Pixel across", float(across), "m", "The same across the flight direction: longer at a slant."),
+              Value("Line time", bands[0].line_time_s * 1e3, "ms", "In which the ground moves by one pixel."),
+              *_camera_values(design, view, infrared.picture_bits(design))]
+    notes = infrared.notes(design, bands)
+    cooler = infrared.cooler_power_w(design)
+    if design.detector == "photon":
+        values += [Value("Dark current", infrared.dark_current_e_s(design), "e⁻/s", "Of a pixel: yours, or that of a good "
+                         "HgCdTe detector at its temperature."),
+                   Value("Cooler power", cooler, "W", "That the cooler draws all the time. All of it becomes heat.")]
+        for label, power in (("at work", payload.power_w), ("in standby", payload.standby_power_w)):
+            if power < cooler:
+                notes.append(f"The power {label} of {number_text(power)} W is less than the {number_text(cooler)} W of the "
+                             "cooler, which keeps the detector cold all the time.")
+    rows = [[b.nedt_k, b.integration_s * 1e3, 100.0 * b.full_well_part, b.saturation_k, b.fire_m2, b.mtf_along, b.q]
+            for b in bands]
+    return Part(values, Table(_INFRARED_HEADS, [b.name for b in bands], rows), infrared.rate_bps(design, view), notes)
 
 
 def _radar_part(payload, view: View) -> Part:
@@ -171,6 +213,8 @@ KINDS = {
     "optical": Kind(_optical_part, lambda d: (optical.half_angle_deg(d), optical.half_angle_along_deg(d)),
                     optical.resolution_m, lambda d: d.min_sun_elevation_deg,
                     lambda d: (optical.smallest_pitch_um(d), d.focal_length_mm)),
+    "infrared": Kind(_infrared_part, lambda d: (optical.half_angle_deg(d), optical.half_angle_along_deg(d)),
+                     infrared.resolution_m, detector=lambda d: (d.pixel_pitch_um, d.focal_length_mm)),
     "radar": Kind(_radar_part, lambda d: (radar.half_elevation_deg(d), radar.half_azimuth_deg(d)), radar.resolution_m,
                   least_off_nadir_deg=radar.half_elevation_deg, area_part=radar.area_part),
 }

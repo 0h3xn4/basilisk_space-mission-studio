@@ -1789,3 +1789,22 @@ def test_55_the_radar_gives_what_the_description_says():
     found = over_run.payload_over_run(_run(scenario), scenario, "radar", "imager")
     assert found.usable.all() and np.min(found.sun_elevation_deg) < -30.0
     assert np.max(np.abs(found.off_nadir_deg - 30.0)) < 0.05
+
+
+@pytest.mark.slow
+def test_55_the_infrared_camera_gives_what_the_description_says():
+    """Template 55 (decision PAY-13): the infrared camera's design case, and a warmer detector."""
+    from spacemissionstudio.payloads import design
+
+    def infrared(detector_k):
+        scenario = _template("55")
+        scenario.payloads.payload("infrared").infrared.detector_k = detector_k
+        case = design.design_case(scenario, "infrared")
+        return case, dict(zip(case.table.names, [row[0] for row in case.table.rows]))  # NEdT [K]
+
+    case, noise = infrared(65.0)
+    assert (round(min(noise.values()), 2), round(max(noise.values()), 2)) == (0.05, 0.07)
+    assert (round(case.value("Swath")), round(case.value("Cooler power"))) == (73, 36) and not case.notes
+    warm, worse = infrared(90.0)
+    assert warm.value("Cooler power") / case.value("Cooler power") == pytest.approx(2.0 / 3.0, abs=0.04)
+    assert worse["thermal 1"] / noise["thermal 1"] == pytest.approx(6.0, abs=0.5)

@@ -11099,10 +11099,10 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "What the payloads of a satellite give, from the design and along the run. The satellite is that of template 26. It has a camera and an X-band radar, with values of this example's own. 3.4 hours, pointing at nadir. The run does not count with the payloads.\n\nWhat to look at in Scenario \u203a Payloads:\n- camera: 1.5 m panchromatic and 6.2 m colour pixels, in a strip 12 km wide. The signal-to-noise ratios are 188 to 309.\n- camera, data: 136 Mbit/s after a compression of 4 to 1, and 588 Gbit a day at a duty cycle of 5 %.\n- camera, along the last run, after Run: it can work 47 % of the time, on the day side.\n- radar: 2.4 m along the flight and 3.1 to 3.3 m across, in a strip 30 km wide, by day and night. It is as noisy as ground of -21 dB.\n\nTry changing:\n- camera, angle off nadir 30 deg: the strip is 17 km wide, but the panchromatic pixels grow to 1.8 x 2.1 m.\n- camera, stages of the panchromatic band 24: the light fills 140 % of the full well, and the page says so.\n- radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.\n- radar, angle off nadir 35 deg: no pulse repetition has clear echoes, and the page says so.",
+  "description": "What the payloads of a satellite give, from the design and along the run. The satellite is that of template 26. Its instruments have values of this example's own. 3.4 hours, pointing at nadir. The run does not count with them.\n\nWhat to look at in Scenario \u203a Payloads:\n- camera: 1.5 m panchromatic and 6.2 m colour pixels, in a strip 12 km wide. The signal-to-noise ratios are 188 to 309.\n- camera, data: 136 Mbit/s after a compression of 4 to 1, and 588 Gbit a day at a duty cycle of 5 %.\n- camera, along the last run, after Run: it can work 47 % of the time, on the day side.\n- radar: 2.4 m along the flight and 3.1 to 3.3 m across, in a strip 30 km wide, by day and night. It is as noisy as ground of -21 dB.\n- infrared: temperature differences of 0.05 to 0.07 K in a strip 73 km wide. The cooler needs 36 W all the time.\n\nTry changing:\n- camera, angle off nadir 30 deg: the strip is 17 km wide, but the panchromatic pixels grow to 1.8 x 2.1 m.\n- camera, stages of the panchromatic band 24: the light fills 140 % of the full well.\n- radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.\n- radar, angle off nadir 35 deg: no pulse repetition has clear echoes, and the page says so.\n- infrared, detector temperature 90 K: the cooler needs a third less, and thermal 1 is six times as noisy.",
   "schema_version": 45,
   "payloads": {
-    "version": 2,
+    "version": 3,
     "items": [
       {
         "name": "camera",
@@ -11226,6 +11226,75 @@
           "compression": 2.0,
           "steering_deg": 0.75,
           "scene_length_km": 10.0
+        }
+      },
+      {
+        "name": "infrared",
+        "kind": "infrared",
+        "spacecraft": [],
+        "equipment": "",
+        "boresight_b": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "along_b": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "off_nadir_deg": 0.0,
+        "power_w": 55.0,
+        "standby_power_w": 45.0,
+        "duty_cycle": 0.5,
+        "infrared": {
+          "scan": "line",
+          "detector": "photon",
+          "aperture_mm": 120.0,
+          "focal_length_mm": 240.0,
+          "obscuration": 0.0,
+          "transmission": 0.7,
+          "pixel_pitch_um": 25.0,
+          "pixels_across": 1280,
+          "pixels_along": 512,
+          "detector_k": 65.0,
+          "read_noise_e": 500.0,
+          "full_well_e": 5000000.0,
+          "optics_k": 290.0,
+          "netd_mk": 50.0,
+          "netd_f_number": 1.0,
+          "time_constant_ms": 10.0,
+          "bits": 14,
+          "compression": 2.0,
+          "scene_k": 300.0,
+          "background_k": 1.0,
+          "fire_k": 800.0,
+          "cold_load_w": 0.5,
+          "reject_k": 300.0,
+          "cooler_efficiency": 0.05,
+          "bands": [
+            {
+              "name": "fire",
+              "center_um": 3.8,
+              "width_um": 0.4,
+              "quantum_efficiency": 0.7,
+              "reads": 1
+            },
+            {
+              "name": "thermal 1",
+              "center_um": 10.9,
+              "width_um": 0.6,
+              "quantum_efficiency": 0.6,
+              "reads": 1
+            },
+            {
+              "name": "thermal 2",
+              "center_um": 12.0,
+              "width_um": 1.0,
+              "quantum_efficiency": 0.6,
+              "reads": 1
+            }
+          ]
         }
       }
     ]

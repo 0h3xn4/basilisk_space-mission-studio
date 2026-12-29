@@ -126,6 +126,7 @@ GROUP_4 = (
     "docs/models/wheel-jitter.md",
     "docs/models/payloads.md",
     "docs/models/payload-camera.md",
+    "docs/models/payload-infrared.md",
     "docs/models/payload-radar.md",
     "docs/models/firmware-in-the-loop.md",
     "docs/models/how-spacemissionstudio-computes.md",
