@@ -9,9 +9,57 @@ This page has the exact definition: the messages, the commands, the time and
 the errors. [The commands of the command line](../user-manual/command-line.md#a-run-on-the-software-bus-of-cfs)
 start such a run.
 
-**Not in this version:** files that configure the cFS, stored commands, the
-window, and a flight software program of your own (SIL). They come later
-([plan](../cfs/CFS_PLAN.md)).
+**Not in this version:** stored commands, the window, and a flight software
+program of your own (SIL). They come later ([plan](../cfs/CFS_PLAN.md)).
+
+## Files for the cFS
+
+`cfs files SCENARIO.json --out FOLDER` writes what a cFS and a ground tool
+need for this scenario. Template 56 is a scenario made for it. Start with
+`README.txt`: it has the steps from `git clone` to the run, as commands.
+
+| File | For what |
+|---|---|
+| `tables/sch_lab_entry.txt` | One command that changes the schedule table of the sample mission: CI_LAB reads each 10 ms, and all other apps keep their rate |
+| `inc/sms_msgids.h` | The message IDs, the function codes, and the numbers of the modes, wheels, devices and parameters, for the C code of an app |
+| `inc/sms_msgs.h` | Each message and command as a C structure. The compiler checks the place of each field |
+| `sms_cfs.xtce.xml` | The messages in XTCE 1.2, for a ground tool that gets a copy (`--cfs-copy PORT`) |
+| `commands.csv`, `parameters.csv` | The commands with their arguments, units and ranges, and the parameters with their values |
+| `SOURCES.md` | For each entry, the field of the scenario that it comes from |
+
+- You need the change of the schedule for a run. The headers are for an app
+  of your own only.
+- Write the files again after a change to the scenario. The command replaces
+  its own files. It stops before a file that you changed.
+- XTCE has no name for the checksum of a cFS command, so the commands are
+  in `commands.csv` only.
+
+## The settings in the scenario file
+
+A spacecraft can have a block `cfs`. Leave it out for the sample mission of
+cFS. Each field is optional.
+
+```json
+"cfs": {
+  "interval_s": 1.0,
+  "telemetry_base": "0x0A00",
+  "command_base": "0x1A00",
+  "mission": {"epoch": "1980-01-01T00:00:00", "time_scale": "TAI", "leap_seconds": 37},
+  "messages": [{"message": "simpleNav_attOutMsg", "id": "0x0A42", "interval_s": 0.1, "sent": true}]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `interval_s` | Time of the simulation between two messages of a port [s]. 0 is each step |
+| `telemetry_base` | The ID of `SMS_HK`. The other messages count from it. It ends with `00` |
+| `command_base` | The ID of the commands. It ends with `00` |
+| `mission` | The time settings of your cFS: the date at which its clock was 0 (`epoch`), the time that it counts (`TAI` or `UTC`), and TAI minus UTC [s] |
+| `messages` | The ports that differ: another ID, another interval, or `"sent": false` |
+
+`cfs describe` lists the names of the ports. The settings change no result.
+The address of the cFS is not in the file, so a scenario from another person
+never opens a connection.
 
 ## What the cFS needs
 
@@ -49,12 +97,10 @@ have the byte order of the processor, as in each cFS app.
 | `0x0A00` | `SMS_HK`: how many commands acted and how many did not, a heartbeat, the mode, on or off, the last command and its result | Once each second |
 | `0x0A02` | `SMS_EVENT`: a number, a kind (2 for information, 3 for an error) and a text | For each command |
 | `0x0A03` | `SMS_PARAMETER`: the number of a parameter, how many there are, and its value | After `DUMP_PARAMETERS` |
-| `0x0A10` and up | One for each port of the flight software: its Basilisk message, as it is in the memory | Once in each second of the simulation |
+| `0x0A10` and up | One for each port of the flight software: its Basilisk message, as it is in the memory | Once in each second of the simulation, or as the scenario says |
 
 - `cfs describe` lists the IDs of a scenario.
-- `cpp/cfs/adapter.h` has the C structures of the first three. The
-  [export of the flight software](../user-manual/flight-software-and-sil.md)
-  has those of the ports.
+- `sms_msgs.h` has them as C structures ([above](#files-for-the-cfs)).
 - A message has 768 octets at most, because CI_LAB loses a larger one. A
   port with a larger message does not go to cFS. The report names it.
 - Some flight software cannot be exported, for example a detumble. Its run
@@ -65,7 +111,7 @@ have the byte order of the processor, as in each cFS app.
 
 ## The commands from cFS
 
-A command has the ID `0x1A00`. Each app of cFS can send one to the Software
+A command has the ID `0x1A00`, or that of the scenario. Each app of cFS can send one to the Software
 Bus. TO_LAB sends it on to the run.
 
 | Code | Command | Arguments | What it does |
@@ -94,9 +140,8 @@ Bus. TO_LAB sends it on to the run.
 
 `time of cFS = TAI at the epoch of the scenario - epoch of the mission + time of the run`
 
-The sample mission counts TAI from 1980-01-01. For a mission with another
-epoch, use `mission_epoch` and `leap_seconds` of `CfsLink`
-([Python API](../api.md)).
+The sample mission counts TAI from 1980-01-01. Set another epoch
+with `mission` ([The settings](#the-settings-in-the-scenario-file)).
 
 1. The app waits until the clock of cFS has its signal of 1 Hz. Before that,
    the clock of a new cFS jumps.
@@ -150,7 +195,12 @@ for the message that you name, for at most 0.5 s.
 - `cpp/tests/test_cfs_run.py` flies templates with a small program in place
   of cFS, on Linux and on Windows. It tests each command, each refusal, the
   messages and the time. The results are the same with the link and without.
-- `cpp/tests/test_cfs_real.py` flies with a real cFS, of the commit that
+- `tests/test_cfs_files.py` compiles the headers for several templates, so
+  the compiler finds each field where the run has it. A reader of XTCE by
+  others, `space_packet_parser`, reads each value of the XTCE file
+  (`cpp/tests/test_second_reader.py`).
+- `cpp/tests/test_cfs_real.py` compiles the headers with those of the real
+  cFS, and changes its real schedule table. It flies with a real cFS, of the commit that
   `cpp/tests/build_cfs.sh` names. Each message comes back from the bus with
   the same octets. A command through cFS acts. The run goes on when cFS is
   killed.

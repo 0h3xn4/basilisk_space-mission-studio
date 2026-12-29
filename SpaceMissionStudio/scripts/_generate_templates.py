@@ -57,6 +57,8 @@ from spacemissionstudio.engine.orbit_design import (
     geostationary_elements_deg,
     sun_synchronous_inclination_deg,
 )
+from spacemissionstudio.schema.cfs import CfsConfig, CfsMessageConfig
+from spacemissionstudio.schema.flight_software import FlightSoftwareConfig, FswModeConfig, ModeTransitionConfig
 from spacemissionstudio.schema.payloads import (AltimeterConfig, BroadbandConfig, InfraredBandConfig, InfraredConfig,
                                                 OccultationConfig, OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig,
                                                 RadarConfig, ReceiverConfig, SpaceTargetConfig, SurveillanceConfig,
@@ -3644,6 +3646,39 @@ def build_55_earth_observation_payloads() -> Scenario:
     )
 
 
+_T56_TRUE_ANOMALY_DEG = 0.0  # [deg] in sunlight for all of the run
+
+
+def build_56_flight_software_modes_with_cfs() -> Scenario:
+    # The satellite of 07 with a camera, in nadir pointing. Its cells are on +z, which hillPoint turns to the
+    # orbit's normal, so the battery empties until the flight software turns the cells to the Sun. The two changes
+    # come within 15 minutes, because a run with cFS takes as long as its simulated time.
+    spacecraft = build_07_attitude_pointing_with_adcs_hardware().spacecraft[0]
+    spacecraft.fsw_mode, spacecraft.fsw_params = "hillPoint", {}
+    spacecraft.orbit.true_anomaly_deg = _T56_TRUE_ANOMALY_DEG
+    spacecraft.sigma_bn_init, spacecraft.omega_bn_b_init_rad_s = _hill_frame_start(spacecraft.orbit)
+    spacecraft.power.battery_initial_soc = 0.51  # [-]
+    spacecraft.data_handling = DataHandlingConfig(
+        storage_capacity_gbit=3.0, instruments=[InstrumentConfig("camera", data_rate_bps=1.0e6, power_w=40.0)])  # [Gbit],
+    spacecraft.flight_software = FlightSoftwareConfig(  # [bit/s], [W]
+        modes=[FswModeConfig("charge", "sunSafePoint")],
+        transitions=[ModeTransitionConfig("nominal", "charge", "battery_fraction", "below", 0.5, hold_s=5.0),  # [-], [s]
+                     ModeTransitionConfig("charge", "nominal", "battery_fraction", "above", 0.52, hold_s=5.0)])
+    spacecraft.cfs = CfsConfig(messages=[  # [s]
+        CfsMessageConfig("modeManager_attGuidOutMsg", interval_s=0.2), CfsMessageConfig("mode1_sunSafePoint_attGuidanceOutMsg", sent=False)])
+    return Scenario(
+        name="56 - Flight software modes for NASA cFS",
+        description=DESCRIPTIONS["56"],
+        epoch_utc="2030-01-01T00:00:00",
+        simulation_mode="full_attitude",
+        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
+        sim_settings=SimSettings(duration_days=900.0 / 86400.0, dynamics_task_rate_s=0.1, integrator="rkf78",
+                                 record_interval_s=1.0),  # [day], [s], [s]
+        space_weather=_real_space_weather(),
+        spacecraft=[spacecraft],
+    )
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _save(build_01_two_body_circular_orbit(), "01_two_body_circular_orbit.json")
@@ -3703,6 +3738,7 @@ def main() -> None:
     _save(build_53_robotic_arm_catches_a_satellite(), "53_robotic_arm_catches_a_satellite.json")
     _save(build_54_separation_and_solar_array_deployment(), "54_separation_and_solar_array_deployment.json")
     _save(build_55_earth_observation_payloads(), "55_earth_observation_payloads.json")
+    _save(build_56_flight_software_modes_with_cfs(), "56_flight_software_modes_with_cfs.json")
 
 
 if __name__ == "__main__":

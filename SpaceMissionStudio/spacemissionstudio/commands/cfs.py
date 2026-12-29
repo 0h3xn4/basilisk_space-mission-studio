@@ -26,6 +26,7 @@ import contextlib
 import sys
 from pathlib import Path
 
+from ..cfs import messages
 from ..schema import ScenarioValidationError, load_scenario
 
 
@@ -40,10 +41,17 @@ def cmd_cfs(args: argparse.Namespace) -> int:
             print(found.text())
             return 0 if found.connected else 3
         if args.action == "send":
-            describe.send(args.command, args.arguments, args.cfs)
+            describe.send(args.command, args.arguments, args.cfs, args.command_base)
             print("Sent. The run shows the result as an event" if ":" not in args.command else "Sent")
             return 0
         scenario = load_scenario(args.scenario)
+        if args.action == "files":
+            from ..cfs.files import STEPS_NAME, write_files
+
+            written = write_files(scenario, args.out, args.spacecraft, str(args.scenario.resolve().parent))
+            print("\n".join(f"written: {path}" for path in written))
+            print(f"{STEPS_NAME} has the steps.")
+            return 0
         print("\n".join(describe.lines(describe.describe(scenario, args.spacecraft, str(args.scenario.resolve().parent)))))
     except ScenarioValidationError as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
@@ -119,21 +127,27 @@ def cfs_session_of(args: argparse.Namespace, scenario):
 
 
 def add_cfs_command(subparsers) -> None:
-    """``cfs status``, ``cfs describe`` and ``cfs send``."""
+    """``cfs status``, ``cfs describe``, ``cfs files`` and ``cfs send``."""
     parser = subparsers.add_parser("cfs", help="NASA cFS, the open flight software framework: test the connection, list the "
-                                               "messages and commands of a run, or send a command ('run --cfs' connects)")
+                                               "messages and commands of a run, write its files, or send a command ('run --cfs' connects)")
     actions = parser.add_subparsers(dest="action", required=True)
     status = actions.add_parser("status", help="whether the cFS on this computer answers, its version, and how quick it is")
     describe = actions.add_parser("describe", help="list what a run of a scenario has for cFS: message IDs, parameters, modes, "
                                                    "devices and commands")
-    describe.add_argument("scenario", type=Path)
-    describe.add_argument("--spacecraft", metavar="NAME", default=None, help="which one (default: the only one)")
+    files = actions.add_parser("files", help="write what a cFS needs for a scenario: the change of its schedule table, C headers, "
+                                             "the lists of commands and parameters, and the steps")
+    files.add_argument("--out", type=Path, required=True, metavar="FOLDER", help="the folder for the files")
+    for action in (describe, files):
+        action.add_argument("scenario", type=Path)
+        action.add_argument("--spacecraft", metavar="NAME", default=None, help="which one (default: the only one)")
     send = actions.add_parser("send", help="send one command through cFS to the run that is connected")
     send.add_argument("command", metavar="COMMAND", help="a name that 'cfs describe' lists, such as SET_WHEEL_AVAILABLE, or "
                                                          "MESSAGE_ID:FUNCTION_CODE of any app of cFS, such as 0x1808:0")
     send.add_argument("arguments", nargs="*", metavar="ARGUMENT",
                       help="its numbers; for MESSAGE_ID:FUNCTION_CODE its octets as hexadecimal digits")
+    send.add_argument("--command-base", type=_id_arg, metavar="ID", default=messages.COMMAND_BASE,
+                      help="the message ID of the run's commands, when the scenario has another one than 0x1A00")
     for action in (status, send):
         _add_address(action, "the ports of CI_LAB and TO_LAB (default: 127.0.0.1:1234:2234)")
-    for action in (status, describe, send):
+    for action in (status, describe, files, send):
         action.set_defaults(func=cmd_cfs)

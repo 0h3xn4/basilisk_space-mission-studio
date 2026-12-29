@@ -643,11 +643,11 @@ the telemetry packets of a run for a ground tool: list them, or write their XTCE
 
 ## `cfs`
 
-NASA cFS, the open flight software framework: test the connection, list the messages and commands of a run, or send a command ('run --cfs' connects)
+NASA cFS, the open flight software framework: test the connection, list the messages and commands of a run, write its files, or send a command ('run --cfs' connects)
 
 | Argument | Help |
 |---|---|
-| `action {status,describe,send}` |  |
+| `action {status,describe,files,send}` |  |
 
 ## `make-tle`
 

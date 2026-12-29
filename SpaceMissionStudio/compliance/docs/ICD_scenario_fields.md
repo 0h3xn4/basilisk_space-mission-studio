@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `46` |  |
+| `schema_version` | int | `47` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -281,6 +281,39 @@ One test case (design section 9.1).
 | `seed` | int / None | `None` | the dispersed runs' seed; None draws one at the run |
 | `between_runs` | str | `'new_process'` | one of BETWEEN_RUNS (design section 9.6) |
 | `faults` | list | `[]` | list[BenchFault]; bench cases (slice FIL-42) |
+
+## CfsConfig
+
+A spacecraft on the Software Bus of cFS (module docstring).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `interval_s` | float | `1.0` | [s] of the simulation between two messages of a port; 0: one in each step |
+| `telemetry_base` | str | `'0x0A00'` | the first message ID of the telemetry; the ports start 0x10 after it |
+| `command_base` | str | `'0x1A00'` | the message ID of the commands to the flight software |
+| `mission` | CfsMissionConfig | `CfsMissionConfig(epoch='1980-01-01T00:00:00', time_scale='TA` | how the user's cFS counts its time |
+| `messages` | list | `[]` | CfsMessageConfig: the ports that differ |
+
+## CfsMessageConfig
+
+One port of the flight software on the bus, when not as the others.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `message` | str | `required` | the port's name, such as reactionWheels_rwSpeedOutMsg |
+| `id` | str / None | `None` | its message ID in cFS, such as 0x0A13; None: the next free one |
+| `interval_s` | float / None | `None` | [s] of the simulation between two of them; 0: one in each step; None: as the others |
+| `sent` | bool | `True` | False: it does not go to cFS |
+
+## CfsMissionConfig
+
+How the user's cFS counts its time.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `epoch` | str | `'1980-01-01T00:00:00'` | the date and time at which its seconds are 0 |
+| `time_scale` | str | `'TAI'` | TAI or UTC: whether its seconds have the leap seconds in them |
+| `leap_seconds` | int | `37` | [s] TAI - UTC in its configuration; not used with UTC |
 
 ## CoilParameters
 
@@ -1928,6 +1961,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `attitude_timeline` | list | `[]` |  |
 | `flight_software` | flight_software_schema.FlightSoftwareConfig / None | `None` |  |
 | `ground_link` | ground_link_schema.GroundLinkConfig / None | `None` |  |
+| `cfs` | cfs_schema.CfsConfig / None | `None` |  |
 | `power` | PowerConfig / None | `None` |  |
 | `rf_link` | RFLinkConfig / None | `None` |  |
 | `comms_pointing` | CommsPointingConfig / None | `None` |  |

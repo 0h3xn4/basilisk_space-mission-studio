@@ -49,7 +49,7 @@ reason.
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 46, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 47, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -131,7 +131,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 46, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 47, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```
@@ -388,9 +388,10 @@ the commands and what the cFS needs.
 |---|---|
 | `cfs status` | Tells whether the cFS answers, its version, its count of apps, and how quick it is |
 | `cfs describe scenario.json` | Lists what a run of the scenario has for cFS: the message IDs, the commands, and the numbers of the parameters, modes, wheels and devices. `--spacecraft NAME` picks one spacecraft |
+| `cfs files scenario.json --out for_cfs` | Writes the files that the cFS and a ground tool need for this scenario, with the steps in `README.txt`. `--spacecraft NAME` picks one spacecraft |
 | `run scenario.json --out-dir out --cfs 127.0.0.1:1234:2234` | Runs the scenario at real time with the cFS. The numbers are the ports of CI_LAB and TO_LAB. **The run takes as long as its simulated time.** `--cfs-spacecraft NAME` picks the spacecraft. `--cfs-copy PORT` sends a copy of each message to a ground tool |
 | `run scenario.json --out-dir out --cfs 127.0.0.1:1234:2234 --cfs-lockstep 0x0A12` | The same, but not at real time: each step waits until cFS has sent the message with this ID |
-| `cfs send SET_WHEEL_AVAILABLE 1 0` | Sends a command through cFS to the run that is connected: here, wheel 1 is not available. `cfs describe` lists the commands. `cfs send 0x1808:0` sends function code 0 to an app of cFS |
+| `cfs send SET_WHEEL_AVAILABLE 1 0` | Sends a command through cFS to the run that is connected: here, wheel 1 is not available. `cfs describe` lists the commands. `cfs send 0x1808:0` sends function code 0 to an app of cFS. `--command-base ID` is for a scenario with another ID for its commands |
 
 At its end the run prints how many messages went to cFS and came back. It also
 prints how many commands it accepted and refused, and how late its steps

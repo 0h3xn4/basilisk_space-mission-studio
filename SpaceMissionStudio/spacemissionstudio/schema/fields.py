@@ -53,6 +53,7 @@ from pathlib import Path
 from types import NoneType, UnionType
 
 from . import budgets as _budgets
+from . import cfs as _cfs
 from . import command as _command
 from . import firmware as _firmware
 from . import flight_software as _flight_software
@@ -290,7 +291,7 @@ def record(name: str) -> type | None:
            or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None)
            or getattr(_sweep, name, None) or getattr(_flight_software, name, None)
            or getattr(_solve, name, None) or getattr(_payloads, name, None)
-           or getattr(_ground_link, name, None))
+           or getattr(_ground_link, name, None) or getattr(_cfs, name, None))
     return cls if isinstance(cls, type) and dataclasses.is_dataclass(cls) else None
 
 

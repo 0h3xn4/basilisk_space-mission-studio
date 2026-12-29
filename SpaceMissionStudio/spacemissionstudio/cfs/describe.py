@@ -30,8 +30,7 @@ from .errors import CfsError
 from .flight_software import FlightSoftware
 
 
-def describe(scenario, spacecraft: str | None = None, model_base_dir: str | None = None,
-             telemetry_base: int = messages.TELEMETRY_BASE) -> FlightSoftware:
+def describe(scenario, spacecraft: str | None = None, model_base_dir: str | None = None) -> FlightSoftware:
     """What a run of ``scenario`` has for cFS."""
     from ..engine.service import SimulationService
     from .session import spacecraft_of
@@ -39,20 +38,19 @@ def describe(scenario, spacecraft: str | None = None, model_base_dir: str | None
     name = spacecraft_of(scenario, spacecraft)
     service = SimulationService(copy.deepcopy(scenario), model_base_dir=model_base_dir)
     service.build(initialize=False)
-    return flight_software.read(service, name, flight_software.graph_of(service, name), telemetry_base)
+    return flight_software.read(service, name, flight_software.graph_of(service, name))
 
 
-def lines(software: FlightSoftware, command_base: int = messages.COMMAND_BASE,
-          telemetry_base: int = messages.TELEMETRY_BASE) -> list[str]:
+def lines(software: FlightSoftware) -> list[str]:
     """``software`` for a person."""
     found = [f"{software.spacecraft} on the Software Bus of cFS", "Messages to cFS:"]
-    found += [f"  0x{telemetry_base + number:04X}  {name:<40} {text}" for number, name, text in (
+    found += [f"  0x{software.telemetry_base + number:04X}  {name:<40} {text}" for number, name, text in (
         (messages.HOUSEKEEPING, "SMS_HK", "counters, mode"), (messages.EVENT, "SMS_EVENT", "the answer to a command"),
         (messages.PARAMETER, "SMS_PARAMETER", "the value of a parameter"))]
     found += [f"  0x{port.id:04X}  {port.name:<40} {port.message_type}, {port.octets} octets, {port.direction}"
               for port in software.ports]
     found += [f"  no message for {text}" for text in software.left_out]
-    found.append(f"Commands from cFS, message ID 0x{command_base:04X}:")
+    found.append(f"Commands from cFS, message ID 0x{software.command_base:04X}:")
     for code, name, _layout, arguments in messages.ADAPTER_COMMANDS:
         found.append(f"  {code}  {name:<20} {', '.join(arguments)}" + ("" if software.takes(name) else "  (not in this run)"))
     for title, names in (("Modes", software.modes), ("Devices", software.devices)):
@@ -79,10 +77,12 @@ def status(link=None) -> CfsStatus:
         bus.close()
 
 
-def send(command: str, arguments: list, link=None) -> None:
+def send(command: str, arguments: list, link=None, command_base: int = messages.COMMAND_BASE) -> None:
     """One command to cFS. ``command``: the name of one of the adapter, for
     the run that is connected; or ``"0x1808:0"``, a message ID and a function
-    code of any app, whose arguments are octets as hexadecimal digits."""
+    code of any app, whose arguments are octets as hexadecimal digits.
+    ``command_base``: the message ID of the adapter, when the scenario has
+    another one."""
     from .session import CfsLink, open_bus
 
     link = link or CfsLink()
@@ -91,7 +91,7 @@ def send(command: str, arguments: list, link=None) -> None:
         if separator:
             number, code, octets = int(identifier, 16), int(function), bytes.fromhex("".join(map(str, arguments)))
         else:
-            number = link.command_base
+            number = command_base
             code, octets = messages.command_arguments(command, [float(argument) for argument in arguments])
     except ValueError as error:
         raise CfsError(f"{command}: {error}") from None

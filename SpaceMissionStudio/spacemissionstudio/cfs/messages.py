@@ -50,6 +50,27 @@ ADAPTER_COMMANDS = (
     (9, "SET_DEVICE_POWER", "HH", ("device", "on")),
 )
 ANY_MODE = 0xFFFF
+#: What the arguments mean, and their kinds as numpy writes them.
+ARGUMENT_KINDS = {"I": "<u4", "H": "<u2", "d": "<f8"}
+#: The messages of the link itself (``cpp/cfs/adapter.h``): number from the telemetry base, name, what it is, and its fields
+#: as (name, kind, count, meaning) in the order of the C structure.
+LINK_MESSAGES = (
+    (HOUSEKEEPING, "SMS_HK", "The state of the link, once each second", (
+        ("accepted", "<u4", 1, "Commands that acted"), ("refused", "<u4", 1, "Commands that did not act"),
+        ("heartbeat", "<u4", 1, "How many times this message went out before"),
+        ("mode", "<u2", 1, "The number of the attitude mode in force"),
+        ("enabled", "|u1", 1, "1 while the outputs of the flight software reach the actuators"),
+        ("last_code", "|u1", 1, "The function code of the last command"),
+        ("last_result", "|u1", 1, "0 when the last command acted, else the number of the reason"),
+        ("version", "|u1", 1, "The version of the adapter"), ("spare", "<u2", 1, "0"))),
+    (EVENT, "SMS_EVENT", "The answer to a command", (
+        ("number", "<u4", 1, "How many events there were before"),
+        ("kind", "<u4", 1, "2 for information, 3 for an error, as the event types of cFE"),
+        ("text", "text", 104, "What the command was, and its result"))),
+    (PARAMETER, "SMS_PARAMETER", "One parameter, after DUMP_PARAMETERS", (
+        ("number", "<u4", 1, "The number of the parameter"), ("of", "<u4", 1, "How many parameters there are"),
+        ("value", "<f8", 1, "Its value"))),
+)
 EVENT_KINDS = {1: "debug", 2: "information", 3: "error", 4: "critical"}  # of cFE EVS
 
 

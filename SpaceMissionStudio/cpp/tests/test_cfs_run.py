@@ -49,11 +49,12 @@ from spacemissionstudio import api, cli, engine_host
 from spacemissionstudio.cfs import describe
 from spacemissionstudio.cfs.errors import CfsError
 from spacemissionstudio.cfs.report import CfsReport
-from spacemissionstudio.cfs.session import ADDRESS, CfsLink, CfsSession, link_from
+from spacemissionstudio.cfs.session import ADDRESS, CfsLink, CfsSession, link_from, seconds_at
 from spacemissionstudio.engine import run_store
 from spacemissionstudio.engine.service import SimulationService
 from spacemissionstudio.engine.service_errors import SimulationServiceError
 from spacemissionstudio.ground_link import extension
+from spacemissionstudio.schema.cfs import CfsConfig, CfsMessageConfig, CfsMissionConfig
 from spacemissionstudio.schema.flight_software import FlightSoftwareConfig, FswModeConfig, ModeTransitionConfig
 
 if not os.environ.get("SMS_GROUND_LINK_LIBRARY"):
@@ -61,7 +62,7 @@ if not os.environ.get("SMS_GROUND_LINK_LIBRARY"):
 
 COMMANDS, HOUSEKEEPING, EVENTS, PARAMETERS = 0x1A00, 0x0A00, 0x0A02, 0x0A03
 NAVIGATION, WHEELS, MOTORS = 0x0A10, 0x0A11, 0x0A12  # the ports of template 07 (test_a_scenario_is_described)
-START_S = CfsLink().seconds_at("2030-01-01T00:00:00")
+START_S = seconds_at(CfsMissionConfig(), "2030-01-01T00:00:00")
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -80,7 +81,7 @@ def fly_with(run_scenario, bus: StandIn, answer: int | None = NAVIGATION, **sett
 def at_steps(commands: dict[int, list[bytes]], flown):
     """For ``StandIn.on``: each command goes to the run right before the answer of the step before its own, so it acts in
     exactly this step."""
-    start_s = CfsLink().seconds_at(flown.epoch_utc)
+    start_s = seconds_at(CfsMissionConfig(), flown.epoch_utc)
 
     def on(message: bytes) -> None:
         if message_id(message) == NAVIGATION:
@@ -129,6 +130,30 @@ def test_the_messages_follow_their_interval():
         fly_with(flown, bus, interval_s=1.0)
     assert len(bus.seen[WHEELS]) == 11 and len(bus.seen[HOUSEKEEPING]) == 11
     assert len(bus.seen[NAVIGATION]) == 101  # the run waits for this one in each step
+
+
+def test_the_scenario_says_which_messages_go_with_which_numbers():
+    """The block ``cfs``: another first ID, one port with its own ID and interval, one that does not go."""
+    flown = scenario("07", 20)
+    step_s = flown.sim_settings.dynamics_task_rate_s
+    flown.spacecraft[0].cfs = CfsConfig(interval_s=5 * step_s, telemetry_base="0x0B00", command_base="0x1B00",
+                                        mission=CfsMissionConfig("2000-01-01T00:00:00", "UTC"), messages=[
+        CfsMessageConfig("reactionWheels_rwSpeedOutMsg", id="0x0C05", interval_s=2 * step_s),
+        CfsMessageConfig("sunSafePoint_attGuidanceOutMsg", sent=False)])
+    with StandIn() as bus:
+        bus.on = lambda message: message_id(message) == 0x0C05 and len(bus.seen[0x0C05]) == 3 and bus.send(command(0x1B00, 0))
+        result = fly_with(flown, bus, answer=0x0B10, interval_s=None)
+    counts = {number: len(messages) for number, messages in bus.seen.items() if 0x0A00 <= number < 0x1000}
+    assert counts[0x0B10] == 21 and counts[0x0C05] == 11 and counts[0x0B12] == counts[0x0B14] == 5
+    assert not {0x0B11, 0x0B13} & counts.keys() and counts[0x0B02] == 1
+    assert run_time(bus.seen[0x0B10][0]) == (datetime(2030, 1, 1) - datetime(2000, 1, 1)).total_seconds()
+    assert result.cfs.accepted == 1 and result.cfs.left_out == ("sunSafePoint_attGuidanceOutMsg: the scenario says so",)
+    for wrong, text in ((CfsMessageConfig("wheels"), "no port wheels. Its ports are: simpleNav"),
+                        (CfsMessageConfig("reactionWheels_rwSpeedOutMsg", id="0x0A02"), "0x0A02 is the message ID of the link"),
+                        (CfsMessageConfig("reactionWheels_rwSpeedOutMsg", id="0x0A10"), "0x0A10 is the message ID of simpleNav")):
+        flown.spacecraft[0].cfs = CfsConfig(messages=[wrong])
+        with pytest.raises(CfsError, match=text):
+            describe.describe(flown)
 
 
 # -- the commands ----------------------------------------------------------------------------------------------------------
@@ -365,8 +390,6 @@ def test_scenarios_and_settings_that_cannot_have_cfs_are_refused():
     early.epoch_utc = "1979-01-01T00:00:00"
     with pytest.raises(CfsError, match="counts from 1980"):
         CfsSession(None, early)
-    with pytest.raises(CfsError, match="end with 00"):
-        CfsSession(CfsLink(telemetry_base=0x0A05), flown)
     none = scenario("01", 10)
     with StandIn() as bus, pytest.raises(CfsError, match="cannot take part"):
         fly_with(none, bus, answer=None)
@@ -387,7 +410,8 @@ def test_each_template_with_flight_software_is_described():
             except (CfsError, SimulationServiceError):  # no flight software in Basilisk, or data that is not installed
                 continue
             found += 1
-            assert software.ports and software.left_out == () and all(port.octets <= 752 for port in software.ports)
+            left_out = (f"{craft.cfs.messages[1].message}: the scenario says so",) if craft.cfs else ()  # template 56
+            assert software.ports and software.left_out == left_out and all(port.octets <= 752 for port in software.ports)
             assert len({port.id for port in software.ports}) == len(software.ports)
             assert "\n".join(describe.lines(software)).count("0x0A") == len(software.ports) + 3
     assert found >= 20
@@ -397,9 +421,9 @@ def test_each_template_with_flight_software_is_described():
 
 
 def test_the_time_of_a_scenario_in_cfs():
-    link = CfsLink()
-    assert link.seconds_at("2030-01-01T00:00:00") == 1577923237 == link.seconds_at("2030-01-01T00:00:00Z")
-    assert CfsLink(leap_seconds=0).seconds_at("1980-01-01T00:00:10") == 10
+    mission = CfsMissionConfig()
+    assert seconds_at(mission, "2030-01-01T00:00:00") == 1577923237 == seconds_at(mission, "2030-01-01T00:00:00Z")
+    assert seconds_at(CfsMissionConfig(time_scale="UTC"), "1980-01-01T00:00:10") == 10
 
 
 def test_at_real_time_the_steps_keep_the_time_and_cfs_has_that_of_the_run():

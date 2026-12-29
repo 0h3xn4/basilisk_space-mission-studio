@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import importlib.util
 import os
 import signal
 import socket
@@ -38,7 +39,10 @@ from cfs_stand_in import message_id
 from ground_link_runs import differences, fly, scenario
 
 from spacemissionstudio import api
+from spacemissionstudio.cfs.files import SCHEDULE_COMMAND
 from spacemissionstudio.cfs.session import ADDRESS, CfsLink
+
+ROOT = Path(__file__).resolve().parents[2]
 
 if not os.environ.get("SMS_CFS") or not os.environ.get("SMS_GROUND_LINK_LIBRARY"):
     pytest.skip("SMS_CFS names no built cFS, or SMS_GROUND_LINK_LIBRARY no build of cpp/ground_link", allow_module_level=True)
@@ -142,3 +146,30 @@ def test_the_housekeeping_of_the_run_is_on_the_bus(cfs):
     result = api.run(short(3.0), cfs=CfsLink(pace=False, wait_for=0x0A00, interval_s=0.0, wait_limit_s=0.05))
     (back,) = [each for each in result.cfs.received if each.name == "SMS_HK"]
     assert back.count == 4 and back.octets == 16 + struct.calcsize("<3IH4BH")
+
+
+def test_the_files_for_cfs_fit_cfs(tmp_path):
+    """The headers compile with those of cFS as an app has them, and the command of the schedule changes
+    the real table as build_cfs.sh did for the cFS of these tests."""
+    beside = Path(os.environ["SMS_CFS"]).resolve() / "for_tests"
+    api.cfs_files(scenario("07", 1), tmp_path / "out")
+    (tmp_path / "app.c").write_text("""#include "cfe.h"
+#include "sms_msgids.h"
+#include "sms_msgs.h"
+CFE_SB_MsgId_t wheels(void) { return CFE_SB_ValueToMsgId(SMS_REACTIONWHEELS_RWSPEEDOUTMSG_TLM_MID); }
+double first(const CFE_SB_Buffer_t *Buffer) { return ((const SMS_reactionWheels_rwSpeedOutMsg_Tlm_t *) Buffer)->wheelSpeeds[0]; }
+void name(SMS_SET_PARAMETER_Cmd_t *Command, size_t Size)
+{ CFE_MSG_Init(CFE_MSG_PTR(Command->CommandHeader), CFE_SB_ValueToMsgId(SMS_CMD_MID), Size); }
+""", encoding="utf-8")
+    includes = [f"-I{folder}" for folder in sorted(beside.glob("include_*"))]
+    done = subprocess.run(["gcc", "-std=c99", "-Wall", "-Werror", "-c", tmp_path / "app.c", "-o", tmp_path / "app.o",
+                           f"-I{tmp_path / 'out' / 'inc'}", *includes], capture_output=True, text=True, timeout=60, check=False)
+    assert done.returncode == 0, done.stderr
+    table = tmp_path / "sample_defs" / "tables" / "sch_lab_table.c"
+    table.parent.mkdir(parents=True)
+    table.write_bytes((beside / "sch_lab_table.c").read_bytes())
+    subprocess.run(["bash", "-c", SCHEDULE_COMMAND], cwd=tmp_path, check=True, timeout=60)
+    spec = importlib.util.spec_from_file_location("cfs_tables", ROOT / "docs/developer/cfs-trial/cfs_tables.py")
+    trial = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(trial)
+    assert table.read_text(encoding="utf-8") == trial.scheduled((beside / "sch_lab_table.c").read_text(encoding="utf-8"))

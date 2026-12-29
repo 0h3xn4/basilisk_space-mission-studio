@@ -66,6 +66,7 @@ Without Basilisk, these functions work: `template`, `load`, `validate`,
 | `ground_link_files(scenario, folder, ground_link=None, base_dir=None, programs=None, tool=None)` | list of `Path` | Writes the files that a ground tool needs: for each spacecraft an XTCE 1.2 file and a page of text. `tool` (`"yamcs"`, `"ait"` or that of a plugin) adds the files of that tool |
 | `cfs_status(cfs=None)` | `CfsStatus` | Whether the cFS on this computer answers, its version, its count of apps, and the time that an answer takes |
 | `cfs_description(scenario, spacecraft=None, base_dir=None)` | `FlightSoftware` | What a run has for [cFS](models/cfs.md): `ports`, `parameters`, `modes`, `wheels` and `devices`, with their numbers |
+| `cfs_files(scenario, folder, spacecraft=None, base_dir=None)` | `list[Path]` | Writes the [files for a cFS](models/cfs.md#files-for-the-cfs): message IDs and structures in C, an entry for its schedule, XTCE, the commands and the parameters |
 | `cfs_send(command, *arguments, cfs=None)` | `None` | Sends one command to cFS, for example `cfs_send("SET_WHEEL_AVAILABLE", 1, 0)` |
 | `write(path, data)` | `Path` | Writes a record as JSON |
 

@@ -112,7 +112,7 @@ def test_every_numeric_spacecraft_field_has_a_title(qtbot):
     missing = []
     for field in dataclasses.fields(scenario.SpacecraftConfig):
         annotation = inner(hints[field.name])
-        if field.name in ("orbit", "model", "thermal", "ground_link"):
+        if field.name in ("orbit", "model", "thermal", "ground_link", "cfs"):
             continue
         if dataclasses.is_dataclass(annotation):
             section_hints = typing.get_type_hints(annotation, vars(scenario))

@@ -41,6 +41,7 @@ from datetime import datetime
 
 from ..ground_link import commands as ground_commands
 from ..ground_link import extension
+from ..schema.cfs import CfsMissionConfig
 from ..schema.scenario import SimSettings
 from . import control, flight_software, messages
 from .control import ADDRESS, CfsStatus
@@ -65,16 +66,11 @@ class CfsLink:
     command_port: int = COMMAND_PORT  # where CI_LAB listens
     telemetry_port: int = TELEMETRY_PORT  # where TO_LAB sends
     copy_port: int | None = None  # another program on this computer gets a copy of each message here
-    interval_s: float = 1.0  # [s] of simulated time between two messages of a port; 0: each step
-    telemetry_base: int = messages.TELEMETRY_BASE
-    command_base: int = messages.COMMAND_BASE
+    interval_s: float | None = None  # [s] of simulated time between two messages of each port; 0: each step; None: as the scenario says
     pace: bool = True  # at real time; False: as fast as the run goes, for tests with wait_for
     wait_for: int | None = None  # each step waits until cFS sends this message ID
     wait_limit_s: float = 0.5  # [s] and at most so long
     connect_s: float = 5.0  # [s] for the first answer of cFS
-    # The time of the user's cFS (its mission configuration): the sample mission counts TAI from 1980.
-    mission_epoch: str = "1980-01-01T00:00:00"
-    leap_seconds: int = 37  # [s] TAI - UTC; 0: the mission counts UTC
 
     def __post_init__(self):
         ports = [port for port in (self.command_port, self.telemetry_port, self.copy_port) if port is not None]
@@ -83,20 +79,21 @@ class CfsLink:
                 raise ValueError(f"port {port} is out of range (1 to 65535)")
         if len(set(ports)) != len(ports):
             raise ValueError("the ports of the link to cFS must be different")
-        if not self.interval_s >= 0.0:
+        if self.interval_s is not None and not self.interval_s >= 0.0:
             raise ValueError("the interval between the messages must be 0 s or more")
         if not (self.wait_limit_s > 0.0 and self.connect_s > 0.0):
             raise ValueError("the time to wait for cFS must be more than 0 s")
 
-    def seconds_at(self, epoch_utc: str) -> int:
-        """[s] what the clock of cFS shows at the start of a run."""
-        seconds = (datetime.fromisoformat(epoch_utc.replace("Z", "")) - datetime.fromisoformat(self.mission_epoch)
-                   ).total_seconds() + self.leap_seconds
-        if not 0 <= seconds < _LARGEST_TIME_S:
-            raise CfsError(f"cFS has no time for {epoch_utc}: it counts from {self.mission_epoch} in 32 bits. Choose a later "
-                           "epoch" if seconds < 0 else f"cFS has no time for {epoch_utc}: it is more than 136 years after "
-                           f"{self.mission_epoch}")
-        return round(seconds)
+
+def seconds_at(mission: CfsMissionConfig, epoch_utc: str) -> int:
+    """[s] what the clock of cFS shows at the start of a run."""
+    seconds = (datetime.fromisoformat(epoch_utc.replace("Z", "")) - datetime.fromisoformat(mission.epoch)).total_seconds()
+    seconds += mission.leap_seconds if mission.time_scale == "TAI" else 0
+    if not 0 <= seconds < _LARGEST_TIME_S:
+        raise CfsError(f"cFS has no time for {epoch_utc}: it counts from {mission.epoch} in 32 bits. Choose a later "
+                       "epoch" if seconds < 0 else f"cFS has no time for {epoch_utc}: it is more than 136 years after "
+                       f"{mission.epoch}")
+    return round(seconds)
 
 
 def link_from(text: str) -> CfsLink:
@@ -149,11 +146,12 @@ class CfsSession:
     def __init__(self, link: CfsLink | None, scenario):
         """Raises :class:`CfsError` when the scenario cannot have cFS or the ports are in use."""
         self.link = link or CfsLink()
-        messages.check_bases(self.link.telemetry_base, self.link.command_base)
         self.spacecraft = spacecraft_of(scenario, self.link.spacecraft)
+        config = flight_software.config_of(scenario, self.spacecraft)
+        self._bases = int(config.telemetry_base, 16), int(config.command_base, 16)
         if scenario.sim_settings.duration_days > SimSettings._MAX_SINGLE_RUN_DAYS:
             raise CfsError(f"a run with cFS can be {SimSettings._MAX_SINGLE_RUN_DAYS:g} days long at most")
-        self.link.seconds_at(scenario.epoch_utc)
+        self._start_s = seconds_at(config.mission, scenario.epoch_utc)
         self.bus = open_bus(self.link)
         self.status = CfsStatus(problem="The run did not start.")
         self.software: flight_software.FlightSoftware | None = None
@@ -184,7 +182,7 @@ class CfsSession:
             raise CfsError(f"the flight software of {self.spacecraft} is an external program. The link to cFS has no commands "
                            "for one yet")
         graph = flight_software.graph_of(service, self.spacecraft)
-        self.software = flight_software.read(service, self.spacecraft, graph, self.link.telemetry_base)
+        self.software = flight_software.read(service, self.spacecraft, graph)
         sim = service.scSim
         period_ns = macros.sec2nano(service.scenario.sim_settings.dynamics_task_rate_s)
         sim.procList[0].addTask(sim.CreateNewTask(_FIRST_TASK, period_ns), _PRIORITY)
@@ -194,12 +192,11 @@ class CfsSession:
         self._telemetry = self._last_module(service)
         self._modules += ground_commands.connect(service, self.spacecraft, _Connected(commands, self._flight),
                                                  service.dyn_task_name, self.software.wheels > 0)
-        self._set_up(service.scenario.epoch_utc)
+        self._set_up()
 
     def _flight_software(self, service, graph):
         """What the commands act on."""
-        link = self.link
-        flight = extension.extension().CfsFlightSoftware(link.command_base, link.telemetry_base)
+        flight = extension.extension().CfsFlightSoftware(self.software.command_base, self.software.telemetry_base)
         for module in graph.fsw_models:
             flight.addModule(module)
         for port in graph.outputs:
@@ -240,27 +237,27 @@ class CfsSession:
         telemetry = extension.extension().CfsTelemetry()
         telemetry.ModelTag = "CfsTelemetry"
         telemetry.configure(self.bus, self._flight)
-        interval_ns = round(self.link.interval_s * 1e9)
         for port in self.software.ports:
             # A step that waits for a port needs it in each step.
+            interval_s = port.interval_s if self.link.interval_s is None else self.link.interval_s
             telemetry.addMessage(port.id, port.payload, port.octets, port.written,
-                                 0 if port.id == self.link.wait_for else interval_ns)
-        telemetry.setHousekeeping(max(interval_ns, 1_000_000_000))
+                                 0 if port.id == self.link.wait_for else round(interval_s * 1e9))
+        telemetry.setHousekeeping(1_000_000_000)
         if self.link.wait_for is not None:
             telemetry.waitForAnswer(self.link.wait_for, self.link.wait_limit_s)
         service.scSim.AddModelToTask(_LAST_TASK, telemetry)
         self._modules.append(telemetry)
         return telemetry
 
-    def _set_up(self, epoch_utc: str) -> None:
+    def _set_up(self) -> None:
         """Before the first step: is cFS there, and does it send what the run needs."""
         link = self.link
         self.status = control.status(self.bus, link.command_port, link.telemetry_port, link.connect_s)
         if self.status.connected:
-            control.add_message(self.bus, link.command_base)
+            control.add_message(self.bus, self.software.command_base)
             if link.wait_for is not None:
                 control.add_message(self.bus, link.wait_for)
-            self._start.configure(self.bus, link.seconds_at(epoch_utc), _SET_TIME_S, link.pace)
+            self._start.configure(self.bus, self._start_s, _SET_TIME_S, link.pace)
 
     # -- what it did ----------------------------------------------------------
 
@@ -291,11 +288,11 @@ class CfsSession:
 
     def names(self) -> dict[int, str]:
         """The name of each message ID of the link."""
-        first = self.link.telemetry_base
+        first, commands = self._bases
         return {messages.ES_SEND_HOUSEKEEPING: "CFE_ES send housekeeping", messages.ES_HOUSEKEEPING: "CFE_ES housekeeping",
                 messages.TO_LAB_COMMANDS: "TO_LAB commands", 0x1805: "CFE_TIME commands", 0x180D: "CFE_TIME send housekeeping",
                 0x0805: "CFE_TIME housekeeping", 0x0808: "CFE_EVS event",
-                self.link.command_base: "SMS commands", first + messages.HOUSEKEEPING: "SMS_HK", first + messages.EVENT: "SMS_EVENT",
+                commands: "SMS commands", first + messages.HOUSEKEEPING: "SMS_HK", first + messages.EVENT: "SMS_EVENT",
                 first + messages.PARAMETER: "SMS_PARAMETER", **{port.id: port.name for port in self.software.ports}}
 
     def summary_lines(self) -> list[str]:

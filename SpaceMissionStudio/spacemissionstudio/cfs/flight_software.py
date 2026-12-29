@@ -34,12 +34,25 @@ from dataclasses import dataclass
 from ..fsw_export import cdecl, sources
 from ..fsw_export.capture import CaptureError, read_graph
 from ..fsw_export.catalog import MODULES
+from ..fsw_export.documents import payload_descriptions, payload_units
+from ..fsw_export.model import leaves
+from ..fsw_export.packets import PacketField
+from ..schema.cfs import CfsConfig
 from .errors import CfsError
-from .messages import FIRST_PORT, LARGEST, TELEMETRY_HEADER
+from .messages import FIRST_PORT, LARGEST, PARAMETER, TELEMETRY_HEADER, check_bases
 
 _POINTER = 8  # [octets]
 #: The octets of the numbers that a module's settings can have. Only a "double" is a parameter here.
 _OCTETS = {"double": 8, "uint64_t": 8, "int64_t": 8, "float": 4, "int": 4, "int32_t": 4, "uint32_t": 4, "boolean_t": 4}
+
+
+@dataclass(frozen=True)
+class PortField:
+    """One field of a port's message: scalars of one kind, one after the other."""
+
+    field: PacketField
+    unit: str
+    description: str
 
 
 @dataclass(frozen=True)
@@ -51,6 +64,9 @@ class PortMessage:
     message_type: str  # the Basilisk message, for example "AttGuid"
     octets: int  # of its data
     direction: str  # "input", "output" or "telemetry", seen from the flight software
+    producer: str  # the module that writes it, with its message
+    interval_s: float  # [s] of the simulation between two of them; 0: one in each step
+    fields: tuple[PortField, ...] = ()
     payload: int = 0  # address in the built run
     written: int = 0  # address of the flag that says whether it has been written
 
@@ -81,6 +97,8 @@ class FlightSoftware:
     wheels: int  # that a command can take away
     devices: tuple[str, ...]
     can_disable: bool
+    telemetry_base: int  # the first message ID of the telemetry
+    command_base: int  # the message ID of the commands
 
     def takes(self, command: str) -> bool:
         """Whether this run has what the adapter's ``command`` is for."""
@@ -89,17 +107,26 @@ class FlightSoftware:
                      }.get(command, True))
 
 
-def read(service, spacecraft: str, graph, telemetry_base: int) -> FlightSoftware:
+def config_of(scenario, spacecraft: str) -> CfsConfig:
+    """What the scenario says about ``spacecraft`` and cFS; without a word, the values of the sample mission."""
+    return next(each.cfs for each in scenario.spacecraft if each.name == spacecraft) or CfsConfig()
+
+
+def read(service, spacecraft: str, graph) -> FlightSoftware:
     """The flight software in the run that ``service`` has built; ``graph`` is of :func:`graph_of`."""
     from ..ground_link.commands import devices, wheel_modules
 
-    found, left_out = ports(graph, telemetry_base)
+    config = config_of(service.scenario, spacecraft)
+    telemetry_base, command_base = int(config.telemetry_base, 16), int(config.command_base, 16)
+    check_bases(telemetry_base, command_base)
+    found, left_out = ports(graph, config)
     handle = service.spacecraft_handles[spacecraft]
     effector = handle.rw_state_effector
     wheels = len(effector.rwOutMsgs) if effector is not None and wheel_modules(service, spacecraft) else 0
     modes = tuple(handle.mode_manager.names) if handle.mode_manager is not None else ()
     return FlightSoftware(spacecraft, tuple(found), tuple(left_out), tuple(parameters(graph)), modes, wheels,
-                          tuple(name for name, _node, _power_w in devices(service, spacecraft)), can_disable(service, graph))
+                          tuple(name for name, _node, _power_w in devices(service, spacecraft)), can_disable(service, graph),
+                          telemetry_base, command_base)
 
 
 def graph_of(service, spacecraft: str):
@@ -110,19 +137,47 @@ def graph_of(service, spacecraft: str):
         raise CfsError(f"cFS cannot take part in this run: {error}") from None
 
 
-def ports(graph, telemetry_base: int) -> tuple[list[PortMessage], list[str]]:
+def ports(graph, config: CfsConfig) -> tuple[list[PortMessage], list[str]]:
     """The messages of the ports, and why any port has none."""
+    base, own = int(config.telemetry_base, 16), {message.message: message for message in config.messages}
     found, left_out = [], []
     for number, (port, direction, address, octets, written) in enumerate(_places(graph)):
+        wanted = own.pop(port.name, None)
+        if wanted is not None and not wanted.sent:
+            left_out.append(f"{port.name}: the scenario says so")
+            continue
         if octets + TELEMETRY_HEADER > LARGEST:
             left_out.append(f"{port.name} ({octets} octets): CI_LAB takes {LARGEST - TELEMETRY_HEADER} at most")
             continue
-        found.append(PortMessage(telemetry_base + FIRST_PORT + number, port.name, port.message_type, octets, direction,
-                                 address, written))
-    if telemetry_base + FIRST_PORT + len(found) + len(left_out) > (telemetry_base | 0xFF) + 1:
-        raise CfsError(f"the flight software has {len(found) + len(left_out)} ports, more than the message IDs after "
-                       f"0x{telemetry_base:04X}")
+        message_id = base + FIRST_PORT + number if wanted is None or wanted.id is None else int(wanted.id, 16)
+        interval_s = config.interval_s if wanted is None or wanted.interval_s is None else wanted.interval_s
+        found.append(PortMessage(message_id, port.name, port.message_type, octets, direction, port.producer, interval_s,
+                                 _fields(graph, port.message_type), address, written))
+    if own:
+        names = ", ".join(port.name for port, *_ in _places(graph))
+        raise CfsError(f"the flight software has no port {', '.join(own)}. Its ports are: {names or 'none'}")
+    _check_ids(found, base)
     return found, left_out
+
+
+def _check_ids(found: list[PortMessage], base: int) -> None:
+    """Each message has an ID of its own, also against those of the link."""
+    if len(found) and max(port.id for port in found) > 0x0FFF or len(found) > 0x100 - FIRST_PORT:
+        raise CfsError(f"the flight software has {len(found)} ports, more than the message IDs after 0x{base:04X}")
+    taken = {base + number: "the link itself" for number in range(PARAMETER + 1)}
+    for port in found:
+        if port.id in taken:
+            raise CfsError(f"0x{port.id:04X} is the message ID of {taken[port.id]} and of {port.name}. Give one of them another")
+        taken[port.id] = port.name
+
+
+def _fields(graph, message_type: str) -> tuple[PortField, ...]:
+    units, texts = payload_units(message_type), payload_descriptions(message_type)
+    found = []
+    for offset, count, kind, name in leaves(graph.message_types[message_type].layout):
+        field = PacketField(name, kind, count, offset)
+        found.append(PortField(field, units.get(field.top_level, ""), texts.get(field.top_level, "")))
+    return tuple(found)
 
 
 def _places(graph):

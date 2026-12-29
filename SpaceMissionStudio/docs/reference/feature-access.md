@@ -62,9 +62,9 @@ The counts of the rows of the tables below
 |---|---|
 | OK | 289 |
 | Fixed | 19 |
-| Backlog | 3 |
+| Backlog | 4 |
 | CLI only | 0 |
-| All | 311 |
+| All | 312 |
 
 The audit fixed these items:
 
@@ -468,7 +468,8 @@ result in another way. No command is CLI only (FA-15).
 | `ground-link describe` | `--sil` | **Scenario › Ground link** › List the packets | `tests/test_ground_link_command.py`, `tests/gui/test_ground_link_editor.py` | OK |
 | `cfs status` | `--cfs` | none yet | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
 | `cfs describe` | `--spacecraft` | none yet | `cpp/tests/test_cfs_run.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
-| `cfs send` | `--cfs` | none yet | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
+| `cfs files` | `--out` `--spacecraft` | none yet | `tests/test_cfs_files.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
+| `cfs send` | `--cfs` `--command-base` | none yet | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `sun-outages` | `--longitude-deg` `--from` `--days` `--frequency-ghz` `--loss-db` `--angle-deg` `--csv` | **Comms › Sun outages**: each option in the page; Save CSV... (`--csv`) | `tests/test_sun_outage.py` | OK |
@@ -502,8 +503,8 @@ In the app, the file dialogs do the work of the other `--out` and
 of the scenario file through its widget, as a user does. Then it reads
 the scenario back as Save does.
 
-The file has 1318 fields. 1019 pass the test. 32 always hold a record and
-pass through that record's fields. 267 are on this list, with their
+The file has 1331 fields. 1019 pass the test. 32 always hold a record and
+pass through that record's fields. 280 are on this list, with their
 reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 
 | Field | Why the strict test does not change it in a form | Status |
@@ -533,6 +534,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `locked[]` of the operations section (8 fields) | A plan product: Run › Plan locks and unlocks (decision FA-19) | OK |
 | `firmware` and each field of its `projects` (schema 23): among them `plant`, `last_build`, `source` (`defines`, `include_dirs`, `extra_flags`, `warnings_as_errors`) and `cases` (`between_runs`, `initial_speed`, `initial_speed_scale`, `profile` with `start_value` and `phase_deg`, `faults` with `unit`, the torque rod or thruster) and `bus` (`kind`, `can_id`, `extended`, `apid`; slice FIL-43); the `sil` list with its criteria, `faults` and `commands` (`arguments`) | **New Firmware Test...** adds a project: what it tests, the folder, the entry functions, include folders, defines and the C standard (slice FIL-10). **Software › Firmware › Setup** edits the rest of the project: the source and build settings, the own build (`build` with its `commands` and `program`, slice SW-20), the bus, the plant values and the own cases with their criteria, faults, profile and dispersions; Apply checks them (decision FE-1). **Software › SIL criteria** edits each spacecraft's SIL criteria, boundary faults and commands (decision FE-5). `last_build` is a record Build writes | OK |
 | `flight_software` of a spacecraft (`chain` with `module` and `params`, `modes` with `name`, `fsw_mode` and `fsw_params`, `transitions` with `from_mode`, `to_mode`, `signal`, `test`, `value` and `hold_s`) | **Software › Modules and modes** edits them (slice SW-22), in its own tables and not in the spacecraft's form. `tests/gui/test_flight_software_editor.py` | OK |
+| `cfs` of a spacecraft (`interval_s`, `telemetry_base`, `command_base`, `mission` with `epoch`, `time_scale` and `leap_seconds`, `messages` with `message`, `id`, `interval_s` and `sent`) | In the scenario file only: the window gets its page for cFS with milestone M3 | Backlog: the [plan](../cfs/CFS_PLAN.md) of the interface to cFS |
 | `navigation_error.*_step_*`, `*_bound_*` | Only for the names check of `tests/test_feature_access.py`: the Navigation error group makes its fields from the channel list, so the names are not in the code. The strict test changes each one | OK |
 
 ## What the tests check

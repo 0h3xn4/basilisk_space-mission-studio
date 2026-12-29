@@ -47,7 +47,7 @@ from pathlib import Path
 API_VERSION = 1
 
 __all__ = ["API_VERSION", "template", "load", "validate", "assumptions", "run", "summary", "ground_link_description",
-           "ground_link_files", "cfs_description", "cfs_status", "cfs_send", "lifetime", "budget",
+           "ground_link_files", "cfs_description", "cfs_files", "cfs_status", "cfs_send", "lifetime", "budget",
            "launch_delays", "altitude_trade", "monte_carlo", "monte_carlo_case", "compare", "design_checks", "power_budget", "pointing_budget",
            "budget_report",
            "model_analyses",
@@ -196,6 +196,16 @@ def cfs_description(scenario, spacecraft=None, base_dir=None):
     from .cfs.describe import describe
 
     return describe(scenario, spacecraft, str(base_dir) if base_dir is not None else None)
+
+
+def cfs_files(scenario, folder, spacecraft=None, base_dir=None) -> list[Path]:
+    """Write what a NASA cFS needs for a run of ``scenario`` into
+    ``folder``: the change of its schedule table, C headers, the XTCE file,
+    the lists of commands and parameters, and the steps. Returns the paths
+    (``cfs.files.write_files``)."""
+    from .cfs.files import write_files
+
+    return write_files(scenario, folder, spacecraft, str(base_dir) if base_dir is not None else None)
 
 
 def cfs_status(cfs=None):

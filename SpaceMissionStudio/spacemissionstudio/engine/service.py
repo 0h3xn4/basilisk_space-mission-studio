@@ -3261,7 +3261,7 @@ class SimulationService:
         if craft.fsw_links is not None:
             craft.fsw_links["guid"] = f"{manager.ModelTag}.attGuidOutMsg"
             build_journal.record(manager, "names", manager.names, build_journal.FIELD,
-                                 f"spacecraft[{index}].fsw_mode and flight_software.modes")
+                                 f"spacecraft[{index}].fsw_mode, spacecraft[{index}].flight_software.modes")
             build_journal.record(manager, "transitions", [f"{t.from_mode} to {t.to_mode}" for t in section.transitions],
                                  build_journal.FIELD, f"spacecraft[{index}].flight_software.transitions")
         return manager.attGuidOutMsg

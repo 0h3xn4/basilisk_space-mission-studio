@@ -53,18 +53,19 @@ class XtceDocument:
         self.containers = ET.SubElement(telemetry, "ContainerSet")
         self._type_names: dict[tuple, str] = {}
 
-    def type_of(self, sort: str, bits: int, unit: str | None = None) -> str:
+    def type_of(self, sort: str, bits: int, unit: str | None = None, little: bool = False) -> str:
         """The name of the parameter type of this encoding (``sort``: "float",
-        "int" or "uint") and unit."""
-        key = (sort, bits, unit or "")
+        "int" or "uint"; ``little``: its lowest octet is the first) and unit."""
+        little = little and bits > 8
+        key = (sort, bits, unit or "", little)
         if key in self._type_names:
             return self._type_names[key]
-        name = f"{sort}{bits}" + (f"_unit{len(self._type_names)}" if unit else "")
-        self.new_type(name, sort, bits, unit)
+        name = f"{sort}{bits}" + ("le" if little else "") + (f"_unit{len(self._type_names)}" if unit else "")
+        self.new_type(name, sort, bits, unit, little)
         self._type_names[key] = name
         return name
 
-    def new_type(self, name: str, sort: str, bits: int, unit: str | None = None) -> ET.Element:
+    def new_type(self, name: str, sort: str, bits: int, unit: str | None = None, little: bool = False) -> ET.Element:
         """A parameter type called ``name``."""
         tag = "FloatParameterType" if sort == "float" else "IntegerParameterType"
         attributes = {"name": name, "sizeInBits": str(bits)}
@@ -74,11 +75,12 @@ class XtceDocument:
         units = ET.SubElement(element, "UnitSet")
         if unit:
             ET.SubElement(units, "Unit").text = clean_text(unit)
+        order = {"byteOrder": "leastSignificantByteFirst"} if little else {}
         if sort == "float":
-            ET.SubElement(element, "FloatDataEncoding", {"sizeInBits": str(bits), "encoding": "IEEE754_1985"})
+            ET.SubElement(element, "FloatDataEncoding", {"sizeInBits": str(bits), "encoding": "IEEE754_1985", **order})
         else:
             ET.SubElement(element, "IntegerDataEncoding", {
-                "sizeInBits": str(bits), "encoding": "twosComplement" if sort == "int" else "unsigned"})
+                "sizeInBits": str(bits), "encoding": "twosComplement" if sort == "int" else "unsigned", **order})
         return element
 
     def text_type(self, octets: int) -> str:

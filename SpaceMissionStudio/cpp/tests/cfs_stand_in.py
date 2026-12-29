@@ -106,10 +106,12 @@ class StandIn:
         return max(time.monotonic() + self.offset_s, 0.0)
 
     def _work(self) -> None:
-        while not self._stop.is_set():
+        while True:
             try:
                 message = self._in.recv(65536)
             except (TimeoutError, ConnectionResetError):  # Windows tells here that nobody listens at the other port
+                if self._stop.is_set():  # and nothing waits any more
+                    return
                 continue
             if not self.deaf:
                 self._take(message)

@@ -69,7 +69,7 @@ def write_files(scenario, folder, settings: LinkSettings | None = None, model_ba
     if writer is not None:
         run = writers.RunLinks(scenario.name, ADDRESS, settings.transport, links, folder / writer.key)
         texts |= {f"{writer.key}/{name}": text for name, text in _texts_of(writer, run).items()}
-    return _write(folder, texts, _what_for(scenario, settings, programs or {}, tool))
+    return write_texts(folder, texts, _what_for(scenario, settings, programs or {}, tool))
 
 
 def _texts_of(writer, run) -> dict[str, str]:
@@ -108,21 +108,23 @@ def files_text(folder, scenario, settings: LinkSettings, programs=(), tool: str 
     return f"Written {written} for other settings of the link. Write them again."
 
 
-def _write(folder: Path, texts: dict[str, str], what_for: dict) -> list[Path]:
+def write_texts(folder: Path, texts: dict[str, str], what_for: dict, record_name: str = RECORD_NAME,
+                error: type[Exception] = GroundLinkError) -> list[Path]:
     """Write ``texts`` (path in the folder -> text), and which they are and
-    ``what_for`` into :data:`RECORD_NAME`, so that the next call knows its
-    own files."""
-    record = folder / RECORD_NAME
+    ``what_for`` into ``record_name``, so that the next call knows its own
+    files. Raises ``error`` before it writes anything when another file is
+    in the way."""
+    record = folder / record_name
     try:
         ours = dict(json.loads(record.read_text(encoding="utf-8"))["files"])
     except FileNotFoundError:
         ours = {}
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise GroundLinkError(f"{record} cannot be read ({exc}): choose another folder") from None
+        raise error(f"{record} cannot be read ({exc}): choose another folder") from None
     in_the_way = [name for name in texts if (folder / name).exists() and _digest((folder / name).read_bytes()) != ours.get(name)]
     if in_the_way:
-        raise GroundLinkError(f"{folder} has files that would be lost, because they are not as the app wrote them: "
-                              f"{', '.join(in_the_way)}. Move them, or choose another folder")
+        raise error(f"{folder} has files that would be lost, because they are not as the app wrote them: "
+                    f"{', '.join(in_the_way)}. Move them, or choose another folder")
     for name, text in texts.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)

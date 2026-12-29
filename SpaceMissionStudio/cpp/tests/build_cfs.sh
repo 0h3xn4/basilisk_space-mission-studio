@@ -38,3 +38,15 @@ python3 "$here/../../docs/developer/cfs-trial/cfs_tables.py" "$folder"
 cd "$folder"
 make native_std.prep
 make -j"$(nproc)" native_std.install
+# For the test of the files that the app writes: the schedule table as cFS has it, and the headers that an app
+# of the sample mission compiles with, one folder for each -I.
+beside=build-native_std/exe/cpu1/for_tests
+rm -rf "$beside"
+mkdir -p "$beside"
+git show HEAD:./sample_defs/tables/sch_lab_table.c > "$beside/sch_lab_table.c"
+number=100
+for include in $(tr ' ' '\n' < build-native_std/native/default_cpu1/apps/sch_lab/CMakeFiles/sch_lab.dir/flags.make | sed -n 's/^-I//p'); do
+  number=$((number + 1))
+  mkdir "$beside/include_$number"
+  find "$include" -maxdepth 1 -name '*.h' -exec cp {} "$beside/include_$number/" \;
+done
