@@ -136,7 +136,7 @@ toggleNames()
     static const QStringList names{
       QStringLiteral("paths"),    QStringLiteral("trails"),     QStringLiteral("axes"),  QStringLiteral("headings"),
       QStringLiteral("estimates"), QStringLiteral("cones"),     QStringLiteral("stations"), QStringLiteral("labels"),
-      QStringLiteral("stars"),    QStringLiteral("groundTrack"),
+      QStringLiteral("stars"),    QStringLiteral("groundTrack"), QStringLiteral("sunSensors"),
       QStringLiteral("footprints"), QStringLiteral("strips"),    QStringLiteral("targets")};
     return names;
 }
@@ -320,7 +320,7 @@ MissionScene::addCraft(const CraftData& data)
     for (std::size_t k = 0; k < data.equipment.size(); ++k) {
         const Equipment& item = data.equipment[k];
         const auto add = [&](double half, const Vec3& axis, bool plume) {
-            const Cone cone{newShape(), static_cast<int>(k), plume};
+            const Cone cone{newShape(), static_cast<int>(k), plume, item.sunSensor && !plume};
             putPoints(cone.shape, coneTriangles(item.at, unit(axis, kNorth), half, 0.45 * data.size, 32));
             craft.cones.push_back(cone);
         };
@@ -953,18 +953,16 @@ MissionScene::drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear)
             drawArrow(scene, body, axis, 1.2 * data.size, style_.axes[k]);
         }
     }
-    if (on("cones")) {
-        for (const Cone& cone : craft.cones) {
-            if (from && view_.item == cone.item && !cone.plume) {
-                continue;
-            }
-            Item item;
-            item.shape = cone.shape;
-            item.place = body;
-            item.colour = linear(cone.plume ? style_.plume : style_.fieldOfView, style_.coneOpacity);
-            item.solid = false;
-            clear.push_back(item);
+    for (const Cone& cone : craft.cones) {
+        if (!on(cone.toggle()) || (from && view_.item == cone.item && !cone.plume)) {
+            continue;
         }
+        Item item;
+        item.shape = cone.shape;
+        item.place = body;
+        item.colour = linear(cone.plume ? style_.plume : style_.fieldOfView, style_.coneOpacity);
+        item.solid = false;
+        clear.push_back(item);
     }
     const Place heading{at, {}, body.scale};
     if (on("headings") && !from) {
@@ -1377,7 +1375,7 @@ MissionScene::state() const
         const bool from = view_.mode == ViewChoice::Mode::Instrument && view_.craft == n;
         QJsonArray cones, turned, segments;
         for (const Cone& cone : craft.cones) {
-            cones.append(on("cones") && !(from && view_.item == cone.item && !cone.plume));
+            cones.append(on(cone.toggle()) && !(from && view_.item == cone.item && !cone.plume));
         }
         for (std::size_t k = 0; k < craft.turned.size(); ++k) {
             const auto& [angle, tip] = craft.turned[k];

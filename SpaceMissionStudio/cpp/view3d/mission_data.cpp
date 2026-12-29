@@ -99,9 +99,11 @@ readCraft(const QJsonObject& spec)
     add(craft.normals, mesh[u"n"]);
     add(craft.colours, mesh[u"c"]);
     for (const QJsonValue item : spec[u"equipment"].toArray()) {
+        const QString kind = item[u"kind"].toString();
         craft.equipment.push_back({item[u"name"].toString(), readVector(item[u"p"]),
                                    readVector(item[u"b"]), item[u"fov"].toDouble(-1.0),
-                                   item[u"plume"].toDouble(-1.0)});
+                                   item[u"plume"].toDouble(-1.0),
+                                   kind == u"coarse_sun_sensor" || kind == u"fine_sun_sensor"});
     }
     for (const QJsonValue given : spec[u"looks"].toArray()) {
         GroundLook look{given[u"name"].toString(), {}, unit(readVector(given[u"axis"]), {1.0, 0.0, 0.0}),

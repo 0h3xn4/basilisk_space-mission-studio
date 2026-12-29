@@ -130,13 +130,15 @@ TOGGLES = (("paths", "Paths"), ("trails", "Trails"), ("axes", "Body axes"),
            ("headings", "Sun, nadir and velocity arrows"),
            ("estimates", "On-board estimates (believed attitude, estimated Sun)"),
            ("cones", "Fields of view and plumes"),
+           ("sunSensors", "Sun sensor fields of view"),
            ("stations", "Ground stations and line of sight"), ("labels", "Labels"), ("stars", "Stars"),
            ("groundTrack", "Ground track (geocentric latitude)"),
            ("footprints", "What the cameras see on the ground"), ("strips", "Ground the cameras have covered"),
            ("targets", "Targets (Scenario › Operations)"),
            ("orbitValues", "Orbit values (altitude, speed, elements)"),
            ("attitudeValues", "Attitude values (quaternion, Euler angles)"))
-_TOGGLES_OFF = ()  # off until the user turns them on (the ground track is on by default since 2.12.0, Q1)
+#: Off until the user turns them on: the wide cones of the Sun sensors, which hide the spacecraft (decision VAL-8).
+_TOGGLES_OFF = ("sunSensors",)
 #: Globe, Map or both side by side: key, text, the key in the 3D View.
 LAYOUTS = (("globe", "Globe", "G"), ("map", "Map", "M"), ("both", "Both", "B"))
 _AXES = (("+x", (1, 0, 0)), ("+y", (0, 1, 0)), ("+z", (0, 0, 1)), ("-z", (0, 0, -1)))

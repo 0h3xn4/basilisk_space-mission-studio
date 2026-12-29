@@ -43,7 +43,9 @@ struct Elements
 /// (engine/service.py, _fold_singular_angles), so that both say the same.
 Elements osculating(const Vec3& r, const Vec3& v, double mu);
 
-/// The quaternion of a direction cosine matrix, scalar first and not negative (Shepperd's method).
+/// The quaternion of a direction cosine matrix from the reference to the body, as Markley and Crassidis write it
+/// (decision VAL-7): the vector part first, the scalar part last and not negative, so that
+/// A(q) = (q4^2 - |v|^2) I + 2 v v^T - 2 q4 [v x] with v = (q1, q2, q3). By Shepperd's method.
 std::array<double, 4> quaternion(const Turn& dcm);
 
 /// 3-2-1 Euler angles [rad] of a direction cosine matrix.

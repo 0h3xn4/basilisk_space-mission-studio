@@ -188,6 +188,7 @@ from ..engine import orbit_number, plot_frames, time_system
 from ..engine.findings import explanation_lines
 from ..engine.scenario_explainer import value_mark_lines
 from ..engine.results import ResultSet, TimeSeries, output_path
+from ..plot_categories import column_order as _column_order
 from ..plot_categories import categorize as _categorize  # noqa: F401 -- tests and older callers import it from here
 from ..plot_categories import shown as _shown_in
 from ..plot_categories import parse_access_pair as _parse_access_pair
@@ -1442,8 +1443,8 @@ class ResultsWidget(QWidget):
         if display.wrap_period:
             drawn_columns, angle_unwrapped = _angle_columns(display_data, display.wrap_period,
                                                             unwrap=None if display.unwraps else False)
-        for i, column in enumerate(series.columns):
-            hover = None
+        for place, i in enumerate(_column_order(series, display)):
+            column, hover = series.columns[i], None
             if display.wrap_period:
                 x_shown, y_shown, hover = _angle_trace_points(x_array, display_data[:, i], drawn_columns[i],
                                                               display.wrap_period)
@@ -1458,8 +1459,8 @@ class ResultsWidget(QWidget):
                 name=(f"Each run ({len(series.columns)})" if ensemble
                       else f"{column_labels.get(column, column)}{own_run}"),
                 line=(dict(color=_SERIES_COLORS[0], width=1) if ensemble
-                      else dict(color=_SERIES_COLORS[i % len(_SERIES_COLORS)], width=2)),
-                **(dict(opacity=0.45, legendgroup="runs", showlegend=i == 0,
+                      else dict(color=_SERIES_COLORS[place % len(_SERIES_COLORS)], width=2)),
+                **(dict(opacity=0.45, legendgroup="runs", showlegend=place == 0,
                         hovertemplate=f"Run {str(column)[4:]}: %{{y:.4g}}<extra></extra>") if ensemble else {}),
             ))
         # A plot in another frame: the compared run's copy is computed from its recorded series too.
@@ -1958,8 +1959,8 @@ class ResultsWidget(QWidget):
         traces = []
         if display.wrap_period:  # drawn as the shown run: unwrapped, or broken at the 0/360 wraps
             drawn_columns, _any = _angle_columns(data, display.wrap_period, unwrap=angle_unwrapped)
-        for i, column in enumerate(series.columns):
-            hover = None
+        for place, i in enumerate(_column_order(series, display)):
+            column, hover = series.columns[i], None
             if display.wrap_period:
                 x_shown, y_shown, hover = _angle_trace_points(x_values, data[:, i], drawn_columns[i],
                                                               display.wrap_period)
@@ -1970,7 +1971,7 @@ class ResultsWidget(QWidget):
                 x=list(x_shown) if x_values.dtype == object else x_shown, y=y_shown, mode="lines",
                 **(dict(customdata=hover, hovertemplate="%{customdata:.4g}") if hover is not None else {}),
                 name=f"{labels.get(column, column)} (Run {other.number})", opacity=0.75,
-                line=dict(color=_SERIES_COLORS[i % len(_SERIES_COLORS)], width=2, dash="dash"),
+                line=dict(color=_SERIES_COLORS[place % len(_SERIES_COLORS)], width=2, dash="dash"),
             ))
         return traces
 
@@ -2229,7 +2230,7 @@ class ResultsWidget(QWidget):
             return None  # none for a plot in another frame: its values are computed for the plot only
         row = self.readout.table.currentRow()
         point = self._readout_points[row] if 0 <= row < len(self._readout_points) else None
-        column = point[1] if point is not None and point[0] == name else 0
+        column = point[1] if point is not None and point[0] == name else _column_order(series, _shown(name, series))[0]
         data = np.asarray(series.data, dtype=float).reshape(len(series.time_s), -1)
         stepped = _shown(name, series).wrap_period is not None or _is_stepped(data[:, column])
         return self.point_explanation(name, column, self._time_cursor.time_s, stepped)
@@ -2291,10 +2292,11 @@ class ResultsWidget(QWidget):
             labels = self._column_labels(name, display)
             if len(series.columns) == 1 and not labels and display.y_label:
                 labels = {series.columns[0]: display.y_label}
-            lines = [(labels.get(column, column), value_at(series, i, time_s, display.factor,
+            order = _column_order(series, display)
+            lines = [(labels.get(series.columns[i], series.columns[i]), value_at(series, i, time_s, display.factor,
                                                            wraps=display.wrap_period is not None),
                       units.plot_unit(display.unit))
-                     for i, column in enumerate(series.columns)]
+                     for i in order]
             blocks.append((self._chip_label(recorded_name) + ("" if name == recorded_name else
                                                               f", {self.frame_combo.currentText()}"), lines))
             data = np.asarray(series.data, dtype=float).reshape(len(series.time_s), -1)
@@ -2303,7 +2305,7 @@ class ResultsWidget(QWidget):
                 points += [None] * len(series.columns)
                 continue
             points += [(name, i, display.wrap_period is not None or _is_stepped(data[:, i]))
-                       for i in range(len(series.columns))]
+                       for i in order]
         self._readout_points = points
         self.readout.show_rows(f"{heading} ({source})", blocks)
 

@@ -66,6 +66,7 @@ from ..engine import events as event_model
 from ..engine import run_comparison, run_summary, scenario_diff
 from ..engine.series_names import device_column_labels
 from ..schema.fields import readable
+from ..plot_categories import column_order
 from ..plot_categories import shown as _shown_in
 from . import copy_as_script, export_log, native_plots, plot_page, trajectory_compare, units
 from .background_threads import wait_for_pandas
@@ -791,7 +792,8 @@ class CompareWidget(QWidget):
             display = _shown(name, series)
             # a wheel's name, not wheel_0 (SRelD K-46)
             labels = {**(display.columns or {}), **device_column_labels(run.scenario).get(name, {})}
-            for index, column in enumerate(series.columns):
+            for index in column_order(series, display):
+                column = series.columns[index]
                 self.column_combo.addItem(str(labels.get(column, column)), index)
             found = self.column_combo.findData(current) if current is not None else -1
             self.column_combo.setCurrentIndex(max(found, 0))

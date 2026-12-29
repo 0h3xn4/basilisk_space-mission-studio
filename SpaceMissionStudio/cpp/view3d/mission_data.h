@@ -54,6 +54,7 @@ struct Equipment
     Vec3 boresight;
     double fieldOfView = -1.0; ///< [deg] from edge to edge; negative: none
     double plume = -1.0;       ///< [deg] half of it
+    bool sunSensor = false;    ///< its field of view has a switch of its own (decision VAL-8)
 };
 
 /// What looks at the ground: a camera (spacemissionstudio/engine/footprint.py).

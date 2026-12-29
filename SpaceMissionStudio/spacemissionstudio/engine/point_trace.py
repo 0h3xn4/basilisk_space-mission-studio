@@ -44,6 +44,7 @@ import math
 
 import numpy as np
 
+from .results import QUATERNION_COLUMNS, QUATERNION_LABELS
 from .trace import Quantity, Ref, Trace
 
 _ELEMENTS = {"semi_major_axis": ("a", "a", "[m]"), "eccentricity": ("e", "e", "[-]"),
@@ -186,6 +187,9 @@ def sample_at(result, name: str, column: int, index: int, scenario=None) -> Trac
                           made.message and f"{made.message}.{made.field}", made.function) if part)]
     if made is not None and made.note:
         notes.append(made.note)
+    if columns == QUATERNION_COLUMNS:
+        notes.append(f"Column {label} is shown as {QUATERNION_LABELS[label]}: plots have the scalar part last, as "
+                     "Markley and Crassidis, and files have it first, as Basilisk.")
     decisions, intermediates = _decisions(result, name, float(series.time_s[index]))
     notes.extend(decisions)
     return Trace(f"{name} [{label}]", "y", float(values[index]), unit,

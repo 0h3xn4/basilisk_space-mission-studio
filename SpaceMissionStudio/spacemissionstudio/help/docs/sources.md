@@ -181,6 +181,7 @@ contains no software of CNES.
 | Atmosphere | Roberts, Celestial Mechanics 4, 1971, on the model of Jacchia, 1970 |
 | Light from the Earth | Knocke, Ries and Tapley, 1988; Vielberg and Kusche, 2020 |
 | Rotation of the planets and moons | Archinal et al., *Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2009*, 2011, doi:10.1007/s10569-010-9320-4 |
+| How the app shows a quaternion: the order, the sign and the attitude matrix | Markley and Crassidis, *Fundamentals of Spacecraft Attitude Determination and Control*, Springer, 2014, doi:10.1007/978-1-4939-0802-8; Markley, *Attitude Representations for Kalman Filtering*, AAS 01-309, 2001, [paper](https://ntrs.nasa.gov/citations/20010067774) |
 | Quaternion of an attitude matrix, in the 3D View | Shepperd, *Quaternion from Rotation Matrix*, Journal of Guidance and Control 1(3), 1978 |
 | Positions of the planets in the 3D View | Standish, *Keplerian Elements for Approximate Positions of the Major Planets*, JPL Solar System Dynamics |
 | Shape of the asteroid Eros | Gaskell, *Gaskell Eros Shape Model V1.0*, NEAR-A-MSI-5-EROSSHAPE-V1.0, NASA Planetary Data System, 2008 |

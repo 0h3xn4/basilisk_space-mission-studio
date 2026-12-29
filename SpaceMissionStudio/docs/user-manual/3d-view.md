@@ -49,7 +49,7 @@ nothing and sends nothing.
 | The Earth | NASA's Blue Marble, turning, lit by the Sun, with the rim of its atmosphere, under NASA's star map |
 | The Moon | At its position |
 | Each spacecraft | Its [3D model](3d-model.md), or a 1 m cube without one, turned by the attitude of the run |
-| For each spacecraft | Its path and trail, its body axes, arrows to the Sun, to nadir and along the velocity, the fields of view of its instruments and the plumes of its thrusters |
+| For each spacecraft | Its path and trail, its body axes, arrows to the Sun, to nadir and along the velocity, the fields of view of its instruments and the plumes of its thrusters. **Show › Sun sensor fields of view** adds those of its Sun sensors, which are off at first because they are wide |
 | On-board estimates | With navigation error, a faint outline of the spacecraft at the attitude its flight software believes. With a Sun estimate or navigation error, a thinner Sun arrow where the flight software thinks the Sun is. **Show › On-board estimates** hides them |
 | Each ground station | A glyph and a name, a line to each spacecraft that it sees, and a ring on the surface: what it sees above its minimum elevation at the altitude of the spacecraft. The ring is brighter while the spacecraft is in view |
 | The ground track | In a lighter colour than the orbit, the same as on the [2D map](#the-2d-map). Solid where flown, dashed where still to fly. On by default |
@@ -68,14 +68,14 @@ choice.
    Values of**.
    You should see two sheets at the top left. One has the altitude, the
    speed and the osculating elements. The other has the quaternion, the
-   3-2-1 Euler angles and the body rates. They change with the frame, also
-   in a live run. The body rates appear once the run has finished.
+   3-2-1 Euler angles and the body rates. The numbers change with the frame, also in a live run. The body rates appear once the run has finished.
 2. To measure the attitude from the orbit, choose **RTN** or **LVLH** in
    **Show › Attitude relative to**.
 3. To take the numbers of the frame along, click **Show › Copy values**.
 4. To hide or show both sheets, press `V`.
 
-Each sheet names its frame. The definitions and the sources are in
+Each sheet names its frame. The quaternion has its scalar part last, as
+q4. The definitions and the sources are in
 [Orbit and attitude values](../../USER_MANUAL.md#orbit-and-attitude-values).
 
 ## Show the temperatures

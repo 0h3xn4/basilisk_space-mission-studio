@@ -131,6 +131,9 @@ class MissionScene
         int shape = 0;
         int item = 0;
         bool plume = false;
+        bool sunSensor = false; ///< the field of view of one
+        /// The switch that shows it.
+        const char* toggle() const { return sunSensor ? "sunSensors" : "cones"; }
     };
     /// Elements of a meshed thermal case, drawn in place of a spacecraft's model.
     struct Elements
