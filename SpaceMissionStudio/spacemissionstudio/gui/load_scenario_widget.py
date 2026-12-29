@@ -98,7 +98,7 @@ import spacemissionstudio
 from ..engine import small_bodies
 from ..engine.scenario_explainer import _BODY_RADIUS_KM, _EARTH_REQUATOR_KM, _is_sun_synchronous, _mode_name
 from ..scenarios import catalog
-from ..schema import load_scenario
+from ..schema import load_scenario, load_scenario_summary
 from . import home_settings, recent_files
 from .feedback import report
 from .flow_layout import FlowLayout
@@ -1158,7 +1158,8 @@ class LoadScenarioWidget(QWidget):
             self.category_combo.addItem(category.title, category.key)
             for path in paths:
                 try:
-                    scenario = load_scenario(path)
+                    # Only what a card shows: the whole model is checked when the template is opened (PERF-1).
+                    scenario = load_scenario_summary(path)
                 except Exception:  # noqa: BLE001 -- a malformed bundled template must never crash the GUI on open
                     _logger.exception("Skipping malformed bundled template %s", path)
                     continue
