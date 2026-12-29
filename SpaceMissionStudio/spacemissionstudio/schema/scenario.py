@@ -81,6 +81,7 @@ from . import budgets as budgets_schema
 from . import firmware as firmware_schema
 from . import flight_software as flight_software_schema
 from . import operations as operations_schema
+from . import payloads as payloads_schema
 from . import solve as solve_schema
 from . import sweep as sweep_schema
 from . import thermal as thermal_schema
@@ -3676,6 +3677,10 @@ class Scenario:
     # schema 42, decision MB-19), which engine.contact simulates beside the
     # run. Written only when there is one.
     contact_studies: list = field(default_factory=list)  # list[ContactStudyConfig]
+    # The payloads and who carries them (schema 45, decision PAY-1):
+    # schema.payloads.PayloadsConfig; None (the default) saves and hashes
+    # as before.
+    payloads: payloads_schema.PayloadsConfig | None = None
     # The parameter sweep (schema 29, decision PS-1): schema.sweep.SweepConfig;
     # None (the default) saves and hashes as before.
     sweep: sweep_schema.SweepConfig | None = None
@@ -4316,7 +4321,7 @@ class Scenario:
 
     # -- (de)serialization -------------------------------------------------
     def _validate_optional_sections(self) -> None:
-        """Each set optional section (operations, sweep, solve) is its config
+        """Each set optional section (operations, payloads, sweep, solve) is its config
         record, valid against this scenario."""
         for name, _module, config_class in _optional_sections():
             section = getattr(self, name)
@@ -4535,6 +4540,7 @@ def _optional_sections() -> tuple:
     config class)``: None (the default) is left out of a saved file, so a
     scenario without one saves, and hashes, as before."""
     return (("operations", operations_schema, operations_schema.OperationsConfig),
+            ("payloads", payloads_schema, payloads_schema.PayloadsConfig),
             ("sweep", sweep_schema, sweep_schema.SweepConfig),
             ("solve", solve_schema, solve_schema.SolveConfig))
 

@@ -52,7 +52,8 @@ decisions SAD-8 to SAD-10) in "Spacecraft model, thermal and budgets",
 after 27. 52 (a microsatellite detumble after separation, decision BD-8) in
 "Attitude and control", after 13. 53 (a robotic arm that catches a satellite)
 and 54 (separation and solar arrays that open), decision MB-40, in
-"Robotic arms, booms and docking".
+"Robotic arms, booms and docking". 55 (what payloads give, decision PAY-6) in
+"Power, communications and data", after 26.
 """
 
 from __future__ import annotations
@@ -123,6 +124,7 @@ CATEGORIES: tuple[Category, ...] = (
              "Power, radio links to ground stations and other spacecraft, and the data on board.",
              ("19_sun_pointing_comms_link.json",
               "26_earth_observation_data_downlink.json",
+              "55_earth_observation_payloads.json",
               "49_relay_crosslinks_and_doppler.json")),
     Category("spacecraft-model", "Spacecraft model, thermal and budgets",
              "The spacecraft as designed: 3D model, equipment, flexible arrays, thermal and budgets.",

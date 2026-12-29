@@ -57,6 +57,7 @@ from spacemissionstudio.engine.orbit_design import (
     geostationary_elements_deg,
     sun_synchronous_inclination_deg,
 )
+from spacemissionstudio.schema.payloads import OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig
 from spacemissionstudio.schema.scenario import (
     CommsPointingConfig,
     ContactStudyConfig,
@@ -3568,6 +3569,43 @@ def build_54_separation_and_solar_array_deployment() -> Scenario:
     )
 
 
+# Template 55's camera (decision PAY-6): the 300 mm telescope of the 3D model of 26, with a panchromatic line of
+# 7 um pixels and four colour lines of 28 um pixels, four times as large as Pleiades has them (52 and 13 um). The
+# focal length gives 1.5 m from this orbit. All other values are this example's own, not those of a product.
+_T55_BANDS = (("panchromatic", 650.0, 340.0, 100.0, 0.7, 7.0, 12), ("blue", 490.0, 65.0, 128.0, 0.7, 28.0, 1),
+              ("green", 560.0, 35.0, 128.0, 0.7, 28.0, 1), ("red", 665.0, 30.0, 108.0, 0.7, 28.0, 1),
+              ("near infrared", 842.0, 115.0, 103.0, 0.4, 28.0, 1))  # name, [nm], [nm], radiance, [-], [um], stages
+
+
+def build_55_earth_observation_payloads() -> Scenario:
+    # The satellite of 26 held in the orbit frame from the start (hillPoint: +x up, +y along the flight), so its
+    # camera on the -x face looks down with its lines across the flight. The payload changes nothing in the run.
+    spacecraft = build_26_earth_observation_data_downlink().spacecraft[0]
+    spacecraft.name = "imager"
+    spacecraft.budgets = spacecraft.thermal = None  # 26 and 48 have them
+    spacecraft.sigma_bn_init, spacecraft.omega_bn_b_init_rad_s = _hill_frame_start(spacecraft.orbit)
+    spacecraft.rf_link = spacecraft.data_handling = None  # 26 has the data and its downlink
+    camera = OpticalConfig(
+        aperture_mm=300.0, focal_length_mm=2500.0, obscuration=0.35, transmission=0.7,  # [mm], [mm], [-], [-]
+        pixel_pitch_um=7.0, pixels_across=8000, read_noise_e=30.0, full_well_e=1.0e5,  # [um], [-], [e-], [e-]
+        bits=12, compression=4.0,
+        bands=[OpticalBandConfig(*band) for band in _T55_BANDS])
+    return Scenario(
+        name="55 - Payloads of an Earth observation satellite",
+        description=DESCRIPTIONS["55"],
+        epoch_utc=_STARTER_EPOCH_UTC,
+        simulation_mode="full_attitude",
+        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
+        sim_settings=SimSettings(duration_days=0.14, dynamics_task_rate_s=1.0, integrator="rkf78",
+                                 record_interval_s=10.0),  # [day], [s], [s]
+        space_weather=_real_space_weather(),
+        spacecraft=[spacecraft],
+        payloads=PayloadsConfig(items=[PayloadConfig(
+            "camera", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=60.0, standby_power_w=8.0,  # [W]
+            duty_cycle=0.05, optical=camera)]),
+    )
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _save(build_01_two_body_circular_orbit(), "01_two_body_circular_orbit.json")
@@ -3626,6 +3664,7 @@ def main() -> None:
     _save(build_52_microsat_detumble_after_separation(), "52_microsat_detumble_after_separation.json")
     _save(build_53_robotic_arm_catches_a_satellite(), "53_robotic_arm_catches_a_satellite.json")
     _save(build_54_separation_and_solar_array_deployment(), "54_separation_and_solar_array_deployment.json")
+    _save(build_55_earth_observation_payloads(), "55_earth_observation_payloads.json")
 
 
 if __name__ == "__main__":

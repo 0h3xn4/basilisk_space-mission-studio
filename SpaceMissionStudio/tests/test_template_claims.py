@@ -1728,3 +1728,39 @@ def test_54_try_changing_stiffer_hinge_springs():
     assert last - 420.0 == pytest.approx(0.5 * (549.7 - 420.0), abs=2.0)
     torque = np.abs(result.series["sat-1.hinged.wing +z root.joint_torque"].data).max()
     assert torque == pytest.approx(4.0 * 0.0497, rel=0.05)
+
+
+@pytest.mark.slow
+def test_55_the_camera_gives_what_the_description_says():
+    """Template 55 (decision PAY-6): the design case, the run, and the three
+    "Try changing" lines of Scenario › Payloads."""
+    from spacemissionstudio.payloads import design, over_run
+
+    def bands(change=lambda payload: None):
+        scenario = _template("55")
+        change(scenario.payloads.items[0])
+        case = design.design_case(scenario, "camera")
+        return case, {name: dict(zip([head[0] for head in case.table.heads], row))
+                      for name, row in zip(case.table.names, case.table.rows)}
+
+    case, table = bands()
+    pan = table["panchromatic"]
+    assert (round(pan["Pixel along"], 1), round(table["red"]["Pixel along"], 1)) == (1.5, 6.2)  # [m]
+    assert (round(case.value("Swath")), round(case.value("Data rate")), round(case.value("Data in a day"))) == (12, 136, 588)
+    ratios = [round(row["SNR"]) for row in table.values()]
+    assert (min(ratios), max(ratios)) == (188, 309)
+    assert round(table["near infrared"]["Full well"]) == 96 and not case.notes
+
+    side, rows = bands(lambda payload: setattr(payload, "off_nadir_deg", 30.0))
+    assert round(side.value("Swath")) == 17
+    assert [round(rows["panchromatic"][f"Pixel {way}"], 1) for way in ("along", "across")] == [1.8, 2.1]  # [m]
+    full, rows = bands(lambda payload: setattr(payload.optical.bands[0], "tdi_stages", 24))
+    assert round(rows["panchromatic"]["Full well"]) == 140 and "panchromatic" in full.notes[0]
+    _case, rows = bands(lambda payload: setattr(payload.optical, "aperture_mm", 150.0))
+    assert rows["panchromatic"]["SNR"] == pytest.approx(pan["SNR"] / 2.0, rel=0.03)
+    assert rows["panchromatic"]["MTF along"] < pan["MTF along"] / 2.0
+
+    scenario = _template("55")
+    found = over_run.payload_over_run(_run(scenario), scenario, "camera", "imager")
+    assert 100.0 * found.usable_part == pytest.approx(47.0, abs=0.5) and found.work_part == 0.05
+    assert np.max(found.off_nadir_deg) < 0.05

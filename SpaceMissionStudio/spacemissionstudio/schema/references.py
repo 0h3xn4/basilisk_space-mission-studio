@@ -190,6 +190,10 @@ def find_spacecraft_references(scenario: Scenario, name: str) -> list[Reference]
 
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in contact.references(getattr(scenario, "contact_studies", None), name))
+    from . import payloads  # the carriers of a payload (schema 45)
+
+    refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
+                for path in payloads.references(getattr(scenario, "payloads", None), name))
     from . import firmware  # a firmware project's spacecraft (schema 23)
 
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
@@ -337,6 +341,9 @@ def rename_spacecraft(scenario: Scenario, old_name: str, new_name: str) -> int:
     from . import contact
 
     updated += contact.rename(getattr(scenario, "contact_studies", None), "spacecraft", old_name, new_name)
+    from . import payloads
+
+    updated += payloads.rename(getattr(scenario, "payloads", None), old_name, new_name)
     from . import firmware
 
     updated += firmware.rename(getattr(scenario, "firmware", None), old_name, new_name)

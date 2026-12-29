@@ -412,7 +412,7 @@ category, or choose the template that you need:
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
 | Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 52, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; a microsatellite detumbled by its torque rods after separation; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
 | Robotic arms, booms and docking | 53, 54 | A robotic arm that catches a satellite, moves it and lets it go; a telescopic boom that latches; a guided approach to the gripper; the loads in the joints; a satellite that leaves its carrier and opens its folded solar arrays; a contact study |
-| Power, communications and data | 19, 26, 49 | Power and a radio link working together; data from instrument to ground; links through a relay, with Doppler |
+| Power, communications and data | 19, 26, 55, 49 | Power and a radio link working together; data from instrument to ground; what a camera payload gives; links through a relay, with Doppler |
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 51, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; wings on Sun-tracking drives, one with two axes and end stops; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
 | Uncertainty (Monte Carlo) | 09, 25, 37, 44 | Monte Carlo batches: mass, orbit insertion, drag; requirements, statistics and sensitivity; attitude, inertia, body rate, SRP and density |
@@ -4329,6 +4329,46 @@ Templates 35 and 36 show it. See
 `plan` (`plan schedule`, `verify`, `export`, `replan`, `robustness`,
 `compare`).
 
+### Payloads
+
+A payload is the instrument that a mission is flown for. The **Payloads**
+page of the **Scenario** area tells what it gives, before you run
+anything. The first kind of payload is a camera for reflected sunlight.
+
+A payload changes nothing in a run. It uses no power, memory or mass of
+the spacecraft.
+
+1. Select **Add**. The new camera has values that you can start from.
+2. Under **Carried by**, tick the spacecraft that carry it. With none
+   ticked, all spacecraft carry it.
+3. Type the look direction, or choose a camera of the 3D model under
+   **Mounted equipment**. **Flight direction** says which body axis lies
+   along the flight. The line of pixels is across it.
+4. Type the values of the camera, and one row for each band. **Stages** is
+   the number of lines that add up the light of one place (TDI).
+5. Read **What it gives**. It follows each edit.
+
+**In its design case** has the ground resolution, the width of the strip,
+the area, the data and the mean power. The payload looks down from the
+**Altitude**, turned to the side by **Angle off nadir**. The table has a
+row for each band. A note tells when a pixel gets too much light, or when
+the image moves too far.
+
+**Along the last run** shows the same payload with the position and the
+attitude of the run. It draws where the payload looks, the distance, the
+width of the strip and the elevation of the Sun.
+
+**Can work** is the part of the time in which
+it sees the ground in enough sunlight. You can change the payload after
+the run. Another edit of the scenario needs a new run. **Save CSV...**
+writes each value at each time.
+
+The numbers are for a clear sky and perfect optics, so a real camera is
+less sharp. The method, its check against real cameras and its limits are
+in [Payload: camera for reflected sunlight](docs/models/payload-camera.md).
+The command `payloads` gives the same numbers without the window. Template
+55 shows it.
+
 ## 15. The spacecraft model, thermal analysis and budgets
 
 ### A 3D model of the spacecraft
@@ -6043,7 +6083,7 @@ document works in this way:
 
 | To do this | Read |
 |---|---|
-| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 54 templates teaches |
+| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 55 templates teaches |
 | Use the app from Python | [The Python API](docs/api.md) (`spacemissionstudio.api`) loads, checks and runs a scenario, and computes lifetimes, budgets and comparisons from a script. [`examples/`](examples/README.md) builds a scenario in code, runs templates, writes a Mission Sequence, sweeps a parameter and reads the summary of a Monte Carlo batch |
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |
