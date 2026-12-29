@@ -283,8 +283,9 @@ def test_commands_reach_a_flight_software_program_and_its_events_come_back(port,
     assert [(p["COMMAND_ANSWER__command"], p["COMMAND_ANSWER__refused_because"]) for p in packets
             if p["container"] == "COMMAND_ANSWER"] == [
         ("torque", "NONE"), ("torque", "REFUSED_BY_THE_PROGRAM"), ("torque", "OUT_OF_RANGE"), ("mode_safe", "NONE")]
-    record = (tmp_path / "trace" / f"ground_commands_{name}.txt").read_bytes()
-    assert record == (tmp_path / "trace" / "commands.txt").read_bytes()
+    record = (tmp_path / "trace" / f"ground_commands_{name}.txt").read_text(encoding="ascii")
+    # As texts: on Windows, the file that sil/commands.py writes since slice SW-19 has the line ends of Windows.
+    assert record == (tmp_path / "trace" / "commands.txt").read_text(encoding="ascii")
     on_s = int(record.split()[0]) / 1e9
     (first, _) = [p for p in packets if p["container"] == "EVENT" and p["EVENT__kind"] == "PROGRAM"]
     assert (first["EVENT__severity"], first["EVENT__text"]) == ("WARNING", f"torque_set: 0.002 at {on_s:g}")
