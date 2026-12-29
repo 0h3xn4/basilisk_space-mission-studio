@@ -189,23 +189,25 @@ def ground_link_files(scenario, folder, ground_link=None, base_dir=None, program
     return write_files(scenario, folder, ground_link, str(base_dir) if base_dir is not None else None, programs, tool)
 
 
-def cfs_description(scenario, spacecraft=None, base_dir=None):
+def cfs_description(scenario, spacecraft=None, base_dir=None, program=None):
     """What a run of ``scenario`` has for NASA cFS: its messages with their
     IDs, the parameters, the modes and the commands
-    (``cfs.flight_software.FlightSoftware``)."""
+    (``cfs.flight_software.FlightSoftware``). ``program``: for a SIL run, the
+    flight software program; it is started and asked which commands it takes."""
     from .cfs.describe import describe
 
-    return describe(scenario, spacecraft, str(base_dir) if base_dir is not None else None)
+    return describe(scenario, spacecraft, str(base_dir) if base_dir is not None else None, program)
 
 
-def cfs_files(scenario, folder, spacecraft=None, base_dir=None) -> list[Path]:
+def cfs_files(scenario, folder, spacecraft=None, base_dir=None, program=None) -> list[Path]:
     """Write what a NASA cFS needs for a run of ``scenario`` into
     ``folder``: the change of its schedule table, C headers, the XTCE file,
     the lists of commands and parameters, and the steps. Returns the paths
-    (``cfs.files.write_files``)."""
+    (``cfs.files.write_files``). ``program``: as in
+    :func:`cfs_description`."""
     from .cfs.files import write_files
 
-    return write_files(scenario, folder, spacecraft, str(base_dir) if base_dir is not None else None)
+    return write_files(scenario, folder, spacecraft, str(base_dir) if base_dir is not None else None, program)
 
 
 def cfs_status(cfs=None):

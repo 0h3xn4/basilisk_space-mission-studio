@@ -11,6 +11,7 @@ your cFS then get its messages, and they can command it.
 - [Use the messages in an app of your own](#use-the-messages-in-an-app-of-your-own)
 - [See the messages in a ground tool](#see-the-messages-in-a-ground-tool)
 - [Change what goes to cFS](#change-what-goes-to-cfs)
+- [Command a program of your own](#command-a-program-of-your-own)
 - [If it does not work](#if-it-does-not-work)
 
 ## Before you start
@@ -199,6 +200,25 @@ The copy goes to this computer only, over UDP.
 
 Click **List the messages** to choose them by name. Click **Apply**, then
 write the files again. This changes no result of a run.
+
+## Command a program of your own
+
+Your own flight software program can be the one that cFS commands. First
+[fly it in the loop](flight-software-and-sil.md#fly-the-flight-software-in-the-loop)
+without cFS.
+
+1. On **Run › Run**, choose the mode **SIL** and your program.
+2. Tick **Connect the run to cFS**, and click **Run** in the app.
+3. Click **Commands**, then **Send a command...**. The commands that your
+   program declares are in the list, with "(of the program)".
+4. Set the numbers and click **Send**.
+   You should see the answer of your program, "accepted" or "refused: by the
+   program". Its events are in the table **Events**.
+
+From the command line, type
+`spacemissionstudio sil mission.json --spacecraft sat-1 --binary prog --cfs 127.0.0.1:1234:2234`.
+`cfs describe mission.json --sil prog` lists the function codes, and
+`cfs send 32 0.002` sends the first command of the program.
 
 ## If it does not work
 

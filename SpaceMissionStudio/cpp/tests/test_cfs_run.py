@@ -41,7 +41,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from cfs_stand_in import StandIn, command, message_id, run_time, telemetry
+from cfs_stand_in import StandIn, command, message_id, run_time, own_program, telemetry
 from ground_link_runs import TEMPLATES, differences, fly, python_in_the_steps, scenario
 
 from spacemissionstudio import api, cli, engine_host
@@ -55,6 +55,7 @@ from spacemissionstudio.engine.service_errors import SimulationServiceError
 from spacemissionstudio.ground_link import extension
 from spacemissionstudio.schema.cfs import CfsConfig, CfsMessageConfig, CfsMissionConfig
 from spacemissionstudio.schema.flight_software import FlightSoftwareConfig, FswModeConfig, ModeTransitionConfig
+from spacemissionstudio.sil.runner import SilOptions, run_sil
 
 if not os.environ.get("SMS_GROUND_LINK_LIBRARY"):
     pytest.skip("SMS_GROUND_LINK_LIBRARY names no build of cpp/ground_link", allow_module_level=True)
@@ -535,3 +536,86 @@ def test_the_adapter_builds_as_c99(tmp_path):
     done = subprocess.run([compiler, "-std=c99", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion", "-Werror", "-c", str(source),
                            "-o", str(tmp_path / "adapter.o")], capture_output=True, text=True, check=False)
     assert done.returncode == 0, done.stderr
+
+
+# -- the user's own program ------------------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def program(tmp_path_factory) -> str:
+    return own_program(scenario("07", 5), tmp_path_factory.mktemp("program") / "export")
+
+
+def sil_with(flown, bus: StandIn, program: str, **options):
+    link = CfsLink(**bus.ports(), pace=False, wait_for=NAVIGATION, wait_limit_s=5.0, interval_s=0.0)
+    with CfsSession(link, flown) as session:
+        return run_sil(flown, flown.spacecraft[0].name, SilOptions(program, cfs=session, **options))
+
+
+def test_commands_from_cfs_reach_the_users_own_program(program, tmp_path):
+    """Each acts in its step and is answered after the program has answered; what cannot act on a program is refused."""
+    flown = scenario("07", 60)
+    torque = [command(COMMANDS, 32, struct.pack("<d", value)) for value in (0.002, 0.5)]
+    bus = at_steps({5: [torque[0]], 10: [torque[1], command(COMMANDS, 1)], 20: [command(COMMANDS, 33)], 25: [torque[0]],
+                    30: [command(COMMANDS, 2)], 35: [torque[0]], 40: [command(COMMANDS, 4)], 50: [command(COMMANDS, 3)],
+                    55: [command(COMMANDS, 34), command(COMMANDS, 32), command(COMMANDS, 6),
+                         command(COMMANDS, 8, struct.pack("<HH", 1, 0))]}, flown)
+    with bus:
+        result, report = sil_with(flown, bus, program, trace_dir=str(tmp_path / "trace"))
+    step_s = flown.sim_settings.dynamics_task_rate_s
+    assert [(round(each.time_s / step_s), each.text, each.result) for each in result.cfs.commands] == [
+        (5, "program torque 0.002", "accepted"), (10, "RESET_COUNTERS", "accepted"),
+        (10, "program torque 0.5", "refused: by the program"), (20, "program safe", "accepted"),
+        (25, "program torque 0.002", "accepted"), (30, "RESET", "accepted"), (35, "program torque 0.002", "accepted"),
+        (40, "DISABLE", "accepted"), (50, "ENABLE", "accepted"), (55, "function code 34", "refused: unknown function code"),
+        (55, "PROGRAM_COMMAND", "refused: wrong length"), (55, "DUMP_PARAMETERS", "refused: not in this run"),
+        (55, "SET_WHEEL_AVAILABLE 1 0", "refused: not in this run")]
+    assert (result.cfs.accepted, result.cfs.refused) == (8, 5)
+    # What the actuator read in each step, as cFS saw it: 0 from DISABLE to ENABLE and after the RESET.
+    motors = np.array([struct.unpack_from("<d", message, 16)[0] for message in bus.seen[MOTORS]])
+    expected = np.zeros(61)
+    expected[5:20] = expected[25:30] = expected[35:40] = expected[50:] = 0.002
+    assert motors.tolist() == expected.tolist()
+    events = [(message[20], message[24:].split(b"\0")[0].decode()) for message in bus.seen[EVENTS]]
+    assert events[:2] == [(2, "reset: at 0"), (2, "program torque 0.002: accepted")]
+    assert (3, "program torque 0.5: refused: by the program") in events
+    assert (2, f"warning: reset: at {30 * step_s:g}") in events
+    code, why = bus.seen[HOUSEKEEPING][-1][31], bus.seen[HOUSEKEEPING][-1][32]
+    assert (code, why) == (8, 5)
+    # The report of the program has the same commands, and says that the recorded inputs lack the RESET.
+    assert [(each["name"], each["accepted"]) for each in report.commands] == [
+        ("torque", True), ("torque", False), ("safe", True), ("torque", True), ("torque", True)]
+    assert "cFS reset the program 1 time(s)" in " ".join(report.warnings)
+
+
+def test_the_link_changes_no_result_of_a_run_with_a_program(program):
+    flown = scenario("07", 40)
+    plain, _ = run_sil(flown, flown.spacecraft[0].name, SilOptions(program))
+    with StandIn() as bus:
+        bus.on = lambda message: message_id(message) == NAVIGATION and bus.send(message)
+        linked, _ = sil_with(flown, bus, program)
+    assert linked.cfs.sent and differences(plain, linked) == []
+
+
+def test_the_files_and_the_command_line_know_the_program(program, tmp_path, capsys):
+    path = tmp_path / "scenario.json"
+    scenario("07", 20).save(path)
+    assert cli.main(["cfs", "describe", str(path), "--sil", program]) == 0
+    shown = capsys.readouterr().out
+    assert "32  torque" in shown and "SET_PARAMETER        number, value  (not in this run)" in shown
+    folder = tmp_path / "files"
+    assert cli.main(["cfs", "files", str(path), "--out", str(folder), "--sil", program]) == 0
+    assert "SMS_PROGRAM_TORQUE_CC" in (folder / "inc" / "sms_msgids.h").read_text()
+    assert "double Arguments[1];" in (folder / "inc" / "sms_msgs.h").read_text()
+    rows = (folder / "commands.csv").read_text().splitlines()
+    assert "torque,0x1A00,32,argument_1,double,,,a command of the program" in rows
+    name = scenario("07", 1).spacecraft[0].name
+    with StandIn() as bus:
+        bus.on = lambda message: message_id(message) == NAVIGATION and bus.send(message)
+        address = f"{ADDRESS}:{bus.command_port}:{bus.telemetry_port}"
+        arguments = ["sil", str(path), "--spacecraft", name, "--binary", program, "--cfs", address]
+        assert cli.main([*arguments, "--cfs-lockstep", hex(NAVIGATION)]) == 0
+        assert "cFS" in capsys.readouterr().out and bus.seen[NAVIGATION]
+        assert cli.main([*arguments, "--pace", "1"]) == 1
+    assert "leave out the pace" in capsys.readouterr().err
+    with pytest.raises(CfsError, match="function codes 32 to 127"):
+        describe.send("9", [])

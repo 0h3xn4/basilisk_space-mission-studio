@@ -122,7 +122,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 33, Export the flight software, or test your own in the loop",
-   "sections": {}
+   "sections": {
+    "fly-the-flight-software-in-the-loop": "Fly the flight software in the loop"
+   }
   },
   "docs/user-manual/idm-cic.md": {
    "pdf": "SMS-HOWTO.pdf",

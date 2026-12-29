@@ -24,6 +24,7 @@
 #include "command.hpp"
 #include "device_switch.h"
 #include "groundLink.h"
+#include "program_link.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -91,7 +92,7 @@ class CommandState {
 };
 
 /// @brief First in a step: takes the commands that have arrived, checks, records and answers them, and sets its messages.
-class GroundCommands : public SysModel {
+class GroundCommands : public SysModel, public ProgramLink {
   public:
     /// @brief What the module works on; both must live longer than it.
     /// @param link the link of the run
@@ -109,20 +110,23 @@ class GroundCommands : public SysModel {
     /// @param currentSimNanos the time of the step in ns
     void UpdateState(std::uint64_t currentSimNanos) override;
 
-    /// @brief The next command for the flight software program, as its line of the record.
-    ///
-    /// Its answer goes out with answerProgram().
-    /// @return the line; "" when there is none
-    std::string nextForProgram() const;
-    /// @brief What the program said to the command of nextForProgram().
+    /// @brief The next command for the flight software program.
+    /// @param name its name
+    /// @param numbers its arguments
+    /// @return whether there is one
+    bool nextForProgram(std::string& name, std::vector<double>& numbers) override;
+    /// @brief The answer of the program goes to the ground tool.
     /// @param accepted whether it takes the command
-    void answerProgram(bool accepted);
+    void answerProgram(bool accepted) override;
+    /// @brief An event of the program goes to the ground tool.
+    /// @param severity from 0, debug, to 3, error
+    /// @param text what it said
+    void programEvent(int severity, const std::string& text) override { link_->addProgramEvent(severity, text); }
 
     Message<RWAvailabilityMsgPayload> rwAvailOutMsg;  //!< Which wheels the flight software may use
 
   private:
     struct ForProgram {
-        std::string line;
         sms::link::Command command;
         bool answer;
     };

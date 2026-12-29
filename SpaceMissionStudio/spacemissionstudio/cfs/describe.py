@@ -21,7 +21,6 @@ commands, the test of the connection, and one command."""
 
 from __future__ import annotations
 
-import copy
 import struct
 from dataclasses import dataclass, replace
 
@@ -32,14 +31,16 @@ from .errors import CfsError
 from .flight_software import FlightSoftware
 
 
-def describe(scenario, spacecraft: str | None = None, model_base_dir: str | None = None) -> FlightSoftware:
-    """What a run of ``scenario`` has for cFS."""
-    from ..engine.service import SimulationService
+def describe(scenario, spacecraft: str | None = None, model_base_dir: str | None = None,
+             program: str | None = None) -> FlightSoftware:
+    """What a run of ``scenario`` has for cFS. ``program``: the flight
+    software program of a SIL run; it is started, asked which commands it
+    takes, and ended."""
+    from ..ground_link.description import built
     from .session import spacecraft_of
 
     name = spacecraft_of(scenario, spacecraft)
-    service = SimulationService(copy.deepcopy(scenario), model_base_dir=model_base_dir)
-    service.build(initialize=False)
+    service = built(scenario, model_base_dir, {name: str(program)} if program else None)
     return flight_software.read(service, name, flight_software.graph_of(service, name))
 
 
@@ -53,8 +54,9 @@ def lines(software: FlightSoftware) -> list[str]:
               for port in software.ports]
     found += [f"  no message for {text}" for text in software.left_out]
     found.append(f"Commands from cFS, message ID 0x{software.command_base:04X}:")
-    for code, name, _layout, arguments in messages.ADAPTER_COMMANDS:
-        found.append(f"  {code}  {name:<20} {', '.join(arguments)}" + ("" if software.takes(name) else "  (not in this run)"))
+    for code, name, _layout, arguments in software.commands:
+        found.append(f"  {code}  {name:<20} {', '.join(arguments)}" + ("" if software.takes(name) else "  (not in this run)")
+                     + ("  (of the program)" if code >= messages.FIRST_PROGRAM_COMMAND else ""))
     for title, names in (("Modes", software.modes), ("Devices", software.devices)):
         if names:
             found += [f"{title}:", *(f"  {number}  {name}" for number, name in enumerate(names))]
@@ -82,7 +84,8 @@ def status(link=None) -> CfsStatus:
 def send(command: str, arguments: list, link=None, command_base: int = messages.COMMAND_BASE) -> None:
     """One command to cFS. ``command``: the name of one of the adapter, for
     the run that is connected; or ``"0x1808:0"``, a message ID and a function
-    code of any app, whose arguments are octets as hexadecimal digits.
+    code of any app, whose arguments are octets as hexadecimal digits; or
+    ``"32"``, the function code of a command of the user's own program.
     ``command_base``: the message ID of the adapter, when the scenario has
     another one."""
     from .session import CfsLink, open_bus

@@ -76,6 +76,8 @@ class TraceWriter:
     def __init__(self, path: Path, kind: int, ports: Sequence[tuple[int, str]]):
         self.sizes = [size for size, _ in ports]
         self.count = 0
+        self.path = path
+        self._handed_over = False
         self._file = path.open("wb")
         header = bytearray(MAGIC) + struct.pack("<III", kind, len(ports), 0)
         for size, layout_hash in ports:
@@ -84,6 +86,12 @@ class TraceWriter:
                 raise ValueError(f"a layout hash has 16 characters, not {len(name)}: {layout_hash!r}")
             header += struct.pack("<I", size) + name
         self._file.write(header)
+        self._header_octets = len(header)
+
+    def hand_over(self) -> None:
+        """Another writer adds the records from now on; :meth:`close` counts them."""
+        self._file.close()
+        self._handed_over = True
 
     def write(self, time_ns: int, payloads: Sequence[bytes | None]) -> None:
         """One record; None where the port was not written (zeros in the file)."""
@@ -95,6 +103,11 @@ class TraceWriter:
         self.count += 1
 
     def close(self) -> None:
+        if self._handed_over:
+            self._handed_over = False
+            self._file = self.path.open("r+b")
+            record = 8 + len(self.sizes) + sum(self.sizes)  # [bytes]
+            self.count = (self.path.stat().st_size - self._header_octets) // record
         if self._file.closed:
             return
         self._file.seek(COUNT_OFFSET)
@@ -132,6 +145,9 @@ class NoRecorder:
 
     folder: Path | None = None
 
+    def join(self, exchange) -> None:
+        """Before the first step of a run whose bridge is in C++ (``exchange``): it writes the record then."""
+
     def reset(self, time_ns: int, payloads: Sequence[bytes | None]) -> None:
         pass
 
@@ -147,6 +163,7 @@ class RunRecorder(NoRecorder):
     this user): the inputs, the program's answers and the reference."""
 
     def __init__(self, folder: Path, inputs: Sequence, outputs: Sequence):
+        self._exchange = None
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
         _private(self.folder)
@@ -165,8 +182,18 @@ class RunRecorder(NoRecorder):
         self.reference.write(time_ns, reference)
         self.outputs.write(time_ns, [None] * len(reference) if reply is None else reply.outputs + reply.telemetry)
 
+    def join(self, exchange) -> None:
+        writers = (self.inputs, self.outputs, self.reference)
+        for writer in writers:
+            writer.hand_over()
+        self._exchange = exchange
+        exchange.setTraces(*(str(writer.path) for writer in writers))
+
     def close(self, report) -> None:
         """Closes the traces and writes ``report.json``."""
+        if self._exchange is not None:
+            self._exchange.closeTraces()
+            self._exchange = None
         for writer in (self.inputs, self.outputs, self.reference):
             writer.close()
         if report is not None:

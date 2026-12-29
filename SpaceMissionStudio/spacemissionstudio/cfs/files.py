@@ -63,33 +63,38 @@ SCHEDULE_COMMAND = (
     "sample_defs/tables/sch_lab_table.c")
 
 
-def write_files(scenario, folder, spacecraft: str | None = None, model_base_dir: str | None = None) -> list[Path]:
+def write_files(scenario, folder, spacecraft: str | None = None, model_base_dir: str | None = None,
+                program: str | None = None) -> list[Path]:
     """Write the files for ``spacecraft`` (None: the only one) of ``scenario``
     into ``folder``; returns their paths. A file that an earlier call wrote
     is replaced. Any other file that is in the way stops the call before it
-    writes anything."""
+    writes anything. ``program``: as in :func:`~.describe.describe`."""
     from .describe import describe
 
-    software = describe(scenario, spacecraft, model_base_dir)
-    return write_texts(Path(folder).resolve(), texts(scenario, software), what_for(scenario, software.spacecraft), RECORD_NAME,
+    software = describe(scenario, spacecraft, model_base_dir, program)
+    return write_texts(Path(folder).resolve(), texts(scenario, software), what_for(scenario, software.spacecraft, program),
+                       RECORD_NAME,
                        CfsError)
 
 
-def what_for(scenario, spacecraft: str) -> dict:
+def what_for(scenario, spacecraft: str, program: str | None = None) -> dict:
     """What the files were written for: they fit a run while it is the same."""
     text = json.dumps(scenario.to_dict(), sort_keys=True)
-    return {"scenario": hashlib.sha256(text.encode("utf-8")).hexdigest(), "spacecraft": spacecraft}
+    return {"scenario": hashlib.sha256(text.encode("utf-8")).hexdigest(), "spacecraft": spacecraft} | (
+        {"program": str(program)} if program else {})
 
 
-def files_text(folder, scenario, spacecraft: str) -> str:
+def files_text(folder, scenario, spacecraft: str, program: str | None = None) -> str:
     """Whether the files in ``folder`` are for this run, in words; "" when the app wrote none there."""
     written, made_for = written_for(folder, RECORD_NAME)
     if not written:
         return ""
-    if made_for == what_for(scenario, spacecraft):
+    if made_for == what_for(scenario, spacecraft, program):
         return f"Written {written}. They fit this scenario."
     if made_for.get("spacecraft") != spacecraft:
         return f"Written {written} for the spacecraft {made_for.get('spacecraft')}. Write them again."
+    if made_for.get("program") != (str(program) if program else None):
+        return f"Written {written} for another flight software: the program is a different one. Write them again."
     return f"Written {written} for an older version of the scenario. Write them again."
 
 
@@ -162,6 +167,8 @@ def message_ids(scenario, software: FlightSoftware) -> str:
     rows += [("SMS_CMD_MID", f"0x{software.command_base:04X}", "the commands to the flight software")]
     rows += [(f"SMS_{name}_CC", str(code), ", ".join(arguments) if software.takes(name) else "not in this scenario")
              for code, name, _, arguments in messages.ADAPTER_COMMANDS]
+    rows += [(f"{name}_CC", str(messages.FIRST_PROGRAM_COMMAND + number), _of_program(each))
+             for number, (name, each) in enumerate(zip(_program_names(software), software.program))]
     for prefix, names in (("SMS_MODE_", list(software.modes)), ("SMS_DEVICE_", list(software.devices)),
                           ("SMS_WHEEL_", _wheels(scenario, software)),
                           ("SMS_PARAMETER_", [parameter.name for parameter in software.parameters])):
@@ -170,6 +177,16 @@ def message_ids(scenario, software: FlightSoftware) -> str:
     lines += [f"#define {name:<{width}} {value:<6} /* {_comment(text)} */" if text else f"#define {name:<{width}} {value}"
               for name, value, text in rows]
     return "\n".join([*lines, "", "#endif", ""])
+
+
+def _of_program(command) -> str:
+    """What a command of the program is, with the words of the program if it has any."""
+    text = _plain(command.description)
+    return f"a command of the program: {text}" if text else "a command of the program"
+
+
+def _program_names(software: FlightSoftware) -> list[str]:
+    return _names("SMS_PROGRAM_", [each.name for each in software.program])
 
 
 def _wheels(scenario, software: FlightSoftware) -> list[str]:
@@ -208,6 +225,10 @@ def structures(software: FlightSoftware) -> str:
         if arguments:
             lines += [f"/* Function code {code}: {name} */", "typedef struct", "{", "    CFE_MSG_CommandHeader_t CommandHeader;",
                       *_arguments(layout, arguments), f"}} SMS_{name}_Cmd_t;", ""]
+    for name, each in zip(_program_names(software), software.program):
+        if each.arguments:
+            lines += [f"/* {_comment(f'{each.name}, {_of_program(each)}')} */", "typedef struct", "{",
+                      "    CFE_MSG_CommandHeader_t CommandHeader;", f"    double Arguments[{each.arguments}];", f"}} {name}_Cmd_t;", ""]
     return "\n".join([*lines, "/* The compiler stops here when its structures differ from the messages of the run. */", *checks, "",
                       "#endif", ""])
 
@@ -254,14 +275,16 @@ def commands(software: FlightSoftware) -> str:
     """``commands.csv``: one line for each argument of each command that this scenario takes."""
     highest = {"number": len(software.parameters) - 1, "mode": len(software.modes) - 1, "from_mode": messages.ANY_MODE,
                "wheel": software.wheels - 1, "device": len(software.devices) - 1, "available": 1, "on": 1}
+    meanings = {messages.FIRST_PROGRAM_COMMAND + number: _of_program(each)
+                for number, each in enumerate(software.program)}
     rows = []
-    for code, name, layout, arguments in messages.ADAPTER_COMMANDS:
+    for code, name, layout, arguments in software.commands:
         if not software.takes(name):
             continue
         start = (name, f"0x{software.command_base:04X}", code)
         kinds = [_C_TYPES[messages.ARGUMENT_KINDS[letter]] for letter in layout.replace("4x", "")]
-        rows += [(*start, argument, kind, 0 if argument in highest else "", highest.get(argument, ""), _MEANINGS[argument])
-                 for argument, kind in zip(arguments, kinds)] or [(*start, "", "", "", "", "")]
+        rows += [(*start, argument, kind, 0 if argument in highest else "", highest.get(argument, ""), meanings.get(code) or _MEANINGS[argument])
+                 for argument, kind in zip(arguments, kinds)] or [(*start, "", "", "", "", meanings.get(code, ""))]
     return _table(("command", "message_id", "function_code", "argument", "type", "minimum", "maximum", "meaning"), rows)
 
 
@@ -293,6 +316,8 @@ def sources(scenario, software: FlightSoftware) -> str:
               "| Code | Command | In this scenario because of |", "|---|---|---|"]
     lines += [f"| {code} | {name} | {_because(name, craft) if software.takes(name) else 'no, it has none'} |"
               for code, name, *_ in messages.ADAPTER_COMMANDS]
+    lines += [f"| {messages.FIRST_PROGRAM_COMMAND + number} | {_cell(each.name)} | the flight software program declares it |"
+              for number, each in enumerate(software.program)]
     for title, names, field in (("Modes", software.modes, "flight_software.modes"), ("Wheels", _wheels(scenario, software), "actuators"),
                                 ("Devices", software.devices, "instruments and rf_link")):
         if names:

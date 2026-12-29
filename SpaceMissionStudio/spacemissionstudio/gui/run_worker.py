@@ -418,6 +418,8 @@ class RunWorker(QThread):
         name, options = self.sil
         if self._session is not None:
             options = replace(options, ground_link=self._session)
+        if self.cfs_session is not None:
+            options = replace(options, cfs=self.cfs_session)
         doing = [f"Propagating with {name}'s flight software in the loop"]
 
         def on_started(pid: int, hint: str) -> None:

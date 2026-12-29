@@ -25,9 +25,12 @@
 #include "cfsBus.h"
 #include "device_switch.h"
 #include "modeSwitch.h"
+#include "program_link.hpp"
+#include "silExchange.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -35,6 +38,7 @@
 
 #ifndef SWIG
 #include "adapter.h"
+#include "fine_timer.hpp"
 #include "spread.hpp"
 #endif
 
@@ -60,6 +64,8 @@ class CfsStart : public SysModel {
     bool set_time();
     /// The next answer of cFE TIME that has another counter of commands than `counter`; none came until the deadline: empty.
     sms::link::Arrival time_answer(int counter, std::int64_t until);
+
+    sms::link::FineTimer timer_;  // of the whole run, also for simSynch
 #endif
 
     CfsBus* bus_ = nullptr;
@@ -101,6 +107,13 @@ class CfsFlightSoftware {
     /// @brief The next device of SET_DEVICE_POWER; it must live longer than this.
     /// @param device its messages
     void addDevice(DeviceSwitch* device);
+    /// @brief The user's own program that is the flight software: RESET starts it again. It must live longer than this.
+    /// @param exchange the exchange with it
+    void setProgram(SilExchange* exchange) { program_ = exchange; }
+    /// @brief The next command that the program takes; its function code is the next one from 32 on.
+    /// @param name its name
+    /// @param arguments how many numbers it has
+    void addProgramCommand(const std::string& name, int arguments);
 
     /// @brief The value of a parameter now.
     /// @param number its number
@@ -130,11 +143,14 @@ class CfsFlightSoftware {
     ModeSwitch* modes_ = nullptr;
     std::vector<DeviceSwitch*> devices_;
     std::vector<bool> device_on_;
+    SilExchange* program_ = nullptr;
+    std::vector<std::string> program_commands_;
+    std::vector<std::uint8_t> program_arguments_;
     std::uint32_t accepted_ = 0, refused_ = 0;  // over the whole run: RESET_COUNTERS leaves them
 };
 
 /// @brief Takes the commands that have arrived, before the models of the step.
-class CfsCommands : public SysModel {
+class CfsCommands : public SysModel, public ProgramLink {
   public:
     /// @brief What the module works on; both must live longer than it.
     /// @param bus the connection to cFS
@@ -146,6 +162,19 @@ class CfsCommands : public SysModel {
     /// @brief Takes the commands of this step.
     /// @param currentSimNanos the time in ns
     void UpdateState(std::uint64_t currentSimNanos) override;
+
+    /// @brief The next command for the user's own program.
+    /// @param name its name
+    /// @param numbers its arguments
+    /// @return whether there is one
+    bool nextForProgram(std::string& name, std::vector<double>& numbers) override;
+    /// @brief The answer of the program goes to cFS.
+    /// @param accepted whether it takes the command
+    void answerProgram(bool accepted) override;
+    /// @brief An event of the program goes to cFS.
+    /// @param severity from 0, debug, to 3, error
+    /// @param text what it said
+    void programEvent(int severity, const std::string& text) override;
 
     /// @brief How long after their time the steps started, from any thread.
     /// @return how many there are, then in ms: median, 95 %, 99 %, the largest
@@ -163,13 +192,22 @@ class CfsCommands : public SysModel {
 
   private:
 #ifndef SWIG
+    struct ForProgram {
+        std::size_t command;  // its place in program_commands_
+        std::vector<double> numbers;
+        std::string text;
+    };
+
     void act(const sms_command& command, std::uint64_t currentSimNanos);
+    /// The event with the result, and the line for the report.
+    void answer(const std::string& what, sms_result result, bool with_event);
     void time_step(std::int64_t now_ns, std::uint64_t currentSimNanos);
 
     mutable std::mutex shown_;
     sms::cfs::Spread step_late_;
+    std::deque<ForProgram> for_program_;
 #endif
-    std::uint64_t late_steps_ = 0, early_steps_ = 0;
+    std::uint64_t late_steps_ = 0, early_steps_ = 0, now_ns_ = 0;
 
     CfsBus* bus_ = nullptr;
     CfsFlightSoftware* flight_ = nullptr;

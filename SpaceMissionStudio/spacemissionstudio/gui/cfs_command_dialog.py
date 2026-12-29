@@ -26,7 +26,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLabel, QV
 
 from ..cfs.errors import CfsError
 from ..cfs.flight_software import FlightSoftware
-from ..cfs.messages import ADAPTER_COMMANDS, ANY_MODE, command_arguments
+from ..cfs.messages import ANY_MODE, FIRST_PROGRAM_COMMAND, command_arguments
 from .theme import SPACE, set_role
 from .widgets import ComboBox, NumberField
 
@@ -56,9 +56,11 @@ class CfsCommandDialog(QDialog):
         layout.setSpacing(SPACE["md"])
         self.form = QFormLayout()
         self.command_combo = ComboBox()
-        for _code, name, _layout, _names in ADAPTER_COMMANDS:
-            if software.takes(name):
-                self.command_combo.addItem(name)
+        for code, name, _layout, _names in software.commands:
+            if code >= FIRST_PROGRAM_COMMAND:
+                self.command_combo.addItem(f"{name} (of the program)", str(code))
+            elif software.takes(name):
+                self.command_combo.addItem(name, name)
         self.form.addRow("Command", self.command_combo)
         self.meaning_label = set_role(QLabel(), tone="secondary")
         self.meaning_label.setWordWrap(True)
@@ -89,8 +91,12 @@ class CfsCommandDialog(QDialog):
             "number": _choices((each.number, each.name) for each in software.parameters),
             "value": NumberField("", -1.0e12, 1.0e12, decimals=9),
         }
+        most = max((each.arguments for each in software.program), default=0)
+        for place in range(1, most + 1):
+            self.fields[f"argument_{place}"] = NumberField("", -1.0e12, 1.0e12, decimals=9)
         labels = {"mode": "Mode", "from_mode": "Only while in force", "wheel": "Reaction wheel", "available": "It is",
                   "device": "Device", "on": "Switch it", "number": "Parameter", "value": "Value"}
+        labels |= {f"argument_{place}": f"Number {place}" for place in range(1, most + 1)}
         for name, field in self.fields.items():
             field.setAccessibleName(labels[name])
             self.form.addRow(labels[name], field)
@@ -100,10 +106,11 @@ class CfsCommandDialog(QDialog):
 
     @property
     def command(self) -> str:
-        return self.command_combo.currentText()
+        """The name of a command of the link, or the function code of one of the program."""
+        return self.command_combo.currentData()
 
     def _names(self) -> tuple[str, ...]:
-        return next((names for _code, name, _layout, names in ADAPTER_COMMANDS if name == self.command), ())
+        return next((names for code, name, _layout, names in self.software.commands if self.command in (name, str(code))), ())
 
     def choice(self) -> tuple[str, list]:
         """The command and its arguments, as ``cfs.describe.send`` takes them."""
@@ -114,8 +121,12 @@ class CfsCommandDialog(QDialog):
         names = self._names()
         for name, field in self.fields.items():
             self.form.setRowVisible(field, name in names)
-        self.meaning_label.setText(MEANINGS.get(self.command, ""))
+        self.meaning_label.setText(MEANINGS.get(self.command) or self._meaning_of_program())
         self._show_parameter()
+
+    def _meaning_of_program(self) -> str:
+        """What the program says about its command."""
+        return self.software.program[int(self.command) - FIRST_PROGRAM_COMMAND].description or "A command of your own program."
 
     def _show_parameter(self) -> None:
         """The value of the parameter at the start of the run, and its unit."""

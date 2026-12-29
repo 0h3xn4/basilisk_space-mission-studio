@@ -63,8 +63,19 @@ class GuidanceTap:
         if self._source is None:
             found = _guidance_port(compared, layouts)
             self._source = ("reference", *found) if found is not None else None
+        self._exchange = None
         self.times_ns: list[int] = []
         self.values: list[np.ndarray] = []  # each step's [sigma_BR, omega_BR_B], 6 numbers
+
+    def join(self, exchange) -> None:
+        """Before the first step of a run whose bridge is in C++: it keeps the numbers then."""
+        self.inner.join(exchange)
+        if self._source is not None:
+            where, index, fields = self._source
+            places = [(offset + k * kind.itemsize, kind) for offset, kind in (fields[name] for name in _FIELDS) for k in range(3)]
+            exchange.setKept(where == "inputs", index, [offset for offset, _ in places],
+                             " ".join(kind.str[1:] for _, kind in places))
+            self._exchange = exchange
 
     def reset(self, time_ns: int, payloads) -> None:
         self.inner.reset(time_ns, payloads)
@@ -88,6 +99,9 @@ class GuidanceTap:
         """Puts the guidance series into ``report.guidance`` (in memory
         only), when the run had a guidance message. Not into the run's
         result: a SIL run's series stay those of a normal run."""
+        if self._exchange is not None:
+            self.times_ns = [int(ns) for ns in self._exchange.series(self._exchange.KeptTimes, 0)]
+            self.values = list(np.reshape(self._exchange.series(self._exchange.Kept, 0), (-1, 6)))
         if not self.values:
             return
         data = np.vstack(self.values).astype(float)

@@ -189,6 +189,14 @@ void CfsFlightSoftware::addDevice(DeviceSwitch* device)
     adapter_.table.devices = static_cast<std::uint16_t>(devices_.size());
 }
 
+void CfsFlightSoftware::addProgramCommand(const std::string& name, int arguments)
+{
+    program_commands_.push_back(name);
+    program_arguments_.push_back(static_cast<std::uint8_t>(arguments));
+    adapter_.table.program_arguments = program_arguments_.data();
+    adapter_.table.program_commands = static_cast<std::uint16_t>(program_arguments_.size());
+}
+
 /// While the flight software is off, the actuators read 0.
 void CfsFlightSoftware::hold_outputs() const
 {
@@ -223,6 +231,7 @@ void CfsCommands::UpdateState(std::uint64_t currentSimNanos)
     if (bus_->origin_ns() != 0) {
         time_step(monotonic_ns(), currentSimNanos);
     }
+    now_ns_ = currentSimNanos;
     bus_->receive(currentSimNanos);
     sms_adapter& adapter = flight_->adapter_;
     if (flight_->modes_ != nullptr) {
@@ -232,6 +241,20 @@ void CfsCommands::UpdateState(std::uint64_t currentSimNanos)
         sms_command command;
         const sms_result result = sms_adapter_take(&adapter, message.data(), message.size(), &command);
         char what[80];
+        if (command.arguments != nullptr) {
+            const std::size_t number = command.code - SMS_FIRST_PROGRAM_COMMAND;
+            ForProgram each{number, std::vector<double>(flight_->program_arguments_[number]), "program "};
+            if (!each.numbers.empty()) {
+                std::memcpy(each.numbers.data(), command.arguments, each.numbers.size() * sizeof(double));
+            }
+            each.text += flight_->program_commands_[number];
+            for (const double value : each.numbers) {
+                std::snprintf(what, sizeof what, " %.15g", value);
+                each.text += what;
+            }
+            for_program_.push_back(std::move(each));
+            continue;  // its result comes from the program, in this step
+        }
         if (command.code == SMS_SET_PARAMETER) {
             std::snprintf(what, sizeof what, "%s %u %.15g", sms_function_name(command.code), command.number, command.value);
         } else if (result == SMS_UNKNOWN_CODE) {
@@ -249,17 +272,58 @@ void CfsCommands::UpdateState(std::uint64_t currentSimNanos)
         } else {
             ++flight_->refused_;
         }
-        char text[SMS_EVENT_TEXT + 80];
-        std::snprintf(text, sizeof text, "%s: %s", what, sms_result_text(result));
-        if (result != SMS_ACCEPTED || command.code != SMS_DUMP_PARAMETERS) {
-            send(*bus_, [&](std::uint8_t* out) {
-                return sms_adapter_event(&adapter, result == SMS_ACCEPTED ? SMS_INFORMATION : SMS_ERROR, text,
-                                         bus_->time_at(currentSimNanos), out);
-            });
-        }
-        std::string line = std::to_string(currentSimNanos);
-        bus_->note_command(line.append(" ").append(text).append("\n"));
+        answer(what, result, result != SMS_ACCEPTED || command.code != SMS_DUMP_PARAMETERS);
     }
+}
+
+void CfsCommands::answer(const std::string& what, sms_result result, bool with_event)
+{
+    const std::string text = what + ": " + sms_result_text(result);
+    if (with_event) {
+        send(*bus_, [&](std::uint8_t* out) {
+            return sms_adapter_event(&flight_->adapter_, result == SMS_ACCEPTED ? SMS_INFORMATION : SMS_ERROR, text.c_str(),
+                                     bus_->time_at(now_ns_), out);
+        });
+    }
+    std::string line = std::to_string(now_ns_);
+    bus_->note_command(line.append(" ").append(text).append("\n"));
+}
+
+bool CfsCommands::nextForProgram(std::string& name, std::vector<double>& numbers)
+{
+    if (for_program_.empty()) {
+        return false;
+    }
+    name = flight_->program_commands_[for_program_.front().command];
+    numbers = for_program_.front().numbers;
+    return true;
+}
+
+void CfsCommands::answerProgram(bool accepted)
+{
+    if (for_program_.empty()) {
+        return;
+    }
+    const std::string text = std::move(for_program_.front().text);
+    const auto code = static_cast<std::uint8_t>(SMS_FIRST_PROGRAM_COMMAND + for_program_.front().command);
+    for_program_.pop_front();
+    if (accepted) {
+        ++flight_->accepted_;
+    } else {
+        ++flight_->refused_;
+        sms_adapter_refuse(&flight_->adapter_, code, SMS_PROGRAM_REFUSED);
+    }
+    answer(text, accepted ? SMS_ACCEPTED : SMS_PROGRAM_REFUSED, true);
+}
+
+void CfsCommands::programEvent(int severity, const std::string& text)
+{
+    // cFE has no kind for a warning.
+    const sms_event_kind kind = severity == 0 ? SMS_DEBUG : severity == 3 ? SMS_ERROR : SMS_INFORMATION;
+    const std::string shown = severity == 2 ? "warning: " + text : text;
+    send(*bus_, [&](std::uint8_t* out) {
+        return sms_adapter_event(&flight_->adapter_, kind, shown.c_str(), bus_->time_at(now_ns_), out);
+    });
 }
 
 /// How far the step is from its time on the monotonic clock. The run waits with the clock of the computer.
@@ -298,6 +362,9 @@ void CfsCommands::act(const sms_command& command, std::uint64_t currentSimNanos)
     case SMS_RESET:
         for (SysModel* module : flight.modules_) {
             module->Reset(currentSimNanos);
+        }
+        if (flight.program_ != nullptr) {
+            flight.program_->resetProgram();
         }
         break;
     case SMS_DISABLE:

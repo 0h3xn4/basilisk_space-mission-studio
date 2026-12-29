@@ -30,7 +30,7 @@ from __future__ import annotations
 import hashlib
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QThread, QUrl, Signal
@@ -48,7 +48,7 @@ from .widgets import ComboBox, SpinBox, connect_while_alive, set_off_reason
 _GROUP = "cfs"
 _COPY_PORT = 2235
 _TEST_S = 2.0  # [s] to wait for cFS in the test of the connection
-MODES = ("single",)  # the kinds of run that can have a cFS
+MODES = ("single", "sil")  # the kinds of run that can have a cFS
 
 
 @dataclass
@@ -58,6 +58,7 @@ class CfsRun:
     scenario: object | None = None  # None while it does not validate
     base_dir: str | None = None
     key: str = ""  # the scenario's identity, for the folder of its files
+    programs: dict[str, str] = field(default_factory=dict)  # spacecraft -> its flight software program, in SIL mode
 
 
 def _settings() -> QSettings:
@@ -74,14 +75,15 @@ def time_text(seconds: float) -> str:
     return f"{hours} h {minutes} min" if hours else f"{minutes} min"
 
 
-def write_child(scenario_dict: dict, folder: str, spacecraft: str, base_dir: str | None, results) -> None:
+def write_child(scenario_dict: dict, folder: str, spacecraft: str, base_dir: str | None, program: str | None,
+                results) -> None:
     """In a process of its own: write the files, and put how many they are."""
     from ..cfs.errors import CfsError
     from ..cfs.files import write_files
     from ..schema.scenario import Scenario
 
     try:
-        results.put(("ok", len(write_files(Scenario.from_dict(scenario_dict), folder, spacecraft, base_dir))))
+        results.put(("ok", len(write_files(Scenario.from_dict(scenario_dict), folder, spacecraft, base_dir, program))))
     except CfsError as exc:
         results.put(("error", str(exc)))
     except Exception as exc:  # noqa: BLE001 -- any failure of the build is said with its text, never raised
@@ -311,7 +313,8 @@ class CfsSection(QWidget):
         folder, text = self.folder, ""
         self.folder_button.setVisible(folder is not None)
         if folder is not None and run.scenario is not None:
-            text = files_text(folder, run.scenario, self.spacecraft_combo.currentText())
+            text = files_text(folder, run.scenario, self.spacecraft_combo.currentText(),
+                              run.programs.get(self.spacecraft_combo.currentText()))
         self._say(text or "Not written yet for this scenario.")
         set_off_reason(self.write_button, run.scenario is not None, "The scenario has errors: the Problems panel lists them.")
 
@@ -352,8 +355,9 @@ class CfsSection(QWidget):
         if run.scenario is None or self._worker is not None:
             return
         self._show_spacecraft(run.scenario)
-        worker = self._worker = LinkWorker(write_child, (run.scenario.to_dict(), folder, self.spacecraft_combo.currentText(),
-                                                         run.base_dir))
+        spacecraft = self.spacecraft_combo.currentText()
+        worker = self._worker = LinkWorker(write_child, (run.scenario.to_dict(), folder, spacecraft, run.base_dir,
+                                                         run.programs.get(spacecraft)))
         connect_while_alive(worker.finished_ok, self._on_written)
         connect_while_alive(worker.failed, self._on_failed)
         self._writing = (self._folder_key(run), folder)

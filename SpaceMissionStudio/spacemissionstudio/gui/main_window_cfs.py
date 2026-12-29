@@ -68,15 +68,16 @@ def _run_of(window) -> CfsRun:
         scenario = window.scenario_editor.to_scenario()
     except ScenarioValidationError:
         scenario = None
-    return CfsRun(scenario, str(path.parent) if path else None, key)
+    return CfsRun(scenario, str(path.parent) if path else None, key,
+                  window.run_page.sil_programs() if window.run_mode == "sil" else {})
 
 
-def choose_link(window, sil, plain: bool) -> bool:
-    """The link of the run that starts, kept for :func:`worker_options`. ``plain``: a run of the scenario as it is; no
-    other kind has one. False when it cannot run, with the reason in the Problems panel."""
+def choose_link(window, plain: bool) -> bool:
+    """The link of the run that starts, kept for :func:`worker_options`. ``plain``: a run of the scenario as it is,
+    also with a flight software program; no other kind has one. False when it cannot run, with the reason in the Problems panel."""
     section = window.run_page.cfs
     window._cfs_link = None
-    if not plain or sil is not None or not section.wanted:
+    if not plain or not section.wanted:
         return True
     try:
         if window.run_page.ground_link.wanted:

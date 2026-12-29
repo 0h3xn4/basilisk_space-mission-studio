@@ -39,7 +39,8 @@ from ..fsw_export.model import leaves
 from ..fsw_export.packets import PacketField
 from ..schema.cfs import CfsConfig
 from .errors import CfsError
-from .messages import ANY_MODE, FIRST_PORT, LARGEST, PARAMETER, TELEMETRY_HEADER, check_bases
+from .messages import (ADAPTER_COMMANDS, ANY_MODE, FIRST_PORT, FIRST_PROGRAM_COMMAND, LARGEST, LAST_FUNCTION_CODE, PARAMETER,
+                       TELEMETRY_HEADER, check_bases)
 
 _POINTER = 8  # [octets]
 #: The octets of the numbers that a module's settings can have. Only a "double" is a parameter here.
@@ -99,6 +100,14 @@ class FlightSoftware:
     can_disable: bool
     telemetry_base: int  # the first message ID of the telemetry
     command_base: int  # the message ID of the commands
+    program: tuple = ()  # the commands of the user's own program (sil.contract.CommandSpec), from function code 32 on
+
+    @property
+    def commands(self) -> tuple[tuple[int, str, str, tuple[str, ...]], ...]:
+        """All commands, as in :data:`~.messages.ADAPTER_COMMANDS`; each argument of the program's is a ``d``."""
+        return ADAPTER_COMMANDS + tuple(
+            (FIRST_PROGRAM_COMMAND + number, each.name, "d" * each.arguments,
+             tuple(f"argument_{place + 1}" for place in range(each.arguments))) for number, each in enumerate(self.program))
 
     def takes(self, command: str) -> bool:
         """Whether this run has what the adapter's ``command`` is for."""
@@ -113,7 +122,10 @@ def config_of(scenario, spacecraft: str) -> CfsConfig:
 
 
 def read(service, spacecraft: str, graph) -> FlightSoftware:
-    """The flight software in the run that ``service`` has built; ``graph`` is of :func:`graph_of`."""
+    """The flight software in the run that ``service`` has built; ``graph`` is of :func:`graph_of`.
+
+    The user's own program has its own commands. The modules of Basilisk then only show what it should do, so their
+    parameters and modes and the wheels are no commands."""
     from ..ground_link.commands import devices, wheel_modules
 
     config = config_of(service.scenario, spacecraft)
@@ -124,9 +136,18 @@ def read(service, spacecraft: str, graph) -> FlightSoftware:
     effector = handle.rw_state_effector
     wheels = len(effector.rwOutMsgs) if effector is not None and wheel_modules(service, spacecraft) else 0
     modes = tuple(handle.mode_manager.names) if handle.mode_manager is not None else ()
-    return FlightSoftware(spacecraft, tuple(found), tuple(left_out), tuple(parameters(graph)), modes, wheels,
+    values: tuple[Parameter, ...] = ()
+    program: tuple = ()
+    if spacecraft in service.sil_bridges:
+        wheels, modes, program = 0, (), tuple(service.sil_bridges[spacecraft].declared)
+        most = LAST_FUNCTION_CODE + 1 - FIRST_PROGRAM_COMMAND
+        left_out += [f"the command {each.name} of the program: there are {most} function codes" for each in program[most:]]
+        program = program[:most]
+    else:
+        values = tuple(parameters(graph))
+    return FlightSoftware(spacecraft, tuple(found), tuple(left_out), values, modes, wheels,
                           tuple(name for name, _node, _power_w in devices(service, spacecraft)), can_disable(service, graph),
-                          telemetry_base, command_base)
+                          telemetry_base, command_base, program)
 
 
 def graph_of(service, spacecraft: str):

@@ -189,9 +189,6 @@ class CfsSession:
             raise CfsError("a run with cFS cannot have segments")
         if service.ground_link is not None and service.ground_link.settings.commands:
             raise CfsError("commands can come from cFS or from a ground tool, not from both in one run")
-        if self.spacecraft in service.sil_bridges:
-            raise CfsError(f"the flight software of {self.spacecraft} is an external program. The link to cFS has no commands "
-                           "for one yet")
         graph = flight_software.graph_of(service, self.spacecraft)
         self.software = flight_software.read(service, self.spacecraft, graph)
         sim = service.scSim
@@ -201,6 +198,10 @@ class CfsSession:
         self._flight = self._flight_software(service, graph)
         self._commands = commands = self._first_modules(service)
         self._telemetry = self._last_module(service)
+        bridge = service.sil_bridges.get(self.spacecraft)
+        if bridge is not None:
+            bridge.take_commands_from(commands)
+            self._flight.setProgram(bridge.model)
         self._modules += ground_commands.connect(service, self.spacecraft, _Connected(commands, self._flight),
                                                  service.dyn_task_name, self.software.wheels > 0)
         self._set_up()
@@ -216,8 +217,10 @@ class CfsSession:
         flight.setWheels(self.software.wheels)
         for parameter in self.software.parameters:
             flight.addParameter(parameter.address)
+        for command in self.software.program:
+            flight.addProgramCommand(command.name, command.arguments)
         switch = service.spacecraft_handles[self.spacecraft].mode_manager
-        if switch is not None:
+        if self.software.modes:
             flight.setModes(switch, len(switch.names))
         self._modules += [flight, *graph.fsw_models]
         return flight

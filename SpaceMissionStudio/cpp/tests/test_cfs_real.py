@@ -35,12 +35,13 @@ from pathlib import Path
 
 import pytest
 
-from cfs_stand_in import message_id
+from cfs_stand_in import message_id, own_program
 from ground_link_runs import differences, fly, scenario
 
 from spacemissionstudio import api
 from spacemissionstudio.cfs.files import SCHEDULE_COMMAND
-from spacemissionstudio.cfs.session import ADDRESS, CfsLink
+from spacemissionstudio.cfs.session import ADDRESS, CfsLink, CfsSession
+from spacemissionstudio.sil.runner import SilOptions, run_sil
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -131,6 +132,27 @@ def test_a_command_through_cfs_acts_in_the_run(cfs):
     speeds, acted_s = result.series["sat-1.rw_speeds"], result.cfs.commands[0].time_s
     after = speeds.data[speeds.time_s > acted_s + 0.15]
     assert len(after) > 5 and abs(after[:, 1] - after[0, 1]).max() < 1e-3 * abs(after[:, 0] - after[0, 0]).max()
+
+
+def test_the_users_own_program_gets_its_command_from_cfs(cfs, tmp_path):
+    """At real time: the command goes through CI_LAB and the Software Bus, the program takes it, and the actuators get
+    what the program then says."""
+    flown = short(12.0)
+    name = flown.spacecraft[0].name
+    program = own_program(flown, tmp_path / "export")
+    sender = threading.Timer(6.0, lambda: api.cfs_send("32", 0.002))
+    sender.start()
+    link = CfsLink(interval_s=0.0)
+    with CfsSession(link, flown) as session:
+        result, report = run_sil(flown, name, SilOptions(program, cfs=session))
+    sender.join()
+    print("\n".join(result.cfs.summary_lines()), result.cfs.step_late, report.round_trip, sep="\n")
+    (seen,) = result.cfs.commands
+    assert (seen.text, seen.result) == ("program torque 0.002", "accepted")
+    speeds = result.series["sat-1.rw_speeds"]
+    first = speeds.data[:, 0]
+    assert abs(first[speeds.time_s <= seen.time_s] - first[0]).max() < 1e-3 < abs(first[-1] - first[0])
+    assert result.cfs.step_late.median_ms < 2.0
 
 
 def test_when_cfs_is_killed_the_run_goes_on(cfs):

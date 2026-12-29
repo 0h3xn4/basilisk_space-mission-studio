@@ -96,7 +96,7 @@ SRS_TO_COMPONENTS = {
     "SRS-F-18": ["fsw_export/catalog", "fsw_export/sources", "fsw_export/cdecl", "fsw_export/model",
                  "fsw_export/capture", "fsw_export/generate", "fsw_export/documents", "fsw_export/digest",
                  "fsw_export/records", "fsw_export/traceability", "gui/fsw_workbench_widget", "engine/service"],
-    "SRS-F-19": ["sil/contract", "sil/transport", "sil/session", "sil/report", "sil/runner", "sil/bridge",
+    "SRS-F-19": ["sil/contract", "sil/transport", "sil/session", "sil/report", "sil/runner", "sil/bridge", "sil/native",
                  "sil/process", "sil/batch", "sil/commands", "sil/telemetry_link", "fsw_export/capture", "gui/sil_others", "gui/sil_messages",
                  "fil/compilers", "fil/recipe", "gui/build_commands_dialog", "gui/sil_dialog", "gui/sil_comparison_widget", "gui/fsw_workbench_widget", "gui/run_worker",
                  "engine/service"],

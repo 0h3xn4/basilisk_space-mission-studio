@@ -15,6 +15,7 @@
 
 #include "adapter.h"
 
+#include <float.h>
 #include <math.h>
 
 void sms_adapter_start(sms_adapter* adapter, const sms_adapter_table* table)
@@ -97,7 +98,7 @@ static sms_result check(const sms_adapter* adapter, const uint8_t* message, size
         if (table->parameters == 0) {
             return SMS_NOT_IN_THIS_RUN;
         }
-        return command->number < table->parameters && isfinite(command->value) ? SMS_ACCEPTED : SMS_OUT_OF_RANGE;
+        return command->number < table->parameters && fabs(command->value) <= DBL_MAX ? SMS_ACCEPTED : SMS_OUT_OF_RANGE;
     case SMS_SET_MODE:
         if (table->modes == 0) {
             return SMS_NOT_IN_THIS_RUN;
@@ -111,7 +112,7 @@ static sms_result check(const sms_adapter* adapter, const uint8_t* message, size
     case SMS_SET_DEVICE_POWER:
         return check_switch(command, table->devices);
     default:
-        command->arguments = arguments;
+        command->arguments = command->code >= SMS_FIRST_PROGRAM_COMMAND ? arguments : NULL;
         return SMS_ACCEPTED;
     }
 }
@@ -137,10 +138,13 @@ sms_result sms_adapter_take(sms_adapter* adapter, const uint8_t* message, size_t
     return result;
 }
 
-void sms_adapter_refuse(sms_adapter* adapter, sms_result why)
+void sms_adapter_refuse(sms_adapter* adapter, uint8_t code, sms_result why)
 {
-    --adapter->accepted;
+    if (adapter->accepted > 0) { /* a RESET_COUNTERS can have come after it */
+        --adapter->accepted;
+    }
     ++adapter->refused;
+    adapter->last_code = code;
     adapter->last_result = (uint8_t)why;
 }
 
@@ -164,7 +168,8 @@ const char* sms_result_text(sms_result result)
                                                    "refused: wrong length",
                                                    "refused: not in this run",
                                                    "refused: value out of range",
-                                                   "refused: another mode is in force"};
+                                                   "refused: another mode is in force",
+                                                   "refused: by the program"};
     return texts[result];
 }
 

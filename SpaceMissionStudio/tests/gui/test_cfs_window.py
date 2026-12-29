@@ -37,8 +37,8 @@ if not os.environ.get("SMS_GROUND_LINK_LIBRARY"):
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(_ROOT / "cpp" / "tests"), str(_ROOT / "tests")]
 
-from cfs_stand_in import StandIn  # noqa: E402 -- the folders are on the path only now
-from ground_link_runs import free_port  # noqa: E402
+from cfs_stand_in import StandIn, own_program  # noqa: E402 -- the folders are on the path only now
+from ground_link_runs import free_port, scenario  # noqa: E402
 
 from spacemissionstudio import api  # noqa: E402
 
@@ -56,6 +56,10 @@ def bus():
 @pytest.fixture
 def window(qtbot, monkeypatch, tmp_path, bus):
     """The window with 12 s of template 56, connected to the stand-in."""
+    return _window(qtbot, monkeypatch, tmp_path, bus, api.load(api.template("56_flight_software_modes_with_cfs")))
+
+
+def _window(qtbot, monkeypatch, tmp_path, bus, flown):
     from PySide6.QtWidgets import QMessageBox
 
     from spacemissionstudio.gui import cfs_section
@@ -67,7 +71,6 @@ def window(qtbot, monkeypatch, tmp_path, bus):
     found = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
     qtbot.addWidget(found)
     path = tmp_path / "short.json"
-    flown = api.load(api.template("56_flight_software_modes_with_cfs"))
     flown.sim_settings.duration_days = 12.0 / 86400.0  # [day]
     flown.save(path)
     assert found.open_path(path)
@@ -116,6 +119,37 @@ def test_a_run_shows_its_link_and_takes_a_command(window, qtbot):
 
     window.run_page.cfs.on_check.setChecked(False)
     assert window.run_page.live_view_check.isEnabled()
+
+
+def test_a_run_with_the_users_own_program_has_its_commands(qtbot, monkeypatch, tmp_path, bus):
+    """Mode SIL: the program's command is in the dialog with its name, goes to the program, and is in Results."""
+    from spacemissionstudio.gui.cfs_command_dialog import CfsCommandDialog
+
+    flown = scenario("07", 12)
+    program = own_program(flown, tmp_path / "export")
+    window = _window(qtbot, monkeypatch, tmp_path, bus, flown)
+    before = window.run_history.next_number
+    window.set_run_mode("sil")
+    window.show_view(window.run_page)
+    form = window.run_page.sil_form
+    form.path_edit.setText(program)
+    form.consent_check.setChecked(True)
+    assert not window.run_page.cfs.isHidden() and window.run_page.cfs.wanted
+    window.run_action.trigger()
+    live = window.run_page.cfs_live
+    qtbot.waitUntil(lambda: live.view.report is not None and live.view.report.version != "", timeout=_LONG_MS)
+    dialog = CfsCommandDialog(live.software, live)
+    qtbot.addWidget(dialog)
+    assert "SET_MODE" not in [dialog.command_combo.itemText(k) for k in range(dialog.command_combo.count())]
+    dialog.command_combo.setCurrentText("torque (of the program)")
+    dialog.fields["argument_1"].setValue(0.002)
+    assert dialog.meaning_label.text() == "A command of your own program."
+    live.send(*dialog.choice())
+    qtbot.waitUntil(lambda: bool(live.view.report.commands), timeout=_LONG_MS)
+    _end(window, qtbot, before)
+    (seen,) = window.cfs_results.view.report.commands
+    assert (seen.text, seen.result) == ("program torque 0.002", "accepted")
+    assert window._last_run_sil
 
 
 def test_cancel_ends_a_run_at_real_time_soon(window, qtbot):

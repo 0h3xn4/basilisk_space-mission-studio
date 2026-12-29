@@ -34,7 +34,7 @@ import numpy as np
 
 from ..fsw_export.model import leaves
 from .commands import report_lines as command_lines
-from .contract import PortSpec
+from .contract import PortSpec, SilError
 
 MAX_SAMPLES = 5000  # residual time-series samples kept per signal
 
@@ -478,6 +478,7 @@ class Comparator:
         # The program's commands (output ports only) at the sample times, for the live panel (review FSW-UX-15,
         # slice SW-15); NaN where it did not write the port. Not in the report.
         self._commands: list[list[np.ndarray]] = [[] for r, kind in self.readers if kind == "output"]
+        self.sampling = (self.sample_every, MAX_SAMPLES)
         self.steps = 0
         # The largest |residual| of the last step added: (value, signal name); (0.0, "") without one.
         self.step_worst: tuple[float, str] = (0.0, "")
@@ -529,6 +530,35 @@ class Comparator:
         self.last_time_s = time_s
         self.steps += 1
 
+    def load(self, exchange) -> None:
+        """What the bridge in C++ (``sil.native``) has compared so far: it does the work of :meth:`add` in a run. Samples
+        that are here already are not read again."""
+        self.steps = exchange.counter(exchange.StepsCompared)
+        value, port, number, time_s, self.last_time_s, last, last_port, last_number = exchange.series(exchange.Worst, 0)
+        self.worst = (value, *self._name(port, number), time_s, self._unit(port, number)) if value > 0.0 else (0.0, "", 0.0, "")
+        self.step_worst = (last, *self._name(last_port, last_number)) if last > 0.0 else (0.0, "")
+        known = len(self.sample_times)
+        self.sample_times += exchange.series(exchange.SampleTimes, known)
+        for i, (reader, kind) in enumerate(self.readers):
+            if (size := len(reader.names)) == 0:
+                continue
+            for to, which in ((self._max, exchange.Largest), (self._time_of_max, exchange.TimeOfLargest),
+                              (self._max_ref, exchange.LargestReference), (self._sum_sq, exchange.SumOfSquares)):
+                to[i] = np.array(exchange.compared(i, which, 0))
+            self._count[i] = int(exchange.compared(i, exchange.Steps, 0)[0])
+            missing = int(exchange.compared(i, exchange.Missing, 0)[0])
+            for stats in self.stats[i]:
+                stats.steps_missing = missing
+            self._samples[i] += list(np.reshape(exchange.compared(i, exchange.Samples, known * size), (-1, size)))
+            if kind == "output":
+                self._commands[i] += list(np.reshape(exchange.compared(i, exchange.Values, known * size), (-1, size)))
+
+    def _name(self, port: float, number: float) -> tuple[str]:
+        return (self.readers[int(port)][0].names[int(number)],)
+
+    def _unit(self, port: float, number: float) -> str:
+        return self.readers[int(port)][0].units[int(number)]
+
     def live_result(self, spacecraft: str):
         """The residuals and the program's commands sampled so far, as
         plottable series (review FSW-UX-15, slice SW-15):
@@ -572,3 +602,9 @@ class Comparator:
                 report.signals.append(stats)
                 if stats.max_abs_reference > 0.0 or stats.max_abs_error > 0.0 or stats.steps_missing:
                     report.residuals[stats.name] = [float(v) for v in samples[:, j]]
+
+
+def over_the_limit(limit: float, step_worst: tuple[float, str]) -> SilError:
+    """Why a run ends at the "stop above" ``limit``; ``step_worst``: the residual of the step and its signal."""
+    value, name = step_worst
+    return SilError(f"stopped at the first residual over {limit:g}: {name} differs by {value:.6g}")

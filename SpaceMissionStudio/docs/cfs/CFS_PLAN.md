@@ -792,6 +792,25 @@ links must use `sys.monitoring`.
   software that the user writes in Python.
 - Until then the four paths stay as they are.
 
+**Steps A and B are built** (milestone M4, decisions CFS-45 to CFS-53). The
+exchange, the faults, the comparison, the traces and the pace are in one C++
+module, `cpp/sil`. The results, the reports, the traces and the packets are
+the same, bit for bit. Without the C++ part, the exchange in Python does the
+work. The table has 5,000 steps of template 07 (300 beside a thread). The
+own step of the program, in C, takes 0.004 ms:
+
+| A round trip: median, 99 % | In Python | In C++ |
+|---|---|---|
+| Unix socket | 0.18 ms, 0.35 ms | 0.14 ms, 0.33 ms |
+| Pipes | 0.40 ms, 0.71 ms | 0.11 ms, 0.27 ms |
+| Unix socket, beside a Python thread that computes | 15.9 ms, 31.4 ms | 0.31 ms, 0.53 ms |
+| Pipes, beside a Python thread that computes | 16.3 ms, 27.6 ms | 0.25 ms, 0.56 ms |
+
+**The pace beside a Python thread stays a limit.** In a run of 20 s at real
+time, the largest delay went from 6.0 s to 1.7 s. The rest comes from the
+app's own Python models (13.2), which wait for that thread. In the window,
+only a run with cFS has a process of its own (CFS-36).
+
 ### 13.4 The check
 
 A new test, `tests/test_no_python_in_timed_paths.py`, in the manner of

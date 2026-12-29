@@ -133,6 +133,22 @@ def test_the_spacecraft_dialog_hands_back_what_it_was_given(qtbot):
             dialog.deleteLater()
 
 
+def test_the_spacecraft_form_keeps_the_sections_that_have_a_page_of_their_own(qtbot):
+    """Scenario › Ground link and Scenario › NASA cFS: a change of the mass must not remove what the user set there."""
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+    from spacemissionstudio.schema import load_scenario
+    from spacemissionstudio.schema.cfs import CfsConfig
+    from spacemissionstudio.schema.ground_link import GroundLinkConfig
+
+    spacecraft = load_scenario(next(path for path in _ALL if path.name.startswith("07_"))).spacecraft[0]
+    spacecraft.ground_link, spacecraft.cfs = GroundLinkConfig(interval_s=5.0), CfsConfig(interval_s=0.5)
+    dialog = SpacecraftEditorDialog(spacecraft)
+    qtbot.addWidget(dialog)
+    dialog.dry_mass_kg.setValue(spacecraft.dry_mass_kg + 1.0)
+    edited = dialog.to_dataclass()
+    assert (edited.ground_link, edited.cfs) == (spacecraft.ground_link, spacecraft.cfs)
+
+
 # -- units in the fields --------------------------------------------------------------
 
 def test_the_fields_show_their_units(window):

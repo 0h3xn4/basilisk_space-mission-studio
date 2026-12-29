@@ -48,11 +48,12 @@ def cmd_cfs(args: argparse.Namespace) -> int:
         if args.action == "files":
             from ..cfs.files import STEPS_NAME, write_files
 
-            written = write_files(scenario, args.out, args.spacecraft, str(args.scenario.resolve().parent))
+            written = write_files(scenario, args.out, args.spacecraft, str(args.scenario.resolve().parent), args.sil)
             print("\n".join(f"written: {path}" for path in written))
             print(f"{STEPS_NAME} has the steps.")
             return 0
-        print("\n".join(describe.lines(describe.describe(scenario, args.spacecraft, str(args.scenario.resolve().parent)))))
+        print("\n".join(describe.lines(describe.describe(scenario, args.spacecraft, str(args.scenario.resolve().parent),
+                                                            args.sil))))
     except ScenarioValidationError as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 1
@@ -103,8 +104,9 @@ def add_cfs_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 @contextlib.contextmanager
-def cfs_session_of(args: argparse.Namespace, scenario):
-    """The run's link to cFS as ``args`` ask for it, or None. Prints what it did after the run."""
+def cfs_session_of(args: argparse.Namespace, scenario, spacecraft: str | None = None):
+    """The run's link to cFS as ``args`` ask for it, or None. Prints what it did after the run. ``spacecraft``: whose
+    flight software it is when ``args`` do not say so."""
     from dataclasses import replace
 
     from ..cfs.errors import CfsError
@@ -117,7 +119,7 @@ def cfs_session_of(args: argparse.Namespace, scenario):
     from ..cfs.session import CfsSession
 
     try:
-        link = replace(args.cfs, spacecraft=args.cfs_spacecraft, copy_port=args.cfs_copy, wait_for=args.cfs_lockstep,
+        link = replace(args.cfs, spacecraft=args.cfs_spacecraft or spacecraft, copy_port=args.cfs_copy, wait_for=args.cfs_lockstep,
                        pace=args.cfs_lockstep is None)
     except ValueError as exc:
         raise CfsError(str(exc)) from None
@@ -140,8 +142,11 @@ def add_cfs_command(subparsers) -> None:
     for action in (describe, files):
         action.add_argument("scenario", type=Path)
         action.add_argument("--spacecraft", metavar="NAME", default=None, help="which one (default: the only one)")
+        action.add_argument("--sil", metavar="PROGRAM", default=None,
+                            help="for a run of 'sil' with this program: starts it, asks which commands it takes, and ends it")
     send = actions.add_parser("send", help="send one command through cFS to the run that is connected")
-    send.add_argument("command", metavar="COMMAND", help="a name that 'cfs describe' lists, such as SET_WHEEL_AVAILABLE, or "
+    send.add_argument("command", metavar="COMMAND", help="a name that 'cfs describe' lists, such as SET_WHEEL_AVAILABLE, the "
+                                                         "function code of a command of your own program, such as 32, or "
                                                          "MESSAGE_ID:FUNCTION_CODE of any app of cFS, such as 0x1808:0")
     send.add_argument("arguments", nargs="*", metavar="ARGUMENT",
                       help="its numbers; for MESSAGE_ID:FUNCTION_CODE its octets as hexadecimal digits")

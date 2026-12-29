@@ -32,7 +32,9 @@ The window is in no installer yet.
 (`spacemissionstudio/ground_link/extension.py`, decision GL-28). `SMS_GROUND_LINK_LIBRARY` names the folder of your
 own build. There is no version of it in Python (decision NP-1), so an install from source has no ground link.
 The modules of `cfs/` are in the same extension: they put a run on the Software Bus of NASA cFS
-(`spacemissionstudio/cfs/session.py`, decision CFS-20).
+(`spacemissionstudio/cfs/session.py`, decision CFS-20). `sil/` is there too: the exchange with a flight software
+program, step by step (`spacemissionstudio/sil/native.py`, decision CFS-45). An install without it uses the Python
+exchange (`sil/bridge.py`), with the same results.
 
 | Folder | What it holds | Needs |
 |---|---|---|
@@ -47,6 +49,7 @@ The modules of `cfs/` are in the same extension: they put a run on the Software 
 | `link/` | The packets of a link to another program, without Basilisk and without a socket | Standard C++20 |
 | `ground_link/` | The ground link, with a build of its own | Basilisk's `bsk-sdk`, SWIG, NumPy, Python 3.14 |
 | `cfs/` | The link to NASA cFS: `cfs_message.h` and `adapter.c` in C99 without Basilisk, and the modules of a run | C99; for the modules the same as `ground_link/` |
+| `sil/` | The exchange with a flight software program: the socket or pipes, the frames, the faults, the residuals, the traces and the pace | C++20; for the module the same as `ground_link/` |
 | `app/` | `sms-run-window`: opens a scenario, runs it, draws the results while it runs | Qt Widgets |
 | `tests/` | The tests of all of these | Qt Test, a Python with SpaceMissionStudio and Basilisk |
 
@@ -90,7 +93,8 @@ grep -E "^(bsk-sdk|numpy|swig)==" packaging/constraints-extension-hashes.txt > /
 python -m pip install --require-hashes --only-binary :all: --no-deps --target /tmp/tools -r /tmp/tools.txt
 PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/ground_link -B /tmp/link -DPython3_EXECUTABLE="$(command -v python)"
 PYTHONPATH=/tmp/tools cmake --build /tmp/link
-SMS_GROUND_LINK_LIBRARY=/tmp/link/ground_link python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_cfs_run.py
+SMS_GROUND_LINK_LIBRARY=/tmp/link/ground_link python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_cfs_run.py \
+  cpp/tests/test_sil_exchange.py
 ```
 
 The tests with the real cFS need a built one. The script clones it from its own project (a few minutes):

@@ -79,6 +79,11 @@ class PacketTap:
         sender = _NativeSender if extension.extension() is not None else _PythonSender
         self._sender = sender(link, list(zip(packets(graph), sizes, strict=True)))
 
+    def join(self, exchange) -> None:
+        """Before the first step of a run whose bridge is in C++: it sends the packets then."""
+        self.inner.join(exchange)
+        self._sender.join(exchange)
+
     def reset(self, time_ns: int, payloads) -> None:
         self.inner.reset(time_ns, payloads)
 
@@ -104,9 +109,13 @@ class _NativeSender:
         self._link = extension.extension().GroundLink()
         self._link.open(False, link.port, 0, 1.0)  # UDP, no commands; the limit is for TCP
         self._module, offsets = extension.port_telemetry(self._link, ports, round(link.interval_s * 1e9))
+        self._offsets = [int(offset) for offset in offsets]
         address = self._module.bufferAddress()
         self._places = [(address + offset, size) for offset, (_, size) in zip(offsets, ports, strict=True)]
         self.due = self._module.due
+
+    def join(self, exchange) -> None:
+        exchange.setPackets(self._module, self._offsets)
 
     def send(self, time_ns: int, payloads) -> None:
         for (address, size), payload in zip(self._places, payloads):

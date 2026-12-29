@@ -141,3 +141,41 @@ class StandIn:
             self.send(telemetry(TIME, struct.pack("<BxH", self._time_commands % 256, flags).ljust(32, b"\0"), self._now()))
         if number in self.subscribed:
             self.send(message)
+
+
+# -- a program of the user in place of the flight software -----------------------------------------------------------------
+
+_PROGRAM = '''
+import fsw_ports
+import sms_sil
+
+
+class FlightSoftware:
+    COMMANDS = {"torque": 1, "safe": 0}
+
+    def reset(self, inputs, time_s):
+        self.torque = 0.0
+        sms_sil.event("warning" if time_s else "info", "reset", f"at {time_s:g}")
+
+    def step(self, inputs, outputs, time_s):
+        outputs["rwMotorTorque_rwMotorTorqueOutMsg"].motorTorque = [self.torque]
+
+    def command(self, name, arguments, time_s):
+        if name == "torque" and abs(arguments[0]) > 0.01:
+            return "over the limit"
+        self.torque = arguments[0] if name == "torque" else 0.0
+
+
+if __name__ == "__main__":
+    sms_sil.main(FlightSoftware, fsw_ports, name="mine")
+'''
+
+
+def own_program(flown, folder) -> str:
+    """The starter in Python for the first spacecraft, exported into ``folder``, with the flight software above in it."""
+    from spacemissionstudio.fsw_export.records import export_flight_software
+
+    export_flight_software(flown, flown.spacecraft[0].name, folder, steps=5)
+    path = folder / "python" / "fsw_starter.py"
+    path.write_text(_PROGRAM, encoding="utf-8")
+    return str(path)

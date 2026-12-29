@@ -179,7 +179,7 @@ void GroundCommands::take(const Command& command, bool answers, std::uint64_t cu
         state_->record_.append(line);
     }
     if (command.spec->effect == CommandState::Program) {
-        forProgram_.push_back({line, command, answers});
+        forProgram_.push_back({command, answers});
         return;
     }
     if (command.spec->effect == CommandState::WheelAvailable) {
@@ -204,9 +204,14 @@ void GroundCommands::writeDevice(std::size_t index, std::uint64_t currentSimNano
     devices_[index]->set(!state_->off_[index], moduleID, currentSimNanos);
 }
 
-std::string GroundCommands::nextForProgram() const
+bool GroundCommands::nextForProgram(std::string& name, std::vector<double>& numbers)
 {
-    return forProgram_.empty() ? std::string() : forProgram_.front().line;
+    if (forProgram_.empty()) {
+        return false;
+    }
+    name = forProgram_.front().command.spec->name;
+    numbers = forProgram_.front().command.arguments;
+    return true;
 }
 
 void GroundCommands::answerProgram(bool accepted)

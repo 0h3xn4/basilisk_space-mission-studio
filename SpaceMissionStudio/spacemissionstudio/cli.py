@@ -1267,6 +1267,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
     """Run a spacecraft's flight software as an external program, in the loop."""
     import shlex
 
+    from .cfs.errors import CfsError
     from .ground_link.session import GroundLinkError
     from .sil.contract import SilError
     from .sil.runner import OtherProgram, SilOptions, SilRunError, run_sil
@@ -1306,8 +1307,8 @@ def cmd_sil(args: argparse.Namespace) -> int:
         # handler, not SIG_IGN, so the wrapper itself starts with the default action.
         previous_sigint = signal.signal(signal.SIGINT, lambda signum, frame: None)
     try:
-        with session_of(args, scenario, args.trace_dir) as session:
-            options.ground_link = session
+        with cfs_session_of(args, scenario, args.spacecraft) as options.cfs, \
+                session_of(args, scenario, args.trace_dir) as options.ground_link:
             result, report = _sil_runner(args, scenario, run_sil)(scenario, args.spacecraft, options,
                                                                   on_started=started)
     except SilRunError as exc:
@@ -1324,7 +1325,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
             _write_sil_outputs(args, exc.report, partial=True)  # the reason is the JSON's first warning
             _sil_failed_run(args, exc.report, str(exc))
         return 1
-    except (SilError, GroundLinkError) as exc:
+    except (SilError, GroundLinkError, CfsError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         if args.report or args.residuals_csv:
             print("  no report written: the run did not start", file=sys.stderr)
@@ -2197,6 +2198,7 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--summary-md", type=Path, default=None, metavar="PATH",
                        help="write the checks as a Markdown table (for a CI job summary)")
     add_link_arguments(p_sil, "the folder of --trace-dir")
+    add_cfs_arguments(p_sil)
     p_sil.set_defaults(func=cmd_sil)
 
 

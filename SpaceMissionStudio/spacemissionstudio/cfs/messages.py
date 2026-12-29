@@ -49,6 +49,7 @@ ADAPTER_COMMANDS = (
     (8, "SET_WHEEL_AVAILABLE", "HH", ("wheel", "available")),
     (9, "SET_DEVICE_POWER", "HH", ("device", "on")),
 )
+FIRST_PROGRAM_COMMAND, LAST_FUNCTION_CODE = 32, 127  # the commands of the user's own program, each argument a double
 ANY_MODE = 0xFFFF
 #: What the arguments mean, and their kinds as numpy writes them.
 ARGUMENT_KINDS = {"I": "<u4", "H": "<u2", "d": "<f8"}
@@ -83,7 +84,13 @@ def check_bases(telemetry: int, command: int) -> None:
 
 
 def command_arguments(name: str, values: list[float]) -> tuple[int, bytes]:
-    """The function code and the arguments of a command to the adapter."""
+    """The function code and the arguments of a command to the adapter. The
+    ``name`` of a command of the user's own program is its function code."""
+    if name.isdecimal():  # a command of the user's own program
+        if not FIRST_PROGRAM_COMMAND <= int(name) <= LAST_FUNCTION_CODE:
+            raise CfsError(f"the commands of a program have the function codes {FIRST_PROGRAM_COMMAND} to {LAST_FUNCTION_CODE}, "
+                           f"not {name}")
+        return int(name), struct.pack(f"<{len(values)}d", *values)
     found = next((entry for entry in ADAPTER_COMMANDS if entry[1] == name.upper()), None)
     if found is None:
         raise CfsError(f"the adapter has no command {name}. It has {', '.join(entry[1] for entry in ADAPTER_COMMANDS)}")

@@ -13,6 +13,7 @@
 //  are listed in THIRD_PARTY_NOTICES.
 //
 
+#include "fine_timer.hpp"
 #include "transport.hpp"
 
 #include <algorithm>
@@ -25,6 +26,8 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <windows.h>
+#include <timeapi.h>
 #else
 #include <cerrno>
 #include <fcntl.h>
@@ -371,5 +374,20 @@ bool Transport::full()
     const std::scoped_lock lock(arriving_);
     return arrived_.size() >= kMostWaiting;
 }
+
+// -- fine_timer.hpp ----------------------------------------------------------------------------------------------
+
+#ifdef _WIN32
+FineTimer::FineTimer() : granted_(timeBeginPeriod(1) == TIMERR_NOERROR) {}
+FineTimer::~FineTimer()
+{
+    if (granted_) {
+        timeEndPeriod(1);
+    }
+}
+#else
+FineTimer::FineTimer() = default;
+FineTimer::~FineTimer() = default;
+#endif
 
 }  // namespace sms::link

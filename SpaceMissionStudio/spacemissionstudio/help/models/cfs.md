@@ -10,8 +10,8 @@ the errors. [Connect a run to NASA cFS](../user-manual/cfs.md) has the steps,
 in the app and on the
 [command line](../user-manual/command-line.md#a-run-on-the-software-bus-of-cfs).
 
-**Not in this version:** stored commands, and a flight software program of
-your own (SIL). They come later ([plan](../cfs/CFS_PLAN.md)).
+**Not in this version:** stored commands. They come later
+([plan](../cfs/CFS_PLAN.md)).
 
 ## Files for the cFS
 
@@ -96,7 +96,7 @@ have the byte order of the processor, as in each cFS app.
 | ID | Message | When |
 |---|---|---|
 | `0x0A00` | `SMS_HK`: how many commands acted and how many did not, a heartbeat, the mode, on or off, the last command and its result | Once each second |
-| `0x0A02` | `SMS_EVENT`: a number, a kind (2 for information, 3 for an error) and a text | For each command |
+| `0x0A02` | `SMS_EVENT`: a number, a kind (1 for debug, 2 for information, 3 for an error) and a text | For each command, a new mode, and each event of [your own program](#a-flight-software-program-of-your-own) |
 | `0x0A03` | `SMS_PARAMETER`: the number of a parameter, how many there are, and its value | After `DUMP_PARAMETERS` |
 | `0x0A10` and up | One for each port of the flight software: its Basilisk message, as it is in the memory | Once in each second of the simulation, or as the scenario says |
 
@@ -136,6 +136,30 @@ Bus. TO_LAB sends it on to the run.
   after `SET_PARAMETER`.
 - The conditions of the scenario change the modes too. With a cFS, a C++
   module does this work in place of the Python one, with the same results.
+
+## A flight software program of your own
+
+A run of `sil` can have a cFS too. Your program is then the flight software,
+and cFS sees what your program writes.
+
+- The commands that your program declares have the function codes 32, 33 and
+  so on, in the order of the declaration. Each argument is a `double`.
+- A command goes to the program in the step in which it arrived. `SMS_EVENT`
+  has the answer of the program: accepted, or refused by the program.
+- The events that your program reports go to cFS as `SMS_EVENT`. cFS has no
+  kind for a warning, so its text starts with "warning:".
+- `RESET` starts your program again: it gets a second `RESET` with the inputs
+  of this step. `DISABLE`, `ENABLE` and `SET_DEVICE_POWER` act as above.
+- `SET_PARAMETER`, `SET_MODE` and `SET_WHEEL_AVAILABLE` are refused. They are
+  for the modules of Basilisk. In this run those modules only show what your
+  program should do.
+- `cfs describe` and `cfs files` with `--sil PROGRAM` start your program, ask
+  for its commands, and end it.
+- The inputs that `--trace-dir` records do not have a `RESET` from cFS. The
+  report says so when there was one.
+
+The program needs no change and no part of cFS. The app talks to it as in
+each [run in the loop](../user-manual/flight-software-and-sil.md).
 
 ## The time
 
@@ -190,7 +214,7 @@ for the message that you name, for at most 0.5 s.
 ## Limits
 
 - One spacecraft has its flight software on the bus.
-- In the app, only a single run can have cFS. The run is in a process of its
+- In the app, a single run and a run in the loop (SIL) can have cFS. The run is in a process of its
   own, so the window does not hold it up. The live 3D View cannot follow it.
 - A run is one segment, so it can be as long as the longest single run
   ([The scenario file's limits](scenario-limits.md)).

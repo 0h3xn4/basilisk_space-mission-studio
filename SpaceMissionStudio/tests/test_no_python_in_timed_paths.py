@@ -25,7 +25,8 @@ cases the work belongs in C++ (``cpp/``).
 
 The window has the same rule in "Never freeze" and is not part of this. The
 tests of the two links count the Python functions in a step
-(``cpp/tests/test_cfs_run.py``, ``cpp/tests/test_ground_link_run.py``)."""
+(``cpp/tests/test_cfs_run.py``, ``cpp/tests/test_ground_link_run.py``,
+``cpp/tests/test_sil_exchange.py``)."""
 
 import ast
 from pathlib import Path
@@ -35,8 +36,7 @@ PACKAGE = Path(__file__).resolve().parents[1] / "spacemissionstudio"
 SHOWN = "a duration that a report, a log or a page shows"
 BEFORE = "waits before a run, outside its steps"
 FILES = "tries again when another program holds a file"
-MOVES_A = "NP-2: moves to C++ with the exchange (step A of the cFS plan)"
-MOVES_B = "NP-2: moves to C++ with the pace and the telemetry (step B)"
+SOURCE_INSTALL = "NP-2: only in an installation without the C++ extension, whose module does this work (CFS-45)"
 MOVES_D = "NP-2: moves to C++ with the 3D view (step D)"
 
 #: Module: why it looks at a clock, sleeps or has a socket.
@@ -56,12 +56,13 @@ ALLOWED = {
     "fsw_export.templates.sms_sil": "the starter for flight software that the user writes in Python (NP-2)",
     "ground_link.session": BEFORE,
     "operations.analysis": SHOWN,
-    "sil.pacing": MOVES_B,
+    "sil.native": "sets an option of the socket, before the first step",
+    "sil.pacing": SOURCE_INSTALL,
     "sil.process": "the time limit for a program to end",
-    "sil.session": MOVES_A,
-    "sil.telemetry_link": MOVES_B,
+    "sil.session": SOURCE_INSTALL,
+    "sil.telemetry_link": SOURCE_INSTALL,
     "sil.testing": SHOWN,
-    "sil.transport": MOVES_A,
+    "sil.transport": SOURCE_INSTALL + "; and the connection before the first step",
     "thermal.progress": SHOWN,
 }
 CLOCKS = {"sleep", "perf_counter", "perf_counter_ns", "monotonic", "monotonic_ns"}

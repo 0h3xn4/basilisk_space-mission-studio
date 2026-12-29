@@ -27,6 +27,7 @@
 #include "groundTelemetry.h"
 #include "portTelemetry.h"
 #include "cfsModules.h"
+#include "silExchange.h"
 %}
 
 %pythoncode %{
@@ -35,6 +36,7 @@ from Basilisk.architecture.swig_common_model import *
 %include "std_string.i"
 %include "std_vector.i"
 %template() std::vector<double>;
+%template() std::vector<int>;
 %include "stdint.i"
 %include "swig_conly_data.i"
 %include "sys_model.i"
@@ -49,6 +51,10 @@ struct DeviceCmdMsg_C;
 struct DeviceStatusMsg_C;
 struct RWAvailabilityMsg_C;
 %include "device_switch.h"
+%ignore ProgramLink::nextForProgram;  /* for C++ only */
+%ignore GroundCommands::nextForProgram;
+%ignore CfsCommands::nextForProgram;
+%include "program_link.hpp"
 %include "groundCommands.h"
 
 /* The link to NASA cFS (cpp/cfs). */
@@ -66,6 +72,9 @@ struct RWSpeedMsg_C;
 %naturalvar ModeSwitch::wheel_limits_rad_s;  /* a list of Python for it */
 %include "modeSwitch.h"
 %include "cfsModules.h"
+
+/* The exchange with a flight software program (cpp/sil). */
+%include "silExchange.h"
 
 %pythoncode %{
 import sys

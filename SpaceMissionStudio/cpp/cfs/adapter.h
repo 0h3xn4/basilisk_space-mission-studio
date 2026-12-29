@@ -58,6 +58,7 @@ typedef enum {
     SMS_NOT_IN_THIS_RUN, /* the scenario has no such part */
     SMS_OUT_OF_RANGE,
     SMS_OTHER_MODE, /* the mode in force is not the one that the command starts from */
+    SMS_PROGRAM_REFUSED, /* the user's own program does not take it */
     SMS_RESULTS
 } sms_result;
 
@@ -97,7 +98,7 @@ typedef struct {
 } sms_housekeeping;
 
 enum { SMS_EVENT_TEXT = 104 };
-typedef enum { SMS_INFORMATION = 2, SMS_ERROR = 3 } sms_event_kind; /* as the event types of cFE */
+typedef enum { SMS_DEBUG = 1, SMS_INFORMATION = 2, SMS_ERROR = 3 } sms_event_kind; /* as the event types of cFE */
 typedef struct {
     uint32_t number;
     uint32_t kind;
@@ -118,7 +119,7 @@ void sms_adapter_start(sms_adapter* adapter, const sms_adapter_table* table);
 sms_result sms_adapter_take(sms_adapter* adapter, const uint8_t* message, size_t octets, sms_command* command);
 
 /* A command that the caller could not do after all. */
-void sms_adapter_refuse(sms_adapter* adapter, sms_result why);
+void sms_adapter_refuse(sms_adapter* adapter, uint8_t code, sms_result why);
 
 const char* sms_function_name(unsigned code);
 const char* sms_result_text(sms_result result);

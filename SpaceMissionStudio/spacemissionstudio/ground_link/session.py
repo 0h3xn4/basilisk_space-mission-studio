@@ -219,7 +219,7 @@ class GroundLinkSession:
         if self.settings.commands or any(name == spacecraft for name, _ in self.settings.repeat):
             self._modules += commands.connect(service, spacecraft, module, service.dyn_task_name, bridge is None)
         if bridge is not None:
-            bridge.ground = commands.ProgramCommands(module, self._links[spacecraft])
+            bridge.take_commands_from(module)
         service.scSim.AddModelToTask(_COMMAND_TASK, module)
         self._modules.append(module)
 
