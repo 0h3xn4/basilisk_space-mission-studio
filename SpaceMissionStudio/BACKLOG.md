@@ -105,6 +105,9 @@ features, is in "Done". These two follow, in this order.
     this computer only. Without the link, no result changes.
   - Result of phase 1: one pull request with the brief, the trial and the
     design. It has no production code.
+  - State, 2026-12-29: phase 1 is finished. The design is
+    `docs/ground-link/GROUND_LINK_PLAN.md`. Its section 14 has the questions
+    for the owner.
   - Gate: do not merge the pull request, and do not start phase 2, until
     the owner approves the design in writing. The general permission to
     merge does not apply here.
