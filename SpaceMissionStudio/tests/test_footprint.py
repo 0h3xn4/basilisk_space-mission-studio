@@ -28,6 +28,7 @@ from spacemissionstudio import api
 from spacemissionstudio.analyses import coverage
 from spacemissionstudio.engine import footprint, scene3d
 from spacemissionstudio.engine.results import ResultSet, TimeSeries
+from spacemissionstudio.schema import payloads
 
 BODY = footprint.Ellipsoid(6378.1366, 6356.7519)  # [km]
 BALL = footprint.Ellipsoid(6378.0, 6378.0)  # [km]
@@ -209,3 +210,54 @@ def test_an_area_around_a_pole_reaches_the_map_s_edge(pole_deg):
     assert min(area[:, 1].min() for area in areas) <= -180.0 and max(area[:, 1].max() for area in areas) >= 180.0
     for area in areas:
         assert np.sum(area[:, 0] == pole_deg) == 2 and np.ptp(area[:, 1]) == pytest.approx(360.0)
+
+
+# -- the payloads (decision PAY-31) ---------------------------------------------------------------------------
+
+
+def _payload_looks():
+    scenario = api.load(api.template("55_earth_observation_payloads"))
+    return scenario, footprint.ground_looks(scenario.spacecraft[0], scenario)
+
+
+def test_the_payloads_that_look_at_the_ground_have_their_own_field_of_view():
+    """The camera, the radar, the infrared camera, the altimeter and the antenna of template 55. A receiver reaches to the
+    horizon and would hide them, and the camera for debris looks away: they are not drawn."""
+    _scenario, looks = _payload_looks()
+    assert [look.name for look in looks] == ["camera", "radar", "infrared", "altimeter", "broadband"]
+    assert {look.kind for look in looks} == {"payload"}
+    for look in looks:
+        np.testing.assert_allclose(np.linalg.norm(look.directions_b, axis=1), 1.0)
+        around = np.cross(look.directions_b, np.roll(look.directions_b, -1, axis=0)) @ look.axis_b
+        assert (around > 0.0).all(), look.name  # right-handed about the axis
+
+
+def test_the_outline_of_a_payload_on_the_ground_is_as_wide_as_its_strip():
+    """The camera of template 55, straight down from its orbit, against its design case. Along the flight it is the least
+    that is drawn, because a line of pixels is only metres wide."""
+    from spacemissionstudio.payloads import design, outline
+
+    scenario, looks = _payload_looks()
+    case = design.design_case(scenario, "camera")
+    look, height = looks[0], case.value("Altitude")
+    # axes of the body-fixed frame: x up, y along the flight, z to its left
+    along, right, down = outline.axes(scenario.payloads.payload("camera"), scenario.spacecraft[0])
+    dcm = np.array([-down, along, -right])
+    (edge,) = footprint.outlines(look, [[BODY.equatorial_km + height, 0.0, 0.0]], [dcm], BODY)
+    assert np.ptp(edge[:, 2]) == pytest.approx(case.value("Swath"), rel=0.01)
+    assert np.ptp(edge[:, 1]) == pytest.approx(2.0 * height * math.tan(math.radians(outline.LEAST_DRAWN_DEG)), rel=0.01)
+
+
+def test_a_payload_on_a_mounted_camera_takes_its_place():
+    """One field of view for one instrument; a payload of another spacecraft, or one that cannot be placed, has none."""
+    scenario = api.load(api.template(CAMERA))
+    (camera,) = footprint.ground_looks(scenario.spacecraft[0], scenario)
+    payload = payloads.PayloadConfig("scanner", "optical", equipment=camera.name, along_b=[0.1, 0.7, 0.4],
+                                     optical=payloads.OpticalConfig(bands=[payloads.OpticalBandConfig("red")]))
+    scenario.payloads = payloads.PayloadsConfig(items=[payload])
+    (look,) = footprint.ground_looks(scenario.spacecraft[0], scenario)
+    assert look.name == "scanner" and look.axis_b == pytest.approx(camera.axis_b)
+    payload.spacecraft = ["another"]
+    assert [look.name for look in footprint.ground_looks(scenario.spacecraft[0], scenario)] == [camera.name]
+    payload.spacecraft, payload.equipment = [], "no such camera"
+    assert [look.name for look in footprint.ground_looks(scenario.spacecraft[0], scenario)] == [camera.name]

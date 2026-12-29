@@ -222,7 +222,7 @@ def run_scene(scenario, result):
 
 def add_run(found: TargetViews, scenario, result, cancelled: Callable[[], bool] = lambda: False) -> None:
     """Look for the targets of ``found`` in a finished run."""
-    if found.targets and any(footprint.ground_looks(spacecraft) for spacecraft in scenario.spacecraft):
+    if found.targets and any(footprint.ground_looks(spacecraft, scenario) for spacecraft in scenario.spacecraft):
         found.extend(run_scene(scenario, result), cancelled)
 
 

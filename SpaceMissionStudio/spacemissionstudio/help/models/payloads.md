@@ -3,7 +3,7 @@
 A payload is an instrument that a mission is flown for. A scenario can hold
 some in its `payloads` section. This page tells what all kinds of payload
 share: the design case, the way along a run, and how the values go to a
-run. Code: `payloads/` and `schema/payloads.py`. Decisions: PAY-1 to PAY-30.
+run. Code: `payloads/` and `schema/payloads.py`. Decisions: PAY-1 to PAY-31.
 Template 55 shows it.
 
 | Kind | Page |

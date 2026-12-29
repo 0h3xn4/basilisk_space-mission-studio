@@ -2358,9 +2358,17 @@ of the kind **camera** and give it a position, a boresight and a field of
 view. The field of view is the full angle of the cone. Templates 35, 36
 and 43 have such a camera.
 
+**A payload** of [Scenario › Payloads](#payloads) shows in the same way: a
+camera, a radar, an altimeter or a broadband antenna. It has the form of
+its own field of view, and takes the place of the mounted camera whose
+look direction it uses. The view draws a line of pixels or a laser spot at
+least 0.2° wide. Receivers are not drawn, because they reach to the
+horizon. Template 55 has several payloads.
+
 **When there is nothing to see:**
 
-* the spacecraft has no camera with a boresight and a field of view;
+* the spacecraft has no camera with a boresight and a field of view, and
+  no payload that looks at the ground;
 * the run has no attitude. The view then draws the spacecraft facing the
   Earth, but this is not where the camera points;
 * the camera looks away from the ground, for example during a slew;

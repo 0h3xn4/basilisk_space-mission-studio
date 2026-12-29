@@ -531,26 +531,29 @@ class Kind:
     ground: bool = True
     #: whether its data goes into the memory of the spacecraft
     stores: bool = True
+    #: the form of its field of view on the globe and the map: "rectangle", "round", or "" for one that is not drawn
+    outline: str = ""
 
 
 KINDS = {
     "optical": Kind(_optical_part, lambda d: (optical.half_angle_deg(d), optical.half_angle_along_deg(d)),
                     optical.resolution_m, lambda d: d.min_sun_elevation_deg,
-                    lambda d: (optical.smallest_pitch_um(d), d.focal_length_mm)),
+                    lambda d: (optical.smallest_pitch_um(d), d.focal_length_mm), outline="rectangle"),
     "infrared": Kind(_infrared_part, lambda d: (optical.half_angle_deg(d), optical.half_angle_along_deg(d)),
-                     infrared.resolution_m, detector=lambda d: (d.pixel_pitch_um, d.focal_length_mm)),
+                     infrared.resolution_m, detector=lambda d: (d.pixel_pitch_um, d.focal_length_mm),
+                     outline="rectangle"),
     "radar": Kind(_radar_part, lambda d: (radar.half_elevation_deg(d), radar.half_azimuth_deg(d)), radar.resolution_m,
-                  least_off_nadir_deg=radar.half_elevation_deg, area_part=radar.area_part),
+                  least_off_nadir_deg=radar.half_elevation_deg, area_part=radar.area_part, outline="rectangle"),
     "receiver": Kind(_receiver_part, lambda d: (receiver.half_angle_deg(d), receiver.half_angle_deg(d)), images=False,
                      along=_receiver_along),
     "occultation": Kind(_occultation_part, lambda d: (min(d.azimuth_deg, 89.0), 1.0), images=False, along=_occultation_along),
     "altimeter": Kind(_altimeter_part, lambda d: (altimeter.half_angle_deg(d), altimeter.half_angle_deg(d)), images=False,
-                      along=_altimeter_along),
+                      along=_altimeter_along, outline="round"),
     "surveillance": Kind(_surveillance_part, lambda d: (surveillance.half_angle_deg(d, d.pixels_across),
                                                         surveillance.half_angle_deg(d, d.pixels_along)), images=False,
                          along=_surveillance_along, ground=False),
     "broadband": Kind(_broadband_part, lambda d: (broadband.half_angle_deg(d), broadband.half_angle_deg(d)), images=False,
-                      along=_broadband_along, stores=False),
+                      along=_broadband_along, stores=False, outline="round"),
 }
 
 

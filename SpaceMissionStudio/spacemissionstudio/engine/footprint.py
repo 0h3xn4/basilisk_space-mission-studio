@@ -21,8 +21,9 @@ for Results › 3D View (decisions FOV-1 to FOV-5).
 
 * **What looks** (:class:`GroundLook`): the edge of a field of view as a
   closed loop of unit directions in the body frame, so any shape of field
-  of view is one. :func:`ground_looks` gives those of a spacecraft: today
-  the cone of each mounted camera with a boresight and a field of view.
+  of view is one. :func:`ground_looks` gives those of a spacecraft: the
+  payloads that it carries, and the cone of each mounted camera with a
+  boresight and a field of view.
 * **The outline** (:func:`outlines`): each direction, turned by the run's
   attitude and by the Earth-fixed frame that the run used, cut with the
   WGS-84 ellipsoid (another body: its own). A direction that misses the
@@ -102,9 +103,38 @@ def cone(axis_b, full_angle_deg: float, points: int = CONE_POINTS) -> np.ndarray
     return (math.cos(half) * axis + math.sin(half) * (np.cos(t)[:, None] * u + np.sin(t)[:, None] * w))
 
 
-def ground_looks(spacecraft) -> list[GroundLook]:
-    """What looks at the ground from ``spacecraft``: each mounted camera
-    with a boresight and a field of view (``model3d.equipment``)."""
+def ground_looks(spacecraft, scenario=None) -> list[GroundLook]:
+    """What looks at the ground from ``spacecraft``: each payload of
+    ``scenario`` that it carries (decision PAY-31), and each mounted camera
+    with a boresight and a field of view (``model3d.equipment``) that no
+    payload stands for."""
+    looks, taken = _payload_looks(spacecraft, scenario)
+    return looks + [look for look in _camera_looks(spacecraft) if look.name not in taken]
+
+
+def _payload_looks(spacecraft, scenario) -> tuple[list[GroundLook], set[str]]:
+    """And the names of the mounted equipment whose look direction they use."""
+    section = getattr(scenario, "payloads", None)
+    if section is None:
+        return [], set()
+    from ..payloads.geometry import PayloadError
+    from ..payloads.outline import drawn_b
+
+    looks, taken = [], set()
+    for payload in section.items:
+        if spacecraft.name not in [carrier.name for carrier in payload.carriers(scenario)]:
+            continue
+        try:
+            drawn = drawn_b(payload, spacecraft)
+        except PayloadError:  # the page Payloads names what is wrong
+            continue
+        if drawn is not None:
+            looks.append(GroundLook(payload.name, "payload", *drawn))
+            taken.add(payload.equipment)
+    return looks, taken
+
+
+def _camera_looks(spacecraft) -> list[GroundLook]:
     try:
         from ..model3d.equipment import mounted_items
 
