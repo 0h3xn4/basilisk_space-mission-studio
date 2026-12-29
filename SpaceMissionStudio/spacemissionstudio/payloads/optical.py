@@ -60,11 +60,15 @@ def half_angle_along_deg(design) -> float:
     return math.degrees(math.atan(pixels * design.pixel_pitch_um * 1e-3 / 2.0 / design.focal_length_mm))
 
 
-def resolution_m(design, slant_range_m, incidence_deg):
+def smallest_pitch_um(design) -> float:
+    """[um] Of the band with the smallest pixels."""
+    return min(band.pixel_pitch_um or design.pixel_pitch_um for band in design.bands)
+
+
+def resolution_m(design, slant_range_m, incidence_deg, _ground_speed_m_s=None, _orbit_speed_m_s=None):
     """[m] What a pixel covers on the ground along and across the flight
     direction, for the band with the smallest pixels (numbers or arrays)."""
-    pitch = min(band.pixel_pitch_um or design.pixel_pitch_um for band in design.bands) * 1e-3  # [mm]
-    along = slant_range_m * pitch / design.focal_length_mm
+    along = slant_range_m * smallest_pitch_um(design) * 1e-3 / design.focal_length_mm
     return along, along / np.cos(np.radians(incidence_deg))
 
 
@@ -92,7 +96,7 @@ def diffraction_mtf(frequency: float, obscuration: float) -> float:
     return max(0.0, (whole + centre + both) / (1.0 - eps ** 2))
 
 
-def _sinc(x: float) -> float:
+def sinc(x: float) -> float:
     return math.sin(math.pi * x) / (math.pi * x) if abs(x) > 1e-12 else 1.0
 
 
@@ -144,12 +148,12 @@ def band_result(design, band, view: View) -> BandResult:
     noise = math.sqrt(signal + dark + design.read_noise_e ** 2 + step ** 2 / 12.0)
     motion = integration / line_time
     drift = math.radians(design.rate_error_deg_s) * (integration + (stages - 1) * line_time) * focal_m / pitch_m
-    still = (diffraction_mtf(wavelength_m * number / (2.0 * pitch_m), design.obscuration) * _sinc(0.5)
-             * abs(_sinc(drift / 2.0)))
+    still = (diffraction_mtf(wavelength_m * number / (2.0 * pitch_m), design.obscuration) * sinc(0.5)
+             * abs(sinc(drift / 2.0)))
     pixels = design.pixels_across * design.pixel_pitch_um * 1e-6 / pitch_m
     return BandResult(
         band.name, along, along / math.cos(math.radians(view.incidence_deg)), line_time, integration, signal, noise,
-        (signal + dark) / design.full_well_e, motion, drift, still * abs(_sinc(motion / 2.0)), still,
+        (signal + dark) / design.full_well_e, motion, drift, still * abs(sinc(motion / 2.0)), still,
         wavelength_m * number / pitch_m, 1.22 * wavelength_m * slant / aperture_m,
         pixels * design.bits / line_time / design.compression)
 

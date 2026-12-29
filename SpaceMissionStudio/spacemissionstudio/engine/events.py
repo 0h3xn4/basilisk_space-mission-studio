@@ -79,6 +79,10 @@ THERMAL_KINDS = (THERMAL_LIMIT,)
 # The operations plan's activities (Run › Plan), added when a plan is made or opened.
 PLANNED = "planned activity"
 PLAN_KINDS = (PLANNED,)
+# A camera had a target of the operations section in its field of view (analyses.target_views, decision FOV-7).
+TARGET_SEEN = "target in view"
+TARGET_KINDS = (TARGET_SEEN,)
+ALL_KINDS = KINDS + MODEL_KINDS + THERMAL_KINDS + PLAN_KINDS + TARGET_KINDS
 
 # The measured values an event can carry (Event.quantities): key -> (column
 # heading, unit, format). The Events table gives each its own column and the

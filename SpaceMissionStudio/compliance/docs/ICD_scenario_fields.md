@@ -48,6 +48,44 @@ One actuator instance. ``kind`` is one of :data:`SUPPORTED_ACTUATOR_KINDS`. See 
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
 
+## AltimeterConfig
+
+An altimeter, with radar or laser pulses. The defaults of the radar are those of Poseidon-3B on Jason-3, and those of the laser are close to a strong beam of ATLAS on ICESat-2.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `sensor` | str | `'radar'` | one of ALTIMETER_SENSORS |
+| `prf_hz` | float | `2000.0` | [Hz] pulses in a second |
+| `output_hz` | float | `1.0` | [Hz] heights in a second: the pulses between them are averaged |
+| `pointing_arcsec` | float | `360.0` | [arcsec] how well the direction is known, 1 sigma |
+| `orbit_error_cm` | float | `1.5` | [cm] of the height of the orbit, 1 sigma |
+| `other_error_cm` | float | `2.5` | [cm] of the corrections for the air, the tides and the waves, 1 sigma |
+| `repeat_turns` | int | `10` | [-] turns of the Earth under the orbit's plane after which the track repeats: about days |
+| `rate_kbps` | float | `25.0` | [kbit/s] of its data |
+| `frequency_ghz` | float | `13.575` | [GHz] |
+| `bandwidth_mhz` | float | `320.0` | [MHz] |
+| `pulse_us` | float | `105.0` | [us] |
+| `peak_power_w` | float | `7.0` | [W] |
+| `antenna_diameter_m` | float | `1.2` | [m] |
+| `antenna_efficiency` | float | `0.6` | [-] |
+| `noise_figure_db` | float | `3.5` | [dB] |
+| `losses_db` | float | `2.0` | [dB] both ways together |
+| `backscatter_db` | float | `11.0` | [dB] of the sea from straight above |
+| `wave_height_m` | float | `2.0` | [m] the significant wave height |
+| `wavelength_nm` | float | `532.0` | [nm] |
+| `pulse_energy_uj` | float | `120.0` | [uJ] of one beam |
+| `pulse_ns` | float | `1.5` | [ns] full width at half maximum |
+| `divergence_urad` | float | `35.0` | [urad] of the beam, full angle |
+| `telescope_m` | float | `0.8` | [m] |
+| `optics_efficiency` | float | `0.4` | [-] |
+| `detector_efficiency` | float | `0.15` | [-] |
+| `timing_ps` | float | `480.0` | [ps] of the detector and the clock for one photon, 1 sigma |
+| `reflectance` | float | `0.9` | [-] of the ground: 0.9 for snow |
+| `air_transmission` | float | `0.8` | [-] one way |
+| `slope_deg` | float | `1.0` | [deg] of the ground |
+| `beams` | int | `1` | [-] |
+| `beam_spacing_km` | float | `3.3` | [km] between them, across the flight |
+
 ## ApproachConfig
 
 The guided approach of spacecraft 2 to the port of spacecraft 1 (schema 43, ``engine.approach``).
@@ -113,6 +151,32 @@ One fault of a bench case (slice FIL-42): ``kind`` from ``start_s`` to ``end_s``
 | `signal` | str | `''` | bit_flip: one of BIT_FLIP_INPUTS |
 | `bit` | int | `0` | bit_flip: 0 to 31 of the input's 32-bit word |
 | `unit` | int / None | `None` | UNIT_FAULT_KINDS of the rods or thrusters: the one, from 0; None: each |
+
+## BroadbandConfig
+
+An antenna with several beams that sends to users on the ground. Its beams are a honeycomb around the look direction. The user terminal has the values that del Portillo et al. (2019) give for OneWeb.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `frequency_ghz` | float | `13.5` | [GHz] of the link to the users |
+| `bandwidth_mhz` | float | `1000.0` | [MHz] of the whole band, on one polarisation |
+| `polarisations` | int | `2` | [-] that carry signals of their own: 1 or 2 |
+| `colours` | int | `4` | [-] one of BROADBAND_COLOURS: the parts into which the band is cut for neighbouring beams |
+| `roll_off` | float | `0.1` | [-] the part of the band that the edges of the signal's spectrum take |
+| `rings` | int | `2` | [-] of beams around the first one: 0 is one beam, 1 is 7, 2 is 19, 3 is 37 |
+| `beam_deg` | float | `5.0` | [deg] the full width of a beam where its gain is 3 dB down |
+| `spacing` | float | `0.866` | [-] the angle between neighbouring beams over beam_deg |
+| `antenna_efficiency` | float | `0.6` | [-] |
+| `sidelobe_db` | float | `-20.0` | [dB] the level of the first side lobes over the peak gain |
+| `power_w` | float | `2.5` | [W] that one beam sends |
+| `losses_db` | float | `2.5` | [dB] between the amplifier and the antenna, with the back-off |
+| `terminal_g_t_db_k` | float | `12.9` | [dB/K] the user terminal's gain over its noise temperature |
+| `air_loss_db` | float | `0.35` | [dB] of the air, straight up |
+| `margin_db` | float | `1.0` | [dB] kept for rain, and for a modem that is not ideal |
+| `other_disturbance_db` | float | `20.0` | [dB] the signal over the disturbances that are not from the same colour |
+| `min_elevation_deg` | float | `25.0` | [deg] of the spacecraft above the user's horizon |
+| `user_mbps` | float | `50.0` | [Mbit/s] that one user gets |
+| `places` | list | `[]` | list[UserPlaceConfig] |
 
 ## BudgetBusConfig
 
@@ -693,6 +757,52 @@ The IMU's converters and calibration on the sensor bench (slice FIL-32, ``fil.se
 | `stale_steps` | float | `2.0` | [-] steps without a new sample before the data is stale |
 | `noise_scale` | float | `1.0` | [-] |
 
+## InfraredBandConfig
+
+One spectral band of a thermal infrared camera.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `center_um` | float | `10.9` | [um] |
+| `width_um` | float | `0.6` | [um] |
+| `quantum_efficiency` | float | `0.6` | [-] electrons for each photon that reaches the pixel (photon detector) |
+| `reads` | int | `1` | [-] values of one place that are averaged |
+
+## InfraredConfig
+
+A camera for the heat that the ground radiates, by day and night. ``detector`` "photon": a cooled one that counts photons. "bolometer": an uncooled one that warms up in the light.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `scan` | str | `'line'` | one of SCAN_MODES |
+| `detector` | str | `'photon'` | one of INFRARED_DETECTORS |
+| `aperture_mm` | float | `120.0` | [mm] the diameter of the entrance pupil |
+| `focal_length_mm` | float | `240.0` | [mm] |
+| `obscuration` | float | `0.0` | [-] the diameter of the central obstruction over the aperture's |
+| `transmission` | float | `0.7` | [-] of the optics with the filter; the rest of 1 is what the warm optics radiate |
+| `pixel_pitch_um` | float | `25.0` | [um] |
+| `pixels_across` | int | `1280` | [-] in a line, across the flight direction |
+| `pixels_along` | int | `512` | [-] of a frame, along the flight direction |
+| `integration_ms` | float / None | `None` | [ms] of a read; None: half a full well, at most the line time (photon) |
+| `detector_k` | float | `65.0` | [K] (photon) |
+| `dark_current_e_s` | float / None | `None` | [e-/s] of a pixel; None: that of a HgCdTe detector at detector_k (photon) |
+| `read_noise_e` | float | `500.0` | [e-] rms, of a read (photon) |
+| `full_well_e` | float | `5000000.0` | [e-] (photon) |
+| `optics_k` | float | `290.0` | [K] of the warm optics (photon) |
+| `netd_mk` | float | `50.0` | [mK] of the datasheet, from 8 to 14 um at 300 K (bolometer) |
+| `netd_f_number` | float | `1.0` | [-] for which the datasheet has it (bolometer) |
+| `time_constant_ms` | float | `10.0` | [ms] in which it follows the light (bolometer) |
+| `bits` | int | `14` | [-] for each pixel |
+| `compression` | float | `1.0` | [-] the data before over the data after |
+| `scene_k` | float | `300.0` | [K] of the ground, for the smallest temperature difference |
+| `background_k` | float | `1.0` | [K] rms from pixel to pixel of the ground, which can hide a fire |
+| `fire_k` | float | `800.0` | [K] of a fire |
+| `cold_load_w` | float | `0.5` | [W] that the cooler takes from the detector (photon) |
+| `reject_k` | float | `300.0` | [K] of the radiator of the cooler (photon) |
+| `cooler_efficiency` | float | `0.05` | [-] of Carnot's limit (photon) |
+| `bands` | list | `[InfraredBandConfig(name='thermal 1', center_um=10.9, width_` | list[InfraredBandConfig] |
+
 ## InstrumentConfig
 
 One source of onboard data -- a payload instrument, or the platform's housekeeping telemetry -- as Basilisk's ``simpleInstrument``: a constant data rate, so give the instrument's orbit-average rate if it does not run all the time.
@@ -1091,6 +1201,22 @@ A place on the Earth the spacecraft's brightness is computed from, beside the gr
 | `altitude_m` | float | `0.0` | [m] above the WGS-84 ellipsoid |
 | `min_elevation_deg` | float | `10.0` | [deg] above the horizon |
 
+## OccultationConfig
+
+A receiver that measures profiles of the air with the signals of navigation satellites (GNSS) which rise or set behind the Earth.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `gps` | bool | `True` |  |
+| `galileo` | bool | `True` |  |
+| `glonass` | bool | `False` |  |
+| `beidou` | bool | `False` |  |
+| `antennas` | str | `'both'` | one of OCCULTATION_ANTENNAS |
+| `azimuth_deg` | float | `55.0` | [deg] to each side of the flight axis, in which an antenna hears a satellite |
+| `top_km` | float | `80.0` | [km] the height at which a profile begins |
+| `bottom_km` | float | `0.0` | [km] and where it ends |
+| `rate_kbps` | float | `100.0` | [kbit/s] of the data of one profile, while it is measured |
+
 ## OpticalBandConfig
 
 One spectral band of a camera: what light it takes, and the pixels that take it.
@@ -1206,6 +1332,13 @@ One payload and who carries it.
 | `standby_power_w` | float | `0.0` | [W] while it does not |
 | `duty_cycle` | float | `0.1` | [-] the part of an orbit in which it works |
 | `optical` | OpticalConfig / None | `None` | of kind "optical" |
+| `radar` | RadarConfig / None | `None` | of kind "radar" |
+| `infrared` | InfraredConfig / None | `None` | of kind "infrared" |
+| `receiver` | ReceiverConfig / None | `None` | of kind "receiver" |
+| `occultation` | OccultationConfig / None | `None` | of kind "occultation" |
+| `altimeter` | AltimeterConfig / None | `None` | of kind "altimeter" |
+| `surveillance` | SurveillanceConfig / None | `None` | of kind "surveillance" |
+| `broadband` | BroadbandConfig / None | `None` | of kind "broadband" |
 
 ## PayloadsConfig
 
@@ -1213,7 +1346,7 @@ The section: its version and the payloads.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `1` |  |
+| `version` | int | `8` |  |
 | `items` | list | `[]` | list[PayloadConfig] |
 
 ## PhasingKeepingConfig
@@ -1393,6 +1526,58 @@ A spacecraft's downlink transmitter and antenna, for the link margin (``engine.l
 | `antenna_front_to_back_db` | float | `15.0` | [dB] "cosine" only: gain behind the ground plane, below the peak |
 | `antenna_boresight_b` | list / None | `None` |  |
 | `antenna_mount` | MountConfig / None | `None` |  |
+
+## RadarConfig
+
+A radar that makes images (SAR) with one beam to the side. ``mode`` "strip": the beam stays at the same angle and the flight makes the image. "spotlight": the beam turns with one scene, for a finer image.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `mode` | str | `'strip'` | one of RADAR_MODES |
+| `frequency_ghz` | float | `9.65` | [GHz] |
+| `antenna_length_m` | float | `4.8` | [m] along the flight direction |
+| `antenna_height_m` | float | `0.7` | [m] across it |
+| `antenna_efficiency` | float | `0.7` | [-] the gain over the one of the whole area |
+| `peak_power_w` | float | `2000.0` | [W] radiated in a pulse |
+| `pulse_duty` | float | `0.15` | [-] the part of the time between two pulses in which it sends |
+| `bandwidth_mhz` | float | `150.0` | [MHz] of a pulse |
+| `prf_hz` | float / None | `None` | [Hz] the pulse repetition; None: the lowest one with clear echoes |
+| `processed_doppler_hz` | float / None | `None` | [Hz] of a strip; None: the whole beam of the antenna |
+| `weighting` | float | `0.6` | [-] the first number of the Hamming window of the processing; 1: no window |
+| `noise_figure_db` | float | `4.0` | [dB] of the receiver |
+| `losses_db` | float | `3.0` | [dB] of the electronics, the air and the processing, both ways together |
+| `temperature_k` | float | `290.0` | [K] the noise temperature of what the antenna sees |
+| `channels` | int | `1` | [-] polarisations that are received |
+| `bits` | int | `8` | [-] for each number of a sample, before the compression |
+| `oversampling` | float | `1.2` | [-] the sampling rate over the bandwidth |
+| `compression` | float | `2.0` | [-] the data before over the data after |
+| `steering_deg` | float | `0.75` | [deg] spotlight: the turn of the beam to each side along the flight |
+| `scene_length_km` | float | `10.0` | [km] spotlight: along the flight |
+
+## ReceiverConfig
+
+A receiver for short messages from many transmitters: ships (AIS), aircraft (ADS-B) or devices on the ground. The defaults are those of ships (Report ITU-R M.2084).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `frequency_mhz` | float | `162.0` | [MHz] |
+| `tx_power_w` | float | `12.5` | [W] of a transmitter |
+| `tx_gain_dbi` | float | `0.0` | [dBi] of its antenna, towards the spacecraft |
+| `message_ms` | float | `26.7` | [ms] a message takes |
+| `message_bits` | int | `256` | [-] |
+| `interval_s` | float | `7.0` | [s] between two messages of one transmitter |
+| `channels` | int | `2` | [-] frequencies that the transmitters share |
+| `overlap` | float | `1.6` | [-] 1: messages in common slots; 2: at any time (ALOHA) |
+| `rx_gain_dbi` | float | `2.0` | [dBi] of the receiver's antenna, in its beam |
+| `beam_deg` | float | `180.0` | [deg] the full width of the beam; 178 or more: everything below |
+| `min_elevation_deg` | float | `0.0` | [deg] of the spacecraft above the horizon of the transmitter |
+| `noise_k` | float | `500.0` | [K] the system noise temperature |
+| `bandwidth_khz` | float | `25.0` | [kHz] of the receiver |
+| `snr_db` | float | `9.6` | [dB] that a message needs |
+| `losses_db` | float | `3.0` | [dB] polarisation, air, cables |
+| `separable` | int | `1` | [-] messages at the same time that the receiver can tell apart |
+| `density_per_mkm2` | float | `50.0` | [-] transmitters for each million km^2, spread evenly |
+| `regions` | list | `[]` | list[TrafficRegionConfig] |
 
 ## RoeFormationConfig
 
@@ -1642,6 +1827,19 @@ A number and where it comes from. A placeholder when ``value`` is null or ``sour
 | `value` | float / None | `required` | the number, in the unit of the field that holds it; null for a placeholder |
 | `source` | str | `required` | where the number comes from (a data sheet, a rule); "TBD" marks a placeholder |
 
+## SpaceTargetConfig
+
+Another satellite or a piece of debris on a circular orbit, for a :class:`SurveillanceConfig` along a run.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `size_m` | float | `1.0` | [m] the diameter of a sphere that is as bright |
+| `altitude_km` | float | `800.0` | [km] above the equator's radius |
+| `inclination_deg` | float | `98.0` | [deg] |
+| `raan_deg` | float | `0.0` | [deg] the right ascension of the ascending node, at the start of the run |
+| `latitude_arg_deg` | float | `0.0` | [deg] the angle from the node, at the start of the run |
+
 ## SpaceWeatherConfig
 
 See engine/spaceweather.py and engine/service.py. Real data only (user requirement): ``source`` is ``"bundled"`` (the default: CelesTrak's SW-All file shipped with the app -- observed since 1957, a 45-day forecast, NOAA's monthly F10.7 forecast to 2041 -- or a newer one the startup prompt downloaded) or ``"local_file"`` (your own CelesTrak ``.txt``/``.csv`` file, used only when ``local_file_path`` is set). SpaceMissionStudio never accesses the network at runtime. The ``"synthetic"`` profile of schema versions 1-2 was removed; ``schema.migrations`` moves old files to ``"bundled"``.
@@ -1775,6 +1973,43 @@ The Sun sensor cells' values of the sensor bench (slice FIL-32, ``fil.sensors.su
 |---|---|---|---|
 | `full_sun_current_A` | float | `0.001` |  |
 | `noise_scale` | float | `1.0` | [-] |
+
+## SurveillanceConfig
+
+A camera that watches other satellites and debris in sunlight. The defaults of the camera are close to one detector of the Space-Based Visible sensor on the satellite MSX.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `tracking` | str | `'hold'` | "hold": the camera keeps its direction, and targets make streaks; "follow": it turns with one |
+| `aperture_mm` | float | `150.0` | [mm] |
+| `focal_length_mm` | float | `450.0` | [mm] |
+| `obscuration` | float | `0.0` | [-] the diameter of the central obstruction over the aperture's |
+| `transmission` | float | `0.7` | [-] of the optics |
+| `pixel_pitch_um` | float | `27.0` | [um] |
+| `pixels_across` | int | `420` | [-] across the flight direction |
+| `pixels_along` | int | `420` | [-] |
+| `center_nm` | float | `700.0` | [nm] the middle of its band |
+| `width_nm` | float | `500.0` | [nm] |
+| `quantum_efficiency` | float | `0.28` | [-] the mean in the band |
+| `energy_part` | float | `0.5` | [-] of the light of a point that falls on its brightest pixel |
+| `exposure_s` | float | `0.4` | [s] of one frame |
+| `frame_time_s` | float | `1.0` | [s] from frame to frame |
+| `frames` | int | `1` | [-] that are added along the way of the target |
+| `read_noise_e` | float | `6.0` | [e-] rms |
+| `dark_current_e_s` | float | `18.0` | [e-/s] of a pixel |
+| `full_well_e` | float | `100000.0` | [e-] |
+| `bits` | int | `12` | [-] for each pixel |
+| `compression` | float | `1.0` | [-] the data before over the data after |
+| `snr` | float | `6.0` | [-] the signal over noise that a detection needs |
+| `sky_mag_arcsec2` | float | `22.0` | [mag/arcsec^2] of the sky behind the targets |
+| `min_limb_deg` | float | `5.0` | [deg] the least angle of the line of sight over the Earth's limb |
+| `min_sun_deg` | float | `45.0` | [deg] the least angle from the Sun |
+| `target_size_m` | float | `3.0` | [m] the diameter of a sphere that is as bright as the target |
+| `target_albedo` | float | `0.175` | [-] the part of the light that it reflects |
+| `target_range_km` | float | `36000.0` | [km] |
+| `target_phase_deg` | float | `60.0` | [deg] at the target, between the Sun and the camera |
+| `target_rate_arcsec_s` | float | `15.0` | [arcsec/s] over the stars |
+| `targets` | list | `[]` | list[SpaceTargetConfig] |
 
 ## SweepConfig
 
@@ -2109,6 +2344,28 @@ How the network is solved (T-07): the time step, independent of the run's record
 | `tolerance_k` | float | `0.01` | [K] |
 | `max_orbits` | int | `50` |  |
 | `initial_c` | float / None | `None` | [degC] |
+
+## TrafficRegionConfig
+
+A circle on the ground with many transmitters, over the even spread of :class:`ReceiverConfig`.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `latitude_deg` | float | `0.0` | [deg] of its middle |
+| `longitude_deg` | float | `0.0` | [deg] |
+| `radius_km` | float | `300.0` | [km] along the ground |
+| `transmitters` | float | `500.0` | [-] in it |
+
+## UserPlaceConfig
+
+A place on the ground with users of a :class:`BroadbandConfig`.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `latitude_deg` | float | `0.0` | [deg] |
+| `longitude_deg` | float | `0.0` | [deg] |
 
 ## ValueMark
 

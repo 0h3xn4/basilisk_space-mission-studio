@@ -566,8 +566,7 @@ class EventsPage(QWidget):
         super().__init__(parent)
         from ..engine import events as event_model
 
-        known = (event_model.KINDS + event_model.MODEL_KINDS + event_model.THERMAL_KINDS + event_model.PLAN_KINDS)
-        unknown = [kind for kind in kinds if kind not in known]
+        unknown = [kind for kind in kinds if kind not in event_model.ALL_KINDS]
         if unknown:
             raise ValueError(f"not event kinds: {unknown}")
         self.kinds = tuple(kinds)

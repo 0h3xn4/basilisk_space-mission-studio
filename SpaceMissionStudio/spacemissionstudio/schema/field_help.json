@@ -24,6 +24,39 @@
   "max_rate_deg_s": "[deg/s] 'limits'",
   "source": "one of AGILITY_SOURCES"
  },
+ "AltimeterConfig": {
+  "air_transmission": "[-] one way",
+  "antenna_diameter_m": "[m]",
+  "antenna_efficiency": "[-]",
+  "backscatter_db": "[dB] of the sea from straight above",
+  "bandwidth_mhz": "[MHz]",
+  "beam_spacing_km": "[km] between them, across the flight",
+  "beams": "[-]",
+  "detector_efficiency": "[-]",
+  "divergence_urad": "[urad] of the beam, full angle",
+  "frequency_ghz": "[GHz]",
+  "losses_db": "[dB] both ways together",
+  "noise_figure_db": "[dB]",
+  "optics_efficiency": "[-]",
+  "orbit_error_cm": "[cm] of the height of the orbit, 1 sigma",
+  "other_error_cm": "[cm] of the corrections for the air, the tides and the waves, 1 sigma",
+  "output_hz": "[Hz] heights in a second: the pulses between them are averaged",
+  "peak_power_w": "[W]",
+  "pointing_arcsec": "[arcsec] how well the direction is known, 1 sigma",
+  "prf_hz": "[Hz] pulses in a second",
+  "pulse_energy_uj": "[uJ] of one beam",
+  "pulse_ns": "[ns] full width at half maximum",
+  "pulse_us": "[us]",
+  "rate_kbps": "[kbit/s] of its data radar",
+  "reflectance": "[-] of the ground: 0.9 for snow",
+  "repeat_turns": "[-] turns of the Earth under the orbit's plane after which the track repeats: about days",
+  "sensor": "one of ALTIMETER_SENSORS",
+  "slope_deg": "[deg] of the ground",
+  "telescope_m": "[m]",
+  "timing_ps": "[ps] of the detector and the clock for one photon, 1 sigma",
+  "wave_height_m": "[m] the significant wave height laser",
+  "wavelength_nm": "[nm]"
+ },
  "ApproachConfig": {
   "closing_speed_m_s": "[m/s]",
   "frequency_hz": "[Hz]",
@@ -58,6 +91,27 @@
   "start_s": "[s]",
   "unit": "UNIT_FAULT_KINDS of the rods or thrusters: the one, from 0; None: each",
   "value": "[A] or [N*m]"
+ },
+ "BroadbandConfig": {
+  "air_loss_db": "[dB] of the air, straight up",
+  "antenna_efficiency": "[-]",
+  "bandwidth_mhz": "[MHz] of the whole band, on one polarisation",
+  "beam_deg": "[deg] the full width of a beam where its gain is 3 dB down",
+  "colours": "[-] one of BROADBAND_COLOURS: the parts into which the band is cut for neighbouring beams",
+  "frequency_ghz": "[GHz] of the link to the users",
+  "losses_db": "[dB] between the amplifier and the antenna, with the back-off",
+  "margin_db": "[dB] kept for rain, and for a modem that is not ideal",
+  "min_elevation_deg": "[deg] of the spacecraft above the user's horizon",
+  "other_disturbance_db": "[dB] the signal over the disturbances that are not from the same colour",
+  "places": "list[UserPlaceConfig]",
+  "polarisations": "[-] that carry signals of their own: 1 or 2",
+  "power_w": "[W] that one beam sends",
+  "rings": "[-] of beams around the first one: 0 is one beam, 1 is 7, 2 is 19, 3 is 37",
+  "roll_off": "[-] the part of the band that the edges of the signal's spectrum take",
+  "sidelobe_db": "[dB] the level of the first side lobes over the peak gain",
+  "spacing": "[-] the angle between neighbouring beams over beam_deg",
+  "terminal_g_t_db_k": "[dB/K] the user terminal's gain over its noise temperature",
+  "user_mbps": "[Mbit/s] that one user gets"
  },
  "BudgetBusConfig": {
   "converter_efficiency": "[-] ratio in (0, 1]"
@@ -385,6 +439,41 @@
   "rate_range_rad_s": "[rad/s] the gyros' full scale",
   "stale_steps": "[-] steps without a new sample before the data is stale"
  },
+ "InfraredBandConfig": {
+  "center_um": "[um]",
+  "quantum_efficiency": "[-] electrons for each photon that reaches the pixel (photon detector)",
+  "reads": "[-] values of one place that are averaged",
+  "width_um": "[um]"
+ },
+ "InfraredConfig": {
+  "aperture_mm": "[mm] the diameter of the entrance pupil",
+  "background_k": "[K] rms from pixel to pixel of the ground, which can hide a fire",
+  "bands": "list[InfraredBandConfig]",
+  "bits": "[-] for each pixel",
+  "cold_load_w": "[W] that the cooler takes from the detector (photon)",
+  "compression": "[-] the data before over the data after",
+  "cooler_efficiency": "[-] of Carnot's limit (photon)",
+  "dark_current_e_s": "[e-/s] of a pixel; None: that of a HgCdTe detector at detector_k (photon)",
+  "detector": "one of INFRARED_DETECTORS",
+  "detector_k": "[K] (photon)",
+  "fire_k": "[K] of a fire",
+  "focal_length_mm": "[mm]",
+  "full_well_e": "[e-] (photon)",
+  "integration_ms": "[ms] of a read; None: half a full well, at most the line time (photon)",
+  "netd_f_number": "[-] for which the datasheet has it (bolometer)",
+  "netd_mk": "[mK] of the datasheet, from 8 to 14 um at 300 K (bolometer)",
+  "obscuration": "[-] the diameter of the central obstruction over the aperture's",
+  "optics_k": "[K] of the warm optics (photon)",
+  "pixel_pitch_um": "[um]",
+  "pixels_across": "[-] in a line, across the flight direction",
+  "pixels_along": "[-] of a frame, along the flight direction",
+  "read_noise_e": "[e-] rms, of a read (photon)",
+  "reject_k": "[K] of the radiator of the cooler (photon)",
+  "scan": "one of SCAN_MODES",
+  "scene_k": "[K] of the ground, for the smallest temperature difference",
+  "time_constant_ms": "[ms] in which it follows the light (bolometer)",
+  "transmission": "[-] of the optics with the filter; the rest of 1 is what the warm optics radiate"
+ },
  "InstrumentConfig": {
   "data_rate_bps": "[bit/s]",
   "initial_data_gbit": "[Gbit] already in the instrument's memory partition at the start",
@@ -628,6 +717,13 @@
   "longitude_deg": "[deg] east",
   "min_elevation_deg": "[deg] above the horizon"
  },
+ "OccultationConfig": {
+  "antennas": "one of OCCULTATION_ANTENNAS",
+  "azimuth_deg": "[deg] to each side of the flight axis, in which an antenna hears a satellite",
+  "bottom_km": "[km] and where it ends",
+  "rate_kbps": "[kbit/s] of the data of one profile, while it is measured",
+  "top_km": "[km] the height at which a profile begins"
+ },
  "OperationsConfig": {
   "activity_types": "list[ActivityTypeConfig]",
   "locked": "list[LockedActivityConfig]",
@@ -701,16 +797,23 @@
  },
  "PayloadConfig": {
   "along_b": "[-] the flight direction",
+  "altimeter": "of kind \"altimeter\"",
   "altitude_km": "[km] above the equator's radius; None: the first carrier's mean altitude",
   "boresight_b": "[-] the look direction without equipment",
+  "broadband": "of kind \"broadband\"",
   "duty_cycle": "[-] the part of an orbit in which it works",
   "equipment": "a camera or an antenna of the carrier's 3D model; empty: boresight_b",
+  "infrared": "of kind \"infrared\"",
   "kind": "one of PAYLOAD_KINDS",
+  "occultation": "of kind \"occultation\"",
   "off_nadir_deg": "[deg] to the right of the ground track; negative: to the left",
   "optical": "of kind \"optical\"",
   "power_w": "[W] while it works",
+  "radar": "of kind \"radar\"",
+  "receiver": "of kind \"receiver\"",
   "spacecraft": "the names of its carriers; empty: every spacecraft",
-  "standby_power_w": "[W] while it does not"
+  "standby_power_w": "[W] while it does not",
+  "surveillance": "of kind \"surveillance\""
  },
  "PayloadsConfig": {
   "items": "list[PayloadConfig]"
@@ -823,6 +926,48 @@
   "required_ebno_db": "[dB] required Eb/N0 for the assumed modulation/coding",
   "tx_antenna_gain_dbi": "[dBi] spacecraft downlink antenna gain",
   "tx_power_w": "[W] downlink transmitter RF output power"
+ },
+ "RadarConfig": {
+  "antenna_efficiency": "[-] the gain over the one of the whole area",
+  "antenna_height_m": "[m] across it",
+  "antenna_length_m": "[m] along the flight direction",
+  "bandwidth_mhz": "[MHz] of a pulse",
+  "bits": "[-] for each number of a sample, before the compression",
+  "channels": "[-] polarisations that are received",
+  "compression": "[-] the data before over the data after",
+  "frequency_ghz": "[GHz]",
+  "losses_db": "[dB] of the electronics, the air and the processing, both ways together",
+  "mode": "one of RADAR_MODES",
+  "noise_figure_db": "[dB] of the receiver",
+  "oversampling": "[-] the sampling rate over the bandwidth",
+  "peak_power_w": "[W] radiated in a pulse",
+  "prf_hz": "[Hz] the pulse repetition; None: the lowest one with clear echoes",
+  "processed_doppler_hz": "[Hz] of a strip; None: the whole beam of the antenna",
+  "pulse_duty": "[-] the part of the time between two pulses in which it sends",
+  "scene_length_km": "[km] spotlight: along the flight",
+  "steering_deg": "[deg] spotlight: the turn of the beam to each side along the flight",
+  "temperature_k": "[K] the noise temperature of what the antenna sees",
+  "weighting": "[-] the first number of the Hamming window of the processing; 1: no window"
+ },
+ "ReceiverConfig": {
+  "bandwidth_khz": "[kHz] of the receiver",
+  "beam_deg": "[deg] the full width of the beam; 178 or more: everything below",
+  "channels": "[-] frequencies that the transmitters share",
+  "density_per_mkm2": "[-] transmitters for each million km^2, spread evenly",
+  "frequency_mhz": "[MHz]",
+  "interval_s": "[s] between two messages of one transmitter",
+  "losses_db": "[dB] polarisation, air, cables",
+  "message_bits": "[-]",
+  "message_ms": "[ms] a message takes",
+  "min_elevation_deg": "[deg] of the spacecraft above the horizon of the transmitter",
+  "noise_k": "[K] the system noise temperature",
+  "overlap": "[-] 1: messages in common slots; 2: at any time (ALOHA)",
+  "regions": "list[TrafficRegionConfig]",
+  "rx_gain_dbi": "[dBi] of the receiver's antenna, in its beam",
+  "separable": "[-] messages at the same time that the receiver can tell apart",
+  "snr_db": "[dB] that a message needs",
+  "tx_gain_dbi": "[dBi] of its antenna, towards the spacecraft",
+  "tx_power_w": "[W] of a transmitter"
  },
  "RequestConfig": {
   "at_utc": "a fixed time (maneuvers)",
@@ -981,6 +1126,13 @@
   "source": "where the number comes from (a data sheet, a rule); \"TBD\" marks a placeholder",
   "value": "the number, in the unit of the field that holds it; null for a placeholder"
  },
+ "SpaceTargetConfig": {
+  "altitude_km": "[km] above the equator's radius",
+  "inclination_deg": "[deg]",
+  "latitude_arg_deg": "[deg] the angle from the node, at the start of the run",
+  "raan_deg": "[deg] the right ascension of the ascending node, at the start of the run",
+  "size_m": "[m] the diameter of a sphere that is as bright"
+ },
  "SpaceWeatherConfig": {
   "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\" | \"jacchia_roberts\" (schema 21) | \"constant\" (decision AT-2)",
   "atmosphere_table": "The profile \"tabular\" interpolates (ATMOSPHERE_TABLES); written only with \"tabular\": a scenario without it saves, and hashes, as before.",
@@ -1073,6 +1225,38 @@
  },
  "SunSensorParameters": {
   "noise_scale": "[-]"
+ },
+ "SurveillanceConfig": {
+  "aperture_mm": "[mm]",
+  "bits": "[-] for each pixel",
+  "center_nm": "[nm] the middle of its band",
+  "compression": "[-] the data before over the data after",
+  "dark_current_e_s": "[e-/s] of a pixel",
+  "energy_part": "[-] of the light of a point that falls on its brightest pixel",
+  "exposure_s": "[s] of one frame",
+  "focal_length_mm": "[mm]",
+  "frame_time_s": "[s] from frame to frame",
+  "frames": "[-] that are added along the way of the target",
+  "full_well_e": "[e-]",
+  "min_limb_deg": "[deg] the least angle of the line of sight over the Earth's limb",
+  "min_sun_deg": "[deg] the least angle from the Sun",
+  "obscuration": "[-] the diameter of the central obstruction over the aperture's",
+  "pixel_pitch_um": "[um]",
+  "pixels_across": "[-] across the flight direction",
+  "pixels_along": "[-]",
+  "quantum_efficiency": "[-] the mean in the band",
+  "read_noise_e": "[e-] rms",
+  "sky_mag_arcsec2": "[mag/arcsec^2] of the sky behind the targets",
+  "snr": "[-] the signal over noise that a detection needs",
+  "target_albedo": "[-] the part of the light that it reflects",
+  "target_phase_deg": "[deg] at the target, between the Sun and the camera",
+  "target_range_km": "[km]",
+  "target_rate_arcsec_s": "[arcsec/s] over the stars",
+  "target_size_m": "[m] the diameter of a sphere that is as bright as the target",
+  "targets": "list[SpaceTargetConfig]",
+  "tracking": "\"hold\": the camera keeps its direction, and targets make streaks; \"follow\": it turns with one",
+  "transmission": "[-] of the optics",
+  "width_nm": "[nm]"
  },
  "TargetConfig": {
   "acquisitions": "how many acquisitions are wanted",
@@ -1238,6 +1422,16 @@
   "initial_c": "[degC]",
   "time_step_s": "[s]",
   "tolerance_k": "[K]"
+ },
+ "TrafficRegionConfig": {
+  "latitude_deg": "[deg] of its middle",
+  "longitude_deg": "[deg]",
+  "radius_km": "[km] along the ground",
+  "transmitters": "[-] in it"
+ },
+ "UserPlaceConfig": {
+  "latitude_deg": "[deg]",
+  "longitude_deg": "[deg]"
  },
  "ValueMark": {
   "reason": "why the scenario's value replaces it: required when overridden",

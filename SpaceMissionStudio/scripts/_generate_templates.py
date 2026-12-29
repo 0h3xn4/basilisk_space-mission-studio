@@ -57,7 +57,10 @@ from spacemissionstudio.engine.orbit_design import (
     geostationary_elements_deg,
     sun_synchronous_inclination_deg,
 )
-from spacemissionstudio.schema.payloads import OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig
+from spacemissionstudio.schema.payloads import (AltimeterConfig, BroadbandConfig, InfraredBandConfig, InfraredConfig,
+                                                OccultationConfig, OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig,
+                                                RadarConfig, ReceiverConfig, SpaceTargetConfig, SurveillanceConfig,
+                                                TrafficRegionConfig, UserPlaceConfig)
 from spacemissionstudio.schema.scenario import (
     CommsPointingConfig,
     ContactStudyConfig,
@@ -3590,6 +3593,27 @@ def build_55_earth_observation_payloads() -> Scenario:
         pixel_pitch_um=7.0, pixels_across=8000, read_noise_e=30.0, full_well_e=1.0e5,  # [um], [-], [e-], [e-]
         bits=12, compression=4.0,
         bands=[OpticalBandConfig(*band) for band in _T55_BANDS])
+    radar = RadarConfig(
+        frequency_ghz=9.65, antenna_length_m=4.0, antenna_height_m=0.7, peak_power_w=2500.0, pulse_duty=0.15,  # [GHz],
+        bandwidth_mhz=100.0, noise_figure_db=4.0, losses_db=3.0)  # [m], [m], [W], [-], [MHz], [dB], [dB]
+    infrared = InfraredConfig(
+        aperture_mm=120.0, focal_length_mm=240.0, detector_k=65.0, cold_load_w=0.5, compression=2.0,  # [mm], [mm], [K], [W]
+        bands=[InfraredBandConfig("fire", 3.8, 0.4, 0.7), InfraredBandConfig("thermal 1", 10.9, 0.6),  # [um], [um], [-]
+               InfraredBandConfig("thermal 2", 12.0, 1.0)])
+    receiver = ReceiverConfig(density_per_mkm2=20.0, regions=[  # [deg], [deg], [km], [-]: made up for this example
+        TrafficRegionConfig("North Sea", 55.0, 3.0, 500.0, 2000.0),
+        TrafficRegionConfig("Gulf of Guinea", 2.0, 3.0, 600.0, 300.0),
+        TrafficRegionConfig("South Atlantic", -30.0, -15.0, 800.0, 50.0)])
+    watcher = SurveillanceConfig(
+        aperture_mm=80.0, focal_length_mm=120.0, pixel_pitch_um=5.5, pixels_across=4096, pixels_along=4096,  # [mm], [mm], [um]
+        center_nm=650.0, width_nm=400.0, quantum_efficiency=0.55, energy_part=0.4, exposure_s=0.1,  # [nm], [nm], [-], [-], [s]
+        frame_time_s=10.0, read_noise_e=3.0, dark_current_e_s=1.0, full_well_e=2.0e4, compression=20.0,  # [s], [e-], [e-/s]
+        target_size_m=1.0, target_range_km=1000.0, target_rate_arcsec_s=500.0, targets=[  # [m], [km], [arcsec/s]
+            SpaceTargetConfig("upper stage", 4.0, 600.0, 97.6, 259.4, 15.0),  # [m], [km], [deg] x 3: made up for this example
+            SpaceTargetConfig("old satellite", 1.5, 780.0, 98.5, 250.0, 20.0),
+            SpaceTargetConfig("fragment", 0.1, 560.0, 97.6, 259.4, 8.0)])
+    broadband = BroadbandConfig(rings=3, places=[  # [deg], [deg]
+        UserPlaceConfig("Athens", 38.0, 23.7), UserPlaceConfig("Madrid", 40.4, -3.7), UserPlaceConfig("Berlin", 52.5, 13.4)])
     return Scenario(
         name="55 - Payloads of an Earth observation satellite",
         description=DESCRIPTIONS["55"],
@@ -3602,7 +3626,21 @@ def build_55_earth_observation_payloads() -> Scenario:
         spacecraft=[spacecraft],
         payloads=PayloadsConfig(items=[PayloadConfig(
             "camera", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=60.0, standby_power_w=8.0,  # [W]
-            duty_cycle=0.05, optical=camera)]),
+            duty_cycle=0.05, optical=camera), PayloadConfig(
+            "radar", "radar", boresight_b=[-0.8660254, 0.0, -0.5], along_b=[0.0, 1.0, 0.0],  # 30 deg to the right
+            off_nadir_deg=30.0, power_w=1200.0, standby_power_w=50.0, duty_cycle=0.02, radar=radar), PayloadConfig(
+            "infrared", "infrared", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=55.0,  # [W]
+            standby_power_w=45.0, duty_cycle=0.5, infrared=infrared), PayloadConfig(  # [W], [-]
+            "ships", "receiver", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=6.0,  # [W]
+            standby_power_w=1.0, duty_cycle=1.0, receiver=receiver), PayloadConfig(  # [W], [-]
+            "profiler", "occultation", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=25.0,  # [W]
+            standby_power_w=5.0, duty_cycle=1.0, occultation=OccultationConfig()), PayloadConfig(  # [W], [-]
+            "altimeter", "altimeter", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=80.0,  # [W]
+            standby_power_w=10.0, duty_cycle=1.0, altimeter=AltimeterConfig()), PayloadConfig(  # [W], [-]
+            "watcher", "surveillance", boresight_b=[0.0, 1.0, 0.0], along_b=[-1.0, 0.0, 0.0], power_w=15.0,  # [W]
+            standby_power_w=3.0, duty_cycle=0.2, surveillance=watcher), PayloadConfig(  # [W], [-]
+            "broadband", "broadband", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=250.0,  # [W]
+            standby_power_w=50.0, duty_cycle=0.2, broadband=broadband)]),  # [W], [-]
     )
 
 

@@ -69,12 +69,15 @@ KIND_SLOTS: dict[str, int] = {kind: index for index, kind in enumerate(event_mod
 MODEL_ANALYSES_BOX = "model analyses"  # one box for every kind of event_model.MODEL_KINDS
 THERMAL_BOX = "thermal"  # one box for every kind of event_model.THERMAL_KINDS
 PLAN_BOX = "plan"  # one box for every kind of event_model.PLAN_KINDS
+TARGETS_BOX = "targets"  # one box for every kind of event_model.TARGET_KINDS
+_KINDS_OF_BOX = {MODEL_ANALYSES_BOX: event_model.MODEL_KINDS, THERMAL_BOX: event_model.THERMAL_KINDS,
+                 PLAN_BOX: event_model.PLAN_KINDS, TARGETS_BOX: event_model.TARGET_KINDS}
 
 
 def kind_colour(kind: str) -> str:
     """The colour of an event kind in the theme in use: its categorical
     slot, or the neutral ``chart.event`` for the model analyses', the
-    thermal limits' and the plan's kinds (each on its own named row). Never
+    thermal limits', the plan's and the targets' kinds (each on its own named row). Never
     the accent, which is for the primary action, selection and focus
     (SRelD K-46)."""
     return SERIES_COLORS[KIND_SLOTS[kind]] if kind in KIND_SLOTS else TOKENS["chart.event"]
@@ -90,7 +93,8 @@ _MODEL_WORDS = {"blinding": ("sensor blinding", "sensor blindings"),
                 "obstruction": ("antenna obstruction", "antenna obstructions"),
                 "visible": ("visible pass", "visible passes"),
                 "close approach": ("close approach", "close approaches"),
-                "link contact": ("link contact", "link contacts")}
+                "link contact": ("link contact", "link contacts"),
+                "target in view": ("target in view", "targets in view")}
 
 
 def _plural(kind: str, count: int) -> str:
@@ -538,6 +542,14 @@ class EventTimelineWidget(QWidget):
         box.setVisible(False)
         controls.addWidget(box)
         self.kind_boxes[PLAN_BOX] = box
+        # The targets that the cameras had in view (3D View), shown once there are some.
+        box = QCheckBox("Targets in view")
+        box.setChecked(True)
+        box.setToolTip("When a camera had a target of Scenario › Operations in its field of view, as the run flew")
+        box.toggled.connect(self._apply_filter)
+        box.setVisible(False)
+        controls.addWidget(box)
+        self.kind_boxes[TARGETS_BOX] = box
         controls.addStretch(1)
         self.fit_button = QPushButton("Fit")
         self.fit_button.setToolTip("Show the whole run (0). The wheel or +/- zooms the timeline; Shift+wheel, the "
@@ -656,12 +668,9 @@ class EventTimelineWidget(QWidget):
         missing = event_model.missing_kinds(result) if result is not None else {}
         missing = {kind: why for kind, why in missing.items() if self._shows(kind)}
         counts = {kind: sum(e.kind == kind for e in self.events)
-                  for kind in event_model.KINDS + event_model.MODEL_KINDS + event_model.THERMAL_KINDS
-                  + event_model.PLAN_KINDS}
-        filters = {MODEL_ANALYSES_BOX: event_model.MODEL_KINDS, THERMAL_BOX: event_model.THERMAL_KINDS,
-                   PLAN_BOX: event_model.PLAN_KINDS}
+                  for kind in event_model.ALL_KINDS}
         changed = False
-        for key, kinds in filters.items():
+        for key, kinds in _KINDS_OF_BOX.items():
             shown = any(counts[kind] for kind in kinds)
             changed |= self.kind_boxes[key].isHidden() == shown
             self.kind_boxes[key].setVisible(shown)
@@ -700,12 +709,8 @@ class EventTimelineWidget(QWidget):
         """The events the kind boxes, the station filter and the search let
         through: what the timeline, the table and the export show."""
         shown = {kind for kind, box in self.kind_boxes.items() if box.isChecked()}
-        if MODEL_ANALYSES_BOX in shown:
-            shown |= set(event_model.MODEL_KINDS)
-        if THERMAL_BOX in shown:
-            shown |= set(event_model.THERMAL_KINDS)
-        if PLAN_BOX in shown:
-            shown |= set(event_model.PLAN_KINDS)
+        for box, kinds in _KINDS_OF_BOX.items():
+            shown |= set(kinds) if box in shown else set()
         station = self.station_combo.currentText()
         words = self.search.text().lower().split()
         any_station = station in ("", _ALL_STATIONS)
