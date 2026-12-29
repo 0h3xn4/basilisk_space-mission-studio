@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .. import constants
-from . import altimeter, infrared, occultation, optical, radar, receiver
+from . import altimeter, infrared, occultation, optical, radar, receiver, surveillance
 from .geometry import SECONDS_PER_DAY, PayloadError, View
 
 __all__ = ["DesignCase", "PayloadError", "Table", "Value", "design_case", "half_angles_deg", "number_text", "view_of"]
@@ -348,6 +348,60 @@ def _altimeter_along(payload, run) -> AlongRun:
                ["Northward", "Southward"], np.column_stack([latitude, longitude])))
 
 
+def _surveillance_part(payload, _view: View) -> Part:
+    design = payload.surveillance
+    found = surveillance.surveillance_result(design)
+    values = [Value("Faintest target", found.limit_mag, "mag", "That it detects, with the motion of the design case. A larger "
+                    "number is fainter."),
+              Value("Target of the design case", found.target_mag, "mag", "A sphere of its size, in sunlight."),
+              Value("Signal over noise", found.signal_to_noise, "", "Of this target, in its brightest pixel."),
+              Value("Smallest target", found.smallest_m, "m", "The diameter of the smallest sphere that it detects, at the "
+                    "distance and the angles of the design case."),
+              Value("Largest distance", found.farthest_km, "km", "At which it detects the target, with the same angles and "
+                    "motion."),
+              Value("Time on one pixel", found.dwell_s, "s", "Then the target has moved on, or the exposure ends."),
+              Value("Brightest target", found.full_mag, "mag", "That does not fill a pixel."),
+              Value("Pixel", surveillance.pixel_arcsec(design), "arcsec", ""),
+              Value("Error of a direction", found.direction_arcsec, "arcsec", "One standard deviation, from the size of a pixel."),
+              Value("Picture across", 2.0 * surveillance.half_angle_deg(design, design.pixels_across), "deg", ""),
+              Value("Picture along", 2.0 * surveillance.half_angle_deg(design, design.pixels_along), "deg", "Along the flight "
+                    "direction.")]
+    return Part(values, None, found.rate_bps, list(found.notes))
+
+
+def _surveillance_along(payload, run) -> AlongRun:
+    design = payload.surveillance
+    t, camera, targets = surveillance.along_run(design, run)
+    step_min = (t[1] - t[0]) / 60.0
+    clear = surveillance.clear_of_glare(design, camera.position, camera.look, camera.sun, camera.radius_m)
+    back = np.interp(run.time_s, t, clear.astype(float)) >= 0.5
+    heads = [("Times detected", "", "How often it comes into the picture, bright enough."),
+             ("Detected", "min", "In the picture, and bright enough."),
+             ("Reachable", "min", "Bright enough for a camera that points at it."),
+             ("Brightest", "mag", "In sunlight, over the limb and away from the Sun. A smaller number is brighter."),
+             ("Closest", "km", "At any time of the run.")]
+    rows, channels = [], []
+    for item in targets:
+        lit = np.isfinite(item.magnitude)
+        rows.append([surveillance.spells(item.detected), float(step_min * np.count_nonzero(item.detected)),
+                     float(step_min * np.count_nonzero(item.reachable)), float(np.nanmin(item.magnitude)) if lit.any() else math.nan,
+                     float(item.range_m.min()) / 1e3])
+        near = surveillance.nearest(t, run.time_s)
+        channels += [(f"Magnitude of {item.name}", "mag", item.magnitude[near]),
+                     (f"Distance of {item.name}", "km", item.range_m[near] / 1e3)]
+    notes = []
+    if not targets:
+        notes.append("There are no targets: add some to the table, or another spacecraft to the scenario.")
+    elif not clear.any():
+        notes.append("The camera always looks at the Earth or too close to the Sun: check its look direction.")
+    if t[1] - t[0] > 2.0 * surveillance.FINE_STEP_S:
+        notes.append(f"The long run is looked at each {t[1] - t[0]:.0f} s: short detections can be missed.")
+    return AlongRun(channels, [Value("Targets", len(targets), "", "The other spacecraft of the scenario, and those of the table."),
+                               Value("Targets detected", sum(row[0] > 0 for row in rows), "", ""),
+                               Value("Targets reachable", sum(row[2] > 0 for row in rows), "", "With a camera that points at them.")],
+                    Table(heads, [item.name for item in targets], rows, "Target") if targets else None, back, None, notes)
+
+
 def _radar_part(payload, view: View) -> Part:
     design = payload.radar
     found = radar.radar_result(design, view)
@@ -396,6 +450,8 @@ class Kind:
     images: bool = True
     #: ``along(payload, run)``: an :class:`AlongRun` of its own, from an ``over_run.RunView``
     along: Callable | None = None
+    #: whether it looks at the ground: a distance, a place, an incidence
+    ground: bool = True
 
 
 KINDS = {
@@ -411,6 +467,9 @@ KINDS = {
     "occultation": Kind(_occultation_part, lambda d: (min(d.azimuth_deg, 89.0), 1.0), images=False, along=_occultation_along),
     "altimeter": Kind(_altimeter_part, lambda d: (altimeter.half_angle_deg(d), altimeter.half_angle_deg(d)), images=False,
                       along=_altimeter_along),
+    "surveillance": Kind(_surveillance_part, lambda d: (surveillance.half_angle_deg(d, d.pixels_across),
+                                                        surveillance.half_angle_deg(d, d.pixels_along)), images=False,
+                         along=_surveillance_along, ground=False),
 }
 
 
@@ -496,9 +555,10 @@ def design_case(scenario, name: str) -> DesignCase:
     mean_power = payload.duty_cycle * payload.power_w + (1.0 - payload.duty_cycle) * payload.standby_power_w
     values = [
         Value("Altitude", view.altitude_m / 1e3, "km", f"Above the equator's radius{f': the mean one of {carrier}' if carrier else ''}."),
-        Value("Slant range", view.slant_range_m / 1e3, "km", "To the middle of what it sees."),
-        Value("Incidence", view.incidence_deg, "deg", "Between the line of sight and the vertical at the place."),
-        Value("Ground speed", view.ground_speed_m_s / 1e3, "km/s", "Of the place seen, without the body's rotation."),
+        *([Value("Slant range", view.slant_range_m / 1e3, "km", "To the middle of what it sees."),
+           Value("Incidence", view.incidence_deg, "deg", "Between the line of sight and the vertical at the place."),
+           Value("Ground speed", view.ground_speed_m_s / 1e3, "km/s", "Of the place seen, without the body's rotation.")]
+          if kind.ground else ()),
         *(_strip_values(payload, view, part) if kind.images else part.values),
         Value("Data rate", part.rate_bps / 1e6, "Mbit/s", "While it works, after the compression."),
         Value("Data in an orbit", part.rate_bps * work_s / 1e9, "Gbit", "With the duty cycle."),

@@ -1019,15 +1019,17 @@ What to look at in Scenario › Payloads:
 - camera: 1.5 m panchromatic and 6.2 m colour pixels in a strip 12 km wide, and 588 Gbit a day.
 - radar: 2.4 x 3.3 m by day and night, in a strip 30 km wide, as noisy as ground of -21 dB.
 - infrared: temperature differences of 0.05 to 0.07 K in a strip 73 km wide. The cooler needs 36 W.
-- ships (AIS): 29 % of the messages are read. After Run: 54 % of the ships of the North Sea are noticed.
-- profiler: 1189 weather profiles a day with GPS and Galileo. After Run: a map with 168 of them.
+- ships (AIS): 29 % of the messages are read. After Run: 54 % of the North Sea are noticed.
+- profiler: 1189 weather profiles a day with GPS and Galileo. After Run: a map of 168.
 - altimeter: the height of the sea to 4.1 cm. Its tracks are 265 km apart, and repeat after 151 orbits.
+- watcher: targets to 10.2 mag. After Run: it detects 3 pieces of debris.
 
 Try changing:
 - camera, angle off nadir 30 deg: panchromatic pixels of 1.8 x 2.1 m.
 - radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.
-- infrared, detector temperature 90 K: the cooler needs a third less, and thermal 1 is six times as noisy.
+- infrared, detector temperature 90 K: the cooler needs a third less.
 - ships, messages at the same time 2: 96 % of the North Sea are noticed.
 - profiler, GLONASS too: 1847 profiles a day.
-- altimeter, turns of the repeat 91: tracks 29 km apart.""",
+- altimeter, turns of the repeat 91: tracks 29 km apart.
+- watcher, aperture 40 mm: no fragment.""",
 }

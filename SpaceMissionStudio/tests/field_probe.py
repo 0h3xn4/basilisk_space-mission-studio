@@ -122,7 +122,7 @@ _SAME = {("degC", "°C"), ("deg C", "°C")}
 # The unit a field's name ends in (a field without "[unit]" in its help).
 _NAME_UNITS = (
     ("_km_s", "km/s"), ("_m_s2", "m/s^2"), ("_mps2_per_sqrt_hz", "m/s^1.5"), ("_mps", "m/s"), ("_m_s", "m/s"),
-    ("_rad_s", "rad/s"), ("_deg_s2", "deg/s^2"), ("_deg_s", "deg/s"), ("_kg_m2", "kg m^2"), ("_kg_m3", "kg/m^3"),
+    ("_rad_s", "rad/s"), ("_deg_s2", "deg/s^2"), ("_deg_s", "deg/s"), ("_arcsec_s", "arcsec/s"), ("_kg_m2", "kg m^2"), ("_kg_m3", "kg/m^3"),
     ("_j_kg_k", "J/(kg*K)"), ("_j_kg", "J/kg"), ("_w_m2_k", "W/(m^2*K)"), ("_w_m_k", "W/(m*K)"), ("_w_m2", "W/m^2"),
     ("_w_k", "W/K"), ("_n_m", "N/m"), ("_j_k", "J/K"), ("_a_m2", "A*m^2"), ("_cm3_atom", "cm^3/atom"),
     ("_m2", "m^2"), ("_km", "km"), ("_m", "m"), ("_mm", "mm"), ("_um", "um"), ("_deg", "deg"), ("_rad", "rad"),

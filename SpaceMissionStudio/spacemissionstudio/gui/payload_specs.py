@@ -28,10 +28,10 @@ from .operations_inputs import Spec
 #: The kinds in the order of the Add menu, and in the list.
 KIND_LABELS = (("optical", "Camera (sunlight)"), ("infrared", "Thermal infrared camera"), ("radar", "Imaging radar (SAR)"),
                ("receiver", "Signal receiver"), ("occultation", "Weather profiles from GNSS (radio occultation)"),
-               ("altimeter", "Altimeter"))
+               ("altimeter", "Altimeter"), ("surveillance", "Camera for other satellites and debris"))
 #: What a new payload of a kind is named after.
 NOUNS = {"optical": "camera", "infrared": "infrared", "radar": "radar", "receiver": "receiver", "occultation": "profiler",
-         "altimeter": "altimeter"}
+         "altimeter": "altimeter", "surveillance": "watcher"}
 #: The shared values of a new payload that are not the defaults of the record.
 NEW: dict[str, dict] = {
     "infrared": {"power_w": 60.0, "standby_power_w": 45.0, "duty_cycle": 0.5},
@@ -39,6 +39,7 @@ NEW: dict[str, dict] = {
     "receiver": {"power_w": 8.0, "standby_power_w": 1.0, "duty_cycle": 1.0},
     "occultation": {"power_w": 30.0, "standby_power_w": 5.0, "duty_cycle": 1.0},
     "altimeter": {"power_w": 80.0, "standby_power_w": 10.0, "duty_cycle": 1.0},
+    "surveillance": {"power_w": 60.0, "standby_power_w": 10.0, "duty_cycle": 1.0},
 }
 #: Several entries of the Add menu for one kind: (label, noun, the values of its record that are not the defaults).
 STARTS: dict[str, tuple] = {
@@ -73,6 +74,8 @@ RADAR_LABELS = (("strip", "Strip (the beam stays at its angle)"), ("spotlight", 
 ANTENNA_LABELS = (("both", "Ahead and behind"), ("fore", "Ahead only (they rise)"), ("aft", "Behind only (they set)"))
 
 SENSOR_LABELS = (("radar", "Radar (echoes of the sea)"), ("laser", "Laser (counts photons)"))
+
+TRACKING_LABELS = (("hold", "Holds its direction (targets make streaks)"), ("follow", "Follows the target"))
 
 
 def _altimeter_radar(value_of) -> bool:
@@ -391,9 +394,70 @@ ALTIMETER = (
          "standard deviation.", low=0.0, high=1.0e5, decimals=2, step=0.5, suffix="cm"),
 )
 
+SURVEILLANCE = (
+    Spec("", "Camera", "title"),
+    Spec("surveillance.tracking", "How it points", "choice", "A target that stays on the same pixels gives more light to "
+         "each.", choices=TRACKING_LABELS),
+    Spec("surveillance.aperture_mm", "Aperture", "number", "The diameter of the entrance pupil.", low=0.01, high=2.0e4,
+         decimals=2, step=10.0, suffix="mm"),
+    Spec("surveillance.focal_length_mm", "Focal length", "number", "A shorter one gives a wider picture and larger pixels.",
+         low=0.01, high=1.0e6, decimals=2, step=10.0, suffix="mm"),
+    Spec("surveillance.obscuration", "Central obstruction [-]", "number", "The diameter of the secondary mirror over the "
+         "aperture's: 0 for a lens.", low=0.0, high=0.95, decimals=3, step=0.05),
+    Spec("surveillance.transmission", "Transmission [-]", "number", "Of the optics.", low=0.001, high=1.0, decimals=3,
+         step=0.05),
+    Spec("surveillance.pixel_pitch_um", "Pixel pitch", "number", "The distance from pixel to pixel.", low=0.01, high=1000.0,
+         decimals=3, suffix="µm"),
+    Spec("surveillance.pixels_across", "Pixels across [-]", "int", "Across the flight direction.", low=1, high=1000000,
+         step=100),
+    Spec("surveillance.pixels_along", "Pixels along [-]", "int", "Along the flight direction.", low=1, high=1000000, step=100),
+    Spec("surveillance.center_nm", "Middle of the band", "number", "The wavelength.", low=200.0, high=5000.0, decimals=1,
+         step=10.0, suffix="nm"),
+    Spec("surveillance.width_nm", "Width of the band", "number", "A wide band collects more light.", low=0.1, high=5000.0,
+         decimals=1, step=10.0, suffix="nm"),
+    Spec("surveillance.quantum_efficiency", "Quantum efficiency [-]", "number", "The electrons for each photon, the mean of the "
+         "band.", low=0.001, high=1.0, decimals=3, step=0.05),
+    Spec("surveillance.energy_part", "Light on one pixel [-]", "number", "The part of a point's light that falls on its "
+         "brightest pixel: 0.5 is usual.", low=0.001, high=1.0, decimals=3, step=0.05),
+    Spec("surveillance.exposure_s", "Exposure [s]", "number", "Of one frame.", low=0.00001, high=1.0e5, decimals=5, step=0.1),
+    Spec("surveillance.frame_time_s", "Time between frames [s]", "number", "From the start of one to the next.", low=0.00001,
+         high=1.0e6, decimals=5, step=0.1),
+    Spec("surveillance.frames", "Frames added up [-]", "int", "Along the way of the target. The signal over noise grows with "
+         "the square root.", low=1, high=100000),
+    Spec("surveillance.read_noise_e", "Read noise [e-]", "number", "Of one pixel, for one frame.", low=0.0, high=1.0e5,
+         decimals=2, step=1.0),
+    Spec("surveillance.dark_current_e_s", "Dark current [e-/s]", "number", "Of one pixel.", low=0.0, high=1.0e9, decimals=3,
+         step=1.0),
+    Spec("surveillance.full_well_e", "Full well [e-]", "number", "The electrons that a pixel can hold.", low=1.0, high=1.0e10,
+         decimals=0, step=1000.0),
+    Spec("surveillance.bits", "Bits of a pixel [-]", "int", "Of the converter.", low=1, high=32),
+    Spec("surveillance.compression", "Compression [-]", "number", "The data before over the data after.", low=1.0, high=1000.0,
+         decimals=2, step=0.5),
+    Spec("", "What a detection needs", "title"),
+    Spec("surveillance.snr", "Signal over noise [-]", "number", "In the brightest pixel.", low=0.1, high=1000.0, decimals=2,
+         step=0.5),
+    Spec("surveillance.sky_mag_arcsec2", "Sky [mag/arcsec²]", "number", "The brightness of the sky behind the targets: 22 with "
+         "the light of the zodiac.", low=0.0, high=40.0, decimals=2, step=0.5),
+    Spec("surveillance.min_limb_deg", "Angle over the limb [deg]", "number", "The least one between the line of sight and the "
+         "edge of the Earth.", low=0.0, high=90.0, decimals=2, step=1.0),
+    Spec("surveillance.min_sun_deg", "Angle from the Sun [deg]", "number", "The least one of the line of sight.", low=0.0,
+         high=180.0, decimals=2, step=5.0),
+    Spec("", "Target of the design case", "title"),
+    Spec("surveillance.target_size_m", "Size [m]", "number", "The diameter of a sphere that is as bright. Along a run, also that "
+         "of the other spacecraft.", low=0.0001, high=1.0e4, decimals=4, step=0.1),
+    Spec("surveillance.target_albedo", "Reflected part [-]", "number", "Of the sunlight. 0.175 is usual for debris.", low=0.001,
+         high=1.0, decimals=3, step=0.05),
+    Spec("surveillance.target_range_km", "Distance [km]", "number", "From the camera.", low=0.001, high=1.0e7, decimals=3,
+         step=100.0),
+    Spec("surveillance.target_phase_deg", "Sun angle at the target [deg]", "number", "Between the Sun and the camera: 0 is the "
+         "brightest.", low=0.0, high=179.0, decimals=1, step=10.0),
+    Spec("surveillance.target_rate_arcsec_s", "Motion [arcsec/s]", "number", "Over the stars: 15 for a geostationary satellite, "
+         "some hundreds and more for a near one.", low=0.0, high=1.0e6, decimals=2, step=10.0),
+)
+
 #: The rows of each kind's own record.
 FORMS = {"optical": OPTICAL, "infrared": INFRARED, "radar": RADAR, "receiver": RECEIVER, "occultation": OCCULTATION,
-         "altimeter": ALTIMETER}
+         "altimeter": ALTIMETER, "surveillance": SURVEILLANCE}
 
 
 @dataclass(frozen=True)
@@ -447,4 +511,12 @@ LISTS = {
         ListColumn("Radius [km]", "radius_km", "Along the ground. The transmitters are spread evenly in it."),
         ListColumn("Transmitters", "transmitters", "In the region, over the even spread."),
     ), ("0", "0", "300", "500")),),
+    "surveillance": (ListSpec("targets", "Targets along a run", "target", schema.SpaceTargetConfig, (
+        ListColumn("Name", "name", "The target's name.", "text"),
+        ListColumn("Size [m]", "size_m", "The diameter of a sphere that is as bright."),
+        ListColumn("Altitude [km]", "altitude_km", "Of its circular orbit, above the radius of the equator."),
+        ListColumn("Inclination [deg]", "inclination_deg", "Of its orbit."),
+        ListColumn("Node [deg]", "raan_deg", "The right ascension of the ascending node, at the start of the run."),
+        ListColumn("Angle from the node [deg]", "latitude_arg_deg", "Where it is in its orbit, at the start of the run."),
+    ), ("1", "800", "98", "0", "0")),),
 }

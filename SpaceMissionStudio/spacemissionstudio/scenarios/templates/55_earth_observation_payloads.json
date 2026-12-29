@@ -11099,10 +11099,10 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "What the payloads of a satellite give, from the design and along the run. The satellite is that of template 26. Its instruments have values of this example's own. 3.4 hours, pointing at nadir. The run does not count with them.\n\nWhat to look at in Scenario \u203a Payloads:\n- camera: 1.5 m panchromatic and 6.2 m colour pixels in a strip 12 km wide, and 588 Gbit a day.\n- radar: 2.4 x 3.3 m by day and night, in a strip 30 km wide, as noisy as ground of -21 dB.\n- infrared: temperature differences of 0.05 to 0.07 K in a strip 73 km wide. The cooler needs 36 W.\n- ships (AIS): 29 % of the messages are read. After Run: 54 % of the ships of the North Sea are noticed.\n- profiler: 1189 weather profiles a day with GPS and Galileo. After Run: a map with 168 of them.\n- altimeter: the height of the sea to 4.1 cm. Its tracks are 265 km apart, and repeat after 151 orbits.\n\nTry changing:\n- camera, angle off nadir 30 deg: panchromatic pixels of 1.8 x 2.1 m.\n- radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.\n- infrared, detector temperature 90 K: the cooler needs a third less, and thermal 1 is six times as noisy.\n- ships, messages at the same time 2: 96 % of the North Sea are noticed.\n- profiler, GLONASS too: 1847 profiles a day.\n- altimeter, turns of the repeat 91: tracks 29 km apart.",
+  "description": "What the payloads of a satellite give, from the design and along the run. The satellite is that of template 26. Its instruments have values of this example's own. 3.4 hours, pointing at nadir. The run does not count with them.\n\nWhat to look at in Scenario \u203a Payloads:\n- camera: 1.5 m panchromatic and 6.2 m colour pixels in a strip 12 km wide, and 588 Gbit a day.\n- radar: 2.4 x 3.3 m by day and night, in a strip 30 km wide, as noisy as ground of -21 dB.\n- infrared: temperature differences of 0.05 to 0.07 K in a strip 73 km wide. The cooler needs 36 W.\n- ships (AIS): 29 % of the messages are read. After Run: 54 % of the North Sea are noticed.\n- profiler: 1189 weather profiles a day with GPS and Galileo. After Run: a map of 168.\n- altimeter: the height of the sea to 4.1 cm. Its tracks are 265 km apart, and repeat after 151 orbits.\n- watcher: targets to 10.2 mag. After Run: it detects 3 pieces of debris.\n\nTry changing:\n- camera, angle off nadir 30 deg: panchromatic pixels of 1.8 x 2.1 m.\n- radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.\n- infrared, detector temperature 90 K: the cooler needs a third less.\n- ships, messages at the same time 2: 96 % of the North Sea are noticed.\n- profiler, GLONASS too: 1847 profiles a day.\n- altimeter, turns of the repeat 91: tracks 29 km apart.\n- watcher, aperture 40 mm: no fragment.",
   "schema_version": 45,
   "payloads": {
-    "version": 6,
+    "version": 7,
     "items": [
       {
         "name": "camera",
@@ -11441,6 +11441,83 @@
           "slope_deg": 1.0,
           "beams": 1,
           "beam_spacing_km": 3.3
+        }
+      },
+      {
+        "name": "watcher",
+        "kind": "surveillance",
+        "spacecraft": [],
+        "equipment": "",
+        "boresight_b": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "along_b": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "off_nadir_deg": 0.0,
+        "power_w": 15.0,
+        "standby_power_w": 3.0,
+        "duty_cycle": 0.2,
+        "surveillance": {
+          "tracking": "hold",
+          "aperture_mm": 80.0,
+          "focal_length_mm": 120.0,
+          "obscuration": 0.0,
+          "transmission": 0.7,
+          "pixel_pitch_um": 5.5,
+          "pixels_across": 4096,
+          "pixels_along": 4096,
+          "center_nm": 650.0,
+          "width_nm": 400.0,
+          "quantum_efficiency": 0.55,
+          "energy_part": 0.4,
+          "exposure_s": 0.1,
+          "frame_time_s": 10.0,
+          "frames": 1,
+          "read_noise_e": 3.0,
+          "dark_current_e_s": 1.0,
+          "full_well_e": 20000.0,
+          "bits": 12,
+          "compression": 20.0,
+          "snr": 6.0,
+          "sky_mag_arcsec2": 22.0,
+          "min_limb_deg": 5.0,
+          "min_sun_deg": 45.0,
+          "target_size_m": 1.0,
+          "target_albedo": 0.175,
+          "target_range_km": 1000.0,
+          "target_phase_deg": 60.0,
+          "target_rate_arcsec_s": 500.0,
+          "targets": [
+            {
+              "name": "upper stage",
+              "size_m": 4.0,
+              "altitude_km": 600.0,
+              "inclination_deg": 97.6,
+              "raan_deg": 259.4,
+              "latitude_arg_deg": 15.0
+            },
+            {
+              "name": "old satellite",
+              "size_m": 1.5,
+              "altitude_km": 780.0,
+              "inclination_deg": 98.5,
+              "raan_deg": 250.0,
+              "latitude_arg_deg": 20.0
+            },
+            {
+              "name": "fragment",
+              "size_m": 0.1,
+              "altitude_km": 560.0,
+              "inclination_deg": 97.6,
+              "raan_deg": 259.4,
+              "latitude_arg_deg": 8.0
+            }
+          ]
         }
       }
     ]

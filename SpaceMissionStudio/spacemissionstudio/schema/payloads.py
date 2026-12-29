@@ -32,14 +32,16 @@ from dataclasses import dataclass, field
 
 from .base import _is_direction_vector, _is_finite_number, _require, _StructureError, name_error
 
-PAYLOADS_VERSION = 6
+PAYLOADS_VERSION = 7
 SCAN_MODES = ("line", "frame")
 RADAR_MODES = ("strip", "spotlight")
 OCCULTATION_ANTENNAS = ("both", "fore", "aft")
 ALTIMETER_SENSORS = ("radar", "laser")
+SURVEILLANCE_TRACKING = ("hold", "follow")
 INFRARED_DETECTORS = ("photon", "bolometer")
 MAX_PAYLOADS = 100
 MAX_BANDS = 50
+MAX_TARGETS = 50  # [-] of a surveillance camera
 MAX_REGIONS = 50
 
 
@@ -465,15 +467,117 @@ class AltimeterConfig:
         _in(self, where, "beam_spacing_km", 0.0, 1000.0, "km")
 
 
+@dataclass
+class SpaceTargetConfig:
+    """Another satellite or a piece of debris on a circular orbit, for a
+    :class:`SurveillanceConfig` along a run."""
+
+    name: str
+    size_m: float = 1.0  # [m] the diameter of a sphere that is as bright
+    altitude_km: float = 800.0  # [km] above the equator's radius
+    inclination_deg: float = 98.0  # [deg]
+    raan_deg: float = 0.0  # [deg] the right ascension of the ascending node, at the start of the run
+    latitude_arg_deg: float = 0.0  # [deg] the angle from the node, at the start of the run
+
+    def validate(self, where: str) -> None:
+        problem = name_error("target", self.name)
+        _require(problem is None, f"{where}: {problem}")
+        where = f"{where}[{self.name}]"
+        _in(self, where, "size_m", 0.0, 1.0e4, "m", above=True)
+        _in(self, where, "altitude_km", 100.0, 1.0e6, "km")
+        _in(self, where, "inclination_deg", 0.0, 180.0, "deg")
+        _in(self, where, "raan_deg", -360.0, 360.0, "deg")
+        _in(self, where, "latitude_arg_deg", -360.0, 360.0, "deg")
+
+
+@dataclass
+class SurveillanceConfig:
+    """A camera that watches other satellites and debris in sunlight. The
+    defaults of the camera are close to one detector of the Space-Based
+    Visible sensor on the satellite MSX."""
+
+    tracking: str = "hold"  # "hold": the camera keeps its direction, and targets make streaks; "follow": it turns with one
+    aperture_mm: float = 150.0  # [mm]
+    focal_length_mm: float = 450.0  # [mm]
+    obscuration: float = 0.0  # [-] the diameter of the central obstruction over the aperture's
+    transmission: float = 0.7  # [-] of the optics
+    pixel_pitch_um: float = 27.0  # [um]
+    pixels_across: int = 420  # [-] across the flight direction
+    pixels_along: int = 420  # [-]
+    center_nm: float = 700.0  # [nm] the middle of its band
+    width_nm: float = 500.0  # [nm]
+    quantum_efficiency: float = 0.28  # [-] the mean in the band
+    energy_part: float = 0.5  # [-] of the light of a point that falls on its brightest pixel
+    exposure_s: float = 0.4  # [s] of one frame
+    frame_time_s: float = 1.0  # [s] from frame to frame
+    frames: int = 1  # [-] that are added along the way of the target
+    read_noise_e: float = 6.0  # [e-] rms
+    dark_current_e_s: float = 18.0  # [e-/s] of a pixel
+    full_well_e: float = 1.0e5  # [e-]
+    bits: int = 12  # [-] for each pixel
+    compression: float = 1.0  # [-] the data before over the data after
+    snr: float = 6.0  # [-] the signal over noise that a detection needs
+    sky_mag_arcsec2: float = 22.0  # [mag/arcsec^2] of the sky behind the targets
+    min_limb_deg: float = 5.0  # [deg] the least angle of the line of sight over the Earth's limb
+    min_sun_deg: float = 45.0  # [deg] the least angle from the Sun
+    target_size_m: float = 3.0  # [m] the diameter of a sphere that is as bright as the target
+    target_albedo: float = 0.175  # [-] the part of the light that it reflects
+    target_range_km: float = 36000.0  # [km]
+    target_phase_deg: float = 60.0  # [deg] at the target, between the Sun and the camera
+    target_rate_arcsec_s: float = 15.0  # [arcsec/s] over the stars
+    targets: list = field(default_factory=list)  # list[SpaceTargetConfig]
+
+    def validate(self, where: str) -> None:
+        _require(self.tracking in SURVEILLANCE_TRACKING, f"{where}.tracking must be one of {list(SURVEILLANCE_TRACKING)}")
+        _in(self, where, "aperture_mm", 0.0, 2.0e4, "mm", above=True)
+        _in(self, where, "focal_length_mm", 0.0, 1.0e6, "mm", above=True)
+        _in(self, where, "obscuration", 0.0, 0.95, "-")
+        _in(self, where, "transmission", 0.0, 1.0, "-", above=True)
+        _in(self, where, "pixel_pitch_um", 0.0, 1000.0, "um", above=True)
+        _count(self, where, "pixels_across", 1, 1000000)
+        _count(self, where, "pixels_along", 1, 1000000)
+        _in(self, where, "center_nm", 200.0, 5000.0, "nm")
+        _in(self, where, "width_nm", 0.0, 5000.0, "nm", above=True)
+        _require(self.width_nm < 2.0 * self.center_nm - 200.0, f"{where}: the band must begin above 100 nm")
+        _in(self, where, "quantum_efficiency", 0.0, 1.0, "-", above=True)
+        _in(self, where, "energy_part", 0.0, 1.0, "-", above=True)
+        _in(self, where, "exposure_s", 0.0, 1.0e5, "s", above=True)
+        _in(self, where, "frame_time_s", 0.0, 1.0e6, "s", above=True)
+        _require(self.exposure_s <= self.frame_time_s, f"{where}.exposure_s must not be more than frame_time_s")
+        _count(self, where, "frames", 1, 100000)
+        _in(self, where, "read_noise_e", 0.0, 1.0e5, "e-")
+        _in(self, where, "dark_current_e_s", 0.0, 1.0e9, "e-/s")
+        _in(self, where, "full_well_e", 0.0, 1.0e10, "e-", above=True)
+        _count(self, where, "bits", 1, 32)
+        _in(self, where, "compression", 1.0, 1000.0, "-")
+        _in(self, where, "snr", 0.1, 1000.0, "-")
+        _in(self, where, "sky_mag_arcsec2", 0.0, 40.0, "mag/arcsec^2")
+        _in(self, where, "min_limb_deg", 0.0, 90.0, "deg")
+        _in(self, where, "min_sun_deg", 0.0, 180.0, "deg")
+        _in(self, where, "target_size_m", 0.0, 1.0e4, "m", above=True)
+        _in(self, where, "target_albedo", 0.0, 1.0, "-", above=True)
+        _in(self, where, "target_range_km", 0.0, 1.0e7, "km", above=True)
+        _in(self, where, "target_phase_deg", 0.0, 179.0, "deg")
+        _in(self, where, "target_rate_arcsec_s", 0.0, 1.0e6, "arcsec/s")
+        _require(isinstance(self.targets, list) and len(self.targets) <= MAX_TARGETS,
+                 f"{where}.targets must hold at most {MAX_TARGETS} targets")
+        for item in self.targets:
+            _require(isinstance(item, SpaceTargetConfig), f"{where}.targets: each target must be an object")
+            item.validate(f"{where}.targets")
+        names = [item.name.casefold() for item in self.targets]
+        _require(len(set(names)) == len(names), f"{where}.targets: the names must be unique, also without their case")
+
+
 #: The kinds of payload, each with the record of its own values.
 KIND_RECORDS = {"optical": OpticalConfig, "radar": RadarConfig, "infrared": InfraredConfig, "receiver": ReceiverConfig,
-                "occultation": OccultationConfig, "altimeter": AltimeterConfig}
+                "occultation": OccultationConfig, "altimeter": AltimeterConfig,
+                "surveillance": SurveillanceConfig}
 #: The version of the section that brought each kind: a file has the lowest one that its payloads need.
-_KIND_SINCE = {"optical": 1, "radar": 2, "infrared": 3, "receiver": 4, "occultation": 5, "altimeter": 6}
+_KIND_SINCE = {"optical": 1, "radar": 2, "infrared": 3, "receiver": 4, "occultation": 5, "altimeter": 6, "surveillance": 7}
 PAYLOAD_KINDS = tuple(KIND_RECORDS)
 #: The records of a kind that are lists: (kind, field, the record of an item).
 _KIND_LISTS = (("optical", "bands", OpticalBandConfig), ("infrared", "bands", InfraredBandConfig),
-               ("receiver", "regions", TrafficRegionConfig))
+               ("receiver", "regions", TrafficRegionConfig), ("surveillance", "targets", SpaceTargetConfig))
 
 
 @dataclass
@@ -505,6 +609,7 @@ class PayloadConfig:
     receiver: ReceiverConfig | None = None  # of kind "receiver"
     occultation: OccultationConfig | None = None  # of kind "occultation"
     altimeter: AltimeterConfig | None = None  # of kind "altimeter"
+    surveillance: SurveillanceConfig | None = None  # of kind "surveillance"
 
     @property
     def design(self):

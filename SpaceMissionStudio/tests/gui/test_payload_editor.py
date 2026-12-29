@@ -68,6 +68,7 @@ def test_every_field_of_a_payload_has_a_row_or_a_column():
     assert {name for name, _label in specs.DETECTOR_LABELS} == set(payloads.INFRARED_DETECTORS)
     assert {name for name, _label in specs.ANTENNA_LABELS} == set(payloads.OCCULTATION_ANTENNAS)
     assert {name for name, _label in specs.SENSOR_LABELS} == set(payloads.ALTIMETER_SENSORS)
+    assert {name for name, _label in specs.TRACKING_LABELS} == set(payloads.SURVEILLANCE_TRACKING)
 
 
 def test_a_camera_is_added_edited_and_removed(editor):
@@ -123,13 +124,14 @@ def test_a_radar_is_added_from_the_menu_and_its_rows_follow_the_mode(editor, qtb
 @pytest.mark.parametrize("entry", ["Camera (sunlight)", "Thermal infrared camera", "Imaging radar (SAR)",
                                    "Receiver for ships (AIS)", "Receiver for aircraft (ADS-B)",
                                    "Receiver for devices on the ground (IoT)",
-                                   "Weather profiles from GNSS (radio occultation)", "Radar altimeter", "Laser altimeter"])
+                                   "Weather profiles from GNSS (radio occultation)", "Radar altimeter", "Laser altimeter",
+                                   "Camera for other satellites and debris"])
 def test_a_new_payload_of_each_entry_has_numbers_and_no_note(editor, qtbot, entry):
     """What Add makes is a design that works: numbers in each row, nothing to correct, and a change is applied."""
     pytest.importorskip("Basilisk")
     from spacemissionstudio.gui.payload_specs import add_entries
 
-    assert len(add_entries()) == 9  # the number of the cases above
+    assert len(add_entries()) == 10  # the number of the cases above
     kind = next(kind for kind, label, *_rest in add_entries() if label == entry)
     next(action for action in editor.payloads_group.list.add_menu.actions() if action.text() == entry).trigger()
     editor.to_scenario().validate()

@@ -1852,3 +1852,18 @@ def test_55_the_altimeter_gives_what_the_description_says():
     assert round(case.value("Distance between tracks")) == 265
     scenario.payloads.payload("altimeter").altimeter.repeat_turns = 91
     assert round(design.design_case(scenario, "altimeter").value("Distance between tracks")) == 29
+
+
+@pytest.mark.slow
+def test_55_the_watcher_detects_what_the_description_says():
+    """Template 55 (decisions PAY-24 to PAY-26): three pieces of debris along the run, and two with a smaller aperture."""
+    from spacemissionstudio.payloads import design, over_run
+
+    scenario = _template("55")
+    result = _run(scenario)
+    assert round(design.design_case(scenario, "watcher").value("Faintest target"), 1) == 10.2
+    assert over_run.payload_over_run(result, scenario, "watcher", "imager").value("Targets detected") == 3
+    scenario.payloads.payload("watcher").surveillance.aperture_mm = 40.0
+    found = over_run.payload_over_run(result, scenario, "watcher", "imager")
+    assert dict(zip(found.table.names, (row[0] > 0 for row in found.table.rows))) == {
+        "upper stage": True, "old satellite": True, "fragment": False}

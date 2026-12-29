@@ -80,6 +80,9 @@ item was checked against Basilisk's own source.
     place of a single one are an example.
   * The altimeter has no delay-Doppler (SAR) mode. Its repeat has only J2,
     without drag, and you give the errors of the orbit and the corrections.
+  * The camera for other satellites and debris takes each target as a sphere
+    without shine. The app has no catalogue of satellites. It is not for
+    collision warnings.
 * **Small bodies and landmark navigation (`engine.small_bodies`,
   `engine.polyhedron`, `engine.landmarks`, `engine.landmark_navigation`).**
   * 433 Eros only, and only as the central body. One run of at most 100

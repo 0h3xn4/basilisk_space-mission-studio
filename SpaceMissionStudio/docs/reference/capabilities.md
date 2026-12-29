@@ -238,6 +238,11 @@ to the parts that a run and a plan count with. See
   tracks when they repeat. Along a run, a map of the track and the gaps at
   five latitudes. See
   [Payload: radar or laser altimeter](../models/payload-altimeter.md).
+- **Camera for other satellites and debris:** the faintest and the smallest
+  target that it detects. Along a run, which of the other spacecraft and of
+  your own targets are in sunlight, over the limb, in the picture and
+  bright enough. See
+  [Payload: camera for other satellites and debris](../models/payload-surveillance.md).
 
 ### 3D spacecraft models
 

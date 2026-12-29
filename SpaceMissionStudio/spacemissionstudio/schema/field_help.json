@@ -790,7 +790,8 @@
   "radar": "of kind \"radar\"",
   "receiver": "of kind \"receiver\"",
   "spacecraft": "the names of its carriers; empty: every spacecraft",
-  "standby_power_w": "[W] while it does not"
+  "standby_power_w": "[W] while it does not",
+  "surveillance": "of kind \"surveillance\""
  },
  "PayloadsConfig": {
   "items": "list[PayloadConfig]"
@@ -1103,6 +1104,13 @@
   "source": "where the number comes from (a data sheet, a rule); \"TBD\" marks a placeholder",
   "value": "the number, in the unit of the field that holds it; null for a placeholder"
  },
+ "SpaceTargetConfig": {
+  "altitude_km": "[km] above the equator's radius",
+  "inclination_deg": "[deg]",
+  "latitude_arg_deg": "[deg] the angle from the node, at the start of the run",
+  "raan_deg": "[deg] the right ascension of the ascending node, at the start of the run",
+  "size_m": "[m] the diameter of a sphere that is as bright"
+ },
  "SpaceWeatherConfig": {
   "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\" | \"jacchia_roberts\" (schema 21) | \"constant\" (decision AT-2)",
   "atmosphere_table": "The profile \"tabular\" interpolates (ATMOSPHERE_TABLES); written only with \"tabular\": a scenario without it saves, and hashes, as before.",
@@ -1195,6 +1203,38 @@
  },
  "SunSensorParameters": {
   "noise_scale": "[-]"
+ },
+ "SurveillanceConfig": {
+  "aperture_mm": "[mm]",
+  "bits": "[-] for each pixel",
+  "center_nm": "[nm] the middle of its band",
+  "compression": "[-] the data before over the data after",
+  "dark_current_e_s": "[e-/s] of a pixel",
+  "energy_part": "[-] of the light of a point that falls on its brightest pixel",
+  "exposure_s": "[s] of one frame",
+  "focal_length_mm": "[mm]",
+  "frame_time_s": "[s] from frame to frame",
+  "frames": "[-] that are added along the way of the target",
+  "full_well_e": "[e-]",
+  "min_limb_deg": "[deg] the least angle of the line of sight over the Earth's limb",
+  "min_sun_deg": "[deg] the least angle from the Sun",
+  "obscuration": "[-] the diameter of the central obstruction over the aperture's",
+  "pixel_pitch_um": "[um]",
+  "pixels_across": "[-] across the flight direction",
+  "pixels_along": "[-]",
+  "quantum_efficiency": "[-] the mean in the band",
+  "read_noise_e": "[e-] rms",
+  "sky_mag_arcsec2": "[mag/arcsec^2] of the sky behind the targets",
+  "snr": "[-] the signal over noise that a detection needs",
+  "target_albedo": "[-] the part of the light that it reflects",
+  "target_phase_deg": "[deg] at the target, between the Sun and the camera",
+  "target_range_km": "[km]",
+  "target_rate_arcsec_s": "[arcsec/s] over the stars",
+  "target_size_m": "[m] the diameter of a sphere that is as bright as the target",
+  "targets": "list[SpaceTargetConfig]",
+  "tracking": "\"hold\": the camera keeps its direction, and targets make streaks; \"follow\": it turns with one",
+  "transmission": "[-] of the optics",
+  "width_nm": "[nm]"
  },
  "TargetConfig": {
   "acquisitions": "how many acquisitions are wanted",

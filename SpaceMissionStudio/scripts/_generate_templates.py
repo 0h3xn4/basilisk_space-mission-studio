@@ -59,7 +59,7 @@ from spacemissionstudio.engine.orbit_design import (
 )
 from spacemissionstudio.schema.payloads import (AltimeterConfig, InfraredBandConfig, InfraredConfig, OccultationConfig,
                                                 OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig, RadarConfig,
-                                                ReceiverConfig, TrafficRegionConfig)
+                                                ReceiverConfig, SpaceTargetConfig, SurveillanceConfig, TrafficRegionConfig)
 from spacemissionstudio.schema.scenario import (
     CommsPointingConfig,
     ContactStudyConfig,
@@ -3603,6 +3603,14 @@ def build_55_earth_observation_payloads() -> Scenario:
         TrafficRegionConfig("North Sea", 55.0, 3.0, 500.0, 2000.0),
         TrafficRegionConfig("Gulf of Guinea", 2.0, 3.0, 600.0, 300.0),
         TrafficRegionConfig("South Atlantic", -30.0, -15.0, 800.0, 50.0)])
+    watcher = SurveillanceConfig(
+        aperture_mm=80.0, focal_length_mm=120.0, pixel_pitch_um=5.5, pixels_across=4096, pixels_along=4096,  # [mm], [mm], [um]
+        center_nm=650.0, width_nm=400.0, quantum_efficiency=0.55, energy_part=0.4, exposure_s=0.1,  # [nm], [nm], [-], [-], [s]
+        frame_time_s=10.0, read_noise_e=3.0, dark_current_e_s=1.0, full_well_e=2.0e4, compression=20.0,  # [s], [e-], [e-/s]
+        target_size_m=1.0, target_range_km=1000.0, target_rate_arcsec_s=500.0, targets=[  # [m], [km], [arcsec/s]
+            SpaceTargetConfig("upper stage", 4.0, 600.0, 97.6, 259.4, 15.0),  # [m], [km], [deg] x 3: made up for this example
+            SpaceTargetConfig("old satellite", 1.5, 780.0, 98.5, 250.0, 20.0),
+            SpaceTargetConfig("fragment", 0.1, 560.0, 97.6, 259.4, 8.0)])
     return Scenario(
         name="55 - Payloads of an Earth observation satellite",
         description=DESCRIPTIONS["55"],
@@ -3625,7 +3633,9 @@ def build_55_earth_observation_payloads() -> Scenario:
             "profiler", "occultation", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=25.0,  # [W]
             standby_power_w=5.0, duty_cycle=1.0, occultation=OccultationConfig()), PayloadConfig(  # [W], [-]
             "altimeter", "altimeter", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=80.0,  # [W]
-            standby_power_w=10.0, duty_cycle=1.0, altimeter=AltimeterConfig())]),  # [W], [-]
+            standby_power_w=10.0, duty_cycle=1.0, altimeter=AltimeterConfig()), PayloadConfig(  # [W], [-]
+            "watcher", "surveillance", boresight_b=[0.0, 1.0, 0.0], along_b=[-1.0, 0.0, 0.0], power_w=15.0,  # [W]
+            standby_power_w=3.0, duty_cycle=0.2, surveillance=watcher)]),  # [W], [-]
     )
 
 

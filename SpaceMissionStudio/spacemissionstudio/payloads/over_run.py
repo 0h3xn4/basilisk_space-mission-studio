@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -70,13 +71,14 @@ class OverRun:
     rate_bps: float
     notes: list = field(default_factory=list)
     images: bool = True  # it makes images of a strip
+    ground: bool = True  # it looks at the ground
     own: AlongRun = field(default_factory=AlongRun)  # what its kind adds
 
     @property
     def channels(self) -> list:
         """(label, unit, value at each time) of what it has: the columns of the CSV file and of the page's drawing."""
         return [*((label, unit, getattr(self, name)) for name, label, unit in CHANNELS
-                  if self.images or name not in _OF_IMAGES), *self.own.channels]
+                  if (self.images or name not in _OF_IMAGES) and (self.ground or name not in _OF_GROUND)), *self.own.channels]
 
     @property
     def table(self) -> Table | None:
@@ -106,7 +108,8 @@ CHANNELS = (
     ("area_rate_km2_s", "Area rate", "km²/s"), ("sun_elevation_deg", "Sun elevation at the place", "deg"),
     ("latitude_deg", "Latitude", "deg"), ("longitude_deg", "Longitude", "deg"),
 )
-#: and which of them only a payload that makes images has.
+#: and which of them only a payload that looks at the ground, or makes images, has.
+_OF_GROUND = ("incidence_deg", "slant_range_km", "latitude_deg", "longitude_deg")
 _OF_IMAGES = ("resolution_along_m", "resolution_across_m", "swath_km", "area_rate_km2_s", "sun_elevation_deg")
 
 
@@ -128,6 +131,8 @@ class RunView:
     dcm: np.ndarray  # (n, 3, 3) from the inertial axes to the body's own
     off_nadir_deg: np.ndarray  # (n,) of the look direction
     ellipsoid: geodesy.Ellipsoid
+    sun_n: np.ndarray | None  # (n, 3) [m] of the Sun; None: not known
+    others: Callable  # () the position and the velocity of each other spacecraft of the run, by its name
 
     def below(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """The geodetic latitude and longitude [deg] of the place straight below, and the height [m] over the ellipsoid."""
@@ -176,6 +181,12 @@ def _samples(result, name: str, body: str):
     if centre is not None:
         r = r - _at(centre, t)
     return t, r, _at(velocity, t)
+
+
+def _track(result, name: str, body: str, t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Position and velocity of another spacecraft at the times ``t``."""
+    when, r, v = _samples(result, name, body)
+    return tuple(np.column_stack([np.interp(t, when, data[:, k]) for k in range(3)]) for data in (r, v))
 
 
 def _at(series, t: np.ndarray) -> np.ndarray:
@@ -268,7 +279,8 @@ def payload_over_run(result, scenario, name: str, spacecraft_name: str) -> OverR
             usable &= np.nan_to_num(elevation, nan=-90.0) >= lowest
     own = (kind.along(payload, RunView(
         t, origin, look_f, place, ellipsoid.semi_major_axis_m, TimeBase(scenario.epoch_utc).epoch, case.view.mu_m3_s2, r, v,
-        np.cross(right, look), dcm, off_nadir, ellipsoid))
+        np.cross(right, look), dcm, off_nadir, ellipsoid, sun_n,
+        lambda: {sc.name: _track(result, sc.name, body, t) for sc in scenario.spacecraft if sc.name != spacecraft_name}))
            if kind.along is not None else AlongRun())
     notes += own.notes
     if own.usable is not None:
@@ -285,7 +297,7 @@ def payload_over_run(result, scenario, name: str, spacecraft_name: str) -> OverR
         off_nadir, incidence, distance / 1e3,
         np.broadcast_to(along, t.shape).astype(float), across, swath / 1e3,
         swath * speed / 1e6 * kind.area_part(payload.design, distance), elevation, usable, payload.duty_cycle,
-        case.rate_bps if own.rate_bps is None else own.rate_bps, notes, kind.images, own)
+        case.rate_bps if own.rate_bps is None else own.rate_bps, notes, kind.images, kind.ground, own)
 
 
 def summary(found: OverRun) -> list[Value]:

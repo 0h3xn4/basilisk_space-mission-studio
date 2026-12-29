@@ -1311,6 +1311,7 @@ One payload and who carries it.
 | `receiver` | ReceiverConfig / None | `None` | of kind "receiver" |
 | `occultation` | OccultationConfig / None | `None` | of kind "occultation" |
 | `altimeter` | AltimeterConfig / None | `None` | of kind "altimeter" |
+| `surveillance` | SurveillanceConfig / None | `None` | of kind "surveillance" |
 
 ## PayloadsConfig
 
@@ -1318,7 +1319,7 @@ The section: its version and the payloads.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `6` |  |
+| `version` | int | `7` |  |
 | `items` | list | `[]` | list[PayloadConfig] |
 
 ## PhasingKeepingConfig
@@ -1799,6 +1800,19 @@ A number and where it comes from. A placeholder when ``value`` is null or ``sour
 | `value` | float / None | `required` | the number, in the unit of the field that holds it; null for a placeholder |
 | `source` | str | `required` | where the number comes from (a data sheet, a rule); "TBD" marks a placeholder |
 
+## SpaceTargetConfig
+
+Another satellite or a piece of debris on a circular orbit, for a :class:`SurveillanceConfig` along a run.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `size_m` | float | `1.0` | [m] the diameter of a sphere that is as bright |
+| `altitude_km` | float | `800.0` | [km] above the equator's radius |
+| `inclination_deg` | float | `98.0` | [deg] |
+| `raan_deg` | float | `0.0` | [deg] the right ascension of the ascending node, at the start of the run |
+| `latitude_arg_deg` | float | `0.0` | [deg] the angle from the node, at the start of the run |
+
 ## SpaceWeatherConfig
 
 See engine/spaceweather.py and engine/service.py. Real data only (user requirement): ``source`` is ``"bundled"`` (the default: CelesTrak's SW-All file shipped with the app -- observed since 1957, a 45-day forecast, NOAA's monthly F10.7 forecast to 2041 -- or a newer one the startup prompt downloaded) or ``"local_file"`` (your own CelesTrak ``.txt``/``.csv`` file, used only when ``local_file_path`` is set). SpaceMissionStudio never accesses the network at runtime. The ``"synthetic"`` profile of schema versions 1-2 was removed; ``schema.migrations`` moves old files to ``"bundled"``.
@@ -1932,6 +1946,43 @@ The Sun sensor cells' values of the sensor bench (slice FIL-32, ``fil.sensors.su
 |---|---|---|---|
 | `full_sun_current_A` | float | `0.001` |  |
 | `noise_scale` | float | `1.0` | [-] |
+
+## SurveillanceConfig
+
+A camera that watches other satellites and debris in sunlight. The defaults of the camera are close to one detector of the Space-Based Visible sensor on the satellite MSX.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `tracking` | str | `'hold'` | "hold": the camera keeps its direction, and targets make streaks; "follow": it turns with one |
+| `aperture_mm` | float | `150.0` | [mm] |
+| `focal_length_mm` | float | `450.0` | [mm] |
+| `obscuration` | float | `0.0` | [-] the diameter of the central obstruction over the aperture's |
+| `transmission` | float | `0.7` | [-] of the optics |
+| `pixel_pitch_um` | float | `27.0` | [um] |
+| `pixels_across` | int | `420` | [-] across the flight direction |
+| `pixels_along` | int | `420` | [-] |
+| `center_nm` | float | `700.0` | [nm] the middle of its band |
+| `width_nm` | float | `500.0` | [nm] |
+| `quantum_efficiency` | float | `0.28` | [-] the mean in the band |
+| `energy_part` | float | `0.5` | [-] of the light of a point that falls on its brightest pixel |
+| `exposure_s` | float | `0.4` | [s] of one frame |
+| `frame_time_s` | float | `1.0` | [s] from frame to frame |
+| `frames` | int | `1` | [-] that are added along the way of the target |
+| `read_noise_e` | float | `6.0` | [e-] rms |
+| `dark_current_e_s` | float | `18.0` | [e-/s] of a pixel |
+| `full_well_e` | float | `100000.0` | [e-] |
+| `bits` | int | `12` | [-] for each pixel |
+| `compression` | float | `1.0` | [-] the data before over the data after |
+| `snr` | float | `6.0` | [-] the signal over noise that a detection needs |
+| `sky_mag_arcsec2` | float | `22.0` | [mag/arcsec^2] of the sky behind the targets |
+| `min_limb_deg` | float | `5.0` | [deg] the least angle of the line of sight over the Earth's limb |
+| `min_sun_deg` | float | `45.0` | [deg] the least angle from the Sun |
+| `target_size_m` | float | `3.0` | [m] the diameter of a sphere that is as bright as the target |
+| `target_albedo` | float | `0.175` | [-] the part of the light that it reflects |
+| `target_range_km` | float | `36000.0` | [km] |
+| `target_phase_deg` | float | `60.0` | [deg] at the target, between the Sun and the camera |
+| `target_rate_arcsec_s` | float | `15.0` | [arcsec/s] over the stars |
+| `targets` | list | `[]` | list[SpaceTargetConfig] |
 
 ## SweepConfig
 
