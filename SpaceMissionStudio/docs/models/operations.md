@@ -99,8 +99,13 @@ The energy is the equation of the power budget:
 
 - θ comes from the planned attitude. The energy is integrated, with
   clipping at 0 and at the capacity.
+- Each solar array that makes power adds its own `S A η cos θ f_sun`. A
+  fixed array faces where it is mounted. A Sun-tracking array turns as
+  near to the Sun as its axes allow. The planner leaves out the time that
+  a drive needs to turn, its end stops and the flexing.
 - The loads are the bus idle power, the power of the activity, and the
-  power of the instruments and the transmitter while they are on.
+  power of the instruments and the transmitter while they are on. The
+  array drives take their power all the time.
 
 The memory increases with the data rate of each instrument while the
 instrument is on (always-on instruments all the time).

@@ -511,9 +511,11 @@ def _solar_array_section(scenario) -> ExplanationSection | None:
         notes.append(f"{sc.name}: {count} array{'s' if count > 1 else ''}, {mass_kg:g} kg, first mode from "
                      f"{lowest_hz:.3g} Hz")
         fastest_hz = max(a.first_mode_hz for a in sc.solar_arrays)  # [Hz] hub fixed; free, it is higher
-        if fastest_hz > 0.5 / sample_s:
-            badges.append(Badge(f"{sc.name}: samples every {sample_s:g} s alias the flexing", "warning"))
         tracking = [a for a in sc.solar_arrays if a.drive in SUN_TRACKING_DRIVES]  # engine.array_drive
+        if fastest_hz > 0.5 / sample_s and len(tracking) == len(sc.solar_arrays):  # there for the Sun (SM-12)
+            notes.append(f"{sc.name}: recorded every {sample_s:g} s, too slow to show how its arrays flex")
+        elif fastest_hz > 0.5 / sample_s:
+            badges.append(Badge(f"{sc.name}: samples every {sample_s:g} s alias the flexing", "warning"))
         if tracking:
             slowest = min(a.drive_max_rate_deg_s for a in tracking)  # [deg/s]
             notes.append(f"{sc.name}: {len(tracking)} array{'s' if len(tracking) > 1 else ''} tracking the Sun, "

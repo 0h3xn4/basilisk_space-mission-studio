@@ -714,6 +714,13 @@ class SpacecraftModelConfig:
                   if any(group.name in groups for group in self.group_chain(name))}
         return set(joint.parts) | {part.name for part in self.parts if part.group in inside}
 
+    def release_arrays(self) -> None:
+        """Take the solar arrays off the joints: for a spacecraft that keeps
+        its model but not its arrays, as in an orbit-only run. A joint's
+        array changes no result."""
+        for joint in self.joints:
+            joint.solar_array = ""
+
     def _validate_joints(self, where: str, part_names: list) -> None:
         names = [joint.name for joint in self.joints]
         _require(len(names) == len(set(names)), f"{where}: joint names must be unique, got {names}")

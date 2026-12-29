@@ -127,12 +127,31 @@ def sun_angle_target(a: np.ndarray, n0: np.ndarray, sun_b: np.ndarray) -> float 
     """[rad] ``theta*``, the drive angle in (-pi, pi] that best turns the
     cell side to the body-frame Sun direction ``sun_b``; None while the Sun
     is within :data:`ALONG_AXIS_RAD` of the axis."""
-    s = _unit(sun_b)
-    along = float(s @ a)
-    if abs(along) >= math.cos(ALONG_AXIS_RAD):
+    x, y, z = (float(v) for v in sun_b)
+    a1, a2, a3 = (float(v) for v in a)
+    n1, n2, n3 = (float(v) for v in n0)
+    along = a1 * x + a2 * y + a3 * z
+    if abs(along) >= math.cos(ALONG_AXIS_RAD) * math.sqrt(x * x + y * y + z * z):
         return None
-    projected = s - along * a
-    return math.atan2(float(a @ np.cross(n0, projected)), float(n0 @ projected))
+    x, y, z = x - along * a1, y - along * a2, z - along * a3  # the part square to the axis
+    side = a1 * (n2 * z - n3 * y) + a2 * (n3 * x - n1 * z) + a3 * (n1 * y - n2 * x)
+    return math.atan2(side, n1 * x + n2 * y + n3 * z)
+
+
+def sun_in_body(sigma_bn, sun_n) -> tuple[float, float, float]:
+    """The components in B of the inertial vector ``sun_n``, for the
+    attitude ``sigma_bn`` (MRPs): ``[BN(sigma)] sun_n`` with
+    ``[BN] = I + (8 [s~]^2 - 4 (1 - s^2) [s~]) / (1 + s^2)^2``, on plain
+    numbers. The drive asks for it at every step, and numpy takes several
+    times as long for one vector."""
+    s1, s2, s3 = sigma_bn
+    x, y, z = sun_n
+    square = s1 * s1 + s2 * s2 + s3 * s3
+    scale = 1.0 / ((1.0 + square) * (1.0 + square))
+    c1, c2, c3 = s2 * z - s3 * y, s3 * x - s1 * z, s1 * y - s2 * x  # sigma x v
+    d1, d2, d3 = s2 * c3 - s3 * c2, s3 * c1 - s1 * c3, s1 * c2 - s2 * c1  # sigma x (sigma x v)
+    twice, once = 8.0 * scale, 4.0 * (1.0 - square) * scale
+    return x + twice * d1 - once * c1, y + twice * d2 - once * c2, z + twice * d3 - once * c3
 
 
 def wrap(angle_rad: float) -> float:
@@ -225,7 +244,6 @@ def rate_damping(array) -> float:
 
 def _make_module():
     from Basilisk.architecture import messaging, sysModel
-    from Basilisk.utilities import RigidBodyKinematics as rbk
     from Basilisk.utilities import macros
 
     from .orbit_maintenance import LogThinner
@@ -274,8 +292,8 @@ def _make_module():
         def UpdateState(self, CurrentSimNanos):
             t = CurrentSimNanos * macros.NANO2SEC  # [s]
             state = self.scStateInMsg()
-            sun_n = np.asarray(self.sunInMsg().PositionVector, dtype=float) - np.asarray(state.r_BN_N, dtype=float)
-            sun_b = rbk.MRP2C(np.asarray(state.sigma_BN, dtype=float)) @ sun_n
+            sun_n = [sun - own for sun, own in zip(self.sunInMsg().PositionVector, state.r_BN_N)]  # [m]
+            sun_b = sun_in_body(state.sigma_BN, sun_n)
             target = sun_angle_target(self.axisB, self.normalB, sun_b)
             dt = 0.0 if self.lastT is None else t - self.lastT
             angle = float(self.angleInMsg().theta)  # [rad]
@@ -296,8 +314,8 @@ def _make_module():
                 self._tip(sun_b, angle if goal is None else goal, dt, CurrentSimNanos)
             if self.logThinner.due(t):
                 panel = self.panelStateInMsg()
-                cells_n = rbk.MRP2C(np.asarray(panel.sigma_BN, dtype=float))[2]  # the panel frame's s3 in N
-                cosine = float(cells_n @ sun_n) / float(np.linalg.norm(sun_n))
+                # the Sun along the panel frame's s3, the cell normal
+                cosine = sun_in_body(panel.sigma_BN, sun_n)[2] / math.hypot(*sun_n)
                 self.tLog.append(t)
                 self.targetLog.append(math.nan if target is None else target)
                 self.commandLog.append(command)

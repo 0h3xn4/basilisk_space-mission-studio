@@ -96,6 +96,18 @@ def test_the_drive_stops_while_the_sun_is_along_the_axis():
     a, n0 = np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.0, 1.0])
     assert array_drive.sun_angle_target(a, n0, np.array([0.001, 1.0, 0.0])) is None
     assert array_drive.sun_angle_target(a, n0, np.array([0.0, -1.0, 0.0])) is None
+
+
+def test_the_sun_in_the_body_is_basilisk_s_rotation():
+    """The drive turns the Sun into the body frame on plain numbers, for
+    speed: the same as Basilisk's MRP2C to rounding."""
+    from Basilisk.utilities import RigidBodyKinematics as rbk
+
+    random = np.random.default_rng(12)
+    for _ in range(50):
+        sigma, sun_n = random.uniform(-0.6, 0.6, 3), random.normal(size=3) * 1.5e11  # [-], [m]
+        assert np.array(array_drive.sun_in_body(sigma, sun_n)) == pytest.approx(
+            rbk.MRP2C(sigma) @ sun_n, abs=1e-14 * float(np.linalg.norm(sun_n)))
     assert array_drive.rate_command(0.3, None, 0.0, 0.01, 1.0) == 0.0
     assert array_drive.target_rate(None, 0.2, 1.0) == 0.0 and array_drive.target_rate(0.1, None, 1.0) == 0.0
 
