@@ -29,6 +29,11 @@ from dataclasses import dataclass
 
 from ..fsw_export.packets import SCALARS
 
+
+class GroundLinkError(Exception):
+    """The ground link cannot be used; the text says why."""
+
+
 #: The layout of the packets. 1 is that of the flight software export and of ``sil --telemetry-port``.
 VERSION = 2
 
@@ -71,6 +76,7 @@ class Packet:
     name: str
     text: str
     values: tuple[Value, ...]
+    interval_s: float | None = None  # [s] of the simulation between two of them, 0: each step; None: when there is a reason
 
     def parameter(self, value: Value) -> str:
         """The value's name in the ground tool."""

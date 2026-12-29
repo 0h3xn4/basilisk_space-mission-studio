@@ -52,6 +52,7 @@ from spacemissionstudio.ground_link.description import description_of  # noqa: E
 from spacemissionstudio.ground_link.events import LINK_STATUS_APID  # noqa: E402
 from spacemissionstudio.ground_link.session import ADDRESS, GroundLinkError, GroundLinkSession, LinkSettings  # noqa: E402
 from spacemissionstudio.ground_link.xtce import xtce  # noqa: E402
+from spacemissionstudio.schema.ground_link import CommandArgumentConfig, GroundLinkConfig, ProgramCommandConfig  # noqa: E402
 from spacemissionstudio.schema.scenario import SimSettings  # noqa: E402
 from spacemissionstudio.sil.runner import SilOptions, run_sil  # noqa: E402
 
@@ -273,6 +274,8 @@ def test_commands_reach_a_flight_software_program_and_its_events_come_back(port,
     ground link and of the SIL run, and both kinds of repeat give the same bits."""
     flown = scenario("07", 300)
     name, step_s = flown.spacecraft[0].name, flown.sim_settings.dynamics_task_rate_s
+    flown.spacecraft[0].ground_link = GroundLinkConfig(commands=[ProgramCommandConfig(
+        "torque", [CommandArgumentConfig("MOTOR_TORQUE", "N*m", -1.0, 1.0)])])
     flown.save(tmp_path / "short.json")
     export_flight_software(flown, name, tmp_path / "export", steps=5)
     program = tmp_path / "export" / "python" / "fsw_starter.py"
@@ -282,15 +285,16 @@ def test_commands_reach_a_flight_software_program_and_its_events_come_back(port,
     text = (tmp_path / "files" / name / "ground_link.xtce.xml").read_text(encoding="utf-8")
     writer, reader = CommandWriter(text), Reader(text)
     assert set(writer.commands) == {"CCSDS_COMMAND", "LINK_TEST", "torque", "mode_safe"}
-    tool = Commander(port, step_s, [(50, writer.write("torque", ARGUMENT_1=0.002)), (100, writer.write("torque", ARGUMENT_1=5.0)),
+    tool = Commander(port, step_s, [(50, writer.write("torque", MOTOR_TORQUE=0.002)), (100, writer.write("torque", MOTOR_TORQUE=0.5)),
+                                    (120, writer.write("torque", MOTOR_TORQUE=5.0)),
                                     (150, writer.write("mode_safe"))])
     assert cli.main(["sil", str(tmp_path / "short.json"), "--spacecraft", name, "--binary", str(program), "--ground-link",
                      f"tcp:{port}", "--ground-commands", "--trace-dir", str(tmp_path / "trace")]) == 0
-    assert "2 command(s) accepted, 1 refused" in capsys.readouterr().out
+    assert "2 command(s) accepted, 2 refused" in capsys.readouterr().out
     packets = [reader.read(packet) for packet in tool.packets()]
     assert [(p["COMMAND_ANSWER__command"], p["COMMAND_ANSWER__refused_because"]) for p in packets
             if p["container"] == "COMMAND_ANSWER"] == [
-        ("torque", "NONE"), ("torque", "REFUSED_BY_THE_PROGRAM"), ("mode_safe", "NONE")]
+        ("torque", "NONE"), ("torque", "REFUSED_BY_THE_PROGRAM"), ("torque", "OUT_OF_RANGE"), ("mode_safe", "NONE")]
     record = (tmp_path / "trace" / f"ground_commands_{name}.txt").read_bytes()
     assert record == (tmp_path / "trace" / "commands.txt").read_bytes()
     on_s = int(record.split()[0]) / 1e9
@@ -298,7 +302,7 @@ def test_commands_reach_a_flight_software_program_and_its_events_come_back(port,
     assert (first["EVENT__severity"], first["EVENT__text"]) == ("WARNING", f"torque_set: 0.002 at {on_s:g}")
     assert first["SIMULATION_TIME"] == round(on_s * 1e9)
 
-    second = Commander(port, step_s, [(50, writer.write("torque", ARGUMENT_1=0.002))])
+    second = Commander(port, step_s, [(50, writer.write("torque", MOTOR_TORQUE=0.002))])
     with GroundLinkSession(LinkSettings(port, commands=True)) as session:
         commanded, _ = run_sil(flown, name, SilOptions(str(program), ground_link=session))
     second.packets()

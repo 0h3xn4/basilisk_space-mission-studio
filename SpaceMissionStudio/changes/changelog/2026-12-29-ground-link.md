@@ -17,6 +17,18 @@
   `api.ground_link_files` and `api.ground_link_description`. The results of
   a run are the same with the link and without it.
 
+- **A ground tool can send commands to a run** (ground link, milestone 3).
+  With `--ground-commands`, a run takes commands to tell the flight software
+  which wheels it may use, to switch an instrument or the transmitter, and
+  the commands of a flight software program (`sil`). The run checks and
+  answers each one. It writes them into a record, and `--repeat-commands`
+  gives the same results again, bit for bit. A comparison of two runs shows
+  whether commands took part.
+- **The scenario file says which packets go out and how often** (ground
+  link, milestone 3; schema version 45). A spacecraft can have a
+  `ground_link` with the intervals of its packets, and with names, units and
+  ranges for the commands of its flight software program.
+
 ### Changed
 
 - **The telemetry of a SIL run leaves from C++** (ground link, milestone

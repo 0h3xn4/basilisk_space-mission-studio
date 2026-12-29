@@ -53,7 +53,7 @@ def test_the_files_are_those_of_the_run(crosslinks, tmp_path, capsys):
         text = (folder / "ground_link.txt").read_text(encoding="utf-8")
         assert f"UDP. The run sends to 127.0.0.1, port {4000 + index}." in text
         assert f"Description {description.identifier:08X}." in text
-        assert all(f"0x{packet.apid:03X}  {packet.name}: " in text for packet in description.packets)
+        assert all(f"0x{packet.apid:03X}  {packet.name}, " in text for packet in description.packets)
         assert str(folder / "ground_link.xtce.xml") in printed
     written = api.ground_link_files(api.load(crosslinks), tmp_path / "api", base_dir=crosslinks.parent)
     assert len(written) == 6
@@ -64,8 +64,8 @@ def test_the_packets_are_listed(capsys):
     """Each packet with its values and their limits, the events included."""
     assert cli.main(["ground-link", "describe", str(next(_TEMPLATES.glob("07_*.json")))]) == 0
     printed = capsys.readouterr().out
-    assert "0x201  WHEELS: " in printed and "  WHEELS__speed_0 " in printed and "critical below -" in printed
-    assert "0x301  EVENT: " in printed
+    assert "0x201  WHEELS, every 1 s: " in printed and "  WHEELS__speed_0 " in printed and "critical below -" in printed
+    assert "0x301  EVENT, when there is one: " in printed
 
 
 def test_limits_in_words():

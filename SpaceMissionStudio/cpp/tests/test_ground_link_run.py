@@ -57,6 +57,7 @@ from spacemissionstudio.ground_link.description import description_of  # noqa: E
 from spacemissionstudio.ground_link.events import EVENT_APID, LINK_STATUS_APID  # noqa: E402
 from spacemissionstudio.ground_link.session import ADDRESS, GroundLinkError, GroundLinkSession, LinkSettings  # noqa: E402
 from spacemissionstudio.ground_link.xtce import xtce  # noqa: E402
+from spacemissionstudio.schema.ground_link import GroundLinkConfig, LinkPacketConfig  # noqa: E402
 from spacemissionstudio.schema.scenario import SimSettings  # noqa: E402
 from spacemissionstudio.sil.contract import SilError  # noqa: E402
 from spacemissionstudio.sil.runner import SilOptions, run_sil  # noqa: E402
@@ -118,6 +119,21 @@ def test_the_interval_is_in_simulated_time(port):
     reader = Reader(xtce(description_of(flown, flown.spacecraft[0].name)))
     times = [reader.read(packet)["SIMULATION_TIME"] for packet in tool.packets() if apid(packet) == 0x200]
     assert times == [round(7 * k * step_s * 1e9) for k in range(15)]
+
+
+def test_the_scenario_says_which_packets_go_out_and_how_often(port):
+    """Its interval is that of each packet, but for the packets with their own; one that is not sent never comes."""
+    flown = scenario("07", 100)
+    step_s = flown.sim_settings.dynamics_task_rate_s
+    flown.spacecraft[0].ground_link = GroundLinkConfig(7 * step_s, [LinkPacketConfig("WHEELS", 0.0),
+                                                                     LinkPacketConfig("SUN", sent=False)])
+    tool = GroundTool(port)
+    with GroundLinkSession(LinkSettings(port)) as session:
+        fly(flown, session)
+    packets, numbers = tool.packets(), {p.name: p.apid for p in description_of(flown, flown.spacecraft[0].name).packets}
+    counts = {name: sum(apid(packet) == number for packet in packets) for name, number in numbers.items()}
+    assert (counts["ORBIT_AND_ATTITUDE"], counts["WHEELS"], counts["LINK_STATUS"]) == (15, 101, 15)
+    assert "SUN" not in numbers and {apid(packet) for packet in packets} <= set(numbers.values())
 
 
 def test_live_events_are_those_of_the_results(port):

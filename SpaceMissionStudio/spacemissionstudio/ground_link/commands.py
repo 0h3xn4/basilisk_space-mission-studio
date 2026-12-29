@@ -33,8 +33,9 @@ it is the run it always was.
 from __future__ import annotations
 
 from ..fsw_export.packets import flat_name
+from ..schema.ground_link import GroundLinkConfig
 from . import extension
-from .model import Argument, CommandType, Packet, Value
+from .model import Argument, CommandType, GroundLinkError, Packet, Value
 
 COMMAND_APID = 0x400
 ANSWER_APID = 0x300
@@ -58,10 +59,11 @@ def answer_packet(commands: tuple[CommandType, ...]) -> Packet:
     ))
 
 
-def commands_of(service, spacecraft: str, program=None) -> tuple[CommandType, ...]:
+def commands_of(service, spacecraft: str, program=None, config: GroundLinkConfig | None = None) -> tuple[CommandType, ...]:
     """What ``spacecraft`` can be told in the run that ``service`` has built.
     ``program`` has the commands that its flight software program declares
-    (``sil.contract.CommandSpec``); None: no program flies."""
+    (``sil.contract.CommandSpec``); None: no program flies. ``config`` says
+    what the numbers of these are."""
     found = [CommandType("LINK_TEST", "Does nothing. Its answer shows that the link works", "nothing")]
     state = Argument("STATE", "OFF or ON", choices=("OFF", "ON"))
     effector = service.spacecraft_handles[spacecraft].rw_state_effector
@@ -74,12 +76,33 @@ def commands_of(service, spacecraft: str, program=None) -> tuple[CommandType, ..
     if names:
         found.append(CommandType("SET_DEVICE_POWER", "Switches an instrument or the transmitter off or on", "device", (
             Argument("DEVICE", "Which device", choices=names), state)))
+    table = _table(config, program, spacecraft) if config is not None and program is not None else {}
     for spec in program or ():
         found.append(CommandType(_distinct([*(c.name for c in found), flat_name(spec.name)])[-1],
                                  spec.description or "A command of the flight software program", "program",
-                                 tuple(Argument(f"ARGUMENT_{i}", "A number") for i in range(1, spec.arguments + 1)),
-                                 spec.name))
+                                 table.get(spec.name) or tuple(Argument(f"ARGUMENT_{i}", "A number")
+                                                               for i in range(1, spec.arguments + 1)), spec.name))
     return tuple(found)
+
+
+def _table(config: GroundLinkConfig, program, spacecraft: str) -> dict[str, tuple[Argument, ...]]:
+    """The arguments of each command that the scenario describes. It must fit what the program declares: else a
+    ground tool would show a number under a wrong name."""
+    declared, table = {spec.name: spec.arguments for spec in program}, {}
+    for entry in config.commands:
+        where = f"{spacecraft}: ground_link.commands describes {entry.command}"
+        if entry.command not in declared:
+            raise GroundLinkError(f"{where}, which the flight software program does not take. It takes "
+                                  f"{', '.join(declared) or 'no commands'}")
+        if len(entry.arguments) != declared[entry.command]:
+            raise GroundLinkError(f"{where} with {len(entry.arguments)} argument(s), but the program takes "
+                                  f"{declared[entry.command]}")
+        table[entry.command] = tuple(
+            Argument(argument.name, "A number", argument.unit or None,
+                     *(float(bound) if bound is not None else free for bound, free in (
+                         (argument.minimum, Argument.lowest), (argument.maximum, Argument.highest))))
+            for argument in entry.arguments)
+    return table
 
 
 def _distinct(names: list[str]) -> tuple[str, ...]:

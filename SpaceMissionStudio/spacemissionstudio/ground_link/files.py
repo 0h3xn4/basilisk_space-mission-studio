@@ -74,7 +74,8 @@ def packet_lines(packet: Packet) -> list[str]:
     """One packet as text: its values with their units and limits."""
     names = [packet.parameter(value) for value in packet.values]
     width = max(len(name) for name in names)
-    lines = [f"0x{packet.apid:03X}  {packet.name}: {packet.text}"]
+    every = {None: "when there is one", 0.0: "in each step"}.get(packet.interval_s, f"every {packet.interval_s or 0.0:g} s")
+    lines = [f"0x{packet.apid:03X}  {packet.name}, {every}: {packet.text}"]
     for name, value in zip(names, packet.values):
         limits = f"; {limit_words(value.limits)}" if value.limits is not None else ""
         lines.append(f"  {name:<{width}}  {f'[{value.unit}]  ' if value.unit else ''}{value.text}{limits}")

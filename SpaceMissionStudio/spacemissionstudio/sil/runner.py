@@ -475,7 +475,7 @@ class SilLoop:
 
 def _initialize(service) -> None:
     """The run made ready; a ground link that cannot open ends it like a program that does not connect."""
-    from ..ground_link.session import GroundLinkError
+    from ..ground_link.model import GroundLinkError
 
     try:
         service.initialize()

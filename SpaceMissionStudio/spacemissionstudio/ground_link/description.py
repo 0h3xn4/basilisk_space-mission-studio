@@ -58,12 +58,14 @@ from __future__ import annotations
 import copy
 import math
 from collections.abc import Callable
+from dataclasses import replace
 
 from ..config import registry
 from ..fsw_export.packets import FIRST_APID, PacketField, flat_name
 from . import events
 from .commands import answer_packet, commands_of
-from .model import Described, Description, Limits, Packet, Place, Value, Watch
+from ..schema.ground_link import GroundLinkConfig
+from .model import Described, Description, GroundLinkError, Limits, Packet, Place, Value, Watch
 
 STATE_APID = 0x200
 WARNING_FRACTION = "ground_link.warning_fraction"
@@ -118,14 +120,34 @@ def describe(service, spacecraft: str, program=None) -> Described:
     left_out = _add_ports(found, service, spacecraft)
     for number, add in enumerate(STATE_PACKETS):
         add(found.packet(STATE_APID + number), service, spacecraft)
-    kept = [draft for draft in found.drafts if draft.values]
-    commands = commands_of(service, spacecraft, program)
+    drafts = [draft for draft in found.drafts if draft.values]
+    config = next(sc for sc in service.scenario.spacecraft if sc.name == spacecraft).ground_link or GroundLinkConfig()
+    intervals = _intervals(config, [draft.name for draft in drafts] + [events.LINK_STATUS.name], spacecraft)
+    commands = commands_of(service, spacecraft, program, config)
     return Described(
         Description(spacecraft, service.scenario.name,
-                    tuple(Packet(draft.apid, draft.name, draft.text, tuple(draft.values)) for draft in kept)
-                    + (answer_packet(commands), *events.LINK_PACKETS), left_out, commands),
-        {draft.apid: tuple(draft.places) for draft in kept},
-        tuple(watch for draft in kept for watch in draft.watches))
+                    tuple(Packet(draft.apid, draft.name, draft.text, tuple(draft.values), intervals[draft.name])
+                          for draft in drafts if draft.name in intervals)
+                    + (answer_packet(commands), *(replace(packet, interval_s=intervals.get(packet.name))
+                                                  for packet in events.LINK_PACKETS
+                                                  if packet is events.EVENT or packet.name in intervals)),
+                    left_out, commands),
+        {draft.apid: tuple(draft.places) for draft in drafts if draft.name in intervals},
+        tuple(watch for draft in drafts for watch in draft.watches))
+
+
+def _intervals(config: GroundLinkConfig, names: list[str], spacecraft: str) -> dict[str, float]:
+    """The interval [s] of each of the packets ``names`` that goes out."""
+    intervals = dict.fromkeys(names, float(config.interval_s))
+    for entry in config.packets:
+        if entry.packet not in names:
+            raise GroundLinkError(f"{spacecraft}: ground_link.packets names {entry.packet}, which this run does not have or "
+                                  f"which has no interval. It has {', '.join(names)}")
+        if entry.sent:
+            intervals[entry.packet] = float(entry.interval_s)
+        else:
+            del intervals[entry.packet]
+    return intervals
 
 
 class _Draft:

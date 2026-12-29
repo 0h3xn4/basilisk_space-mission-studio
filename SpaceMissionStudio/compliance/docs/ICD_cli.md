@@ -34,6 +34,8 @@ run a scenario headlessly and export results to CSV
 | `--save` | also keep the run in the run store, as the app does, for 'runs' and 'compare' |
 | `--store` | the run store's folder (default: ~/.spacemissionstudio/runs, the app's) |
 | `--ground-link` | send the run's telemetry to a ground tool on this computer as CCSDS packets ('ground-link files' writes their description). tcp: the tool connects to PORT; udp: the packets go to PORT. Each other spacecraft has the next port |
+| `--ground-commands` | the ground tool may send commands. Each one is recorded in ground_commands_<spacecraft>.txt in the folder of --out-dir (over udp, '--ground-link udp:PORT:PORT' gives the port for them) |
+| `--repeat-commands` | repeat the commands of a record at their steps: the run is then the same as the recorded one. Repeat the option for each spacecraft with a record |
 | `--ground-link-wait` | how long the run waits before its first step for the ground tool to connect (tcp; default 60; 0: start at once) |
 
 ## `pipeline`
@@ -554,6 +556,8 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--junit` | write the checks (criteria, --max-error, --tests) as JUnit XML, also when the run fails |
 | `--summary-md` | write the checks as a Markdown table (for a CI job summary) |
 | `--ground-link` | send the run's telemetry to a ground tool on this computer as CCSDS packets ('ground-link files' writes their description). tcp: the tool connects to PORT; udp: the packets go to PORT. Each other spacecraft has the next port |
+| `--ground-commands` | the ground tool may send commands. Each one is recorded in ground_commands_<spacecraft>.txt in the folder of --trace-dir (over udp, '--ground-link udp:PORT:PORT' gives the port for them) |
+| `--repeat-commands` | repeat the commands of a record at their steps: the run is then the same as the recorded one. Repeat the option for each spacecraft with a record |
 | `--ground-link-wait` | how long the run waits before its first step for the ground tool to connect (tcp; default 60; 0: start at once) |
 
 ## `fil`

@@ -47,6 +47,7 @@ from pathlib import Path
 from ..config import registry
 from . import commands, extension
 from .description import describe
+from .model import GroundLinkError
 
 ADDRESS = "127.0.0.1"  # this computer only (decision TLM-2)
 DEFAULT_PORT = 10015
@@ -55,10 +56,6 @@ TRANSPORTS = ("tcp", "udp")
 _TASK, _TASK_PRIORITY = "groundLinkTask", -1000
 _COMMAND_TASK = "groundCommandTask"  # before every other task
 _LOOK_S = 0.1  # [s] while waiting for the ground tool, between two looks at the cancel flag
-
-
-class GroundLinkError(Exception):
-    """The ground link cannot be used; the text says why."""
 
 
 @dataclass(frozen=True)
@@ -70,7 +67,7 @@ class LinkSettings:
     # for a run that only repeats commands
     port: int | None = DEFAULT_PORT
     transport: str = "tcp"
-    interval_s: float = 1.0  # [s] of simulation time between two packets of a kind; 0: each step
+    interval_s: float | None = None  # [s] of simulation time between two packets of each kind; 0: each step; None: as the scenario says
     wait_s: float = 60.0  # [s] TCP: the first step waits for the ground tool, at most so long; 0: do not wait
     commands: bool = False  # whether the ground tool may send commands
     command_port: int | None = None  # UDP: where the commands arrive. The next spacecraft: +1
@@ -89,7 +86,7 @@ class LinkSettings:
             raise ValueError("commands over UDP need a second port")
         if self.commands and self.repeat:
             raise ValueError("a run that repeats commands takes no others")
-        if not self.interval_s >= 0.0:
+        if self.interval_s is not None and not self.interval_s >= 0.0:
             raise ValueError("the interval between the packets must be 0 s or more")
         if not self.wait_s >= 0.0:
             raise ValueError("the time to wait for the ground tool must be 0 s or more")
@@ -196,9 +193,10 @@ class GroundLinkSession:
                                       "so the ground tool's file would be wrong for the rest of it")
             self._add_commands(service, spacecraft, offset_ns, bridge)
             if self.settings.port is not None:
-                interval_ns = round(self.settings.interval_s * 1e9)
-                module = extension.telemetry(found, self._links[spacecraft],
-                                             {packet.apid: interval_ns for packet in found.description.packets}, offset_ns)
+                own = self.settings.interval_s
+                module = extension.telemetry(found, self._links[spacecraft], {
+                    packet.apid: round((packet.interval_s if own is None else own) * 1e9)
+                    for packet in found.description.packets if packet.interval_s is not None}, offset_ns)
                 sim.AddModelToTask(_TASK, module)
                 self._modules.append(module)
         if first:

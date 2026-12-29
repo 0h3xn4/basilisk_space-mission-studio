@@ -1,14 +1,15 @@
 # The ground link
 
 A run can send its telemetry to a ground tool. This page describes the
-packets, the events, the connection, the limits and the file for the ground
-tool. [Command line](../user-manual/command-line.md#ground-link) has the
+packets, the events, the commands, the connection, the limits and the file
+for the ground tool. [Command line](../user-manual/command-line.md#ground-link) has the
 commands. The design is in
 [A neutral ground link](../ground-link/GROUND_LINK_PLAN.md).
 
 SpaceMissionStudio knows no ground tool. The packets are CCSDS space
 packets (CCSDS 133.0-B). Their description is a file in XTCE 1.2, a
-standard of the OMG and of CCSDS. Each tool that reads both can show a run.
+standard of the OMG and of CCSDS. Each tool that reads both can show a run
+and send commands to it.
 
 ## The packets
 
@@ -29,6 +30,7 @@ wheels has no packet of wheels.
 | `0x205` | `TANKS_AND_THRUSTERS` | Propellant and its change, thrust of each thruster |
 | `0x206` | `CONTACTS` | For each ground station: visible or not, elevation, distance |
 | `0x207` | `JOINTS` | Position and rate of each array drive and of each joint of an arm or a boom |
+| `0x300` | `COMMAND_ANSWER` | The answer to a command |
 | `0x301` | `EVENT` | Something that happened in the run: its kind, severity and part, whether it begins or ends, and a text |
 | `0x302` | `LINK_STATUS` | How many packets went out and how many did not |
 
@@ -45,6 +47,31 @@ wheels has no packet of wheels.
   export. Some flight software cannot be exported, for example a detumble.
   Then there are no packets of ports. The other packets exist.
 
+### How often they go out
+
+Each packet goes out once in each second of simulated time. An event and an
+answer go out at once. A spacecraft can have other intervals in the scenario
+file, in its block `ground_link`:
+
+```json
+"ground_link": {
+  "interval_s": 10.0,
+  "packets": [
+    {"packet": "WHEELS", "interval_s": 0.0},
+    {"packet": "SUN", "sent": false}
+  ]
+}
+```
+
+- `interval_s` is for each packet without its own entry. 0 sends a packet in
+  each step.
+- A packet with `sent` false does not go out, and the file for the ground
+  tool does not have it. `EVENT` and `COMMAND_ANSWER` always go out.
+- A name that the run does not have stops the run before its first step.
+  `ground-link describe` lists the names.
+- The block changes no result. The port and the switch are not in the file:
+  they belong to the run. A scenario from another person never opens a port.
+
 ## The bytes of a packet
 
 This is layout 2. Layout 1 is the one of the flight software export.
@@ -59,8 +86,9 @@ This is layout 2. Layout 1 is the one of the flight software export.
 | 23 and up | The values, big-endian, without gaps |
 
 **The description's identifier** is 32 bits of a SHA-256 hash of the
-layout, the packets, the names, the kinds of number and the units. It is in
-the XTCE file. Two scenarios with the same packets have the same identifier.
+layout, the packets, the commands, the names, the kinds of number, the units
+and the ranges. It is in the XTCE file. Two scenarios with the same packets
+and commands have the same identifier.
 
 ## The time of a value
 
@@ -91,6 +119,96 @@ gets into its range or out of it.
   by at most one step.
 - A state that the run has from its first step is an event of that step.
 
+## The commands
+
+A run takes commands only when you allow it (`--ground-commands`). Without
+this, the run answers each command with `COMMANDS_OFF`.
+
+| Command | Arguments | What it does |
+|---|---|---|
+| `LINK_TEST` | None | Nothing. Its answer shows that the link works |
+| `SET_WHEEL_AVAILABLE` | `WHEEL`, `AVAILABLE` (`NO` or `YES`) | Tells the flight software whether it may use a wheel. For flight software that reads this |
+| `SET_DEVICE_POWER` | `DEVICE`, `STATE` (`OFF` or `ON`) | Switches an instrument or the transmitter. Its data and its power follow. Not for a device that a flown plan switches |
+| Each command of the flight software program (`sil`) | Its numbers | What the program does with it |
+
+- `SET_WHEEL_AVAILABLE` does not stop a wheel. A program in a SIL run does
+  the flight software's work itself, so such a run does not have the command.
+- The commands act on the simulation of a run only. They are not a way to
+  command a real spacecraft.
+
+### The bytes of a command
+
+A command is a space packet of the type command with the APID `0x400`. The
+XTCE file has all of this, and a ground tool makes the packet from it.
+
+| Bytes | Content |
+|---|---|
+| 0 to 5 | The primary header of a space packet |
+| 6 to 9 | The identifier of the description |
+| 10 to 11 | The code of the command: its place in the list, from 1 |
+| 12 and up | The arguments, big-endian: 1 byte for a choice, else a 64-bit float |
+
+### The answer
+
+The first module of each step takes the commands that have arrived. An
+accepted command acts in this step. Its `COMMAND_ANSWER` has the time of the
+step. A command that comes after the last step does nothing, and the run
+tells how many did.
+
+| Reason | Meaning |
+|---|---|
+| `NONE` | Accepted, and in force in this step |
+| `NOT_A_COMMAND` | The header is not the one of a command |
+| `UNKNOWN_COMMAND` | The run has no command with this code |
+| `WRONG_LENGTH` | The number of bytes does not fit the arguments |
+| `OUT_OF_RANGE` | An argument is out of its range or not a finite number. `bad_argument` tells which |
+| `OTHER_DESCRIPTION` | The ground tool has the file of another scenario |
+| `REFUSED_BY_THE_PROGRAM` | The flight software program refused it |
+| `COMMANDS_OFF` | This run takes no commands |
+
+### The commands of a flight software program
+
+A program declares the names of its commands and how many numbers each takes.
+`ground-link files --sil SPACECRAFT=PROGRAM` starts the program once, asks
+for this list and ends the program. Its events come as `EVENT` packets of the
+kind `PROGRAM`.
+
+The numbers are `ARGUMENT_1`, `ARGUMENT_2` and so on. A table in the
+scenario file gives them names, units and ranges:
+
+```json
+"ground_link": {
+  "commands": [
+    {"command": "torque", "arguments": [
+      {"name": "MOTOR_TORQUE", "unit": "N*m", "minimum": -0.01, "maximum": 0.01}
+    ]}
+  ]
+}
+```
+
+The run refuses a number out of its range. The program does not see it. A
+table that does not fit the program stops the run before its first step.
+
+### The record, and the same run again
+
+The run writes each command into `ground_commands_<spacecraft>.txt` before
+it acts:
+
+```
+294000000000 SET_WHEEL_AVAILABLE 2 2 0
+539000000000 SET_WHEEL_AVAILABLE 2 2 1
+```
+
+A line has the time of the step in nanoseconds, the name, the count of the
+arguments and the arguments with 17 digits.
+
+- `--repeat-commands FILE` gives the same commands at the same steps, without
+  a ground tool. The results are the same bits.
+- A run with commands from the ground is not repeatable from its scenario
+  alone. So the run's provenance has the name of the record, its SHA-256 and
+  the count of the commands. A comparison of two runs shows a difference.
+- A Monte Carlo batch, a sweep and a solve take no commands.
+
 ## The connection
 
 The link works on this computer only (`127.0.0.1`).
@@ -100,19 +218,18 @@ The link works on this computer only (`127.0.0.1`).
   again during the run. No packet is lost while it is connected.
 - **UDP** sends the packets to the port. The run cannot see whether a
   ground tool is there. The sequence counts of the packets show a loss.
+  Commands over UDP come to a second port.
 - Each other spacecraft has the next port.
 - The run waits before its first step for the ground tool (TCP). When none
   connects in time, the run stops with a message.
 - A step waits when the ground tool reads more slowly than the run sends.
   After `send_limit_s` the run closes the connection and goes on.
-- The interval between two packets of a kind is 1 s of simulated time. An
-  event does not wait for it.
 - A long run has more than one segment. The connection, the counts and the
   time go on over all of them.
 
-The link reads the simulation and writes nothing into it. The results of a
-run are the same bits with the link and without it. A Monte Carlo batch, a
-sweep and a solve have no ground link.
+The telemetry reads the simulation and writes nothing into it. The results
+of a run are the same bits with the link and without it, until a command
+acts. A Monte Carlo batch, a sweep and a solve have no ground link.
 
 ## The limits
 
@@ -140,6 +257,10 @@ up.
 - `cpp/tests/test_ground_link_run.py` flies templates with a ground tool of
   the test on a socket. The results are the same bits as without the link.
   Every packet arrives. The events are those of the results.
+- `cpp/tests/test_ground_commands.py` sends each command, and a command for
+  each reason to refuse it. It repeats a run from its record, also a long
+  run, a run with two spacecraft and one with a flight software program. The
+  results are the same bits.
 - `cpp/tests/test_second_reader.py` reads the packets of every template with
   `space-packet-parser`, which other people wrote.
 - The file is valid against the XTCE 1.2 schema for every template.

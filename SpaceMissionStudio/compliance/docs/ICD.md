@@ -154,7 +154,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 44 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 45 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -215,7 +215,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 44.
+The scenario file's `schema_version` is currently 45.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -260,6 +260,7 @@ The scenario file's `schema_version` is currently 44.
 | 42 | The optional `contact_studies`, each a contact beside the run: `name`, `docking` (the name of one) or `spacecraft` (over flat ground, with `down_b`, `gravity_m_s2` [m/s^2] and `slope_deg` [deg]), the start `distance_m` [m], `offset_m` [m], `closing_speed_m_s` [m/s], `lateral_speed_m_s` [m/s], `tilt_deg` [deg] and `rate_deg_s` [deg/s], `parts_1` and `parts_2` (names of parts of the 3D models), `stiffness_n_m` [N/m], `restitution`, `friction`, `latch` and `duration_s` [s]. Written only when there is one (decisions MB-19 to MB-24) | 2.35.0 or earlier |
 | 43 | A docking can have an `approach`, the guided flight of spacecraft 2 to the port: `start_s` [s], `standoff_m` [m], `transfer_speed_m_s` [m/s], `hold_s` [s], `closing_speed_m_s` [m/s], `frequency_hz` [Hz], `max_force_n` [N] and `isp_s` [s]. Written only when set (decisions MB-25 to MB-29) | 2.35.0 or earlier |
 | 44 | A docking can have `port_1_segment`, the name of a segment of an arm or a boom of spacecraft 1 that carries its port. `port_1_b_m`, `axis_1_b` and `up_1_b` are then in the body frame with every joint at zero. `separation_speed_m_s` must then be 0. Written only when set (decisions MB-30 to MB-33) | 2.35.0 or earlier |
+| 45 | A spacecraft can have a `ground_link`: `interval_s`, the time between two telemetry packets of a kind; `packets` with a `packet`, its own `interval_s` and `sent`; `commands` with a `command` of the flight software program and its `arguments` (`name`, `unit`, `minimum`, `maximum`). Written only when set. It changes no result (decision GL-18) | 2.36.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 4.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1, 2 or 3

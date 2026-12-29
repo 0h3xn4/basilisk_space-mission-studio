@@ -49,6 +49,8 @@ import pytest
 from spacemissionstudio.schema import firmware as firmware_schema
 from spacemissionstudio.schema.flight_software import (FlightSoftwareConfig, FswModeConfig, FswModuleConfig,
                                                       ModeTransitionConfig)
+from spacemissionstudio.schema.ground_link import (CommandArgumentConfig, GroundLinkConfig, LinkPacketConfig,
+                                                   ProgramCommandConfig)
 from spacemissionstudio.schema.scenario import DispersionConfig, SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
@@ -1067,6 +1069,12 @@ NOT_IN_A_FORM: dict[tuple, str] = {
        for record, f in [("SpacecraftConfig", "flight_software")] + [
            (cls.__name__, f.name) for cls in (FlightSoftwareConfig, FswModuleConfig, FswModeConfig,
                                               ModeTransitionConfig) for f in dataclasses.fields(cls)]},
+    # A spacecraft's ground link (schema 45): in the file only, until its page of the Scenario area is there
+    # (docs/ground-link/GROUND_LINK_PLAN.md, milestone 5).
+    **{(record, f): "in the scenario file; the page Scenario › Ground link is milestone 5 of the ground link"
+       for record, f in [("SpacecraftConfig", "ground_link")] + [
+           (cls.__name__, f.name) for cls in (GroundLinkConfig, LinkPacketConfig, ProgramCommandConfig,
+                                              CommandArgumentConfig) for f in dataclasses.fields(cls)]},
 }
 
 
