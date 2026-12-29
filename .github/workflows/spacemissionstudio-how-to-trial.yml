@@ -4,7 +4,7 @@ name: SpaceMissionStudio how-to trial (Windows)
 
 on:
   push:
-    branches: ["claude/project-thread-ivit7g"]
+    branches: ["feature/ground-link"]
     paths: [".github/workflows/spacemissionstudio-how-to-trial.yml"]
 
 permissions:
@@ -50,6 +50,8 @@ jobs:
           Set-Location $env:RUNNER_TEMP
           $template = & $env:SMS_PYTHON -I -c "import pathlib, spacemissionstudio; print(next((pathlib.Path(spacemissionstudio.__file__).parent / 'scenarios' / 'templates').glob('07_*.json')))"
           Copy-Item $template mission.json
+          & $env:SMS_PYTHON -I -m spacemissionstudio.cli kernels-status
+          if ($LASTEXITCODE -ne 0) { throw "no support data" }
           & $env:SMS_PYTHON -I -m spacemissionstudio.cli ground-link files mission.json --out "link files" --tool yamcs
           if ($LASTEXITCODE -ne 0) { throw "no files" }
           Get-Content "link files\yamcs\next_steps.txt"
