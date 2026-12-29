@@ -14,6 +14,7 @@ run, as it does its own.
 | **Parameters** of its own, `<plugin>.<name>` | On the **Assumptions** page and in `assumptions`. A project configuration file sets them, as any other parameter ([Change a parameter](project-configuration.md)) | In the configuration of the run |
 | **Rules**: a pre-run check, with its rule, why it matters and how to fix what it finds | With the other pre-run warnings, under the rule `<plugin>.<rule>` | In the warnings of the run |
 | **Models** for a choice that takes one (below) | As one more model of that choice, with its method, inputs, outputs, assumptions, references and evidence | In the models of the run, with the name of the plugin |
+| **Ground tool writers**: the files that one more ground tool needs for the [ground link](../models/ground-link.md) | `ground-link files --tool <name>` | No: they change no run |
 
 These choices take the model of a plugin:
 
@@ -131,6 +132,45 @@ app gives a warning ("check not run"). The other checks continue.
 
 2. Install the package in the same Python environment as
    SpaceMissionStudio. While you work on it, use `pip install -e .`.
+
+## Write the files of a ground tool
+
+Many ground tools read XTCE 1.2 and need no writer. For one that does not,
+a plugin adds a writer. It gets the description of the run and returns the
+texts of its files. The app writes them into a folder with the name of the
+writer.
+
+```py
+import json
+
+
+def write(run):
+    """{path in the folder: text}"""
+    return {f"{craft.name}.json": json.dumps({
+        "address": run.address, "port": craft.port,
+        "values": {packet.parameter(value): value.unit
+                   for packet in craft.description.packets for value in packet.values}})
+        for craft in run.spacecraft}
+
+
+def next_steps(run):
+    """What the user does with the files, for next_steps.txt."""
+    return f"Open {run.folder} in the ACME console."
+
+
+def register(api):
+    api.add_ground_tool_writer("acme_console", "ACME console", transports=["tcp"], commands=False,
+                               write=write, next_steps=next_steps)
+```
+
+- `run` is a `RunLinks` of `spacemissionstudio.ground_link.writers`. It has
+  the scenario's name, the address, the transport and the folder. It has one
+  `SpacecraftLink` for each spacecraft: its port, its description and the
+  text of its XTCE file.
+- `transports` has what the tool can use, the best first.
+- Give texts only. Start no program and open no connection.
+- The app does not replace a file that it did not write, or that somebody
+  changed.
 
 ## Check the plugin
 

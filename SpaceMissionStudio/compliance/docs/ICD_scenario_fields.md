@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `45` |  |
+| `schema_version` | int | `46` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -312,6 +312,17 @@ One node in a scenario's ``mission_sequence`` tree.
 | `params` | dict | `{}` |  |
 | `children` | list[Command] | `[]` |  |
 | `enabled` | bool | `True` |  |
+
+## CommandArgumentConfig
+
+One number that a command of the flight software program takes.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` | its name in the ground tool: letters, digits and '_' |
+| `unit` | str | `''` | its unit in words, for the operator; empty: none |
+| `minimum` | float / None | `None` | the lowest value the run accepts, in that unit; None: any |
+| `maximum` | float / None | `None` | the highest value the run accepts, in that unit; None: any |
 
 ## CommsPointingConfig
 
@@ -661,6 +672,16 @@ GEO station-keeping (``engine.geo_station_keeping``): east-west control holds th
 | `polyhedral_gravity` | bool | `False` |  |
 | `albedo` | bool | `False` |  |
 
+## GroundLinkConfig
+
+A spacecraft's packets and command table (module docstring).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `interval_s` | float | `1.0` | [s] of the simulation between two packets of a kind; 0: one in each step |
+| `packets` | list | `[]` | LinkPacketConfig: the packets that differ from it |
+| `commands` | list | `[]` | ProgramCommandConfig: the flight software program's commands |
+
 ## GroundStationConfig
 
 A ground station. Coordinates are geodetic on the WGS-84 ellipsoid for Earth (planetocentric on a sphere for other bodies); longitude is east positive; see :mod:`engine.geodesy` (ECSS-E-ST-10-09C 5.4.6a).
@@ -894,6 +915,16 @@ Station keeping on a libration-point orbit (``engine.libration_station_keeping``
 | `propellant_kg` | float | `required` | [kg] initial propellant, on top of dry_mass_kg |
 | `min_delta_v_m_s` | float | `0.0` | [m/s] smaller planned burns are skipped |
 | `maneuver_interval_days` | float / None | `None` |  |
+
+## LinkPacketConfig
+
+How often one packet goes out, when not as the others.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `packet` | str | `required` | the packet's name in the ground tool, such as WHEELS |
+| `interval_s` | float | `1.0` | [s] of the simulation between two of them; 0: one in each step |
+| `sent` | bool | `True` | False: the run does not send it, and the ground tool's file does not have it |
 
 ## LinkTablesConfig
 
@@ -1475,6 +1506,15 @@ A spacecraft made from one of SpaceMissionStudio's presets (**New from template.
 | `values` | dict | `{}` | {path: number}, as added |
 | `time_utc` | str | `''` |  |
 
+## ProgramCommandConfig
+
+A command of the flight software program: what its numbers are.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `command` | str | `required` | its name in the program |
+| `arguments` | list | `[]` | CommandArgumentConfig: each number, in the program's order |
+
 ## PropellantBudgetConfig
 
 Inputs for a delta-V and propellant budget in the manner of ESA's AD10 guideline (EOP-FM/2024-07-177 v3.0; see engine/propellant_budget.py). Contributors left as None are taken from the spacecraft's last run (in- and out-of-plane orbit control, formation keeping); the rest are entered here or computed (collision avoidance, clearance, injection corrections, disposal).
@@ -1887,6 +1927,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `control_design` | ControlDesignConfig / None | `None` |  |
 | `attitude_timeline` | list | `[]` |  |
 | `flight_software` | flight_software_schema.FlightSoftwareConfig / None | `None` |  |
+| `ground_link` | ground_link_schema.GroundLinkConfig / None | `None` |  |
 | `power` | PowerConfig / None | `None` |  |
 | `rf_link` | RFLinkConfig / None | `None` |  |
 | `comms_pointing` | CommsPointingConfig / None | `None` |  |

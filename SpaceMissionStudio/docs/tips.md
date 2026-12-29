@@ -152,7 +152,9 @@ Requirements Studio, Budget Studio, AIT Logbook or ICD Studio. It does
 not import from them or export to them. It has no format for them.
 
 To move data to such a tool, use a format that the tool reads: CSV,
-JSON, CCSDS, or the `ICD.md` of the flight software export. For other
+JSON, CCSDS, or the `ICD.md` of the flight software export. A ground tool
+on the same computer can follow a run
+([See a run in a ground tool](user-manual/ground-link.md)). For other
 flight dynamics tools, CCSDS messages are the standard route. See
 [Orbit files](user-manual/orbit-files.md) for the limits of GMAT.
 

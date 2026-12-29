@@ -20,6 +20,7 @@ on:
     paths:
       - "SpaceMissionStudio/packaging/windows/**"
       - "SpaceMissionStudio/packaging/bundle_python.py"
+      - "SpaceMissionStudio/packaging/check_no_ground_tool.py"
       - "SpaceMissionStudio/packaging/bundle_zig.py"
       - "SpaceMissionStudio/packaging/check_bundled_compiler.py"
       - "SpaceMissionStudio/packaging/constraints.txt"
@@ -27,8 +28,11 @@ on:
       - "SpaceMissionStudio/packaging/hash_constraints.py"
       - "SpaceMissionStudio/packaging/build_wheel.ps1"
       - "SpaceMissionStudio/packaging/build_core.sh"
+      - "SpaceMissionStudio/cpp/ground_link/**"  # the extension of Basilisk is built and bundled here
+      - "SpaceMissionStudio/cpp/link/**"
       - ".github/actions/sms-windows-cpp/**"
       - "SpaceMissionStudio/packaging/constraints-build-hashes.txt"
+      - "SpaceMissionStudio/packaging/constraints-extension-hashes.txt"
       - "SpaceMissionStudio/packaging/legal/**"
       - "SpaceMissionStudio/packaging/pdf_editions.py"
       - "SpaceMissionStudio/packaging/check_installed_data.py"

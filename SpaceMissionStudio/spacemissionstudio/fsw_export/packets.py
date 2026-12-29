@@ -59,6 +59,11 @@ class PacketField:
     offset: int  # in the C payload [byte]
 
     @property
+    def top_level(self) -> str:
+        """The payload's field it belongs to: ``a[1].b`` -> ``a``."""
+        return re.split(r"[\[.]", self.name, maxsplit=1)[0]
+
+    @property
     def parameters(self) -> list[str]:
         """One identifier per scalar: ``sigma_BN_0`` ..., or the field's own."""
         base = flat_name(self.name)

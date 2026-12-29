@@ -108,7 +108,7 @@ def environment(a_provenance: dict | None, b_provenance: dict | None) -> list[tu
     versions and whether Basilisk is the qualified one, each other
     dependency's version, each reference data file whose SHA-256 differs
     (or that one run did not use), the project configuration file and each
-    parameter it sets, and the plugins. A run without a record gives one
+    parameter it sets, the plugins, and the commands that a ground tool sent. A run without a record gives one
     row that says so; two without give none."""
     if a_provenance is None and b_provenance is None:
         return []
@@ -144,7 +144,16 @@ def environment(a_provenance: dict | None, b_provenance: dict | None) -> list[tu
             return None if not isinstance(entry, dict) else entry.get("value")
         add(f"Configuration {name}", value(a_set.get(name)), value(b_set.get(name)))
     add("Plugins", a_provenance.get("plugins") or None, b_provenance.get("plugins") or None)
+    a_commands, b_commands = _ground_commands(a_provenance), _ground_commands(b_provenance)
+    for craft in sorted(set(a_commands) | set(b_commands)):
+        add(f"Commands from the ground to {craft}", a_commands.get(craft), b_commands.get(craft))
     return out
+
+
+def _ground_commands(provenance: dict) -> dict[str, str]:
+    """The commands of a ground tool that took part in a run, by spacecraft: how many, and which record."""
+    return {str(record.get("spacecraft")): f"{record.get('count')}, record SHA-256 {str(record.get('sha256'))[:12]}"
+            for record in provenance.get("ground_commands") or [] if isinstance(record, dict)}
 
 
 def _provenance_of(result) -> dict | None:

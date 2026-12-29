@@ -49,7 +49,9 @@ You can also install each file of a download from disk
 A software-in-the-loop run connects to your program through a Unix
 socket or 127.0.0.1, never through another computer. With **Telemetry to
 UDP port** (off by default), it also sends its messages to ground
-software on 127.0.0.1. For ground software on another computer, use a
+software on 127.0.0.1. A run with the
+[ground link](../models/ground-link.md) (off by default) opens a port on
+127.0.0.1 for a ground tool. For a ground tool on another computer, use a
 relay of your own.
 
 ## Offline mode
@@ -119,6 +121,8 @@ without a download writes no line.
 
 - **Code that is not Python.** The guard sees only Python code. The
   Basilisk C++ modules that the app uses make no network calls in a run.
+  The [ground link](../models/ground-link.md) is C++ too. It has no way to
+  use another address than 127.0.0.1, and a test checks that.
   The interceptor and the flags above control Chromium, not the guard.
 - **Your own scripts.** A script that imports the package (the
   [Python API](../api.md)) has no guard, except when it calls

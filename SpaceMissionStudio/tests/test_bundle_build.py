@@ -142,7 +142,9 @@ def test_identical_shared_libraries_become_links(bundle, tmp_path):
 def test_the_hashed_build_tools_are_the_pinned_ones():
     """BLD-06: constraints-build-hashes.txt holds exactly the pins of
     constraints-build.txt, each with a SHA-256; build_wheel.sh and .ps1
-    install from it with --require-hashes and build without isolation."""
+    install from it with --require-hashes and build without isolation. The
+    tools of the ground link's extension are pinned the same way: the bsk-sdk
+    of the pinned Basilisk, and the app's NumPy (GL-28)."""
     sys.path.insert(0, str(_PACKAGING))
     try:
         spec = importlib.util.spec_from_file_location("hash_constraints_f10", _PACKAGING / "hash_constraints.py")
@@ -155,6 +157,13 @@ def test_the_hashed_build_tools_are_the_pinned_ones():
     for script in ("build_wheel.sh", "build_wheel.ps1"):
         text = (_PACKAGING / script).read_text(encoding="utf-8")
         assert "--require-hashes" in text and "constraints-build-hashes.txt" in text and "--no-isolation" in text
+    assert hashes.check(hashes.EXTENSION_CONSTRAINTS, hashes.EXTENSION_HASHED) == []
+    versions = {name: hashes.read_pins(path)[name][1] for path in (hashes.CONSTRAINTS, hashes.EXTENSION_CONSTRAINTS)
+                for name in ("bsk", "bsk-sdk", "numpy") if name in hashes.read_pins(path)}
+    assert versions["bsk"] == versions["bsk-sdk"]
+    assert versions["numpy"] == hashes.read_pins(hashes.CONSTRAINTS)["numpy"][1]
+    text = (_PACKAGING / "build_core.sh").read_text(encoding="utf-8")
+    assert "--require-hashes" in text and "constraints-extension-hashes.txt" in text
 
 
 def test_the_installed_data_check_wants_exactly_the_left_out_files_missing():

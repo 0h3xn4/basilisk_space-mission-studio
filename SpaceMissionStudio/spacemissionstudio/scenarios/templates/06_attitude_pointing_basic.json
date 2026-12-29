@@ -10481,5 +10481,5 @@
   "mission_sequence": [],
   "fsw_exports": [],
   "description": "A spacecraft pointing at nadir, starting tipped away from it with a small body rate. There are no sensors, wheels or thrusters: the control torque is applied ideally, so this shows only the pointing concept. Template 07 adds real hardware.\n\nWhat to look at:\n- Results \u203a 3D View: the spacecraft swings onto nadir and holds it, and drives turn its two solar wings to the Sun.\n- sat-1.solar_array.wing-1.sun_angle: 17 deg once it holds nadir, the Sun's angle to the orbit plane, which one drive axis cannot take out.\n\nTry changing:\n- Pointing mode: velocityPoint (along the velocity) or inertial3D (fixed in space).\n- The initial attitude tip.",
-  "schema_version": 45
+  "schema_version": 46
 }

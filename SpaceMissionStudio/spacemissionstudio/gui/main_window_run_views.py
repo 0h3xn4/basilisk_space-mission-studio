@@ -31,6 +31,7 @@ from ..engine import run_store
 from ..engine.findings import level as warning_level
 from ..engine.findings import results_affected
 from ..schema.scenario import Scenario
+from . import main_window_ground_link
 from .feedback import show_toast
 from .override_dialog import OverrideMessageDialog
 from .override_dialog import OverrideModuleDialog
@@ -138,7 +139,7 @@ class RunViewsMixin:
         return self.current_view() in (self.results_widget, self.results_overview, self.mission_view_widget,
                                        self.mission_dashboard_widget, self.mission_output_widget,
                                        self.monte_carlo_results_widget,
-                                       self.sky_view_widget, self.event_timeline_widget, self.compare_widget,
+                                       self.sky_view_widget, self.ground_link_results, self.event_timeline_widget, self.compare_widget,
                                        self.exports_page,
                                        self.thermal_widget)  # Run › Thermal is solved on the last run (HF-02)
 
@@ -198,6 +199,8 @@ class RunViewsMixin:
             self.libration_view_widget.set_run(None, None)
             if self.results_views.currentWidget() is not self.libration_view_widget:
                 self._set_libration_view_tab(None, None)
+        if hasattr(self, "ground_link_results"):
+            main_window_ground_link.set_results(self, None)
         self._refresh_compare_tab()
         self.time_cursor.clear()
 

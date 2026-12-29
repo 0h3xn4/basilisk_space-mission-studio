@@ -629,13 +629,25 @@ def link_duplicate_libraries(dest: Path) -> list[str]:
     return sorted(linked)
 
 
+def _tool(path: Path):
+    """The script ``path`` of this checkout as a module."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("smstudio_" + path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _licences_tool():
     """``packaging/legal/licences.py``, loaded from this checkout."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("smstudio_licences", _LEGAL / "licences.py")
-    licences = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(licences)
-    return licences
+    return _tool(_LEGAL / "licences.py")
+
+
+def ground_tool_gate(dest: Path) -> None:
+    """Stops the build when the bundle has code of a ground tool (``check_no_ground_tool.py``)."""
+    found = _tool(_PACKAGING / "check_no_ground_tool.py").findings(dest)
+    if found:
+        raise SystemExit("code of a ground tool or a build tool in the bundle: " + "; ".join(found[:40]))
 
 
 #: The C++ libraries of the app (build_core.sh), and the check that the bundled Python can use each of them.
@@ -652,6 +664,12 @@ missing = sorted(name for name, library in found.items() if library() is None)
 if missing:
     raise SystemExit("C++ libraries that the bundled app cannot use: " + ", ".join(missing))
 """
+#: The same for the ground link's extension of Basilisk, a folder of its own (decision GL-28).
+_EXTENSION_CHECK = """
+from spacemissionstudio.ground_link.extension import extension
+if extension() is None:
+    raise SystemExit("the bundled app cannot use the ground link's extension of Basilisk")
+"""
 
 
 def add_native_libraries(python: Path, dest: Path, folder: Path) -> list[str]:
@@ -665,6 +683,11 @@ def add_native_libraries(python: Path, dest: Path, folder: Path) -> list[str]:
         shutil.copy2(folder / target.name, target)
         added.append(target.relative_to(dest).as_posix())
     run_python(python, _NATIVE_CHECK)
+    if (folder / "ground_link").is_dir():  # a release before 2.37.0 has none
+        target = package / "_native" / "ground_link"
+        shutil.copytree(folder / "ground_link", target, dirs_exist_ok=True)
+        added.append(target.relative_to(dest).as_posix())
+        run_python(python, _EXTENSION_CHECK)
     return added
 
 
@@ -786,6 +809,7 @@ def bundle(platform: str, dest: Path, wheel: Path, constraints: Path, cache: Pat
     (dest / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (dest / SBOM_NAME).write_text(json.dumps(sbom(platform, manifest, report), indent=2) + "\n", encoding="utf-8")
     licence_gate(platform, dest, licence_mode or "fail")
+    ground_tool_gate(dest)
     return manifest
 
 

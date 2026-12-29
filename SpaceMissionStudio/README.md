@@ -153,9 +153,10 @@ installers and the install scripts are in [`packaging/`](packaging/README.md).
 | [Basilisk](https://github.com/AVSLab/basilisk) | The simulation engine. This repository is a fork of it. |
 | [GMAT](https://sourceforge.net/projects/gmat/) | NASA's mission analysis tool. The tests use it as a reference: time scales, propagation, CCSDS files. |
 
-SpaceMissionStudio has no direct link to other mission tools. It
-exchanges data through files: [Tips](docs/tips.md#files-the-app-reads-and-writes)
-lists them.
+A run can send its telemetry to a ground tool and take its commands
+([See a run in a ground tool](docs/user-manual/ground-link.md)). With other
+mission tools, SpaceMissionStudio exchanges data through files:
+[Tips](docs/tips.md#files-the-app-reads-and-writes) lists them.
 
 ---
 

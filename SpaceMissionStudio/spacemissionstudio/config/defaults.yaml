@@ -683,3 +683,15 @@ parameters:
   # Source: NASA-STD-8719.14B Req. 4.7-1a (uncontrolled re-entry: 1:10,000), as reproduced in the NASA DAS 3.0 User's Guide (Liou et al., NASA/TP-2019-220300, 2019), Appendix B.
   # Limits: 0 to 1 [-]
   # reentry.casualty_risk_limit: 0.0001  # [-]
+
+  # -- ground_link -----------------------------------------------------------
+
+  # The ground link's packets warn at this fraction of a wheel's largest speed and of the memory's capacity. The limit itself is critical.
+  # Source: SpaceMissionStudio's own choice. A mission sets its own warning limits: 90 % leaves time to act and is not reached in quiet operation.
+  # Limits: 0.5 to 1 [-]
+  # ground_link.warning_fraction: 0.9  # [-]
+
+  # A step waits at most this long for a ground tool that reads more slowly than the run sends (TCP). Then the run closes the connection and goes on.
+  # Source: SpaceMissionStudio's own choice. Long enough for a ground tool that is busy for a moment, short enough that a stopped one does not hold the run.
+  # Limits: 0.1 to 600 [s]
+  # ground_link.send_limit_s: 5.0  # [s]
