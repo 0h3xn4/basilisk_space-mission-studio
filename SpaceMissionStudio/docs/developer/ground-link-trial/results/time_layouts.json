@@ -1,0 +1,106 @@
+[
+ {
+  "layout": "today: 64-bit ns from the start",
+  "run": "across the leap second",
+  "variables": [
+   "epoch"
+  ],
+  "time_octets": 8,
+  "yamcs_packet_time_ms": 1000.0,
+  "yamcs_xtce_time_ms": -0.123456,
+  "second_reader_ms": 0.0
+ },
+ {
+  "layout": "today: 64-bit ns from the start",
+  "run": "across the leap second",
+  "variables": [
+   "epoch",
+   "leap"
+  ],
+  "time_octets": 8,
+  "yamcs_packet_time_ms": -0.123456,
+  "yamcs_xtce_time_ms": -0.123456,
+  "second_reader_ms": 0.0
+ },
+ {
+  "layout": "today: 64-bit ns from the start",
+  "run": "in 2030",
+  "variables": [
+   "epoch"
+  ],
+  "time_octets": 8,
+  "yamcs_packet_time_ms": -0.999999,
+  "yamcs_xtce_time_ms": -0.999999,
+  "second_reader_ms": 0.0
+ },
+ {
+  "layout": "today: 64-bit ns from the start",
+  "run": "in 2030",
+  "variables": [
+   "epoch",
+   "leap"
+  ],
+  "time_octets": 8,
+  "yamcs_packet_time_ms": -0.999999,
+  "yamcs_xtce_time_ms": -0.999999,
+  "second_reader_ms": 0.0
+ },
+ {
+  "layout": "CUC, 4 + 4 octets, P-field 9F04",
+  "run": "across the leap second",
+  "variables": [],
+  "time_octets": 10,
+  "yamcs_packet_time_ms": 1.0,
+  "yamcs_xtce_time_ms": -0.123456,
+  "second_reader_ms": -0.000128
+ },
+ {
+  "layout": "CUC, 4 + 4 octets, P-field 9F04",
+  "run": "in 2030",
+  "variables": [],
+  "time_octets": 10,
+  "yamcs_packet_time_ms": 1.0,
+  "yamcs_xtce_time_ms": -4294967259000.0,
+  "second_reader_ms": 0.000235
+ },
+ {
+  "layout": "CUC, 4 + 3 octets, P-field 1F",
+  "run": "across the leap second",
+  "variables": [],
+  "time_octets": 8,
+  "yamcs_packet_time_ms": 1.0,
+  "yamcs_xtce_time_ms": -0.123456,
+  "second_reader_ms": -0.000128
+ },
+ {
+  "layout": "CUC, 4 + 3 octets, P-field 1F",
+  "run": "in 2030",
+  "variables": [],
+  "time_octets": 8,
+  "yamcs_packet_time_ms": 1.000001,
+  "yamcs_xtce_time_ms": -0.456789,
+  "second_reader_ms": 0.000235
+ },
+ {
+  "layout": "CDS, 16-bit day, ps, P-field 42",
+  "run": "across the leap second",
+  "variables": [
+   "cds"
+  ],
+  "time_octets": 11,
+  "yamcs_packet_time_ms": -0.123456,
+  "yamcs_xtce_time_ms": -37000.123456,
+  "second_reader_ms": 0.0
+ },
+ {
+  "layout": "CDS, 16-bit day, ps, P-field 42",
+  "run": "in 2030",
+  "variables": [
+   "cds"
+  ],
+  "time_octets": 11,
+  "yamcs_packet_time_ms": -0.999999,
+  "yamcs_xtce_time_ms": -37000.999999,
+  "second_reader_ms": 0.0
+ }
+]
