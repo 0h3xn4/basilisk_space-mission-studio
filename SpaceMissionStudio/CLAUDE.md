@@ -29,6 +29,9 @@ documents disagree, these win.
   step (the owner, 2026-12-26; decisions CPP-1 to CPP-8, `cpp/README.md`).
   No web frontend, no Electron/Tauri, no third-party Qt theme package. New
   plots and 3D views use nothing from the web.
+- **No Python in time-critical features** (the owner, 2026-12-27): SMS must
+  not use Python for any time-critical feature. `docs/developer/architecture.md`
+  ("Design rules") says what is time-critical and what to use (decision NP-1).
 - **Offline:** every font, icon and script is bundled; nothing is fetched
   at run time, no CDN.
 - **Dependencies:** prefer none. Anything new is permissively licensed,

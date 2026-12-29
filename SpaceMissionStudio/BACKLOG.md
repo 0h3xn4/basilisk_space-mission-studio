@@ -86,33 +86,12 @@ what still feels slow (2026-12-27).
 
 ### After all of the above
 
-The owner put these three here on 2026-12-27. They start after the
-multi-body simulation, in this order.
+The owner put three items here on 2026-12-27, to start after the
+multi-body simulation. The first one, the rule on Python in time-critical
+features, is in "Done". These two follow, in this order.
 
-- **A rule: no Python in time-critical features.** The owner's instruction
-  of 2026-12-27: "SMS must not use Python for any time-critical feature."
-  It is not in `CLAUDE.md` yet. This item records it, before the ground
-  link starts.
-  - Time-critical: a feature whose result or correct function depends on
-    the time at which code runs. Examples are real-time pacing, an exchange
-    with an external program in each step, a step deadline and a
-    heartbeat. A time stamp for a timing result is one too.
-  - Not time-critical: the setup before a run, file generation, the
-    analysis after a run, reports and the GUI
-  - In place of Python: C++ or C. Python can start, configure and read
-    such a part, but it is not in the timed path.
-  - Existing code: it stays until the owner approves its migration. A move
-    must not change a computed result.
-
-  The work changes documents only: one item in the hard rules of
-  `CLAUDE.md`, the definition in `docs/developer/architecture.md`
-  ("Design rules"), and a decision. The decision lists the time-critical
-  paths that are Python today. The owner's candidates, not verified, are
-  the session, bridge, transport, pacing and telemetry link in `sil/`,
-  and the loops in `fil/`. This pull request can merge when its checks
-  pass.
 - **Ground link, phase 1: a trial and a design.** The owner gave a brief
-  on 2026-12-27. It comes after the rule above.
+  on 2026-12-27. It comes after the rule on Python (decision NP-1).
   - Goal: a ground tool shows a run and commands it. A run sends its
     telemetry as CCSDS space packets. These are the ports of the flight
     software, the state of the spacecraft and the events. Today only the
@@ -207,6 +186,13 @@ multi-body simulation, in this order.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **The rule: no Python in time-critical features.** Recorded on
+  2026-12-29 (decisions NP-1 and NP-2): one item in the hard rules of
+  `CLAUDE.md`, the definition in `docs/developer/architecture.md`, and the
+  list of the time-critical paths that are Python today. Documents only.
+  The measurement of these paths and the proposal to migrate them are a
+  later task.
 
 - **A refresh of the whole repository, before the videos.** Done after
   the detailed satellites (2026-12-28, decisions PIC-1 to PIC-3). Every
