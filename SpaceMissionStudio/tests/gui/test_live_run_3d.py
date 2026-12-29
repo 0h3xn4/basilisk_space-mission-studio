@@ -90,12 +90,9 @@ def test_a_run_is_shown_live_in_the_3d_view_then_replaced_by_its_result(window, 
     stays while the run goes on, and Go live returns to its newest
     state; at the end the result replaces the live frames, in the same
     view, at the run's end."""
-    # [day] 21.6 s at 1000× real time. The 3D page is made with the run's
-    # first state; on a busy CI runner making it took longer than a 0.1-day
-    # run (8.6 s), which then ended before 20 live frames (PR 646).
-    _short_run(window, monkeypatch, 0.25)
+    _short_run(window, monkeypatch, 0.1)  # [day] 86 s at 100× real time, so it goes on during the checks
     window.run_page.live_view_check.setChecked(True)
-    window.run_page.pacing_combo.setCurrentIndex(window.run_page.pacing_combo.findData(1000.0))
+    window.run_page.pacing_combo.setCurrentIndex(window.run_page.pacing_combo.findData(100.0))
     view = window.mission_view_widget
     window.on_run()
     assert window._live_feed is not None and view.is_live() and view.isVisible()
@@ -113,12 +110,13 @@ def test_a_run_is_shown_live_in_the_3d_view_then_replaced_by_its_result(window, 
     view.go_live()
     qtbot.waitUntil(lambda: _state(qtbot, view)["frame"] > 5 and _state(qtbot, view)["live"] is True, timeout=10000)
     view.view_combo.setCurrentIndex(1)  # Follow sat-1
+    window._live_feed.set_pacing(0.0)  # the checks of the live view are done: finish as fast as possible
     qtbot.waitUntil(lambda: not window._run_worker.isRunning(), timeout=60000)
     qtbot.waitUntil(lambda: not view.is_live() and view.scene is not None and view._run is None
-                    and len(view.scene.times_s) == 721, timeout=60000)  # [-] the result: 0.25 day every 30 s
-    qtbot.waitUntil(lambda: _state(qtbot, view)["frames"] == 721, timeout=30000)
+                    and len(view.scene.times_s) == 289, timeout=60000)  # [-] the result: 0.1 day every 30 s
+    qtbot.waitUntil(lambda: _state(qtbot, view)["frames"] == 289, timeout=30000)
     state = _state(qtbot, view)
-    assert state["live"] is False and state["frame"] == 720 and state["view"]["mode"] == "follow"
+    assert state["live"] is False and state["frame"] == 288 and state["view"]["mode"] == "follow"
     assert view.view_combo.currentText().startswith("Follow") and view.isVisible()
 
 
