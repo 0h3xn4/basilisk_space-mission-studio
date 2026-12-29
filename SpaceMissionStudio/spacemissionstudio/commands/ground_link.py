@@ -42,7 +42,7 @@ def cmd_ground_link(args: argparse.Namespace) -> int:
     base_dir = str(args.scenario.resolve().parent)
     try:
         if args.action == "files":
-            for path in write_files(scenario, args.out, args.ground_link, base_dir, dict(args.sil)):
+            for path in write_files(scenario, args.out, args.ground_link, base_dir, dict(args.sil), args.tool):
                 print(f"Wrote {path}")
             return 0
         for description in descriptions_of(scenario, base_dir, dict(args.sil)):
@@ -170,6 +170,9 @@ def add_ground_link_command(subparsers, program_arg) -> None:
                        help="where to write them (default: ground_link)")
     files.add_argument("--ground-link", type=link_arg, metavar="tcp:PORT|udp:PORT", default=None,
                        help="the transport and the port that the run will have, for the page of text (default: tcp:10015)")
+    files.add_argument("--tool", metavar="NAME", default=None,
+                       help="also write the files of a ground tool into a folder with its name: yamcs, ait (telemetry only), "
+                            "or the tool of a plugin")
     for action in (describe, files):
         action.add_argument("--sil", action="append", type=program_arg, metavar="SPACECRAFT=PROGRAM", default=[],
                             help="for a run of 'sil' with this program: starts it, asks which commands it takes, and ends "

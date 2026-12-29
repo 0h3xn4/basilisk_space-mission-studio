@@ -63,7 +63,7 @@ Without Basilisk, these functions work: `template`, `load`, `validate`,
 | `plan_compare(a, b)` | `dict` | Two plans side by side: the requests each holds, and per spacecraft the activities, contact time, lowest state of charge and data lost |
 | `record(scenario, analysis, spacecraft=None, result=None)` | `dict` | A lifetime's, budget's, sweep's, trade's, design report's, model analyses' or re-entry estimate's JSON record, as `--out` writes it; `result` is the run the analysis took its inputs from |
 | `ground_link_description(scenario, base_dir=None, programs=None)` | list of `Description` | The packets that a run sends over the [ground link](models/ground-link.md), for each spacecraft: `packets`, their `values`, units and limits, and `commands`. `programs` (`{spacecraft: program}`) adds the commands that a flight software program takes |
-| `ground_link_files(scenario, folder, ground_link=None, base_dir=None, programs=None)` | list of `Path` | Writes the files that a ground tool needs: for each spacecraft an XTCE 1.2 file and a page of text |
+| `ground_link_files(scenario, folder, ground_link=None, base_dir=None, programs=None, tool=None)` | list of `Path` | Writes the files that a ground tool needs: for each spacecraft an XTCE 1.2 file and a page of text. `tool` (`"yamcs"`, `"ait"` or that of a plugin) adds the files of that tool |
 | `write(path, data)` | `Path` | Writes a record as JSON |
 
 ## Load, check and run

@@ -103,6 +103,26 @@ jobs:
           export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/ground_link"
           python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_second_reader.py \
             cpp/tests/test_ground_link_run.py cpp/tests/test_ground_commands.py -q -n auto -p no:cacheprovider
+      # Two ground tools with the files that the app writes for them (decision GL-48). They are downloaded for this
+      # test and are in no package. AIT-Core needs an older Python than the app.
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        id: python-for-ait
+        with:
+          python-version: "3.11"
+          update-environment: false
+      - name: Yamcs and AIT-Core with the files for them
+        env:
+          YAMCS_SHA256: bd8269f0932467a043dd72ade5381ac39ef5540c6e3242f9c3c89c2007279b9a  # 5.14.3
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/yamcs.tar.gz" \
+            https://github.com/yamcs/yamcs/releases/download/yamcs-5.14.3/yamcs-5.14.3-linux-x86_64.tar.gz
+          echo "$YAMCS_SHA256  $RUNNER_TEMP/yamcs.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/yamcs" && tar -xzf "$RUNNER_TEMP/yamcs.tar.gz" -C "$RUNNER_TEMP/yamcs" --strip-components=1
+          "${{ steps.python-for-ait.outputs.python-path }}" -m venv "$RUNNER_TEMP/ait"
+          "$RUNNER_TEMP/ait/bin/python" -m pip install -c cpp/tests/ait_constraints.txt ait-core
+          export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/ground_link"
+          export SMS_YAMCS="$RUNNER_TEMP/yamcs" SMS_AIT="$RUNNER_TEMP/ait"
+          python -m pytest cpp/tests/test_ground_tools.py -q -p no:cacheprovider
       # The pages with plots, their own tests as well: all but those that look into the web page (decision CPP-8).
       - name: The C++ plots in today's pages
         run: |

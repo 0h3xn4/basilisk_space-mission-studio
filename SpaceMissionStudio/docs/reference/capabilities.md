@@ -474,6 +474,8 @@ goes on, and take commands from it (`spacemissionstudio.ground_link`, C++ in
   spacecraft and its parts, the events and the limits.
 - The commands act on the wheels' availability, the instruments, the
   transmitter and a flight software program in a SIL run.
+- The app writes the configuration files of Yamcs and of AIT-Core
+  (telemetry only), and a plugin can add a writer for another tool.
 - Each command is recorded, and a repeat of the run with the record gives the
   same bits. See [The ground link](../models/ground-link.md).
 

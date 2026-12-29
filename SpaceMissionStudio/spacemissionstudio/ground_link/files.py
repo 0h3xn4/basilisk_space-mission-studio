@@ -18,38 +18,99 @@
 
 """The files that a ground tool needs, for a run with the ground link: for
 each spacecraft a folder with its XTCE file and a page of text with the
-address and the packets. A tool that reads XTCE 1.2 needs nothing more."""
+address and the packets. A tool that reads XTCE 1.2 needs nothing more. For
+some tools :mod:`.writers` makes their own files too."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from .description import descriptions_of
 from .commands import COMMAND_APID
-from .model import VERSION, Description, Limits, Packet
+from .model import VERSION, Description, GroundLinkError, Limits, Packet
 from .session import ADDRESS, LinkSettings
 from .xtce import FILE_NAME, xtce
 
 TEXT_NAME = "ground_link.txt"
+STEPS_NAME = "next_steps.txt"  # of a tool
+RECORD_NAME = "ground_link_files.json"
 
 
 def write_files(scenario, folder, settings: LinkSettings | None = None, model_base_dir: str | None = None,
-                programs: dict[str, str] | None = None) -> list[Path]:
+                programs: dict[str, str] | None = None, tool: str | None = None) -> list[Path]:
     """Write the files of ``scenario``'s spacecraft into ``folder``, a folder
-    for each, for a run with ``settings``; returns their paths. Files of an
-    earlier call are replaced. ``programs``: as in
-    :func:`~.description.descriptions_of`."""
-    from ..sil.trace import folder_name
+    for each, for a run with ``settings``; returns their paths. ``tool`` also
+    writes the files of a ground tool (:mod:`.writers`) into a folder with
+    its name. ``programs``: as in :func:`~.description.descriptions_of`.
 
-    settings, written = settings or LinkSettings(), []
-    for index, description in enumerate(descriptions_of(scenario, model_base_dir, programs)):
-        own = Path(folder) / folder_name(description.spacecraft)
-        own.mkdir(parents=True, exist_ok=True)
-        for name, text in ((FILE_NAME, xtce(description)), (TEXT_NAME, page(description, settings, settings.port + index))):
-            (own / name).write_text(text, encoding="utf-8", newline="\n")
-            written.append(own / name)
-    return written
+    A file that an earlier call wrote is replaced. Any other file that is in
+    the way stops the call before it writes anything."""
+    from ..sil.trace import folder_name
+    from . import writers
+
+    writer = writers.writer(tool) if tool is not None else None
+    settings = settings or LinkSettings(transport=writer.transports[0] if writer is not None else "tcp")
+    if writer is not None and settings.transport not in writer.transports:
+        raise GroundLinkError(f"{writer.label} cannot use {settings.transport.upper()}, only "
+                              f"{' and '.join(transport.upper() for transport in writer.transports)}")
+    folder = Path(folder).resolve()
+    links = tuple(
+        writers.SpacecraftLink(description, xtce(description), folder_name(description.spacecraft), settings.port + index,
+                               settings.command_port + index if settings.command_port is not None else None)
+        for index, description in enumerate(descriptions_of(scenario, model_base_dir, programs)))
+    texts = {}
+    for link in links:
+        texts[f"{link.name}/{FILE_NAME}"] = link.xtce
+        texts[f"{link.name}/{TEXT_NAME}"] = page(link.description, settings, link.port)
+    if writer is not None:
+        run = writers.RunLinks(scenario.name, ADDRESS, settings.transport, links, folder / writer.key)
+        texts |= {f"{writer.key}/{name}": text for name, text in _texts_of(writer, run).items()}
+    return _write(folder, texts)
+
+
+def _texts_of(writer, run) -> dict[str, str]:
+    """What ``writer`` gives, checked: it can be a plugin's."""
+    try:
+        texts = {str(name): str(text) for name, text in writer.write(run).items()}
+        steps = str(writer.next_steps(run))
+    except Exception as exc:  # noqa: BLE001 -- a plugin's code: named, and nothing is written
+        raise GroundLinkError(f"the writer for {writer.label} failed: {type(exc).__name__}: {exc}") from exc
+    for name in texts:
+        path = PurePosixPath(name)
+        if path.is_absolute() or ".." in path.parts or "\\" in name or ":" in name:
+            raise GroundLinkError(f"the writer for {writer.label} wants to write {name!r}, which is not in its folder")
+    return {**texts, STEPS_NAME: steps + "\n"}
+
+
+def _write(folder: Path, texts: dict[str, str]) -> list[Path]:
+    """Write ``texts`` (path in the folder -> text), and which they are into
+    :data:`RECORD_NAME`, so that the next call knows its own files."""
+    record = folder / RECORD_NAME
+    try:
+        ours = dict(json.loads(record.read_text(encoding="utf-8"))["files"])
+    except FileNotFoundError:
+        ours = {}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise GroundLinkError(f"{record} cannot be read ({exc}): choose another folder") from None
+    in_the_way = [name for name in texts if (folder / name).exists() and _digest((folder / name).read_bytes()) != ours.get(name)]
+    if in_the_way:
+        raise GroundLinkError(f"{folder} has files that would be lost, because they are not as the app wrote them: "
+                              f"{', '.join(in_the_way)}. Move them, or choose another folder")
+    for name, text in texts.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+        ours[name] = _digest(text.encode("utf-8"))
+    record.write_text(json.dumps({"about": "The files that SpaceMissionStudio wrote here, with their SHA-256.",
+                                  "files": dict(sorted(ours.items()))}, indent=1) + "\n", encoding="utf-8", newline="\n")
+    return [folder / name for name in texts]
+
+
+def _digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def page(description: Description, settings: LinkSettings, port: int) -> str:

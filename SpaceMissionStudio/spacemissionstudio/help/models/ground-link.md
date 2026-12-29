@@ -231,6 +231,34 @@ The telemetry reads the simulation and writes nothing into it. The results
 of a run are the same bits with the link and without it, until a command
 acts. A Monte Carlo batch, a sweep and a solve have no ground link.
 
+## Files for a ground tool
+
+`ground-link files` writes the XTCE file and a page of text for each
+spacecraft. A tool that reads XTCE 1.2 needs no more. For two tools, `--tool`
+also writes their own files:
+
+| `--tool` | What it writes | Transport | Commands | Tested with |
+|---|---|---|---|---|
+| `yamcs` | A configuration folder for the Yamcs server, with a template for the instance of a run | TCP, UDP | Yes | Yamcs 5.14.3 |
+| `ait` | The telemetry dictionary, the limits and the server configuration of AIT-Core | UDP | No | AIT-Core 3.1.2 |
+
+- `next_steps.txt` in the folder says what to do with the files.
+- Yamcs has one instance for each run, and each instance has its own
+  archive. Two runs of a scenario have the same times, so they cannot share
+  one. Stop the instance of a run before the next run.
+- The files have full paths. Write them again when you move the folder.
+- Write them again after a change to the scenario, too. The run refuses a
+  command that was made with the files of another scenario
+  (`OTHER_DESCRIPTION`).
+- The app replaces its own files. It stops when a file is in the way that it
+  did not write, or that you changed. `ground_link_files.json` lists its files.
+- The app does not start a ground tool and has no part of one.
+- Another tool can get a writer from a
+  [plugin](../user-manual/plugins.md#write-the-files-of-a-ground-tool).
+
+AIT-Core makes a command in a form of its own, which is no space packet. So
+it shows a run and cannot command it.
+
 ## The limits
 
 A ground tool shows an alarm when a value is outside its limits. The limits
@@ -261,6 +289,10 @@ up.
   each reason to refuse it. It repeats a run from its record, also a long
   run, a run with two spacecraft and one with a flight software program. The
   results are the same bits.
+- `cpp/tests/test_ground_tools.py` starts Yamcs and AIT-Core with the files
+  of their writers and nothing else. Yamcs has every packet of two runs in
+  its archive (TCP), the values are those of the results, and its commands
+  act. AIT decodes the same values.
 - `cpp/tests/test_second_reader.py` reads the packets of every template with
   `space-packet-parser`, which other people wrote.
 - The file is valid against the XTCE 1.2 schema for every template.

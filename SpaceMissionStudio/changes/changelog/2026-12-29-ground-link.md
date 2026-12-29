@@ -29,6 +29,12 @@
   `ground_link` with the intervals of its packets, and with names, units and
   ranges for the commands of its flight software program.
 
+- **Files for Yamcs and AIT-Core** (ground link, milestone 4).
+  `ground-link files --tool yamcs` writes a configuration folder for the
+  Yamcs server, and `--tool ait` the telemetry files of AIT-Core. A plugin
+  can add a writer for another tool (`api.add_ground_tool_writer`). The app
+  does not start a ground tool and has no part of one.
+
 ### Changed
 
 - **The telemetry of a SIL run leaves from C++** (ground link, milestone

@@ -160,7 +160,7 @@ def ground_link_description(scenario, base_dir=None, programs=None) -> list:
     return descriptions_of(scenario, str(base_dir) if base_dir is not None else None, programs)
 
 
-def ground_link_files(scenario, folder, ground_link=None, base_dir=None, programs=None) -> list[Path]:
+def ground_link_files(scenario, folder, ground_link=None, base_dir=None, programs=None, tool=None) -> list[Path]:
     """Write the files a ground tool needs into ``folder``: for each
     spacecraft a folder with ``ground_link.xtce.xml`` (XTCE 1.2) and a page of
     text. Returns their paths.
@@ -170,10 +170,12 @@ def ground_link_files(scenario, folder, ground_link=None, base_dir=None, program
     :param base_dir: the folder of the scenario file, for files it names.
     :param programs: ``{spacecraft: program}`` for a SIL run: each program is
         started, asked which commands it takes, and ended.
+    :param tool: also write the files of this ground tool, into a folder with
+        its name: ``"yamcs"``, ``"ait"`` or that of a plugin.
     """
     from .ground_link.files import write_files
 
-    return write_files(scenario, folder, ground_link, str(base_dir) if base_dir is not None else None, programs)
+    return write_files(scenario, folder, ground_link, str(base_dir) if base_dir is not None else None, programs, tool)
 
 
 def summary(result) -> list:
