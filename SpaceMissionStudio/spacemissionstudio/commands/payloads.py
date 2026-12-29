@@ -27,6 +27,10 @@ from .analyses import _run_or_saved
 from .support import _load_hashed, _print_table
 
 
+#: payloads.pass_on.PARTS, which the command line does not load until it is used
+PARTS = ("instrument", "heat", "detector")
+
+
 def cmd_payloads(args: argparse.Namespace) -> int:
     """Print each payload's design case; with ``--along-run`` or a saved
     run ``--run``, also what one payload saw along the run."""
@@ -37,6 +41,9 @@ def cmd_payloads(args: argparse.Namespace) -> int:
     if isinstance(loaded, int):
         return loaded
     scenario, _file_record = loaded
+    if args.pass_on and args.out is None:
+        print("ERROR: --pass-on needs --out, the scenario file to write", file=sys.stderr)
+        return 1
     try:
         names = [item.name for item in schema.of(scenario)]
         if not names:
@@ -60,10 +67,29 @@ def cmd_payloads(args: argparse.Namespace) -> int:
             if args.csv is not None:
                 args.csv.write_text(over_run.csv_text(found), encoding="utf-8")
                 print(f"Wrote {args.csv}")
+        if args.pass_on:
+            _pass_on(scenario, args, args.payload or names[0])
     except (design.PayloadError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     return 0
+
+
+def _pass_on(scenario, args: argparse.Namespace, name: str) -> None:
+    """``--pass-on``: write the scenario with the payload's values in the parts asked for."""
+    from ..payloads import design, pass_on
+
+    carriers = [sc.name for sc in scenario.payloads.payload(name).carriers(scenario)]
+    if not carriers:
+        raise design.PayloadError(f"no spacecraft carries {name}")
+    spacecraft = args.spacecraft or carriers[0]
+    changed = pass_on.pass_on(scenario, name, spacecraft, args.pass_on, args.node)
+    changed.validate()
+    changed.save(args.out)
+    for state in pass_on.states(changed, name, spacecraft):
+        if state.part in args.pass_on:
+            print(f"{spacecraft}: {state.part} {name}: {state.has}")
+    print(f"Wrote {args.out}")
 
 
 def _print_values(title: str, values: list) -> None:
@@ -97,7 +123,14 @@ def add_payloads_command(subparsers) -> None:
     p_pay.add_argument("--run", type=int, default=None, help="the same, from saved run N instead of a new run")
     p_pay.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")
     p_pay.add_argument("--spacecraft", default=None, metavar="NAME", help="the carrier along the run (default: the "
-                       "payload's first)")
+                       "payload's first), and with --pass-on")
     p_pay.add_argument("--csv", type=Path, metavar="FILE.csv", default=None,
                        help="also write what it sees at every time of the run")
+    p_pay.add_argument("--pass-on", nargs="+", choices=PARTS, default=None, metavar="PART", help="write a scenario in which "
+                       "the carrier has the payload's values, for the next run: instrument (the data and the power), heat "
+                       "(in the thermal model), detector (of the operations planner)")
+    p_pay.add_argument("--node", default="", metavar="NAME", help="with --pass-on heat: the thermal node that takes the "
+                       "heat (default: the one that has it)")
+    p_pay.add_argument("--out", type=Path, default=None, metavar="FILE.json", help="with --pass-on: the scenario file to "
+                       "write")
     p_pay.set_defaults(func=cmd_payloads)

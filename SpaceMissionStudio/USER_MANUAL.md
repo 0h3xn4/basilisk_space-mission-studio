@@ -4335,8 +4335,8 @@ A payload is the instrument that a mission is flown for. The **Payloads**
 page of the **Scenario** area tells what it gives, before you run
 anything. The first kind of payload is a camera for reflected sunlight.
 
-A payload changes nothing in a run. It uses no power, memory or mass of
-the spacecraft.
+A payload changes nothing in a run by itself. It uses no power, memory or
+mass of the spacecraft until you pass its values on.
 
 1. Select **Add**. The new camera has values that you can start from.
 2. Under **Carried by**, tick the spacecraft that carry it. With none
@@ -4362,6 +4362,20 @@ width of the strip and the elevation of the Sun.
 it sees the ground in enough sunlight. You can change the payload after
 the run. Another edit of the scenario needs a new run. **Save CSV...**
 writes each value at each time.
+
+**Pass on to the run** gives the values of the payload to a spacecraft, so
+that the next run counts with them. Tick what you want and select **Pass
+on**:
+
+- **Data and power:** an instrument in the memory of the spacecraft, with
+  its power on the battery. It gets the mean of an orbit.
+- **Heat:** a heat source in the node of the thermal model that you choose.
+- **Detector:** the pixel, the focal length and the field of view for the
+  operations plan.
+
+**Undo** takes it back. When you edit the payload later, the row shows the
+two values, and a warning in **Problems** says that they differ. Select
+**Pass on** again. The rules are in [Payloads](docs/models/payloads.md).
 
 The numbers are for a clear sky and perfect optics, so a real camera is
 less sharp. The method, its check against real cameras and its limits are

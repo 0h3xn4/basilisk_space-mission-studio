@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 279 |
+| OK | 280 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 298 |
+| All | 299 |
 
 The audit fixed these items:
 
@@ -122,6 +122,7 @@ targets from a CSV or GeoJSON file.
 | Docking: two spacecraft joined at their ports, the capture and the separation | **Scenario › Docking** | [§16](../../USER_MANUAL.md#docking-and-separation) | `tests/gui/test_docking_editor.py` | OK |
 | Contact studies: how two spacecraft touch at their ports, or how one touches flat ground | **Scenario › Contact** › **Run study** | [§16](../../USER_MANUAL.md#contact-studies) | `tests/gui/test_contact_editor.py` | OK |
 | Payloads: what a camera gives in its design case and along the last run | **Scenario › Payloads** › **Add** | [§14](../../USER_MANUAL.md#payloads) | `tests/gui/test_payload_editor.py` | OK |
+| Payloads: pass the data, the power, the heat and the detector on to the run and the plan | **Scenario › Payloads** › **Pass on** | [§14](../../USER_MANUAL.md#payloads) | `tests/gui/test_payload_editor.py` | OK |
 | Add a ground station | Tools › Scenario › Add ground station (`scenario.add_ground_station`) | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
 | Project configuration and parameters | **Scenario › Assumptions** | [Project configuration](../user-manual/project-configuration.md) | `tests/gui/test_assumptions_page.py` | OK |
 | Plugins loaded | **Scenario › Assumptions** (the plugins line) | [Plugins](../user-manual/plugins.md) | `tests/gui/test_assumptions_page.py` | OK |
@@ -460,7 +461,7 @@ result in another way. No command is CLI only (FA-15).
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `sun-outages` | `--longitude-deg` `--from` `--days` `--frequency-ghz` `--loss-db` `--angle-deg` `--csv` | **Comms › Sun outages**: each option in the page; Save CSV... (`--csv`) | `tests/test_sun_outage.py` | OK |
 | `contact` | `--study` `--csv` | **Scenario › Contact**: **Run study** and **Save CSV...** | OK |
-| `payloads` | `--payload` `--along-run` `--run` `--store` `--spacecraft` `--csv` | **Scenario › Payloads**, and its **Save CSV...** | OK |
+| `payloads` | `--payload` `--along-run` `--run` `--store` `--spacecraft` `--csv` `--pass-on` `--node` `--out` | **Scenario › Payloads**, its **Save CSV...** and **Pass on** | OK |
 | `orbit-knowledge` | `--run` `--store` `--spacecraft` `--stations` `--range-m` `--range-bias-m` `--range-rate-m-s` `--angle-deg` `--gnss-m` `--interval-s` `--until-day` `--start-position-m` `--start-velocity-m-s` `--drag-pct` `--acceleration-m-s2` `--csv` | **Orbit › Orbit knowledge**: each option in the page; Save CSV... (`--csv`) | `tests/test_orbit_knowledge.py` | OK |
 | `make-tle` | `--spacecraft` `--from-day` `--to-day` `--epoch` `--number` `--designator` `--store` `--out` | **Orbit › TLE from a run**: each option in the page; Save TLE... (`--out`) | `tests/test_tle_fit.py` | OK |
 | `coverage` | `--run` `--store` `--spacecraft` `--elevation-deg` `--cone-deg` `--item` `--at-least` `--sun-elevation-deg` `--latitude-deg` `--longitude-deg` `--cell-deg` `--csv` | **Orbit › Coverage**: each option in the page (the last run, or the run opened); Save CSV... (`--csv`) | `tests/test_coverage.py` | OK |

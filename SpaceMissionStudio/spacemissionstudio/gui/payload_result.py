@@ -29,6 +29,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..output_provenance import scenario_sha256_except_payloads
@@ -38,6 +39,7 @@ from .course_chart import CourseChart
 from .data_table import DataTable, Row
 from .feedback import report
 from .model_worker import SerialWorker
+from .payload_pass_on import offer
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ComboBox
@@ -57,6 +59,8 @@ def _figures(figure, values: list) -> list:
 
 class PayloadResultSection(QGroupBox):
     """The numbers of the payload shown (:meth:`show_payload`)."""
+
+    shown = Signal(object, object)  # the scenario and the design case shown; None and None: no numbers
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("What it gives", parent)
@@ -134,6 +138,8 @@ class PayloadResultSection(QGroupBox):
 
     def show_payload(self, name: str) -> None:
         """The payload selected in the list; empty: none, and the section is hidden."""
+        if name != self._name:  # until the numbers of the other one are there
+            self.shown.emit(None, None)
         self._name = name
         self.setVisible(bool(name))
         self._request()
@@ -158,27 +164,19 @@ class PayloadResultSection(QGroupBox):
             return
         problem = self._run_problem()
         carriers = [sc.name for sc in payload.carriers(self._scenario)]
-        self._offer(carriers)
+        offer(self.spacecraft_combo, carriers)
         scenario, name, result, carrier = self._scenario, self._name, self._run[1], self.spacecraft_combo.currentText()
 
         def compute():
             case = design.design_case(scenario, name)
             if problem or not carrier:
-                return case, None, problem or "No spacecraft carries it."
+                return scenario, case, None, problem or "No spacecraft carries it."
             try:
-                return case, over_run.payload_over_run(result, scenario, name, carrier), ""
+                return scenario, case, over_run.payload_over_run(result, scenario, name, carrier), ""
             except design.PayloadError as exc:
-                return case, None, f"Nothing along the run: {exc}"
+                return scenario, case, None, f"Nothing along the run: {exc}"
 
         self.worker.request(compute)
-
-    def _offer(self, carriers: list[str]) -> None:
-        combo, current = self.spacecraft_combo, self.spacecraft_combo.currentText()
-        blocked = combo.blockSignals(True)
-        combo.clear()
-        combo.addItems(carriers)
-        combo.setCurrentIndex(max(combo.findText(current), 0))
-        combo.blockSignals(blocked)
 
     def _show_problem(self, text: str) -> None:
         self.case = self.along = None
@@ -186,12 +184,13 @@ class PayloadResultSection(QGroupBox):
         self.status_label.setText(text)
         self.status_label.show()
         self.body.hide()
+        self.shown.emit(None, None)
 
     def _on_computed(self, found, error: str) -> None:
         if error:
             self._show_problem(f"No numbers: {error}")
             return
-        self.case, self.along, why = found
+        scenario, self.case, self.along, why = found
         self.status_label.hide()
         self.body.show()
         self._show_values(self.sheet, self.case.values)
@@ -215,6 +214,7 @@ class PayloadResultSection(QGroupBox):
             self._show_values(self.run_sheet, over_run.summary(self.along))
             self.run_notes.set_notes(self.along.notes)
             self._draw()
+        self.shown.emit(scenario, self.case)
 
     @staticmethod
     def _show_values(sheet: ValueSheet, values: list) -> None:

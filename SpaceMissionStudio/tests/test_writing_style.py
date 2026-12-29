@@ -124,6 +124,8 @@ GROUP_4 = (
     "docs/models/trapped-radiation.md",
     "docs/models/value-marks.md",
     "docs/models/wheel-jitter.md",
+    "docs/models/payloads.md",
+    "docs/models/payload-camera.md",
     "docs/models/firmware-in-the-loop.md",
     "docs/models/how-spacemissionstudio-computes.md",
 )

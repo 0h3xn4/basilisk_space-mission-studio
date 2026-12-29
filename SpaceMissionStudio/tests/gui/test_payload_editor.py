@@ -161,3 +161,32 @@ def test_the_drawing_has_a_gap_where_a_value_is_missing(qtbot):
     chart.set_course("Swath [km]", np.arange(8.0), [1.0, 2.0, 3.0, np.nan, np.nan, 5.0, 6.0, 7.0])
     assert [len(t_s) for t_s, _values in chart._pieces(100)] == [3, 3]
     assert not chart.grab().isNull()
+
+
+def test_a_payload_is_passed_on_to_its_spacecraft_as_one_edit(editor, qtbot):
+    """Ticked parts reach the scenario with the button, the row then says that it has the same, and an old value is
+    marked after the next edit (decisions PAY-7 to PAY-9)."""
+    pytest.importorskip("Basilisk")
+    page, section = editor.payloads_group.list, editor.payloads_group.pass_on
+    page.empty_state.button.click()
+    page.inline.form.forms[0].inputs["power_w"].boxes[0].setValue(20.0)
+    page.flush()
+    _computed(editor, qtbot)
+    assert not section.isHidden() and not section.button.isEnabled()
+    assert not section.rows["detector"][0].isEnabled() and "operations plan" in section.rows["detector"][2].text()
+    changes = []
+    editor.changed.connect(lambda: changes.append(1))
+    for part in ("instrument", "heat"):
+        section.rows[part][0].setChecked(True)
+    section.node_combo.setCurrentText("camera")
+    section.button.click()
+    spacecraft = editor.to_scenario().spacecraft[0]
+    assert changes and spacecraft.data_handling.instruments[-1].name == "camera-1"
+    assert spacecraft.thermal.dissipations[-1].node == "camera"
+    _computed(editor, qtbot)
+    assert section.rows["instrument"][2].text().startswith("The scenario has the same")
+    page.inline.form.forms[0].inputs["duty_cycle"].boxes[0].setValue(0.5)
+    page.flush()
+    _computed(editor, qtbot)
+    old = section.rows["instrument"][2].text()
+    assert old.startswith("The scenario has ") and "same" not in old

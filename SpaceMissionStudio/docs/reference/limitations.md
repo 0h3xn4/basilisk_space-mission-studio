@@ -62,6 +62,12 @@ item was checked against Basilisk's own source.
   * The guided approach has an ideal force and exact navigation, and no
     abort.
   * The control gains do not change when two spacecraft join.
+* **Payloads (`payloads`).** [Payloads](../models/payloads.md) and the page
+  of each kind list every limit. The important ones:
+  * A payload is beside the run. A run counts with its data, power and heat
+    only after you pass them on, as the mean of an orbit.
+  * The camera has perfect optics, a clear sky and the radiance that you
+    type. A real camera is less sharp.
 * **Small bodies and landmark navigation (`engine.small_bodies`,
   `engine.polyhedron`, `engine.landmarks`, `engine.landmark_navigation`).**
   * 433 Eros only, and only as the central body. One run of at most 100

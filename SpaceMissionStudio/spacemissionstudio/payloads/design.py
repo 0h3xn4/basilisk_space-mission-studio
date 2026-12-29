@@ -130,11 +130,14 @@ class Kind:
     resolution_m: Callable
     #: ``min_sun_elevation_deg(design)``: of the Sun at the place, for a payload that needs daylight; else None
     min_sun_elevation_deg: Callable = lambda _design: None
+    #: ``detector(design)``: pixel pitch [um] and focal length [mm], for the planner; None: it takes no pictures
+    detector: Callable | None = None
 
 
 KINDS = {
     "optical": Kind(_optical_part, lambda d: (optical.half_angle_deg(d), optical.half_angle_along_deg(d)),
-                    optical.resolution_m, lambda d: d.min_sun_elevation_deg),
+                    optical.resolution_m, lambda d: d.min_sun_elevation_deg,
+                    lambda d: (optical.smallest_pitch_um(d), d.focal_length_mm)),
 }
 
 

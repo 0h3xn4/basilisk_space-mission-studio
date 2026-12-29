@@ -205,7 +205,9 @@ It is beside the run and leaves out all devices. See
 A scenario can hold the payloads of its spacecraft (`Scenario.payloads`,
 schema 45). A payload is beside the run and changes nothing in it. The app
 computes what it gives in a design case, and along a run with the recorded
-position and attitude.
+position and attitude. You can pass its data, power, heat and detector on
+to the parts that a run and a plan count with. See
+[Payloads](../models/payloads.md).
 
 - **Camera for reflected sunlight:** a line scanner or a frame camera with
   one band or more. The image: ground resolution, strip, signal-to-noise

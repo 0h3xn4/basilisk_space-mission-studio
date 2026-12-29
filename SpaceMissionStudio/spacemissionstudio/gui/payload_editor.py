@@ -327,12 +327,14 @@ class PayloadListWidget(QWidget):
         self.inline.discard()
         self._items = list(section.items) if section is not None else []
         self._refresh_list()
+        self.inline.show_row(self.list_widget.currentRow())  # the row that stays selected keeps its form
 
 
 class PayloadsGroup(QGroupBox):
-    """Scenario › Payloads: the list with its form, and what the selected payload gives."""
+    """Scenario › Payloads: the list with its form, what the selected payload gives, and passing it on to the run."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
+        from .payload_pass_on import PassOnSection
         from .payload_result import PayloadResultSection
 
         super().__init__("Payloads", parent)
@@ -343,4 +345,8 @@ class PayloadsGroup(QGroupBox):
         self.list.selected.connect(self.result.show_payload)
         layout.addWidget(self.list)
         layout.addWidget(self.result)
+        self.pass_on = PassOnSection()
+        self.pass_on.hide()  # until there are numbers
+        self.result.shown.connect(self.pass_on.show_case)
+        layout.addWidget(self.pass_on)
         layout.addStretch(1)

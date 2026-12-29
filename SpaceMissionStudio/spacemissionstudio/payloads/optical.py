@@ -60,11 +60,15 @@ def half_angle_along_deg(design) -> float:
     return math.degrees(math.atan(pixels * design.pixel_pitch_um * 1e-3 / 2.0 / design.focal_length_mm))
 
 
+def smallest_pitch_um(design) -> float:
+    """[um] Of the band with the smallest pixels."""
+    return min(band.pixel_pitch_um or design.pixel_pitch_um for band in design.bands)
+
+
 def resolution_m(design, slant_range_m, incidence_deg):
     """[m] What a pixel covers on the ground along and across the flight
     direction, for the band with the smallest pixels (numbers or arrays)."""
-    pitch = min(band.pixel_pitch_um or design.pixel_pitch_um for band in design.bands) * 1e-3  # [mm]
-    along = slant_range_m * pitch / design.focal_length_mm
+    along = slant_range_m * smallest_pitch_um(design) * 1e-3 / design.focal_length_mm
     return along, along / np.cos(np.radians(incidence_deg))
 
 
