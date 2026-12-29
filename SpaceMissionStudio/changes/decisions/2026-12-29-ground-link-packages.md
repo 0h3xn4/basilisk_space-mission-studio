@@ -11,3 +11,11 @@ Milestone 6 of `docs/ground-link/GROUND_LINK_PLAN.md`.
 - **GL-64. A change of the link's C++ code builds the Windows setup program.**
   The setup bundles the extension, so the licence gate and the installed app
   are tested with it before a merge.
+- **GL-65. The count of the Python calls in a step sees every thread.** The
+  trial counted with `sys.setprofile`, which misses the thread in which
+  Basilisk steps. The test counts with `sys.monitoring`. The link adds no
+  Python call: templates 07 (194 calls in each step) and 48 (304) have the
+  same calls with it. One case has 10 more: template 48 when the ground tool
+  may send commands. The app's model of the stored data then reads one more
+  message for each of its two instruments that a command can switch, as it
+  does for a plan. It works in simulated time, so NP-1 does not apply to it.

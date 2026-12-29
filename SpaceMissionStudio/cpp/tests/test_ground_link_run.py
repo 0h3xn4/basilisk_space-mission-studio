@@ -25,6 +25,7 @@ The workflow "SpaceMissionStudio C++" runs this on Linux and on Windows."""
 
 from __future__ import annotations
 
+import collections
 import copy
 import json
 import os
@@ -418,3 +419,45 @@ def test_a_step_is_short(port):
             times_ns.append(time.perf_counter_ns() - start_ns)
     assert len(tool.packets()) > 2000
     assert statistics.median(times_ns) < 100_000
+
+
+def _python_in_the_steps(flown, session=None) -> dict[tuple[str, str], int]:
+    """How often each Python function runs, of those that run at least once per step, outside the test's own threads.
+    Basilisk steps in a thread of its own: ``sys.setprofile`` does not see it, ``sys.monitoring`` does."""
+    watch, tool, called = sys.monitoring, 3, collections.Counter()
+    own = {thread.ident for thread in threading.enumerate()}
+
+    def start(code, _offset) -> None:
+        if threading.get_ident() not in own:
+            called[Path(code.co_filename).name, code.co_qualname] += 1
+
+    watch.use_tool_id(tool, "ground link test")
+    try:
+        watch.register_callback(tool, watch.events.PY_START, start)
+        watch.set_events(tool, watch.events.PY_START)
+        fly(flown, session)
+    finally:
+        watch.set_events(tool, 0)
+        watch.free_tool_id(tool)
+    steps = round(flown.sim_settings.duration_days * 86400.0 / flown.sim_settings.dynamics_task_rate_s)
+    return {function: count for function, count in called.items() if count >= steps}
+
+
+@pytest.mark.parametrize("number, commands", [("07", True), ("48", False), ("48", True)])
+def test_the_link_runs_no_python_in_a_step(number, commands, port):
+    """Decision NP-1. The app's own models in Python run as before. With commands, its model of the stored data reads
+    one more message for each instrument that a command can switch, as it does for a plan."""
+    flown = scenario(number, 200)
+    without = _python_in_the_steps(flown)
+    assert ("data_handling.py", "_DataLedger.UpdateState") in without or number == "07"
+    assert sum(without.values()) > 100 * 200  # the count sees Basilisk's thread
+    GroundTool(port)
+    with GroundLinkSession(LinkSettings(port, interval_s=0.0, commands=commands)) as session:
+        linked = _python_in_the_steps(flown, session)
+    more = {function: count - without.get(function, 0) for function, count in linked.items()
+            if count != without.get(function, 0)}
+    assert without.keys() == linked.keys()
+    if number == "48" and commands:
+        assert {name for name, _ in more} == {"DataNodeUsageMsgPayload.py", "swig_common_model.py"}
+    else:
+        assert more == {}
