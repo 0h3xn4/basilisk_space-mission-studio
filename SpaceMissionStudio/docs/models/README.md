@@ -43,6 +43,7 @@ Each rule is a named parameter.
 | A TLE from a run: the fit, the drag term, how far the TLE is from the run | [A TLE from a run](tle-from-a-run.md) | none (the choices of the page) |
 | The dose of the trapped protons and electrons behind an aluminium shield: what it covers, the method, the accuracy | [Radiation dose behind a shield](radiation-dose.md) | none (the choices of the page) |
 | The preliminary re-entry casualty estimate: break-up, demise, casualty area, risk | [Preliminary re-entry casualty estimate](reentry.md) | `reentry.*` |
+| The ground link: the packets of a run, their time and limits, the XTCE file | [The ground link](ground-link.md) | `ground_link.*` |
 | Firmware in the loop: the wheel bench and how each test metric is computed | [Firmware in the loop](firmware-in-the-loop.md) | none (the scenario's `firmware` section) |
 | The thermal model: nodes, conductors, heat pipes, heaters, the environment on every face, cases, the solver | [Thermal model](thermal.md) | none (the scenario's `thermal` section) |
 | Operations planning: geometry, opportunities, slews, resources, the scheduler and its score, flying and verifying a plan, the plan file, activity timeline and command schedule | [Operations planning](operations.md) | `results.pointing_converged_deg` (and the scenario's `operations` section) |

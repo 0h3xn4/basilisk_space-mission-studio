@@ -1502,6 +1502,16 @@ class SimulationService:
         """
         return dict(self._handles)
 
+    @property
+    def access_messages(self) -> dict[tuple[str, str], object]:
+        """The access message of each (ground station, spacecraft), after :meth:`build`."""
+        return dict(self._access_out_msgs)
+
+    @property
+    def sun_is_tracked(self) -> bool:
+        """Whether this run has the Sun's position, after :meth:`build`."""
+        return self._sun_state_out_msg is not None
+
     @build_journal.journaled
     def build(self, initialize: bool = True) -> None:
         """Assemble the Basilisk simulation from ``self.scenario`` without

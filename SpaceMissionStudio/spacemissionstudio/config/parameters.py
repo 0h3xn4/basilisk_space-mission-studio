@@ -690,4 +690,14 @@ register(
               f"{_DAS_GUIDE}, Appendix B", minimum=0.0, maximum=1.0),
 )
 
+# -- the ground link (ground_link) ---------------------------------------------------------------
+
+register(
+    Parameter("ground_link.warning_fraction", 0.9, "[-]",
+              "The ground link's packets warn at this fraction of a wheel's largest speed and of the memory's "
+              "capacity. The limit itself is critical.", "SpaceMissionStudio's own choice",
+              "A mission sets its own warning limits: 90 % leaves time to act and is not reached in quiet operation.",
+              minimum=0.5, maximum=1.0),
+)
+
 registry.check_models()
