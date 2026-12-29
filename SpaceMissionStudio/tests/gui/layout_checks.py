@@ -27,6 +27,8 @@ The checks of the visual comfort audit's probe (audit 2026-12 VC-*,
   than its text, a choice field narrower than its current choice.
 - :func:`overlaps`: two visible sibling widgets that overlap by more
   than a few pixels (a form row drawn over the next one).
+- :func:`never_still`: widgets that keep moving or changing size while
+  nobody touches the window (a layout that works against itself).
 
 A widget scrolled out of view, or hidden by its ancestors, is not cut
 off: only what the user can see counts. Each returns one line per
@@ -139,3 +141,36 @@ def overlaps(root) -> list[str]:
                 if common.width() > SLACK and common.height() > SLACK:
                     found.append(f"{_name(first)} x {_name(second)}: {common.width()} x {common.height()} px")
     return found
+
+
+def never_still(root, limit_s: float = 3.0, turns: int = 8) -> list[str]:
+    """The visible widgets of ``root`` that keep moving or changing size
+    without input: none as soon as nothing has moved in ``turns`` turns of
+    the event loop in a row, so a layout may take its time to settle
+    (at most ``limit_s`` [s]); the C++ pages' label column of 2.35.0 went
+    35 px to the right every other turn, for ever."""
+    import time
+
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    def places() -> dict:
+        found = {}
+        for widget in root.findChildren(QWidget):
+            if widget.isVisible() and widget.window() is root.window():
+                corner = widget.mapTo(root, QPoint(0, 0))
+                found[widget] = (corner.x(), corner.y(), widget.width(), widget.height())
+        return found
+
+    until = time.monotonic() + limit_s
+    while True:
+        moved, before = {}, places()
+        for _ in range(turns):
+            QApplication.processEvents()
+            time.sleep(0.001)  # [s] a timer of 1 ms is due too
+            now = places()
+            moved |= {widget: (before[widget], place) for widget, place in now.items()
+                      if before.get(widget, place) != place}
+            before = now
+        if not moved or time.monotonic() > until:
+            return [f"{_name(widget)}: (x, y, width, height) {old} -> {new} px" for widget, (old, new) in moved.items()]
