@@ -1,0 +1,31 @@
+# As in the sample file of the Yamcs package, without the services that
+# the trial does not need.
+realtime:
+  services:
+    - class: org.yamcs.StreamTmPacketProvider
+    - class: org.yamcs.StreamTcCommandReleaser
+    - class: org.yamcs.tctm.StreamParameterProvider
+    - class: org.yamcs.algorithms.AlgorithmManager
+    - class: org.yamcs.parameter.LocalParameterManager
+  config:
+    subscribeAll: true
+    generateEvents: true
+    alarm:
+      parameterCheck: true
+      parameterServer: enabled
+    parameterCache:
+      enabled: true
+      cacheAll: true
+Archive:
+  services:
+    - class: org.yamcs.tctm.ReplayService
+ParameterArchive:
+  services:
+    - class: org.yamcs.tctm.ReplayService
+  config:
+    generateEvents: false
+ArchiveRetrieval:
+  services:
+    - class: org.yamcs.tctm.ReplayService
+  config:
+    generateEvents: false

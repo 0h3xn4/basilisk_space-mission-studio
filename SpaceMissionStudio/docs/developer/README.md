@@ -354,6 +354,7 @@ Their macOS jobs were removed (`docs/DECISIONS.md`, macOS removed).
 | [IDM-CIC import: design](idm-cic-integration.md) | How the importer reads an IDM-CIC model (© CNES) and maps it into a spacecraft, with its decisions |
 | [The JSON page as a code editor](json-editor.md) | Highlighting, problem marks, completion and help from the schema, and refactoring (rename, go to definition, quick fixes, format), with its decisions |
 | [Analyses built on the 3D spacecraft model: design](model-analyses-design.md) | The design checks and the model analyses, with the [decision log](model-analyses-decisions.md), the [progress](model-analyses-progress.md) and the [sources](model-analyses-sources.md) |
+| [Ground link: plan](../ground-link/GROUND_LINK_PLAN.md) | The approved design for live packets to a ground tool and commands from it, with its [trial](ground-link-trial/README.md). Nothing of it is in the app |
 | [Monte Carlo: plan](monte-carlo-plan.md) | What a batch does, its gaps with file and line references, and the phases that make it useful |
 | [Mission operations planning: design](operations-planning-design.md) | The operations section, the planner and the scheduler, with the [decision log](operations-planning-decisions.md) and the [progress](operations-planning-progress.md) |
 | [Spacecraft thermal analysis: design](thermal-design.md) | The thermal model, with the [decision log](thermal-decisions.md) and the [progress](thermal-progress.md) |

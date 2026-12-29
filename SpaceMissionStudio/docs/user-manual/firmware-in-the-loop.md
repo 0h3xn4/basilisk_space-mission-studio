@@ -283,7 +283,9 @@ word. It returns the body's attitude.
 | `time_ns`, `frame_time_ns`, `q_case[4]` | `q_BN[4]`, `valid`, `status_flags` |
 | `frame_count`, `st_status` | |
 
-Quaternions are scalar first. The tracker may send either sign, and
+The quaternions of this interface are scalar first: `q_case[0]` and
+`q_BN[0]` are the scalar part. The 3D view and the plots of the app show
+it last, as q4. The tracker may send either sign, and
 `q_BN` should come out with its scalar 0 or more. The configuration
 gives the case-to-body turn `q_BC`, the oldest frame you may use, the
 norm tolerance and the largest turn between two frames.

@@ -1,0 +1,22 @@
+description: One run of SpaceMissionStudio
+variables:
+  - name: mdb
+    label: XTCE file
+  - name: epoch
+    label: Start of the scenario (UTC), for packets with today's layout; empty for a CCSDS time code
+    required: false
+  - name: leap
+    label: Any text lets the times of today's layout count leap seconds
+    required: false
+  - name: cds
+    label: Any text selects the segmented time code (CDS)
+    required: false
+  - name: tmPort
+    label: Telemetry port
+    initial: "10015"
+  - name: tcPort
+    label: Command port (UDP only; with TCP, commands use the telemetry connection)
+    initial: "10025"
+  - name: tcp
+    label: Any text selects TCP, no text selects UDP
+    required: false

@@ -32,6 +32,14 @@
    "part": "Annex A, Getting started",
    "sections": {}
   },
+  "docs/glossary.md": {
+   "pdf": "SMS-UM.pdf",
+   "document": "User Manual",
+   "part": "Annex E, Glossary",
+   "sections": {
+    "q": "Q"
+   }
+  },
   "docs/reference/capabilities.md": {
    "pdf": "SMS-REF.pdf",
    "document": "Reference Guide",

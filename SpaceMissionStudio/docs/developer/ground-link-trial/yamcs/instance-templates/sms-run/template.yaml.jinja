@@ -1,0 +1,93 @@
+# One instance for one run: a second run with the same epoch gets its own
+# archive and does not write over the first (README.md, "Repeated runs").
+services:
+  - class: org.yamcs.archive.XtceTmRecorder
+  - class: org.yamcs.archive.ReplayServer
+  - class: org.yamcs.archive.ParameterRecorder
+  - class: org.yamcs.archive.AlarmRecorder
+  - class: org.yamcs.archive.EventRecorder
+  - class: org.yamcs.archive.CommandHistoryRecorder
+  - class: org.yamcs.parameterarchive.ParameterArchive
+    args:
+      realtimeFiller:
+        enabled: true
+  - class: org.yamcs.ProcessorCreatorService
+    args:
+      name: realtime
+      type: realtime
+
+# The packets set the clock: with speed 0 it stays at the last packet.
+timeService:
+  class: org.yamcs.time.SimulationTimeService
+  args:
+    speed: 0
+
+dataLinks:
+{% if tcp %}
+  # The run listens, Yamcs connects. One connection carries both ways.
+  - name: sms
+    class: org.yamcs.tctm.TcpTcTmDataLink
+    host: 127.0.0.1
+    port: {{ tmPort }}
+    tmStream: tm_realtime
+    tcStream: tc_realtime
+    packetInputStreamClassName: org.yamcs.tctm.CcsdsPacketInputStream
+    commandPostprocessorClassName: org.yamcs.tctm.IssCommandPostprocessor
+{% else %}
+  - name: commands
+    class: org.yamcs.tctm.UdpTcDataLink
+    host: 127.0.0.1
+    port: {{ tcPort }}
+    stream: tc_realtime
+    commandPostprocessorClassName: org.yamcs.tctm.IssCommandPostprocessor
+  - name: sms
+    class: org.yamcs.tctm.UdpTmDataLink
+    stream: tm_realtime
+    port: {{ tmPort }}
+{% endif %}
+    updateSimulationTime: true
+    packetPreprocessorClassName: org.yamcs.tctm.GenericPacketPreprocessor
+    packetPreprocessorArgs:
+      timestampOffset: 6
+      seqCountOffset: 0
+      timeEncoding:
+{% if epoch %}
+        # Today's layout: 64-bit nanoseconds from the start of the scenario.
+        type: FIXED
+        size: 8
+        multiplier: 0.000001
+        epoch: CUSTOM
+        epochUTC: {{ epoch }}
+{% if leap %}
+        timeIncludesLeapSeconds: true
+{% else %}
+        timeIncludesLeapSeconds: false
+{% endif %}
+{% else %}
+{% if cds %}
+        type: CDS
+        epochDate: "1958-01-01"
+{% else %}
+        # The proposed layout: a CCSDS time code from the TAI epoch, with
+        # its preamble in the packet. Nothing here depends on the scenario.
+        type: CUC
+        epoch: TAI
+{% endif %}
+{% endif %}
+
+mdb:
+  - type: xtce
+    args:
+      file: {{ mdb }}
+
+streamConfig:
+  tm:
+    - name: tm_realtime
+      processor: realtime
+  cmdHist: [cmdhist_realtime]
+  event: [events_realtime]
+  param: [pp_realtime, sys_param]
+  parameterAlarm: [alarms_realtime]
+  tc:
+    - name: tc_realtime
+      processor: realtime

@@ -553,6 +553,14 @@ each run. It records:
 
 **Show everything recorded** shows all of it.
 
+## Q
+
+**Quaternion:** four numbers that describe an [attitude](#a). The app
+shows them as Markley and Crassidis write them: the vector part q1, q2,
+q3, then the scalar part q4. Files of results and the firmware interface
+have the scalar part first, as Basilisk
+([Orbit and attitude values](../USER_MANUAL.md#orbit-and-attitude-values)).
+
 ## R
 
 **RAAN (right ascension of the ascending node):** the direction in space
