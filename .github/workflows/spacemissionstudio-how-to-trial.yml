@@ -52,6 +52,8 @@ jobs:
           Copy-Item $template mission.json
           & $env:SMS_PYTHON -I -m spacemissionstudio.cli kernels-status
           if ($LASTEXITCODE -ne 0) { throw "no support data" }
+          & $env:SMS_PYTHON -I -m spacemissionstudio.cli spaceweather-download
+          if ($LASTEXITCODE -ne 0) { throw "no space weather" }
           & $env:SMS_PYTHON -I -m spacemissionstudio.cli ground-link files mission.json --out "link files" --tool yamcs
           if ($LASTEXITCODE -ne 0) { throw "no files" }
           Get-Content "link files\yamcs\next_steps.txt"
