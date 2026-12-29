@@ -2773,6 +2773,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.scenario_explainer_widget.request(scenario)  # 250 ms after the last edit, in a worker (M4b)
         self._refresh_stale_banner(scenario)
         self._refresh_top_bar()
+        self.scenario_editor.contact_result.set_scenario(scenario)
         self.lifetime_widget.set_scenario(scenario)
         self.plan_widget.set_scenario(scenario)
         self.thermal_widget.set_scenario(scenario)  # Solve solves the editor's thermal model (thermal review TH-01)
@@ -3049,6 +3050,8 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             self.flight_software_widget.wait_for_worker()
             self.attitude_workspace.control_margins_page.cancel()  # ends after the run under way
             self.attitude_workspace.control_margins_page.wait_for_worker()
+            self.scenario_editor.contact_result.cancel()
+            self.scenario_editor.contact_result.wait_for_worker()
             self.settings_page.stop_compiler_search()  # a compiler search: cancelled, ends after its step
             self.data_panel_widget.wait_for_reader()  # the start-up read of the reference data files
             self.results_widget.wait_for_export()  # an export's files are finished, not cut off

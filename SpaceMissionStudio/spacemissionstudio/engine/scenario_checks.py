@@ -52,6 +52,7 @@ import numpy as np
 from .. import constants
 from ..config import registry
 from ..durations import duration_text
+from ..schema.arms import all_segments
 from ..schema.command import is_finite_burn, runs_sequence
 from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import SPACE_WEATHER_ATMOSPHERE_MODELS, usable_thread_count
@@ -357,7 +358,7 @@ def scenario_warnings(scenario) -> list[str]:
                         ("formation law", _formation_law_warnings),
                         ("navigation restarts", _navigation_restart_warnings),
                         ("small-body data", _small_body_data_warnings), ("Monte Carlo", _monte_carlo_warnings),
-                        ("imported files", _import_warnings)):
+                        ("imported files", _import_warnings), ("dockings", _docking_warnings)):
         warnings += _checked(name, check, scenario)
     for sc in scenario.spacecraft:
         warnings += _checked(f"{sc.name} devices", _spacecraft_warnings, sc, scenario)
@@ -1077,6 +1078,30 @@ def _navigation_restart_warnings(scenario) -> list[str]:
     return warnings
 
 
+def _docking_warnings(scenario) -> list[Finding]:
+    """The dockings (``engine.docking.findings`` and ``engine.approach.findings``)."""
+    if not scenario.dockings:
+        return []
+    from . import approach, docking
+
+    return [*docking.findings(scenario), *approach.findings(scenario)]
+
+
+def _arm_warnings(sc, scenario) -> list[Finding]:
+    """The arms and booms (engine.arms): a dynamics step that the run
+    refuses, one that is long for a motor, and moves the run cuts off."""
+    from . import arms, solar_arrays
+
+    step_s = float(scenario.sim_settings.dynamics_task_rate_s)
+    longest_s = arms.longest_step(sc, solar_arrays.hub_mass_kg(sc))
+    if step_s > longest_s:  # the run refuses it (decision MB-5)
+        found = [Finding(arms.step_problem(sc.name, step_s, longest_s), "arms.step_too_large")]
+    else:
+        found = [Finding(note, "arms.coarse_step") for note in arms.step_notes(sc, step_s)]
+    run_s = float(scenario.sim_settings.duration_days) * 86400.0  # [s]
+    return found + [Finding(note, "arms.late_move") for note in arms.late_moves(sc, run_s)]
+
+
 def _spacecraft_warnings(sc, scenario=None) -> list[str]:
     warnings = []
     axis = _sun_axis(sc)
@@ -1116,6 +1141,8 @@ def _spacecraft_warnings(sc, scenario=None) -> list[str]:
         if step > largest:
             warnings.append(Finding(f"{sc.name}: the control moment gyros need a dynamics step of at most "
                                     f"{largest:.3g} s (it is {step:g} s)", "attitude.cmg_step_too_large"))
+    if scenario is not None and all_segments(sc):
+        warnings += _arm_warnings(sc, scenario)
     sk = sc.station_keeping
     if sk is not None and not sc.enable_drag and sc.phasing_keeping is None:
         warnings.append(Finding(f"{sc.name}: with drag off its average altitude barely drifts, so the "

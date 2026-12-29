@@ -36,7 +36,7 @@ from spacemissionstudio.engine import spaceweather
 from spacemissionstudio.gui.environment_native_page import _NAMED
 from spacemissionstudio.gui.ground_station_editor import GroundStationEditorDialog
 from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
-from spacemissionstudio.gui import field_paths, link_editor, mission_sequence_editor, monte_carlo_editor, native_pages, solve_editor, sweep_editor, units
+from spacemissionstudio.gui import contact_editor, docking_editor, field_paths, link_editor, mission_sequence_editor, monte_carlo_editor, native_pages, solve_editor, sweep_editor, units
 from spacemissionstudio.gui.attitude_timeline_editor import AttitudeTimelineEditor
 from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
 from spacemissionstudio.gui.param_form import ParamForm
@@ -48,6 +48,8 @@ from spacemissionstudio.gui.widgets import finish_form
 from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.base import ScenarioValidationError
 from spacemissionstudio.schema.command import SUPPORTED_COMMAND_KINDS, Command
+from spacemissionstudio.schema.contact import ContactStudyConfig
+from spacemissionstudio.schema.docking import ApproachConfig, DockingConfig
 from spacemissionstudio.schema.scenario import (
     DISPERSION_KINDS_BY_QUANTITY, DISPERSION_QUANTITIES, ORBIT_ELEMENT_SPREAD_KEYS, DispersionConfig, FacePropertyConfig, FacetConfig,
     GravityConfig, GroundStationConfig, ModelGroupConfig, ModelMeshConfig, ModelPartConfig, MonteCarloOutcomeConfig,
@@ -294,7 +296,7 @@ def test_an_anomaly_is_told_as_the_field_that_its_type_names(qtbot):
 
 
 @pytest.mark.parametrize("name", sorted({"orbit", *(f"scenario.{page}" for page in (
-    "dispersion", "environment", "ground_station", "link", "mission_step", "outcome", "requirement", "solve_goal", "solve_variable",
+    "contact", "dispersion", "docking", "environment", "ground_station", "link", "mission_step", "outcome", "requirement", "solve_goal", "solve_variable",
     "sweep_variable")), *(name for name, _fields_ in _PAGES.values())}))
 def test_a_page_ends_with_all_its_fields(qtbot, qapp, name):
     """No object of PySide6 outlives the C++ widget that it is for, and no
@@ -349,7 +351,8 @@ def test_a_widget_of_the_app_takes_its_place_in_a_page(qtbot):
     assert table.window() is page and page.field("simulation_mode") is table
 
 
-_TABLES = ("facet_table", "solar_array_table", "slosh_table", "rf_gain_table", "dh_instruments", "roe_targets")
+_TABLES = ("facet_table", "solar_array_table", "slosh_table", "rf_gain_table", "dh_instruments", "roe_targets",
+           "hinged_segment_table", "sliding_segment_table")
 
 
 @pytest.mark.parametrize("name", _TABLES)
@@ -358,7 +361,8 @@ def test_a_table_takes_what_the_python_one_takes(editor, name):
     choose = random.Random(3)
     tables = [getattr(editor(native, other_spacecraft_names=["chief"]), name) for native in (False, True)]
     typed = ["", " 7 ", "1e-3", "-0.25", "12 m", "0,5", "1, 2, 3", "1, 2", "yes", "NO", "Sun tracking", "sun_tracking",
-             "pendulum", "it's", 'a "b"', "\\", "1234567.891", "facet-2", "housekeeping"]
+             "pendulum", "it's", 'a "b"', "\\", "1234567.891", "facet-2", "housekeeping", "10: 30; 120: -5.5", "10: 30;", "10, 30", "1, 0, 0, 0, 2, 0, 0, 0, 3",
+             "1, 0.5, 0, 0.5, 2, 0, 0, 0, 3"]
 
     def outcome(widget):
         try:
@@ -921,6 +925,63 @@ def test_a_link_is_as_before(pair):
             given = asdict(form.to_dataclass()) if form.name_edit.text().strip() else {}
             return shown | {"given": {name: float(f"{value:.14g}") if isinstance(value, float) else value
                                       for name, value in given.items()}}  # Python divides by 1e-9, C++ multiplies by 1e9
+
+        _same_after_edits(python, native, names, state, 150)
+
+
+def test_a_docking_is_as_before(pair):
+    """The page of a docking looks, takes and gives what the Python one does,
+    joined from the start and during the run, with an approach, with the
+    port on an arm, and with a spacecraft and a segment that are no longer
+    there."""
+    segments = {"eo-sat": ["upper", "fore"], "servicer": ["boom"]}
+    numbers = [name for name, path in docking_editor.FIELD_WIDGETS.items() if path.startswith("approach.")]
+    names = [name for name in docking_editor.FIELD_WIDGETS if name != "approach_group"]
+    joins = DockingConfig("dock", "eo-sat", "gone", port_1_b_m=[0.5, -0.25, 1.125], up_2_b=[0.0, 1.0, 0.0],
+                          starts_docked=False, capture_distance_m=0.02, release_at_s=300.0, separation_speed_m_s=0.2)
+    flies = DockingConfig("dock", "eo-sat", "servicer", starts_docked=False,
+                          approach=ApproachConfig(start_s=300.0, standoff_m=12.5, closing_speed_m_s=0.05))
+    grips = [DockingConfig("dock", "eo-sat", "servicer", port_1_segment=name) for name in ("fore", "hand")]
+    for docking in (DockingConfig("dock", "eo-sat", "servicer"), joins, flies, *grips):
+        python, native = pair(lambda docking=docking: docking_editor.DockingEditorDialog(docking, ["eo-sat", "servicer"],
+                                                                                        segments=segments))
+        assert native.to_dataclass() == python.to_dataclass() == docking
+        assert native.approach_group.isChecked() == python.approach_group.isChecked() == (docking.approach is not None)
+
+        def state(form):
+            # Each number of a row knows its label in C++.
+            shown = _state(form, names)
+            for name in names:
+                if name[-2:] in ("_x", "_y", "_z"):
+                    del shown[name]["label"]
+            return shown | {"given": form.to_dataclass() if form.name_edit.text().strip() else None}
+
+        # Nobody can reach the numbers of an approach that is off.
+        _same_after_edits(python, native, [name for name in names if docking.approach or name not in numbers], state, 150)
+        for form in (python, native):
+            form.approach_group.setChecked(docking.approach is None)
+        assert _apart(state(native), state(python)) == []
+
+
+def test_a_contact_study_is_as_before(pair):
+    """The page of a contact study looks, takes and gives what the Python
+    one does, at the ports of a docking, over ground, and with a docking
+    that is no longer there."""
+    names = list(contact_editor.FIELD_WIDGETS)
+    ground = ContactStudyConfig("landing", spacecraft="lander", gravity_m_s2=1.62, slope_deg=5.0, tilt_deg=[0.0, 2.0, 1.0],
+                                parts_1=["leg 1", "leg 2"], stiffness_n_m=5.0e4)
+    for study in (ContactStudyConfig("touch", docking="port"), ground, ContactStudyConfig("lost", docking="gone")):
+        python, native = pair(lambda study=study: contact_editor.ContactStudyDialog(study, ["port", "aft"],
+                                                                                    ["lander", "client"]))
+        assert native.to_dataclass() == python.to_dataclass() == study
+
+        def state(form):
+            # Each number of a row, and the line of the parts, know their label in C++ or in Python only.
+            shown = _state(form, names)
+            for name in names:
+                if name[-2:] in ("_0", "_1", "_2") or name.startswith("parts_"):
+                    shown[name].pop("label", None)
+            return shown | {"given": form.to_dataclass() if form.name_edit.text().strip() else None}
 
         _same_after_edits(python, native, names, state, 150)
 

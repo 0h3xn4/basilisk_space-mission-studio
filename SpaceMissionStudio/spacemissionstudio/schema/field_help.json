@@ -24,6 +24,16 @@
   "max_rate_deg_s": "[deg/s] 'limits'",
   "source": "one of AGILITY_SOURCES"
  },
+ "ApproachConfig": {
+  "closing_speed_m_s": "[m/s]",
+  "frequency_hz": "[Hz]",
+  "hold_s": "[s] at the standoff point",
+  "isp_s": "[s]",
+  "max_force_n": "[N]",
+  "standoff_m": "[m] from port to port",
+  "start_s": "[s] from the start of the run",
+  "transfer_speed_m_s": "[m/s]"
+ },
  "AttenuationTableConfig": {
   "frequency_hz": "[Hz] the frequency the rows are for; absent: not stated",
   "includes_gases": "the rows hold the gases' loss: link.atmospheric_loss would count it twice",
@@ -131,6 +141,26 @@
   "propellant_kg": "[kg] initial propellant mass available",
   "thrust_n": "[N]"
  },
+ "ContactStudyConfig": {
+  "closing_speed_m_s": "[m/s]",
+  "distance_m": "[m]",
+  "docking": "its name; empty: the spacecraft touches ground",
+  "down_b": "[-] the side to the ground",
+  "duration_s": "[s]",
+  "friction": "[-] Coulomb's coefficient",
+  "gravity_m_s2": "[m/s^2] over ground",
+  "latch": "the ports join within the capture distance and angle of the docking",
+  "lateral_speed_m_s": "[m/s]",
+  "offset_m": "[m]",
+  "parts_1": "names of the parts of spacecraft 1 that can touch; empty: all",
+  "parts_2": "the same for spacecraft 2",
+  "rate_deg_s": "[deg/s]",
+  "restitution": "[-]",
+  "slope_deg": "[deg] of the ground against gravity",
+  "spacecraft": "that touches flat ground; empty with a docking",
+  "stiffness_n_m": "[N/m]",
+  "tilt_deg": "[deg]"
+ },
  "ContingencyConfig": {
   "memory_fraction": "[-] above it: acquisitions of priority drop_priority or lower are dropped",
   "recover_soc": "[-] back to the plan above it",
@@ -197,6 +227,22 @@
   "kind": "one of DISPERSION_KINDS",
   "parameter": "a motor drive parameter or one of EXTRA_DISPERSED",
   "std_deviation": "\"normal\": 1-sigma, in the parameter's unit"
+ },
+ "DockingConfig": {
+  "approach": "spacecraft 2 flies to the port by itself (schema 43)",
+  "axis_1_b": "[-] out of the port",
+  "axis_2_b": "[-] out of the port",
+  "capture_angle_deg": "[deg] between the attitudes",
+  "capture_distance_m": "[m] between the ports",
+  "damping_ratio": "[-]",
+  "frequency_hz": "[Hz] the lowest of the joined pair",
+  "port_1_b_m": "[m] in the body frame of spacecraft 1",
+  "port_1_segment": "the segment of an arm or a boom of spacecraft 1 that has its port; empty: the body",
+  "port_2_b_m": "[m] in the body frame of spacecraft 2",
+  "release_at_s": "[s] from the start of the run; None: they stay joined",
+  "separation_speed_m_s": "[m/s] between the centers of mass, from the push",
+  "up_1_b": "[-] agrees with up_2_b when joined",
+  "up_2_b": "[-]"
  },
  "DriveParameters": {
   "current_lag_s": "[s] the current loop's lag tau_i",
@@ -294,6 +340,26 @@
   "fail_safe_duty": "[-]",
   "step_max_s": "[s] the thermal model's longest step",
   "stuck_steps": "[-] 0: no check"
+ },
+ "HingedSegmentConfig": {
+  "attached_to": "the hinged segment that carries it, or \"\" for the spacecraft's body",
+  "cell_area_m2": "[m^2] of solar cells on the segment",
+  "cell_normal_b": "[-] the direction that the cells face, joints at zero",
+  "cells_covered_until_move": "the cells make no power before the segment's first move",
+  "center_of_mass_b_m": "[m] the segment's center of mass",
+  "drive": "\"motor\" (follows a profile) or \"spring\" (released by the move)",
+  "drive_damping_ratio": "[-] of that motion",
+  "drive_frequency_hz": "[Hz] how stiffly the motor holds the joint, body held",
+  "inertia_kg_m2": "[kg*m^2] about its center of mass, body axes, row by row",
+  "initial_angle_deg": "[deg] at the start of the run",
+  "joint_axis_b": "[-] the hinge line's direction",
+  "joint_position_b_m": "[m] a point on the hinge line",
+  "latch_damping_ratio": "[-] of the latched joint",
+  "latch_frequency_hz": "[Hz] of the latched joint, body held; 0: it does not latch",
+  "mass_kg": "[kg]",
+  "max_acceleration_deg_s2": "[deg/s^2]",
+  "max_rate_deg_s": "[deg/s] the joint's fastest turn",
+  "moves": "[[s, deg], ...] when each move starts, and the angle it goes to"
  },
  "HorizonConfig": {},
  "ImportRecord": {
@@ -744,6 +810,8 @@
  "Scenario": {
   "config_file": "The project configuration file this scenario uses (transparency audit, Phase 3b; spacemissionstudio.config.files): YAML naming parameters and the values the project gives them. Absolute, or relative to the scenario file's folder; None: every parameter has its default.",
   "configuration": "That file, read (config.registry.Configuration): set where the scenario is loaded (load_scenario, the GUI's editor), never saved, left out of the scenario's hash and of comparisons; the run's provenance records the file's SHA-256 and each value it changes.",
+  "contact_studies": "list[ContactStudyConfig]",
+  "dockings": "list[DockingConfig]",
   "epoch_utc": "ISO 8601, e.g. \"2030-01-01T00:00:00\" -- single source of truth for time; TAI/TT/ET are DERIVED (see engine/time_system.py), never separately stored, so they cannot drift out of sync with epoch_utc.",
   "firmware": "The firmware projects of the firmware-in-the-loop bench (schema.firmware.FirmwareConfig; schema 23, decision FWS-1): device firmware and the attitude flight software with their sources, plants and test cases. None, as every scenario before it, and then not written.",
   "fsw_exports": "list[FswExportRecord], at most one per spacecraft",
@@ -803,6 +871,25 @@
   "integrator": "see SUPPORTED_INTEGRATORS; \"dp87\" since schema 16",
   "record_interval_s": "[s] How often results are recorded; 0 = every dynamics step. Long runs need this: a 5-year run at a 30 s step is ~5 million samples per series. Controller burn flags record \"fired since the last sample\", so short burns still show; positions, angles and access flags are snapshots, so anything shorter than this (e.g. a ground-station pass) can fall between two samples.",
   "seed": "The run's random seed. Every model with a random generator (sensor noise, navigation error, faults) gets its own seed derived from this one and its name (engine.seeds.assign_rng_seeds), so two sensors never draw the same noise, and the same scenario gives the same run. Change it for another realisation of the noise."
+ },
+ "SlidingSegmentConfig": {
+  "attached_to": "the sliding segment that carries it, or \"\" for the spacecraft's body",
+  "cell_area_m2": "[m^2] of solar cells on the segment",
+  "cell_normal_b": "[-] the direction that the cells face, joints at zero",
+  "cells_covered_until_move": "the cells make no power before the segment's first move",
+  "center_of_mass_b_m": "[m] the segment's center of mass",
+  "drive": "\"motor\" (follows a profile) or \"spring\" (released by the move)",
+  "drive_damping_ratio": "[-] of that motion",
+  "drive_frequency_hz": "[Hz] how stiffly the motor holds the joint, body held",
+  "inertia_kg_m2": "[kg*m^2] about its center of mass, body axes, row by row",
+  "initial_extension_m": "[m] at the start of the run",
+  "joint_axis_b": "[-] the direction it extends in",
+  "latch_damping_ratio": "[-] of the latched joint",
+  "latch_frequency_hz": "[Hz] of the latched joint, body held; 0: it does not latch",
+  "mass_kg": "[kg]",
+  "max_acceleration_m_s2": "[m/s^2]",
+  "max_speed_m_s": "[m/s] the joint's fastest motion",
+  "moves": "[[s, m], ...] when each move starts, and the extension it goes to"
  },
  "SloshConfig": {
   "axis_b": "[-] spring axis, or the pendulum's rest direction",
@@ -877,6 +964,7 @@
   "flight_software": "Modules of the user's in the attitude chain, and further pointing modes with the conditions that switch between them (schema.flight_software.FlightSoftwareConfig, slice SW-22). Written only when set.",
   "fsw_mode": "One of SUPPORTED_FSW_MODES, or None for no attitude control (attitude still integrates -- see engine.service -- it just isn't commanded).",
   "fsw_params": "Mode-specific settings engine.fsw needs to build the guidance chain, e.g. {\"sigma_R0N\": [...]} for \"inertial3D\" or {\"target_ground_station\": \"dsn-goldstone\", \"pHat_B\": [0, 0, 1]} for \"locationPointing\" -- see engine/fsw.py's per-mode builder docstrings for the full set each mode reads.",
+  "hinged_segments": "HingedSegmentConfig: the segments of jointed arms",
   "landmark_navigation": "camera navigation from a small body's landmarks",
   "libration_station_keeping": "Station keeping on a libration-point orbit (LibrationStationKeepingConfig, schema 24); written only when set.",
   "model": "The spacecraft's 3D model, if one was built or imported in the model editor; see SpacecraftModelConfig.",
@@ -886,6 +974,7 @@
   "propellant_budget": "see engine/propellant_budget.py",
   "roe_formation": "formation in relative orbital elements",
   "sensors": "list[SensorConfig]",
+  "sliding_segments": "SlidingSegmentConfig: the segments of telescopic booms",
   "slosh": "SloshConfig: propellant slosh modes (schema 20); written only when set",
   "solar_arrays": "SolarArrayConfig: flexible, hinged arrays",
   "thermal": "the thermal model on the 3D model (schema/thermal.py, SRS-F-29)"

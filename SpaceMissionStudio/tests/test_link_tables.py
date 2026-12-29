@@ -188,7 +188,7 @@ def test_the_live_gate_of_the_data_downlink_takes_the_tables_loss():
     """The gate that lets data out of the memory has the same terms, and a
     table with a loss no link closes through keeps the data on board."""
     tables = {"ebn0": [ROW], "attenuation": [RAIN], "use_ebn0": "conv", "use_attenuation": "rain"}
-    before = scenario(template="26_earth_observation_data_downlink")
+    before = api.load(api.template("26_earth_observation_data_downlink"))
     data = before.to_dict()
     data["spacecraft"][0]["budgets"]["link_tables"] = tables
     after = Scenario.from_dict(data)

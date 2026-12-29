@@ -101,7 +101,8 @@ def _scenario(template: str, mutate):
 
 class EditorPage:
     """Pages of the Scenario editor: "general", "environment", "spacecraft" (the list), "spacecraft N"
-    (a spacecraft's form), "stations", "station N", "links", "sequence", "monte_carlo", "operations"."""
+    (a spacecraft's form), "stations", "station N", "links", "docking", "contact", "sequence",
+    "monte_carlo", "operations"."""
 
     def __init__(self, name: str, scenario, pages: tuple) -> None:
         from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
@@ -145,7 +146,8 @@ class EditorPage:
                               "spacecraft": editor.spacecraft_page, "stations": editor.ground_station_page,
                               "sequence": editor.mission_sequence_page, "monte_carlo": editor.monte_carlo_page,
                               "sweep": editor.sweep_page, "solve": editor.solve_page,
-                              "assumptions": editor.assumptions_page, "links": editor.links_page}[kind])
+                              "assumptions": editor.assumptions_page, "links": editor.links_page,
+                              "docking": editor.docking_page, "contact": editor.contact_page}[kind])
         return found
 
     def read(self):
@@ -624,10 +626,49 @@ def _slosh(scenario) -> None:
                                                 axis_b=[1.0, 0.0, 0.0], frequency_hz=0.2, damping_ratio=0.01)]
 
 
-def _tracking_arrays_and_slosh(scenario) -> None:
-    """Template 27's spacecraft with both: arrays on drives and a slosh mode."""
+def _arm_and_boom(scenario) -> None:
+    """Template 27's spacecraft with an arm of two segments and a boom (schema 39, decisions MB-1 to MB-8)."""
+    from spacemissionstudio.schema.scenario import HingedSegmentConfig, SlidingSegmentConfig
+
+    scenario.spacecraft[0].hinged_segments = [
+        HingedSegmentConfig("upper", moves=[[10.0, 30.0]]),
+        HingedSegmentConfig("fore", attached_to="upper", center_of_mass_b_m=[0.5, 0.0, 0.0])]
+    scenario.spacecraft[0].sliding_segments = [SlidingSegmentConfig("mast")]
+
+
+def _tracking_arrays_slosh_and_arms(scenario) -> None:
+    """Template 27's spacecraft with all that moves on it: arrays on drives, a slosh mode, an arm and a boom."""
     _tracking_arrays(scenario)
     _slosh(scenario)
+    _arm_and_boom(scenario)
+
+
+def _a_docking(scenario) -> None:
+    """The first two spacecraft joined during the run (schema 41, decisions MB-13 to MB-18), the first with an arm that could
+    have the port: each field counts."""
+    from spacemissionstudio.schema.arms import HingedSegmentConfig
+    from spacemissionstudio.schema.docking import ApproachConfig, DockingConfig
+
+    names = [spacecraft.name for spacecraft in scenario.spacecraft]
+    scenario.spacecraft[0].hinged_segments = [HingedSegmentConfig("arm")]
+    scenario.dockings = [DockingConfig("port", *names[:2], starts_docked=False, release_at_s=600.0,
+                                       separation_speed_m_s=0.1, approach=ApproachConfig())]
+
+
+def _contact_studies(scenario) -> None:
+    """A study at the ports of a docking; its spacecraft, the ground and the gravity count in one over ground (schema
+    42, decision MB-19), which the page shows when its study is selected."""
+    from spacemissionstudio.schema.contact import ContactStudyConfig
+
+    _a_docking(scenario)
+    scenario.contact_studies = [ContactStudyConfig("touch", docking="port")]
+
+
+def _a_landing(scenario) -> None:
+    """A study of the first spacecraft over ground."""
+    from spacemissionstudio.schema.contact import ContactStudyConfig
+
+    scenario.contact_studies = [ContactStudyConfig("drop", spacecraft=scenario.spacecraft[0].name, gravity_m_s2=1.62)]
 
 
 def _no_pointing_budget(scenario) -> None:
@@ -672,6 +713,13 @@ PAGES: dict[str, tuple] = {
          tuple(f"SpaceWeatherConfig.{name}" for name in _OWN_TABLE_FIELDS)),
     "links": ("editor", "49", ("links",), None,
          ("Scenario.links", "LinkConfig")),
+    "docking": ("editor", "21", ("docking",), _a_docking,
+         ("Scenario.dockings", "DockingConfig", "ApproachConfig")),
+    "contact": ("editor", "21", ("contact",), _contact_studies,
+         ("Scenario.contact_studies", "ContactStudyConfig")),
+    "contact over ground": ("editor", "21", ("contact",), _a_landing,
+         ("ContactStudyConfig.spacecraft", "ContactStudyConfig.down_b", "ContactStudyConfig.gravity_m_s2",
+          "ContactStudyConfig.slope_deg")),
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
     "sweep": ("editor", "01", ("sweep",), _a_sweep,
@@ -744,8 +792,10 @@ PAGES: dict[str, tuple] = {
     "spacecraft_26": ("editor", "26", ("spacecraft 0",), _no_thermal,
          ("DataHandlingConfig.instruments", "SpacecraftConfig.facet_shadowing",
           "SpacecraftConfig.earth_radiation_pressure")),
-    "spacecraft_27": ("editor", "27", ("spacecraft 0",), _tracking_arrays_and_slosh,
-         ("SpacecraftConfig.solar_arrays", "SolarArrayConfig", "SpacecraftConfig.slosh", "SloshConfig")),
+    "spacecraft_27": ("editor", "27", ("spacecraft 0",), _tracking_arrays_slosh_and_arms,
+         ("SpacecraftConfig.solar_arrays", "SolarArrayConfig", "SpacecraftConfig.slosh", "SloshConfig",
+          "SpacecraftConfig.hinged_segments", "HingedSegmentConfig", "SpacecraftConfig.sliding_segments",
+          "SlidingSegmentConfig")),
     "spacecraft_32": ("editor", "32", ("spacecraft 0",), _observer,
          ("ModelAnalysesConfig.antenna_obstruction", "ModelAnalysesConfig.array_shading",
           "ModelAnalysesConfig.surface_exposure", "ModelAnalysesConfig.brightness",
@@ -1006,6 +1056,11 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     **{(record, f.name): _firmware_reason(record, f.name)
        for record, cls in _FIRMWARE_RECORDS for f in dataclasses.fields(cls)},
     ("Scenario", "firmware"): _FIRMWARE_SETUP,
+    # Cells of the arms and booms tables that take a format of their own (schema 39): the name of another
+    # segment, "Ixx, Iyy, Izz" and "time: target; time: target".
+    **{(record, f): ("typed in its cell in a format of its own (tests/gui/test_arms_editor.py::"
+                     "test_a_typed_cell_and_a_new_row_go_into_the_spacecraft)")
+       for record in ("HingedSegmentConfig", "SlidingSegmentConfig") for f in ("attached_to", "inertia_kg_m2", "moves")},
     # A spacecraft's own flight software modules and modes (slice SW-22): a page of the Software area.
     **{(record, f): ("Software › Modules and modes (tests/gui/test_flight_software_editor.py::"
                      "test_modules_modes_and_changes_are_edited_and_applied)")

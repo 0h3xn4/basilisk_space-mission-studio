@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `38` |  |
+| `schema_version` | int | `44` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -29,6 +29,8 @@ Top-level scenario object (the JSON file's root).
 | `imports` | list | `[]` | list[ImportRecord] |
 | `operations` | operations_schema.OperationsConfig / None | `None` |  |
 | `links` | list | `[]` | list[LinkConfig] |
+| `dockings` | list | `[]` | list[DockingConfig] |
+| `contact_studies` | list | `[]` | list[ContactStudyConfig] |
 | `sweep` | sweep_schema.SweepConfig / None | `None` |  |
 | `solve` | solve_schema.SolveConfig / None | `None` |  |
 | `firmware` | firmware_schema.FirmwareConfig / None | `None` |  |
@@ -44,6 +46,21 @@ One actuator instance. ``kind`` is one of :data:`SUPPORTED_ACTUATOR_KINDS`. See 
 | `name` | str | `required` |  |
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
+
+## ApproachConfig
+
+The guided approach of spacecraft 2 to the port of spacecraft 1 (schema 43, ``engine.approach``).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `start_s` | float | `0.0` | [s] from the start of the run |
+| `standoff_m` | float | `5.0` | [m] from port to port |
+| `transfer_speed_m_s` | float | `0.1` | [m/s] |
+| `hold_s` | float | `120.0` | [s] at the standoff point |
+| `closing_speed_m_s` | float | `0.02` | [m/s] |
+| `frequency_hz` | float | `0.01` | [Hz] |
+| `max_force_n` | float | `1.0` | [N] |
+| `isp_s` | float | `220.0` | [s] |
 
 ## AttenuationTableConfig
 
@@ -254,6 +271,32 @@ Continuous (always-on), constant-magnitude thrust with a fixed DIRECTION IN A RO
 | `isp_s` | float | `1500.0` | [s] |
 | `propellant_kg` | float | `2.0` | [kg] initial propellant mass available |
 
+## ContactStudyConfig
+
+One contact (schema 42, ``engine.contact``).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `docking` | str | `''` | its name; empty: the spacecraft touches ground |
+| `spacecraft` | str | `''` | that touches flat ground; empty with a docking |
+| `down_b` | list | `[0.0, 0.0, -1.0]` | [-] the side to the ground |
+| `gravity_m_s2` | float | `0.0` | [m/s^2] over ground |
+| `slope_deg` | float | `0.0` | [deg] of the ground against gravity |
+| `distance_m` | float | `0.1` | [m] |
+| `offset_m` | list | `[0.0, 0.0]` | [m] |
+| `closing_speed_m_s` | float | `0.05` | [m/s] |
+| `lateral_speed_m_s` | list | `[0.0, 0.0]` | [m/s] |
+| `tilt_deg` | list | `[0.0, 0.0, 0.0]` | [deg] |
+| `rate_deg_s` | list | `[0.0, 0.0, 0.0]` | [deg/s] |
+| `parts_1` | list | `[]` | names of the parts of spacecraft 1 that can touch; empty: all |
+| `parts_2` | list | `[]` | the same for spacecraft 2 |
+| `stiffness_n_m` | float | `100000.0` | [N/m] |
+| `restitution` | float | `0.3` | [-] |
+| `friction` | float | `0.2` | [-] Coulomb's coefficient |
+| `latch` | bool | `True` | the ports join within the capture distance and angle of the docking |
+| `duration_s` | float | `30.0` | [s] |
+
 ## ControlDesignConfig
 
 The bandwidth and damping ratio that a spacecraft's attitude gains ``control_params`` K and P were worked out from (42 review I42-02 step 2; schema 15, decision GD-1). K and P stay what the simulation applies: this says where they came from, so the app can show the design and say when the gains no longer match it (the inertia changed, or a gain was typed over). The small-angle loop gives K = 4 I w_n^2 and P = 2 zeta I w_n (``engine.control_gains``), with I the moment of inertia of ``inertia_axis``: the largest, the mean or the smallest of the hub's diagonal. Written only when set.
@@ -352,6 +395,31 @@ One plant value spread over the runs of a bench case (design section 9.6), about
 | `kind` | str | `required` | one of DISPERSION_KINDS |
 | `std_deviation` | float / None | `None` | "normal": 1-sigma, in the parameter's unit |
 | `bounds` | list / None | `None` | "uniform": [lo, hi] added to the value, in its unit |
+
+## DockingConfig
+
+Two spacecraft and the port of each (schema 41, ``engine.docking``).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `spacecraft_1` | str | `required` |  |
+| `spacecraft_2` | str | `required` |  |
+| `port_1_b_m` | list | `[1.0, 0.0, 0.0]` | [m] in the body frame of spacecraft 1 |
+| `axis_1_b` | list | `[1.0, 0.0, 0.0]` | [-] out of the port |
+| `up_1_b` | list | `[0.0, 0.0, 1.0]` | [-] agrees with up_2_b when joined |
+| `port_2_b_m` | list | `[-1.0, 0.0, 0.0]` | [m] in the body frame of spacecraft 2 |
+| `axis_2_b` | list | `[-1.0, 0.0, 0.0]` | [-] out of the port |
+| `up_2_b` | list | `[0.0, 0.0, 1.0]` | [-] |
+| `starts_docked` | bool | `True` |  |
+| `capture_distance_m` | float | `0.05` | [m] between the ports |
+| `capture_angle_deg` | float | `5.0` | [deg] between the attitudes |
+| `release_at_s` | float / None | `None` | [s] from the start of the run; None: they stay joined |
+| `separation_speed_m_s` | float | `0.0` | [m/s] between the centers of mass, from the push |
+| `frequency_hz` | float | `0.1` | [Hz] the lowest of the joined pair |
+| `damping_ratio` | float | `0.1` | [-] |
+| `approach` | ApproachConfig / None | `None` | spacecraft 2 flies to the port by itself (schema 43) |
+| `port_1_segment` | str | `''` | the segment of an arm or a boom of spacecraft 1 that has its port; empty: the body |
 
 ## DriveParameters
 
@@ -559,6 +627,32 @@ The thermistors, the heaters' supply and the firmware's limits on the heater ben
 | `duty_min` | float | `0.01` | [-] |
 | `stuck_steps` | float | `60.0` | [-] 0: no check |
 | `step_max_s` | float | `10.0` | [s] the thermal model's longest step |
+
+## HingedSegmentConfig
+
+One segment of a jointed arm (schema 39, ``engine.arms``, decisions MB-1 to MB-8): a rigid body that turns about ``joint_axis_b`` (right hand) through ``joint_position_b_m``, moved by a motor. Positions and directions are in the body frame with every joint at angle 0. Its mass and inertia act on the spacecraft: a move of the arm turns the body.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `attached_to` | str | `''` | the hinged segment that carries it, or "" for the spacecraft's body |
+| `mass_kg` | float | `1.0` | [kg] |
+| `joint_position_b_m` | list | `[0.0, 0.0, 0.0]` | [m] a point on the hinge line |
+| `joint_axis_b` | list | `[0.0, 1.0, 0.0]` | [-] the hinge line's direction |
+| `center_of_mass_b_m` | list | `[0.0, 0.0, 0.0]` | [m] the segment's center of mass |
+| `inertia_kg_m2` | list | `[0.1, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 0.1]` |  |
+| `initial_angle_deg` | float | `0.0` | [deg] at the start of the run |
+| `max_rate_deg_s` | float | `1.0` | [deg/s] the joint's fastest turn |
+| `max_acceleration_deg_s2` | float | `0.1` | [deg/s^2] |
+| `drive_frequency_hz` | float | `0.1` | [Hz] how stiffly the motor holds the joint, body held |
+| `drive_damping_ratio` | float | `1.0` | [-] of that motion |
+| `moves` | list | `[]` | [[s, deg], ...] when each move starts, and the angle it goes to |
+| `drive` | str | `'motor'` | "motor" (follows a profile) or "spring" (released by the move) |
+| `latch_frequency_hz` | float | `0.0` | [Hz] of the latched joint, body held; 0: it does not latch |
+| `latch_damping_ratio` | float | `0.02` | [-] of the latched joint |
+| `cell_area_m2` | float | `0.0` | [m^2] of solar cells on the segment |
+| `cell_normal_b` | list | `[0.0, 0.0, 1.0]` | [-] the direction that the cells face, joints at zero |
+| `cells_covered_until_move` | bool | `False` | the cells make no power before the segment's first move |
 
 ## ImportRecord
 
@@ -1349,6 +1443,31 @@ What a SIL run of one spacecraft is judged on, the faults it is run with and the
 | `fsw_task_rate_s` | float / None | `None` |  |
 | `ephemeris` | str | `'DE430'` |  |
 
+## SlidingSegmentConfig
+
+One segment of a telescopic boom (schema 39, ``engine.arms``, decisions MB-1 to MB-8): a rigid body that slides along ``joint_axis_b``, moved by a motor. As :class:`HingedSegmentConfig`, with an extension in place of the angle: positions are in the body frame with every joint at extension 0, and ``moves`` is a list of ``[time_s, extension_m]``.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `attached_to` | str | `''` | the sliding segment that carries it, or "" for the spacecraft's body |
+| `mass_kg` | float | `1.0` | [kg] |
+| `joint_axis_b` | list | `[1.0, 0.0, 0.0]` | [-] the direction it extends in |
+| `center_of_mass_b_m` | list | `[0.0, 0.0, 0.0]` | [m] the segment's center of mass |
+| `inertia_kg_m2` | list | `[0.1, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 0.1]` |  |
+| `initial_extension_m` | float | `0.0` | [m] at the start of the run |
+| `max_speed_m_s` | float | `0.05` | [m/s] the joint's fastest motion |
+| `max_acceleration_m_s2` | float | `0.005` | [m/s^2] |
+| `drive_frequency_hz` | float | `0.1` | [Hz] how stiffly the motor holds the joint, body held |
+| `drive_damping_ratio` | float | `1.0` | [-] of that motion |
+| `moves` | list | `[]` | [[s, m], ...] when each move starts, and the extension it goes to |
+| `drive` | str | `'motor'` | "motor" (follows a profile) or "spring" (released by the move) |
+| `latch_frequency_hz` | float | `0.0` | [Hz] of the latched joint, body held; 0: it does not latch |
+| `latch_damping_ratio` | float | `0.02` | [-] of the latched joint |
+| `cell_area_m2` | float | `0.0` | [m^2] of solar cells on the segment |
+| `cell_normal_b` | list | `[0.0, 0.0, 1.0]` | [-] the direction that the cells face, joints at zero |
+| `cells_covered_until_move` | bool | `False` | the cells make no power before the segment's first move |
+
 ## SloshConfig
 
 One propellant slosh mode (schema 20, ``engine.slosh``; 42 review I42-10, decisions SL-1 to SL-6): the part of a tank's liquid that moves, as an equivalent mechanical model coupled to the hub. ``"spring_mass"`` (Basilisk's ``linearSpringMassDamper``) moves along ``axis_b`` from ``position_b_m`` with ``frequency_hz`` and ``damping_ratio``; ``"pendulum"`` (``sphericalPendulum``) swings on a rod of ``length_m`` from the tank centre ``position_b_m``, resting along ``axis_b``, with a viscous ``damping_n_s_m``. ``mass_kg`` is part of ``SpacecraftConfig.dry_mass_kg``.
@@ -1509,6 +1628,8 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `data_handling` | DataHandlingConfig / None | `None` |  |
 | `solar_arrays` | list | `[]` | SolarArrayConfig: flexible, hinged arrays |
 | `slosh` | list | `[]` | SloshConfig: propellant slosh modes (schema 20); written only when set |
+| `hinged_segments` | list | `[]` | HingedSegmentConfig: the segments of jointed arms |
+| `sliding_segments` | list | `[]` | SlidingSegmentConfig: the segments of telescopic booms |
 | `station_keeping` | StationKeepingConfig / None | `None` |  |
 | `geo_station_keeping` | GeoStationKeepingConfig / None | `None` |  |
 | `libration_station_keeping` | LibrationStationKeepingConfig / None | `None` |  |

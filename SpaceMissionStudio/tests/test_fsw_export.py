@@ -49,7 +49,8 @@ def _attitude_templates():
         scenario = load_scenario(path)
         for sc in scenario.spacecraft:
             if (scenario.simulation_mode != "orbit_only" and sc.fsw_mode is not None and sc.comms_pointing is None
-                    and sc.detumble is None):
+                    and sc.detumble is None
+                    and not any(d.approach is not None and d.spacecraft_2 == sc.name for d in scenario.dockings)):
                 cases.append((path.name, sc.name))
     return cases
 
@@ -92,11 +93,12 @@ def test_momentum_dumping_is_exported_without_a_second_reset():
     ("19", "leo-comms-1", "comms pointing"),
     ("22", "my-sat", "no attitude flight software"),
     ("52", "sat-1", "detumble"),
+    ("53", "client", "guided approach"),
 ])
 def test_exports_that_cannot_reproduce_the_simulation_are_refused(prefix, name, reason):
     """Exports the flight software cannot reproduce (comms pointing, no
-    attitude control, a detumble) are refused, as is a spacecraft the scenario does not
-    have."""
+    attitude control, a detumble, a guided approach) are refused, as is a
+    spacecraft the scenario does not have."""
     from spacemissionstudio.fsw_export.capture import CaptureError, capture
 
     with pytest.raises(CaptureError, match=reason):

@@ -141,7 +141,7 @@ class MissionScene
     {
         int model = 0, path = 0, flight = 0, track = 0;
         std::vector<Cone> cones;
-        std::vector<std::pair<int, int>> fixed; ///< the triangles no drive turns
+        std::vector<std::pair<int, int>> fixed; ///< the triangles that nothing moves
         std::vector<int> trackPoint;            ///< the vertex of each track point
         Vec3 lastTrack;                         ///< the direction of the last one
         double trackLength = 0.0;

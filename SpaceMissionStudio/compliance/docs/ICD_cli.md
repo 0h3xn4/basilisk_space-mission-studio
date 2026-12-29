@@ -611,6 +611,16 @@ when the Sun stands behind a spacecraft, as a ground station sees it, and its no
 | `--angle-deg` | an outage is below this angle [deg] between the spacecraft and the Sun instead |
 | `--csv` | also write the outages as CSV |
 
+## `contact`
+
+how two spacecraft touch at their ports, or how one touches ground: the force, the rebound and the capture
+
+| Argument | Help |
+|---|---|
+| `scenario` | scenario file with contact studies |
+| `--study` | which of its contact studies (without it: the only one, or their list) |
+| `--csv` | also write the course of every step as CSV |
+
 ## `make-tle`
 
 fit a TLE to a saved run or to a CCSDS OEM file, and show how far it is from it

@@ -84,6 +84,7 @@ from Basilisk.simulation import MtbEffector, spacecraft, svIntegrators
 from Basilisk.utilities import SimulationBaseClass, macros, orbitalMotion, simHelpers, simIncludeGravBody
 from Basilisk.utilities.supportDataTools.dataFetcher import DataFile
 
+from ..schema.arms import all_segments
 from ..schema.command import finite_burn_spacecraft, runs_sequence
 from ..schema.epochs import parse_epoch_utc
 from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
@@ -91,8 +92,8 @@ from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
-from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
-               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
+from . import (approach, arms, atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, docking, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
+               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, joint_loads, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                magnetic_dipole,
                mid_step, mode_manager,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
@@ -378,9 +379,10 @@ def _journal_hub(sc_object, index: int, sc_config, mass_kg: float, inertia, r_N,
                   if getattr(sc_config, block, None) is not None]
     arrays = [f"{at}.solar_arrays[{k}].mass_kg" for k in range(len(sc_config.solar_arrays))]
     arrays += [f"{at}.slosh[{k}].mass_kg" for k in range(len(sc_config.slosh))]
+    arrays += [f"{at}.{name}[{k}].mass_kg" for name, _word in arms.KINDS for k in range(len(getattr(sc_config, name)))]
     mass_fields = [f"{at}.dry_mass_kg", *propellant, *arrays]
     mass_note = " and ".join(part for part, used in (("plus propellant", propellant),
-                                                     ("less the flexible arrays and slosh masses", arrays)) if used)
+                                                     ("less the flexible arrays, slosh masses, arms and booms", arrays)) if used)
     mass_note = f" (dry mass {mass_note})" if mass_note else ""
     build_journal.record(sc_object, "hub.mHub", mass_kg, field_kind, ", ".join(mass_fields) + mass_note, unit="kg")
     build_journal.record(sc_object, "hub.IHubPntBc_B", inertia, field_kind, f"{at}.inertia_kg_m2", unit="kg*m^2")
@@ -840,6 +842,9 @@ def _fsw_links(sc_config, index: int, body_names, eclipse_link: str | None) -> d
         inertia += f", spacecraft[{index}].solar_arrays"
     if sc_config.slosh:
         inertia += f", spacecraft[{index}].slosh"
+    for name, _word in arms.KINDS:
+        if getattr(sc_config, name):
+            inertia += f", spacecraft[{index}].{name}"
     links = {"inertia": inertia, "eclipse": eclipse_link}
     if "sun" in body_names:
         links["sun"] = _spice_link(body_names, "sun")
@@ -1195,6 +1200,7 @@ class _SpacecraftHandle:
     solar_arrays: object | None = None  # solar_arrays.SolarArrayHandle, only with flexible arrays
     slosh_effectors: list = field(default_factory=list)  # engine.slosh: the modes' state effectors (kept alive)
     slosh_logger: object | None = None  # engine.slosh's logger, only with slosh modes
+    arm_chains: list = field(default_factory=list)  # engine.arms.Chain, one for each arm and boom
     solar_panels: list = field(default_factory=list)  # every simpleSolarPanel (the body's, the arrays'), in order
     panel_degradation: object | None = None  # solar_degradation.PanelDegradation, with power.degradation chosen
     disturbance_recorder: object | None = None  # disturbance_recorder.DisturbanceRecorder (model analyses)
@@ -1571,8 +1577,11 @@ class SimulationService:
         self._build_magnetic_field(ctx)
         self._build_eclipse(ctx)
         self._build_atmosphere(ctx)
+        self._flights: dict[str, approach.Flight] = {}  # the approaches, by docking
         for sc_index, sc_config in enumerate(scenario.spacecraft):
             self._build_spacecraft(ctx, sc_index, sc_config)
+        self._build_dockings(ctx)
+        self._build_joint_loads(ctx)
         self._build_phasing_keeping(ctx)
         self._build_roe_formations(ctx)
         self._build_optical_navigation(ctx)
@@ -2330,6 +2339,41 @@ class SimulationService:
             self._build_comms_pointing_chains(ctx, craft)
         self._handles[sc_config.name] = craft.handle
 
+    def _build_dockings(self, ctx: _BuildContext) -> None:
+        """The joints between spacecraft (``engine.docking``, schema 41)."""
+        self._joints = []
+        if not ctx.scenario.dockings:
+            return
+        try:
+            self._joints = docking.build(self.scSim, ctx.dyn_task_name, ctx.scenario,
+                                         {name: handle.sc_object for name, handle in self._handles.items()}, self._record,
+                                         {name: handle.arm_chains for name, handle in self._handles.items()})
+        except ValueError as problem:
+            raise SimulationServiceError(str(problem)) from None
+        for joint in self._joints:
+            flight = self._flights.get(joint.docking.name)
+            if flight is not None:
+                approach.connect(flight, joint.carrier, joint.control)
+                joint.flight = flight
+
+    def _build_joint_loads(self, ctx: _BuildContext) -> None:
+        """What each joint of the arms and booms carries (``engine.joint_loads``), a grabbed spacecraft included."""
+        joints = {joint.docking.name: joint for joint in self._joints}
+        for sc_index, config in enumerate(ctx.scenario.spacecraft):
+            handle = self._handles[config.name]
+            for chain in handle.arm_chains:
+                on = joint_loads.dockings_on(ctx.scenario.dockings, config.name, chain.segments)
+                chain.loads = joint_loads.build_loads(self.scSim, ctx.dyn_task_name, config.name, chain, handle.sc_object,
+                                                      [segment for _docking, segment in on],
+                                                      self.scenario.sim_settings.record_interval_s)
+                if build_journal.enabled():
+                    joint_loads.journal(chain.loads, chain, config.name, f"spacecraft[{sc_index}].{chain.kind}_segments")
+                for number, (index, _segment) in enumerate(on):
+                    joint = joints[ctx.scenario.dockings[index].name]
+                    joint_loads.hold(chain.loads, number, joint)
+                    if build_journal.enabled():
+                        joint_loads.journal_hold(chain.loads, number, joint, f"dockings[{index}]")
+
     def _build_hub(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Create the spacecraft's hub, its initial state, integrator, gravity and recorder."""
         scenario = ctx.scenario
@@ -2668,6 +2712,7 @@ class SimulationService:
                 for k, (mode, effector) in enumerate(zip(sc_config.slosh, handle.slosh_effectors)):
                     build_journal.record(effector, "massInit", float(mode.mass_kg), build_journal.FIELD,
                                          f"spacecraft[{sc_index}].slosh[{k}].mass_kg", unit="kg")
+        self._build_arms(ctx, craft)
         # Solar-array degradation (power.degradation, engine.solar_degradation): each panel's efficiency,
         # set every step before the panels (50) read it.
         if degradation is not None and handle.solar_panels:
@@ -2681,6 +2726,29 @@ class SimulationService:
         # -- Phase 4: station-keeping (schema.scenario.StationKeepingConfig)
         # -- independent of fsw_mode/sensors/power like the blocks
         # above; see engine.orbit_maintenance's module docstring.
+
+    def _build_arms(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
+        """The spacecraft's arms and booms (``engine.arms``, schema 39) and
+        their solar cells (schema 40). A dynamics step too long for their
+        motors is refused (decision MB-5)."""
+        sc_config = craft.sc_config
+        if not all_segments(sc_config):
+            return
+        step_s = float(self.scenario.sim_settings.dynamics_task_rate_s)
+        longest_s = arms.longest_step(sc_config, solar_arrays.hub_mass_kg(sc_config))
+        if step_s > longest_s:
+            raise SimulationServiceError(arms.step_problem(sc_config.name, step_s, longest_s))
+        craft.handle.arm_chains = arms.build(self.scSim, ctx.dyn_task_name, sc_config.name, sc_config, craft.sc_object,
+                                             self._record, sc_index=craft.sc_index)
+        if sc_config.power is None:
+            return
+        body_names = ctx.body_names
+        craft.handle.solar_panels += arms.build_cells(
+            self.scSim, ctx.dyn_task_name, sc_config.name, craft.handle.arm_chains, self._record,
+            craft.handle.battery_module, self._sun_state_out_msg, craft.sc_eclipse_out_msg,
+            sc_config.power.panel_efficiency, sc_index=craft.sc_index,
+            links=({"sun": _spice_link(body_names, "sun"), "eclipse": craft.eclipse_link}
+                   if build_journal.enabled() and "sun" in body_names else None))
 
     def _build_orbit_control(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Build the spacecraft's station keeping and constant thrust."""
@@ -3075,6 +3143,7 @@ class SimulationService:
         if sc_config.flight_software is not None and sc_config.flight_software.modes:
             guid_msg = self._build_mode_manager(ctx, craft, nav, guid_msg)
 
+        guid_msg = self._build_approach(ctx, craft, nav, guid_msg)
         if sc_config.fsw_mode in attitude_modes.SMS_ATTITUDE_MODES:
             mrp = self._build_attitude_mode(ctx, craft, nav)
         else:
@@ -3085,6 +3154,27 @@ class SimulationService:
         handle.control_torque_recorder = self._record(mrp.cmdTorqueOutMsg)
         self.scSim.AddModelToTask(dyn_task_name, handle.nav_recorder)
         self.scSim.AddModelToTask(fsw_task_name, handle.control_torque_recorder)
+
+    def _build_approach(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav, guid_msg):
+        """The guided approach that the spacecraft flies as spacecraft 2 of a docking (engine.approach, schema 43).
+        Returns the guidance message in force: ``guid_msg`` without one."""
+        found = next((d for d in ctx.scenario.dockings
+                      if d.approach is not None and d.spacecraft_2 == craft.sc_config.name), None)
+        if found is None:
+            return guid_msg
+        step_s = ctx.scenario.sim_settings.fsw_rate_s()
+        if step_s > approach.longest_step(found.approach):
+            raise SimulationServiceError(approach.step_problem(found, step_s))
+        links = craft.fsw_links
+        config_1 = next(sc for sc in ctx.scenario.spacecraft if sc.name == found.spacecraft_1)
+        flight = approach.build(self.scSim, ctx.fsw_task_name, ctx.dyn_task_name, found, (config_1, craft.sc_config),
+                                craft.sc_object, nav, guid_msg, ctx.mu, ctx.scenario.sim_settings.record_interval_s)
+        self._flights[found.name] = flight
+        if links is not None:
+            approach.journal(flight, f"dockings[{ctx.scenario.dockings.index(found)}]", f"spacecraft[{craft.sc_index}]",
+                             ".".join(docking.carrier_link(found, config_1)), nav.ModelTag, links.get("guid", ""))
+            links["guid"] = f"{flight.thrust.ModelTag}.attGuidOutMsg"
+        return flight.thrust.attGuidOutMsg
 
     def _build_mode_guidance(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav, tag: str, fsw_mode: str,
                              fsw_params: dict, **options):
@@ -4471,6 +4561,9 @@ class SimulationService:
                 dcm = np.asarray(recorder.J20002Pfix, dtype=float).reshape(len(times), 9)  # [-] row-major [PN]
                 result.add(TimeSeries(f"{key}.dcm_PN", times, tuple(f"c{i}{j}" for i in range(3) for j in range(3)),
                                       dcm, units="-"))
+        for docking_series in docking.series(getattr(self, "_joints", []),  # joined spacecraft (engine.docking)
+                                             {name: handle.recorder for name, handle in self._handles.items()}):
+            result.add(docking_series)
         if self.scenario.links:  # radio links between two terminals (engine.links, schema 12)
             links.add_to(result, self.scenario, self.central_radius_m)
         if any(_runs_model_analyses(sc) for sc in self.scenario.spacecraft):
@@ -4881,6 +4974,17 @@ class SimulationService:
                 result.add(TimeSeries(f"{prefix}.sun_angle", np.asarray(drive.tLog), ("sun_angle",),
                                        np.asarray(drive.sunAngleLog, dtype=float), units="rad"))
 
+    def _add_moving_part_results(self, result: ResultSet, name: str, handle) -> None:
+        """What moves on the body: the flexible arrays, the slosh modes, the arms and booms."""
+        if handle.solar_arrays is not None:
+            self._add_solar_array_results(result, name, handle.solar_arrays)
+        if handle.slosh_logger is not None:
+            for series in slosh.series(name, handle.slosh_logger):
+                result.add(series)
+        loads = [series for chain in handle.arm_chains for series in joint_loads.series(chain.loads, name, chain)]
+        for series in [*arms.series(name, handle.arm_chains), *loads]:
+            result.add(series)
+
     def _add_mission_results(self, result: ResultSet, name: str, handle) -> None:
         """The spacecraft's plan, comms pointing, flexible arrays, live link and data handling."""
         if handle.plan_executor is not None:
@@ -4903,12 +5007,7 @@ class SimulationService:
             for series in attitude_timeline.result_series(handle.attitude_timeline, name):
                 result.add(series)
 
-        if handle.solar_arrays is not None:
-            self._add_solar_array_results(result, name, handle.solar_arrays)
-
-        if handle.slosh_logger is not None:
-            for series in slosh.series(name, handle.slosh_logger):
-                result.add(series)
+        self._add_moving_part_results(result, name, handle)
 
         if handle.link_gate is not None:
             gate = handle.link_gate

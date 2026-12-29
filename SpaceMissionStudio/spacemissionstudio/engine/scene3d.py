@@ -37,7 +37,8 @@ is geometry for display.
 * **The Moon:** for Earth-centred runs, its position from the Astronomical
   Almanac's low-precision lunar formula (:func:`moon_position_eci`).
 * **Spacecraft:** each one's ``position_N``, its attitude ``attitude_sigma_BN``
-  when the run recorded one (else drawn aligned with N, and said so), its
+  when the run recorded one (else drawn aligned with N, or facing the
+  body when it has wings on drives, and said so), its
   3D model's parts when it has one (else a 1 m cube) with normals for
   shading (:func:`mesh_normals`), its mounted equipment (fields of view,
   thruster plumes), its full path, its ground track, its altitude and
@@ -51,6 +52,16 @@ is geometry for display.
   (as ``normal_b``); its flexing is not drawn. Without such a joint, the
   parts that lie where the array is are found by their place
   (:func:`array_parts`, decision SAD-12).
+* **Wings on drives in a run without attitude** (decision SAD-13): such a
+  run moves the spacecraft as a point, and holds no array. A spacecraft
+  whose model has a joint "<wing> drive" and a joint "<wing> hinge" is
+  drawn as such a satellite flies (:func:`nominal_wings`): its cells'
+  normal at drive angle 0 along the zenith, so its Earth side down, the
+  drive's axis along the orbit normal (:func:`nominal_dcm`), and each
+  wing turned so that its cells face the Sun as well as one axis can. This
+  is a drawing, not a result of the run, and the note says so.
+* **Arms and booms** (decision MB-37): each segment where its joints put
+  it, frame by frame (``engine.scene_segments``).
 * **Ground stations:** each one's line of sight to each spacecraft, frame
   by frame: the spacecraft's elevation above the station's horizon at or
   above the station's ``min_elevation_deg`` (:func:`elevation_deg`).
@@ -73,6 +84,7 @@ from datetime import datetime
 import numpy as np
 
 from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
+from . import scene_segments
 from .attitude import mrp_to_dcm  # scene3d.mrp_to_dcm, as the 3D view calls it
 from ..schema.epochs import parse_epoch_utc
 
@@ -111,10 +123,14 @@ class Craft:
     part_of_triangle: np.ndarray | None = None  # (t,) index into part_names per triangle; -1: the cube (no model)
     path_times_s: np.ndarray | None = None  # (m,) [s] the time of each point of path_km and ground_track_deg
     turns: list[dict] = field(default_factory=list)  # driven solar arrays' parts and angles (array_turns)
+    segments: list[dict] = field(default_factory=list)  # arms' and booms' segments (scene_segments.segments_of)
     # What the flight software believes (42 review I42-19), on the scene's frames: its attitude (n, 3, 3) [BN]
     # with navigation error, and its Sun heading (n, 3) in the body frame (a coarse sun sensor estimate, else
     # the navigation module's); None without one. A zero row: no Sun heading at that frame.
     believed_dcm_BN: np.ndarray | None = None
+    # A run without attitude of a satellite with wings on drives (decision SAD-13): the body axes that are drawn
+    # along the orbit normal and along the zenith (nominal_wings); None for any other spacecraft.
+    nominal_axes: tuple[np.ndarray, np.ndarray] | None = None
     # (n,) [-] the part of the Sun's light that reaches it: 1 in full light, 0 in the umbra, as the run's eclipse
     # model has it (42 review I42-45); None in a run without the Sun. The spacecraft is lit by it.
     sunlight: np.ndarray | None = None
@@ -393,9 +409,7 @@ def _rgb_floats(colors: list[str]) -> np.ndarray:
 def _cube(size_m: float):
     h = size_m / 2.0
     vertices = np.array([[x, y, z] for x in (-h, h) for y in (-h, h) for z in (-h, h)])
-    triangles = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1],
-                          [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]])
-    return vertices, triangles
+    return vertices, scene_segments.BOX_TRIANGLES.copy()
 
 
 def spacecraft_mesh(sc, base_dir=None) -> tuple[np.ndarray, np.ndarray, list[str], list[str]]:
@@ -532,12 +546,80 @@ def array_turns(sc, part_names: list[str], corners_m: dict[int, np.ndarray]) -> 
     return turns, notes
 
 
+def nominal_wings(sc, part_names: list[str]) -> tuple[list[dict], tuple[np.ndarray, np.ndarray] | None]:
+    """The wings on drives of ``sc`` in a run without attitude (decision
+    SAD-13): the turns (as :func:`array_turns`) of each pair of joints
+    "<wing> drive" and "<wing> hinge" of its model, and the first pair's
+    drive axis and cell normal, unit vectors in the body frame. The cells'
+    normal at angle 0 is the hinge line x the drive's axis. ``([], None)``
+    without such a pair. A spacecraft with solar arrays of its own has
+    their recorded angles instead (:func:`array_turns`)."""
+    model = getattr(sc, "model", None)
+    index = {name: k for k, name in enumerate(part_names)}
+    if model is None:
+        return [], None
+    joints = {joint.name: joint for joint in getattr(model, "joints", None) or []}
+    turns, axes = [], None
+    for name, drive in joints.items():
+        wing = name.removesuffix(" drive")
+        hinge = joints.get(f"{wing} hinge")
+        if wing == name or hinge is None:
+            continue
+        e, line = _unit(drive.axis_b), _unit(hinge.axis_b)
+        carried = set(model.joint_parts(drive))
+        parts = sorted(index[part] for part in carried if part in index)
+        if not parts or abs(float(e @ line)) > 0.001 or not set(model.joint_parts(hinge)) <= carried:
+            continue  # another mechanism that has such a name
+        normal = np.cross(line, e)
+        axes = axes or (e, normal)
+        turns.append({"array": wing, "parts": parts, "origin_km": np.asarray(drive.origin_b_m, dtype=float) / 1000.0,
+                      "axis": e, "tip_axis": None, "initial_deg": 0.0, "initial_tip_deg": 0.0, "angle_deg": None,
+                      "tip_deg": None, "normal": normal})
+    return turns, axes
+
+
+def nominal_dcm(axes: tuple[np.ndarray, np.ndarray], position: np.ndarray, velocity: np.ndarray) -> np.ndarray:
+    """``[BN]`` (n, 3, 3) of a body whose second axis of ``axes`` points to
+    the zenith and whose first one lies along the orbit normal, on states
+    (n, 3) of any one unit each."""
+    zenith = position / np.linalg.norm(position, axis=1, keepdims=True)
+    normal = np.cross(position, velocity)
+    size = np.linalg.norm(normal, axis=1, keepdims=True)
+    # A state without an orbit plane (at rest, or straight up): any direction across the zenith.
+    aside = np.cross(zenith, np.where(np.abs(zenith[:, 2:]) < 0.9, [[0.0, 0.0, 1.0]], [[1.0, 0.0, 0.0]]))
+    plane = size > 1.0e-9 * np.linalg.norm(position, axis=1, keepdims=True)
+    normal = np.where(plane, normal / np.where(size > 0.0, size, 1.0),
+                      aside / np.linalg.norm(aside, axis=1, keepdims=True))
+    e, up = axes
+    along = np.cross(normal, zenith)
+    return (np.einsum("i,nj->nij", e, normal) + np.einsum("i,nj->nij", up, zenith)
+            + np.einsum("i,nj->nij", np.cross(e, up), along))
+
+
+def _nominal_frames(craft: Craft, axes: tuple[np.ndarray, np.ndarray], position: np.ndarray, velocity: np.ndarray,
+                    sun_N: np.ndarray | None) -> np.ndarray:
+    """``craft`` (``axes``: its :attr:`Craft.nominal_axes`) on more frames: its DCMs,
+    and its wings' angles [deg] added (the turns are new ones: a live
+    scene's copy keeps its own). Without a Sun direction the wings stay."""
+    dcm = nominal_dcm(axes, position, velocity)
+    turns = []
+    for turn in craft.turns:
+        angle = np.full(len(dcm), turn["initial_deg"])
+        if sun_N is not None and len(sun_N) == len(dcm):
+            sun = np.einsum("nij,nj->ni", dcm, sun_N)
+            angle = np.degrees(np.arctan2(sun @ np.cross(turn["axis"], turn["normal"]), sun @ turn["normal"]))
+        before = np.zeros(0) if turn["angle_deg"] is None else turn["angle_deg"]
+        turns.append({**turn, "angle_deg": np.concatenate([before, angle])})
+    craft.turns = turns
+    return dcm
+
+
 def _recorded_turns(craft: Craft, result, times_s: np.ndarray) -> list[str]:
     """Each of ``craft``'s array turns given its recorded drive angle (and
     elevation) [deg] on ``times_s``, unwrapped before it is interpolated;
     an angle not recorded keeps the drive's start, said in a note."""
     notes = []
-    for turn in craft.turns:
+    for turn in craft.turns if craft.nominal_axes is None else ():
         prefix = f"{craft.name}.solar_array.{turn['array']}"
         for key, series_name, initial in (("angle_deg", "drive_angle", "initial_deg"),
                                           ("tip_deg", "drive_elevation", "initial_tip_deg")):
@@ -563,7 +645,8 @@ def _axis_turn(axis, angle_deg: float) -> np.ndarray:
 
 def turned_vertices(craft: Craft, frame: int) -> tuple[np.ndarray, np.ndarray]:
     """Per-corner ``(positions, normals)`` (as :func:`mesh_normals`) of
-    ``craft`` at ``frame``, its driven arrays turned (:func:`array_turns`):
+    ``craft`` at ``frame``, its driven arrays turned (:func:`array_turns`)
+    and its arms and booms moved (:func:`scene_segments.segments_of`):
     what the page draws (``MV.turnArrays``), for the tests."""
     positions, normals = mesh_normals(craft.vertices_km, craft.triangles)
     owner = np.repeat(np.asarray(craft.part_of_triangle, dtype=int), 3)
@@ -576,6 +659,13 @@ def turned_vertices(craft: Craft, frame: int) -> tuple[np.ndarray, np.ndarray]:
         moved = np.isin(owner, turn["parts"])
         origin = turn["origin_km"]
         positions[moved] = (positions[moved] - origin) @ rotation.T + origin
+        normals[moved] = normals[moved] @ rotation.T
+    for segment in craft.segments:
+        poses = scene_segments.poses_of(segment)
+        pose = poses[min(frame, len(poses) - 1)]
+        rotation = pose[:9].reshape(3, 3)
+        moved = np.isin(owner, segment["parts"])
+        positions[moved] = positions[moved] @ rotation.T + pose[9:]
         normals[moved] = normals[moved] @ rotation.T
     return positions, normals
 
@@ -654,21 +744,36 @@ def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -
     built: list[Craft] = []
     for sc, has_attitude in crafts:
         vertices_m, triangles, colors, craft_notes, part_names, part_of_triangle = spacecraft_mesh_parts(sc, base_dir)
-        if not has_attitude:
-            craft_notes.append(f"{sc.name}: no attitude in this run; drawn aligned with the inertial axes")
-        size_km = float(np.max(np.ptp(vertices_m, axis=0))) / 1000.0
         owner = np.asarray(part_of_triangle)
         turns, turn_notes = array_turns(sc, part_names, {
             k: vertices_m[np.unique(np.asarray(triangles)[owner == k])] for k in range(len(part_names))})
-        craft_notes += turn_notes
+        axes = None
+        if not has_attitude and central != "sun" and not getattr(sc, "solar_arrays", None):
+            wings, axes = nominal_wings(sc, part_names)
+            turns, turn_notes = (turns, turn_notes) if axes is None else (wings, [])
+        if not has_attitude:
+            drawn = ("aligned with the inertial axes" if axes is None
+                     else f"facing the {central.split()[0].title()}, its wings turned to the Sun")
+            craft_notes.append(f"{sc.name}: no attitude in this run; drawn {drawn}")
+        segments, boxes, segment_notes = scene_segments.segments_of(
+            sc, part_names, {part for turn in turns for part in turn["parts"]})
+        for name, corners_m, faces in boxes:
+            triangles = np.vstack([triangles, faces + len(vertices_m)])
+            vertices_m = np.vstack([vertices_m, corners_m])
+            colors = colors + [scene_segments.BOX_COLOR] * len(faces)
+            part_of_triangle = np.concatenate([part_of_triangle, np.full(len(faces), len(part_names))])
+            part_names = [*part_names, name]
+        size_km = float(np.max(np.ptp(vertices_m, axis=0))) / 1000.0
+        craft_notes += turn_notes + segment_notes
         built.append(Craft(
             name=sc.name, position_km=np.zeros((0, 3)), path_km=np.zeros((0, 3)),
-            dcm_BN=np.zeros((0, 3, 3)) if has_attitude else None, vertices_km=vertices_m / 1000.0,
-            triangles=triangles, face_colors=colors, size_km=max(size_km, 1e-6), notes=craft_notes,
+            dcm_BN=np.zeros((0, 3, 3)) if has_attitude or axes is not None else None, nominal_axes=axes,
+            vertices_km=vertices_m / 1000.0, triangles=triangles, face_colors=colors, size_km=max(size_km, 1e-6), notes=craft_notes,
             face_rgb=_rgb_floats(colors), velocity_km_s=np.zeros((0, 3)),
             altitude_km=np.zeros(0) if radius_km > 0.0 else None,
             ground_track_deg=np.zeros((0, 2)) if earth else None, equipment=equipment(sc), part_names=part_names,
-            part_of_triangle=part_of_triangle, path_times_s=np.zeros(0), turns=turns))
+            part_of_triangle=part_of_triangle, path_times_s=np.zeros(0), turns=turns,
+            segments=segments))
         notes += craft_notes
 
     stations, ups, minimum = [], [], []
@@ -708,7 +813,8 @@ def extend_scene(scene: Scene, times_s: np.ndarray, position_km: np.ndarray, vel
     """Add frames at ``times_s`` (n,) to ``scene``, in place: each
     spacecraft's position [km] and velocity [km/s] (n, k, 3) and DCM
     ``[BN]`` (a (n, 3, 3) array per spacecraft, None for one without an
-    attitude); from them, as for a whole run, the body's rotation, the Sun,
+    attitude, which is drawn as :func:`nominal_dcm` says when it has wings
+    on drives); from them, as for a whole run, the body's rotation, the Sun,
     the Moon, the altitudes and the stations' line of sight; with
     ``grow_path``, the frames' positions also extend each path and ground
     track (a live run: its path is its frames). Returns ``scene``."""
@@ -727,11 +833,14 @@ def extend_scene(scene: Scene, times_s: np.ndarray, position_km: np.ndarray, vel
     else:
         _extend_body(scene, times_s)
     extent = scene.extent_km / 1.1  # [km]
+    sun_N = None if scene.sun_direction_N is None else scene.sun_direction_N[len(scene.times_s) - len(times_s):]
     for k, craft in enumerate(scene.crafts):
         position = position_km[:, k]
         craft.position_km = np.concatenate([craft.position_km, position])
         craft.velocity_km_s = np.concatenate([craft.velocity_km_s, velocity_km_s[:, k]])
-        if craft.dcm_BN is not None:
+        if craft.nominal_axes is not None:
+            craft.dcm_BN = np.concatenate([craft.dcm_BN, _nominal_frames(craft, craft.nominal_axes, position, velocity_km_s[:, k], sun_N)])
+        elif craft.dcm_BN is not None:
             craft.dcm_BN = np.concatenate([craft.dcm_BN, np.asarray(dcm_BN[k], dtype=float).reshape(-1, 3, 3)])
         if craft.altitude_km is not None:
             craft.altitude_km = np.concatenate([craft.altitude_km, altitude_km(position, scene.body_radius_km,
@@ -792,7 +901,7 @@ def build_scene(scenario, result, *, base_dir=None, max_frames: int = MAX_FRAMES
     extend_scene(scene, times, np.stack(positions, axis=1), np.stack(velocities, axis=1),
                  [None if attitude is None else _attitude(attitude, times) for attitude in attitudes], grow_path=False)
     for craft in scene.crafts:
-        scene.notes += _recorded_turns(craft, result, times)
+        scene.notes += _recorded_turns(craft, result, times) + scene_segments.record(craft, result, times)
 
     extent = scene.body_radius_km  # [km]
     for craft, (_sc, position) in zip(scene.crafts, crafts_series):

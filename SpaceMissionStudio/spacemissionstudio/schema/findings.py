@@ -402,6 +402,39 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("attitude.cmg_step_too_large", "Control moment gyros need a short dynamics step.",
          "The gimbals and the body exchange momentum faster than a longer step can follow; the run stops.",
          "Set the dynamics step at or below the size the message gives."),
+    # Arms and booms (engine.arms, schema 39).
+    Rule("arms.step_too_large", "The motors of an arm or a boom need a short dynamics step.",
+         "A motor and a light body or segment move against each other faster than a longer step can follow; the run "
+         "stops.", "Set the dynamics step at or below the size the message gives, or lower the motor's frequency."),
+    Rule("arms.coarse_step", "The motor of a moving joint needs about ten dynamics steps for each of its periods.",
+         "The motor gets its command once each step; with a longer step the joint follows it in jumps.",
+         "Set the dynamics step at or below the size the message gives, or lower the motor's frequency."),
+    Rule("arms.late_move", "The moves of an arm or a boom must end within the run.",
+         "A move after the end does not happen, and one that has not ended is cut off.",
+         "Start the move earlier, or lengthen the run."),
+    # Docking and separation (engine.docking, schema 41).
+    Rule("docking.step_too_large", "The ports of a joined pair need a short dynamics step.",
+         "The springs of the port move the two spacecraft against each other faster than a longer step can follow; the "
+         "run stops.", "Set the dynamics step at or below the size the message gives, or lower the port's frequency or its damping."),
+    Rule("docking.late_release", "A separation must be before the end of the run.",
+         "A separation after the end does not happen.", "Separate earlier, or lengthen the run."),
+    Rule("docking.two_controls", "One spacecraft of a joined pair should control the attitude.",
+         "Two controls on one body work against each other, and the port carries their difference.",
+         "Set the flight software mode of one of the two spacecraft to no control."),
+    Rule("docking.soft_arm", "The motors of an arm must hold what it carries.",
+         "A joint motor is set for the arm alone. With a spacecraft on its end the same motor moves much more mass, so "
+         "the arm swings slowly and far, and follows its moves late.",
+         "Raise the drive frequency of the arm's segments, with a dynamics step as short as the run then asks for, or "
+         "give the moves lower rates and accelerations."),
+    Rule("docking.approach_step", "The position control of an approach needs a short step of the flight software.",
+         "A longer step gives the force too late, and the control does not hold the path; the run stops.",
+         "Set the step of the flight software at or below the size the message gives, or lower the frequency of the "
+         "approach."),
+    Rule("docking.late_approach", "An approach must start before the end of the run.",
+         "An approach after the end does not happen.", "Start it earlier, or lengthen the run."),
+    Rule("docking.dispersion_unused", "Spacecraft 2 of a docking that starts joined has no orbit or attitude of its own.",
+         "Spacecraft 1 gives it its place, speed, attitude and rate at the start of the run.",
+         "Disperse the state of spacecraft 1, or let the two join during the run."),
     Rule("sensors.sun_sensor_facing", "A Sun-pointing spacecraft needs a sun sensor facing the Sun-pointing axis.",
          "Otherwise none sees the Sun once pointed.", "Turn a sun sensor's normal toward the axis.",
          parameter="checks.css_facing_min_cosine"),

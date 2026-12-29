@@ -62,6 +62,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..engine import control_gains
+from ..schema.arms import all_segments
 
 #: The error must fall to this fraction of the first window's largest in the last window.
 DECAY = 0.5  # [-]
@@ -273,6 +274,9 @@ def prepare(scenario, name: str) -> ControlMargins:
         stale = control_gains.design_mismatch(sc.control_design, sc.control_params, sc.inertia_kg_m2)
         if stale:
             result.notes.append(stale)
+        if all_segments(sc):
+            result.notes.append("the design uses the hub's inertia; the read-out above includes the arms and booms "
+                                "where they are at the start of the run")
         if sc.solar_arrays:
             result.notes.append("the design uses the hub's inertia; the solar arrays add to the inertia the flight "
                                 "software sees, so the read-out above, which includes them, is a little slower")

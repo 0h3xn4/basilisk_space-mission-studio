@@ -137,7 +137,9 @@ def test_station_keeping_without_drag_is_flagged():
 
 @pytest.mark.timing
 def test_every_template_is_checked_quickly_and_none_is_flagged(eros_files_if_installed):
-    """No template is flagged. Template 31 (433 Eros) is checked with the
+    """No template is flagged, except for the one warning that template 53
+    shows on purpose: a caught satellite makes an arm slow, and the guide
+    text of the template explains it (decision MB-40). Template 31 (433 Eros) is checked with the
     real Eros files when they are installed; without them, the only
     warnings allowed are the ones naming the missing files. Each check
     takes under 0.5 s, the best of three (``timing.best_of``, decision
@@ -159,6 +161,10 @@ def test_every_template_is_checked_quickly_and_none_is_flagged(eros_files_if_ins
         warnings = found
         if small_bodies.body(scenario.gravity.central_body) is not None and not eros_installed:
             warnings = [w for w in warnings if "433 Eros is not installed" not in w]
+        if path.name.startswith("53_"):
+            assert len(warnings) == 1 and "their motors are weak for this load" in warnings[0], warnings
+            assert "warning on the weak motors" in scenario.description
+            continue
         assert not warnings, (path.name, warnings)
 
 

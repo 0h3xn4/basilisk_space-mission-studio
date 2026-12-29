@@ -1357,6 +1357,32 @@ def _detumble(writer: _Writer, model: Model, task: Task) -> None:
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
 
+_APPROACH_PLACE = re.compile(r"dockings\[(\d+)\]\.approach\.")
+
+
+def _approach(writer: _Writer, model: Model, task: Task) -> None:
+    """The two modules of ``engine.approach`` around Basilisk's own ones;
+    their messages come in the messages part."""
+    entries = writer.by_module.get(model.tag, {})
+    place = _APPROACH_PLACE.match(getattr(entries.get("startNs"), "detail", "") or "")
+    if place is None:
+        return
+    name = identifier(model.tag, writer.taken)
+    writer.modules[model.tag] = name
+    writer.needs_scenario = True
+    writer.imports.add("from spacemissionstudio.engine import approach")
+    flies = model.class_name == "ApproachGuidanceModule"
+    first = [sc["name"] for sc in writer.data["spacecraft"]].index(writer.data["dockings"][int(place[1])]["spacecraft_1"])
+    call = "guidance_module" if flies else "thrust_module"
+    central = f"scenario.spacecraft[{first}], {writer.central_body()}.mu, " if flies else ""
+    writer.body.append("")
+    writer.emit(f"{name} = approach.{call}({_text(model.tag)}, scenario.dockings[{place[1]}], {central}"
+                "scenario.sim_settings.record_interval_s)",
+                f"dockings[{place[1]}].approach")
+    writer.show_all(model.tag, skip=tuple(attribute for attribute, entry in entries.items() if _is_link(entry)))
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
+
+
 # -- TR-R3-09 on: the other compiled Basilisk modules ------------------------
 
 # Classes that a factory or a struct list builds (their own slices), not
@@ -1365,7 +1391,8 @@ _NOT_GENERIC = frozenset({"ReactionWheelStateEffector", "ThrusterDynamicEffector
                           "Albedo"})
 
 # Methods that take a value (not a message) in the module part: (class, attribute) -> how each item is passed.
-_VALUE_METHODS = {("PartitionedStorageUnit", "addPartition"): "each", ("Magnetometer", "setFaultState"): "fault"}
+_VALUE_METHODS = {("PartitionedStorageUnit", "addPartition"): "each", ("Magnetometer", "setFaultState"): "fault",
+                  **{("InertialCartFeedback", name): "set" for name in ("setK", "setP", "setMu")}}
 
 # Methods that take a message, in the messages part: (class, attribute) -> method.
 _MESSAGE_METHODS = {
@@ -1402,6 +1429,10 @@ def _generic(writer: _Writer, model: Model, task: Task) -> None:
             writer.emit(f"{name}.setFaultState({axis!r}, {model.module.rpartition('.')[2]}.MAG_FAULT_"
                         f"{str(state).upper()})", entry.detail)
             writer.show(entry)
+        elif kind == "set":
+            value = writer.value(entry)
+            writer.emit(f"{name}.{attribute}({value.code})", value.comment)
+            writer.show(entry, read=attribute in _GETTERS or (entry.module_class, attribute) in _GETTERS)
     if model.class_name in _GENERIC_EFFECTORS:
         writer.emit(f"{_effector_of(writer, model)}.addDynamicEffector({name})")
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
@@ -2075,6 +2106,88 @@ def _data_handling(writer: _Writer, model: Model, task: Task) -> None:
             writer.show(entry, read=False)
 
 
+_SEGMENT_PLACE = re.compile(r"spacecraft\[(\d+)\]\.(hinged_segments|sliding_segments)\[")
+
+
+def _chain_place(writer: _Writer, tag: str) -> tuple[int, str] | None:
+    """``(spacecraft, field)`` of the arm or boom that the MovePlan ``tag``
+    drives, from its journal."""
+    found = next(filter(None, (_SEGMENT_PLACE.match(e.detail) for e in writer.by_module.get(tag, {}).values())), None)
+    return (int(found[1]), found[2]) if found is not None else None
+
+
+def _made_by_arm(writer: _Writer, model: Model) -> dict[str, str]:
+    """The effector and the profilers that ``arms.build_chain`` makes with
+    the plan of an arm or a boom."""
+    entries = writer.by_module.get(model.tag, {})
+    return _made_by_journal(*(name for name in entries if name.startswith(("effector", "profilers["))))(writer, model)
+
+
+def _arm(writer: _Writer, model: Model, task: Task) -> None:
+    """``arms.build_chain``: an arm's or a boom's effector, the profiler of
+    each joint and SpaceMissionStudio's plan of the moves."""
+    place = _chain_place(writer, model.tag)
+    if place is None or place[0] not in writer.spacecraft_by_index:
+        return
+    index, field_name = place
+    plans = sorted((tag for tag, name in writer.classes.items()
+                    if name == model.class_name and _chain_place(writer, tag) == place), key=lambda tag: writer.first_entry.get(tag, 0))
+    craft = f"scenario.spacecraft[{index}]"
+    _builder_call(writer, model, "arms.build_chain", [
+        "sim", _text(task.name), f"{craft}.name", craft, writer.spacecraft_by_index[index], _text(field_name),
+        str(plans.index(model.tag))], f"spacecraft[{index}].{field_name}: Basilisk's effector of the arm or boom, a "
+        "profiler for each joint and SpaceMissionStudio's plan of the moves", variable=f"{model.tag}_chain",
+        returns="plan")
+
+
+def _joint_loads(writer: _Writer, model: Model, task: Task) -> None:
+    """``joint_loads.build_loads``: the loads in the joints of an arm or a
+    boom, whose chain the calls made before."""
+    entries = writer.by_module.get(model.tag, {})
+    index = _sms_index(writer, model)
+    effector = writer.modules.get(model.tag.removesuffix("_loads"))
+    if index is None or effector is None:
+        return
+    _builder_call(writer, model, "joint_loads.build_loads", [
+        "sim", _text(task.name), f"scenario.spacecraft[{index}].name", effector.removesuffix(".effector"), writer.spacecraft_by_index[index],
+        repr(entries["grippers"].value), "scenario.sim_settings.record_interval_s"],
+        f"spacecraft[{index}]: the force and the torque in each joint of the arm or boom")
+
+
+_DOCKING_PLACE = re.compile(r"dockings\[(\d+)\]\.")
+
+
+def _docking(writer: _Writer, model: Model, task: Task) -> None:
+    """``docking.build_docking``: the joint between two spacecraft, the
+    push of its separation and SpaceMissionStudio's control of both."""
+    entries = writer.by_module.get(model.tag, {})
+    place = next(filter(None, (_DOCKING_PLACE.match(entry.detail) for entry in entries.values())), None)
+    if place is None:
+        return
+    joined = writer.data["dockings"][int(place[1])]
+    indices = {sc["name"]: index for index, sc in enumerate(writer.data["spacecraft"])}
+    names = (joined["spacecraft_1"], joined["spacecraft_2"], str(entries["lead"].value))
+    craft = [indices[name] for name in names if name in indices]
+    if len(craft) < len(names) or not all(index in writer.spacecraft_by_index for index in craft):
+        return
+    at = f"scenario.dockings[{place[1]}]"
+    arm = []
+    if joined.get("port_1_segment"):  # the effector of the arm that has the port, which the calls made before
+        effector = writer.modules.get(str(entries["firstInMsg"].value).split(".")[0])
+        if effector is None:
+            return
+        arm = [f"arm_effector={effector}"]
+    _builder_call(writer, model, "docking.build_docking", [
+        "sim", _text(task.name), at, *(f"scenario.spacecraft[{index}]" for index in craft[:2]),
+        *(writer.spacecraft_by_index[index] for index in craft), "scenario.sim_settings.dynamics_task_rate_s", *arm],
+        f"dockings[{place[1]}]: Basilisk's effector between the two ports, the push of the separation and "
+        "SpaceMissionStudio's control of both", variable=f"{model.tag}_joint", returns="control")
+    for name in names[:2]:  # the call above also makes one spacecraft integrate the other
+        synced = writer.by_module.get(name, {}).get("isDynamicsSynced")
+        if synced is not None:
+            writer.show(synced)
+
+
 def _recorder(writer: _Writer) -> str:
     """The name of the recorder function of the calls (``record(msg)``,
     as ``engine.service`` makes its recorders), written once."""
@@ -2270,6 +2383,9 @@ _SMS_BUILDERS = {
     "_DataLedger": (_data_handling, _made_by_data_handling),
     "OpNavCamera": (_optical_navigation, _made_by_optical_navigation),
     "LandmarkCameraInputs": (_landmark_navigation, _made_by_landmark_navigation),
+    "MovePlanModule": (_arm, _made_by_arm),
+    "JointLoadsModule": (_joint_loads, lambda writer, model: {}),
+    "DockingControlModule": (_docking, _made_by_journal("port", "push")),
 }
 
 
@@ -2292,6 +2408,8 @@ _MODULE_WRITERS = {
     **{name: _sms_helper for name in _SMS_HELPERS},
     "SolarArrayDriveModule": _array_drive,
     "DetumbleController": _detumble,
+    "ApproachGuidanceModule": _approach,
+    "ApproachThrustModule": _approach,
     "RenamedPlanetState": _shadow_copy,
 }
 
@@ -2633,11 +2751,21 @@ def _fault_state(module, entry) -> list:
     return [axis, names.get(module.getFaultState(axis), module.getFaultState(axis))]
 
 
+def _law_getter(name: str):
+    """Reads a gain of Basilisk's ``inertialCartFeedback`` (a number, or the nine of a matrix)."""
+    def read(module, entry):
+        found = getattr(module, name)()
+        return [float(v) for row in found for v in (row if hasattr(row, "__len__") else [row])] \
+            if hasattr(found, "__len__") else float(found)
+    return read
+
+
 # Values that a method sets and a getter gives back.
-_GETTERS = {
+_GETTERS: dict[Any, Any] = {
     "useSpiceOmegaFlag": lambda module, entry: bool(module.getUseSpiceOmegaFlag()),
     "setR_TB_B": lambda module, entry: module.getR_TB_B(),
     "setFaultState": _fault_state,
+    **{("InertialCartFeedback", f"set{name}"): _law_getter(f"get{name}") for name in ("K", "P", "Mu")},
     ("_DownlinkGate", "stations"): lambda module, entry: [station.name for station in module.stations],
     ("OpNavCamera", "rng"): lambda module, entry: module.config.seed,  # the generator's seed
 }

@@ -42,6 +42,8 @@ struct Table
     Vec3 vector(std::size_t k) const { return {row(k)[0], row(k)[1], row(k)[2]}; }
     /// A direction cosine matrix [BN], given row by row, as the turn from the body's axes to N.
     Turn bodyTurn(std::size_t k) const;
+    /// A turn, given row by row, and the shift after it, as the place they make.
+    Place pose(std::size_t k) const;
 };
 
 struct Equipment
@@ -53,7 +55,8 @@ struct Equipment
     double plume = -1.0;       ///< [deg] half of it
 };
 
-/// A solar array on its drive: the triangles that turn, and the angles of each frame.
+/// What moves on a spacecraft: a solar array on its drive, with the triangles that turn and the angles of each frame,
+/// or a segment of an arm or a boom, with where it is in each frame (decision MB-37).
 struct ArrayDrive
 {
     std::vector<std::pair<int, int>> runs; ///< of triangles, from and to
@@ -65,6 +68,7 @@ struct ArrayDrive
     double startTip = 0.0;
     Table angles;
     Table tipAngles;
+    Table poses{{}, 12}; ///< a segment's turn, row by row, and shift [km]; one row: it does not move; none: a drive
 };
 
 struct CraftData

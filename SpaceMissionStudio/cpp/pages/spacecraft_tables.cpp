@@ -57,6 +57,56 @@ facet(const QString& name,
              { u"specular_coeff"_s, specular }, { u"diffuse_coeff"_s, diffuse } };
 }
 
+/// The tip of a table of segments, after what kind of segment it has.
+QString
+segmentTip(const QString& kind)
+{
+    return kind +
+    u" All positions and directions are in the body frame, with every joint at zero. Attached to: the segment that "
+    u"carries it, empty for the body. The mass is part of the dry mass; a segment without mass is only a joint. Motor: "
+    u"how stiffly the joint follows its command. Moves: when each move starts and where it goes, such as 10: 30; 120: "
+    u"0. Moved by: a motor follows the plan; a spring is released at the one move. Latch: how stiff the joint is once it "
+    u"has reached its target, 0 for no latch. Solar cells make power with a power system, and turn with the segment."_s;
+}
+
+/// The columns of a segment that opens during the run: what moves it, its latch and its solar cells.
+QList<TableEditor::Column>
+withDeployment(QList<TableEditor::Column> columns)
+{
+    return columns << QList<TableEditor::Column>{
+        { u"Moved by"_s,
+          u"drive"_s,
+          Takes::Word,
+          1.0,
+          { { u"motor"_s, u"motor"_s }, { u"spring"_s, u"spring"_s } } },
+        { u"Latch [Hz]"_s, u"latch_frequency_hz"_s },
+        { u"Latch damping ratio"_s, u"latch_damping_ratio"_s },
+        { u"Solar cells [m^2]"_s, u"cell_area_m2"_s },
+        { u"Cells face (x, y, z)"_s, u"cell_normal_b"_s, Takes::Vector },
+        { u"Cells covered until the move"_s, u"cells_covered_until_move"_s, Takes::YesNo }
+    };
+}
+
+/// What a new segment of an arm and of a boom share.
+QJsonObject
+segment(const QString& name)
+{
+    return { { u"name"_s, name },
+             { u"attached_to"_s, QString() },
+             { u"mass_kg"_s, 1 },
+             { u"center_of_mass_b_m"_s, QJsonArray{ 0, 0, 0 } },
+             { u"inertia_kg_m2"_s, QJsonArray{ 0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1 } },
+             { u"drive_frequency_hz"_s, 0.1 },
+             { u"drive_damping_ratio"_s, 1 },
+             { u"moves"_s, QJsonArray() },
+             { u"drive"_s, u"motor"_s },
+             { u"latch_frequency_hz"_s, 0 },
+             { u"latch_damping_ratio"_s, 0.02 },
+             { u"cell_area_m2"_s, 0 },
+             { u"cell_normal_b"_s, QJsonArray{ 0, 0, 1 } },
+             { u"cells_covered_until_move"_s, false } };
+}
+
 double
 startOfNextTarget(const TableEditor& targets) // [day]
 {
@@ -209,6 +259,35 @@ gainTable()
 }
 
 TableEditor::Kind
+hingedSegmentTable()
+{
+    return { u"Hinged segment"_s,
+             withDeployment({ { u"Name"_s, u"name"_s, Takes::Text },
+               { u"Attached to"_s, u"attached_to"_s, Takes::Text },
+               { u"Mass [kg]"_s, u"mass_kg"_s },
+               { u"Joint at [m] (x, y, z)"_s, u"joint_position_b_m"_s, Takes::Vector },
+               { u"Turns about (x, y, z)"_s, u"joint_axis_b"_s, Takes::Vector },
+               { u"Center of mass [m] (x, y, z)"_s, u"center_of_mass_b_m"_s, Takes::Vector },
+               { u"Inertia [kg*m^2] (Ixx, Iyy, Izz)"_s, u"inertia_kg_m2"_s, Takes::Matrix },
+               { u"Start [deg]"_s, u"initial_angle_deg"_s },
+               { u"Max rate [deg/s]"_s, u"max_rate_deg_s"_s },
+               { u"Max acceleration [deg/s^2]"_s, u"max_acceleration_deg_s2"_s },
+               { u"Motor or spring [Hz]"_s, u"drive_frequency_hz"_s },
+               { u"Damping ratio"_s, u"drive_damping_ratio"_s },
+               { u"Moves (s: °; ...)"_s, u"moves"_s, Takes::Moves } }),
+             [](const TableEditor& table) {
+                 QJsonObject entry = segment(u"arm-%1"_s.arg(table.rowCount() + 1));
+                 entry[u"joint_position_b_m"_s] = QJsonArray{ 0, 0, 0 };
+                 entry[u"joint_axis_b"_s] = QJsonArray{ 0, 1, 0 };
+                 entry[u"initial_angle_deg"_s] = 0;
+                 entry[u"max_rate_deg_s"_s] = 1;
+                 entry[u"max_acceleration_deg_s2"_s] = 0.1;
+                 return QJsonValue(entry);
+             },
+             segmentTip(u"Each row is a rigid segment that turns about a line through its joint."_s) };
+}
+
+TableEditor::Kind
 instrumentTable()
 {
     return { u"Instrument"_s,
@@ -252,6 +331,33 @@ roeTargetTable()
                             u"motion)."_s };
     kind.digits = 15;
     return kind;
+}
+
+TableEditor::Kind
+slidingSegmentTable()
+{
+    return { u"Sliding segment"_s,
+             withDeployment({ { u"Name"_s, u"name"_s, Takes::Text },
+               { u"Attached to"_s, u"attached_to"_s, Takes::Text },
+               { u"Mass [kg]"_s, u"mass_kg"_s },
+               { u"Slides toward (x, y, z)"_s, u"joint_axis_b"_s, Takes::Vector },
+               { u"Center of mass [m] (x, y, z)"_s, u"center_of_mass_b_m"_s, Takes::Vector },
+               { u"Inertia [kg*m^2] (Ixx, Iyy, Izz)"_s, u"inertia_kg_m2"_s, Takes::Matrix },
+               { u"Start [m]"_s, u"initial_extension_m"_s },
+               { u"Max speed [m/s]"_s, u"max_speed_m_s"_s },
+               { u"Max acceleration [m/s^2]"_s, u"max_acceleration_m_s2"_s },
+               { u"Motor or spring [Hz]"_s, u"drive_frequency_hz"_s },
+               { u"Damping ratio"_s, u"drive_damping_ratio"_s },
+               { u"Moves (s: m; ...)"_s, u"moves"_s, Takes::Moves } }),
+             [](const TableEditor& table) {
+                 QJsonObject entry = segment(u"mast-%1"_s.arg(table.rowCount() + 1));
+                 entry[u"joint_axis_b"_s] = QJsonArray{ 1, 0, 0 };
+                 entry[u"initial_extension_m"_s] = 0;
+                 entry[u"max_speed_m_s"_s] = 0.05;
+                 entry[u"max_acceleration_m_s2"_s] = 0.005;
+                 return QJsonValue(entry);
+             },
+             segmentTip(u"Each row is a rigid segment that slides along a line."_s) };
 }
 
 TableEditor::Kind

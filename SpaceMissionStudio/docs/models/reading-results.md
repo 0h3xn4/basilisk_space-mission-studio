@@ -265,6 +265,10 @@ correction.
 | A facet the 3D model cannot shadow | `run.facet_shadowing_unmatched` | with facet shadowing, a facet named after no face of the model | none ([Facet shadowing](../user-manual/3d-model.md#facet-shadowing)) |
 | The detumble's discrete step | `detumble.unstable_step` | the B-dot gain times the flight software step over the smallest inertia is 2 or more, or the start rate turns the body half a turn in one step | none ([B-dot detumble](detumble.md)) |
 | A detumble that did not end | `detumble.not_ended` | the body rate never stayed below the limit for the hold time | `detumble.until_rate_deg_s`, `detumble.hold_s` |
+| The dynamics step for arms and booms | `arms.step_too_large`, `arms.coarse_step` | the step is over 5 times the fastest motion of the joints, or over a tenth of a motor's period | none ([Arms and booms](arms-and-booms.md)) |
+| A move that the run cuts off | `arms.late_move` | the last move of a joint ends after the run | none ([Arms and booms](arms-and-booms.md)) |
+| The dynamics step for a docking | `docking.step_too_large` | the step is over 5 times the fastest motion of the joined ports | none ([Docking and separation](docking-and-separation.md)) |
+| A docking that does not do what is set | `docking.late_release`, `docking.two_controls`, `docking.dispersion_unused` | a separation after the end of the run; both spacecraft control their attitude; a dispersion of a state that the port gives | none ([Docking and separation](docking-and-separation.md)) |
 | A body that cannot shadow | `run.cannot_shadow` | a tracked body Basilisk's eclipse knows no radius for | none ([Dynamics](dynamics-run-control.md)) |
 | A data file changed | `data.changed_since_install` | a file read is not the one installed (SHA-256) | none |
 | The lifetime's look-ahead | `lifetime.space_weather_ends` | the real space-weather data ends before the horizon | none ([Orbital lifetime](lifetime.md)) |

@@ -316,7 +316,7 @@ MissionScene::addCraft(const CraftData& data)
             add(item.plume, -item.boresight, true);
         }
     }
-    // The triangles between those a drive turns.
+    // The triangles between those that a drive or a joint moves.
     std::vector<std::pair<int, int>> driven;
     for (const ArrayDrive& drive : data.drives) {
         driven.insert(driven.end(), drive.runs.begin(), drive.runs.end());
@@ -866,8 +866,9 @@ MissionScene::drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear)
     }
     paint(n);
     const Place body{at, data.attitudes.bodyTurn(frame_), craftScale(data)};
-    // The model in pieces: what is fixed to the body, and each solar array as its drive turns it about its axis
-    // through the hinge, tipped about its hinge line first (decision SAD-11, engine.scene3d.turned_vertices).
+    // The model in pieces: what is fixed to the body, each solar array as its drive turns it about its axis
+    // through the hinge, tipped about its hinge line first (decision SAD-11, engine.scene3d.turned_vertices), and
+    // each segment of an arm or a boom where its joints put it (decision MB-37).
     const auto model = [&](std::vector<Item>& into, const Place& place, Item item) {
         item.shape = craft.model;
         const auto piece = [&](const Place& where, int from, int to) {
@@ -883,7 +884,8 @@ MissionScene::drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear)
             const ArrayDrive& drive = data.drives[k];
             const Turn turn = Turn::about(drive.axis, craft.turned[k].first * kDegree) *
                               Turn::about(drive.tipAxis, craft.turned[k].second * kDegree);
-            const Place turned = place * Place{drive.hinge - turn * drive.hinge, turn};
+            const Place turned =
+              place * (drive.poses.empty() ? Place{drive.hinge - turn * drive.hinge, turn} : drive.poses.pose(frame_));
             for (const auto& [from, to] : drive.runs) {
                 piece(turned, from, to);
             }
@@ -1133,12 +1135,16 @@ MissionScene::state() const
         const Craft& craft = crafts_[n];
         const CraftData& data = data_.crafts[n];
         const bool from = view_.mode == ViewChoice::Mode::Instrument && view_.craft == n;
-        QJsonArray cones, turned;
+        QJsonArray cones, turned, segments;
         for (const Cone& cone : craft.cones) {
             cones.append(on("cones") && !(from && view_.item == cone.item && !cone.plume));
         }
-        for (const auto& [angle, tip] : craft.turned) {
+        for (std::size_t k = 0; k < craft.turned.size(); ++k) {
+            const auto& [angle, tip] = craft.turned[k];
             turned.append(QStringLiteral("%1 %2").arg(angle).arg(tip));
+            if (const Table& poses = data.drives[k].poses; !poses.empty()) {
+                segments.append(list(poses.pose(frame_) * Vec3{}));
+            }
         }
         const Vec3 x{1.0, 0.0, 0.0};
         QJsonObject said{
@@ -1153,6 +1159,7 @@ MissionScene::state() const
           {QStringLiteral("sunlight"), data.sunlight.empty() ? QJsonValue() : QJsonValue(data.sunlight.number(frame_))},
           {QStringLiteral("cones"), cones},
           {QStringLiteral("turned"), turned},
+          {QStringLiteral("segments"), segments}, // where the body's origin goes with each
           {QStringLiteral("trackSplit"), QJsonArray{craft.trackSplit.first, craft.trackSplit.second}},
           {QStringLiteral("colour"), style_.crafts.empty() ? QString() : style_.crafts[n % style_.crafts.size()].name()},
           {QStringLiteral("trackColour"), style_.tracks[n % style_.tracks.size()].name()},

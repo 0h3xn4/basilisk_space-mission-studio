@@ -60,14 +60,19 @@ _COLUMNS = (
 )
 
 
-class _DriveDelegate(QStyledItemDelegate):
-    """The Drive cell's editor: a list of the drives, in words (FA-25: a
-    choice field offers its values)."""
+class WordDelegate(QStyledItemDelegate):
+    """The editor of a cell that takes one of ``words`` (the file's
+    identifier: what the cell says): a list of them (FA-25: a choice field
+    offers its values)."""
+
+    def __init__(self, words: dict[str, str], parent=None):
+        super().__init__(parent)
+        self._words = words
 
     def createEditor(self, parent, option, index):  # noqa: N802 -- Qt API name
         combo = ComboBox(parent)
-        for drive, words in _DRIVE_TEXT.items():
-            combo.addItem(words, drive)  # the words shown, the file's identifier as the item's data
+        for value, words in self._words.items():
+            combo.addItem(words, value)  # the words shown, the file's identifier as the item's data
         return combo
 
     def setEditorData(self, editor, index) -> None:  # noqa: N802 -- Qt API name
@@ -84,7 +89,7 @@ class SolarArrayTableWidget(_TableEditor):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__([header for header, _, _ in _COLUMNS], parent)
-        self._drive_delegate = _DriveDelegate(self.table)
+        self._drive_delegate = WordDelegate(_DRIVE_TEXT, self.table)
         self.table.setItemDelegateForColumn([kind for _, _, kind in _COLUMNS].index("drive"), self._drive_delegate)
         self.table.setToolTip(
             "Each array is a flat panel on a spring-damper hinge at its root. First mode: its first bending "

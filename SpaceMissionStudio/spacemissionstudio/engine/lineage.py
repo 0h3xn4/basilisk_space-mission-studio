@@ -80,6 +80,8 @@ _DOCS_FSW = "docs/models/flight-software-and-navigation.md"
 _DOCS_ORBIT = "docs/models/orbit-control.md"
 _DOCS_ROE = "docs/models/roe-formation.md"
 _DOCS_THERMAL = "docs/models/thermal.md"
+_DOCS_ARMS = "docs/models/arms-and-booms.md"
+_DOCS_DOCKING = "docs/models/docking-and-separation.md"
 _DOCS_ANALYSES = "docs/models/model-analyses.md"
 
 
@@ -314,6 +316,34 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_SC}\.slosh\.(?P<name>[^.]+)\.(?:displacement|angles)$", "sms_module", "slosh.SloshLogger",
          "{sc}_sloshLogger", function="engine.slosh", docs=_DOCS_LINK,
          note="reads the state of the mode's state effector ({sc}_slosh_{name}) at the record interval"),
+    Rule(rf"^{_SC}\.hinged\.(?P<name>[^.]+)\.(?:angle|rate|motor_torque)$", "basilisk_message",
+         "spinningBodyNDOFStateEffector.SpinningBodyNDOFStateEffector", "{sc}Hinged_{first}",
+         "spinningBodyOutMsgs", "theta", function="engine.arms.series", docs=_DOCS_ARMS,
+         note="one module for each arm, named after its first segment; theta and thetaDot of the segment's joint. The "
+              "command is the joint's profile (prescribedRotation1DOF {sc}HingedProfile_{name}), or the target that a "
+              "spring pulls it to; the motor's torque is its spring and damper on the difference, and the latch's once "
+              "the joint has latched"),
+    Rule(rf"^{_SC}\.sliding\.(?P<name>[^.]+)\.(?:extension|speed|motor_force)$", "basilisk_message",
+         "linearTranslationNDOFStateEffector.LinearTranslationNDOFStateEffector", "{sc}Sliding_{first}",
+         "translatingBodyOutMsgs", "rho", function="engine.arms.series", docs=_DOCS_ARMS,
+         note="one module for each boom, named after its first segment; rho and rhoDot of the segment's joint. The "
+              "command is the joint's profile (prescribedLinearTranslation {sc}SlidingProfile_{name}), or the target "
+              "that a spring pulls it to; the motor's force is its spring and damper on the difference, and the latch's "
+              "once the joint has latched"),
+    *(Rule(rf"^{_SC}\.{kind.lower()}\.(?P<name>[^.]+)\.(?:joint_force|joint_torque)$", "sms_module",
+           "joint_loads.JointLoadsModule", f"{{sc}}{kind}_{{first}}_loads", function="engine.joint_loads.joint_loads",
+           docs=_DOCS_ARMS, note="from the motion of the segments over the last dynamics step, less gravity and the load of "
+           "a port on them; on the outer part, in the axes of the segment")
+      for kind in ("Hinged", "Sliding")),
+    *(Rule(rf"^{_SC}\.{kind.lower()}\.(?P<name>[^.]+)\.hold$", "sms_module", "arms.MovePlanModule",
+           f"{{sc}}{kind}Plan_{{first}}", message="lockOutMsg / latchedOutMsg", field="effectorLockFlag",
+           function="engine.arms", docs=_DOCS_ARMS,
+           note="held: the joint is locked until its move (the effector's motorLockInMsg); latched: it has reached its "
+                "target and the latch holds it (decision MB-10)") for kind in ("Hinged", "Sliding")),
+    *(Rule(rf"^{_SC}\.{kind.lower()}\.(?P<name>[^.]+)\.power$", "basilisk_message", "simpleSolarPanel.SimpleSolarPanel",
+           f"{{sc}}{kind}Cells_{{name}}", "nodePowerOutMsg", "netPower", docs=_DOCS_ARMS,
+           note="the solar cells on the segment, on its own state; stamped with the time of the state it read, one step "
+                "before the tick (audit 2026-12 SIM-06)") for kind in ("Hinged", "Sliding")),
     Rule(rf"^{_SC}\.facet_shadowing\.(?:flow|sun)_shaded_fraction$", "sms_module",
          "facet_shadowing.ShadowedFacetForce", "{sc}Drag / {sc}Srp", function="engine.facet_shadowing",
          docs="docs/user-manual/3d-model.md", note="the facets' area toward the flow or the Sun that the 3D model shades, from the "
@@ -401,6 +431,26 @@ RULES: tuple[Rule, ...] = (
          r"|data_volume|pointing_loss|stored)$", "python_post", function="engine.links.add_to", docs=_DOCS_LINK,
          note="links[{name}]: its two ends' recorded positions and velocities, a ground end's pass, and the "
               "ephemerides of its occulting bodies"),
+    # Two spacecraft at their ports (schema 41, decisions MB-13 to MB-18); derived_from: _docking_sources.
+    Rule(r"^docking\.(?P<name>[^.]+)\.joined$", "sms_module", "docking.DockingControlModule", "{name}DockingControl",
+         message="joinedOutMsg", field="deviceStatus", function="engine.docking", docs=_DOCS_DOCKING,
+         note="1 while the ports are joined, 0 before the capture and after the separation"),
+    Rule(r"^docking\.(?P<name>[^.]+)\.(?:gap|misalignment)$", "python_post", function="engine.docking.series",
+         docs=_DOCS_DOCKING, note="from port to port, and the angle to the joined attitude"),
+    Rule(r"^docking\.(?P<name>[^.]+)\.(?:force|torque)$", "basilisk_message",
+         "constraintDynamicEffector.ConstraintDynamicEffector", "{name}DockingPort", "constraintElements",
+         "Fc_N", function="engine.docking.series", docs=_DOCS_DOCKING,
+         note="the size of the load that the joined ports carry; the torque (L2_B2) is taken at the port"),
+    Rule(r"^docking\.(?P<name>[^.]+)\.approach_(?:force|delta_v)$", "sms_module", "approach.ApproachThrustModule",
+         "{name}ApproachThrust", message="forceOutMsg", field="forceRequestInertial",
+         function="engine.approach", docs=_DOCS_DOCKING,
+         note="the size of the force of Basilisk's inertialCartFeedback after its limit; the velocity change is its "
+              "integral over the mass"),
+    Rule(r"^docking\.(?P<name>[^.]+)\.approach_error$", "sms_module", "approach.ApproachGuidanceModule",
+         "{name}ApproachGuidance", message="refOutMsg", field="r_RN_N", function="engine.approach", docs=_DOCS_DOCKING,
+         note="from the body origin of the spacecraft to where the path has it; 0 before the approach starts"),
+    Rule(r"^docking\.(?P<name>[^.]+)\.approach_propellant$", "python_post", function="engine.approach.propellant_kg",
+         docs=_DOCS_DOCKING, note="the rocket equation with the velocity change, the mass and approach.isp_s"),
 )
 
 #: The module, message and field of a sensor series by the sensor's kind.
@@ -585,6 +635,30 @@ def _link_sources(scenario, link_name: str) -> tuple[str, ...]:
     return tuple(sources)
 
 
+def _docking_sources(scenario, name: str, leaf: str) -> tuple[str, ...]:
+    """The series that the gap and the angle of the docking ``name`` are
+    computed from (``engine.docking.series``); empty without the scenario."""
+    found = next((item for item in getattr(scenario, "dockings", None) or [] if item.name == name), None)
+    if found is None:
+        return ()
+    if leaf == "approach_propellant":
+        return (f"docking.{name}.approach_delta_v",)
+    return (*(f"{craft}.{leaf}" for craft in (found.spacecraft_1, found.spacecraft_2)
+              for leaf in ("position_N", "attitude_sigma_BN")), *_joints_to(scenario, found))
+
+
+def _joints_to(scenario, docking) -> list[str]:
+    """The series of the joints that move port 1, if an arm or a boom has it."""
+    from . import arms
+
+    if not docking.port_1_segment:
+        return []
+    config = next(sc for sc in scenario.spacecraft if sc.name == docking.spacecraft_1)
+    place = arms.find(config, docking.port_1_segment)
+    kind, leaf = ("hinged", "angle") if arms.is_hinged(place.segment) else ("sliding", "extension")
+    return [f"{config.name}.{kind}.{segment.name}.{leaf}" for segment in place.chain[:place.index + 1]]
+
+
 def _own_chain(rule: Rule, scenario, spacecraft: str) -> Rule:
     """The rule of the control torque with the module of the spacecraft's
     own flight software chain that writes it, if one does (slice SW-22)."""
@@ -595,6 +669,20 @@ def _own_chain(rule: Rule, scenario, spacecraft: str) -> Rule:
     kind = label.split("_")[0]
     return replace(rule, model_tag=f"{{sc}}_{label}", module_class=f"{kind}.{kind}Config",
                    note="the last controller or filter of the spacecraft's flight software chain (engine.fsw_chain)")
+
+
+def _first_segment(scenario, spacecraft: str, segment: str, series: str) -> str:
+    """The first segment of the arm or boom that ``segment`` belongs to:
+    its module is named after it (``engine.arms``)."""
+    from . import arms
+
+    field_name = next(field for field, kind in arms.KINDS if f".{kind}." in series)
+    for sc in getattr(scenario, "spacecraft", None) or []:
+        if sc.name == spacecraft:
+            for chain in arms.chains_of(sc, field_name):
+                if any(part.name == segment for part in chain):
+                    return chain[0].name
+    return segment
 
 
 def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journal=None,
@@ -611,6 +699,8 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journ
         groups = {key: value for key, value in match.groupdict().items() if value is not None}
         if name.endswith(".control_torque"):
             rule = _own_chain(rule, scenario, groups.get("sc", ""))
+        if "{first}" in rule.model_tag:
+            groups["first"] = _first_segment(scenario, groups["sc"], groups["name"], name)
         central = getattr(getattr(scenario, "gravity", None), "central_body", "") or ""
         fill = lambda text: text.format(central=central, **groups)  # noqa: E731
         module_class, message, field_name = rule.module_class, rule.message, rule.field
@@ -632,6 +722,8 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journ
         derived = tuple(fill(d) for d in rule.derived_from)
         if name.startswith("link.") and rule.function == "engine.links.add_to":
             derived = _link_sources(scenario, groups.get("name", ""))
+        if name.startswith("docking.") and producer == "python_post":
+            derived = _docking_sources(scenario, groups.get("name", ""), name.rsplit(".", 1)[1])
         return SeriesLineage(producer, module_class, fill(rule.model_tag), message, field_name,
                              recorder_interval_s=interval, frame=frame, units=units, configured_by=refs,
                              derived_from=derived,

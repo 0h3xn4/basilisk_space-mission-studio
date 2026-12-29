@@ -107,7 +107,19 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   Linux CI run and a Linux development machine on the same commit (PR
   #372, with NASA MSFC's December 2026 prediction); one sample near
   0.54 mrad/s took the difference. They have the same tolerance as
-  template 27's, and no other series but 23's has a wider one.
+  template 27's.
+- Template 26 has both: two lightly damped wings on drives (1 % damping)
+  and that field-rod system. OpenBLAS uses other matrix kernels on a
+  processor without AVX-512, and one of its wheel speeds then moves by
+  2.39e-6 of its scale on the same machine (PR 631). Its wheel speeds have
+  the same tolerance as template 27's.
+- Template 48's wing comes to rest at its hinge and keeps a rate of some
+  1e-9 rad/s, the integrator's error. Between the two kernels it moved by
+  5.6e-9 rad/s. It has a floor of its own (:data:`SERIES_FLOORS`), about
+  1/900 of the rate's largest value in the run.
+- Every number of a thermal analysis has a floor (:data:`THERMAL_FLOOR`):
+  a node's conducted heat, a small difference of large flows, moved by
+  1.6e-10 W between the two kernels (template 48, PR 631).
 - Template 51's torque rods solve the same ill-conditioned field-rod
   system: on Linux CI its commanded dipoles moved by up to 3.58e-6 and its
   wheel speeds by 1.04e-6 of their scale on one commit, where the
@@ -115,6 +127,18 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   within 1e-6 (PR 559). Both have the same tolerance as template 27's.
   On another library, the least and greatest rod command of templates 34
   and 51 are not compared (:data:`SPIKED_SERIES`).
+- Templates 53 and 54 have two spacecraft joined at their ports. Basilisk
+  computes the force of the joint from the difference of two positions
+  measured from the Earth's center, and the last bit of such a position is
+  1e-9 m. A stiff joint makes a small force and torque of that, and they
+  stay in the rates, the wheels, the control torques and the loads of an
+  arm's joints. A change of the start by 1e-14 of itself, or OpenBLAS's
+  kernels for another processor, moves them on the same machine (measured
+  with 14 runs, PR 632). These series have their own tolerance, about ten
+  times the largest difference and at most 1 %, on every platform.
+  The torque in the joined ports of template 54 is only this noise, so it
+  has a floor (:data:`SERIES_FLOORS`). The orbits and all other outputs
+  keep the usual tolerance.
 - On another standard library (another platform: the baseline is written
   on Linux), every number is held to :data:`CROSS_LIBRARY_DEFAULT_TOLERANCE`
   (1e-5, measured on Windows, audit CQ-06), and the templates in
@@ -166,10 +190,25 @@ RELATIVE_TOLERANCE = 1e-6  # [-] of each quantity's own scale
 # their own relative tolerance (module docstring), about ten times measured.
 AMPLIFIED_SERIES = {
     ("27_flexible_solar_arrays.json", "rw_speeds"): 1e-5,  # [-] 1.04e-6 measured
+    ("26_earth_observation_data_downlink.json", "rw_speeds"): 1e-5,  # [-] 2.39e-6 measured (PR 631)
     ("33_microsat_thermal.json", "rw_speeds"): 1e-5,  # [-] 1.19e-6 measured
     ("23_starter_complete_small_satellite.json", "rw_speeds"): 1e-5,  # [-] 2.6e-6 measured (PR #471)
     ("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded"): 1e-5,  # [-] 3.58e-6 measured (PR 559)
     ("51_sun_tracking_solar_arrays.json", "rw_speeds"): 1e-5,  # [-] 1.04e-6 measured (PR 559)
+    # joined spacecraft (module docstring, PR 632): 4.32e-5 measured, a wheel speed
+    **{("53_robotic_arm_catches_a_satellite.json", kind): 4e-4
+       for kind in ("rw_speeds", "body_rate_omega_BN_B", "control_torque",
+                    *(f"{joint}.{load}" for load in ("joint_force", "joint_torque")
+                      for joint in ("sliding.boom stage 1", "sliding.boom stage 2", "hinged.upper arm",
+                                    "hinged.forearm", "hinged.gripper")))},
+    ("54_separation_and_solar_array_deployment.json", "control_torque"): 1e-2,  # [-] 2.04e-3 measured
+    ("54_separation_and_solar_array_deployment.json", "body_rate_omega_BN_B"): 1e-2,  # [-] 8.5e-4 measured
+    ("54_separation_and_solar_array_deployment.json", "rw_speeds"): 1.5e-3,  # [-] 1.48e-4 measured
+    ("54_separation_and_solar_array_deployment.json", "separation.misalignment"): 1.5e-3,  # [-] 1.5e-4 measured
+    ("54_separation_and_solar_array_deployment.json", "separation.force"): 6e-4,  # [-] 6.4e-5 measured
+    ("54_separation_and_solar_array_deployment.json", "attitude_sigma_BN"): 3e-5,  # [-] 2.54e-6 measured
+    **{("54_separation_and_solar_array_deployment.json", f"hinged.wing {wing}.{load}"): 6e-5  # [-] 5.26e-6 measured
+       for wing in ("+z root", "+z fold 1", "-z root", "-z fold 1") for load in ("joint_force", "joint_torque")},
 }
 # On another C++ standard library (platform) than the one that recorded the
 # baseline (module docstring): 7.6e-4 measured, in a switching controller.
@@ -214,9 +253,13 @@ CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
     # scale with Basilisk 2.13.0 (PR 613)
     "34_microsat_flexible_thermal": 1e-3,
     "41_velocity_pointing_with_navigation_errors": CROSS_LIBRARY_RELATIVE_TOLERANCE,  # [-] 1.35e-3 measured
+    # the same rods: one commanded dipole moved by 4.1e-5 of its scale on Windows CI (PR 631)
+    "48_eo_detailed_thermal": 5e-4,
     # torque rods on an ill-conditioned field-rod system, as 34: 4.57e-5 measured on one Windows machine with
-    # OpenBLAS's kernels for AVX-512 processors, 0 there with those for Haswell, Sandy Bridge and Zen
-    "51_sun_tracking_solar_arrays": 5e-4,
+    # OpenBLAS's kernels for AVX-512 processors, 0 there with those for Haswell, Sandy Bridge and Zen. On Windows CI
+    # the step without convergence was near the end of the run: 7.47e-4 of the last commanded dipole. A change of the
+    # start by 3e-14 of itself does the same on Linux: 1.86e-3 (PR 632)
+    "51_sun_tracking_solar_arrays": CROSS_LIBRARY_RELATIVE_TOLERANCE,
 }
 
 # Outputs whose least and greatest values are not compared on another library.
@@ -253,6 +296,13 @@ ABSOLUTE_FLOORS = {
     "km": 1e-6,  # [km] the mean semi-major axis change, a difference of two means of 7000 km: 5e-11 measured
     "N*m": 1e-12,  # [N*m]
 }
+# Floors of one series of one template, about ten times measured (module docstring).
+SERIES_FLOORS = {
+    ("48_eo_detailed_thermal.json", "solar_array.wing.deflection_rate"): 5e-8,  # [rad/s] 5.6e-9 measured
+    ("54_separation_and_solar_array_deployment.json", "separation.torque"): 2.5e-6,  # [N*m] 2.45e-7 measured
+}
+# Every number of a thermal analysis [degC, W, W*h, or a duty of 1].
+THERMAL_FLOOR = 2e-9  # 1.6e-10 W measured
 # Relative orbit elements are a (semi-major axis) times angle differences, so
 # they inherit the angles' last-bit noise: 0.103 m measured at 7000 km.
 ANGLE_DERIVED_FLOORS = {"roe_formation.roe": 1.0, "roe_formation.roe_error": 1.0,  # [m]
@@ -566,6 +616,7 @@ def _series_rule(name: str, series: dict, column: str, other_library: bool, base
     kind = name.split(".", 1)[1] if "." in name else name
     units = series.get("units", "")
     floor = ANGLE_DERIVED_FLOORS.get(kind, ABSOLUTE_FLOORS.get(units, 0.0))
+    floor = max(floor, SERIES_FLOORS.get((base.template, kind), 0.0))
     relative = max(base.relative, AMPLIFIED_SERIES.get((base.template, kind), 0.0))
     wraps = units in ("rad", "deg") and (column in WRAPPING_COLUMNS or kind in WRAPPING_SERIES)
     return dataclasses.replace(base, relative=relative, floor=floor, wraps=wraps, period=360.0 if units == "deg" else 2.0 * math.pi,
@@ -626,6 +677,9 @@ def compare(golden, actual, path: str = "", rule: _Rule | None = None,
                 steered = dataclasses.replace(base, relative=max(base.relative, CROSS_LIBRARY_RELATIVE_TOLERANCE),
                                               floor=STEERED_THERMAL_FLOOR)
                 problems.extend(compare(golden[key], actual[key], f"{path}/{key}", steered))
+            elif key == "thermal":
+                problems.extend(compare(golden[key], actual[key], f"{path}/{key}",
+                                        dataclasses.replace(base, floor=THERMAL_FLOOR)))
             else:
                 problems.extend(compare(golden[key], actual[key], f"{path}/{key}", base))
         return problems

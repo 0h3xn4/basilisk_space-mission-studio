@@ -151,8 +151,9 @@ class Form : public QWidget
     void heading(const QString& text);
     /// The rows that follow stand on the page itself again.
     void plain();
-    /// The rows that follow stand in a new column beside the last one, until the next group.
-    void column();
+    /// The rows that follow stand in a new column beside the last one, until the next group. Columns with the same
+    /// `stretch` above 0 are equally wide, so those of a group line up with the ones above it.
+    void column(int stretch = 0);
     /// Pages of which one shows; `path` names the stack for field().
     QStackedWidget* stack(const QString& path);
     /// The rows that follow stand on a new page of the last stack.
@@ -370,6 +371,7 @@ class Form : public QWidget
     std::vector<std::pair<QString, std::function<void(const QJsonValue&)>>> m_hearers;
     QHash<QString, QJsonValue> m_left; ///< the records that were ticked off, with what no field shows
     QJsonObject m_record;
+    int m_stretch = 0; ///< of the column that is filled now
     int m_told = 0; ///< how often the app has told
     bool m_loading = false;
     bool m_fresh = false; ///< what follows a value hears it for the first time
