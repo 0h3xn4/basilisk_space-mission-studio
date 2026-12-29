@@ -679,6 +679,7 @@ Also K-41 to K-45 (K-44 partly fixed), K-47 to K-51 and K-56.
 | K-64 | Closed: corrected for 2.37.0 (decision LBL-1). Was: the 3D view hid places on the ground near the camera, away from the equator. | – (how the view shows ground stations, not the values) | `CHANGELOG.md` 2.37.0, Fixed; `docs/DECISIONS.md` LBL-1 |
 | K-65 | Limitation (2026-12-29): the ground link, in 2.37.0 (#644). | It uses only this computer, because it has no password and no encryption. AIT-Core cannot send commands. Over UDP, packets can be lost. It is for a simulation, not for a real spacecraft | `docs/models/ground-link.md`; `CHANGELOG.md` 2.37.0, Known limits |
 | K-66 | Limitation (2026-12-29): the payloads, in 2.37.0 (#643 and #649). | A payload is beside the run, and its numbers are first estimates. Each page lists what its model leaves out | `docs/models/payloads.md`; `docs/reference/limitations.md` |
+| K-67 | Closed: corrected for 2.37.0 (decision FORM-2). Was: fields of the spacecraft's pages moved to the right by themselves, jumped back and started again. | 2.35.0 and 2.36.0, in the installed app: **Attitude** with magnetic momentum management, and **Orbit control and propulsion** with phasing or formation keeping. No value in a scenario changed | `CHANGELOG.md` 2.37.0, Fixed; `docs/DECISIONS.md` FORM-2 |
 
 **Waivers and deviations:** D-01 to D-13 (RD4). D-08 to D-13 are signed; D-01 to D-07
 are not (decision 14, H08).
@@ -752,7 +753,8 @@ lists the pull requests:
 - **Speed** (#646, #648): Home reads only what a card shows, and the
   search for thermal contacts takes 0.1 to 0.2 s for each model.
 - **Corrections** in the release pull request: the plots at the end of a run
-  (K-63), and places on the ground near the camera (K-64).
+  (K-63), and places on the ground near the camera (K-64). Form fields no
+  longer move by themselves (K-67).
 - **Tests** (#645, #652): a test of Basilisk's logger, and a count that shows
   no Python in a step of the ground link. The release workflow checks the
   ground link in each installed package (GL-67).

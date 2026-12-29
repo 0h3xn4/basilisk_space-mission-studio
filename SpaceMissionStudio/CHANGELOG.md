@@ -208,6 +208,12 @@ from GEBCO.
 
 ### Fixed
 
+- **The fields of a form no longer move to the right by themselves.** On the
+  spacecraft's pages **Attitude** (with magnetic momentum management on) and
+  **Orbit control and propulsion** (with phasing or formation keeping on),
+  the fields moved in steps to the right edge, jumped back and started
+  again. 2.35.0 and 2.36.0 have this fault in the installed app. It changed
+  no value in a scenario.
 - **The plots show the whole run when it ends.** In some runs, **Results ›
   Plots** stopped at the last picture drawn during the run, up to 0.3 s
   before its end. A run of 24 hours then showed 22, until you
@@ -243,6 +249,8 @@ from GEBCO.
   `docs/user-manual/ground-link.md`.
 - **Everyone who sizes a payload or plans pictures:** template 55 has the
   payloads, and templates 35 and 36 have a camera.
+- **Everyone who has 2.35.0 or 2.36.0:** on two of the spacecraft's pages,
+  the fields could move away while you wanted to use them.
 - **Everyone who has long runs:** in earlier versions, the plots could stop
   short of the end of a run until you changed something on the page.
 - **Everyone who reads quaternions in the window:** the scalar part is now

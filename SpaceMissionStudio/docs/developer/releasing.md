@@ -1480,8 +1480,8 @@ release with the ground link, so the release workflow receives packets from
 each installed package (GL-67). The pull request changes that workflow, so
 CI built both installers before the merge. The try of the how-to by a
 person who is new to Yamcs comes after the release (GL-68).
-The CHANGELOG heading has the date 2026-12-30: the full run on `develop`
-could not end before midnight UTC, and the tag comes after it.
+The release then waited for the correction of form fields that moved by
+themselves (FORM-2), so the CHANGELOG heading has the date 2026-12-30.
 
 <!-- check-writing: on -->
 

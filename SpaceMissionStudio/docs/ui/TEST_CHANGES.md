@@ -6982,6 +6982,11 @@ No assertion was removed or made weaker.
   `test_an_edit_in_the_form_keeps_the_ground_link_settings` and
   `test_the_form_hands_on_every_field_of_a_spacecraft` (new, FORM-1). Both
   failed before the change.
+- `tests/gui/test_form_grid.py`: `test_no_page_keeps_moving` (new, FORM-2), at
+  two widths, and template 51 as a new case of
+  `test_the_fields_of_a_page_start_at_one_x`.
+  `tests/gui/test_dialogs_fit_the_screen.py` checks the same for each dialog,
+  and `cpp/tests/test_controls.cpp` for a list inside a field.
 - `cpp/tests/test_ground_link_run.py`:
   `test_a_ground_tool_that_does_not_read_cannot_stop_the_run` failed on a
   slow computer. Its ground tool left after 3 s, before the connection was

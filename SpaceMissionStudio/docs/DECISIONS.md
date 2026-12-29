@@ -22462,6 +22462,15 @@ options/alternatives". This is the shared part and the first type.
   it before the release. The owner decided on 2026-12-29 to publish 2.37.0
   first. Nobody who is new to Yamcs has done the how-to yet. The release
   notes say so, and the try stays in `BACKLOG.md`.
+- **FORM-2: a page's label column counts only the page's own rows.** The
+  owner saw on 2026-12-29 that fields moved to the right by themselves. A
+  list that is the field of a row (the wheels' names in **Wheel speed
+  biases**) starts where the fields start. The page's column counted its
+  labels too, so the column moved itself, without end. Such a list keeps its
+  own column now. A row across the whole width still shares the page's.
+  Tests turn on each optional group on every Scenario page, open every page
+  of the other areas and every dialog, and fail when a widget moves without
+  input.
 - **FORM-1: a spacecraft's form hands on every field of the schema.** An
   edit in the form, for example a new mass, dropped the spacecraft's
   settings of **Scenario › Ground link**, and the next save wrote the file

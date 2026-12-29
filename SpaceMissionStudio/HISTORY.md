@@ -26305,6 +26305,10 @@ Corrected on the way, with a test for each. The new pictures showed both:
 The spacecraft form dropped the ground link settings (FORM-1). No release
 had this fault.
 
+Burki saw on 2026-12-29 that fields of the spacecraft's pages moved to the
+right by themselves. 2.35.0 and 2.36.0 have this fault. The release waited for
+the correction (FORM-2, SRelD K-67), with tests for every page and dialog.
+
 New in the release workflow: `packaging/check_ground_link.py` runs in each
 installed package and receives the packets of a run (GL-67).
 
@@ -26313,7 +26317,7 @@ is 2.37.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
 `packaging/records.py release 2.37.0` moved the waiting entries under
 2.37.0, appended the decisions and test changes, and regenerated the
 SUITP, SVS and SDD listings. SRelD issue 97 records the release, with the
-closed problems K-63 and K-64 and the limitations K-65 and K-66. The SDP,
+closed problems K-63, K-64 and K-67 and the limitations K-65 and K-66. The SDP,
 SRS, ICD (a change record row), CSD, SUM, `releasing.md` and both
 `README.md` files are up to date. The PDF editions are rebuilt.
 
