@@ -73,6 +73,18 @@ void CommandState::recordTo(const std::string& path)
     write(path_, record_, std::ios::trunc);
 }
 
+std::string CommandState::record() const
+{
+    const std::lock_guard held(shown_);
+    return record_;
+}
+
+int CommandState::notReached() const
+{
+    const std::lock_guard held(shown_);
+    return static_cast<int>(waiting_.size() - next_);
+}
+
 void CommandState::repeat(const std::string& record)
 {
     waiting_.clear();
@@ -134,7 +146,12 @@ void GroundCommands::UpdateState(std::uint64_t currentSimNanos)
     state.started_ = true;
     state.lastNs_ = nowNs_;
     while (state.next_ < state.waiting_.size() && state.waiting_[state.next_].first <= nowNs_) {
-        take(state.waiting_[state.next_++].second, false, currentSimNanos);
+        const Command& command = state.waiting_[state.next_].second;
+        {
+            const std::lock_guard held(state.shown_);
+            ++state.next_;
+        }
+        take(command, false, currentSimNanos);
     }
     // Everything that has arrived by now belongs to this step, and this step's time is its time.
     for (const std::vector<std::uint8_t>& packet : link_->take()) {
@@ -157,7 +174,10 @@ void GroundCommands::take(const Command& command, bool answers, std::uint64_t cu
     if (!state_->path_.empty()) {  // before the effect: a run that stops here has it in the record
         write(state_->path_, line, std::ios::app);
     }
-    state_->record_.append(line);
+    {
+        const std::lock_guard held(state_->shown_);
+        state_->record_.append(line);
+    }
     if (command.spec->effect == CommandState::Program) {
         forProgram_.push_back({line, command, answers});
         return;

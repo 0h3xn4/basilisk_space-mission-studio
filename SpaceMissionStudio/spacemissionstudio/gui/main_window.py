@@ -99,7 +99,7 @@ from .thermal_widget import ThermalWidget
 from .thermal_workspace import ThermalWorkspace
 from .pipeline_view import PipelineView
 from .main_window_power import add_power_area, build_power_area
-from . import main_window_solve, main_window_sweep
+from . import main_window_ground_link, main_window_solve, main_window_sweep
 from .plan_widget import PlanWidget
 from .scenario_explainer_widget import ScenarioExplainerWidget
 from .settings_page import SettingsPage
@@ -665,6 +665,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.libration_view_widget = LibrationViewWidget(self)
         self.libration_view_widget.set_time_cursor(self.time_cursor)
         self.libration_view_widget.hide()
+        self.ground_link_results = main_window_ground_link.build_results(self)  # in Results after a run with a ground link
         yield
 
         # Compare is a view of the results (§5.2), after them.
@@ -718,6 +719,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         monte_carlo_enabled.toggled.connect(self.run_page.set_monte_carlo_enabled)
         self.run_page.set_monte_carlo_enabled(monte_carlo_enabled.isChecked())
         self.run_page.enable_monte_carlo.connect(self._enable_monte_carlo)
+        main_window_ground_link.connect(self)
         self.run_views.addTab(self.run_page, "Run")
         self.run_views.addTab(self.plan_scroll, "Plan")
         self.run_views.addTab(self.pipeline_view, "Pipeline")

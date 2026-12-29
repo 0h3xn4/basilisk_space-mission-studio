@@ -41,7 +41,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "tests"))
 
 from ground_link_packets import CommandWriter, Reader  # noqa: E402 -- the folder is on the path only now
-from ground_link_runs import TEMPLATES, GroundTool, apid, differences, fly, free_port, scenario  # noqa: E402
+from ground_link_runs import TEMPLATES, Commander, GroundTool, apid, differences, fly, free_port, scenario  # noqa: E402
 
 from spacemissionstudio import cli  # noqa: E402
 from spacemissionstudio.engine import deep_trace, long_run  # noqa: E402
@@ -49,7 +49,6 @@ from spacemissionstudio.fsw_export.records import export_flight_software  # noqa
 from spacemissionstudio.ground_link import extension  # noqa: E402
 from spacemissionstudio.ground_link.commands import ANSWER_APID, REASONS  # noqa: E402
 from spacemissionstudio.ground_link.description import description_of  # noqa: E402
-from spacemissionstudio.ground_link.events import LINK_STATUS_APID  # noqa: E402
 from spacemissionstudio.ground_link.session import ADDRESS, GroundLinkError, GroundLinkSession, LinkSettings  # noqa: E402
 from spacemissionstudio.ground_link.xtce import xtce  # noqa: E402
 from spacemissionstudio.schema.ground_link import CommandArgumentConfig, GroundLinkConfig, ProgramCommandConfig  # noqa: E402
@@ -68,28 +67,6 @@ def _loaded():
 @pytest.fixture
 def port() -> int:
     return free_port()
-
-
-class Commander(GroundTool):
-    """A ground tool that sends each of ``commands`` once it sees the packet
-    LINK_STATUS of its step: ``(step, bytes)`` in the order of the steps."""
-
-    def __init__(self, port: int, step_s: float, commands):
-        self._waiting = [(round(step * step_s * 1e9), data) for step, data in commands]
-        super().__init__(port, then=self._talk)
-
-    def _talk(self, connection) -> None:
-        looked = 0
-        while self._waiting and (block := connection.recv(65536)):
-            self.data += block
-            while len(self.data) >= looked + 6:
-                octets = struct.unpack_from(">H", self.data, looked + 4)[0] + 7
-                if len(self.data) < looked + octets:
-                    break
-                packet, looked = self.data[looked:looked + octets], looked + octets
-                now_ns = struct.unpack(">Q", packet[14:22])[0]
-                while self._waiting and apid(packet) == LINK_STATUS_APID and now_ns >= self._waiting[0][0]:
-                    connection.sendall(self._waiting.pop(0)[1])
 
 
 def _described(flown):
@@ -360,7 +337,8 @@ def test_a_record_that_does_not_fit_is_refused(port):
     late = replace(LinkSettings(None, repeat=((name, "900000000000 LINK_TEST 0\r\n"),)))
     with GroundLinkSession(late) as session:
         fly(flown, session)
-    assert session.summary_lines() == [f"Commands of {name} repeated: 0; 1 are after the end of this run"]
+    assert session.summary_lines() == [f"Commands of {name} repeated: 0",
+                                       "  1 command(s) of the record are after the end of this run."]
 
 
 def test_the_command_line_records_and_repeats(port, tmp_path, capsys):

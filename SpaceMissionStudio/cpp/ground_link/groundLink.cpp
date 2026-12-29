@@ -13,6 +13,8 @@
 //  are listed in THIRD_PARTY_NOTICES.
 //
 
+#include <Python.h>  // before each other header: its own rule
+
 #include "groundLink.h"
 
 #include "transport.hpp"
@@ -20,7 +22,25 @@
 #include "architecture/utilities/bskLogging.h"
 
 #include <cstddef>
+#include <functional>
 #include <stdexcept>
+
+namespace {
+
+/// A step runs with Python's lock, because Basilisk was called from Python. While it waits for a ground tool, the other
+/// threads of Python go on: the window stays quick.
+void withoutPython(const std::function<void()>& wait)
+{
+    if (PyGILState_Check() == 0) {
+        wait();
+        return;
+    }
+    PyThreadState* const state = PyEval_SaveThread();
+    wait();
+    PyEval_RestoreThread(state);
+}
+
+}  // namespace
 
 GroundLink::GroundLink() : counters_(CounterCount)
 {
@@ -34,7 +54,7 @@ void GroundLink::open(bool tcp, int port, int commandPort, double sendLimitS)
     close();
     try {
         auto opened = std::make_unique<sms::link::Transport>(
-            sms::link::TransportSettings{.tcp = tcp, .port = port, .command_port = commandPort, .send_limit_s = sendLimitS});
+            sms::link::TransportSettings{.tcp = tcp, .port = port, .command_port = commandPort, .send_limit_s = sendLimitS, .around_wait = withoutPython});
         const std::lock_guard held(shown_);
         transport_ = std::move(opened);
     } catch (const std::runtime_error& error) {

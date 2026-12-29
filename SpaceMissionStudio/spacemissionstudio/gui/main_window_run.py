@@ -33,6 +33,7 @@ import logging
 import time
 
 from .. import output_provenance
+from . import main_window_ground_link
 from ..engine import monte_carlo_results
 from ..engine.findings import not_flyable
 from ..engine.findings import results_affected
@@ -195,6 +196,7 @@ class RunMixin:
         self._busy_timer.stop()
         self._mc_poll.stop()
         self.run_progress.finish()
+        self.run_page.ground_live.stop()
         self.statusBar().showMessage(message)
 
     def _report_run_problem(self, text: str, view=None, level: int = logging.ERROR) -> None:
@@ -554,6 +556,11 @@ class RunMixin:
             return
         if not self._confirm_module_overrides(scenario):
             return
+        try:
+            link = main_window_ground_link.settings_of_run(self, scenario, sil, case is None and point is None and not debug)
+        except (ValueError, OSError) as exc:
+            self._report_run_problem(f"Cannot run with the ground link: {exc}.", level=logging.WARNING)
+            return
 
         # engine.mission_engine.MissionEngine (used when scenario.
         # mission_sequence is non-empty) has no run_live() equivalent --
@@ -610,6 +617,8 @@ class RunMixin:
             extra["service_settings"] = point[1]
         if self._live_feed is not None:
             extra["live_feed"] = self._live_feed
+        if link is not None:
+            extra["ground_link"] = link
         session = None
         if debug:  # a debug run (transparency R5): the Inspect panel's breakpoints and watches
             self._refresh_run_page()
@@ -646,6 +655,10 @@ class RunMixin:
             self.show_view(self.mission_view_widget)
         if session is not None:
             self._start_debug(session)
+        if link is not None:  # Run › Run shows what the link does, and while it waits, how to go on
+            self._run_worker.link_started.connect(self.run_page.ground_live.start)
+            if self._live_feed is None:
+                self.show_view(self.run_page)
         self._run_worker.start()
         # Only RunWorker has a request_cancel() to call (see on_abort_run
         # and this action's own construction comment) -- enabled here,
@@ -891,6 +904,7 @@ class RunMixin:
             self._set_sky_view_tab(self._last_run_scenario, result)
             self._set_relative_motion_tab(self._last_run_scenario, result)
             self._set_libration_view_tab(self._last_run_scenario, result)
+            main_window_ground_link.set_results(self, result, f"Run {number}")
             self.thermal_widget.set_run(self._last_run_scenario, result, self._scenario_dir(), f"Run {number}")
             self.plan_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             # Trace inputs at this time (TR-R1b-16): the run again needs the scenario as run.
@@ -970,6 +984,7 @@ class RunMixin:
             self.event_timeline_widget.set_result(partial_result, self._last_run_epoch_utc)
             self.pipeline_view.set_record(partial_result.pipeline, self._last_run_sha256())
             self._set_shown_run()
+            main_window_ground_link.set_results(self, partial_result, f"Run {number}")
             self._keep_run(partial_result, cancelled=True)
 
         self._show_run_end([

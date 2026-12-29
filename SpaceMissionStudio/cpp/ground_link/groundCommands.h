@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -70,10 +71,10 @@ class CommandState {
 
     /// @brief The commands that acted, one in each line.
     /// @return the text of the record
-    std::string record() const { return record_; }
+    std::string record() const;
     /// @brief The commands of a record whose time the run has not reached.
     /// @return their number
-    int notReached() const { return static_cast<int>(waiting_.size() - next_); }
+    int notReached() const;
 
   private:
     friend class GroundCommands;
@@ -83,6 +84,7 @@ class CommandState {
     bool live_ = false, repeats_ = false, started_ = false;
     std::uint64_t lastNs_ = 0;
     std::string path_, record_;
+    mutable std::mutex shown_;  // record_ and next_ change only with it held: another thread may ask for them
     std::vector<std::pair<std::uint64_t, sms::link::Command>> waiting_;  // of the record that is repeated
     std::size_t next_ = 0;
     RWAvailabilityMsgPayload wheels_{};  // all 0: available

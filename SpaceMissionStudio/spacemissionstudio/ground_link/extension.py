@@ -45,13 +45,22 @@ _log = logging.getLogger(__name__)
 _PACKAGE = "_sms_native_ground_link"
 
 
+def _folder() -> Path:
+    return Path(os.environ.get("SMS_GROUND_LINK_LIBRARY") or Path(__file__).parents[1] / "_native" / "ground_link")
+
+
+def installed() -> bool:
+    """Whether this installation has the extension; it is not loaded for the answer."""
+    return (_folder() / "sms_ground_link.py").is_file()
+
+
 @lru_cache(maxsize=1)
 def extension() -> ModuleType | None:
     """The extension's module, or None where this installation has none or
     its Basilisk is another one than the extension was built for."""
-    folder = Path(os.environ.get("SMS_GROUND_LINK_LIBRARY") or Path(__file__).parents[1] / "_native" / "ground_link")
-    if not (folder / "sms_ground_link.py").is_file():
+    if not installed():
         return None
+    folder = _folder()
     # The folder is no part of the package in a developer's build, so it gets a name of its own.
     package = ModuleType(_PACKAGE)
     package.__path__ = [str(folder.resolve())]

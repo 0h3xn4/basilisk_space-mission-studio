@@ -80,6 +80,22 @@ class LinkReport:
     packets: tuple[PacketSeen, ...] = ()
     commands: tuple[CommandSeen, ...] = ()  # the last of them (GroundLink::CommandsKept)
 
+    @property
+    def notes(self) -> list[str]:
+        """What went another way than the user may expect, a sentence each."""
+        found = [text.format(count) for count, text in (
+            (self.closed_slow, "The link closed the connection {} time(s): the ground tool read more slowly than the run sends."),
+            (self.closed_invalid, "The link closed the connection {} time(s): the ground tool sent bytes that are no space "
+                                  "packet."),
+            (self.commands_late, "{} command(s) came after the last step and did nothing."),
+        ) if count]
+        if self.transport == "udp":
+            found.append("Over UDP the run cannot see whether a packet arrived: compare with the sequence counts in the "
+                         "ground tool.")
+        if self.repeats and self.commands_not_reached:
+            found.append(f"{self.commands_not_reached} command(s) of the record are after the end of this run.")
+        return found
+
     def to_dict(self) -> dict:
         return asdict(self)
 

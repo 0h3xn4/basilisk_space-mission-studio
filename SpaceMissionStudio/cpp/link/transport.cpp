@@ -131,7 +131,7 @@ Transport::~Transport()
             }
         }
         std::unique_lock lock(arriving_);
-        changed_.wait_for(lock, kFarewell, [this] { return !connected_; });
+        settings_.around_wait([&] { changed_.wait_for(lock, kFarewell, [this] { return !connected_; }); });
     }
     stop_ = true;
     if (thread_.joinable()) {
@@ -177,7 +177,9 @@ Transport::Socket Transport::open(bool stream, int port) const
 bool Transport::wait_for_ground_tool(double limit_s)
 {
     std::unique_lock lock(arriving_);
-    return changed_.wait_for(lock, std::chrono::duration<double>(limit_s), [this] { return connected(); });
+    settings_.around_wait(
+        [&] { changed_.wait_for(lock, std::chrono::duration<double>(limit_s), [this] { return connected(); }); });
+    return connected();
 }
 
 std::size_t Transport::send(const Bytes& data, const std::vector<std::size_t>& ends)
@@ -216,7 +218,7 @@ std::size_t Transport::send_stream(const Bytes& data, const std::vector<std::siz
         const bool waits = n < 0 && would_wait(last_error());
         const auto left = std::chrono::duration_cast<milliseconds>(limit - Clock::now()).count();
         if (waits && left > 0) {
-            ready(s, POLLOUT, static_cast<int>(std::min<long long>(left, kLook)));
+            settings_.around_wait([&] { ready(s, POLLOUT, static_cast<int>(std::min<long long>(left, kLook))); });
             continue;
         }
         if (waits) {

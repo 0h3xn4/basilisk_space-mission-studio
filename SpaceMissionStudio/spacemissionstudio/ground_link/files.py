@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
 from .description import descriptions_of
@@ -68,7 +69,7 @@ def write_files(scenario, folder, settings: LinkSettings | None = None, model_ba
     if writer is not None:
         run = writers.RunLinks(scenario.name, ADDRESS, settings.transport, links, folder / writer.key)
         texts |= {f"{writer.key}/{name}": text for name, text in _texts_of(writer, run).items()}
-    return _write(folder, texts)
+    return _write(folder, texts, _what_for(scenario, settings, programs or {}, tool))
 
 
 def _texts_of(writer, run) -> dict[str, str]:
@@ -85,9 +86,32 @@ def _texts_of(writer, run) -> dict[str, str]:
     return {**texts, STEPS_NAME: steps + "\n"}
 
 
-def _write(folder: Path, texts: dict[str, str]) -> list[Path]:
-    """Write ``texts`` (path in the folder -> text), and which they are into
-    :data:`RECORD_NAME`, so that the next call knows its own files."""
+def _what_for(scenario, settings: LinkSettings, programs, tool: str | None) -> dict:
+    """What the files were written for: they fit a run while it is the same."""
+    text = json.dumps(scenario.to_dict(), sort_keys=True)
+    return {"scenario": hashlib.sha256(text.encode("utf-8")).hexdigest(), "transport": settings.transport,
+            "port": settings.port, "command_port": settings.command_port, "programs": sorted(programs), "tool": tool}
+
+
+def files_text(folder, scenario, settings: LinkSettings, programs=(), tool: str | None = None) -> str:
+    """Whether the files in ``folder`` are for this run, in words; "" when the app wrote none there."""
+    try:
+        record = json.loads((Path(folder) / RECORD_NAME).read_text(encoding="utf-8"))
+        written, made_for = str(record["written"]), dict(record["for"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    wanted = _what_for(scenario, settings, programs, tool)
+    if made_for == wanted:
+        return f"Written {written}. They fit this scenario."
+    if made_for.get("scenario") != wanted["scenario"]:
+        return f"Written {written} for an older version of the scenario. Write them again."
+    return f"Written {written} for other settings of the link. Write them again."
+
+
+def _write(folder: Path, texts: dict[str, str], what_for: dict) -> list[Path]:
+    """Write ``texts`` (path in the folder -> text), and which they are and
+    ``what_for`` into :data:`RECORD_NAME`, so that the next call knows its
+    own files."""
     record = folder / RECORD_NAME
     try:
         ours = dict(json.loads(record.read_text(encoding="utf-8"))["files"])
@@ -105,6 +129,7 @@ def _write(folder: Path, texts: dict[str, str]) -> list[Path]:
         path.write_bytes(text.encode("utf-8"))
         ours[name] = _digest(text.encode("utf-8"))
     record.write_text(json.dumps({"about": "The files that SpaceMissionStudio wrote here, with their SHA-256.",
+                                  "written": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "for": what_for,
                                   "files": dict(sorted(ours.items()))}, indent=1) + "\n", encoding="utf-8", newline="\n")
     return [folder / name for name in texts]
 

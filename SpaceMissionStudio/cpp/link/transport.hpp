@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -35,6 +36,8 @@ struct TransportSettings {
     int port = 0;            ///< TCP: the run listens on it. UDP: the packets go to it
     int command_port = 0;    ///< UDP only: where commands arrive; 0: none
     double send_limit_s = 5; ///< [s] TCP: a step that waits longer for the ground tool closes the connection
+    /// Calls the wait that it gets. A program with a lock that its other threads need frees it here meanwhile.
+    std::function<void(const std::function<void()>&)> around_wait = [](const std::function<void()>& wait) { wait(); };
 };
 
 /// Sockets on 127.0.0.1 only: the address is not an input (decision TLM-2).

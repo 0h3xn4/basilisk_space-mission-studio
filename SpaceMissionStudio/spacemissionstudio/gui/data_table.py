@@ -201,6 +201,12 @@ class DataModel(QAbstractTableModel):
         self.header_tooltips, self.bold_columns = {}, set()
         self.endResetModel()
 
+    def update_rows(self, rows: Sequence[Row]) -> None:
+        """As many rows as before, with new texts."""
+        self.rows = list(rows)
+        if self.rows and self.headers:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self.rows) - 1, len(self.headers) - 1))
+
     def reorder(self, column: int, descending: bool) -> None:
         """Sort lazy rows by ``column`` (they sort themselves)."""
         self.beginResetModel()
@@ -516,6 +522,16 @@ class DataTable(QWidget):
         self._update_spans()
         self.view.setUpdatesEnabled(True)
         self.stack.setCurrentWidget(self.view if rows else self.empty)
+
+    def update_table(self, headers: Sequence[str], rows: Sequence[Row], numeric: Sequence[int] = (),
+                     stretch: int = 0, code: Sequence[int] = ()) -> None:
+        """:meth:`set_table`, for a view that follows a run: while there are
+        as many rows, only their texts change, and the row chosen, the
+        columns' widths and the place in the list stay."""
+        if list(headers) == self.model.headers and len(rows) == len(self.model.rows) and rows:
+            self.model.update_rows(rows)
+        else:
+            self.set_table(headers, rows, numeric, stretch, code)
 
     def _size_columns(self, stretch: int) -> None:
         """Each column as wide as its heading and the text of a sample of

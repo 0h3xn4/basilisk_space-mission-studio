@@ -84,10 +84,21 @@ def build_record(scenario, model_base_dir: str | None = None,
     when ``should_cancel()`` becomes true (the child is ended at once) and
     :class:`PipelineBuildError` when the build fails or the child ends
     without a result."""
+    kind, value = run_child(_child, (scenario.to_dict(), model_base_dir), "spacemissionstudio-pipeline", should_cancel)
+    if kind != "ok":
+        raise PipelineBuildError(value)
+    return value
+
+
+def run_child(target: Callable, args: tuple, name: str, should_cancel: Callable[[], bool] = lambda: False) -> tuple:
+    """What ``target(*args, results)`` puts into the queue ``results`` in a
+    child process of its own: ``("ok", value)`` or ``("error", reason)``.
+    Raises :class:`PipelineBuildCancelled` when ``should_cancel()`` becomes
+    true and :class:`PipelineBuildError` when the child ends without a
+    result."""
     context = multiprocessing.get_context("spawn")  # a fresh interpreter: no Qt state forked into it
     results = context.Queue()
-    process = context.Process(target=_child, args=(scenario.to_dict(), model_base_dir, results),
-                              name="spacemissionstudio-pipeline", daemon=True)
+    process = context.Process(target=target, args=(*args, results), name=name, daemon=True)
     process.start()
     kind = None
     try:
@@ -116,6 +127,4 @@ def build_record(scenario, model_base_dir: str | None = None,
             process.kill()
             process.join(_END_WAIT_S)
         results.close()
-    if kind != "ok":
-        raise PipelineBuildError(value)
-    return value
+    return kind, value

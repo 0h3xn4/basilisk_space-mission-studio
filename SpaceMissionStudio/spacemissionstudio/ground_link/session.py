@@ -56,6 +56,8 @@ TRANSPORTS = ("tcp", "udp")
 #: After every other task of the simulation (engine.service, engine.landmark_navigation).
 _TASK, _TASK_PRIORITY = "groundLinkTask", -1000
 _COMMAND_TASK = "groundCommandTask"  # before every other task
+NOT_INSTALLED = ("This installation has no ground link: its part in C++ comes with the installers for Linux and Windows. "
+                 "cpp/README.md says how to build it. The files for the ground tool can be written without it.")
 _LOOK_S = 0.1  # [s] while waiting for the ground tool, between two looks at the cancel flag
 
 
@@ -111,10 +113,7 @@ def record_name(spacecraft: str) -> str:
 
 def unavailable() -> str | None:
     """Why this installation has no ground link; None when it has one."""
-    if extension.extension() is not None:
-        return None
-    return ("This installation has no ground link: its part in C++ comes with the installers for Linux and Windows. "
-            "cpp/README.md says how to build it. The files for the ground tool can be written without it.")
+    return None if extension.extension() is not None else NOT_INSTALLED
 
 
 class GroundLinkSession:
@@ -274,22 +273,11 @@ class GroundLinkSession:
         if self.settings.port is not None:
             lines.append(f"Ground link of {report.spacecraft} ({self.settings.transport.upper()}, {ADDRESS}, port "
                          f"{report.port}): {report.packets_sent} packets sent, {report.packets_not_sent} not sent")
-        for count, text in (
-                (report.closed_slow, "closed the connection {} time(s): the ground tool read more slowly than the run sends"),
-                (report.closed_invalid, "closed the connection {} time(s): the ground tool sent bytes that are no space "
-                                        "packet"),
-                (report.commands_late, "{} command(s) came after the last step and did nothing")):
-            if count:
-                lines.append(f"  {text.format(count)}")
-        if self.settings.transport == "udp" and self.settings.port is not None:
-            lines.append("  over UDP the run cannot see whether a packet arrived: compare with the sequence counts in the "
-                         "ground tool")
         if self.settings.commands or report.commands_refused:
             lines.append(f"  {report.commands_accepted} command(s) accepted, {report.commands_refused} refused")
-        if any(name == report.spacecraft for name, _ in self.settings.repeat):
-            lines.append(f"Commands of {report.spacecraft} repeated: {report.record.count(chr(10))}"
-                         + (f"; {report.commands_not_reached} are after the end of this run" if report.commands_not_reached
-                            else ""))
+        if report.repeats:
+            lines.append(f"Commands of {report.spacecraft} repeated: {report.record.count(chr(10))}")
+        lines += [f"  {note}" for note in report.notes]
         return lines
 
     def note(self, result) -> None:
