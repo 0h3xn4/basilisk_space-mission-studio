@@ -72,6 +72,15 @@ def test_a_java_archive_with_another_name_is_found(check, tmp_path):
     assert check.findings(tmp_path) == ["server.bin: a Java file"]
 
 
+def test_a_compiled_file_is_judged_as_its_source(check, tmp_path):
+    """An installed package has the bytecode too: the app's own writer passes, another module does not."""
+    for folder in ("spacemissionstudio/ground_link/writers", "other"):
+        (tmp_path / folder / "__pycache__").mkdir(parents=True)
+        (tmp_path / folder / "__pycache__/yamcs.cpython-314.pyc").write_bytes(b"\x00 org.yamcs.Server")
+    assert check.findings(tmp_path) == [f"other/__pycache__/yamcs.cpython-314.pyc: {text}"
+                                        for text in ("the name of a tool", "a class name of Yamcs")]
+
+
 def test_the_app_itself_passes(check, tmp_path):
     """The app's sources, as a folder and as a wheel: the writers may name the tools, and each exception is still needed."""
     wheel = tmp_path / "app.whl"

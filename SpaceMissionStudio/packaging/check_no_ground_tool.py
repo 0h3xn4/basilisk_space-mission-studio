@@ -108,12 +108,13 @@ def findings(root: Path) -> list[str]:
     """What of a ground tool or a build tool is in ``root``, a folder or a wheel."""
     found = []
     for path, content in _files(root):
+        source = re.sub(r"__pycache__/([^/.]+)\.[^/]*\.pyc$", r"\1.py", path)  # allowed as its source file is
         seen = [("java", "a Java file", _java(path, content)), ("name", "the name of a tool", _named(path)),
                 ("import", "imports a tool", path.endswith(".py") and _IMPORT.search(content) is not None),
                 ("agpl", "a notice of the AGPL", _AGPL.search(content) is not None),
                 ("class", "a class name of Yamcs", _CLASS.search(content) is not None)]
         for kind, text, there in seen:
-            if there and not any(kind == allowed and fnmatch.fnmatchcase("/" + path, pattern)
+            if there and not any(kind == allowed and fnmatch.fnmatchcase("/" + source, pattern)
                                  for allowed, pattern, _reason in ALLOWED):
                 found.append(f"{path}: {text}")
     return found

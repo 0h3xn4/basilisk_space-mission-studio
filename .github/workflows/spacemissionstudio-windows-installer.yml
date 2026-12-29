@@ -20,6 +20,7 @@ on:
     paths:
       - "SpaceMissionStudio/packaging/windows/**"
       - "SpaceMissionStudio/packaging/bundle_python.py"
+      - "SpaceMissionStudio/packaging/check_no_ground_tool.py"
       - "SpaceMissionStudio/packaging/bundle_zig.py"
       - "SpaceMissionStudio/packaging/check_bundled_compiler.py"
       - "SpaceMissionStudio/packaging/constraints.txt"
