@@ -76,6 +76,8 @@ actions()
        [](MissionView& view, const QJsonArray& with) {
            view.setTemperatures(with[0].toObject());
        }},
+      {QStringLiteral("setTargets"),
+       [](MissionView& view, const QJsonArray& with) { view.setTargets(with[0].toObject()); }},
     };
     return all;
 }
@@ -118,7 +120,7 @@ givePicture(const QImage& picture, Take take)
 int
 sms_view3d_abi(void)
 {
-    return 2;
+    return 4;
 }
 
 const char*

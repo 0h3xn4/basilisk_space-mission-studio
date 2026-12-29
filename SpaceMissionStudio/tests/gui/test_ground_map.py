@@ -43,7 +43,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from run_view import (ask_page as _js, set_camera, state as _state, wait_until_drawn,  # noqa: E402
-                      wait_until_ready)
+                      wait_until_ready, with_camera)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -362,6 +362,99 @@ def test_the_map_draws_the_track_in_its_own_colour_and_the_legend_shows_both(qtb
     legend = canvas.grab().toImage().copy(int(rect.right()) - 100, int(rect.top()), 100, 30)
     assert _painted_in(legend, orbit) > 10 and _painted_in(legend, track) > 10
     assert _painted_in(legend, style["night"]) > 100
+
+
+def _run_with_camera(**camera):
+    """:func:`_run` with an attitude whose -x axis looks straight down and a camera along it."""
+    from spacemissionstudio.engine.results import TimeSeries
+
+    scenario, result = _run(stations=False)
+    t = np.linspace(0.0, 5800.0, 300)  # [s]
+    result.add(TimeSeries(f"{scenario.spacecraft[0].name}.attitude_sigma_BN", t, ("s1", "s2", "s3"),
+                          np.column_stack([0.0 * t, 0.0 * t, np.tan(math.pi * t / 5800.0 / 2.0)])))
+    return with_camera(scenario, **camera), result
+
+
+def _strip_only(scene, frames, width: int = 720):
+    """What the worker paints of the strip alone, asked for ``frames`` in turn: (height, width) covered or not."""
+    from PySide6.QtGui import QImage
+
+    from spacemissionstudio.gui.ground_map_widget import MapRequest, render_map
+    from spacemissionstudio.gui.theme.ground_map_style import ground_map_style
+
+    def pixels(cache, show, frame):
+        image = render_map(MapRequest(width=width, height=width // 2, ratio=1.0, style=ground_map_style("dark"),
+                                      scene=scene, token=1, frame=frame, split_s=float(scene.times_s[frame]),
+                                      show=frozenset(show)), cache).convertToFormat(QImage.Format.Format_RGB888)
+        rows = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())
+        return rows[:, :3 * width].reshape(image.height(), width, 3).astype(int)
+
+    cache: dict = {}
+    for frame in frames:
+        painted = pixels(cache, {"strips"}, frame)
+    return np.abs(painted - pixels({}, (), frames[-1])).max(axis=2) > 8
+
+
+def test_the_strip_is_the_ground_that_the_camera_covered(qtbot):
+    """FOV-4: on an equatorial orbit a camera that looks straight down
+    covers the band of its outline's half width on both sides of the
+    equator, as far as the spacecraft has come; painted step by step it is
+    the same as at once, and going back takes it away again."""
+    from spacemissionstudio.engine import scene3d
+
+    scene = scene3d.build_scene(*_run_with_camera(fov_deg=60.0))
+    covered = _strip_only(scene, [100])
+    half = math.degrees(math.asin(_RADIUS_M / 6378137.0 * math.sin(math.radians(30.0)))) - 30.0  # [deg]
+    lon = scene.crafts[0].ground_track_deg[:101, 1]
+    column = covered[:, int((lon[50] + 180.0) / 360.0 * covered.shape[1])]
+    assert column.sum() / 2.0 == pytest.approx(2.0 * half, abs=1.0)  # 2 px a degree
+    way = abs(np.degrees(np.unwrap(np.radians(lon))[-1]) - lon[0])
+    assert covered[covered.shape[0] // 2].sum() / 2.0 == pytest.approx(way + 2.0 * half, abs=1.5)
+    for frames in (range(0, 101, 7), (0, 299, 100), (99, 100)):
+        steps = _strip_only(scene, [*frames, 100])
+        assert (steps != covered).sum() <= 0.02 * covered.sum()
+
+
+def test_a_narrow_camera_s_strip_is_a_line_on_the_map(qtbot):
+    """A strip narrower than a pixel is still seen, without a gap."""
+    from spacemissionstudio.engine import scene3d
+
+    scene = scene3d.build_scene(*_run_with_camera(fov_deg=0.5))
+    covered = _strip_only(scene, [299])
+    way = math.degrees(abs(np.unwrap(np.radians(scene.crafts[0].ground_track_deg[:, 1]))[-1]
+                           - math.radians(scene.crafts[0].ground_track_deg[0, 1])))
+    columns = covered.any(axis=0)
+    assert columns.sum() / 2.0 == pytest.approx(way, abs=1.5)  # 2 px a degree: all of the way, in one piece ...
+    assert np.count_nonzero(np.diff(np.concatenate([columns[-1:], columns]).astype(int))) == 2  # ... round the map
+    assert covered.sum(axis=0).max() <= 3
+
+
+def test_the_outline_of_what_the_camera_sees_goes_with_the_spacecraft(qtbot):
+    """FOV-3: around the spacecraft's marker in the ground track's colour,
+    there while its switch is on and only where the run says where the
+    camera looks."""
+    from spacemissionstudio.gui.theme.ground_map_style import ground_map_style
+
+    view = _view(qtbot, "map")
+    view.set_run(*_run_with_camera(fov_deg=100.0))
+    _mapped(qtbot, view)
+    gmap = view.ground_map
+    for key in ("tracks", "strips", "grid", "labels"):
+        gmap.toggle_actions[key].setChecked(False)
+    ink = ground_map_style("light")["tracks"][0]
+
+    def edge(frame):
+        view.show_frame(frame)
+        qtbot.waitUntil(lambda: gmap.frame == frame, timeout=10000)
+        _mapped(qtbot, view)
+        rect, lon = gmap.map_rect(), view.scene.crafts[0].ground_track_deg[frame, 1]
+        x = rect.left() + (lon + 180.0) / 360.0 * rect.width()
+        return _painted_in(gmap.canvas.grab().toImage().copy(int(x) - 50, int(rect.center().y()) - 50, 100, 100), ink)
+
+    frames = [f for f in (40, 90, 140, 190) if abs(view.scene.crafts[0].ground_track_deg[f, 1]) < 150.0]
+    assert len(frames) > 1 and all(edge(frame) > 20 for frame in frames)
+    gmap.toggle_actions["footprints"].setChecked(False)
+    assert edge(frames[0]) == 0
 
 
 def test_the_map_s_own_paint_is_quick(qtbot):

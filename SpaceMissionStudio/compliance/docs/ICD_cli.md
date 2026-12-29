@@ -684,8 +684,11 @@ what the payloads of a scenario give: resolution, swath, signal, data and power,
 | `--along-run` | also run the scenario, and give what the payload (the first one without --payload) sees along it |
 | `--run` | the same, from saved run N instead of a new run |
 | `--store` | the run store's folder (default: the app's) |
-| `--spacecraft` | the carrier along the run (default: the payload's first) |
+| `--spacecraft` | the carrier along the run (default: the payload's first), and with --pass-on |
 | `--csv` | also write what it sees at every time of the run |
+| `--pass-on {instrument,heat,detector}` | write a scenario in which the carrier has the payload's values, for the next run: instrument (the data and the power), heat (in the thermal model), detector (of the operations planner) |
+| `--node` | with --pass-on heat: the thermal node that takes the heat (default: the one that has it) |
+| `--out` | with --pass-on: the scenario file to write |
 
 ## `orbit-knowledge`
 

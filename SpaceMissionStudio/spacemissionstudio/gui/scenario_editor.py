@@ -645,6 +645,7 @@ class ScenarioEditorWidget(QWidget):
         self.payloads_group = PayloadsGroup()
         scope(self.payloads_group.list, "payloads.items")
         self.payloads_group.list.changed.connect(self.changed)
+        self.payloads_group.pass_on.asked.connect(self.pass_payload_on)
         return self.payloads_group
 
     def _rename_in_contact_studies(self, key: str, old_name: str, new_name: str) -> None:
@@ -755,6 +756,24 @@ class ScenarioEditorWidget(QWidget):
         self.from_scenario(scenario)
         self.changed.emit()
         return len(config.variables)
+
+    def pass_payload_on(self, name: str, spacecraft: str, parts: list, node: str) -> bool:
+        """Give the values of the payload ``name`` to ``parts`` of ``spacecraft`` as one edit, which Undo takes back
+        (decision PAY-7); False, with the reason shown, when that cannot be."""
+        from ..payloads import pass_on
+        from .feedback import report
+
+        self.flush_forms()
+        try:
+            scenario = pass_on.pass_on(self._draft_scenario(), name, spacecraft, parts, node)
+            scenario.validate()
+        except (pass_on.PayloadError, ScenarioValidationError) as exc:
+            report(self, f"Not passed on: {exc}", kind="error")
+            return False
+        self.from_scenario(scenario)
+        self.changed.emit()
+        report(self, f"{spacecraft} has the values of {name}", kind="success")
+        return True
 
     def set_orbit(self, name: str, orbit) -> bool:
         """Make ``orbit`` (an ``OrbitIC``) the initial orbit of spacecraft

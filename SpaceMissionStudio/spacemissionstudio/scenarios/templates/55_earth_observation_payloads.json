@@ -11099,10 +11099,10 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "What the camera of an Earth observation satellite gives, from its design and along the run. The satellite is that of template 26. The camera has a 300 mm telescope, a panchromatic band and four colour bands, with values of this example's own. 3.4 hours, pointing at nadir.\n\nWhat to look at:\n- Scenario \u203a Payloads, camera: 1.5 m panchromatic and 6.2 m colour pixels, in a strip 12 km wide.\n- The bands: signal-to-noise ratios of 188 to 309. The near infrared fills 96 % of the full well.\n- Data: 136 Mbit/s after a compression of 4 to 1, and 588 Gbit a day at a duty cycle of 5 %.\n- Along the last run, after Run: the camera can work 47 % of the time, on the day side. It stays within 0.05 deg of nadir.\n- imager.attitude_sigma_BN: the pointing that these numbers come from.\n\nTry changing:\n- Angle off nadir 30 deg: the strip is 17 km wide, but the panchromatic pixels grow to 1.8 x 2.1 m.\n- Stages of the panchromatic band 24: the light fills 140 % of the full well, and the page says so.\n- Aperture 150 mm: half the signal-to-noise ratio, and an image less than half as sharp.",
+  "description": "What the payloads of a satellite give, from the design and along the run. The satellite is that of template 26. Its instruments have values of this example's own. 3.4 hours, pointing at nadir. The run does not count with them.\n\nWhat to look at in Scenario \u203a Payloads:\n- camera: 1.5 m panchromatic and 6.2 m colour pixels in a strip 12 km wide.\n- radar: 2.4 x 3.3 m by day and night, in a strip 30 km wide.\n- infrared: temperature differences of 0.05 to 0.07 K in a strip 73 km wide.\n- ships (AIS): 29 % of the messages are read. After Run: 54 % of the North Sea are noticed.\n- profiler: 1189 weather profiles a day with GPS and Galileo. After Run: a map of 168.\n- altimeter: the height of the sea to 4.1 cm. Its tracks are 265 km apart, and repeat after 151 orbits.\n- watcher: targets to 10.2 mag. After Run: it detects 3 pieces of debris.\n- broadband: 38 Gbit/s from 37 beams. After Run: Athens has a link for 40 s.\n\nTry changing:\n- camera, angle off nadir 30 deg: panchromatic pixels of 1.8 x 2.1 m.\n- radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.\n- infrared, detector temperature 90 K: the cooler needs a third less.\n- ships, messages at the same time 2: 96 % are noticed.\n- profiler, GLONASS too: 1847 profiles a day.\n- altimeter, turns of the repeat 91: tracks 29 km apart.\n- watcher, aperture 40 mm: no fragment.\n- broadband, 1 colour: 18 Gbit/s.",
   "schema_version": 46,
   "payloads": {
-    "version": 1,
+    "version": 8,
     "items": [
       {
         "name": "camera",
@@ -11184,6 +11184,395 @@
               "quantum_efficiency": 0.4,
               "pixel_pitch_um": 28.0,
               "tdi_stages": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "radar",
+        "kind": "radar",
+        "spacecraft": [],
+        "equipment": "",
+        "boresight_b": [
+          -0.8660254,
+          0.0,
+          -0.5
+        ],
+        "along_b": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "off_nadir_deg": 30.0,
+        "power_w": 1200.0,
+        "standby_power_w": 50.0,
+        "duty_cycle": 0.02,
+        "radar": {
+          "mode": "strip",
+          "frequency_ghz": 9.65,
+          "antenna_length_m": 4.0,
+          "antenna_height_m": 0.7,
+          "antenna_efficiency": 0.7,
+          "peak_power_w": 2500.0,
+          "pulse_duty": 0.15,
+          "bandwidth_mhz": 100.0,
+          "weighting": 0.6,
+          "noise_figure_db": 4.0,
+          "losses_db": 3.0,
+          "temperature_k": 290.0,
+          "channels": 1,
+          "bits": 8,
+          "oversampling": 1.2,
+          "compression": 2.0,
+          "steering_deg": 0.75,
+          "scene_length_km": 10.0
+        }
+      },
+      {
+        "name": "infrared",
+        "kind": "infrared",
+        "spacecraft": [],
+        "equipment": "",
+        "boresight_b": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "along_b": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "off_nadir_deg": 0.0,
+        "power_w": 55.0,
+        "standby_power_w": 45.0,
+        "duty_cycle": 0.5,
+        "infrared": {
+          "scan": "line",
+          "detector": "photon",
+          "aperture_mm": 120.0,
+          "focal_length_mm": 240.0,
+          "obscuration": 0.0,
+          "transmission": 0.7,
+          "pixel_pitch_um": 25.0,
+          "pixels_across": 1280,
+          "pixels_along": 512,
+          "detector_k": 65.0,
+          "read_noise_e": 500.0,
+          "full_well_e": 5000000.0,
+          "optics_k": 290.0,
+          "netd_mk": 50.0,
+          "netd_f_number": 1.0,
+          "time_constant_ms": 10.0,
+          "bits": 14,
+          "compression": 2.0,
+          "scene_k": 300.0,
+          "background_k": 1.0,
+          "fire_k": 800.0,
+          "cold_load_w": 0.5,
+          "reject_k": 300.0,
+          "cooler_efficiency": 0.05,
+          "bands": [
+            {
+              "name": "fire",
+              "center_um": 3.8,
+              "width_um": 0.4,
+              "quantum_efficiency": 0.7,
+              "reads": 1
+            },
+            {
+              "name": "thermal 1",
+              "center_um": 10.9,
+              "width_um": 0.6,
+              "quantum_efficiency": 0.6,
+              "reads": 1
+            },
+            {
+              "name": "thermal 2",
+              "center_um": 12.0,
+              "width_um": 1.0,
+              "quantum_efficiency": 0.6,
+              "reads": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "ships",
+        "kind": "receiver",
+        "spacecraft": [],
+        "equipment": "",
+        "boresight_b": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "along_b": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "off_nadir_deg": 0.0,
+        "power_w": 6.0,
+        "standby_power_w": 1.0,
+        "duty_cycle": 1.0,
+        "receiver": {
+          "frequency_mhz": 162.0,
+          "tx_power_w": 12.5,
+          "tx_gain_dbi": 0.0,
+          "message_ms": 26.7,
+          "message_bits": 256,
+          "interval_s": 7.0,
+          "channels": 2,
+          "overlap": 1.6,
+          "rx_gain_dbi": 2.0,
+          "beam_deg": 180.0,
+          "min_elevation_deg": 0.0,
+          "noise_k": 500.0,
+          "bandwidth_khz": 25.0,
+          "snr_db": 9.6,
+          "losses_db": 3.0,
+          "separable": 1,
+          "density_per_mkm2": 20.0,
+          "regions": [
+            {
+              "name": "North Sea",
+              "latitude_deg": 55.0,
+              "longitude_deg": 3.0,
+              "radius_km": 500.0,
+              "transmitters": 2000.0
+            },
+            {
+              "name": "Gulf of Guinea",
+              "latitude_deg": 2.0,
+              "longitude_deg": 3.0,
+              "radius_km": 600.0,
+              "transmitters": 300.0
+            },
+            {
+              "name": "South Atlantic",
+              "latitude_deg": -30.0,
+              "longitude_deg": -15.0,
+              "radius_km": 800.0,
+              "transmitters": 50.0
+            }
+          ]
+        }
+      },
+      {
+        "name": "profiler",
+        "kind": "occultation",
+        "spacecraft": [],
+        "equipment": "",
+        "boresight_b": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "along_b": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "off_nadir_deg": 0.0,
+        "power_w": 25.0,
+        "standby_power_w": 5.0,
+        "duty_cycle": 1.0,
+        "occultation": {
+          "gps": true,
+          "galileo": true,
+          "glonass": false,
+          "beidou": false,
+          "antennas": "both",
+          "azimuth_deg": 55.0,
+          "top_km": 80.0,
+          "bottom_km": 0.0,
+          "rate_kbps": 100.0
+        }
+      },
+      {
+        "name": "altimeter",
+        "kind": "altimeter",
+        "spacecraft": [],
+        "equipment": "",
+        "boresight_b": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "along_b": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "off_nadir_deg": 0.0,
+        "power_w": 80.0,
+        "standby_power_w": 10.0,
+        "duty_cycle": 1.0,
+        "altimeter": {
+          "sensor": "radar",
+          "prf_hz": 2000.0,
+          "output_hz": 1.0,
+          "pointing_arcsec": 360.0,
+          "orbit_error_cm": 1.5,
+          "other_error_cm": 2.5,
+          "repeat_turns": 10,
+          "rate_kbps": 25.0,
+          "frequency_ghz": 13.575,
+          "bandwidth_mhz": 320.0,
+          "pulse_us": 105.0,
+          "peak_power_w": 7.0,
+          "antenna_diameter_m": 1.2,
+          "antenna_efficiency": 0.6,
+          "noise_figure_db": 3.5,
+          "losses_db": 2.0,
+          "backscatter_db": 11.0,
+          "wave_height_m": 2.0,
+          "wavelength_nm": 532.0,
+          "pulse_energy_uj": 120.0,
+          "pulse_ns": 1.5,
+          "divergence_urad": 35.0,
+          "telescope_m": 0.8,
+          "optics_efficiency": 0.4,
+          "detector_efficiency": 0.15,
+          "timing_ps": 480.0,
+          "reflectance": 0.9,
+          "air_transmission": 0.8,
+          "slope_deg": 1.0,
+          "beams": 1,
+          "beam_spacing_km": 3.3
+        }
+      },
+      {
+        "name": "watcher",
+        "kind": "surveillance",
+        "spacecraft": [],
+        "equipment": "",
+        "boresight_b": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "along_b": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "off_nadir_deg": 0.0,
+        "power_w": 15.0,
+        "standby_power_w": 3.0,
+        "duty_cycle": 0.2,
+        "surveillance": {
+          "tracking": "hold",
+          "aperture_mm": 80.0,
+          "focal_length_mm": 120.0,
+          "obscuration": 0.0,
+          "transmission": 0.7,
+          "pixel_pitch_um": 5.5,
+          "pixels_across": 4096,
+          "pixels_along": 4096,
+          "center_nm": 650.0,
+          "width_nm": 400.0,
+          "quantum_efficiency": 0.55,
+          "energy_part": 0.4,
+          "exposure_s": 0.1,
+          "frame_time_s": 10.0,
+          "frames": 1,
+          "read_noise_e": 3.0,
+          "dark_current_e_s": 1.0,
+          "full_well_e": 20000.0,
+          "bits": 12,
+          "compression": 20.0,
+          "snr": 6.0,
+          "sky_mag_arcsec2": 22.0,
+          "min_limb_deg": 5.0,
+          "min_sun_deg": 45.0,
+          "target_size_m": 1.0,
+          "target_albedo": 0.175,
+          "target_range_km": 1000.0,
+          "target_phase_deg": 60.0,
+          "target_rate_arcsec_s": 500.0,
+          "targets": [
+            {
+              "name": "upper stage",
+              "size_m": 4.0,
+              "altitude_km": 600.0,
+              "inclination_deg": 97.6,
+              "raan_deg": 259.4,
+              "latitude_arg_deg": 15.0
+            },
+            {
+              "name": "old satellite",
+              "size_m": 1.5,
+              "altitude_km": 780.0,
+              "inclination_deg": 98.5,
+              "raan_deg": 250.0,
+              "latitude_arg_deg": 20.0
+            },
+            {
+              "name": "fragment",
+              "size_m": 0.1,
+              "altitude_km": 560.0,
+              "inclination_deg": 97.6,
+              "raan_deg": 259.4,
+              "latitude_arg_deg": 8.0
+            }
+          ]
+        }
+      },
+      {
+        "name": "broadband",
+        "kind": "broadband",
+        "spacecraft": [],
+        "equipment": "",
+        "boresight_b": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "along_b": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "off_nadir_deg": 0.0,
+        "power_w": 250.0,
+        "standby_power_w": 50.0,
+        "duty_cycle": 0.2,
+        "broadband": {
+          "frequency_ghz": 13.5,
+          "bandwidth_mhz": 1000.0,
+          "polarisations": 2,
+          "colours": 4,
+          "roll_off": 0.1,
+          "rings": 3,
+          "beam_deg": 5.0,
+          "spacing": 0.866,
+          "antenna_efficiency": 0.6,
+          "sidelobe_db": -20.0,
+          "power_w": 2.5,
+          "losses_db": 2.5,
+          "terminal_g_t_db_k": 12.9,
+          "air_loss_db": 0.35,
+          "margin_db": 1.0,
+          "other_disturbance_db": 20.0,
+          "min_elevation_deg": 25.0,
+          "user_mbps": 50.0,
+          "places": [
+            {
+              "name": "Athens",
+              "latitude_deg": 38.0,
+              "longitude_deg": 23.7
+            },
+            {
+              "name": "Madrid",
+              "latitude_deg": 40.4,
+              "longitude_deg": -3.7
+            },
+            {
+              "name": "Berlin",
+              "latitude_deg": 52.5,
+              "longitude_deg": 13.4
             }
           ]
         }

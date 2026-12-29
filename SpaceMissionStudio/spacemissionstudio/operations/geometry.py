@@ -55,6 +55,10 @@ IAU_EARTH_POLE_DEC_DEG = (90.0, -0.557)  # [deg], [deg/century]
 _SUN_GRID_S = 3600.0  # [s] the Sun's direction is computed hourly and interpolated (it moves ~0.04 deg/h)
 
 
+_RUN_STEP_S = 10.0  # [s] of_whole_run: as the operations section's own (schema.operations.GeometryConfig)
+_RUN_STEPS = 200_000  # [-] of_whole_run: at most
+
+
 class GeometryError(Exception):
     """The geometry cannot be built (a missing series, no orbit)."""
 
@@ -323,6 +327,17 @@ def from_run(result, scenario, start_s: float, end_s: float, step_s: float, sour
                 np.degrees(np.interp(t, azimuth.time_s, unwrapped)) % 360.0,
                 np.interp(t, distance.time_s, np.asarray(distance.data, dtype=float).reshape(-1)))
     return PlanningGeometry(scenario.epoch_utc, source, t, dcm, sun, tracks, views, notes)
+
+
+def of_whole_run(result, scenario) -> PlanningGeometry:
+    """A finished run from its start to its end, every
+    :data:`_RUN_STEP_S`, or in :data:`_RUN_STEPS` steps when it is long."""
+    recorded = [series.time_s for name, series in result.series.items() if name.endswith(".position_N")
+                and name.rsplit(".", 1)[0] in {sc.name for sc in scenario.spacecraft} and len(series.time_s) > 1]
+    if not recorded:
+        raise GeometryError("the run recorded no spacecraft position")
+    start, end = max(float(t[0]) for t in recorded), min(float(t[-1]) for t in recorded)
+    return from_run(result, scenario, start, end, max(_RUN_STEP_S, (end - start) / _RUN_STEPS))
 
 
 def planning_scenario(scenario, end_s: float, step_s: float):

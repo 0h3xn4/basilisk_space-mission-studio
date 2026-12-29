@@ -205,13 +205,49 @@ It is beside the run and leaves out all devices. See
 A scenario can hold the payloads of its spacecraft (`Scenario.payloads`,
 schema 45). A payload is beside the run and changes nothing in it. The app
 computes what it gives in a design case, and along a run with the recorded
-position and attitude.
+position and attitude. You can pass its data, power, heat and detector on
+to the parts that a run and a plan count with. See
+[Payloads](../models/payloads.md).
 
 - **Camera for reflected sunlight:** a line scanner or a frame camera with
   one band or more. The image: ground resolution, strip, signal-to-noise
   ratio, full well and sharpness (MTF). The operation: data, area in a day
   and mean power. See
   [Payload: camera for reflected sunlight](../models/payload-camera.md).
+- **Thermal infrared camera:** with a cooled detector or a
+  microbolometer. The image: the smallest temperature difference (NEdT),
+  the smallest fire, saturation and sharpness. The operation: data and the
+  power of the cooler. See
+  [Payload: thermal infrared camera](../models/payload-infrared.md).
+- **Imaging radar (SAR):** one beam to the side, in strip or spotlight
+  mode. The image: resolution, strip, noise (NESZ) and false images. The
+  operation: pulse repetition, data, area in a day, power and heat. See
+  [Payload: imaging radar (SAR)](../models/payload-radar.md).
+- **Signal receiver:** for ships (AIS), aircraft (ADS-B) or devices on the
+  ground (IoT). The radio link, the area in reach, the messages lost in
+  collisions, and the transmitters noticed in a pass. Along a run, the same
+  for each region that you type. See
+  [Payload: signal receiver](../models/payload-receiver.md).
+- **Weather profiles from GNSS (radio occultation):** a receiver that hears
+  GPS, Galileo, GLONASS or BeiDou satellites rise and set. The profiles in a
+  day, their time, movement and resolution. Along a run, a map and a file
+  with each profile. See
+  [Payload: weather profiles from GNSS](../models/payload-occultation.md).
+- **Altimeter:** with radar for the sea or a laser for ice and land. The
+  error of the height, the footprint, and the distance between the ground
+  tracks when they repeat. Along a run, a map of the track and the gaps at
+  five latitudes. See
+  [Payload: radar or laser altimeter](../models/payload-altimeter.md).
+- **Camera for other satellites and debris:** the faintest and the smallest
+  target that it detects. Along a run, which of the other spacecraft and of
+  your own targets are in sunlight, over the limb, in the picture and
+  bright enough. See
+  [Payload: camera for other satellites and debris](../models/payload-surveillance.md).
+- **Broadband antenna with several beams:** up to 127 beams, drawn on the
+  ground. The capacity of each one counts with the disturbance by the beams
+  of the same colour. Along a run, how long each of your places has a
+  link and how fast it is. See
+  [Payload: broadband antenna with several beams](../models/payload-broadband.md).
 
 ### 3D spacecraft models
 
