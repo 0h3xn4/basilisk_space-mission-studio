@@ -156,7 +156,9 @@ features, is in "Done". These two follow, in this order.
 
   - Result of phase 1: the design with its questions for the owner is
     `docs/cfs/CFS_PLAN.md`, the trial is `docs/developer/cfs-trial/`.
-    Phase 2 starts after the owner's approval.
+    The owner approved it with all its recommendations on 2026-12-29
+    (decisions CFS-11 to CFS-19). Phase 2 builds it in eight milestones,
+    after the ground link is in `develop`.
 
 ### Drop unless a user asks
 

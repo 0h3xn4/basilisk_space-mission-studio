@@ -6,8 +6,9 @@ This is the Phase 1 design for the brief [`CFS_BRIEF.md`](CFS_BRIEF.md)
 the [trial](../developer/cfs-trial/README.md). Phase 1 adds no production
 code, no schema change and no dependency.
 
-**Status: it waits for the owner's approval in writing.** Phase 2 starts only
-after that. Sections 0 and 17 are the parts to read for the decision.
+**Status: approved by the owner in writing on 2026-12-29, with the
+recommendation of each question in section 17.** Phase 2 follows the
+milestones of section 15.
 
 **Contents**
 
@@ -869,6 +870,9 @@ Sizes, with tests: S is under 1,000 lines, M is about 1,500, L is 2,000 to
 | Two runs use one cFS | Mixed messages | The port is in use for the second run. Clear text |
 
 ## 17. Questions for the owner
+
+**Answered on 2026-12-29: "Approve with all recommendations".** Thus the right
+column is the decision (CFS-11 to CFS-19).
 
 | # | Question | Recommendation |
 |---|---|---|
