@@ -1469,6 +1469,18 @@ published the release at 08:36:41. The record of the publication sets the
 front-page `README.md` to 2.36.0. In a shallow clone, fetch the history
 before `metrics.py`: it counts the corrective commits from it.
 
+2.37.0 was prepared on 2026-12-29 by this checklist, on the release
+pull request's branch from `develop`: the work since the 2.36.0 tag,
+#637, #640 to #646 and #648 to #652. It is a minor release because it adds
+features. The scenario file goes from schema version 44 to 46. No result of
+a run changes. It is for Linux and Windows:
+`packaging/releases_without_windows.txt` lists no version. Its new pictures
+showed two faults that the tests missed (LIVE-1, LBL-1). It is the first
+release with the ground link, so the release workflow receives packets from
+each installed package (GL-67). The pull request changes that workflow, so
+CI built both installers before the merge. By GL-17, a person
+who is new to Yamcs does the how-to once before the release.
+
 <!-- check-writing: on -->
 
 ---

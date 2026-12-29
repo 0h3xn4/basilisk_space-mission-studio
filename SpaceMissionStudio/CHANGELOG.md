@@ -12,6 +12,304 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.37.0 (2026-12-29)
+
+SpaceMissionStudio 2.37.0 connects a run to a ground tool, and tells what
+the payloads of your satellite deliver.
+
+**Ground link.** A run sends its telemetry to a ground tool on the same
+computer, for example Yamcs, while it goes on. The ground tool can send
+commands to the run. The app writes the configuration files for the tool.
+**Payloads.** Eight kinds, from a camera and a radar to a signal receiver,
+have their own pages. Each gives what the instrument delivers, its data,
+power and heat.
+**The Earth.** The 3D view shows the Earth 16 times sharper, and what your
+cameras see on the ground. A click on the map gives the times for a picture
+of that place.
+
+The window opens as fast again as before 2.36.0, and the thermal model of a
+detailed satellite is ready faster.
+
+**The results of your runs do not change.** Quaternions have another order
+on the screen: the vector part first, the scalar part last. Saved runs and
+CSV files keep their order.
+
+A scenario saved with 2.37.0 uses schema version 46 (2.36.0 used
+version 44). **2.36.0 and earlier cannot open it.** Every older file
+still opens. The installers are about 90 MB larger, because of the pictures
+of the Earth.
+
+The app comes without warranty. It is not intended for flight or
+operational use without independent verification. **Help › Disclaimer and
+sources...** has the full text, and names the engine, the data and the
+methods that come from others. The pictures of the Earth are from NASA's
+Blue Marble: Next Generation (NASA Earth Observatory), with the sea floor
+from GEBCO.
+
+### Added
+
+- **What the cameras see on the ground.** The 3D View and the 2D map draw
+  the outline of the ground that each mounted camera sees, and the strip
+  that it has covered so far, during a run and in playback. The outline
+  follows the recorded attitude, on the ellipsoid of the Earth, and closes
+  along the horizon when the camera sees past it. **Show** has a switch for
+  each. A spacecraft needs a camera with a field of view on its 3D model
+  (**3D model › Equipment**), and the run needs an attitude. Results do not
+  change. The outline and the strip are for planning and for reading, not
+  for operations. The manual gives the method, its source (Vallado) and its
+  limits.
+- **The ground link's packets have a description** (ground link, milestone
+  1). `spacemissionstudio.ground_link` describes the packets of a run. They
+  hold the ports of the flight software and the state of the spacecraft and
+  its parts. It writes them as a file in XTCE 1.2, with units and alarm
+  limits. The page is `docs/models/ground-link.md`.
+- **The installers build the ground link's part in C++** (ground link,
+  milestone 1). It is an extension of Basilisk that makes the packets in a
+  run.
+- **A run sends its telemetry to a ground tool** (ground link, milestone
+  2). `run --ground-link tcp:10015` sends CCSDS space packets to a tool on
+  this computer while the run goes on, over TCP or UDP. The tool also gets
+  the events of the run as they happen. `ground-link files` writes the
+  files that the tool needs, and `ground-link describe` lists the packets.
+  `sil` has the option too. The API has `api.run(..., ground_link=...)`,
+  `api.ground_link_files` and `api.ground_link_description`. The results of
+  a run are the same with the link and without it.
+- **A ground tool can send commands to a run** (ground link, milestone 3).
+  With `--ground-commands`, a run takes commands to tell the flight software
+  which wheels it may use, to switch an instrument or the transmitter, and
+  the commands of a flight software program (`sil`). The run checks and
+  answers each one. It writes them into a record, and `--repeat-commands`
+  gives the same results again, bit for bit. A comparison of two runs shows
+  whether commands took part.
+- **The scenario file says which packets go out and how often** (ground
+  link, milestone 3; schema version 46). A spacecraft can have a
+  `ground_link` with the intervals of its packets, and with names, units and
+  ranges for the commands of its flight software program.
+- **Files for Yamcs and AIT-Core** (ground link, milestone 4).
+  `ground-link files --tool yamcs` writes a configuration folder for the
+  Yamcs server, and `--tool ait` the telemetry files of AIT-Core. A plugin
+  can add a writer for another tool (`api.add_ground_tool_writer`). The app
+  does not start a ground tool and has no part of one.
+- **The window has the ground link** (ground link, milestone 5). **Run ›
+  Run** has a section **Ground link**: the transport, the port, commands on
+  or off, and the files for the ground tool. During the run it shows the
+  packets, the commands and the events. **Results › Ground Link** has the
+  same tables after the run, and repeats a run with its commands.
+  **Scenario › Ground link** sets which packets go out and how often.
+- **A how-to for a run in Yamcs** (ground link, milestone 5).
+  `docs/user-manual/ground-link.md` goes from a scenario to its telemetry in
+  Yamcs. **How-to** on **Run › Run** opens it in the app. The glossary
+  explains the words, such as APID and XTCE.
+- **Radar and laser altimeters as a payload** (decisions PAY-21 to PAY-23).
+  **Scenario › Payloads** gives the error of the height, the footprint, and
+  the distance between the ground tracks when they repeat. After a run, a
+  map shows the ground track. Jason-3's 127 orbits in 9.9156 days and its
+  315.55 km between the tracks come out as published. Template 55 has one.
+- **A broadband antenna with several beams as a payload** (decisions PAY-27
+  to PAY-30). **Scenario › Payloads** gives the capacity of up to 127
+  beams, and draws them on the ground. Beams that use the same part of the
+  band disturb each other. After a run, a table shows how
+  long each of your places has a link. The published data rates of three
+  constellations come out within 1 Mbit/s of 559 to 674 Mbit/s. Template 55
+  has one.
+- **Thermal infrared camera as a payload** (decisions PAY-13 and PAY-14),
+  with a cooled detector or a microbolometer. **Scenario › Payloads** gives
+  the smallest temperature difference (NEdT), the smallest fire, the
+  saturation, the sharpness, the data and the power of the cooler. The
+  numbers are compared with Landsat 8 TIRS and with CIRC. Template 55 has
+  one.
+- **Weather profiles from GNSS (radio occultation) as a payload** (decisions
+  PAY-18 to PAY-20), with GPS, Galileo, GLONASS and BeiDou. **Scenario ›
+  Payloads** gives the profiles in a day, their time, movement and
+  resolution. After a run, a map shows where each one is, and **Save
+  CSV...** writes them all. A day of MetOp has 641 profiles, against 636 in
+  a published simulation. Template 55 has one.
+- **The payloads on the globe and the 2D map** (decision PAY-31). The
+  outline of a camera, a radar, an altimeter or a broadband antenna shows
+  on the ground, with the strip that it has covered. The times at which a target is in view count them too.
+- **Pass the values of a payload on to the run** (decisions PAY-7 to PAY-9).
+  **Scenario › Payloads** gives the data and the power of a payload to an
+  instrument of the memory and the battery, its heat to a node of the
+  thermal model, and its detector to the operations plan. It does this only
+  when you select **Pass on**. A warning tells when the payload was edited
+  after that. The command `payloads` has `--pass-on`.
+- **Imaging radar (SAR) as a payload** (decisions PAY-10 to PAY-12).
+  **Scenario › Payloads › Add** now offers the kinds of payload. The radar
+  has a strip and a spotlight mode. The page gives its resolution, noise,
+  false images, pulse repetition, data, power and heat, from the design and
+  along a run. The numbers are compared with TerraSAR-X and Sentinel-1.
+  Template 55 has a radar next to its camera.
+- **Signal receiver as a payload** (decisions PAY-15 to PAY-17), for ships
+  (AIS), aircraft (ADS-B) or devices on the ground (IoT). **Scenario ›
+  Payloads** gives the area in reach, the radio link, the messages lost in
+  collisions and the transmitters noticed in a pass. After a run, it gives
+  the same for each region that you type. The numbers are compared with
+  Reports ITU-R M.2084 and M.2413. Template 55 has one for ships.
+- **A camera for other satellites and debris as a payload** (decisions
+  PAY-24 to PAY-26). **Scenario › Payloads** gives the faintest and the
+  smallest target that it detects. After a run, a table shows which of the
+  other spacecraft and of your own targets it detected, and when they were
+  in sunlight and bright enough. The published goals of the Space-Based
+  Visible sensor come out within 0.6 magnitudes for high orbits. Template
+  55 has one.
+- **Payloads, with a camera as the first kind** (decisions PAY-1 to PAY-6,
+  schema 45). The new page **Scenario › Payloads** tells what a line-scan or
+  frame camera with one band or more gives: the ground resolution, the
+  strip, the signal-to-noise ratio, the sharpness, the data, the area in a
+  day and the mean power. After a run it shows the same along the run, with
+  the recorded attitude and the Sun at the place. The command `payloads`
+  does it without the window. Template 55 is the example. A payload is
+  beside the run, so no existing result changes.
+- **Targets on the globe and the map.** The 3D View and the 2D map mark
+  the targets of **Scenario › Operations**, and highlight each one while a
+  camera sees it, during a run and in playback. The Timeline lists these
+  times (**Targets in view**) beside the planned activities. They come from
+  the recorded attitude: they tell what the camera saw, not the plan.
+- **Click the map to plan a picture.** A click on the 2D map opens a panel
+  with the place and the times at which a spacecraft of the run can take a
+  picture of it, with the angle off nadir and the elevation of the Sun.
+  **Add target** puts the place into **Scenario › Operations**. Clouds, the
+  time to turn, power and memory play no part in these times; **Run ›
+  Plan** looks at the last three. For planning, not for operations.
+- **A camera on the satellites of templates 35 and 36**, at the opening of
+  their telescope, with a field of view of 15° (from the swath and the
+  altitude of Landsat 8; NASA and USGS). Their results do not change.
+
+### Changed
+
+- **The telemetry of a SIL run leaves from C++** (ground link, milestone
+  2). `sil --telemetry-port` sends the same bytes as before.
+- **Quaternions are shown as Markley and Crassidis write them.** The 3D
+  view, the plots, the readout, **Compare** and **Results › Output** now
+  show the vector part first and the scalar part last: q1, q2, q3 and
+  "q4 (scalar)". The 3D view of 2.36.0 showed the scalar part first, as
+  "q0 (scalar)". The attitude is the same: only the order and the names
+  changed, not the signs. The results, the saved runs, the CSV files and
+  the firmware interface keep their order, with the scalar part first.
+- **The Sun sensors' fields of view are off at first in the 3D view.**
+  Their wide cones hid the spacecraft. **Show › Sun sensor fields of
+  view** shows them. **Fields of view and plumes** sets the others, as
+  before.
+- **The Earth in the 3D View is 16 times sharper.** Close up it now shows
+  0.6 km for each pixel at the equator, before 10 km. The view loads only
+  the part that you see, so it opens as fast as before. The picture is
+  NASA's Blue Marble: Next Generation (July 2004, NASA Earth Observatory).
+  The sea now shows its floor, from the data of GEBCO: that is how deep it
+  is, not how it looks. The 2D map uses the same new picture. The
+  installers grow by about 90 MB. An install from source draws the view
+  without the C++ part, and its Earth keeps 10 km for each pixel.
+- **Orbits, ground tracks and arrows in the 3D View are thicker:** 2 pixels
+  for the lines and 2.5 for the arrows, before one pixel. The heads of the
+  arrows are wider too. On a screen with small pixels the lines are now as
+  wide as on any other.
+- **A thermal model of a detailed satellite is ready faster** (decision TSP-1). The search for the parts that
+  touch face to face took 1 to 5 s for each of the detailed 3D models. It now takes 0.1 to 0.2 s. The contacts,
+  their areas and the results stay the same: the areas differ by less than 1e-11 of their value.
+
+### Fixed
+
+- **The plots show the whole run when it ends.** In some runs, **Results ›
+  Plots** stopped at the last picture drawn during the run, up to 0.3 s
+  before its end. A run of 24 hours then showed 22, until you
+  changed something on the page. This was also so in earlier releases. The
+  results, the saved runs and the exports were always complete.
+- **The window opens as fast again as before 2.36.0.** In 2.36.0 every
+  template got a detailed 3D model, and Home read and checked each model
+  in full to show the cards. That doubled the time the window took
+  to build (0.85 s to 1.72 s on one test machine). Home now reads only
+  what a card shows. Opening a template still reads and checks the whole
+  file.
+- **Ground stations and targets stay visible close to the Earth.** The 3D
+  View hid those away from the equator when the camera was near the ground, for
+  example beside a satellite in a low orbit. In 2.36.0 and earlier this
+  was so for the ground stations.
+
+### Documentation
+
+- **The ground link in the requirements, the interface document and the
+  security analysis** (ground link, milestone 6): SRS-F-33, ICD-13 and S-20.
+  A check in the installer builds makes sure that no code of a ground tool is
+  in a package.
+- The manual, the glossary and the sources define the convention of the
+  quaternions. The developer documentation asks for it in new work.
+
+### Who should update
+
+- **Everyone who tests with a ground tool:** Yamcs, AIT-Core or a tool that
+  reads XTCE can now show a run. Start with
+  `docs/user-manual/ground-link.md`.
+- **Everyone who sizes a payload or plans pictures:** template 55 has the
+  payloads, and templates 35 and 36 have a camera.
+- **Everyone who has long runs:** in earlier versions, the plots could stop
+  short of the end of a run until you changed something on the page.
+- **Everyone who reads quaternions in the window:** the scalar part is now
+  the last one. A script that reads saved runs or CSV files needs no change.
+- **Everyone who shares scenario files:** the scenario file goes from
+  schema version 44 to 46. **A file saved with 2.37.0 does not open in
+  2.36.0 or earlier.** Every file saved with an earlier version opens. A
+  team updates together.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.37.0_amd64.deb` replaces 2.36.0. On Windows, the
+  setup program does the same. The files are about 90 MB larger. Check each
+  file against `SHA256SUMS-linux` or `SHA256SUMS-windows`, or its signed
+  provenance with `gh attestation verify <file> --repo
+  0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **The ground link stays on one computer.** It uses only the address
+  127.0.0.1, because it has no password and no encryption. It is for a
+  simulation, not for a real spacecraft. AIT-Core gets the telemetry, but
+  cannot send commands. The app contains no ground tool: get it from its
+  makers.
+- **A payload is beside the run.** Its data, power and heat count in a run
+  only after you select **Pass on**. The numbers are first estimates. The
+  page of each kind lists what it leaves out.
+- **The view of a camera on the ground has no clouds and no terrain.** It
+  starts at the centre of the spacecraft.
+- **An install from source has no C++ parts.** It has no ground link, and
+  its Earth keeps 10 km for each pixel. It shows the web pages and uses the
+  Python calculations, as before. The results are the same.
+- **Arms, booms and docking are first models.** The segments are rigid.
+  Drag, solar pressure and shadows do not see them. Spacecraft that miss
+  the port go through each other in a run; a contact study shows the
+  touch, beside the run. The control gains do not change when two
+  spacecraft join. The model pages list every limit.
+- **A guided approach has an ideal force and exact navigation.** It uses no
+  thrusters and no propellant of a tank, and it has no abort.
+- **The body rate shows in the 3D view after the run**, not while it goes
+  on.
+- **The 3D views need OpenGL 3.3** in the installed app. Without it, for
+  example in some virtual machines, the view says so in place of the
+  picture.
+- **NumPy's developers call its build with GCC on Windows experimental.**
+  The project runs NumPy's own tests on each build, and compares every
+  template of the installed app with its recorded results.
+- **The Windows app cannot read STEP files.** Import STL, OBJ or glTF. On
+  Linux, STEP import needs the optional reader, which the installers do not
+  carry.
+- **The command of magnetic torque rods can differ a little between
+  computers.** In a few steps, Basilisk's solver does not converge, and the
+  last digits decide the result (decision CI-12).
+- **The orbit tools are first estimates.** Orbit knowledge comes from
+  noise and geometry, not from an orbit determination. Coverage has no
+  clouds and no terrain. Each page names what it leaves out.
+- **A SIL run does not run the Mission Sequence.** A flight software export
+  and SIL refuse a spacecraft with a detumble or a guided approach.
+- **Firmware in the loop runs on your computer, not on your board.** It
+  shows errors in the code's logic. It does not show the timing, the
+  registers or the drivers of the target processor.
+- **A run has no relativity and no tides.**
+  `docs/reference/limitations.md` estimates what that leaves out.
+- **Meshed thermal models still take the longest** of all analyses.
+- **A Monte Carlo batch has no signature.** The app cannot tell if
+  someone changed the numbers in the summary of a batch that you
+  received.
+- **The coarse sun sensors and the thermal sensor read the eclipse a
+  little behind their own time.** The delay is half a step with rkf78 and
+  dp87, and a whole step with the other integrators. Their output differs only in
+  the one step at a shadow entry or exit (decisions SIM6-1, AR-8).
+
 ## 2.36.0 (2026-12-29)
 
 SpaceMissionStudio 2.36.0 simulates spacecraft with moving parts. Robotic

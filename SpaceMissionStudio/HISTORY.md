@@ -26275,3 +26275,43 @@ The records: SRelD issue 96 ("How 2.36.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md`, the front-page `README.md` and the examples in the issue
 forms (2.36.0).
+
+## Release 2.37.0 prepared (2026-12-29)
+
+A minor release for Linux and Windows: it adds features. The scenario file
+goes from schema version 44 to 46.
+
+Contents since 2.36.0 (`git log 7823428..develop`):
+- the ground link: its design (#637), the link itself (#644) and the test
+  that no Python runs in a step (#652), GL-1 to GL-65;
+- eight kinds of payload with template 55 (#643 and #649, PAY-1 to PAY-31);
+- the ground that the cameras see, targets, and picture times on the map
+  (#642, FOV-1 to FOV-9);
+- quaternions with the scalar part last, and Sun sensor cones that are off
+  at first (#641);
+- the sharper Earth and thicker lines (#650, GLB-1 to GLB-5);
+- Home without a full check of each template (#646), and the search for
+  thermal contacts (#648, TSP-1);
+- a test of Basilisk's logger (#645), the design and the trial of a link to
+  NASA's cFS (#651, no part of the app), and the record of the 2.36.0
+  publication (#640).
+
+Corrected on the way, with a test for each. The new pictures showed both:
+- the plots could stop short of the end of a run (LIVE-1, SRelD K-63);
+- the 3D view hid ground stations and targets near the camera, away from
+  the equator (LBL-1, SRelD K-64).
+
+New in the release workflow: `packaging/check_ground_link.py` runs in each
+installed package and receives the packets of a run (GL-67).
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.37.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.37.0` moved the waiting entries under
+2.37.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. SRelD issue 97 records the release, with the
+closed problems K-63 and K-64 and the limitations K-65 and K-66. The SDP,
+SRS, ICD (a change record row), CSD, SUM, `releasing.md` and both
+`README.md` files are up to date. The PDF editions are rebuilt.
+
+No result of a run changes. The space weather is not refreshed: no package
+carries it since #440, and the app fetches it on its first start.

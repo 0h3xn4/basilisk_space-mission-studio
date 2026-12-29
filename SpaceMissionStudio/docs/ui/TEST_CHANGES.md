@@ -6790,3 +6790,226 @@ end. Steps 2 and 3 are unchanged. It failed before the change after
 New test, no old test changed:
 `tests/test_thermal_mesh.py::test_a_part_in_a_moved_group_is_meshed_where_it_sits`
 (MG-1). It fails without the fix: the elements lie at the body's origin.
+
+## What the cameras see on the ground (2026-12-29)
+
+- `tests/test_footprint.py` (new): the outline against plain geometry and
+  against the sight test of `analyses.coverage`, the steps between two
+  frames, and areas over the date line and around a pole.
+- `tests/gui/test_ground_map.py`: the strip and the outline on the 2D map,
+  a camera narrower than a pixel, and the strip painted in steps.
+- `cpp/tests/test_native_view3d.py`: the outlines of the C++ view against
+  `engine.footprint`, the strip forward and backward, its switch, a run
+  without an attitude and a live run.
+- `tests/gui/run_view.py`: the helper `with_camera`.
+
+No test was removed or made weaker.
+
+## 2026-12-29: ground link, the window
+
+- `tests/gui/test_workspace.py`: the scenario tree has one more page,
+  "Ground link", after "Payloads".
+- `tests/gui/test_help.py`: `test_the_other_bundled_pages_are_the_current_pages`
+  had a name for two pages. It now checks the how-to of the ground link too.
+- `tests/gui/test_field_editability.py`: the fields of `ground_link` are
+  edited on **Scenario › Ground link**. The test of that page is named.
+- `cpp/tests/ground_link_runs.py`: the helper `Commander` moved here from
+  `cpp/tests/test_ground_commands.py`, so the window's tests use it too.
+- `tests/gui/test_exports_page.py`:
+  `test_the_page_can_go_while_the_report_is_written` gave the worker a
+  delay of 0.5 s to delete the page in. A loaded CI runner took longer, and
+  the test failed. The worker now waits until the page is gone.
+
+No assertion was removed or made weaker.
+
+## 2026-12-29: ground link, the fields of a spacecraft
+
+- `tests/gui/test_field_text.py`: the check that each number of a spacecraft
+  has a title in the spacecraft editor leaves out `ground_link`. That section
+  has a page of its own, **Scenario › Ground link**.
+- `tests/gui/test_field_errors.py`: for the same reason, `ground_link` is the
+  one field of a spacecraft without a place in the spacecraft editor. A new
+  test shows that a problem about it opens its page.
+
+## Home reads only what a template card shows (2026-12-29)
+
+- New `tests/gui/test_home_reads_templates_lightly.py`. For every
+  template, the summary read gives the same card texts as the full read,
+  without the 3D models. Home builds its cards without one full read of
+  a template; before the change it made 54 (decision PERF-1).
+- `tests/gui/test_live_run_3d.py`: the live run goes at 100× real time
+  (86 s), so it still goes on during the checks, then finishes as fast
+  as possible. This is the change PR 642 makes, taken over as it is.
+  On a busy Linux CI runner, making the 3D page outlasted the 8.6 s run
+  (twice in a row on PR 646).
+
+## pytest's walk over the loggers and a thread that adds loggers (2026-12-29)
+
+- New `tests/test_logger_walk.py`: a thread adds 1,000 loggers while
+  the test enters pytest's `catching_logs` again and again. Before the
+  change in `tests/conftest.py` it failed with "dictionary changed size
+  during iteration" in every run (decision CI-13).
+
+## Altimeters (2026-12-29)
+
+- `tests/test_payload_altimeter.py` (new): the repeat, the beam, the
+  footprint and the noise against Jason-3 and ICESat-2, the mean axis
+  against Basilisk's map, and the crossings along a run.
+- `tests/gui/test_payload_editor.py`: the two new entries of the Add menu,
+  and the ground track on the map. `tests/gui/test_field_editability.py`:
+  the fields. `tests/test_template_claims.py`: the claims of template 55.
+
+## A broadband antenna with several beams (2026-12-29)
+
+- `tests/test_payload_broadband.py` (new): the pattern, the modulations and
+  the speeds against published numbers, the colours, the areas on the
+  ground, and a run with places.
+- `tests/gui/test_payload_editor.py`: the new entry of the Add menu, and the
+  drawing of the beams. `tests/gui/test_field_editability.py`: the fields.
+  `tests/test_template_claims.py`: the claims of template 55.
+- `tests/field_probe.py`: it knows the unit dB/K of a field name.
+
+## Thermal infrared camera (2026-12-29)
+
+- `tests/test_payload_infrared.py` (new): the camera against the published
+  values of Landsat 8 TIRS and CIRC, Planck's law against its known sum, the
+  saturation temperature put in as the scene, the cooler, and a run by day
+  and night.
+- `tests/gui/test_payload_editor.py`: a new payload of each kind has numbers
+  and no note. `tests/gui/test_field_editability.py`: the fields for both
+  kinds of detector. `tests/test_template_claims.py`: the claims of template
+  55 about its infrared camera.
+
+## Weather profiles from GNSS (2026-12-29)
+
+- `tests/test_payload_occultation.py` (new): the profiles of a day against a
+  published simulation, the slots and drifts against the published ones, the
+  bending against Bouguer's integral, and a run against the design case.
+- `tests/gui/test_payload_editor.py`: the new entry of the Add menu, and the
+  map with the profiles of a run. `tests/gui/test_field_editability.py`: the
+  fields. `tests/test_template_claims.py`: the claims of template 55.
+
+## The payloads on the globe and the map (2026-12-29)
+
+- `tests/test_footprint.py`: which payloads have an outline, its width on
+  the ground against the design case, and a payload on a mounted camera.
+
+## Passing a payload on to the run (2026-12-29)
+
+- `tests/test_payload_pass_on.py` (new): the instrument, the heat source and
+  the detector, the check of old values, what is missing, a run that counts
+  with them, and the command.
+- `tests/gui/test_payload_editor.py`: **Pass on** as an edit of the
+  scenario. The form of a payload stays open after **Undo**.
+
+## Imaging radar (2026-12-29)
+
+- `tests/test_payload_radar.py` (new): the radar against the published
+  values of TerraSAR-X and Sentinel-1, the published broadening of two
+  windows, each echo against each pulse, the version of the section, the
+  heat, and a run against the design case.
+- `tests/gui/test_payload_editor.py`: the menu of **Add**, and the form of a
+  radar. The tests that pressed **Add** now choose the camera there.
+- `tests/gui/test_field_editability.py`: the fields of a radar in both
+  modes. `tests/test_template_claims.py`: the claims of template 55 about
+  its radar. `tests/data/scenario_hashes.json`: the new payload in 55.
+
+## Signal receiver (2026-12-29)
+
+- `tests/test_payload_receiver.py` (new): the collisions, the reach and the
+  link against Reports ITU-R M.2084 and M.2413, the area of a round beam and
+  ALOHA against their formulas, and a region along a run.
+- `tests/gui/test_payload_editor.py`: a new payload of each entry of the
+  Add menu (before: of each kind) has numbers and no note. A receiver shows
+  its regions after a run. `tests/gui/test_field_editability.py`: the fields
+  of a receiver. `tests/test_template_claims.py`: the claims of template 55
+  about its receiver.
+
+## A camera for other satellites and debris (2026-12-29)
+
+- `tests/test_payload_surveillance.py` (new): the faintest target, the full
+  pixel and the light of the Sun against published numbers, the geometry
+  of shadow, limb and picture, and a run with another spacecraft.
+- `tests/gui/test_payload_editor.py`: the new entry of the Add menu.
+  `tests/gui/test_field_editability.py`: the fields.
+  `tests/test_template_claims.py`: the claims of template 55.
+- `tests/field_probe.py`: it knows the unit arcsec/s of a field name.
+
+## Payloads (2026-12-29)
+
+- `tests/test_payloads.py` (new): the geometry against the sine rule, the
+  camera against the published values of Sentinel-2 and Pléiades, the
+  telescope's MTF against an overlap that is counted on a grid, the section
+  in the file, a run against the design case, and the command `payloads`.
+- `tests/gui/test_payload_editor.py` (new): the page **Payloads**, its
+  numbers after an edit, and a payload along a run.
+- `tests/test_template_claims.py`: the claims of template 55.
+- `tests/golden_capture.py`: three series of template 55 have a tolerance of
+  their own, about ten times the measured difference. These are the command
+  of the torque rods, the wheel speeds and the control torque. The rods of
+  its spacecraft make a system that is nearly singular, as in template 51.
+  Rounding decides at which step it does not converge.
+- `tests/gui/test_field_editability.py` and
+  `tests/gui/test_dialogs_fit_the_screen.py` have the page too.
+- `tests/data/scenario_hashes.json` and the scenarios in
+  `tests/data/simple_satellites/`: `schema_version` 45, and no other line
+  of them changed. `tests/gui/test_home.py`: 55 templates.
+
+## Quaternions as Markley and Crassidis write them; the Sun sensors' switch (2026-12-29)
+
+| Test | Change | Why |
+|---|---|---|
+| `cpp/tests/test_view3d.cpp` `theQuaternionIsRightWhateverPartIsLargest`, `theSheetsSayWhatTheFrameShows`, `theBodyRateIsFromInertialAxesWhateverTheReference`, `aLiveRunSaysWhenItsBodyRateComes` | the scalar part is the last one, named "q4 (scalar)"; one more row, the heading with the convention | VAL-7 |
+| `cpp/tests/test_native_view3d.py` `test_the_values_are_the_run_s_own_elements_and_attitude` and the template 03 test | the same names and order, still compared with Basilisk's `C2EP` | VAL-7 |
+| `cpp/tests/test_view3d.cpp` `theQuaternionGivesTheAttitudeMatrixOfMarkleyAndCrassidis` | new | VAL-7 |
+| `tests/gui/test_quaternion_order.py` | new: plots, readout, Compare, Output, the calculation, and a CSV that keeps its order | VAL-7 |
+| `cpp/tests/test_view3d.cpp` `theSunSensorsHaveASwitchOfTheirOwn`, `tests/gui/test_mission_view.py` `test_the_sun_sensors_cones_are_hidden_until_they_are_switched_on` | new | VAL-8 |
+
+## Found while the pictures of 2.37.0 were taken (2026-12-29)
+
+- `tests/gui/test_results_widget.py`:
+  `test_the_end_of_a_run_is_drawn_right_after_a_live_chunk` (new, LIVE-1).
+- `tests/gui/test_ground_map.py`:
+  `test_a_station_is_seen_from_close_above_and_not_from_behind_the_earth`
+  (new, LBL-1), at three latitudes. Two of them failed before the change, in
+  the C++ view and on the web page.
+- `cpp/tests/test_native_view3d.py`:
+  `test_a_target_is_seen_from_a_low_orbit` (new, LBL-1).
+- `tests/test_release_workflow.py`: both installers are checked with
+  `packaging/check_ground_link.py`, and what that script counts (new, GL-67).
+
+No test was removed or made weaker.
+
+## A sharper Earth in the 3D view (2026-12-29)
+
+- `tests/gui/test_earth_squares.py` (new): the squares of the Earth are
+  complete, JPEG, at the right place and the files that are listed.
+- `cpp/tests/test_view3d.cpp`, `cpp/tests/test_native_view3d.py`: which
+  squares are drawn, a sharper Earth near it, and the widths of the lines.
+- `tests/gui/test_payload_editor.py`:
+  `test_the_beams_of_a_broadband_antenna_are_drawn` compared the colour of
+  a line 1.5 px wide. Where the font puts the line between two pixels, both
+  are a mix with the background, and the test failed on Windows by 61
+  against 60. It now draws at four times the size, where the line covers
+  whole pixels, and the colour must match within 6 instead of 60.
+
+No test was removed or made weaker.
+
+## Targets on the map (2026-12-29)
+
+- `tests/test_target_views.py` (new): the views against plain geometry, the
+  same views from a run in pieces, areas, and a place as a target of a
+  scenario with and without an operations section.
+- `tests/gui/test_map_targets.py` (new): the marks on the map and on the
+  globe, the panel of a place, adding and undoing a target, a live run and
+  the Timeline.
+- `tests/test_footprint.py`: `strip_standpoints` also gives the times.
+- `tests/gui/test_plot_items.py`: the colour rules are checked for the new
+  event kind too.
+- `tests/data/scenario_hashes.json`: the recorded hashes of templates 35 and
+  36, which have a camera now. The other templates keep theirs.
+- `tests/gui/test_live_run_3d.py`: the live run goes at 100× real time until
+  its checks are done, and then as fast as possible. At 1000× it lasted 8.6 s,
+  so on a slow machine it was over before the checks.
+
+No test was removed or made weaker.

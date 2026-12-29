@@ -21845,3 +21845,719 @@ What changed:
   results between parts of a run), the handshake with a program before a
   run, the time limits of the compiler search in `fil/compilers.py`, and
   the durations that a report or the log shows.
+
+## FOV-1 to FOV-5: what the cameras see on the ground (2026-12-29)
+
+Burki asked on 2026-12-29 for sensors that project their field of view on
+the Earth, as an aid to plan pictures of places. This is the first part:
+the outline and the ground covered.
+
+- **FOV-1: a field of view is a closed loop of directions in the body
+  frame** (`engine.footprint.GroundLook`), not a half-angle. A cone has 48
+  points. Other shapes need no other code in the globe or in the map.
+  `footprint.ground_looks` is the one place that says what looks at the
+  ground.
+- **FOV-2: the outline is worked out twice.** The C++ view does it from the
+  samples that it has (`cpp/view3d/footprint.cpp`), so a live run calls no
+  Python for it (NP-1). The 2D map does it in Python in its worker
+  (`engine/footprint.py`). A test holds the two together to 10 m, and
+  another holds the Python one against the sight test of
+  `analyses.coverage`.
+- **FOV-3: the places are those of the run.** The outline uses the recorded
+  attitude and the Earth-fixed frame of the run, on the WGS-84 ellipsoid.
+  The spacecraft is a point, as in `analyses.coverage`. A direction that
+  misses the ground gives a point of the horizon, so an outline is always
+  closed. It has the colour of the ground track.
+- **FOV-4: the strip is the area that the outline swept.** Between two
+  frames the spacecraft follows the cubic through both states and turns
+  steadily, in steps of 3° or less over the ground. Frames more than 45°
+  apart are not joined, because the run does not tell what lies between
+  them. Ground covered twice is not darker: the globe marks each pixel once
+  (a stencil buffer), and the map draws an opaque layer translucent. The
+  globe keeps at most six pieces of 900,000 corners for each camera.
+- **FOV-5: no outline without a recorded attitude.** A spacecraft without
+  one is drawn facing the Earth. An outline from that would look like a
+  result and be none.
+
+The file format and the results do not change. The library `sms_view3d` has
+version 3 of its interface.
+
+## The cFS interface, phase 1: trial and design (CFS-1 to CFS-19, 2026-12-29)
+
+The owner's brief is `docs/cfs/CFS_BRIEF.md`. The design is
+`docs/cfs/CFS_PLAN.md`, the measurements are in
+`docs/developer/cfs-trial/`. These are its choices where the brief says nothing or leaves the
+choice to phase 1:
+
+- **CFS-1 The link is a Basilisk extension,** built with `bsk-sdk` 2.13.0. It
+  read and wrote the messages of the flight software in the trial, with no
+  Python function of its own in a step.
+- **CFS-2 CI_LAB and TO_LAB carry the messages.** Their delay has a limit
+  (7.7 ms) and each ground tool knows them. SBN is quicker most of the time,
+  but 187 ms for its slowest answers. It stays an option.
+- **CFS-3 The message IDs start at `0x0A00` and `0x1A00`.** The brief's
+  `0x0900` is the base of the second processor of the sample mission.
+- **CFS-4 The data of a port are the Basilisk message as it is.** A C
+  structure in a generated header describes them.
+- **CFS-5 One correction of the time** after `SET_TIME`, with `ADD_ADJUST`.
+  None during a run, because a jump of the time can skip a stored command.
+- **CFS-6 `simSynch` works with an accuracy of 0.1 ms.** Its default of 10 ms
+  lets each step start early.
+- **CFS-7 A run with cFS has its own process.** In the process of the window,
+  a run at real time was up to 1.5 s late while another Python thread
+  computed, because models of the app are Python in each step. In its own
+  process it was 1.1 ms late at most.
+- **CFS-8 SMS sends the sample command of LC** right after each monitor
+  message, so that LC counts the samples of the simulation.
+- **CFS-9 The switch, the address and the ports belong to the run,** not to
+  the scenario file, as in GL-8.
+- **CFS-10 SMS writes table source files, not compiled tables.** The user's
+  cFS build checks them, and SMS needs no cFS tool.
+
+Phase 1 used one authorisation of the brief's section 4: `bsk-sdk` as a build
+tool, in the trial only. The app, the scenario format, the golden files and
+the dependencies did not change.
+
+**The owner's answers.** On 2026-12-29 the owner approved the design and the
+recommendation of each question in the plan's section 17: "Approve with all
+recommendations".
+
+- **CFS-11 The adapter is one fixed C file with a generated table (Q1).** The
+  brief said "generated C". Users then need no compiler.
+- **CFS-12 LC must decide in the same sample as the app, and the command may
+  come up to 1.1 s later (Q2),** because SC acts once each second.
+- **CFS-13 The SIL exchange moves to C++ before the stored commands (Q3).** A
+  user's own program gets its cFS link only after that.
+- **CFS-14 The rule on Python does not cover the app's models in simulated
+  time (Q4),** as NP-2 says, if a run with cFS has its own process.
+- **CFS-15 Windows with cFS in WSL is "not tested" (Q5)** in the first
+  version. A person with Windows tries it once before the release.
+- **CFS-16 A cFS on another computer: not in the first version (Q6).**
+- **CFS-17 The owner, or a person new to cFS, does the how-to once before the
+  release (Q7).**
+- **CFS-18 The firmware loops and the pace of the live view move to C++ (Q8),**
+  as M8, after the release with cFS.
+- **CFS-19 A block `cfs` in the scenario file (Q9),** with a schema step and a
+  migration. The switch and the address stay out of it.
+
+## 2026-12-29: ground link, commands and exact repeats (GL-38 to GL-47)
+
+Milestone 3 of `docs/ground-link/GROUND_LINK_PLAN.md`.
+
+- **GL-38. A run takes no commands unless the user allows it.** It answers
+  each command with `COMMANDS_OFF`. A ground tool that sends one by mistake
+  then learns why nothing happens.
+- **GL-39. The module that takes the commands runs first in each step.** The
+  plan says right before the flight software. First in the step is one place
+  for all commands: a wheel, an instrument and a program see the command in
+  the same step.
+- **GL-40. The code of a command is its place in the description.** The
+  identifier of the description covers the list, so a code from another
+  scenario is refused.
+- **GL-41. `SET_DEVICE_POWER` switches the instruments and the
+  transmitter.** Each has its own Basilisk module with an input for this. The
+  plan also names loads. The constant load of a spacecraft is one module
+  with one number, so it has no device to switch.
+- **GL-42. Each instrument gets a power module that gives its power back
+  while it is off.** The instruments' power is one load in the simulation.
+  The new module adds exactly 0 while the device is on, so a run without a
+  command has the same bits. It is there only in a run that takes commands.
+- **GL-43. A SIL run has no `SET_WHEEL_AVAILABLE`.** The program does the
+  flight software's work. The modules that read the message fly only as a
+  reference beside it.
+- **GL-44. There is one record for each spacecraft**,
+  `ground_commands_<spacecraft>.txt`, in the form of the commands of a SIL trace. For one
+  program, the two files are the same.
+- **GL-45. The first step of a later segment of a long run takes no
+  command.** It has the time of the last step of the segment before it. So
+  each time in a record belongs to one step, and a repeat finds it again.
+- **GL-46. The block `ground_link` is a part of the spacecraft** (schema
+  46). Each spacecraft has its own packets and its own program. A name in it
+  that the run does not have stops the run with a message, because a wrong
+  name would else do nothing without a word.
+- **GL-47. A command table that does not fit the program is an error.** It
+  would show a number under a wrong name. A run without the program does not
+  read the table.
+
+## 2026-12-29: ground link, the description, its file and the extension (GL-21 to GL-29)
+
+Milestone M1 of `docs/ground-link/GROUND_LINK_PLAN.md`.
+
+- **GL-21. The packets of the ports keep their order and names.** They are
+  those of the export's `icd.xtce.xml`, in layout 2. The export's own file
+  keeps layout 1, byte for byte.
+- **GL-22. The description comes from the built simulation, not from the
+  scenario alone.** Thus a packet exists exactly when the run has the part,
+  and the link gets the place of each value from the same reading. The
+  build takes about 0.1 s.
+- **GL-23. A flight software that the export cannot take has no packets of
+  ports.** The reason is kept, so the app can show it. The state packets
+  exist.
+- **GL-24. The direction of the Sun is that of the navigation message.** No
+  message of the simulation gives it alone. The results use the same
+  message. A run without an attitude flight software has the illumination
+  only.
+- **GL-25. The packet of the wheels has no commanded torque.** The torque
+  message of the flight software is a packet of a port already. A second
+  copy could differ when the wheels limit it.
+- **GL-26. A value on its limit is an alarm**, except the lowest planned
+  charge of the battery, which the plan allows.
+- **GL-27. The warning fraction is a parameter of the app**
+  (`ground_link.warning_fraction`, 0.9), as each rule of the app is.
+- **GL-28. The extension is a folder beside the five C++ libraries**
+  (`_native/ground_link`), with a build of its own: it needs Python and no
+  Qt. `build_core.sh` makes it for both installers. Its tools are pinned with
+  hashes and are in no package. On Windows, SWIG and NumPy come from MSYS2.
+  On Linux it uses the system's `libstdc++`, as Basilisk does. One small file
+  lets it load with that of GCC 12. An install from source has no ground
+  link, because NP-1 allows no version in Python. An independent reader
+  (`space-packet-parser`, a tool of CI) reads the packets of all templates.
+- **GL-29. A quaternion has its vector part first and its scalar last**, `q1`
+  to `q4`, as Markley and Crassidis write it (the owner, 2026-12-29). One
+  message of Basilisk has a quaternion, that of the star tracker, with the
+  scalar first. The link changes the order of its packet. This is the one
+  exception to GL-21. A test finds each new message with four numbers.
+
+## 2026-12-29: ground link, the packages (GL-63 and GL-64)
+
+Milestone 6 of `docs/ground-link/GROUND_LINK_PLAN.md`.
+
+- **GL-63. The build of each installer looks for code of a ground tool and
+  stops when it finds some.** `packaging/check_no_ground_tool.py` finds Java
+  files, packages and imports of the tools, notices of the AGPL and class
+  names of Yamcs. It also finds the tools that only build the link (GL-12).
+  Its list `ALLOWED` names each file of the app that may name a tool, with the
+  reason. The licence workflow checks the wheel in the same way.
+- **GL-64. A change of the link's C++ code builds the Windows setup program.**
+  The setup bundles the extension, so the licence gate and the installed app
+  are tested with it before a merge.
+- **GL-65. The count of the Python calls in a step sees every thread.** The
+  trial counted with `sys.setprofile`, which misses the thread in which
+  Basilisk steps. The test counts with `sys.monitoring`. The link adds no
+  Python call: templates 07 (194 calls in each step) and 48 (304) have the
+  same calls with it. One case has 10 more: template 48 when the ground tool
+  may send commands. The app's model of the stored data then reads one more
+  message for each of its two instruments that a command can switch, as it
+  does for a plan. It works in simulated time, so NP-1 does not apply to it.
+
+## The ground link, phase 1: trial and design (GL-1 to GL-20, 2026-12-29)
+
+The owner's brief is `docs/ground-link/GROUND_LINK_BRIEF.md`. The design is
+`docs/ground-link/GROUND_LINK_PLAN.md`, the measurements are in
+`docs/developer/ground-link-trial/`. These are the choices of the design where
+the brief says nothing:
+
+- **GL-1 The link is a Basilisk extension.** Nothing else acts in a step
+  without Python and without a change to Basilisk.
+- **GL-2 The packet time is a CCSDS unsegmented time code** (CUC, 4 + 3
+  octets, from 1958 TAI), then the fields of today. Yamcs and a second reader
+  both read it from the XTCE file alone.
+- **GL-3 Version 1 stays.** The export's `icd.xtce.xml` and the packets of
+  `--telemetry-port` keep their bytes, so no golden file changes.
+- **GL-4 Commands act through Basilisk messages only.** They never write into
+  a module.
+- **GL-5 A command belongs to the first step that finds it.** The record has
+  the time of this step in whole nanoseconds, because seconds as a decimal
+  number are up to 1 ns off in a run of a year.
+- **GL-6 Each command carries the identifier of its description.** The run
+  refuses a command from the file of another scenario.
+- **GL-7 One instance of Yamcs for each run.** In one instance, a second run
+  writes over the first.
+- **GL-8 The switch and the port belong to the run,** not to the scenario
+  file. A file from another person never opens a port.
+- **GL-9 Writers join through the plugin function of today.**
+- **GL-10 The packets go out in the step,** without a second thread. The trial
+  measured 23 µs (median) for 7 packets.
+
+Phase 1 used no authorisation of the brief's section 4 in the app. The design
+uses the ones for TLM-3, TLM-1 and FSX-5. TLM-2 stays.
+
+**The owner's answers.** On 2026-12-29 the owner approved the design and the
+recommendation of each question in the plan's section 14, in writing: "As per
+your recommendations".
+
+- **GL-11 An exception to NP-1 (Q1).** A live command reaches a flight software
+  program through the Python bridge of today. C++ fixes the step and writes the
+  record before Python sees the command, and the run waits for the bridge in
+  each step. Only the lines that give on a command or an event of the program
+  may join this path. They go when the bridge moves to C++.
+- **GL-12 `bsk-sdk` 2.13.0 is a build tool (Q2).** It is in no package.
+- **GL-13 Events go out live (Q3)** from a small C++ detector and from the
+  program, with the time of their step. The final list stays the exact one.
+- **GL-14 Another computer: not in the first version (Q4).**
+- **GL-15 A writer for AIT, for telemetry only (Q5).**
+- **GL-16 TCP is the default (Q6).** UDP cannot tell the sender what was lost.
+- **GL-17 A person who does not know Yamcs does the how-to once before the
+  release (Q7).**
+- **GL-18 A block `ground_link` in the scenario file (Q8),** with a schema step
+  and a migration. The switch and the port stay out of it.
+- **GL-19 Commands to pointing modes: later (Q9),** because the mode switch is
+  Python in the step.
+- **GL-20 OpenC3 COSMOS is left out (Q10)** because of its licence.
+
+## 2026-12-29: ground link, live telemetry (GL-30 to GL-37)
+
+Milestone 2 of `docs/ground-link/GROUND_LINK_PLAN.md`.
+
+- **GL-30. The packets go out in a task of its own, last in each step.** It
+  has the priority -1000, so it runs after every module that writes a value.
+  Its modules get no random seed and write no message. The results are the
+  same bits as without the link.
+- **GL-31. A run without its ground tool stops before the first step.** The
+  plan asks for a message after 60 s. To go on would give a run to its end
+  that nobody sees. `--ground-link-wait 0` starts at once.
+- **GL-32. A step waits for a slow ground tool, for 5 s at most.** Then the
+  connection counts as broken and the run goes on. The limit is the
+  parameter `ground_link.send_limit_s`. The other way is a buffer that
+  grows without a limit, or packets left out without a word.
+- **GL-33. Bytes that are no packet end the connection.** After them nobody
+  knows where the next packet starts. The next ground tool can connect.
+- **GL-34. Each spacecraft has its own port**, one after the other in the
+  order of the scenario. The packets of two spacecraft have the same
+  numbers, so they cannot share a connection.
+- **GL-35. A live event has the time of its step.** The list of events of
+  the results finds the time between two steps, and needs the step after the
+  event for this. A live event cannot wait for that step. The two times
+  differ by one step at most.
+- **GL-36. The link counts what it does not send.** The packet
+  `LINK_STATUS`, the report at the end of the run and `result.ground_link`
+  have the count.
+- **GL-37. `sil --telemetry-port` sends from C++, with the bytes of
+  version 1.** A test compares them with those of the sender in Python. That
+  sender stays for an installation from source without the part in C++: the
+  option worked there before, and a user keeps it.
+
+## 2026-12-29: ground link, the window (GL-54 to GL-62)
+
+Milestone 5 of `docs/ground-link/GROUND_LINK_PLAN.md`.
+
+- **GL-54. The window does not remember that the link was on.** Each start of
+  the app begins without it, because a run with the link waits for a ground
+  tool. It remembers the transport, the port and the other choices.
+- **GL-55. The window reads the link with a timer, four times a second.** The
+  C++ part gives a copy of its counters and lists. A thread in Python would
+  add a second reader and make nothing faster.
+- **GL-56. A child process makes the files and the list of packets.** Both
+  build the simulation, which takes seconds and would stop the window.
+- **GL-57. Scenario › Ground link is a page of tables in Python**, like
+  **Software › Modules and modes**. It is not one of the forms in C++: it has
+  no work that takes time.
+- **GL-58. The how-to is in the app, and Run › Run opens it.** It is the first
+  page that a new user of the link needs, also without a network.
+- **GL-59. No ground link in a Monte Carlo, a sweep, a solve or a debug run**,
+  and none when one case of them runs again. Many runs cannot share one port.
+  A debug run stops for the user, and the ground tool would show a run that
+  stands still.
+- **GL-60. "Repeat with these commands" sets up the next run and does not
+  start it.** The user sees what the run will use, then presses **Run**.
+- **GL-61. The link frees Python's lock while it waits.** It waits for a ground
+  tool to connect, or for one that reads slowly. Before, the window stood still
+  for that time and its button **Start without it** did not work.
+- **GL-62. The commands of a run of the window are kept** in
+  `~/.spacemissionstudio/ground_commands`, one folder for each run, the newest
+  only. The commands of a SIL run are beside its traces, as with `sil`.
+
+## 2026-12-29: ground link, files for ground tools (GL-48 to GL-53)
+
+Milestone 4 of `docs/ground-link/GROUND_LINK_PLAN.md`.
+
+- **GL-48. A writer returns texts, and the app writes them.** In the plan the
+  writer wrote the files itself. Now one place checks that a path stays in
+  the folder and that no file is lost, also for a plugin's writer.
+- **GL-49. The app replaces only files that it wrote and that nobody
+  changed.** `ground_link_files.json` has the SHA-256 of each. Another file
+  in the way stops the call before it writes anything.
+- **GL-50. A plugin adds a writer in the entry point group of today**
+  (`spacemissionstudio.models`). A second group would need a second loader
+  for the same thing.
+- **GL-51. The files for Yamcs are one folder for all spacecraft**, with an
+  instance template for each. It has no variables to fill in: the user types
+  the name of the instance only.
+- **GL-52. The paths in the files for Yamcs are full ones.** Yamcs works in
+  the folder of its own package, so a relative path would point there.
+- **GL-53. The limits for AIT are moved inward by the smallest step of a
+  number** when a value on the limit is out of it. AIT allows the limit
+  itself.
+
+## Home reads only what a template card shows (PERF-1, 2026-12-29)
+
+- **Decision PERF-1: Home's template cards come from
+  `schema.load_scenario_summary`.** That read migrates and type-checks
+  the file like `load_scenario`, but it leaves out each spacecraft's 3D
+  model and does not validate. A card shows only the name, the
+  description, the mode, the spacecraft count and the orbit, and none of
+  them comes from the model.
+- PR 626 put a detailed model in every template, so the 54 templates grew
+  from 1.8 MB to 17 MB. Reading them all in full went from about 0.12 s
+  to 0.76 s, most of it in the checks of about 14,000 model parts. The
+  window build went from 0.85 s to 1.72 s; with this change it takes
+  0.86 s again (same machine, Basilisk 2.13).
+- Opening a template still goes through `load_scenario`, which checks
+  the whole model. The recent files on Home also keep the full read: a
+  file that does not pass shows no summary, as before.
+- Opening a template now takes about 0.1 s longer than before PR 626.
+  The first design checks of the detailed model take that time. This
+  change leaves that time as it is.
+
+## pytest walks the loggers on a copy (CI-13, 2026-12-29)
+
+- **Decision CI-13: in the tests, the logging manager's dict of loggers
+  gives a copy from `values()`.** At the start of each test phase,
+  pytest 9.2 walks that dict without the logging lock
+  (`_pytest.logging.catching_logs`). A start-up warm-up of the app that
+  is still at work from an earlier test can add a logger meanwhile. The
+  next test then failed with "dictionary changed size during iteration".
+  This happened once on Windows CI (PR 637, in
+  `test_maybe_run_skips_entirely_without_touching_the_worker`).
+- `tests/conftest.py` puts a dict whose `values()` returns a list in the
+  manager's place. Python makes that list in C under the GIL, so no other
+  thread adds a logger during the copy. The app itself is not changed:
+  it never walks the loggers.
+- The latest pytest (9.2.0) still walks the dict this way.
+
+## Altimeters as a payload (PAY-21 to PAY-23, 2026-12-29)
+
+- **PAY-21 (one kind for radar and laser):** the kind `altimeter` has a
+  `sensor`, and the menu of **Add** has an entry for each. **Why:** the
+  ground track, the averaging and the sum of the errors are the same. Only
+  the pulse and its echo differ.
+- **PAY-22 (the user gives the turns, the app gives the nearest repeat):**
+  the page shows by how much the altitude must change for an exact repeat.
+  It does not change the orbit. **Why:** the number of days is a choice of
+  the mission: short for the tides, long for a dense net of tracks. The orbit
+  belongs to the whole spacecraft, not to one payload.
+- **PAY-23 (the mean axis of the orbit):** the repeat uses the semi-major
+  axis without its swing by J2. **Why:** the axis at one time is up to 10 km
+  off, and 1 km changes the track by about 90 km in ten days.
+
+## A broadband antenna with several beams (PAY-27 to PAY-30, 2026-12-29)
+
+- **PAY-27 (the reference pattern of S.1528):** each beam has the pattern
+  of Recommendation ITU-R S.1528. **Why:** it is published for this use, and
+  has the side lobes that disturb the other beams. The pattern of a real
+  antenna is seldom public.
+- **PAY-28 (the worst disturbance):** all beams of a colour send at the
+  same time at full power. **Why:** the capacity is then one that the
+  antenna can give at any time, and no plan for hopping beams is needed.
+- **PAY-29 (a drawing of the beams):** the design case has a drawing
+  with the outlines of the beams, in the colours of the band.
+  **Why:** the user sees at once which beams disturb each other, and how
+  much ground they cover.
+- **PAY-30 (it stores nothing):** the data goes through the antenna, not
+  into the memory of the spacecraft. So the payload has no data rate to pass
+  on, only its power and its heat. **Why:** the data of the users comes from
+  the ground, and leaves at the same time.
+
+## Thermal infrared camera as a payload (PAY-13 and PAY-14, 2026-12-29)
+
+- **PAY-13 (cooled and uncooled in one kind):** `detector` tells whether the
+  camera counts photons with a cooled detector, or has a microbolometer.
+  Each has its own values in the form. A cooled one is computed from
+  Planck's law. A microbolometer is scaled from the NEdT of its datasheet.
+  **Why:** the choice between the two is the first one that a designer
+  makes, so it must be easy to compare them. A datasheet of a
+  microbolometer does not give the values for a model from first principles.
+- **PAY-14 (the cooler's heat goes to the thermal model by hand):** the page
+  computes the power of the cooler from the temperature of its radiator,
+  which the user types. **Pass on** gives the heat to a node. **Why:** the
+  temperature of the radiator depends on this heat, and the thermal model
+  computes it. One or two rounds are enough, and nothing in the thermal
+  model changes without the user (decision PAY-7).
+
+## Weather profiles from GNSS as a payload (PAY-18 to PAY-20, 2026-12-29)
+
+- **PAY-18 (nominal slots, no almanac file):** the navigation satellites
+  are in the slots that their operators publish, and drift from there.
+  **Why:** a scenario stays one file that gives the same numbers on each
+  computer, without a download. The number and the spread of the profiles do
+  not depend on the exact phases. To predict single profiles, an almanac is
+  needed. That is an open item in the backlog.
+- **PAY-19 (the angle between the satellites tells the height):** a profile
+  begins and ends at the angle that a bent ray needs, through one mean air.
+  **Why:** a straight line would end each profile too early, because the
+  bent ray reaches the ground when the satellite is more than 1 deg below
+  it. Tracing each ray through real weather needs data that a design does
+  not have.
+- **PAY-20 (a list of events along a run):** a kind of payload can give
+  places for a map, and its own rows for the CSV file. **Why:** a profile is
+  an event with a place. A value for each time of the run would hide it.
+
+## The payloads on the globe and the map (PAY-31, 2026-12-29)
+
+- **PAY-31 (a payload is one more field of view):** a payload that looks at
+  the ground gives its outline to `footprint.ground_looks`. It replaces the
+  mounted camera whose look direction it uses. The outline is at least
+  0.2° wide. **Why:** the globe, the map and the times of the targets then
+  need no code of their own. A line of pixels is only metres wide, so a
+  target could fall between two steps. The time at which a target comes
+  into view moves by less than 0.2 s for that.
+- Receivers are not drawn. **Why:** they reach to the horizon, and their
+  strip would hide all others after an orbit.
+
+## Passing a payload on to the run (PAY-7 to PAY-9, 2026-12-29)
+
+- **PAY-7 (by a command of the user, into parts that exist):** **Pass on**
+  writes an ordinary instrument, an ordinary heat source and the ordinary
+  detector of the planner. Nothing goes on by itself. **Why:** a payload
+  that changed a run would change results without a step of the user. The
+  engine needs no new model, and the user can see, edit and remove the
+  parts where they always are.
+- **PAY-8 (the mean of an orbit, or the values at work with a plan):** an
+  instrument of a run works all the time, so it gets the mean. When an
+  activity of the operations plan switches it, it gets the values at work.
+  **Why:** the data and the energy of an orbit are then right in both
+  cases.
+- **PAY-9 (tied by the name, and compared):** the instrument and the heat
+  source have the name of the payload. A check, `payloads.other_values`,
+  warns when their values differ by more than 0.5 %. **Why:** old values in
+  a run are easy to miss. The detector of the planner has no name, so the
+  page shows the difference and no check warns.
+
+## Imaging radar as a payload (PAY-10 to PAY-12, 2026-12-29)
+
+- **PAY-10 (the kind is chosen when a payload is added, and a file has the
+  lowest version that it needs):** **Add** is a menu of the kinds. The
+  section `payloads` is version 2 with a radar and stays 1 with cameras
+  only. **Why:** the kinds share few values, so a change of the kind would
+  lose the rest. An earlier app can still open a file that it understands.
+- **PAY-11 (one beam, in two modes, with the published formulas):** the
+  radar has a strip and a spotlight mode. The strip is the 3 dB beam of an
+  even rectangle. The app chooses the pulse repetition when the user gives
+  none. **Why:** these two modes show the choice between a wide and a fine
+  image with values from a datasheet. Wide modes with several beams need a
+  plan of the beams, which few users have in an early phase.
+- **PAY-12 (the radiated power is no heat):** the heat of a radar is its
+  power less the radiated part. **Why:** a radar radiates hundreds of watts
+  while it works. As heat, they would make the thermal model too warm.
+
+## Signal receiver as a payload (PAY-15 to PAY-17, 2026-12-29)
+
+- **PAY-15 (one kind, three entries in the Add menu):** a receiver for
+  ships, aircraft or devices is one kind, `receiver`. The three entries of
+  the menu differ only in their first values, and the file does not hold
+  which one it was. **Why:** the model is the same for all three. A user can
+  thus also describe a signal that is not in the menu.
+- **PAY-16 (a collision loses the message):** a message is lost when
+  `separable` others or more overlap it, however strong it is. **Why:** the
+  ITU report on ships counts so, and its numbers can be checked. Reading the
+  stronger one of two needs the power of each transmitter, which the user
+  seldom knows.
+- **PAY-17 (regions of the user, no map of ships):** the transmitters are
+  spread evenly, with circles of more transmitters that the user types.
+  **Why:** the app bundles only data with a licence that allows it, and the
+  numbers of a sea or an airspace change with the season and the year.
+
+## A camera for other satellites and debris (PAY-24 to PAY-26, 2026-12-29)
+
+- **PAY-24 (a sphere without shine):** a target is a sphere that reflects
+  evenly, as in the brightness analysis. **Why:** it is the usual model for
+  debris, whose shape nobody knows. A size then gives a brightness, and the
+  other way round.
+- **PAY-25 (the user's targets, no catalogue):** the targets are the other
+  spacecraft of the scenario and a table of circular orbits. **Why:** a
+  catalogue needs an account and a download, and is old after some days. It
+  could also be read as a collision warning, which this is not.
+- **PAY-26 (detected and reachable):** the table along a run has both.
+  **Why:** a camera on a spacecraft that points at the Earth sees little.
+  The second number tells what the same camera could do with a pointing of
+  its own.
+
+## Payloads (PAY-1 to PAY-6, 2026-12-29)
+
+The owner asked for eight types of payload "as additional
+options/alternatives". This is the shared part and the first type.
+
+- **PAY-1 (one section with its own version):** the optional section
+  `payloads` holds a list. Each payload has the shared values and one
+  record under the name of its kind. A new kind steps the version of the
+  section, not the one of the scenario. **Why:** eight types would
+  else need eight steps of the scenario file. An app that does not know a
+  kind says so and refuses the file.
+- **PAY-2 (beside the run):** a payload changes nothing in a run. **Why:**
+  existing scenarios and results stay the same. An instrument that fills
+  the memory, a part that makes heat and a detector of the planner exist
+  already. A later step passes the values of a payload to them, when the
+  user asks for it.
+- **PAY-3 (carried by one, several or all spacecraft):** a payload is in
+  the scenario and names its carriers. **Why:** the satellites of a
+  constellation carry the same camera, and it is typed once.
+- **PAY-4 (published formulas, and an upper limit for the sharpness):** the
+  signal is the one of Fiete and Tantalo and of Schott, the telescope the
+  one of O'Neill. The radiance is an input. **Why:** a model of the light
+  of a scene needs the ground and the air, and would hide its own
+  assumptions. The page and the guide say that the optics are perfect and
+  the sky is clear. The tests compare the model with Sentinel-2 and
+  Pléiades.
+- **PAY-5 (a payload can change after the run):** the page follows an
+  edited payload along the last run, as long as nothing else in the
+  scenario changed. **Why:** a payload does not change the run. Another
+  edit can, so the page then asks for a new run.
+- **PAY-6 (one example for all kinds):** template 55 has the camera, and
+  the later kinds are added to it. **Why:** a payload does not change the
+  run, so one satellite can show all of them. The page stays in Python with
+  Qt until all kinds are in it, because its form changes with each one.
+
+## VAL-7 and VAL-8: the order of a quaternion, and the Sun sensors' cones (2026-12-29)
+
+- **VAL-7: quaternions are shown as Markley and Crassidis write them.**
+  The owner, 2026-12-29: "For the quaternions please use the convention
+  from markley and crassidis".
+  - **The convention.** `q = (v, q4)`, the vector part first and the
+    scalar part last; `A(q) = (q4² − |v|²) I + 2 v vᵀ − 2 q4 [v×]` from
+    the reference to the body; `A(p ⊗ q) = A(p) A(q)`. Checked in F. L.
+    Markley, *Attitude Representations for Kalman Filtering*, AAS 01-309,
+    2001, equations 1, 3, 9 and 10. The book of 2014 was not available in
+    full for the check.
+  - **Only the order changes.** Basilisk's quaternion is of the same turn
+    [BN] with the same signs, so (q1, q2, q3, q4) = (β1, β2, β3, β0). A
+    C++ test compares the matrix of the formula with the attitude.
+  - **Where.** The 3D view's sheet and Copy values, the plots and their
+    readout, Compare, Results › Output, and the calculation of a sample.
+    The recorded columns stay q0 to q3 and the view reorders them
+    (`SeriesDisplay.order`). The scalar part has the label "q4 (scalar)",
+    because q1 to q3 are in both conventions.
+  - **What keeps its order** (a change needs the owner's approval): the
+    star tracker's series, its CSV file and the saved runs (scalar first);
+    the firmware interface and its bench report (scalar first, the report
+    says so); CCSDS AEM (`Q1 Q2 Q3 QC`) and glTF (`x, y, z, w`), scalar
+    last by their standards; MuJoCo's `quat` (scalar first).
+  - 2.36.0 was published with the scalar part first in the 3D view.
+- **VAL-8: the Sun sensors' cones have a switch of their own, off at
+  first.** The owner, 2026-12-29: "Yes, hide them by default". Six coarse
+  Sun sensors with fields of view of 110 degrees cover the spacecraft. An
+  own switch, because the app remembers "Fields of view and plumes" as
+  each user has set it: another default there would reach nobody who used
+  the view before. The two switches are independent. The equipment's kind
+  says which cones these are (coarse and fine Sun sensors).
+
+## 2026-12-29: found while the pictures of 2.37.0 were taken
+
+- **LIVE-1: the end of a run is always drawn.** During a run, the plots are
+  drawn at most every 300 ms. The end of the run came through the same
+  limit. When it came less than 300 ms after the last picture, nothing drew
+  it, and the plots stayed short of the end of the run (template 22: 22 of
+  24 hours, in one of three runs). `set_live_result` now has `final`, which
+  the end of a run and a cancelled run set.
+- **LBL-1: a place on the ground is hidden from below its horizon.** The 3D
+  view hid a label when the line to it met a sphere with the radius of the
+  equator. A place at 31 degrees north is 6 km below that sphere, so from
+  a low orbit the sphere always hid it. A station or a target now shows when
+  the camera is above the plane through the place, at right angles to the
+  line from the centre of the Earth. That line and the true vertical differ
+  by 0.2 degrees at most. The C++ view and the web page do the same.
+- **GL-67: the installed packages must deliver a run's telemetry.** The
+  release workflow had checked only that the ground link's extension loads
+  while the bundle is built. `packaging/check_ground_link.py` now runs a
+  minute of template 07 with the installed app, on Linux and Windows,
+  and receives its packets as a ground tool does. On Linux the installed app
+  still has no network: only the loopback device is up.
+- **The picture `mission_view.png` shows template 35.** Template 23 has no
+  camera and no targets. The picture is above the Nile delta, where the
+  satellite of template 35 has a target in view.
+
+## A sharper Earth in the 3D View (2026-12-29, requested by Burki)
+
+- **GLB-1: the Earth close up is a pyramid of squares.** Its picture of
+  4096 x 2048 was the limit: 10 km a pixel, about 20 pixels of the screen
+  from a low orbit. One picture of the new size (32768 x 16384) would need
+  almost 3 GB of graphics memory, and most cards take none so large. So
+  `cpp/view3d/globe.cpp` draws squares of 512 x 512, each as fine as the
+  screen can show, only those before the horizon and inside the picture.
+  They are read in two threads of their own, coarse ones first. Until a
+  square is there, the next coarser one shows. At most 128 squares are
+  kept (about 180 MB of graphics memory), 32 in the reduced quality (45
+  MB) at half the sharpness. The whole Earth at 4096 x 2048 stays: it is
+  what a view from far away shows, and what is left when the squares are
+  missing. The surface is also rounder: its cells get smaller with the
+  squares.
+- **GLB-2: Blue Marble: Next Generation, July 2004, with topography and
+  bathymetry, down to 0.6 km.** It is the finest picture of the whole
+  Earth in natural colours without clouds that we found with clear terms:
+  NASA asks for its credit only (`docs/legal/DATA_TERMS.md`, item 10).
+  July has the least snow in the north. Squares that say no more than the
+  next coarser one are left out, which is most of the open sea. That makes
+  about 90 MB, in files below the 10 MB that the repository takes. The
+  squares are JPEG. WebP would save 15 MB, but the Qt of the Windows
+  version cannot read it without one more package. Finer sources (Landsat,
+  Sentinel-2) would add several GB for the whole Earth, and a download on
+  request; the app works without the internet.
+- **GLB-3: the dark blue of the deep sea is made lighter.** In the source
+  it is almost black, and on the globe one could not tell the sea from the
+  night. Land and shallow sea keep their colours. The manual says that the
+  blue shows the depth of the sea, not its look.
+- **GLB-4: the 2D map, the app icon and the web page use the new picture
+  at its size of today.** The map has no zoom, so 4096 x 2048 is enough.
+  The web page draws the view only where the C++ library is missing.
+- **GLB-5: orbits, ground tracks and arrows have a width of their own** (the
+  owner, the same day: "a little too thin"). OpenGL's own lines are one
+  pixel of the screen, half as wide on a screen with a scale of 200 %. A
+  geometry shader (OpenGL 3.3) makes them 2 px, and the arrows 2.5 px, times
+  the screen's scale. The widths are in `theme/mission_view_style.py`. The
+  circles of the stations and the lines of sight stay thin, so that the
+  orbits stand out. The web page keeps its lines: WebGL has none wider.
+
+Not done: clouds, lights at night, seasons, and the heights of mountains
+as a shape. The file format and the results do not change.
+
+## Targets on the map (2026-12-29)
+
+- **FOV-6: a view of a target is worked out from the attitude flown.**
+  `analyses.target_views` goes along the way of each camera in steps of an
+  eighth of its half width on the ground (0.1° at most) and tests the
+  points of each target with `footprint.sees`. A view starts and ends half
+  way between two steps. This is not the opportunity of the planner, and
+  the manual says so. It runs in a worker (`gui.target_watch`). For a live
+  run it takes each new piece of the scene once. It decides nothing in the
+  run, so it is not time-critical (NP-1).
+- **FOV-7: three states, by shape and by colour.** Not seen: an empty ring.
+  In view: a larger green ring with a cross and the name. Seen: a dot in
+  the ring. A view that is shorter than a frame shows at the next frame.
+  The names of the others stay hidden, because twenty names on a small map
+  hide the map; a tooltip gives them. The targets are those of the scenario
+  as edited now, so a new target needs no new run. The views are events of
+  a new kind on the Timeline ("target in view") with one box. The web page
+  that replaces the C++ view has no targets.
+- **FOV-8: a click on the map proposes a target, a button adds it.** The
+  panel is no dialog. Its times are the windows of
+  `operations.opportunities` over the whole run. The limits start as those
+  of the last target, else at 30° off nadir and 15° of Sun elevation, as in
+  templates 35 and 36. They are shown and can be changed. O-07 (no invented
+  mission value) holds for the form of the section; here a time needs a
+  limit. A scenario without an operations section gets one, with an
+  acquisition of 20 s that points the camera of all planned spacecraft, or
+  straight down without one. The message says what was added. The map's
+  latitude is geocentric and a target's is geodetic: the click converts it.
+- **FOV-9: templates 35 and 36 get a camera of 15°.** No field of view was
+  configured there. The value follows from the swath (185 km) and the
+  altitude (705 km) of Landsat 8, both published by NASA and USGS. The
+  equipment has no mass, because the telescope parts have it, and it sits
+  just before the telescope, where no part blocks it. The golden files do
+  not change.
+
+The file format and the results do not change. The library `sms_view3d` has
+version 4 of its interface (`setTargets`).
+
+## TSP-1 to TSP-3: why template 33's thermal solve got slower, and what changed (2026-12-29)
+
+- **TSP-1: the contact search clips its triangle pairs in plain floats.** Each detailed 3D model gives some
+  8,000 pairs of touching triangles to clip. Before, each pair took a set of small numpy arrays, about 240 µs.
+  Now one box test drops the pairs that cannot meet, all at once, and the rest are clipped with plain floats.
+  The mesh contacts of a meshed model use the same code (`geometry.polygon_overlap`).
+  - **Measured** on the 54 templates: 68 s of contact search before, 9 s after. Template 26: 4.7 s to 0.2 s.
+  - **Results stay the same.** The pairs are the same on every template. The areas differ by at most 2e-12 of
+    their value, because the sums run in another order.
+  - **Not a time-critical feature** (decision NP-1): it is set-up before a solve, so Python stays.
+- **TSP-2: template 33 keeps its 5 s time step.** After the detailed satellites (PR 626), its solve took about
+  twice as long: 44,000 Newton steps became 97,000. The network is not stiffer: its fastest node went from 18 s
+  to 31 s. The cause is the time step of the template, which PR 626 halved from 10 s to 5 s. The lighter
+  wings warm faster at the eclipse exit, and with 10 s the half-step check gives 0.59 K, over its limit of
+  0.5 K.
+  - **Against a 0.6 s reference** the wings are 1.0 K off with 10 s and 0.36 K off with 5 s.
+  - **A longer step changes results**, so it goes to the owner first. More steps after each jump of the loads
+    made the wings more exact with 10 s, but the start found another orbit: the cold case's battery moved by
+    up to 3 K, through the heater's timing.
+- **TSP-3: the orbit-periodic start stays as it is.** It stops while its real distance to the periodic state is
+  3 to 15 times its estimate. Measured with the C++ solver on 0.15-day runs, each case solved again with 1e-4 K
+  and up to 400 orbits: 0.05 to 0.11 K on 26, 35 and 36, 0.03 to 0.11 K on 33 and 34, 0.16 to 0.20 K on 48.
+  A fix would change these results and take about twice the orbits. The owner, 2026-12-29: "Yes, as per your
+  recommendations" (keep it, the difference is at most 0.2 K).
