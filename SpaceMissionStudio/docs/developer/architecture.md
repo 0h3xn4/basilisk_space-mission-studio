@@ -145,6 +145,21 @@ from the final state of the segment before it.
   anything runs.
 - **Results are never invented.** A data file that does not cover the run
   is refused, not extrapolated.
+- **Quaternions are shown as Markley and Crassidis write them** (the
+  owner, 2026-12-29, decision VAL-7). Every quaternion that a person sees
+  has the vector part first and the scalar part last: q1, q2, q3 and
+  "q4 (scalar)". It is the turn from the reference to the body, so that
+  `A(q) = (q4² − |v|²) I + 2 v vᵀ − 2 q4 [v×]`. New files, interfaces and
+  calculations of this tool use the same order and the product
+  `A(p ⊗ q) = A(p) A(q)`.
+  - **Basilisk's data stay as they are.** Basilisk writes the scalar part
+    first (`qInrtl2Case`, `RigidBodyKinematics`). Reorder at the point
+    where a value is shown, with `engine.results.QUATERNION_LABELS` and
+    `plot_categories.column_order`. The signs are the same.
+  - **Formats that exist keep their order** until the owner approves a
+    change. They are the star tracker series q0 to q3, the firmware
+    interface, and those that others define (CCSDS, glTF, MuJoCo). Say the
+    order beside each one.
 - **No network without asking.** See the [FAQ](../faq.md#does-it-need-the-internet).
 - **No Python in time-critical features.** SMS must not use Python for any
   time-critical feature (the owner, 2026-12-27, decision NP-1).

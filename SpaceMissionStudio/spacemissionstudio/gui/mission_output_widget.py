@@ -44,7 +44,7 @@ from . import export_log
 from .. import output_provenance
 from ..durations import duration_text
 from ..engine.results import CommandSummary, ResultSet, TimeSeries
-from ..plot_categories import categorize, legacy_display
+from ..plot_categories import categorize, column_order, legacy_display
 from . import feedback
 from .data_table import DataTable, Row
 from .theme import set_role
@@ -90,8 +90,9 @@ def _group_and_title(title: str):
 
 
 def _series_rows(name: str, values: np.ndarray, result: ResultSet | None, multi_spacecraft: bool):
-    """(group, row label, unit, display factor) for each component of one
-    reported series, named like its Results-tab plot."""
+    """(group, row label, unit, display factor, index in the reported value)
+    for each component of one reported series, named and ordered like its
+    Results-tab plot."""
     values = np.atleast_1d(values)
     series = result.series.get(name) if result is not None else None
     if series is None or len(series.columns) != len(values):
@@ -107,10 +108,10 @@ def _series_rows(name: str, values: np.ndarray, result: ResultSet | None, multi_
             title = f"{spacecraft}: {title}"
     unit = "" if display.unit in ("", "-") else f" [{display.unit}]"
     if len(values) == 1:
-        return [(group, f"{title}{unit}", display.unit, display.factor)]
+        return [(group, f"{title}{unit}", display.unit, display.factor, 0)]
     labels = display.columns or {}
-    return [(group, f"{title} {labels.get(column, column)}{unit}", display.unit, display.factor)
-            for column in series.columns]
+    return [(group, f"{title} {labels.get(series.columns[i], series.columns[i])}{unit}", display.unit,
+             display.factor, i) for i in column_order(series, display)]
 
 
 _EMPTY_TEXT = "No reports yet: add a Report step under Mission sequence, then Run."
@@ -253,8 +254,8 @@ class MissionOutputWidget(QWidget):
         grouped: dict = {}  # group -> [(label, code name, unit, [raw value or None per report])]
         for name in names:
             sample = next(report.values[name] for report in reports if name in report.values)
-            for component, (group, label, unit, factor) in enumerate(
-                    _series_rows(name, sample, self._result, len(spacecraft) > 1)):
+            for group, label, unit, factor, component in _series_rows(name, sample, self._result,
+                                                                      len(spacecraft) > 1):
                 per_report = []
                 for report in reports:
                     values = np.atleast_1d(report.values[name]) if name in report.values else None

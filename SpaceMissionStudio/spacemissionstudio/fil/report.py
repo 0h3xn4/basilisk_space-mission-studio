@@ -362,7 +362,7 @@ _SENSOR_PLOTS = {
             ("Validity", "-", ("valid",), ())),
     "star_tracker": (("Attitude: error of the firmware and of stComm", "arcsec",
                       ("attitude_error_arcsec", "ref_error_arcsec"), ()),
-                     ("Attitude from the firmware", "-", ("q_BN[0]", "q_BN[1]", "q_BN[2]", "q_BN[3]"), ()),
+                     ("Attitude from the firmware (scalar part first)", "-", ("q_BN[0]", "q_BN[1]", "q_BN[2]", "q_BN[3]"), ()),
                      ("Validity", "-", ("valid",), ())),
     "power": (("Battery current and the charge set point", "A", ("battery_current_A", "charge_current_set_A"), ()),
               ("Highest and lowest cell", "V", ("cell_v_max_V", "cell_v_min_V"), ()),

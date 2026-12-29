@@ -71,6 +71,9 @@ class ValuesMenu(QObject):
         self._toggles = [toggles[key] for key in VALUE_TOGGLES]
         for action in self._toggles:
             action.setToolTip("At the top left of the view, for the frame it shows (V: both)")
+        toggles["attitudeValues"].setToolTip(
+            "At the top left of the view, for the frame it shows (V: both).\nThe quaternion is as Markley and "
+            "Crassidis write it: the vector part q1, q2, q3, then the scalar part q4.")
         self.craft_menu = menu.addMenu("Values of")
         self.craft_group = QActionGroup(self)
         self.reference_menu = menu.addMenu("Attitude relative to")

@@ -48,7 +48,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from .engine.results import TimeSeries
+from .engine.results import QUATERNION_COLUMNS, QUATERNION_LABELS, TimeSeries
 
 _RAD2DEG = 180.0 / math.pi
 _RAD_S_TO_RPM = 30.0 / math.pi  # [RPM per rad/s]
@@ -79,7 +79,9 @@ class SeriesDisplay:
     (:func:`range_note`). ``unwraps`` marks a wrapping angle that drifts
     slowly (RAAN, argument of periapsis): a plot draws it unwrapped, as
     one continuous line, when it can (:func:`unwrapped`). An anomaly
-    never is: unwrapped it would climb by a turn every orbit.
+    never is: unwrapped it would climb by a turn every orbit. ``order``
+    is the order a view shows the columns in where that is not the
+    recorded one (:func:`column_order`).
     """
 
     title: str
@@ -90,6 +92,16 @@ class SeriesDisplay:
     standalone_title: bool = False
     wrap_period: float | None = None
     unwraps: bool = False
+    order: tuple[str, ...] | None = None
+
+
+def column_order(series: TimeSeries, display: SeriesDisplay) -> list[int]:
+    """The indices of ``series``'s columns in the order a view shows them:
+    as recorded, or as ``display.order`` says (a quaternion's scalar part
+    last). Only the view: files keep the recorded order."""
+    if display.order is None or sorted(display.order) != sorted(series.columns):
+        return list(range(len(series.columns)))
+    return [list(series.columns).index(column) for column in display.order]
 
 
 # A slowly drifting angle is drawn unwrapped (one continuous line) only
@@ -686,8 +698,9 @@ def _sensor_display(name: str, series: TimeSeries) -> SeriesDisplay | None:
         return SeriesDisplay(f"IMU Gyroscope: {sensor_name}", "Angular rate", series.units, 1.0,
                               dict(_XYZ_LABELS))
     sensor_name = name.rsplit(".sensor.", 1)[-1]
-    if tuple(series.columns) == ("q0", "q1", "q2", "q3"):
-        return SeriesDisplay(f"Star Tracker Attitude: {sensor_name}", "Quaternion component", "-")
+    if tuple(series.columns) == QUATERNION_COLUMNS:  # shown as Markley and Crassidis write it (VAL-7)
+        return SeriesDisplay(f"Star Tracker Attitude: {sensor_name}", "Quaternion component", "-", 1.0,
+                              dict(QUATERNION_LABELS), order=tuple(QUATERNION_LABELS))
     if tuple(series.columns) == ("output",):
         return SeriesDisplay(f"Coarse Sun Sensor: {sensor_name}", "Output", "-")
     if series.units == "T":

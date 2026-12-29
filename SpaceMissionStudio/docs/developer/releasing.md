@@ -1459,6 +1459,16 @@ is for Linux and Windows: `packaging/releases_without_windows.txt` lists
 no version. #637 (the design of the ground link) is not in it. The space
 weather is not refreshed: no package carries it since #440.
 
+2.36.0 was published on 2026-12-29 for Linux and Windows. Its release pull
+request #638 was merged at 06:06:55 UTC as `7823428`. CI on that commit
+([run 52461677530](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52461677530)) passed at 07:20. The tag
+workflow ([run 52472942267](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52472942267)) passed the release check and tagged
+`7823428` at 07:28:37. The release workflow
+([run 52473086977](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52473086977)) passed, attached the 11 files and
+published the release at 08:36:41. The record of the publication sets the
+front-page `README.md` to 2.36.0. In a shallow clone, fetch the history
+before `metrics.py`: it counts the corrective commits from it.
+
 <!-- check-writing: on -->
 
 ---

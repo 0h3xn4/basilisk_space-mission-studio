@@ -330,8 +330,8 @@ def test_the_values_are_the_run_s_own_elements_and_attitude(qtbot):
         mrp = series["attitude_sigma_BN"]
         dcm = rbk.MRP2C(mrp.data[int(np.searchsorted(mrp.time_s, view.scene.times_s[frame])), :3])
         quaternion = rbk.C2EP(dcm)
-        np.testing.assert_allclose([float(shown[q]) for q in ("q0 (scalar)", "q1", "q2", "q3")],
-                                   quaternion * (1.0 if quaternion[0] >= 0.0 else -1.0), atol=6e-7)
+        np.testing.assert_allclose([float(shown[q]) for q in ("q1", "q2", "q3", "q4 (scalar)")],
+                                   np.roll(quaternion, -1) * (1.0 if quaternion[0] >= 0.0 else -1.0), atol=6e-7)
         np.testing.assert_allclose([float(shown[angle]) for angle in ("Yaw", "Pitch", "Roll")],
                                    np.degrees(rbk.C2Euler321(dcm)), atol=6e-4)
         rate = result.series[f"{name}.body_rate_omega_BN_B"]
@@ -381,7 +381,7 @@ def test_the_values_go_on_with_a_live_run(qtbot):
         assert shown["Semi-major axis"] == "7000.000" and shown["Yaw"] == turned
         assert "Body rate: once the run has finished" in shown and "Rate y" not in shown
     view.values_menu.reference_group.actions()[1].trigger()
-    assert _values(view)["Yaw"] == "0.000" and _values(view)["q0 (scalar)"] == "1.000000"
+    assert _values(view)["Yaw"] == "0.000" and _values(view)["q4 (scalar)"] == "1.000000"
 
 
 def test_the_values_are_drawn_and_leave_with_their_switches(qtbot):
