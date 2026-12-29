@@ -1,0 +1,324 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""The scenario's ``payloads`` section (schema 45, decisions PAY-1 to PAY-6):
+the instruments that a mission is flown for, each carried by one spacecraft
+or by several. ``payloads.*`` computes what they give, beside the run; the
+section changes nothing in a run.
+
+The section has its own ``version``, as ``operations`` has: a new kind of
+payload steps it, and the scenario's own version stays. A payload has the
+values that every kind shares (:class:`PayloadConfig`) and one record of its
+kind (:data:`KIND_RECORDS`), under the name of the kind.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .base import _is_direction_vector, _is_finite_number, _require, _StructureError, name_error
+
+PAYLOADS_VERSION = 1
+SCAN_MODES = ("line", "frame")
+MAX_PAYLOADS = 100
+MAX_BANDS = 50
+
+
+def _in(record, where: str, name: str, low: float, high: float, unit: str, *, above: bool = False,
+        optional: bool = False) -> None:
+    """``record.name`` is a number from ``low`` (not itself with ``above``) to ``high``."""
+    value = getattr(record, name)
+    if value is None and optional:
+        return
+    ok = _is_finite_number(value) and (low < value if above else low <= value) and value <= high
+    _require(ok, f"{where}.{name} must be in {'(' if above else '['}{low:g}, {high:g}] {unit}")
+
+
+def _count(record, where: str, name: str, low: int, high: int) -> None:
+    value = getattr(record, name)
+    _require(isinstance(value, int) and not isinstance(value, bool) and low <= value <= high,
+             f"{where}.{name} must be a whole number from {low} to {high}")
+
+
+@dataclass
+class OpticalBandConfig:
+    """One spectral band of a camera: what light it takes, and the pixels
+    that take it."""
+
+    name: str
+    center_nm: float = 665.0  # [nm]
+    width_nm: float = 30.0  # [nm]
+    radiance_w_m2_sr_um: float = 100.0  # [W/(m^2 sr um)] at the camera, for the signal-to-noise ratio
+    quantum_efficiency: float = 0.7  # [-] electrons for each photon that reaches the pixel
+    pixel_pitch_um: float | None = None  # [um] None: the camera's
+    tdi_stages: int = 1  # [-] lines that add up the light of one place
+
+    def validate(self, where: str) -> None:
+        problem = name_error("band", self.name)
+        _require(problem is None, f"{where}: {problem}")
+        where = f"{where}[{self.name}]"
+        _in(self, where, "center_nm", 200.0, 20000.0, "nm")
+        _in(self, where, "width_nm", 0.0, 10000.0, "nm", above=True)
+        _require(self.width_nm < 2.0 * self.center_nm, f"{where}.width_nm must be less than twice its center_nm")
+        _in(self, where, "radiance_w_m2_sr_um", 0.0, 1.0e5, "W/(m^2 sr um)", above=True)
+        _in(self, where, "quantum_efficiency", 0.0, 1.0, "-", above=True)
+        _in(self, where, "pixel_pitch_um", 0.0, 1000.0, "um", above=True, optional=True)
+        _count(self, where, "tdi_stages", 1, 1024)
+
+
+def _example_bands() -> list:
+    """Blue, green, red and near infrared, with the reference radiances of Sentinel-2A (docs/models/payload-camera.md)."""
+    return [OpticalBandConfig("blue", 490.0, 65.0, 128.0), OpticalBandConfig("green", 560.0, 35.0, 128.0),
+            OpticalBandConfig("red", 665.0, 30.0, 108.0), OpticalBandConfig("near infrared", 842.0, 115.0, 103.0)]
+
+
+@dataclass
+class OpticalConfig:
+    """A camera for reflected sunlight. ``scan`` "line": lines of pixels
+    across the flight direction, and the flight makes the image. "frame":
+    a rectangle of pixels takes one picture at a time."""
+
+    scan: str = "line"  # one of SCAN_MODES
+    aperture_mm: float = 100.0  # [mm] the diameter of the entrance pupil
+    focal_length_mm: float = 500.0  # [mm]
+    obscuration: float = 0.0  # [-] the diameter of the central obstruction over the aperture's
+    transmission: float = 0.7  # [-] of the optics with the filter
+    pixel_pitch_um: float = 7.0  # [um]
+    pixels_across: int = 8000  # [-] in a line, across the flight direction
+    pixels_along: int = 6000  # [-] of a frame, along the flight direction
+    integration_ms: float | None = None  # [ms] of one stage; None: the time in which the image moves one pixel
+    rate_error_deg_s: float = 0.0  # [deg/s] what the pointing turns too much while a pixel takes light
+    read_noise_e: float = 30.0  # [e-] rms, once for each value: the stages of a line add up before the read
+    dark_current_e_s: float = 0.0  # [e-/s] of a pixel, at the detector's temperature
+    full_well_e: float = 1.0e5  # [e-]
+    bits: int = 12  # [-] for each pixel
+    compression: float = 1.0  # [-] the data before over the data after
+    min_sun_elevation_deg: float = 10.0  # [deg] of the Sun at the place in view; lower: no picture
+    bands: list = field(default_factory=_example_bands)  # list[OpticalBandConfig]
+
+    def validate(self, where: str) -> None:
+        _require(self.scan in SCAN_MODES, f"{where}.scan {self.scan!r} must be one of {SCAN_MODES}")
+        _in(self, where, "aperture_mm", 0.0, 2.0e4, "mm", above=True)
+        _in(self, where, "focal_length_mm", 0.0, 1.0e6, "mm", above=True)
+        _in(self, where, "obscuration", 0.0, 0.95, "-")
+        _in(self, where, "transmission", 0.0, 1.0, "-", above=True)
+        _in(self, where, "pixel_pitch_um", 0.0, 1000.0, "um", above=True)
+        _count(self, where, "pixels_across", 1, 1000000)
+        _count(self, where, "pixels_along", 1, 1000000)
+        _in(self, where, "integration_ms", 0.0, 1.0e6, "ms", above=True, optional=True)
+        _require(self.scan == "line" or self.integration_ms is not None,
+                 f"{where}.integration_ms is needed: a camera that takes frames has no line time")
+        _in(self, where, "rate_error_deg_s", 0.0, 10.0, "deg/s")
+        _in(self, where, "read_noise_e", 0.0, 1.0e5, "e-")
+        _in(self, where, "dark_current_e_s", 0.0, 1.0e9, "e-/s")
+        _in(self, where, "full_well_e", 0.0, 1.0e10, "e-", above=True)
+        _count(self, where, "bits", 1, 32)
+        _in(self, where, "compression", 1.0, 1000.0, "-")
+        _in(self, where, "min_sun_elevation_deg", -90.0, 90.0, "deg")
+        _bands(self.bands, OpticalBandConfig, f"{where}.bands")
+
+
+def _bands(bands, cls, where: str) -> None:
+    """One band or more, each valid, with names used once."""
+    _require(isinstance(bands, list) and 1 <= len(bands) <= MAX_BANDS, f"{where} must hold 1 to {MAX_BANDS} bands")
+    for band in bands:
+        _require(isinstance(band, cls), f"{where}: each band must be an object")
+        band.validate(where)
+    names = [band.name.casefold() for band in bands]
+    _require(len(set(names)) == len(names), f"{where}: the names of the bands must be unique, also without their case")
+
+
+#: The kinds of payload, each with the record of its own values.
+KIND_RECORDS = {"optical": OpticalConfig}
+PAYLOAD_KINDS = tuple(KIND_RECORDS)
+#: The records of a kind that are lists: (kind, field, the record of an item).
+_KIND_LISTS = (("optical", "bands", OpticalBandConfig),)
+
+
+@dataclass
+class PayloadConfig:
+    """One payload and who carries it.
+
+    Its look direction is that of ``equipment``, a camera or an antenna of
+    the carrier's 3D model, else ``boresight_b``. ``along_b`` is the
+    direction in the body frame that lies along the flight direction on the
+    ground, across which a line of pixels or a beam is long.
+
+    ``altitude_km`` and ``off_nadir_deg`` are the case that the design's
+    numbers are for. The run has its own altitude and pointing."""
+
+    name: str
+    kind: str = "optical"  # one of PAYLOAD_KINDS
+    spacecraft: list = field(default_factory=list)  # the names of its carriers; empty: every spacecraft
+    equipment: str = ""  # a camera or an antenna of the carrier's 3D model; empty: boresight_b
+    boresight_b: list = field(default_factory=lambda: [0.0, 0.0, 1.0])  # [-] the look direction without equipment
+    along_b: list = field(default_factory=lambda: [1.0, 0.0, 0.0])  # [-] the flight direction
+    altitude_km: float | None = None  # [km] above the equator's radius; None: the first carrier's mean altitude
+    off_nadir_deg: float = 0.0  # [deg] to the right of the ground track; negative: to the left
+    power_w: float = 0.0  # [W] while it works
+    standby_power_w: float = 0.0  # [W] while it does not
+    duty_cycle: float = 0.1  # [-] the part of an orbit in which it works
+    optical: OpticalConfig | None = None  # of kind "optical"
+
+    @property
+    def design(self):
+        """The record of its kind."""
+        return getattr(self, self.kind)
+
+    def carriers(self, scenario) -> list:
+        """The spacecraft of ``scenario`` that carry it."""
+        return [sc for sc in scenario.spacecraft if not self.spacecraft or sc.name in self.spacecraft]
+
+    def validate(self, scenario) -> None:
+        problem = name_error("payload", self.name)
+        _require(problem is None, problem or "")
+        where = f"payloads.items[{self.name}]"
+        _require(self.kind in PAYLOAD_KINDS, f"{where}.kind {self.kind!r} must be one of {PAYLOAD_KINDS}")
+        names = [sc.name for sc in scenario.spacecraft]
+        _require(isinstance(self.spacecraft, list) and all(name in names for name in self.spacecraft)
+                 and len(set(self.spacecraft)) == len(self.spacecraft),
+                 f"{where}.spacecraft must be names of this scenario's spacecraft {names}, each once")
+        self._validate_direction(where, scenario)
+        _in(self, where, "altitude_km", 0.0, 1.0e6, "km", above=True, optional=True)
+        _in(self, where, "off_nadir_deg", -89.0, 89.0, "deg")
+        _in(self, where, "power_w", 0.0, 1.0e5, "W")
+        _in(self, where, "standby_power_w", 0.0, 1.0e5, "W")
+        _in(self, where, "duty_cycle", 0.0, 1.0, "-")
+        for kind, cls in KIND_RECORDS.items():
+            record = getattr(self, kind)
+            if kind == self.kind:
+                _require(isinstance(record, cls), f"{where} is of kind {kind!r}: it needs the object {kind!r}")
+                record.validate(f"{where}.{kind}")
+            else:
+                _require(record is None, f"{where} is of kind {self.kind!r}: remove its {kind!r}")
+
+    def _validate_direction(self, where: str, scenario) -> None:
+        _require(isinstance(self.equipment, str), f"{where}.equipment must be a name or empty")
+        if self.equipment:
+            for sc in self.carriers(scenario):
+                items = sc.model.equipment if sc.model is not None else []
+                _require(any(item.name == self.equipment and item.kind in ("camera", "antenna") for item in items),
+                         f"{where}.equipment {self.equipment!r} is not a camera or an antenna of the 3D model of "
+                         f"{sc.name!r}")
+        for name in ("boresight_b", "along_b"):
+            _require(_is_direction_vector(getattr(self, name)), f"{where}.{name} must be a non-zero, finite [x, y, z]")
+        if not self.equipment:
+            a, b = (_unit(getattr(self, name)) for name in ("boresight_b", "along_b"))
+            _require(abs(sum(x * y for x, y in zip(a, b))) < 0.999,
+                     f"{where}: along_b must not point along the look direction")
+
+
+def _unit(vector) -> list[float]:
+    norm = sum(float(v) ** 2 for v in vector) ** 0.5
+    return [float(v) / norm for v in vector]
+
+
+@dataclass
+class PayloadsConfig:
+    """The section: its version and the payloads."""
+
+    version: int = PAYLOADS_VERSION
+    items: list = field(default_factory=list)  # list[PayloadConfig]
+
+    def payload(self, name: str) -> PayloadConfig | None:
+        return next((item for item in self.items if item.name == name), None)
+
+    def validate(self, scenario) -> None:
+        _require(self.version == PAYLOADS_VERSION, f"payloads.version must be {PAYLOADS_VERSION}, got {self.version!r}")
+        _require(isinstance(self.items, list) and len(self.items) <= MAX_PAYLOADS,
+                 f"payloads.items must be a list of at most {MAX_PAYLOADS} payloads")
+        for item in self.items:
+            _require(isinstance(item, PayloadConfig), "each payload must be an object")
+            item.validate(scenario)
+        names = [item.name.casefold() for item in self.items]  # they name output files
+        _require(len(set(names)) == len(names), "the names of the payloads must be unique, also without their case")
+
+
+def of(scenario) -> list:
+    """The payloads of ``scenario``, or none."""
+    section = getattr(scenario, "payloads", None)
+    return section.items if section is not None else []
+
+
+def _migrated(data: dict, where: str) -> dict:
+    """The section's JSON in the version of this app."""
+    version = data.get("version", PAYLOADS_VERSION)
+    _require(isinstance(version, int) and not isinstance(version, bool) and 1 <= version,
+             f"{where}.version must be a whole number from 1")
+    _require(version <= PAYLOADS_VERSION, f"{where}.version {version} is newer than this app reads "
+                                          f"({PAYLOADS_VERSION}): update SpaceMissionStudio to open the file")
+    data["version"] = PAYLOADS_VERSION
+    return data
+
+
+def from_dict(data, where: str, record, records, fields_of) -> PayloadsConfig:
+    """The section read from its JSON object, with the scenario loader's
+    record builders (``schema.operations.from_dict``)."""
+    data = _migrated(fields_of(data, where), where)
+    items = data.pop("items", [])
+    if not isinstance(items, list):
+        raise _StructureError(f"{where}.items must be a list ([...])")
+    data["items"] = [_item(item, f"{where}.items[{index}]", record, records, fields_of)
+                     for index, item in enumerate(items)]
+    return record(PayloadsConfig, data, where)
+
+
+def _item(data, where: str, record, records, fields_of) -> PayloadConfig:
+    data = fields_of(data, where)
+    for kind, cls in KIND_RECORDS.items():
+        if data.get(kind) is None:
+            continue
+        own = fields_of(data[kind], f"{where}.{kind}")
+        for list_kind, name, item_cls in _KIND_LISTS:
+            if list_kind == kind and name in own:
+                own[name] = records(item_cls, own[name], f"{where}.{kind}.{name}")
+        data[kind] = record(cls, own, f"{where}.{kind}")
+    return record(PayloadConfig, data, where)
+
+
+def compact(section: dict) -> dict:
+    """The saved form of the section (``dataclasses.asdict``): without the
+    records of other kinds and the values that are not given."""
+    out = {"version": section["version"], "items": []}
+    for item in section["items"]:
+        item = {key: value for key, value in item.items() if value is not None}
+        for kind in KIND_RECORDS:
+            if kind in item:
+                item[kind] = _given(item[kind])
+        out["items"].append(item)
+    return out
+
+
+def _given(value):
+    """``value`` without the entries of its objects that are None."""
+    if isinstance(value, dict):
+        return {key: _given(inner) for key, inner in value.items() if inner is not None}
+    return [_given(inner) for inner in value] if isinstance(value, list) else value
+
+
+def references(section: PayloadsConfig | None, name: str) -> list[str]:
+    """The paths of the payloads that name the spacecraft ``name``."""
+    return [f"payloads.items[{index}] ({item.name!r}).spacecraft" for index, item in
+            enumerate(section.items if section is not None else []) if name in item.spacecraft]
+
+
+def rename(section: PayloadsConfig | None, old_name: str, new_name: str) -> int:
+    """The payloads follow a renamed spacecraft; returns how many changed."""
+    changed = [item for item in (section.items if section is not None else []) if old_name in item.spacecraft]
+    for item in changed:
+        item.spacecraft = [new_name if name == old_name else name for name in item.spacecraft]
+    return len(changed)

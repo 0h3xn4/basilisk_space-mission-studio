@@ -2809,6 +2809,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._refresh_stale_banner(scenario)
         self._refresh_top_bar()
         self.scenario_editor.contact_result.set_scenario(scenario)
+        self.scenario_editor.payloads_group.result.set_scenario(scenario)
         if hasattr(self, "mission_view_widget"):  # built after the first screen
             self.mission_view_widget.targets.set_section(self.scenario_editor.operations())
         self.lifetime_widget.set_scenario(scenario)

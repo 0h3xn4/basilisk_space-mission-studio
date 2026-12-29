@@ -135,7 +135,33 @@ def pytest_generate_tests(metafunc):
         metafunc.parametrize("_repeat", range(count), ids=[f"repeat-{k + 1}-of-{count}" for k in range(count)])
 
 
+class _LoggerDictWithSnapshotValues(dict):
+    """The ``logging`` manager's dict of loggers, whose ``values()`` is a
+    copy (decision CI-13).
+
+    pytest 9.2 (``_pytest.logging.catching_logs.__enter__``) walks
+    ``loggerDict.values()`` at the start of each test phase without the
+    logging lock. A thread of the app that is still at work from an earlier
+    test (a start-up warm-up that imports plotly or pandas) can add a logger
+    meanwhile, and the next test failed with "dictionary changed size during
+    iteration" (Windows CI, PR 637). The copy is made in C under the GIL,
+    so no other thread runs during it.
+    """
+
+    def values(self):
+        return list(super().values())
+
+
+def _walk_loggers_on_a_copy() -> None:
+    """Install :class:`_LoggerDictWithSnapshotValues` (decision CI-13)."""
+    manager = logging.Logger.manager
+    if not isinstance(manager.loggerDict, _LoggerDictWithSnapshotValues):
+        with logging._lock:  # getLogger adds loggers under this lock
+            manager.loggerDict = _LoggerDictWithSnapshotValues(manager.loggerDict)
+
+
 def pytest_configure(config):
+    _walk_loggers_on_a_copy()
     # Evidence of a crashed test process, when SMS_CRASH_EVIDENCE_DIR names
     # a folder (the Windows CI job; SRelD K-44).
     crash_evidence.register(config)

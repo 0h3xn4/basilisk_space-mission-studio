@@ -28,17 +28,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QThread, Signal
-from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import QThread, Signal
+from PySide6.QtWidgets import QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..analyses import contact_study
 from . import copy_as_script, units
 from .analysis_staleness import NOT_CURRENT, StaleAnalysisBanner, scenario_key
 from .background_threads import start_detached
+from .course_chart import CourseChart
 from .feedback import report
-from .lifetime_sweep_section import nice_ticks
-from .theme import PALETTE, SERIES_COLORS, set_role
+from .theme import set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ComboBox, connect_while_alive, set_off_reason
 
@@ -78,86 +77,6 @@ def first_touch(result) -> tuple[float, float] | None:
     end = start + int(after[0]) if len(after) else len(pushing) - 1
     steps = min(max(end - start, 5), 400)
     return float(result.t_s[max(start - steps, 0)]), float(result.t_s[min(start + 2 * steps, len(pushing) - 1)])
-
-
-class ContactChart(QWidget):
-    """One quantity of a study over the time [s], with a dashed line where
-    the ports joined. One series: the first categorical colour, no legend."""
-
-    def __init__(self, parent: QWidget | None = None):
-        super().__init__(parent)
-        self._t = self._values = np.zeros(0)
-        self._title, self._joined_at_s = "", None
-        self.setMinimumHeight(200)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-
-    def sizeHint(self) -> QSize:
-        return QSize(480, 220)
-
-    def set_course(self, title: str, t_s, values, joined_at_s: float | None = None) -> None:
-        self._title, self._t, self._values = title, np.asarray(t_s, dtype=float), np.asarray(values, dtype=float)
-        self._joined_at_s = joined_at_s
-        self.setAccessibleName(f"{title} over the time")
-        self.update()
-
-    def course(self) -> tuple:
-        return self._t, self._values
-
-    def _drawn(self, columns: int) -> tuple:
-        """At most two points for a pixel column, the least and the largest: no short peak is lost."""
-        count = len(self._t)
-        if count <= 2 * columns:
-            return self._t, self._values
-        edges = np.linspace(0, count, columns + 1).astype(int)
-        picked = sorted({start + int(find(self._values[start:end])) for start, end in zip(edges[:-1], edges[1:])
-                         for find in (np.argmin, np.argmax)})
-        return self._t[picked], self._values[picked]
-
-    def paintEvent(self, event) -> None:  # noqa: N802 -- Qt override
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.fillRect(self.rect(), QColor(PALETTE["surface"]))
-        if len(self._t) < 2:
-            painter.end()
-            return
-        start, end = float(self._t[0]), float(self._t[-1])  # [s]
-        low, high = min(float(self._values.min()), 0.0), max(float(self._values.max()), 0.0)
-        high += 0.05 * (high - low) or 1.0
-        title_height = float(painter.fontMetrics().height())  # [px]
-        plot = QRectF(62.0, title_height + 6.0, self.width() - 78.0, self.height() - 34.0 - title_height)  # [px]
-
-        def point(t_s, value):
-            return QPointF(plot.left() + plot.width() * (t_s - start) / (end - start),
-                           plot.bottom() - plot.height() * (value - low) / (high - low))
-
-        axis_pen, text_pen = QPen(QColor(PALETTE["border"])), QPen(QColor(PALETTE["text_muted"]))
-        painter.setPen(axis_pen)
-        painter.drawRect(plot)
-        for value in nice_ticks(low, high):
-            y = point(start, value).y()
-            painter.setPen(axis_pen)
-            painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
-            painter.setPen(text_pen)
-            painter.drawText(QRectF(0.0, y - 8.0, plot.left() - 6.0, 16.0),
-                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, f"{value:.4g}")
-        for t_s in nice_ticks(start, end):
-            painter.drawText(QRectF(point(t_s, low).x() - 40.0, plot.bottom() + 4.0, 80.0, 16.0),
-                             Qt.AlignmentFlag.AlignHCenter, f"{t_s:.5g} s")
-        painter.drawText(QRectF(4.0, 0.0, plot.right(), title_height), Qt.AlignmentFlag.AlignLeft, self._title)
-        line = QPen(QColor(SERIES_COLORS[0]))
-        line.setWidthF(2.0)
-        painter.setPen(line)
-        painter.drawPolyline(QPolygonF([point(t_s, value) for t_s, value in zip(*self._drawn(max(int(plot.width()), 1)))]))
-        if self._joined_at_s is not None and start <= self._joined_at_s <= end:
-            joined = QPen(QColor(PALETTE["text_muted"]))
-            joined.setStyle(Qt.PenStyle.DashLine)
-            painter.setPen(joined)
-            x = point(self._joined_at_s, low).x()
-            painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
-            left = x > plot.center().x()
-            painter.drawText(QRectF(x - 84.0 if left else x + 4.0, plot.top() + 2.0, 80.0, 16.0),
-                             Qt.AlignmentFlag.AlignRight if left else Qt.AlignmentFlag.AlignLeft, "Ports joined")
-        painter.end()
 
 
 class ContactResultSection(QGroupBox):
@@ -210,7 +129,7 @@ class ContactResultSection(QGroupBox):
         picks.addWidget(self.span_combo)
         picks.addStretch(1)
         body.addLayout(picks)
-        self.chart = ContactChart()
+        self.chart = CourseChart()
         body.addWidget(self.chart)
         self.notes = NoteList("warning")
         body.addWidget(self.notes)
@@ -283,7 +202,7 @@ class ContactResultSection(QGroupBox):
         if span is not None and self.span_combo.currentData():
             inside = (t_s >= span[0]) & (t_s <= span[1])
             t_s, values = t_s[inside], values[inside]
-        self.chart.set_course(self.channel_combo.currentText(), t_s, values, result.joined_at_s)
+        self.chart.set_course(self.channel_combo.currentText(), t_s, values, result.joined_at_s, "Ports joined")
 
     # -- the run -------------------------------------------------------------------------------------------------
     def _run_clicked(self) -> None:

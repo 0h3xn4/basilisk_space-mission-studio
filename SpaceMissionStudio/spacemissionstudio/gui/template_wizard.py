@@ -1909,6 +1909,37 @@ _SPECS: dict[str, TemplateWizardSpec] = {
                            SimSettings._MAX_SINGLE_RUN_DAYS),
         ],
     ),
+    "55_earth_observation_payloads.json": TemplateWizardSpec(
+        template_filename="55_earth_observation_payloads.json",
+        pages=[
+            WizardPageSpec(
+                title="Camera",
+                intro="The payload is beside the run: its numbers are on Scenario › Payloads.",
+                fields=[
+                    WizardField(
+                        "Aperture", "The diameter of the camera's telescope.",
+                        lambda s: s.payloads.items[0].optical.aperture_mm,
+                        lambda s, v: setattr(s.payloads.items[0].optical, "aperture_mm", v),
+                        10.0, 2000.0, decimals=0, step=50.0, suffix=" mm", hint="Larger: more light and a sharper image",
+                    ),
+                    WizardField(
+                        "Focal length", "The camera's focal length.",
+                        lambda s: s.payloads.items[0].optical.focal_length_mm,
+                        lambda s, v: setattr(s.payloads.items[0].optical, "focal_length_mm", v),
+                        100.0, 20000.0, decimals=0, step=100.0, suffix=" mm", hint="Longer: smaller pixels, a narrower strip",
+                    ),
+                    WizardField(
+                        "Duty cycle", "The part of each orbit in which the camera takes images.",
+                        lambda s: s.payloads.items[0].duty_cycle * 100.0,
+                        lambda s, v: setattr(s.payloads.items[0], "duty_cycle", v / 100.0),
+                        0.1, 100.0, decimals=1, step=1.0, suffix=" %", hint="More: more area and more data",
+                    ),
+                ],
+            ),
+            _duration_page("Two orbits show the camera on the day side and on the night side.",
+                           SimSettings._MAX_SINGLE_RUN_DAYS),
+        ],
+    ),
     "27_flexible_solar_arrays.json": TemplateWizardSpec(
         template_filename="27_flexible_solar_arrays.json",
         pages=[
