@@ -12,6 +12,9 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/native.py"
       - "SpaceMissionStudio/spacemissionstudio/model3d/raycast.py"
       - "SpaceMissionStudio/spacemissionstudio/thermal/**"
+      - "SpaceMissionStudio/spacemissionstudio/ground_link/**"
+      - "SpaceMissionStudio/spacemissionstudio/fsw_export/packets.py"
+      - "SpaceMissionStudio/spacemissionstudio/fsw_export/xtce.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/native_*.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/mission_view_*.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/model_view_widget.py"
@@ -20,6 +23,7 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/gui/compare_widget.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/monte_carlo_insight.py"
       - "SpaceMissionStudio/packaging/build_core.sh"
+      - "SpaceMissionStudio/packaging/constraints-extension-hashes.txt"
       - "SpaceMissionStudio/packaging/qt_for_cpp.sh"
       - "SpaceMissionStudio/packaging/windows/gcc/install_packages.sh"
       - "SpaceMissionStudio/packaging/windows/gcc/packages.lock"
@@ -89,6 +93,15 @@ jobs:
           export SMS_CORE_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_core.so"
           python -m pytest cpp/tests/test_same_results.py tests/test_thermal_*.py tests/test_model_raycast.py \
             -q -n auto -p no:cacheprovider
+      # The extension of Basilisk makes the packets that the description gives, and a reader that is not ours reads
+      # them with the XTCE file of every template (decision GL-28). The reader is in no package.
+      - name: The ground link's packets, and an independent reader of them
+        env:
+          SMS_SECOND_READER: "1"
+        run: |
+          python -m pip install -c packaging/constraints-dev.txt space-packet-parser
+          export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/ground_link"
+          python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_second_reader.py -q -n auto -p no:cacheprovider
       # The pages with plots, their own tests as well: all but those that look into the web page (decision CPP-8).
       - name: The C++ plots in today's pages
         run: |
@@ -251,6 +264,17 @@ jobs:
         run: |
           mkdir -p C:/sms-native/spacemissionstudio
           packaging/build_core.sh C:/sms-native
+      - name: No Microsoft runtime file in the ground link
+        env: *msys
+        run: python cpp/tests/windows_dlls.py C:/sms-native/spacemissionstudio/_native/ground_link/_sms_ground_link.pyd
+      - name: The ground link's packets in Basilisk
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        shell: pwsh
+        env:
+          SMS_GROUND_LINK_LIBRARY: C:/sms-native/spacemissionstudio/_native/ground_link
+        run: |
+          python -m pytest cpp/tests/test_native_ground_link.py -q -p no:cacheprovider
+          exit $LASTEXITCODE
       # The runner has no OpenGL of its own that the 3D views can use: Mesa draws in the processor, in this test only.
       - name: Mesa's OpenGL for the tests of the 3D views
         env: *msys

@@ -10,6 +10,9 @@ standard of the OMG and of CCSDS. Each tool that reads both can show a run.
 
 ## The packets
 
+Modules in C++ make the packets in the run (`cpp/ground_link`). They read
+Basilisk's messages and change no result.
+
 A packet exists only when the run has its part. A spacecraft without
 wheels has no packet of wheels.
 
@@ -30,6 +33,10 @@ wheels has no packet of wheels.
   description of the value names the part.
 - **Units.** The units are SI units. The charge of the battery is in
   joules, and the data in the memory is in bits.
+- **Quaternions.** A quaternion is `q1` to `q4` as Markley and Crassidis
+  write it: the vector part first, the scalar last. Basilisk's messages have
+  the scalar first, so a packet has another order than the message. The
+  attitude of the spacecraft is in MRPs.
 - **Ports.** The packets of the ports are those of the flight software
   export. Some flight software cannot be exported, for example a detumble.
   Then there are no packets of ports. The other packets exist.

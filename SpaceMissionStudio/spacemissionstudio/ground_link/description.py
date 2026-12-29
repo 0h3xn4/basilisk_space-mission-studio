@@ -44,6 +44,10 @@ the spacecraft moves in a step (the sunlight, the battery's net power, the
 wheels' torque) has the value for the step's start; the results give such a
 value the time of the start (audit SIM-06), the packet has the time of its
 step.
+
+A quaternion is ``q1`` to ``q4`` as Markley and Crassidis write it: the
+vector part first, the scalar last (decision GL-29). Basilisk's messages
+have the scalar first.
 """
 
 from __future__ import annotations
@@ -55,12 +59,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..config import registry
-from ..fsw_export.packets import FIRST_APID, SCALARS, PacketField
+from ..fsw_export.packets import FIRST_APID, SCALARS, PacketField, flat_name
 
 #: The layout of the packets. 1 is that of the flight software export and of ``sil --telemetry-port``.
 VERSION = 2
 STATE_APID = 0x200
 WARNING_FRACTION = "ground_link.warning_fraction"
+#: The fields of Basilisk's messages that are a quaternion.
+QUATERNIONS = ("qInrtl2Case",)
 
 
 @dataclass(frozen=True)
@@ -224,10 +230,22 @@ def _add_ports(found: _Collector, service, spacecraft: str) -> str:
             draft.text = f"{group}: {port.message_type}"
             for offset, count, kind, name in leaves(graph.message_types[port.message_type].layout):
                 field = PacketField(name, kind, count, offset)
-                for element, parameter in enumerate(field.parameters):
-                    draft.values.append(Value(parameter, kind, units.get(field.top_level), texts.get(field.top_level, "")))
+                for element, value in _port_values(field, units.get(field.top_level), texts.get(field.top_level, "")):
+                    draft.values.append(value)
                     draft.places.append(Place(address + offset + element * draft.values[-1].octets, header))
     return ""
+
+
+def _port_values(field: PacketField, unit: str | None, text: str) -> list[tuple[int, Value]]:
+    """The values of a port's field in the order of the packet, each with
+    its element of the field."""
+    if field.name.split(".")[-1] not in QUATERNIONS:
+        return [(element, Value(name, field.kind, unit, text)) for element, name in enumerate(field.parameters)]
+    name, scalar_last = flat_name(field.name), (1, 2, 3, 0)
+    return [(element, Value(f"{name}_q{number}", field.kind, unit,
+                            f"{'Scalar' if number == 4 else 'Vector'} part of the quaternion q1 to q4, scalar last"
+                            f"{': ' * bool(text)}{text}"))
+            for number, element in enumerate(scalar_last, start=1)]
 
 
 def _port_place(graph, group: str, port) -> tuple[int, int]:

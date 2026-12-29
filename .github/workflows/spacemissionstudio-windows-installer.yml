@@ -29,6 +29,7 @@ on:
       - "SpaceMissionStudio/packaging/build_core.sh"
       - ".github/actions/sms-windows-cpp/**"
       - "SpaceMissionStudio/packaging/constraints-build-hashes.txt"
+      - "SpaceMissionStudio/packaging/constraints-extension-hashes.txt"
       - "SpaceMissionStudio/packaging/legal/**"
       - "SpaceMissionStudio/packaging/pdf_editions.py"
       - "SpaceMissionStudio/packaging/check_installed_data.py"

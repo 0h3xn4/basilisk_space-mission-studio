@@ -26,6 +26,10 @@ the design stays in one place. Elsewhere Qt draws that sheet. `SMS_STYLE_LIBRARY
 `SMS_PAGES_LIBRARY` names your own build.
 The window is in no installer yet.
 
+`ground_link/` is an extension of Basilisk: the modules in C++ that make the packets of the ground link in a run
+(`spacemissionstudio/ground_link/extension.py`, decision GL-28). `SMS_GROUND_LINK_LIBRARY` names the folder of your
+own build. There is no version of it in Python (decision NP-1), so an install from source has no ground link.
+
 | Folder | What it holds | Needs |
 |---|---|---|
 | `core/` | The calculations, and `sms_core`: the same as a library with a C interface, which today's Python app can call | Standard C++20 |
@@ -36,6 +40,8 @@ The window is in no installer yet.
 | `style/` | The app's look, a `QStyle` that reads its style sheet, and `sms_style`: the same for today's PySide6 window | Qt Widgets, Qt Svg |
 | `controls/` | Number fields that read units, choices, tables, readouts, and `Form`: the fields of a record, in one label column | Qt Widgets |
 | `pages/` | The app's pages, each a `Form`, and `sms_pages`: the same for today's PySide6 window | Qt Widgets |
+| `link/` | The packets of a link to another program, without Basilisk and without a socket | Standard C++20 |
+| `ground_link/` | The ground link, with a build of its own | Basilisk's `bsk-sdk`, SWIG, NumPy, Python 3.14 |
 | `app/` | `sms-run-window`: opens a scenario, runs it, draws the results while it runs | Qt Widgets |
 | `tests/` | The tests of all of these | Qt Test, a Python with SpaceMissionStudio and Basilisk |
 
@@ -70,7 +76,17 @@ SMS_PAGES_LIBRARY=/tmp/sms-cpp/bin/libsms_pages.so python -m pytest cpp/tests/te
 ```
 
 For the calculations alone, without Qt, add `-DSMS_WINDOW=OFF`. `packaging/build_core.sh` builds the
-five libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads.
+five libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads, and the ground link.
+
+The ground link alone, without Qt. The Python is the one that runs the app:
+
+```bash
+grep -E "^(bsk-sdk|numpy|swig)==" packaging/constraints-extension-hashes.txt > /tmp/tools.txt
+python -m pip install --require-hashes --only-binary :all: --no-deps --target /tmp/tools -r /tmp/tools.txt
+PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/ground_link -B /tmp/link -DPython3_EXECUTABLE="$(command -v python)"
+PYTHONPATH=/tmp/tools cmake --build /tmp/link
+SMS_GROUND_LINK_LIBRARY=/tmp/link/ground_link python -m pytest cpp/tests/test_native_ground_link.py
+```
 
 ## Build and test on Windows
 
@@ -85,7 +101,7 @@ cmake --build C:/b/cpp
 python cpp/tests/windows_dlls.py C:/b/cpp/bin/sms-run-window.exe   # lists every file it loads
 ```
 
-`packaging/build_core.sh` builds the five libraries for the setup program. The 3D views need OpenGL 3.3. On a
+`packaging/build_core.sh` builds the five libraries and the ground link for the setup program. The 3D views need OpenGL 3.3. On a
 computer without a graphics card, `cpp/tests/mesa_for_tests.py` gives the tests one that draws in the processor.
 
 The workflow `.github/workflows/spacemissionstudio-cpp.yml` does both on each change.
@@ -99,6 +115,9 @@ The workflow `.github/workflows/spacemissionstudio-cpp.yml` does both on each ch
   Teach it there, and compare the picture with Qt's.
 - Change a page in both languages while its Python section exists. `test_native_pages.py` compares every label, unit,
   range, tip and value of the two.
+- A new version of Basilisk needs the `bsk-sdk` of the same version (`packaging/constraints-extension.txt`). The
+  ground link says no to another Basilisk than the one it was built for.
+- A change to a header of `ground_link/` alone does not run SWIG again. Touch `sms_ground_link.i` too.
 - Take a C++ object into Python with `native_widgets.adopt`, never with `wrapInstance` alone.
 - Use only Qt modules under the LGPL: Core, Gui, Widgets, Svg. Qt Graphs and Qt Quick 3D are GPL only
   (decision CPP-6). Nothing uses web views.

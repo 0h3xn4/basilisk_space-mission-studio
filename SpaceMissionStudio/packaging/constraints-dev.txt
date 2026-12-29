@@ -12,6 +12,7 @@ boolean-py==5.0
 cachecontrol==0.14.4
 cascadio==0.1.1  # the optional STEP reader (extra "step"): CI tests it, the installers leave it out
 cfgv==3.5.0
+click==8.5.1
 coverage==7.17.0
 cyclonedx-python-lib==11.12.0
 defusedxml==0.7.1
@@ -21,6 +22,7 @@ filelock==4.3.0
 identify==2.6.20
 iniconfig==2.3.1
 license-expression==30.4.4
+lxml==6.2.1
 markdown-it-py==4.2.0
 mdurl==0.1.2
 msgpack==1.2.4
@@ -41,6 +43,7 @@ python-discovery==1.6.7
 rich==15.0.0
 ruff==0.17.3
 sortedcontainers==2.4.0
+space-packet-parser==6.2.0  # an independent reader of the ground link's packets (cpp/tests/test_second_reader.py)
 tomli==2.5.0
 tomli-w==1.2.0
 typing-extensions==4.16.0

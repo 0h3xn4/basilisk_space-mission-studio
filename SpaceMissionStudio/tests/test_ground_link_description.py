@@ -33,7 +33,8 @@ import pytest
 from ground_link_packets import Reader, encode
 from spacemissionstudio.config.registry import Configuration
 from spacemissionstudio.engine.time_system import elapsed_to_utc, tai_ns_since_1958
-from spacemissionstudio.fsw_export.packets import FIRST_APID
+from spacemissionstudio.fsw_export.packets import FIRST_APID, PacketField
+from spacemissionstudio.ground_link.description import QUATERNIONS, _port_values
 from spacemissionstudio.schema import load_scenario
 
 pytestmark = pytest.mark.requires_basilisk
@@ -212,6 +213,29 @@ def test_the_file_gives_the_limits_as_alarms():
     assert set(ranges["WHEELS__speed_0_type"]) == {"CriticalRange", "WarningRange"}
     assert set(ranges["POWER__battery_charge_type"]) == {"CriticalRange"}
     assert set(ranges["POWER__battery_charge_type"]["CriticalRange"]) == {"minInclusive"}
+
+
+def test_a_quaternion_has_its_scalar_last():
+    """GL-29: q1 to q4 as Markley and Crassidis write them, though Basilisk's message has the scalar first; and no
+    message has another quaternion that the link would send as it is."""
+    from Basilisk.architecture import messaging
+    from Basilisk.utilities.RigidBodyKinematics import MRP2C, MRP2EP
+
+    values = _port_values(PacketField("qInrtl2Case", "<f8", 4, 8), None, "From the inertial to the case frame")
+    assert [value.name for _, value in values] == [f"qInrtl2Case_q{number}" for number in (1, 2, 3, 4)]
+    assert "Scalar part" in values[3][1].text and "Vector part" in values[0][1].text
+    sigma = [0.1, -0.2, 0.3]
+    basilisk = MRP2EP(sigma)
+    q1, q2, q3, q4 = (basilisk[element] for element, _ in values)
+    vector = np.array([q1, q2, q3])
+    cross = np.array([[0, -q3, q2], [q3, 0, -q1], [-q2, q1, 0]])
+    # Markley and Crassidis, Fundamentals of Spacecraft Attitude Determination and Control, the attitude matrix A(q)
+    matrix = (q4**2 - vector @ vector) * np.eye(3) - 2 * q4 * cross + 2 * np.outer(vector, vector)
+    assert matrix == pytest.approx(np.array(MRP2C(sigma)), abs=1e-14)
+
+    layouts = [getattr(getattr(messaging, name), "__dtype__", None) for name in dir(messaging) if name.endswith("Payload")]
+    of_four = {field for layout in layouts if layout for field in layout.names if layout.fields[field][0].shape == (4,)}
+    assert of_four - {"colorRGBA"} == set(QUATERNIONS)
 
 
 def test_the_identifier_depends_on_the_bytes_alone():

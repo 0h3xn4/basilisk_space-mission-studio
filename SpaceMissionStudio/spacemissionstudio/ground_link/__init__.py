@@ -22,6 +22,7 @@ description for a ground tool as an XTCE file (docs/ground-link/).
 * :mod:`.description`: the packets of a run, the one source that the XTCE
   file and the link's tables in C++ come from.
 * :mod:`.xtce`: ``ground_link.xtce.xml``.
+* :mod:`.extension`: the modules in C++ that make the packets in a run.
 
 The link knows no ground tool: any tool that reads CCSDS packets and XTCE
 1.2 can use it (decisions GL-1 to GL-20)."""

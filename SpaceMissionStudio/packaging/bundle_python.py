@@ -652,6 +652,12 @@ missing = sorted(name for name, library in found.items() if library() is None)
 if missing:
     raise SystemExit("C++ libraries that the bundled app cannot use: " + ", ".join(missing))
 """
+#: The same for the ground link's extension of Basilisk, a folder of its own (decision GL-28).
+_EXTENSION_CHECK = """
+from spacemissionstudio.ground_link.extension import extension
+if extension() is None:
+    raise SystemExit("the bundled app cannot use the ground link's extension of Basilisk")
+"""
 
 
 def add_native_libraries(python: Path, dest: Path, folder: Path) -> list[str]:
@@ -665,6 +671,11 @@ def add_native_libraries(python: Path, dest: Path, folder: Path) -> list[str]:
         shutil.copy2(folder / target.name, target)
         added.append(target.relative_to(dest).as_posix())
     run_python(python, _NATIVE_CHECK)
+    if (folder / "ground_link").is_dir():  # a release before 2.37.0 has none
+        target = package / "_native" / "ground_link"
+        shutil.copytree(folder / "ground_link", target, dirs_exist_ok=True)
+        added.append(target.relative_to(dest).as_posix())
+        run_python(python, _EXTENSION_CHECK)
     return added
 
 
