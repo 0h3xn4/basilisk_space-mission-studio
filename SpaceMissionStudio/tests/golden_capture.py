@@ -127,6 +127,18 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   within 1e-6 (PR 559). Both have the same tolerance as template 27's.
   On another library, the least and greatest rod command of templates 34
   and 51 are not compared (:data:`SPIKED_SERIES`).
+- Templates 53 and 54 have two spacecraft joined at their ports. Basilisk
+  computes the force of the joint from the difference of two positions
+  measured from the Earth's center, and the last bit of such a position is
+  1e-9 m. A stiff joint makes a small force and torque of that, and they
+  stay in the rates, the wheels, the control torques and the loads of an
+  arm's joints. A change of the start by 1e-14 of itself, or OpenBLAS's
+  kernels for another processor, moves them on the same machine (measured
+  with 14 runs, PR 632). These series have their own tolerance, about ten
+  times the largest difference and at most 1 %, on every platform.
+  The torque in the joined ports of template 54 is only this noise, so it
+  has a floor (:data:`SERIES_FLOORS`). The orbits and all other outputs
+  keep the usual tolerance.
 - On another standard library (another platform: the baseline is written
   on Linux), every number is held to :data:`CROSS_LIBRARY_DEFAULT_TOLERANCE`
   (1e-5, measured on Windows, audit CQ-06), and the templates in
@@ -183,6 +195,20 @@ AMPLIFIED_SERIES = {
     ("23_starter_complete_small_satellite.json", "rw_speeds"): 1e-5,  # [-] 2.6e-6 measured (PR #471)
     ("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded"): 1e-5,  # [-] 3.58e-6 measured (PR 559)
     ("51_sun_tracking_solar_arrays.json", "rw_speeds"): 1e-5,  # [-] 1.04e-6 measured (PR 559)
+    # joined spacecraft (module docstring, PR 632): 4.32e-5 measured, a wheel speed
+    **{("53_robotic_arm_catches_a_satellite.json", kind): 4e-4
+       for kind in ("rw_speeds", "body_rate_omega_BN_B", "control_torque",
+                    *(f"{joint}.{load}" for load in ("joint_force", "joint_torque")
+                      for joint in ("sliding.boom stage 1", "sliding.boom stage 2", "hinged.upper arm",
+                                    "hinged.forearm", "hinged.gripper")))},
+    ("54_separation_and_solar_array_deployment.json", "control_torque"): 1e-2,  # [-] 2.04e-3 measured
+    ("54_separation_and_solar_array_deployment.json", "body_rate_omega_BN_B"): 1e-2,  # [-] 8.5e-4 measured
+    ("54_separation_and_solar_array_deployment.json", "rw_speeds"): 1.5e-3,  # [-] 1.48e-4 measured
+    ("54_separation_and_solar_array_deployment.json", "separation.misalignment"): 1.5e-3,  # [-] 1.5e-4 measured
+    ("54_separation_and_solar_array_deployment.json", "separation.force"): 6e-4,  # [-] 6.4e-5 measured
+    ("54_separation_and_solar_array_deployment.json", "attitude_sigma_BN"): 3e-5,  # [-] 2.54e-6 measured
+    **{("54_separation_and_solar_array_deployment.json", f"hinged.wing {wing}.{load}"): 6e-5  # [-] 5.26e-6 measured
+       for wing in ("+z root", "+z fold 1", "-z root", "-z fold 1") for load in ("joint_force", "joint_torque")},
 }
 # On another C++ standard library (platform) than the one that recorded the
 # baseline (module docstring): 7.6e-4 measured, in a switching controller.
@@ -230,8 +256,10 @@ CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
     # the same rods: one commanded dipole moved by 4.1e-5 of its scale on Windows CI (PR 631)
     "48_eo_detailed_thermal": 5e-4,
     # torque rods on an ill-conditioned field-rod system, as 34: 4.57e-5 measured on one Windows machine with
-    # OpenBLAS's kernels for AVX-512 processors, 0 there with those for Haswell, Sandy Bridge and Zen
-    "51_sun_tracking_solar_arrays": 5e-4,
+    # OpenBLAS's kernels for AVX-512 processors, 0 there with those for Haswell, Sandy Bridge and Zen. On Windows CI
+    # the step without convergence was near the end of the run: 7.47e-4 of the last commanded dipole. A change of the
+    # start by 3e-14 of itself does the same on Linux: 1.86e-3 (PR 632)
+    "51_sun_tracking_solar_arrays": CROSS_LIBRARY_RELATIVE_TOLERANCE,
 }
 
 # Outputs whose least and greatest values are not compared on another library.
@@ -269,7 +297,10 @@ ABSOLUTE_FLOORS = {
     "N*m": 1e-12,  # [N*m]
 }
 # Floors of one series of one template, about ten times measured (module docstring).
-SERIES_FLOORS = {("48_eo_detailed_thermal.json", "solar_array.wing.deflection_rate"): 5e-8}  # [rad/s] 5.6e-9 measured
+SERIES_FLOORS = {
+    ("48_eo_detailed_thermal.json", "solar_array.wing.deflection_rate"): 5e-8,  # [rad/s] 5.6e-9 measured
+    ("54_separation_and_solar_array_deployment.json", "separation.torque"): 2.5e-6,  # [N*m] 2.45e-7 measured
+}
 # Every number of a thermal analysis [degC, W, W*h, or a duty of 1].
 THERMAL_FLOOR = 2e-9  # 1.6e-10 W measured
 # Relative orbit elements are a (semi-major axis) times angle differences, so

@@ -472,7 +472,7 @@ _JOINT_PLOTS = {  # the last part of the name -> title, axis label, unit, factor
     "motor_force": ("Joint Motor Force", "Force", "N", 1.0),
     "joint_force": ("Force in the Joint", "Force", "N", 1.0),
     "joint_torque": ("Torque in the Joint", "Torque", "N*m", 1.0),
-    "hold": ("Joint Held or Latched", "State", "", 1.0), "power": ("Segment Solar Cells Power", "Power", "W", 1.0)}
+    "hold": ("Joint Held or Latched", "State", "-", 1.0), "power": ("Segment Solar Cells Power", "Power", "W", 1.0)}
 
 
 def _joint_display(name: str) -> SeriesDisplay | None:

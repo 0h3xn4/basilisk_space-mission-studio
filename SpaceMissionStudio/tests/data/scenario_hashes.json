@@ -208,8 +208,8 @@
   "scenario_sha256": "2b11f5b0addf582b43b722c622820f869013abce32c898759edb65a6fac28c1f"
  },
  "53_robotic_arm_catches_a_satellite": {
-  "saved_text_sha256": "b36ff559e790017ba9771da60b6f899eb50f9ebabf283a76ed4f3521368b8070",
-  "scenario_sha256": "659af6d1414719b2b617acab4db00e1d0622177e7cae69d8e6e5b276c3330585"
+  "saved_text_sha256": "c76f2fed4f90128f0a26b5ea5e40f083217b83db35d412c2ccd80c6a9956f1d4",
+  "scenario_sha256": "e5eeabd5379cedd9065f68bb1fa4e7a47ef083480b116a5ae7156e88db3ff68f"
  },
  "54_separation_and_solar_array_deployment": {
   "saved_text_sha256": "f39cdc64dbc9ff1448ef4d165410057b4c7c487cb7b218f92a937b60a40ca375",

@@ -1617,7 +1617,13 @@ def test_53_the_arm_catches_moves_and_releases_the_satellite():
     propellant, the arm takes it to 75 deg by 20 min and back by 27 min,
     and lets go at 29 min. The platform stays within 3.6 deg, client
     within 4.1 deg."""
-    result = _run(_template("53"))
+    from spacemissionstudio.engine.scenario_checks import plausibility_warnings, scenario_warnings
+
+    scenario = _template("53")
+    found = [str(w) for w in [*plausibility_warnings(scenario, _TEMPLATES_DIR), *scenario_warnings(scenario)]]
+    soft = [text for text in found if "weak for this load" in text]
+    assert len(soft) == 1 and "0.017 Hz" in soft[0] and "0.11 Hz" in soft[0]
+    result = _run(scenario)
     s = result.series
     out = sum(_at(s[f"servicer.sliding.boom stage {k}.extension"], 150.0) for k in (1, 2))
     assert out == pytest.approx(1.6, abs=0.002)
