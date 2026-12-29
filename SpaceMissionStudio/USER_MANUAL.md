@@ -2273,7 +2273,8 @@ draws the items below.
   * its body axes (x red, y green, z blue);
   * arrows to the Sun, to nadir and along its velocity;
   * the fields of view of its instruments and the plumes of its
-    thrusters;
+    thrusters. The wide fields of view of its Sun sensors are off at
+    first: **Show › Sun sensor fields of view** shows them;
   * its solar arrays turned by their drives, also while the run goes
     on ([Sun-tracking arrays](#sun-tracking-arrays));
   * its arms and booms, moved by their joints
@@ -2338,7 +2339,7 @@ Orbit values** and **Show › Attitude values** set each one.
 | Sheet | Values |
 |---|---|
 | **Osculating orbit** | Altitude [km] above the ellipsoid of the Earth, or above the equatorial radius of another body. Speed [km/s] in the inertial frame. Semi-major axis [km], eccentricity, inclination, right ascension of the ascending node (RAAN), argument of periapsis and true anomaly [deg] |
-| **Attitude** | The quaternion, with the scalar part first and never negative. The Euler angles [deg] in the sequence 3-2-1: yaw about z, then pitch about y, then roll about x. The body rate [deg/s] of the spacecraft relative to EME2000, along its body axes x, y and z |
+| **Attitude** | The [quaternion](docs/glossary.md#q): the vector part q1, q2, q3, then the scalar part q4, which is never negative. The Euler angles [deg] in the sequence 3-2-1: yaw about z, then pitch about y, then roll about x. The body rate [deg/s] of the spacecraft relative to EME2000, along its body axes x, y and z |
 
 * **Whose values.** The sheets are of the spacecraft that the view
   follows. In the other views, **Show › Values of** selects it.
@@ -2370,11 +2371,37 @@ Orbit values** and **Show › Attitude values** set each one.
   sheet sets roll to 0 and gives the whole turn as yaw. Use the
   quaternion there.
 
+**The quaternion.** The app shows each quaternion as Markley and
+Crassidis write it. The vector part comes first and the scalar part
+last:
+
+`q = (q1, q2, q3, q4) = (e sin(φ/2), cos(φ/2))`
+
+Here e is the axis and φ is the angle of the turn from the reference to
+the body. The attitude matrix `A(q)` takes the components of a vector
+from the reference axes to the body axes. With `v = (q1, q2, q3)`:
+
+`A(q) = (q4² − |v|²) I + 2 v vᵀ − 2 q4 [v×]`
+
+This is the matrix [BN] of Basilisk. Only the order of the four numbers
+is different: Basilisk puts the scalar part first, as q0. The plots of a
+star tracker have the order q1 to q4 too.
+
+Files keep the order that they had. The results and the CSV files of a
+star tracker have the columns q0, q1, q2, q3, with the scalar part q0
+first. The app shows this q0 as q4. The CCSDS AEM file has
+`Q1 Q2 Q3 QC`, with the scalar part last. SpaceMissionStudio 2.36.0
+showed the scalar part first, as q0.
+
 Each frame of a run that ended is at a recorded time, so its values are
 those of the results at that time. The elements are osculating: they
 belong to the state at one moment, and perturbations change them along
 each orbit. The formulas are in H. Schaub and J. L. Junkins, *Analytical
-Mechanics of Space Systems* (AIAA). The quaternion comes from the method
+Mechanics of Space Systems* (AIAA). The convention of the quaternion is
+that of F. L. Markley and J. L. Crassidis, *Fundamentals of Spacecraft
+Attitude Determination and Control*, Springer, 2014. It is also in F. L.
+Markley, *Attitude Representations for Kalman Filtering*, AAS 01-309,
+2001, equations 1, 3 and 9. The numbers come from the method
 of S. W. Shepperd, *Quaternion from Rotation Matrix*, Journal of Guidance
 and Control 1(3), 1978.
 

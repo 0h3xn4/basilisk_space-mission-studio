@@ -1,11 +1,11 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 95, 2026-12-29. Remediation R14.
+Document: SMS-SRelD, issue 96, 2026-12-29. Remediation R14.
 
-**Status:** release **2.36.0**, prepared 2026-12-29, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.36.0 is a minor release: it adds features.
+**Status:** release **2.36.0**, published 2026-12-29 (08:36 UTC) for Linux
+and Windows, tag `spacemissionstudio-v2.36.0` on `7823428`. 2.36.0 is a
+minor release: it adds features.
 It simulates spacecraft with moving parts: arms and booms, arrays that
 open, docking and separation. Each template has a detailed satellite. The
 3D view shows the orbit and the attitude in numbers.
@@ -32,7 +32,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.36.0 | Not yet (prepared 2026-12-29) |
+| 2.36.0 | 2026-12-29 (08:36 UTC) |
 | 2.35.0 | 2026-12-28 (08:38 UTC) |
 | 2.34.0 | 2026-12-27 (03:28 UTC); the Windows setup program at 23:47 UTC |
 | 2.33.0 | 2026-12-26 (22:27 UTC) |
@@ -108,7 +108,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.36.0 release pull request: the changes since the 2.35.0 tag, #613 and #623 to #636 (the move to Basilisk 2.13.0 (#613), the record of the 2.35.0 publication (#623), the ground map's picture (#624), a crash debugger of the project's own for the Windows tests (#625), a detailed satellite in every template and new pictures (#626), a test of Basilisk's (#627), meshed thermal parts in a moved group (#628), the 3D view at the picked time and the first import of Basilisk (#629), arms and booms (#630), solar array drives on eight more satellites (#631), deployment, docking, contact studies, the guided approach, an arm that catches a spacecraft, the joint loads and templates 53 and 54 (#632), the colour of the ground track (#633), the orbit and attitude values in the 3D view (#634), the C++ page tests on three runners (#635) and the rule on time-critical features (#636)), and the release's records. To be tagged `spacemissionstudio-v2.36.0` with the tag workflow. |
+| Baseline | `develop` after the 2.36.0 release pull request #638: the changes since the 2.35.0 tag, #613 and #623 to #636 (the move to Basilisk 2.13.0 (#613), the record of the 2.35.0 publication (#623), the ground map's picture (#624), a crash debugger of the project's own for the Windows tests (#625), a detailed satellite in every template and new pictures (#626), a test of Basilisk's (#627), meshed thermal parts in a moved group (#628), the 3D view at the picked time and the first import of Basilisk (#629), arms and booms (#630), solar array drives on eight more satellites (#631), deployment, docking, contact studies, the guided approach, an arm that catches a spacecraft, the joint loads and templates 53 and 54 (#632), the colour of the ground track (#633), the orbit and attitude values in the 3D view (#634), the C++ page tests on three runners (#635) and the rule on time-critical features (#636)), and the release's records. Tagged `spacemissionstudio-v2.36.0` on `7823428` (`7823428d7433c78c10fa9d7157fa03995a2b0757`) with the tag workflow. |
 |  | 2.35.0's baseline was `develop` after the 2.35.0 release pull request #620 and #622: the changes since the 2.34.0 tag, #596 to #612, #614 to #619 and #622 (a test of the **Results** area, the record of the 2.34.0 publication, the C++ part with the calculations, the plots, the 3D views, the look and the forms, the repository for beginners, the original Basilisk's new commits in the fork, the issue forms, the drag check around other bodies, the wheel rotor modes, the orbit tools GM-01 to GM-08, the pulsed thrusters on rkf45, the sources and disclaimer pages, the B-dot detumble with template 52, the Windows version built with GCC and its C++ parts, two backlog entries, the firmware evidence of a test with dropped steps, and the Earth picture of the app icon), and the release's records. Tagged `spacemissionstudio-v2.35.0` on `1bf506f` (`1bf506fa97be187a5a7a3742d7ee601dbb65e713`) with the tag workflow. |
 |  | 2.34.0's baseline was `develop` after its release pull request #595: the changes since the 2.33.0 tag. #592 brought #581, #583, #584, #585, #588 and #589 together (the later flight software items SW-17 to SW-25, the radiation dose behind a shield, the gravity and magnetic fields beyond the Earth, the Earth's albedo and infrared pressure, the System Budget Studio merge, and the turning arrays of the ray-traced thermal model), with the notices of the libraries inside Basilisk. The others are the documents and pictures of 2.34.0 (#594), the record of the 2.33.0 publication (#593), and the release's records. Tagged `spacemissionstudio-v2.34.0` on `8de74d5` (`8de74d579f11c3f0ea154ce990b9e7a76974030c`) with the tag workflow. |
 |  | 2.33.0's baseline was `develop` after its release pull request #590 and the correction #591: the changes since the 2.32.0 tag, #570 to #573, #575 to #580, #582, #586 and #587 (the parameter sweep and its pages, the DE440 ephemeris with the model choices in place, a test of the workspace lists, the rail's first frame, solving for values and its pages, the overrides with the attribute dispersion, a stored thermal solve read again, the lag fixes in two parts, Copy as script on Compare and Monte Carlo, the backlog refresh, and the forms of the firmware section), the record of the 2.32.0 publication (#574), and the release's records. Tagged `spacemissionstudio-v2.33.0` on `4ee1a22` (`4ee1a227539879081d37e45566a3bc2b1c47149e`) with the tag workflow. |
@@ -721,7 +721,8 @@ The record of each release, newest first: what it holds, and how it was tagged a
 
 ### Release 2.36.0
 
-Prepared 2026-12-29. 2.36.0 is a minor release: it adds features. It
+Published 2026-12-29 (08:36 UTC), tagged 2026-12-29 (07:28 UTC).
+2.36.0 is a minor release: it adds features. It
 holds the work merged into `develop` since the 2.35.0 tag. Section 4
 lists the pull requests:
 - **Basilisk 2.13.0** (#613), with pillow 13.0.0. The Windows version has
@@ -757,6 +758,45 @@ version 4, the thermal section at 12 and the firmware section at 1.
 
 The design of the ground link (#637) is not in this release. It waits for
 the owner's decisions. NEPTUNE stays parked and is not in this release.
+
+#### How 2.36.0 was tagged and published
+
+- The release pull request #638 was merged at 06:06:55 UTC on 2026-12-29
+  as `7823428`, with a merge commit. Its head was `b07f62d`. There,
+  "SpaceMissionStudio" ([run 52454055791](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52454055791)), the Windows
+  installer workflow ([run 52454049997](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52454049997)), the licences, the
+  install scripts and the release guard passed. The tree of `7823428` is
+  the tree of `b07f62d`.
+- "SpaceMissionStudio C++" passed on `241efdd`, the commit under the pull
+  request ([run 52453249492](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52453249492)). The pull request changes no
+  C++ file.
+- The `.deb` was built and installed in a cloud container before the
+  merge, from the same app code. All 54 templates gave their recorded
+  results. The package ran with the network cut off, and its window
+  opened. That build took Qt's headers from conda-forge, because the
+  container cannot reach Qt's own files. The published package has Qt's own.
+- The Linux and Windows shards of the pull request were the full suite.
+  No second full suite ran in a cloud container.
+- CI ("SpaceMissionStudio") on `develop`'s head `7823428`
+  ([run 52461677530](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52461677530)) passed at 07:20 UTC.
+- The tag workflow ([run 52472942267](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52472942267)) ran from 07:27:39 to
+  07:28:43 UTC. It ran the release check on `7823428` and passed.
+  Nothing else was merged into `develop` before the tag.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.36.0`
+  (annotated, not signed, D-13; tag object `aa200fa`,
+  `aa200fa8d8523dfb3514244fbc0f7f2c9a3759d9`) on commit `7823428`
+  (`7823428d7433c78c10fa9d7157fa03995a2b0757`) at 07:28:37 UTC on
+  2026-12-29, the day of the CHANGELOG heading.
+- The release workflow ([run 52473086977](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52473086977)) passed. The
+  Windows tests took 27 to 50 minutes in five shards, and the Linux
+  tests 28 to 61 minutes in four. It attached the 11 files and
+  published the release at 08:36:41 UTC. It was never public
+  without its files.
+- After the publication, all 11 files were downloaded into an empty
+  folder. The size and SHA-256 of each equal GitHub's. `sha256sum -c`
+  passed for `SHA256SUMS-linux` (4 files), `SHA256SUMS-windows`
+  (2) and `SHA256SUMS-sources` (2). The `.deb` holds the five
+  C++ libraries. The build log shows them packed into the setup program.
 
 ### Release 2.35.0
 

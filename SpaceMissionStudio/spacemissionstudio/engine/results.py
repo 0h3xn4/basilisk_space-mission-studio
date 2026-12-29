@@ -226,6 +226,14 @@ class RunProvenance:
         return [line.encode("ascii", "replace").decode("ascii") for line in lines]
 
 
+#: The columns of a recorded quaternion (a star tracker's): Basilisk's order, the scalar part first. Results,
+#: saved runs and exported files have these.
+QUATERNION_COLUMNS = ("q0", "q1", "q2", "q3")
+#: How the app shows them, in this order: as Markley and Crassidis write a quaternion, the vector part first and the
+#: scalar part last (decision VAL-7). Only the order differs: no sign changes.
+QUATERNION_LABELS = {"q1": "q1", "q2": "q2", "q3": "q3", "q0": "q4 (scalar)"}
+
+
 @dataclass
 class TimeSeries:
     """One named, multi-column time history (e.g. inertial position, in

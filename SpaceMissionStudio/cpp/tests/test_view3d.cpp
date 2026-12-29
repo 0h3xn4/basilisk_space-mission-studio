@@ -204,10 +204,29 @@ class TestView3d : public QObject
             for (const double angle : {0.0, 30.0, 170.0, 179.999, 190.0, 300.0}) {
                 const auto q = sms::quaternion(Turn::about(axis, angle * kDeg).back());
                 const double sign = angle > 180.0 ? -1.0 : 1.0; // the scalar part is never negative
-                near(q[0], sign * std::cos(angle * kDeg / 2.0));
-                near(q[1], sign * axis.x * std::sin(angle * kDeg / 2.0));
-                near(q[2], sign * axis.y * std::sin(angle * kDeg / 2.0));
-                near(q[3], sign * axis.z * std::sin(angle * kDeg / 2.0));
+                near(q[0], sign * axis.x * std::sin(angle * kDeg / 2.0)); // the vector part first
+                near(q[1], sign * axis.y * std::sin(angle * kDeg / 2.0));
+                near(q[2], sign * axis.z * std::sin(angle * kDeg / 2.0));
+                near(q[3], sign * std::cos(angle * kDeg / 2.0));
+            }
+        }
+    }
+
+    void theQuaternionGivesTheAttitudeMatrixOfMarkleyAndCrassidis()
+    {
+        // A(q) = (q4^2 - |v|^2) I + 2 v v^T - 2 q4 [v x], from the reference to the body, with q = (v, q4)
+        // (Markley, Attitude Representations for Kalman Filtering, AAS 01-309, equations 1 and 3).
+        const Turn dcm = bodyFrom(130.0, -40.0, -160.0);
+        const auto [q1, q2, q3, q4] = sms::quaternion(dcm);
+        const std::array<double, 3> v{q1, q2, q3};
+        const std::array<double, 9> cross{0, -q3, q2, q3, 0, -q1, -q2, q1, 0};
+        const Vec3 units[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+        for (std::size_t column = 0; column < 3; ++column) {
+            const Vec3 seen = dcm * units[column];
+            const std::array<double, 3> actual{seen.x, seen.y, seen.z};
+            for (std::size_t row = 0; row < 3; ++row) {
+                const double same = row == column ? q4 * q4 - q1 * q1 - q2 * q2 - q3 * q3 : 0.0;
+                near(actual[row], same + 2.0 * v[row] * v[column] - 2.0 * q4 * cross[3 * row + column]);
             }
         }
     }
@@ -254,7 +273,7 @@ class TestView3d : public QObject
         QCOMPARE(valueOf(view, 0, QStringLiteral("Altitude")), QStringLiteral("622.000"));
         QCOMPARE(valueOf(view, 0, QStringLiteral("Speed")), QStringLiteral("7.500000"));
         QCOMPARE(valueOf(view, 0, QStringLiteral("Inclination")), QStringLiteral("0.000"));
-        QCOMPARE(valueOf(view, 1, QStringLiteral("q0 (scalar)")), QStringLiteral("1.000000"));
+        QCOMPARE(valueOf(view, 1, QStringLiteral("q4 (scalar)")), QStringLiteral("1.000000"));
         QCOMPARE(valueOf(view, 1, QStringLiteral("Yaw")), QStringLiteral("0.000"));
         view.setFrame(1); // a quarter round: the body stays, the orbit frame has turned
         view.setValues(0, QStringLiteral("rtn"));
@@ -269,17 +288,17 @@ class TestView3d : public QObject
     {
         QJsonObject run = runOf(QJsonArray{0.0}), craft = run["crafts"][0].toObject();
         const auto rows = [&](Reference from) { return sms::attitudeSheet(MissionData::read(run), 0, 1, from).rows; };
-        QCOMPARE(rows(Reference::Inertial).size(), std::size_t{8}); // a run that did not record it: no such rows
+        QCOMPARE(rows(Reference::Inertial).size(), std::size_t{9}); // a run that did not record it: no such rows
         craft["rate"] = QJsonArray{QJsonArray{0, 0, 0}, QJsonArray{kDeg, -0.5 * kDeg, 0}, QJsonArray{0, 0, 0}};
         run["crafts"] = QJsonArray{craft};
         for (const Reference from : {Reference::Inertial, Reference::Rtn, Reference::Lvlh}) {
             const auto seen = rows(from);
-            QCOMPARE(seen.size(), std::size_t{12});
-            QCOMPARE(seen[8].name, QStringLiteral("Body rate from EME2000, in body axes"));
-            QCOMPARE(seen[9].value, QStringLiteral("1.000000"));
-            QCOMPARE(seen[10].value, QStringLiteral("-0.500000"));
-            QCOMPARE(seen[11].value, QStringLiteral("0.000000"));
-            QCOMPARE(seen[11].unit, QStringLiteral("deg/s"));
+            QCOMPARE(seen.size(), std::size_t{13});
+            QCOMPARE(seen[9].name, QStringLiteral("Body rate from EME2000, in body axes"));
+            QCOMPARE(seen[10].value, QStringLiteral("1.000000"));
+            QCOMPARE(seen[11].value, QStringLiteral("-0.500000"));
+            QCOMPARE(seen[12].value, QStringLiteral("0.000000"));
+            QCOMPARE(seen[12].unit, QStringLiteral("deg/s"));
         }
     }
 
@@ -288,9 +307,30 @@ class TestView3d : public QObject
         QJsonObject run = runOf(QJsonArray{0.0});
         run["live"] = true;
         const auto rows = sms::attitudeSheet(MissionData::read(run), 0, 0, Reference::Inertial).rows;
-        QCOMPARE(rows.size(), std::size_t{9}); // the attitude itself, then the note
-        QCOMPARE(rows[8].name, QStringLiteral("Body rate: once the run has finished"));
-        QVERIFY(rows[8].value.isEmpty() && rows[8].unit.isEmpty());
+        QCOMPARE(rows.size(), std::size_t{10}); // the attitude itself, then the note
+        QCOMPARE(rows[9].name, QStringLiteral("Body rate: once the run has finished"));
+        QVERIFY(rows[9].value.isEmpty() && rows[9].unit.isEmpty());
+    }
+
+    void theSunSensorsHaveASwitchOfTheirOwn()
+    {
+        const auto item = [](const char* kind, double fov, const QJsonValue& plume) {
+            return QJsonObject{{"name", kind}, {"kind", kind}, {"p", QJsonArray{0, 0, 0}}, {"b", QJsonArray{0, 0, 1}},
+                               {"fov", fov},   {"plume", plume}};
+        };
+        QJsonObject run = runOf(QJsonArray{0.0}), craft = run["crafts"][0].toObject();
+        craft["equipment"] = QJsonArray{item("coarse_sun_sensor", 110, QJsonValue()), item("star_tracker", 20, 5),
+                                        item("fine_sun_sensor", 120, QJsonValue())};
+        run["crafts"] = QJsonArray{craft};
+        MissionView view(QStringLiteral("."));
+        view.load(MissionData::read(run), false);
+        const auto cones = [&] { return view.state()[u"crafts"][0][u"cones"].toArray(); };
+        QCOMPARE(cones(), (QJsonArray{true, true, true, true})); // the tracker's field of view and its plume between
+        QVERIFY(view.setToggle(QStringLiteral("sunSensors"), false));
+        QCOMPARE(cones(), (QJsonArray{false, true, true, false}));
+        QVERIFY(view.setToggle(QStringLiteral("sunSensors"), true));
+        QVERIFY(view.setToggle(QStringLiteral("cones"), false));
+        QCOMPARE(cones(), (QJsonArray{true, false, false, true}));
     }
 
     void anAttitudeThatIsOnlyDrawnIsNotShownAsAValue()

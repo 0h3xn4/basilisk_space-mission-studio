@@ -85,6 +85,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, Q
 
 from ..engine import equations
 from ..engine.reference_data import data_file_kind
+from ..engine.results import QUATERNION_COLUMNS, QUATERNION_LABELS
 from ..engine.trace import Quantity, Ref, Trace
 from . import override_dialog
 from .feedback import report
@@ -276,7 +277,10 @@ def deep_summary_rows(found) -> list[tuple[str, str, str]]:
     verdict = (f"agrees, within {found.tolerance:g} of the scale" if found.agrees
                else f"differs by more than {found.tolerance:g} of the scale")
     rows = [("Module", found.module, ""), ("Time", f"{found.time_s:.9g}", "s"), ("Sample", str(found.index), "")]
-    for column, recorded, again in zip(found.columns, found.recorded, found.recomputed):
+    samples = {column: values for column, *values in zip(found.columns, found.recorded, found.recomputed)}
+    names = QUATERNION_LABELS if tuple(found.columns) == QUATERNION_COLUMNS else {c: c for c in found.columns}
+    for recorded_name, column in names.items():
+        recorded, again = samples[recorded_name]
         rows += [(f"{column}, recorded", f"{recorded:.9g}", found.units), (f"{column}, run again", f"{again:.9g}",
                                                                            found.units)]
     return rows + [("Difference / scale", f"{found.relative_difference:.3g}", ""), ("Agreement", verdict, "")]
