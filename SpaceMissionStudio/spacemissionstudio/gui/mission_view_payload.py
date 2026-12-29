@@ -128,6 +128,7 @@ def scene_payload(scene: scene3d.Scene) -> dict:
     flattening = ellipsoid_for(scene.body, scene.body_radius_km * 1000.0).flattening if scene.body_radius_km else 0.0
     return {
         "epoch_ms": (epoch - datetime(1970, 1, 1)).total_seconds() * 1000.0, "times": _rows(scene.times_s, 3),
+        "live": scene.live,
         "body": {"name": scene.body.title(), "radius": radius_km, "flattening": flattening, "mu": scene.mu_km3_s2,
                  "earth": scene.body == "earth", "rotation": None if scene.body_rotation_rad is None
                  else _rows(scene.body_rotation_rad, 7),
@@ -188,18 +189,14 @@ def _turned_on(turn: dict, craft_name: str, feed: live_view.LiveFeed, samples: l
 
 def live_frames(scene: scene3d.Scene, feed: live_view.LiveFeed, samples: live_view.LiveSamples) -> scene3d.Scene:
     """``samples`` added to ``scene`` (``scene3d.extend_scene``): kilometres,
-    each spacecraft's MRP as its DCM and its body rate where the run records
-    an attitude, each solar array drive's angle, and each segment of an arm
-    or a boom."""
+    each spacecraft's MRP as its DCM where the run records an attitude, each
+    solar array drive's angle, and each segment of an arm or a boom. No body
+    rate: the probe does not read it in the run's step (decision NP-1)."""
     joints = {key: samples.joints[:, column] for column, key in enumerate(feed.joints)}
     for k, craft in enumerate(scene.crafts):
         light = samples.sunlight[:, k]
         if len(light) and not np.isnan(light[0]):  # NaN: a run without the Sun
             craft.sunlight = light if craft.sunlight is None else np.concatenate([craft.sunlight, light])
-        rate = samples.omega_BN_B[:, k]
-        if len(rate) and not np.isnan(rate[0]).any():  # NaN: without an attitude
-            craft.omega_BN_B_rad_s = (rate if craft.omega_BN_B_rad_s is None
-                                      else np.concatenate([craft.omega_BN_B_rad_s, rate]))
         craft.turns = [_turned_on(turn, craft.name, feed, samples) for turn in craft.turns]
         craft.segments = scene_segments.extend(craft, joints)
     dcms = [scene3d.mrp_to_dcm(samples.sigma_BN[:, k])
@@ -217,4 +214,5 @@ def live_scene(scenario, feed: live_view.LiveFeed, samples: live_view.LiveSample
                                 base_dir=base_dir)
     scene.extent_km = max(scene.extent_km, 1.1 * feed.extent_m / 1000.0)
     scene.mu_km3_s2 = feed.mu_m3_s2 / 1e9
+    scene.live = True
     return live_frames(scene, feed, samples)

@@ -14,7 +14,7 @@
 #
 #
 #
-"""The 3D View's orbit and attitude values (decisions OV-1 to OV-5).
+"""The 3D View's orbit and attitude values (decisions VAL-1 to VAL-6).
 
 The C++ view works the numbers out of the run's positions, velocities and
 attitudes for the frame it draws, and draws them itself

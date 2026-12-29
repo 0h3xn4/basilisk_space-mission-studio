@@ -258,6 +258,8 @@ attitudeSheet(const MissionData& data, std::size_t craft, std::size_t frame, Ref
         sheet.rows.push_back({QStringLiteral("Rate x"), number(rate.x, 6), degPerSecond});
         sheet.rows.push_back({QStringLiteral("Rate y"), number(rate.y, 6), degPerSecond});
         sheet.rows.push_back({QStringLiteral("Rate z"), number(rate.z, 6), degPerSecond});
+    } else if (data.live) {
+        sheet.rows.push_back({QStringLiteral("Body rate: once the run has finished"), {}, {}});
     }
     return sheet;
 }

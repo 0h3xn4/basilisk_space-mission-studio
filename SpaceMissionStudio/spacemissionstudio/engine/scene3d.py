@@ -177,6 +177,7 @@ class Scene:
     planet_orbits_km: dict = field(default_factory=dict)
     orrery_extent_km: float = 0.0
     mu_km3_s2: float = 0.0  # [km^3/s^2] the central body's GM as the run has it, for the orbit's elements; 0: not known
+    live: bool = False  # the scene of a run that goes on, from its live samples (they have no body rate)
 
 
 def julian_date(epoch: datetime, seconds: np.ndarray) -> np.ndarray:
@@ -893,7 +894,7 @@ def recorded_times(recorded_s, wanted_s: np.ndarray) -> np.ndarray:
     """The times [s] in ``recorded_s`` (rising) nearest to each of ``wanted_s``,
     each once. A frame at a recorded time shows the run's own numbers; one
     between two of them would show a point of the straight line there, which
-    is inside the orbit (decision OV-3). ``wanted_s`` itself where fewer than
+    is inside the orbit (decision VAL-3). ``wanted_s`` itself where fewer than
     two of the recorded ones are in its span."""
     recorded = np.asarray(recorded_s, dtype=float)
     recorded = recorded[(recorded >= wanted_s[0]) & (recorded <= wanted_s[-1])]

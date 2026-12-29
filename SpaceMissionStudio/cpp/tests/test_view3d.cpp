@@ -283,6 +283,16 @@ class TestView3d : public QObject
         }
     }
 
+    void aLiveRunSaysWhenItsBodyRateComes()
+    {
+        QJsonObject run = runOf(QJsonArray{0.0});
+        run["live"] = true;
+        const auto rows = sms::attitudeSheet(MissionData::read(run), 0, 0, Reference::Inertial).rows;
+        QCOMPARE(rows.size(), std::size_t{9}); // the attitude itself, then the note
+        QCOMPARE(rows[8].name, QStringLiteral("Body rate: once the run has finished"));
+        QVERIFY(rows[8].value.isEmpty() && rows[8].unit.isEmpty());
+    }
+
     void anAttitudeThatIsOnlyDrawnIsNotShownAsAValue()
     {
         QJsonObject run = runOf(QJsonArray{0.0}), craft = run["crafts"][0].toObject();

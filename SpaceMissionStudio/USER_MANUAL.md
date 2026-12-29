@@ -2354,7 +2354,9 @@ Orbit values** and **Show › Attitude values** set each one.
 | **LVLH (nadir)** | x along the track, y against the orbit normal, z to the centre of the body |
 
 * **The body rate** stays relative to EME2000 with each of these
-  references. It is the `body_rate_omega_BN_B` of the results.
+  references. It is the `body_rate_omega_BN_B` of the results. It
+  appears once the run has finished. While a run goes on, the sheet says
+  so.
 * **Copy.** **Show › Copy values** puts the values of the frame on the
   clipboard, for a spreadsheet. The text also names the scenario.
 * **A dash** (—) is a value without a meaning. Examples are the

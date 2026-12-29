@@ -112,7 +112,7 @@ def test_a_run_is_placed_from_its_own_series():
 
 def test_each_frame_is_at_a_recorded_time_and_shows_its_numbers():
     """Of 60 samples in 40 frames each frame is a sample of the run, once,
-    from the first to the last (decision OV-3): its distance is the
+    from the first to the last (decision VAL-3): its distance is the
     orbit's own, not that of a point on the straight line between two
     samples, up to 9.9 km lower here."""
     scenario, result, name = _run(with_attitude=True, samples=60)

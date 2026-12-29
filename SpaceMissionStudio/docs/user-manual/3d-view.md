@@ -66,8 +66,8 @@ choice.
    Values of**.
    You should see two sheets at the top left. One has the altitude, the
    speed and the osculating elements. The other has the quaternion, the
-   3-2-1 Euler angles and the body rates. They change with the frame, also in a live
-   run.
+   3-2-1 Euler angles and the body rates. They change with the frame, also
+   in a live run. The body rates appear once the run has finished.
 2. To measure the attitude from the orbit, choose **RTN** or **LVLH** in
    **Show › Attitude relative to**.
 3. To take the numbers of the frame along, click **Show › Copy values**.

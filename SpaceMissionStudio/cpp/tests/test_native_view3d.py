@@ -365,8 +365,7 @@ def test_the_values_go_on_with_a_live_run(qtbot):
         for n in range(start, stop):
             angle = 20.0 * n * speed / RADIUS_M  # [rad]
             feed.push(20.0 * n, [(RADIUS_M * math.cos(angle), RADIUS_M * math.sin(angle), 0.0)],
-                      [(-speed * math.sin(angle), speed * math.cos(angle), 0.0)], [(0.0, 0.0, math.tan(angle / 4.0))],
-                      omega_BN_B=[(0.0, 0.001 * n, 0.0)])
+                      [(-speed * math.sin(angle), speed * math.cos(angle), 0.0)], [(0.0, 0.0, math.tan(angle / 4.0))])
         return f"{math.degrees(angle):.3f}"
 
     view = MissionViewWidget()
@@ -380,7 +379,7 @@ def test_the_values_go_on_with_a_live_run(qtbot):
         qtbot.waitUntil(lambda: _values(view)["True anomaly"] == turned, timeout=20000)
         shown = _values(view)
         assert shown["Semi-major axis"] == "7000.000" and shown["Yaw"] == turned
-        assert shown["Rate y"] == f"{math.degrees(0.001 * (stop - 1)):.6f}"
+        assert "Body rate: once the run has finished" in shown and "Rate y" not in shown
     view.values_menu.reference_group.actions()[1].trigger()
     assert _values(view)["Yaw"] == "0.000" and _values(view)["q0 (scalar)"] == "1.000000"
 

@@ -157,6 +157,7 @@ MissionData::read(const QJsonObject& spec)
     data.bodyRadius = body[u"radius"].toDouble();
     data.flattening = body[u"flattening"].toDouble();
     data.mu = body[u"mu"].toDouble();
+    data.live = spec[u"live"].toBool();
     data.earth = body[u"earth"].toBool();
     data.bodyPicture = body[u"picture"].toString();
     const QJsonObject shape = body[u"shape"].toObject();

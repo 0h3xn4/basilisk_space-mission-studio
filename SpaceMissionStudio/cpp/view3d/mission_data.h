@@ -109,6 +109,7 @@ struct MissionData
     double bodyRadius = 0.0;
     double flattening = 0.0;
     double mu = 0.0; ///< [km^3/s^2] as the run has it; 0: not known
+    bool live = false; ///< a run that goes on: its samples have no body rate (decision VAL-6)
     bool earth = false;
     QString bodyPicture;            ///< its map: `<name>_4k.jpg` and `<name>_2k.jpg`; empty: a plain colour
     Table bodyPoints{{}, 3}, bodyNormals{{}, 3}; ///< a small body's own shape, in the frame it turns with

@@ -1,10 +1,11 @@
 ## Orbit and attitude values in the 3D view (2026-12-28)
 
-New (OV-1 to OV-5):
+New (VAL-1 to VAL-5):
 
 - `cpp/tests/test_view3d.cpp`: the elements against orbits made from known
   elements, the quaternion, the Euler angles, the orbit frames, the text of
   the sheets and their place in small views.
+- `cpp/tests/test_view3d.cpp` also: a live run says when its body rate comes.
 - `cpp/tests/test_native_view3d.py`: the sheets of a real run (template 07)
   against its recorded elements and MRPs, a live run, the drawing and the
   copy.
