@@ -68,13 +68,13 @@ jobs:
       - name: Build cFS
         if: steps.cache.outputs.cache-hit != 'true'
         run: bash cpp/tests/build_cfs.sh "$RUNNER_TEMP/cFS"
-      # This job has no Qt: the tests here need no window.
+      # This job has no Qt, so also no pytest-qt and none of its options. The tests here need no window.
       - name: Runs with cFS
         run: |
           sudo sysctl -w fs.mqueue.msg_max=1000  # the queues of cFS are longer than Linux allows a user
           export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/link/ground_link" SMS_CFS="$RUNNER_TEMP/cFS/build-native_std/exe/cpu1"
-          python -m pytest cpp/tests/test_cfs_real.py -q -s -p no:cacheprovider -p no:pytest-qt
+          python -m pytest cpp/tests/test_cfs_real.py -q -s -p no:cacheprovider -p no:pytest-qt -o addopts=""
       - name: The how-to, as a user does it (it builds cFS with the commands of the page)
         run: |
           export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/link/ground_link" SMS_HOW_TO=1
-          python -m pytest cpp/tests/test_cfs_how_to.py -q -p no:cacheprovider -p no:pytest-qt
+          python -m pytest cpp/tests/test_cfs_how_to.py -q -p no:cacheprovider -p no:pytest-qt -o addopts=""
