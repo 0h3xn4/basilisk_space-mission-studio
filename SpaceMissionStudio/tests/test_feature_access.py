@@ -48,9 +48,6 @@ _WITHOUT_FORM = {
     # The firmware projects (schema 23): the wizard (FIL-10) and Software › Firmware › Setup edit them
     # (decision FE-1); the last build is a record the build writes, not an input.
     ("FirmwareProject", "last_build"),
-    # A spacecraft's settings for NASA cFS (schema 47), in the scenario file only until milestone M3 of docs/cfs/CFS_PLAN.md.
-    ("SpacecraftConfig", "cfs"), ("CfsConfig", "command_base"), ("CfsConfig", "telemetry_base"),
-    ("CfsMissionConfig", "leap_seconds"), ("CfsMissionConfig", "time_scale"),
 }
 
 

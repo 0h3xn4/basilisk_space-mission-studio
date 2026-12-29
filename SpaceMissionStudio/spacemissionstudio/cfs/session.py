@@ -35,6 +35,8 @@ goes on, and the report says so.
 
 from __future__ import annotations
 
+import gc
+import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -46,8 +48,9 @@ from ..schema.scenario import SimSettings
 from . import control, flight_software, messages
 from .control import ADDRESS, CfsStatus
 from .errors import CfsError
-from .describe import meaning
 from .report import CfsReport, CommandSeen, EventSeen, MessageSeen, Spread
+
+_logger = logging.getLogger(__name__)
 
 COMMAND_PORT, TELEMETRY_PORT = 1234, 2234  # of CI_LAB and TO_LAB in the sample mission
 NOT_INSTALLED = ("This installation has no cFS link: its part in C++ comes with the installers for Linux and Windows. "
@@ -160,6 +163,7 @@ class CfsSession:
         self._flight = self._start = self._commands = self._telemetry = None
         self._modules: list = []  # Basilisk keeps no reference
         self._pace = None  # Basilisk's simSynch, in a run at real time
+        self._frozen = False  # the garbage collector leaves out what was there before the run
         self._hurried = False
 
     def __enter__(self) -> CfsSession:
@@ -170,6 +174,9 @@ class CfsSession:
 
     def close(self) -> None:
         self.bus.close()
+        if self._frozen:
+            self._frozen = False
+            gc.unfreeze()
 
     # -- into the run ---------------------------------------------------------
 
@@ -255,7 +262,12 @@ class CfsSession:
         return telemetry
 
     def _set_up(self) -> None:
-        """Before the first step: is cFS there, and does it send what the run needs."""
+        """Before the first step: is cFS there, and does it send what the run needs. The objects that Python has by now
+        stay for the whole run, so its garbage collector leaves them out: to look at them all takes 0.1 s, and a step
+        would wait for it."""
+        gc.collect()
+        gc.freeze()
+        self._frozen = True
         link = self.link
         self.status = control.status(self.bus, link.command_port, link.telemetry_port, link.connect_s)
         if self.status.connected:
@@ -263,6 +275,9 @@ class CfsSession:
             if link.wait_for is not None:
                 control.add_message(self.bus, link.wait_for)
             self._start.configure(self.bus, self._start_s, _SET_TIME_S, link.pace)
+            _logger.info("%s", self.status.text())
+        else:
+            _logger.warning("%s The run goes on without cFS", self.status.problem)
 
     def hurry(self) -> None:
         """The run was cancelled: its steps do not wait for real time any more. From any thread."""
@@ -338,7 +353,7 @@ def _commands(text: str, software) -> tuple[CommandSeen, ...]:
     for line in text.splitlines():
         at, _, rest = line.partition(" ")
         what, _, result = rest.partition(": ")
-        found.append(CommandSeen(int(at) / 1e9, what, result, meaning(what, software)))
+        found.append(CommandSeen(int(at) / 1e9, what, result, flight_software.meaning(what, software)))
     return tuple(found)
 
 

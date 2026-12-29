@@ -202,8 +202,8 @@ def test_the_spacecraft_editor_ok_shows_a_problem_at_the_field(qtbot, monkeypatc
 def test_every_spacecraft_field_has_a_place(qtbot):
     """Each top-level spacecraft field leads somewhere in the editor, so a
     problem about it never opens the dialog without showing where. The
-    ground link has a page of its own (test_ground_link_editor.py). The
-    settings for NASA cFS are in the scenario file only until milestone M3."""
+    ground link and NASA cFS have pages of their own
+    (test_ground_link_editor.py, test_cfs_editor.py)."""
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
     from spacemissionstudio.schema.scenario import SpacecraftConfig
 

@@ -33,7 +33,6 @@ import socket
 import struct
 import subprocess
 import sys
-import threading
 import time
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -43,7 +42,7 @@ import numpy as np
 import pytest
 
 from cfs_stand_in import StandIn, command, message_id, run_time, telemetry
-from ground_link_runs import TEMPLATES, differences, fly, scenario
+from ground_link_runs import TEMPLATES, differences, fly, python_in_the_steps, scenario
 
 from spacemissionstudio import api, cli, engine_host
 from spacemissionstudio.cfs import describe
@@ -448,26 +447,6 @@ def test_cfs_gets_the_time_after_its_clock_has_a_signal(signal_after_s):
         assert bus.set_s > bus.signal_s if signal_after_s < 3.0 else bus.set_s - began_s > 3.0
 
 
-def python_in_the_steps(run) -> dict[tuple[str, str], int]:
-    """How often each Python function runs in Basilisk's thread (``sys.setprofile`` does not see it)."""
-    watch, tool, called = sys.monitoring, 3, collections.Counter()
-    own = {thread.ident for thread in threading.enumerate()}
-
-    def start(code, _offset) -> None:
-        if threading.get_ident() not in own and "cfs_stand_in" not in code.co_filename and "threading" not in code.co_filename:
-            called[Path(code.co_filename).name, code.co_qualname] += 1
-
-    watch.use_tool_id(tool, "cFS link test")
-    try:
-        watch.register_callback(tool, watch.events.PY_START, start)
-        watch.set_events(tool, watch.events.PY_START)
-        run()
-    finally:
-        watch.set_events(tool, 0)
-        watch.free_tool_id(tool)
-    return {function: count for function, count in called.items() if count >= 100}
-
-
 @pytest.mark.parametrize("pace", [False, True])
 def test_the_link_runs_no_python_in_a_step(pace):
     """Decision NP-1."""
@@ -475,10 +454,12 @@ def test_the_link_runs_no_python_in_a_step(pace):
     if pace:
         flown.sim_settings.dynamics_task_rate_s = 0.05  # [s]
         flown.sim_settings.duration_days = 10.0 / 86400.0  # [day]
-    without = python_in_the_steps(lambda: fly(flown))
+    without = python_in_the_steps(lambda: fly(flown), 100)
     assert sum(without.values()) > 100 * 200  # the count sees Basilisk's thread
     with StandIn() as bus:
-        assert python_in_the_steps(lambda: fly_with(flown, bus, None if pace else NAVIGATION, pace=pace)) == without
+        linked = python_in_the_steps(lambda: fly_with(flown, bus, None if pace else NAVIGATION, pace=pace), 100,
+                                     leave_out=("cfs_stand_in", "threading"))
+    assert linked == without
 
 
 # -- the command line, the API, the engine host, the run store ----------------------------------------------------------------

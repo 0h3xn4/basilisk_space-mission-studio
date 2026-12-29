@@ -14,6 +14,8 @@ on:
       - "SpaceMissionStudio/cpp/ground_link/**"
       - "SpaceMissionStudio/cpp/tests/build_cfs.sh"
       - "SpaceMissionStudio/cpp/tests/test_cfs_real.py"
+      - "SpaceMissionStudio/cpp/tests/test_cfs_how_to.py"
+      - "SpaceMissionStudio/docs/user-manual/cfs.md"
       - "SpaceMissionStudio/docs/developer/cfs-trial/cfs_tables.py"
       - "SpaceMissionStudio/spacemissionstudio/cfs/**"
       - "SpaceMissionStudio/spacemissionstudio/fsw_export/capture.py"
@@ -70,3 +72,7 @@ jobs:
           sudo sysctl -w fs.mqueue.msg_max=1000  # the queues of cFS are longer than Linux allows a user
           export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/link/ground_link" SMS_CFS="$RUNNER_TEMP/cFS/build-native_std/exe/cpu1"
           python -m pytest cpp/tests/test_cfs_real.py -q -s -p no:cacheprovider
+      - name: The how-to, as a user does it (it builds cFS with the commands of the page)
+        run: |
+          export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/link/ground_link" SMS_HOW_TO=1
+          python -m pytest cpp/tests/test_cfs_how_to.py -q -p no:cacheprovider

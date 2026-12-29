@@ -512,6 +512,8 @@ Methods: T = test, A = analysis, I = inspection, R = review of design.
 |  |  | `tests/gui/test_ground_link_window.py`, `tests/gui/test_ground_link_section.py`, `tests/gui/test_ground_link_view.py`, `tests/gui/test_ground_link_editor.py` |
 | SRS-F-34 | T | `cpp/tests/test_cfs_run.py` (with a stand-in for cFS: each command and refusal, the messages, the time, the same results with the link and without, no Python in a step), |
 |  |  | `cpp/tests/test_cfs_real.py` (with a NASA cFS: each message comes back with the same octets, the clocks, a command, a cFS that is killed), |
+|  |  | `cpp/tests/test_cfs_how_to.py` (the steps of the how-to with a NASA cFS), |
+|  |  | `tests/gui/test_cfs_window.py`, `tests/gui/test_cfs_editor.py` (the window, with a stand-in for cFS), |
 |  |  | `tests/test_no_python_in_timed_paths.py` |
 | SRS-F-21 | T | `tests/test_roe.py` (the ROE, the J2 state transition matrix against secular J2 propagation, the burns through Gauss's equations, the planner, passive safety against a brute-force minimum), |
 |  |  | `tests/test_roe_schema.py` (validation), |

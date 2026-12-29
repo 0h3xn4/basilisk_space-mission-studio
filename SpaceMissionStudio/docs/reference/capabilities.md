@@ -539,7 +539,10 @@ The user builds and starts the cFS.
 - cFS commands the flight software: reset, on and off, parameters, modes, the
   wheels and the instruments.
 - The clock of cFS shows the time of the scenario.
-- This version has the command line and the Python API. See
+- The window shows the messages with their values, the commands and the
+  events while the run goes on. It writes C headers, tables and an XTCE file
+  for the scenario.
+- See [Connect a run to NASA cFS](../user-manual/cfs.md) and
   [cFS on the Software Bus](../models/cfs.md).
 
 ### Software in the loop

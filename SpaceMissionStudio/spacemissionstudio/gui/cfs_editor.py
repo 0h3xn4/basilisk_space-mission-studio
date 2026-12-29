@@ -301,5 +301,6 @@ def _shown(message: CfsMessageConfig) -> CfsMessageConfig:
 
 def _text(tip: str) -> QLineEdit:
     field = QLineEdit()
+    field.setMinimumWidth(field.fontMetrics().horizontalAdvance("0000-00-00T00:00:00.0") + 2 * SPACE["lg"])  # an epoch
     field.setToolTip(tip)
     return field

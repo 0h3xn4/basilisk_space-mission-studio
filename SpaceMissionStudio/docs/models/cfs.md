@@ -6,11 +6,12 @@ start the cFS yourself. Its apps then get the messages of the simulated
 flight software, and they can command it.
 
 This page has the exact definition: the messages, the commands, the time and
-the errors. [The commands of the command line](../user-manual/command-line.md#a-run-on-the-software-bus-of-cfs)
-start such a run.
+the errors. [Connect a run to NASA cFS](../user-manual/cfs.md) has the steps,
+in the app and on the
+[command line](../user-manual/command-line.md#a-run-on-the-software-bus-of-cfs).
 
-**Not in this version:** stored commands, the window, and a flight software
-program of your own (SIL). They come later ([plan](../cfs/CFS_PLAN.md)).
+**Not in this version:** stored commands, and a flight software program of
+your own (SIL). They come later ([plan](../cfs/CFS_PLAN.md)).
 
 ## Files for the cFS
 
@@ -154,6 +155,11 @@ Then the run goes at real time. About each 10 s the app compares the clocks and
 writes the difference into the report. It does not correct the time during a
 run, because a jump can skip a stored command of cFS.
 
+In a run of one hour the clocks stayed within 0.2 ms, but for two jumps. cFS
+counts its time in ticks of 10 ms, and each jump was two ticks. On Linux it loses a tick when
+the computer has too much to do. Its clock is then late until the next run
+sets it.
+
 **A step can be late** when the computer has too much to do. The run
 never leaves out a step. The report counts each step that starts more than
 1 ms late.
@@ -184,6 +190,8 @@ for the message that you name, for at most 0.5 s.
 ## Limits
 
 - One spacecraft has its flight software on the bus.
+- In the app, only a single run can have cFS. The run is in a process of its
+  own, so the window does not hold it up. The live 3D View cannot follow it.
 - A run is one segment, so it can be as long as the longest single run
   ([The scenario file's limits](scenario-limits.md)).
 - Commands come from cFS or from a [ground link](ground-link.md), not from

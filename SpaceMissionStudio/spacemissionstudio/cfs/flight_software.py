@@ -39,7 +39,7 @@ from ..fsw_export.model import leaves
 from ..fsw_export.packets import PacketField
 from ..schema.cfs import CfsConfig
 from .errors import CfsError
-from .messages import FIRST_PORT, LARGEST, PARAMETER, TELEMETRY_HEADER, check_bases
+from .messages import ANY_MODE, FIRST_PORT, LARGEST, PARAMETER, TELEMETRY_HEADER, check_bases
 
 _POINTER = 8  # [octets]
 #: The octets of the numbers that a module's settings can have. Only a "double" is a parameter here.
@@ -225,7 +225,7 @@ def parameters(graph) -> list[Parameter]:
                 continue
             for index, value in enumerate(values):
                 name = f"{instance.name}.{param.name}" + (f"[{index}]" if param.dims else "")
-                found.append(Parameter(len(found), name, param.unit, param.description, value, param.scenario_path,
+                found.append(Parameter(len(found), name, param.unit, param.description.lstrip("- ").strip(), value, param.scenario_path,
                                        param.name not in live, places[param.name] + 8 * index))
     return found
 
@@ -299,3 +299,24 @@ def _read_after_reset(entry) -> set[str]:
             end += 1
         text = text[:start.start()] + text[end:]
     return set(re.findall(r"->\s*(\w+)", text))
+
+
+def meaning(command: str, software: FlightSoftware) -> str:
+    """``"SET_MODE 1"`` with the names of the spacecraft: ``"SET_MODE charge"``."""
+    name, *numbers = command.split()
+    try:
+        first = int(numbers[0])
+        if name == "SET_MODE":
+            found = f"{software.modes[first]}"
+            before = int(numbers[1]) if len(numbers) > 1 else ANY_MODE
+            return f"{name} {found}" + ("" if before == ANY_MODE else f", only from {software.modes[before]}")
+        if name == "SET_PARAMETER":
+            parameter = software.parameters[first]
+            return f"{name} {parameter.name} = {numbers[1]} {parameter.unit}".rstrip()
+        if name == "SET_DEVICE_POWER":
+            return f"{name} {software.devices[first]} {'on' if int(numbers[1]) else 'off'}"
+        if name == "SET_WHEEL_AVAILABLE":
+            return f"{name} wheel {first}, {'available' if int(numbers[1]) else 'not available'}"
+    except (IndexError, ValueError):  # it was refused for this, or it has no arguments
+        pass
+    return command

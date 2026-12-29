@@ -138,6 +138,16 @@ class DebugRequests(QObject):
         return number
 
 
+def _so_far(fraction: float, total_days: float) -> str:
+    """``"day 0.40 of 1"``; a run shorter than 0.1 day in minutes or seconds: ``"3.8 of 15 min"``."""
+    if total_days >= 0.1:
+        decimals = 1 if total_days >= 10.0 else 2  # a 1-day run moves in hundredths of a day
+        return f"day {fraction * total_days:.{decimals}f} of {total_days:g}"
+    seconds = total_days * 86400.0  # [s]
+    size, unit = (60.0, "min") if seconds >= 120.0 else (1.0, "s")
+    return f"{fraction * seconds / size:.1f} of {seconds / size:.4g} {unit}"
+
+
 class RunWorker(QThread):
     finished_ok = Signal(object, object)  # engine.results.ResultSet, Optional[engine.results.CommandSummary]
     failed = Signal(str)
@@ -387,8 +397,7 @@ class RunWorker(QThread):
     def _report(self, fraction: float, doing: str) -> None:
         """Send the phase ("Propagating: day 0.4 of 1") and the fraction."""
         total_days = float(self.scenario.sim_settings.duration_days)  # [day]
-        decimals = 1 if total_days >= 10.0 else 2  # a 1-day run moves in hundredths of a day
-        self.phase.emit(f"{doing}: day {fraction * total_days:.{decimals}f} of {total_days:g}")
+        self.phase.emit(f"{doing}: {_so_far(fraction, total_days)}")
         self.fraction.emit(float(fraction))
 
     def _on_step(self, number: int, total: int, command) -> None:

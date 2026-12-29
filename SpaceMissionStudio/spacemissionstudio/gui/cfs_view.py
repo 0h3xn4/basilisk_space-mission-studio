@@ -130,7 +130,7 @@ class CfsView(QWidget):
         if self.state_badge.text() != word:
             self.state_badge.set_status(kind, word)
         self.state_label.setText(text)
-        self.notes.set_notes([note for note in report.notes if note != report.problem and not note.startswith("No message from cFS in")])
+        self.notes.set_notes([note for note in report.notes if _is_warning(note, report)])
         self.status.update_values(status_rows(report))
         rows = message_rows(report)
         self._ids = [number for number, _ in rows]
@@ -170,6 +170,11 @@ class CfsView(QWidget):
         self.values.set_empty_text("The app knows the values of its own messages only." if octets else "No message yet.")
         self.values.update_table(_VALUE_HEADERS, [Row([each.name, each.text, each.unit, each.description]) for each in found],
                                  numeric=(1,), stretch=3)
+
+
+def _is_warning(note: str, report: CfsReport) -> bool:
+    """Not what the badge says, nor what the user asked for in the scenario."""
+    return note != report.problem and not note.startswith("No message from cFS in") and not note.endswith("the scenario says so.")
 
 
 def status_rows(report: CfsReport) -> list[tuple]:

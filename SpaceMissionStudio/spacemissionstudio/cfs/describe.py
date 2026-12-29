@@ -67,27 +67,6 @@ def lines(software: FlightSoftware) -> list[str]:
     return found
 
 
-def meaning(command: str, software: FlightSoftware) -> str:
-    """``"SET_MODE 1"`` with the names of the spacecraft: ``"SET_MODE charge"``."""
-    name, *numbers = command.split()
-    try:
-        first = int(numbers[0])
-        if name == "SET_MODE":
-            found = f"{software.modes[first]}"
-            before = int(numbers[1]) if len(numbers) > 1 else messages.ANY_MODE
-            return f"{name} {found}" + ("" if before == messages.ANY_MODE else f", only from {software.modes[before]}")
-        if name == "SET_PARAMETER":
-            parameter = software.parameters[first]
-            return f"{name} {parameter.name} = {numbers[1]} {parameter.unit}".rstrip()
-        if name == "SET_DEVICE_POWER":
-            return f"{name} {software.devices[first]} {'on' if int(numbers[1]) else 'off'}"
-        if name == "SET_WHEEL_AVAILABLE":
-            return f"{name} wheel {first}, {'available' if int(numbers[1]) else 'not available'}"
-    except (IndexError, ValueError):  # it was refused for this, or it has no arguments
-        pass
-    return command
-
-
 def status(link=None) -> CfsStatus:
     """Whether cFS answers. Raises :class:`CfsError` when its port is in use here."""
     from .session import CfsLink, open_bus

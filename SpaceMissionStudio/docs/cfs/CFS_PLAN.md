@@ -339,7 +339,13 @@ layer is the same.
 4. The first step starts at the moment when cFS shows the start time.
 
 **The bound:** within 0.2 ms after the correction, for 18 s, on one computer.
-Phase 2 measures an hour, and proposes the final number. The run repeats the
+Phase 2 measured an hour: within 0.2 ms, but for two jumps of two ticks (20 ms) while the
+computer did other heavy work. The OSAL of cFS on Linux counts in ticks.
+It loses a tick that comes while another waits: it uses `sigwait` and does
+not count the overruns. So the number is 1 ms for a cFS that loses no tick, and the report
+tells when it did.
+
+The run repeats the
 measurement each 10 s, shows it and records it. It does not correct the time
 during a run, because a jump of the time can skip a stored command.
 
@@ -814,7 +820,7 @@ computer with nothing else to do.
 | Message fidelity | Each port comes back from cFS | 301 of 301, 0 different octets | 0 different |
 | The XTCE file | A second reader reads each field | Not in the trial | 0 different |
 | Commands | CI_LAB, then the adapter, then a mode change | A wheel switched off through SC | Counter, event and Timeline agree |
-| Time after the start | The difference over an hour | Within 0.2 ms in 18 s | 1 ms, to confirm |
+| Time after the start | The difference over an hour | Within 0.2 ms in 18 s. In an hour the same, but for two jumps of 20 ms on a busy computer | 1 ms, when cFS loses no tick |
 | Send time | Step after its due time, in its own process | 0.17 ms median, 0.83 ms largest | 1 ms for 99 % |
 | Round trip | One schedule entry | 9.78 ms median, 11.6 ms largest | 15 ms for 99 % |
 | Time of the link in a step | 6 messages | 0.06 ms median, 0.08 ms for 99 % | 0.1 ms median |

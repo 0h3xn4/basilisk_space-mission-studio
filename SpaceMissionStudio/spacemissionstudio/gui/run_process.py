@@ -50,7 +50,7 @@ def fly(worker) -> None:
     without one of the last ones."""
     context = multiprocessing.get_context("spawn")  # a fresh interpreter: no Qt state forked into it
     here, there = context.Pipe()
-    process = context.Process(target=_child, args=(worker.scenario.to_dict(), worker.own_process_arguments(), there),
+    process = context.Process(target=_child, args=(type(worker), worker.scenario.to_dict(), worker.own_process_arguments(), there),
                               name="spacemissionstudio-run", daemon=True)
     process.start()
     there.close()  # so that the end of the child ends the pipe
@@ -105,9 +105,8 @@ def _send(pipe, request: tuple) -> None:
 
 # -- the child process ----------------------------------------------------------------------------
 
-def _child(scenario_dict: dict, arguments: dict, pipe) -> None:
+def _child(worker_class, scenario_dict: dict, arguments: dict, pipe) -> None:
     from ..schema.scenario import Scenario
-    from .run_worker import RunWorker
 
     sending = threading.Lock()  # the run and the look at the link both send
 
@@ -117,7 +116,7 @@ def _child(scenario_dict: dict, arguments: dict, pipe) -> None:
                 pipe.send((name, values))
         return tell
 
-    worker = RunWorker(Scenario.from_dict(scenario_dict), **arguments, in_own_process=True)
+    worker = worker_class(Scenario.from_dict(scenario_dict), **arguments, in_own_process=True)
     for name in _SIGNALS:
         getattr(worker, name).connect(teller(name))
     look = _Look(worker, pipe, teller)

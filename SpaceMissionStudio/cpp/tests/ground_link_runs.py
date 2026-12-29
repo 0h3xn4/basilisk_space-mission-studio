@@ -21,9 +21,11 @@ socket, short runs of templates, and the comparison of two results."""
 
 from __future__ import annotations
 
+import collections
 import copy
 import socket
 import struct
+import sys
 import threading
 import time
 from pathlib import Path
@@ -150,3 +152,25 @@ def differences(a, b) -> list[str]:
     assert a.series.keys() == b.series.keys()
     return [name for name in a.series if a.series[name].time_s.tobytes() != b.series[name].time_s.tobytes()
             or a.series[name].data.tobytes() != b.series[name].data.tobytes()]
+
+
+def python_in_the_steps(run, at_least: int, leave_out: tuple[str, ...] = ()) -> dict[tuple[str, str], int]:
+    """How often each Python function runs while ``run()`` goes on, of those that run ``at_least`` so many times, outside the
+    test's own threads and the files whose path has a text of ``leave_out``. Basilisk steps in a thread of its own:
+    ``sys.setprofile`` does not see it, ``sys.monitoring`` does."""
+    watch, tool, called = sys.monitoring, 3, collections.Counter()
+    own = {thread.ident for thread in threading.enumerate()}
+
+    def start(code, _offset) -> None:
+        if threading.get_ident() not in own and not any(text in code.co_filename for text in leave_out):
+            called[Path(code.co_filename).name, code.co_qualname] += 1
+
+    watch.use_tool_id(tool, "Python in the steps")
+    try:
+        watch.register_callback(tool, watch.events.PY_START, start)
+        watch.set_events(tool, watch.events.PY_START)
+        run()
+    finally:
+        watch.set_events(tool, 0)
+        watch.free_tool_id(tool)
+    return {function: count for function, count in called.items() if count >= at_least}

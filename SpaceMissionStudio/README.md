@@ -154,7 +154,9 @@ installers and the install scripts are in [`packaging/`](packaging/README.md).
 | [GMAT](https://sourceforge.net/projects/gmat/) | NASA's mission analysis tool. The tests use it as a reference: time scales, propagation, CCSDS files. |
 
 A run can send its telemetry to a ground tool and take its commands
-([See a run in a ground tool](docs/user-manual/ground-link.md)). With other
+([See a run in a ground tool](docs/user-manual/ground-link.md)). Its flight
+software can work on the Software Bus of NASA cFS
+([Connect a run to NASA cFS](docs/user-manual/cfs.md)). With other
 mission tools, SpaceMissionStudio exchanges data through files:
 [Tips](docs/tips.md#files-the-app-reads-and-writes) lists them.
 

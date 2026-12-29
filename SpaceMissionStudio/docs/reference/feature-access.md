@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 289 |
+| OK | 297 |
 | Fixed | 19 |
-| Backlog | 4 |
+| Backlog | 0 |
 | CLI only | 0 |
-| All | 312 |
+| All | 316 |
 
 The audit fixed these items:
 
@@ -85,7 +85,7 @@ their path in the app (decisions FA-11 to FA-14):
 - `link-budget`: **Comms › Link budget** (**Tools › Link budget at a geometry...**);
 - `reproduce`: **Exports › Reproduce a bundle...**.
 
-"Backlog" has the commands of the link to cFS. `pipeline` (TR-R2-12) has its page in the app,
+`pipeline` (TR-R2-12) has its page in the app,
 **Run › Pipeline** (TR-R2-13 to TR-R2-17). `fil build`, `fil test` and
 `fil report` (FIL-21) have **Software › Firmware** (FIL-09).
 
@@ -124,6 +124,7 @@ targets from a CSV or GeoJSON file.
 | Payloads: what an instrument of each kind gives (camera, thermal infrared camera, imaging radar, signal receiver, weather profiles from GNSS, altimeter, camera for other satellites and debris, broadband antenna with several beams), in its design case and along the last run | **Scenario › Payloads** › **Add** | [§14](../../USER_MANUAL.md#payloads) | `tests/gui/test_payload_editor.py` | OK |
 | Payloads: pass the data, the power, the heat and the detector on to the run and the plan | **Scenario › Payloads** › **Pass on** | [§14](../../USER_MANUAL.md#payloads) | `tests/gui/test_payload_editor.py` | OK |
 | What a run sends to a ground tool, and the names, units and ranges of a program's commands | **Scenario › Ground link** › List the packets, **Apply** | [Ground link](../user-manual/ground-link.md#change-what-the-run-sends) | `tests/gui/test_ground_link_editor.py` | OK |
+| How the messages of the flight software go to NASA cFS | **Scenario › NASA cFS** › List the messages, **Apply** | [cFS](../user-manual/cfs.md#change-what-goes-to-cfs) | `tests/gui/test_cfs_editor.py` | OK |
 | Add a ground station | Tools › Scenario › Add ground station (`scenario.add_ground_station`) | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
 | Project configuration and parameters | **Scenario › Assumptions** | [Project configuration](../user-manual/project-configuration.md) | `tests/gui/test_assumptions_page.py` | OK |
 | Plugins loaded | **Scenario › Assumptions** (the plugins line) | [Plugins](../user-manual/plugins.md) | `tests/gui/test_assumptions_page.py` | OK |
@@ -254,7 +255,9 @@ targets from a CSV or GeoJSON file.
 | Live plot while running | Run › Live plot (`run.live_plot`) | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_run_page.py` | OK |
 | The 3D View while running | **Run › Run** › Show in 3D View while running | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_live_run_3d.py` | OK |
 | A run that a ground tool follows and commands | **Run › Run** › Ground link: the switch, Transport, Port, Take commands from the ground tool; during the run, **Ground link of this run** | [Ground link](../user-manual/ground-link.md) | `tests/gui/test_ground_link_window.py`, `tests/gui/test_ground_link_section.py` | OK |
+| A run on the Software Bus of NASA cFS | **Run › Run** › NASA cFS: the switch, the ports, Test the connection; during the run, **cFS in this run** | [cFS](../user-manual/cfs.md) | `tests/gui/test_cfs_window.py` | OK |
 | Files for a ground tool: XTCE, Yamcs, AIT-Core | **Run › Run** › Ground link: Write files... | [Ground link](../user-manual/ground-link.md) | `tests/gui/test_ground_link_section.py` | OK |
+| Files for NASA cFS: headers, schedule entry, XTCE | **Run › Run** › NASA cFS: Write files for cFS... | [cFS](../user-manual/cfs.md) | `tests/gui/test_cfs_window.py` | OK |
 | Reference data check | Tools › Check reference data (`run.check_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
 | Reference data downloads and imports | Tools › Reference Data... (`tools.reference_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
 | The modules of the scenario in execution order: sort, filter, copy | **Run › Pipeline** (Go to › Run › Pipeline in the palette) | [See the pipeline](../user-manual/see-the-pipeline.md#read-the-table) | `tests/gui/test_pipeline_view.py::test_run_pipeline_is_reachable_from_the_palette` | OK |
@@ -299,6 +302,7 @@ targets from a CSV or GeoJSON file.
 | Mission output (Report steps) | **Results › Output**; empty: Go to Mission Sequence | [§7](../../USER_MANUAL.md#the-output-view) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_compare_tab.py` | OK |
 | The packets, commands and events of the ground link, and the run again with its commands | **Results › Ground Link** › Repeat with these commands | [Ground link](../user-manual/ground-link.md) | `tests/gui/test_ground_link_view.py` | OK |
+| The messages, commands and events of cFS in a run | **Results › cFS** | [cFS](../user-manual/cfs.md) | `tests/gui/test_cfs_window.py` | OK |
 | Events: passes, eclipses, burns | Go › Go to Timeline (`go.timeline`, `Ctrl+6`) | [§7](../../USER_MANUAL.md#the-timeline) | `tests/gui/test_event_timeline_widget.py` | OK |
 | Results shown are from an older scenario | the banner over the run views, with Re-run | [§6](../../USER_MANUAL.md#when-the-scenario-changed-after-a-run) | `tests/gui/test_stale_results_and_window_size.py` | OK |
 | Next sample | Go › Time Cursor › Next sample (`cursor.next_sample`, `Alt+Right`) | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_keyboard_cursor.py` | OK |
@@ -466,10 +470,10 @@ result in another way. No command is CLI only (FA-15).
 | `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--wheel-firmware` `--trace-dir` `--tests` `--junit` `--summary-md` `--pace` `--also` `--telemetry-port` `--telemetry-interval` `--run-build-commands` `--ground-link` `--ground-commands` `--repeat-commands` `--ground-link-wait` | Run Mode › SIL; **Run › Run** (spacecraft, program, options, Pace, Telemetry to UDP port, Also fly: `--also`); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`); `--wheel-firmware`, with its `--run-build-commands`, only on the command line for now (slice FIL-19); the test files and their JUnit and Markdown outputs (`--tests`, `--junit`, `--summary-md`, slice SW-13) are for scripted checks in CI; **Run › Run** › Checks runs one test file after its own tick, and the SIL runs page shows the scenario's criteria verdicts and the checks'; **Run › Run** › Ground link (`--ground-link`, `--ground-commands`); **Results › Ground Link** › Repeat with these commands (`--repeat-commands`); in the app the wait ends with **Start without it**, not with a time (`--ground-link-wait`) | `tests/gui/test_sil_widgets.py` | OK |
 | `ground-link files` | `--out` `--ground-link` `--tool` `--sil` | **Run › Run** › Ground link: Write files..., with the transport, the port and the programs of the page | `tests/test_ground_link_command.py`, `tests/gui/test_ground_link_section.py` | OK |
 | `ground-link describe` | `--sil` | **Scenario › Ground link** › List the packets | `tests/test_ground_link_command.py`, `tests/gui/test_ground_link_editor.py` | OK |
-| `cfs status` | `--cfs` | none yet | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
-| `cfs describe` | `--spacecraft` | none yet | `cpp/tests/test_cfs_run.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
-| `cfs files` | `--out` `--spacecraft` | none yet | `tests/test_cfs_files.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
-| `cfs send` | `--cfs` `--command-base` | none yet | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
+| `cfs status` | `--cfs` | **Run › Run** › NASA cFS: Test the connection | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py`, `tests/gui/test_cfs_window.py` | OK |
+| `cfs describe` | `--spacecraft` | **Scenario › NASA cFS** › List the messages; during a run, **Send a command...** | `cpp/tests/test_cfs_run.py`, `tests/gui/test_cfs_editor.py` | OK |
+| `cfs files` | `--out` `--spacecraft` | **Run › Run** › NASA cFS: Write files for cFS... | `tests/test_cfs_files.py`, `tests/gui/test_cfs_window.py` | OK |
+| `cfs send` | `--cfs` `--command-base` | **Run › Run** › cFS in this run › Commands: Send a command... | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py`, `tests/gui/test_cfs_window.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `sun-outages` | `--longitude-deg` `--from` `--days` `--frequency-ghz` `--loss-db` `--angle-deg` `--csv` | **Comms › Sun outages**: each option in the page; Save CSV... (`--csv`) | `tests/test_sun_outage.py` | OK |
@@ -534,7 +538,6 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `locked[]` of the operations section (8 fields) | A plan product: Run › Plan locks and unlocks (decision FA-19) | OK |
 | `firmware` and each field of its `projects` (schema 23): among them `plant`, `last_build`, `source` (`defines`, `include_dirs`, `extra_flags`, `warnings_as_errors`) and `cases` (`between_runs`, `initial_speed`, `initial_speed_scale`, `profile` with `start_value` and `phase_deg`, `faults` with `unit`, the torque rod or thruster) and `bus` (`kind`, `can_id`, `extended`, `apid`; slice FIL-43); the `sil` list with its criteria, `faults` and `commands` (`arguments`) | **New Firmware Test...** adds a project: what it tests, the folder, the entry functions, include folders, defines and the C standard (slice FIL-10). **Software › Firmware › Setup** edits the rest of the project: the source and build settings, the own build (`build` with its `commands` and `program`, slice SW-20), the bus, the plant values and the own cases with their criteria, faults, profile and dispersions; Apply checks them (decision FE-1). **Software › SIL criteria** edits each spacecraft's SIL criteria, boundary faults and commands (decision FE-5). `last_build` is a record Build writes | OK |
 | `flight_software` of a spacecraft (`chain` with `module` and `params`, `modes` with `name`, `fsw_mode` and `fsw_params`, `transitions` with `from_mode`, `to_mode`, `signal`, `test`, `value` and `hold_s`) | **Software › Modules and modes** edits them (slice SW-22), in its own tables and not in the spacecraft's form. `tests/gui/test_flight_software_editor.py` | OK |
-| `cfs` of a spacecraft (`interval_s`, `telemetry_base`, `command_base`, `mission` with `epoch`, `time_scale` and `leap_seconds`, `messages` with `message`, `id`, `interval_s` and `sent`) | In the scenario file only: the window gets its page for cFS with milestone M3 | Backlog: the [plan](../cfs/CFS_PLAN.md) of the interface to cFS |
 | `navigation_error.*_step_*`, `*_bound_*` | Only for the names check of `tests/test_feature_access.py`: the Navigation error group makes its fields from the channel list, so the names are not in the code. The strict test changes each one | OK |
 
 ## What the tests check

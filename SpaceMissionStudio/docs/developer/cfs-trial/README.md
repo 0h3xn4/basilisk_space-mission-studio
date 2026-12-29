@@ -127,6 +127,23 @@ a step to its start.
 
 The third column changes from run to run, up to about twice.
 
+**One hour (Phase 2, 2026-12-29).** Template 07 flew with the real cFS. It had
+a step of 0.1 s and sent each message in each step. The computer did other
+work at the same time.
+
+| What | Result |
+|---|---|
+| Series that differ from the run without cFS | 0 of 45 |
+| Messages to cFS, from cFS | 223,028 and 16,055 |
+| Start of a step after its due time | 0.34 ms median, 0.53 ms for 99 %, 15.5 ms largest of 36,001 |
+| Messages of a step on their way after its due time | 2.4 ms median, 4.0 ms for 99 % |
+| Time of the link in a step | 0.06 ms median, 0.11 ms for 99 % |
+| Clock of cFS minus that of the run | Within 0.2 ms, but for two jumps of 20 ms, after 20 and 50 minutes |
+
+The jumps are ticks of 10 ms that cFS lost. Its OSAL waits for each tick with
+`sigwait` and does not count one that comes while another waits
+(`osal/src/os/posix/src/os-impl-timebase.c`). Nothing drifts between them.
+
 
 **A run lags when another Python thread computes in the same process.** The
 C++ link does not wait for Python, but the app's own models do. Template 07
@@ -193,7 +210,7 @@ More findings:
 - **Windows, and cFS in WSL.** The message layer compiles with the GCC for
   Windows. The link is written for Linux.
 - Two real computers, and a network with loss or delay.
-- A run of an hour, and another epoch or header layout.
+- Another epoch or header layout.
 - A flight software program of a user (SIL) with cFS.
 - The apps HK and DS with messages of the run.
 

@@ -526,6 +526,7 @@ The **Results** area shows the results of a run
 | **Relative Motion** | After the **3D View** and the **Sky View**, when the run has two spacecraft or more: one spacecraft seen from another ([Relative motion and proximity operations](#relative-motion-and-proximity-operations)) |
 | **Compare** | Your saved runs side by side. These are the runs of the open scenario, from this session and from earlier sessions. It shows a summary with the differences, the inputs that are different, the events and the plots on top of each other |
 | **Ground Link** | When the run had a [ground link](#the-ground-link): what it sent, each command that came, and the button to repeat the run with them |
+| **cFS** | When the run had a [NASA cFS](#nasa-cfs): the messages, commands and events |
 | **Monte Carlo** | Last, when the scenario has Monte Carlo on or a batch is open ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 
 ### The Spacecraft model area
@@ -5701,6 +5702,31 @@ file that describes them.
 [See a run in a ground tool](docs/user-manual/ground-link.md) has the steps.
 [The ground link](docs/models/ground-link.md) describes the packets, the
 commands and the limits.
+
+### NASA cFS
+
+A run can put the flight software of a spacecraft on the Software Bus of a
+NASA cFS (core Flight System). You build and start the cFS on this computer.
+Its apps get the messages of the flight software, and they can command it.
+
+| Where | What it holds |
+|---|---|
+| **Run › Run**, **NASA cFS** | The link of the next runs: the ports of cFS, a test of the connection, and the files for the cFS. It is off each time the app starts |
+| **Run › Run**, **cFS in this run** | While the run goes on: the state, each message with its values, each command with its result, the events of cFS, and **Send a command...** |
+| **Results › cFS** | After the run: the same tables |
+| **Scenario › NASA cFS** | How often each message goes, with which message ID, and how your cFS counts its time |
+
+- **A run with cFS takes as long as its simulated time.** Use a short
+  scenario, for example the template 56.
+- The results are the same with cFS and without it, until a command changes
+  them. A run with commands cannot be repeated exactly.
+- **The cFS of the sample mission has no password and listens on each network
+  of the computer.** Close its port in the firewall.
+- The app has no code of cFS. cFS runs on Linux.
+
+[Connect a run to NASA cFS](docs/user-manual/cfs.md) has the steps.
+[cFS on the Software Bus](docs/models/cfs.md) describes the messages, the
+commands, the time and the limits.
 
 ### Contact studies
 

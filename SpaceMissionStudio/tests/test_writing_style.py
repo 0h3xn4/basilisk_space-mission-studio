@@ -65,6 +65,7 @@ GROUP_2 = (
     "docs/user-manual/attitude-and-hardware.md",
     "docs/user-manual/budgets.md",
     "docs/user-manual/build-your-own-scenario.md",
+    "docs/user-manual/cfs.md",
     "docs/user-manual/change-history.md",
     "docs/user-manual/command-line.md",
     "docs/user-manual/customize-a-template.md",

@@ -31,6 +31,7 @@ import pytest
 from spacemissionstudio import api
 from spacemissionstudio.engine import script_export as se
 from spacemissionstudio.schema import load_scenario
+from spacemissionstudio.schema.flight_software import ModeTransitionConfig
 
 TEMPLATES = sorted((Path(api.__file__).resolve().parent / "scenarios" / "templates").glob("*.json"))
 CONTROL_FLOW = "46_mission_sequence_control_flow"
@@ -754,6 +755,18 @@ def test_a_module_the_calls_do_not_make_is_named_in_the_check(monkeypatch):
     report = _check(se.export(load_scenario(path), path.parent, path.name), path.parent)
     assert "eo-satDataLedger" in report.modules_not_shown
     assert "Not shown: " in report.summary and "eo-satDataLedger" in report.summary
+
+
+def test_the_calls_make_the_switch_between_the_pointing_modes():
+    """Each signal of a mode change needs a message or a value of its own: the calls give the switch all of them, and
+    the check finds the same values and connections as in the app's build."""
+    path = api.template("56_flight_software_modes_with_cfs")
+    scenario = load_scenario(path)
+    scenario.spacecraft[0].flight_software.transitions += [
+        ModeTransitionConfig("nominal", "charge", "sunlight_fraction", "below", 0.5, 5.0),
+        ModeTransitionConfig("nominal", "charge", "wheel_speed_fraction", "above", 0.9, 5.0)]
+    report = _check(se.export(scenario, path.parent, path.name), path.parent)
+    assert report.ok and report.modules_not_shown == [] and report.differences == []
 
 
 def test_every_template_has_every_module_in_its_calls(eros_files_if_installed):
