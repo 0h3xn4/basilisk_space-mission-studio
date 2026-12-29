@@ -146,6 +146,28 @@ from the final state of the segment before it.
 - **Results are never invented.** A data file that does not cover the run
   is refused, not extrapolated.
 - **No network without asking.** See the [FAQ](../faq.md#does-it-need-the-internet).
+- **No Python in time-critical features.** SMS must not use Python for any
+  time-critical feature (the owner, 2026-12-27, decision NP-1).
+  - **What is time-critical.** A feature is time-critical when its result or
+    its correct function depends on the time at which code runs. Examples:
+    real-time pacing, an exchange with an external program in each step, and a
+    step deadline. A heartbeat is time-critical, and so is a link to a program
+    that runs on its own clock. A time stamp that goes into a timing result
+    (round trip, jitter, late steps) is time-critical too.
+  - **What is not.** Setup before a run, file generation, analysis after a
+    run, reports and the GUI. The GUI has its own rule ("Never freeze" in
+    [`CLAUDE.md`](../../CLAUDE.md)).
+  - **What to use.** C++ or C. This can be a Basilisk module, a Basilisk
+    extension or a library with a C interface. Generated C is possible too.
+    Python can start, configure and read such a part. Python must not be in
+    its timed path.
+  - **New code.** No change may add Python to a time-critical path. This
+    applies to all work, also to work in progress.
+  - **Existing code.** It stays as it is until the owner approves its
+    migration. This rule gives no order to migrate. Decision NP-2 lists the
+    paths that are Python today.
+  - **Results stay the same.** A move from Python to C++ or C must not change
+    a computed result.
 
 ---
 
