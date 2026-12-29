@@ -331,3 +331,24 @@ def test_gui_smoke_names_its_arguments(capsys):
     with its usage."""
     assert gui_smoke.main([]) == 2
     assert "usage: gui_smoke.py INSTALLED_PYTHON VERSION" in capsys.readouterr().err
+
+
+# -- packaging/check_ground_link.py: a run's telemetry from the installed app (decision GL-66) -------------------
+
+def test_both_installed_apps_deliver_a_run_s_telemetry():
+    """Linux: offline but for this computer itself, whose loopback device the step brings up. Windows: in the
+    release workflow and in the workflow that tests the setup program."""
+    linux = _step("linux", "Run the installed tool with no network")["run"]
+    assert '"$python" -I "$RUNNER_TEMP/check_ground_link.py"' in linux
+    assert "sudo unshare --net sh -c 'ip link set lo up && exec \"$@\"' sh" in linux
+    for workflow in (WORKFLOW, WINDOWS_WORKFLOW):
+        assert 'SpaceMissionStudio\\packaging\\check_ground_link.py")' in workflow.read_text(encoding="utf-8")
+
+
+def test_the_ground_link_check_counts_whole_packets_only():
+    check = _load("check_ground_link")
+    packet = bytes([0x0A, 0, 0xC0, 0, 0, 3]) + b"abcd"  # the length field: 4 bytes of data, less one
+    assert check.count_packets(packet * 3) == 3 and check.count_packets(b"") == 0
+    for cut in (packet[:-1], packet + packet[:4]):
+        with pytest.raises(ValueError):
+            check.count_packets(cut)

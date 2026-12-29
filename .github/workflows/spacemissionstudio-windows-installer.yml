@@ -23,6 +23,7 @@ on:
       - "SpaceMissionStudio/packaging/check_no_ground_tool.py"
       - "SpaceMissionStudio/packaging/bundle_zig.py"
       - "SpaceMissionStudio/packaging/check_bundled_compiler.py"
+      - "SpaceMissionStudio/packaging/check_ground_link.py"
       - "SpaceMissionStudio/packaging/constraints.txt"
       - "SpaceMissionStudio/packaging/constraints-hashes.txt"
       - "SpaceMissionStudio/packaging/hash_constraints.py"
@@ -206,6 +207,13 @@ jobs:
           # The setup's own C compiler builds the reference wheel firmware and passes two bench cases (FIL-22).
           & $env:INSTALLED_PYTHON -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\check_bundled_compiler.py") (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\tests\data\fil\rw_reference\rw_firmware.c")
           if ($LASTEXITCODE -ne 0) { throw "the bundled compiler did not build or pass the reference firmware" }
+          # A run sends its telemetry to a socket of this computer, and every packet arrives (GL-66). A release
+          # before 2.37.0, which this workflow can bundle, has no ground link.
+          & $env:INSTALLED_PYTHON -I -c "import importlib.util as u, sys; sys.exit(u.find_spec('spacemissionstudio.ground_link') is None)"
+          if ($LASTEXITCODE -eq 0) {
+            & $env:INSTALLED_PYTHON -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\check_ground_link.py")
+            if ($LASTEXITCODE -ne 0) { throw "the setup's ground link did not deliver a run's telemetry" }
+          }
           # The installed Python opens the main window, as in the release workflow (decision F12-22).
           $env:QT_FORCE_STDERR_LOGGING = "1"
           $iss = Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\windows\spacemissionstudio.iss"
