@@ -6976,7 +6976,12 @@ No assertion was removed or made weaker.
 - `cpp/tests/test_native_view3d.py`:
   `test_a_target_is_seen_from_a_low_orbit` (new, LBL-1).
 - `tests/test_release_workflow.py`: both installers are checked with
-  `packaging/check_ground_link.py`, what that script counts, and which files it needs (new, GL-67).
+  `packaging/check_ground_link.py`, what that script
+  counts, and which files it needs (new, GL-67).
+- `cpp/tests/test_ground_link_run.py`:
+  `test_a_ground_tool_that_does_not_read_cannot_stop_the_run` failed on a
+  slow computer. Its ground tool left after 3 s, before the connection was
+  full, and that is another case. It now stays until the run has ended.
 
 No test was removed or made weaker.
 
