@@ -46,6 +46,7 @@ from ..schema.scenario import SimSettings
 from . import control, flight_software, messages
 from .control import ADDRESS, CfsStatus
 from .errors import CfsError
+from .describe import meaning
 from .report import CfsReport, CommandSeen, EventSeen, MessageSeen, Spread
 
 COMMAND_PORT, TELEMETRY_PORT = 1234, 2234  # of CI_LAB and TO_LAB in the sample mission
@@ -53,6 +54,7 @@ NOT_INSTALLED = ("This installation has no cFS link: its part in C++ comes with 
                  "cpp/README.md says how to build it.")
 _FIRST_TASK, _LAST_TASK, _PRIORITY = "cfsCommandTask", "cfsTelemetryTask", 1000
 _ACCURACY_NS = 100_000  # [ns] of simSynch: its default of 10 ms starts the steps early (CFS_PLAN.md, section 6.3)
+_NO_PACE = 1.0e9  # [-] simulated seconds in a real one: no step waits
 _SET_TIME_S = 5.0  # [s] for cFS to take the time of the run
 _SILENT_S = 3.0  # [s] the link asks each second; no message for so long: cFS has stopped
 _LARGEST_TIME_S = 2 ** 32  # [s] cFS counts its seconds in 32 bits
@@ -157,6 +159,8 @@ class CfsSession:
         self.software: flight_software.FlightSoftware | None = None
         self._flight = self._start = self._commands = self._telemetry = None
         self._modules: list = []  # Basilisk keeps no reference
+        self._pace = None  # Basilisk's simSynch, in a run at real time
+        self._hurried = False
 
     def __enter__(self) -> CfsSession:
         return self
@@ -227,6 +231,7 @@ class CfsSession:
             pace.ModelTag = "cfsPace"
             pace.accelFactor = 1.0  # [-]
             pace.accuracyNanos = _ACCURACY_NS
+            self._pace = pace
             sim.AddModelToTask(_FIRST_TASK, pace, 2)
             self._modules.append(pace)
         sim.AddModelToTask(_FIRST_TASK, commands, 1)
@@ -259,7 +264,22 @@ class CfsSession:
                 control.add_message(self.bus, link.wait_for)
             self._start.configure(self.bus, self._start_s, _SET_TIME_S, link.pace)
 
+    def hurry(self) -> None:
+        """The run was cancelled: its steps do not wait for real time any more. From any thread."""
+        self._hurried = True
+        if self._pace is not None:
+            self._pace.accelFactor = _NO_PACE
+
     # -- what it did ----------------------------------------------------------
+
+    @property
+    def attached(self) -> bool:
+        """Whether :meth:`report` has something to say."""
+        return self._telemetry is not None and self._start is not None
+
+    def last_message(self, message_id: int) -> str:
+        """The octets of the last message with this ID, as hexadecimal digits; "" when there was none. From any thread."""
+        return self.bus.lastMessage(message_id)
 
     def silent(self) -> bool:
         """Whether cFS has stopped, from any thread."""
@@ -281,9 +301,9 @@ class CfsSession:
             self.spacecraft, link.command_port, link.telemetry_port, status.version, status.apps, status.answer_s,
             status.problem, self._start.timeIsSet(), link.pace,
             _messages(bus.sent(), names), _messages(bus.received(), names), bus.notSent(), bus.wrongMessages(), bus.lastProblem(),
-            self._flight.accepted(), self._flight.refused(), _commands(bus.commands()), _events(bus.events()),
+            self._flight.accepted(), self._flight.refused(), _commands(bus.commands(), self.software), _events(bus.events()),
             tuple((int(at) / 1e9, int(difference) / 1e6) for at, difference in map(str.split, bus.clock().splitlines())),
-            self._commands.lateSteps(), self._commands.earlySteps(), step, sending, module, trip, telemetry.lateAnswers(),
+            self._commands.lateSteps(), 0 if self._hurried else self._commands.earlySteps(), step, sending, module, trip, telemetry.lateAnswers(),
             silence_s if self.silent() else None, self.software.left_out)
 
     def names(self) -> dict[int, str]:
@@ -313,12 +333,12 @@ def _messages(text: str, names: dict[int, str]) -> tuple[MessageSeen, ...]:
                  for number, count, octets, *_ in map(str.split, text.splitlines()))
 
 
-def _commands(text: str) -> tuple[CommandSeen, ...]:
+def _commands(text: str, software) -> tuple[CommandSeen, ...]:
     found = []
     for line in text.splitlines():
         at, _, rest = line.partition(" ")
         what, _, result = rest.partition(": ")
-        found.append(CommandSeen(int(at) / 1e9, what, result))
+        found.append(CommandSeen(int(at) / 1e9, what, result, meaning(what, software)))
     return tuple(found)
 
 

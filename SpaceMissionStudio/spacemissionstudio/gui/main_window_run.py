@@ -33,7 +33,7 @@ import logging
 import time
 
 from .. import output_provenance
-from . import main_window_ground_link
+from . import main_window_cfs, main_window_ground_link
 from ..engine import monte_carlo_results
 from ..engine.findings import not_flyable
 from ..engine.findings import results_affected
@@ -197,6 +197,7 @@ class RunMixin:
         self._mc_poll.stop()
         self.run_progress.finish()
         self.run_page.ground_live.stop()
+        self.run_page.cfs_live.stop()
         self.statusBar().showMessage(message)
 
     def _report_run_problem(self, text: str, view=None, level: int = logging.ERROR) -> None:
@@ -556,7 +557,8 @@ class RunMixin:
             return
         plain = case is None and point is None and not debug
         if not (self._confirm_module_overrides(scenario)
-                and main_window_ground_link.choose_settings(self, scenario, sil, plain)):
+                and main_window_ground_link.choose_settings(self, scenario, sil, plain)
+                and main_window_cfs.choose_link(self, sil, plain)):
             return
 
         # engine.mission_engine.MissionEngine (used when scenario.
@@ -615,6 +617,7 @@ class RunMixin:
         if self._live_feed is not None:
             extra["live_feed"] = self._live_feed
         extra.update(main_window_ground_link.worker_options(self))
+        extra.update(main_window_cfs.worker_options(self))
         session = None
         if debug:  # a debug run (transparency R5): the Inspect panel's breakpoints and watches
             self._refresh_run_page()
@@ -652,6 +655,7 @@ class RunMixin:
         if session is not None:
             self._start_debug(session)
         main_window_ground_link.follow_run(self)
+        main_window_cfs.follow_run(self)
         self._run_worker.start()
         # Only RunWorker has a request_cancel() to call (see on_abort_run
         # and this action's own construction comment) -- enabled here,
@@ -899,6 +903,7 @@ class RunMixin:
             self._set_relative_motion_tab(self._last_run_scenario, result)
             self._set_libration_view_tab(self._last_run_scenario, result)
             main_window_ground_link.set_results(self, result, f"Run {number}")
+            main_window_cfs.set_results(self, result, f"Run {number}")
             self.thermal_widget.set_run(self._last_run_scenario, result, self._scenario_dir(), f"Run {number}")
             self.plan_widget.set_run(self._last_run_scenario, result, self._scenario_dir())
             # Trace inputs at this time (TR-R1b-16): the run again needs the scenario as run.
@@ -979,6 +984,7 @@ class RunMixin:
             self.pipeline_view.set_record(partial_result.pipeline, self._last_run_sha256())
             self._set_shown_run()
             main_window_ground_link.set_results(self, partial_result, f"Run {number}")
+            main_window_cfs.set_results(self, partial_result, f"Run {number}")
             self._keep_run(partial_result, cancelled=True)
 
         self._show_run_end([

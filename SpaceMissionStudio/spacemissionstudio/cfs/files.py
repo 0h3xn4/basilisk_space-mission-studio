@@ -34,7 +34,7 @@ import re
 from pathlib import Path
 
 from ..fsw_export.packets import SCALARS, flat_name
-from ..ground_link.files import write_texts
+from ..ground_link.files import write_texts, written_for
 from . import messages
 from .errors import CfsError
 from .flight_software import FlightSoftware, PortMessage, config_of
@@ -79,6 +79,18 @@ def what_for(scenario, spacecraft: str) -> dict:
     """What the files were written for: they fit a run while it is the same."""
     text = json.dumps(scenario.to_dict(), sort_keys=True)
     return {"scenario": hashlib.sha256(text.encode("utf-8")).hexdigest(), "spacecraft": spacecraft}
+
+
+def files_text(folder, scenario, spacecraft: str) -> str:
+    """Whether the files in ``folder`` are for this run, in words; "" when the app wrote none there."""
+    written, made_for = written_for(folder, RECORD_NAME)
+    if not written:
+        return ""
+    if made_for == what_for(scenario, spacecraft):
+        return f"Written {written}. They fit this scenario."
+    if made_for.get("spacecraft") != spacecraft:
+        return f"Written {written} for the spacecraft {made_for.get('spacecraft')}. Write them again."
+    return f"Written {written} for an older version of the scenario. Write them again."
 
 
 def texts(scenario, software: FlightSoftware) -> dict[str, str]:

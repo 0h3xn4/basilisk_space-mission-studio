@@ -95,10 +95,8 @@ def _what_for(scenario, settings: LinkSettings, programs, tool: str | None) -> d
 
 def files_text(folder, scenario, settings: LinkSettings, programs=(), tool: str | None = None) -> str:
     """Whether the files in ``folder`` are for this run, in words; "" when the app wrote none there."""
-    try:
-        record = json.loads((Path(folder) / RECORD_NAME).read_text(encoding="utf-8"))
-        written, made_for = str(record["written"]), dict(record["for"])
-    except (OSError, ValueError, KeyError, TypeError):
+    written, made_for = written_for(folder)
+    if not written:
         return ""
     wanted = _what_for(scenario, settings, programs, tool)
     if made_for == wanted:
@@ -106,6 +104,15 @@ def files_text(folder, scenario, settings: LinkSettings, programs=(), tool: str 
     if made_for.get("scenario") != wanted["scenario"]:
         return f"Written {written} for an older version of the scenario. Write them again."
     return f"Written {written} for other settings of the link. Write them again."
+
+
+def written_for(folder, record_name: str = RECORD_NAME) -> tuple[str, dict]:
+    """When the app wrote the files in ``folder``, and for what; ("", {}) when it wrote none there."""
+    try:
+        record = json.loads((Path(folder) / record_name).read_text(encoding="utf-8"))
+        return str(record["written"]), dict(record["for"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return "", {}
 
 
 def write_texts(folder: Path, texts: dict[str, str], what_for: dict, record_name: str = RECORD_NAME,

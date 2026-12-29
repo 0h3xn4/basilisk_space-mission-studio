@@ -56,6 +56,7 @@ class CommandSeen:
     time_s: float
     text: str  # name and arguments
     result: str
+    meaning: str = ""  # the same with the names of the modes, devices and parameters
 
 
 @dataclass(frozen=True)

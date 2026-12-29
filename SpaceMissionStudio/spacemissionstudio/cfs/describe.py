@@ -22,8 +22,10 @@ commands, the test of the connection, and one command."""
 from __future__ import annotations
 
 import copy
-from dataclasses import replace
+import struct
+from dataclasses import dataclass, replace
 
+from ..fsw_export.packets import SCALARS
 from . import control, flight_software, messages
 from .control import CfsStatus
 from .errors import CfsError
@@ -65,6 +67,27 @@ def lines(software: FlightSoftware) -> list[str]:
     return found
 
 
+def meaning(command: str, software: FlightSoftware) -> str:
+    """``"SET_MODE 1"`` with the names of the spacecraft: ``"SET_MODE charge"``."""
+    name, *numbers = command.split()
+    try:
+        first = int(numbers[0])
+        if name == "SET_MODE":
+            found = f"{software.modes[first]}"
+            before = int(numbers[1]) if len(numbers) > 1 else messages.ANY_MODE
+            return f"{name} {found}" + ("" if before == messages.ANY_MODE else f", only from {software.modes[before]}")
+        if name == "SET_PARAMETER":
+            parameter = software.parameters[first]
+            return f"{name} {parameter.name} = {numbers[1]} {parameter.unit}".rstrip()
+        if name == "SET_DEVICE_POWER":
+            return f"{name} {software.devices[first]} {'on' if int(numbers[1]) else 'off'}"
+        if name == "SET_WHEEL_AVAILABLE":
+            return f"{name} wheel {first}, {'available' if int(numbers[1]) else 'not available'}"
+    except (IndexError, ValueError):  # it was refused for this, or it has no arguments
+        pass
+    return command
+
+
 def status(link=None) -> CfsStatus:
     """Whether cFS answers. Raises :class:`CfsError` when its port is in use here."""
     from .session import CfsLink, open_bus
@@ -104,3 +127,51 @@ def send(command: str, arguments: list, link=None, command_base: int = messages.
         bus.command(number, code, octets.hex())
     finally:
         bus.close()
+
+
+@dataclass(frozen=True)
+class ValueSeen:
+    """One number or text in a message, for a person."""
+
+    name: str
+    text: str
+    unit: str
+    description: str
+
+
+def values(software: FlightSoftware, message_id: int, octets: bytes) -> list[ValueSeen]:
+    """What a message of the link has; [] for a message of another app, or one that is too short."""
+    fields = _fields_of(software, message_id)
+    size = max((offset + _size(kind, count) for _, kind, count, offset, _, _ in fields), default=0)
+    if not fields or len(octets) < size:
+        return []
+    found = []
+    for name, kind, count, offset, unit, description in fields:
+        if kind == "text":
+            text = octets[offset:offset + count].split(b"\0")[0].decode("ascii", "replace")
+            found.append(ValueSeen(name, text, "", description))
+            continue
+        numbers = struct.unpack_from(f"<{count}{SCALARS[kind][0]}", octets, offset)
+        names = [name] if count == 1 else [f"{name}[{place}]" for place in range(count)]
+        found += [ValueSeen(each, f"{number:.10g}", unit, description) for each, number in zip(names, numbers)]
+    return found
+
+
+def _size(kind: str, count: int) -> int:
+    return count if kind == "text" else count * SCALARS[kind][1] // 8
+
+
+def _fields_of(software: FlightSoftware, message_id: int) -> list[tuple]:
+    """(name, kind, count, place in the message, unit, description) of each field."""
+    for number, _name, _text, fields in messages.LINK_MESSAGES:
+        if message_id == software.telemetry_base + number:
+            found, at = [], messages.TELEMETRY_HEADER
+            for name, kind, count, meaning in fields:
+                found.append((name, kind, count, at, "", meaning))
+                at += _size(kind, count)
+            return found
+    port = next((port for port in software.ports if port.id == message_id), None)
+    if port is None:
+        return []
+    return [(each.field.name, each.field.kind, each.field.count, messages.TELEMETRY_HEADER + each.field.offset, each.unit,
+             each.description) for each in port.fields]
