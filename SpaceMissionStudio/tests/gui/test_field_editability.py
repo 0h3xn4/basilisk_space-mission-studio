@@ -49,6 +49,7 @@ import pytest
 from spacemissionstudio.schema import firmware as firmware_schema
 from spacemissionstudio.schema.flight_software import (FlightSoftwareConfig, FswModeConfig, FswModuleConfig,
                                                       ModeTransitionConfig)
+from spacemissionstudio.schema.payloads import PayloadConfig
 from spacemissionstudio.schema.scenario import DispersionConfig, SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
@@ -101,8 +102,8 @@ def _scenario(template: str, mutate):
 
 class EditorPage:
     """Pages of the Scenario editor: "general", "environment", "spacecraft" (the list), "spacecraft N"
-    (a spacecraft's form), "stations", "station N", "links", "docking", "contact", "sequence",
-    "monte_carlo", "operations"."""
+    (a spacecraft's form), "stations", "station N", "links", "docking", "contact", "payloads",
+    "sequence", "monte_carlo", "operations"."""
 
     def __init__(self, name: str, scenario, pages: tuple) -> None:
         from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
@@ -147,7 +148,7 @@ class EditorPage:
                               "sequence": editor.mission_sequence_page, "monte_carlo": editor.monte_carlo_page,
                               "sweep": editor.sweep_page, "solve": editor.solve_page,
                               "assumptions": editor.assumptions_page, "links": editor.links_page,
-                              "docking": editor.docking_page, "contact": editor.contact_page}[kind])
+                              "docking": editor.docking_page, "contact": editor.contact_page, "payloads": editor.payloads_page}[kind])
         return found
 
     def read(self):
@@ -671,6 +672,15 @@ def _a_landing(scenario) -> None:
     scenario.contact_studies = [ContactStudyConfig("drop", spacecraft=scenario.spacecraft[0].name, gravity_m_s2=1.62)]
 
 
+def _a_camera(scenario) -> None:
+    """A payload of the first spacecraft that takes frames, so the pixels along count too (schema 45, decision PAY-1)."""
+    from spacemissionstudio.schema.payloads import OpticalConfig, PayloadsConfig
+
+    camera = OpticalConfig(scan="frame", integration_ms=0.1)
+    camera.bands = camera.bands[:2]
+    scenario.payloads = PayloadsConfig(items=[PayloadConfig("camera", spacecraft=[scenario.spacecraft[0].name], optical=camera)])
+
+
 def _no_pointing_budget(scenario) -> None:
     """The budgets section without its pointing budget, so Add pointing budget makes one."""
     scenario.spacecraft[0].budgets.pointing = None
@@ -720,6 +730,11 @@ PAGES: dict[str, tuple] = {
     "contact over ground": ("editor", "21", ("contact",), _a_landing,
          ("ContactStudyConfig.spacecraft", "ContactStudyConfig.down_b", "ContactStudyConfig.gravity_m_s2",
           "ContactStudyConfig.slope_deg")),
+    "payloads": ("editor", "32", ("payloads",), _a_camera,
+         ("Scenario.payloads", "PayloadsConfig.items", *(
+             f"PayloadConfig.{f.name}" for f in dataclasses.fields(PayloadConfig)
+             if f.name not in ("kind", "optical")),
+          "OpticalConfig", "OpticalBandConfig")),
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
     "sweep": ("editor", "01", ("sweep",), _a_sweep,
@@ -959,7 +974,7 @@ NOT_IN_A_FORM: dict[tuple, str] = {
            ("ThermalGenerationConfig", f.name) for f in dataclasses.fields(ThermalGenerationConfig)] + [
            ("ThermalGenerationPartConfig", f.name) for f in dataclasses.fields(ThermalGenerationPartConfig)]},
     **{(record, "version"): "the section's format version: there is one" for record in (
-        "ThermalConfig", "BudgetsConfig", "OperationsConfig")},
+        "PayloadsConfig", "ThermalConfig", "BudgetsConfig", "OperationsConfig")},
     **{(record, f): "Import .obj... sets it from the file and its options dialog (tests/gui/test_model_editor.py::"
                     "test_importing_an_obj_adds_one_part_per_group); a mesh goes with its last part"
        for record, f in [("SpacecraftModelConfig", "meshes"), ("ModelPartConfig", "mesh_index"),
@@ -975,6 +990,9 @@ NOT_IN_A_FORM: dict[tuple, str] = {
                                   "(tests/gui/test_model_editor.py::test_adding_shapes_builds_the_model_and_the_view)",
     ("ModelPartConfig", "color"): "the colour button opens the colour dialog (tests/gui/test_field_editability.py::"
                                   "test_a_parts_colour_is_chosen_in_the_colour_dialog)",
+    ("PayloadConfig", "kind"): "there is one kind so far, which the form shows (decision PAY-1)",
+    ("PayloadConfig", "optical"): "the record of the payload's kind: it is there when the kind is, and the form has its "
+                                  "fields",
     ("Command", "kind"): "chosen in Add step's menu, which offers every kind; a step keeps its kind "
                          "(tests/gui/test_mission_sequence_editor.py::test_kind_combo_disabled_when_editing_existing_command)",
     ("Command", "children"): "Add inside and Remove on the step picked (tests/gui/test_field_editability.py::"

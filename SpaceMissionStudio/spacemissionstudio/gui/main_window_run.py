@@ -885,6 +885,7 @@ class RunMixin:
             self.attitude_workspace.pointing_page.set_last_run(result, f"Run {number}")
             self.power_workspace.set_run(self._last_run_scenario, result, f"Run {number}")  # Power › Overview
             self.orbit_workspace.set_run(self._last_run_scenario, result, f"Run {number}")
+            self.scenario_editor.payloads_group.result.set_run(self._last_run_scenario, result)
             if hasattr(self, "comms_workspace"):  # Comms › Results › Link margins (C-3)
                 self.comms_workspace.set_run(self._last_run_scenario, result, f"Run {number}")
             self._set_model_analyses_tab(self._last_run_scenario, result)

@@ -114,6 +114,7 @@ _FACTORS = {
     "J/(kg*K)": 1.0, "J/(kg·K)": 1.0, "W/(m*K)": 1.0, "W/(m·K)": 1.0, "W/(m^2*K)": 1.0, "W/(m²·K)": 1.0,
     "kg/m^3": 1.0, "kg/m³": 1.0, "cm^3/atom": 1.0, "cm³/atom": 1.0, "m^2/s^3": 1.0, "m²/s³": 1.0,
     "m/s^1.5": 1.0, "N/m": 1.0, "1/s": 1.0, "1/s^2": 1.0, "1/s²": 1.0, "m/s^2": 1.0, "m/s²": 1.0,
+    "e-": 1.0, "e⁻": 1.0, "e-/s": 1.0, "e⁻/s": 1.0,
 }
 # degC is an offset unit: a value in °C is the same number in degC.
 _SAME = {("degC", "°C"), ("deg C", "°C")}

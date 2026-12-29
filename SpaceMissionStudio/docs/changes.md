@@ -17,6 +17,19 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-29: schema version 45, payloads (decisions PAY-1 to PAY-6)
+
+**No existing number changes.** The scenario file moves to version 45 for
+the optional section `payloads`. A payload is beside the run: also a
+scenario that has one gives the same run as before.
+
+- New template 55: the satellite of template 26 with a camera payload.
+- **Affected:** no run. The saved text of each template changes in its
+  `schema_version` line only, so its hash changes.
+- Checked with `tests/test_payloads.py`, `tests/gui/test_payload_editor.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
 ## 2026-12-28: templates 53 and 54, and the approach error after a capture (decisions MB-40 and MB-41)
 
 **No number of an existing template changes.**

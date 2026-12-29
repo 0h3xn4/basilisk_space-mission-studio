@@ -53,13 +53,12 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from ..operations.new_target import unique_name
-from ..schema import fields as schema_fields
 from ..schema import operations as schema
 from .data_table import DataTable, Row
 from .feedback import bring_into_view, clear_field_error, show_field_error, show_toast
 from .field_paths import scope, tag
 from .field_text import labelled
-from .operations_inputs import FieldError, RecordForm
+from .operations_inputs import FieldError, RecordForm, help_of
 from .operations_specs import LISTS, OVERVIEW, SCHEDULER, VERIFICATION, ListKind
 from .problem_location import OPERATIONS, locate
 from .theme import CONTENT_MAX_WIDTH_PX, ROW_HEIGHT, SPACE, set_role
@@ -72,20 +71,6 @@ _PATH = re.compile(r"^operations(?:\.(\w+))?(?:\[([^\]]*)\])?(?:\.(.+))?$")
 _MAKERS = {"detector": schema.DetectorConfig, "agility": schema.AgilityConfig,
            "contingency": schema.ContingencyConfig}
 _REQUEST_KINDS = ("calibration", "momentum_management", "maneuver", "user")
-
-
-def _help_for(record: type) -> Callable[[str], str]:
-    """The schema's description of a field of ``record`` by its key
-    (``"agility.max_rate_deg_s"``): what the JSON page's hover shows."""
-    def describe(key: str) -> str:
-        cls, info = record, None
-        for part in key.split("."):
-            info = schema_fields.field(cls, part) if cls is not None else None
-            if info is None:
-                break
-            cls = schema_fields.field_record(cls, part)
-        return info.describe() if info is not None else ""
-    return describe
 
 
 def _scroll_page() -> tuple[QScrollArea, QVBoxLayout]:
@@ -267,7 +252,7 @@ class _SettingsPage(_Page):
         if self.form is not None:
             self.form.setParent(None)
             self.form.deleteLater()
-        self.form = RecordForm(self.specs, section, self.owner.names, _help_for(schema.OperationsConfig),
+        self.form = RecordForm(self.specs, section, self.owner.names, help_of(schema.OperationsConfig),
                                _MAKERS)
         scope(self.form, "operations")  # gui.field_paths
         self.form.edited.connect(self._poke)
@@ -464,7 +449,7 @@ class _ListPage(_Page):
             finally:
                 self._refreshing = False
             item = self.items[self.row]
-            self.form = RecordForm(self.kind.specs, item, self.owner.names, _help_for(self.kind.record), _MAKERS)
+            self.form = RecordForm(self.kind.specs, item, self.owner.names, help_of(self.kind.record), _MAKERS)
             scope(self.form, f"operations.{self.kind.group}[{self.row}]")  # gui.field_paths
             self.form.edited.connect(self._poke)
             self.form_holder.layout().addWidget(self.form)

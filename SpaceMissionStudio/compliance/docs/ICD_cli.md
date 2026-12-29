@@ -657,6 +657,20 @@ how often the spacecraft of a run see each place on the Earth, and how long the 
 | `--cell-deg` | the distance between two places (default: 2) |
 | `--csv` | also write the numbers of each place |
 
+## `payloads`
+
+what the payloads of a scenario give: resolution, swath, signal, data and power, in their design case and along a run
+
+| Argument | Help |
+|---|---|
+| `scenario` | scenario file |
+| `--payload` | only this payload |
+| `--along-run` | also run the scenario, and give what the payload (the first one without --payload) sees along it |
+| `--run` | the same, from saved run N instead of a new run |
+| `--store` | the run store's folder (default: the app's) |
+| `--spacecraft` | the carrier along the run (default: the payload's first) |
+| `--csv` | also write what it sees at every time of the run |
+
 ## `orbit-knowledge`
 
 how well the orbit of a run can be known with ground stations or a GNSS receiver, and how fast it is lost without them
