@@ -212,6 +212,12 @@ AMPLIFIED_SERIES = {
     ("54_separation_and_solar_array_deployment.json", "attitude_sigma_BN"): 3e-5,  # [-] 2.54e-6 measured
     **{("54_separation_and_solar_array_deployment.json", f"hinged.wing {wing}.{load}"): 6e-5  # [-] 5.26e-6 measured
        for wing in ("+z root", "+z fold 1", "-z root", "-z fold 1") for load in ("joint_force", "joint_torque")},
+    # torque rods on an ill-conditioned field-rod system (svdcmp), as 51: the step without convergence comes at another
+    # time. Measured on Linux (PR 643) with starts changed by 1e-14 to 5e-14 of themselves and OpenBLAS's kernels for
+    # other processors. 3.58e-5 on Windows CI, where the other outputs stayed within 1e-5
+    ("55_earth_observation_payloads.json", "mtb_dipole_commanded"): 2e-3,  # [-] 2.02e-4 measured
+    ("55_earth_observation_payloads.json", "rw_speeds"): 2e-3,  # [-] 1.89e-4 measured
+    ("55_earth_observation_payloads.json", "control_torque"): 1.3e-4,  # [-] 1.23e-5 measured
 }
 # On another C++ standard library (platform) than the one that recorded the
 # baseline (module docstring): 7.6e-4 measured, in a switching controller.
