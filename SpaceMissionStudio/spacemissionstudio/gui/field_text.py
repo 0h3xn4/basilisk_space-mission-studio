@@ -67,7 +67,7 @@ AREA_LABELS = {
     "roe_formation": "ROE formation",
     "flight_software": "Flight software", "navigation": "Navigation", "checks": "Scenario checks",
     "explain": "Scenario explanation", "monte_carlo": "Monte Carlo", "analyses": "Model analyses",
-    "reentry": "Re-entry",
+    "reentry": "Re-entry", "ground_link": "Ground link",
 }
 #: The parameters of the project configuration, as Scenario › Assumptions
 #: names them; the key (``propellant_budget.cam_count_factor``) is what the
@@ -200,6 +200,8 @@ PARAMETER_LABELS = {
     "reentry.breakup_altitude_km": "Break-up altitude",
     "reentry.casualty_energy_j": "Casualty energy threshold",
     "reentry.casualty_risk_limit": "Casualty risk limit",
+    "ground_link.warning_fraction": "Warning limit, fraction of the largest value",
+    "ground_link.send_limit_s": "Longest wait for a slow ground tool",
 }
 
 
