@@ -216,7 +216,7 @@ DOCUMENTS = {
             "mission-sequence",
             "orbit-keeping-and-formations", "roe-formation", "optical-navigation", "small-body-navigation",
             "attitude-and-hardware", "3d-model", "idm-cic", "model-analyses", "power-link-and-data", "budgets",
-            "thermal", "operations", "monte-carlo", "sweep", "solve", "lifetime-and-budget", "3d-view", "flight-software-and-sil",
+            "thermal", "operations", "monte-carlo", "sweep", "solve", "lifetime-and-budget", "3d-view", "flight-software-and-sil", "ground-link",
             "firmware-in-the-loop", "orbit-files", "reference-data")),
     ),
     "models": Document(
@@ -233,6 +233,7 @@ DOCUMENTS = {
             "reading-results", "dynamics-run-control",
             "environment-and-data", "orbit-control", "finite-burns", "roe-formation", "flight-software-and-navigation",
             "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "wheel-jitter", "detumble", "arms-and-booms", "docking-and-separation", "contact", "payloads", "payload-camera", "payload-infrared", "payload-radar", "payload-receiver", "payload-occultation", "payload-altimeter", "payload-surveillance", "payload-broadband",
+            "ground-link",
             "orbit-design", "coverage", "tle-from-a-run", "orbit-knowledge", "sun-outages", "trapped-radiation", "radiation-dose", "reentry", "thermal", "firmware-in-the-loop", "operations", "materials",
             "scenario-limits", "value-marks", "constants")),
     ),

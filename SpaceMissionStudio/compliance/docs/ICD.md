@@ -135,10 +135,11 @@ See SRS section 4 for the software overview.
 | ICD-10 | A software-in-the-loop run exchanges frames of the SIL transport contract, version 1 (`SIL_CONTRACT.md` in every export), between the tool and the flight-software program it started: HELLO with the program's ports and layout hashes, RESET, one STEP and OUTPUT per step, ERROR, BYE. | SRS-F-19 |
 | ICD-11 | A spacecraft's 3D model reads Wavefront `.obj` meshes (and their `.mtl` colours) and mass-property files in JSON or CSV, as defined in 5.3.11, and writes `.obj`/`.mtl` on request. | SRS-F-20 |
 | ICD-12 | A spacecraft's 3D model is built or updated from an IDM-CIC model file (`.idm`, IDM-CIC (c) CNES), read only, as defined in 5.3.12. | SRS-F-28 |
+| ICD-13 | A run exchanges CCSDS space packets with a ground tool on the same computer, as defined in 5.3.13. An XTCE 1.2 file describes them. | SRS-F-33 |
 
 The interfaces are of three kinds:
 
-- **Software to software:** ICD-04 to ICD-12.
+- **Software to software:** ICD-04 to ICD-13.
 - **Software to hardware:** none. The tool uses only the host computer.
 - **Man-machine:** the GUI and the CLI (ICD-02). The SUM describes the
   GUI.
@@ -154,7 +155,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 45 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 46 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -166,6 +167,7 @@ is data that it writes.
 | ICD-10 | Software-in-the-loop link | In and out | Binary frames over a byte stream | SIL transport contract, version 1 | `spacemissionstudio.sil` |
 | ICD-11 | 3D-model files | In; `.obj` and `.mtl` also out | Wavefront OBJ and MTL; JSON or CSV | Wavefront OBJ; the app's own | `spacemissionstudio.model3d` |
 | ICD-12 | IDM-CIC model files | In | ZIP archive with `model.xml` | IDM-CIC 3.4 and 3.5 (© CNES) | `spacemissionstudio.idm`, `spacemissionstudio.idm_import` |
+| ICD-13 | Ground link | Telemetry out; commands in, on request | Space packets over TCP or UDP; XTCE file | CCSDS 133.0-B, 301.0-B (CUC); XTCE 1.2 | `spacemissionstudio.ground_link`, `cpp/ground_link`, `cpp/link` |
 
 #### 5.3.1 Scenario file (ICD-01)
 
@@ -193,7 +195,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 45,
+  "schema_version": 46,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -215,7 +217,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 45.
+The scenario file's `schema_version` is currently 46.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -261,6 +263,7 @@ The scenario file's `schema_version` is currently 45.
 | 43 | A docking can have an `approach`, the guided flight of spacecraft 2 to the port: `start_s` [s], `standoff_m` [m], `transfer_speed_m_s` [m/s], `hold_s` [s], `closing_speed_m_s` [m/s], `frequency_hz` [Hz], `max_force_n` [N] and `isp_s` [s]. Written only when set (decisions MB-25 to MB-29) | 2.35.0 or earlier |
 | 44 | A docking can have `port_1_segment`, the name of a segment of an arm or a boom of spacecraft 1 that carries its port. `port_1_b_m`, `axis_1_b` and `up_1_b` are then in the body frame with every joint at zero. `separation_speed_m_s` must then be 0. Written only when set (decisions MB-30 to MB-33) | 2.35.0 or earlier |
 | 45 | The optional `payloads`, the instruments that the mission is flown for: `version` (of the section: the lowest one that its kinds need, 1 for `optical`, 2 for `radar`, 3 for `infrared`, 4 for `receiver`, 5 for `occultation`, 6 for `altimeter`, 7 for `surveillance`, 8 for `broadband`) and `items`, each with `name`, `kind`, `spacecraft` (names; empty: all), `equipment` or `boresight_b`, `along_b`, `altitude_km` [km], `off_nadir_deg` [deg], `power_w` and `standby_power_w` [W], `duty_cycle`, and one record under the name of its kind (`optical`, a camera with its `bands`; `radar`, an imaging radar; `infrared`, a thermal infrared camera with its `bands`; `receiver`, a receiver for the signals of ships, aircraft or devices, with its `regions`; `occultation`, a receiver of weather profiles from navigation satellites; `altimeter`, a radar or laser altimeter; `surveillance`, a camera for other satellites and debris, with its `targets`; `broadband`, an antenna with several beams for users on the ground, with its `places`). A new kind steps the section's version. Written only when there is one (decisions PAY-1 to PAY-6 and PAY-10) | 2.36.0 or earlier |
+| 46 | A spacecraft can have a `ground_link`: `interval_s`, the time between two telemetry packets of a kind; `packets` with a `packet`, its own `interval_s` and `sent`; `commands` with a `command` of the flight software program and its `arguments` (`name`, `unit`, `minimum`, `maximum`). Written only when set. It changes no result (decision GL-18) | 2.36.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 4.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1, 2 or 3
@@ -359,7 +362,7 @@ CLI's parser. The commands are:
 | Design | `orbit-design`, `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
 | Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `ephemeris`, `gaseous-attenuation`, `radiation-maps` (status, `--fetch`, `--import`), `spaceweather-download` |
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
-| Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins` |
+| Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins`, `ground-link` |
 | Network and plugins | `network`, `plugins` |
 | GUI | `gui`, `snapshot` |
 
@@ -1421,6 +1424,20 @@ When the user chooses them:
   capacity (`PowerConfig`, made when needed), with an `ImportRecord` of
   target `power`.
 
+#### 5.3.13 Ground link (ICD-13)
+
+| Item | Definition |
+|---|---|
+| Service | `run --ground-link`, `sil --ground-link` or **Run › Run › Ground link** starts it for one run. `ground-link files` writes the files that a ground tool needs. |
+| Parties | The run is the TCP server, or it sends UDP datagrams. The ground tool is a separate program that the user starts. The app never starts one. |
+| Address | 127.0.0.1 only. The first spacecraft has the port that the user gives, each other one the next port. With UDP, commands come to a port of their own. |
+| Telemetry | One space packet for each kind of data and spacecraft, at the intervals of the scenario's `ground_link`. `EVENT` and `COMMAND_ANSWER` packets go out when they occur. |
+| Commands | Space packets to the APID that the XTCE file names. They act only with `--ground-commands`. The answer has the step and the reason of a refusal. |
+| Record | `ground_commands_<spacecraft>.txt`: the step's time [ns], the command and its numbers, one line for each command that acted. `--repeat-commands` reads it. |
+| Normative definition | [The ground link](../../docs/models/ground-link.md): the bytes of a packet, the time code, the events, the commands and the refusals. For each scenario, its `ground_link.xtce.xml`. |
+| Time | TAI in CUC, with a step of 60 ns, and the simulation time in nanoseconds. |
+| Errors | Bytes that are not a space packet end the connection. The run waits a limited time for a tool that does not read (`ground_link.send_limit_s`). Then it goes on without the link and says so. |
+
 ## 6 Validation requirements (E.2.1<6>)
 
 | ID | Method | Evidence |
@@ -1437,6 +1454,7 @@ When the user chooses them:
 | ICD-10 | T | `tests/test_sil_contract.py` (both sides of the frames, every refusal), `tests/test_sil.py` (the C harness against the Python side) |
 | ICD-11 | T | `tests/test_model3d.py` (reading, writing, limits, malformed files), `tests/test_model3d_model.py` (mass-property files) |
 | ICD-12 | T | `tests/test_idm_reader.py` (archive refusals, values, graph), `tests/test_idm_import.py` (what is written, the record, re-import) |
+| ICD-13 | T | `cpp/tests/test_native_ground_link.py`, `cpp/tests/test_second_reader.py` (the bytes against the XTCE file), `cpp/tests/test_ground_link_run.py`, `cpp/tests/test_ground_commands.py`, `cpp/tests/test_ground_tools.py` |
 
 T: test. I: inspection.
 
@@ -1453,5 +1471,6 @@ T: test. I: inspection.
   | ICD-10 | The SIL link | SRS-F-19 |
   | ICD-11 | The 3D-model files | SRS-F-20 |
   | ICD-12 | The IDM-CIC model files | SRS-F-28 |
+  | ICD-13 | The ground link | SRS-F-33 |
 - **Further:** the CCSDS items are traced in
   `compliance/traceability_matrix.csv`.

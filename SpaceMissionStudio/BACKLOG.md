@@ -119,26 +119,17 @@ The owner put three items here on 2026-12-27, to start after the
 multi-body simulation. The first one, the rule on Python in time-critical
 features, is in "Done". These two follow, in this order.
 
-- **Ground link, phase 2: in work.** The owner gave a brief
-  on 2026-12-27. It comes after the rule on Python (decision NP-1).
-  - Goal: a ground tool shows a run and commands it. A run sends its
-    telemetry as CCSDS space packets. These are the ports of the flight
-    software, the state of the spacecraft and the events. Today only the
-    ports go out, and nothing comes in.
-  - Commands: a ground tool sends CCSDS command packets. SMS records each
-    one with its simulation time, so that a replay gives the same run.
-  - Neutral: SMS depends on standards, not on one ground tool. One XTCE
-    file describes all packets and commands. An optional writer makes the
-    configuration files of a tool, Yamcs first.
-  - Limits: SMS contains no code of a ground tool. The link is C++, on
-    this computer only. Without the link, no result changes.
-  - Result of phase 1: one pull request with the brief, the trial and the
-    design. It has no production code.
-  - Approved: on 2026-12-29 the owner approved the design with all its
-    recommendations (decisions GL-11 to GL-20). Phase 2 builds it in six
-    milestones: `docs/ground-link/GROUND_LINK_PLAN.md`, section 12.
-
-  The C++ code for packets and transport must also fit the link to cFS below.
+- **Ground link: built, with these items left.** A run sends its telemetry
+  to a ground tool, takes commands from it and repeats a run with them
+  (`docs/models/ground-link.md`, decisions GL-1 to GL-64). Its C++ code for
+  packets and transport must also fit the link to cFS below.
+  - Before the release that has it: a person who does not know Yamcs does the
+    how-to `docs/user-manual/ground-link.md` once. Write down the steps that
+    were not clear and the time (GL-17).
+  - Later: a ground tool on another computer (GL-14), commands for the
+    pointing mode (GL-19), a pace for a run without the 3D view.
+  - Left out: OpenC3 COSMOS, because its licence is not an open-source one
+    (GL-20).
 - **An interface to NASA's core Flight System (cFS).** The owner gave a brief
   on 2026-12-27. It comes after the ground link, with the same gate.
   Phase 1 is a trial and a design in one pull request, and it waits for
@@ -216,6 +207,12 @@ features, is in "Done". These two follow, in this order.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **The thermal orbit-periodic start stays as it is** (decided by the
+  owner on 2026-12-29, decision TSP-3). It stops while its real distance
+  to the periodic state is 3 to 15 times its estimate: 0.03 to 0.2 K on
+  the thermal templates (26, 33 to 36 and 48). That is small, so the
+  results and the golden files stay. No code change.
 
 - **The rule: no Python in time-critical features.** Recorded on
   2026-12-29 (decisions NP-1 and NP-2): one item in the hard rules of
@@ -1332,22 +1329,6 @@ features, is in "Done". These two follow, in this order.
   template 25: HISTORY.md, "Monte Carlo phase A, part 1".
 
 ## Needs human
-
-- The thermal orbit-periodic start stops too early (found 2026-12-29,
-  decision TSP-2). `solver._periodic_start` stops when its estimate of
-  what is left to go is under `solver.tolerance_k`. The estimate is 3 to
-  15 times too small. Measured with the C++ solver on 0.15-day runs: each
-  case solved with the template's tolerance and again with 1e-4 K and up
-  to 400 orbits; the largest difference of a named node over the run
-  window:
-  - 26, 35 and 36 (tolerance 0.02 K, reported 0.006 to 0.014 K):
-    0.05 to 0.11 K;
-  - 33 and 34 (tolerance 0.01 K, reported 0.001 to 0.006 K): 0.03 to
-    0.11 K;
-  - 48 (tolerance 0.02 K, reported 0.011 to 0.015 K): 0.16 to 0.20 K.
-  Needs a human: a fix changes thermal results (by these amounts) and the
-  golden files of 26, 33 to 36 and 48, and costs about twice the
-  orbits. The owner decides.
 
 - The rest of SRelD K-44 (fix/k44-thread-crashes, 2026-11-20). The
   access violation in `_SpaceWeatherWarmUp` and the export test's

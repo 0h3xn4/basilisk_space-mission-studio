@@ -42,6 +42,10 @@ The entry point names a function ``register(api)``. Through
   transparency R6-08, decisions OV-10 to OV-15). It reads the module's
   input messages and writes its output messages (``engine.overrides``).
 
+* **ground tool writers** (:meth:`PluginAPI.add_ground_tool_writer`): the
+  files that one more ground tool needs to show a run's ground link
+  (``ground_link.writers``).
+
 What a plugin cannot add is a new kind of thing for Basilisk to simulate
 (a sensor, an actuator, a flight-software mode, an atmosphere or shadow
 model): those are wired into the simulation and still need
@@ -93,6 +97,7 @@ class Plugin:
     rules: list[str] = field(default_factory=list)
     models: list[tuple[str, str]] = field(default_factory=list)  # (choice, model)
     module_overrides: list[str] = field(default_factory=list)  # add_module_override's names
+    ground_tool_writers: list[str] = field(default_factory=list)  # the keys of add_ground_tool_writer
 
     def record(self, scenario=None) -> dict:
         """What a record keeps: the plugin, its parameters with the values
@@ -239,6 +244,29 @@ class PluginAPI:
         return key
 
 
+    def add_ground_tool_writer(self, key: str, label: str, transports, commands: bool, write: Callable,
+                               next_steps: Callable) -> str:
+        """Add the writer ``key`` for the ground tool ``label``
+        (``ground_link.writers.GroundToolWriter``): ``write(run)`` returns
+        ``{path in the folder: text}`` and ``next_steps(run)`` a text for the
+        user. ``ground-link files --tool <key>`` then writes them. Returns
+        the key."""
+        from .ground_link.writers import interface
+
+        key = _checked_name(key, "ground tool writer")
+        transports = tuple(transports)
+        if not transports or not set(transports) <= {"tcp", "udp"}:
+            raise PluginError(f"ground tool writer {key!r}: transports are 'tcp' and 'udp', got {transports!r}")
+        if not callable(write) or not callable(next_steps):
+            raise PluginError(f"ground tool writer {key!r}: write and next_steps must be functions")
+        try:
+            interface.register(interface.GroundToolWriter(key, str(label), transports, bool(commands), write, next_steps))
+        except ValueError as exc:
+            raise PluginError(str(exc)) from None
+        self._plugin.ground_tool_writers.append(key)
+        return key
+
+
 def _checked_name(name: str, what: str) -> str:
     if not isinstance(name, str) or not _NAME.match(name):
         raise PluginError(f"a {what}'s name is lower case letters, digits and underscores: {name!r}")
@@ -305,6 +333,11 @@ def _take_back(plugin: Plugin) -> None:
         _IMPLEMENTATIONS.pop((choice, name), None)
     for name in plugin.module_overrides:
         _MODULE_OVERRIDES.pop(f"{plugin.name}:{name}", None)
+    if plugin.ground_tool_writers:
+        from .ground_link.writers import interface
+
+        for key in plugin.ground_tool_writers:
+            interface.unregister(key)
 
 
 def unload() -> None:

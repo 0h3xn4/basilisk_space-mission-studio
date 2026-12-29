@@ -113,8 +113,15 @@
    "document": "How-to Guide",
    "part": "chapter 8, Use the command line",
    "sections": {
+    "ground-link": "Ground link",
     "reproduce-a-result": "Reproduce a result"
    }
+  },
+  "docs/user-manual/flight-software-and-sil.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 33, Export the flight software, or test your own in the loop",
+   "sections": {}
   },
   "docs/user-manual/idm-cic.md": {
    "pdf": "SMS-HOWTO.pdf",
@@ -149,7 +156,7 @@
   "docs/user-manual/orbit-files.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 35, Exchange orbits with other tools (CCSDS and TLE)",
+   "part": "chapter 36, Exchange orbits with other tools (CCSDS and TLE)",
    "sections": {}
   },
   "docs/user-manual/overrides.md": {
@@ -162,7 +169,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 13, Add your own models and rules (plugins)",
-   "sections": {}
+   "sections": {
+    "write-the-files-of-a-ground-tool": "Write the files of a ground tool"
+   }
   },
   "docs/user-manual/power-link-and-data.md": {
    "pdf": "SMS-HOWTO.pdf",
@@ -193,7 +202,7 @@
   "docs/user-manual/reference-data.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 36, Manage the reference data, and work offline",
+   "part": "chapter 37, Manage the reference data, and work offline",
    "sections": {
     "work-offline": "Work offline"
    }

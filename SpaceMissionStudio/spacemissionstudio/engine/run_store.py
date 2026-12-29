@@ -27,7 +27,8 @@ Each run is one folder under the store's root (by default
                      warnings, each series' name, columns and units, and
                      the scenario file it ran from ("scenario_path", ""
                      for none; absent in a run saved by 2.25.0 or
-                     earlier; audit HF-06)
+                     earlier; audit HF-06), and what the run's ground link
+                     did ("ground_link", with the record of its commands)
         series.npz   each series' time and data arrays (numpy, no pickle)
         trace.json   the figures' traces and the series' lineage (engine.trace_export;
                      a run saved by 2.21.0 or earlier has none)
@@ -117,6 +118,7 @@ class SavedRun:
     # The scenario file it ran from, "" for none (a new scenario); None in a
     # run saved before this was kept (2.25.0 and earlier; audit HF-06).
     scenario_path: str | None = None
+    ground_link: list = field(default_factory=list)  # what its ground link did, as in run.json
 
     @property
     def scenario_name(self) -> str:
@@ -194,6 +196,8 @@ def save(root: str | Path, number: int, scenario: dict, result: ResultSet, epoch
                     "units": result.series[name].units} for name in names],
         "provenance": result.provenance.to_dict() if result.provenance is not None else None,
         "warnings": list(result.warnings),
+        # What the run's ground link did (ground_link.report.LinkReport), for each spacecraft; absent without one.
+        **({"ground_link": [report.to_dict() for report in result.ground_link]} if result.ground_link else {}),
         # Each warning's rule (engine.findings), or null: the text above is
         # what an older version reads.
         "warning_rules": [_rule_record(w) for w in result.warnings],
@@ -260,7 +264,8 @@ def _saved_run(run_id: str, record: dict, size_bytes: int) -> SavedRun:
                         series, record.get("provenance"),
                         _warnings(record.get("warnings", []), record.get("warning_rules")),
                         size_bytes, record.get("pinned") is True,
-                        str(record["scenario_path"]) if isinstance(record.get("scenario_path"), str) else None)
+                        str(record["scenario_path"]) if isinstance(record.get("scenario_path"), str) else None,
+                        list(record.get("ground_link") or []))
     except (KeyError, TypeError, ValueError) as exc:
         raise RunStoreError(f"{run_id}: {exc}") from exc
 
@@ -322,7 +327,18 @@ def load_result(root: str | Path, saved: SavedRun) -> ResultSet:
         result.lineage = trace_export.lineage_of(trace_export.read(folder))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         logger.warning("The traces of %s do not read back: %s", saved.run_id, exc)
+    result.ground_link = _link_reports(saved)
     return result
+
+
+def _link_reports(saved: SavedRun) -> list:
+    from ..ground_link.report import LinkReport
+
+    try:
+        return [LinkReport.from_dict(report) for report in saved.ground_link]
+    except (TypeError, ValueError, KeyError, AttributeError) as exc:
+        logger.warning("The ground link of %s does not read back: %s", saved.run_id, exc)
+        return []
 
 
 def set_pinned(root: str | Path, run_id: str, pinned: bool) -> SavedRun:

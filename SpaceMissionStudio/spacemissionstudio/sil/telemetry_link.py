@@ -28,10 +28,12 @@ packets are lost and the run is the same.
 """
 from __future__ import annotations
 
+import ctypes
 import socket
 from dataclasses import dataclass
 
 from ..fsw_export.packets import packets
+from ..ground_link import extension
 from .contract import SilError
 
 ADDRESS = "127.0.0.1"
@@ -65,41 +67,84 @@ class TelemetryLink:
 class PacketTap:
     """The run's recorder (``inner``), plus a packet per port at each step
     that is due. The inputs are those the program got; its outputs and
-    telemetry are its own values, and are left out at a dropped step."""
+    telemetry are its own values, and are left out at a dropped step.
+
+    The ground link's part in C++ makes and sends the packets (decision
+    GL-37). An installation without it sends the same bytes from Python."""
 
     def __init__(self, inner, link: TelemetryLink, graph):
         self.inner, self.link = inner, link
         self.folder = getattr(inner, "folder", None)
-        self._packets = packets(graph)
-        self._interval_ns = round(link.interval_s * 1e9)
-        self._due_ns: int | None = None
-        self._counts = [0] * len(self._packets)
-        self.sent = self.lost = 0
-        self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sizes = [graph.message_types[port.message_type].size for port in graph.inputs + graph.outputs + graph.telemetry]
+        sender = _NativeSender if extension.extension() is not None else _PythonSender
+        self._sender = sender(link, list(zip(packets(graph), sizes, strict=True)))
 
     def reset(self, time_ns: int, payloads) -> None:
         self.inner.reset(time_ns, payloads)
 
     def step(self, time_ns: int, inputs, reply, reference) -> None:
         self.inner.step(time_ns, inputs, reply, reference)
-        if self._due_ns is not None and time_ns < self._due_ns:
-            return
-        self._due_ns = time_ns + self._interval_ns
-        payloads = [*inputs, *(reply.outputs + reply.telemetry if reply is not None else ())]
-        for k, (packet, payload) in enumerate(zip(self._packets, payloads)):
-            data = packet.encode(time_ns, payload, self._counts[k])
-            self._counts[k] += 1
-            try:
-                self._socket.sendto(data, (ADDRESS, self.link.port))
-                self.sent += 1
-            except OSError:  # a full buffer or a packet over UDP's size: counted, never a reason to stop the run
-                self.lost += 1
+        if self._sender.due(time_ns):
+            self._sender.send(time_ns, [*inputs, *(reply.outputs + reply.telemetry if reply is not None else ())])
 
     def keep(self, report) -> None:
         self.inner.keep(report)
 
     def close(self, report) -> None:
-        self._socket.close()
+        sent, lost = self._sender.close()
         report.telemetry_link = {"address": f"{ADDRESS}:{self.link.port}", "interval_s": self.link.interval_s,
-                                 "packets": self.sent, "not_sent": self.lost}
+                                 "packets": sent, "not_sent": lost}
         self.inner.close(report)
+
+
+class _NativeSender:
+    """The ground link's module for these packets: Python copies the payloads into its buffer."""
+
+    def __init__(self, link: TelemetryLink, ports):
+        self._link = extension.extension().GroundLink()
+        self._link.open(False, link.port, 0, 1.0)  # UDP, no commands; the limit is for TCP
+        self._module, offsets = extension.port_telemetry(self._link, ports, round(link.interval_s * 1e9))
+        address = self._module.bufferAddress()
+        self._places = [(address + offset, size) for offset, (_, size) in zip(offsets, ports, strict=True)]
+        self.due = self._module.due
+
+    def send(self, time_ns: int, payloads) -> None:
+        for (address, size), payload in zip(self._places, payloads):
+            ctypes.memset(address - 8, payload is not None, 1)
+            if payload is not None:
+                ctypes.memmove(address, payload, size)
+        self._module.step(time_ns, len(payloads))
+
+    def close(self) -> tuple[int, int]:
+        counters = extension.extension().GroundLink
+        self._link.close()
+        return self._link.counter(counters.PacketsSent), self._link.counter(counters.PacketsNotSent)
+
+
+class _PythonSender:
+    """For an installation from source without the part in C++."""
+
+    def __init__(self, link: TelemetryLink, ports):
+        self._port, self._interval_ns, self._due_ns = link.port, round(link.interval_s * 1e9), 0
+        self._packets = [packet for packet, _ in ports]
+        self._counts = [0] * len(ports)
+        self._sent = self._lost = 0
+        self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    def due(self, time_ns: int) -> bool:
+        return time_ns >= self._due_ns
+
+    def send(self, time_ns: int, payloads) -> None:
+        self._due_ns = time_ns + self._interval_ns
+        for k, (packet, payload) in enumerate(zip(self._packets, payloads)):
+            data = packet.encode(time_ns, payload, self._counts[k])
+            self._counts[k] += 1
+            try:
+                self._socket.sendto(data, (ADDRESS, self._port))
+                self._sent += 1
+            except OSError:  # a full buffer or a packet over UDP's size: counted, never a reason to stop the run
+                self._lost += 1
+
+    def close(self) -> tuple[int, int]:
+        self._socket.close()
+        return self._sent, self._lost

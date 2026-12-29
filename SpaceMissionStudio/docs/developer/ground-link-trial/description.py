@@ -31,8 +31,9 @@ from datetime import datetime, UTC
 
 import erfa
 
-from spacemissionstudio.fsw_export.machine_icd import XTCE_NAMESPACE, icd_xtce
+from spacemissionstudio.fsw_export.machine_icd import icd_xtce
 from spacemissionstudio.fsw_export.packets import SCALARS, packets
+from spacemissionstudio.fsw_export.xtce import XTCE_NAMESPACE
 
 VERSION = 2  # 1: the packets of the app today
 STATE_APID, ANSWER_APID, COMMAND_APID = 0x200, 0x300, 0x400

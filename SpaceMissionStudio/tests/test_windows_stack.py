@@ -230,6 +230,35 @@ def test_the_bundle_takes_every_cpp_library_and_tries_it(bundle, tmp_path, monke
         bundle.add_native_libraries(Path("python"), tmp_path / "py", folder)
 
 
+def test_the_bundle_takes_the_ground_link_and_tries_it(bundle, tmp_path, monkeypatch):
+    """The extension of Basilisk is a folder; a release before it has none (GL-28)."""
+    folder, target = tmp_path / "built", _bundled_app(tmp_path / "py")
+    (folder / "ground_link").mkdir(parents=True)
+    for name in bundle.NATIVE_LIBRARIES:
+        (folder / f"lib{name}.dll").touch()
+    files = ("_sms_ground_link.pyd", "sms_ground_link.py", "_bsk_compatibility.py")
+    for name in files:
+        (folder / "ground_link" / name).write_bytes(name.encode())
+    tried = []
+    monkeypatch.setattr(bundle, "run_python", lambda python, code: tried.append(code))
+    added = bundle.add_native_libraries(Path("python"), tmp_path / "py", folder)
+    assert sorted(path.name for path in (target / "ground_link").iterdir()) == sorted(files)
+    assert added[-1] == "lib/python3.14/site-packages/spacemissionstudio/_native/ground_link"
+    assert tried == [bundle._NATIVE_CHECK, bundle._EXTENSION_CHECK]
+    script = (_PACKAGING / "build_core.sh").read_text(encoding="utf-8")
+    assert all(name.replace(".pyd", ".$extension") in script for name in files)
+
+
+def test_a_ground_link_that_the_app_cannot_use_stops_the_bundle(bundle, tmp_path, monkeypatch):
+    """The app would only say that it has no ground link."""
+    from spacemissionstudio.ground_link import extension
+
+    monkeypatch.setenv("SMS_GROUND_LINK_LIBRARY", str(tmp_path))
+    monkeypatch.setattr(extension, "extension", extension.extension.__wrapped__)
+    with pytest.raises(SystemExit, match="ground link"):
+        exec(bundle._EXTENSION_CHECK, {})  # noqa: S102 -- this checkout's own code
+
+
 def test_a_cpp_library_that_the_app_cannot_use_stops_the_bundle(bundle, monkeypatch):
     """The app falls back to its Python code without a word on the screen: the check names the library."""
     for name in ("CORE", "PAGES", "PLOTS", "STYLE", "VIEW3D"):

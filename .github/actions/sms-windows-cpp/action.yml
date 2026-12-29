@@ -17,7 +17,7 @@ inputs:
 
 outputs:
   folder:
-    description: The folder with the five libraries
+    description: The folder with the libraries and the ground link's folder
     value: ${{ steps.build.outputs.folder }}
 
 runs:

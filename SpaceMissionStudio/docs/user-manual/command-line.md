@@ -49,7 +49,7 @@ reason.
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 45, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 46, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -131,7 +131,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 45, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 46, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```
@@ -354,6 +354,28 @@ octa-sat: 3D model, 6 part(s): bus (prism, 232 kg), panel +y (panel, 10 kg), pan
 
 `validate` also warns when the stored values are different from the
 model. The ICD gives the file formats (`compliance/docs/ICD.md`, 5.3.11).
+
+## Ground link
+
+A run can send its telemetry to a ground tool on this computer, as CCSDS
+space packets. [The ground link](../models/ground-link.md) describes the
+packets.
+
+| Command | What it does |
+|---|---|
+| `ground-link describe scenario.json` | Lists the packets and the commands of a run: each value with its unit and limits, each argument with its range. `--sil sat-1=prog` adds the commands of a flight software program: it starts the program, asks for them and ends it |
+| `ground-link files scenario.json --out FOLDER` | Writes a folder for each spacecraft. `ground_link.xtce.xml` describes the packets in XTCE 1.2. `ground_link.txt` has the address and the packets as text. `--ground-link udp:PORT` or `tcp:PORT` gives the address of the run for this text. `--tool yamcs` or `--tool ait` also writes the files of that ground tool ([The ground link](../models/ground-link.md#files-for-a-ground-tool)). `--sil` as above |
+| `run scenario.json --out-dir out --ground-link tcp:10015` | Runs the scenario and sends the packets. The run listens on port 10015 of this computer and waits for the ground tool. `--ground-link-wait SECONDS` says how long (60; 0 does not wait). `udp:10015` sends the packets to the port and does not wait. Each other spacecraft has the next port. `sil` has the same options |
+| `run scenario.json --out-dir out --ground-link tcp:10015 --ground-commands` | The same, and the ground tool can send commands. The run writes them into `ground_commands_<spacecraft>.txt` in the folder. Over UDP, `--ground-link udp:10015:10025` gives the port for the commands. `sil` writes the record into its `--trace-dir` |
+| `run scenario.json --out-dir out2 --repeat-commands out/ground_commands_sat-1.txt` | Repeats the commands of a record at their steps. The results are the same as those of the first run. With more spacecraft, write `--repeat-commands sat-1=FILE`, once for each |
+
+At its end the run prints how many packets went out and how many commands it
+accepted and refused. Without a command, the results are the same as those of
+a run without the link.
+
+The link needs its part in C++. The installers for Linux and Windows have
+it. An installation from source needs a build
+([cpp/README.md](../../cpp/README.md)).
 
 ## Orbit files (CCSDS)
 

@@ -17274,7 +17274,7 @@
   "mission_sequence": [],
   "fsw_exports": [],
   "description": "A 330 kg carrier lets a 150 kg microsatellite go with a push of 0.05 m/s. Five minutes later the two folded wings of the microsatellite open on spring hinges, latch and charge its battery. 30 minutes, all in sunlight. A contact study shows a touch at the port.\n\nWhat to look at:\n- Results \u203a 3D View, Follow sat-1: sat-1 leaves at 2 min, and its wings unfold at 7 min. Zoom in.\n- docking.separation.gap: 16 m when the wings start to open, 130 m at the end.\n- sat-1.hinged.wing +z root.angle: 90 deg to 0. The root hinges latch at 8.9 min, the outer hinges at 9.2 min.\n- sat-1.hinged.wing +z root.power: the cells make no power while they are folded. The four panels give up to 543 W.\n- sat-1.battery_charge: it falls to 134.5 W*h, and the battery is full 2 min after the wings start to open.\n- Scenario \u203a Contact, touch, Run study: the rings touch twice at 0.03 m/s, with up to 78 N, and part again.\n\nTry changing:\n- Mass and drag \u203a Arms and booms: clear the moves of both wing -z hinges. This wing stays folded: half the power, and the satellite turns by 1.2 deg while the other wing opens, not 0.04 deg.\n- The drive frequency of the four hinges to 0.04 Hz: the wings open in half the time, with four times the torque.",
-  "schema_version": 45,
+  "schema_version": 46,
   "dockings": [
     {
       "name": "separation",

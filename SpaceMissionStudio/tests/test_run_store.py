@@ -26,6 +26,7 @@ import pytest
 
 from spacemissionstudio.engine import run_store
 from spacemissionstudio.engine.results import ResultSet, RunProvenance, TimeSeries
+from spacemissionstudio.ground_link.report import CommandSeen, LinkReport, PacketSeen
 from spacemissionstudio.gui.run_history import RunHistory
 
 _T = np.arange(0.0, 600.0, 60.0)  # [s]
@@ -56,6 +57,25 @@ def test_a_saved_run_reads_back_unchanged(tmp_path):
         assert np.array_equal(back.series[name].time_s, series.time_s)
     assert back.provenance == original.provenance and back.warnings == ["a warning"]
     assert not list(tmp_path.glob(".*partial"))  # written in place by a rename
+
+
+def test_a_saved_run_keeps_what_its_ground_link_did(tmp_path):
+    """The packets, the commands and the record, for Results › Ground Link; a report of a later version is left out."""
+    result = _result()
+    result.ground_link = [LinkReport("sat", 10015, 12, 1, 0, 0, 1, 1, record="1000000000 LINK_TEST 0\n", transport="tcp",
+                                     packets=(PacketSeen(0x200, "ORBIT_AND_ATTITUDE", 1.0, 12, 11.0),
+                                              PacketSeen(0x301, "EVENT", None, 0)),
+                                     commands=(CommandSeen(1.0, "LINK_TEST", ()),
+                                               CommandSeen(2.0, "SET", ("WHEEL 7",), "WHEEL is 7, allowed 0 to 3")))]
+    saved = run_store.save(tmp_path, 1, {"name": "demo"}, result, "", _WHEN)
+    assert run_store.load_result(tmp_path, saved).ground_link == result.ground_link
+    (index,) = run_store.load_index(tmp_path)
+    assert run_store.load_result(tmp_path, index).ground_link == result.ground_link
+    index.ground_link[0]["of_a_later_version"] = 1
+    assert run_store.load_result(tmp_path, index).ground_link == []
+    without = run_store.save(tmp_path, 2, {"name": "demo"}, _result(), "", _WHEN)
+    assert "ground_link" not in json.loads((tmp_path / without.run_id / "run.json").read_text(encoding="utf-8"))
+    assert run_store.load_result(tmp_path, without).ground_link == []
 
 
 def test_unreadable_runs_are_skipped_and_names_outside_the_store_refused(tmp_path):

@@ -129,3 +129,18 @@ def test_a_fitted_table_too_narrow_for_its_headings_scrolls_and_keeps_its_stretc
     view.resize(2000, 200)
     qtbot.waitUntil(lambda: header.sectionResizeMode(0) == QHeaderView.ResizeMode.Stretch, timeout=3000)
     qtbot.waitUntil(lambda: view.view.horizontalScrollBar().maximum() == 0, timeout=3000)
+
+
+def test_a_table_that_follows_a_run_keeps_the_row_chosen_and_the_widths(table):
+    """update_table changes the texts only, while there are as many rows."""
+    from spacemissionstudio.gui.data_table import Row
+
+    headers = ["Packet", "Sent"]
+    table.update_table(headers, [Row(["WHEELS", "1"]), Row(["POWER", "1"])], numeric=(1,))
+    table.view.selectRow(1)
+    table.view.setColumnWidth(1, 123)
+    table.update_table(headers, [Row(["WHEELS", "20"]), Row(["POWER", "21"])], numeric=(1,))
+    assert table.model.index(1, 1).data() == "21"
+    assert table.view.currentIndex().row() == 1 and table.view.columnWidth(1) == 123
+    table.update_table(headers, [Row(["WHEELS", "20"])], numeric=(1,))
+    assert table.row_count() == 1
