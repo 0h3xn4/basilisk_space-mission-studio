@@ -53,6 +53,7 @@ nothing and sends nothing.
 | On-board estimates | With navigation error, a faint outline of the spacecraft at the attitude its flight software believes. With a Sun estimate or navigation error, a thinner Sun arrow where the flight software thinks the Sun is. **Show › On-board estimates** hides them |
 | Each ground station | A glyph and a name, a line to each spacecraft that it sees, and a ring on the surface: what it sees above its minimum elevation at the altitude of the spacecraft. The ring is brighter while the spacecraft is in view |
 | The ground track | In a lighter colour than the orbit, the same as on the [2D map](#the-2d-map). Solid where flown, dashed where still to fly. On by default |
+| Each target of **Scenario › Operations** | A ring: empty, green with a cross while a camera sees it, with a dot when a camera has seen it. Also on the 2D map, where you can click a place to get its picture times and to make it a target ([Targets on the map](../../USER_MANUAL.md#targets-on-the-map)) |
 | Each camera | The outline of the ground that it sees now, with a faint cone from the spacecraft, and the ground that it has covered so far. Also on the 2D map. The camera is an item of the kind **camera** on the [3D model](3d-model.md), and the run needs an attitude. How it is worked out, and its limits: [What the cameras see](../../USER_MANUAL.md#what-the-cameras-see) |
 | The panel | The UTC time and the speed |
 | Orbit values, Attitude values | The numbers of one spacecraft: see [Read the orbit and the attitude](#read-the-orbit-and-the-attitude) |

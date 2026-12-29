@@ -42,7 +42,7 @@ struct MissionStyle
     double coneOpacity = 0.22, pathOpacity = 0.45, ringOpacity = 0.5, ringContactOpacity = 0.95;
     double trackOpacity = 0.9, futureTrackOpacity = 0.6;
     double footprintOpacity = 0.3, stripOpacity = 0.25, beamOpacity = 0.1, footprintPx = 2.0;
-    double sunPx = 96.0, stationPx = 14.0, dashPx = 6.0, gapPx = 4.0;
+    double sunPx = 96.0, stationPx = 14.0, targetPx = 14.0, dashPx = 6.0, gapPx = 4.0;
 
     static MissionStyle read(const QJsonObject& spec);
 };
@@ -56,14 +56,17 @@ struct Label
         Station,
         Moon,
         Planet,
+        Target,
     };
     Kind kind = Kind::Craft;
     QString text;
     std::size_t index = 0; ///< the spacecraft, the station or the planet
     QPointF at;            ///< parts of the picture, 0 to 1 from the top left corner
     bool shown = false;    ///< the name
-    bool glyph = false;    ///< a station's sign, which stays without its name
-    bool contact = false;  ///< the station sees a spacecraft
+    bool glyph = false;    ///< a station's or a target's sign, which stays without its name
+    bool contact = false;  ///< the station sees a spacecraft; a camera sees the target
+    bool covered = false;  ///< a camera has seen the target
+    bool picked = false;   ///< the target that the user looks at
 };
 
 /// Which view: around the body, with a spacecraft, from it, or around the Sun.
@@ -104,6 +107,8 @@ class MissionScene
     bool setToggle(const QString& name, bool on);
     /// A thermal case's colours on a spacecraft's parts, or its elements in place of the model (null: the model's own).
     bool setTemperatures(const QJsonObject& spec);
+    /// The targets on the ground, and when a camera has each in view (null: none).
+    void setTargets(const QJsonObject& spec);
 
     /// What to draw now, with everything that changed since the last call. `ratio`: pixels per unit of the screen.
     Scene scene(QSize size, double ratio, bool reduced);
@@ -182,6 +187,18 @@ class MissionScene
         int shape = 0;
         bool visible = false;
     };
+    struct Target
+    {
+        struct View
+        {
+            double start = 0.0, end = 0.0; ///< [s]
+        };
+        Vec3 at; ///< [km] body-fixed
+        QString name;
+        int shape = 0; ///< a polygon's edge, or 0
+        bool picked = false;
+        std::vector<View> views; ///< by their start
+    };
     struct Temperatures
     {
         std::size_t craft = 0;
@@ -213,6 +230,8 @@ class MissionScene
     void drawArrow(Scene& scene, const Place& place, const Vec3& to, double length, const QColor& colour,
                    double opacity = 1.0) const;
     void drawStations(std::vector<Item>& clear);
+    void drawTargets(std::vector<Item>& clear);
+    void nameTargets();
     void drawOrrery(Scene& scene, std::vector<Item>& clear);
     void placeRing(Ring& ring, const StationData& station, double angle);
     void placeLabels(double aspect);
@@ -233,6 +252,7 @@ class MissionScene
     int sky_ = 0, rim_ = 0, arrowLine_ = 0, arrowHead_ = 0, dot_ = 0;
     int body_ = 0, moon_ = 0;
     std::vector<Craft> crafts_;
+    std::vector<Target> targets_;
     std::vector<Ground> grounds_;
     std::vector<Ring> rings_; ///< per station and spacecraft, as links_
     std::vector<Link> links_;

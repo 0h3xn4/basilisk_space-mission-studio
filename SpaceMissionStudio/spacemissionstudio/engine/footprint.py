@@ -336,16 +336,15 @@ def _turned(dcm: np.ndarray, way: np.ndarray, part: np.ndarray) -> np.ndarray:
 
 def strip_standpoints(scene, craft, start: int, stop: int,
                       step_deg: float = STEP_DEG) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """``(at [km], dcm_FB, joined, frame)``: where ``craft`` was at the frames
+    """``(at [km], dcm_FB, joined, time [s])``: where ``craft`` was at the frames
     ``start`` to ``stop`` and between each and the one before, about every
     ``step_deg`` over the ground (module docstring). ``joined``: the outline
-    swept from the one before to this one; ``frame``: at or before which
-    frame it was."""
+    swept from the one before to this one."""
     after = np.arange(max(start, 1), stop)
     before = after - 1
     at, dcm = standpoints(scene, craft, np.arange(start, stop))
     if not len(after):
-        return at, dcm, np.zeros(len(at), dtype=bool), np.arange(start, stop)
+        return at, dcm, np.zeros(len(at), dtype=bool), np.asarray(scene.times_s[start:stop], dtype=float)
     r0, r1 = craft.position_km[before], craft.position_km[after]
     v0, v1 = craft.velocity_km_s[before], craft.velocity_km_s[after]
     seconds = (scene.times_s[after] - scene.times_s[before])[:, None]
@@ -368,12 +367,12 @@ def strip_standpoints(scene, craft, start: int, stop: int,
     fixed = _turned(fixed0[row], earth[row], s)
     middle_at = np.einsum("mij,mj->mi", fixed, place)
     middle_dcm = fixed @ _turned(body0[row], turn[row], s)
-    frame = np.concatenate([np.arange(start, stop), after[row]])
-    order = np.lexsort((np.concatenate([np.ones(stop - start), s]), frame))
+    time_s = np.concatenate([scene.times_s[start:stop], scene.times_s[before[row]] + s * seconds[row, 0]])
+    order = np.argsort(time_s, kind="stable")
     whole = np.zeros(stop - start, dtype=bool)
     whole[after - start] = joined
     return (np.concatenate([at, middle_at])[order], np.concatenate([dcm, middle_dcm])[order],
-            np.concatenate([whole, np.ones(len(row), dtype=bool)])[order], frame[order])
+            np.concatenate([whole, np.ones(len(row), dtype=bool)])[order], time_s[order])
 
 
 def latitude_longitude(points_km: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -53,7 +53,7 @@ _SIGNATURES = {
 
 def library() -> ctypes.CDLL | None:
     """The library, or None where this installation has none that fits."""
-    return native_widgets.library("sms_view3d", "SMS_VIEW3D_LIBRARY", 3, _SIGNATURES)
+    return native_widgets.library("sms_view3d", "SMS_VIEW3D_LIBRARY", 4, _SIGNATURES)
 
 
 def taken(function, *values) -> bytes:

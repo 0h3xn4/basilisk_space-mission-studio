@@ -30,6 +30,10 @@ has no **Operations** node. To add a section, click
 **Tools › Scenario › Add operations section**. The new section plans each
 spacecraft for one day from the scenario epoch.
 
+You can also add a target from the map of **Results › 3D View**
+([Targets on the map](../../USER_MANUAL.md#targets-on-the-map)). This adds
+a section too when there is none.
+
 | Page | What you edit |
 |---|---|
 | **Operations** | The horizon (start and end, in UTC) and the geometry (source and step). **Remove operations section** removes the section |

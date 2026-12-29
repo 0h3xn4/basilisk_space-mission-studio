@@ -87,7 +87,7 @@ def _draw_strip(painter: QPainter, scene, craft, look, start: int, stop: int, in
         return
     radius = float(np.median(_radius_deg(outlines))) * per_deg  # [px]
     step = max(1.0, 2.0 * math.sqrt(2.0 * radius * _EDGE_PX)) / per_deg  # [deg] over the ground
-    at, dcm, joined, _frame = footprint.strip_standpoints(scene, craft, max(start - 1, 0), stop, step)
+    at, dcm, joined, _time_s = footprint.strip_standpoints(scene, craft, max(start - 1, 0), stop, step)
     outlines = footprint.outlines(look, at, dcm, body)
     seen = ~np.isnan(outlines[:, 0, 0])
     joined = joined & seen & np.concatenate([[False], seen[:-1]])

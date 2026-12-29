@@ -169,20 +169,20 @@ def test_between_two_frames_the_spacecraft_goes_on_its_orbit():
     in parts is the strip in one go."""
     scene = _scene(400.0)
     craft = scene.crafts[0]
-    at, dcm, joined, frame = footprint.strip_standpoints(scene, craft, 0, len(scene.times_s))
-    assert not joined[0] and joined[1:].all() and (np.diff(frame) >= 0).all()
+    at, dcm, joined, time_s = footprint.strip_standpoints(scene, craft, 0, len(scene.times_s))
+    assert not joined[0] and joined[1:].all() and (np.diff(time_s) > 0).all()
     assert len(at) >= 8 * (len(scene.times_s) - 1)  # 3 deg apart or less
     np.testing.assert_allclose(np.linalg.norm(at, axis=1), 7000.0, atol=1.0)
     np.testing.assert_allclose(dcm[:, :, 0], at / np.linalg.norm(at, axis=1)[:, None], atol=2e-3)
     parts = [footprint.strip_standpoints(scene, craft, start, start + 5) for start in range(0, 15, 5)]
-    np.testing.assert_allclose(np.concatenate([part[0] for part in parts]), at[frame < 15], atol=1e-9)
+    np.testing.assert_allclose(np.concatenate([part[0] for part in parts]), at[time_s <= scene.times_s[14]], atol=1e-9)
 
 
 def test_frames_far_apart_are_not_joined():
     """What lies between frames 62 deg of the orbit apart is not known: only the frames themselves."""
     scene = _scene(1000.0)
-    at, _dcm, joined, frame = footprint.strip_standpoints(scene, scene.crafts[0], 0, len(scene.times_s))
-    assert not joined.any() and list(frame) == list(range(len(scene.times_s))) and len(at) == len(frame)
+    at, _dcm, joined, time_s = footprint.strip_standpoints(scene, scene.crafts[0], 0, len(scene.times_s))
+    assert not joined.any() and list(time_s) == list(scene.times_s) and len(at) == len(time_s)
 
 
 # -- on the map --------------------------------------------------------------------------------------------------

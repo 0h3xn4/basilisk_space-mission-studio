@@ -137,7 +137,7 @@ toggleNames()
       QStringLiteral("paths"),    QStringLiteral("trails"),     QStringLiteral("axes"),  QStringLiteral("headings"),
       QStringLiteral("estimates"), QStringLiteral("cones"),     QStringLiteral("stations"), QStringLiteral("labels"),
       QStringLiteral("stars"),    QStringLiteral("groundTrack"),
-      QStringLiteral("footprints"), QStringLiteral("strips")};
+      QStringLiteral("footprints"), QStringLiteral("strips"),    QStringLiteral("targets")};
     return names;
 }
 
@@ -187,6 +187,7 @@ MissionStyle::read(const QJsonObject& spec)
     style.beamOpacity = spec[u"beam_opacity"].toDouble(style.beamOpacity);
     style.footprintPx = spec[u"footprint_px"].toDouble(style.footprintPx);
     style.sunPx = spec[u"sun_px"].toDouble(style.sunPx);
+    style.targetPx = spec[u"target_px"].toDouble(style.targetPx);
     style.stationPx = spec[u"station_px"].toDouble(style.stationPx);
     style.dashPx = spec[u"track_dash_px"][0].toDouble(style.dashPx);
     style.gapPx = spec[u"track_dash_px"][1].toDouble(style.gapPx);
@@ -376,6 +377,12 @@ MissionScene::load(MissionData data, bool keepCamera)
     for (const Link& link : links_) {
         dropped_.push_back(link.shape);
     }
+    for (const Target& target : targets_) {
+        if (target.shape != 0) {
+            dropped_.push_back(target.shape);
+        }
+    }
+    targets_.clear();
     dropped_.insert(dropped_.end(), orbits_.begin(), orbits_.end());
     dropped_.insert(dropped_.end(), {body_, moon_});
     crafts_.clear();
@@ -989,6 +996,74 @@ MissionScene::drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear)
     }
 }
 
+/// The labels of the targets, after another run or other targets.
+void
+MissionScene::nameTargets()
+{
+    std::erase_if(labels_, [](const Label& label) { return label.kind == Label::Kind::Target; });
+    for (std::size_t k = 0; k < targets_.size(); ++k) {
+        Label label{Label::Kind::Target, targets_[k].name, k, {}};
+        label.picked = targets_[k].picked;
+        labels_.push_back(label);
+    }
+}
+
+void
+MissionScene::setTargets(const QJsonObject& spec)
+{
+    for (const Target& target : targets_) {
+        if (target.shape != 0) {
+            dropped_.push_back(target.shape);
+        }
+    }
+    targets_.clear();
+    for (const QJsonValue& given : spec[u"targets"].toArray()) {
+        Target& target = targets_.emplace_back();
+        target.at = readVector(given[u"p"]);
+        target.name = given[u"name"].toString();
+        target.picked = given[u"picked"].toBool();
+        std::vector<Vec3> corners;
+        for (const QJsonValue& corner : given[u"corners"].toArray()) {
+            corners.push_back(readVector(corner));
+        }
+        if (corners.size() > 2 && data_.bodyRadius > 0.0) {
+            std::vector<Vec3> edge = dense(corners, data_.ellipsoid());
+            std::transform(edge.begin(), edge.end(), edge.begin(), raised);
+            target.shape = newShape();
+            putPoints(target.shape, edge);
+        }
+        for (const QJsonValue& view : given[u"views"].toArray()) {
+            target.views.push_back({view[0].toDouble(), view[1].toDouble()});
+        }
+    }
+    nameTargets();
+}
+
+/// Which targets are in view at the frame, or were on the way to it from the one before, and the edges of the areas.
+void
+MissionScene::drawTargets(std::vector<Item>& clear)
+{
+    const double now = data_.times.number(frame_);
+    const double before = frame_ > 0 ? data_.times.number(frame_ - 1) : now;
+    const Place turned{{}, bodyTurn()};
+    for (Label& label : labels_) {
+        if (label.kind != Label::Kind::Target) {
+            continue;
+        }
+        const Target& target = targets_[label.index];
+        label.contact = label.covered = false;
+        for (const Target::View& view : target.views) {
+            label.covered = label.covered || view.start <= now;
+            label.contact = label.contact || (view.start <= now && (view.end >= now || view.end > before));
+        }
+        if (target.shape != 0 && toggles_[QStringLiteral("targets")] && view_.mode != ViewChoice::Mode::Orrery) {
+            Item item = line(target.shape, label.contact ? style_.link : style_.station, 0.9, turned);
+            item.form = Form::Loop;
+            clear.push_back(item);
+        }
+    }
+}
+
 /// The circle on the surface inside which a station sees a spacecraft at its altitude.
 void
 MissionScene::placeRing(Ring& ring, const StationData& station, double angle)
@@ -1220,6 +1295,7 @@ MissionScene::scene(QSize size, double ratio, bool reduced)
             drawCraft(scene, n, clear);
         }
         drawStations(clear);
+        drawTargets(clear);
         drawOrrery(scene, clear);
         // What is seen through is drawn over what is solid.
         scene.items.insert(scene.items.end(), clear.begin(), clear.end());
@@ -1244,11 +1320,13 @@ MissionScene::placeLabels(double aspect)
     const double lens = 1.0 / std::tan(camera_.fieldOfView * kDegree / 2.0);
     const bool orrery = view_.mode == Mode::Orrery;
     const bool names = toggles_[QStringLiteral("labels")], stations = toggles_[QStringLiteral("stations")];
+    const bool targets = toggles_[QStringLiteral("targets")];
     for (Label& label : labels_) {
         const bool station = label.kind == Kind::Station;
-        bool show = station ? stations : names;
+        const bool target = label.kind == Kind::Target;
+        bool show = station ? stations : target ? targets && !orrery : names;
         show = show && !(label.kind == Kind::Craft && view_.atCraft() && view_.craft == label.index);
-        show = show && (label.kind == Kind::Craft || (label.kind == Kind::Planet) == orrery);
+        show = show && (label.kind == Kind::Craft || (label.kind == Kind::Planet) == orrery || target);
         Vec3 at;
         if (station) {
             const StationData& data = data_.stations[label.index];
@@ -1256,6 +1334,8 @@ MissionScene::placeLabels(double aspect)
             label.contact = std::any_of(data.visible.begin(), data.visible.end(), [this](const Table& seen) {
                 return !seen.empty() && seen.number(frame_) != 0.0;
             });
+        } else if (target) {
+            at = bodyTurn() * targets_[label.index].at;
         } else if (label.kind == Kind::Craft) {
             at = data_.crafts[label.index].positions.vector(frame_);
         } else if (label.kind == Kind::Moon) {
@@ -1273,8 +1353,8 @@ MissionScene::placeLabels(double aspect)
         const double x = seen.x * lens / aspect / -seen.z, y = seen.y * lens / -seen.z;
         show = show && seen.z < 0.0 && std::abs(x) <= 1.05 && std::abs(y) <= 1.05;
         label.at = {(x + 1.0) / 2.0, (1.0 - y) / 2.0};
-        label.glyph = station && show;
-        label.shown = show && names;
+        label.glyph = (station || target) && show;
+        label.shown = show && names && (!target || label.contact || label.picked); // no crowd of names
     }
 }
 
@@ -1358,9 +1438,18 @@ MissionScene::state() const
                                         {QStringLiteral("modelShown"), false},
                                         {QStringLiteral("colour"), colourOf(craft.elements->firstColour)}});
     }
+    QJsonArray targets;
     for (const Label& label : labels_) {
         if (label.shown) {
             names.append(label.text);
+        }
+        if (label.kind == Label::Kind::Target) {
+            targets.append(QJsonObject{{QStringLiteral("name"), label.text},
+                                       {QStringLiteral("glyph"), label.glyph},
+                                       {QStringLiteral("label"), label.shown},
+                                       {QStringLiteral("at"), QJsonArray{label.at.x(), label.at.y()}},
+                                       {QStringLiteral("inView"), label.contact},
+                                       {QStringLiteral("covered"), label.covered}});
         }
         if (label.kind == Label::Kind::Station) {
             stations.append(QJsonObject{{QStringLiteral("name"), label.text},
@@ -1398,6 +1487,7 @@ MissionScene::state() const
             {QStringLiteral("moon"), moon_ == 0 ? QJsonValue() : QJsonValue(list(data_.moon.vector(frame_) - origin()))},
             {QStringLiteral("links"), links},
             {QStringLiteral("stations"), stations},
+            {QStringLiteral("targets"), targets},
             {QStringLiteral("rings"), rings},
             {QStringLiteral("labels"), names},
             {QStringLiteral("orrery"),

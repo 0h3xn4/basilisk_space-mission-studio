@@ -44,6 +44,9 @@ tracks, stations and the live map").
   spacecraft is in view.
 * **Cameras:** the outline of what each one sees now, and the ground it
   has covered up to the time shown (``ground_map_cameras``).
+* **Targets** of Scenario › Operations, marked while a camera sees them
+  (``ground_map_targets``). A click on the map gives its place, or the
+  target there (``clicked``); ``gui.map_targets`` opens the panel for it.
 * **Day and night:** the night side shaded, from the Sun's direction at
   the time shown (:func:`night_polygon`).
 
@@ -73,15 +76,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QObject, QPointF, QRectF, QSettings, QThreadPool, QTimer, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSettings, QThreadPool, QTimer, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QImage, QImageReader, QKeySequence, QPainter, QPainterPath, QPen, QPolygonF, QShortcut
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QStackedWidget, QToolButton,
+from PySide6.QtWidgets import (QBoxLayout, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QStackedWidget, QToolButton, QToolTip,
                                QVBoxLayout, QWidget)
 
-from ..engine import scene3d
+from ..engine import geodesy, scene3d
 from .ground_map_cameras import draw_strips, paint_outlines
 from .ground_map_paths import (colour as _colour, draw_path as _draw_path, from_pixels, polygon as _polygon,  # noqa: F401 -- public names
                                to_pixels, wrap_segments)
+from .ground_map_targets import paint_targets, target_at
+from .target_panel import HEIGHT_PX, WIDTH_PX, TargetPanel
+from .target_watch import seen_at
 from .theme import SPACE, current_theme, icon, mono_font, on_change, set_role, ui_font
 from .theme.ground_map_style import ground_map_style
 from .widgets import EmptyState
@@ -104,6 +110,7 @@ _SETTINGS_GROUP = "ground_map"
 #: What the map's Show menu switches, in its order: key, menu text.
 TOGGLES = (("tracks", "Ground tracks"), ("stations", "Ground stations and visibility circles"),
            ("footprints", "What the cameras see on the ground"), ("strips", "Ground the cameras have covered"),
+           ("targets", "Targets (Scenario › Operations)"),
            ("night", "Day and night"), ("grid", "Latitude and longitude grid"), ("labels", "Labels"))
 CREDIT = ("Earth image: NASA Blue Marble, NASA Goddard Space Flight Center Scientific Visualization Studio "
           "(public domain; Blue Marble data courtesy of Reto Stöckli, NASA/GSFC).")
@@ -391,7 +398,21 @@ class _Canvas(QWidget):
         self.setMinimumSize(4 * SPACE["xxl"], 2 * SPACE["xxl"])
         self.setAccessibleName("Ground track map")
         self.setToolTip(f"{PROJECTION_NOTE}: solid where a spacecraft has flown, dashed where it is still to "
-                        f"fly.\n{CREDIT}")
+                        f"fly. Click a place to make it a target.\n{CREDIT}")
+        self.setCursor(Qt.CursorShape.CrossCursor)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 -- Qt's name
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self._owner.click(event.position())
+        super().mouseReleaseEvent(event)
+
+    def event(self, event) -> bool:
+        if event.type() == QEvent.Type.ToolTip:
+            text = self._owner.target_text(QPointF(event.pos()))
+            if text:
+                QToolTip.showText(event.globalPos(), text, self)
+                return True
+        return super().event(event)
 
     def paintEvent(self, _event) -> None:  # noqa: N802 -- Qt's name
         painter = QPainter(self)
@@ -413,9 +434,13 @@ class GroundMapWidget(QWidget):
     play_requested = Signal()
     run_requested = Signal()  # the empty state's Run, before a run (FA-6)
     live_requested = Signal()
+    clicked = Signal(float, float, str)  # a place: geodetic latitude, longitude [deg], the target there or ""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
+        self.targets: list = []  # analyses.target_views.GroundTarget
+        self.target_views: list = []
+        self.picked: str | None = None  # the target of the panel
         self.scene: scene3d.Scene | None = None
         self.frame = 0
         self.live = False  # a run shown as it is computed
@@ -449,6 +474,9 @@ class GroundMapWidget(QWidget):
                                    "3D View; geodetic latitude differs by at most about 0.19°.")
         bar.addWidget(self.note_label)
         bar.addStretch(1)
+        self.target_button = QPushButton("Add target")
+        self.target_button.setToolTip("A place to take pictures of: type it in, or click it on the map")
+        bar.addWidget(self.target_button)
         self.show_button = QToolButton()
         self.show_button.setText("Show")
         self.show_button.setIcon(icon("sliders-horizontal"))
@@ -479,7 +507,11 @@ class GroundMapWidget(QWidget):
         self.stack.addWidget(self.empty)
         self.canvas = _Canvas(self)
         self.stack.addWidget(self.canvas)
-        layout.addWidget(self.stack, 1)
+        self._body = QBoxLayout(QBoxLayout.Direction.LeftToRight)  # the map, and the panel of a target
+        self._side_panel: TargetPanel | None = None
+        self._body.setContentsMargins(0, 0, 0, 0)
+        self._body.addWidget(self.stack, 1)
+        layout.addLayout(self._body, 1)
 
         for keys, slot in (("Space", self.play_requested.emit), ("End", self.live_requested.emit)):
             shortcut = QShortcut(QKeySequence(keys), self)
@@ -499,6 +531,58 @@ class GroundMapWidget(QWidget):
         """A button of the window's at the end of the map's bar (Open in
         own window: it moves with the map, gui.breakout)."""
         self._bar.addWidget(button)
+
+    def set_side_panel(self, panel: TargetPanel) -> None:
+        """The panel of a target, beside the map or under it (it moves with the map)."""
+        self._side_panel = panel
+        self._body.addWidget(panel)
+
+    def _place_panel(self) -> None:
+        """The panel where it leaves the larger map."""
+        if self._side_panel is None:
+            return
+        width, height = self.width(), self.height() - self._bar.sizeHint().height()
+        under = min(width, 2 * (height - HEIGHT_PX)) > min(width - WIDTH_PX, 2 * height)
+        direction = QBoxLayout.Direction.TopToBottom if under else QBoxLayout.Direction.LeftToRight
+        if self._body.direction() != direction:
+            self._body.setDirection(direction)
+            self._side_panel.set_under(under)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 -- Qt's name
+        super().resizeEvent(event)
+        self._place_panel()
+
+    # -- the targets -----------------------------------------------------------------------------------
+    def set_targets(self, targets: list, views: list, picked: str | None = None) -> None:
+        """The targets to mark, when a camera had each in view, and the one that the user looks at."""
+        self.targets, self.target_views, self.picked = targets, views, picked
+        self.canvas.update()
+
+    def _seen(self) -> tuple[set[str], set[str]]:
+        """The targets in view at the frame shown, and those a camera has seen by then."""
+        times = self.scene.times_s
+        frame = min(max(self.frame, 0), len(times) - 1)
+        return seen_at(self.target_views, float(times[max(frame - 1, 0)]), float(times[frame]))
+
+    def target_text(self, position: QPointF) -> str:
+        """What the tooltip says of the target at ``position``; "" for none."""
+        target = target_at(self.targets, self.map_rect(), position) if "targets" in self.shows() else None
+        if target is None or self.scene is None or not len(self.scene.times_s):
+            return ""
+        in_view, covered = self._seen()
+        state = ("a camera sees it now" if target.name in in_view else "a camera has seen it" if target.name in covered
+                 else "no camera has seen it yet")
+        return f"{target.name}: {state}"
+
+    def click(self, position: QPointF) -> None:
+        rect = self.map_rect()
+        if self.scene is None or not rect.contains(position):
+            return
+        target = target_at(self.targets, rect, position) if "targets" in self.shows() else None
+        lat, lon = from_pixels(position.x() - rect.left(), position.y() - rect.top(), rect.width(), rect.height())
+        flat = 1.0 - 1.0 / geodesy.WGS84_INVERSE_FLATTENING  # [-] the map's latitude is geocentric, a target's geodetic
+        latitude = math.degrees(math.atan2(math.sin(math.radians(lat)), flat ** 2 * math.cos(math.radians(lat))))
+        self.clicked.emit(latitude, float(lon), target.name if target is not None else "")
 
     # -- the data --------------------------------------------------------------------------------------
     def set_scene(self, scene, live: bool = False, following: bool = False) -> None:
@@ -661,6 +745,10 @@ class GroundMapWidget(QWidget):
             paint_outlines(painter, rect, scene, frame, style)
         if "stations" in shows:
             self._paint_stations(painter, rect, scene, frame, crafts, "labels" in shows)
+        if "targets" in shows and self.targets:
+            names = paint_targets(painter, rect, self.targets, *self._seen(), self.picked, style)
+            if "labels" in shows:
+                self._paint_target_names(painter, names)
         self._paint_crafts(painter, rect, crafts)
         painter.restore()
         if "grid" in shows:
@@ -767,6 +855,20 @@ class GroundMapWidget(QWidget):
         painter.setPen(QColor(ink))
         painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
         return box
+
+    def _paint_target_names(self, painter: QPainter, names: list[tuple[str, QPointF]]) -> None:
+        """The names of the targets; one that would cover another goes below it."""
+        drawn: list[QRectF] = []
+        for name, corner in sorted(names, key=lambda item: item[1].y()):
+            painter.setFont(ui_font("caption", "medium"))
+            metrics = painter.fontMetrics()
+            box = QRectF(corner.x(), corner.y(), metrics.horizontalAdvance(name) + 2 * self.map_style["pad_px"],
+                         metrics.height())
+            for other in drawn:  # from the top down
+                if box.intersects(other):
+                    box.moveTop(other.bottom() + self.map_style["border_px"])
+            drawn.append(self._paint_chip(painter, name, box.topLeft(), self.map_style["text"]))
+            drawn.sort(key=QRectF.top)
 
     def _paint_grid_labels(self, painter: QPainter, rect: QRectF) -> None:
         style = self.map_style

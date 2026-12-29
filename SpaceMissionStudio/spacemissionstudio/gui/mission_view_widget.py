@@ -104,6 +104,7 @@ from .ground_map_widget import GroundMapWidget
 from .mission_view_payload import (_ORBIT_CRAFT_FRACTION, _linear, _rows, frames_payload,  # noqa: F401 -- public names
                                    live_frames, live_scene, scene_payload)
 from .mission_view_values import ValuesMenu, copy as copy_values
+from .map_targets import MapTargets
 from .live_scene import LIVE_BATCH, LIVE_BATCH_STATES, LIVE_TICK_MS, LiveScene, live_batch  # noqa: F401 -- public names
 from .theme import SPACE, TOKENS, current_theme, icon, mono_font, on_change, set_role
 from .theme.mission_view_style import mission_view_style
@@ -132,6 +133,7 @@ TOGGLES = (("paths", "Paths"), ("trails", "Trails"), ("axes", "Body axes"),
            ("stations", "Ground stations and line of sight"), ("labels", "Labels"), ("stars", "Stars"),
            ("groundTrack", "Ground track (geocentric latitude)"),
            ("footprints", "What the cameras see on the ground"), ("strips", "Ground the cameras have covered"),
+           ("targets", "Targets (Scenario › Operations)"),
            ("orbitValues", "Orbit values (altitude, speed, elements)"),
            ("attitudeValues", "Attitude values (quaternion, Euler angles)"))
 _TOGGLES_OFF = ()  # off until the user turns them on (the ground track is on by default since 2.12.0, Q1)
@@ -668,6 +670,9 @@ class MissionViewWidget(QWidget):
         self.ground_map.play_requested.connect(self.toggle_play)
         self.ground_map.live_requested.connect(self.go_live)
         self.ground_map.installEventFilter(self)  # shown on its own: the run is built for it
+        self.targets = MapTargets(self.ground_map, self)
+        self.targets.changed.connect(self._send_targets)
+        self.targets.panel.time_picked.connect(self._go_to_time)
         self.map_slot = QWidget()
         slot = QVBoxLayout(self.map_slot)
         slot.setContentsMargins(0, 0, 0, 0)
@@ -767,6 +772,7 @@ class MissionViewWidget(QWidget):
         if result is not self._shown_result:
             self.set_thermal(None, None)
         self._shown_result = result
+        self.targets.set_run(scenario, result)
         self.scene = None
         try:
             self._epoch = parse_epoch_utc(scenario.epoch_utc)
@@ -784,6 +790,7 @@ class MissionViewWidget(QWidget):
         self.pause()
         self._run = None
         self._shown_result = None
+        self.targets.set_run(None, None)
         self.set_thermal(None, None)
         self.scene = None
         self.empty.set_text(*_NO_VIEW, "Run")
@@ -807,6 +814,7 @@ class MissionViewWidget(QWidget):
         self.clear()
         self._live = feed
         self._shown_scenario = scenario
+        self.targets.start_live(scenario)
         self.following = True
         try:
             self._epoch = parse_epoch_utc(scenario.epoch_utc)
@@ -857,6 +865,7 @@ class MissionViewWidget(QWidget):
         self._sent = len(scene.times_s)
         self._live_chunks = []
         self._show_scene(scene, payload, ("", None))  # at its newest state
+        self.targets.set_scene(scene, first=True)
 
     def _on_live_extended(self, scene, start: int, stop: int, frames: str) -> None:
         """The live scene with frames ``start`` to ``stop`` more (made in
@@ -875,6 +884,7 @@ class MissionViewWidget(QWidget):
             self._update_time_label(last)
         self.slider.blockSignals(False)
         self.ground_map.extend(scene, start, stop)
+        self.targets.set_scene(scene)
         if self.following:
             self.ground_map.set_frame(last, True)
         self._send_live_frames()
@@ -937,6 +947,7 @@ class MissionViewWidget(QWidget):
         for live in self._live_scenes:
             live.wait()
         self._live_scenes = []
+        self.targets.wait()
         self.ground_map.wait()
 
     def _on_failed(self, message: str) -> None:
@@ -1108,12 +1119,18 @@ class MissionViewWidget(QWidget):
         if not options.get("keepCamera"):  # else the page keeps its view and camera
             self._do("setView", json.dumps(self.view_combo.currentData() or {"mode": "orbit"}))
         self._send_values()
+        self._send_targets()
         self._do("setFrame", str(self.slider.value()))
         if self._temperatures is not None:
             self._do("setTemperatures", self._temperatures[1])
         self._send_playback()
         self._set_live_badge()
         self._send_live_frames()  # a live run's frames made while the page loaded
+
+    def _send_targets(self) -> None:
+        """The targets, to the C++ view (the web page has none)."""
+        if self.native is not None:
+            self._call("setTargets", self.targets.script())
 
     def _send_playback(self) -> None:
         speed = None if self._live is not None and self.following else self.speed_combo.currentData()
@@ -1262,6 +1279,7 @@ class MissionViewWidget(QWidget):
         moment = (self._epoch + timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ") if self._epoch else ""
         self.time_label.setText(f"T+{_elapsed_text(seconds)}  {moment}")
         self.ground_map.set_time_text(self.time_label.text())
+        self.targets.set_time(seconds)
         if self._temperatures is not None and not self._readouts_timer.isActive():
             self._readouts_timer.start()  # at most every _READOUTS_MS while playing
 
@@ -1480,6 +1498,13 @@ class MissionViewWidget(QWidget):
                 self._time_cursor.set_time(float(self.scene.times_s[self.slider.value()]))
             finally:
                 self._following_cursor = False
+
+    def _go_to_time(self, time_s: float) -> None:
+        """A picture time of the targets' panel."""
+        self.pause()
+        if self._time_cursor is not None:
+            self._time_cursor.set_time(time_s)
+        self._on_cursor(time_s)
 
     def _on_cursor(self, time_s) -> None:
         if self._following_cursor or time_s is None or self.scene is None or self._timer.isActive():

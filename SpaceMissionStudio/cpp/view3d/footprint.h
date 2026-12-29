@@ -45,9 +45,6 @@ struct Standpoint
 /// ground. A direction that misses the ground gives a point of the horizon inside the field of view.
 std::vector<Vec3> groundOutline(const GroundLook& look, const Standpoint& from, const Ellipsoid& body);
 
-/// Whether `look` sees the point `site` of the ground, whose unit vertical is `up`.
-bool seesSite(const GroundLook& look, const Standpoint& from, const Vec3& site, const Vec3& up);
-
 /// An outline with more points where two are so far apart that the straight line between them would dip below the ground.
 std::vector<Vec3> dense(const std::vector<Vec3>& outline, const Ellipsoid& body);
 

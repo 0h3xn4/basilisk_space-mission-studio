@@ -262,16 +262,6 @@ groundOutline(const GroundLook& look, const Standpoint& from, const Ellipsoid& b
     return out;
 }
 
-bool
-seesSite(const GroundLook& look, const Standpoint& from, const Vec3& site, const Vec3& up)
-{
-    const double least = std::sin(std::max(0.0, look.leastElevation) * kDegree);
-    if (sineOfElevation(from.at, site, up) < least) {
-        return false;
-    }
-    return look.leastElevation >= 0.0 || Inside(look)(unit(from.turn.back() * (site - from.at)));
-}
-
 std::vector<Vec3>
 dense(const std::vector<Vec3>& outline, const Ellipsoid& body)
 {
