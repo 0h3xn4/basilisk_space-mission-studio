@@ -62,9 +62,10 @@ void GroundTelemetry::addValue(std::uint64_t address, int octets, std::uint64_t 
     packets_.back().packet.needs(writtenFlag(header));
 }
 
-void GroundTelemetry::setEventApid(int apid)
+void GroundTelemetry::setEventApid(int apid, int programKind)
 {
     eventApid_ = checked(apid);
+    programKind_ = programKind;
 }
 
 void GroundTelemetry::addWatch(std::uint64_t address, bool isInteger, std::uint64_t header, double lowest, double highest,
@@ -87,6 +88,20 @@ bool GroundTelemetry::Watch::now() const
     return number >= lowest && number <= highest;
 }
 
+void GroundTelemetry::event(const sms::link::Time& time, int kind, int severity, bool begins, int part,
+                            const std::string& text)
+{
+    const auto apid = static_cast<std::uint16_t>(eventApid_);
+    sms::link::Writer to = sms::link::start_packet<sms::link::GroundHeader>(
+        buffer_, apid, link_->stream(apid).next(), time, true, 5 + EventTextOctets);
+    to.number(static_cast<std::uint64_t>(kind), 1);
+    to.number(static_cast<std::uint64_t>(severity), 1);
+    to.number(begins ? 1 : 0, 1);
+    to.number(static_cast<std::uint64_t>(part), 2);
+    to.text(text, EventTextOctets);
+    ends_.push_back(buffer_.size());
+}
+
 void GroundTelemetry::look(const sms::link::Time& time)
 {
     for (Watch& watch : watches_) {
@@ -95,15 +110,7 @@ void GroundTelemetry::look(const sms::link::Time& time)
         }
         const bool inside = watch.now();
         if (watch.known && inside != watch.inside) {
-            const auto apid = static_cast<std::uint16_t>(eventApid_);
-            sms::link::Writer to = sms::link::start_packet<sms::link::GroundHeader>(
-                buffer_, apid, link_->stream(apid).next(), time, true, 5 + EventTextOctets);
-            to.number(watch.kind, 1);
-            to.number(watch.severity, 1);
-            to.number(inside ? 1 : 0, 1);
-            to.number(watch.part, 2);
-            to.text(inside ? watch.begins : watch.ends, EventTextOctets);
-            ends_.push_back(buffer_.size());
+            event(time, watch.kind, watch.severity, inside, watch.part, inside ? watch.begins : watch.ends);
         }
         watch.known = true;
         watch.inside = inside;
@@ -128,6 +135,9 @@ void GroundTelemetry::UpdateState(std::uint64_t currentSimNanos)
     }
     if (eventApid_ >= 0) {
         look(time);
+        for (const auto& [severity, text] : link_->takeEvents()) {
+            event(time, programKind_, severity, true, 0, text);
+        }
     }
     link_->send(buffer_, ends_);
 }

@@ -220,7 +220,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # With the build journal: trace.json's lineage takes configured_by from it (TR-99).
     service = SimulationService(scenario, model_base_dir=str(args.scenario.resolve().parent), journal=True)
     try:
-        with session_of(args) as service.ground_link:
+        with session_of(args, scenario, args.out_dir) as service.ground_link:
             result, command_summary = _run_service(scenario, service, args.allow_scripts)
     except Exception as exc:  # noqa: BLE001 -- report ANY run failure with a specific message, not a bare traceback
         print(f"ERROR: run failed: {exc}", file=sys.stderr)
@@ -1304,7 +1304,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
         # handler, not SIG_IGN, so the wrapper itself starts with the default action.
         previous_sigint = signal.signal(signal.SIGINT, lambda signum, frame: None)
     try:
-        with session_of(args) as session:
+        with session_of(args, scenario, args.trace_dir) as session:
             options.ground_link = session
             result, report = _sil_runner(args, scenario, run_sil)(scenario, args.spacecraft, options,
                                                                   on_started=started)
@@ -1522,7 +1522,7 @@ def _add_run_commands(subparsers) -> None:
                        help="also keep the run in the run store, as the app does, for 'runs' and 'compare'")
     p_run.add_argument("--store", type=Path, default=None,
                        help="the run store's folder (default: ~/.spacemissionstudio/runs, the app's)")
-    add_link_arguments(p_run)
+    add_link_arguments(p_run, "the folder of --out-dir")
     p_run.set_defaults(func=cmd_run)
 
     p_pipeline = subparsers.add_parser(
@@ -2193,7 +2193,7 @@ def _add_exchange_commands(subparsers) -> None:
                        help="write the checks (criteria, --max-error, --tests) as JUnit XML, also when the run fails")
     p_sil.add_argument("--summary-md", type=Path, default=None, metavar="PATH",
                        help="write the checks as a Markdown table (for a CI job summary)")
-    add_link_arguments(p_sil)
+    add_link_arguments(p_sil, "the folder of --trace-dir")
     p_sil.set_defaults(func=cmd_sil)
 
 
@@ -2361,7 +2361,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_orbit_design_command(subparsers)
     add_sun_outages_command(subparsers)
     add_contact_command(subparsers)
-    add_ground_link_command(subparsers)
+    add_ground_link_command(subparsers, _spacecraft_program_arg)
     add_make_tle_command(subparsers)
     add_coverage_command(subparsers)
     add_orbit_knowledge_command(subparsers)

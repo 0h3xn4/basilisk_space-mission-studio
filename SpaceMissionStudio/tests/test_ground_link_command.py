@@ -74,7 +74,7 @@ def test_limits_in_words():
         "warning below -1 or above 2, critical above 3 (the wheel)")
 
 
-@pytest.mark.parametrize("text", ["10015", "tcp", "tcp:", "tcp:x", "serial:1", "tcp:0", "udp:65536"])
+@pytest.mark.parametrize("text", ["10015", "tcp", "tcp:", "tcp:x", "serial:1", "tcp:0", "udp:65536", "tcp:1:2", "udp:1:2:3"])
 def test_a_wrong_address_is_refused(text, capsys):
     """By the settings, and by the command before it reads the scenario."""
     with pytest.raises(ValueError):
@@ -87,8 +87,10 @@ def test_a_wrong_address_is_refused(text, capsys):
 def test_an_address_is_read():
     """The transport and the port; times below 0 are refused."""
     assert settings_from("tcp:10015") == LinkSettings()
-    assert settings_from("udp:4000", 0.0) == LinkSettings(4000, "udp", wait_s=0.0)
-    for wrong in ({"interval_s": -1.0}, {"wait_s": float("nan")}):
+    assert settings_from("udp:4000") == LinkSettings(4000, "udp")
+    assert settings_from("udp:4000:4100") == LinkSettings(4000, "udp", command_port=4100)
+    for wrong in ({"interval_s": -1.0}, {"wait_s": float("nan")}, {"port": None}, {"command_port": 0},
+                  {"commands": True, "transport": "udp"}, {"commands": True, "repeat": (("sat-1", ""),)}):
         with pytest.raises(ValueError):
             LinkSettings(**wrong)
 

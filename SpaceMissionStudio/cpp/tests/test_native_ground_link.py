@@ -42,7 +42,7 @@ from ground_link_packets import encode  # noqa: E402 -- the folder is on the pat
 from spacemissionstudio.engine.time_system import tai_ns_since_1958  # noqa: E402
 from spacemissionstudio.ground_link import extension as extension_module  # noqa: E402
 from spacemissionstudio.ground_link.description import describe  # noqa: E402
-from spacemissionstudio.ground_link.events import EVENT_APID, LINK_PACKETS  # noqa: E402
+from spacemissionstudio.ground_link.events import EVENT_APID  # noqa: E402
 from spacemissionstudio.ground_link.model import Described, Description, Packet, Place, Value  # noqa: E402
 
 if not os.environ.get("SMS_GROUND_LINK_LIBRARY"):
@@ -92,7 +92,8 @@ def test_the_packets_of_a_run_are_those_of_its_description(number):
     service = SimulationService(scenario, model_base_dir=str(path.parent))
     service.build(initialize=False)
     found = describe(service, scenario.spacecraft[0].name)
-    slow = found.description.packets[-1 - len(LINK_PACKETS)].apid
+    of_the_run = [packet for packet in found.description.packets if packet.apid in found.places]
+    slow = of_the_run[-1].apid
     start_ns, interval_ns = tai_ns_since_1958(scenario.epoch_utc), round(3 * step_s * 1e9)
     link = extension_module.extension().GroundLink()
     link.setStart(start_ns)
@@ -101,7 +102,7 @@ def test_the_packets_of_a_run_are_those_of_its_description(number):
 
     class Tap(sysModel.SysModel):
         def UpdateState(self, now_ns):
-            for packet in found.description.packets[:-len(LINK_PACKETS)]:
+            for packet in of_the_run:
                 every = 3 if packet.apid == slow else 1
                 if len(steps) % every == 0:
                     wanted.append(encode(packet, found.places[packet.apid], now_ns, start_ns + now_ns, len(steps) // every))

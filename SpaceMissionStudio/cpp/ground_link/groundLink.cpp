@@ -54,6 +54,7 @@ void GroundLink::close()
     if (transport_) {
         closedSlow_ += transport_->closed_slow();
         closedInvalid_ += transport_->closed_invalid();
+        commandsLate_ += transport_->take().size();
         transport_.reset();
     }
 }
@@ -66,6 +67,11 @@ std::uint64_t GroundLink::closedSlow() const
 std::uint64_t GroundLink::closedInvalid() const
 {
     return closedInvalid_ + (transport_ ? transport_->closed_invalid() : 0);
+}
+
+std::deque<std::vector<std::uint8_t>> GroundLink::take()
+{
+    return transport_ ? transport_->take() : std::deque<std::vector<std::uint8_t>>();
 }
 
 void GroundLink::send(const std::vector<std::uint8_t>& data, const std::vector<std::size_t>& ends)

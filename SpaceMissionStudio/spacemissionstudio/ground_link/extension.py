@@ -37,7 +37,7 @@ from pathlib import Path
 from types import ModuleType
 
 from ..fsw_export.packets import SCALARS
-from .events import EVENT, LINK_STATUS
+from .events import EVENT, KINDS, LINK_STATUS
 from .model import Place
 
 _log = logging.getLogger(__name__)
@@ -77,10 +77,13 @@ def telemetry(described, link, interval_ns: dict[int, int] | None = None, offset
     intervals = interval_ns or {}
     for packet in described.description.packets:
         if packet.apid == EVENT.apid:
-            module.setEventApid(packet.apid)
+            module.setEventApid(packet.apid, KINDS.index("PROGRAM"))
             continue
+        places = described.places.get(packet.apid)
+        if places is None and packet.apid != LINK_STATUS.apid:
+            continue  # the answers to commands: the module of the commands sends them
         module.addPacket(packet.apid, intervals.get(packet.apid, 0))
-        places = described.places.get(packet.apid) or [Place(link.counterAddress(number), link.writtenHeader())
+        places = places or [Place(link.counterAddress(number), link.writtenHeader())
                                                        for number in range(len(LINK_STATUS.values))]
         for value, place in zip(packet.values, places, strict=True):
             module.addValue(place.address, value.octets, place.header)

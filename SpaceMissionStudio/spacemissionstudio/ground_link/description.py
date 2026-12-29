@@ -37,8 +37,9 @@ each value, big-endian and without padding.
   (decision GL-21), when the export can take this flight software.
 * From :data:`STATE_APID`: the state of the spacecraft and its parts, with
   only the parts that exist (:data:`STATE_PACKETS`).
-* From ``0x301``: the events of the run and the counters of the link
-  (:mod:`.events`), which the link makes itself.
+* From ``0x300``: the answers to commands (:mod:`.commands`), the events of
+  the run and the counters of the link (:mod:`.events`), which the link makes
+  itself.
 
 The values are those of Basilisk's messages at the end of the step, in the
 units of the messages: SI units, joules and bits. A model that runs before
@@ -61,6 +62,7 @@ from collections.abc import Callable
 from ..config import registry
 from ..fsw_export.packets import FIRST_APID, PacketField, flat_name
 from . import events
+from .commands import answer_packet, commands_of
 from .model import Described, Description, Limits, Packet, Place, Value, Watch
 
 STATE_APID = 0x200
@@ -74,10 +76,30 @@ def description_of(scenario, spacecraft: str, model_base_dir: str | None = None)
     return describe(_built(scenario, model_base_dir), spacecraft).description
 
 
-def descriptions_of(scenario, model_base_dir: str | None = None) -> list[Description]:
-    """The packets of each spacecraft in a run of ``scenario``."""
-    service = _built(scenario, model_base_dir)
-    return [describe(service, spacecraft).description for spacecraft in service.spacecraft_handles]
+def descriptions_of(scenario, model_base_dir: str | None = None, programs: dict[str, str] | None = None) -> list[Description]:
+    """The packets of each spacecraft in a run of ``scenario``. ``programs``
+    has the flight software program of a spacecraft in a SIL run: it is
+    started, asked which commands it takes, and ended."""
+    if programs:
+        service = _built_with(scenario, model_base_dir, programs)
+    else:
+        service = _built(scenario, model_base_dir)
+    bridges = service.sil_bridges
+    return [describe(service, spacecraft, bridges[spacecraft].declared if spacecraft in bridges else None).description
+            for spacecraft in service.spacecraft_handles]
+
+
+def _built_with(scenario, model_base_dir: str | None, programs: dict[str, str]):
+    from ..sil.runner import OtherProgram, SilLoop, SilOptions
+
+    (first, binary), *others = programs.items()
+    loop = SilLoop(copy.deepcopy(scenario), first, SilOptions(binary, others=tuple(OtherProgram(*other) for other in others)))
+    service = loop.service(model_base_dir=model_base_dir)
+    service.build(initialize=False)
+    loop.built(service)
+    loop.ask_programs()
+    service.sil_bridges = loop.bridges
+    return service
 
 
 def _built(scenario, model_base_dir: str | None):
@@ -88,18 +110,20 @@ def _built(scenario, model_base_dir: str | None):
     return service
 
 
-def describe(service, spacecraft: str) -> Described:
-    """The packets of ``spacecraft`` in the run that ``service`` has built,
-    and where their values are."""
+def describe(service, spacecraft: str, program=None) -> Described:
+    """The packets and commands of ``spacecraft`` in the run that ``service``
+    has built, and where the values are. ``program``: as in
+    :func:`~.commands.commands_of`."""
     found = _Collector()
     left_out = _add_ports(found, service, spacecraft)
     for number, add in enumerate(STATE_PACKETS):
         add(found.packet(STATE_APID + number), service, spacecraft)
     kept = [draft for draft in found.drafts if draft.values]
+    commands = commands_of(service, spacecraft, program)
     return Described(
         Description(spacecraft, service.scenario.name,
                     tuple(Packet(draft.apid, draft.name, draft.text, tuple(draft.values)) for draft in kept)
-                    + events.LINK_PACKETS, left_out),
+                    + (answer_packet(commands), *events.LINK_PACKETS), left_out, commands),
         {draft.apid: tuple(draft.places) for draft in kept},
         tuple(watch for draft in kept for watch in draft.watches))
 

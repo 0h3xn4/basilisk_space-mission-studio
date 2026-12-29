@@ -1372,6 +1372,7 @@ class SimulationService:
         # A ground_link.session.GroundLinkSession: the run sends its telemetry to a ground tool. Its modules are
         # added by initialize(), only then.
         self.ground_link = None
+        self.sil_bridges: dict = {}  # spacecraft -> the bridge to its program, in a SIL run (sil.runner)
         # An engine.run_control.DebugSession: a debug run (decision TR-4, slice TR-R5-01). Its parts (the
         # watch probe, the Cancel event) are added by initialize(), only then; a normal run builds none.
         self.debug = None
@@ -4594,6 +4595,8 @@ class SimulationService:
         # The modules, tasks and connections of this run, for pipeline.json (slice TR-R2-12).
         result.pipeline = pipeline_export.build(self.pipeline_snapshot(), self.scenario, self.journal)
         result.decisions = self._debug_decisions()
+        if self.ground_link is not None:
+            self.ground_link.note(result)
         return result
 
     def _debug_decisions(self) -> list[dict]:

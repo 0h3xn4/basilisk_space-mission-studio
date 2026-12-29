@@ -24,8 +24,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace sms::link {
@@ -77,6 +80,15 @@ class GroundLink {
     /// @return the address
     std::uint64_t writtenHeader() const { return address(&written_); }
 
+    /// @brief Commands that came after the last step, so none of them acted; known after close().
+    /// @return their number
+    std::uint64_t commandsLate() const { return commandsLate_; }
+
+    /// @brief An event of a flight software program, which goes out in this step.
+    /// @param severity the number of its severity
+    /// @param text what happened
+    void addProgramEvent(int severity, const std::string& text) { events_.push_back({severity, text}); }
+
     /// @brief Connections that ended because the ground tool was slower than the limit.
     /// @return their number
     std::uint64_t closedSlow() const;
@@ -89,6 +101,12 @@ class GroundLink {
     sms::link::Stream& stream(std::uint16_t apid) { return streams_[apid]; }
     /// The time of a packet at `simulationNs` from the start of the run.
     sms::link::Time timeAt(std::uint64_t simulationNs) const { return {simulationNs, taiStartNs_ + simulationNs}; }
+    /// The packets that have arrived since the last call.
+    std::deque<std::vector<std::uint8_t>> take();
+    /// Adds 1 to a counter.
+    void count(Counter which) { ++counters_[which]; }
+    /// The program's events since the last call: the severity and the text of each.
+    std::vector<std::pair<int, std::string>> takeEvents() { return std::exchange(events_, {}); }
     /// Sends the packets in `data`, each up to its entry in `ends`, and counts them.
     void send(const std::vector<std::uint8_t>& data, const std::vector<std::size_t>& ends);
 #endif
@@ -99,6 +117,7 @@ class GroundLink {
     std::unique_ptr<sms::link::Transport> transport_;
     std::map<std::uint16_t, sms::link::Stream> streams_;
     std::vector<std::uint64_t> counters_;
-    std::uint64_t taiStartNs_ = 0, closedSlow_ = 0, closedInvalid_ = 0;
+    std::uint64_t taiStartNs_ = 0, closedSlow_ = 0, closedInvalid_ = 0, commandsLate_ = 0;
+    std::vector<std::pair<int, std::string>> events_;
     MsgHeader written_{};
 };

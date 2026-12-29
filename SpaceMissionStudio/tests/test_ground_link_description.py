@@ -35,6 +35,7 @@ from spacemissionstudio.config.registry import Configuration
 from spacemissionstudio.engine.time_system import elapsed_to_utc, tai_ns_since_1958
 from spacemissionstudio.fsw_export.packets import FIRST_APID, PacketField
 from spacemissionstudio.ground_link.description import QUATERNIONS, _port_values
+from spacemissionstudio.ground_link.commands import ANSWER_APID
 from spacemissionstudio.ground_link.events import LINK_PACKETS, SEVERITIES
 from spacemissionstudio.schema import load_scenario
 
@@ -82,7 +83,7 @@ def test_every_template_has_a_description_and_a_file(path, eros_files_if_install
         assert bool(ports) != bool(description.left_out)
         blank = (np.zeros(32, dtype=np.int64)).ctypes.data  # a header that says: not written
         for packet in description.packets:
-            assert packet in LINK_PACKETS or len(found.places[packet.apid]) == len(packet.values)
+            assert packet in LINK_PACKETS or packet.apid == ANSWER_APID or len(found.places[packet.apid]) == len(packet.values)
             read = reader.read(encode(packet, [Place(blank, blank)] * len(packet.values), 0, 0))
             assert read["container"] == packet.name and read[f"{packet.name}__written"] == 0
             assert [read[packet.parameter(value)] for value in packet.values] == [

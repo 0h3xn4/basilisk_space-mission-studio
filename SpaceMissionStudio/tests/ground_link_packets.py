@@ -17,8 +17,8 @@
 #
 
 """For the tests of the ground link: packets made from a run's memory by the
-description (what the link in C++ must send), and a reader that knows only
-the XTCE file."""
+description (what the link in C++ must send), and a reader of packets and a
+writer of commands that know only the XTCE file."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ class Reader:
         found, at = self._entries(self.containers["CCSDSPacket"], data, 0)
         fits = [name for name, container in self.containers.items()
                 if (rule := container.find(f".//{_XTCE}Comparison")) is not None
-                and int(rule.get("value")) == found["CCSDS_APID"]]
+                and rule.get("parameterRef") == "CCSDS_APID" and int(rule.get("value")) == found["CCSDS_APID"]]
         assert len(fits) == 1
         more, at = self._entries(self.containers[fits[0]], data, at)
         assert at == 8 * len(data) and found["CCSDS_DATA_LENGTH"] == len(data) - 7
@@ -84,8 +84,35 @@ class Reader:
                 found[name] = raw
             if element.tag == f"{_XTCE}EnumeratedParameterType":
                 labels = {int(e.get("value")): e.get("label") for e in element.iter(f"{_XTCE}Enumeration")}
-                found[name] = labels[raw]
+                found[name] = labels.get(raw, raw)  # a number without a label, as a ground tool shows it
             if element.tag == f"{_XTCE}AbsoluteTimeParameterType":
                 assert element.findtext(f".//{_XTCE}Epoch") == "TAI"
                 found[name] *= float(element.find(f"{_XTCE}Encoding").get("scale"))  # [s]
         return found, at
+
+
+class CommandWriter:
+    """Makes the packets of commands by an XTCE file alone."""
+
+    def __init__(self, text: str):
+        root = ET.fromstring(text)  # noqa: S314 -- the app's own file
+        self.types = {element.get("name"): element for kind in ("Float", "Enumerated")
+                      for element in root.iter(f"{_XTCE}{kind}ArgumentType")}
+        self.commands = {command.get("name"): command for command in root.iter(f"{_XTCE}MetaCommand")}
+
+    def write(self, name: str, **arguments) -> bytes:
+        """The packet of the command ``name``; a choice is given by its label."""
+        command = self.commands[name]
+        base = self.commands[command.find(f"{_XTCE}BaseMetaCommand").get("metaCommandRef")]
+        types = {a.get("name"): self.types[a.get("argumentTypeRef")] for a in command.iter(f"{_XTCE}Argument")}
+        assert arguments.keys() == types.keys()
+        data = b""
+        for entry in [*base.find(f".//{_XTCE}EntryList"), *command.find(f".//{_XTCE}EntryList")]:
+            if entry.tag == f"{_XTCE}FixedValueEntry":
+                data += bytes.fromhex(entry.get("binaryValue"))
+                assert 4 * len(entry.get("binaryValue")) == int(entry.get("sizeInBits"))
+                continue
+            name = entry.get("argumentRef")
+            labels = {e.get("label"): int(e.get("value")) for e in types[name].iter(f"{_XTCE}Enumeration")}
+            data += bytes([labels[arguments[name]]]) if labels else struct.pack(">d", arguments[name])
+        return data

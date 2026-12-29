@@ -417,7 +417,8 @@ def _whole_run_provenance(scenario: Scenario, provenances: list, weather):
     return dataclasses.replace(first, scenario_sha256=output_provenance.scenario_sha256(scenario),
                                rng_seeds=seeds, data_files=data_files, value_marks=value_mark_records(scenario),
                                presets=preset_records(scenario), imports=import_records(scenario),
-                               debug_edits=list(last.debug_edits))  # one debug session keeps every segment's
+                               debug_edits=list(last.debug_edits),  # one debug session keeps every segment's
+                               ground_commands=list(last.ground_commands))  # and so does the ground link
 
 
 def _shallow(result: ResultSet) -> ResultSet:

@@ -1,0 +1,129 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+
+"""For the tests of runs with the ground link: a ground tool of the test on a
+socket, short runs of templates, and the comparison of two results."""
+
+from __future__ import annotations
+
+import copy
+import socket
+import struct
+import threading
+import time
+from pathlib import Path
+
+from spacemissionstudio.engine.service import SimulationService
+from spacemissionstudio.ground_link.session import ADDRESS
+from spacemissionstudio.schema import load_scenario
+
+TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+
+
+def free_port() -> int:
+    """The first of two ports that nobody uses."""
+    while True:
+        with socket.socket() as first, socket.socket() as second:
+            first.bind((ADDRESS, 0))
+            found = first.getsockname()[1]
+            try:
+                second.bind((ADDRESS, found + 1))
+            except (OSError, OverflowError):
+                continue
+            return found
+
+
+class GroundTool:
+    """Connects to a run and keeps what it gets; ``then(socket)`` is called once connected."""
+
+    def __init__(self, port: int, then=None, reads: bool = True):
+        self.data, self.error, self._reads, self._then = b"", None, reads, then
+        self._thread = threading.Thread(target=self._work, args=(port,), daemon=True)
+        self._thread.start()
+
+    def _work(self, port: int) -> None:
+        end_s = time.monotonic() + 30.0
+        while True:
+            try:
+                connection = socket.create_connection((ADDRESS, port), timeout=30.0)
+                break
+            except OSError as error:  # the run has not opened its port yet
+                if time.monotonic() > end_s:
+                    self.error = error
+                    return
+                time.sleep(0.01)
+        with connection:
+            if self._then is not None:
+                self._then(connection)
+            try:
+                while self._reads and (block := connection.recv(65536)):
+                    self.data += block
+                if not self._reads:
+                    threading.Event().wait(3.0)  # connected, and deaf
+            except OSError as error:
+                self.error = error
+
+    def packets(self) -> list[bytes]:
+        self._thread.join(30.0)
+        assert not self._thread.is_alive()
+        return split(self.data)
+
+
+def split(data: bytes) -> list[bytes]:
+    packets, at = [], 0
+    while at < len(data):
+        octets = struct.unpack_from(">H", data, at + 4)[0] + 7
+        packets.append(data[at:at + octets])
+        at += octets
+    assert at == len(data)
+    return packets
+
+
+def apid(packet: bytes) -> int:
+    return struct.unpack(">H", packet[:2])[0] & 0x7FF
+
+
+def counts_are_complete(packets: list[bytes]) -> None:
+    """The sequence count of each APID starts at 0 and misses none."""
+    seen: dict[int, int] = {}
+    for packet in packets:
+        count = struct.unpack(">H", packet[2:4])[0] & 0x3FFF
+        assert count == seen.get(apid(packet), 0) & 0x3FFF
+        seen[apid(packet)] = seen.get(apid(packet), 0) + 1
+
+
+def scenario(number: str, steps: int):
+    path = next(TEMPLATES.glob(f"{number}_*.json"))
+    found = load_scenario(path)
+    found.sim_settings.duration_days = steps * found.sim_settings.dynamics_task_rate_s / 86400.0  # [day]
+    found.sim_settings.record_interval_s = 0.0  # [s]
+    found.mission_sequence = []
+    return found
+
+
+def fly(run_scenario, session=None):
+    service = SimulationService(copy.deepcopy(run_scenario), model_base_dir=str(TEMPLATES))
+    service.ground_link = session
+    return service.run()
+
+
+def differences(a, b) -> list[str]:
+    """The series of two results that are not the same, bit for bit."""
+    assert a.series.keys() == b.series.keys()
+    return [name for name in a.series if a.series[name].time_s.tobytes() != b.series[name].time_s.tobytes()
+            or a.series[name].data.tobytes() != b.series[name].data.tobytes()]

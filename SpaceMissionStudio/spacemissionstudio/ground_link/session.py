@@ -26,10 +26,11 @@ The caller makes a :class:`GroundLinkSession`, gives it to the run
         service.ground_link = session
         result = service.run()
 
-A run without one is the run it always was: nothing is added. With one, a
-module in C++ joins the run after the seeds are assigned, in a task of its
-own that runs last in a step. It reads messages and writes none, so the
-results are the same, bit for bit. A long run (``engine.long_run``) has a new
+A run without one is the run it always was: nothing is added. With one, two
+modules in C++ join the run after the seeds are assigned, in tasks of their
+own. The one that takes commands runs first in a step, the one that sends the
+packets last. Without a command the results are the same, bit for bit. With
+commands, the record of the run gives the same results again. A long run (``engine.long_run``) has a new
 simulation for each segment; the session keeps the connections, the counters
 and the clock over all of them. A Monte Carlo batch, a sweep and a solve
 have no ground link.
@@ -37,12 +38,14 @@ have no ground link.
 
 from __future__ import annotations
 
+import hashlib
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 from ..config import registry
-from . import extension
+from . import commands, extension
 from .description import describe
 
 ADDRESS = "127.0.0.1"  # this computer only (decision TLM-2)
@@ -50,6 +53,7 @@ DEFAULT_PORT = 10015
 TRANSPORTS = ("tcp", "udp")
 #: After every other task of the simulation (engine.service, engine.landmark_navigation).
 _TASK, _TASK_PRIORITY = "groundLinkTask", -1000
+_COMMAND_TASK = "groundCommandTask"  # before every other task
 _LOOK_S = 0.1  # [s] while waiting for the ground tool, between two looks at the cancel flag
 
 
@@ -62,16 +66,29 @@ class LinkSettings:
     """How a run talks to the ground tool. They belong to the run, not to
     the scenario (decision GL-8)."""
 
-    port: int = DEFAULT_PORT  # TCP: the ground tool connects to it. UDP: the packets go to it. The next spacecraft: +1
+    # TCP: the ground tool connects to it. UDP: the packets go to it. The next spacecraft: +1. None: no ground tool,
+    # for a run that only repeats commands
+    port: int | None = DEFAULT_PORT
     transport: str = "tcp"
     interval_s: float = 1.0  # [s] of simulation time between two packets of a kind; 0: each step
     wait_s: float = 60.0  # [s] TCP: the first step waits for the ground tool, at most so long; 0: do not wait
+    commands: bool = False  # whether the ground tool may send commands
+    command_port: int | None = None  # UDP: where the commands arrive. The next spacecraft: +1
+    record_dir: str | None = None  # where the commands are recorded, each before it acts; None: only in LinkReport.record
+    repeat: tuple[tuple[str, str], ...] = ()  # (spacecraft, text of a record): its commands at their steps again
 
     def __post_init__(self):
         if self.transport not in TRANSPORTS:
             raise ValueError(f"the ground link has no transport {self.transport!r}, only {' and '.join(TRANSPORTS)}")
-        if not 1 <= self.port <= 65535:
-            raise ValueError(f"port {self.port} is out of range (1 to 65535)")
+        for port in (self.port, self.command_port):
+            if port is not None and not 1 <= port <= 65535:
+                raise ValueError(f"port {port} is out of range (1 to 65535)")
+        if self.port is None and not self.repeat:
+            raise ValueError("the ground link needs a port")
+        if self.commands and self.transport == "udp" and self.command_port is None:
+            raise ValueError("commands over UDP need a second port")
+        if self.commands and self.repeat:
+            raise ValueError("a run that repeats commands takes no others")
         if not self.interval_s >= 0.0:
             raise ValueError("the interval between the packets must be 0 s or more")
         if not self.wait_s >= 0.0:
@@ -83,19 +100,32 @@ class LinkReport:
     """What the link of one spacecraft did."""
 
     spacecraft: str
-    port: int
+    port: int | None
     packets_sent: int
     packets_not_sent: int
     closed_slow: int  # connections that ended because the ground tool was too slow
     closed_invalid: int  # and because it sent bytes that are no packet
+    commands_accepted: int = 0
+    commands_refused: int = 0
+    commands_late: int = 0  # that came after the last step; known once the session is closed
+    commands_not_reached: int = 0  # of the record that the run repeats, after its last step
+    record: str = ""  # the commands that acted, a line each
 
 
-def settings_from(text: str, wait_s: float = LinkSettings.wait_s) -> LinkSettings:
-    """``"tcp:10015"`` or ``"udp:10015"``, as the command line takes it."""
-    transport, separator, port = text.partition(":")
-    if not (separator and port.isdecimal()):
+def settings_from(text: str) -> LinkSettings:
+    """``"tcp:10015"``, ``"udp:10015"`` or, with a port for commands,
+    ``"udp:10015:10025"``, as the command line takes it."""
+    transport, *ports = text.split(":")
+    if not (1 <= len(ports) <= 1 + (transport == "udp") and all(port.isdecimal() for port in ports)):
         raise ValueError(f"{text!r} is not a transport and a port, such as tcp:{DEFAULT_PORT}")
-    return LinkSettings(int(port), transport, wait_s=wait_s)
+    return LinkSettings(int(ports[0]), transport, command_port=int(ports[1]) if len(ports) == 2 else None)
+
+
+def record_name(spacecraft: str) -> str:
+    """The file with the commands of ``spacecraft``."""
+    from ..sil.trace import folder_name
+
+    return f"ground_commands_{folder_name(spacecraft)}.txt"
 
 
 def unavailable() -> str | None:
@@ -119,6 +149,7 @@ class GroundLinkSession:
         self.settings = settings or LinkSettings()
         self._should_cancel, self._on_waiting = should_cancel, on_waiting
         self._links: dict[str, object] = {}  # spacecraft -> GroundLink of the extension
+        self._states: dict[str, object] = {}  # spacecraft -> its CommandState
         self._identifiers: dict[str, int] = {}
         self._modules: list = []  # of the simulation that runs now: Basilisk keeps no reference
         self._start_now = False
@@ -133,7 +164,9 @@ class GroundLinkSession:
         """Do not wait any longer for a ground tool (from any thread)."""
         self._start_now = True
 
-    def port_of(self, spacecraft: str) -> int:
+    def port_of(self, spacecraft: str) -> int | None:
+        if self.settings.port is None:
+            return None
         return self.settings.port + list(self._links).index(spacecraft)
 
     def attach(self, service) -> None:
@@ -146,37 +179,83 @@ class GroundLinkSession:
         offset_ns = round(service.mission_elapsed_offset_s * 1e9)
         sim = service.scSim
         period_ns = macros.sec2nano(service.scenario.sim_settings.dynamics_task_rate_s)
+        sim.procList[0].addTask(sim.CreateNewTask(_COMMAND_TASK, period_ns), -_TASK_PRIORITY)
         sim.procList[0].addTask(sim.CreateNewTask(_TASK, period_ns), _TASK_PRIORITY)
         first = not self._links
+        if first:
+            self._check(service)
         for index, spacecraft in enumerate(service.spacecraft_handles):
-            found = describe(service, spacecraft)
+            bridge = service.sil_bridges.get(spacecraft)
+            found = describe(service, spacecraft, bridge.declared if bridge is not None else None)
             if first:
                 self._links[spacecraft] = self._open(index, spacecraft, service)
+                self._states[spacecraft] = self._commands(spacecraft, found.description)
                 self._identifiers[spacecraft] = found.description.identifier
             elif self._identifiers.get(spacecraft) != found.description.identifier:
                 raise GroundLinkError(f"the packets of {spacecraft} changed between two segments of the run, "
                                       "so the ground tool's file would be wrong for the rest of it")
-            interval_ns = round(self.settings.interval_s * 1e9)
-            module = extension.telemetry(found, self._links[spacecraft],
-                                         {packet.apid: interval_ns for packet in found.description.packets}, offset_ns)
-            sim.AddModelToTask(_TASK, module)
-            self._modules.append(module)
+            self._add_commands(service, spacecraft, offset_ns, bridge)
+            if self.settings.port is not None:
+                interval_ns = round(self.settings.interval_s * 1e9)
+                module = extension.telemetry(found, self._links[spacecraft],
+                                             {packet.apid: interval_ns for packet in found.description.packets}, offset_ns)
+                sim.AddModelToTask(_TASK, module)
+                self._modules.append(module)
         if first:
             self._wait()
+
+    def _check(self, service) -> None:
+        """The records are for spacecraft of this scenario."""
+        for spacecraft, _ in self.settings.repeat:
+            if spacecraft not in service.spacecraft_handles:
+                raise GroundLinkError(f"the commands to repeat are for {spacecraft}, which is not in this scenario")
+
+    def _commands(self, spacecraft: str, description):
+        """The commands of the whole run: which there are, and the record."""
+        from Basilisk.architecture.bskLogging import BasiliskError
+
+        state = commands.state_of(description)
+        state.takeCommands(self.settings.commands)
+        try:
+            if self.settings.commands and self.settings.record_dir is not None:
+                state.recordTo(str(Path(self.settings.record_dir) / record_name(spacecraft)))
+            for name, record in self.settings.repeat:
+                if name == spacecraft:
+                    state.repeat(record)
+        except BasiliskError as error:
+            self.close()
+            raise GroundLinkError(f"{spacecraft}: {error}") from None
+        return state
+
+    def _add_commands(self, service, spacecraft: str, offset_ns: int, bridge) -> None:
+        """The module that takes the commands, first in the step. Only in a
+        run that takes or repeats some do its messages reach other modules."""
+        module = extension.extension().GroundCommands()
+        module.ModelTag = "GroundCommands"
+        module.setLink(self._links[spacecraft], self._states[spacecraft], offset_ns)
+        if self.settings.commands or any(name == spacecraft for name, _ in self.settings.repeat):
+            self._modules += commands.connect(service, spacecraft, module, service.dyn_task_name, bridge is None)
+        if bridge is not None:
+            bridge.ground = commands.ProgramCommands(module, self._links[spacecraft])
+        service.scSim.AddModelToTask(_COMMAND_TASK, module)
+        self._modules.append(module)
 
     def _open(self, index: int, spacecraft: str, service):
         from Basilisk.architecture.bskLogging import BasiliskError
 
         from ..engine.time_system import tai_ns_since_1958
 
-        port = self.settings.port + index
-        if port > 65535:
-            raise GroundLinkError(f"{spacecraft} would have the port {port}, over 65535: choose a lower first port")
         link = extension.extension().GroundLink()
         link.setStart(tai_ns_since_1958(service.scenario.epoch_utc))
+        if self.settings.port is None:
+            return link
+        port = self.settings.port + index
+        command_port = self.settings.command_port + index if self.settings.command_port is not None else 0
+        if max(port, command_port) > 65535:
+            raise GroundLinkError(f"{spacecraft} would have the port {max(port, command_port)}, over 65535: choose a lower first port")
         limit_s = float(registry.value("ground_link.send_limit_s", service.scenario))
         try:
-            link.open(self.settings.transport == "tcp", port, 0, limit_s)
+            link.open(self.settings.transport == "tcp", port, command_port, limit_s)
         except BasiliskError as error:
             self.close()
             raise GroundLinkError(str(error)) from None
@@ -185,7 +264,7 @@ class GroundLinkSession:
     def _wait(self) -> None:
         """For a ground tool on each port. When none has come at the limit, the run does not start: it would
         run to its end and nobody would see it."""
-        if self.settings.transport != "tcp" or self.settings.wait_s == 0.0:
+        if self.settings.port is None or self.settings.transport != "tcp" or self.settings.wait_s == 0.0:
             return
         end_s = time.monotonic() + self.settings.wait_s
         for spacecraft, link in self._links.items():
@@ -206,26 +285,47 @@ class GroundLinkSession:
 
     def summary_lines(self) -> list[str]:
         """What each link has done, for a person."""
+        return [line for report in self.reports() for line in self._lines_of(report)]
+
+    def _lines_of(self, report: LinkReport) -> list[str]:
         lines = []
-        for report in self.reports():
+        if self.settings.port is not None:
             lines.append(f"Ground link of {report.spacecraft} ({self.settings.transport.upper()}, {ADDRESS}, port "
                          f"{report.port}): {report.packets_sent} packets sent, {report.packets_not_sent} not sent")
-            if report.closed_slow:
-                lines.append(f"  closed the connection {report.closed_slow} time(s): the ground tool read more slowly "
-                             "than the run sends")
-            if report.closed_invalid:
-                lines.append(f"  closed the connection {report.closed_invalid} time(s): the ground tool sent bytes that "
-                             "are no space packet")
-            if self.settings.transport == "udp":
-                lines.append("  over UDP the run cannot see whether a packet arrived: compare with the sequence counts "
-                             "in the ground tool")
+        for count, text in (
+                (report.closed_slow, "closed the connection {} time(s): the ground tool read more slowly than the run sends"),
+                (report.closed_invalid, "closed the connection {} time(s): the ground tool sent bytes that are no space "
+                                        "packet"),
+                (report.commands_late, "{} command(s) came after the last step and did nothing")):
+            if count:
+                lines.append(f"  {text.format(count)}")
+        if self.settings.transport == "udp" and self.settings.port is not None:
+            lines.append("  over UDP the run cannot see whether a packet arrived: compare with the sequence counts in the "
+                         "ground tool")
+        if self.settings.commands or report.commands_refused:
+            lines.append(f"  {report.commands_accepted} command(s) accepted, {report.commands_refused} refused")
+        if any(name == report.spacecraft for name, _ in self.settings.repeat):
+            lines.append(f"Commands of {report.spacecraft} repeated: {report.record.count(chr(10))}"
+                         + (f"; {report.commands_not_reached} are after the end of this run" if report.commands_not_reached
+                            else ""))
         return lines
+
+    def note(self, result) -> None:
+        """Into the results: what the links did, and which commands took part."""
+        result.ground_link = self.reports()
+        if result.provenance is not None:
+            result.provenance = replace(result.provenance, ground_commands=[
+                {"spacecraft": report.spacecraft, "record": record_name(report.spacecraft),
+                 "sha256": hashlib.sha256(report.record.encode("utf-8")).hexdigest(), "count": report.record.count("\n")}
+                for report in result.ground_link if report.record])
 
     def reports(self) -> list[LinkReport]:
         """What each link has done so far."""
         counters = extension.extension().GroundLink
         return [LinkReport(spacecraft, self.port_of(spacecraft), link.counter(counters.PacketsSent),
-                           link.counter(counters.PacketsNotSent), link.closedSlow(), link.closedInvalid())
+                           link.counter(counters.PacketsNotSent), link.closedSlow(), link.closedInvalid(),
+                           link.counter(counters.CommandsAccepted), link.counter(counters.CommandsRefused),
+                           link.commandsLate(), self._states[spacecraft].notReached(), self._states[spacecraft].record())
                 for spacecraft, link in self._links.items()]
 
     def close(self) -> None:

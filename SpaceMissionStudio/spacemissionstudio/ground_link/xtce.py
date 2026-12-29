@@ -22,13 +22,16 @@
 from __future__ import annotations
 
 import re
+import sys
 import xml.etree.ElementTree as ET
 
 from ..fsw_export.packets import SCALARS
 from ..fsw_export.xtce import PRIMARY_HEADER, XtceDocument, clean_text
-from .model import VERSION, Description, Limits, Value
+from .commands import ANSWER_APID, COMMAND_APID, REASONS
+from .model import VERSION, Argument, CommandType, Description, Limits, Packet, Value
 
 FILE_NAME = "ground_link.xtce.xml"
+_COMMAND_PACKET = "CCSDS_COMMAND"
 _SORTS = {"float": "float", "signed": "int", "unsigned": "uint"}
 
 
@@ -49,7 +52,88 @@ def xtce(description: Description) -> str:
         base = ET.SubElement(container, "BaseContainer", {"containerRef": "CCSDSPacket"})
         ET.SubElement(ET.SubElement(base, "RestrictionCriteria"), "Comparison",
                       {"parameterRef": "CCSDS_APID", "value": str(packet.apid)})
+        if packet.apid == ANSWER_APID:
+            for command in description.commands:
+                _answers_to(document, packet, command)
+    if description.commands:
+        _commands(document, description)
     return document.text()
+
+
+def _answers_to(document: XtceDocument, packet: Packet, command: CommandType) -> None:
+    """The answer to one command, accepted and refused: what a ground tool waits for after it sent the command."""
+    for name, comparison in ((f"{command.name}_ACCEPTED", "=="), (f"{command.name}_REFUSED", "!=")):
+        container = document.container(name, [])
+        base = ET.SubElement(container, "BaseContainer", {"containerRef": packet.name})
+        rules = ET.SubElement(ET.SubElement(base, "RestrictionCriteria"), "ComparisonList")
+        ET.SubElement(rules, "Comparison", {"parameterRef": f"{packet.name}__command", "value": command.name})
+        ET.SubElement(rules, "Comparison", {"parameterRef": f"{packet.name}__refused_because",
+                                            "comparisonOperator": comparison, "value": REASONS[0]})
+
+
+def _commands(document: XtceDocument, description: Description) -> None:
+    """``CommandMetaData``: the abstract command has the packet's
+    identification and sequence, each command its length, the identifier of
+    the description, its code and its arguments."""
+    part, types = ET.SubElement(document.root, "CommandMetaData"), ET.Element("ArgumentTypeSet")
+    if any(command.arguments for command in description.commands):  # XTCE allows no empty set
+        part.append(types)
+    listed = ET.SubElement(part, "MetaCommandSet")
+    base = ET.SubElement(listed, "MetaCommand", {"name": _COMMAND_PACKET, "abstract": "true"})
+    entries = ET.SubElement(ET.SubElement(base, "CommandContainer", {"name": _COMMAND_PACKET}), "EntryList")
+    _fixed(entries, "PACKET_ID", 0x1000 | COMMAND_APID, 2)
+    _fixed(entries, "SEQUENCE", 0xC000, 2)
+    for code, command in enumerate(description.commands, start=1):
+        element = ET.SubElement(listed, "MetaCommand", {"name": command.name, "shortDescription": clean_text(command.text)})
+        ET.SubElement(element, "BaseMetaCommand", {"metaCommandRef": _COMMAND_PACKET})
+        if command.arguments:
+            arguments = ET.SubElement(element, "ArgumentList")
+            for argument in command.arguments:
+                ET.SubElement(arguments, "Argument", {
+                    "name": argument.name, "argumentTypeRef": _argument_type(types, command, argument),
+                    "shortDescription": clean_text(argument.text)})
+        container = ET.SubElement(element, "CommandContainer", {"name": command.name})
+        entries = ET.SubElement(container, "EntryList")
+        # The octets after the primary header, less one: identifier, code, arguments.
+        _fixed(entries, "LENGTH", 5 + sum(argument.octets for argument in command.arguments), 2)
+        _fixed(entries, "DESCRIPTION", description.identifier, 4)
+        _fixed(entries, "CODE", code, 2)
+        for argument in command.arguments:
+            ET.SubElement(entries, "ArgumentRefEntry", {"argumentRef": argument.name})
+        ET.SubElement(container, "BaseContainer", {"containerRef": _COMMAND_PACKET})
+        accepted = ET.SubElement(ET.SubElement(element, "VerifierSet"), "AcceptedVerifier")
+        ET.SubElement(accepted, "ContainerRef", {"containerRef": f"{command.name}_ACCEPTED"})
+        ET.SubElement(accepted, "CheckWindow", {"timeToStopChecking": "PT10S",
+                                                "timeWindowIsRelativeTo": "timeLastVerifierPassed"})
+
+
+def _fixed(entries: ET.Element, name: str, number: int, octets: int) -> None:
+    ET.SubElement(entries, "FixedValueEntry", {"name": name, "binaryValue": f"{number:0{2 * octets}X}",
+                                               "sizeInBits": str(8 * octets)})
+
+
+def _argument_type(types: ET.Element, command: CommandType, argument: Argument) -> str:
+    """The type of one argument, which it has for itself."""
+    name = f"{command.name}_{argument.name}"
+    if argument.choices:
+        element = ET.SubElement(types, "EnumeratedArgumentType", {"name": name})
+        ET.SubElement(element, "UnitSet")
+        ET.SubElement(element, "IntegerDataEncoding", {"sizeInBits": "8", "encoding": "unsigned"})
+        listed = ET.SubElement(element, "EnumerationList")
+        for number, choice in enumerate(argument.choices):
+            ET.SubElement(listed, "Enumeration", {"value": str(number), "label": choice})
+        return name
+    element = ET.SubElement(types, "FloatArgumentType", {"name": name, "sizeInBits": "64"})
+    units = ET.SubElement(element, "UnitSet")
+    if argument.unit:
+        ET.SubElement(units, "Unit").text = clean_text(argument.unit)
+    ET.SubElement(element, "FloatDataEncoding", {"sizeInBits": "64", "encoding": "IEEE754_1985"})
+    ranges = {side: repr(bound) for side, bound, open_end in (
+        ("minInclusive", argument.lowest, -sys.float_info.max), ("maxInclusive", argument.highest, sys.float_info.max))
+        if bound != open_end}
+    if ranges:
+        ET.SubElement(ET.SubElement(element, "ValidRangeSet"), "ValidRange", ranges)
+    return name
 
 
 def _header(document: XtceDocument) -> None:

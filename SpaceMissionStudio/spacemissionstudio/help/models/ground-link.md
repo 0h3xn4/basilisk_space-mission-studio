@@ -83,8 +83,8 @@ gets into its range or out of it.
 | `ECLIPSE` | The illumination gets below 1 | Info |
 | `CONTACT` | A ground station gets visible | Info |
 | `THRUSTER` | A thruster starts to push | Info |
-| `WHEEL_LIMIT` | A wheel gets to its largest speed | Error |
-| `BATTERY_LIMIT` | The charge gets below the lowest planned charge | Error |
+| `WHEEL_LIMIT` | A wheel gets to its largest speed | Warning |
+| `BATTERY_LIMIT` | The charge gets below the lowest planned charge, or to 0 without a plan | Warning |
 
 - An event has the time of its step. **Results › Events** finds the time
   between two steps after the run. So an event of the ground link is later

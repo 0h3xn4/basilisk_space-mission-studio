@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import sys
 from dataclasses import dataclass
 
 from ..fsw_export.packets import SCALARS
@@ -77,17 +78,56 @@ class Packet:
 
 
 @dataclass(frozen=True)
+class Argument:
+    """One number that a command takes: any from ``lowest`` to ``highest``,
+    or one of the ``choices``, which stand for 0, 1, ..."""
+
+    name: str
+    text: str
+    unit: str | None = None
+    lowest: float = -sys.float_info.max
+    highest: float = sys.float_info.max
+    choices: tuple[str, ...] = ()
+
+    @property
+    def octets(self) -> int:
+        return 1 if self.choices else 8  # else a 64-bit float
+
+    @property
+    def bounds(self) -> tuple[float, float]:
+        return (0.0, len(self.choices) - 1.0) if self.choices else (self.lowest, self.highest)
+
+
+@dataclass(frozen=True)
+class CommandType:
+    """A command that a run takes."""
+
+    name: str  # in the ground tool
+    text: str
+    effect: str  # what it does: a name in commands.EFFECTS
+    arguments: tuple[Argument, ...] = ()
+    recorded_as: str = ""  # its name in the record, when that is another one
+
+    @property
+    def record_name(self) -> str:
+        return self.recorded_as or self.name
+
+
+@dataclass(frozen=True)
 class Description:
     spacecraft: str
     scenario: str
     packets: tuple[Packet, ...]
     left_out: str = ""  # why there is no packet of a flight software port; "" when there is
+    commands: tuple[CommandType, ...] = ()  # the code of a command is its place here, from 1
 
     @property
     def identifier(self) -> int:
         """32 bits of a hash of all that the bytes depend on."""
         layout = {"version": VERSION, "packets": [[p.apid, p.name, [[v.name, v.kind, v.unit] for v in p.values]]
-                                                  for p in self.packets]}
+                                                  for p in self.packets],
+                  "commands": [[c.name, c.effect, [[a.name, a.unit, a.bounds, a.choices] for a in c.arguments]]
+                               for c in self.commands]}
         return int(hashlib.sha256(json.dumps(layout).encode()).hexdigest()[:8], 16)
 
 

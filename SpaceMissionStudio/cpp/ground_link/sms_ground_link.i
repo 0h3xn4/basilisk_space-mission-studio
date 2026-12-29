@@ -23,6 +23,7 @@
 
 %{
 #include "groundLink.h"
+#include "groundCommands.h"
 #include "groundTelemetry.h"
 #include "portTelemetry.h"
 %}
@@ -37,6 +38,14 @@ from Basilisk.architecture.swig_common_model import *
 %include "groundLink.h"
 %include "groundTelemetry.h"
 %include "portTelemetry.h"
+
+%include "architecture/msgPayloadDefC/DeviceCmdMsgPayload.h"
+%include "architecture/msgPayloadDefC/DeviceStatusMsgPayload.h"
+%include "architecture/msgPayloadDefC/RWAvailabilityMsgPayload.h"
+struct DeviceCmdMsg_C;
+struct DeviceStatusMsg_C;
+struct RWAvailabilityMsg_C;
+%include "groundCommands.h"
 
 %pythoncode %{
 import sys

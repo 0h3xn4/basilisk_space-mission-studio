@@ -125,9 +125,7 @@ def run(scenario, out_dir=None, allow_scripts: bool = False, ground_link=None):
         from .ground_link.session import GroundLinkSession
 
         with GroundLinkSession(ground_link) as session:
-            result = _run(scenario, out_dir, allow_scripts, session)
-            result.ground_link = session.reports()
-            return result
+            return _run(scenario, out_dir, allow_scripts, session)
     return _run(scenario, out_dir, allow_scripts, None)
 
 
@@ -148,19 +146,21 @@ def _run(scenario, out_dir, allow_scripts: bool, session):
     return result
 
 
-def ground_link_description(scenario, base_dir=None) -> list:
+def ground_link_description(scenario, base_dir=None, programs=None) -> list:
     """The packets that a run of ``scenario`` sends over the ground link: a
     ``ground_link.model.Description`` for each spacecraft, with ``packets``,
-    their ``values``, units and limits.
+    their ``values``, units and limits, and ``commands``.
 
     :param base_dir: the folder of the scenario file, for files it names.
+    :param programs: ``{spacecraft: program}`` for a SIL run: each program is
+        started, asked which commands it takes, and ended.
     """
     from .ground_link.description import descriptions_of
 
-    return descriptions_of(scenario, str(base_dir) if base_dir is not None else None)
+    return descriptions_of(scenario, str(base_dir) if base_dir is not None else None, programs)
 
 
-def ground_link_files(scenario, folder, ground_link=None, base_dir=None) -> list[Path]:
+def ground_link_files(scenario, folder, ground_link=None, base_dir=None, programs=None) -> list[Path]:
     """Write the files a ground tool needs into ``folder``: for each
     spacecraft a folder with ``ground_link.xtce.xml`` (XTCE 1.2) and a page of
     text. Returns their paths.
@@ -168,10 +168,12 @@ def ground_link_files(scenario, folder, ground_link=None, base_dir=None) -> list
     :param ground_link: the ``ground_link.session.LinkSettings`` of the run,
         for the page of text.
     :param base_dir: the folder of the scenario file, for files it names.
+    :param programs: ``{spacecraft: program}`` for a SIL run: each program is
+        started, asked which commands it takes, and ended.
     """
     from .ground_link.files import write_files
 
-    return write_files(scenario, folder, ground_link, str(base_dir) if base_dir is not None else None)
+    return write_files(scenario, folder, ground_link, str(base_dir) if base_dir is not None else None, programs)
 
 
 def summary(result) -> list:

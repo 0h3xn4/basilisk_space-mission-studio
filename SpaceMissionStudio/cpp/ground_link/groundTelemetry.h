@@ -54,7 +54,8 @@ class GroundTelemetry : public SysModel {
 
     /// @brief The APID of the packets of events. Without it none is sent.
     /// @param apid the identifier
-    void setEventApid(int apid);
+    /// @param programKind the kind of the events that a flight software program reports
+    void setEventApid(int apid, int programKind);
 
     /// @brief Watches a value for an event, which begins when the value gets into its range and ends when it leaves it.
     ///
@@ -102,12 +103,13 @@ class GroundTelemetry : public SysModel {
     };
 
     void look(const sms::link::Time& time);
+    void event(const sms::link::Time& time, int kind, int severity, bool begins, int part, const std::string& text);
 
     GroundLink* link_ = nullptr;
     std::uint64_t offsetNs_ = 0;
     std::vector<Entry> packets_;
     std::vector<Watch> watches_;
-    int eventApid_ = -1;
+    int eventApid_ = -1, programKind_ = 0;
     std::vector<std::uint8_t> buffer_;
     std::vector<std::size_t> ends_;  // of each packet in buffer_
 };

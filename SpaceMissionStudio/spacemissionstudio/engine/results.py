@@ -191,11 +191,15 @@ class RunProvenance:
     # set_message_field, slice TR-R5-19): each one's mission time and UTC, kind ("state" or "message"),
     # target, field, index, value before and after, unit. Empty for every other run, and in a record from before.
     debug_edits: list[dict[str, object]] = field(default_factory=list)
+    # Commands of a ground tool took part, live or from a record (ground_link, decision GL-7): for each
+    # spacecraft with some, their count, the name of the record and its SHA-256. The scenario alone does not
+    # give this run again, the record does. Empty for every other run, and in a record from before.
+    ground_commands: list[dict[str, object]] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         record = asdict(self)
         for key in ("value_marks", "presets", "imports", "models", "plugins", "overrides",
-                    "monte_carlo_case", "firmware", "debug_edits"):  # recorded only when there are some: a run's record is as before
+                    "monte_carlo_case", "firmware", "debug_edits", "ground_commands"):  # recorded only when there are some: a run's record is as before
             if not record[key]:
                 del record[key]
         return record
@@ -213,6 +217,8 @@ class RunProvenance:
         if self.overrides:  # decision OV-8: an output says that its run was overridden
             lines.append(f"Overrides {len(self.overrides)}: "
                          + ", ".join(f"{record.get('kind')} {record.get('target')}" for record in self.overrides))
+        lines += [f"Live commands {record['count']} for {record['spacecraft']}, record SHA-256 {record['sha256']}"
+                  for record in self.ground_commands]
         for key, record in sorted(self.data_files.items()):
             name = Path(str(record.get("path", key))).name
             digest = record.get("sha256")

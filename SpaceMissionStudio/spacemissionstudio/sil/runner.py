@@ -276,6 +276,7 @@ class _Flight:
             report.warnings.append("not exported from SpaceMissionStudio (no configuration digest)")
         elif hello.config_digest != report.scenario_config_digest:
             report.warnings.append("stale export: built from another configuration than this scenario's")
+        self.bridge.declared = list(hello.commands)
         commands = _commands(self.flown, self.spacecraft)
         note = commands.check(hello)
         if note:
@@ -415,6 +416,22 @@ class SilLoop:
                            self.hold_steps, self.notes, duration_s)
         self.flights[0].report.others = [f.report for f in self.flights[1:]]
 
+    @property
+    def bridges(self) -> dict:
+        """The bridge of each program, by its spacecraft."""
+        return {flight.spacecraft: flight.bridge for flight in self.flights}
+
+    def ask_programs(self) -> None:
+        """Starts each program until it has said which commands it takes
+        (``bridge.declared``), and ends it: no step is flown."""
+        try:
+            for flight in self.flights:
+                flight.start(None)
+                flight.connect(lambda: False)
+        finally:
+            for flight in reversed(self.flights):
+                flight.close()
+
     def fly(self, service, on_progress: Callable | None = None, should_cancel: Callable[[], bool] | None = None,
             on_started: Callable[[int, str], None] | None = None,
             on_live: Callable[[LiveState], None] | None = None):
@@ -431,7 +448,7 @@ class SilLoop:
             try:
                 for flight in flights:
                     flight.connect(cancel)
-                service.ground_link = self.options.ground_link
+                service.ground_link, service.sil_bridges = self.options.ground_link, self.bridges
                 _initialize(service)
                 progress = _with_live(on_progress, on_live, main.spacecraft, main.comparator, main.report,
                                       main.expected_steps, self.options.stop_above)
