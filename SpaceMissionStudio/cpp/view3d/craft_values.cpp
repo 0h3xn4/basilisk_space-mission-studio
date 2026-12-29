@@ -136,26 +136,26 @@ quaternion(const Turn& dcm)
     const double twice = std::sqrt(std::max(squares[static_cast<std::size_t>(largest)], 0.0));
     const double x = m[5] - m[7], y = m[6] - m[2], z = m[1] - m[3];
     const double xy = m[1] + m[3], xz = m[2] + m[6], yz = m[5] + m[7];
-    std::array<double, 4> q{};
+    std::array<double, 4> q{}; // q1, q2, q3 and the scalar part q4
     switch (largest) {
         case 0:
-            q = {twice * twice, x, y, z};
+            q = {x, y, z, twice * twice};
             break;
         case 1:
-            q = {x, twice * twice, xy, xz};
+            q = {twice * twice, xy, xz, x};
             break;
         case 2:
-            q = {y, xy, twice * twice, yz};
+            q = {xy, twice * twice, yz, y};
             break;
         default:
-            q = {z, xz, yz, twice * twice};
+            q = {xz, yz, twice * twice, z};
             break;
     }
     double size = 0.0;
     for (const double part : q) {
         size += part * part;
     }
-    const double scale = (q[0] < 0.0 ? -1.0 : 1.0) / std::sqrt(size);
+    const double scale = (q[3] < 0.0 ? -1.0 : 1.0) / std::sqrt(size);
     for (double& part : q) {
         part *= scale;
     }
@@ -243,10 +243,11 @@ attitudeSheet(const MissionData& data, std::size_t craft, std::size_t frame, Ref
         angles = yawPitchRoll(dcm);
     }
     const QString deg = QStringLiteral("deg");
-    sheet.rows = {{QStringLiteral("q0 (scalar)"), number(q[0], 6), {}},
-                  {QStringLiteral("q1"), number(q[1], 6), {}},
-                  {QStringLiteral("q2"), number(q[2], 6), {}},
-                  {QStringLiteral("q3"), number(q[3], 6), {}},
+    sheet.rows = {{QStringLiteral("Quaternion (Markley and Crassidis)"), {}, {}},
+                  {QStringLiteral("q1"), number(q[0], 6), {}},
+                  {QStringLiteral("q2"), number(q[1], 6), {}},
+                  {QStringLiteral("q3"), number(q[2], 6), {}},
+                  {QStringLiteral("q4 (scalar)"), number(q[3], 6), {}},
                   {QStringLiteral("Euler angles, 3-2-1"), {}, {}},
                   {QStringLiteral("Yaw"), degrees(angles.yaw, false), deg},
                   {QStringLiteral("Pitch"), degrees(angles.pitch, false), deg},

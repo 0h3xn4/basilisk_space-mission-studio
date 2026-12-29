@@ -439,6 +439,28 @@ def test_the_show_menu_switches_what_is_drawn_and_remembers_it(shown, qtbot):
     assert again.toggle_actions["cones"].isChecked()
 
 
+def test_the_sun_sensors_cones_are_hidden_until_they_are_switched_on(qtbot):
+    """Template 07 has six coarse Sun sensors, whose 110 degree cones hide
+    the spacecraft: none is drawn at first, although the other fields of view
+    are on; "Sun sensor fields of view" shows them (decision VAL-8)."""
+    from spacemissionstudio import api
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    scenario = api.load(api.template("07_attitude_pointing_with_adcs_hardware"))
+    t = np.linspace(0.0, 600.0, 61)  # [s]
+    result = ResultSet(scenario_name=scenario.name)
+    result.add(TimeSeries(f"{scenario.spacecraft[0].name}.position_N", t, ("x", "y", "z"),
+                          np.column_stack([_RADIUS_M + 0 * t, 7.5e3 * t, 0 * t]), units="m"))
+    view, _cursor = _open(qtbot, (scenario, result))
+    switch = view.toggle_actions["sunSensors"]
+    assert not switch.isChecked() and view.toggle_actions["cones"].isChecked()
+    qtbot.waitUntil(lambda: _state(qtbot, view)["toggles"]["sunSensors"] is False, timeout=10000)
+    wait_until_drawn(qtbot, view)
+    assert _state(qtbot, view)["crafts"][0]["cones"] == [False] * 6
+    switch.setChecked(True)
+    qtbot.waitUntil(lambda: all(_state(qtbot, view)["crafts"][0]["cones"]), timeout=10000)
+
+
 def test_a_station_s_line_of_sight_follows_its_elevation(qtbot):
     """A station at 0 deg, 0 deg: its line to the spacecraft is drawn on
     exactly the frames where the spacecraft is above its minimum elevation

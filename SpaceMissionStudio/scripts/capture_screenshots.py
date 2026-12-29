@@ -274,7 +274,7 @@ def capture_mission_view(window, out: Path, spin, wait) -> None:
     view = window.mission_view_widget
     window.show_view(view)
     spin(6.0)  # [s] the globe's textures load
-    hidden = [view.toggle_actions[key] for key in ("axes", "headings", "cones", "estimates", "paths", "trails", "groundTrack")
+    hidden = [view.toggle_actions[key] for key in ("axes", "headings", "cones", "sunSensors", "estimates", "paths", "trails", "groundTrack")
               if view.toggle_actions[key].isChecked()]
     for action in hidden:
         action.setChecked(False)

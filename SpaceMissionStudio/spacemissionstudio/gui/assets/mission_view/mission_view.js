@@ -13,7 +13,8 @@
  *   MV.setView(spec)        the camera: {mode: 'orbit' | 'earth' | 'orrery' | 'follow' | 'instrument', craft, axis,
  *                           item}; 'orrery' is Sun-centred, with the planets (I42-21)
  *   MV.snapshot(frame)      the frame drawn now, as a PNG data URL (Export frames)
- *   MV.setToggle(name, on)  paths, trails, axes, headings, estimates, cones, stations, labels, stars, groundTrack
+ *   MV.setToggle(name, on)  paths, trails, axes, headings, estimates, cones, sunSensors, stations, labels, stars,
+ *                           groundTrack
  *   MV.setQuality(q)        'full' or 'reduced' (2k textures, no atmosphere, pixel ratio 1)
  *   MV.setPlayback(p)       {speed: text, playing: bool} for the overlay
  *   MV.setTemperatures(t)   a spacecraft's parts in a thermal case's colours, frame by frame
@@ -50,7 +51,7 @@ const MV = {
   ready: false, pageReady: false, data: null, frame: 0, style: null, quality: 'full', autoQuality: true,
   autoReduced: false, reduceAboveMs: 50, frameMs: null, dirty: true, view: {mode: 'orbit'}, origin: [0, 0, 0],
   toggles: {paths: true, trails: true, axes: true, headings: true, estimates: true, cones: true, stations: true,
-            labels: true, stars: true, groundTrack: true},
+            labels: true, stars: true, groundTrack: true, sunSensors: true},
   loaded: {earth: '', stars: ''}, textures: {}, playback: {speed: '', playing: false}, live: false,
   crafts: [], stations: [], links: [], rings: [], labels: [], lastRotation: 0, rendererName: '', software: false,
   temperatures: null, contextLost: false, recoveries: 0, recoverTimer: null, recoverTries: 0, sizedTo: '',
@@ -708,7 +709,8 @@ MV.buildCraft = function (c, n) {
       const half = spec[2] ? spec[0] : spec[0] / 2;
       const cone = new THREE.Mesh(MV.coneGeometry(item.p, spec[1], half, slant, 32),
         new THREE.MeshBasicMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide}));
-      cone.userData = {item: k, plume: spec[2]};
+      const sunSensor = !spec[2] && (item.kind === 'coarse_sun_sensor' || item.kind === 'fine_sun_sensor');
+      cone.userData = {item: k, plume: spec[2], toggle: sunSensor ? 'sunSensors' : 'cones'};
       body.add(cone);
       cones.push(cone);
     });
@@ -1210,7 +1212,7 @@ MV.update = function () {
     const instrument = v.mode === 'instrument' && v.craft === n;  // seen from it: its own arrows are not drawn
     c.axes.forEach(function (a) { a.visible = t.axes && !instrument; });
     c.cones.forEach(function (cone) {
-      cone.visible = t.cones && !(instrument && v.item === cone.userData.item && !cone.userData.plume);
+      cone.visible = t[cone.userData.toggle] && !(instrument && v.item === cone.userData.item && !cone.userData.plume);
     });
     c.sunArrow.visible = t.headings && sun !== null && !instrument;
     if (sun) c.sunArrow.setDirection(sun);
