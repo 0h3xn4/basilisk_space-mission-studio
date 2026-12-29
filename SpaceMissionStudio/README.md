@@ -15,7 +15,7 @@ the plots, the checks and the analyses.
 **New here?** Read [Start here](docs/start-here.md). New to satellites
 too? Read [Space basics](docs/space-basics.md) first.
 
-![The 3D View of template 23: a small satellite over the day side of the Earth](docs/images/mission_view.png)
+![The 3D View of template 35: a satellite over Egypt, the ground that its camera sees, and the target in it](docs/images/mission_view.png)
 
 ## Install
 

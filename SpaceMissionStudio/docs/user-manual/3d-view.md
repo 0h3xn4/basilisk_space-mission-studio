@@ -6,7 +6,7 @@ Look at the last run in 3D, or at a run while it runs, on
 The view is part of the app. You install nothing, the app downloads
 nothing and sends nothing.
 
-![Results › 3D View with template 23: the camera Follow beside the satellite, over the day side of the Earth](../images/mission_view.png)
+![Results › 3D View with template 35: the camera Follow above the satellite, over Egypt, with the ground that the satellite's own camera sees and the target in it](../images/mission_view.png)
 
 ## Look at a run
 

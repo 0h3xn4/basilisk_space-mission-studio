@@ -1293,7 +1293,7 @@ class ResultsWidget(QWidget):
             tooltip += "\n\nValues used in place of the ones computed:\n" + "\n".join(changed)
         self.provenance_label.setToolTip(tooltip)
 
-    def set_live_result(self, result: ResultSet, epoch_utc: str | None = None) -> None:
+    def set_live_result(self, result: ResultSet, epoch_utc: str | None = None, final: bool = False) -> None:
         """Updates the plots with one chunk's worth of a still-running
         simulation (see ``gui.run_worker.RunWorker``'s ``progress`` signal /
         :meth:`engine.service.SimulationService.run_live`). Unlike
@@ -1311,6 +1311,10 @@ class ResultsWidget(QWidget):
         firing chunks faster than a full page reload can settle, which
         left the plot visibly stuck). :attr:`figures` are still rebuilt
         from ``result`` on every single call, throttled or not.
+
+        ``final``: no chunk comes after this one (the run ended), so it is
+        always drawn. Without it the plots stayed at the last chunk drawn,
+        short of the run's end by up to that interval (decision LIVE-1).
         """
         is_first_update = self._result is None or set(self._result.series) != set(result.series)
         self._result = result
@@ -1330,8 +1334,8 @@ class ResultsWidget(QWidget):
         # Skipping a chunk's WEBVIEW push only delays the display by at
         # most this interval; self.figures are kept fresh every chunk, a
         # user's own change (plot, layout, axis) redraws at once, and the
-        # final frame always renders when the run ends.
-        push = self._live_redraw_elapsed.elapsed() >= _LIVE_REDRAW_MIN_INTERVAL_MS
+        # run's end (final) is never skipped: no later chunk would draw it.
+        push = final or self._live_redraw_elapsed.elapsed() >= _LIVE_REDRAW_MIN_INTERVAL_MS
         self._allow_stale_events = not push
         try:
             self._update_figure()
