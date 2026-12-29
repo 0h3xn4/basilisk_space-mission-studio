@@ -1,0 +1,11 @@
+# SBN, with its tables of the sample mission and a schedule entry of its own
+$ cfs_sbn_probe sbn 100
+from SBN after 48 ms: message type 0x04, 1 octets
+from SBN after 48 ms: message type 0x01, 416 octets
+from SBN after 1047 ms: message type 0x01, 56 octets
+from SBN after 1048 ms: message type 0x01, 56 octets
+100 requests, 100 answers. Request to answer [ms]: min 0.058, median 0.208, 95 % 186.701, max 186.869
+
+# CI_LAB and TO_LAB, with the tables of cfs_tables.py
+$ cfs_sbn_probe lab 100
+100 requests, 100 answers. Request to answer [ms]: min 5.602, median 6.635, 95 % 6.898, max 7.671
