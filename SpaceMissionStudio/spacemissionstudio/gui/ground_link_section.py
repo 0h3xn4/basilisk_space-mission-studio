@@ -47,7 +47,6 @@ from .widgets import ComboBox, NumberField, SpinBox, connect_while_alive, set_of
 _GROUP = "ground_link"
 _COMMAND_PORT = 10025
 _WAIT_S = 60.0  # [s]
-HOW_TO_PAGE = "docs/user-manual/ground-link.md"
 MODES = ("single", "sil")  # the kinds of run that have a ground link
 
 
@@ -68,7 +67,7 @@ def _settings() -> QSettings:
 class GroundLinkSection(QWidget):
     """The section (module docstring)."""
 
-    how_to_requested = Signal(str)  # a page of the manual
+    how_to_requested = Signal()  # show the how-to of the manual
     switched = Signal()  # on or off, or commands to repeat
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -167,7 +166,7 @@ class GroundLinkSection(QWidget):
         self.folder_button.setToolTip("Open the folder with the files. next_steps.txt says what to do with them.")
         self.folder_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.folder))))
         self.how_to_button = QPushButton("How to see a run in a ground tool")
-        self.how_to_button.clicked.connect(lambda: self.how_to_requested.emit(HOW_TO_PAGE))
+        self.how_to_button.clicked.connect(lambda: self.how_to_requested.emit())
         for widget in (label, self.tool_combo, self.write_button, self.cancel_button, self.folder_button, self.how_to_button):
             row.addWidget(widget)
         row.addStretch(1)

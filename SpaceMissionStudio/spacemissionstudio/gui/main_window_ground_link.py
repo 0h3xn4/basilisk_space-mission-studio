@@ -38,7 +38,7 @@ def connect(window) -> None:
     section = window.run_page.ground_link
     section.set_run_provider(lambda: _run_of(me()))
     window.scenario_editor.ground_link_editor.set_base_dir_provider(lambda: _base_dir(me()))
-    section.how_to_requested.connect(window.open_model_page)
+    section.how_to_requested.connect(lambda: _show_how_to(me()))
     page = window.ground_link_results
     page.repeat_requested.connect(lambda records, name: _repeat(me(), records, name))
 
@@ -48,6 +48,12 @@ def build_results(window) -> GroundLinkResults:
     page.setProperty(INSET_INSIDE, True)
     page.hide()
     return page
+
+
+def _show_how_to(window) -> None:
+    from .help_dialog import GROUND_LINK_DOCS
+
+    window.open_model_page(GROUND_LINK_DOCS)
 
 
 def _base_dir(window) -> str | None:
