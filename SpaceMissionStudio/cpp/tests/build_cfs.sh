@@ -59,3 +59,11 @@ headers() {  # NAME APP...: the folders of headers of these apps, each once
 }
 headers include sch_lab
 headers table_include sc lc hk ds
+# cFS has headers that only include a file of its source by the whole path. CI keeps no source beside the program, so
+# these files and those next to them come along.
+root=$(pwd)
+grep -rhoE "#include \"$root/[^\"]+\"" "$beside" | sed -E "s|.*\"$root/(.+)/[^/]+\"|\1|" | sort -u | while read -r source; do
+  mkdir -p "$beside/sources/$source"
+  find "$source" -maxdepth 1 -name '*.h' -exec cp {} "$beside/sources/$source/" \;
+done
+grep -rlF "#include \"$root/" "$beside" | xargs sed -i "s|#include \"$root/|#include \"../sources/|"
