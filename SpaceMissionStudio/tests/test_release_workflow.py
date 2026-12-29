@@ -352,3 +352,20 @@ def test_the_ground_link_check_counts_whole_packets_only():
     for cut in (packet[:-1], packet + packet[:4]):
         with pytest.raises(ValueError):
             check.count_packets(cut)
+
+
+def test_the_ground_link_check_asks_for_no_file_that_the_packages_leave_out(monkeypatch):
+    """The gravity field, the albedo map and the space weather are in no package (Q-02): the check's run is built
+    without them."""
+    from spacemissionstudio import api
+    from spacemissionstudio.engine import kernels, spaceweather
+    from spacemissionstudio.engine.service import SimulationService
+    from spacemissionstudio.scenarios.catalog import TEMPLATES_DIR
+
+    asked, cached_path = [], kernels.cached_path
+    monkeypatch.setattr(kernels, "cached_path", lambda file: asked.append(file.value) or cached_path(file))
+    monkeypatch.setattr(spaceweather, "resolve_for", lambda *args, **kwargs: pytest.fail("the space weather"))
+    scenario = api.load(next(TEMPLATES_DIR.glob("07_*.json")))
+    _load("check_ground_link").use_packaged_data_only(scenario)
+    SimulationService(scenario).build()
+    assert asked and not {"GGM03S.txt", "Earth_ALB_2018_CERES_All_5x5.csv"} & set(asked)

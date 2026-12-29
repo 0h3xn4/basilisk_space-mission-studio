@@ -6976,7 +6976,7 @@ No assertion was removed or made weaker.
 - `cpp/tests/test_native_view3d.py`:
   `test_a_target_is_seen_from_a_low_orbit` (new, LBL-1).
 - `tests/test_release_workflow.py`: both installers are checked with
-  `packaging/check_ground_link.py`, and what that script counts (new, GL-67).
+  `packaging/check_ground_link.py`, what that script counts, and which files it needs (new, GL-67).
 
 No test was removed or made weaker.
 

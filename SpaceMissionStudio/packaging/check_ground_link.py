@@ -21,10 +21,11 @@ installed Python, outside the checkout::
 
 It runs the first minute of template 07 with the ground link and receives
 the packets on a socket of this computer, as a ground tool does. The run
-has a point mass for the Earth and no albedo: a package has no file for
-them (audit 2026-12 Q-02), and the check downloads nothing. It exits
-with 0 when the extension of Basilisk loads, every packet that the run
-reports arrives, and the results are those of a run without the link.
+has a point mass for the Earth, no albedo and no drag. The packages leave
+out the files for them (audit 2026-12 Q-02), and the check downloads
+nothing. It exits with 0 when the extension of Basilisk loads, every
+packet that the run reports arrives, and the results are those of a run
+without the link.
 """
 
 import socket
@@ -73,6 +74,14 @@ def count_packets(data: bytes) -> int:
     return count
 
 
+def use_packaged_data_only(scenario) -> None:
+    """Switch off what needs a file that the packages leave out (Q-02)."""
+    scenario.gravity.central_body_degree = 0  # the gravity field file
+    scenario.gravity.albedo = False  # the albedo map
+    for spacecraft in scenario.spacecraft:
+        spacecraft.enable_drag = False  # the space weather
+
+
 def main() -> int:
     from spacemissionstudio import api
     from spacemissionstudio.ground_link.extension import extension
@@ -84,9 +93,7 @@ def main() -> int:
         return 1
     scenario = api.load(next(Path(TEMPLATES_DIR).glob("07_*.json")))
     scenario.sim_settings.duration_days = DURATION_DAYS
-    # These two need support data that the packages leave out (Q-02).
-    scenario.gravity.central_body_degree = 0
-    scenario.gravity.albedo = False
+    use_packaged_data_only(scenario)
     alone = api.run(scenario)
     port, data = _free_port(ADDRESS), bytearray()
     tool = threading.Thread(target=_receive, args=(ADDRESS, port, data), daemon=True)
