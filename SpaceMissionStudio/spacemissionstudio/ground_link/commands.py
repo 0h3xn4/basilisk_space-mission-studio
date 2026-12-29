@@ -154,6 +154,7 @@ def state_of(description):
 def connect(service, spacecraft: str, module, task: str, with_wheels: bool) -> list:
     """The messages of ``module`` (``GroundCommands``) into the modules that
     a command acts on. Returns what must live as long as the run."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import messaging
     from Basilisk.simulation import simplePowerSink
 

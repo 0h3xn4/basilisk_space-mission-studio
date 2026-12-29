@@ -153,6 +153,7 @@ class GroundLinkSession:
         """Join the simulation that ``service`` has built and not yet
         initialised (``SimulationService.initialize`` calls this after the
         seeds are assigned)."""
+        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.utilities import macros
 
         self._modules = []
@@ -193,6 +194,7 @@ class GroundLinkSession:
 
     def _commands(self, spacecraft: str, description):
         """The commands of the whole run: which there are, and the record."""
+        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.architecture.bskLogging import BasiliskError
 
         state = commands.state_of(description)
@@ -222,6 +224,7 @@ class GroundLinkSession:
         self._modules.append(module)
 
     def _open(self, index: int, spacecraft: str, service):
+        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.architecture.bskLogging import BasiliskError
 
         from ..engine.time_system import tai_ns_since_1958

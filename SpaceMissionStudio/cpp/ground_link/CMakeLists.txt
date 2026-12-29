@@ -38,6 +38,10 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+if(WIN32)
+  add_compile_definitions(_USE_MATH_DEFINES)  # M_PI for the sources of bsk-sdk, which sets it for Visual C++ only
+endif()
+
 find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Module NumPy)
 execute_process(COMMAND "${Python3_EXECUTABLE}" -c
                         "import bsk_sdk, pathlib; print(pathlib.Path(bsk_sdk.cmake_config_dir()).as_posix(), end='')"

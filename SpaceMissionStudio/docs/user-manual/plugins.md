@@ -164,9 +164,9 @@ def register(api):
 ```
 
 - `run` is a `RunLinks` of `spacemissionstudio.ground_link.writers`. It has
-  the scenario's name, the address, the transport, the folder and one
-  `SpacecraftLink` for each spacecraft, with its port, its description and
-  the text of its XTCE file.
+  the scenario's name, the address, the transport and the folder. It has one
+  `SpacecraftLink` for each spacecraft: its port, its description and the
+  text of its XTCE file.
 - `transports` has what the tool can use, the best first.
 - Give texts only. Start no program and open no connection.
 - The app does not replace a file that it did not write, or that somebody
