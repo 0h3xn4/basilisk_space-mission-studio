@@ -180,7 +180,8 @@ class PayloadDialog(QDialog):
         layout.addLayout(columns)
         layout.addWidget(set_role(QLabel("Bands"), role="section-title"))
         self.bands = BandTableWidget()
-        tag(self.bands.table, "optical.bands")
+        for widget in (self.bands.table, self.bands.add_button, self.bands.remove_button):
+            tag(widget, "optical.bands")
         self.bands.from_list(item.optical.bands)
         layout.addWidget(self.bands)
         self.resize(self.sizeHint())

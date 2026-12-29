@@ -1012,10 +1012,9 @@ Try changing:
 the satellite turns by 1.2 deg while the other wing opens, not 0.04 deg.
 - The drive frequency of the four hinges to 0.04 Hz: the wings open in half the time, with four times the torque.""",
     "55": """\
-What the payloads of an Earth observation satellite give: resolution, swath, signal, sharpness, data and power, \
-from the design and along the run. The satellite is that of template 26. Its payload is a camera with a 300 mm \
-telescope, a panchromatic band and four colour bands. 3.4 hours, pointing at nadir. The camera's values are this \
-example's own.
+What the camera of an Earth observation satellite gives, from its design and along the run. The satellite is that of \
+template 26. The camera has a 300 mm telescope, a panchromatic band and four colour bands, with values of this \
+example's own. 3.4 hours, pointing at nadir.
 
 What to look at:
 - Scenario › Payloads, camera: 1.5 m panchromatic and 6.2 m colour pixels, in a strip 12 km wide.
