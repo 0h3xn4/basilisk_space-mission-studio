@@ -15,6 +15,8 @@
 
 #include "mission_data.h"
 
+#include "footprint.h"
+
 #include <QJsonArray>
 
 namespace sms {
@@ -101,6 +103,14 @@ readCraft(const QJsonObject& spec)
                                    readVector(item[u"b"]), item[u"fov"].toDouble(-1.0),
                                    item[u"plume"].toDouble(-1.0)});
     }
+    for (const QJsonValue given : spec[u"looks"].toArray()) {
+        GroundLook look{given[u"name"].toString(), {}, unit(readVector(given[u"axis"]), {1.0, 0.0, 0.0}),
+                        given[u"horizon"].toDouble(-1.0)};
+        for (const QJsonValue direction : given[u"loop"].toArray()) {
+            look.loop.push_back(unit(readVector(direction), look.axis));
+        }
+        craft.looks.push_back(std::move(look));
+    }
     for (const QJsonValue drive : spec[u"turns"].toArray()) {
         craft.drives.push_back(readDrive(drive.toObject()));
     }
@@ -146,6 +156,27 @@ Table::pose(std::size_t k) const
     return place;
 }
 
+std::optional<Turn>
+MissionData::fixedAxes(std::size_t k) const
+{
+    if (bodyRadius <= 0.0 || !bodyTriangles.empty() || bodyName == u"Sun") {
+        return std::nullopt;
+    }
+    if (!fixedDcm.empty()) {
+        return fixedDcm.bodyTurn(k).back();
+    }
+    if (!bodyAxes.empty()) {
+        return bodyAxes.bodyTurn(k).back();
+    }
+    return rotation.empty() ? std::nullopt : std::optional(Turn::about({0.0, 0.0, 1.0}, -rotation.number(k)));
+}
+
+Ellipsoid
+MissionData::ellipsoid() const
+{
+    return {bodyRadius, bodyRadius * (1.0 - flattening)};
+}
+
 MissionData
 MissionData::read(const QJsonObject& spec)
 {
@@ -168,6 +199,7 @@ MissionData::read(const QJsonObject& spec)
     }
     add(data.bodyAxes, body[u"dcm"]);
     add(data.rotation, body[u"rotation"]);
+    add(data.fixedDcm, body[u"fixed"]);
     add(data.sun, spec[u"sun"]);
     add(data.moon, spec[u"moon"]);
     data.moonRadius = spec[u"moon_radius"].toDouble();
@@ -203,6 +235,7 @@ MissionData::append(const QJsonObject& more)
     add(times, more[u"times"]);
     addTo(rotation, more[u"rotation"]);
     addTo(bodyAxes, more[u"body_dcm"]);
+    addTo(fixedDcm, more[u"body_fixed"]);
     addTo(sun, more[u"sun"]);
     addTo(moon, more[u"moon"]);
     const QJsonArray newCrafts = more[u"crafts"].toArray(), seen = more[u"visible"].toArray();

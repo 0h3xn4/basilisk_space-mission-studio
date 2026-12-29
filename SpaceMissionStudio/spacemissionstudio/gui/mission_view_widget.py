@@ -131,6 +131,7 @@ TOGGLES = (("paths", "Paths"), ("trails", "Trails"), ("axes", "Body axes"),
            ("cones", "Fields of view and plumes"),
            ("stations", "Ground stations and line of sight"), ("labels", "Labels"), ("stars", "Stars"),
            ("groundTrack", "Ground track (geocentric latitude)"),
+           ("footprints", "What the cameras see on the ground"), ("strips", "Ground the cameras have covered"),
            ("orbitValues", "Orbit values (altitude, speed, elements)"),
            ("attitudeValues", "Attitude values (quaternion, Euler angles)"))
 _TOGGLES_OFF = ()  # off until the user turns them on (the ground track is on by default since 2.12.0, Q1)

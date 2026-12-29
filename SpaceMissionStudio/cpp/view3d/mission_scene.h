@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "footprint.h"
 #include "mission_data.h"
 #include "scene.h"
 
@@ -40,6 +41,7 @@ struct MissionStyle
     QColor space, sun, plain, atmosphere, nadir, velocity, station, stationOutline, link, fieldOfView, plume;
     double coneOpacity = 0.22, pathOpacity = 0.45, ringOpacity = 0.5, ringContactOpacity = 0.95;
     double trackOpacity = 0.9, futureTrackOpacity = 0.6;
+    double footprintOpacity = 0.3, stripOpacity = 0.25, beamOpacity = 0.1, footprintPx = 2.0;
     double sunPx = 96.0, stationPx = 14.0, dashPx = 6.0, gapPx = 4.0;
 
     static MissionStyle read(const QJsonObject& spec);
@@ -137,6 +139,22 @@ class MissionScene
         long painted = -1;
         std::vector<float> firstColour;
     };
+    /// One look's outline on the ground, and the strip it has covered.
+    struct Ground
+    {
+        struct Piece
+        {
+            int shape = 0;
+            std::size_t first = 0; ///< of all the strip's corners
+            std::size_t count = 0;
+        };
+        std::size_t craft = 0, look = 0;
+        int outline = 0, area = 0, tail = 0, beam = 0;
+        GroundStrip strip;
+        std::vector<Piece> pieces;
+        std::vector<Vec3> edge; ///< the outline at the frame drawn, for state()
+        std::size_t drawn = 0;  ///< the strip's corners drawn
+    };
     struct Craft
     {
         int model = 0, path = 0, flight = 0, track = 0;
@@ -183,12 +201,15 @@ class MissionScene
     void paint(std::size_t n);
     void paintElements(Elements& elements);
     Vec3 origin() const;
+    Turn bodyTurn() const;
     double rotation() const;
     double craftScale(const CraftData& craft) const;
     Vec3 stationPlace(const StationData& station) const;
     void placeInstrument();
     void drawBody(Scene& scene, bool reduced, const Vec3& light);
     void drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear);
+    void drawGround(std::vector<Item>& clear);
+    void growStrip(Ground& ground);
     void drawArrow(Scene& scene, const Place& place, const Vec3& to, double length, const QColor& colour,
                    double opacity = 1.0) const;
     void drawStations(std::vector<Item>& clear);
@@ -212,6 +233,7 @@ class MissionScene
     int sky_ = 0, rim_ = 0, arrowLine_ = 0, arrowHead_ = 0, dot_ = 0;
     int body_ = 0, moon_ = 0;
     std::vector<Craft> crafts_;
+    std::vector<Ground> grounds_;
     std::vector<Ring> rings_; ///< per station and spacecraft, as links_
     std::vector<Link> links_;
     std::vector<int> orbits_;

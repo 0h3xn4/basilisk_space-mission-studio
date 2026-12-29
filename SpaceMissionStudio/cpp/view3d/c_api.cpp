@@ -118,7 +118,7 @@ givePicture(const QImage& picture, Take take)
 int
 sms_view3d_abi(void)
 {
-    return 2;
+    return 3;
 }
 
 const char*

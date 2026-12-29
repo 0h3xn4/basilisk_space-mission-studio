@@ -84,7 +84,7 @@ from datetime import datetime
 import numpy as np
 
 from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
-from . import scene_segments
+from . import footprint, scene_segments
 from .attitude import mrp_to_dcm  # scene3d.mrp_to_dcm, as the 3D view calls it
 from ..schema.epochs import parse_epoch_utc
 
@@ -141,6 +141,7 @@ class Craft:
     # (engine.body_frames), and what the 3D View calls E; None and "" for elements in EME2000.
     element_dcm_EN: np.ndarray | None = None
     element_frame: str = ""
+    looks: list = field(default_factory=list)  # engine.footprint.GroundLook: what looks at the ground
 
 
 @dataclass
@@ -801,7 +802,7 @@ def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -
             ground_track_deg=np.zeros((0, 2)) if earth else None, equipment=equipment(sc), part_names=part_names,
             part_of_triangle=part_of_triangle, path_times_s=np.zeros(0), turns=turns,
             segments=segments,
-            element_dcm_EN=element_dcm, element_frame=element_frame))
+            element_dcm_EN=element_dcm, element_frame=element_frame, looks=footprint.ground_looks(sc)))
         notes += craft_notes
 
     stations, ups, minimum = [], [], []

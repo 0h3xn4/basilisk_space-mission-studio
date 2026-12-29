@@ -2289,6 +2289,8 @@ draws the items below.
   default. It is lighter than the orbit and in another colour. It is
   solid where the spacecraft has flown, and dashed where it has yet to
   fly;
+* the ground that each camera sees now, and the ground that it has
+  covered so far ([What the cameras see](#what-the-cameras-see));
 * labels, and a panel with the time (ISO 8601 UTC), the time since the
   start and the playback speed;
 * the orbit and the attitude of one spacecraft in numbers, at the top
@@ -2326,6 +2328,61 @@ without a graphics card.
 On a computer without a graphics card (a software renderer such as
 SwiftShader or llvmpipe), the view starts in reduced quality. A choice
 in **Show** stays, and the view does not change it.
+
+#### What the cameras see
+
+A camera that is mounted on a spacecraft shows on the ground, on the
+globe and on the [2D map](#the-2d-map). This helps to see which places a
+camera covers, and when:
+
+* **the outline** is the edge of what the camera sees at the time shown.
+  On the globe, a faint cone goes from the spacecraft down to it. The
+  outline follows the recorded attitude: when the spacecraft turns, the
+  outline moves. When the camera sees past the horizon, the outline
+  closes along the horizon;
+* **the strip** is the ground that the camera has covered from the start
+  of the run to the time shown. Ground that it covered twice looks the
+  same as ground that it covered once.
+
+Both have the colour of the ground track of the spacecraft. They also
+grow while a run is in progress. **Show › What the cameras see on the
+ground** and **Show › Ground the cameras have covered** set each one on
+or off. The map has the same two switches.
+
+**To add a camera:** open **3D model**, then **Equipment**. Add an item
+of the kind **camera** and give it a position, a boresight and a field of
+view. The field of view is the full angle of the cone. Template 43 has
+such a camera.
+
+**When there is nothing to see:**
+
+* the spacecraft has no camera with a boresight and a field of view;
+* the run has no attitude. The view then draws the spacecraft facing the
+  Earth, but this is not where the camera points;
+* the camera looks away from the ground, for example during a slew;
+* the view does not know how the central body turns below the spacecraft.
+
+**How it is worked out.** The app cuts each direction on the edge of the
+field of view with the ellipsoid of the Earth (WGS-84). It uses the
+attitude of the run and the Earth-fixed frame of the run. The scaling of
+the ellipsoid to a sphere is that of the algorithm SIGHT in D. A. Vallado,
+*Fundamentals of Astrodynamics and Applications*. Know these limits:
+
+* the ground is smooth, without mountains. Light goes in straight lines,
+  without refraction;
+* the camera is at the centre of the spacecraft. The ground is hundreds of
+  kilometres away, so the metres in between do not show;
+* the edge of the cone is a polygon of 48 points. Its error is at most
+  about 0.2 % of its radius;
+* between two frames of the view, the spacecraft follows its orbit and
+  turns steadily. Frames more than 45° apart, along the orbit or in
+  attitude, are not joined: the strip then has gaps, and does not show
+  ground that the run does not tell about;
+* clouds, daylight and the quality of a picture play no part.
+
+The outline and the strip are for planning and for reading, not for
+operations. For access times and revisit in numbers, use
+[Coverage and revisit](#coverage-and-revisit).
 
 #### Orbit and attitude values
 
@@ -2428,12 +2485,14 @@ The map is NASA's Blue Marble in an equirectangular projection
   `acos(R / (R + h) cos e) - e` (Wertz and Larson, *Space Mission
   Analysis and Design*, section 5.2). The circle is green and thicker
   while the spacecraft is in view;
+* the outline of what each camera sees at the time shown, and the ground
+  that it has covered so far ([What the cameras see](#what-the-cameras-see));
 * the night side, shaded, and a 30° grid with its labels.
 
 Latitudes are geocentric, as on the globe. They are different from
 geodetic latitudes by approximately 0.19° at most. The **Show** menu of
-the map sets the tracks, the stations, day and night, the grid and the
-labels on or off. The app keeps the choice.
+the map sets the tracks, the stations, what the cameras see, day and
+night, the grid and the labels on or off. The app keeps the choice.
 
 The map follows **Play**,
 the slider and the time cursor. The app draws it live while a run is in

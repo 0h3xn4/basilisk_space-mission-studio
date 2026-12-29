@@ -45,6 +45,12 @@ _FUTURE_TRACK_OPACITY = 0.6  # [-] the ground track still to come (dashed)
 _TRACK_DASH_PX = (6, 4)  # [px] dash and gap of the track still to come, on screen
 
 
+_FOOTPRINT_OPACITY = 0.3  # [-] the ground a camera sees now, inside its outline
+_STRIP_OPACITY = 0.25  # [-] the ground it has covered so far
+_BEAM_OPACITY = 0.1  # [-] each side of the cone from the spacecraft down to that ground
+_FOOTPRINT_PX = 2.0  # [px] the outline's width
+
+
 def overlay_css(t: dict[str, str]) -> str:
     """The CSS of the page's overlays: the time panel (``#hud``), the
     labels (``.label``) and the live badge, on the theme's raised surface."""
@@ -100,5 +106,7 @@ def mission_view_style(mode: str) -> dict:
         "cone_opacity": _CONE_OPACITY, "path_opacity": _PATH_OPACITY, "station_px": _STATION_MARKER_PX,
         "sun_px": _SUN_GLOW_PX, "station_outline": STATION_OUTLINE_COLOUR, "ring_opacity": _RING_OPACITY,
         "ring_contact_opacity": _RING_CONTACT_OPACITY, "track_opacity": _TRACK_OPACITY,
+        "footprint_opacity": _FOOTPRINT_OPACITY, "strip_opacity": _STRIP_OPACITY, "footprint_px": _FOOTPRINT_PX,
+        "beam_opacity": _BEAM_OPACITY,
         "future_track_opacity": _FUTURE_TRACK_OPACITY, "track_dash_px": list(_TRACK_DASH_PX),
     }

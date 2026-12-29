@@ -42,6 +42,8 @@ tracks, stations and the live map").
   Mission Analysis and Design*, 3rd ed., section 5.2;
   :func:`visibility_angle_deg`), in the line-of-sight colour while that
   spacecraft is in view.
+* **Cameras:** the outline of what each one sees now, and the ground it
+  has covered up to the time shown (``ground_map_cameras``).
 * **Day and night:** the night side shaded, from the Sun's direction at
   the time shown (:func:`night_polygon`).
 
@@ -49,7 +51,7 @@ tracks, stations and the live map").
 the night side and the tracks into a ``QImage`` in one serial worker
 (:func:`render_map`); a live run adds only the new segments to a layer
 the worker keeps, and so does playback going forward. The worker draws a
-long line in pieces of :data:`POLYLINE_POINTS` points: each Qt call holds
+long line in pieces of :data:`ground_map_paths.POLYLINE_POINTS` points: each Qt call holds
 the interpreter lock, and short calls leave it free for the window
 (measured: about 1.5 ms a call). The GUI thread draws that image and, on
 top, the markers, the circles, the labels and the legend (a few ms).
@@ -77,6 +79,9 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMenu, QPushButton, QSizePol
                                QVBoxLayout, QWidget)
 
 from ..engine import scene3d
+from .ground_map_cameras import draw_strips, paint_outlines
+from .ground_map_paths import (colour as _colour, draw_path as _draw_path, from_pixels, polygon as _polygon,  # noqa: F401 -- public names
+                               to_pixels, wrap_segments)
 from .theme import SPACE, current_theme, icon, mono_font, on_change, set_role, ui_font
 from .theme.ground_map_style import ground_map_style
 from .widgets import EmptyState
@@ -88,7 +93,6 @@ TEXTURE_2K = ASSETS / "earth_day_2k.jpg"  # 2048 x 1024, -180 to 180 degrees
 TEXTURE_4K = ASSETS / "earth_day_4k.jpg"  # 4096 x 2048
 _TEXTURE_2K_WIDTH = 2048  # [px] a map wider than this (device pixels) takes the 4k image
 RESIZE_DEBOUNCE_MS = 120  # [ms] after the last resize, the worker paints the map at its new size
-POLYLINE_POINTS = 256  # [-] points per Qt call when a line is drawn (each call holds the interpreter lock)
 _TEXTURE_STRIPS = 16  # [-] the image is scaled in this many strips, one short Qt call each
 GRID_STEP_DEG = 30  # [deg] the latitude and longitude lines
 _NARROW_PX = 600  # [px] a map narrower than this labels every other meridian
@@ -99,6 +103,7 @@ _MIN_SUN_LAT_DEG = 1e-3  # [deg] the Sun's latitude is kept at least this far fr
 _SETTINGS_GROUP = "ground_map"
 #: What the map's Show menu switches, in its order: key, menu text.
 TOGGLES = (("tracks", "Ground tracks"), ("stations", "Ground stations and visibility circles"),
+           ("footprints", "What the cameras see on the ground"), ("strips", "Ground the cameras have covered"),
            ("night", "Day and night"), ("grid", "Latitude and longitude grid"), ("labels", "Labels"))
 CREDIT = ("Earth image: NASA Blue Marble, NASA Goddard Space Flight Center Scientific Visualization Studio "
           "(public domain; Blue Marble data courtesy of Reto Stöckli, NASA/GSFC).")
@@ -118,52 +123,6 @@ def _as_bool(value) -> bool:
 
 
 # -- the projection and the geometry (plain functions, tested on their own) ------------------------------
-def to_pixels(lat_deg, lon_deg, width: float, height: float) -> tuple[np.ndarray, np.ndarray]:
-    """``(x, y)`` of geocentric latitude and longitude [deg] on an
-    equirectangular map ``width`` x ``height`` (2 : 1): longitude -180 at
-    the left edge, latitude 90 at the top."""
-    lat = np.asarray(lat_deg, dtype=float)
-    lon = np.asarray(lon_deg, dtype=float)
-    return (lon + 180.0) / 360.0 * width, (90.0 - lat) / 180.0 * height
-
-
-def from_pixels(x, y, width: float, height: float) -> tuple[np.ndarray, np.ndarray]:
-    """Latitude and longitude [deg] of the point ``(x, y)`` of the map."""
-    return 90.0 - np.asarray(y, dtype=float) / height * 180.0, np.asarray(x, dtype=float) / width * 360.0 - 180.0
-
-
-def wrap_segments(lat_deg, lon_deg) -> list[np.ndarray]:
-    """The pieces ``(n, 2)`` (latitude, longitude [deg]) of a path on the
-    map: cut where it crosses the date line (two points more than 180
-    degrees apart in longitude), each piece ending on the edge, and the
-    next starting on the other edge, at the latitude where the path
-    crosses (linear between the two points)."""
-    lat = np.asarray(lat_deg, dtype=float)
-    lon = np.asarray(lon_deg, dtype=float)
-    if len(lat) == 0:
-        return []
-    jumps = np.nonzero(np.abs(np.diff(lon)) > 180.0)[0]
-    pieces, start, head = [], 0, None
-    for j in jumps:
-        east = lon[j + 1] < lon[j]  # 179 -> -179: eastwards over +180
-        edge = 180.0 if east else -180.0  # [deg]
-        far = lon[j + 1] + (360.0 if east else -360.0)  # [deg] the next point, unwrapped
-        span = far - lon[j]
-        t = (edge - lon[j]) / span if span else 0.0
-        crossing = lat[j] + t * (lat[j + 1] - lat[j])  # [deg]
-        piece = np.column_stack([lat[start:j + 1], lon[start:j + 1]])
-        if head is not None:
-            piece = np.vstack([head, piece])
-        pieces.append(np.vstack([piece, [[crossing, edge]]]))
-        head = np.array([[crossing, -edge]])
-        start = j + 1
-    piece = np.column_stack([lat[start:], lon[start:]])
-    if head is not None:
-        piece = np.vstack([head, piece])
-    pieces.append(piece)
-    return [piece for piece in pieces if len(piece) >= 2]
-
-
 def visibility_angle_deg(altitude_km: float | None, min_elevation_deg: float, radius_km: float) -> float:
     """The Earth central angle [deg] from a station to the edge of what it
     sees at or above ``min_elevation_deg``, for a spacecraft at
@@ -221,36 +180,6 @@ def _orientation_at(scene, frame: int):
     if getattr(scene, "body_dcm_FN", None) is not None and len(scene.body_dcm_FN) > frame:
         return scene.body_dcm_FN[frame]
     return 0.0 if scene.body_rotation_rad is None else float(scene.body_rotation_rad[frame])
-
-
-def _polygon(xy: np.ndarray) -> QPolygonF:
-    """``xy`` (n, 2) as a ``QPolygonF``, copied straight into its memory."""
-    xy = np.ascontiguousarray(xy, dtype=np.float64)
-    polygon = QPolygonF()
-    polygon.resize(len(xy))
-    try:
-        import shiboken6
-
-        memory = shiboken6.VoidPtr(polygon.data(), len(xy) * 16, True)
-        np.frombuffer(memoryview(memory), dtype=np.float64).reshape(-1, 2)[:] = xy
-    except Exception:  # noqa: BLE001 -- the plain way, point by point
-        polygon = QPolygonF([QPointF(x, y) for x, y in xy.tolist()])
-    return polygon
-
-
-def _draw_path(painter: QPainter, lat, lon, width: float, height: float) -> None:
-    """A path on the map, cut at the date line, in short Qt calls."""
-    for piece in wrap_segments(lat, lon):
-        x, y = to_pixels(piece[:, 0], piece[:, 1], width, height)
-        xy = np.column_stack([x, y])
-        for start in range(0, len(xy) - 1, POLYLINE_POINTS):
-            painter.drawPolyline(_polygon(xy[start:start + POLYLINE_POINTS + 1]))
-
-
-def _colour(text: str, alpha: float = 1.0) -> QColor:
-    colour = QColor(text)
-    colour.setAlphaF(alpha)
-    return colour
 
 
 # -- the worker's painting ------------------------------------------------------------------------------
@@ -344,6 +273,8 @@ def render_map(request: MapRequest, cache: dict) -> QImage:
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(_colour(style["night"], style["night_alpha"]))
         painter.drawPolygon(_polygon(np.column_stack([x, y])))
+    if scene is not None and "strips" in request.show:
+        draw_strips(painter, request, cache)
     if scene is not None and "tracks" in request.show:
         _draw_tracks(painter, request, cache)
     painter.end()
@@ -726,6 +657,8 @@ class GroundMapWidget(QWidget):
         painter.save()
         painter.setClipRect(rect)
         shows = self.shows()
+        if "footprints" in shows:
+            paint_outlines(painter, rect, scene, frame, style)
         if "stations" in shows:
             self._paint_stations(painter, rect, scene, frame, crafts, "labels" in shows)
         self._paint_crafts(painter, rect, crafts)
