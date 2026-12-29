@@ -6,5 +6,7 @@
   `SMS_MONITOR`. `seconds_at` comes from another module.
 - `tests/gui/test_field_editability.py`: the settings of the limits are in the
   list of the fields that the page **Scenario › NASA cFS** edits.
+- `tests/test_network.py`: two more modules that import `socket`, with the
+  reason of each. Neither reaches another computer.
 
 No test was removed.

@@ -27,6 +27,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLabel, QV
 from ..cfs.errors import CfsError
 from ..cfs.flight_software import FlightSoftware
 from ..cfs.messages import ANY_MODE, FIRST_PROGRAM_COMMAND, command_arguments
+from . import units
 from .theme import SPACE, set_role
 from .widgets import ComboBox, NumberField
 
@@ -133,7 +134,7 @@ class CfsCommandDialog(QDialog):
         if self.command == "SET_PARAMETER" and self.software.parameters:
             parameter = self.software.parameters[max(0, self.fields["number"].currentIndex())]
             field = self.fields["value"]
-            field.setSuffix(f" {parameter.unit}" if parameter.unit else "")
+            field.setSuffix(units.suffix(parameter.unit))
             field.setValue(parameter.value)
             after = " It takes a new value only at a RESET: send RESET after this command." if parameter.needs_reset else ""
             self.meaning_label.setText(f"{MEANINGS['SET_PARAMETER']} {parameter.description}{after}")

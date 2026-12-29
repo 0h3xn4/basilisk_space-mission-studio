@@ -1,7 +1,7 @@
 {
  "date": "2026-12-29",
  "size": {
-  "sloc_total": 235490,
+  "sloc_total": 235491,
   "sloc_by_package": {
    "(top level)": 8662,
    "analyses": 6625,
@@ -12,7 +12,7 @@
    "fil": 10057,
    "fsw_export": 3012,
    "ground_link": 1698,
-   "gui": 100562,
+   "gui": 100563,
    "idm": 1477,
    "model3d": 6133,
    "operations": 3861,
@@ -22,7 +22,7 @@
    "sil": 3887,
    "thermal": 7942
   },
-  "test_sloc": 143522
+  "test_sloc": 143524
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
