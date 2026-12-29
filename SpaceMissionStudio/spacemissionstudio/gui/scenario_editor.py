@@ -1361,7 +1361,12 @@ class ScenarioEditorWidget(QWidget):
 
     def show_spacecraft_problem(self, name: str, path: str = "", message: str = "") -> None:
         """The page of spacecraft ``name``, at the problem ``message`` about
-        its field ``path`` (Problems, U-12)."""
+        its field ``path`` (Problems, U-12). The ground link has a page of
+        its own, for all spacecraft."""
+        if path.split(".")[0] == "ground_link":
+            self.page_tree.tree.setCurrentItem(self.ground_link_item)
+            self.ground_link_editor.show_problem(name, message)
+            return
         rows = [node.config.name for node in self._spacecraft_nodes]
         if name in rows:
             node = self._show_node(self._spacecraft_nodes, rows.index(name))

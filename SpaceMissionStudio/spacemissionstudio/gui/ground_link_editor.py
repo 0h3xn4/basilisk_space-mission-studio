@@ -213,6 +213,12 @@ class GroundLinkEditor(QWidget):
         self._show_spacecraft(self.spacecraft.currentText())
         self.bar.say("")
 
+    def show_problem(self, spacecraft: str, message: str) -> None:
+        """The values of ``spacecraft``, with the problem ``message`` about them."""
+        self.spacecraft.setCurrentText(spacecraft)
+        if message:
+            self.bar.say(message, refused=True)
+
     def revert(self) -> None:
         """Show the values as the scenario has them."""
         self._kept, self._shown = {}, ""

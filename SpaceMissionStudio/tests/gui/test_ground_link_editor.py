@@ -107,6 +107,22 @@ def test_each_spacecraft_keeps_its_edits_while_another_is_shown(qtbot):
     assert page.apply() and applied == [(first, GroundLinkConfig(5.0))]
 
 
+def test_a_problem_opens_the_page_at_its_spacecraft(qtbot):
+    """The Problems panel's row about a spacecraft's ground link: this page, that spacecraft and the reason."""
+    from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
+
+    editor, scenario = ScenarioEditorWidget(), load_scenario(_TWO)
+    qtbot.addWidget(editor)
+    editor.from_scenario(scenario)
+    editor.ground_link_editor.set_scenario(scenario)
+    name = scenario.spacecraft[1].name
+    message = f"{name}: ground_link.interval_s must be 0 or more"
+    editor.show_spacecraft_problem(name, "ground_link.interval_s", message)
+    assert editor.page_tree.tree.currentItem() is editor.ground_link_item
+    assert editor.ground_link_editor.spacecraft.currentText() == name
+    assert editor.ground_link_editor.bar.message.text() == message
+
+
 def test_the_packets_of_the_scenario_are_listed_for_the_table(qtbot):
     """A child process builds the scenario; the column then offers each packet, and a row says what it is."""
     page, _scenario, _applied = _editor(qtbot)
