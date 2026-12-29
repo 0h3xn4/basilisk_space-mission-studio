@@ -4,7 +4,7 @@
 
 Nothing waits here. Transparency R1a to R6, Monte Carlo phase C and the
 firmware section's form are done (in "Done"), and so are the items of
-release 2.35.0, which was prepared on 2026-12-28.
+release 2.36.0, which was prepared on 2026-12-29.
 
 ## Later
 
@@ -39,6 +39,21 @@ what still feels slow (2026-12-27).
   into elements, and nothing links them, so the case has no solution. The
   message says so. To do: link the units through the panel they sit on.
   Generate leaves such a node in one piece already.
+- **A better conditioned command for the torque rods** (decision CI-12,
+  2026-12-29). Basilisk's `mtbMomentumManagement` solves the field-rod
+  system with `svdcmp`, and in templates 33, 34 and 51 that system is
+  ill-conditioned. Some steps do not converge, and the last bits decide
+  the result. So the rod command of template 51 differs between
+  computers, and with the last bits of its start, by up to 1.86e-3 of
+  its scale. The tests allow for it (`CROSS_LIBRARY_TOLERANCES`, `CROSS_LIBRARY_SERIES` and
+  `SPIKED_SERIES` in `tests/golden_capture.py`).
+  - To do: compute the command with a regularized least-squares solve.
+    The place is the app or the fork's copy of the module. The rest of
+    Basilisk stays as it is.
+  - It changes the rod command and the wheel speeds of the templates with
+    rods. These are 13, 21, 23, 26, 27, 33 to 36, 48, 51 and 52. Their
+    baselines are recorded again, so the owner has to agree first. The
+    wider tolerances can then go.
 
 ### After the rebuild in C++
 
@@ -52,6 +67,12 @@ what still feels slow (2026-12-27).
   - A port on an arm of the second spacecraft, and a gripper with fingers
   - Drag, solar pressure and shadows of the parts that move
   - Control gains that change when two spacecraft join
+
+- **The body rate in the 3D View while a run goes on.** The view shows it
+  once the run has finished (decision VAL-6). To show it live, the probe of
+  the live view must move from Python to C++, as a Basilisk module. That is
+  part of the migration of the time-critical paths (decision NP-2), which
+  the owner has not approved yet.
 
 - **Tutorial videos.** The owner asked for them on 2026-12-27. They come
   after the refresh of the repository, so that they do not show an old

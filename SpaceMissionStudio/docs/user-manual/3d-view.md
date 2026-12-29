@@ -37,6 +37,7 @@ nothing and sends nothing.
 | Key or control | Does |
 |---|---|
 | **Globe** (`G`), **Map** (`M`), **Both** (`B`) | Shows the globe, the [2D map](#the-2d-map) or both side by side. Also **View › 3D View**. The app keeps your choice |
+| `V` | Shows or hides the orbit and attitude values |
 | **Show** | Shows or hides each item, and sets **Reduced quality**. The app keeps your choice |
 | The colours list | **Model colours**, or **Temperature:** and a case after **Run › Thermal** solved the run |
 | **Open in own window** (`Ctrl+Shift+D`) | Moves the view to a window of its own |
@@ -51,12 +52,29 @@ nothing and sends nothing.
 | For each spacecraft | Its path and trail, its body axes, arrows to the Sun, to nadir and along the velocity, the fields of view of its instruments and the plumes of its thrusters |
 | On-board estimates | With navigation error, a faint outline of the spacecraft at the attitude its flight software believes. With a Sun estimate or navigation error, a thinner Sun arrow where the flight software thinks the Sun is. **Show › On-board estimates** hides them |
 | Each ground station | A glyph and a name, a line to each spacecraft that it sees, and a ring on the surface: what it sees above its minimum elevation at the altitude of the spacecraft. The ring is brighter while the spacecraft is in view |
-| The ground track | Solid where flown, dashed where still to fly. On by default |
-| The panel | The UTC time, the speed, and the altitude and speed of the followed spacecraft |
+| The ground track | In a lighter colour than the orbit, the same as on the [2D map](#the-2d-map). Solid where flown, dashed where still to fly. On by default |
+| The panel | The UTC time and the speed |
+| Orbit values, Attitude values | The numbers of one spacecraft: see [Read the orbit and the attitude](#read-the-orbit-and-the-attitude) |
 
 **Reduced quality** comes on by itself without a graphics card, or when
 the frames are slow. When you set it yourself, the app keeps your
 choice.
+
+## Read the orbit and the attitude
+
+1. Follow a spacecraft in the camera list, or choose one in **Show ›
+   Values of**.
+   You should see two sheets at the top left. One has the altitude, the
+   speed and the osculating elements. The other has the quaternion, the
+   3-2-1 Euler angles and the body rates. They change with the frame, also
+   in a live run. The body rates appear once the run has finished.
+2. To measure the attitude from the orbit, choose **RTN** or **LVLH** in
+   **Show › Attitude relative to**.
+3. To take the numbers of the frame along, click **Show › Copy values**.
+4. To hide or show both sheets, press `V`.
+
+Each sheet names its frame. The definitions and the sources are in
+[Orbit and attitude values](../../USER_MANUAL.md#orbit-and-attitude-values).
 
 ## Show the temperatures
 
@@ -99,7 +117,7 @@ Blue Marble, flat (equirectangular: longitude across, latitude up).
 
 | Item | What you see |
 |---|---|
-| Each spacecraft | Its ground track in its colour: solid where flown, dashed where still to fly. A dot with a light and a dark ring shows where it is now. The legend names the colours |
+| Each spacecraft | Its ground track, in the same colour as on the globe: solid where flown, dashed where still to fly. A dot in the colour of the orbit, with a light and a dark ring, shows where it is now. The legend shows both colours for each spacecraft |
 | Each ground station | Its glyph and name, and a line to each spacecraft that it sees |
 | The visibility circle | For each spacecraft, at its altitude now: where the spacecraft is above the minimum elevation of the station. The circle is green and thicker while the spacecraft is in view |
 | The night side | Shaded |

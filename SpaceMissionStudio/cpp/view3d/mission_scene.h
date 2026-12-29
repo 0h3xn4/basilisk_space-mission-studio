@@ -35,6 +35,7 @@ struct MissionStyle
 {
     QString mode; ///< "light" or "dark"
     std::vector<QColor> crafts{QColor(Qt::white)}; ///< never empty
+    std::vector<QColor> tracks{QColor(Qt::white)}; ///< each spacecraft's ground track; never empty
     std::array<QColor, 3> axes;
     QColor space, sun, plain, atmosphere, nadir, velocity, station, stationOutline, link, fieldOfView, plume;
     double coneOpacity = 0.22, pathOpacity = 0.45, ringOpacity = 0.5, ringContactOpacity = 0.95;

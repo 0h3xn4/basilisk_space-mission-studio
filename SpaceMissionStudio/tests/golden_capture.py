@@ -126,7 +126,10 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   development machine that recorded them and an earlier CI run matched
   within 1e-6 (PR 559). Both have the same tolerance as template 27's.
   On another library, the least and greatest rod command of templates 34
-  and 51 are not compared (:data:`SPIKED_SERIES`).
+  and 51 are not compared (:data:`SPIKED_SERIES`). There the rod command
+  of template 51 is held to 1 % of its scale (:data:`CROSS_LIBRARY_SERIES`):
+  it moved by 7.47e-4 on one Windows runner and by 0 on another, and by
+  1.86e-3 on Linux with another start (decision CI-12, PR 632).
 - Templates 53 and 54 have two spacecraft joined at their ports. Basilisk
   computes the force of the joint from the difference of two positions
   measured from the Earth's center, and the last bit of such a position is
@@ -256,11 +259,16 @@ CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
     # the same rods: one commanded dipole moved by 4.1e-5 of its scale on Windows CI (PR 631)
     "48_eo_detailed_thermal": 5e-4,
     # torque rods on an ill-conditioned field-rod system, as 34: 4.57e-5 measured on one Windows machine with
-    # OpenBLAS's kernels for AVX-512 processors, 0 there with those for Haswell, Sandy Bridge and Zen. On Windows CI
-    # the step without convergence was near the end of the run: 7.47e-4 of the last commanded dipole. A change of the
-    # start by 3e-14 of itself does the same on Linux: 1.86e-3 (PR 632)
-    "51_sun_tracking_solar_arrays": CROSS_LIBRARY_RELATIVE_TOLERANCE,
+    # OpenBLAS's kernels for AVX-512 processors, 0 there with those for Haswell, Sandy Bridge and Zen. Its rod command
+    # moves more and has a tolerance of its own (CROSS_LIBRARY_SERIES, decision CI-12)
+    "51_sun_tracking_solar_arrays": 5e-4,
 }
+# Series held to more than their template on another library (decision CI-12), by (template, series kind), about
+# ten times measured, at most 1 %. The rods' command of template 51 moved by 7.47e-4 of its scale on one Windows
+# runner (develop d2e76b73, 2026-12-29), where the same tree gave 0 on another, and by 1.86e-3 on Linux with a start
+# changed by 3e-14 of itself (PR 632): the step where its field-rod system (svdcmp) does not converge comes at
+# another time. Its other outputs stayed within 5e-4.
+CROSS_LIBRARY_SERIES = {("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded"): CROSS_LIBRARY_RELATIVE_TOLERANCE}
 
 # Outputs whose least and greatest values are not compared on another library.
 # The commanded dipole leaves its curve for a single step where Basilisk's
@@ -604,6 +612,7 @@ class _Rule:
     noise_only_shape: bool = False  # a sensor output recorded on another standard library
     spiked: bool = False  # one of SPIKED_SERIES, recorded on another standard library
     template: str = ""  # the fingerprint's template, for AMPLIFIED_SERIES
+    cross_library_series: bool = False  # on another library, with CROSS_LIBRARY_SERIES (not when measuring the spread)
 
 
 def _unit_of_header(header: str) -> str:
@@ -618,6 +627,8 @@ def _series_rule(name: str, series: dict, column: str, other_library: bool, base
     floor = ANGLE_DERIVED_FLOORS.get(kind, ABSOLUTE_FLOORS.get(units, 0.0))
     floor = max(floor, SERIES_FLOORS.get((base.template, kind), 0.0))
     relative = max(base.relative, AMPLIFIED_SERIES.get((base.template, kind), 0.0))
+    if base.cross_library_series:
+        relative = max(relative, CROSS_LIBRARY_SERIES.get((base.template, kind), 0.0))
     wraps = units in ("rad", "deg") and (column in WRAPPING_COLUMNS or kind in WRAPPING_SERIES)
     return dataclasses.replace(base, relative=relative, floor=floor, wraps=wraps, period=360.0 if units == "deg" else 2.0 * math.pi,
                                spiked=other_library and (base.template, kind) in SPIKED_SERIES,
@@ -659,7 +670,8 @@ def compare(golden, actual, path: str = "", rule: _Rule | None = None,
         if other_library:
             relative = (cross_library_relative if cross_library_relative is not None
                         else cross_library_tolerance(template))
-        base = _Rule(relative=relative, template=template)
+        base = _Rule(relative=relative, template=template,
+                     cross_library_series=other_library and cross_library_relative is None)
         problems = []
         for key in sorted(set(golden) | set(actual)):
             if key == "rng_library":

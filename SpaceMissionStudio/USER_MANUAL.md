@@ -2286,11 +2286,13 @@ draws the items below.
     what the station sees at the current altitude of that spacecraft. It
     is brighter and green while the spacecraft is in view;
 * the ground track of each spacecraft (geocentric latitude), on by
-  default. It is solid where the spacecraft has flown, and dashed where
-  it has yet to fly;
+  default. It is lighter than the orbit and in another colour. It is
+  solid where the spacecraft has flown, and dashed where it has yet to
+  fly;
 * labels, and a panel with the time (ISO 8601 UTC), the time since the
-  start and the playback speed. When you follow a spacecraft, the panel
-  also shows its altitude [km] and speed [km/s].
+  start and the playback speed;
+* the orbit and the attitude of one spacecraft in numbers, at the top
+  left ([Orbit and attitude values](#orbit-and-attitude-values)).
 
 **Play** (`Space`) plays the run, at the speed beside it. The speed is
 the simulated time for each second. The app selects it so that a run
@@ -2324,6 +2326,60 @@ without a graphics card.
 On a computer without a graphics card (a software renderer such as
 SwiftShader or llvmpipe), the view starts in reduced quality. A choice
 in **Show** stays, and the view does not change it.
+
+#### Orbit and attitude values
+
+The view shows two sheets with the numbers of one spacecraft, for the
+frame on the screen. They change as the run plays, and while a run goes
+on ([While it runs](#while-it-runs)). `V` hides or shows both. **Show ›
+Orbit values** and **Show › Attitude values** set each one.
+
+| Sheet | Values |
+|---|---|
+| **Osculating orbit** | Altitude [km] above the ellipsoid of the Earth, or above the equatorial radius of another body. Speed [km/s] in the inertial frame. Semi-major axis [km], eccentricity, inclination, right ascension of the ascending node (RAAN), argument of periapsis and true anomaly [deg] |
+| **Attitude** | The quaternion, with the scalar part first and never negative. The Euler angles [deg] in the sequence 3-2-1: yaw about z, then pitch about y, then roll about x. The body rate [deg/s] of the spacecraft relative to EME2000, along its body axes x, y and z |
+
+* **Whose values.** The sheets are of the spacecraft that the view
+  follows. In the other views, **Show › Values of** selects it.
+* **The frame of the orbit.** The sheet names the central body and the
+  frame. This is EME2000, or the equator of the body at the epoch when
+  the scenario gives its elements in that frame.
+* **What the attitude is measured from.** **Show › Attitude relative to**
+  has three choices. The app keeps yours.
+
+| Reference | Axes |
+|---|---|
+| **EME2000 (inertial)** | The inertial axes of the run, as in the plots |
+| **RTN (orbit frame)** | x radial outwards, y along the track, z along the orbit normal |
+| **LVLH (nadir)** | x along the track, y against the orbit normal, z to the centre of the body |
+
+* **The body rate** stays relative to EME2000 with each of these
+  references. It is the `body_rate_omega_BN_B` of the results. It
+  appears once the run has finished. While a run goes on, the sheet says
+  so.
+* **Copy.** **Show › Copy values** puts the values of the frame on the
+  clipboard, for a spreadsheet. The text also names the scenario.
+* **A dash** (—) is a value without a meaning. Examples are the
+  semi-major axis of a parabola, and the elements when the run did not
+  record the GM of its central body.
+* **Special orbits.** A circular orbit has no periapsis, so the argument
+  of periapsis is 0. An equatorial orbit has no node, so the RAAN is 0.
+  The next angle then takes up the difference, as in the plots.
+* **Pitch of ±90°.** Yaw and roll then turn about the same axis. The
+  sheet sets roll to 0 and gives the whole turn as yaw. Use the
+  quaternion there.
+
+Each frame of a run that ended is at a recorded time, so its values are
+those of the results at that time. The elements are osculating: they
+belong to the state at one moment, and perturbations change them along
+each orbit. The formulas are in H. Schaub and J. L. Junkins, *Analytical
+Mechanics of Space Systems* (AIAA). The quaternion comes from the method
+of S. W. Shepperd, *Quaternion from Rotation Matrix*, Journal of Guidance
+and Control 1(3), 1978.
+
+The sheets are for reading, not for operations. Use the results of the
+run for a design decision. An install from source without the C++
+libraries does not have the sheets.
 
 **Sources of the 3D view.** The credits and the terms in full are in
 `THIRD_PARTY_NOTICES`.
@@ -2359,10 +2415,11 @@ these:
 The map is NASA's Blue Marble in an equirectangular projection
 (longitude -180° to 180° across, latitude 90° to -90° down). It draws:
 
-* the ground track of each spacecraft in its colour. It is solid where
-  the spacecraft has flown, and dashed where it has yet to fly. It is
-  cut cleanly at the date line. A dot shows where the spacecraft is at
-  the time shown, and a legend names the spacecraft;
+* the ground track of each spacecraft, in the same colour as on the
+  globe. It is solid where the spacecraft has flown, and dashed where it
+  has yet to fly. It is cut cleanly at the date line. A dot in the colour
+  of the orbit shows where the spacecraft is at the time shown. The
+  legend shows both colours for each spacecraft;
 * the glyph and name of each ground station, and a line to each
   spacecraft that it sees;
 * the visibility circle of each station for each spacecraft. The circle

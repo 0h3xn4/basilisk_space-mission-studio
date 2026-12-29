@@ -86,6 +86,23 @@ def depicted() -> list[str]:
     return list(CATEGORICAL["dark"])
 
 
+# Each spacecraft's ground track (the 3D View, the live map), one light
+# colour per slot of :func:`depicted`: sky blue, pale yellow, coral, mint,
+# pink, blush, periwinkle, mauve. An orbit and its track in one colour could
+# not be told apart where they cross on screen (the owner, 2026-12-28;
+# decision GT-1). Measured, CIEDE2000: a track from its own orbit at least
+# 19.6, and 14.4 under each simulated colour-vision deficiency; the first six
+# tracks from each other at least 20.5; a track from every orbit's colour
+# at least 15.6; from a station's white and the line of sight's green 12.8.
+GROUND_TRACKS = ("#8FC8FF", "#FDF47E", "#FFA07A", "#9CFDC6", "#FF86B8", "#FBDAE7", "#B3B7E1", "#D6ACC6")
+
+
+def ground_tracks() -> list[str]:
+    """The colour of each spacecraft's ground track, in the order of
+    :func:`depicted`. A copy."""
+    return list(GROUND_TRACKS)
+
+
 # The application icon (gui/icons.py): a mission scene on a dark
 # rounded-square plate with a light rim. The Earth, its orbit, a satellite
 # on the orbit with a link beam to a ground station, and the Sun. One icon

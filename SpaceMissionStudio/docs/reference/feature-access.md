@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 276 |
+| OK | 277 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 295 |
+| All | 296 |
 
 The audit fixed these items:
 
@@ -277,6 +277,7 @@ targets from a CSV or GeoJSON file.
 | Every recorded series as a plot | **Results › Plots**; palette "Show series" | [§7](../../USER_MANUAL.md#plots) | `tests/gui/test_command_palette.py::test_the_palette_shows_a_series_of_the_result` | OK |
 | Run from an empty run view | **Results › Plots**, **3D View**, the map, **Timeline**, **Compare**, **Dashboard**: the empty state's Run | [§7](../../USER_MANUAL.md#open-the-results-of-a-run) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | 3D View | **Results › 3D View** | [§10](../../USER_MANUAL.md#the-3d-view) | `tests/gui/test_mission_view.py` | OK |
+| Orbit and attitude values in the 3D View | **Results › 3D View** › Show › Orbit values, Attitude values, Values of, Attitude relative to, Copy values (`V`) | [§10](../../USER_MANUAL.md#orbit-and-attitude-values) | `tests/gui/test_mission_view.py`, `cpp/tests/test_native_view3d.py` | OK |
 | Show the globe | View › 3D View › Show globe (`view.3d_view.globe`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |
 | Show the 2D map | View › 3D View › Show map (`view.3d_view.map`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |
 | Show the globe and the map | View › 3D View › Show globe and map (`view.3d_view.both`) | [§10](../../USER_MANUAL.md#the-2d-map) | `tests/gui/test_ground_map.py` | OK |

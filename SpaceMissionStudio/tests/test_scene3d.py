@@ -110,6 +110,59 @@ def test_a_run_is_placed_from_its_own_series():
     assert scene.notes == []
 
 
+def test_each_frame_is_at_a_recorded_time_and_shows_its_numbers():
+    """Of 60 samples in 40 frames each frame is a sample of the run, once,
+    from the first to the last (decision VAL-3): its distance is the
+    orbit's own, not that of a point on the straight line between two
+    samples, up to 9.9 km lower here."""
+    scenario, result, name = _run(with_attitude=True, samples=60)
+    scene = scene3d.build_scene(scenario, result, max_frames=40)
+    recorded = result.series[f"{name}.position_N"]
+    at = np.searchsorted(recorded.time_s, scene.times_s)
+    assert at[0] == 0 and at[-1] == 59 and np.all(np.diff(at) > 0) and len(at) == 40
+    np.testing.assert_array_equal(scene.times_s, recorded.time_s[at])
+    np.testing.assert_allclose(scene.crafts[0].position_km, recorded.data[at] / 1000.0, rtol=1e-15)
+
+
+def test_a_recording_of_one_sample_keeps_the_times_asked_for():
+    """Fewer than two recorded times to choose from: the times stay."""
+    wanted = np.array([0.0, 5.0, 10.0])  # [s]
+    np.testing.assert_array_equal(scene3d.recorded_times([4.0], wanted), wanted)
+    np.testing.assert_array_equal(scene3d.recorded_times([0.0, 4.0, 9.0, 10.0, 11.0], wanted), [0.0, 4.0, 10.0])
+
+
+def test_the_scene_has_the_run_s_gm_and_never_the_earth_s_for_another_body():
+    """The orbit's elements in the view use the GM of the run; for a run
+    around Mars that did not record it there is none (0), not the Earth's."""
+    from types import SimpleNamespace
+
+    scenario, result, _name = _run(with_attitude=False)
+    assert scene3d.build_scene(scenario, result, max_frames=5).mu_km3_s2 == pytest.approx(398600.4418, rel=1e-6)
+    scenario.gravity.central_body = "mars barycenter"
+    assert scene3d.build_scene(scenario, result, max_frames=5).mu_km3_s2 == 0.0
+    result.provenance = SimpleNamespace(central_body_mu_m3_s2=4.2828373e13, frames={})
+    assert scene3d.build_scene(scenario, result, max_frames=5).mu_km3_s2 == pytest.approx(42828.373)
+
+
+@pytest.mark.requires_basilisk
+@pytest.mark.parametrize("body", ["mars barycenter", "moon", "eros"])
+def test_the_axes_of_equator_elements_are_the_run_s(body):
+    """A spacecraft whose elements are on its body's equator: the scene's
+    axes for them, made without SPICE, are those the run records its
+    elements in (``engine.body_frames``); EME2000 elements have none."""
+    from spacemissionstudio.engine import body_frames
+
+    scenario, _result, _name = _run(with_attitude=False)
+    sc = scenario.spacecraft[0]
+    assert scene3d.element_axes(sc, body, scenario.epoch_utc) == (None, "")
+    sc.orbit.element_frame = "body_equator"
+    axes, frame = scene3d.element_axes(sc, body, scenario.epoch_utc)
+    assert frame == "equator of epoch"
+    np.testing.assert_allclose(axes, body_frames.element_dcm(sc.orbit, body, scenario.epoch_utc).T, atol=1e-9)
+    # A body whose pole the app does not have: the view says EME2000 and shows those.
+    assert scene3d.element_axes(sc, "a body without a pole", scenario.epoch_utc) == (None, "")
+
+
 def test_a_run_without_attitude_says_so():
     scenario, result, name = _run(with_attitude=False)
     scene = scene3d.build_scene(scenario, result)

@@ -103,6 +103,7 @@ from . import native_view3d
 from .ground_map_widget import GroundMapWidget
 from .mission_view_payload import (_ORBIT_CRAFT_FRACTION, _linear, _rows, frames_payload,  # noqa: F401 -- public names
                                    live_frames, live_scene, scene_payload)
+from .mission_view_values import ValuesMenu, copy as copy_values
 from .live_scene import LIVE_BATCH, LIVE_BATCH_STATES, LIVE_TICK_MS, LiveScene, live_batch  # noqa: F401 -- public names
 from .theme import SPACE, TOKENS, current_theme, icon, mono_font, on_change, set_role
 from .theme.mission_view_style import mission_view_style
@@ -129,7 +130,9 @@ TOGGLES = (("paths", "Paths"), ("trails", "Trails"), ("axes", "Body axes"),
            ("estimates", "On-board estimates (believed attitude, estimated Sun)"),
            ("cones", "Fields of view and plumes"),
            ("stations", "Ground stations and line of sight"), ("labels", "Labels"), ("stars", "Stars"),
-           ("groundTrack", "Ground track (geocentric latitude)"))
+           ("groundTrack", "Ground track (geocentric latitude)"),
+           ("orbitValues", "Orbit values (altitude, speed, elements)"),
+           ("attitudeValues", "Attitude values (quaternion, Euler angles)"))
 _TOGGLES_OFF = ()  # off until the user turns them on (the ground track is on by default since 2.12.0, Q1)
 #: Globe, Map or both side by side: key, text, the key in the 3D View.
 LAYOUTS = (("globe", "Globe", "G"), ("map", "Map", "M"), ("both", "Both", "B"))
@@ -503,6 +506,7 @@ class MissionViewWidget(QWidget):
         self.scene: scene3d.Scene | None = None
         self._payload: str | None = None  # the scene's MV.load data
         self._run = None  # (scenario, result, base_dir) not yet built
+        self._shown_scenario = None  # of the run shown, for what Copy values says about it
         self._builder: SceneBuilder | None = None
         self._time_cursor = None
         self._following_cursor = False
@@ -610,6 +614,13 @@ class MissionViewWidget(QWidget):
             action.setChecked(_as_bool(settings.value(f"{_SETTINGS_GROUP}/{key}", key not in _TOGGLES_OFF)))
             action.toggled.connect(lambda on, key=key: self._on_toggle(key, on))
             self.toggle_actions[key] = action
+        self.show_menu.setToolTipsVisible(True)
+        self.values_menu = ValuesMenu(self.show_menu, self.toggle_actions,
+                                      str(settings.value(f"{_SETTINGS_GROUP}/attitude_reference", "")), self)
+        self.values_menu.switch_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.addAction(self.values_menu.switch_action)
+        self.values_menu.changed.connect(self._on_values)
+        self.values_menu.copy_requested.connect(self.copy_values)
         self.show_menu.addSeparator()
         self.quality_action = self.show_menu.addAction("Reduced quality")
         self.quality_action.setCheckable(True)
@@ -751,6 +762,7 @@ class MissionViewWidget(QWidget):
             self._end_live()
         self.pause()
         self._run = (scenario, result, base_dir)
+        self._shown_scenario = scenario
         if result is not self._shown_result:
             self.set_thermal(None, None)
         self._shown_result = result
@@ -793,6 +805,7 @@ class MissionViewWidget(QWidget):
         builds the scene, off the GUI thread)."""
         self.clear()
         self._live = feed
+        self._shown_scenario = scenario
         self.following = True
         try:
             self._epoch = parse_epoch_utc(scenario.epoch_utc)
@@ -963,6 +976,7 @@ class MissionViewWidget(QWidget):
             self.view_combo.addItem(text, spec)
         if self.view_combo.currentIndex() < 0 and self.view_combo.count():
             self.view_combo.setCurrentIndex(0)  # with a placeholder, Qt picks no first entry by itself
+        self.values_menu.set_crafts([craft.name for craft in scene.crafts])
         if restore is not None:
             index = self.view_combo.findText(restore[0])
             if index >= 0:
@@ -1092,6 +1106,7 @@ class MissionViewWidget(QWidget):
         self._do("load", self._payload, json.dumps(options))
         if not options.get("keepCamera"):  # else the page keeps its view and camera
             self._do("setView", json.dumps(self.view_combo.currentData() or {"mode": "orbit"}))
+        self._send_values()
         self._do("setFrame", str(self.slider.value()))
         if self._temperatures is not None:
             self._do("setTemperatures", self._temperatures[1])
@@ -1213,7 +1228,26 @@ class MissionViewWidget(QWidget):
         if spec is None:
             return
         self._show_scale_note()
+        self.values_menu.follow(spec.get("craft"))
         self._call("setView", json.dumps(spec))
+        self._send_values()
+
+    def _send_values(self) -> None:
+        """Whose values the C++ view shows, and what their attitude is measured from."""
+        if self.native is not None:
+            self._call("setValues", self.values_menu.choice())
+
+    def _on_values(self) -> None:
+        _settings().setValue(f"{_SETTINGS_GROUP}/attitude_reference", self.values_menu.reference())
+        self._send_values()
+
+    def copy_values(self) -> None:
+        """Show › Copy values: those of the frame shown, to the clipboard."""
+        from .feedback import show_toast
+
+        values = None if self.native is None else self.native.state()["values"]
+        if copy_values(values, self.time_label.text(), self._shown_scenario):
+            show_toast(self.window(), f"Copied the values of {values['craft']}")
 
     def _step_view(self, step: int) -> None:
         if self.view_combo.count() and self.view_combo.isEnabled():

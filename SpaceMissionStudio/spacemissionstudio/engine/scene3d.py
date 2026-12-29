@@ -135,6 +135,12 @@ class Craft:
     # model has it (42 review I42-45); None in a run without the Sun. The spacecraft is lit by it.
     sunlight: np.ndarray | None = None
     estimated_sun_B: np.ndarray | None = None
+    # (n, 3) [rad/s] the rate of B relative to N, in B; None in a run that did not record it
+    omega_BN_B_rad_s: np.ndarray | None = None
+    # (3, 3) [EN] of the frame E its orbit elements are given in, about the central body's equator at the epoch
+    # (engine.body_frames), and what the 3D View calls E; None and "" for elements in EME2000.
+    element_dcm_EN: np.ndarray | None = None
+    element_frame: str = ""
 
 
 @dataclass
@@ -170,6 +176,8 @@ class Scene:
     planets_km: dict = field(default_factory=dict)
     planet_orbits_km: dict = field(default_factory=dict)
     orrery_extent_km: float = 0.0
+    mu_km3_s2: float = 0.0  # [km^3/s^2] the central body's GM as the run has it, for the orbit's elements; 0: not known
+    live: bool = False  # the scene of a run that goes on, from its live samples (they have no body rate)
 
 
 def julian_date(epoch: datetime, seconds: np.ndarray) -> np.ndarray:
@@ -729,6 +737,24 @@ def _body_frames(central: str, epoch_utc: str, times_s: np.ndarray):
     return earth_fixed_frames(epoch_utc, times_s), moon_position_eci(jd)
 
 
+def element_axes(sc, central: str, epoch_utc: str) -> tuple[np.ndarray | None, str]:
+    """``[EN]`` (3, 3) and the short name of the frame E that ``sc``'s orbit
+    elements are given in and recorded in (audit 2026-12 SIM-07); ``None``
+    and ``""`` for EME2000. The pole comes from ``engine.body_rotation``,
+    not from SPICE: a live run uses SPICE while its scene is made."""
+    from . import body_frames, body_rotation
+
+    if sc.orbit.type != "classical_elements" or getattr(sc.orbit, "element_frame", "") != "body_equator":
+        return None, ""
+    turned = body_rotation.body_dcm(central, epoch_utc, [0.0])
+    if turned is None:
+        return None, ""
+    try:
+        return body_frames.frame_from_pole(turned[0][2]).T, "equator of epoch"
+    except body_frames.BodyFrameError:
+        return None, ""
+
+
 def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -> Scene:
     """The scene of ``scenario`` without a frame: its central body,
     stations, notes and ``crafts`` (each a spacecraft config and whether
@@ -765,6 +791,7 @@ def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -
             part_names = [*part_names, name]
         size_km = float(np.max(np.ptp(vertices_m, axis=0))) / 1000.0
         craft_notes += turn_notes + segment_notes
+        element_dcm, element_frame = element_axes(sc, central, scenario.epoch_utc)
         built.append(Craft(
             name=sc.name, position_km=np.zeros((0, 3)), path_km=np.zeros((0, 3)),
             dcm_BN=np.zeros((0, 3, 3)) if has_attitude or axes is not None else None, nominal_axes=axes,
@@ -773,7 +800,8 @@ def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -
             altitude_km=np.zeros(0) if radius_km > 0.0 else None,
             ground_track_deg=np.zeros((0, 2)) if earth else None, equipment=equipment(sc), part_names=part_names,
             part_of_triangle=part_of_triangle, path_times_s=np.zeros(0), turns=turns,
-            segments=segments))
+            segments=segments,
+            element_dcm_EN=element_dcm, element_frame=element_frame))
         notes += craft_notes
 
     stations, ups, minimum = [], [], []
@@ -862,8 +890,25 @@ def extend_scene(scene: Scene, times_s: np.ndarray, position_km: np.ndarray, vel
     return scene
 
 
+def recorded_times(recorded_s, wanted_s: np.ndarray) -> np.ndarray:
+    """The times [s] in ``recorded_s`` (rising) nearest to each of ``wanted_s``,
+    each once. A frame at a recorded time shows the run's own numbers; one
+    between two of them would show a point of the straight line there, which
+    is inside the orbit (decision VAL-3). ``wanted_s`` itself where fewer than
+    two of the recorded ones are in its span."""
+    recorded = np.asarray(recorded_s, dtype=float)
+    recorded = recorded[(recorded >= wanted_s[0]) & (recorded <= wanted_s[-1])]
+    if len(recorded) < 2:
+        return wanted_s
+    after = np.clip(np.searchsorted(recorded, wanted_s), 1, len(recorded) - 1)
+    nearest = after - (wanted_s - recorded[after - 1] <= recorded[after] - wanted_s)
+    return np.unique(recorded[nearest])
+
+
 def build_scene(scenario, result, *, base_dir=None, max_frames: int = MAX_FRAMES) -> Scene:
     """The scene of ``result`` (a ResultSet of ``scenario``)."""
+    from . import orbit_number
+
     notes: list[str] = []
     crafts_series = []
     for sc in scenario.spacecraft:
@@ -880,12 +925,15 @@ def build_scene(scenario, result, *, base_dir=None, max_frames: int = MAX_FRAMES
     if end < start:
         end = start
     count = int(min(max_frames, max(len(p.time_s) for _, p in crafts_series)))
-    times = np.linspace(start, end, max(count, 1))
+    times = recorded_times(crafts_series[0][1].time_s, np.linspace(start, end, max(count, 1)))
 
     attitudes = [result.series.get(f"{sc.name}.attitude_sigma_BN") for sc, _ in crafts_series]
     scene = empty_scene(scenario, [(sc, attitude is not None) for (sc, _), attitude in zip(crafts_series, attitudes)],
                         base_dir=base_dir)
     scene.notes = notes + scene.notes
+    mu_m3_s2, source = orbit_number.central_body_mu_and_source(result)
+    if scene.body == "earth" or not source.startswith("constant: EARTH"):  # never Earth's GM for another body
+        scene.mu_km3_s2 = mu_m3_s2 / 1e9
     positions, velocities = [], []
     for sc, position in crafts_series:
         position_km = _sample(position, times)[:, :3] / 1000.0
@@ -918,6 +966,9 @@ def build_scene(scenario, result, *, base_dir=None, max_frames: int = MAX_FRAMES
         light = result.series.get(f"{sc.name}.eclipse.illumination_factor")
         if light is not None and len(light.time_s):
             craft.sunlight = _sample(light, times)[:, 0]
+        rate = result.series.get(f"{sc.name}.body_rate_omega_BN_B")
+        if craft.dcm_BN is not None and rate is not None and len(rate.time_s):
+            craft.omega_BN_B_rad_s = _sample(rate, times)[:, :3]
     add_orrery(scene)
     return scene
 
