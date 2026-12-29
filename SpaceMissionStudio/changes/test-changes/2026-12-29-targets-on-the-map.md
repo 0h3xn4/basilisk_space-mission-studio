@@ -9,5 +9,7 @@
 - `tests/test_footprint.py`: `strip_standpoints` also gives the times.
 - `tests/gui/test_plot_items.py`: the colour rules are checked for the new
   event kind too.
+- `tests/data/scenario_hashes.json`: the recorded hashes of templates 35 and
+  36, which have a camera now. The other templates keep theirs.
 
 No test was removed or made weaker.
