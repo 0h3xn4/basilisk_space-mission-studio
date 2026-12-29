@@ -22,6 +22,7 @@ window, as :mod:`.main_window_sweep`)."""
 from __future__ import annotations
 
 import logging
+import weakref
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -33,13 +34,13 @@ from .shell import INSET_INSIDE
 
 def connect(window) -> None:
     """The section on the Run page and the page in Results, for ``window``."""
+    me = weakref.ref(window)  # weakly: a lambda holding the window keeps a closed one alive
     section = window.run_page.ground_link
-    section.set_run_provider(lambda: _run_of(window))
-    window.scenario_editor.ground_link_editor.set_base_dir_provider(
-        lambda: str(window._current_path.parent) if window._current_path else None)
+    section.set_run_provider(lambda: _run_of(me()))
+    window.scenario_editor.ground_link_editor.set_base_dir_provider(lambda: _base_dir(me()))
     section.how_to_requested.connect(window.open_model_page)
     page = window.ground_link_results
-    page.repeat_requested.connect(lambda records, name: _repeat(window, records, name))
+    page.repeat_requested.connect(lambda records, name: _repeat(me(), records, name))
 
 
 def build_results(window) -> GroundLinkResults:
@@ -49,6 +50,10 @@ def build_results(window) -> GroundLinkResults:
     return page
 
 
+def _base_dir(window) -> str | None:
+    return str(window._current_path.parent) if window._current_path else None
+
+
 def _run_of(window) -> LinkRun:
     path = window._current_path
     key = window.scenario_editor.scenario_id or (str(path.resolve()) if path else "")
@@ -56,7 +61,7 @@ def _run_of(window) -> LinkRun:
         scenario = window.scenario_editor.to_scenario()
     except ScenarioValidationError:
         scenario = None
-    return LinkRun(scenario, str(path.parent) if path else None,
+    return LinkRun(scenario, _base_dir(window),
                    window.run_page.sil_programs() if window.run_mode == "sil" else {}, key)
 
 
