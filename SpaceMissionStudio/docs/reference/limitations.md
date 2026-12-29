@@ -50,6 +50,18 @@ item was checked against Basilisk's own source.
   In low orbits, the uncertainty of the drag is much larger. The
   difference is important for a comparison with a precise orbit tool. The
   ocean tides were not estimated.
+* **Arms, booms, docking and contact (`engine.arms`, `engine.docking`,
+  `engine.approach`, `engine.contact`).** The model pages list every limit:
+  [Arms and booms](../models/arms-and-booms.md),
+  [Docking and separation](../models/docking-and-separation.md) and
+  [Contact studies](../models/contact.md). The important ones:
+  * The segments are rigid. Drag, solar pressure and shadows do not see
+    them.
+  * A run has no contact. Spacecraft that miss the port go through each
+    other. A contact study is beside the run.
+  * The guided approach has an ideal force and exact navigation, and no
+    abort.
+  * The control gains do not change when two spacecraft join.
 * **Small bodies and landmark navigation (`engine.small_bodies`,
   `engine.polyhedron`, `engine.landmarks`, `engine.landmark_navigation`).**
   * 433 Eros only, and only as the central body. One run of at most 100
@@ -543,13 +555,18 @@ item was checked against Basilisk's own source.
     * the direction of the Sun (ERFA's `epv00`, in J2000);
     * the Moon (its low-precision formula: about 0.3 degrees, 0.3 % in
       distance).
-  * Other central bodies are plain spheres that do not turn, and the
-    Moon has no texture. The stars are fixed in the inertial frame (no
+  * The C++ view of the installers draws Mars, Mercury, Venus, the Moon,
+    Jupiter and Eros with their maps or shape. An installation from
+    source draws them as plain spheres.
+  * The stars are fixed in the inertial frame (no
     precession, no aberration).
   * The texture of the Earth is 4096 x 2048 pixels (about 10 km a pixel
     at the equator; 2048 x 1024 in reduced quality). Thus it is blurred
     when seen from a low orbit. It has no clouds and no night lights.
-    There is no eclipse shadow on the spacecraft and no cast shadow.
+    A spacecraft goes dark in an eclipse only in the C++ view. No part
+    casts a shadow on another one.
+  * The sheets with the orbit and the attitude need the C++ view. They
+    have no body rate while a run goes on (decision VAL-6).
   * Frame time measured at 1296 x 720 pixels in software rendering
     (SwiftShader, no graphics card, 2026-11-10):
     * full quality: 67 ms (15 frames a second);

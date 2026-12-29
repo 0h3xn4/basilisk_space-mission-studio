@@ -24,7 +24,7 @@ Document: SMS-SUM, issue 1 (draft), 2026-10-08; menu and window names updated 20
 ## 1 Introduction (H.2.1<1>)
 
 This SUM is the entry point to the user documentation of SpaceMissionStudio
-2.35.0. Users should read the UM; this document points to it section by
+2.36.0. Users should read the UM; this document points to it section by
 section and holds the information ECSS-E-ST-40C asks for that the UM does
 not.
 
@@ -90,7 +90,7 @@ The tool lets a mission analyst do the following without writing code:
 
 | File | Location | Notes |
 |---|---|---|
-| Basilisk 2.12.0 and its data (SPICE kernels) | Python environment; Basilisk's data cache | Installed by the installer; runs never download. The **Reference data** dialog lists every file (source, dates, SHA-256) and downloads only after asking |
+| Basilisk 2.13.0 and its data (SPICE kernels) | Python environment; Basilisk's data cache | Installed by the installer; runs never download. The **Reference data** dialog lists every file (source, dates, SHA-256) and downloads only after asking |
 | Space weather (CelesTrak SW-All, NASA MSFC prediction) | Bundled in the package; optional newer copy in `~/.cache/SpaceMissionStudio/` | Downloaded only when you agree (the **Fetch or update reference data?** card on Home at start-up, or **Settings › Reference data**) |
 | IERS-based Earth orientation files (NAIF PCKs) | `~/.cache/SpaceMissionStudio/earth_orientation/` or the installation's `share/` | Optional. Without them the Earth frame is less accurate and runs say so. `spacemissionstudio earth-orientation --fetch` |
 | 433 Eros ephemeris (NAIF) and shape model | `~/.cache/SpaceMissionStudio/small_bodies/`; the shape in Basilisk's data cache | Optional; only a run around Eros needs them, and it says so without them. `spacemissionstudio small-bodies --fetch` |
@@ -136,7 +136,7 @@ The tool lets a mission analyst do the following without writing code:
 ```
   Operating system (Linux, Windows)
     Python 3.14 virtual environment
-      SpaceMissionStudio  --uses-->  Basilisk 2.12.0, numpy, sgp4, pyerfa, PyYAML, PySide6, plotly
+      SpaceMissionStudio  --uses-->  Basilisk 2.13.0, numpy, sgp4, pyerfa, PyYAML, PySide6, plotly
 ```
 
 ### 7.4 Software organization and overview of operation (H.2.1<7.4>)
@@ -353,8 +353,8 @@ itself). The mission-sequence commands are in UM chapter 12 and HT
 | `INVALID: ... <field> ...` / a red field | A value is out of range or inconsistent | Correct the named field |
 | `malformed scenario structure (<where>: unexpected field 'x', ...)` | The file has a field this version does not know | Remove the field, or use the version that wrote it |
 | `malformed scenario structure (<where> must be a list ([...]) / an object ({...}), not ...)` or `(<where>: missing field 'x')` | A part of the file has the wrong shape, or lacks a field it needs; `<where>` is its place, for example `spacecraft[0].sensors` | Correct that part, comparing with a template or a file the app saved |
-| `Basilisk is not installed/built` | No simulation engine (exit code 2) | Install Basilisk 2.12.0 (UM chapter 2) |
-| `Basilisk <v> ... results are not covered by its verification` | A Basilisk version other than 2.12.0 | Install 2.12.0, or accept unverified results |
+| `Basilisk is not installed/built` | No simulation engine (exit code 2) | Install Basilisk 2.13.0 (UM chapter 2) |
+| `Basilisk <v> ... results are not covered by its verification` | A Basilisk version other than 2.13.0 | Install 2.13.0, or accept unverified results |
 | `Earth orientation: IAU rotation model, no IERS data installed` / `~160 m/day position error` | No IERS-based Earth files | `spacemissionstudio earth-orientation --fetch` |
 | `no real space-weather data for <day>` | The run's dates are outside the data | Shorten the run, or fetch newer data |
 | `script_block runs unrestricted Python ... --allow-scripts` | The scenario has script blocks | Read the code; run with consent (9.9) |
