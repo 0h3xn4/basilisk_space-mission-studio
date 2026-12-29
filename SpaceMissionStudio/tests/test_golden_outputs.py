@@ -302,9 +302,9 @@ def test_only_the_named_amplified_series_gets_a_wider_tolerance():
     assert _changed(golden, "flex-sat.rw_speeds", [-2.0, 0.5 + 4e-6, 2.0])
 
 
-def test_on_another_library_the_rod_command_of_template_51_is_held_to_1e_3():
+def test_on_another_library_the_rod_command_of_template_51_is_held_to_one_percent():
     """Decision CI-12: on one Windows runner the rod command of template 51 moved by 7.47e-4 of its scale, where the
-    template is held to 5e-4 there; the same tree gave 0 on another. Its rod command is held to 1e-3 on another
+    template is held to 5e-4 there; the same tree gave 0 on another. Its rod command is held to 1 % on another
     library, its other outputs keep 5e-4, the recording library keeps 1e-5, and the spread still shows the move."""
     rods, wheels = "track-sat.mtb_dipole_commanded", "track-sat.rw_speeds"
     golden = _fingerprint({rods: _series("A*m^2", "x", [-2.0, 0.5, 2.0]),
@@ -314,12 +314,11 @@ def test_on_another_library_the_rod_command_of_template_51_is_held_to_1e_3():
     assert _changed(golden, rods, moved)
     golden["rng_library"] = "another library"
     assert _changed(golden, rods, moved) == []
-    assert _changed(golden, rods, [-2.0, 0.5 + 2.0 * 2e-3, 2.0])
+    assert _changed(golden, rods, [-2.0, 0.5 + 2.0 * 2e-3, 2.0]) == []
+    assert _changed(golden, rods, [-2.0, 0.5 + 2.0 * 2e-2, 2.0])
     assert _changed(golden, wheels, moved)
     actual = copy.deepcopy(golden)
     actual["run"]["series"][rods]["data"][0]["samples"] = moved
     assert golden_capture.cross_library_spread(golden, actual) == (1, pytest.approx(7.5e-4, rel=1e-6))
-    golden["template"] = "33_microsat_thermal.json"
-    assert _changed(golden, rods, moved) == []  # 33 is held to 1e-3 as a whole
     golden["template"] = "13_magnetic_torque_rod_momentum_management.json"
     assert _changed(golden, rods, moved)

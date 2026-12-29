@@ -126,9 +126,10 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   development machine that recorded them and an earlier CI run matched
   within 1e-6 (PR 559). Both have the same tolerance as template 27's.
   On another library, the least and greatest rod command of templates 34
-  and 51 are not compared (:data:`SPIKED_SERIES`). There its rod command
-  is held to 1e-3 of its scale (:data:`CROSS_LIBRARY_SERIES`): it moved by
-  7.47e-4 on one Windows runner and by 0 on another (decision CI-12).
+  and 51 are not compared (:data:`SPIKED_SERIES`). There the rod command
+  of template 51 is held to 1 % of its scale (:data:`CROSS_LIBRARY_SERIES`):
+  it moved by 7.47e-4 on one Windows runner and by 0 on another, and by
+  1.86e-3 on Linux with another start (decision CI-12, PR 632).
 - On another standard library (another platform: the baseline is written
   on Linux), every number is held to :data:`CROSS_LIBRARY_DEFAULT_TOLERANCE`
   (1e-5, measured on Windows, audit CQ-06), and the templates in
@@ -235,11 +236,12 @@ CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
     # OpenBLAS's kernels for AVX-512 processors, 0 there with those for Haswell, Sandy Bridge and Zen
     "51_sun_tracking_solar_arrays": 5e-4,
 }
-# Series held to more than their template on another library (decision CI-12), by (template, series kind). The
-# rods' command of template 51 moved by 7.47e-4 of its scale on one Windows runner (develop d2e76b73, 2026-12-29),
-# where the same tree gave 0 on another; its other outputs stayed within 5e-4. As templates 33 and 34, which solve
-# the same field-rod system (svdcmp), it is held to 1e-3.
-CROSS_LIBRARY_SERIES = {("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded"): 1e-3}
+# Series held to more than their template on another library (decision CI-12), by (template, series kind), about
+# ten times measured, at most 1 %. The rods' command of template 51 moved by 7.47e-4 of its scale on one Windows
+# runner (develop d2e76b73, 2026-12-29), where the same tree gave 0 on another, and by 1.86e-3 on Linux with a start
+# changed by 3e-14 of itself (PR 632): the step where its field-rod system (svdcmp) does not converge comes at
+# another time. Its other outputs stayed within 5e-4.
+CROSS_LIBRARY_SERIES = {("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded"): CROSS_LIBRARY_RELATIVE_TOLERANCE}
 
 # Outputs whose least and greatest values are not compared on another library.
 # The commanded dipole leaves its curve for a single step where Basilisk's

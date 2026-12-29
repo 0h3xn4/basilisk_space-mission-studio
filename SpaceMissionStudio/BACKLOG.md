@@ -43,9 +43,9 @@ what still feels slow (2026-12-27).
   2026-12-29). Basilisk's `mtbMomentumManagement` solves the field-rod
   system with `svdcmp`, and in templates 33, 34 and 51 that system is
   ill-conditioned. Some steps do not converge, and the last bits decide
-  the result. So the rod command differs between computers: by up to
-  7.47e-4 of its scale for template 51 on one Windows runner. The tests
-  allow for it (`CROSS_LIBRARY_TOLERANCES`, `CROSS_LIBRARY_SERIES` and
+  the result. So the rod command of template 51 differs between
+  computers, and with the last bits of its start, by up to 1.86e-3 of
+  its scale. The tests allow for it (`CROSS_LIBRARY_TOLERANCES`, `CROSS_LIBRARY_SERIES` and
   `SPIKED_SERIES` in `tests/golden_capture.py`).
   - To do: compute the command with a regularized least-squares solve.
     The place is the app or the fork's copy of the module. The rest of
