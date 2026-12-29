@@ -363,6 +363,7 @@ MV.setStyle = function (style) {
 MV.colour = function (text) { return new THREE.Color(text); };
 
 MV.craftColour = function (n) { return MV.style.crafts[n % MV.style.crafts.length]; };
+MV.trackColour = function (n) { return MV.style.tracks[n % MV.style.tracks.length]; };
 
 MV.drawSunGlow = function () {
   const canvas = document.createElement('canvas');
@@ -405,9 +406,9 @@ MV.restyle = function () {
     c.path.material.opacity = st.path_opacity;
     c.trail.material.color.set(colour);
     if (c.track) {
-      c.track.material.color.set(colour);
+      c.track.material.color.set(MV.trackColour(n));
       c.track.material.opacity = st.track_opacity;
-      c.trackFuture.material.color.set(colour);
+      c.trackFuture.material.color.set(MV.trackColour(n));
       c.trackFuture.material.opacity = st.future_track_opacity;
     }
     c.axes.forEach(function (arrow, k) { arrow.setColor(MV.colour(st.axes[k])); });
@@ -1533,6 +1534,7 @@ MV.state = function () {
             estimatedSun: c.estimatedSun ? c.estimatedSun.visible : null,
             cones: c.cones.map(function (k) { return k.visible; }), track: c.track ? c.track.visible : null,
             trackFuture: c.trackFuture ? c.trackFuture.visible : null, trackSplit: c.trackSplit,
+            trackColour: c.track ? '#' + c.track.material.color.getHexString(THREE.SRGBColorSpace) : null,
             trackDashed: c.trackFuture ? c.trackFuture.material.isLineDashedMaterial === true : null,
             colour: '#' + c.trail.material.color.getHexString(THREE.SRGBColorSpace),
             meshColour: Array.from(c.mesh.geometry.getAttribute('color').array.slice(0, 3)), painted: c.painted,

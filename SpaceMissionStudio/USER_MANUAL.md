@@ -2286,8 +2286,9 @@ draws the items below.
     what the station sees at the current altitude of that spacecraft. It
     is brighter and green while the spacecraft is in view;
 * the ground track of each spacecraft (geocentric latitude), on by
-  default. It is solid where the spacecraft has flown, and dashed where
-  it has yet to fly;
+  default. It is lighter than the orbit and in another colour. It is
+  solid where the spacecraft has flown, and dashed where it has yet to
+  fly;
 * labels, and a panel with the time (ISO 8601 UTC), the time since the
   start and the playback speed. When you follow a spacecraft, the panel
   also shows its altitude [km] and speed [km/s].
@@ -2359,10 +2360,11 @@ these:
 The map is NASA's Blue Marble in an equirectangular projection
 (longitude -180° to 180° across, latitude 90° to -90° down). It draws:
 
-* the ground track of each spacecraft in its colour. It is solid where
-  the spacecraft has flown, and dashed where it has yet to fly. It is
-  cut cleanly at the date line. A dot shows where the spacecraft is at
-  the time shown, and a legend names the spacecraft;
+* the ground track of each spacecraft, in the same colour as on the
+  globe. It is solid where the spacecraft has flown, and dashed where it
+  has yet to fly. It is cut cleanly at the date line. A dot in the colour
+  of the orbit shows where the spacecraft is at the time shown. The
+  legend shows both colours for each spacecraft;
 * the glyph and name of each ground station, and a line to each
   spacecraft that it sees;
 * the visibility circle of each station for each spacecraft. The circle
