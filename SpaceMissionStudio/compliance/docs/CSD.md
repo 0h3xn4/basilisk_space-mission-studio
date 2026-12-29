@@ -104,6 +104,11 @@ later version changed in the frames and the time scales.
   from `REF_FRAME_A` (EME2000) to `REF_FRAME_B` (the body, `SC_BODY_1`),
   [BN], with the components `Q1 Q2 Q3 QC`, scalar last. The file says
   so in a comment line.
+- The displays show a quaternion as Markley and Crassidis (2014) write
+  it, for the same rotation [BN] (decision VAL-7). The order is q1, q2,
+  q3 and the scalar part q4. The recorded series of a star tracker, its CSV file
+  and the firmware interface have Basilisk's order: q0 to q3, scalar
+  first.
 
 **Transfer of coordinate data:**
 - In results, every series carries its frame mnemonic in
