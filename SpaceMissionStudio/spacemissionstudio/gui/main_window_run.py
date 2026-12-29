@@ -554,12 +554,9 @@ class RunMixin:
         blocks = [] if sil is not None else script_blocks(scenario.mission_sequence)  # SIL leaves the sequence out
         if blocks and not self._confirm_script_blocks(blocks):
             return
-        if not self._confirm_module_overrides(scenario):
-            return
-        try:
-            link = main_window_ground_link.settings_of_run(self, scenario, sil, case is None and point is None and not debug)
-        except (ValueError, OSError) as exc:
-            self._report_run_problem(f"Cannot run with the ground link: {exc}.", level=logging.WARNING)
+        plain = case is None and point is None and not debug
+        if not (self._confirm_module_overrides(scenario)
+                and main_window_ground_link.choose_settings(self, scenario, sil, plain)):
             return
 
         # engine.mission_engine.MissionEngine (used when scenario.
@@ -617,8 +614,7 @@ class RunMixin:
             extra["service_settings"] = point[1]
         if self._live_feed is not None:
             extra["live_feed"] = self._live_feed
-        if link is not None:
-            extra["ground_link"] = link
+        extra.update(main_window_ground_link.worker_options(self))
         session = None
         if debug:  # a debug run (transparency R5): the Inspect panel's breakpoints and watches
             self._refresh_run_page()
@@ -655,10 +651,7 @@ class RunMixin:
             self.show_view(self.mission_view_widget)
         if session is not None:
             self._start_debug(session)
-        if link is not None:  # Run › Run shows what the link does, and while it waits, how to go on
-            self._run_worker.link_started.connect(self.run_page.ground_live.start)
-            if self._live_feed is None:
-                self.show_view(self.run_page)
+        main_window_ground_link.follow_run(self)
         self._run_worker.start()
         # Only RunWorker has a request_cancel() to call (see on_abort_run
         # and this action's own construction comment) -- enabled here,

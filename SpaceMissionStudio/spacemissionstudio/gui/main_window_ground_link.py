@@ -21,6 +21,7 @@ window, as :mod:`.main_window_sweep`)."""
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -59,7 +60,32 @@ def _run_of(window) -> LinkRun:
                    window.run_page.sil_programs() if window.run_mode == "sil" else {}, key)
 
 
-def settings_of_run(window, scenario, sil, plain: bool):
+def choose_settings(window, scenario, sil, plain: bool) -> bool:
+    """The link of the run that starts, kept for :func:`worker_options`. False when it cannot run, with the reason in the
+    Problems panel."""
+    try:
+        window._ground_link = _settings_of_run(window, scenario, sil, plain)
+    except (ValueError, OSError) as exc:
+        window._report_run_problem(f"Cannot run with the ground link: {exc}.", level=logging.WARNING)
+        return False
+    return True
+
+
+def worker_options(window) -> dict:
+    """The worker's part of it: nothing for a run without a link, so that its worker is built as before."""
+    return {} if window._ground_link is None else {"ground_link": window._ground_link}
+
+
+def follow_run(window) -> None:
+    """Run › Run shows what the link does, and while it waits, how to go on."""
+    if window._ground_link is None:
+        return
+    window._run_worker.link_started.connect(window.run_page.ground_live.start)
+    if window._live_feed is None:
+        window.show_view(window.run_page)
+
+
+def _settings_of_run(window, scenario, sil, plain: bool):
     """The ``LinkSettings`` of the run that starts, None for a run without a link. ``plain``: a run of the scenario as
     it is; no other kind has one. ValueError when they do not fit."""
     section = window.run_page.ground_link
