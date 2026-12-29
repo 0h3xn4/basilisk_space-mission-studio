@@ -18,13 +18,13 @@ jobs:
     defaults:
       run:
         shell: pwsh
-        working-directory: ${{ runner.temp }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       - name: The setup program of develop, installed for this user in its own folder
         run: |
+          Set-Location $env:RUNNER_TEMP
           gh run download 52565234246 --repo $env:GITHUB_REPOSITORY --name spacemissionstudio-windows-installer --dir setup
           if ($LASTEXITCODE -ne 0) { throw "no setup program" }
           Get-ChildItem setup | Format-Table Name, Length
@@ -37,6 +37,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the link does not load" }
       - name: Yamcs, as the steps for Windows say
         run: |
+          Set-Location $env:RUNNER_TEMP
           $env:JAVA_HOME = $env:JAVA_HOME_17_X64
           $env:PATH = "$env:JAVA_HOME\bin;C:\Windows\System32;$env:PATH"
           java -version
@@ -46,6 +47,7 @@ jobs:
           "$env:JAVA_HOME\bin" >> $env:GITHUB_PATH
       - name: The files, the server, an instance, the run with a command, and the same run again
         run: |
+          Set-Location $env:RUNNER_TEMP
           $template = & $env:SMS_PYTHON -I -c "import pathlib, spacemissionstudio; print(next((pathlib.Path(spacemissionstudio.__file__).parent / 'scenarios' / 'templates').glob('07_*.json')))"
           Copy-Item $template mission.json
           & $env:SMS_PYTHON -I -m spacemissionstudio.cli ground-link files mission.json --out "link files" --tool yamcs
