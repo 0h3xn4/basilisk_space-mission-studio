@@ -193,6 +193,7 @@ _CPP_PAYLOADS = {
 
 def _field_of(message, field: str) -> tuple[str, int]:
     """The kind of a scalar of ``field`` and its offset [byte] in the payload."""
+    import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import messaging
 
     payload = f"{type(message).__name__.removesuffix('_C')}Payload"

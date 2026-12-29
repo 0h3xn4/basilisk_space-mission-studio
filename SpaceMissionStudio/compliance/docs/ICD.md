@@ -193,7 +193,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 44,
+  "schema_version": 45,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -359,7 +359,7 @@ CLI's parser. The commands are:
 | Design | `orbit-design`, `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
 | Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `ephemeris`, `gaseous-attenuation`, `radiation-maps` (status, `--fetch`, `--import`), `spaceweather-download` |
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
-| Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins` |
+| Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins`, `ground-link` |
 | Network and plugins | `network`, `plugins` |
 | GUI | `gui`, `snapshot` |
 

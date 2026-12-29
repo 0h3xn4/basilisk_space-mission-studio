@@ -466,8 +466,8 @@ flight-software settings change. See the User Manual, chapter 16,
 ### Ground link
 
 A run can send its telemetry to a ground tool on the same computer while it
-goes on, and take commands from it (`spacemissionstudio.ground_link`, C++ in
-`cpp/ground_link`). It uses CCSDS space packets over TCP or UDP and an XTCE
+goes on. It can take commands from the tool (`spacemissionstudio.ground_link`,
+C++ in `cpp/ground_link`). It uses CCSDS space packets over TCP or UDP and an XTCE
 1.2 file, so it works with each tool that reads them.
 
 - The packets hold the ports of the flight software, the state of the

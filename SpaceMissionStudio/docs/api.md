@@ -92,6 +92,7 @@ telemetry of the run to a ground tool on this computer
 `spacemissionstudio.ground_link.session`. The run waits up to 60 s for the
 ground tool (`wait_s`). When none connects, it raises `GroundLinkError`.
 `result.ground_link` then has the count of the packets.
+
 `LinkSettings(commands=True)` lets the ground tool send commands. The
 `record` of each `LinkReport` in `result.ground_link` has those that acted,
 and `LinkSettings(port=None, repeat=((spacecraft, record),))` gives the same
