@@ -35,6 +35,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
 
@@ -410,7 +411,7 @@ class ResultSet:
     # What the run's ground link did, for each spacecraft (ground_link.report.LinkReport); empty without one.
     ground_link: list = field(default_factory=list, compare=False)
     # What the run's link to cFS did (cfs.report.CfsReport); None without one.
-    cfs: object | None = field(default=None, compare=False)
+    cfs: Any = field(default=None, compare=False)
     # The controllers' decisions in a debug run (engine.decision_log, slice TR-R5-17), in time order;
     # empty in every other run. Point traces of a logged series show them (TR-R5-18).
     decisions: list = field(default_factory=list)

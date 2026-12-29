@@ -4607,10 +4607,9 @@ class SimulationService:
         # The modules, tasks and connections of this run, for pipeline.json (slice TR-R2-12).
         result.pipeline = pipeline_export.build(self.pipeline_snapshot(), self.scenario, self.journal)
         result.decisions = self._debug_decisions()
-        if self.ground_link is not None:
-            self.ground_link.note(result)
-        if self.cfs is not None:
-            self.cfs.note(result)
+        outside: list = [self.ground_link, self.cfs]
+        for session in filter(None, outside):
+            session.note(result)
         return result
 
     def _debug_decisions(self) -> list[dict]:

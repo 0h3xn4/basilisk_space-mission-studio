@@ -528,6 +528,20 @@ C++ in `cpp/ground_link`). It uses CCSDS space packets over TCP or UDP and an XT
 - Each command is recorded, and a repeat of the run with the record gives the
   same bits. See [The ground link](../models/ground-link.md).
 
+### NASA cFS
+
+A run can put the flight software of a spacecraft on the Software Bus of a
+NASA cFS (`spacemissionstudio.cfs`, C++ in `cpp/cfs`). It runs on the same
+computer.
+The user builds and starts the cFS.
+
+- The apps of cFS get the messages of the flight software at real time.
+- cFS commands the flight software: reset, on and off, parameters, modes, the
+  wheels and the instruments.
+- The clock of cFS shows the time of the scenario.
+- This version has the command line and the Python API. See
+  [cFS on the Software Bus](../models/cfs.md).
+
 ### Software in the loop
 
 The run mode **SIL (flight software in the loop)** (or

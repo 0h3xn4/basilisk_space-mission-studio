@@ -81,6 +81,7 @@ def _looks_at_a_clock(source: str) -> bool:
 
 
 def test_only_the_listed_modules_look_at_a_clock_or_have_a_socket():
+    """A new module that does so, and a listed one that does so no more, both fail."""
     found = set()
     for path in PACKAGE.rglob("*.py"):
         name = ".".join(path.relative_to(PACKAGE).with_suffix("").parts)
@@ -91,6 +92,7 @@ def test_only_the_listed_modules_look_at_a_clock_or_have_a_socket():
 
 
 def test_the_search_finds_each_form():
+    """Each way to import and to call a clock or a socket, and nothing that only has a like name."""
     assert all(map(_looks_at_a_clock, ("import socket", "from time import sleep", "import time\ntime.monotonic()",
                                        "import time\nf(clock=time.perf_counter_ns)", "def f():\n    from select import select")))
     assert not any(map(_looks_at_a_clock, ("import time\ntime.time()", "from .socket import x", "sleep = 1", "a.sleep()")))

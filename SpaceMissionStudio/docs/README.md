@@ -74,7 +74,7 @@ The design of each large feature:
 | Feature | Documents |
 |---|---|
 | Analyses on the 3D model | [Design](developer/model-analyses-design.md), [decisions](developer/model-analyses-decisions.md), [progress](developer/model-analyses-progress.md), [sources](developer/model-analyses-sources.md) |
-| cFS interface (approved, not yet in the app) | [Brief](cfs/CFS_BRIEF.md), [plan](cfs/CFS_PLAN.md), [trial with NASA cFS](developer/cfs-trial/README.md) |
+| cFS interface (the first of eight milestones is in the app) | [The messages and commands](models/cfs.md), [brief](cfs/CFS_BRIEF.md), [plan](cfs/CFS_PLAN.md), [trial with NASA cFS](developer/cfs-trial/README.md) |
 | Firmware in the loop | [Design](developer/firmware-in-the-loop-design.md), [trial in Renode](developer/renode-trial/README.md) |
 | Ground link | [How-to](user-manual/ground-link.md), [the packets](models/ground-link.md), [brief](ground-link/GROUND_LINK_BRIEF.md), [plan](ground-link/GROUND_LINK_PLAN.md), [trial with Yamcs and AIT](developer/ground-link-trial/README.md) |
 | IDM-CIC import | [Design](developer/idm-cic-integration.md) |

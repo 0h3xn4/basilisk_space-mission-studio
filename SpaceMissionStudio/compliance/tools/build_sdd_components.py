@@ -157,6 +157,8 @@ SRS_TO_COMPONENTS = {
                  "ground_link/writers/interface", "ground_link/writers/yamcs", "commands/ground_link",
                  "schema/ground_link", "gui/ground_link_section", "gui/ground_link_view", "gui/ground_link_editor",
                  "gui/ground_link_process", "gui/main_window_ground_link"],
+    "SRS-F-34": ["cfs/control", "cfs/describe", "cfs/errors", "cfs/flight_software", "cfs/messages",
+                 "cfs/mode_switch", "cfs/report", "cfs/session", "commands/cfs"],
     "SRS-P-01": ["engine/service"],
     "SRS-P-02": ["engine/service", "engine/planet_rotation", "engine/earth_orientation"],
     "SRS-P-03": ["engine/service"],

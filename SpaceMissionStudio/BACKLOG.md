@@ -148,8 +148,12 @@ features, is in "Done". These two follow, in this order.
   - Result of phase 1: the design with its questions for the owner is
     `docs/cfs/CFS_PLAN.md`, the trial is `docs/developer/cfs-trial/`.
     The owner approved it with all its recommendations on 2026-12-29
-    (decisions CFS-11 to CFS-19). Phase 2 builds it in eight milestones,
-    after the ground link is in `develop`.
+    (decisions CFS-11 to CFS-19). Phase 2 builds it in eight milestones.
+  - Built: M1, the link, the commands and the time, on the command line and
+    in the API (`docs/models/cfs.md`).
+  - Next: the files that configure a cFS (M2). Then the window (M3), which
+    also gives `cfs status`, `cfs describe` and `cfs send` their place in the
+    app. M4 to M8 are in the plan's section 15.
 
 ### Drop unless a user asks
 

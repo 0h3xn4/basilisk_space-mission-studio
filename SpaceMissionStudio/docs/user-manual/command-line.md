@@ -377,6 +377,28 @@ The link needs its part in C++. The installers for Linux and Windows have
 it. An installation from source needs a build
 ([cpp/README.md](../../cpp/README.md)).
 
+## A run on the Software Bus of cFS
+
+A run can have its flight software on the Software Bus of a
+[NASA cFS](https://github.com/nasa/cFS) that you built and started on this
+computer. [cFS on the Software Bus](../models/cfs.md) describes the messages,
+the commands and what the cFS needs.
+
+| Command | What it does |
+|---|---|
+| `cfs status` | Tells whether the cFS answers, its version, its count of apps, and how quick it is |
+| `cfs describe scenario.json` | Lists what a run of the scenario has for cFS: the message IDs, the commands, and the numbers of the parameters, modes, wheels and devices. `--spacecraft NAME` picks one spacecraft |
+| `run scenario.json --out-dir out --cfs 127.0.0.1:1234:2234` | Runs the scenario at real time with the cFS. The numbers are the ports of CI_LAB and TO_LAB. **The run takes as long as its simulated time.** `--cfs-spacecraft NAME` picks the spacecraft. `--cfs-copy PORT` sends a copy of each message to a ground tool |
+| `run scenario.json --out-dir out --cfs 127.0.0.1:1234:2234 --cfs-lockstep 0x0A12` | The same, but not at real time: each step waits until cFS has sent the message with this ID |
+| `cfs send SET_WHEEL_AVAILABLE 1 0` | Sends a command through cFS to the run that is connected: here, wheel 1 is not available. `cfs describe` lists the commands. `cfs send 0x1808:0` sends function code 0 to an app of cFS |
+
+At its end the run prints how many messages went to cFS and came back. It also
+prints how many commands it accepted and refused, and how late its steps
+were. Without a command, the results are
+the same as those of a run without cFS.
+
+The link needs its part in C++, as the ground link does.
+
 ## Orbit files (CCSDS)
 
 | Command | What it does |

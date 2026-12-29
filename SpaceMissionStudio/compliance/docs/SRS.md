@@ -252,6 +252,9 @@ states or modes beyond those in 5.5.
 |  | The tool shall write an XTCE 1.2 file that describes each packet with its units and limits, and files for the ground tools that it knows or that a plug-in adds. It shall not start a ground tool or have code of one. |  |
 |  | The link shall change no result of the run. No step of the run shall call Python for it. |  |
 |  | On a second request, the run shall take commands from the ground tool: it shall check each one, answer it with the reason when it refuses it, and write those that acted into a record. A run with this record shall give the same results bit for bit. |  |
+| SRS-F-34 | On request, a run shall have the messages of a spacecraft's flight software on the Software Bus of a NASA cFS on the same computer, at real time, with the time of the scenario as the time of cFS. | Tool |
+|  | The run shall take commands from that bus, check each one, and answer it with the reason when it refuses it. |  |
+|  | Without a command, the link shall change no result of the run, also when no cFS answers or when it stops. No step of the run shall call Python for the link. The tool shall not start a cFS or have code of it. |  |
 | SRS-F-21 | A follower shall hold, or move through a schedule of, a formation around a chief given as quasi-nonsingular relative orbital elements, measured from both spacecraft's mean elements. | Tool |
 |  | Two laws shall be selectable: impulsive burns planned with a J2 state transition matrix and fired only in sunlight, and Basilisk's `meanOEFeedback`. |  |
 |  | The tool shall offer a passively safe formation (parallel eccentricity and inclination vectors) and show each target's closest radial/cross-track approach, and shall place a new follower on a formation from the chief's orbit. |  |
@@ -507,6 +510,9 @@ Methods: T = test, A = analysis, I = inspection, R = review of design.
 |  |  | `cpp/tests/test_ground_tools.py`, `cpp/tests/test_how_to.py` (Yamcs and AIT-Core with the files written for them), |
 |  |  | `tests/test_ground_link_description.py`, `tests/test_ground_link_command.py`, `tests/test_ground_tool_writers.py`, `tests/test_schema_ground_link.py`, `tests/test_no_ground_tool.py`, |
 |  |  | `tests/gui/test_ground_link_window.py`, `tests/gui/test_ground_link_section.py`, `tests/gui/test_ground_link_view.py`, `tests/gui/test_ground_link_editor.py` |
+| SRS-F-34 | T | `cpp/tests/test_cfs_run.py` (with a stand-in for cFS: each command and refusal, the messages, the time, the same results with the link and without, no Python in a step), |
+|  |  | `cpp/tests/test_cfs_real.py` (with a NASA cFS: each message comes back with the same octets, the clocks, a command, a cFS that is killed), |
+|  |  | `tests/test_no_python_in_timed_paths.py` |
 | SRS-F-21 | T | `tests/test_roe.py` (the ROE, the J2 state transition matrix against secular J2 propagation, the burns through Gauss's equations, the planner, passive safety against a brute-force minimum), |
 |  |  | `tests/test_roe_schema.py` (validation), |
 |  |  | `tests/test_roe_formation_run.py` (placement, hold, both laws' reconfiguration in Basilisk; differential drag: the estimate against a left-alone follower's decay, the compensated hold against the uncompensated one, twins compensating nothing), |

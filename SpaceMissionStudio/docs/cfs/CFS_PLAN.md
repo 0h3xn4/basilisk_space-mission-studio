@@ -904,6 +904,17 @@ They follow the brief or the simplest way. The record is
 - **CFS-9:** The switch, the address and the ports belong to the run.
 - **CFS-10:** SMS writes table source files, and no compiled tables.
 
+**What M1 built in another way** (`changes/decisions/2026-12-29-cfs-link.md`,
+CFS-20 to CFS-28):
+
+- The link is in the extension of the ground link, not in one of its own
+  (sections 3.1 and 4).
+- The message layer is C99, so that an export can use it too.
+- The app waits for the 1 Hz signal of cFS before it sets the time (section
+  6.2).
+- A port that is too large stays out of the bus. It does not stop the run
+  (section 5.3).
+
 **Authorisations of the brief's section 4.** Phase 1 used one: `bsk-sdk` as a
 build tool, in the trial only. It cloned cFS to a temporary folder.
 

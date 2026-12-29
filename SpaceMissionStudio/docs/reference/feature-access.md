@@ -62,9 +62,9 @@ The counts of the rows of the tables below
 |---|---|
 | OK | 289 |
 | Fixed | 19 |
-| Backlog | 0 |
+| Backlog | 3 |
 | CLI only | 0 |
-| All | 308 |
+| All | 311 |
 
 The audit fixed these items:
 
@@ -85,7 +85,7 @@ their path in the app (decisions FA-11 to FA-14):
 - `link-budget`: **Comms › Link budget** (**Tools › Link budget at a geometry...**);
 - `reproduce`: **Exports › Reproduce a bundle...**.
 
-"Backlog" has no rows. `pipeline` (TR-R2-12) has its page in the app,
+"Backlog" has the commands of the link to cFS. `pipeline` (TR-R2-12) has its page in the app,
 **Run › Pipeline** (TR-R2-13 to TR-R2-17). `fil build`, `fil test` and
 `fil report` (FIL-21) have **Software › Firmware** (FIL-09).
 
@@ -410,7 +410,7 @@ result in another way. No command is CLI only (FA-15).
 | Command | Flags | GUI counterpart | Test | Status |
 |---|---|---|---|---|
 | `validate` | `--explain` | The Problems panel (`Ctrl+J`); a problem's rule in its tooltip | `tests/test_cli.py` | OK |
-| `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` `--ground-link` `--ground-commands` `--repeat-commands` `--ground-link-wait` | Run (`Ctrl+R`); Results › Plots › Export... › Export all (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts; **Run › Run** › Ground link (`--ground-link`, `--ground-commands`); **Results › Ground Link** › Repeat with these commands (`--repeat-commands`); in the app the wait ends with **Start without it**, not with a time (`--ground-link-wait`) | `tests/test_cli.py` | OK |
+| `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` `--ground-link` `--ground-commands` `--repeat-commands` `--ground-link-wait` `--cfs` `--cfs-spacecraft` `--cfs-copy` `--cfs-lockstep` | Run (`Ctrl+R`); Results › Plots › Export... › Export all (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts; **Run › Run** › Ground link (`--ground-link`, `--ground-commands`); **Results › Ground Link** › Repeat with these commands (`--repeat-commands`); in the app the wait ends with **Start without it**, not with a time (`--ground-link-wait`); a run with cFS (`--cfs` and its options) comes to the window with milestone M3 of the [plan](../cfs/CFS_PLAN.md) | `tests/test_cli.py` | OK |
 | `pipeline` | `--format` | **Run › Pipeline**: the table (`text`), the graph (`dot`), and the module inspector's parameters as built (the journal of `json`). Run › Log shows the build summary of each run | `tests/test_cli.py` | OK |
 | `export-script` | `--out` | File › Export script...: the file that `--out` names | `tests/gui/test_script_export_gui.py::test_export_script_writes_what_export_script_writes` | OK |
 | `import-script` | `--out` `--dry-run` | File › Import script values...: the differences first (`--dry-run`), then Apply into the open scenario, saved with File › Save or Save as (`--out`) | `tests/gui/test_script_export_gui.py::test_import_shows_the_differences_and_apply_is_one_undoable_edit` | OK |
@@ -466,6 +466,9 @@ result in another way. No command is CLI only (FA-15).
 | `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--wheel-firmware` `--trace-dir` `--tests` `--junit` `--summary-md` `--pace` `--also` `--telemetry-port` `--telemetry-interval` `--run-build-commands` `--ground-link` `--ground-commands` `--repeat-commands` `--ground-link-wait` | Run Mode › SIL; **Run › Run** (spacecraft, program, options, Pace, Telemetry to UDP port, Also fly: `--also`); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`); `--wheel-firmware`, with its `--run-build-commands`, only on the command line for now (slice FIL-19); the test files and their JUnit and Markdown outputs (`--tests`, `--junit`, `--summary-md`, slice SW-13) are for scripted checks in CI; **Run › Run** › Checks runs one test file after its own tick, and the SIL runs page shows the scenario's criteria verdicts and the checks'; **Run › Run** › Ground link (`--ground-link`, `--ground-commands`); **Results › Ground Link** › Repeat with these commands (`--repeat-commands`); in the app the wait ends with **Start without it**, not with a time (`--ground-link-wait`) | `tests/gui/test_sil_widgets.py` | OK |
 | `ground-link files` | `--out` `--ground-link` `--tool` `--sil` | **Run › Run** › Ground link: Write files..., with the transport, the port and the programs of the page | `tests/test_ground_link_command.py`, `tests/gui/test_ground_link_section.py` | OK |
 | `ground-link describe` | `--sil` | **Scenario › Ground link** › List the packets | `tests/test_ground_link_command.py`, `tests/gui/test_ground_link_editor.py` | OK |
+| `cfs status` | `--cfs` | none yet | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
+| `cfs describe` | `--spacecraft` | none yet | `cpp/tests/test_cfs_run.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
+| `cfs send` | `--cfs` | none yet | `cpp/tests/test_cfs_run.py`, `cpp/tests/test_cfs_real.py` | Backlog: the window gets its page for cFS with milestone M3 of the [plan](../cfs/CFS_PLAN.md) |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `sun-outages` | `--longitude-deg` `--from` `--days` `--frequency-ghz` `--loss-db` `--angle-deg` `--csv` | **Comms › Sun outages**: each option in the page; Save CSV... (`--csv`) | `tests/test_sun_outage.py` | OK |

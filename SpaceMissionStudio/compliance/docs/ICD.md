@@ -136,10 +136,11 @@ See SRS section 4 for the software overview.
 | ICD-11 | A spacecraft's 3D model reads Wavefront `.obj` meshes (and their `.mtl` colours) and mass-property files in JSON or CSV, as defined in 5.3.11, and writes `.obj`/`.mtl` on request. | SRS-F-20 |
 | ICD-12 | A spacecraft's 3D model is built or updated from an IDM-CIC model file (`.idm`, IDM-CIC (c) CNES), read only, as defined in 5.3.12. | SRS-F-28 |
 | ICD-13 | A run exchanges CCSDS space packets with a ground tool on the same computer, as defined in 5.3.13. An XTCE 1.2 file describes them. | SRS-F-33 |
+| ICD-14 | A run exchanges cFS messages with the Software Bus of a NASA cFS on the same computer, as defined in 5.3.14. | SRS-F-34 |
 
 The interfaces are of three kinds:
 
-- **Software to software:** ICD-04 to ICD-13.
+- **Software to software:** ICD-04 to ICD-14.
 - **Software to hardware:** none. The tool uses only the host computer.
 - **Man-machine:** the GUI and the CLI (ICD-02). The SUM describes the
   GUI.
@@ -168,6 +169,7 @@ is data that it writes.
 | ICD-11 | 3D-model files | In; `.obj` and `.mtl` also out | Wavefront OBJ and MTL; JSON or CSV | Wavefront OBJ; the app's own | `spacemissionstudio.model3d` |
 | ICD-12 | IDM-CIC model files | In | ZIP archive with `model.xml` | IDM-CIC 3.4 and 3.5 (© CNES) | `spacemissionstudio.idm`, `spacemissionstudio.idm_import` |
 | ICD-13 | Ground link | Telemetry out; commands in, on request | Space packets over TCP or UDP; XTCE file | CCSDS 133.0-B, 301.0-B (CUC); XTCE 1.2 | `spacemissionstudio.ground_link`, `cpp/ground_link`, `cpp/link` |
+| ICD-14 | cFS | Telemetry of the flight software out; commands in | cFS messages over UDP | CCSDS 133.0-B as in cFS (© NASA) | `spacemissionstudio.cfs`, `cpp/cfs`, `cpp/link` |
 
 #### 5.3.1 Scenario file (ICD-01)
 
@@ -362,7 +364,7 @@ CLI's parser. The commands are:
 | Design | `orbit-design`, `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
 | Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `ephemeris`, `gaseous-attenuation`, `radiation-maps` (status, `--fetch`, `--import`), `spaceweather-download` |
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
-| Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins`, `ground-link` |
+| Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins`, `ground-link`, `cfs` |
 | Network and plugins | `network`, `plugins` |
 | GUI | `gui`, `snapshot` |
 
@@ -1438,6 +1440,19 @@ When the user chooses them:
 | Time | TAI in CUC, with a step of 60 ns, and the simulation time in nanoseconds. |
 | Errors | Bytes that are not a space packet end the connection. The run waits a limited time for a tool that does not read (`ground_link.send_limit_s`). Then it goes on without the link and says so. |
 
+#### 5.3.14 cFS (ICD-14)
+
+| Item | Definition |
+|---|---|
+| Service | `run --cfs` starts it for one run. `cfs status`, `cfs describe` and `cfs send` are its other commands. |
+| Parties | A NASA cFS with the apps CI_LAB and TO_LAB, a separate program that the user builds and starts. The app never starts one. |
+| Address | UDP on 127.0.0.1 only: to the port of CI_LAB (1234), and from TO_LAB to a port of the run (2234). |
+| Messages | cFS messages with version 1 of the message IDs, from `0x0A00`: the counters, events and parameters of the link, and one message for each port of the flight software. |
+| Commands | The message ID `0x1A00`, with function codes. Each has an answer as an event, with the reason of a refusal. |
+| Normative definition | [cFS on the Software Bus](../../docs/models/cfs.md). `cfs describe` lists the numbers for a scenario. |
+| Time | The seconds of the cFS mission, TAI from 1980-01-01 in its sample mission, in steps of 1/65536 s. |
+| Errors | A wrong message is counted and not used. Without a cFS, or when it stops, the run goes on and says so. |
+
 ## 6 Validation requirements (E.2.1<6>)
 
 | ID | Method | Evidence |
@@ -1455,6 +1470,7 @@ When the user chooses them:
 | ICD-11 | T | `tests/test_model3d.py` (reading, writing, limits, malformed files), `tests/test_model3d_model.py` (mass-property files) |
 | ICD-12 | T | `tests/test_idm_reader.py` (archive refusals, values, graph), `tests/test_idm_import.py` (what is written, the record, re-import) |
 | ICD-13 | T | `cpp/tests/test_native_ground_link.py`, `cpp/tests/test_second_reader.py` (the bytes against the XTCE file), `cpp/tests/test_ground_link_run.py`, `cpp/tests/test_ground_commands.py`, `cpp/tests/test_ground_tools.py` |
+| ICD-14 | T | `cpp/tests/test_cfs_run.py` (with a stand-in for cFS), `cpp/tests/test_cfs_real.py` (with a NASA cFS) |
 
 T: test. I: inspection.
 
@@ -1472,5 +1488,6 @@ T: test. I: inspection.
   | ICD-11 | The 3D-model files | SRS-F-20 |
   | ICD-12 | The IDM-CIC model files | SRS-F-28 |
   | ICD-13 | The ground link | SRS-F-33 |
+  | ICD-14 | cFS on the Software Bus | SRS-F-34 |
 - **Further:** the CCSDS items are traced in
   `compliance/traceability_matrix.csv`.
