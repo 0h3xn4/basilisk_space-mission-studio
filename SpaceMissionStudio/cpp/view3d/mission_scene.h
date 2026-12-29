@@ -42,6 +42,7 @@ struct MissionStyle
     double coneOpacity = 0.22, pathOpacity = 0.45, ringOpacity = 0.5, ringContactOpacity = 0.95;
     double trackOpacity = 0.9, futureTrackOpacity = 0.6;
     double footprintOpacity = 0.3, stripOpacity = 0.25, beamOpacity = 0.1, footprintPx = 2.0;
+    double orbitPx = 1.0, trackPx = 1.0, arrowPx = 1.0;
     double sunPx = 96.0, stationPx = 14.0, targetPx = 14.0, dashPx = 6.0, gapPx = 4.0;
 
     static MissionStyle read(const QJsonObject& spec);
@@ -239,6 +240,7 @@ class MissionScene
     void placeRing(Ring& ring, const StationData& station, double angle);
     void placeLabels(double aspect);
     Item line(int shape, const QColor& colour, double opacity, const Place& place = {}) const;
+    Item wideLine(int shape, const QColor& colour, double opacity, double width, const Place& place = {}) const;
 
     MissionData data_;
     MissionStyle style_;

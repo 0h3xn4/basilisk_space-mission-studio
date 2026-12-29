@@ -8,3 +8,7 @@
   is, not how it looks. The 2D map uses the same new picture. The
   installers grow by about 75 MB. An install from source draws the view
   without the C++ part, and its Earth keeps 10 km for each pixel.
+- **Orbits, ground tracks and arrows in the 3D View are thicker:** 2 pixels
+  for the lines and 2.5 for the arrows, before one pixel. The heads of the
+  arrows are wider too. On a screen with small pixels the lines are now as
+  wide as on any other.

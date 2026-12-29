@@ -656,7 +656,7 @@ MV.buildLinks = function () {
 
 MV.arrow = function (length) {
   return new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 0), length, 0, 0.2 * length,
-                               0.08 * length);
+                               0.11 * length);
 };
 
 // A cone: apex at `apex`, about the unit `axis`, of half-angle `half` [deg]

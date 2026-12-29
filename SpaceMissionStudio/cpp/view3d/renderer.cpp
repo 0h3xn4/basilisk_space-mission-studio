@@ -91,6 +91,66 @@ void main() {
 }
 )";
 
+// A piece of a line as two triangles of a width on the screen. Its ends come from kPoints under the names of kAsEnds.
+constexpr const char* kWide = R"(#version 330 core
+layout(lines) in;
+layout(triangle_strip, max_vertices = 4) out;
+in vec3 endToSurface[];
+in vec3 endColour[];
+in float endWay[];
+uniform vec2 lens;
+uniform float dotPx;
+uniform float nearest;
+uniform float level;
+uniform vec2 pixels;
+out vec3 toSurface;
+out vec3 surfaceNormal;
+out vec3 pointColour;
+out vec2 at;
+out vec2 plane;
+out float way;
+out float away;
+vec2 onScreen(vec3 p) { return vec2(p.x, -p.y) * lens * pixels / (level > 0.0 ? level : -p.z); }
+void corners(vec3 p, float along, vec3 tint, vec2 aside) {
+  for (int side = -1; side <= 1; side += 2) {
+    toSurface = p;
+    surfaceNormal = vec3(0.0);
+    pointColour = tint;
+    at = plane = vec2(0.0);
+    way = along;
+    away = -p.z;
+    float w = level > 0.0 ? level : away;
+    gl_Position = vec4(p.x * lens.x, -p.y * lens.y, level > 0.0 ? 0.0 : away - 2.0 * nearest, w);
+    gl_Position.xy += float(side) * aside / pixels * w;
+    EmitVertex();
+  }
+}
+void main() {
+  vec3 a = endToSurface[0], b = endToSurface[1];
+  float wayA = endWay[0], wayB = endWay[1];
+  if (level == 0.0) {  // what is behind the camera is cut off
+    if (max(-a.z, -b.z) <= nearest) return;
+    float cut = clamp((nearest + a.z) / (a.z - b.z), 0.0, 1.0);
+    if (-a.z < nearest) {
+      a = vec3(mix(a.xy, b.xy, cut), -nearest);
+      wayA = mix(wayA, wayB, cut);
+    } else if (-b.z < nearest) {
+      b = vec3(mix(a.xy, b.xy, cut), -nearest);
+      wayB = mix(wayA, wayB, cut);
+    }
+  }
+  vec2 ahead = onScreen(b) - onScreen(a);
+  if (length(ahead) < 1e-6) return;
+  vec2 aside = normalize(vec2(-ahead.y, ahead.x)) * dotPx;
+  corners(a, wayA, endColour[0], aside);
+  corners(b, wayB, endColour[1], aside);
+  EndPrimitive();
+}
+)";
+constexpr const char* kAsEnds = "#define toSurface endToSurface\n#define pointColour endColour\n#define way endWay\n"
+                                "#define surfaceNormal endNormal\n#define at endAt\n#define plane endPlane\n"
+                                "#define away endAway\n";
+
 constexpr const char* kColours = R"(#version 330 core
 in vec3 toSurface;
 in vec3 surfaceNormal;
@@ -110,6 +170,7 @@ uniform vec2 reach;       // with parallel rays: the end of all distances and th
 uniform vec3 lighting;
 uniform float sunlight;   // the part of the Sun's light that a spacecraft gets
 uniform int mark;         // the number of a Dot
+uniform float before;     // the part of its distance that a wide line is drawn nearer
 out vec4 result;
 const float kPi = 3.14159265358979;
 const float kSun = 2.6;
@@ -178,6 +239,9 @@ void main() {
 #ifdef STROKE
   from -= 0.003 * (reach.x > 0.0 ? reach.y : away);  // before the surface it is on
 #endif
+#ifdef WIDE
+  from -= before * (reach.x > 0.0 ? reach.y : away);
+#endif
 #ifdef DOTS
   from -= 0.006 * (reach.x > 0.0 ? reach.y : away);  // and a marker before the line it is on
 #endif
@@ -198,6 +262,7 @@ settings(Shade shade)
         case Shade::Dots: return "#define DOTS\n";
         case Shade::Facet: return "#define FACET\n";
         case Shade::Stroke: return "#define STROKE\n";
+        case Shade::Wide: return "#define WIDE\n";
         case Shade::Plain: break;
     }
     return "";
@@ -343,8 +408,16 @@ Renderer::program(Shade shade)
         return made;
     }
     made.id = gl.glCreateProgram();
-    for (const auto& [kind, source] : {std::pair{GL_VERTEX_SHADER, kPoints}, {GL_FRAGMENT_SHADER, kColours}}) {
+    const bool wide = shade == Shade::Wide;
+    for (const auto& [kind, source] :
+         {std::pair{GL_VERTEX_SHADER, kPoints}, {GL_GEOMETRY_SHADER, kWide}, {GL_FRAGMENT_SHADER, kColours}}) {
+        if (kind == GL_GEOMETRY_SHADER && !wide) {
+            continue;
+        }
         QByteArray text(source);
+        if (wide && kind == GL_VERTEX_SHADER) {
+            text.insert(text.indexOf('\n') + 1, kAsEnds);
+        }
         text.insert(text.indexOf('\n') + 1, settings(shade)); // after the version
         const GLuint part = gl.glCreateShader(static_cast<GLenum>(kind));
         const char* line = text.constData();
@@ -537,6 +610,7 @@ Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const
     gl.glUniform1i(place(with, "picture"), 0);
     vector("light", view * scene.light);
     pair("dash", item.dash, item.gap);
+    number("before", item.before);
     gl.glUniform4f(place(with, "window"), 0.0F, 0.0F, 1.0F, 1.0F);
     pair("depth", kDepthFine, 1.0 / std::log2(1.0 + kDepthFine * scene.camera.farthest));
     gl.glActiveTexture(GL_TEXTURE0);

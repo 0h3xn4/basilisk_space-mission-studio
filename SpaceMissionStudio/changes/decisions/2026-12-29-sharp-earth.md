@@ -29,6 +29,13 @@
 - **GLB-4: the 2D map, the app icon and the web page use the new picture
   at its size of today.** The map has no zoom, so 4096 x 2048 is enough.
   The web page draws the view only where the C++ library is missing.
+- **GLB-5: orbits, ground tracks and arrows have a width of their own** (the
+  owner, the same day: "a little too thin"). OpenGL's own lines are one
+  pixel of the screen, half as wide on a screen with a scale of 200 %. A
+  geometry shader (OpenGL 3.3) makes them 2 px, and the arrows 2.5 px, times
+  the screen's scale. The widths are in `theme/mission_view_style.py`. The
+  circles of the stations and the lines of sight stay thin, so that the
+  orbits stand out. The web page keeps its lines: WebGL has none wider.
 
 Not done: clouds, lights at night, seasons, and the heights of mountains
 as a shape. The file format and the results do not change.

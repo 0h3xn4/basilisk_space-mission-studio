@@ -38,7 +38,8 @@ constexpr double kWidestLens = 150.0;
 constexpr std::size_t kStripPiece = 900'000; // [-] corners in one piece of a strip (11 MB)
 constexpr std::size_t kStripPieces = 6;       // [-] of them; then the oldest goes
 constexpr double kPlanetPx = 7.0, kSunDotPx = 14.0;
-constexpr double kHead = 0.2, kHeadWidth = 0.04; // [-] of an arrow's length: the head's length and radius
+constexpr double kBeforeGround = 0.003; // [-] of its distance: a wide line on the ground is drawn nearer than it is
+constexpr double kHead = 0.2, kHeadWidth = 0.055; // [-] of an arrow's length: the head's length and radius
 const Vec3 kOrbitView = unit({1.0, 1.0, 0.6});
 
 QColor
@@ -186,6 +187,9 @@ MissionStyle::read(const QJsonObject& spec)
     style.stripOpacity = spec[u"strip_opacity"].toDouble(style.stripOpacity);
     style.beamOpacity = spec[u"beam_opacity"].toDouble(style.beamOpacity);
     style.footprintPx = spec[u"footprint_px"].toDouble(style.footprintPx);
+    style.orbitPx = spec[u"orbit_px"].toDouble(style.orbitPx);
+    style.trackPx = spec[u"track_px"].toDouble(style.trackPx);
+    style.arrowPx = spec[u"arrow_px"].toDouble(style.arrowPx);
     style.sunPx = spec[u"sun_px"].toDouble(style.sunPx);
     style.targetPx = spec[u"target_px"].toDouble(style.targetPx);
     style.stationPx = spec[u"station_px"].toDouble(style.stationPx);
@@ -788,12 +792,22 @@ MissionScene::line(int shape, const QColor& colour, double opacity, const Place&
     return item;
 }
 
+/// The same in a width on the screen [px], for what the eye is to follow: the orbits, the ground tracks and the arrows.
+Item
+MissionScene::wideLine(int shape, const QColor& colour, double opacity, double width, const Place& place) const
+{
+    Item item = line(shape, colour, opacity, place);
+    item.shade = Shade::Wide;
+    item.sizePx = width;
+    return item;
+}
+
 void
 MissionScene::drawArrow(Scene& scene, const Place& place, const Vec3& to, double size, const QColor& colour,
                         double opacity) const
 {
     const Place along{place.at, place.turn * Turn::alongX(to), place.scale * size};
-    scene.items.push_back(line(arrowLine_, colour, opacity, along));
+    scene.items.push_back(wideLine(arrowLine_, colour, opacity, style_.arrowPx, along));
     Item head;
     head.shape = arrowHead_;
     head.place = along;
@@ -863,13 +877,13 @@ MissionScene::drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear)
     const auto on = [this](const char* name) { return toggles_.value(QLatin1String(name)); };
     const Vec3 at = data.positions.vector(frame_);
     if (on("paths")) {
-        clear.push_back(line(craft.path, colour, style_.pathOpacity));
+        clear.push_back(wideLine(craft.path, colour, style_.pathOpacity, style_.orbitPx));
     }
     if (on("trails")) {
         const auto frames = static_cast<double>(data_.times.rows());
         const int trail = data_.trailFrames > 0 ? data_.trailFrames
                                                 : std::max(2, static_cast<int>(std::lround(kTrailPart * frames)) + 1);
-        Item item = line(craft.flight, colour, 1.0);
+        Item item = wideLine(craft.flight, colour, 1.0, style_.orbitPx);
         item.first = std::max(0, static_cast<int>(frame_) - trail + 1);
         item.count = static_cast<int>(frame_) - item.first + 1;
         scene.items.push_back(item);
@@ -888,9 +902,11 @@ MissionScene::drawCraft(Scene& scene, std::size_t n, std::vector<Item>& clear)
         if (on("groundTrack")) {
             const QColor& ground = style_.tracks[n % style_.tracks.size()];
             const Place turned{{}, Turn::about(kNorth, rotation())};
-            Item past = line(craft.track, ground, style_.trackOpacity, turned);
+            Item past = wideLine(craft.track, ground, style_.trackOpacity, style_.trackPx, turned);
+            past.before = kBeforeGround;
             past.count = craft.trackSplit.first;
-            Item future = line(craft.track, ground, style_.futureTrackOpacity, turned);
+            Item future = wideLine(craft.track, ground, style_.futureTrackOpacity, style_.trackPx, turned);
+            future.before = kBeforeGround;
             future.first = split;
             future.count = craft.trackSplit.second;
             future.dash = style_.dashPx * kmPerPx_;

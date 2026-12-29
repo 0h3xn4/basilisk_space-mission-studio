@@ -560,6 +560,33 @@ def test_without_its_squares_the_earth_is_drawn_from_one_picture(qtbot, monkeypa
     assert _detail(fine) > 3.0 * _detail(coarse)
 
 
+@pytest.mark.parametrize("key, toggles", [("orbit_px", ("paths", "trails")), ("track_px", ("groundTrack",)),
+                                          ("arrow_px", ("axes",))])
+def test_the_lines_to_follow_have_a_width_of_their_own(qtbot, key, toggles):
+    """Decision GLB-5: orbits, ground tracks and arrows are as wide as the
+    style says, at least 2 px, and twice as wide covers about twice as much."""
+    from spacemissionstudio.gui.theme.mission_view_style import mission_view_style
+
+    view = _open(qtbot, _run())
+    if key == "arrow_px":
+        view.native.do("setView", json.dumps({"mode": "follow", "craft": 0}))
+    style = mission_view_style("light")
+    assert style[key] >= 2.0
+
+    def covered(width: float) -> int:
+        view.native.do("setStyle", json.dumps({**style, key: width}))
+        for name in ("paths", "trails", "groundTrack", "axes", "headings", "labels"):
+            view.toggle_actions[name].setChecked(name in toggles)
+        shown = _frame(view, 30)
+        for name in toggles:
+            view.toggle_actions[name].setChecked(False)
+        return int((np.abs(shown - _frame(view, 30)).max(axis=2) > 8).sum())
+
+    heads = covered(1e-3)  # what does not get wider: the arrows' heads
+    narrow, wide = covered(4.0) - heads, covered(8.0) - heads
+    assert narrow > 100 and wide == pytest.approx(2.0 * narrow, rel=0.3)
+
+
 def test_an_unknown_command_is_refused(qtbot):
     """A name the widget does not have is an error, not silence."""
     view = _open(qtbot, _run())
