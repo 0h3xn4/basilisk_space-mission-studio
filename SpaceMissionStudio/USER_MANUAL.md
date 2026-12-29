@@ -4333,33 +4333,49 @@ Templates 35 and 36 show it. See
 
 A payload is the instrument that a mission is flown for. The **Payloads**
 page of the **Scenario** area tells what it gives, before you run
-anything. The first kind of payload is a camera for reflected sunlight.
+anything. There are these kinds:
+
+- **Camera (sunlight):** a line scanner or a frame camera, with one band or
+  more.
+- **Imaging radar (SAR):** it makes images with its own radio pulses, also
+  at night and through clouds.
 
 A payload changes nothing in a run by itself. It uses no power, memory or
 mass of the spacecraft until you pass its values on.
 
-1. Select **Add**. The new camera has values that you can start from.
+1. Select **Add** and the kind. The new payload has values that you can
+   start from. A payload keeps its kind.
 2. Under **Carried by**, tick the spacecraft that carry it. With none
    ticked, all spacecraft carry it.
-3. Type the look direction, or choose a camera of the 3D model under
-   **Mounted equipment**. **Flight direction** says which body axis lies
-   along the flight. The line of pixels is across it.
-4. Type the values of the camera, and one row for each band. **Stages** is
-   the number of lines that add up the light of one place (TDI).
+3. Type the look direction, or choose a camera or an antenna of the 3D
+   model under **Mounted equipment**. **Flight direction** says which body
+   axis lies along the flight. The line of pixels or the strip is across it.
+4. Type the values of the instrument. A camera has one row for each band.
+   **Stages** is the number of lines that add up the light of one place
+   (TDI).
 5. Read **What it gives**. It follows each edit.
 
 **In its design case** has the ground resolution, the width of the strip,
 the area, the data and the mean power. The payload looks down from the
-**Altitude**, turned to the side by **Angle off nadir**. The table has a
-row for each band. A note tells when a pixel gets too much light, or when
-the image moves too far.
+**Altitude**, turned to the side by **Angle off nadir**. A note tells when
+something does not fit.
+
+- **For a camera**, the table has a row for each band. A note tells when a
+  pixel gets too much light, or when the image moves too far.
+- **For a radar**, **Noise-equivalent backscatter** says how dark the
+  ground can be before it is lost in the noise. The two **ambiguities** say
+  how strong false images are. Lower numbers are better. A note tells when
+  the echoes arrive while the radar sends.
+
+A radar must look to the side by more than half its beam. Its **Spotlight**
+mode follows one scene at a time, for a finer image.
 
 **Along the last run** shows the same payload with the position and the
 attitude of the run. It draws where the payload looks, the distance, the
 width of the strip and the elevation of the Sun.
 
 **Can work** is the part of the time in which
-it sees the ground in enough sunlight. You can change the payload after
+it sees the ground, in enough sunlight when it needs it. You can change the payload after
 the run. Another edit of the scenario needs a new run. **Save CSV...**
 writes each value at each time.
 
@@ -4370,6 +4386,7 @@ on**:
 - **Data and power:** an instrument in the memory of the spacecraft, with
   its power on the battery. It gets the mean of an orbit.
 - **Heat:** a heat source in the node of the thermal model that you choose.
+  For a radar, it is the power less the radiated part.
 - **Detector:** the pixel, the focal length and the field of view for the
   operations plan.
 
@@ -4377,9 +4394,13 @@ on**:
 two values, and a warning in **Problems** says that they differ. Select
 **Pass on** again. The rules are in [Payloads](docs/models/payloads.md).
 
-The numbers are for a clear sky and perfect optics, so a real camera is
-less sharp. The method, its check against real cameras and its limits are
-in [Payload: camera for reflected sunlight](docs/models/payload-camera.md).
+The numbers are those of an ideal instrument, so a real one is worse. The
+method, its check against real instruments and its limits are in these
+pages:
+
+- [Payload: camera for reflected sunlight](docs/models/payload-camera.md)
+- [Payload: imaging radar (SAR)](docs/models/payload-radar.md)
+
 The command `payloads` gives the same numbers without the window. Template
 55 shows it.
 

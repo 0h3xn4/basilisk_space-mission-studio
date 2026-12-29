@@ -201,12 +201,16 @@ def payload_over_run(result, scenario, name: str, spacecraft_name: str) -> OverR
     swath = 2.0 * ellipsoid.semi_major_axis_m * np.arcsin(np.clip(chord / 2.0 / ellipsoid.semi_major_axis_m, 0.0, 1.0))
     speed = np.linalg.norm(np.cross(np.gradient(place, t, axis=0), strip / chord[:, None]), axis=1)  # [m/s] across the strip
     kind = KINDS[payload.kind]
-    along, across = kind.resolution_m(payload.design, distance, incidence)
+    orbit_speed = np.linalg.norm(v, axis=1)  # and that of a place which stays at the same angle from the spacecraft:
+    ground_speed = orbit_speed * np.einsum("ni,ni->n", place, origin) / np.einsum("ni,ni->n", origin, origin)
+    along, across = kind.resolution_m(payload.design, distance, incidence, ground_speed, orbit_speed)
     sun_n = _sun_from_centre(result, scenario, body, t)
     elevation = np.full(len(t), np.nan)
     if sun_n is not None:
         elevation = np.degrees(np.arcsin(np.clip(np.einsum("ni,ni->n", _unit(fixed(sun_n) - place), up), -1.0, 1.0)))
-    usable = np.isfinite(swath)
+    down = -_unit(r)
+    off_nadir = np.degrees(np.arccos(np.clip(np.einsum("ni,ni->n", down, look), -1.0, 1.0)))
+    usable = np.isfinite(swath) & (off_nadir >= kind.least_off_nadir_deg(payload.design))
     lowest = kind.min_sun_elevation_deg(payload.design)
     if lowest is not None:
         if sun_n is None:
@@ -217,20 +221,21 @@ def payload_over_run(result, scenario, name: str, spacecraft_name: str) -> OverR
         notes.append("It never sees the ground with its whole width: check its look direction, and the pointing of "
                      "the spacecraft in the run.")
     elif not usable.any():
-        notes.append(f"It sees the ground only where the Sun is lower than {lowest:g} deg.")
-    down = -_unit(r)
+        notes.append(f"It sees the ground only where the Sun is lower than {lowest:g} deg." if lowest is not None else
+                     f"It must look more than {kind.least_off_nadir_deg(payload.design):.3g} deg to the side, and never does.")
     return OverRun(
         name, spacecraft_name, t, np.degrees(np.arcsin(np.clip(up[:, 2], -1.0, 1.0))),
         np.degrees(np.arctan2(place[:, 1], place[:, 0])),
-        np.degrees(np.arccos(np.clip(np.einsum("ni,ni->n", down, look), -1.0, 1.0))), incidence, distance / 1e3,
-        along, across, swath / 1e3, swath * speed / 1e6, elevation, usable, payload.duty_cycle, case.rate_bps, notes)
+        off_nadir, incidence, distance / 1e3,
+        np.broadcast_to(along, t.shape).astype(float), across, swath / 1e3,
+        swath * speed / 1e6 * kind.area_part(payload.design, distance), elevation, usable, payload.duty_cycle, case.rate_bps, notes)
 
 
 def summary(found: OverRun) -> list[Value]:
     """What the run comes to. Ranges are over the time in which the payload can work."""
     days = float(found.time_s[-1] - found.time_s[0]) / SECONDS_PER_DAY
     values = [Value("Time covered", days, "days", "Of the run."),
-              Value("Can work", 100.0 * found.usable_part, "%", "It sees the ground, in enough sunlight where it needs it."),
+              Value("Can work", 100.0 * found.usable_part, "%", "It sees the ground, in enough sunlight or far enough to the side where it needs that."),
               Value("Works", 100.0 * found.work_part, "%", "Its duty cycle, or less when it cannot work so long.")]
     if not found.usable.any():
         return values

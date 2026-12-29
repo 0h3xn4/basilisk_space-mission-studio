@@ -57,7 +57,7 @@ from spacemissionstudio.engine.orbit_design import (
     geostationary_elements_deg,
     sun_synchronous_inclination_deg,
 )
-from spacemissionstudio.schema.payloads import OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig
+from spacemissionstudio.schema.payloads import OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig, RadarConfig
 from spacemissionstudio.schema.scenario import (
     CommsPointingConfig,
     ContactStudyConfig,
@@ -3590,6 +3590,9 @@ def build_55_earth_observation_payloads() -> Scenario:
         pixel_pitch_um=7.0, pixels_across=8000, read_noise_e=30.0, full_well_e=1.0e5,  # [um], [-], [e-], [e-]
         bits=12, compression=4.0,
         bands=[OpticalBandConfig(*band) for band in _T55_BANDS])
+    radar = RadarConfig(
+        frequency_ghz=9.65, antenna_length_m=4.0, antenna_height_m=0.7, peak_power_w=2500.0, pulse_duty=0.15,  # [GHz],
+        bandwidth_mhz=100.0, noise_figure_db=4.0, losses_db=3.0)  # [m], [m], [W], [-], [MHz], [dB], [dB]
     return Scenario(
         name="55 - Payloads of an Earth observation satellite",
         description=DESCRIPTIONS["55"],
@@ -3602,7 +3605,9 @@ def build_55_earth_observation_payloads() -> Scenario:
         spacecraft=[spacecraft],
         payloads=PayloadsConfig(items=[PayloadConfig(
             "camera", boresight_b=[-1.0, 0.0, 0.0], along_b=[0.0, 1.0, 0.0], power_w=60.0, standby_power_w=8.0,  # [W]
-            duty_cycle=0.05, optical=camera)]),
+            duty_cycle=0.05, optical=camera), PayloadConfig(
+            "radar", "radar", boresight_b=[-0.8660254, 0.0, -0.5], along_b=[0.0, 1.0, 0.0],  # 30 deg to the right
+            off_nadir_deg=30.0, power_w=1200.0, standby_power_w=50.0, duty_cycle=0.02, radar=radar)]),  # [deg], [W], [W]
     )
 
 

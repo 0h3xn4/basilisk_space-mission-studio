@@ -32,8 +32,9 @@ from dataclasses import dataclass, field
 
 from .base import _is_direction_vector, _is_finite_number, _require, _StructureError, name_error
 
-PAYLOADS_VERSION = 1
+PAYLOADS_VERSION = 2
 SCAN_MODES = ("line", "frame")
+RADAR_MODES = ("strip", "spotlight")
 MAX_PAYLOADS = 100
 MAX_BANDS = 50
 
@@ -142,8 +143,60 @@ def _bands(bands, cls, where: str) -> None:
     _require(len(set(names)) == len(names), f"{where}: the names of the bands must be unique, also without their case")
 
 
+@dataclass
+class RadarConfig:
+    """A radar that makes images (SAR) with one beam to the side. ``mode``
+    "strip": the beam stays at the same angle and the flight makes the
+    image. "spotlight": the beam turns with one scene, for a finer image."""
+
+    mode: str = "strip"  # one of RADAR_MODES
+    frequency_ghz: float = 9.65  # [GHz]
+    antenna_length_m: float = 4.8  # [m] along the flight direction
+    antenna_height_m: float = 0.7  # [m] across it
+    antenna_efficiency: float = 0.7  # [-] the gain over the one of the whole area
+    peak_power_w: float = 2000.0  # [W] radiated in a pulse
+    pulse_duty: float = 0.15  # [-] the part of the time between two pulses in which it sends
+    bandwidth_mhz: float = 150.0  # [MHz] of a pulse
+    prf_hz: float | None = None  # [Hz] the pulse repetition; None: the lowest one with clear echoes
+    processed_doppler_hz: float | None = None  # [Hz] of a strip; None: the whole beam of the antenna
+    weighting: float = 0.6  # [-] the first number of the Hamming window of the processing; 1: no window
+    noise_figure_db: float = 4.0  # [dB] of the receiver
+    losses_db: float = 3.0  # [dB] of the electronics, the air and the processing, both ways together
+    temperature_k: float = 290.0  # [K] the noise temperature of what the antenna sees
+    channels: int = 1  # [-] polarisations that are received
+    bits: int = 8  # [-] for each number of a sample, before the compression
+    oversampling: float = 1.2  # [-] the sampling rate over the bandwidth
+    compression: float = 2.0  # [-] the data before over the data after
+    steering_deg: float = 0.75  # [deg] spotlight: the turn of the beam to each side along the flight
+    scene_length_km: float = 10.0  # [km] spotlight: along the flight
+
+    def validate(self, where: str) -> None:
+        _require(self.mode in RADAR_MODES, f"{where}.mode {self.mode!r} must be one of {RADAR_MODES}")
+        _in(self, where, "frequency_ghz", 0.1, 100.0, "GHz")
+        _in(self, where, "antenna_length_m", 0.1, 100.0, "m")
+        _in(self, where, "antenna_height_m", 0.05, 100.0, "m")
+        _in(self, where, "antenna_efficiency", 0.0, 1.0, "-", above=True)
+        _in(self, where, "peak_power_w", 0.0, 1.0e6, "W", above=True)
+        _in(self, where, "pulse_duty", 0.0, 0.5, "-", above=True)
+        _in(self, where, "bandwidth_mhz", 0.0, 5000.0, "MHz", above=True)
+        _in(self, where, "prf_hz", 1.0, 1.0e6, "Hz", optional=True)
+        _in(self, where, "processed_doppler_hz", 1.0, 1.0e6, "Hz", optional=True)
+        _in(self, where, "weighting", 0.5, 1.0, "-")
+        _in(self, where, "noise_figure_db", 0.0, 30.0, "dB")
+        _in(self, where, "losses_db", 0.0, 30.0, "dB")
+        _in(self, where, "temperature_k", 1.0, 10000.0, "K")
+        _count(self, where, "channels", 1, 4)
+        _count(self, where, "bits", 1, 32)
+        _in(self, where, "oversampling", 1.0, 10.0, "-")
+        _in(self, where, "compression", 1.0, 1000.0, "-")
+        _in(self, where, "steering_deg", 0.0, 60.0, "deg")
+        _in(self, where, "scene_length_km", 0.0, 10000.0, "km", above=True)
+
+
 #: The kinds of payload, each with the record of its own values.
-KIND_RECORDS = {"optical": OpticalConfig}
+KIND_RECORDS = {"optical": OpticalConfig, "radar": RadarConfig}
+#: The version of the section that brought each kind: a file has the lowest one that its payloads need.
+_KIND_SINCE = {"optical": 1, "radar": 2}
 PAYLOAD_KINDS = tuple(KIND_RECORDS)
 #: The records of a kind that are lists: (kind, field, the record of an item).
 _KIND_LISTS = (("optical", "bands", OpticalBandConfig),)
@@ -173,6 +226,7 @@ class PayloadConfig:
     standby_power_w: float = 0.0  # [W] while it does not
     duty_cycle: float = 0.1  # [-] the part of an orbit in which it works
     optical: OpticalConfig | None = None  # of kind "optical"
+    radar: RadarConfig | None = None  # of kind "radar"
 
     @property
     def design(self):
@@ -292,15 +346,16 @@ def _item(data, where: str, record, records, fields_of) -> PayloadConfig:
 
 def compact(section: dict) -> dict:
     """The saved form of the section (``dataclasses.asdict``): without the
-    records of other kinds and the values that are not given."""
-    out = {"version": section["version"], "items": []}
+    records of other kinds and the values that are not given, in the lowest
+    version that has its kinds, so that an earlier app opens it too."""
+    items = []
     for item in section["items"]:
         item = {key: value for key, value in item.items() if value is not None}
         for kind in KIND_RECORDS:
             if kind in item:
                 item[kind] = _given(item[kind])
-        out["items"].append(item)
-    return out
+        items.append(item)
+    return {"version": max((_KIND_SINCE.get(item["kind"], PAYLOADS_VERSION) for item in items), default=1), "items": items}
 
 
 def _given(value):

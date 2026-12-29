@@ -3,12 +3,13 @@
 A payload is an instrument that a mission is flown for. A scenario can hold
 some in its `payloads` section. This page tells what all kinds of payload
 share: the design case, the way along a run, and how the values go to a
-run. Code: `payloads/` and `schema/payloads.py`. Decisions: PAY-1 to PAY-9.
+run. Code: `payloads/` and `schema/payloads.py`. Decisions: PAY-1 to PAY-12.
 Template 55 shows it.
 
 | Kind | Page |
 |---|---|
 | Camera for reflected sunlight | [Payload: camera for reflected sunlight](payload-camera.md) |
+| Imaging radar (SAR) | [Payload: imaging radar (SAR)](payload-radar.md) |
 
 A payload is beside the run. By itself it changes nothing in a run: no
 mass, no power, no data and no attitude.
@@ -44,7 +45,8 @@ altitude of the orbit of the first spacecraft that carries the payload.
 | `v` | m/s | The speed of the place over the ground, without the rotation of the body. |
 
 The swath is the arc on the sphere between the two ends of the line of
-pixels. Past the horizon there is no ground, and the page says so.
+pixels, or of the beam. Past the horizon there is no ground, and the page
+says so.
 
 ## Along a run
 
@@ -53,14 +55,15 @@ After a run, the app follows the payload at each recorded time:
 1. It takes the recorded position and attitude. In a run without attitude,
    the payload looks straight down, turned to the right of the flight by
    `off_nadir_deg`.
-2. It finds where the look direction and the two ends of the line of pixels
-   meet the ground. The ground is the WGS-84 ellipsoid of the Earth, and a
+2. It finds where the look direction and the two ends of the strip meet the
+   ground. The ground is the WGS-84 ellipsoid of the Earth, and a
    sphere for another body.
 3. It computes the slant range, the incidence, the resolution, the swath
    and the area rate there. The area rate is the swath times the part of
    the ground speed that is across the strip.
 4. It computes the elevation of the Sun at the place. Under
-   `min_sun_elevation_deg`, the camera cannot work.
+   `min_sun_elevation_deg`, a camera for sunlight cannot work. A radar
+   cannot work when it looks down, because it needs an angle to the side.
 
 The payload works for its duty cycle, or less when it cannot work so long.
 The area in a day counts a place twice when the payload sees it twice.
@@ -83,7 +86,8 @@ pass them on, for one spacecraft, to parts that the app has already:
   an activity of the plan switches the instrument. The plan then gives the
   time.
 - **The heat follows the instrument** when both have the same power. All
-  the power becomes heat in the node that you choose.
+  the power becomes heat in the node that you choose. A radar radiates a
+  part of its power, so its heat is less and has its own number.
 - **The spacecraft must have the part.** Without a battery, the instrument
   has no power. Without a memory, a thermal model or a place in the plan,
   the page says what is missing.
@@ -102,7 +106,7 @@ change them by itself, because that would change your next run.
   by the rate times the time.
 
 The tests are in `tests/test_payloads.py` and
-`tests/test_payload_pass_on.py`.
+`tests/test_payload_pass_on.py`, with one file for each further kind.
 
 ## Assumptions and limits
 

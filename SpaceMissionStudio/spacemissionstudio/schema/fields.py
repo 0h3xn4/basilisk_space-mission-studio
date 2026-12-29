@@ -213,6 +213,7 @@ CHOICES = {
     ("TargetConfig", "kind"): "TARGET_KINDS",
     ("PayloadConfig", "kind"): "PAYLOAD_KINDS",
     ("OpticalConfig", "scan"): "SCAN_MODES",
+    ("RadarConfig", "mode"): "RADAR_MODES",
     ("ActivityTypeConfig", "kind"): "ACTIVITY_KINDS",
     ("ActivityTypeConfig", "pointing"): "POINTING_MODES",
     ("ActivityTypeConfig", "frame"): "MANEUVER_FRAMES",

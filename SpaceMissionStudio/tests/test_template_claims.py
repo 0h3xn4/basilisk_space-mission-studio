@@ -1732,8 +1732,8 @@ def test_54_try_changing_stiffer_hinge_springs():
 
 @pytest.mark.slow
 def test_55_the_camera_gives_what_the_description_says():
-    """Template 55 (decision PAY-6): the design case, the run, and the three
-    "Try changing" lines of Scenario › Payloads."""
+    """Template 55 (decision PAY-6): the camera's design case, the run, and
+    what a change of its values does."""
     from spacemissionstudio.payloads import design, over_run
 
     def bands(change=lambda payload: None):
@@ -1764,3 +1764,28 @@ def test_55_the_camera_gives_what_the_description_says():
     found = over_run.payload_over_run(_run(scenario), scenario, "camera", "imager")
     assert 100.0 * found.usable_part == pytest.approx(47.0, abs=0.5) and found.work_part == 0.05
     assert np.max(found.off_nadir_deg) < 0.05
+
+
+@pytest.mark.slow
+def test_55_the_radar_gives_what_the_description_says():
+    """Template 55 (decision PAY-11): the radar's design case, the run, and its two "Try changing" lines."""
+    from spacemissionstudio.payloads import design, over_run
+
+    def radar(change=lambda payload: None):
+        scenario = _template("55")
+        change(scenario.payloads.payload("radar"))
+        return design.design_case(scenario, "radar")
+
+    case = radar()
+    assert round(case.value("Resolution along the flight"), 1) == 2.4 and not case.notes
+    assert [round(case.value(f"Resolution across, {edge}"), 1) for edge in ("far", "near")] == [3.1, 3.3]
+    assert (round(case.value("Swath")), round(case.value("Noise-equivalent backscatter"))) == (30, -21)
+    spot = radar(lambda payload: setattr(payload.radar, "mode", "spotlight"))
+    assert round(spot.value("Resolution along the flight"), 1) == 1.1
+    assert 100.0 * spot.value("Area rate") / case.value("Area rate") == pytest.approx(32.0, abs=0.5)
+    assert "echoes of the strip" in radar(lambda payload: setattr(payload, "off_nadir_deg", 35.0)).notes[0]
+
+    scenario = _template("55")
+    found = over_run.payload_over_run(_run(scenario), scenario, "radar", "imager")
+    assert found.usable.all() and np.min(found.sun_elevation_deg) < -30.0
+    assert np.max(np.abs(found.off_nadir_deg - 30.0)) < 0.05

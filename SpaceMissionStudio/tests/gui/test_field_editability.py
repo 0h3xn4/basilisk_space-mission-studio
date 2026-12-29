@@ -49,7 +49,7 @@ import pytest
 from spacemissionstudio.schema import firmware as firmware_schema
 from spacemissionstudio.schema.flight_software import (FlightSoftwareConfig, FswModeConfig, FswModuleConfig,
                                                       ModeTransitionConfig)
-from spacemissionstudio.schema.payloads import PayloadConfig
+from spacemissionstudio.schema.payloads import PAYLOAD_KINDS, PayloadConfig, PayloadsConfig, RadarConfig
 from spacemissionstudio.schema.scenario import DispersionConfig, SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
@@ -673,12 +673,22 @@ def _a_landing(scenario) -> None:
 
 
 def _a_camera(scenario) -> None:
-    """A payload of the first spacecraft that takes frames, so the pixels along count too (schema 45, decision PAY-1)."""
-    from spacemissionstudio.schema.payloads import OpticalConfig, PayloadsConfig
+    """A payload of the first spacecraft that takes frames, so the pixels along count too (schema 45, decision PAY-1),
+    and a second one, which can be removed."""
+    from spacemissionstudio.schema.payloads import OpticalConfig
 
     camera = OpticalConfig(scan="frame", integration_ms=0.1)
     camera.bands = camera.bands[:2]
-    scenario.payloads = PayloadsConfig(items=[PayloadConfig("camera", spacecraft=[scenario.spacecraft[0].name], optical=camera)])
+    scenario.payloads = PayloadsConfig(items=[
+        PayloadConfig("camera", spacecraft=[scenario.spacecraft[0].name], optical=camera),
+        PayloadConfig("other", optical=OpticalConfig())])
+
+
+def _a_radar(mode: str):
+    """A payload with the values of a radar in ``mode``: each mode has rows of its own (decision PAY-11)."""
+    def change(scenario) -> None:
+        scenario.payloads = PayloadsConfig(items=[PayloadConfig("radar", "radar", radar=RadarConfig(mode=mode))])
+    return change
 
 
 def _no_pointing_budget(scenario) -> None:
@@ -731,10 +741,15 @@ PAGES: dict[str, tuple] = {
          ("ContactStudyConfig.spacecraft", "ContactStudyConfig.down_b", "ContactStudyConfig.gravity_m_s2",
           "ContactStudyConfig.slope_deg")),
     "payloads": ("editor", "32", ("payloads",), _a_camera,
-         ("Scenario.payloads", "PayloadsConfig.items", *(
+         ("PayloadsConfig.items", *(
              f"PayloadConfig.{f.name}" for f in dataclasses.fields(PayloadConfig)
-             if f.name not in ("kind", "optical")),
+             if f.name not in ("kind", *PAYLOAD_KINDS)),
           "OpticalConfig", "OpticalBandConfig")),
+    "payloads, strip radar": ("editor", "32", ("payloads",), _a_radar("strip"),
+         ("Scenario.payloads", *(f"RadarConfig.{f.name}" for f in dataclasses.fields(RadarConfig)
+                                 if f.name not in ("steering_deg", "scene_length_km")))),
+    "payloads, spotlight radar": ("editor", "32", ("payloads",), _a_radar("spotlight"),
+         ("RadarConfig.steering_deg", "RadarConfig.scene_length_km")),
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
     "sweep": ("editor", "01", ("sweep",), _a_sweep,
@@ -990,9 +1005,11 @@ NOT_IN_A_FORM: dict[tuple, str] = {
                                   "(tests/gui/test_model_editor.py::test_adding_shapes_builds_the_model_and_the_view)",
     ("ModelPartConfig", "color"): "the colour button opens the colour dialog (tests/gui/test_field_editability.py::"
                                   "test_a_parts_colour_is_chosen_in_the_colour_dialog)",
-    ("PayloadConfig", "kind"): "there is one kind so far, which the form shows (decision PAY-1)",
-    ("PayloadConfig", "optical"): "the record of the payload's kind: it is there when the kind is, and the form has its "
-                                  "fields",
+    ("PayloadConfig", "kind"): "chosen in Add's menu, which offers every kind; a payload keeps its kind "
+                               "(tests/gui/test_payload_editor.py::"
+                               "test_a_radar_is_added_from_the_menu_and_its_rows_follow_the_mode)",
+    **{("PayloadConfig", kind): "the record of the payload's kind: it is there when the kind is, and the form has its "
+                                "fields" for kind in PAYLOAD_KINDS},
     ("Command", "kind"): "chosen in Add step's menu, which offers every kind; a step keeps its kind "
                          "(tests/gui/test_mission_sequence_editor.py::test_kind_combo_disabled_when_editing_existing_command)",
     ("Command", "children"): "Add inside and Remove on the step picked (tests/gui/test_field_editability.py::"

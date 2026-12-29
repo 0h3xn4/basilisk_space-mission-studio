@@ -119,17 +119,17 @@ def _heat_w(dissipation, spacecraft) -> float | None:
 
 
 def _heat_state(payload, case, spacecraft) -> State:
-    gives = f"{design.number_text(case.mean_power_w)} W, the mean of an orbit"
+    gives = f"{design.number_text(case.mean_heat_w)} W, the mean of an orbit"
     if spacecraft.thermal is None or not spacecraft.thermal.nodes:
         return State("heat", gives, problem=f"{spacecraft.name} has no thermal model. Make it on Thermal.")
-    if case.mean_power_w <= 0.0:
+    if case.mean_heat_w <= 0.0:
         return State("heat", gives, problem="The payload has no power: type it first.")
     old = _named(spacecraft.thermal.dissipations, payload.name)
     if old is None:
         return State("heat", gives)
     power = _heat_w(old, spacecraft)
     has = f"{design.number_text(power)} W" if power is not None else f"the load {old.source}"
-    return State("heat", gives, f"{has}, in {old.node}", power is not None and _close(power, case.mean_power_w))
+    return State("heat", gives, f"{has}, in {old.node}", power is not None and _close(power, case.mean_heat_w))
 
 
 def _detector(payload) -> DetectorConfig | None:
@@ -229,8 +229,8 @@ def _set_heat(payload, case, spacecraft, node: str) -> None:
         raise PayloadError(f"give the node that takes the heat, one of {', '.join(nodes(spacecraft))}")
     handling = spacecraft.data_handling
     item = _named(handling.instruments, payload.name) if handling is not None else None
-    follows = item is not None and item.power_w > 0.0 and _close(item.power_w, case.mean_power_w)
-    new = ThermalDissipationConfig(payload.name, node, None if follows else _rounded(case.mean_power_w),
+    follows = item is not None and item.power_w > 0.0 and _close(item.power_w, case.mean_heat_w)
+    new = ThermalDissipationConfig(payload.name, node, None if follows else _rounded(case.mean_heat_w),
                                    f"instrument:{payload.name}" if follows else "",
                                    old.profile if old is not None else None)
     if old is None:

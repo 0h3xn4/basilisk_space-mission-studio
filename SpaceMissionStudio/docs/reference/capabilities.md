@@ -214,6 +214,10 @@ to the parts that a run and a plan count with. See
   ratio, full well and sharpness (MTF). The operation: data, area in a day
   and mean power. See
   [Payload: camera for reflected sunlight](../models/payload-camera.md).
+- **Imaging radar (SAR):** one beam to the side, in strip or spotlight
+  mode. The image: resolution, strip, noise (NESZ) and false images. The
+  operation: pulse repetition, data, area in a day, power and heat. See
+  [Payload: imaging radar (SAR)](../models/payload-radar.md).
 
 ### 3D spacecraft models
 

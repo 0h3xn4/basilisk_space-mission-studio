@@ -121,7 +121,7 @@ targets from a CSV or GeoJSON file.
 | Links between two terminals: crosslinks, downlinks and uplinks with Doppler, light time and data volume | **Scenario › Links** | [§14](../../USER_MANUAL.md#links-between-two-terminals) | `tests/gui/test_link_editor.py` | OK |
 | Docking: two spacecraft joined at their ports, the capture and the separation | **Scenario › Docking** | [§16](../../USER_MANUAL.md#docking-and-separation) | `tests/gui/test_docking_editor.py` | OK |
 | Contact studies: how two spacecraft touch at their ports, or how one touches flat ground | **Scenario › Contact** › **Run study** | [§16](../../USER_MANUAL.md#contact-studies) | `tests/gui/test_contact_editor.py` | OK |
-| Payloads: what a camera gives in its design case and along the last run | **Scenario › Payloads** › **Add** | [§14](../../USER_MANUAL.md#payloads) | `tests/gui/test_payload_editor.py` | OK |
+| Payloads: what a camera or an imaging radar gives in its design case and along the last run | **Scenario › Payloads** › **Add** | [§14](../../USER_MANUAL.md#payloads) | `tests/gui/test_payload_editor.py` | OK |
 | Payloads: pass the data, the power, the heat and the detector on to the run and the plan | **Scenario › Payloads** › **Pass on** | [§14](../../USER_MANUAL.md#payloads) | `tests/gui/test_payload_editor.py` | OK |
 | Add a ground station | Tools › Scenario › Add ground station (`scenario.add_ground_station`) | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
 | Project configuration and parameters | **Scenario › Assumptions** | [Project configuration](../user-manual/project-configuration.md) | `tests/gui/test_assumptions_page.py` | OK |
@@ -490,8 +490,8 @@ In the app, the file dialogs do the work of the other `--out` and
 of the scenario file through its widget, as a user does. Then it reads
 the scenario back as Save does.
 
-The file has 1138 fields. 846 pass the test. 32 always hold a record and
-pass through that record's fields. 260 are on this list, with their
+The file has 1159 fields. 866 pass the test. 32 always hold a record and
+pass through that record's fields. 261 are on this list, with their
 reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 
 | Field | Why the strict test does not change it in a form | Status |
@@ -506,9 +506,8 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `meshes[]` of a 3D model (4 fields), a part's `mesh_index` and `mesh_group` | Set by Import mesh... and the units and axis it asks for; a mesh goes with its last part | OK |
 | `source_id` of a part, an equipment item and a budget item | The item's ID in an imported IDM-CIC model | OK |
 | `source_file`, `source_sha256`, `source_path` of a model's mass properties | Set by Import mass properties... | OK |
-| `payloads.items[].kind` | There is one kind so far, which the form shows | OK |
-| `payloads.items[].optical` | The record of the kind: it is there when the kind is, and the form has its fields | OK |
-| `parts[].shape`, `mission_sequence[].kind` | Chosen in Add's menu, which offers each value; an item keeps it | OK |
+| `payloads.items[].optical`, `.radar` | The record of the kind: it is there when the kind is, and the form has its fields | OK |
+| `parts[].shape`, `mission_sequence[].kind`, `payloads.items[].kind` | Chosen in Add's menu, which offers each value; an item keeps it | OK |
 | `parts[].color` | The colour button opens the colour dialog, which its own test drives | OK |
 | `mission_sequence[].children` | Add inside and Remove on the step picked; its own test drives them | OK |
 | `element_frame` of an orbit | Element plane converts the elements as it switches, so the other fields change with it; its own test drives it | OK |

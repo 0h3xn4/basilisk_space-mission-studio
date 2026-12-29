@@ -35,6 +35,7 @@ Each rule is a named parameter.
 | The pointing jitter of the reaction wheels' imbalance: the model, the rigid-hub swing, the check run | [Wheel imbalance jitter](wheel-jitter.md) | none (the wheels' `U_s`, `U_d` and speeds) |
 | The B-dot detumble with the torque rods: the law, its gain, the discrete step, the hand-over to the wheels | [B-dot detumble](detumble.md) | none (the spacecraft's `detumble` section) |
 | Payloads: the design case, the way along a run, and passing the values on to the memory, the battery, the thermal model and the planner | [Payloads](payloads.md) | none (the scenario's `payloads`) |
+| An imaging radar (SAR) in strip and spotlight mode: its resolution, noise, false images, pulse repetition and data | [Payload: imaging radar (SAR)](payload-radar.md) | none (the scenario's `payloads`) |
 | A camera for reflected sunlight, its ground resolution, strip, signal-to-noise ratio, sharpness and data, from the design and along a run | [Payload: camera for reflected sunlight](payload-camera.md) | none (the scenario's `payloads`) |
 | Contact studies: two spacecraft that touch at their ports, or one that touches flat ground, the spring, the damper and the latch | [Contact studies](contact.md) | none (the scenario's `contact_studies`) |
 | Docking and separation: two spacecraft joined at their ports, the capture, the stiffness of the port, the push | [Docking and separation](docking-and-separation.md) | none (the scenario's `dockings`) |

@@ -1206,6 +1206,7 @@ One payload and who carries it.
 | `standby_power_w` | float | `0.0` | [W] while it does not |
 | `duty_cycle` | float | `0.1` | [-] the part of an orbit in which it works |
 | `optical` | OpticalConfig / None | `None` | of kind "optical" |
+| `radar` | RadarConfig / None | `None` | of kind "radar" |
 
 ## PayloadsConfig
 
@@ -1213,7 +1214,7 @@ The section: its version and the payloads.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `1` |  |
+| `version` | int | `2` |  |
 | `items` | list | `[]` | list[PayloadConfig] |
 
 ## PhasingKeepingConfig
@@ -1393,6 +1394,33 @@ A spacecraft's downlink transmitter and antenna, for the link margin (``engine.l
 | `antenna_front_to_back_db` | float | `15.0` | [dB] "cosine" only: gain behind the ground plane, below the peak |
 | `antenna_boresight_b` | list / None | `None` |  |
 | `antenna_mount` | MountConfig / None | `None` |  |
+
+## RadarConfig
+
+A radar that makes images (SAR) with one beam to the side. ``mode`` "strip": the beam stays at the same angle and the flight makes the image. "spotlight": the beam turns with one scene, for a finer image.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `mode` | str | `'strip'` | one of RADAR_MODES |
+| `frequency_ghz` | float | `9.65` | [GHz] |
+| `antenna_length_m` | float | `4.8` | [m] along the flight direction |
+| `antenna_height_m` | float | `0.7` | [m] across it |
+| `antenna_efficiency` | float | `0.7` | [-] the gain over the one of the whole area |
+| `peak_power_w` | float | `2000.0` | [W] radiated in a pulse |
+| `pulse_duty` | float | `0.15` | [-] the part of the time between two pulses in which it sends |
+| `bandwidth_mhz` | float | `150.0` | [MHz] of a pulse |
+| `prf_hz` | float / None | `None` | [Hz] the pulse repetition; None: the lowest one with clear echoes |
+| `processed_doppler_hz` | float / None | `None` | [Hz] of a strip; None: the whole beam of the antenna |
+| `weighting` | float | `0.6` | [-] the first number of the Hamming window of the processing; 1: no window |
+| `noise_figure_db` | float | `4.0` | [dB] of the receiver |
+| `losses_db` | float | `3.0` | [dB] of the electronics, the air and the processing, both ways together |
+| `temperature_k` | float | `290.0` | [K] the noise temperature of what the antenna sees |
+| `channels` | int | `1` | [-] polarisations that are received |
+| `bits` | int | `8` | [-] for each number of a sample, before the compression |
+| `oversampling` | float | `1.2` | [-] the sampling rate over the bandwidth |
+| `compression` | float | `2.0` | [-] the data before over the data after |
+| `steering_deg` | float | `0.75` | [deg] spotlight: the turn of the beam to each side along the flight |
+| `scene_length_km` | float | `10.0` | [km] spotlight: along the flight |
 
 ## RoeFormationConfig
 

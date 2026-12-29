@@ -1012,20 +1012,20 @@ Try changing:
 the satellite turns by 1.2 deg while the other wing opens, not 0.04 deg.
 - The drive frequency of the four hinges to 0.04 Hz: the wings open in half the time, with four times the torque.""",
     "55": """\
-What the camera of an Earth observation satellite gives, from its design and along the run. The satellite is that of \
-template 26. The camera has a 300 mm telescope, a panchromatic band and four colour bands, with values of this \
-example's own. 3.4 hours, pointing at nadir.
+What the payloads of a satellite give, from the design and along the run. The satellite is that of template 26. It \
+has a camera and an X-band radar, with values of this example's own. 3.4 hours, pointing at nadir. The run does not \
+count with the payloads.
 
-What to look at:
-- Scenario › Payloads, camera: 1.5 m panchromatic and 6.2 m colour pixels, in a strip 12 km wide.
-- The bands: signal-to-noise ratios of 188 to 309. The near infrared fills 96 % of the full well.
-- Data: 136 Mbit/s after a compression of 4 to 1, and 588 Gbit a day at a duty cycle of 5 %.
-- Along the last run, after Run: the camera can work 47 % of the time, on the day side. It stays within 0.05 deg \
-of nadir.
-- imager.attitude_sigma_BN: the pointing that these numbers come from.
+What to look at in Scenario › Payloads:
+- camera: 1.5 m panchromatic and 6.2 m colour pixels, in a strip 12 km wide. The signal-to-noise ratios are 188 to 309.
+- camera, data: 136 Mbit/s after a compression of 4 to 1, and 588 Gbit a day at a duty cycle of 5 %.
+- camera, along the last run, after Run: it can work 47 % of the time, on the day side.
+- radar: 2.4 m along the flight and 3.1 to 3.3 m across, in a strip 30 km wide, by day and night. It is as noisy as \
+ground of -21 dB.
 
 Try changing:
-- Angle off nadir 30 deg: the strip is 17 km wide, but the panchromatic pixels grow to 1.8 x 2.1 m.
-- Stages of the panchromatic band 24: the light fills 140 % of the full well, and the page says so.
-- Aperture 150 mm: half the signal-to-noise ratio, and an image less than half as sharp.""",
+- camera, angle off nadir 30 deg: the strip is 17 km wide, but the panchromatic pixels grow to 1.8 x 2.1 m.
+- camera, stages of the panchromatic band 24: the light fills 140 % of the full well, and the page says so.
+- radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.
+- radar, angle off nadir 35 deg: no pulse repetition has clear echoes, and the page says so.""",
 }

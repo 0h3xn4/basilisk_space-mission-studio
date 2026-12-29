@@ -30,7 +30,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .. import constants
-from . import optical
+from . import optical, radar
 from .geometry import SECONDS_PER_DAY, PayloadError, View
 
 __all__ = ["DesignCase", "PayloadError", "Table", "Value", "design_case", "half_angles_deg", "number_text", "view_of"]
@@ -69,6 +69,7 @@ class Part:
     table: Table | None = None
     rate_bps: float = 0.0  # [bit/s] while it works, after its compression
     notes: list = field(default_factory=list)
+    radiated_w: float = 0.0  # [W] that leaves through its antenna while it works, so it is no heat
 
 
 @dataclass
@@ -84,6 +85,7 @@ class DesignCase:
     rate_bps: float
     mean_power_w: float
     notes: list = field(default_factory=list)
+    mean_heat_w: float = 0.0  # [W] the mean power without what it radiates
 
     def value(self, label: str) -> float:
         return next(value.value for value in self.values if value.label == label)
@@ -119,6 +121,32 @@ def _optical_part(payload, view: View) -> Part:
                 optical.notes(design, bands))
 
 
+def _radar_part(payload, view: View) -> Part:
+    design = payload.radar
+    found = radar.radar_result(design, view)
+    radiated = radar.mean_power_w(design)
+    values = [Value("Resolution along the flight", found.along_m, "m", "On the ground, one look."),
+              Value("Resolution across, near", found.across_near_m, "m", "On the ground, at the near edge of the strip."),
+              Value("Resolution across, far", found.across_far_m, "m", "The same at the far edge."),
+              Value("Noise-equivalent backscatter", found.nesz_middle_db, "dB", "NESZ in the middle of the beam: ground that "
+                    "scatters less is lost in the noise. Lower is better."),
+              Value("Noise-equivalent backscatter, worst", found.nesz_worst_db, "dB", "The same at the edges of the beam."),
+              Value("Azimuth ambiguities", found.azimuth_ambiguity_db, "dB", "False images from ahead and behind, over the "
+                    "true one."),
+              Value("Range ambiguities", found.range_ambiguity_db, "dB", "False images from nearer and farther places, over "
+                    "the true one, in the middle of the beam."),
+              Value("Pulse repetition", found.prf_hz, "Hz", "Yours, or the lowest one with clear echoes."),
+              Value("Radiated power", radiated, "W", "The mean while it works: the peak power times the pulse duty.")]
+    notes = list(found.notes)
+    if found.scene_s > 0.0:
+        values += [Value("Time of a scene", found.scene_s, "s", "The beam turns for so long."),
+                   Value("Data of a scene", found.rate_bps * found.scene_s / 1e9, "Gbit", "After the compression.")]
+    if payload.power_w < radiated:
+        notes.append(f"The power at work of {number_text(payload.power_w)} W is less than the {number_text(radiated)} W that "
+                     "the radar radiates. Type the electrical power of the radar.")
+    return Part(values, None, found.rate_bps, notes, min(radiated, payload.power_w))
+
+
 @dataclass(frozen=True)
 class Kind:
     """How a kind of payload is computed: ``part(payload, view)``, and
@@ -126,18 +154,25 @@ class Kind:
 
     part: Callable
     half_angles_deg: Callable
-    #: ``resolution_m(design, slant range [m], incidence [deg])``: along and across the flight direction [m]
+    #: ``resolution_m(design, slant range [m], incidence [deg], ground speed [m/s], orbit speed [m/s])``: along and
+    #: across the flight direction [m]
     resolution_m: Callable
     #: ``min_sun_elevation_deg(design)``: of the Sun at the place, for a payload that needs daylight; else None
     min_sun_elevation_deg: Callable = lambda _design: None
     #: ``detector(design)``: pixel pitch [um] and focal length [mm], for the planner; None: it takes no pictures
     detector: Callable | None = None
+    #: ``least_off_nadir_deg(design)``: for a payload that looks to the side
+    least_off_nadir_deg: Callable = lambda _design: 0.0
+    #: ``area_part(design, slant range [m])``: of the strip under the flight, for a payload that leaves gaps in it
+    area_part: Callable = lambda _design, _slant_range_m: 1.0
 
 
 KINDS = {
     "optical": Kind(_optical_part, lambda d: (optical.half_angle_deg(d), optical.half_angle_along_deg(d)),
                     optical.resolution_m, lambda d: d.min_sun_elevation_deg,
                     lambda d: (optical.smallest_pitch_um(d), d.focal_length_mm)),
+    "radar": Kind(_radar_part, lambda d: (radar.half_elevation_deg(d), radar.half_azimuth_deg(d)), radar.resolution_m,
+                  least_off_nadir_deg=radar.half_elevation_deg, area_part=radar.area_part),
 }
 
 
@@ -181,10 +216,10 @@ def design_case(scenario, name: str) -> DesignCase:
     part = KINDS[payload.kind].part(payload, view)
     across, _along = half_angles_deg(payload)
     swath_m = view.swath_m(across)
-    area_km2_s = swath_m * view.ground_speed_m_s / 1e6
+    area_km2_s = swath_m * view.ground_speed_m_s / 1e6 * KINDS[payload.kind].area_part(payload.design, view.slant_range_m)
     work_s = payload.duty_cycle * view.period_s  # [s] in an orbit
     mean_power = payload.duty_cycle * payload.power_w + (1.0 - payload.duty_cycle) * payload.standby_power_w
-    scene_bits = part.rate_bps * swath_m / view.ground_speed_m_s
+    scene_bits = part.rate_bps * swath_m ** 2 / 1e6 / area_km2_s
     values = [
         Value("Altitude", view.altitude_m / 1e3, "km", f"Above the equator's radius{f': the mean one of {carrier}' if carrier else ''}."),
         Value("Slant range", view.slant_range_m / 1e3, "km", "To the middle of what it sees."),
@@ -192,7 +227,7 @@ def design_case(scenario, name: str) -> DesignCase:
         Value("Ground speed", view.ground_speed_m_s / 1e3, "km/s", "Of the place seen, without the body's rotation."),
         Value("Swath", swath_m / 1e3, "km", "The width of the strip on the ground."),
         *part.values,
-        Value("Area rate", area_km2_s, "km²/s", "Swath times ground speed, while it works."),
+        Value("Area rate", area_km2_s, "km²/s", "While it works."),
         Value("Area in a day", area_km2_s * payload.duty_cycle * SECONDS_PER_DAY, "km²/day", "With the duty cycle."),
         Value("Data rate", part.rate_bps / 1e6, "Mbit/s", "While it works, after the compression."),
         Value("Data of a square scene", scene_bits / 1e9, "Gbit", "As long as the swath is wide."),
@@ -204,4 +239,5 @@ def design_case(scenario, name: str) -> DesignCase:
     notes = list(part.notes)
     if view.past_horizon(across):
         notes.append("A part of what it sees is past the horizon.")
-    return DesignCase(payload.name, payload.kind, carrier, view, values, part.table, part.rate_bps, mean_power, notes)
+    return DesignCase(payload.name, payload.kind, carrier, view, values, part.table, part.rate_bps, mean_power, notes,
+                      mean_power - payload.duty_cycle * part.radiated_w)

@@ -65,7 +65,7 @@ def smallest_pitch_um(design) -> float:
     return min(band.pixel_pitch_um or design.pixel_pitch_um for band in design.bands)
 
 
-def resolution_m(design, slant_range_m, incidence_deg):
+def resolution_m(design, slant_range_m, incidence_deg, _ground_speed_m_s=None, _orbit_speed_m_s=None):
     """[m] What a pixel covers on the ground along and across the flight
     direction, for the band with the smallest pixels (numbers or arrays)."""
     along = slant_range_m * smallest_pitch_um(design) * 1e-3 / design.focal_length_mm

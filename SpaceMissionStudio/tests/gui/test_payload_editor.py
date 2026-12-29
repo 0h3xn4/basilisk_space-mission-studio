@@ -52,21 +52,25 @@ def _computed(editor, qtbot, scenario=None):
 def test_every_field_of_a_payload_has_a_row_or_a_column():
     """No field of the section is without a widget."""
     from spacemissionstudio.gui import payload_editor as page
+    from spacemissionstudio.gui import payload_specs as specs
 
-    keys = {spec.key for spec in (*page.CARRIER, *page.OPTICAL) if spec.kind != "title"}
-    assert keys == ({field.name for field in fields(payloads.PayloadConfig)} - {"optical"}
-                    | {f"optical.{field.name}" for field in fields(payloads.OpticalConfig)} - {"optical.bands"})
+    shared = {field.name for field in fields(payloads.PayloadConfig)} - {"kind", *payloads.PAYLOAD_KINDS}
+    assert {spec.key for spec in specs.CARRIER if spec.kind != "title"} == shared
+    assert set(specs.FORMS) == set(specs.NOUNS) == {kind for kind, _label in specs.KIND_LABELS} == set(payloads.PAYLOAD_KINDS)
+    for kind, form in specs.FORMS.items():
+        assert {spec.key for spec in form if spec.kind != "title"} == {
+            f"{kind}.{field.name}" for field in fields(payloads.KIND_RECORDS[kind])} - {"optical.bands"}, kind
     assert {field for _head, field, _tip in page._BAND_COLUMNS} == {
         field.name for field in fields(payloads.OpticalBandConfig)}
-    assert {kind for kind, _label in page.KIND_LABELS} == set(payloads.PAYLOAD_KINDS)
-    assert {mode for mode, _label in page.SCAN_LABELS} == set(payloads.SCAN_MODES)
+    assert {mode for mode, _label in specs.SCAN_LABELS} == set(payloads.SCAN_MODES)
+    assert {mode for mode, _label in specs.RADAR_LABELS} == set(payloads.RADAR_MODES)
 
 
 def test_a_camera_is_added_edited_and_removed(editor):
     """Add, an edit and Remove reach the scenario, and the numbers show only with a payload."""
     page = editor.payloads_group.list
     assert editor.to_scenario().payloads is None and editor.payloads_group.result.isHidden()
-    page.add_button.click()
+    page.add("optical")
     item = editor.to_scenario().payloads.items[0]
     assert (item.name, item.kind, item.spacecraft) == ("camera-1", "optical", [])
     assert not editor.payloads_group.result.isHidden()
@@ -84,10 +88,35 @@ def test_a_camera_is_added_edited_and_removed(editor):
     assert editor.to_scenario().payloads is None and editor.payloads_group.result.isHidden()
 
 
+def test_a_radar_is_added_from_the_menu_and_its_rows_follow_the_mode(editor, qtbot):
+    """Each kind is in Add's menu and opens its own form, which has numbers from the start (decision PAY-10)."""
+    pytest.importorskip("Basilisk")
+    page = editor.payloads_group.list
+    assert [action.data() for action in page.add_menu.actions()] == list(payloads.PAYLOAD_KINDS)
+    page.add("optical")
+    page.add_menu.actions()[1].trigger()
+    item = editor.to_scenario().payloads.items[1]
+    assert (item.name, item.kind, item.optical, item.radar) == ("radar-1", "radar", None, payloads.RadarConfig())
+    section = _computed(editor, qtbot)
+    assert section.case.value("Noise-equivalent backscatter") < -15.0 and section.table.isHidden()
+
+    form = page.inline.form
+    assert form.bands is None and form.forms[1].inputs["radar.scene_length_km"].widget.isHidden()
+    mode = form.forms[1].inputs["radar.mode"].widget
+    mode.setCurrentIndex(mode.findData("spotlight"))
+    assert not form.forms[1].inputs["radar.scene_length_km"].widget.isHidden()
+    page.flush()
+    assert editor.to_scenario().payloads.items[1].radar.mode == "spotlight"
+    assert _computed(editor, qtbot).case.value("Time of a scene") > 1.0
+
+    page.list_widget.setCurrentRow(0)
+    assert page.inline.form.bands is not None
+
+
 def test_a_wrong_cell_of_a_band_is_not_applied_and_is_named(editor):
     """A band that does not parse keeps the last good values, and the message names its row."""
     page = editor.payloads_group.list
-    page.add_button.click()
+    page.add("optical")
     page.inline.form.bands.table.item(1, 2).setText("wide")
     page.flush()
     assert "Band row 2: Width [nm] 'wide' is not a number" in page.inline.banner.label.text()
@@ -110,7 +139,7 @@ def test_the_numbers_follow_the_design_and_say_what_is_wrong(editor, qtbot):
     """The numbers change with an edit, and a payload past the horizon shows the reason in their place."""
     pytest.importorskip("Basilisk")
     page = editor.payloads_group.list
-    page.add_button.click()
+    page.add("optical")
     section = _computed(editor, qtbot)
     swath = section.case.value("Swath")
     assert dict((label, value) for label, value, _unit in section.sheet.rows)["Swath"] == f"{swath:.4g}"
@@ -131,7 +160,7 @@ def test_the_numbers_follow_the_design_and_say_what_is_wrong(editor, qtbot):
 def test_a_payload_along_a_run_is_drawn_saved_and_not_shown_for_another_orbit(editor, qtbot, tmp_path):
     """The drawing, the CSV file and the script of a run; another orbit asks for a new run (decision PAY-5)."""
     pytest.importorskip("Basilisk")
-    editor.payloads_group.list.add_button.click()
+    editor.payloads_group.list.add("optical")
     scenario = editor.to_scenario()
     scenario.sim_settings.duration_days = 0.01
     result = api.run(scenario)
@@ -168,7 +197,7 @@ def test_a_payload_is_passed_on_to_its_spacecraft_as_one_edit(editor, qtbot):
     marked after the next edit (decisions PAY-7 to PAY-9)."""
     pytest.importorskip("Basilisk")
     page, section = editor.payloads_group.list, editor.payloads_group.pass_on
-    page.empty_state.button.click()
+    page.empty_state.button.menu().actions()[0].trigger()
     page.inline.form.forms[0].inputs["power_w"].boxes[0].setValue(20.0)
     page.flush()
     _computed(editor, qtbot)
