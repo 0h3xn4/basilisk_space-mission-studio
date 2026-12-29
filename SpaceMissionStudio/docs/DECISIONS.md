@@ -22451,6 +22451,13 @@ options/alternatives". This is the shared part and the first type.
   minute of template 07 with the installed app, on Linux and Windows,
   and receives its packets as a ground tool does. On Linux the installed app
   still has no network: only the loopback device is up.
+- **FORM-1: a spacecraft's form hands on every field of the schema.** An
+  edit in the form, for example a new mass, dropped the spacecraft's
+  settings of **Scenario › Ground link**, and the next save wrote the file
+  without them. No release had this fault. The form keeps them now, as it
+  keeps the budgets. A test compares the fields that the form hands on with
+  those of the schema, so a new field cannot get lost in the same way. All
+  other fields of a spacecraft were there.
 - **The picture `mission_view.png` shows template 35.** Template 23 has no
   camera and no targets. The picture is above the Nile delta, where the
   satellite of template 35 has a target in view.

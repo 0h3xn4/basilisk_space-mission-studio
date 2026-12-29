@@ -6978,6 +6978,10 @@ No assertion was removed or made weaker.
 - `tests/test_release_workflow.py`: both installers are checked with
   `packaging/check_ground_link.py`, what that script
   counts, and which files it needs (new, GL-67).
+- `tests/gui/test_spacecraft_editor.py`:
+  `test_an_edit_in_the_form_keeps_the_ground_link_settings` and
+  `test_the_form_hands_on_every_field_of_a_spacecraft` (new, FORM-1). Both
+  failed before the change.
 - `cpp/tests/test_ground_link_run.py`:
   `test_a_ground_tool_that_does_not_read_cannot_stop_the_run` failed on a
   slow computer. Its ground tool left after 3 s, before the connection was
