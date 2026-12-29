@@ -17,6 +17,9 @@ page can connect too.
 
 - SpaceMissionStudio from an installer for Linux or Windows. The ground
   link is a part in C++ that a source install does not have.
+- The reference data. A new installation does not have all of it. On the
+  first start, **Home** shows the card **Fetch or update reference data?**.
+  Tick **Support data**, then click **Fetch now**.
 - A ground tool on the same computer. The link has no password and no
   encryption, so it uses only `127.0.0.1`.
 - For Yamcs: Java 17 or later, on Linux or Windows. This page was tested
