@@ -44,6 +44,12 @@ void sleep_until(std::int64_t ns)
     });
 }
 
+std::vector<double> shown(const sms::cfs::Spread& spread)
+{
+    return {static_cast<double>(spread.count()), spread.quantile_ms(0.5), spread.quantile_ms(0.95), spread.quantile_ms(0.99),
+            spread.largest_ms()};
+}
+
 template <class Made>
 void send(CfsBus& bus, Made make)
 {
@@ -56,11 +62,12 @@ void send(CfsBus& bus, Made make)
 
 // -- the time of cFS ---------------------------------------------------------------------------------------------
 
-void CfsStart::configure(CfsBus* bus, std::uint32_t seconds, double limitS)
+void CfsStart::configure(CfsBus* bus, std::uint32_t seconds, double limitS, bool paced)
 {
     bus_ = bus;
     seconds_ = seconds;
     limit_s_ = limitS;
+    paced_ = paced;
 }
 
 void CfsStart::UpdateState(std::uint64_t)
@@ -70,7 +77,9 @@ void CfsStart::UpdateState(std::uint64_t)
     }
     started_ = true;
     set_ = set_time();
-    if (!set_) {
+    if (!paced_) {
+        bus_->start_clock(seconds_, 0);
+    } else if (!set_) {
         bus_->start_clock(seconds_, monotonic_ns());
     }
 }
@@ -176,6 +185,9 @@ void CfsCommands::Reset(std::uint64_t currentSimNanos)
 
 void CfsCommands::UpdateState(std::uint64_t currentSimNanos)
 {
+    if (bus_->origin_ns() != 0) {
+        time_step(monotonic_ns(), currentSimNanos);
+    }
     bus_->receive(currentSimNanos);
     sms_adapter& adapter = flight_->adapter_;
     if (flight_->modes_ != nullptr) {
@@ -186,8 +198,10 @@ void CfsCommands::UpdateState(std::uint64_t currentSimNanos)
         const sms_result result = sms_adapter_take(&adapter, message.data(), message.size(), &command);
         char what[80];
         if (command.code == SMS_SET_PARAMETER) {
-            std::snprintf(what, sizeof what, "%s %u %.17g", sms_function_name(command.code), command.number, command.value);
-        } else if (command.code >= SMS_SET_MODE && command.code <= SMS_SET_DEVICE_POWER) {
+            std::snprintf(what, sizeof what, "%s %u %.15g", sms_function_name(command.code), command.number, command.value);
+        } else if (command.code == SMS_SET_MODE) {
+            std::snprintf(what, sizeof what, "%s %u", sms_function_name(command.code), command.number);
+        } else if (command.code > SMS_SET_MODE && command.code <= SMS_SET_DEVICE_POWER) {
             std::snprintf(what, sizeof what, "%s %u %.0f", sms_function_name(command.code), command.number, command.value);
         } else {
             std::snprintf(what, sizeof what, "%s", sms_function_name(command.code));
@@ -209,6 +223,35 @@ void CfsCommands::UpdateState(std::uint64_t currentSimNanos)
         std::string line = std::to_string(currentSimNanos);
         bus_->note_command(line.append(" ").append(text).append("\n"));
     }
+}
+
+/// How far the step is from its time on the monotonic clock. The run waits with the clock of the computer.
+void CfsCommands::time_step(std::int64_t now_ns, std::uint64_t currentSimNanos)
+{
+    const std::int64_t late = now_ns - bus_->origin_ns() - static_cast<std::int64_t>(currentSimNanos);
+    constexpr auto kBound = static_cast<std::int64_t>(LateMs * 1e6);
+    const std::lock_guard held(shown_);
+    step_late_.add(late);
+    late_steps_ += late > kBound ? 1 : 0;
+    early_steps_ += late < -kBound ? 1 : 0;
+}
+
+std::vector<double> CfsCommands::spread() const
+{
+    const std::lock_guard held(shown_);
+    return shown(step_late_);
+}
+
+std::uint64_t CfsCommands::lateSteps() const
+{
+    const std::lock_guard held(shown_);
+    return late_steps_;
+}
+
+std::uint64_t CfsCommands::earlySteps() const
+{
+    const std::lock_guard held(shown_);
+    return early_steps_;
 }
 
 void CfsCommands::act(const sms_command& command, std::uint64_t currentSimNanos)
@@ -286,27 +329,20 @@ void CfsTelemetry::add(Timing which, std::int64_t ns)
     spreads_[which].add(ns);
 }
 
-/// How far the step is from its time on the monotonic clock. The run waits with the clock of the computer.
-void CfsTelemetry::time_step(std::int64_t now_ns, std::uint64_t currentSimNanos)
-{
-    const std::int64_t late = now_ns - bus_->origin_ns() - static_cast<std::int64_t>(currentSimNanos);
-    constexpr auto kBound = static_cast<std::int64_t>(LateMs * 1e6);
-    const std::lock_guard held(shown_);
-    spreads_[StepLate].add(late);
-    late_steps_ += late > kBound ? 1 : 0;
-    early_steps_ += late < -kBound ? 1 : 0;
-}
-
 void CfsTelemetry::UpdateState(std::uint64_t currentSimNanos)
 {
     CfsBus& bus = *bus_;
     if (!bus.is_open()) {
         return;
     }
+    if (!started_) {  // CfsStart has its answers
+        started_ = true;
+        bus.keep_only({flight_->adapter_.table.command_id, answer_id_});
+    }
     flight_->hold_outputs();
     const std::int64_t start = monotonic_ns();
     if (bus.origin_ns() != 0) {
-        time_step(start, currentSimNanos);
+        add(SendLate, start - bus.origin_ns() - static_cast<std::int64_t>(currentSimNanos));
     }
     const sms_cfs_time time = bus.time_at(currentSimNanos);
     CfsBus::Bytes message;
@@ -353,21 +389,7 @@ void CfsTelemetry::UpdateState(std::uint64_t currentSimNanos)
 std::vector<double> CfsTelemetry::spread(int which) const
 {
     const std::lock_guard held(shown_);
-    const sms::cfs::Spread& found = spreads_.at(static_cast<std::size_t>(which));
-    return {static_cast<double>(found.count()), found.quantile_ms(0.5), found.quantile_ms(0.95), found.quantile_ms(0.99),
-            found.largest_ms()};
-}
-
-std::uint64_t CfsTelemetry::lateSteps() const
-{
-    const std::lock_guard held(shown_);
-    return late_steps_;
-}
-
-std::uint64_t CfsTelemetry::earlySteps() const
-{
-    const std::lock_guard held(shown_);
-    return early_steps_;
+    return shown(spreads_.at(static_cast<std::size_t>(which)));
 }
 
 std::uint64_t CfsTelemetry::lateAnswers() const

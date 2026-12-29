@@ -65,8 +65,8 @@ class CfsBus {
 
     // What a person sees, from any thread.
 
-    /// @brief How long cFS has been silent.
-    /// @return the time since its last message [s]; below 0: none has ever come
+    /// @brief How long cFS has not answered. After the run it stays as it was at its end.
+    /// @return from its last message to the last one that was sent [s]; below 0: none has ever come
     double silenceS() const;
     /// @brief The messages from cFS.
     /// @return a line for each ID: ID, how many, octets, seconds since the last one
@@ -120,7 +120,7 @@ class CfsBus {
     /// The next message with `id` that receive() kept; empty: none.
     Bytes next(std::uint16_t id);
     /// Which messages receive() keeps for next(). Without it, all of them.
-    void keep_only(std::vector<std::uint16_t> ids) { kept_ids_ = std::move(ids); }
+    void keep_only(std::vector<std::uint16_t> ids);
     /// The next message with `id`; empty: none came until the deadline.
     sms::link::Arrival wait_for(std::uint16_t id, std::int64_t deadline_ns, std::uint64_t run_ns);
 
@@ -155,7 +155,7 @@ class CfsBus {
     std::map<std::uint16_t, Seen> received_, sent_;
     std::deque<std::string> events_, commands_;
     std::string clock_, problem_;
-    std::int64_t last_ns_ = 0;
+    std::int64_t last_ns_ = 0, last_sent_ns_ = 0;
     std::uint64_t wrong_ = 0, not_sent_ = 0;
 #endif
 };

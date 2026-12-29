@@ -1372,6 +1372,8 @@ class SimulationService:
         # A ground_link.session.GroundLinkSession: the run sends its telemetry to a ground tool. Its modules are
         # added by initialize(), only then.
         self.ground_link = None
+        # A cfs.session.CfsSession: the run is on the Software Bus of a cFS. Its modules are added by initialize().
+        self.cfs = None
         self.sil_bridges: dict = {}  # spacecraft -> the bridge to its program, in a SIL run (sil.runner)
         # An engine.run_control.DebugSession: a debug run (decision TR-4, slice TR-R5-01). Its parts (the
         # watch probe, the Cancel event) are added by initialize(), only then; a normal run builds none.
@@ -3220,13 +3222,21 @@ class SimulationService:
         return lambda message, module: fsw_chain.build_references(
             self.scSim, ctx.fsw_task_name, craft.sc_config.name, section, message, module, craft.sc_index)
 
+    def _mode_manager_class(self):
+        """The mode manager, or the same in C++ for a run with cFS, where a command can set the mode."""
+        if self.cfs is None:
+            return mode_manager.ModeManager
+        from ..cfs import mode_switch
+
+        return mode_switch.make
+
     def _build_mode_manager(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav, guid_msg):
         """The spacecraft's further pointing modes and the switch between them and ``guid_msg``, the
         guidance of its own ``fsw_mode`` (engine.mode_manager). Returns the guidance message in force."""
         sc_config, handle, index = craft.sc_config, craft.handle, craft.sc_index
         section = sc_config.flight_software
-        manager = mode_manager.ModeManager(f"{sc_config.name}_modeManager", section.mode_names(), section.transitions,
-                                           float(ctx.scenario.sim_settings.record_interval_s or 0.0))
+        manager = self._mode_manager_class()(f"{sc_config.name}_modeManager", section.mode_names(), section.transitions,
+                                             float(ctx.scenario.sim_settings.record_interval_s or 0.0))
         messages = [guid_msg]
         for number, mode in enumerate(section.modes):
             at = f"spacecraft[{index}].flight_software.modes[{number}].fsw_params"
@@ -4096,6 +4106,8 @@ class SimulationService:
             self._live_probe = live_view.attach(self, self.live_feed)
         if self.ground_link is not None:  # after the seeds, as the probe: it has none and changes no result
             self.ground_link.attach(self)
+        if self.cfs is not None:  # after the seeds and the ground link: it has none and changes no result
+            self.cfs.attach(self)
         if self.debug is not None:  # after the seeds and the live probe: last in the task, not in the provenance
             self.debug.attach(self)
         try:
@@ -4597,6 +4609,8 @@ class SimulationService:
         result.decisions = self._debug_decisions()
         if self.ground_link is not None:
             self.ground_link.note(result)
+        if self.cfs is not None:
+            self.cfs.note(result)
         return result
 
     def _debug_decisions(self) -> list[dict]:

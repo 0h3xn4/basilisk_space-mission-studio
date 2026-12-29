@@ -87,12 +87,12 @@ std::string all(const std::deque<std::string>& lines)
     return text;
 }
 
-/// The text in a field of `size` octets, on one line.
+/// The text in a field of `size` octets, on one line and in ASCII.
 std::string text_in(const std::uint8_t* at, std::size_t size)
 {
     std::string text(reinterpret_cast<const char*>(at), size);
     text.resize(std::min(text.find('\0'), text.size()));
-    std::replace_if(text.begin(), text.end(), [](char one) { return static_cast<unsigned char>(one) < ' '; }, ' ');
+    std::replace_if(text.begin(), text.end(), [](char one) { return one < ' ' || one > '~'; }, ' ');
     return text;
 }
 
@@ -139,6 +139,7 @@ bool CfsBus::send(const Bytes& message)
         Seen& seen = sent_[sms_cfs_id(message.data())];
         ++seen.count;
         seen.last = message;
+        last_sent_ns_ = monotonic_ns();
     } else {
         ++not_sent_;
     }
@@ -166,6 +167,14 @@ Arrival CfsBus::wait_for(std::uint16_t id, std::int64_t deadline_ns, std::uint64
         }
     }
     return {};
+}
+
+void CfsBus::keep_only(std::vector<std::uint16_t> ids)
+{
+    kept_ids_ = std::move(ids);
+    std::erase_if(waiting_, [this](const Arrival& one) {
+        return std::find(kept_ids_.begin(), kept_ids_.end(), sms_cfs_id(one.data.data())) == kept_ids_.end();
+    });
 }
 
 CfsBus::Bytes CfsBus::next(std::uint16_t id)
@@ -285,7 +294,9 @@ void CfsBus::read_event(const Bytes& message, std::uint64_t run_ns)
     std::uint16_t number_and_kind[2];
     std::memcpy(number_and_kind, message.data() + kNumber, sizeof number_and_kind);
     std::string line = std::to_string(run_ns);
-    line.append(" ").append(text_in(message.data() + kName, 20));
+    std::string name = text_in(message.data() + kName, 20);
+    std::replace(name.begin(), name.end(), ' ', '_');
+    line.append(" ").append(name.empty() ? "_" : name);
     line.append(" ").append(std::to_string(number_and_kind[0]));
     line.append(" ").append(std::to_string(number_and_kind[1]));
     line.append(" ").append(text_in(message.data() + kText, message.size() - kText)).append("\n");
@@ -302,7 +313,7 @@ void CfsBus::note_command(std::string line)
 double CfsBus::silenceS() const
 {
     const std::lock_guard held(shown_);
-    return last_ns_ == 0 ? -1.0 : static_cast<double>(monotonic_ns() - last_ns_) / 1e9;
+    return last_ns_ == 0 ? -1.0 : static_cast<double>(std::max(last_sent_ns_ - last_ns_, std::int64_t{0})) / 1e9;
 }
 
 std::string CfsBus::received() const

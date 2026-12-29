@@ -1,0 +1,76 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+
+"""The switch between the pointing modes in a run with cFS: ``ModeSwitch`` in
+C++ (``cpp/cfs/modeSwitch.cpp``), as ``engine.mode_manager.ModeManager`` is
+for a run without one. A command can set the mode only in this one."""
+
+from __future__ import annotations
+
+from ..ground_link.extension import extension
+from ..schema.flight_software import ANY_MODE
+
+#: The signals in the order of ``ModeSwitch::Signal``.
+SIGNALS = ("pointing_error_deg", "body_rate_deg_s", "wheel_speed_fraction", "battery_fraction", "sunlight_fraction",
+           "time_in_mode_s", "elapsed_time_s")
+
+
+class _LogInterval:
+    """``ModeManager.logThinner`` of a switch in C++."""
+
+    def __init__(self, switch):
+        self._switch = switch
+
+    @property
+    def intervalS(self) -> float:  # noqa: N802 -- the name in engine.orbit_maintenance.LogThinner
+        return self._switch.record_interval_s
+
+    @intervalS.setter
+    def intervalS(self, value: float) -> None:  # noqa: N802
+        self._switch.record_interval_s = float(value)
+
+
+def make(name: str, names: list[str], transitions: list, record_interval_s: float = 0.0):
+    """The switch; the arguments and the parts of ``ModeManager``."""
+    ext = extension()
+
+    class ModeSwitch(ext.ModeSwitch):
+        """What the service and the results read of ``ModeManager``."""
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.ModelTag = name
+            self.names, self.transitions = list(names), list(transitions)
+            self.record_interval_s = record_interval_s
+            self.logThinner = _LogInterval(self)
+            self.guidance = [ext.ModeGuidance() for _ in names]
+            self.guidInMsgs = [guidance.guidInMsg for guidance in self.guidance]
+            for guidance in self.guidance:
+                self.addMode(guidance)
+            for each in transitions:
+                start = ext.ModeSwitch.AnyMode if each.from_mode == ANY_MODE else names.index(each.from_mode)
+                self.addTransition(start, names.index(each.to_mode), SIGNALS.index(each.signal), each.test == "above",
+                                   float(each.value), float(each.hold_s))
+
+        @property
+        def switches(self) -> list[tuple[float, int, int]]:
+            """[s], transition (-1: a command), mode."""
+            log = list(self.switchLog)
+            return [(log[i], int(log[i + 1]), int(log[i + 2])) for i in range(0, len(log), 3)]
+
+    return ModeSwitch()

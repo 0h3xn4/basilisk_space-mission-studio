@@ -83,6 +83,7 @@ class ModeSwitch : public SysModel {
     std::vector<double> switchLog;            //!< of each switch: time [s], transition (-1: a command), mode
 
   private:
+#ifndef SWIG
     struct Transition {
         int from, to, signal;
         bool above;
@@ -100,4 +101,5 @@ class ModeSwitch : public SysModel {
     double since_s_ = 0.0;                     // when the mode in force began
     bool logged_ = false;
     double last_log_s_ = 0.0;
+#endif
 };

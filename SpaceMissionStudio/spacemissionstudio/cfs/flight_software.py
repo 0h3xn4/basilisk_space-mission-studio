@@ -69,6 +69,39 @@ class Parameter:
     address: int = 0
 
 
+@dataclass(frozen=True)
+class FlightSoftware:
+    """What the flight software of one spacecraft has for cFS."""
+
+    spacecraft: str
+    ports: tuple[PortMessage, ...]
+    left_out: tuple[str, ...]  # ports without a message, and why
+    parameters: tuple[Parameter, ...]
+    modes: tuple[str, ...]  # the number of a mode is its place
+    wheels: int  # that a command can take away
+    devices: tuple[str, ...]
+    can_disable: bool
+
+    def takes(self, command: str) -> bool:
+        """Whether this run has what the adapter's ``command`` is for."""
+        return bool({"DISABLE": self.can_disable, "SET_PARAMETER": self.parameters, "DUMP_PARAMETERS": self.parameters,
+                     "SET_MODE": self.modes, "SET_WHEEL_AVAILABLE": self.wheels, "SET_DEVICE_POWER": self.devices,
+                     }.get(command, True))
+
+
+def read(service, spacecraft: str, graph, telemetry_base: int) -> FlightSoftware:
+    """The flight software in the run that ``service`` has built; ``graph`` is of :func:`graph_of`."""
+    from ..ground_link.commands import devices, wheel_modules
+
+    found, left_out = ports(graph, telemetry_base)
+    handle = service.spacecraft_handles[spacecraft]
+    effector = handle.rw_state_effector
+    wheels = len(effector.rwOutMsgs) if effector is not None and wheel_modules(service, spacecraft) else 0
+    modes = tuple(handle.mode_manager.names) if handle.mode_manager is not None else ()
+    return FlightSoftware(spacecraft, tuple(found), tuple(left_out), tuple(parameters(graph)), modes, wheels,
+                          tuple(name for name, _node, _power_w in devices(service, spacecraft)), can_disable(service, graph))
+
+
 def graph_of(service, spacecraft: str):
     """The flight software of ``spacecraft`` in the run that ``service`` has built."""
     try:

@@ -45,7 +45,8 @@ class CfsStart : public SysModel {
     /// @param bus the connection to cFS
     /// @param seconds the time of cFS at the start of the run [s]
     /// @param limitS how long cFS may take to answer; without an answer the run starts then [s]
-    void configure(CfsBus* bus, std::uint32_t seconds, double limitS);
+    /// @param paced whether the run goes at real time; else nothing compares the two clocks
+    void configure(CfsBus* bus, std::uint32_t seconds, double limitS, bool paced);
     /// @brief Acts in the first step only.
     /// @param currentSimNanos the time in ns
     void UpdateState(std::uint64_t currentSimNanos) override;
@@ -60,7 +61,7 @@ class CfsStart : public SysModel {
     CfsBus* bus_ = nullptr;
     std::uint32_t seconds_ = 0;
     double limit_s_ = 0.0;
-    bool started_ = false, set_ = false;
+    bool paced_ = true, started_ = false, set_ = false;
 };
 
 /// @brief What the commands from cFS act on in the run, and the adapter that checks them (cpp/cfs/adapter.c).
@@ -142,12 +143,29 @@ class CfsCommands : public SysModel {
     /// @param currentSimNanos the time in ns
     void UpdateState(std::uint64_t currentSimNanos) override;
 
+    /// @brief How long after their time the steps started, from any thread.
+    /// @return how many there are, then in ms: median, 95 %, 99 %, the largest
+    std::vector<double> spread() const;
+    /// @brief Steps that started more than LateMs after their time.
+    /// @return their number
+    std::uint64_t lateSteps() const;
+    /// @brief Steps that started more than LateMs before their time: the clock of the computer was moved.
+    /// @return their number
+    std::uint64_t earlySteps() const;
+    /// @brief The bound of lateSteps() and earlySteps() [ms].
+    static constexpr double LateMs = 1.0;
+
     Message<RWAvailabilityMsgPayload> rwAvailOutMsg;  //!< which wheels the flight software may use
 
   private:
 #ifndef SWIG
     void act(const sms_command& command, std::uint64_t currentSimNanos);
+    void time_step(std::int64_t now_ns, std::uint64_t currentSimNanos);
+
+    mutable std::mutex shown_;
+    sms::cfs::Spread step_late_;
 #endif
+    std::uint64_t late_steps_ = 0, early_steps_ = 0;
 
     CfsBus* bus_ = nullptr;
     CfsFlightSoftware* flight_ = nullptr;
@@ -158,7 +176,7 @@ class CfsCommands : public SysModel {
 class CfsTelemetry : public SysModel {
   public:
     /// @brief How long each of these took, for spread().
-    enum Timing { StepLate, TimeInModule, RoundTrip, TimingCount };
+    enum Timing { SendLate, TimeInModule, RoundTrip, TimingCount };
 
     /// @brief What the module works on; both must live longer than it.
     /// @param bus the connection to cFS
@@ -190,17 +208,9 @@ class CfsTelemetry : public SysModel {
     /// @param which the number of a Timing
     /// @return how many there are, then in ms: median, 95 %, 99 %, the largest
     std::vector<double> spread(int which) const;
-    /// @brief Steps that started more than LateMs after their time.
-    /// @return their number
-    std::uint64_t lateSteps() const;
-    /// @brief Steps that started more than LateMs before their time: the clock of the computer was moved.
-    /// @return their number
-    std::uint64_t earlySteps() const;
     /// @brief Answers that did not come in time.
     /// @return their number
     std::uint64_t lateAnswers() const;
-    /// @brief The bound of lateSteps() and earlySteps() [ms].
-    static constexpr double LateMs = 1.0;
 
   private:
 #ifndef SWIG
@@ -212,7 +222,6 @@ class CfsTelemetry : public SysModel {
         std::uint64_t interval_ns, due_ns = 0;
     };
 
-    void time_step(std::int64_t now_ns, std::uint64_t currentSimNanos);
     void add(Timing which, std::int64_t ns);
 
     std::vector<Data> messages_;
@@ -225,7 +234,8 @@ class CfsTelemetry : public SysModel {
     std::uint32_t heartbeat_ = 0;
     int last_mode_ = 0;
     std::uint16_t answer_id_ = 0;
+    bool started_ = false;
     double answer_limit_s_ = 0.0;
     std::int64_t asked_ns_ = 0;
-    std::uint64_t late_steps_ = 0, early_steps_ = 0, late_answers_ = 0;
+    std::uint64_t late_answers_ = 0;
 };
