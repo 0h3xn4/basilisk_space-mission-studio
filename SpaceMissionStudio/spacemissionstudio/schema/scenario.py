@@ -4965,13 +4965,15 @@ def scenario_text(scenario: Scenario) -> str:
     return json.dumps(scenario.to_dict(), indent=2) + "\n"
 
 
-def parse_scenario_text(text: str, source: str) -> Scenario:
+def parse_scenario_text(text: str, source: str, *, leave_out_models: bool = False) -> Scenario:
     """A scenario file's text, parsed, migrated and type-checked but NOT
     validated (``load_scenario`` validates it; the editor's JSON view loads
     it into the editor, which shows its problems). Raises
     :class:`ScenarioJSONError` for text that is not JSON, and
     :class:`ScenarioValidationError` for one that is not a scenario; both
-    messages start with ``source``."""
+    messages start with ``source``. ``leave_out_models``: each spacecraft's
+    3D model is dropped after the migration, for a list that shows only
+    what the scenario is (:func:`load_scenario_summary`, decision PERF-1)."""
     from . import migrations  # local import: avoids a cycle at module load time
 
     try:
@@ -4989,6 +4991,10 @@ def parse_scenario_text(text: str, source: str) -> Scenario:
 
     try:
         raw = migrations.migrate(raw)
+        if leave_out_models:
+            for spacecraft in raw.get("spacecraft") or []:
+                if isinstance(spacecraft, dict):
+                    spacecraft.pop("model", None)
         scenario = Scenario.from_dict(raw)
     except ScenarioValidationError:
         raise
@@ -5001,13 +5007,10 @@ def parse_scenario_text(text: str, source: str) -> Scenario:
     return scenario
 
 
-def load_scenario(path: str | Path) -> Scenario:
-    """Load, migrate (if needed), and validate a scenario file. Raises
-    :class:`ScenarioValidationError` with a specific message on anything
-    malformed -- never returns a partially-populated or silently-defaulted
-    :class:`Scenario`.
-    """
-    path = Path(path)
+def _read_scenario_file(path: Path) -> str:
+    """The text of the scenario file ``path``, read at most
+    ``MAX_SCENARIO_FILE_BYTES`` deep; a refusal naming the file when it
+    cannot be read, is too large or is not UTF-8."""
     try:
         with path.open("rb") as stream:  # bounded: a 50 MB file, or /dev/zero, is refused, not read (audit R9)
             data = stream.read(MAX_SCENARIO_FILE_BYTES + 1)
@@ -5024,7 +5027,29 @@ def load_scenario(path: str | Path) -> Scenario:
         raise ScenarioValidationError(f"{path}: could not read file ({exc.strerror or exc})") from exc
     except UnicodeDecodeError as exc:
         raise ScenarioValidationError(f"{path}: not a scenario file (not UTF-8 text: {exc.reason})") from exc
-    scenario = parse_scenario_text(text, str(path))
+    return text
+
+
+def load_scenario_summary(path: str | Path) -> Scenario:
+    """The scenario file ``path`` for a list that shows what it is (Home's
+    template cards: name, description, mode, spacecraft, orbit): read,
+    migrated and type-checked like :func:`load_scenario`, but without the
+    spacecraft's 3D models and NOT validated. Opening a scenario still
+    goes through :func:`load_scenario`, which checks the whole model. A
+    detailed model made the 54 templates 17 MB, and Home took 0.8 s to
+    read them all in full (decision PERF-1)."""
+    path = Path(path)
+    return parse_scenario_text(_read_scenario_file(path), str(path), leave_out_models=True)
+
+
+def load_scenario(path: str | Path) -> Scenario:
+    """Load, migrate (if needed), and validate a scenario file. Raises
+    :class:`ScenarioValidationError` with a specific message on anything
+    malformed -- never returns a partially-populated or silently-defaulted
+    :class:`Scenario`.
+    """
+    path = Path(path)
+    scenario = parse_scenario_text(_read_scenario_file(path), str(path))
     from ..config import files as config_files  # local import: config is a sibling package
 
     config_files.attach(scenario, path.resolve().parent)

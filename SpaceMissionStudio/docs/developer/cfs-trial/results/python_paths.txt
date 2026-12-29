@@ -1,0 +1,28 @@
+SIL, as fast as it goes
+  the program's own step: 600, median 0.005, 99 % 0.010, max 0.052 ms
+  STEP sent to OUTPUT received: 600, median 0.482, 99 % 1.357, max 3.329 ms
+  the bridge's whole step: 600, median 0.841, 99 % 1.778, max 3.670 ms
+  outside the program: 99.4 %
+SIL, with the packets of the telemetry link
+  the program's own step: 600, median 0.006, 99 % 0.011, max 0.039 ms
+  STEP sent to OUTPUT received: 600, median 0.516, 99 % 1.269, max 2.815 ms
+  the bridge's whole step: 600, median 0.972, 99 % 2.458, max 3.450 ms
+  outside the program: 99.4 %
+SIL, paced
+  the program's own step: 100, median 0.012, 99 % 0.044, max 0.056 ms
+  STEP sent to OUTPUT received: 100, median 0.792, 99 % 1.090, max 1.221 ms
+  {'factor': 1.0, 'steps': 101, 'late_steps': 0, 'max_lag_s': 0.0}
+Wheel firmware, four wheels, one step each 10 ms
+  one firmware's own step: 8000, median 0.000, 99 % 0.001, max 0.014 ms
+  one round trip: 8000, median 0.302, 99 % 0.754, max 3.290 ms
+  the whole step of four wheels: 2000, median 1.793, 99 % 3.219, max 6.107 ms
+  outside the firmware: 99.9 %
+The paces, 10 s, steps of 0.1 s, 0 other busy Python thread(s)
+  sil/pacing.py, Pacer.wait: 100, median 0.229, 99 % 0.334, max 0.339 ms
+  engine/live_view.py, LiveFeed.pace: 100, median 0.228, 99 % 0.300, max 0.325 ms
+The paces, 10 s, steps of 0.1 s, 1 other busy Python thread(s)
+  sil/pacing.py, Pacer.wait: 100, median 5.449, 99 % 5.817, max 7.333 ms
+  engine/live_view.py, LiveFeed.pace: 100, median 5.439, 99 % 6.040, max 6.085 ms
+over pipes, in C++: 600, median 0.088, 99 % 0.303, max 0.790 ms
+over pipes, in C++: 600, median 0.110, 99 % 0.258, max 0.324 ms
+over pipes, in C++: 600, median 0.088, 99 % 0.261, max 0.631 ms

@@ -1,0 +1,66 @@
+# cFS with the tables of the sample mission
+$ cfs_probe echo 60 150 64
+sent 60, came back 60, lost 0, with different octets 0
+round trip [ms]: n 60, min 8.224, median 241.519, 95 % 464.405, 99 % 484.683, max 487.412
+$ cfs_probe lockstep 20
+no answer in 1 s: 0; 2.3 steps each second
+sent 20, came back 20, lost 0, with different octets 0
+round trip [ms]: n 20, min 7.384, median 499.025, 95 % 499.338, 99 % 499.338, max 499.373
+
+# cFS with the tables of cfs_tables.py
+$ cfs_probe echo 150 20 64
+sent 150, came back 150, lost 0, with different octets 0
+round trip [ms]: n 150, min 0.305, median 5.182, 95 % 9.760, 99 % 10.131, max 10.364
+$ cfs_probe lockstep 200
+no answer in 1 s: 0; 100.2 steps each second
+sent 200, came back 200, lost 0, with different octets 0
+round trip [ms]: n 200, min 6.006, median 9.903, 95 % 10.104, 99 % 10.354, max 11.133
+$ cfs_probe echo 5 50 752
+sent 5, came back 5, lost 0, with different octets 0
+round trip [ms]: n 5, min 2.687, median 4.095, 95 % 5.112, 99 % 5.112, max 5.518
+$ cfs_probe echo 5 50 753
+sent 5, came back 0, lost 5, with different octets 0
+round trip: none
+$ cfs_probe load 11 30 64
+sent 330, came back 330, lost 0, with different octets 0
+round trip [ms]: n 330, min 5.154, median 5.377, 95 % 5.640, 99 % 5.671, max 5.704
+$ cfs_probe load 12 30 64
+sent 360, came back 360, lost 0, with different octets 0
+round trip [ms]: n 360, min 5.723, median 5.912, 95 % 15.857, 99 % 16.023, max 16.233
+$ cfs_probe load 30 30 64
+sent 900, came back 900, lost 0, with different octets 0
+round trip [ms]: n 900, min 5.478, median 15.607, 95 % 25.691, 99 % 25.860, max 26.087
+$ cfs_probe load 60 30 64
+sent 1800, came back 1800, lost 0, with different octets 0
+round trip [ms]: n 1800, min 5.430, median 26.285, 95 % 56.099, 99 % 56.248, max 56.378
+$ cfs_probe time 1577923237 18
+SET_TIME: the cFS time is 4.619 ms late
+  0 s after ADD_ADJUST: the difference is -0.009 ms
+  3 s after ADD_ADJUST: the difference is -0.162 ms
+  6 s after ADD_ADJUST: the difference is -0.068 ms
+  9 s after ADD_ADJUST: the difference is -0.070 ms
+ 12 s after ADD_ADJUST: the difference is +0.046 ms
+ 15 s after ADD_ADJUST: the difference is -0.038 ms
+ 18 s after ADD_ADJUST: the difference is +0.094 ms
+$ cfs_probe sequence 1577923237
+SET_TIME: the cFS time is 4.648 ms late
+  0.4448 s: event of CFE_TIME: STCF Adjust -- secs = 0, usecs = 4648, ssecs = 0x1309C80, dir[1=Pos, 2=Neg] = 1
+  0.4455 s: event of CFE_TBL: LoadFile,file=/cf/sc_ats1.tbl,tbl=SC.ATS_TBL1:Successful load into working buffer
+  0.4951 s: event of SC: Verify ATS Table: command count = 2, byte count = 40
+  0.4951 s: event of CFE_TBL: SC validation successful for inactive 'SC.ATS_TBL1'
+  1.5951 s: event of CFE_TBL: SC Successfully Updated 'SC.ATS_TBL1'
+  2.6948 s: event of SC: Enabled RTS 001
+  2.6948 s: event of LC: Set LC state command: new state = 1
+  2.6948 s: event of SC: ATS A Execution Started
+  5.0048 s: event of LC: AP state change from PASS to FAIL: AP = 0
+  5.2047 s: event of LC: pointing error under limit : AP = 0, FailCount = 3, RTS = 1
+  5.2048 s: event of SC: RTS Number 001 Started
+  5.3047 s: event of LC: AP failed while passive: AP = 0, FailCount = 4, RTS = 1
+  5.3348 s: command 0x1A00, function code 2, value 1, 134.592 ms after the message with the third sample under the limit
+  5.3348 s: event of SC: RTS 001 Execution Completed
+  5.4047 s: event of LC: AP failed while passive: AP = 0, FailCount = 5, RTS = 1
+  8.7338 s: event of SBN: announce to peer 66:3
+  8.7338 s: event of SBN: announce to peer 66:2
+ 12.3346 s: command 0x1A00, function code 0, value 1
+ 15.3347 s: command 0x1A00, function code 2, value 2
+ 15.3347 s: event of SC: ATS A Execution Completed

@@ -81,6 +81,7 @@ from .scenario import (
     DISPERSION_QUANTITIES,
     DISPERSION_KINDS_BY_QUANTITY,
     load_scenario,
+    load_scenario_summary,
 )
 from .validation import validate_all
 
@@ -130,6 +131,7 @@ __all__ = [
     "DISPERSION_QUANTITIES",
     "DISPERSION_KINDS_BY_QUANTITY",
     "load_scenario",
+    "load_scenario_summary",
     # Mission sequence (schema.command)
     "Command",
     "SUPPORTED_COMMAND_KINDS",
