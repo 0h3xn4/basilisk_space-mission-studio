@@ -109,6 +109,12 @@
     "reproduce-a-result": "Reproduce a result"
    }
   },
+  "docs/user-manual/flight-software-and-sil.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 33, Export the flight software, or test your own in the loop",
+   "sections": {}
+  },
   "docs/user-manual/idm-cic.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
@@ -155,7 +161,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 13, Add your own models and rules (plugins)",
-   "sections": {}
+   "sections": {
+    "write-the-files-of-a-ground-tool": "Write the files of a ground tool"
+   }
   },
   "docs/user-manual/power-link-and-data.md": {
    "pdf": "SMS-HOWTO.pdf",

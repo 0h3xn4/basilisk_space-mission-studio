@@ -1069,9 +1069,9 @@ NOT_IN_A_FORM: dict[tuple, str] = {
        for record, f in [("SpacecraftConfig", "flight_software")] + [
            (cls.__name__, f.name) for cls in (FlightSoftwareConfig, FswModuleConfig, FswModeConfig,
                                               ModeTransitionConfig) for f in dataclasses.fields(cls)]},
-    # A spacecraft's ground link (schema 45): in the file only, until its page of the Scenario area is there
-    # (docs/ground-link/GROUND_LINK_PLAN.md, milestone 5).
-    **{(record, f): "in the scenario file; the page Scenario › Ground link is milestone 5 of the ground link"
+    # A spacecraft's ground link (schema 45): a page of the Scenario area, with tables and Apply.
+    **{(record, f): ("Scenario › Ground link (tests/gui/test_ground_link_editor.py::"
+                     "test_intervals_packets_and_commands_are_edited_and_applied)")
        for record, f in [("SpacecraftConfig", "ground_link")] + [
            (cls.__name__, f.name) for cls in (GroundLinkConfig, LinkPacketConfig, ProgramCommandConfig,
                                               CommandArgumentConfig) for f in dataclasses.fields(cls)]},

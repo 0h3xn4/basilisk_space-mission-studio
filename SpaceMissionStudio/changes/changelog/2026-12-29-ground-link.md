@@ -35,6 +35,17 @@
   can add a writer for another tool (`api.add_ground_tool_writer`). The app
   does not start a ground tool and has no part of one.
 
+- **The window has the ground link** (ground link, milestone 5). **Run ›
+  Run** has a section **Ground link**: the transport, the port, commands on
+  or off, and the files for the ground tool. During the run it shows the
+  packets, the commands and the events. **Results › Ground Link** has the
+  same tables after the run, and repeats a run with its commands.
+  **Scenario › Ground link** sets which packets go out and how often.
+- **A how-to for a run in Yamcs** (ground link, milestone 5).
+  `docs/user-manual/ground-link.md` goes from a scenario to its telemetry in
+  Yamcs. **How-to** on **Run › Run** opens it in the app. The glossary
+  explains the words, such as APID and XTCE.
+
 ### Changed
 
 - **The telemetry of a SIL run leaves from C++** (ground link, milestone

@@ -351,7 +351,8 @@ def test_the_command_line_records_and_repeats(port, tmp_path, capsys):
     first, second = tmp_path / "first", tmp_path / "second"
     assert cli.main(["run", str(tmp_path / "short.json"), "--out-dir", str(first), "--ground-link", f"tcp:{port}",
                      "--ground-commands"]) == 0
-    assert "1 command(s) accepted, 0 refused" in capsys.readouterr().out
+    said = capsys.readouterr()
+    assert "1 command(s) accepted, 0 refused" in said.out and "this run did not write" not in said.err
     record = first / f"ground_commands_{flown.spacecraft[0].name}.txt"
     assert record.read_text().split()[1:] == ["SET_WHEEL_AVAILABLE", "2", "1", "0"]
     assert cli.main(["run", str(tmp_path / "short.json"), "--out-dir", str(second), "--repeat-commands", str(record)]) == 0

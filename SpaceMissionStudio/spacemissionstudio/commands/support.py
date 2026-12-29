@@ -146,6 +146,10 @@ def _write_run_outputs(args, scenario, result, command_summary) -> None:
             for trace in budget.traces.values():
                 print("\n".join(f"  {line}" for line in trace.text()))
 
+    if getattr(args, "ground_commands", False):  # the run itself writes these while it goes on
+        from ..ground_link.session import record_name
+
+        written.update(record_name(report.spacecraft) for report in result.ground_link)
     # Files an earlier run left: not this run's, though they sit beside it
     # (a stale events.csv and another spacecraft's series, audit R7).
     stale = sorted(before - written)

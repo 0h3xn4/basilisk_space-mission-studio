@@ -1998,7 +1998,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             self._model_dialog = ManualDialog(self, path)
         else:
             self._model_dialog.load(path)
-        self._model_dialog.setWindowTitle(f"Model page: {path.stem}")
+        self._model_dialog.setWindowTitle("How-to" if path.parent.name == "user-manual" else f"Model page: {path.stem}")
         show_window(self._model_dialog)
         if anchor:
             self._model_dialog.show_section(anchor)
@@ -2776,6 +2776,8 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._refresh_stale_banner(scenario)
         self._refresh_top_bar()
         self.scenario_editor.contact_result.set_scenario(scenario)
+        self.scenario_editor.ground_link_editor.set_scenario(scenario)
+        self.run_page.ground_link.refresh()
         self.lifetime_widget.set_scenario(scenario)
         self.plan_widget.set_scenario(scenario)
         self.thermal_widget.set_scenario(scenario)  # Solve solves the editor's thermal model (thermal review TH-01)

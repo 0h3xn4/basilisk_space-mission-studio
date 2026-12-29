@@ -15,6 +15,8 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/ground_link/**"
       - "SpaceMissionStudio/spacemissionstudio/fsw_export/packets.py"
       - "SpaceMissionStudio/spacemissionstudio/fsw_export/xtce.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/ground_link_*.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/main_window_ground_link.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/native_*.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/mission_view_*.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/model_view_widget.py"
@@ -22,6 +24,7 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/gui/theme/**"
       - "SpaceMissionStudio/spacemissionstudio/gui/compare_widget.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/monte_carlo_insight.py"
+      - "SpaceMissionStudio/docs/user-manual/ground-link.md"
       - "SpaceMissionStudio/packaging/build_core.sh"
       - "SpaceMissionStudio/packaging/constraints-extension-hashes.txt"
       - "SpaceMissionStudio/packaging/qt_for_cpp.sh"
@@ -103,6 +106,7 @@ jobs:
           export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/ground_link"
           python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_second_reader.py \
             cpp/tests/test_ground_link_run.py cpp/tests/test_ground_commands.py -q -n auto -p no:cacheprovider
+          python -m pytest tests/gui/test_ground_link_window.py -q -p no:cacheprovider
       # Two ground tools with the files that the app writes for them (decision GL-48). They are downloaded for this
       # test and are in no package. AIT-Core needs an older Python than the app.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
@@ -123,6 +127,12 @@ jobs:
           export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/ground_link"
           export SMS_YAMCS="$RUNNER_TEMP/yamcs" SMS_AIT="$RUNNER_TEMP/ait"
           python -m pytest cpp/tests/test_ground_tools.py -q -p no:cacheprovider
+      - name: The how-to "See a run in a ground tool", as a user does it
+        env:
+          SMS_HOW_TO: "1"
+        run: |
+          export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/ground_link"
+          python -m pytest cpp/tests/test_how_to.py -q -p no:cacheprovider
       # The pages with plots, their own tests as well: all but those that look into the web page (decision CPP-8).
       - name: The C++ plots in today's pages
         run: |
@@ -295,6 +305,15 @@ jobs:
           SMS_GROUND_LINK_LIBRARY: C:/sms-native/spacemissionstudio/_native/ground_link
         run: |
           python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_ground_link_run.py cpp/tests/test_ground_commands.py -q -p no:cacheprovider
+          exit $LASTEXITCODE
+      # A process of its own: a run of the window and a ground tool, in the window's own thread.
+      - name: The ground link in the window
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        shell: pwsh
+        env:
+          SMS_GROUND_LINK_LIBRARY: C:/sms-native/spacemissionstudio/_native/ground_link
+        run: |
+          python -m pytest tests/gui/test_ground_link_window.py -q -p no:cacheprovider
           exit $LASTEXITCODE
       # The runner has no OpenGL of its own that the 3D views can use: Mesa draws in the processor, in this test only.
       - name: Mesa's OpenGL for the tests of the 3D views

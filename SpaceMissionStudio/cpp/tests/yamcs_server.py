@@ -34,25 +34,14 @@ FIRST, LAST = "1900-01-01T00:00:00Z", "2200-01-01T00:00:00Z"  # the whole archiv
 _local = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # this computer only
 
 
-class YamcsServer:
-    """The server of the package ``home`` with the configuration folder ``folder``, as next_steps.txt says."""
+class YamcsApi:
+    """The HTTP API of a Yamcs that runs on this computer."""
 
-    def __init__(self, home: str, folder: Path, log: Path):
-        with socket.socket() as probe:
-            assert probe.connect_ex((ADDRESS, PORT)) != 0, f"another program answers on port {PORT}"
-        self._log_path, self._log = log, log.open("w", encoding="utf-8")
-        self._process = subprocess.Popen([str(Path(home) / "bin" / "yamcsd"), "--etc-dir", str(folder), "--no-color"],
-                                         stdout=self._log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-        try:
-            self.wait(lambda: self.get("") is not None, 90.0, "the server does not answer")
-        except BaseException:
-            self.stop()
-            raise
+    def alive(self) -> bool:
+        return True
 
-    def stop(self) -> None:
-        self._process.terminate()
-        self._process.wait(60)
-        self._log.close()
+    def log(self) -> str:
+        return ""
 
     def wait(self, ready, timeout_s: float, message: str) -> None:
         end = time.monotonic() + timeout_s
@@ -62,12 +51,9 @@ class YamcsServer:
                     return
             except OSError:
                 pass
-            assert self._process.poll() is None, f"Yamcs has ended:\n{self.log()}"
+            assert self.alive(), f"Yamcs has ended:\n{self.log()}"
             time.sleep(0.2)
         raise AssertionError(f"{message}\n{self.log()}")
-
-    def log(self) -> str:
-        return self._log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
 
     def _call(self, path: str, data: bytes | None = None) -> dict:
         request = urllib.request.Request(f"http://{ADDRESS}:{PORT}/api{path}", data, {"Content-Type": "application/json"})
@@ -105,6 +91,33 @@ class YamcsServer:
     def acknowledgements(self, name: str, command: dict) -> dict[str, str]:
         entry = self.get(f"/archive/{name}/commands/{command['id']}")
         return {one["name"]: one["value"].get("stringValue") for one in entry["attr"] if one["name"].endswith("_Status")}
+
+
+class YamcsServer(YamcsApi):
+    """The server of the package ``home`` with the configuration folder ``folder``, as next_steps.txt says."""
+
+    def __init__(self, home: str, folder: Path, log: Path):
+        with socket.socket() as probe:
+            assert probe.connect_ex((ADDRESS, PORT)) != 0, f"another program answers on port {PORT}"
+        self._log_path, self._log = log, log.open("w", encoding="utf-8")
+        self._process = subprocess.Popen([str(Path(home) / "bin" / "yamcsd"), "--etc-dir", str(folder), "--no-color"],
+                                         stdout=self._log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        try:
+            self.wait(lambda: self.get("") is not None, 90.0, "the server does not answer")
+        except BaseException:
+            self.stop()
+            raise
+
+    def stop(self) -> None:
+        self._process.terminate()
+        self._process.wait(60)
+        self._log.close()
+
+    def alive(self) -> bool:
+        return self._process.poll() is None
+
+    def log(self) -> str:
+        return self._log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
 
 
 def _value(data: dict):

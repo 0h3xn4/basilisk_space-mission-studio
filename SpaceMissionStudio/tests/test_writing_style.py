@@ -69,6 +69,7 @@ GROUP_2 = (
     "docs/user-manual/command-line.md",
     "docs/user-manual/customize-a-template.md",
     "docs/user-manual/flight-software-and-sil.md",
+    "docs/user-manual/ground-link.md",
     "docs/user-manual/idm-cic.md",
     "docs/user-manual/lifetime-and-budget.md",
     "docs/user-manual/mission-sequence.md",

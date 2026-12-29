@@ -164,6 +164,23 @@ def test_the_files_for_a_tool_are_written_in_a_child_process(window, qtbot, tmp_
     assert "other settings of the link" in section.files_label.text()
 
 
+def test_a_run_with_a_pace_gives_time_for_a_command(window, qtbot):
+    """As the how-to says: a pace holds the run back, and the link sends all the same."""
+    page = window.run_page
+    page.live_view_check.setChecked(True)
+    page.pacing_combo.setCurrentIndex(page.pacing_combo.findData(100.0))
+    GroundTool(page.ground_link.port_spin.value())
+    _run(window, qtbot)
+    assert window.last_run_seconds >= 4.0  # [s] 400 s of the simulation at 100 times real time
+    assert window.ground_link_results.view.report.packets_not_sent == 0
+
+
+def test_the_how_to_opens_in_the_app(window, qtbot):
+    """The button shows the bundled page."""
+    window.run_page.ground_link.how_to_button.click()
+    assert window._model_dialog.windowTitle() == "How-to" and window._model_dialog.path.name == "ground-link.md"
+
+
 def test_a_tool_that_leaves_is_named_while_the_run_goes_on(window, qtbot):
     """A ground tool that closes the connection leaves a note with the time, and the run ends as usual."""
     GroundTool(window.run_page.ground_link.port_spin.value(), then=lambda connection: connection.recv(1000), reads=False)

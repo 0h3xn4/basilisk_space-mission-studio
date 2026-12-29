@@ -506,7 +506,7 @@ names the mode. Under them are these tabs:
 
 | Tab | What it holds |
 |---|---|
-| **Run** | What the next run uses, for the mode that you chose. A single run has **Live plot**, and **Show in 3D View while running** with its pace. A Monte Carlo batch has the archive folder. A SIL run has the spacecraft and the program. Each change applies at once |
+| **Run** | What the next run uses, for the mode that you chose. A single run has **Live plot**, and **Show in 3D View while running** with its pace. A Monte Carlo batch has the archive folder. A SIL run has the spacecraft and the program. Single and SIL runs have the [ground link](#the-ground-link). Each change applies at once |
 | **Thermal** | The thermal analysis ([Thermal analysis](#thermal-analysis)) |
 | **Plan** | The operations plan ([Operations planning](#operations-planning)) |
 | **Pipeline** | The Basilisk modules that the scenario builds, in the order that they run ([The pipeline of a run](#the-pipeline-of-a-run)) |
@@ -525,6 +525,7 @@ The **Results** area shows the results of a run
 | **Sky View** | After the **3D View**, when a spacecraft has a sensor, camera or antenna: the Sun, the Earth and the Moon in the body frame, against the fields of view and exclusion cones ([The Sky View](#the-sky-view)) |
 | **Relative Motion** | After the **3D View** and the **Sky View**, when the run has two spacecraft or more: one spacecraft seen from another ([Relative motion and proximity operations](#relative-motion-and-proximity-operations)) |
 | **Compare** | Your saved runs side by side. These are the runs of the open scenario, from this session and from earlier sessions. It shows a summary with the differences, the inputs that are different, the events and the plots on top of each other |
+| **Ground Link** | When the run had a [ground link](#the-ground-link): what it sent, each command that came, and the button to repeat the run with them |
 | **Monte Carlo** | Last, when the scenario has Monte Carlo on or a batch is open ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 
 ### The Spacecraft model area
@@ -5391,6 +5392,30 @@ carry. A run does not simulate contact: spacecraft that miss the port go
 through each other. The method and its limits are in
 [Docking and separation](docs/models/docking-and-separation.md).
 
+### The ground link
+
+The ground link sends the telemetry of a run to a ground tool while the run
+goes on, for example to Yamcs. The ground tool can send commands to the run.
+The link uses standards: CCSDS space packets over TCP or UDP, and an XTCE 1.2
+file that describes them.
+
+| Where | What it holds |
+|---|---|
+| **Run › Run**, **Ground link** | The link of the next runs: transport, port, commands, how long the run waits, and the files for the ground tool. It is off each time the app starts |
+| **Run › Run**, **Ground link of this run** | While the run goes on: the state of the link, each packet with its values, and each command with its result |
+| **Results › Ground Link** | After the run: the same tables, and **Repeat with these commands** |
+| **Scenario › Ground link** | How often each packet goes out, and what the numbers of your flight software program's commands mean |
+
+- The results are the same with the link and without it, until a command
+  changes them. The run records each command. A run that repeats them gives
+  the same results, bit for bit.
+- The link uses this computer only (`127.0.0.1`).
+- Monte Carlo batches, sweeps, solves and debug runs have no ground link.
+
+[See a run in a ground tool](docs/user-manual/ground-link.md) has the steps.
+[The ground link](docs/models/ground-link.md) describes the packets, the
+commands and the limits.
+
 ### Contact studies
 
 A contact study shows how two spacecraft touch at the ports of a docking,
@@ -5744,7 +5769,7 @@ skips no step. The summary and the report (`pacing`) say how many steps
 were late and by how much.
 
 **Watch the run in ground software.** The run can send its messages live
-to a telemetry tool on this computer, such as Yamcs, COSMOS or Open MCT.
+to a telemetry tool on this computer, such as Yamcs or COSMOS.
 They go out as CCSDS space packets over UDP, one packet for each input,
 output and telemetry message. `icd.xtce.xml` of the export describes the
 packets, so the tool needs no other definition.
@@ -5767,6 +5792,8 @@ line: `--telemetry-port 10015 --telemetry-interval 1`.
 
 The packets are tested with a reader that knows the XTCE file only. They
 are not tested with the telemetry tools themselves.
+[The ground link](#the-ground-link) sends more, takes commands, and is tested
+with Yamcs and AIT-Core.
 
 **Debug the program.** `--debug` removes the handshake and step time
 limits and the deadline, so the program can stop at a breakpoint for as

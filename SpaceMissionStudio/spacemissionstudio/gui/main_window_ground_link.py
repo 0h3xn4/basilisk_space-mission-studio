@@ -34,6 +34,8 @@ def connect(window) -> None:
     """The section on the Run page and the page in Results, for ``window``."""
     section = window.run_page.ground_link
     section.set_run_provider(lambda: _run_of(window))
+    window.scenario_editor.ground_link_editor.set_base_dir_provider(
+        lambda: str(window._current_path.parent) if window._current_path else None)
     section.how_to_requested.connect(window.open_model_page)
     page = window.ground_link_results
     page.repeat_requested.connect(lambda records, name: _repeat(window, records, name))

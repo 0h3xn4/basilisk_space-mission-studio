@@ -84,6 +84,7 @@ from .ground_station_editor import GroundStationListWidget
 from .link_editor import LinkListWidget
 from .contact_editor import ContactListWidget
 from .contact_result import ContactResultSection
+from .ground_link_editor import GroundLinkEditor
 from .docking_editor import DockingListWidget
 from .mission_sequence_editor import MissionSequenceEditorWidget
 from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
@@ -270,6 +271,9 @@ class ScenarioEditorWidget(QWidget):
         self.links_page = _page(self._build_links_group(), top=True)
         self.docking_page = _page(self._build_docking_group(), top=True)  # schema 41 (decision MB-13)
         self.contact_page = _page(self._build_contact_group(), top=True)  # schema 42 (decision MB-19)
+        self.ground_link_editor = GroundLinkEditor()  # schema 45 (docs/ground-link/GROUND_LINK_PLAN.md)
+        self.ground_link_editor.section_changed.connect(self.set_ground_link)
+        self.ground_link_page = _page(self.ground_link_editor, top=True)
         # Its tree and form scroll themselves: in a plain page, which the area insets.
         self.mission_sequence_page = QWidget()
         QVBoxLayout(self.mission_sequence_page).addWidget(self._build_mission_sequence_group())
@@ -300,6 +304,7 @@ class ScenarioEditorWidget(QWidget):
         self.links_item = tree.add_page("Links", self.links_page)
         self.docking_item = tree.add_page("Docking", self.docking_page)
         self.contact_item = tree.add_page("Contact", self.contact_page)
+        self.ground_link_item = tree.add_page("Ground link", self.ground_link_page)
         self.mission_sequence_item = tree.add_page("Mission sequence", self.mission_sequence_page)
         self.monte_carlo_item = tree.add_page("Monte Carlo", self.monte_carlo_page)
         self.sweep_item = tree.add_page("Sweep", self.sweep_page)
@@ -1287,9 +1292,9 @@ class ScenarioEditorWidget(QWidget):
         """Whether ``page`` is one of the editor's own (not Templates or an
         analysis, which MainWindow adds)."""
         return page in (self.scenario_page, self.environment_page, self.spacecraft_page, self.ground_station_page,
-                        self.links_page, self.docking_page, self.contact_page, self.mission_sequence_page,
-                        self.monte_carlo_page, self.sweep_page, self.solve_page, self.assumptions_page,
-                        self.json_page) or self._node_of(page) is not None or self.operations_editor.owns(page)
+                        self.links_page, self.docking_page, self.contact_page, self.ground_link_page,
+                        self.mission_sequence_page, self.monte_carlo_page, self.sweep_page, self.solve_page,
+                        self.assumptions_page, self.json_page) or self._node_of(page) is not None or self.operations_editor.owns(page)
 
     def _show_node(self, nodes: list, row: int):
         node = nodes[row]
@@ -1678,6 +1683,11 @@ class ScenarioEditorWidget(QWidget):
         ``spacecraft`` (Software › Modules and modes, slice SW-22; None
         removes it), as :meth:`set_budgets`."""
         return self._set_spacecraft_section(spacecraft, "flight_software", section)
+
+    def set_ground_link(self, spacecraft: str, section) -> bool:
+        """Replaces the ``ground_link`` section of the spacecraft named
+        ``spacecraft`` (the page Ground link; None removes it)."""
+        return self._set_spacecraft_section(spacecraft, "ground_link", section)
 
     def set_budgets(self, spacecraft: str, section) -> bool:
         """Replaces the ``budgets`` section of the spacecraft named
