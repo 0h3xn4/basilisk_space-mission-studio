@@ -1,0 +1,9 @@
+# The Yamcs server of the ground link trial. No instance is defined here:
+# each run gets its own, from the template sms-run (README.md).
+services:
+  - class: org.yamcs.http.HttpServer
+    args:
+      address: 127.0.0.1
+      port: 8090
+dataDir: yamcs-data
+secretKey: ground-link-trial
