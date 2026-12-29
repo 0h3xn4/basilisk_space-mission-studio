@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "craft_values.h"
 #include "mission_scene.h"
 #include "scene_widget.h"
 
@@ -40,6 +41,9 @@ class MissionView : public SceneWidget
     void resetView();
     void setCamera(const Vec3& position);
     bool setToggle(const QString& name, bool on);
+    /// Which spacecraft the values are of, until another one is followed, and what its attitude is measured from
+    /// (referenceNamed()).
+    void setValues(int craft, const QString& reference);
     void setTemperatures(const QJsonObject& spec);
     void setPlayback(const QString& speed, bool playing);
     void setLive(bool on);
@@ -67,6 +71,14 @@ class MissionView : public SceneWidget
         QString time;
         QString craft;
         bool live = false;
+        std::size_t valuesOf = 0; ///< the spacecraft the sheets are about
+        std::vector<ValueSheet> sheets;
+    };
+    /// A sheet's place in the view and its columns.
+    struct SheetPlace
+    {
+        QRectF box;
+        double names = 0.0, values = 0.0;
     };
     struct Look
     {
@@ -75,11 +87,23 @@ class MissionView : public SceneWidget
         int small = 12, caption = 11, gap = 4, corner = 6, cornerSmall = 4;
     };
 
-    void paintTime(QPainter& painter) const;
+    void paintTime(QPainter& painter, const QString& text) const;
+    void paintSheet(QPainter& painter, const ValueSheet& sheet, const SheetPlace& place) const;
     void paintLabel(QPainter& painter, const Label& label) const;
     void paintPanel(QPainter& painter, const QRectF& box, int corner) const;
     QString timeText() const;
     QString craftText() const;
+    std::vector<ValueSheet> valueSheets() const;
+    std::size_t valuesCraft() const;
+    /// Where the sheets go: under the time, the second beside the first where the view is too low for both. The ones
+    /// that have no room at all are left out.
+    std::vector<SheetPlace> places(const Overlay& over) const;
+    /// The time, and the followed spacecraft's altitude and speed where no sheet has them.
+    QString hud(const Overlay& over, bool orbitShown) const;
+    QFont words(int weight) const;
+    QFont digits() const;
+    double lineHeight() const { return look_.small + 2.0 * look_.gap; }
+    double rowHeight() const { return look_.small + look_.gap; }
 
     MissionScene scene_;
     Look look_;
@@ -90,6 +114,10 @@ class MissionView : public SceneWidget
     QString speed_;
     bool playing_ = false;
     bool live_ = false;
+    bool orbitValues_ = false;
+    bool attitudeValues_ = false;
+    std::size_t valuesOf_ = 0;
+    Reference reference_ = Reference::Inertial;
     QPointF pointer_;
     Qt::MouseButton held_ = Qt::NoButton;
 };

@@ -235,8 +235,10 @@ def test_the_overlay_shows_the_time_in_iso_8601_utc(shown, qtbot):
 def test_following_a_spacecraft_shows_it_at_true_size_with_its_axes(shown, qtbot):
     """Follow: the spacecraft at the origin (the floating origin: it stays
     there, whatever its distance from the Earth), true size, its body axes
-    from the run's attitude, the overlay with its altitude and speed."""
+    from the run's attitude, the overlay with its altitude and speed
+    (without the orbit's values, which have both)."""
     view, _cursor = shown
+    view.toggle_actions["orbitValues"].setChecked(False)
     view.show_frame(150)  # half an orbit: B turned 180 degrees about z
     view.view_combo.setCurrentIndex(1)
     assert "True size" in view.scale_note.text()
@@ -347,6 +349,71 @@ def test_a_driven_solar_array_turns_with_its_recorded_drive(qtbot):
     built, _ = scene3d.mesh_normals(craft.vertices_km, craft.triangles)
     wing = np.repeat(craft.part_of_triangle, 3) == craft.part_names.index("wing-1")
     assert np.abs(expected[wing] - built[wing]).max() > 1e-4  # [km] the wing has turned
+
+
+def test_the_values_entries_follow_the_switches_and_the_view(shown, monkeypatch):
+    """Show › Values of, Attitude relative to and Copy values work in the
+    app's own view with a switch on; V turns both switches off, and on
+    again; the attitude's reference is remembered. The web page has no
+    values: all of it is off there, and says why."""
+    from spacemissionstudio.gui import native_view3d
+    from spacemissionstudio.gui.mission_view_values import VALUE_TOGGLES
+    from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
+
+    view, _cursor = shown
+    menu, switches = view.values_menu, [view.toggle_actions[key] for key in VALUE_TOGGLES]
+    monkeypatch.setattr(native_view3d, "library", lambda: None)
+    menu.update_enabled()
+    assert not any(a.isEnabled() for a in (*switches, menu.craft_menu, menu.reference_menu, menu.copy_action))
+    assert "web page" in switches[0].toolTip()
+    menu.switch()
+    assert all(a.isChecked() for a in switches)  # V does nothing there
+    monkeypatch.setattr(native_view3d, "library", object)
+    menu.update_enabled()
+    assert all(a.isEnabled() for a in (*switches, menu.reference_menu, menu.copy_action))
+    assert not menu.craft_menu.isEnabled()  # one spacecraft: nothing to choose
+    menu.switch_action.trigger()
+    menu.update_enabled()
+    assert not any(a.isChecked() for a in switches) and not menu.copy_action.isEnabled()
+    menu.switch_action.trigger()
+    assert all(a.isChecked() for a in switches)
+    assert menu.reference() == "eme2000"
+    menu.reference_group.actions()[1].trigger()
+    assert MissionViewWidget().values_menu.reference() == "rtn"
+
+
+def test_the_values_are_of_the_followed_spacecraft_or_the_chosen_one(shown):
+    """A spacecraft that is followed gives the values; another one can be
+    chosen after that, and stays chosen when the scene is shown again."""
+    view, _cursor = shown
+    menu = view.values_menu
+    menu.set_crafts(["a", "b", "c"])
+    assert menu.craft() == 0
+    menu.follow(2)
+    menu.follow(None)  # Whole orbit: the last one
+    assert menu.craft() == 2 and json.loads(menu.choice()) == {"craft": 2, "reference": "eme2000"}
+    menu.craft_group.actions()[1].trigger()
+    menu.set_crafts(["b", "c"])
+    assert menu.craft() == 0 and menu.craft_group.checkedAction().text() == "b"
+    menu.set_crafts(["x", "y"])
+    assert menu.craft_group.checkedAction().text() == "x"
+
+
+def test_copied_values_are_lines_for_a_spreadsheet(shown):
+    """Tab-separated name, value and unit, under the spacecraft, the time
+    and where the numbers come from; a sheet without a value is left out."""
+    from spacemissionstudio.gui.mission_view_values import copy, values_text
+
+    view, _cursor = shown
+    values = {"craft": "sat-1", "sheets": [
+        {"title": "Osculating orbit", "frame": "Earth, EME2000",
+         "rows": [["sat-1", "", ""], ["Altitude", "622.000", "km"], ["Eccentricity", "0.000100", ""]]},
+        {"title": "Attitude", "frame": "body from EME2000", "rows": [["No attitude in this run", "", ""]]}]}
+    lines = values_text(values, "T+00:10:00", view._shown_scenario).splitlines()
+    assert lines[:2] == ["Spacecraft\tsat-1", "Time\tT+00:10:00"]
+    assert any(line.startswith("# Scenario SHA-256") for line in lines)
+    assert lines[-3:] == ["Osculating orbit\tEarth, EME2000", "Altitude\t622.000\tkm", "Eccentricity\t0.000100"]
+    assert copy(None, "") is False and copy({"craft": "sat-1", "sheets": []}, "") is False
 
 
 def test_the_show_menu_switches_what_is_drawn_and_remembers_it(shown, qtbot):

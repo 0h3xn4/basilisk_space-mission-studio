@@ -199,6 +199,7 @@ def test_the_probe_reads_the_run_s_own_states_and_changes_no_result():
     name = scenario.spacecraft[0].name
     samples = feed.drain()
     assert feed.names == [name] and feed.attitude == [True] and feed.interval_used_s == 60.0
+    assert feed.mu_m3_s2 == probed.provenance.central_body_mu_m3_s2 > 0.0  # for the orbit's elements in the 3D view
     np.testing.assert_allclose(samples.times_s, np.arange(0.0, 0.1 * 86400.0 + 1.0, 60.0))
     position, attitude = probed.series[f"{name}.position_N"], probed.series[f"{name}.attitude_sigma_BN"]
     velocity = probed.series[f"{name}.velocity_N"]

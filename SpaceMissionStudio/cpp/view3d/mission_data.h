@@ -78,6 +78,10 @@ struct CraftData
     Table positions{{}, 3}, velocities{{}, 3}, altitudes, attitudes{{}, 9}, path{{}, 3};
     Table believed{{}, 9}, estimatedSun{{}, 3}, track{{}, 2}, trackTimes;
     Table sunlight; ///< the part of the Sun's light that reaches it: 1 in full light, 0 in the umbra; none: always lit
+    Table rates{{}, 3};   ///< [rad/s] of the body relative to EME2000, along its own axes
+    bool nominal = false; ///< the run has no attitude: `attitudes` is only how the view draws it
+    Turn elementAxes;     ///< from EME2000 to the axes the scenario gives its orbital elements in
+    QString elementFrame; ///< their name; empty: EME2000
     Table points{{}, 3}, normals{{}, 3}, colours{{}, 3}; ///< the model's triangles in the body frame
     std::vector<Equipment> equipment;
     std::vector<ArrayDrive> drives;
@@ -104,6 +108,8 @@ struct MissionData
     QString bodyName;
     double bodyRadius = 0.0;
     double flattening = 0.0;
+    double mu = 0.0; ///< [km^3/s^2] as the run has it; 0: not known
+    bool live = false; ///< a run that goes on: its samples have no body rate (decision VAL-6)
     bool earth = false;
     QString bodyPicture;            ///< its map: `<name>_4k.jpg` and `<name>_2k.jpg`; empty: a plain colour
     Table bodyPoints{{}, 3}, bodyNormals{{}, 3}; ///< a small body's own shape, in the frame it turns with

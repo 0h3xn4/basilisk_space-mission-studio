@@ -96,7 +96,8 @@ def _body_shape(scene) -> dict | None:
 def scene_payload(scene: scene3d.Scene) -> dict:
     """``scene`` as the page's ``MV.load`` takes it: kilometres, seconds,
     plain lists. Colours are not in it (``MV.setStyle``), except each 3D
-    part's own (the model's data, as linear light)."""
+    part's own (the model's data, as linear light). Positions and velocities
+    are not rounded: the C++ view works the orbit's elements out of them."""
     from ..engine.geodesy import ellipsoid_for
 
     epoch = parse_epoch_utc(scene.epoch_utc)
@@ -105,13 +106,15 @@ def scene_payload(scene: scene3d.Scene) -> dict:
         positions, normals = scene3d.mesh_normals(craft.vertices_km, craft.triangles)
         colours = np.repeat(_linear(craft.face_rgb), 3, axis=0)
         crafts.append({
-            "name": craft.name, "size": craft.size_km, "pos": _rows(craft.position_km, 5),
-            "vel": _rows(craft.velocity_km_s, 6), "alt": None if craft.altitude_km is None
+            "name": craft.name, "size": craft.size_km, "pos": craft.position_km.tolist(),
+            "vel": craft.velocity_km_s.tolist(), "alt": None if craft.altitude_km is None
             else _rows(craft.altitude_km, 3), "dcm": None if craft.dcm_BN is None
-            else _rows(craft.dcm_BN.reshape(-1, 9), 6),
+            else _rows(craft.dcm_BN.reshape(-1, 9), 9), "nominal": craft.nominal_axes is not None,
             "mesh": {"p": _rows(positions.ravel(), 8), "n": _rows(normals.ravel(), 4),
                      "c": _rows(colours.ravel(), 4)},
-            "path": _rows(craft.path_km, 3),
+            "rate": None if craft.omega_BN_B_rad_s is None else craft.omega_BN_B_rad_s.tolist(),
+            "path": _rows(craft.path_km, 3), "element_frame": craft.element_frame,
+            "element_dcm": None if craft.element_dcm_EN is None else craft.element_dcm_EN.tolist(),
             "bdcm": None if craft.believed_dcm_BN is None else _rows(craft.believed_dcm_BN.reshape(-1, 9), 6),
             "esun": None if craft.estimated_sun_B is None else _rows(craft.estimated_sun_B, 5),
             "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg, 3),
@@ -125,7 +128,8 @@ def scene_payload(scene: scene3d.Scene) -> dict:
     flattening = ellipsoid_for(scene.body, scene.body_radius_km * 1000.0).flattening if scene.body_radius_km else 0.0
     return {
         "epoch_ms": (epoch - datetime(1970, 1, 1)).total_seconds() * 1000.0, "times": _rows(scene.times_s, 3),
-        "body": {"name": scene.body.title(), "radius": radius_km, "flattening": flattening,
+        "live": scene.live,
+        "body": {"name": scene.body.title(), "radius": radius_km, "flattening": flattening, "mu": scene.mu_km3_s2,
                  "earth": scene.body == "earth", "rotation": None if scene.body_rotation_rad is None
                  else _rows(scene.body_rotation_rad, 7),
                  "picture": _PICTURES.get(scene.body), "shape": _body_shape(scene),
@@ -148,9 +152,10 @@ def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
     ``MV.append`` takes them (as :func:`scene_payload`: kilometres,
     seconds; a live path and ground track are its frames)."""
     window = slice(start, stop)
-    crafts = [{"pos": _rows(craft.position_km[window], 5), "vel": _rows(craft.velocity_km_s[window], 6),
+    crafts = [{"pos": craft.position_km[window].tolist(), "vel": craft.velocity_km_s[window].tolist(),
                "alt": None if craft.altitude_km is None else _rows(craft.altitude_km[window], 3),
-               "dcm": None if craft.dcm_BN is None else _rows(craft.dcm_BN[window].reshape(-1, 9), 6),
+               "dcm": None if craft.dcm_BN is None else _rows(craft.dcm_BN[window].reshape(-1, 9), 9),
+               "rate": None if craft.omega_BN_B_rad_s is None else craft.omega_BN_B_rad_s[window].tolist(),
                "path": _rows(craft.path_km[window], 3),
                "sunlight": None if craft.sunlight is None else _rows(craft.sunlight[window], 4),
                "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg[window], 3),
@@ -184,8 +189,9 @@ def _turned_on(turn: dict, craft_name: str, feed: live_view.LiveFeed, samples: l
 
 def live_frames(scene: scene3d.Scene, feed: live_view.LiveFeed, samples: live_view.LiveSamples) -> scene3d.Scene:
     """``samples`` added to ``scene`` (``scene3d.extend_scene``): kilometres,
-    each spacecraft's MRP as its DCM where the run records an attitude, and
-    each solar array drive's angle, and each segment of an arm or a boom."""
+    each spacecraft's MRP as its DCM where the run records an attitude, each
+    solar array drive's angle, and each segment of an arm or a boom. No body
+    rate: the probe does not read it in the run's step (decision NP-1)."""
     joints = {key: samples.joints[:, column] for column, key in enumerate(feed.joints)}
     for k, craft in enumerate(scene.crafts):
         light = samples.sunlight[:, k]
@@ -207,4 +213,6 @@ def live_scene(scenario, feed: live_view.LiveFeed, samples: live_view.LiveSample
     scene = scene3d.empty_scene(scenario, [(by_name[name], has) for name, has in zip(feed.names, feed.attitude)],
                                 base_dir=base_dir)
     scene.extent_km = max(scene.extent_km, 1.1 * feed.extent_m / 1000.0)
+    scene.mu_km3_s2 = feed.mu_m3_s2 / 1e9
+    scene.live = True
     return live_frames(scene, feed, samples)
