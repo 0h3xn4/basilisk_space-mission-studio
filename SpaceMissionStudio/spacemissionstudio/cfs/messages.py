@@ -1,0 +1,79 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+
+"""The messages between a run and cFS: their IDs in the sample mission, and
+the function codes of the adapter (``cpp/cfs/adapter.h``)."""
+
+from __future__ import annotations
+
+import struct
+
+from .errors import CfsError
+
+#: The message IDs of cFE and of the apps of the cFS bundle that the app uses (cFS at 015aaa3; cpp/cfs/cfs_ids.h).
+ES_SEND_HOUSEKEEPING, ES_HOUSEKEEPING = 0x1808, 0x0800
+TO_LAB_COMMANDS = 0x1880
+TO_LAB_ADD_MESSAGE, TO_LAB_REMOVE_MESSAGE, TO_LAB_ENABLE_OUTPUT = 2, 3, 6  # function codes
+
+TELEMETRY_BASE, COMMAND_BASE = 0x0A00, 0x1A00
+HOUSEKEEPING, MONITOR, EVENT, PARAMETER = 0, 1, 2, 3  # from the telemetry base
+FIRST_PORT = 0x10  # from the telemetry base
+TELEMETRY_HEADER, COMMAND_HEADER = 16, 8  # [octets]
+LARGEST = 768  # [octets] with the header: CI_LAB drops a longer message and says nothing
+
+#: What the adapter takes: function code, name, its arguments as ``struct`` letters, and their names.
+ADAPTER_COMMANDS = (
+    (0, "NOOP", "", ()),
+    (1, "RESET_COUNTERS", "", ()),
+    (2, "RESET", "", ()),
+    (3, "ENABLE", "", ()),
+    (4, "DISABLE", "", ()),
+    (5, "SET_PARAMETER", "I4xd", ("number", "value")),
+    (6, "DUMP_PARAMETERS", "", ()),
+    (7, "SET_MODE", "HH", ("mode", "from_mode")),
+    (8, "SET_WHEEL_AVAILABLE", "HH", ("wheel", "available")),
+    (9, "SET_DEVICE_POWER", "HH", ("device", "on")),
+)
+ANY_MODE = 0xFFFF
+EVENT_KINDS = {1: "debug", 2: "information", 3: "error", 4: "critical"}  # of cFE EVS
+
+
+def check_bases(telemetry: int, command: int) -> None:
+    """The first message ID of each direction: version 1 of the cFS message ID, a telemetry and a command."""
+    for base, bits, kind in ((telemetry, 0x0800, "telemetry"), (command, 0x1800, "commands")):
+        if not bits <= base <= bits + 0x7FF - 0xFF or base % 0x100:
+            raise CfsError(f"0x{base:04X} cannot be the first message ID of the {kind}: it must be between 0x{bits:04X} and "
+                           f"0x{bits + 0x700:04X}, and end with 00")
+
+
+def command_arguments(name: str, values: list[float]) -> tuple[int, bytes]:
+    """The function code and the arguments of a command to the adapter."""
+    found = next((entry for entry in ADAPTER_COMMANDS if entry[1] == name.upper()), None)
+    if found is None:
+        raise CfsError(f"the adapter has no command {name}. It has {', '.join(entry[1] for entry in ADAPTER_COMMANDS)}")
+    code, name, layout, names = found
+    if name == "SET_MODE" and len(values) == 1:
+        values = [*values, ANY_MODE]
+    if len(values) != len(names):
+        raise CfsError(f"{name} takes {len(names)} argument(s)" + (f": {', '.join(names)}" if names else ""))
+    letters = layout.replace("4x", "")
+    try:
+        return code, struct.pack("<" + layout, *(value if letter == "d" else int(value)
+                                                 for letter, value in zip(letters, values)))
+    except (struct.error, OverflowError, ValueError) as error:
+        raise CfsError(f"{name}: these arguments do not fit: {error}") from None

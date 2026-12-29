@@ -201,12 +201,7 @@ void GroundCommands::take(const Command& command, bool answers, std::uint64_t cu
 
 void GroundCommands::writeDevice(std::size_t index, std::uint64_t currentSimNanos)
 {
-    DeviceCmdMsgPayload on{};
-    DeviceStatusMsgPayload off{};
-    on.deviceCmd = state_->off_[index] ? 0 : 1;
-    off.deviceStatus = state_->off_[index] ? deviceState::On : deviceState::Off;
-    devices_[index]->cmdOutMsg.write(&on, moduleID, currentSimNanos);
-    devices_[index]->offOutMsg.write(&off, moduleID, currentSimNanos);
+    devices_[index]->set(!state_->off_[index], moduleID, currentSimNanos);
 }
 
 std::string GroundCommands::nextForProgram() const

@@ -26,12 +26,15 @@
 #include "groundCommands.h"
 #include "groundTelemetry.h"
 #include "portTelemetry.h"
+#include "cfsModules.h"
 %}
 
 %pythoncode %{
 from Basilisk.architecture.swig_common_model import *
 %}
 %include "std_string.i"
+%include "std_vector.i"
+%template() std::vector<double>;
 %include "stdint.i"
 %include "swig_conly_data.i"
 %include "sys_model.i"
@@ -45,7 +48,23 @@ from Basilisk.architecture.swig_common_model import *
 struct DeviceCmdMsg_C;
 struct DeviceStatusMsg_C;
 struct RWAvailabilityMsg_C;
+%include "device_switch.h"
 %include "groundCommands.h"
+
+/* The link to NASA cFS (cpp/cfs). */
+%include "architecture/msgPayloadDefC/AttGuidMsgPayload.h"
+%include "architecture/msgPayloadDefC/EclipseMsgPayload.h"
+%include "architecture/msgPayloadDefC/NavAttMsgPayload.h"
+%include "architecture/msgPayloadDefC/PowerStorageStatusMsgPayload.h"
+%include "architecture/msgPayloadDefC/RWSpeedMsgPayload.h"
+struct AttGuidMsg_C;
+struct EclipseMsg_C;
+struct NavAttMsg_C;
+struct PowerStorageStatusMsg_C;
+struct RWSpeedMsg_C;
+%include "cfsBus.h"
+%include "modeSwitch.h"
+%include "cfsModules.h"
 
 %pythoncode %{
 import sys

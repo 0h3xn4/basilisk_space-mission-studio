@@ -19,11 +19,10 @@
 
 #include "architecture/_GeneralModuleFiles/sys_model.h"
 #include "architecture/messaging/messaging.h"
-#include "architecture/msgPayloadDefC/DeviceCmdMsgPayload.h"
-#include "architecture/msgPayloadDefC/DeviceStatusMsgPayload.h"
 #include "architecture/msgPayloadDefC/RWAvailabilityMsgPayload.h"
 
 #include "command.hpp"
+#include "device_switch.h"
 #include "groundLink.h"
 
 #include <cstddef>
@@ -89,13 +88,6 @@ class CommandState {
     std::size_t next_ = 0;
     RWAvailabilityMsgPayload wheels_{};  // all 0: available
     std::vector<bool> off_;              // of each device
-};
-
-/// @brief The two messages with which a command switches an instrument or a transmitter.
-class DeviceSwitch {
-  public:
-    Message<DeviceCmdMsgPayload> cmdOutMsg;     //!< 1 while the device is on: for its data
-    Message<DeviceStatusMsgPayload> offOutMsg;  //!< 1 while a command has it off: for its power
 };
 
 /// @brief First in a step: takes the commands that have arrived, checks, records and answers them, and sets its messages.

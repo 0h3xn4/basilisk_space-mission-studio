@@ -1,0 +1,213 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+
+"""What a run gives to cFS: the ports, parameters and modules of the flight
+software, read from the built simulation (``fsw_export.capture``).
+
+A port is a message between the flight software and the rest of the run. It
+goes to cFS as it is in memory. A parameter is a number that the scenario
+sets in a module (``fsw_export.traceability``); a command can change it.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import math
+import struct
+from dataclasses import dataclass
+
+from ..fsw_export import cdecl, sources
+from ..fsw_export.capture import CaptureError, read_graph
+from ..fsw_export.catalog import MODULES
+from .errors import CfsError
+from .messages import FIRST_PORT, LARGEST, TELEMETRY_HEADER
+
+_POINTER = 8  # [octets]
+#: The octets of the numbers that a module's settings can have. Only a "double" is a parameter here.
+_OCTETS = {"double": 8, "uint64_t": 8, "int64_t": 8, "float": 4, "int": 4, "int32_t": 4, "uint32_t": 4, "boolean_t": 4}
+
+
+@dataclass(frozen=True)
+class PortMessage:
+    """One port of the flight software as a message of cFS."""
+
+    id: int
+    name: str
+    message_type: str  # the Basilisk message, for example "AttGuid"
+    octets: int  # of its data
+    direction: str  # "input", "output" or "telemetry", seen from the flight software
+    payload: int = 0  # address in the built run
+    written: int = 0  # address of the flag that says whether it has been written
+
+
+@dataclass(frozen=True)
+class Parameter:
+    """One number that SET_PARAMETER can change."""
+
+    number: int
+    name: str  # "<module>.<field>" or "<module>.<field>[<index>]"
+    unit: str
+    description: str
+    value: float
+    scenario_path: str
+    needs_reset: bool  # the module reads it only in its reset function
+    address: int = 0
+
+
+def graph_of(service, spacecraft: str):
+    """The flight software of ``spacecraft`` in the run that ``service`` has built."""
+    try:
+        return read_graph(service, spacecraft, in_place=True)
+    except CaptureError as error:
+        raise CfsError(f"cFS cannot take part in this run: {error}") from None
+
+
+def ports(graph, telemetry_base: int) -> tuple[list[PortMessage], list[str]]:
+    """The messages of the ports, and why any port has none."""
+    found, left_out = [], []
+    for number, (port, direction, address, octets, written) in enumerate(_places(graph)):
+        if octets + TELEMETRY_HEADER > LARGEST:
+            left_out.append(f"{port.name} ({octets} octets): CI_LAB takes {LARGEST - TELEMETRY_HEADER} at most")
+            continue
+        found.append(PortMessage(telemetry_base + FIRST_PORT + number, port.name, port.message_type, octets, direction,
+                                 address, written))
+    if telemetry_base + FIRST_PORT + len(found) + len(left_out) > (telemetry_base | 0xFF) + 1:
+        raise CfsError(f"the flight software has {len(found) + len(left_out)} ports, more than the message IDs after "
+                       f"0x{telemetry_base:04X}")
+    return found, left_out
+
+
+def _places(graph):
+    for port in graph.inputs:
+        container, address, octets = graph.input_container[port.name]
+        yield port, "input", address, octets, _written_flag(int(container.headerPointer.this))
+    for kind, group in (("output", graph.outputs), ("telemetry", graph.telemetry)):
+        for port in group:
+            address, octets = graph.output_sizes[port.producer]
+            yield port, kind, address, octets, _written_flag(int(graph.output_container[port.producer].header.this))
+
+
+def _written_flag(header: int) -> int:
+    """``isWritten`` in a ``MsgHeader`` (msgHeader.h): the second of its 64-bit numbers."""
+    return header + 8
+
+
+def can_disable(service, graph) -> bool:
+    """Whether zeros in the outputs at the end of a step reach every
+    actuator: each reader of an output runs before the output's writer, so
+    it reads the value of the step before."""
+    from ..fsw_export.capture import execution_tags
+
+    order = {tag: place for place, tag in enumerate(execution_tags(service))}
+    names = {name: str(module.ModelTag) for module in graph.fsw_models for name in (graph.names[id(module)],)}
+    return bool(graph.outputs) and all(
+        order[consumer.rsplit(".", 1)[0]] < order[names[port.producer.split(".")[0]]]
+        for port in graph.outputs for consumer in port.consumers)
+
+
+def parameters(graph) -> list[Parameter]:
+    """The parameters of the modules, in the order of the run. Each address
+    is checked: what is written through Basilisk must be there."""
+    found: list[Parameter] = []
+    for module, instance in zip(graph.fsw_models, graph.modules, strict=True):
+        entry = MODULES[instance.python_name]
+        fields = cdecl.parse_struct(sources.read_text(entry.header), entry.config_struct)
+        places = _places_of_fields(module, fields, graph)
+        live = _read_after_reset(entry)
+        for param in instance.params:
+            if param.scenario_path is None or param.c_type != "double" or param.name not in places:
+                continue
+            values = _flat(param.value)
+            if not _is_there(module, param.name, places[param.name], values):
+                continue
+            for index, value in enumerate(values):
+                name = f"{instance.name}.{param.name}" + (f"[{index}]" if param.dims else "")
+                found.append(Parameter(len(found), name, param.unit, param.description, value, param.scenario_path,
+                                       param.name not in live, places[param.name] + 8 * index))
+    return found
+
+
+def _flat(value) -> list[float]:
+    if isinstance(value, (list, tuple)):
+        return [number for part in value for number in _flat(part)]
+    return [float(value)]
+
+
+def _places_of_fields(module, fields, graph) -> dict[str, int]:
+    """The address of each field of the module's settings, by the rules of C.
+    Basilisk gives the address of a message or a structure itself."""
+    from Basilisk.architecture import messaging
+
+    start = int(module.getConfig().this)
+    places, at = {}, start
+    macros = cdecl.integer_macros(sources.read_text("architecture/utilities/macroDefinitions.h"))
+    for field in fields:
+        if field.pointer:
+            octets, align, count = _POINTER, _POINTER, 1
+        elif field.c_type in _OCTETS:
+            octets = align = _OCTETS[field.c_type]
+            count = math.prod(cdecl.array_shape(field.dims, macros)) if field.dims else 1
+        else:
+            value = getattr(module, field.name)
+            if field.dims or not hasattr(value, "this"):
+                return places  # what comes after it is not known
+            kind = field.message_type if field.is_message else field.c_type.removesuffix("MsgPayload")
+            payload = getattr(messaging, f"{kind}MsgPayload").__dtype__.itemsize
+            at = int(value.this)
+            # A message in C has 48 octets of header and pointers around its data.
+            octets, align, count = payload + (48 if field.is_message else 0), _POINTER, 1
+        at = (at + align - 1) // align * align
+        places[field.name] = at
+        at += octets * count
+    return places
+
+
+def _is_there(module, name: str, address: int, values: list[float]) -> bool:
+    """Whether the field is at ``address``: its values are, and a new one arrives there. Nothing is changed."""
+    if ctypes.string_at(address, 8 * len(values)) != struct.pack(f"={len(values)}d", *values):
+        return False
+    before = getattr(module, name)
+    other = [value + 1.0 for value in values]
+    shape = before if isinstance(before, (list, tuple)) else None
+    try:
+        setattr(module, name, other[0] if shape is None else _shaped(other, shape))
+        return ctypes.string_at(address, 8 * len(values)) == struct.pack(f"={len(values)}d", *other)
+    finally:
+        setattr(module, name, before)
+
+
+def _shaped(values: list[float], like) -> list:
+    if like and isinstance(like[0], (list, tuple)):
+        width = len(values) // len(like)
+        return [values[i * width:(i + 1) * width] for i in range(len(like))]
+    return values
+
+
+def _read_after_reset(entry) -> set[str]:
+    """The fields that the module's code reads outside its reset function."""
+    import re
+
+    text = sources.read_text(entry.header.removesuffix(".h") + ".c")
+    start = re.search(r"^void\s+Reset_\w+\([^)]*\)\s*\{", text, re.MULTILINE)
+    if start is not None:
+        depth, end = 1, start.end()
+        while depth and end < len(text):
+            depth += {"{": 1, "}": -1}.get(text[end], 0)
+            end += 1
+        text = text[:start.start()] + text[end:]
+    return set(re.findall(r"->\s*(\w+)", text))

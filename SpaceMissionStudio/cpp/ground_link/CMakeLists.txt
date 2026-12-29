@@ -48,13 +48,15 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" -c
                 OUTPUT_VARIABLE bsk-sdk_DIR COMMAND_ERROR_IS_FATAL ANY)
 find_package(bsk-sdk CONFIG REQUIRED)
 
-set(sources groundCommands.cpp groundLink.cpp groundTelemetry.cpp portTelemetry.cpp ../link/transport.cpp)
+set(sources groundCommands.cpp groundLink.cpp groundTelemetry.cpp portTelemetry.cpp ../link/transport.cpp
+    ../cfs/adapter.c ../cfs/cfsBus.cpp ../cfs/cfsModules.cpp ../cfs/modeSwitch.cpp)  # the link to NASA cFS
 set(folder "${CMAKE_BINARY_DIR}/ground_link")
 bsk_add_swig_module(
   TARGET sms_ground_link
   INTERFACE sms_ground_link.i
   SOURCES ${sources}
   INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../link"
+               "${CMAKE_CURRENT_SOURCE_DIR}/../cfs"
   OUTPUT_DIR "${folder}")
 set_source_files_properties(${sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror")
 if(WIN32)

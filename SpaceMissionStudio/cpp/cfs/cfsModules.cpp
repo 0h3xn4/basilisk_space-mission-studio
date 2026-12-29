@@ -1,0 +1,377 @@
+//
+//  SpaceMissionStudio
+//
+//  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+//
+//  Licensed under the EUPL
+//
+//  SPDX-License-Identifier: EUPL-1.2
+//
+//  The European Union Public Licence v. 1.2 is in the files LICENSE
+//  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+//  of every package. Third-party components, each under its own licence,
+//  are listed in THIRD_PARTY_NOTICES.
+//
+
+#include "without_python.hpp"  // Python.h goes before each other header
+
+#include "cfsModules.h"
+
+#include "cfs_ids.h"
+
+#include "architecture/utilities/bskLogging.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <iterator>
+#include <limits>
+#include <thread>
+
+using sms::link::monotonic_ns;
+
+namespace {
+
+constexpr std::int64_t kSecond = 1'000'000'000;
+
+void sleep_until(std::int64_t ns)
+{
+    sms::link::without_python([ns] {
+        std::this_thread::sleep_until(std::chrono::steady_clock::time_point(
+            std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::nanoseconds(ns))));
+    });
+}
+
+template <class Made>
+void send(CfsBus& bus, Made make)
+{
+    CfsBus::Bytes message(SMS_ADAPTER_LARGEST);
+    message.resize(make(message.data()));
+    bus.send(message);
+}
+
+}  // namespace
+
+// -- the time of cFS ---------------------------------------------------------------------------------------------
+
+void CfsStart::configure(CfsBus* bus, std::uint32_t seconds, double limitS)
+{
+    bus_ = bus;
+    seconds_ = seconds;
+    limit_s_ = limitS;
+}
+
+void CfsStart::UpdateState(std::uint64_t)
+{
+    if (started_ || bus_ == nullptr) {
+        return;
+    }
+    started_ = true;
+    set_ = set_time();
+    if (!set_) {
+        bus_->start_clock(seconds_, monotonic_ns());
+    }
+}
+
+/// Sets the time of cFS, measures how late cFS did it, and corrects it once. The run starts when cFS shows `seconds_`.
+bool CfsStart::set_time()
+{
+    const std::int64_t sent = monotonic_ns(), until = sent + static_cast<std::int64_t>(limit_s_ * 1e9);
+    const std::uint32_t time[2] = {seconds_, 0};  // seconds, microseconds
+    bus_->command(SMS_CFE_TIME_COMMANDS, SMS_CFE_TIME_SET, time, sizeof time);
+    sleep_until(sent + kSecond / 20);
+    // An answer comes a little after cFS read its clock. The quickest one tells best what the clock shows.
+    double late_s = std::numeric_limits<double>::infinity();
+    for (int i = 0; i < 8; ++i) {
+        while (!bus_->next(SMS_CFE_TIME_HOUSEKEEPING).empty()) {
+        }
+        bus_->ask_time();
+        const sms::link::Arrival answer = bus_->wait_for(SMS_CFE_TIME_HOUSEKEEPING, until, 0);
+        if (answer.data.empty()) {
+            break;
+        }
+        const sms_cfs_time shown = sms_cfs_time_of(answer.data.data());
+        const double since_s = static_cast<double>(shown.seconds) - seconds_ + shown.subseconds / 65536.0;
+        late_s = std::min(late_s, static_cast<double>(answer.at_ns - sent) / 1e9 - since_s);
+    }
+    if (!std::isfinite(late_s)) {
+        return false;
+    }
+    const std::int64_t origin = monotonic_ns() + kSecond / 2;
+    const double back_s = static_cast<double>(origin - sent) / 1e9 - late_s;
+    const auto back_us = static_cast<std::uint64_t>(std::llround(std::fabs(back_s) * 1e6));
+    const std::uint32_t adjust[2] = {static_cast<std::uint32_t>(back_us / 1'000'000), static_cast<std::uint32_t>(back_us % 1'000'000)};
+    bus_->command(SMS_CFE_TIME_COMMANDS, back_s > 0 ? SMS_CFE_TIME_SUB_ADJUST : SMS_CFE_TIME_ADD_ADJUST, adjust, sizeof adjust);
+    bus_->start_clock(seconds_, origin);
+    sleep_until(origin);
+    return true;
+}
+
+// -- what the commands act on ------------------------------------------------------------------------------------
+
+CfsFlightSoftware::CfsFlightSoftware(int commandId, int telemetryId)
+{
+    sms_adapter_table table{};
+    table.command_id = static_cast<std::uint16_t>(commandId);
+    table.housekeeping_id = static_cast<std::uint16_t>(telemetryId);
+    table.event_id = static_cast<std::uint16_t>(telemetryId + 2);
+    table.parameter_id = static_cast<std::uint16_t>(telemetryId + 3);
+    sms_adapter_start(&adapter_, &table);
+}
+
+void CfsFlightSoftware::addOutput(std::uint64_t payload, std::uint32_t octets)
+{
+    outputs_.push_back({reinterpret_cast<void*>(payload), octets});
+}
+
+void CfsFlightSoftware::addParameter(std::uint64_t address)
+{
+    parameters_.push_back(reinterpret_cast<double*>(address));
+    adapter_.table.parameters = static_cast<std::uint32_t>(parameters_.size());
+}
+
+void CfsFlightSoftware::setModes(ModeSwitch* modes, int count)
+{
+    modes_ = modes;
+    adapter_.table.modes = static_cast<std::uint16_t>(count);
+}
+
+void CfsFlightSoftware::addDevice(DeviceSwitch* device)
+{
+    devices_.push_back(device);
+    device_on_.push_back(true);
+    adapter_.table.devices = static_cast<std::uint16_t>(devices_.size());
+}
+
+/// While the flight software is off, the actuators read 0.
+void CfsFlightSoftware::hold_outputs() const
+{
+    if (adapter_.enabled == 0) {
+        for (const Output& output : outputs_) {
+            std::memset(output.payload, 0, output.octets);
+        }
+    }
+}
+
+// -- the commands ------------------------------------------------------------------------------------------------
+
+void CfsCommands::configure(CfsBus* bus, CfsFlightSoftware* flight)
+{
+    bus_ = bus;
+    flight_ = flight;
+}
+
+void CfsCommands::Reset(std::uint64_t currentSimNanos)
+{
+    if (bus_ == nullptr || flight_ == nullptr) {
+        throw BasiliskError("cFS link: the commands have no link");
+    }
+    rwAvailOutMsg.write(&wheels_, moduleID, currentSimNanos);
+    for (std::size_t i = 0; i < flight_->devices_.size(); ++i) {
+        flight_->devices_[i]->set(flight_->device_on_[i], moduleID, currentSimNanos);
+    }
+}
+
+void CfsCommands::UpdateState(std::uint64_t currentSimNanos)
+{
+    bus_->receive(currentSimNanos);
+    sms_adapter& adapter = flight_->adapter_;
+    if (flight_->modes_ != nullptr) {
+        adapter.mode = static_cast<std::uint16_t>(flight_->modes_->active);
+    }
+    for (CfsBus::Bytes message; !(message = bus_->next(adapter.table.command_id)).empty();) {
+        sms_command command;
+        const sms_result result = sms_adapter_take(&adapter, message.data(), message.size(), &command);
+        char what[80];
+        if (command.code == SMS_SET_PARAMETER) {
+            std::snprintf(what, sizeof what, "%s %u %.17g", sms_function_name(command.code), command.number, command.value);
+        } else if (command.code >= SMS_SET_MODE && command.code <= SMS_SET_DEVICE_POWER) {
+            std::snprintf(what, sizeof what, "%s %u %.0f", sms_function_name(command.code), command.number, command.value);
+        } else {
+            std::snprintf(what, sizeof what, "%s", sms_function_name(command.code));
+        }
+        if (result == SMS_ACCEPTED) {
+            ++flight_->accepted_;
+            act(command, currentSimNanos);
+        } else {
+            ++flight_->refused_;
+        }
+        char text[SMS_EVENT_TEXT + 80];
+        std::snprintf(text, sizeof text, "%s: %s", what, sms_result_text(result));
+        if (result != SMS_ACCEPTED || command.code != SMS_DUMP_PARAMETERS) {
+            send(*bus_, [&](std::uint8_t* out) {
+                return sms_adapter_event(&adapter, result == SMS_ACCEPTED ? SMS_INFORMATION : SMS_ERROR, text,
+                                         bus_->time_at(currentSimNanos), out);
+            });
+        }
+        std::string line = std::to_string(currentSimNanos);
+        bus_->note_command(line.append(" ").append(text).append("\n"));
+    }
+}
+
+void CfsCommands::act(const sms_command& command, std::uint64_t currentSimNanos)
+{
+    CfsFlightSoftware& flight = *flight_;
+    switch (command.code) {
+    case SMS_RESET:
+        for (SysModel* module : flight.modules_) {
+            module->Reset(currentSimNanos);
+        }
+        break;
+    case SMS_DISABLE:
+        flight.hold_outputs();
+        break;
+    case SMS_SET_PARAMETER:
+        *flight.parameters_[command.number] = command.value;
+        break;
+    case SMS_DUMP_PARAMETERS:
+        for (std::uint32_t i = 0; i < flight.parameters_.size(); ++i) {
+            send(*bus_, [&](std::uint8_t* out) {
+                return sms_adapter_parameter(&flight.adapter_, i, *flight.parameters_[i], bus_->time_at(currentSimNanos), out);
+            });
+        }
+        break;
+    case SMS_SET_MODE:
+        flight.modes_->command(static_cast<int>(command.number), currentSimNanos);
+        flight.adapter_.mode = static_cast<std::uint16_t>(command.number);
+        break;
+    case SMS_SET_WHEEL_AVAILABLE:
+        wheels_.wheelAvailability[command.number] = command.value != 0.0 ? AVAILABLE : UNAVAILABLE;
+        rwAvailOutMsg.write(&wheels_, moduleID, currentSimNanos);
+        break;
+    case SMS_SET_DEVICE_POWER:
+        flight.device_on_[command.number] = command.value != 0.0;
+        flight.devices_[command.number]->set(command.value != 0.0, moduleID, currentSimNanos);
+        break;
+    default:
+        break;  // the adapter did it
+    }
+}
+
+// -- the messages to cFS -----------------------------------------------------------------------------------------
+
+void CfsTelemetry::configure(CfsBus* bus, CfsFlightSoftware* flight)
+{
+    bus_ = bus;
+    flight_ = flight;
+}
+
+void CfsTelemetry::addMessage(int id, std::uint64_t payload, std::uint32_t octets, std::uint64_t written, std::uint64_t intervalNs)
+{
+    if (octets + SMS_CFS_TELEMETRY_HEADER > SMS_CFS_LARGEST) {
+        throw BasiliskError("cFS link: a message is larger than CI_LAB takes");
+    }
+    messages_.push_back({static_cast<std::uint16_t>(id), reinterpret_cast<const std::uint8_t*>(payload), octets,
+                         reinterpret_cast<const std::int64_t*>(written), intervalNs});
+}
+
+void CfsTelemetry::waitForAnswer(int id, double limitS)
+{
+    answer_id_ = static_cast<std::uint16_t>(id);
+    answer_limit_s_ = limitS;
+}
+
+void CfsTelemetry::Reset(std::uint64_t)
+{
+    if (bus_ == nullptr || flight_ == nullptr) {
+        throw BasiliskError("cFS link: the messages have no link");
+    }
+}
+
+void CfsTelemetry::add(Timing which, std::int64_t ns)
+{
+    const std::lock_guard held(shown_);
+    spreads_[which].add(ns);
+}
+
+/// How far the step is from its time on the monotonic clock. The run waits with the clock of the computer.
+void CfsTelemetry::time_step(std::int64_t now_ns, std::uint64_t currentSimNanos)
+{
+    const std::int64_t late = now_ns - bus_->origin_ns() - static_cast<std::int64_t>(currentSimNanos);
+    constexpr auto kBound = static_cast<std::int64_t>(LateMs * 1e6);
+    const std::lock_guard held(shown_);
+    spreads_[StepLate].add(late);
+    late_steps_ += late > kBound ? 1 : 0;
+    early_steps_ += late < -kBound ? 1 : 0;
+}
+
+void CfsTelemetry::UpdateState(std::uint64_t currentSimNanos)
+{
+    CfsBus& bus = *bus_;
+    if (!bus.is_open()) {
+        return;
+    }
+    flight_->hold_outputs();
+    const std::int64_t start = monotonic_ns();
+    if (bus.origin_ns() != 0) {
+        time_step(start, currentSimNanos);
+    }
+    const sms_cfs_time time = bus.time_at(currentSimNanos);
+    CfsBus::Bytes message;
+    for (Data& data : messages_) {
+        if (currentSimNanos < data.due_ns || *data.written == 0) {
+            continue;
+        }
+        data.due_ns = currentSimNanos + data.interval_ns;
+        message.resize(SMS_CFS_TELEMETRY_HEADER + data.octets);
+        std::memcpy(message.data() + SMS_CFS_TELEMETRY_HEADER, data.payload, data.octets);
+        sms_cfs_telemetry_header(message.data(), data.id, bus.next_count(data.id), time, message.size());
+        bus.send(message);
+    }
+    sms_adapter& adapter = flight_->adapter_;
+    if (flight_->modes_ != nullptr && flight_->modes_->active != last_mode_) {
+        last_mode_ = flight_->modes_->active;
+        adapter.mode = static_cast<std::uint16_t>(last_mode_);
+        char text[40];
+        std::snprintf(text, sizeof text, "mode %d is in force", last_mode_);
+        send(bus, [&](std::uint8_t* out) { return sms_adapter_event(&adapter, SMS_INFORMATION, text, time, out); });
+    }
+    if (currentSimNanos >= housekeeping_due_ns_) {
+        housekeeping_due_ns_ = currentSimNanos + housekeeping_ns_;
+        send(bus, [&](std::uint8_t* out) { return sms_adapter_housekeeping(&adapter, heartbeat_++, time, out); });
+    }
+    if (start - asked_ns_ >= kSecond) {  // each second of real time: is cFS there, and what does its clock show
+        asked_ns_ = start;
+        bus.ask_time();
+    }
+    const std::int64_t sent = monotonic_ns();
+    add(TimeInModule, sent - start);
+    if (answer_id_ != 0) {
+        const auto limit = static_cast<std::int64_t>(answer_limit_s_ * 1e9);
+        const sms::link::Arrival answer = bus.wait_for(answer_id_, sent + limit, currentSimNanos);
+        if (answer.data.empty()) {
+            const std::lock_guard held(shown_);
+            ++late_answers_;
+        } else {
+            add(RoundTrip, answer.at_ns - start);
+        }
+    }
+}
+
+std::vector<double> CfsTelemetry::spread(int which) const
+{
+    const std::lock_guard held(shown_);
+    const sms::cfs::Spread& found = spreads_.at(static_cast<std::size_t>(which));
+    return {static_cast<double>(found.count()), found.quantile_ms(0.5), found.quantile_ms(0.95), found.quantile_ms(0.99),
+            found.largest_ms()};
+}
+
+std::uint64_t CfsTelemetry::lateSteps() const
+{
+    const std::lock_guard held(shown_);
+    return late_steps_;
+}
+
+std::uint64_t CfsTelemetry::earlySteps() const
+{
+    const std::lock_guard held(shown_);
+    return early_steps_;
+}
+
+std::uint64_t CfsTelemetry::lateAnswers() const
+{
+    const std::lock_guard held(shown_);
+    return late_answers_;
+}

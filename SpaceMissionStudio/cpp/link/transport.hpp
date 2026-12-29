@@ -31,10 +31,21 @@ namespace sms::link {
 
 using Bytes = std::vector<std::uint8_t>;
 
+/// [ns] on the monotonic clock, which no correction of the computer's time moves.
+std::int64_t monotonic_ns();
+
+/// A packet and the moment at which the computer gave it to the program.
+struct Arrival {
+    Bytes data;
+    std::int64_t at_ns = 0;  ///< [ns] monotonic
+};
+
 struct TransportSettings {
     bool tcp = true;
     int port = 0;            ///< TCP: the run listens on it. UDP: the packets go to it
     int command_port = 0;    ///< UDP only: where commands arrive; 0: none
+    int copy_port = 0;       ///< UDP only: another program gets a copy of each packet, out and in; 0: none
+    const char* name = "ground link";  ///< for a person, in front of an error
     double send_limit_s = 5; ///< [s] TCP: a step that waits longer for the ground tool closes the connection
     /// Calls the wait that it gets. A program with a lock that its other threads need frees it here meanwhile.
     std::function<void(const std::function<void()>&)> around_wait = [](const std::function<void()>& wait) { wait(); };
@@ -62,7 +73,11 @@ class Transport {
     std::size_t send(const Bytes& data, const std::vector<std::size_t>& ends);
 
     /// The packets that have arrived since the last call, in their order.
-    std::deque<Bytes> take();
+    std::deque<Arrival> take();
+
+    /// Waits until a packet is there for take(), at most until `deadline_ns` on the monotonic clock.
+    /// Returns whether there is one.
+    bool wait_for_packet(std::int64_t deadline_ns);
 
     /// Connections that ended because the ground tool was too slow, or sent bytes that are no packet.
     std::uint64_t closed_slow() const { return closed_slow_; }
@@ -73,22 +88,23 @@ class Transport {
     static constexpr Socket kNone = -1;
 
     Socket open(bool stream, int port) const;
+    bool datagram(int port, const std::uint8_t* data, std::size_t octets) const;
     std::size_t send_stream(const Bytes& data, const std::vector<std::size_t>& ends);
     void receive();
     void accept_one();
     void end_connection();
     bool cut_packets(Bytes& stream);
-    void store(Bytes packet);
+    void store(Bytes packet, std::int64_t at_ns);
     bool full();
 
     const TransportSettings settings_;
     Socket listener_ = kNone, sender_ = kNone, receiver_ = kNone;
     Socket connection_ = kNone;       // the thread opens and closes it, with sending_ held
     std::mutex sending_, arriving_;
-    std::condition_variable changed_;  // connected_ has changed; with arriving_
+    std::condition_variable changed_;  // connected_ or arrived_ has changed; with arriving_
     std::atomic<bool> connected_{false}, stop_{false}, finishing_{false};
     std::atomic<std::uint64_t> closed_slow_{0}, closed_invalid_{0};
-    std::deque<Bytes> arrived_;
+    std::deque<Arrival> arrived_;
     std::thread thread_;
 };
 
