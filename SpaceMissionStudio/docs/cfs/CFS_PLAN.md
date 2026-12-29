@@ -69,7 +69,8 @@ Python in each step. In a process of its own, the same run stays within
   2.13.0): `fsw_export/`, `sil/`, `fil/`, `operations/exports.py`,
   `engine/mode_manager.py`, `engine/live_view.py`, `engine_host.py`,
   `network.py` and `cpp/`.
-- **The ground link,** pull request 644 at `ebaee04f`, not yet merged. The
+- **The ground link,** pull request 644 at `ebaee04f`. It is in
+  `develop` since 2026-12-29 (`4958d436`). The
   cFS link uses its C++ parts.
 - **cFS** at the pinned commit `015aaa3`: cFE, CI_LAB, TO_LAB, SCH_LAB, SC,
   LC, SBN, and the two ground tools of the bundle.
@@ -837,7 +838,7 @@ link on Windows. It never replaces the test with the real cFS.
 
 The order of the brief, with two changes. **The SIL exchange moves to C++
 before the stored commands,** because the user's own program needs it for a
-clean link to cFS. **M1 starts after pull request 644 is in `develop`,**
+clean link to cFS. **M1 needed pull request 644 in `develop`,**
 because it uses its transport. All milestones go into the branch
 `feature/cfs`. One last pull request brings it into `develop`.
 
