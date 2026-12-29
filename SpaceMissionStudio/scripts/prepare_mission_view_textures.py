@@ -18,17 +18,15 @@
 """Prepare the textures of Results › 3D View from the originals of NASA
 and the U.S. Geological Survey.
 
-Sources of the Earth and the stars (NASA Goddard Space Flight Center Scientific Visualization
-Studio, svs.gsfc.nasa.gov; "All of our content is in the public domain
-(unless otherwise noted)", https://svs.gsfc.nasa.gov/help/, read
-2026-11-10), each checked against the SHA-256 below before use:
+Sources of the Earth and the stars, each checked against the SHA-256
+below before use (``NASA_IMAGES.txt`` beside the images has the terms):
 
-* **Earth:** SVS 2915, "Blue Marble - A Seamless Image Mosaic of the
-  Earth", ``bluemarble-west-4096.png`` (longitude -180 to 0 degrees) and
-  ``bluemarble-east-4096.png`` (0 to 180 degrees), 4096 x 4096 each,
-  equirectangular, north up. Credit: NASA Goddard Space Flight Center
-  Scientific Visualization Studio; Blue Marble data courtesy of Reto
-  Stockli (NASA/GSFC).
+* **Earth:** "Blue Marble: Next Generation" with topography and
+  bathymetry, July 2004, NASA Earth Observatory (R. Stockli, E. Vermote,
+  N. Saleous, R. Simmon and D. Herring, 2005): eight pictures of 21600 x
+  21600, 90 degrees each, A to D from west to east, 1 north and 2 south
+  of the equator, equirectangular, north up, 500 m per pixel at the
+  equator. Credit: NASA Earth Observatory.
 * **Stars:** SVS 4851, "Deep Star Maps 2020", ``starmap_2020_4k.exr``
   (4096 x 2048, half-float linear RGB, celestial coordinates, centred on
   right ascension 0 h, right ascension increasing to the left). Credit:
@@ -49,10 +47,16 @@ beside the images has the terms, read 2026-12-27):
 
 Processing (``spacemissionstudio/gui/assets/mission_view/``):
 
-* ``earth_day_4k.jpg``: west and east side by side (8192 x 4096,
-  longitude -180 to 180 degrees left to right), resized to 4096 x 2048
-  (Lanczos), JPEG quality 88; ``earth_day_2k.jpg``: the same at
-  2048 x 1024, quality 85 (the 3D View's reduced quality).
+* ``earth_day_tiles/*.tiles``: the Earth close up, for the C++ view
+  (``cpp/view3d/globe.h`` describes the files). Each of the eight
+  pictures is resized to 16384 x 16384 (Lanczos), its deep sea made
+  lighter (:data:`SEA_LIFT`), then halved three times: levels 6 to 3, 0.6 to 4.9 km per pixel at the equator, cut into
+  squares of 512 x 512, WebP quality :data:`TILE_QUALITY`. A square that
+  says no more than the one of twice its size (:data:`TILE_DETAIL`) is
+  left out: the open sea and the ice.
+* ``earth_day_4k.jpg``: level 3 halved, 4096 x 2048, longitude -180 to
+  180 degrees left to right, JPEG quality 88; ``earth_day_2k.jpg``: the
+  same at 2048 x 1024, quality 85 (the 3D View's reduced quality).
 * ``stars_4k.jpg``: the linear values times 1.0, clipped to [0, 1],
   encoded with the sRGB transfer curve, JPEG quality 85;
   ``stars_2k.jpg``: the linear values averaged over 2 x 2 pixels first,
@@ -72,9 +76,10 @@ folder::
 
     python scripts/prepare_mission_view_textures.py --sources DIR [--download]
 
-``--download`` fetches the originals into ``DIR`` first (the Earth and
-the stars 58 MB, the other bodies 7.7 GB, most of it the Moon); ``--only
-planets`` or ``--only earth-and-stars`` makes one half. The SHA-256 of
+``--download`` fetches the originals into ``DIR`` first (the Earth
+419 MB, the stars 25 MB, the other bodies 7.7 GB, most of it the Moon); ``--only
+planets``, ``--only earth`` or ``--only stars`` makes one part. The Earth
+needs about 7 GB of memory and five minutes on four processors. The SHA-256 of
 every output is printed; ``docs/THIRD_PARTY_ASSETS.md`` records them and
 the versions of the tools that made the committed files.
 """
@@ -83,21 +88,45 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
+import struct
 import urllib.request
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "spacemissionstudio" / "gui" / "assets" / "mission_view"
 _SVS = "https://svs.gsfc.nasa.gov/vis/a000000"
 _USGS = "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic"  # linked from the maps' own pages
-SOURCES = {
-    "bluemarble-west-4096.png": (f"{_SVS}/a002900/a002915/bluemarble-west-4096.png",
-                                 "c9fab796a66645bf03537522d9c152bd8af9ef97081de177b6fee2cd25a945d7"),
-    "bluemarble-east-4096.png": (f"{_SVS}/a002900/a002915/bluemarble-east-4096.png",
-                                 "374c94c0d5060044c28fec4c72348cd15f5c06e039fc7a876cc241a0bd80798a"),
+_BMNG = "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/july"
+_SQUARE = "world.topo.bathy.200407.3x21600x21600.{}.jpg"
+#: The Earth's eight pictures: column (west to east) and row (north, south) of each, and its SHA-256.
+SQUARES = {
+    "A1": (0, 0, "cda310b5a180c7a7da95a605bc3a3a3fa082ecf870e0d9ea48994813216bcb70"),
+    "B1": (1, 0, "15d8ceb55676e6b3e7fdcd72217d1edd665b5e7f7396c606e7b98c427b28558e"),
+    "C1": (2, 0, "ee8490ab1eb35d620d8d1ad8e69b3234c0b050e4eddb80e7232a2d165e475aa0"),
+    "D1": (3, 0, "47480a4e98289d830adc689c32356771a83cd55a003cdbf32db7ade2a6609b56"),
+    "A2": (0, 1, "1f0b66979774a6a5704d6e597024e80b9e1fe71ab64ca871d195763ae625ad02"),
+    "B2": (1, 1, "37ce4c49ff093781eb1da10c14876cea317dfdf4d93af44d8e0c3b394bcd86d7"),
+    "C2": (2, 1, "3237e61c6ed8eaab15d7cdf797b6de3ee5c62314aa05381478b76dabcba2660b"),
+    "D2": (3, 1, "6883c2d0141b8165e0c336a3df7535bd494d56e75b0d1bce6d25719644237ea5"),
+}
+EARTH_SOURCES = {_SQUARE.format(name): (f"{_BMNG}/{_SQUARE.format(name)}", digest)
+                 for name, (_column, _row, digest) in SQUARES.items()}
+STAR_SOURCES = {
     "starmap_2020_4k.exr": (f"{_SVS}/a004800/a004851/starmap_2020_4k.exr",
                             "69b841cd048c2ef35543eb1c5819b322530e78aa4b0cab97ec1de3ef56a4ddcd"),
 }
+#: What the darkest sea gets on top [of 255; red, green, blue]: on the globe, lit from the side, it was all but black.
+#: It ends where blue reaches SEA_BRIGHT, the shallow sea, and where blue leads by less than SEA_LEAD, the land.
+SEA_LIFT = (6.0, 10.0, 34.0)
+SEA_BRIGHT, SEA_LEAD = 110.0, 14.0
+TILE_PX = 512
+TILE_LEVELS = (6, 5, 4, 3)  # a level has 2^(level + 1) x 2^level squares; level 2 is earth_day_4k.jpg
+TILE_QUALITY = {6: 76, 5: 80, 4: 84, 3: 88}  # [-] of WebP, by level
+TILE_DETAIL = 4.0  # [of 255] rms of what a square adds, in its busiest 32 x 32 pixels; less is not kept
+TILE_FILE_BYTES = 9_000_000  # [bytes] a file is closed after this: the repository takes none over 10 MB
+TILE_MAGIC = b"SMSTILE1"
 JUPITER = "PIA07782.jpg"
 PLANET_SOURCES = {
     "Mars_Viking_ClrMosaic_global_925m.tif": (f"{_USGS}/Mars_Viking_ClrMosaic_global_925m.tif", "5b3c6bea36cec0ec65b9ce5927db6b1c555c5fae60a227c774f9fcaecdf5bb33"),
@@ -137,22 +166,110 @@ def fetch(sources: Path, wanted: dict) -> None:
 
 def verified(sources: Path, name: str) -> Path:
     path = sources / name
-    digest, recorded = sha256(path), (SOURCES | PLANET_SOURCES)[name][1]
+    digest, recorded = sha256(path), (EARTH_SOURCES | STAR_SOURCES | PLANET_SOURCES)[name][1]
     if digest != recorded:
         raise SystemExit(f"{name}: SHA-256 {digest} is not the recorded {recorded}")
     return path
 
 
-def earth(sources: Path) -> list[Path]:
+def with_lighter_sea(picture):
+    """``picture`` with the deep sea lifted by :data:`SEA_LIFT`."""
+    import numpy as np
+    from PIL import Image
+
+    pixels = np.array(picture)
+    for rows in np.array_split(pixels, max(1, len(pixels) // 512)):  # views of it, one strip after the other
+        red, green, blue = np.moveaxis(rows.astype(np.float32), 2, 0)
+        deep = (np.clip((blue - np.maximum(red, green)) / SEA_LEAD, 0.0, 1.0) * np.clip(1.0 - blue / SEA_BRIGHT, 0.0, 1.0))
+        rows += np.rint(deep[..., None] * np.array(SEA_LIFT, np.float32)).astype(np.uint8)
+    return Image.fromarray(pixels)
+
+
+def _adds(square, coarser) -> bool:
+    """Whether ``square`` shows more than ``coarser``, the same ground in
+    half the pixels: in its busiest 32 x 32 pixels, or an island in the
+    sea would go with the sea."""
+    import numpy as np
+    from PIL import Image
+
+    fine = np.asarray(square, dtype=np.int16)
+    rough = np.asarray(coarser.resize(square.size, Image.Resampling.BICUBIC), dtype=np.int16)
+    blocks = ((fine - rough) ** 2).mean(axis=2).reshape(TILE_PX // 32, 32, TILE_PX // 32, 32).mean(axis=(1, 3))
+    return bool(blocks.max() >= TILE_DETAIL**2)
+
+
+def _square_tiles(sources: Path, name: str) -> tuple[dict, bytes]:
+    """The tiles ``{(level, x, y): WebP bytes}`` of one of the Earth's
+    eight pictures, x from longitude -180 degrees to the east and y from the
+    north pole to the south, and its part of the 4k picture (1024 x 1024, RGB)."""
     from PIL import Image
 
     Image.MAX_IMAGE_PIXELS = None
-    west = Image.open(verified(sources, "bluemarble-west-4096.png")).convert("RGB")
-    east = Image.open(verified(sources, "bluemarble-east-4096.png")).convert("RGB")
-    whole = Image.new("RGB", (west.width + east.width, west.height))
-    whole.paste(west, (0, 0))
-    whole.paste(east, (west.width, 0))
+    column, row, _digest = SQUARES[name]
+    whole = Image.open(verified(sources, _SQUARE.format(name))).convert("RGB")
+    size = TILE_PX << (TILE_LEVELS[0] - 1)
+    whole = whole.resize((size, size), Image.Resampling.LANCZOS)
+    picture = with_lighter_sea(whole)
+    del whole
+    tiles = {}
+    for level in TILE_LEVELS:
+        half = picture.reduce(2)
+        across = picture.width // TILE_PX
+        for y in range(across):
+            for x in range(across):
+                at = (column * across + x, row * across + y)
+                box = (x * TILE_PX, y * TILE_PX, (x + 1) * TILE_PX, (y + 1) * TILE_PX)
+                square = picture.crop(box)
+                finer = any((level + 1, 2 * at[0] + a, 2 * at[1] + b) in tiles for a in (0, 1) for b in (0, 1))
+                if level == TILE_LEVELS[-1] or finer or _adds(square, half.crop([v // 2 for v in box])):
+                    data = io.BytesIO()
+                    square.save(data, "WEBP", quality=TILE_QUALITY[level], method=6)
+                    tiles[level, *at] = data.getvalue()
+        picture = half
+    return tiles, picture.tobytes()
+
+
+def _write_tiles(folder: Path, tiles: dict) -> list[Path]:
+    """The files of ``folder``, coarse levels first (``cpp/view3d/globe.h``)."""
+    folder.mkdir(exist_ok=True)
+    for old in folder.glob("*.tiles"):
+        old.unlink()
+    files: list[list] = [[]]
+    room = TILE_FILE_BYTES
+    for place in sorted(tiles):
+        if room < len(tiles[place]):
+            files.append([])
+            room = TILE_FILE_BYTES
+        files[-1].append(place)
+        room -= len(tiles[place])
     out = []
+    for number, places in enumerate(files, 1):
+        index, body = [], []
+        at = len(TILE_MAGIC) + 8 + 24 * len(places)
+        for level, x, y in places:
+            data = tiles[level, x, y]
+            index.append(struct.pack("<4IQ", level, x, y, len(data), at))
+            body.append(data)
+            at += len(data)
+        out.append(folder / f"{number:02d}.tiles")
+        out[-1].write_bytes(b"".join([TILE_MAGIC, struct.pack("<2I", TILE_PX, len(places)), *index, *body]))
+    return out
+
+
+def earth(sources: Path) -> list[Path]:
+    from PIL import Image
+
+    whole = Image.new("RGB", (4096, 2048))
+    tiles: dict = {}
+    with ProcessPoolExecutor(2) as pool:  # each holds a picture of 1.4 GB
+        for name, (made, part) in zip(SQUARES, pool.map(_square_tiles, [sources] * len(SQUARES), SQUARES)):
+            tiles |= made
+            column, row, _digest = SQUARES[name]
+            whole.paste(Image.frombytes("RGB", (1024, 1024), part), (1024 * column, 1024 * row))
+    out = _write_tiles(ASSETS / "earth_day_tiles", tiles)
+    for level in sorted(TILE_LEVELS):
+        kept = [len(data) for (of, _x, _y), data in tiles.items() if of == level]
+        print(f"level {level}: {len(kept)} of {2 << 2 * level} squares, {sum(kept) / 1e6:.1f} MB")
     for name, size, quality in (("earth_day_4k.jpg", (4096, 2048), 88), ("earth_day_2k.jpg", (2048, 1024), 85)):
         whole.resize(size, Image.Resampling.LANCZOS).save(ASSETS / name, "JPEG", quality=quality, optimize=True)
         out.append(ASSETS / name)
@@ -251,15 +368,15 @@ def planets(sources: Path) -> list[Path]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--sources", type=Path, required=True, help="folder holding the original files")
-    parser.add_argument("--only", choices=("earth-and-stars", "planets"), help="make only these")
+    parser.add_argument("--only", choices=("earth", "stars", "planets"), help="make only these")
     parser.add_argument("--download", action="store_true", help="download the originals into --sources first")
     args = parser.parse_args(argv)
     ASSETS.mkdir(parents=True, exist_ok=True)
-    for part, wanted, make in (("earth-and-stars", SOURCES, (earth, stars)), ("planets", PLANET_SOURCES, (planets,))):
+    for part, wanted, make in (("earth", EARTH_SOURCES, earth), ("stars", STAR_SOURCES, stars), ("planets", PLANET_SOURCES, planets)):
         if args.only in (None, part):
             if args.download:
                 fetch(args.sources, wanted)
-            for path in (path for each in make for path in each(args.sources)):
+            for path in make(args.sources):
                 print(f"{sha256(path)}  {path.name} ({path.stat().st_size} bytes)")
     return 0
 

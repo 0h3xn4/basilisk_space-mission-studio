@@ -560,10 +560,12 @@ item was checked against Basilisk's own source.
     source draws them as plain spheres.
   * The stars are fixed in the inertial frame (no
     precession, no aberration).
-  * The texture of the Earth is 4096 x 2048 pixels (about 10 km a pixel
-    at the equator; 2048 x 1024 in reduced quality). Thus it is blurred
-    when seen from a low orbit. It has no clouds and no night lights.
-    A spacecraft goes dark in an eclipse only in the C++ view. No part
+  * The picture of the Earth has 0.6 km a pixel at the equator. Seen
+    from below about 600 km, it is a little soft. An installation
+    from source, without the C++ view, has 10 km a pixel. It shows July
+    2004: no clouds, no night lights, no other season. The blue of the
+    sea shows the depth of its floor, not how the sea looks.
+  * A spacecraft goes dark in an eclipse only in the C++ view. No part
     casts a shadow on another one.
   * The sheets with the orbit and the attitude need the C++ view. They
     have no body rate while a run goes on (decision VAL-6).

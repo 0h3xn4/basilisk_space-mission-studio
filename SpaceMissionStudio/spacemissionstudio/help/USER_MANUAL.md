@@ -2257,7 +2257,10 @@ draws the items below.
 
 * the Earth (NASA's Blue Marble), turning and lit by the Sun, with the
   thin blue edge of its atmosphere, under the star map of NASA. Also the
-  glow of the Sun, and the Moon (in runs around Earth);
+  glow of the Sun, and the Moon (in runs around Earth). The Earth gets
+  sharper as you zoom in, down to 0.6 km for each pixel at the equator.
+  The picture shows July 2004, without clouds. The blue of the sea shows
+  how deep it is. An install from source has 10 km for each pixel;
 * another central body as itself, turning about its own axis and lit by
   the Sun. Mars, Mercury, Venus, the Moon and Jupiter have their maps,
   and the asteroid Eros has its own shape. The map of Venus is a radar
@@ -2533,7 +2536,8 @@ libraries does not have the sheets.
 
 | Part of the view | Source |
 |---|---|
-| The Earth and the stars | "Blue Marble" (data courtesy of Reto Stockli, NASA/GSFC) and "Deep Star Maps 2020", NASA Goddard Space Flight Center Scientific Visualization Studio |
+| The Earth | "Blue Marble: Next Generation", July 2004, NASA Earth Observatory (R. Stockli, E. Vermote, N. Saleous, R. Simmon and D. Herring). Relief: SRTM, GTOPO30, RAMP II. Sea floor: GEBCO |
+| The stars | "Deep Star Maps 2020", NASA Goddard Space Flight Center Scientific Visualization Studio |
 | Mars and Venus | Mosaics of the Viking and Magellan missions, USGS Astrogeology Science Center |
 | Mercury | MESSENGER mosaic, MESSENGER Team, Arizona State University; USGS Astrogeology |
 | The Moon as the central body | LRO LROC WAC mosaic, LROC Team, Arizona State University; USGS Astrogeology |

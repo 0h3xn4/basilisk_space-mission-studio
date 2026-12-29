@@ -78,8 +78,8 @@ target_link_libraries(sms_plots PRIVATE sms_views)
 set_target_properties(sms_plots PROPERTIES SKIP_BUILD_RPATH ON) # it takes the Qt that PySide6 has loaded, no other
 
 # The native 3D views (decision CPP-9): OpenGL through Qt Gui, in a thread of their own.
-add_library(sms_scenes STATIC view3d/camera.cpp view3d/craft_values.cpp view3d/footprint.cpp view3d/gl.cpp view3d/mission_data.cpp
-                              view3d/mission_scene.cpp view3d/mission_view.cpp view3d/model_figure.cpp
+add_library(sms_scenes STATIC view3d/camera.cpp view3d/craft_values.cpp view3d/footprint.cpp view3d/gl.cpp view3d/globe.cpp
+                              view3d/mission_data.cpp view3d/mission_scene.cpp view3d/mission_view.cpp view3d/model_figure.cpp
                               view3d/model_view.cpp view3d/renderer.cpp view3d/scene_thread.cpp view3d/scene_widget.cpp)
 target_include_directories(sms_scenes PUBLIC view3d)
 target_link_libraries(sms_scenes PUBLIC Qt6::Widgets PRIVATE sms_text)

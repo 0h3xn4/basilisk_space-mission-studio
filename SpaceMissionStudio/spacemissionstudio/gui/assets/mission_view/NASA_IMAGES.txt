@@ -1,13 +1,24 @@
 NASA images in this folder
 ==========================
 
-earth_day_4k.jpg, earth_day_2k.jpg
-  From "Blue Marble - A Seamless Image Mosaic of the Earth", NASA Goddard
-  Space Flight Center Scientific Visualization Studio, visualization 2915
-  (https://svs.gsfc.nasa.gov/2915), files bluemarble-west-4096.png and
-  bluemarble-east-4096.png, joined and resized.
-  Credit: NASA Goddard Space Flight Center Scientific Visualization Studio.
-  The Blue Marble data is courtesy of Reto Stockli (NASA/GSFC).
+earth_day_4k.jpg, earth_day_2k.jpg, earth_day_tiles/*.tiles
+  From "Blue Marble: Next Generation" with topography and bathymetry, July
+  2004, NASA Earth Observatory
+  (https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/),
+  the eight files world.topo.bathy.200407.3x21600x21600.A1.jpg to D2.jpg,
+  resized and cut into squares, with the dark blue of the deep sea made
+  lighter.
+  Credit: NASA Earth Observatory.
+  R. Stockli, E. Vermote, N. Saleous, R. Simmon and D. Herring (2005), The
+  Blue Marble Next Generation - A true color earth dataset including
+  seasonal dynamics from MODIS. Land: MODIS on NASA's Terra. Relief: SRTM,
+  GTOPO30 and RAMP II. Sea floor: GEBCO.
+  Terms: NASA Earth Observatory lets its images be published and used
+  again, also for commercial purposes, except where a copyright is
+  indicated; "The only mandatory credit is NASA."
+  (https://earthobservatory.nasa.gov/ImageUse, read 2026-12-29). The page
+  of the Blue Marble: Next Generation indicates none and asks to credit
+  "NASA Earth Observatory".
 
 stars_4k.jpg, stars_2k.jpg
   From "Deep Star Maps 2020", NASA Goddard Space Flight Center Scientific
@@ -17,12 +28,12 @@ stars_4k.jpg, stars_2k.jpg
   Star data: Hipparcos and Tycho-2 (ESA), UCAC3 (U.S. Naval Observatory),
   Gaia DR2 (ESA/Gaia/DPAC).
 
-Terms: "All of our content is in the public domain (unless otherwise
-noted), meaning that it is free to download, use, and redistribute for
+Terms of the star maps: "All of our content is in the public domain
+(unless otherwise noted), meaning that it is free to download, use, and redistribute for
 whatever purposes you see fit." (https://svs.gsfc.nasa.gov/help/, read
 2026-11-10; NASA's media usage guidelines,
-https://www.nasa.gov/nasa-brand-center/images-and-media/). Neither page
-notes an exception for these files. The NASA insignia is not used.
+https://www.nasa.gov/nasa-brand-center/images-and-media/). The page of the
+star maps notes no exception. The NASA insignia is not used.
 NASA does not endorse SpaceMissionStudio.
 
 How the files were made: scripts/prepare_mission_view_textures.py in the

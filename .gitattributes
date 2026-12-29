@@ -13,3 +13,4 @@
 *.jpeg -text
 *.tiff -text
 *.zip -text
+*.tiles -text

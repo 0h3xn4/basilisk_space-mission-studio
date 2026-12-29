@@ -38,7 +38,8 @@ SceneWidget::SceneWidget(bool processorReduced, QWidget* parent) : QWidget(paren
         last_.renderer = context->renderer;
         context->release();
         reduced_ = autoReduced_ = processorReduced && software_;
-        thread_ = std::make_unique<SceneThread>(std::move(context), this, [this](const Drawn& picture) { drawn(picture); });
+        thread_ = std::make_unique<SceneThread>(std::move(context), this, [this](const Drawn& picture) { drawn(picture); },
+                                                [this] { change(); });
     }
 }
 

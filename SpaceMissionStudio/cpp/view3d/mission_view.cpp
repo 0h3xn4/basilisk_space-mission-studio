@@ -228,6 +228,12 @@ MissionView::build()
     const QString kind = reduced() ? QStringLiteral("2k") : QStringLiteral("4k");
     scene.bodyPicture = QStringLiteral("%1/%2_%3.jpg").arg(pictures_, scene_.data().bodyPicture, kind);
     scene.starsPicture = QStringLiteral("%1/stars_%2.jpg").arg(pictures_, kind);
+    if (!scene_.data().bodyPicture.isEmpty()) {
+        scene.bodySquares = QStringLiteral("%1/%2_tiles").arg(pictures_, scene_.data().bodyPicture);
+        scene.bodyRadius = scene_.data().bodyRadius;
+        scene.bodyFlattening = scene_.data().flattening;
+    }
+    scene.reduced = reduced();
     scene.samples = samples();
     asked_.push_back({scene.number, scene_.labels(), timeText(), craftText(), live_, valuesCraft(), valueSheets()});
     return scene;
@@ -266,6 +272,9 @@ MissionView::state() const
     }
     said[u"earthTexture"] = size(last().body);
     said[u"starsTexture"] = size(last().stars);
+    const Globe::Said& globe = last().globe;
+    said[u"squares"] = QJsonObject{{QStringLiteral("level"), globe.level}, {QStringLiteral("drawn"), globe.pictures},
+                                   {QStringLiteral("waiting"), globe.waiting}, {QStringLiteral("kept"), globe.kept}};
     said[u"live"] = live_;
     said[u"badge"] = live_ ? QStringLiteral("LIVE") : QString();
     said[u"hud"] = QString();

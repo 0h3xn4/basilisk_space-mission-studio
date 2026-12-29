@@ -112,8 +112,8 @@ TOGGLES = (("tracks", "Ground tracks"), ("stations", "Ground stations and visibi
            ("footprints", "What the cameras see on the ground"), ("strips", "Ground the cameras have covered"),
            ("targets", "Targets (Scenario › Operations)"),
            ("night", "Day and night"), ("grid", "Latitude and longitude grid"), ("labels", "Labels"))
-CREDIT = ("Earth image: NASA Blue Marble, NASA Goddard Space Flight Center Scientific Visualization Studio "
-          "(public domain; Blue Marble data courtesy of Reto Stöckli, NASA/GSFC).")
+CREDIT = ("Earth image: NASA Blue Marble: Next Generation, July 2004, NASA Earth Observatory "
+          "(R. Stöckli and others; sea floor: GEBCO).")
 PROJECTION_NOTE = "Equirectangular map, geocentric latitude"
 # A station's glyph in a 14 x 14 box (as the globe's): a triangle on a mast, on a foot.
 _GLYPH_BOX = 14.0  # [-] the box the glyph's coordinates are in

@@ -38,13 +38,16 @@ struct Drawn
     QString fault;
     QSize body; ///< of the pictures on the globe and behind it
     QSize stars;
+    Globe::Said globe;
 };
 
 class SceneThread : public QThread
 {
   public:
-    /// `done` is called in the thread of `receiver`, and no more once that is deleted.
-    SceneThread(std::unique_ptr<GlContext> context, QObject* receiver, std::function<void(const Drawn&)> done);
+    /// `done` is called in the thread of `receiver`, and no more once that is deleted; so is `arrived`, when a picture
+    /// drawn again would show more of the body.
+    SceneThread(std::unique_ptr<GlContext> context, QObject* receiver, std::function<void(const Drawn&)> done,
+                std::function<void()> arrived);
     ~SceneThread() override;
 
     /// Draws `scene` next. A scene still waiting is not drawn any more; what it changed is kept.
@@ -61,6 +64,7 @@ class SceneThread : public QThread
     std::unique_ptr<GlContext> context_;
     QObject* receiver_;
     std::function<void(const Drawn&)> done_;
+    std::function<void()> arrived_;
     QMutex guard_;
     QWaitCondition wake_;
     QWaitCondition finished_;

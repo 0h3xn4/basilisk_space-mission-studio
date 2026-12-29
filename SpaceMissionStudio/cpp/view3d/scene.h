@@ -128,6 +128,10 @@ struct Scene
     QColor background;
     QString bodyPicture; ///< files
     QString starsPicture;
+    QString bodySquares; ///< the folder with the body's picture close up (globe.h); empty or missing: only bodyPicture
+    double bodyRadius = 0.0; ///< [km] at the equator
+    double bodyFlattening = 0.0;
+    bool reduced = false; ///< fewer and coarser squares
     QSize pixels;
     int samples = 0; ///< for smooth edges; 0: none
     std::uint64_t number = 0;

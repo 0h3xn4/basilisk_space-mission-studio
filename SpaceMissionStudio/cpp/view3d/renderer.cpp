@@ -41,6 +41,7 @@ uniform vec3 eye;         // the camera in the item's own coordinates, in two pa
 uniform vec3 eyeRemainder;
 uniform vec2 lens;
 uniform vec2 disc;        // half the size of a glow, in parts of the picture
+uniform vec4 window;      // the part of the picture that is on this shape: where it begins, and its size
 uniform float dotPx;
 uniform float nearest;
 uniform float level;      // the distance everything is drawn at with parallel rays; 0: the farther, the smaller
@@ -57,7 +58,7 @@ void main() {
   toSurface = p;
   surfaceNormal = normalTurn * normal;
   pointColour = ownColour;
-  at = texturePlace;
+  at = window.xy + window.zw * texturePlace;
   plane = position.xy;
   way = along;
   away = -p.z;
@@ -246,7 +247,10 @@ Strokes::line(const Vec3& from, const Vec3& to, double way, const std::array<flo
     }
 }
 
-Renderer::Renderer(GlContext& context) : context_(context), gl(context.gl) {}
+Renderer::Renderer(GlContext& context, std::function<void()> arrived)
+  : context_(context), gl(context.gl), globe_(context.gl, std::move(arrived))
+{
+}
 
 Renderer::~Renderer()
 {
@@ -307,6 +311,7 @@ Renderer::forget()
     }
     programs_ = {};
     pictures_ = {};
+    globe_.forget();
     none_ = drawn_ = drawnColour_ = drawnDepth_ = read_ = readColour_ = 0;
     size_ = {};
     samples_ = -1;
@@ -481,7 +486,7 @@ Renderer::send(Shape& shape)
 }
 
 void
-Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const Vec3& eye)
+Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const Vec3& eye, bool complete)
 {
     Shape* shape = nullptr;
     if (item.shade != Shade::Glow) {
@@ -532,6 +537,7 @@ Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const
     gl.glUniform1i(place(with, "picture"), 0);
     vector("light", view * scene.light);
     pair("dash", item.dash, item.gap);
+    gl.glUniform4f(place(with, "window"), 0.0F, 0.0F, 1.0F, 1.0F);
     pair("depth", kDepthFine, 1.0 / std::log2(1.0 + kDepthFine * scene.camera.farthest));
     gl.glActiveTexture(GL_TEXTURE0);
     gl.glBindTexture(GL_TEXTURE_2D, texture);
@@ -550,6 +556,14 @@ Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const
         gl.glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
     }
 
+    if (item.picture == Picture::Body && texture != 0 && globe_.open(scene.bodySquares)) {
+        const GlobeView from{item.place.inside(eye), turn, height * scene.pixels.height() / scene.pixels.width(), height,
+                             level, scene.pixels.height(), scene.bodyRadius, scene.bodyFlattening};
+        const int whole = std::max(0, static_cast<int>(std::lround(std::log2(pictureSize(Picture::Body).height() / 512.0))));
+        globe_.look(from, whole, scene.reduced, complete);
+        globe_.draw(place(with, "window"), texture);
+        return;
+    }
     if (shape == nullptr) {
         gl.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         return;
@@ -577,7 +591,7 @@ Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const
 }
 
 QImage
-Renderer::draw(const Scene& scene)
+Renderer::draw(const Scene& scene, bool complete)
 {
     if (scene.pixels.isEmpty() || !start() || !target(scene.pixels, scene.samples)) {
         return {};
@@ -595,7 +609,7 @@ Renderer::draw(const Scene& scene)
         eye = eye + scene.camera.axes() * Vec3{0.0, 0.0, scene.camera.farthest};
     }
     for (const Item& item : scene.items) {
-        drawItem(item, scene, view, eye);
+        drawItem(item, scene, view, eye, complete);
     }
     gl.glBindVertexArray(0);
     gl.glBindFramebuffer(GL_READ_FRAMEBUFFER, drawn_);

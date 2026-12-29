@@ -230,6 +230,7 @@ def test_the_debian_copyright_file_names_each_bundled_part_and_its_licence():
         site + "spacemissionstudio/gui/assets/icons/lucide/x.svg": "ISC and MIT",
         site + "spacemissionstudio/gui/assets/mission_view/three.bundle.min.js": "MIT",
         site + "spacemissionstudio/gui/assets/mission_view/earth_day_4k.jpg": "public-domain",
+        site + "spacemissionstudio/gui/assets/mission_view/earth_day_tiles/01.tiles": "public-domain",
         site + "spacemissionstudio/gui/assets/mission_view/mission_view.js": "EUPL-1.2",
         site + "Basilisk/__init__.py": "ISC",
         site + "PySide6/QtCore.abi3.so": "LGPL-3.0-only",

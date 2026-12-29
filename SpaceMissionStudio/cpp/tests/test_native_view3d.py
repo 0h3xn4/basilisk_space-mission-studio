@@ -22,6 +22,7 @@ into the web page (``web_3d``)."""
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -36,11 +37,11 @@ from spacemissionstudio import api
 from spacemissionstudio.constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
 from spacemissionstudio.engine import footprint, small_bodies
 from spacemissionstudio.engine.results import ResultSet, TimeSeries
-from spacemissionstudio.gui import native_view3d
+from spacemissionstudio.gui import mission_view_widget, native_view3d
 from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests" / "gui"))
-from run_view import state, wait_until_drawn, wait_until_ready, with_camera  # noqa: E402
+from run_view import set_camera, state, wait_until_drawn, wait_until_ready, with_camera  # noqa: E402
 
 RADIUS_M = 7000e3  # [m]
 
@@ -492,6 +493,71 @@ def test_a_live_run_s_camera_is_drawn_from_the_samples_as_they_come(qtbot):
         np.testing.assert_allclose(look["outline"], outline, atol=0.01)  # [km]
         strips.append(look["strip"])
     assert 0 < strips[0] < strips[1]
+
+
+def _near_the_ground(qtbot, view, altitude_km: float = 500.0) -> dict:
+    """The camera goes to ``altitude_km`` above the coast of Greece; the state once all squares are there."""
+    lon, lat = np.radians([23.0, 38.0]) + np.array([state(qtbot, view)["rotation"], 0.0])
+    away = CENTRAL_BODY_EQUATORIAL_RADIUS_KM["earth"] + altitude_km
+    set_camera(qtbot, view, away * np.array([math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon),
+                                             math.sin(lat)]))
+
+    def there():
+        said = state(qtbot, view)
+        return not said["waiting"] and said["squares"]["waiting"] == 0 and said["squares"]["level"] > 3
+
+    qtbot.waitUntil(there, timeout=30000)
+    return state(qtbot, view)
+
+
+def _detail(picture: np.ndarray) -> float:
+    """How much neighbouring pixels differ in the middle of ``picture``."""
+    height, width, _ = picture.shape
+    middle = picture[height // 4:3 * height // 4, width // 4:3 * width // 4].sum(axis=2)
+    return float(np.abs(np.diff(middle, axis=0)).mean() + np.abs(np.diff(middle, axis=1)).mean())
+
+
+def _summer(run):
+    """``run`` on a July noon, with the Mediterranean in the Sun."""
+    run[0].epoch_utc = "2026-07-05T11:00:00"
+    return run
+
+
+def test_the_earth_gets_sharper_as_the_camera_comes_nearer(qtbot):
+    """Decision GLB-1: from far away its picture as a whole is enough,
+    near the ground the finest squares are drawn, no more than the
+    graphics memory may hold; less of both in the reduced quality."""
+    view = _open(qtbot, _summer(_run(still=True)))
+    view.native.do("configure", json.dumps({"auto_quality": False}))
+    view.native.do("setQuality", '"full"')
+    set_camera(qtbot, view, [400000.0, 0.0, 0.0])
+    wait_until_drawn(qtbot, view)
+    assert state(qtbot, view)["squares"]["level"] == -1
+    said = _near_the_ground(qtbot, view)["squares"]
+    assert said["level"] == 6 and 0 < said["drawn"] <= said["kept"] <= 128
+    view.native.do("setQuality", '"reduced"')
+    said = _near_the_ground(qtbot, view)["squares"]
+    assert 0 < said["drawn"] <= said["kept"] <= 32
+
+
+def test_without_its_squares_the_earth_is_drawn_from_one_picture(qtbot, monkeypatch, tmp_path):
+    """An installation without the folder of squares: the same place in
+    the same light, with far less detail, and no fault."""
+    sharp = _open(qtbot, _summer(_run(still=True)))
+    _near_the_ground(qtbot, sharp)
+    pictures = tmp_path / "pictures"
+    pictures.mkdir()
+    for path in mission_view_widget.ASSETS.glob("*.jpg"):
+        shutil.copy(path, pictures)
+    monkeypatch.setattr(mission_view_widget, "ASSETS", pictures)
+    plain = _open(qtbot, _summer(_run(still=True)))
+    set_camera(qtbot, plain, state(qtbot, sharp)["camera"])
+    fine, coarse = _frame(sharp, 0), _frame(plain, 0)
+    said = state(qtbot, plain)
+    assert said["squares"] == {"level": -1, "drawn": 0, "waiting": 0, "kept": 0} and not said["fault"]
+    middle = np.s_[fine.shape[0] // 4:3 * fine.shape[0] // 4, fine.shape[1] // 4:3 * fine.shape[1] // 4]
+    np.testing.assert_allclose(fine[middle].mean(axis=(0, 1)), coarse[middle].mean(axis=(0, 1)), atol=6.0)
+    assert _detail(fine) > 3.0 * _detail(coarse)
 
 
 def test_an_unknown_command_is_refused(qtbot):
