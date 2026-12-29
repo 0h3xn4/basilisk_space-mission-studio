@@ -14,7 +14,7 @@
 #
 #
 #
-"""Check the ground link of an installed app (decision GL-66): run with the
+"""Check the ground link of an installed app (decision GL-67): run with the
 installed Python, outside the checkout::
 
     <installed python> -I packaging/check_ground_link.py

@@ -333,7 +333,7 @@ def test_gui_smoke_names_its_arguments(capsys):
     assert "usage: gui_smoke.py INSTALLED_PYTHON VERSION" in capsys.readouterr().err
 
 
-# -- packaging/check_ground_link.py: a run's telemetry from the installed app (decision GL-66) -------------------
+# -- packaging/check_ground_link.py: a run's telemetry from the installed app (decision GL-67) -------------------
 
 def test_both_installed_apps_deliver_a_run_s_telemetry():
     """Linux: offline but for this computer itself, whose loopback device the step brings up. Windows: in the
