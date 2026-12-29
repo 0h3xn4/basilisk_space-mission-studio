@@ -16,7 +16,7 @@
 #
 #
 
-"""A spacecraft's ``ground_link`` in the scenario file (schema 45, decision
+"""A spacecraft's ``ground_link`` in the scenario file (schema 46, decision
 GL-18): it is saved only when set, a wrong one is refused with its place,
 and it decides which packets a run sends, how often, and what the numbers
 of a flight software program's commands are."""
@@ -68,8 +68,8 @@ def test_the_block_is_saved_only_when_set_and_reads_back():
         "commands": [{"command": "torque", "arguments": [
             {"name": "MOTOR_TORQUE", "unit": "N*m", "minimum": -0.01, "maximum": 0.01}, {"name": "AXIS"}]}]}
     assert Scenario.from_dict(copy.deepcopy(data)).spacecraft[0].ground_link == link
-    older = {"schema_version": 44, "spacecraft": [{"name": "a"}]}
-    assert MIGRATIONS[44](copy.deepcopy(older)) == {**older, "schema_version": 45}
+    older = {"schema_version": 45, "spacecraft": [{"name": "a"}]}
+    assert MIGRATIONS[45](copy.deepcopy(older)) == {**older, "schema_version": 46}
 
 
 @pytest.mark.parametrize("link, message", [

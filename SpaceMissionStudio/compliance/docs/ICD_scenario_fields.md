@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `45` |  |
+| `schema_version` | int | `46` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -31,6 +31,7 @@ Top-level scenario object (the JSON file's root).
 | `links` | list | `[]` | list[LinkConfig] |
 | `dockings` | list | `[]` | list[DockingConfig] |
 | `contact_studies` | list | `[]` | list[ContactStudyConfig] |
+| `payloads` | payloads_schema.PayloadsConfig / None | `None` |  |
 | `sweep` | sweep_schema.SweepConfig / None | `None` |  |
 | `solve` | solve_schema.SolveConfig / None | `None` |  |
 | `firmware` | firmware_schema.FirmwareConfig / None | `None` |  |
@@ -1121,6 +1122,44 @@ A place on the Earth the spacecraft's brightness is computed from, beside the gr
 | `altitude_m` | float | `0.0` | [m] above the WGS-84 ellipsoid |
 | `min_elevation_deg` | float | `10.0` | [deg] above the horizon |
 
+## OpticalBandConfig
+
+One spectral band of a camera: what light it takes, and the pixels that take it.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `center_nm` | float | `665.0` | [nm] |
+| `width_nm` | float | `30.0` | [nm] |
+| `radiance_w_m2_sr_um` | float | `100.0` | [W/(m^2 sr um)] at the camera, for the signal-to-noise ratio |
+| `quantum_efficiency` | float | `0.7` | [-] electrons for each photon that reaches the pixel |
+| `pixel_pitch_um` | float / None | `None` | [um] None: the camera's |
+| `tdi_stages` | int | `1` | [-] lines that add up the light of one place |
+
+## OpticalConfig
+
+A camera for reflected sunlight. ``scan`` "line": lines of pixels across the flight direction, and the flight makes the image. "frame": a rectangle of pixels takes one picture at a time.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `scan` | str | `'line'` | one of SCAN_MODES |
+| `aperture_mm` | float | `100.0` | [mm] the diameter of the entrance pupil |
+| `focal_length_mm` | float | `500.0` | [mm] |
+| `obscuration` | float | `0.0` | [-] the diameter of the central obstruction over the aperture's |
+| `transmission` | float | `0.7` | [-] of the optics with the filter |
+| `pixel_pitch_um` | float | `7.0` | [um] |
+| `pixels_across` | int | `8000` | [-] in a line, across the flight direction |
+| `pixels_along` | int | `6000` | [-] of a frame, along the flight direction |
+| `integration_ms` | float / None | `None` | [ms] of one stage; None: the time in which the image moves one pixel |
+| `rate_error_deg_s` | float | `0.0` | [deg/s] what the pointing turns too much while a pixel takes light |
+| `read_noise_e` | float | `30.0` | [e-] rms, once for each value: the stages of a line add up before the read |
+| `dark_current_e_s` | float | `0.0` | [e-/s] of a pixel, at the detector's temperature |
+| `full_well_e` | float | `100000.0` | [e-] |
+| `bits` | int | `12` | [-] for each pixel |
+| `compression` | float | `1.0` | [-] the data before over the data after |
+| `min_sun_elevation_deg` | float | `10.0` | [deg] of the Sun at the place in view; lower: no picture |
+| `bands` | list | `[OpticalBandConfig(name='blue', center_nm=490.0, width_nm=65` | list[OpticalBandConfig] |
+
 ## OpticalNavigationConfig
 
 Optical navigation from the central body's disk (``engine.opnav`` for the camera geometry, ``engine.optical_navigation`` for the run).
@@ -1179,6 +1218,34 @@ Where a part is in the stowed configuration (arrays and antennas folded): its po
 | `part` | str | `required` |  |
 | `position_b_m` | list | `[0.0, 0.0, 0.0]` | [m] |
 | `rotation_deg` | list | `[0.0, 0.0, 0.0]` | [deg] roll, pitch, yaw (3-2-1) |
+
+## PayloadConfig
+
+One payload and who carries it.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `kind` | str | `'optical'` | one of PAYLOAD_KINDS |
+| `spacecraft` | list | `[]` | the names of its carriers; empty: every spacecraft |
+| `equipment` | str | `''` | a camera or an antenna of the carrier's 3D model; empty: boresight_b |
+| `boresight_b` | list | `[0.0, 0.0, 1.0]` | [-] the look direction without equipment |
+| `along_b` | list | `[1.0, 0.0, 0.0]` | [-] the flight direction |
+| `altitude_km` | float / None | `None` | [km] above the equator's radius; None: the first carrier's mean altitude |
+| `off_nadir_deg` | float | `0.0` | [deg] to the right of the ground track; negative: to the left |
+| `power_w` | float | `0.0` | [W] while it works |
+| `standby_power_w` | float | `0.0` | [W] while it does not |
+| `duty_cycle` | float | `0.1` | [-] the part of an orbit in which it works |
+| `optical` | OpticalConfig / None | `None` | of kind "optical" |
+
+## PayloadsConfig
+
+The section: its version and the payloads.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `version` | int | `1` |  |
+| `items` | list | `[]` | list[PayloadConfig] |
 
 ## PhasingKeepingConfig
 

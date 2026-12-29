@@ -17,7 +17,7 @@
 #
 
 """What a spacecraft's ground link sends and what its flight software
-program can be told (``SpacecraftConfig.ground_link``, schema 45, decision
+program can be told (``SpacecraftConfig.ground_link``, schema 46, decision
 GL-18).
 
 * ``interval_s`` and ``packets``: how often each telemetry packet goes to

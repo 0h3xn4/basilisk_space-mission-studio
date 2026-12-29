@@ -879,6 +879,7 @@ BUILDERS = {
     "52": {"*": nadir_microsat},
     "53": {"servicer": servicing_platform, "client": visiting_microsat},
     "54": {"carrier": carrier_satellite, "sat-1": deployed_microsat},
+    "55": {"*": eo_satellite},
 }
 
 # Templates whose run must keep the spacecraft's own flat-plate (cannonball)

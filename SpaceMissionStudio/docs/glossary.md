@@ -727,7 +727,7 @@ scenario (t0, in UTC). The comment lines at the top of the file name t0.
 **Telemetry:** the values that a spacecraft sends to the ground. The
 [ground link](#g) sends those of a run.
 
-**Template:** one of the 54 ready-made scenarios of the app, in ten
+**Template:** one of the 55 ready-made scenarios of the app, in ten
 categories. Each one shows one idea or a complete mission. See the
 [template catalog](../spacemissionstudio/scenarios/templates/README.md).
 

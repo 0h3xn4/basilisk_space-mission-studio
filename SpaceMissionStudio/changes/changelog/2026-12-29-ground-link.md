@@ -25,7 +25,7 @@
   gives the same results again, bit for bit. A comparison of two runs shows
   whether commands took part.
 - **The scenario file says which packets go out and how often** (ground
-  link, milestone 3; schema version 45). A spacecraft can have a
+  link, milestone 3; schema version 46). A spacecraft can have a
   `ground_link` with the intervals of its packets, and with names, units and
   ranges for the commands of its flight software program.
 

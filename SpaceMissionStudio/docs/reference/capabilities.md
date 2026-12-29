@@ -200,6 +200,19 @@ how two spacecraft touch at their ports, or how one touches flat ground.
 It is beside the run and leaves out all devices. See
 [Contact studies](../models/contact.md).
 
+### Payloads
+
+A scenario can hold the payloads of its spacecraft (`Scenario.payloads`,
+schema 45). A payload is beside the run and changes nothing in it. The app
+computes what it gives in a design case, and along a run with the recorded
+position and attitude.
+
+- **Camera for reflected sunlight:** a line scanner or a frame camera with
+  one band or more. The image: ground resolution, strip, signal-to-noise
+  ratio, full well and sharpness (MTF). The operation: data, area in a day
+  and mean power. See
+  [Payload: camera for reflected sunlight](../models/payload-camera.md).
+
 ### 3D spacecraft models
 
 A spacecraft can have a 3D model (`SpacecraftConfig.model`). You build
@@ -720,7 +733,7 @@ The playback uses the shared time cursor. The view can show:
 
 - Four spacecraft "bus" templates: 100 kg ESPA-class, 150 kg
   microsatellite, 300 kg and 500 kg small satellites.
-- Fifty-four complete example scenarios. Most show one concept each,
+- Fifty-five complete example scenarios. Most show one concept each,
   several show a whole system, and four are starting points for your own
   mission. See the
   [template catalog](../../spacemissionstudio/scenarios/templates/README.md).
@@ -862,7 +875,7 @@ validation runs against GMAT, IERS and SOFA, and the compliance matrix.
   `tests/test_template_claims.py` runs templates 03, 07, 08, 10-14, 16,
   17, 19-24 and 26-47 in Basilisk. It checks the headline numbers that
   their descriptions quote. Template 25 runs in `tests/test_examples.py`.
-  `tests/test_golden_outputs.py` checks that all 54 templates still give
+  `tests/test_golden_outputs.py` checks that all 55 templates still give
   the outputs recorded in `tests/golden/`.
 - **The thermal model** is verified against closed forms, hand
   calculations and Basilisk's own `sensorThermal` module

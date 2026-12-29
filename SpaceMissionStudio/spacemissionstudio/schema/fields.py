@@ -58,6 +58,7 @@ from . import firmware as _firmware
 from . import flight_software as _flight_software
 from . import ground_link as _ground_link
 from . import operations as _operations
+from . import payloads as _payloads
 from . import scenario as _scenario
 from . import solve as _solve
 from . import sweep as _sweep
@@ -124,6 +125,8 @@ LIST_ITEMS = {
     ("Scenario", "mission_sequence"): "Command",
     ("Command", "children"): "Command",
     ("OperationsConfig", "targets"): "TargetConfig",
+    ("PayloadsConfig", "items"): "PayloadConfig",
+    ("OpticalConfig", "bands"): "OpticalBandConfig",
     ("OperationsConfig", "activity_types"): "ActivityTypeConfig",
     ("OperationsConfig", "requests"): "RequestConfig",
     ("OperationsConfig", "stations"): "StationPlanningConfig",
@@ -212,6 +215,8 @@ CHOICES = {
     ("PointingContributorConfig", "distribution"): "POINTING_DISTRIBUTIONS",
     ("GeometryConfig", "source"): "GEOMETRY_SOURCES",
     ("TargetConfig", "kind"): "TARGET_KINDS",
+    ("PayloadConfig", "kind"): "PAYLOAD_KINDS",
+    ("OpticalConfig", "scan"): "SCAN_MODES",
     ("ActivityTypeConfig", "kind"): "ACTIVITY_KINDS",
     ("ActivityTypeConfig", "pointing"): "POINTING_MODES",
     ("ActivityTypeConfig", "frame"): "MANEUVER_FRAMES",
@@ -273,7 +278,8 @@ def record(name: str) -> type | None:
     cls = (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
            or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None)
            or getattr(_sweep, name, None) or getattr(_flight_software, name, None)
-           or getattr(_solve, name, None) or getattr(_ground_link, name, None))
+           or getattr(_solve, name, None) or getattr(_payloads, name, None)
+           or getattr(_ground_link, name, None))
     return cls if isinstance(cls, type) and dataclasses.is_dataclass(cls) else None
 
 
@@ -282,7 +288,7 @@ def constant(name: str):
     return (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
             or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None)
             or getattr(_sweep, name, None) or getattr(_flight_software, name, None)
-            or getattr(_solve, name, ()))
+            or getattr(_solve, name, None) or getattr(_payloads, name, ()))
 
 
 @cache

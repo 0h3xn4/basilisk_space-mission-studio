@@ -30,7 +30,7 @@ Milestone 3 of `docs/ground-link/GROUND_LINK_PLAN.md`.
   command.** It has the time of the last step of the segment before it. So
   each time in a record belongs to one step, and a repeat finds it again.
 - **GL-46. The block `ground_link` is a part of the spacecraft** (schema
-  45). Each spacecraft has its own packets and its own program. A name in it
+  46). Each spacecraft has its own packets and its own program. A name in it
   that the run does not have stops the run with a message, because a wrong
   name would else do nothing without a word.
 - **GL-47. A command table that does not fit the program is an error.** It

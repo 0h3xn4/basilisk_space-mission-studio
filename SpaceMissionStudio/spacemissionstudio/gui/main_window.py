@@ -2776,6 +2776,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._refresh_stale_banner(scenario)
         self._refresh_top_bar()
         self.scenario_editor.contact_result.set_scenario(scenario)
+        self.scenario_editor.payloads_group.result.set_scenario(scenario)
         self.scenario_editor.ground_link_editor.set_scenario(scenario)
         self.run_page.ground_link.refresh()
         self.lifetime_widget.set_scenario(scenario)

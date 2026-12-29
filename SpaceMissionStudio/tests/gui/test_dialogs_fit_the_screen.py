@@ -115,15 +115,26 @@ def _docking(_tmp_path):
     """The form of a docking, in a page that scrolls, as Scenario › Docking
     shows it: with the group of its approach it is taller than a small
     screen, and it never has a window of its own."""
-    from PySide6.QtWidgets import QDialog, QVBoxLayout
-
     from spacemissionstudio.gui.docking_editor import DockingEditorDialog
-    from spacemissionstudio.gui.page_tree import embed_dialog
-    from spacemissionstudio.gui.widgets import ScrollBody
     from spacemissionstudio.schema.docking import ApproachConfig, DockingConfig
 
-    form = DockingEditorDialog(DockingConfig("dock", "servicer", "client", starts_docked=False, approach=ApproachConfig()),
-                               ["servicer", "client"])
+    return _in_a_page(DockingEditorDialog(
+        DockingConfig("dock", "servicer", "client", starts_docked=False, approach=ApproachConfig()), ["servicer", "client"]))
+
+
+def _payload(_tmp_path):
+    """The form of a camera, in a page that scrolls, as Scenario › Payloads shows it."""
+    from spacemissionstudio.gui.payload_editor import PayloadDialog
+
+    return _in_a_page(PayloadDialog(_template("55").payloads.items[0], {"spacecraft": ["imager"], "equipment": []}))
+
+
+def _in_a_page(form):
+    from PySide6.QtWidgets import QDialog, QVBoxLayout
+
+    from spacemissionstudio.gui.page_tree import embed_dialog
+    from spacemissionstudio.gui.widgets import ScrollBody
+
     embed_dialog(form)
     page = QDialog()
     QVBoxLayout(page).addWidget(ScrollBody(form))
@@ -262,6 +273,7 @@ _FACTORIES = {
         "spacemissionstudio.gui.contact_editor").ContactStudyDialog(
             importlib.import_module("spacemissionstudio.schema.contact").ContactStudyConfig("touch", docking="port"),
             ["port"], ["servicer", "client"]),
+    "payload_editor.PayloadDialog": _payload,
     "constellation_dialog.WalkerConstellationDialog": _simple("constellation_dialog", "WalkerConstellationDialog",
                                                               ["sat-1"]),
     "propagation_setup_dialog.PropagationSetupDialog": _propagation,

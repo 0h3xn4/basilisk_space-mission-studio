@@ -1,7 +1,7 @@
 # Template missions
 
 Ready-to-run scenario files. Use them to learn the app and orbital
-mechanics, and as start points for your own missions. There are 54
+mechanics, and as start points for your own missions. There are 55
 templates in ten categories.
 
 **New here?** Run 22, then 01. Then continue down the catalog. For your
@@ -115,6 +115,7 @@ Power, radio links to ground stations and other spacecraft, and the data on boar
 |---|------|---------|
 | 19 | `19_sun_pointing_comms_link.json` | Sun pointing, with automatic slews to the Berlin station for the radio link, and the power budget. |
 | 26 | `26_earth_observation_data_downlink.json` | Earth observation data: a camera fills the onboard memory, and an S-band link sends the data to Berlin. |
+| 55 | `55_earth_observation_payloads.json` | Payloads of an Earth observation satellite: the resolution, the strip, the signal, the sharpness and the data of a camera, from its design and along the run. |
 | 49 | `49_relay_crosslinks_and_doppler.json` | Links between two terminals: a crosslink to a GEO relay, the relay to Berlin, a formation crosslink and an uplink, with Doppler and light time. |
 
 ### Spacecraft model, thermal and budgets

@@ -97,6 +97,7 @@ from .commands.orbit_knowledge import add_orbit_knowledge_command
 from .commands.coverage import add_coverage_command
 from .commands.contact import add_contact_command
 from .commands.ground_link import add_ground_link_command, add_link_arguments, session_of
+from .commands.payloads import add_payloads_command
 from .commands.sun_outages import add_sun_outages_command
 from .commands.tle_from_run import add_make_tle_command
 from .commands.planning import cmd_plan
@@ -2364,6 +2365,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_ground_link_command(subparsers, _spacecraft_program_arg)
     add_make_tle_command(subparsers)
     add_coverage_command(subparsers)
+    add_payloads_command(subparsers)
     add_orbit_knowledge_command(subparsers)
     _add_generator_commands(subparsers)
     _add_gui_command(subparsers)
