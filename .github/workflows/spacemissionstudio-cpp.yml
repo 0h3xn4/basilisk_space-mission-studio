@@ -39,7 +39,7 @@ jobs:
   linux:
     name: Linux, GCC, inside PySide6 as well
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 50
     env:
       QT_QPA_PLATFORM: offscreen
     defaults:
@@ -121,9 +121,59 @@ jobs:
             tests/gui/test_input_borders.py tests/gui/test_label_text.py tests/gui/test_readable_values.py \
             tests/gui/test_tables.py tests/gui/test_shell_chrome.py tests/gui/test_home_palette_run.py \
             tests/gui/test_keyboard_walk.py tests/gui/test_dialogs_fit_the_screen.py -q -n auto -p no:cacheprovider
-      # The pages written in C++, compared with the Python sections they replace, and the tests of the spacecraft form
-      # with them (decision CPP-12).
-      - name: The C++ pages in today's window
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        if: ${{ !cancelled() }}
+        with:
+          name: cpp-window-linux
+          path: ${{ runner.temp }}/window-linux.png
+          if-no-files-found: warn
+
+
+  # The pages written in C++, compared with the Python sections they replace, and the tests of the spacecraft form
+  # with them (decision CPP-12). Over three runners (decision CI-12): in one job, after the other steps, they took
+  # 29 to 52 minutes and pushed the job past its limit. Each runner builds the libraries again (about 2 minutes) and
+  # runs its share of the tests, shared out by their measured time, the long ones first (pytest --shard K/N, CI-5).
+  linux-pages:
+    name: Linux, the C++ pages in today's window (${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      QT_QPA_PLATFORM: offscreen
+    defaults:
+      run:
+        working-directory: SpaceMissionStudio
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: "3.14"
+      - name: Qt runtime libraries
+        timeout-minutes: 15
+        run: bash scripts/install_qt_runtime.sh
+      - name: Install the tool and Basilisk
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt "bsk[all]==2.13.0" -e ".[dev,gui]"
+      - name: Qt for C++, the version PySide6 brings
+        run: |
+          qt=$(packaging/qt_for_cpp.sh "$RUNNER_TEMP/qt" | tail -1)
+          echo "CMAKE_PREFIX_PATH=$qt" >> "$GITHUB_ENV"
+          echo "SMS_QT=$qt" >> "$GITHUB_ENV"
+      - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
+        uses: ./.github/actions/sms-reference-data
+      - name: Build the libraries
+        run: |
+          sudo apt-get install -y --no-install-recommends ninja-build libgl-dev libegl-dev libxkbcommon-dev
+          mkdir -p "$RUNNER_TEMP/site/spacemissionstudio"
+          packaging/build_core.sh "$RUNNER_TEMP/site"  # as the .deb gets it
+      # faulthandler_timeout: a test still running after 10 minutes prints every thread's stack, so a hang shows
+      # where it is; --durations: the slowest tests of the share, to keep the three shares even.
+      - name: The C++ pages in today's window, share ${{ matrix.shard }} of 3
+        timeout-minutes: 30
         run: |
           export SMS_PAGES_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_pages.so"
           export SMS_STYLE_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_style.so"
@@ -131,13 +181,7 @@ jobs:
             tests/gui/test_field_*.py tests/gui/test_form*.py tests/gui/test_typed_units.py \
             tests/gui/test_data_handling_editor.py tests/gui/test_budgets_kept.py tests/gui/test_model_editor.py \
             tests/gui/test_model_face_optics.py tests/gui/test_dialogs_fit_the_screen.py -q -n auto --dist worksteal \
-            -p no:cacheprovider
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
-        if: ${{ !cancelled() }}
-        with:
-          name: cpp-window-linux
-          path: ${{ runner.temp }}/window-linux.png
-          if-no-files-found: warn
+            -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 --durations=15
 
   # MSYS2's UCRT64 environment: GCC and Qt without Visual Studio (decision
   # CPP-5), the versions of the Windows package (decision WIN-9).
