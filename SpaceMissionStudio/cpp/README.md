@@ -16,6 +16,8 @@ statistics (`spacemissionstudio/gui/native_plots.py`, decision CPP-8). Elsewhere
 (`spacemissionstudio/gui/native_view3d.py`, decision CPP-9). It also draws the 3D view of the model editor and of
 the thermal pages (`spacemissionstudio/gui/native_model_view.py`, decision CPP-10). `SMS_VIEW3D_LIBRARY` names
 your own build.
+Close up, it draws the Earth from squares, and reads only those in sight (`view3d/globe.h`, decision GLB-1).
+`scripts/prepare_mission_view_textures.py` makes them.
 
 `sms_style` draws the app's look: buttons, fields, tables, tabs and menus
 (`spacemissionstudio/gui/theme/native_style.py`, decision CPP-11). It reads the style sheet of `theme/qss.py`, so

@@ -68,8 +68,9 @@ enum class Shade : std::uint8_t
     Dots,   ///< points of a size on the screen
     Facet,  ///< flat triangles, lit as `Item::lighting` says
     Stroke, ///< lines of a width on the screen, made by strokes()
+    Wide,   ///< Form::Line or Form::Loop as they are, in a width on the screen
 };
-constexpr std::size_t kShades = 9;
+constexpr std::size_t kShades = 10;
 
 enum class Form : std::uint8_t
 {
@@ -106,12 +107,13 @@ struct Item
     Picture picture = Picture::None;
     bool ownColours = false; ///< Part::Colour instead of `colour`
     bool solid = true;       ///< hides what is behind it
-    double sizePx = 1.0;     ///< of Glow, Dots and Stroke
+    double sizePx = 1.0;     ///< of Glow, Dots, Stroke and Wide
     double sunlight = 1.0;   ///< of Shiny: the part of the Sun's light that reaches it, 0 in an umbra
     Vec3 lighting;           ///< of Facet: everywhere, where the light falls, and in the highlight
     Dot dot = Dot::Disc;     ///< of Dots
     double dash = 0.0;       ///< [km] and the gap after it; 0: a whole line
     double gap = 0.0;
+    double before = 0.0;     ///< of Wide: this part of its distance nearer than it is, or the ground hides a line on it
     int first = 0;
     int count = -1; ///< points, or -1 for all
     int layer = 0;  ///< 1 to 255: items of one number colour each place once, however often they cover it; 0: each time
@@ -128,6 +130,10 @@ struct Scene
     QColor background;
     QString bodyPicture; ///< files
     QString starsPicture;
+    QString bodySquares; ///< the folder with the body's picture close up (globe.h); empty or missing: only bodyPicture
+    double bodyRadius = 0.0; ///< [km] at the equator
+    double bodyFlattening = 0.0;
+    bool reduced = false; ///< fewer and coarser squares
     QSize pixels;
     int samples = 0; ///< for smooth edges; 0: none
     std::uint64_t number = 0;

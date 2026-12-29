@@ -66,10 +66,30 @@
       ]
     },
     {
-      "name": "NASA SVS images: Blue Marble (SVS 2915) and Deep Star Maps 2020 (SVS 4851)",
-      "version": "2004 and 2020 releases, prepared 2026-11-10",
+      "name": "NASA Blue Marble: Next Generation, July 2004, with topography and bathymetry",
+      "version": "2005 release, prepared 2026-12-29",
       "licence": "LicenseRef-NASA-public-work",
-      "copyright": "NASA Goddard Space Flight Center Scientific Visualization Studio; Blue Marble data courtesy of Reto Stockli (NASA/GSFC); star data Hipparcos, Tycho-2, UCAC3, Gaia DR2 (ESA/Gaia/DPAC)",
+      "copyright": "NASA Earth Observatory; R. Stockli, E. Vermote, N. Saleous, R. Simmon and D. Herring; relief SRTM, GTOPO30 and RAMP II; sea floor GEBCO",
+      "holder": "NASA",
+      "url": "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
+      "type": "data",
+      "licence_basis": "NASA Earth Observatory image use policy, https://earthobservatory.nasa.gov/ImageUse, read 2026-12-29; docs/legal/DATA_TERMS.md item 10; NASA_IMAGES.txt beside the images",
+      "redistribution": "NASA Earth Observatory: free to publish and use again, also commercially, where no copyright is indicated; credit NASA Earth Observatory",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/gui/assets/mission_view/earth_day_*.jpg",
+        "*spacemissionstudio/gui/assets/mission_view/earth_day_tiles/*.tiles"
+      ],
+      "licence_match": [
+        "*gui/assets/mission_view/NASA_IMAGES.txt"
+      ]
+    },
+    {
+      "name": "NASA SVS images: Deep Star Maps 2020 (SVS 4851)",
+      "version": "2020 release, prepared 2026-11-10",
+      "licence": "LicenseRef-NASA-public-work",
+      "copyright": "NASA Goddard Space Flight Center Scientific Visualization Studio; star data Hipparcos, Tycho-2, UCAC3, Gaia DR2 (ESA/Gaia/DPAC)",
       "holder": "NASA",
       "url": "https://svs.gsfc.nasa.gov/help/",
       "type": "data",
@@ -78,7 +98,6 @@
       "redistribution_status": "verified",
       "text_source": "docs/legal/DATA_TERMS.md",
       "match": [
-        "*spacemissionstudio/gui/assets/mission_view/earth_day_*.jpg",
         "*spacemissionstudio/gui/assets/mission_view/stars_*.jpg",
         "*spacemissionstudio/gui/assets/mission_view/NASA_IMAGES.txt"
       ],

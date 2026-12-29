@@ -110,12 +110,23 @@ License: MIT
  text is in the THREE_LICENSE.txt file next to the bundle.
 
 Files: opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/earth_day_*.jpg
-       opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/stars_*.jpg
+       opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/earth_day_tiles/*.tiles
+Copyright: none (NASA public domain)
+ NASA Earth Observatory; R. Stockli, E. Vermote, N. Saleous, R. Simmon and
+ D. Herring (Blue Marble: Next Generation); relief SRTM, GTOPO30 and RAMP
+ II; sea floor GEBCO
+License: public-domain
+ NASA Earth Observatory: images without an indicated copyright may be
+ published and used again, also for commercial purposes; "The only
+ mandatory credit is NASA." (https://earthobservatory.nasa.gov/ImageUse).
+ The sources and credits are in the NASA_IMAGES.txt file next to the
+ images.
+
+Files: opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/stars_*.jpg
        opt/spacemissionstudio/python/lib/python3.14/site-packages/spacemissionstudio/gui/assets/mission_view/NASA_IMAGES.txt
 Copyright: none (NASA public domain)
- NASA Goddard Space Flight Center Scientific Visualization Studio; Blue
- Marble data courtesy of Reto Stockli (NASA/GSFC); star data Hipparcos,
- Tycho-2, UCAC3, Gaia DR2 (ESA/Gaia/DPAC)
+ NASA Goddard Space Flight Center Scientific Visualization Studio; star
+ data Hipparcos, Tycho-2, UCAC3, Gaia DR2 (ESA/Gaia/DPAC)
 License: public-domain
  NASA's Scientific Visualization Studio: "All of our content is in the
  public domain (unless otherwise noted)" (https://svs.gsfc.nasa.gov/help/).

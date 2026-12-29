@@ -17,7 +17,7 @@ recorded here and in `docs/DECISIONS.md`.
 | JetBrains Mono | 2.304 | SIL Open Font License 1.1 | `gui/assets/fonts/jetbrains-mono/JetBrainsMono-{Regular,Medium}.ttf`, `OFL.txt` | <https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304> (`JetBrainsMono-2.304.zip`, `fonts/ttf/`) |
 | Lucide icons | 1.52.0 (`lucide-static`) | ISC; the icons derived from Feather also MIT (both texts in `LICENSE`) | 58 SVGs in `gui/assets/icons/lucide/`, `LICENSE` | npm `lucide-static@1.52.0` (`package/icons/`) |
 | three.js (with its `OrbitControls`) | 0.187.0 | MIT (`THREE_LICENSE.txt`, the package's `LICENSE`) | `gui/assets/mission_view/three.bundle.min.js`, `THREE_LICENSE.txt` | npm `three@0.187.0`, bundled by esbuild 0.25.10 (`scripts/build_three_bundle.py`) |
-| NASA Blue Marble (SVS 2915) | 2004 release | public domain (NASA SVS; credit in `NASA_IMAGES.txt`) | `gui/assets/mission_view/earth_day_4k.jpg`, `earth_day_2k.jpg` (`earth_day_2k.jpg` also in the app icon, `gui/icons.py`) | <https://svs.gsfc.nasa.gov/2915>: `bluemarble-west-4096.png`, `bluemarble-east-4096.png` (`scripts/prepare_mission_view_textures.py`) |
+| NASA Blue Marble: Next Generation, July 2004, topography and bathymetry | 2005 release, 500 m | NASA Earth Observatory image use policy (credit in `NASA_IMAGES.txt`; `docs/legal/DATA_TERMS.md` item 10) | `gui/assets/mission_view/earth_day_tiles/*.tiles`, `earth_day_4k.jpg`, `earth_day_2k.jpg` (`earth_day_2k.jpg` also in the app icon, `gui/icons.py`) | <https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/>: `world.topo.bathy.200407.3x21600x21600.{A1..D2}.jpg` (`scripts/prepare_mission_view_textures.py`) |
 | NASA Deep Star Maps 2020 (SVS 4851) | 2020 release | public domain (NASA SVS; credit in `NASA_IMAGES.txt`) | `gui/assets/mission_view/stars_4k.jpg`, `stars_2k.jpg`, `NASA_IMAGES.txt` | <https://svs.gsfc.nasa.gov/4851>: `starmap_2020_4k.exr` (same script) |
 | USGS maps of Mars, Mercury, Venus and the Moon | Viking 925 m, MESSENGER 665 m v3, Magellan C3-MDIR 2025 m, LROC WAC 100 m (June 2013) | public domain (credits in `PLANET_IMAGES.txt`; `docs/legal/DATA_TERMS.md` item 16) | `gui/assets/mission_view/{mars,mercury,venus,moon}_{4k,2k}.jpg`, `PLANET_IMAGES.txt` | <https://astrogeology.usgs.gov/search>, the files under "Checksums" (same script) |
 | Cassini's map of Jupiter | PIA07782 | JPL Image Use Policy (credit in `PLANET_IMAGES.txt`; item 16) | `gui/assets/mission_view/jupiter_{4k,2k}.jpg` | <https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/> (same script) |
@@ -81,16 +81,19 @@ recorded here and in `docs/DECISIONS.md`.
   scripts/build_three_bundle.py --check` rebuilds it and compares: the
   same bytes (checked 2026-11-10). A page opened from a `file://` URL
   cannot load ES modules, hence one script. The NASA images are resized
-  copies: Blue Marble's two 4096 x 4096 halves (west: -180 to 0 degrees,
-  east: 0 to 180 degrees, checked by eye) joined to 8192 x 4096 and
-  resized to 4096 x 2048 (JPEG quality 88) and 2048 x 1024 (quality 85);
+  copies: Blue Marble's eight pictures of 21600 x 21600, 90 degrees each,
+  resized to 16384 x 16384, the dark blue of the deep sea made lighter
+  (decision GLB-3), then halved three times, cut into squares of
+  512 x 512 (JPEG; decision GLB-2), and the whole Earth at 4096 x 2048
+  (JPEG quality 88) and 2048 x 1024 (quality 85);
   the star map's half-float linear values clipped to [0, 1], encoded with
   the sRGB curve, 4096 x 2048 and (2 x 2 averaged) 2048 x 1024, JPEG
   quality 85, in NASA's orientation (right ascension 0 h in the middle,
   increasing to the left). Pillow 13.0.0 and OpenEXR 3.5.3 made them;
   neither is a dependency of the app. The page's own `mission_view.html`
-  and `mission_view.js` are the app's code (EUPL-1.2). 4.4 MB in all, and
-  9.4 MB of maps of the other bodies (2026-12-27).
+  and `mission_view.js` are the app's code (EUPL-1.2). 4.7 MB in all,
+  90 MB of squares of the Earth (2026-12-29) and 9.4 MB of maps of the
+  other bodies (2026-12-27).
 
 ### Checksums (SHA-256)
 
@@ -103,8 +106,14 @@ Archives as downloaded:
 | `lucide-static-1.52.0.tgz` | `4d2aa079171e4eba4c704844b8b0c9edb6e4cfb2fb8bd86f7b14353994f04a87` (npm integrity `sha512-0zZYihAze4ZmUCcyNa9OkWYqn/Y5f9AdTh02AZIxMtP5ravcTTfoSIAnUPBH6ZvKxt+ZW28JB0ldzLRyD82fcw==`, checked) |
 
 | `three-0.187.0.tgz` | npm integrity `sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==` (in `scripts/three_bundle/package-lock.json`, checked by `npm ci`) |
-| `bluemarble-west-4096.png` (SVS 2915) | `c9fab796a66645bf03537522d9c152bd8af9ef97081de177b6fee2cd25a945d7` |
-| `bluemarble-east-4096.png` (SVS 2915) | `374c94c0d5060044c28fec4c72348cd15f5c06e039fc7a876cc241a0bd80798a` |
+| `world.topo.bathy.200407.3x21600x21600.A1.jpg` (NASA Earth Observatory) | `cda310b5a180c7a7da95a605bc3a3a3fa082ecf870e0d9ea48994813216bcb70` |
+| `world.topo.bathy.200407.3x21600x21600.B1.jpg` (NASA Earth Observatory) | `15d8ceb55676e6b3e7fdcd72217d1edd665b5e7f7396c606e7b98c427b28558e` |
+| `world.topo.bathy.200407.3x21600x21600.C1.jpg` (NASA Earth Observatory) | `ee8490ab1eb35d620d8d1ad8e69b3234c0b050e4eddb80e7232a2d165e475aa0` |
+| `world.topo.bathy.200407.3x21600x21600.D1.jpg` (NASA Earth Observatory) | `47480a4e98289d830adc689c32356771a83cd55a003cdbf32db7ade2a6609b56` |
+| `world.topo.bathy.200407.3x21600x21600.A2.jpg` (NASA Earth Observatory) | `1f0b66979774a6a5704d6e597024e80b9e1fe71ab64ca871d195763ae625ad02` |
+| `world.topo.bathy.200407.3x21600x21600.B2.jpg` (NASA Earth Observatory) | `37ce4c49ff093781eb1da10c14876cea317dfdf4d93af44d8e0c3b394bcd86d7` |
+| `world.topo.bathy.200407.3x21600x21600.C2.jpg` (NASA Earth Observatory) | `3237e61c6ed8eaab15d7cdf797b6de3ee5c62314aa05381478b76dabcba2660b` |
+| `world.topo.bathy.200407.3x21600x21600.D2.jpg` (NASA Earth Observatory) | `6883c2d0141b8165e0c336a3df7535bd494d56e75b0d1bce6d25719644237ea5` |
 | `starmap_2020_4k.exr` (SVS 4851) | `69b841cd048c2ef35543eb1c5819b322530e78aa4b0cab97ec1de3ef56a4ddcd` |
 | `Mars_Viking_ClrMosaic_global_925m.tif` (USGS) | `5b3c6bea36cec0ec65b9ce5927db6b1c555c5fae60a227c774f9fcaecdf5bb33` |
 | `Mercury_MESSENGER_ClrMosaic_global_665m_v3.tif` (USGS) | `dfd0af2895bc91b028576359b2a0da6c86b5381619fd8e6d58d7d62876362032` |
@@ -112,9 +121,9 @@ Archives as downloaded:
 | `Lunar_LRO_LROC-WAC_Mosaic_global_100m_June2013.tif` (USGS) | `87159ead1888ae31bb647e957ec60943022b707ec804cb5353a304575936fd55` |
 | `PIA07782.jpg` (NASA) | `6b835ddd8036ea9efd25def04f75aa60b69b096025a37eeae5e9b6978e0a2281` |
 
-The NASA originals were downloaded on 2026-11-10 from
-`https://svs.gsfc.nasa.gov/vis/a000000/a002900/a002915/` and
-`https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/`.
+The pictures of the Earth were downloaded on 2026-12-29 from the
+addresses in `scripts/prepare_mission_view_textures.py`, the star map on
+2026-11-10 from `https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/`.
 The maps of the planets and the Moon were downloaded on 2026-12-27 from
 the addresses in `scripts/prepare_mission_view_textures.py`. Pillow 12.2.0
 made the copies.
@@ -132,8 +141,18 @@ Files in the package:
 | `fonts/jetbrains-mono/OFL.txt` | `60d55f23c6ce05a81099a762cb67ca2c9b6ea251c7912720998b4c89ebfd4faa` (the release's text with one trailing space removed, for the repository's whitespace check) |
 | `mission_view/three.bundle.min.js` (769,928 bytes) | `cbe5b681be63dee0b83dda9946b5992c95be4372fddd8904789956d527a2ba4c` |
 | `mission_view/THREE_LICENSE.txt` | `8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc` |
-| `mission_view/earth_day_4k.jpg` (1,066,107 bytes) | `32f859e19f9ad25cd9fbca17350fd73766a6985c95c5c7fef4378324af4527b8` |
-| `mission_view/earth_day_2k.jpg` (259,363 bytes) | `7d5d8192d45944e0f196e21c80008de0853fa31b25a148fa8986cf236bb05c14` |
+| `mission_view/earth_day_4k.jpg` (1,199,581 bytes) | `a3997d5a26790747d29fd03756daf5ac5d3724efaab9c74ddfee26b83e259cf0` |
+| `mission_view/earth_day_2k.jpg` (303,143 bytes) | `fa04110c3a37ad1e01b5cbe370a719ca4f94ac905eb0c686bdfa1de87a59b684` |
+| `mission_view/earth_day_tiles/01.tiles` (8,989,110 bytes) | `a113d71addd20bb8ac9b725c2f5bcdb500bbb2805895797754abaca34e4d197c` |
+| `mission_view/earth_day_tiles/02.tiles` (8,963,313 bytes) | `5b42b85cfc57f7cce0d542af82e137101768c5a891ef18eee8a46a7f00f3f683` |
+| `mission_view/earth_day_tiles/03.tiles` (8,993,243 bytes) | `0b6225502e2182e74f07e06ef3751d1313078d7e7bb0faf1adac78cb6617ff84` |
+| `mission_view/earth_day_tiles/04.tiles` (9,011,754 bytes) | `bdcbe757cb5f6180763061f404c657dc9fb156fde76d7881320d211956143cec` |
+| `mission_view/earth_day_tiles/05.tiles` (9,010,344 bytes) | `24db8410b4514312324bd4eac060db71a283a3eca8baa6da160009166b9e8380` |
+| `mission_view/earth_day_tiles/06.tiles` (8,997,097 bytes) | `2ab1f2af48cd109f0956e7049b813a6f42fd46f330e9e2b1bc2cec4cbd30929a` |
+| `mission_view/earth_day_tiles/07.tiles` (9,000,513 bytes) | `826ddbb733cd03c34689f165d0e10249b24b59182ed29001a3c6679db7c8cc6f` |
+| `mission_view/earth_day_tiles/08.tiles` (8,962,169 bytes) | `41e6372ae8cdc945b1e46c26ba3732d3a60d9c637d1aa719a6861cc3df1e144d` |
+| `mission_view/earth_day_tiles/09.tiles` (9,009,540 bytes) | `14a16e45729dfe67d95d0421412a7e2cdb2449e0c8c121ce648f1a3341adfd4e` |
+| `mission_view/earth_day_tiles/10.tiles` (8,744,872 bytes) | `da1b3520a99074866a98c29d9b57577ae754037b1f1cc12b1a69f7c57e81ee7b` |
 | `mission_view/stars_4k.jpg` (1,969,330 bytes) | `84a3c7f1c3e3bc1c599bf3ba79b64713c752d69f26fecd1bbd6075d295038b44` |
 | `mission_view/stars_2k.jpg` (439,343 bytes) | `27ec5f012197a30cb34a8a68fadb71ba8e8cd175925c51eac36bcb5dc74a6da7` |
 | `mission_view/mars_4k.jpg` (858,732 bytes) | `e31c3e5cec2084b06e35bccde76df242ba11fdc650ab96655ab513b1fa2dca2b` |

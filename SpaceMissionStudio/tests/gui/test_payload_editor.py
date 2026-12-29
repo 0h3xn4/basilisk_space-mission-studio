@@ -202,7 +202,7 @@ def test_the_ground_track_of_an_altimeter_is_on_the_map(editor, qtbot):
 
 def test_the_beams_of_a_broadband_antenna_are_drawn(editor, qtbot):
     """Each beam's outline, in the colour of its part of the band; other kinds have no drawing (decision PAY-29)."""
-    from PySide6.QtGui import QColor
+    from PySide6.QtGui import QColor, QImage
 
     pytest.importorskip("Basilisk")
     from spacemissionstudio.gui.beam_pattern import BeamPattern
@@ -221,13 +221,16 @@ def test_the_beams_of_a_broadband_antenna_are_drawn(editor, qtbot):
     drawing.resize(500, 400)
     assert len(drawing.pattern.outlines_km) == 19 and set(drawing.pattern.group) == {0, 1, 2, 3}
     scale, below, _edges = drawing.view()
-    picture = drawing.grab().toImage()
+    zoom = 4  # so that the thin line covers whole pixels wherever the font puts the drawing
+    picture = QImage(drawing.size() * zoom, QImage.Format.Format_ARGB32)
+    picture.setDevicePixelRatio(zoom)
+    drawing.render(picture)
     for outline, group in zip(drawing.pattern.outlines_km[:4], drawing.pattern.group):
-        x, y = round(below.x() + scale * outline[0][0]), round(below.y() - scale * outline[0][1])
+        x, y = (int(zoom * value) for value in (below.x() + scale * outline[0][0], below.y() - scale * outline[0][1]))
         wanted = QColor(drawing.style["outlines"][group])
-        near = [picture.pixelColor(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+        near = [picture.pixelColor(x + dx, y + dy) for dx in range(-4, 5) for dy in range(-4, 5)]
         assert min(abs(c.red() - wanted.red()) + abs(c.green() - wanted.green()) + abs(c.blue() - wanted.blue())
-                   for c in near) < 60
+                   for c in near) < 6
 
 
 def test_a_wrong_cell_of_a_band_is_not_applied_and_is_named(editor):

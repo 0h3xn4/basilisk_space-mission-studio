@@ -43,6 +43,9 @@ _RING_OPACITY = 0.5  # [-] a station's visibility circle with no spacecraft in v
 _RING_CONTACT_OPACITY = 0.95  # [-] the same, while the spacecraft is in view
 _TRACK_OPACITY = 0.9  # [-] the ground track flown
 _FUTURE_TRACK_OPACITY = 0.6  # [-] the ground track still to come (dashed)
+_ORBIT_PX = 2.0  # [px] an orbit's width (C++ view; WebGL has no line wider than one pixel)
+_TRACK_PX = 2.0  # [px] a ground track's width (C++ view)
+_ARROW_PX = 2.5  # [px] the width of an arrow's shaft (C++ view)
 _TRACK_DASH_PX = (6, 4)  # [px] dash and gap of the track still to come, on screen
 
 
@@ -110,4 +113,5 @@ def mission_view_style(mode: str) -> dict:
         "footprint_opacity": _FOOTPRINT_OPACITY, "strip_opacity": _STRIP_OPACITY, "footprint_px": _FOOTPRINT_PX,
         "beam_opacity": _BEAM_OPACITY,
         "future_track_opacity": _FUTURE_TRACK_OPACITY, "track_dash_px": list(_TRACK_DASH_PX),
+        "orbit_px": _ORBIT_PX, "track_px": _TRACK_PX, "arrow_px": _ARROW_PX,
     }
