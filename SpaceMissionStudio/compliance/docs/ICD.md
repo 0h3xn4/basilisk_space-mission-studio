@@ -135,10 +135,11 @@ See SRS section 4 for the software overview.
 | ICD-10 | A software-in-the-loop run exchanges frames of the SIL transport contract, version 1 (`SIL_CONTRACT.md` in every export), between the tool and the flight-software program it started: HELLO with the program's ports and layout hashes, RESET, one STEP and OUTPUT per step, ERROR, BYE. | SRS-F-19 |
 | ICD-11 | A spacecraft's 3D model reads Wavefront `.obj` meshes (and their `.mtl` colours) and mass-property files in JSON or CSV, as defined in 5.3.11, and writes `.obj`/`.mtl` on request. | SRS-F-20 |
 | ICD-12 | A spacecraft's 3D model is built or updated from an IDM-CIC model file (`.idm`, IDM-CIC (c) CNES), read only, as defined in 5.3.12. | SRS-F-28 |
+| ICD-13 | A run exchanges CCSDS space packets with a ground tool on the same computer, as defined in 5.3.13. An XTCE 1.2 file describes them. | SRS-F-33 |
 
 The interfaces are of three kinds:
 
-- **Software to software:** ICD-04 to ICD-12.
+- **Software to software:** ICD-04 to ICD-13.
 - **Software to hardware:** none. The tool uses only the host computer.
 - **Man-machine:** the GUI and the CLI (ICD-02). The SUM describes the
   GUI.
@@ -166,6 +167,7 @@ is data that it writes.
 | ICD-10 | Software-in-the-loop link | In and out | Binary frames over a byte stream | SIL transport contract, version 1 | `spacemissionstudio.sil` |
 | ICD-11 | 3D-model files | In; `.obj` and `.mtl` also out | Wavefront OBJ and MTL; JSON or CSV | Wavefront OBJ; the app's own | `spacemissionstudio.model3d` |
 | ICD-12 | IDM-CIC model files | In | ZIP archive with `model.xml` | IDM-CIC 3.4 and 3.5 (© CNES) | `spacemissionstudio.idm`, `spacemissionstudio.idm_import` |
+| ICD-13 | Ground link | Telemetry out; commands in, on request | Space packets over TCP or UDP; XTCE file | CCSDS 133.0-B, 301.0-B (CUC); XTCE 1.2 | `spacemissionstudio.ground_link`, `cpp/ground_link`, `cpp/link` |
 
 #### 5.3.1 Scenario file (ICD-01)
 
@@ -1421,6 +1423,20 @@ When the user chooses them:
   capacity (`PowerConfig`, made when needed), with an `ImportRecord` of
   target `power`.
 
+#### 5.3.13 Ground link (ICD-13)
+
+| Item | Definition |
+|---|---|
+| Service | `run --ground-link`, `sil --ground-link` or **Run › Run › Ground link** starts it for one run. `ground-link files` writes the files that a ground tool needs. |
+| Parties | The run is the TCP server, or it sends UDP datagrams. The ground tool is a separate program that the user starts. The app never starts one. |
+| Address | 127.0.0.1 only. The first spacecraft has the port that the user gives, each other one the next port. With UDP, commands come to a port of their own. |
+| Telemetry | One space packet for each kind of data and spacecraft, at the intervals of the scenario's `ground_link`. `EVENT` and `COMMAND_ANSWER` packets go out when they occur. |
+| Commands | Space packets to the APID that the XTCE file names. They act only with `--ground-commands`. The answer has the step and the reason of a refusal. |
+| Record | `ground_commands_<spacecraft>.txt`: the step's time [ns], the command and its numbers, one line for each command that acted. `--repeat-commands` reads it. |
+| Normative definition | [The ground link](../../docs/models/ground-link.md): the bytes of a packet, the time code, the events, the commands and the refusals. For each scenario, its `ground_link.xtce.xml`. |
+| Time | TAI in CUC, with a step of 60 ns, and the simulation time in nanoseconds. |
+| Errors | Bytes that are not a space packet end the connection. The run waits a limited time for a tool that does not read (`ground_link.send_limit_s`). Then it goes on without the link and says so. |
+
 ## 6 Validation requirements (E.2.1<6>)
 
 | ID | Method | Evidence |
@@ -1437,6 +1453,7 @@ When the user chooses them:
 | ICD-10 | T | `tests/test_sil_contract.py` (both sides of the frames, every refusal), `tests/test_sil.py` (the C harness against the Python side) |
 | ICD-11 | T | `tests/test_model3d.py` (reading, writing, limits, malformed files), `tests/test_model3d_model.py` (mass-property files) |
 | ICD-12 | T | `tests/test_idm_reader.py` (archive refusals, values, graph), `tests/test_idm_import.py` (what is written, the record, re-import) |
+| ICD-13 | T | `cpp/tests/test_native_ground_link.py`, `cpp/tests/test_second_reader.py` (the bytes against the XTCE file), `cpp/tests/test_ground_link_run.py`, `cpp/tests/test_ground_commands.py`, `cpp/tests/test_ground_tools.py` |
 
 T: test. I: inspection.
 
@@ -1453,5 +1470,6 @@ T: test. I: inspection.
   | ICD-10 | The SIL link | SRS-F-19 |
   | ICD-11 | The 3D-model files | SRS-F-20 |
   | ICD-12 | The IDM-CIC model files | SRS-F-28 |
+  | ICD-13 | The ground link | SRS-F-33 |
 - **Further:** the CCSDS items are traced in
   `compliance/traceability_matrix.csv`.

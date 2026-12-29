@@ -111,26 +111,17 @@ The owner put three items here on 2026-12-27, to start after the
 multi-body simulation. The first one, the rule on Python in time-critical
 features, is in "Done". These two follow, in this order.
 
-- **Ground link, phase 2: in work.** The owner gave a brief
-  on 2026-12-27. It comes after the rule on Python (decision NP-1).
-  - Goal: a ground tool shows a run and commands it. A run sends its
-    telemetry as CCSDS space packets. These are the ports of the flight
-    software, the state of the spacecraft and the events. Today only the
-    ports go out, and nothing comes in.
-  - Commands: a ground tool sends CCSDS command packets. SMS records each
-    one with its simulation time, so that a replay gives the same run.
-  - Neutral: SMS depends on standards, not on one ground tool. One XTCE
-    file describes all packets and commands. An optional writer makes the
-    configuration files of a tool, Yamcs first.
-  - Limits: SMS contains no code of a ground tool. The link is C++, on
-    this computer only. Without the link, no result changes.
-  - Result of phase 1: one pull request with the brief, the trial and the
-    design. It has no production code.
-  - Approved: on 2026-12-29 the owner approved the design with all its
-    recommendations (decisions GL-11 to GL-20). Phase 2 builds it in six
-    milestones: `docs/ground-link/GROUND_LINK_PLAN.md`, section 12.
-
-  The C++ code for packets and transport must also fit the link to cFS below.
+- **Ground link: built, with these items left.** A run sends its telemetry
+  to a ground tool, takes commands from it and repeats a run with them
+  (`docs/models/ground-link.md`, decisions GL-1 to GL-64). Its C++ code for
+  packets and transport must also fit the link to cFS below.
+  - Before the release that has it: a person who does not know Yamcs does the
+    how-to `docs/user-manual/ground-link.md` once. Write down the steps that
+    were not clear and the time (GL-17).
+  - Later: a ground tool on another computer (GL-14), commands for the
+    pointing mode (GL-19), a pace for a run without the 3D view.
+  - Left out: OpenC3 COSMOS, because its licence is not an open-source one
+    (GL-20).
 - **An interface to NASA's core Flight System (cFS).** The owner gave a brief
   on 2026-12-27. It comes after the ground link, with the same gate.
   Phase 1 is a trial and a design in one pull request, and it waits for

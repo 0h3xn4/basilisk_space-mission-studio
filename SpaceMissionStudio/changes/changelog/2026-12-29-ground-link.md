@@ -50,3 +50,10 @@
 
 - **The telemetry of a SIL run leaves from C++** (ground link, milestone
   2). `sil --telemetry-port` sends the same bytes as before.
+
+### Documentation
+
+- **The ground link in the requirements, the interface document and the
+  security analysis** (ground link, milestone 6): SRS-F-33, ICD-13 and S-20.
+  A check in the installer builds makes sure that no code of a ground tool is
+  in a package.

@@ -629,13 +629,25 @@ def link_duplicate_libraries(dest: Path) -> list[str]:
     return sorted(linked)
 
 
+def _tool(path: Path):
+    """The script ``path`` of this checkout as a module."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("smstudio_" + path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _licences_tool():
     """``packaging/legal/licences.py``, loaded from this checkout."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("smstudio_licences", _LEGAL / "licences.py")
-    licences = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(licences)
-    return licences
+    return _tool(_LEGAL / "licences.py")
+
+
+def ground_tool_gate(dest: Path) -> None:
+    """Stops the build when the bundle has code of a ground tool (``check_no_ground_tool.py``)."""
+    found = _tool(_PACKAGING / "check_no_ground_tool.py").findings(dest)
+    if found:
+        raise SystemExit("code of a ground tool or a build tool in the bundle: " + "; ".join(found[:40]))
 
 
 #: The C++ libraries of the app (build_core.sh), and the check that the bundled Python can use each of them.
@@ -797,6 +809,7 @@ def bundle(platform: str, dest: Path, wheel: Path, constraints: Path, cache: Pat
     (dest / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (dest / SBOM_NAME).write_text(json.dumps(sbom(platform, manifest, report), indent=2) + "\n", encoding="utf-8")
     licence_gate(platform, dest, licence_mode or "fail")
+    ground_tool_gate(dest)
     return manifest
 
 
