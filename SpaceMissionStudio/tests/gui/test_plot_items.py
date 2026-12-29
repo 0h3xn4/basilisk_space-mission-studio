@@ -113,14 +113,14 @@ def test_the_timeline_draws_no_event_in_the_accent(qtbot, restored_theme):
     from spacemissionstudio.gui.event_timeline_widget import GanttView, kind_colour
     from spacemissionstudio.gui.theme import TOKENS, apply_theme, tokens
 
-    kinds = event_model.KINDS + event_model.MODEL_KINDS + event_model.THERMAL_KINDS + event_model.PLAN_KINDS
+    kinds = event_model.ALL_KINDS
     for mode in tokens.MODES:
         apply_theme(restored_theme, mode)
         for kind in kinds:
             colour = kind_colour(kind)
             assert colour not in _reserved(TOKENS), (mode, kind, colour)
             assert tokens.contrast(colour, TOKENS["bg.surface"]) >= 3.0, (mode, kind)
-        extra = event_model.MODEL_KINDS + event_model.THERMAL_KINDS + event_model.PLAN_KINDS
+        extra = event_model.ALL_KINDS[len(event_model.KINDS):]
         shown = [event_model.Event(kind, "sat-1", 600.0 * i, 600.0 * i + 1800.0, kind) for i, kind in enumerate(extra)]
         view = GanttView()
         qtbot.addWidget(view)

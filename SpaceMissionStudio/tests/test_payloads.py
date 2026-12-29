@@ -331,5 +331,5 @@ def test_the_command_prints_the_design_case_and_refuses_what_is_not_there(capsys
     assert main(["payloads", str(path)]) == 0
     text = capsys.readouterr().out
     assert "Swath" in text and "panchromatic" in text and "Along" not in text
-    assert main(["payloads", str(path), "--payload", "radar"]) == 1
-    assert "no payload 'radar', only camera" in capsys.readouterr().err
+    assert main(["payloads", str(path), "--payload", "sonar"]) == 1
+    assert "no payload 'sonar', only camera, radar" in capsys.readouterr().err

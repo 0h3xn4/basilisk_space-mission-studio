@@ -35,6 +35,9 @@ _GRID_ALPHA = 0.35  # [-] the latitude and longitude lines over the image
 _NIGHT_ALPHA = 0.45  # [-] the night side's shade
 _FUTURE_ALPHA = 0.75  # [-] a ground track still to come (dashed)
 _RING_ALPHA = 0.55  # [-] a visibility circle with no spacecraft in view
+_FOOTPRINT_ALPHA = 0.35  # [-] the ground a camera sees now, inside its outline
+_STRIP_ALPHA = 0.35  # [-] the ground it has covered so far
+_FOOTPRINT_PX = 2  # [px] the outline's width
 _TRACK_PX = 2  # [px] a ground track's width
 _RING_PX = 1  # [px] a visibility circle's width; doubled while a spacecraft is in view
 _LINK_PX = 2  # [px] a station's line to the spacecraft it sees
@@ -53,6 +56,7 @@ def ground_map_style(mode: str) -> dict:
         "night_alpha": _NIGHT_ALPHA, "future_alpha": _FUTURE_ALPHA, "ring_alpha": _RING_ALPHA,
         "margin": t["bg.canvas"], "panel": t["bg.raised"], "panel_border": t["border.subtle"],
         "text": t["text.primary"], "text_secondary": t["text.secondary"],
+        "footprint_alpha": _FOOTPRINT_ALPHA, "strip_alpha": _STRIP_ALPHA, "footprint_px": _FOOTPRINT_PX,
         "track_px": _TRACK_PX, "ring_px": _RING_PX, "link_px": _LINK_PX, "marker_px": _MARKER_PX,
         "glyph_px": _GLYPH_PX, "dash": _DASH, "border_px": BORDER, "radius_px": RADIUS["control"],
         "pad_px": SPACE["xs"], "gap_px": SPACE["sm"],

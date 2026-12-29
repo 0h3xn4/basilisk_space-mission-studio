@@ -114,6 +114,7 @@ struct Item
     double gap = 0.0;
     int first = 0;
     int count = -1; ///< points, or -1 for all
+    int layer = 0;  ///< 1 to 255: items of one number colour each place once, however often they cover it; 0: each time
 };
 
 struct Scene

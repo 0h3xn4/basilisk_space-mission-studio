@@ -17,9 +17,10 @@
 #
 """Scenario › Payloads: the instruments that the mission is flown for and
 who carries them (:class:`schema.payloads.PayloadConfig`, schema 45,
-decisions PAY-1 to PAY-6). A list with Add and Remove, the selected
-payload's form under it (:class:`InlineForm`, as Scenario › Contact), and
-under that what it gives (:class:`payload_result.PayloadResultSection`).
+decisions PAY-1 to PAY-10). A list with Add (a menu with the kinds) and
+Remove, the selected payload's form under it (:class:`InlineForm`, as
+Scenario › Contact; its rows are in :mod:`gui.payload_specs`), and under
+that what it gives (:class:`payload_result.PayloadResultSection`).
 
 A payload changes nothing in a run: the page says so."""
 
@@ -28,139 +29,68 @@ from __future__ import annotations
 import copy
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QDialog, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QDialog, QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu,
+                               QPushButton, QVBoxLayout, QWidget)
 
 from ..schema import payloads as schema
 from .data_handling_editor import _TableEditor
 from .feedback import show_toast
 from .field_paths import tag
 from .inline_form import InlineForm
-from .operations_inputs import RecordForm, Spec, help_of
+from .operations_inputs import RecordForm, help_of
+from .payload_specs import CARRIER, FORMS, KIND_LABELS, LISTS, NEW, ListSpec, add_entries
 from .theme import set_role
 from .widgets import EmptyStack, EmptyState
 
 #: What the page says about every payload.
-LIMITS = ("A payload changes nothing in a run. Its numbers are for a clear sky and perfect optics, so a real camera is "
-          "less sharp.")
+LIMITS = "A payload changes nothing in a run. Its numbers are those of an ideal instrument, so a real one is worse."
 
-KIND_LABELS = (("optical", "Camera (sunlight)"),)
-SCAN_LABELS = (("line", "Line scan (the flight makes the image)"), ("frame", "Frames (one picture at a time)"))
+class ListTable(_TableEditor):
+    """The entries of a list in a kind's record (a camera's bands), one per
+    row, with the columns of its :class:`payload_specs.ListSpec`."""
 
+    def __init__(self, spec: ListSpec, parent: QWidget | None = None):
+        super().__init__([column.header for column in spec.columns], parent)
+        self.spec = spec
+        for index, column in enumerate(spec.columns):
+            self.table.horizontalHeaderItem(index).setToolTip(column.tip)
+        self.table.setAccessibleName(spec.title)
 
-def _frame(value_of) -> bool:
-    return value_of("optical.scan") == "frame"
-
-
-CARRIER = (
-    Spec("name", "Name", "text", "The name of the payload, for the command line and its files."),
-    Spec("kind", "Kind", "choice", "What the payload is.", choices=KIND_LABELS),
-    Spec("spacecraft", "Carried by", "checks", "The spacecraft that carry it. None ticked: every spacecraft.",
-         names="spacecraft"),
-    Spec("equipment", "Mounted equipment", "names", "A camera or an antenna of the 3D model, for its look direction.",
-         names="equipment", blank="(none: the look direction below)"),
-    Spec("boresight_b", "Look direction [-] (body frame)", "vector", "Used when no equipment is given.", decimals=4,
-         step=0.1, when=lambda value_of: not value_of("equipment")),
-    Spec("along_b", "Flight direction [-] (body frame)", "vector", "The body direction that lies along the flight "
-         "direction on the ground. A line of pixels is across it.", decimals=4, step=0.1),
-    Spec("", "Design case", "title"),
-    Spec("altitude_km", "Altitude [km]", "number", "Not ticked: the mean altitude of the first carrier's orbit.",
-         optional=True, low=0.001, high=1.0e6, decimals=3, step=10.0),
-    Spec("off_nadir_deg", "Angle off nadir [deg]", "number", "To the right of the flight direction; negative: to the "
-         "left.", low=-89.0, high=89.0, decimals=2),
-    Spec("power_w", "Power at work [W]", "number", "What it draws while it works.", low=0.0, high=1.0e5, decimals=1,
-         step=10.0),
-    Spec("standby_power_w", "Power in standby [W]", "number", "What it draws the rest of the time.", low=0.0, high=1.0e5,
-         decimals=1, step=10.0),
-    Spec("duty_cycle", "Duty cycle [-]", "number", "The part of an orbit in which it works: 0.1 is 10 %.", low=0.0,
-         high=1.0, decimals=4, step=0.05),
-)
-
-OPTICAL = (
-    Spec("", "Camera", "title"),
-    Spec("optical.scan", "How it takes images", "choice", "A line scanner has lines of pixels across the flight "
-         "direction. A frame camera has a rectangle of pixels.", choices=SCAN_LABELS),
-    Spec("optical.aperture_mm", "Aperture", "number", "The diameter of the entrance pupil.", low=0.01, high=2.0e4,
-         decimals=2, step=10.0, suffix="mm"),
-    Spec("optical.focal_length_mm", "Focal length", "number", "A longer one gives smaller pixels on the ground and a "
-         "narrower strip.", low=0.01, high=1.0e6, decimals=2, step=10.0, suffix="mm"),
-    Spec("optical.obscuration", "Central obstruction [-]", "number", "The diameter of the secondary mirror over the "
-         "aperture's: 0 for a lens.", low=0.0, high=0.95, decimals=3, step=0.05),
-    Spec("optical.transmission", "Transmission [-]", "number", "Of the optics with the filter.", low=0.001, high=1.0,
-         decimals=3, step=0.05),
-    Spec("optical.pixel_pitch_um", "Pixel pitch", "number", "The distance from pixel to pixel. A band can have its own.",
-         low=0.01, high=1000.0, decimals=3, suffix="µm"),
-    Spec("optical.pixels_across", "Pixels across [-]", "int", "In a line, across the flight direction.", low=1,
-         high=1000000, step=100),
-    Spec("optical.pixels_along", "Pixels along [-]", "int", "Of a frame, along the flight direction.", low=1,
-         high=1000000, step=100, when=_frame),
-    Spec("optical.integration_ms", "Integration time [ms]", "number", "In which one stage takes light. Not ticked: the "
-         "time in which the image moves by one pixel. A frame camera needs it.", optional=True, low=0.0001, high=1.0e6,
-         decimals=4, step=0.1),
-    Spec("optical.rate_error_deg_s", "Rate error [deg/s]", "number", "What the pointing turns too much while the pixels "
-         "take light.", low=0.0, high=10.0, decimals=6, step=0.001),
-    Spec("optical.read_noise_e", "Read noise", "number", "Root mean square, once for each value.", low=0.0, high=1.0e5,
-         decimals=2, suffix="e⁻"),
-    Spec("optical.dark_current_e_s", "Dark current", "number", "Of a pixel, at the detector's temperature.", low=0.0,
-         high=1.0e9, decimals=3, step=10.0, suffix="e⁻/s"),
-    Spec("optical.full_well_e", "Full well", "number", "The most electrons that a pixel holds.", low=1.0, high=1.0e10,
-         decimals=0, step=1000.0, suffix="e⁻"),
-    Spec("optical.bits", "Bits of a pixel [-]", "int", "Of the converter.", low=1, high=32),
-    Spec("optical.compression", "Compression [-]", "number", "The data before over the data after: 1 is none.", low=1.0,
-         high=1000.0, decimals=2, step=0.5),
-    Spec("optical.min_sun_elevation_deg", "Lowest Sun [deg]", "number", "The elevation of the Sun at the place, for a "
-         "picture. A lower Sun gives none.", low=-90.0, high=90.0, decimals=1, step=5.0),
-)
-
-# (header, field, its tooltip); the name is text, an empty pixel is the camera's
-_BAND_COLUMNS = (
-    ("Name", "name", "The band's name."),
-    ("Middle [nm]", "center_nm", "The wavelength in the middle of the band."),
-    ("Width [nm]", "width_nm", "The width of the band."),
-    ("Radiance [W/(m² sr µm)]", "radiance_w_m2_sr_um", "The light at the camera for which the signal-to-noise ratio "
-                                                        "counts."),
-    ("Quantum efficiency", "quantum_efficiency", "The electrons for each photon that reaches the pixel."),
-    ("Pixel [µm]", "pixel_pitch_um", "The pixel pitch of this band. Empty: the camera's."),
-    ("Stages", "tdi_stages", "The lines that add up the light of one place (TDI): 1 is none."),
-)
-
-
-class BandTableWidget(_TableEditor):
-    """The bands of a camera, one per row."""
-
-    def __init__(self, parent: QWidget | None = None):
-        super().__init__([header for header, _field, _tip in _BAND_COLUMNS], parent)
-        for column, (_header, _field, tip) in enumerate(_BAND_COLUMNS):
-            self.table.horizontalHeaderItem(column).setToolTip(tip)
-        self.table.setAccessibleName("Bands")
-
-    def from_list(self, bands: list) -> None:
+    def from_list(self, items: list) -> None:
         self.table.setRowCount(0)
-        for band in bands:
-            values = [getattr(band, field) for _header, field, _tip in _BAND_COLUMNS]
+        for item in items:
+            values = [getattr(item, column.field) for column in self.spec.columns]
             self._append_row(["" if value is None else value if isinstance(value, str) else f"{value:.12g}"
                               for value in values])
 
     def to_list(self) -> list:
-        """Raises ValueError naming the cell when a number doesn't parse."""
-        bands = []
+        """Raises ValueError naming the cell when a number doesn't parse, or a list that needs a row is empty."""
+        noun = self.spec.noun
+        items = []
         for row in range(self.table.rowCount()):
-            values = {"name": self._cell(row, 0)}
-            for column, (_header, field, _tip) in enumerate(_BAND_COLUMNS[1:], start=1):
-                empty = field == "pixel_pitch_um" and not self._cell(row, column)
-                values[field] = None if empty else self._number(row, column, "Band")
-            if values["tdi_stages"] != int(values["tdi_stages"]):
-                raise ValueError(f"Band row {row + 1}: Stages must be a whole number")
-            values["tdi_stages"] = int(values["tdi_stages"])
-            bands.append(schema.OpticalBandConfig(**values))
-        return bands
+            values = {}
+            for index, column in enumerate(self.spec.columns):
+                if column.kind == "text":
+                    values[column.field] = self._cell(row, index)
+                    continue
+                empty = column.kind == "optional" and not self._cell(row, index)
+                value = None if empty else self._number(row, index, noun.capitalize())
+                if column.kind == "int":
+                    if value != int(value):
+                        raise ValueError(f"{noun.capitalize()} row {row + 1}: {column.header} must be a whole number")
+                    value = int(value)
+                values[column.field] = value
+            items.append(self.spec.record(**values))
+        if not items and self.spec.needed:
+            raise ValueError(f"the payload needs a {noun}")
+        return items
 
     def _on_add(self) -> None:
         names = {self._cell(row, 0) for row in range(self.table.rowCount())}
         number = self.table.rowCount() + 1
-        while f"band-{number}" in names:
+        while f"{self.spec.noun}-{number}" in names:
             number += 1
-        self._append_row([f"band-{number}", "665", "30", "100", "0.7", "", "1"])
+        self._append_row([f"{self.spec.noun}-{number}", *self.spec.new])
 
 
 class PayloadDialog(QDialog):
@@ -173,17 +103,18 @@ class PayloadDialog(QDialog):
         layout = QVBoxLayout(self)
         columns = QHBoxLayout()
         self.forms = [RecordForm(specs, item, lambda what: names.get(what, []), help_of(schema.PayloadConfig))
-                      for specs in (CARRIER, OPTICAL)]
+                      for specs in (CARRIER, FORMS[item.kind])]
         for form in self.forms:
             columns.addWidget(form, 1)
             columns.setAlignment(form, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(columns)
-        layout.addWidget(set_role(QLabel("Bands"), role="section-title"))
-        self.bands = BandTableWidget()
-        for widget in (self.bands.table, self.bands.add_button, self.bands.remove_button):
-            tag(widget, "optical.bands")
-        self.bands.from_list(item.optical.bands)
-        layout.addWidget(self.bands)
+        self.lists = [ListTable(spec) for spec in LISTS.get(item.kind, ())]
+        for table in self.lists:
+            layout.addWidget(set_role(QLabel(table.spec.title), role="section-title"))
+            for widget in (table.table, table.add_button, table.remove_button):
+                tag(widget, f"{item.kind}.{table.spec.field}")
+            table.from_list(getattr(item.design, table.spec.field))
+            layout.addWidget(table)
         self.resize(self.sizeHint())
 
     def to_dataclass(self) -> schema.PayloadConfig:
@@ -193,11 +124,10 @@ class PayloadDialog(QDialog):
             item = form.read(item)
         if not item.name:
             raise ValueError("a payload needs a name")
-        bands = self.bands.to_list()
-        if not bands:
-            raise ValueError("a camera needs a band")
-        if bands != item.optical.bands:
-            item.optical.bands = bands
+        for table in self.lists:
+            entries = table.to_list()
+            if entries != getattr(item.design, table.spec.field):
+                setattr(item.design, table.spec.field, entries)
         return item
 
 
@@ -221,16 +151,20 @@ class PayloadListWidget(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.list_widget = QListWidget()
-        self.empty_state = EmptyState("No payload", "Add a camera to see its ground resolution, swath, signal-to-noise "
-                                      "ratio and data, at a design altitude and along a run.", "Add camera", compact=True)
-        self.empty_state.button.clicked.connect(self._on_add)
+        self.empty_state = EmptyState("No payload", "Add an instrument to see what it gives, at a design altitude and along "
+                                      "a run: its resolution, swath, signal, data and power.", "Add", compact=True)
         self.list_stack = EmptyStack(self.list_widget, self.empty_state, fit_rows=True)
         layout.addWidget(self.list_stack)
         row = QHBoxLayout()
         self.add_button = QPushButton("Add")
-        self.add_button.setToolTip("Add a camera: its form opens below.")
+        self.add_button.setToolTip("Add a payload of the kind that you choose: its form opens below. Its kind stays.")
         self.remove_button = QPushButton("Remove")
-        self.add_button.clicked.connect(self._on_add)
+        self.add_menu = QMenu(self)
+        for index, (_kind, label, _noun, _values) in enumerate(add_entries()):
+            self.add_menu.addAction(label).setData(index)
+        self.add_menu.triggered.connect(lambda action: self._add_entry(*add_entries()[action.data()]))
+        for button in (self.add_button, self.empty_state.button):
+            button.setMenu(self.add_menu)
         self.remove_button.clicked.connect(self._on_remove)
         row.addWidget(self.add_button)
         row.addWidget(self.remove_button)
@@ -277,14 +211,19 @@ class PayloadListWidget(QWidget):
             self.list_widget.blockSignals(blocked)
         self._on_row()
 
-    def _on_add(self) -> None:
-        """A camera on every spacecraft; its form opens."""
+    def add(self, kind: str) -> None:
+        """A payload of ``kind`` as the first entry of the menu for it makes one."""
+        self._add_entry(*next(entry for entry in add_entries() if entry[0] == kind))
+
+    def _add_entry(self, kind: str, _label: str, noun: str, values: dict) -> None:
+        """A payload of ``kind`` on every spacecraft, with ``values`` in its record; its form opens."""
         self.inline.flush()
         names = {item.name for item in self._items}
-        number = len(self._items) + 1
-        while f"camera-{number}" in names:
+        number = 1
+        while f"{noun}-{number}" in names:
             number += 1
-        item = schema.PayloadConfig(name=f"camera-{number}", optical=schema.OpticalConfig())
+        item = schema.PayloadConfig(name=f"{noun}-{number}", kind=kind, **{kind: schema.KIND_RECORDS[kind](**values)},
+                                    **NEW.get(kind, {}))
         self._items.append(item)
         self._refresh_list()
         self.list_widget.setCurrentRow(len(self._items) - 1)
@@ -327,12 +266,14 @@ class PayloadListWidget(QWidget):
         self.inline.discard()
         self._items = list(section.items) if section is not None else []
         self._refresh_list()
+        self.inline.show_row(self.list_widget.currentRow())  # the row that stays selected keeps its form
 
 
 class PayloadsGroup(QGroupBox):
-    """Scenario › Payloads: the list with its form, and what the selected payload gives."""
+    """Scenario › Payloads: the list with its form, what the selected payload gives, and passing it on to the run."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
+        from .payload_pass_on import PassOnSection
         from .payload_result import PayloadResultSection
 
         super().__init__("Payloads", parent)
@@ -343,4 +284,8 @@ class PayloadsGroup(QGroupBox):
         self.list.selected.connect(self.result.show_payload)
         layout.addWidget(self.list)
         layout.addWidget(self.result)
+        self.pass_on = PassOnSection()
+        self.pass_on.hide()  # until there are numbers
+        self.result.shown.connect(self.pass_on.show_case)
+        layout.addWidget(self.pass_on)
         layout.addStretch(1)

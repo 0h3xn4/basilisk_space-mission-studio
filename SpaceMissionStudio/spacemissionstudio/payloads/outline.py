@@ -23,11 +23,14 @@ from __future__ import annotations
 
 import numpy as np
 
-from .design import half_angles_deg
+from .design import KINDS, half_angles_deg
 from .geometry import PayloadError
 
 _EDGE_DEG = 5.0  # [deg] at most between two directions of an outline
 _PER_SIDE = 48  # [-] at most
+#: [deg] From the look direction to the edge of what is drawn, at least. A line of pixels or a laser spot is only metres
+#: wide: the globe would not show it, and a target could fall between two steps along the way.
+LEAST_DRAWN_DEG = 0.1
 
 
 def _unit(vector) -> np.ndarray:
@@ -75,3 +78,18 @@ def directions_b(payload, spacecraft) -> np.ndarray:
     body frame of its carrier ``spacecraft`` (:func:`rectangle`)."""
     across, along = half_angles_deg(payload)
     return rectangle(across, along) @ axes(payload, spacecraft)
+
+
+def drawn_b(payload, spacecraft) -> tuple[np.ndarray, np.ndarray] | None:
+    """The edge of what the globe and the map draw of ``payload``, as :func:`directions_b` but at least
+    :data:`LEAST_DRAWN_DEG` to each side, and its look direction; None for a kind that is not drawn."""
+    form = KINDS[payload.kind].outline
+    if not form:
+        return None
+    along, right, look = axes(payload, spacecraft)
+    half = [min(max(angle, LEAST_DRAWN_DEG), 89.0) for angle in half_angles_deg(payload)]  # across, along
+    if form == "rectangle":
+        return rectangle(*half) @ np.array([along, right, look]), look
+    turn = 2.0 * np.pi * np.arange(_PER_SIDE) / _PER_SIDE
+    side = np.cos(turn)[:, None] * along + np.sin(turn)[:, None] * right
+    return np.cos(np.radians(half[0])) * look + np.sin(np.radians(half[0])) * side, look

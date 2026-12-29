@@ -31,8 +31,8 @@ class QThread;
 #define SMS_GL_1(use) \
     use(glBindTexture) use(glBlendFunc) use(glClear) use(glClearColor) use(glDeleteTextures) use(glDepthMask) \
     use(glDisable) use(glDrawArrays) use(glDrawElements) use(glEnable) use(glGenTextures) use(glGetError) \
-    use(glGetIntegerv) use(glGetString) use(glPixelStorei) use(glPolygonMode) use(glReadPixels) use(glTexImage2D) \
-    use(glTexParameteri) use(glViewport)
+    use(glGetIntegerv) use(glGetString) use(glPixelStorei) use(glPolygonMode) use(glReadPixels) use(glStencilFunc) \
+    use(glStencilOp) use(glTexImage2D) use(glTexParameteri) use(glViewport)
 #define SMS_GL_3(use) \
     use(glActiveTexture, ACTIVETEXTURE) use(glAttachShader, ATTACHSHADER) use(glBindBuffer, BINDBUFFER) \
     use(glBindFramebuffer, BINDFRAMEBUFFER) use(glBindRenderbuffer, BINDRENDERBUFFER) \
