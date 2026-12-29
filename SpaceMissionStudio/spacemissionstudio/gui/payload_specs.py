@@ -27,14 +27,15 @@ from .operations_inputs import Spec
 
 #: The kinds in the order of the Add menu, and in the list.
 KIND_LABELS = (("optical", "Camera (sunlight)"), ("infrared", "Thermal infrared camera"), ("radar", "Imaging radar (SAR)"),
-               ("receiver", "Signal receiver"))
+               ("receiver", "Signal receiver"), ("occultation", "Weather profiles from GNSS (radio occultation)"))
 #: What a new payload of a kind is named after.
-NOUNS = {"optical": "camera", "infrared": "infrared", "radar": "radar", "receiver": "receiver"}
+NOUNS = {"optical": "camera", "infrared": "infrared", "radar": "radar", "receiver": "receiver", "occultation": "profiler"}
 #: The shared values of a new payload that are not the defaults of the record.
 NEW: dict[str, dict] = {
     "infrared": {"power_w": 60.0, "standby_power_w": 45.0, "duty_cycle": 0.5},
     "radar": {"off_nadir_deg": 30.0, "power_w": 1500.0, "standby_power_w": 100.0, "duty_cycle": 0.03},
     "receiver": {"power_w": 8.0, "standby_power_w": 1.0, "duty_cycle": 1.0},
+    "occultation": {"power_w": 30.0, "standby_power_w": 5.0, "duty_cycle": 1.0},
 }
 #: Several entries of the Add menu for one kind: (label, noun, the values of its record that are not the defaults).
 STARTS: dict[str, tuple] = {
@@ -59,6 +60,9 @@ def add_entries() -> list[tuple[str, str, str, dict]]:
 SCAN_LABELS = (("line", "Line scan (the flight makes the image)"), ("frame", "Frames (one picture at a time)"))
 DETECTOR_LABELS = (("photon", "Cooled (counts photons)"), ("bolometer", "Uncooled (microbolometer)"))
 RADAR_LABELS = (("strip", "Strip (the beam stays at its angle)"), ("spotlight", "Spotlight (the beam follows a scene)"))
+
+
+ANTENNA_LABELS = (("both", "Ahead and behind"), ("fore", "Ahead only (they rise)"), ("aft", "Behind only (they set)"))
 
 
 def _frame(value_of) -> bool:
@@ -283,8 +287,28 @@ RECEIVER = (
          "message that another one overlaps.", low=1, high=100),
 )
 
+OCCULTATION = (
+    Spec("", "Navigation satellites", "title"),
+    Spec("occultation.gps", "GPS", "bool", "24 satellites, in the slots of the GPS performance standard."),
+    Spec("occultation.galileo", "Galileo", "bool", "24 satellites, in the slots of its reference constellation."),
+    Spec("occultation.glonass", "GLONASS", "bool", "24 satellites, in the slots of its interface document."),
+    Spec("occultation.beidou", "BeiDou", "bool", "The 24 satellites in medium orbits. Their places in the orbits are not "
+         "published, so only the number of profiles counts."),
+    Spec("", "Receiver", "title"),
+    Spec("occultation.antennas", "Antennas", "choice", "Along the flight direction, towards the horizon.",
+         choices=ANTENNA_LABELS),
+    Spec("occultation.azimuth_deg", "Half width of the view [deg]", "number", "To each side of the flight direction.",
+         low=1.0, high=90.0, decimals=1, step=5.0),
+    Spec("occultation.top_km", "Highest point [km]", "number", "Where a profile begins, or ends when the satellite rises.",
+         low=0.1, high=300.0, decimals=1, step=5.0),
+    Spec("occultation.bottom_km", "Lowest point [km]", "number", "Where it ends. Real receivers often lose the signal in the "
+         "lowest kilometres.", low=0.0, high=300.0, decimals=1, step=1.0),
+    Spec("occultation.rate_kbps", "Data of one profile [kbit/s]", "number", "While it is measured.", low=0.001,
+         high=1.0e6, decimals=3, step=10.0),
+)
+
 #: The rows of each kind's own record.
-FORMS = {"optical": OPTICAL, "infrared": INFRARED, "radar": RADAR, "receiver": RECEIVER}
+FORMS = {"optical": OPTICAL, "infrared": INFRARED, "radar": RADAR, "receiver": RECEIVER, "occultation": OCCULTATION}
 
 
 @dataclass(frozen=True)

@@ -30,6 +30,7 @@ from __future__ import annotations
 import csv
 import io
 from dataclasses import dataclass, field
+from datetime import datetime
 
 import numpy as np
 
@@ -38,6 +39,7 @@ from ..analyses.run_geometry import nearest_sample
 from ..engine import geodesy
 from ..engine.attitude import mrp_to_dcm
 from ..operations import geometry as earth_geometry
+from ..operations.timebase import TimeBase
 from . import outline
 from .design import KINDS, AlongRun, Table, Value, design_case, half_angles_deg
 from .geometry import SECONDS_PER_DAY, PayloadError
@@ -118,6 +120,12 @@ class RunView:
     look: np.ndarray  # (n, 3) unit vectors
     place_m: np.ndarray  # (n, 3) where the look direction meets the ground; NaN: nowhere
     radius_m: float  # [m] of the body at its equator
+    epoch_utc: datetime  # at time 0
+    mu: float  # [m^3/s^2]
+    position_n: np.ndarray  # (n, 3) [m], inertial, from the body's centre
+    velocity_n: np.ndarray  # (n, 3) [m/s]
+    flight_n: np.ndarray  # (n, 3) the payload's flight direction, inertial unit vectors
+    dcm: np.ndarray  # (n, 3, 3) from the inertial axes to the body's own
 
 
 def _time_part(t: np.ndarray, mask: np.ndarray) -> float:
@@ -245,7 +253,9 @@ def payload_over_run(result, scenario, name: str, spacecraft_name: str) -> OverR
             notes.append("The run did not record the Sun: day and night count alike.")
         else:
             usable &= np.nan_to_num(elevation, nan=-90.0) >= lowest
-    own = (kind.along(payload, RunView(t, origin, look_f, place, ellipsoid.semi_major_axis_m))
+    own = (kind.along(payload, RunView(
+        t, origin, look_f, place, ellipsoid.semi_major_axis_m, TimeBase(scenario.epoch_utc).epoch, case.view.mu_m3_s2, r, v,
+        np.cross(right, look), dcm))
            if kind.along is not None else AlongRun())
     notes += own.notes
     if own.usable is not None:
@@ -289,9 +299,13 @@ def summary(found: OverRun) -> list[Value]:
 
 
 def csv_text(found: OverRun) -> str:
-    """The values at every time as CSV, with the units in the heads."""
+    """The values at every time as CSV, with the units in the heads; for a kind that has events, one row for each."""
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
+    if found.own.listing is not None:
+        writer.writerow(found.own.listing[0])
+        writer.writerows(found.own.listing[1])
+        return out.getvalue()
     writer.writerow(["time [s]", *(f"{label} [{unit}]" if unit else label for label, unit, _data in found.channels), "can work"])
     columns = [found.time_s, *(np.asarray(data) for _label, _unit, data in found.channels)]
     for index, usable in enumerate(found.usable):

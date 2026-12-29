@@ -4343,6 +4343,8 @@ anything. There are these kinds:
   at night and through clouds.
 - **Signal receiver:** it listens to ships (AIS), aircraft (ADS-B) or
   devices on the ground (IoT). **Add** has an entry for each of the three.
+- **Weather profiles from GNSS (radio occultation):** it hears navigation
+  satellites rise and set, and measures the air in between.
 
 A payload changes nothing in a run by itself. It uses no power, memory or
 mass of the spacecraft until you pass its values on.
@@ -4377,6 +4379,9 @@ something does not fit.
   hits. **Noticed in a pass** is the part of the transmitters from which one
   message or more arrives. Seas with many ships go into the table **Regions
   with more transmitters**.
+- **For weather profiles**, **Profiles in a day** counts each rising and
+  setting that the antennas can hear. The table has a row for each
+  navigation system.
 
 A radar must look to the side by more than half its beam. Its **Spotlight**
 mode follows one scene at a time, for a finer image.
@@ -4384,7 +4389,8 @@ mode follows one scene at a time, for a finer image.
 **Along the last run** shows the same payload with the position and the
 attitude of the run. It draws where the payload looks, the distance, the
 width of the strip and the elevation of the Sun. For a receiver, it draws
-the transmitters in reach, and a table has a row for each region.
+the transmitters in reach, and a table has a row for each region. For
+weather profiles, a map has a dot for each profile.
 
 **Can work** is the part of the time in which
 it sees the ground, in enough sunlight when it needs it. You can change the payload after
@@ -4414,6 +4420,7 @@ pages:
 - [Payload: thermal infrared camera](docs/models/payload-infrared.md)
 - [Payload: imaging radar (SAR)](docs/models/payload-radar.md)
 - [Payload: signal receiver](docs/models/payload-receiver.md)
+- [Payload: weather profiles from GNSS](docs/models/payload-occultation.md)
 
 The command `payloads` gives the same numbers without the window. Template
 55 shows it.

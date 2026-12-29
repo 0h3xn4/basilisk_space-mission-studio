@@ -40,6 +40,7 @@ from .data_table import DataTable, Row
 from .feedback import report
 from .model_worker import SerialWorker
 from .payload_pass_on import offer
+from .places_map import PlacesMap
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ComboBox
@@ -107,7 +108,8 @@ class PayloadResultSection(QGroupBox):
         self.channel_combo.setSizeAdjustPolicy(ComboBox.SizeAdjustPolicy.AdjustToContents)  # each kind has its own
         self.channel_combo.currentIndexChanged.connect(self._draw)
         self.csv_button = QPushButton("Save CSV...")
-        self.csv_button.setToolTip("Write every quantity at every time of the run as CSV.")
+        self.csv_button.setToolTip("Write every quantity at every time of the run as CSV. For a kind that measures now and then, it is one row for each "
+                                   "measurement.")
         self.csv_button.clicked.connect(self._save_clicked)
         for label, combo in (("Spacecraft", self.spacecraft_combo), ("Show", self.channel_combo)):
             picks.addWidget(QLabel(label))
@@ -119,6 +121,8 @@ class PayloadResultSection(QGroupBox):
         column.addWidget(self.run_sheet)
         self.run_table = DataTable("No region.")
         column.addWidget(self.run_table)
+        self.map = PlacesMap()
+        column.addWidget(self.map)
         self.chart = CourseChart()
         column.addWidget(self.chart)
         self.run_notes = NoteList("warning")
@@ -205,6 +209,9 @@ class PayloadResultSection(QGroupBox):
         if self.along is not None:
             self._show_values(self.run_sheet, over_run.summary(self.along))
             self._show_table(self.run_table, self.along.table)
+            self.map.setVisible(self.along.own.places is not None)
+            if self.along.own.places is not None:
+                self.map.set_places(self.along.own.places)
             self._offer_channels([_head(label, unit) for label, unit, _data in self.along.channels])
             self.run_notes.set_notes(self.along.notes)
             self._draw()

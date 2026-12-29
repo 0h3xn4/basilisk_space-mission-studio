@@ -29,8 +29,10 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+import numpy as np
+
 from .. import constants
-from . import infrared, optical, radar, receiver
+from . import infrared, occultation, optical, radar, receiver
 from .geometry import SECONDS_PER_DAY, PayloadError, View
 
 __all__ = ["DesignCase", "PayloadError", "Table", "Value", "design_case", "half_angles_deg", "number_text", "view_of"]
@@ -65,6 +67,17 @@ class Table:
 
 
 @dataclass
+class Places:
+    """Places on the ground for a map, in groups that have a colour each."""
+
+    title: str
+    latitude_deg: list
+    longitude_deg: list
+    group: list  # the index of the place's group
+    groups: list  # their names
+
+
+@dataclass
 class Part:
     """What one kind of payload gives (:data:`KINDS`)."""
 
@@ -85,6 +98,8 @@ class AlongRun:
     usable: object | None = None  # at each time, whether it can work; None: when it sees the ground with its whole width
     rate_bps: float | None = None  # [bit/s] the mean while it works; None: that of the design case
     notes: list = field(default_factory=list)
+    places: Places | None = None  # for the map
+    listing: tuple | None = None  # (heads, rows) of its CSV file, for a kind that has events; None: the channels
 
 
 @dataclass
@@ -215,6 +230,63 @@ def _receiver_along(payload, run) -> AlongRun:
         table if found.regions else None, found.in_view >= 0.0, float(rate.mean()))
 
 
+def _occultation_part(payload, view: View) -> Part:
+    design = payload.occultation
+    found = occultation.occultation_result(design, view)
+    count, duty = len(found.profiles), payload.duty_cycle
+    mean_s, mean_km = (sum(getattr(item, name) for item in found.profiles) / count if count else math.nan
+                       for name in ("duration_s", "drift_km"))
+    values = [Value("Profiles in a day", count * duty, "", "Of all navigation systems, with the duty cycle."),
+              Value("Rising", sum(item.rising for item in found.profiles) * duty, "", "Of them, mostly ahead. The others set."),
+              Value("Farthest latitude", max((abs(item.latitude_deg) for item in found.profiles), default=math.nan), "deg",
+                    "North or south, of a profile."),
+              Value("Time of a profile", mean_s, "s", "The mean, from one end of the heights to the other."),
+              Value("Movement during a profile", mean_km, "km", "The mean, of the lowest point of the ray over the "
+                    "ground: a profile is not vertical."),
+              Value("Most at the same time", found.most_at_once, "", "The receiver needs so many channels for them."),
+              Value("Vertical resolution", found.vertical_km, "km", "In thin air, for one ray. It is finer in the lowest "
+                    "air."),
+              Value("Horizontal resolution", found.horizontal_km, "km", "Along the ray, for this vertical resolution.")]
+    heads = [("Profiles in a day", "", "With the duty cycle."), ("Rising", "", ""), ("Setting", "", ""),
+             ("Time of a profile", "s", "The mean.")]
+    rows, names = [], []
+    for system in occultation.chosen(design):
+        own = [item for item in found.profiles if item.system == system]
+        rising = sum(item.rising for item in own)
+        names.append(occultation.CONSTELLATIONS[system].label)
+        rows.append([len(own) * duty, rising * duty, (len(own) - rising) * duty,
+                     sum(item.duration_s for item in own) / len(own) if own else math.nan])
+    return Part(values, Table(heads, names, rows, "System"), found.rate_bps, list(found.notes))
+
+
+def _occultation_along(payload, run) -> AlongRun:
+    design = payload.occultation
+    found = occultation.along_run(design, run.epoch_utc, run.time_s, run.position_n, run.velocity_n, run.flight_n,
+                                  run.dcm, run.mu)
+    covered = float(run.time_s[-1] - run.time_s[0])
+    days, systems = covered / SECONDS_PER_DAY, occultation.chosen(design)
+    names, rows = occultation.band_rows(found, days)
+    heads = [("Profiles", "", "In the run."), ("Profiles in a day", "", ""),
+             ("Distance", "km", "The mean distance between the places of one day.")]
+    so_far = np.searchsorted(np.array([item.time_s for item in found]), run.time_s, side="right").astype(float)
+    listing = [[f"{item.time_s:.1f}", occultation.CONSTELLATIONS[item.system].label, item.satellite,
+                "rising" if item.rising else "setting", f"{item.latitude_deg:.3f}", f"{item.longitude_deg:.3f}",
+                f"{item.azimuth_deg:.2f}", f"{item.duration_s:.1f}", f"{item.drift_km:.1f}"] for item in found]
+    return AlongRun(
+        [("Profiles so far", "", so_far)],
+        [Value("Profiles", len(found), "", "In the whole run, without the duty cycle."),
+         Value("Profiles in a day", len(found) / days, "", ""),
+         Value("Rising", sum(item.rising for item in found), "", "The others set."),
+         Value("Most at the same time", occultation.most_at_once(found), "", "")],
+        Table(heads, names, rows, "Latitude"), run.time_s >= 0.0, occultation.mean_rate_bps(design, found, covered),
+        [] if found else ["No profile in this run: it is short, or the antennas do not look along the flight."],
+        Places("Places of the profiles", [item.latitude_deg for item in found], [item.longitude_deg for item in found],
+               [systems.index(item.system) for item in found],
+               [occultation.CONSTELLATIONS[system].label for system in systems]),
+        (["time [s]", "system", "satellite", "direction", "latitude [deg]", "longitude [deg]", "azimuth from the flight [deg]",
+          "time of the profile [s]", "movement [km]"], listing))
+
+
 def _radar_part(payload, view: View) -> Part:
     design = payload.radar
     found = radar.radar_result(design, view)
@@ -275,6 +347,7 @@ KINDS = {
                   least_off_nadir_deg=radar.half_elevation_deg, area_part=radar.area_part),
     "receiver": Kind(_receiver_part, lambda d: (receiver.half_angle_deg(d), receiver.half_angle_deg(d)), images=False,
                      along=_receiver_along),
+    "occultation": Kind(_occultation_part, lambda d: (min(d.azimuth_deg, 89.0), 1.0), images=False, along=_occultation_along),
 }
 
 
@@ -294,7 +367,7 @@ def view_of(scenario, payload) -> tuple[View, str]:
     try:
         mu = central_body_mu(body)
         if payload.altitude_km is not None:
-            return View(payload.altitude_km * 1e3, payload.off_nadir_deg, radius_m, mu), ""
+            return View(payload.altitude_km * 1e3, payload.off_nadir_deg, radius_m, mu, *_plane(scenario, carriers)), ""
         if not carriers:
             raise PayloadError("there is no spacecraft: give the altitude")
         axis_km = to_classical(carriers[0].orbit, body, scenario.epoch_utc).semi_major_axis_km
@@ -303,7 +376,17 @@ def view_of(scenario, payload) -> tuple[View, str]:
     altitude_m = axis_km * 1e3 - radius_m
     if altitude_m <= 0.0:
         raise PayloadError(f"the mean altitude of {carriers[0].name} is below the surface: give the altitude")
-    return View(altitude_m, payload.off_nadir_deg, radius_m, mu), carriers[0].name
+    return View(altitude_m, payload.off_nadir_deg, radius_m, mu, *_plane(scenario, carriers)), carriers[0].name
+
+
+def _plane(scenario, carriers: list) -> tuple[float, float]:
+    """[deg] The inclination and the node of the first carrier's orbit; a polar orbit without one."""
+    from ..engine.orbit_conversion import to_classical
+
+    if not carriers:
+        return 90.0, 0.0
+    orbit = to_classical(carriers[0].orbit, scenario.gravity.central_body, scenario.epoch_utc)
+    return orbit.inclination_deg, orbit.raan_deg
 
 
 def _strip_values(payload, view: View, part: Part) -> list[Value]:

@@ -663,6 +663,13 @@
   "longitude_deg": "[deg] east",
   "min_elevation_deg": "[deg] above the horizon"
  },
+ "OccultationConfig": {
+  "antennas": "one of OCCULTATION_ANTENNAS",
+  "azimuth_deg": "[deg] to each side of the flight axis, in which an antenna hears a satellite",
+  "bottom_km": "[km] and where it ends",
+  "rate_kbps": "[kbit/s] of the data of one profile, while it is measured",
+  "top_km": "[km] the height at which a profile begins"
+ },
  "OperationsConfig": {
   "activity_types": "list[ActivityTypeConfig]",
   "locked": "list[LockedActivityConfig]",
@@ -742,6 +749,7 @@
   "equipment": "a camera or an antenna of the carrier's 3D model; empty: boresight_b",
   "infrared": "of kind \"infrared\"",
   "kind": "one of PAYLOAD_KINDS",
+  "occultation": "of kind \"occultation\"",
   "off_nadir_deg": "[deg] to the right of the ground track; negative: to the left",
   "optical": "of kind \"optical\"",
   "power_w": "[W] while it works",

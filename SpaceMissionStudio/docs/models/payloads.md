@@ -3,7 +3,7 @@
 A payload is an instrument that a mission is flown for. A scenario can hold
 some in its `payloads` section. This page tells what all kinds of payload
 share: the design case, the way along a run, and how the values go to a
-run. Code: `payloads/` and `schema/payloads.py`. Decisions: PAY-1 to PAY-17.
+run. Code: `payloads/` and `schema/payloads.py`. Decisions: PAY-1 to PAY-20.
 Template 55 shows it.
 
 | Kind | Page |
@@ -12,6 +12,7 @@ Template 55 shows it.
 | Thermal infrared camera | [Payload: thermal infrared camera](payload-infrared.md) |
 | Imaging radar (SAR) | [Payload: imaging radar (SAR)](payload-radar.md) |
 | Signal receiver (AIS, ADS-B, IoT) | [Payload: signal receiver](payload-receiver.md) |
+| Weather profiles from GNSS (radio occultation) | [Payload: weather profiles from GNSS](payload-occultation.md) |
 
 A payload is beside the run. By itself it changes nothing in a run: no
 mass, no power, no data and no attitude.

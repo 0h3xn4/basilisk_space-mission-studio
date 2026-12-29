@@ -75,6 +75,9 @@ item was checked against Basilisk's own source.
   * The signal receiver has the same gain in its whole beam. Its
     transmitters are all alike, and there are no other radio users. The app
     has no map of ships or aircraft.
+  * The weather profiles use the nominal slots of the navigation satellites.
+    The number and the spread of the profiles are right, but the time and the
+    place of a single one are an example.
 * **Small bodies and landmark navigation (`engine.small_bodies`,
   `engine.polyhedron`, `engine.landmarks`, `engine.landmark_navigation`).**
   * 433 Eros only, and only as the central body. One run of at most 100

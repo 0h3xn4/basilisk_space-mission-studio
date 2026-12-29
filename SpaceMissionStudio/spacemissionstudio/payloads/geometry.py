@@ -47,6 +47,8 @@ class View:
     off_nadir_deg: float
     radius_m: float  # [m] of the central body
     mu_m3_s2: float  # [m^3/s^2] of the central body
+    inclination_deg: float = 90.0  # of the orbit, for a payload that needs a whole day
+    node_deg: float = 0.0  # its right ascension of the ascending node
 
     def __post_init__(self) -> None:
         if abs(self.off_nadir_deg) >= self.horizon_deg:

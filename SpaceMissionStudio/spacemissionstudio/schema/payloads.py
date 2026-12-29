@@ -32,9 +32,10 @@ from dataclasses import dataclass, field
 
 from .base import _is_direction_vector, _is_finite_number, _require, _StructureError, name_error
 
-PAYLOADS_VERSION = 4
+PAYLOADS_VERSION = 5
 SCAN_MODES = ("line", "frame")
 RADAR_MODES = ("strip", "spotlight")
+OCCULTATION_ANTENNAS = ("both", "fore", "aft")
 INFRARED_DETECTORS = ("photon", "bolometer")
 MAX_PAYLOADS = 100
 MAX_BANDS = 50
@@ -361,10 +362,38 @@ class ReceiverConfig:
         _require(len(set(names)) == len(names), f"{where}.regions: the names must be unique, also without their case")
 
 
+@dataclass
+class OccultationConfig:
+    """A receiver that measures profiles of the air with the signals of
+    navigation satellites (GNSS) which rise or set behind the Earth."""
+
+    gps: bool = True
+    galileo: bool = True
+    glonass: bool = False
+    beidou: bool = False
+    antennas: str = "both"  # one of OCCULTATION_ANTENNAS
+    azimuth_deg: float = 55.0  # [deg] to each side of the flight axis, in which an antenna hears a satellite
+    top_km: float = 80.0  # [km] the height at which a profile begins
+    bottom_km: float = 0.0  # [km] and where it ends
+    rate_kbps: float = 100.0  # [kbit/s] of the data of one profile, while it is measured
+
+    def validate(self, where: str) -> None:
+        for name in ("gps", "galileo", "glonass", "beidou"):
+            _require(isinstance(getattr(self, name), bool), f"{where}.{name} must be true or false")
+        _require(self.gps or self.galileo or self.glonass or self.beidou, f"{where}: choose a navigation system")
+        _require(self.antennas in OCCULTATION_ANTENNAS, f"{where}.antennas must be one of {list(OCCULTATION_ANTENNAS)}")
+        _in(self, where, "azimuth_deg", 0.0, 90.0, "deg", above=True)
+        _in(self, where, "top_km", 0.0, 300.0, "km", above=True)
+        _in(self, where, "bottom_km", 0.0, 300.0, "km")
+        _require(self.bottom_km < self.top_km, f"{where}.bottom_km must be less than top_km")
+        _in(self, where, "rate_kbps", 0.0, 1.0e6, "kbit/s", above=True)
+
+
 #: The kinds of payload, each with the record of its own values.
-KIND_RECORDS = {"optical": OpticalConfig, "radar": RadarConfig, "infrared": InfraredConfig, "receiver": ReceiverConfig}
+KIND_RECORDS = {"optical": OpticalConfig, "radar": RadarConfig, "infrared": InfraredConfig, "receiver": ReceiverConfig,
+                "occultation": OccultationConfig}
 #: The version of the section that brought each kind: a file has the lowest one that its payloads need.
-_KIND_SINCE = {"optical": 1, "radar": 2, "infrared": 3, "receiver": 4}
+_KIND_SINCE = {"optical": 1, "radar": 2, "infrared": 3, "receiver": 4, "occultation": 5}
 PAYLOAD_KINDS = tuple(KIND_RECORDS)
 #: The records of a kind that are lists: (kind, field, the record of an item).
 _KIND_LISTS = (("optical", "bands", OpticalBandConfig), ("infrared", "bands", InfraredBandConfig),
@@ -398,6 +427,7 @@ class PayloadConfig:
     radar: RadarConfig | None = None  # of kind "radar"
     infrared: InfraredConfig | None = None  # of kind "infrared"
     receiver: ReceiverConfig | None = None  # of kind "receiver"
+    occultation: OccultationConfig | None = None  # of kind "occultation"
 
     @property
     def design(self):

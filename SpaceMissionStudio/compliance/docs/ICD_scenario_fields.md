@@ -1137,6 +1137,22 @@ A place on the Earth the spacecraft's brightness is computed from, beside the gr
 | `altitude_m` | float | `0.0` | [m] above the WGS-84 ellipsoid |
 | `min_elevation_deg` | float | `10.0` | [deg] above the horizon |
 
+## OccultationConfig
+
+A receiver that measures profiles of the air with the signals of navigation satellites (GNSS) which rise or set behind the Earth.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `gps` | bool | `True` |  |
+| `galileo` | bool | `True` |  |
+| `glonass` | bool | `False` |  |
+| `beidou` | bool | `False` |  |
+| `antennas` | str | `'both'` | one of OCCULTATION_ANTENNAS |
+| `azimuth_deg` | float | `55.0` | [deg] to each side of the flight axis, in which an antenna hears a satellite |
+| `top_km` | float | `80.0` | [km] the height at which a profile begins |
+| `bottom_km` | float | `0.0` | [km] and where it ends |
+| `rate_kbps` | float | `100.0` | [kbit/s] of the data of one profile, while it is measured |
+
 ## OpticalBandConfig
 
 One spectral band of a camera: what light it takes, and the pixels that take it.
@@ -1255,6 +1271,7 @@ One payload and who carries it.
 | `radar` | RadarConfig / None | `None` | of kind "radar" |
 | `infrared` | InfraredConfig / None | `None` | of kind "infrared" |
 | `receiver` | ReceiverConfig / None | `None` | of kind "receiver" |
+| `occultation` | OccultationConfig / None | `None` | of kind "occultation" |
 
 ## PayloadsConfig
 
@@ -1262,7 +1279,7 @@ The section: its version and the payloads.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `4` |  |
+| `version` | int | `5` |  |
 | `items` | list | `[]` | list[PayloadConfig] |
 
 ## PhasingKeepingConfig

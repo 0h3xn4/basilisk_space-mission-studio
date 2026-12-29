@@ -228,6 +228,11 @@ to the parts that a run and a plan count with. See
   collisions, and the transmitters noticed in a pass. Along a run, the same
   for each region that you type. See
   [Payload: signal receiver](../models/payload-receiver.md).
+- **Weather profiles from GNSS (radio occultation):** a receiver that hears
+  GPS, Galileo, GLONASS or BeiDou satellites rise and set. The profiles in a
+  day, their time, movement and resolution. Along a run, a map and a file
+  with each profile. See
+  [Payload: weather profiles from GNSS](../models/payload-occultation.md).
 
 ### 3D spacecraft models
 

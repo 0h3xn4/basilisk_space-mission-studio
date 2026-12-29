@@ -216,6 +216,7 @@ CHOICES = {
     ("PayloadConfig", "kind"): "PAYLOAD_KINDS",
     ("OpticalConfig", "scan"): "SCAN_MODES",
     ("RadarConfig", "mode"): "RADAR_MODES",
+    ("OccultationConfig", "antennas"): "OCCULTATION_ANTENNAS",
     ("InfraredConfig", "scan"): "SCAN_MODES",
     ("InfraredConfig", "detector"): "INFRARED_DETECTORS",
     ("ActivityTypeConfig", "kind"): "ACTIVITY_KINDS",

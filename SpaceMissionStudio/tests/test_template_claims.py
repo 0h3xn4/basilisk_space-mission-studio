@@ -1827,3 +1827,15 @@ def test_55_the_receiver_gives_what_the_description_says():
     assert north_sea() == 54
     scenario.payloads.payload("ships").receiver.separable = 2
     assert north_sea() == 96
+
+
+@pytest.mark.slow
+def test_55_the_weather_profiles_are_as_many_as_the_description_says():
+    """Template 55 (decisions PAY-18 to PAY-20): the profiles of a day, with GLONASS too, and those of the run."""
+    from spacemissionstudio.payloads import design, over_run
+
+    scenario = _template("55")
+    assert design.design_case(scenario, "profiler").value("Profiles in a day") == pytest.approx(1189, abs=2)
+    assert over_run.payload_over_run(_run(scenario), scenario, "profiler", "imager").value("Profiles") == pytest.approx(168, abs=1)
+    scenario.payloads.payload("profiler").occultation.glonass = True
+    assert design.design_case(scenario, "profiler").value("Profiles in a day") == pytest.approx(1847, abs=3)

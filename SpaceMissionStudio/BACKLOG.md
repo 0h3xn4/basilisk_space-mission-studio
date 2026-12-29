@@ -26,6 +26,9 @@ what still feels slow (2026-12-27).
   step is 0.8 mm from its reference after 6 h, and with it 0.53 m. For
   F-07, Basilisk computes geodetic altitudes itself. For F-16, it no
   longer asks github.com at import. The first two move results a little.
+- **The weather profiles of a payload from an almanac** (decision PAY-18).
+  The navigation satellites are in their nominal slots. To predict single
+  profiles, read a YUMA or SEM almanac file into the scenario.
 - **More of the radiation dose.** Solar protons, and the thickness in each
   direction from the 3D model. A review of clause 9 of
   ECSS-E-ST-10-04C, which the tailoring leaves out: it needs the
