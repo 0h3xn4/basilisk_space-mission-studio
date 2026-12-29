@@ -67,6 +67,44 @@ def test_two_boxes_face_to_face_touch_over_their_exact_overlap():
     assert covered == pytest.approx({"bus:+x": 0.02, "unit:-x": 0.02})
 
 
+def test_two_triangles_share_their_exact_overlap_in_any_plane():
+    """Two right triangles in a tilted plane: one is the other moved by
+    half a leg, so they share a quarter of its area. Turned the other way
+    round they share the same area, and moved apart they share none."""
+    normal = [0.0, math.sqrt(0.5), math.sqrt(0.5)]
+    u, v = [1.0, 0.0, 0.0], [0.0, -math.sqrt(0.5), math.sqrt(0.5)]
+
+    def triangle(du, dv):
+        return [[du * u[k] + dv * v[k] for k in range(3)] for du, dv in ((du, dv), (du + 1, dv), (du, dv + 1))]
+
+    first, second = triangle(0.0, 0.0), triangle(0.5, 0.0)
+    assert geometry.overlap_area(first, second, normal) == pytest.approx(0.125)  # [m^2] half a leg: (1/2)^2 / 2
+    assert geometry.overlap_area(second[::-1], first, normal) == pytest.approx(0.125)  # [m^2] either winding
+    assert geometry.overlap_area(first, triangle(1.5, 0.0), normal) == 0.0
+
+
+@pytest.mark.timing
+def test_the_contacts_of_a_detailed_satellite_take_well_under_a_second():
+    """Template 26's detailed satellite (some 200 parts) was 4.7 s in the
+    contact search alone, before the triangle pairs were clipped in plain
+    floats after one box test for all of them: now about 0.2 s. Every
+    thermal model built from a 3D model waits for it."""
+    import time
+
+    from spacemissionstudio import api
+    from spacemissionstudio.model3d import model as model3d
+
+    path = api.template("26_earth_observation_data_downlink")
+    spacecraft = api.load(path).spacecraft[0]
+    geom = geometry.build(spacecraft.model, path.parent, derived=model3d.derive(spacecraft.model, base_dir=path.parent),
+                          arrays=list(spacecraft.solar_arrays or []))
+    start = time.perf_counter()
+    found = geometry.contacts(geom)
+    elapsed = time.perf_counter() - start  # [s]
+    assert len(found) > 50
+    assert elapsed < 1.5, f"{elapsed:.2f} s"  # [s] about 0.2 s here; 4.7 s before
+
+
 def test_a_gap_of_a_few_millimetres_is_no_contact():
     bus = _box("bus", (1, 1, 1), (0, 0, 0))
     unit = _box("unit", (0.2, 0.2, 0.2), (0.605, 0.0, 0.0))
