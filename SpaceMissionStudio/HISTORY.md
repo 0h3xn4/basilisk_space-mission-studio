@@ -26199,3 +26199,53 @@ The records: SRelD issue 94 ("How 2.35.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md`, the front-page `README.md` and the examples in the issue
 forms (2.35.0).
+
+## Release 2.36.0 prepared (2026-12-29)
+
+A minor release for Linux and Windows: it adds features. The scenario file
+goes from schema version 38 to 44. It is the first release on Basilisk
+2.13.0.
+
+Contents since 2.35.0 (`git log 1bf506f..develop`):
+- Basilisk 2.13.0 (#613, B213-1 to B213-11, WIN-11);
+- the detailed satellites with new pictures in the guides (#626, SM-1 to
+  SM-11), and solar array drives on eight more of them (#631, SM-12,
+  SAD-13 and SAD-14);
+- the multi-body simulation: arms and booms (#630, MB-1 to MB-8), then
+  deployment, docking, contact, the guided approach, an arm that catches a
+  spacecraft, the joints in the 3D view and templates 53 and 54 (#632, MB-9
+  to MB-42);
+- the 3D view: the picked time (#629), the ground track's colour (#633,
+  GT-1), and the orbit and attitude values (#634, VAL-1 to VAL-6);
+- meshed thermal parts in a moved group (#628, MG-1, SRelD K-61);
+- the ground map's picture after a failed read (#624, MAP-1), and the first
+  import of Basilisk (#629);
+- the tests: a crash debugger of the project's own (#625, WIN-10), a test
+  of Basilisk's (#627, KRN-1), and the C++ pages on three runners (#635,
+  CI-12);
+- the rule that a time-critical feature must not use Python (#636, NP-1 and
+  NP-2), and the record of the 2.35.0 publication (#623).
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.36.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.36.0` moved the waiting entries under
+2.36.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. The section has an introduction, Who should
+update and Known limits. It leaves out four corrections of docking and
+arms, because no release had these faults. SRelD issue 95 records the
+release, with the closed problem K-61 and the limitation K-62. The SDP,
+SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.36.0. The PDF editions are rebuilt.
+
+Some results change: `docs/changes.md` has each one with its cause. The
+golden files were written again with #613, #626 and #631, not with this
+release.
+
+Corrected on the way: `SpaceMissionStudio/README.md` still named schema
+version 38. The SRelD and the SUM still named Basilisk 2.12.0 for the
+installers. `docs/reference/limitations.md` said that the other central
+bodies are plain spheres and that no eclipse shadow is on a spacecraft.
+Both changed with 2.35.0.
+
+The space weather is not refreshed: no package carries it since #440,
+and the app fetches it on its first start.

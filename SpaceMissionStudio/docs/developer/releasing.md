@@ -1450,6 +1450,15 @@ front-page `README.md` to 2.35.0. Take the pictures with the C++ libraries
 (`SMS_VIEW3D_LIBRARY` and the others, `cpp/README.md`) and look at each
 one before the last head: they showed two faults that the tests missed.
 
+2.36.0 was prepared on 2026-12-29 by this checklist, on the release
+pull request's branch from `develop`: the work since the 2.35.0 tag,
+#613 and #623 to #636. It is a minor release because it adds features. The
+scenario file goes from schema version 38 to 44. It is the first release
+on Basilisk 2.13.0, so some results move a little (`docs/changes.md`). It
+is for Linux and Windows: `packaging/releases_without_windows.txt` lists
+no version. #637 (the design of the ground link) is not in it. The space
+weather is not refreshed: no package carries it since #440.
+
 <!-- check-writing: on -->
 
 ---

@@ -68,11 +68,12 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.35.0, published on 2026-12-28; 2.25.0 was prepared on 2026-12-11 and never published.
+signed (decision 11). The current release is 2.36.0, prepared on 2026-12-29; 2.25.0 was prepared on 2026-12-11 and never published.
 The table gives each release with its date, newest first.
 
 | Release | Date | Contents |
 |---|---|---|
+| 2.36.0 | 2026-12-29 | Spacecraft with moving parts, on Basilisk 2.13.0 (#613 and #623 to #636): arms and booms, solar arrays and booms that open during a run, docking and separation, a guided approach, an arm that catches a spacecraft, contact studies and joint loads, with templates 53 and 54 (scenario schema versions 39 to 44); a detailed satellite in every template, nine of them with solar array drives; the orbit and the attitude in numbers in the 3D view, and a colour of its own for the ground track. Results move a little with Basilisk 2.13.0, those of the templates with an attitude with their new satellites, and those of meshed thermal parts in a moved group (K-61 corrected). Minor release. |
 | 2.35.0 | 2026-12-28 | A faster app on Linux and Windows, and tools for the orbit (#596 to #612, #614 to #619): the plots, the 3D views, the look and the scenario's forms in C++, with the ray tracing and the thermal solver; a Windows setup program built with GCC, without Microsoft files; the central bodies' maps and the eclipse light in the 3D view; orbit design, coverage, orbit knowledge, Sun outages, a TLE from a run and the trajectory difference; more stop events and finite burns; the B-dot detumble with template 52 and wheel rotor modes (scenario schema versions 37 and 38); pages for beginners, for the sources and for the disclaimer; the fork's Basilisk folders brought up to the original. Runs with pulsed thrusters give other results (K-59 corrected). Minor release. |
 | 2.34.0 | 2026-12-27 | Your own flight software closer to the simulation, and more physics (#581, #583 to #585, #588 and #589, all landed with #592, and #594): starters in Python and C++, commands and events, telemetry packets, several spacecraft in one SIL run and SIL in Monte Carlo batches, modules and pointing modes by choice, and firmware built by its own Makefile or CMake project; the radiation dose behind an aluminium shield; gravity fields for the Moon, Venus, Mercury and Jupiter and magnetic fields for Mercury and Jupiter; the push of the Earth's albedo and infrared; the system modes of the power budget as the load of a run, Eb/N0 and attenuation tables, and one budget report; Sun-tracking arrays in the ray-traced thermal model (scenario schema versions 34 to 36, budgets section 4, thermal section 12); the notices of the libraries inside Basilisk. Ray-traced Arrays with drawn fixed wings gives other temperatures (K-57 corrected). Minor release. |
 | 2.33.0 | 2026-12-26 | A quicker window, and values that the app finds or replaces (#570 to #573, #575 to #580, #582, #586 and #587): the window answers during a calculation, right after the start, and when you open, undo or type; parameter sweeps, solving for values and overrides of the built simulation; JPL's DE440 ephemeris; Monte Carlo dispersions of any module attribute; model choices on the page that uses them; Copy as script on Compare and Monte Carlo; the firmware section edited in the app (scenario schema versions 29 to 33). No result changes. Minor release. |
@@ -196,7 +197,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.35.0, and the code is at 2.35.0.
+  release is 2.36.0, and the code is at 2.36.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;

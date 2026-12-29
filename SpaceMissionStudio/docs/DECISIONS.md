@@ -21039,3 +21039,809 @@ the Windows job of `develop` at `d9cc93e1`. Now only a made layer is kept;
 after a failure the next icon reads the picture again. `_texture_array`
 reads with `QImageReader` and logs its reason (`errorString()`) with the
 path. A log then shows the cause: the file, an image plugin or a lock.
+
+## The app moves to Basilisk 2.13.0 (2026-12-27)
+
+- **B213-1. The qualified version is Basilisk 2.13.0.** Burki asked for it
+  on 2026-12-27. The requalification of SMP 8.1 was done: the full suite,
+  the validation cases and the comparison of all 52 templates.
+  `docs/changes.md` lists each result that changes, with its cause.
+- **B213-2. The engine resets the momentum dumping module once.** Basilisk
+  2.12 lost the first request after a reset, so the engine reset it a
+  second time after the first step. Basilisk 2.13.0 keeps the request, and
+  a second reset would dump twice. The exported flight software follows.
+- **B213-3. The app uses Basilisk's constants where they are right now.**
+  The facet solar pressure is 1361 W/m² at 1 AU, as in the app's other
+  models. The app's correction of the Stefan-Boltzmann constant of
+  `sensorThermal` is gone. Its correction of the sunlight in that module
+  stays, because the module still has 1366 W/m².
+- **B213-4. A nearly circular or equatorial orbit gives its angles as
+  before.** Below a limit, the perigee or the node has no direction, and
+  Basilisk sets the angle to zero. Its limit went from 1e-11 to 1e-12,
+  which is the size of the rounding. The app keeps 1e-11 for the angles
+  that it shows, so the plots do not jump.
+- **B213-5. The licence notices follow the new wheels.** They were opened
+  again. MuJoCo, Eigen, Protocol Buffers, OpenCV and Rust have new
+  versions, and Abseil and `utf8_range` are new.
+- **B213-6. The workarounds for F-01, F-07 and F-16 stay for now.** Basilisk
+  2.13.0 fixes the turning of the planet inside a step (F-01) and no longer
+  asks github.com at import (F-16). It can also compute geodetic altitudes
+  (F-07). SMP 8.1 asks to remove such a workaround. That moves results
+  again, so it comes as a change of its own, and each change of a number
+  keeps one cause. It is in the backlog.
+- **B213-7. A crashed case keeps its number when cases are added to a
+  batch.** Basilisk 2.13.0 reports a crashed case by its case number also
+  when the cases run in one process. 2.12.0 gave its place in the loop.
+  The app added the offset and would have named a wrong case.
+- **B213-8. The bench of thruster firmware keeps full thrust after the on
+  ramp.** In Basilisk 2.12.0 and 2.13.0, `thrusterDynamicEffector` keeps
+  its place in the on ramp from the last time inside it. When it looks at
+  the same time twice, it finds the thrust of that place again. Depending
+  on rounding, a pulse of 50 ms then lost up to 7 % of its impulse, for the
+  bench's valve (ramp 2 ms, tick 0.5 ms). The bench now gives the ramp a
+  second point at full thrust, far away, so each pulse gives its full
+  impulse. Only this bench uses ramps, so no run of a scenario changes.
+- **B213-9. A bundle's angles are compared the shorter way round.** The
+  node, the perigee and the true anomaly have a scale of at least 1 rad,
+  and 0 equals a full turn. A perigee that stays at zero is rounding noise
+  of 1e-11 rad with Basilisk 2.13.0 and was exactly 0 with 2.12.0. Against
+  that zero, each difference was infinite. The bundle of 1.3.1 in the tests
+  reproduces again.
+- **B213-10. Exported flight software is C11.** Basilisk's C code uses
+  `_Static_assert` since 2.13.0. Its `CMakeLists.txt` asked for C99, which
+  Visual Studio takes as C89 with some additions, so the build failed on
+  Windows. The app's own build of an export uses C11 too. For a compiler
+  with Visual Studio's options (`clang-cl`), the GNU names of a standard
+  now give `/std:c11` or `/std:c17`. They gave a name that it ignores.
+- **B213-11. The baseline allows for the steps of templates 34 and 51
+  where Basilisk's `svdcmp` does not converge.** The magnetic rods then
+  get another command for one step of 0.5 s. Which steps these are depends
+  on the last bits, so computers differ. A change of the orbit by 1e-14 of
+  itself has the same effect on Linux. So on Windows the tests do not
+  compare the least and the greatest rod command of these two templates.
+  The samples, the mean, the first and the last value are still compared.
+  The other outputs of template 34 may differ by 0.1 % there. Measured:
+  4.7 % (34) and 9 % (51) for the greatest command, 0.045 % for the other
+  outputs. On Linux nothing changes.
+
+## VAL-1 to VAL-6: orbit and attitude values in the 3D view (2026-12-28)
+
+Burki asked on 2026-12-28 for the attitude (quaternion, Euler angles) and
+the orbit (altitude, velocity, elements) in the 3D view during a run.
+
+- **VAL-1: the C++ view computes the numbers.** `cpp/view3d/craft_values.cpp`
+  has pure functions of the position, the velocity and the attitude of the
+  frame drawn. The panel is drawn with the picture of that frame. Nothing
+  reaches into the run. A live run already sends these samples. The circular
+  and equatorial limits are those of `service._fold_singular_angles`: the
+  sheet and the plots agree.
+- **VAL-2: one spacecraft at a time**, named in the sheet. It is the one
+  followed last, or the one chosen in **Show › Values of**. Both sheets are
+  on at first, because a switch that is off hides the feature.
+- **VAL-3: a frame is at a recorded time.** `scene3d.build_scene` took even
+  steps and interpolated between samples. A chord is inside the orbit: with
+  60 steps an orbit at 7000 km, its middle is 9.6 km too low. The frames now
+  snap to the nearest recorded sample. Positions and velocities go to the
+  view unrounded.
+- **VAL-4: frames.** The elements are in the frame of the recorded ones
+  (EME2000, or the body's equator of epoch, SIM-07). The pole comes from
+  `engine.body_rotation`, since SPICE belongs to the run. The attitude is
+  from EME2000 at first, as in the plots, with RTN (`plot_frames.rtn_axes`)
+  and LVLH as choices. The body rate is always `omega_BN_B`, relative to
+  EME2000 in body axes as the results record it, and its heading says so. A run without an attitude has no values for
+  it, although the view draws the spacecraft facing its body. The GM is the
+  run's own. Without it, the elements
+  are a dash, and never use the Earth's GM for another body.
+- **VAL-5: the web page has no sheets.** It remains only for an install from
+  source without the C++ libraries. Its entries are disabled and say why.
+- **VAL-6: no body rate while a run goes on.** The live samples do not have
+  it. To add it, `LiveProbe.UpdateState` would read it in the step that
+  holds the pace, in Python, and NP-1 allows no more Python there. The
+  sheet says that the rate comes once the run has finished. Two other ways
+  were tried. A Basilisk message gives a view of itself, not a copy, so the
+  step cannot pass it on to be read later. A Basilisk recorder cannot be
+  read safely from the thread of the view, because a run releases Python's
+  lock. The rate can come back when the probe moves to C++ (NP-2,
+  `BACKLOG.md`).
+
+Sources: Schaub and Junkins, *Analytical Mechanics of Space Systems*
+(elements, Euler angles, quaternion); Shepperd 1978 (quaternion from a
+matrix). No code was copied. No schema step, and no result changes.
+
+## Arms and booms (MB-1 to MB-8, 2026-12-28)
+
+The owner asked for multi-body simulation for all cases. It comes in
+steps. This is the first one: joints on a spacecraft.
+
+- **MB-1 (Basilisk's own effectors):** a chain of hinged segments is one
+  `spinningBodyNDOFStateEffector`, a chain of sliding segments one
+  `linearTranslationNDOFStateEffector`, with a `prescribedRotation1DOF`
+  or `prescribedLinearTranslation` for each joint's plan. They are set up
+  as in Basilisk's `scenarioRoboticArm.py` and `scenarioExtendingBoom.py`.
+  **Why:** the reaction on the body is then part of Basilisk's equations,
+  and the app adds none of its own.
+- **MB-2 (one pose):** every position and direction is in the body frame
+  with all joints at zero. **Why:** an arm is measured in one drawing, not
+  joint by joint in nested frames.
+- **MB-3 (chains, not trees):** a segment carries one other at most, and a
+  chain has one kind of joint. **Why:** Basilisk's effectors take no more.
+- **MB-4 (moves):** a joint's plan is a list of start times and targets.
+  A move that starts before the last one ended is refused. **Why:**
+  Basilisk's profilers read a new target only at rest, so it would start
+  late without a word.
+- **MB-5 (the motor and the step):** the user gives the motor's frequency
+  and damping ratio, not a spring in N·m/rad. The default is 0.1 Hz. A
+  step above 5 times the fastest joint motion is refused. **Why:** in test
+  runs `rkf78` was right up to 6 and stopped from 8 on, with a message
+  that did not name the arm.
+- **MB-6 (mass and inertia):** the segments' mass is a part of the dry
+  mass, as for flexible arrays. The flight software gets their inertia
+  where they start and does not follow them. **Why:** real flight software
+  has a table too, and the error it makes is part of what a run shows.
+- **MB-7 (limits said openly):** drag, solar pressure, power and the 3D
+  views do not see the segments yet, and a run with segments is one
+  simulation of 100 days at most. The model page lists the limits.
+- **MB-8 (no schema cost for others):** both lists are written only when
+  set. The step to schema 39 only sets the version.
+
+## Solar array drives on eight more templates (SM-12, SAD-13 and SAD-14, 2026-12-28)
+
+The owner asked for rotating solar panels in the 3D models. Template 51
+got visible drives first (SM-11). Asked which other satellites should
+get them, the owner answered "All of them" on 2026-12-28. The list was
+the satellites of templates 03, 06, 26, 35, 36, 48 and 52, and the relay
+of template 49.
+
+- **SM-12 (which satellites get drives):** some satellites point
+  their body at the Earth or along the orbit. They get drives, because
+  their panels must follow the Sun on their own. A satellite that points its body at
+  the Sun keeps fixed panels, as real ones do.
+
+  | Templates | Wings | Drive |
+  |---|---|---|
+  | 03, 49 (the relay) | two, along the orbit normal | a drive with a slip ring, 4.0 kg, on a stand |
+  | 06 | two of 1.8 m × 1.0 m, 8 kg | the same |
+  | 26, 35, 36 | two of 0.84 m × 0.54 m, 2.2 kg | a small drive of at most 1.36 kg |
+  | 48 | one of 1.2 m × 0.75 m, 4.2 kg | the small drive |
+  | 52 | two of 1.05 m × 0.72 m, 3.4 kg | the small drive |
+
+  The sizes and the masses of the drives are published
+  (`docs/sources.md`). The stand, the yoke, the mass of a wing, its first
+  mode, its damping and the 2 W that a small drive needs are estimates.
+
+  Templates 26, 35, 36 and 48 keep 1.0 m² of cells in all. A strip of
+  0.1 m² stays on the zenith face. It makes power when the wings are
+  not on the Sun yet.
+- **SM-12, how they run:** the wings of the templates with an attitude are
+  solar arrays of the scenario, with Sun-tracking drives. So they turn in
+  the run, they flex, and their power follows the Sun's angle. The wings
+  were fixed parts of the body before. No scenario field is new.
+- **SM-12, end stops:** the published small drive has a twist capsule for
+  ±184°, not a slip ring. So the drives of 26, 35, 36, 48 and 52 stop at
+  ±180° and turn back at 0.5°/s. In 26, 35, 36 and 48 this happens in the
+  Earth's shadow, and the wing faces the Sun again before sunrise. The
+  slip-ring drives of 06 turn on without a stop.
+- **SM-12, equipment lists:** template 03 lists its two drives with 10 W
+  and 9.2 kg. The two of template 26 have 4 W and 3.1 kg. The structure and the trim
+  masses give that mass, so the dry mass stays the same.
+- **SM-12, the thermal models:** the wings are nodes of their own, and
+  their cells and backs follow the drives. Template 48 has a node for the
+  drive too. It takes the place of a wing's node, so there are 39 as
+  before. The wing on the Sun makes the bus about 1 K warmer. The thermal
+  Monte Carlo then had the batteries above 30 °C in 8 of its 20 hot runs.
+  So its two radiators grow from 0.091 and 0.217 m² to 0.095 and
+  0.225 m².
+- **SM-12, the badge of Explain:** it warned that the recording of 26, 35,
+  36, 48 and 52 is too slow to show the wings flex. That is true, but it is
+  no fault. A week at two samples a second would be 1.2 million samples of
+  each output. So a spacecraft whose arrays all follow the Sun has a plain
+  note there. The warning stays for arrays without such a drive.
+- **SAD-13 (wings on drives in a run without attitude):** templates 03 and
+  49 move each satellite as a point. Such a run can hold no solar array,
+  and its results stay the same, number for number. Results › 3D View
+  draws the satellite as it usually flies: the Earth side down and the
+  axes of the drives along the orbit normal. Each wing turns so that its
+  cells face the Sun as well as one axis can.
+
+  The view finds the wings by the names of two joints, `<wing> drive` and
+  `<wing> hinge`. The note above the view says that this is a drawing. A
+  satellite without such joints stays along the inertial axes.
+
+  Rationale: a rotating wing on a satellite that does not turn with its
+  orbit would look wrong. A new scenario field for a drawing alone would
+  change the file format.
+- **SAD-14 (the planner counts the solar arrays):** Run › Plan took only
+  the panel of the power budget. The power of the solar arrays and of
+  their drives was missing, so a plan showed a battery that ran empty.
+  The planner takes each array now as its drive allows: fixed, about one
+  axis, or about two. The design of the planner asked for the arrays
+  from the start, so this is a fix.
+
+  In an orbit of template 26, the wings make 358 Wh in the planner and
+  359 Wh in the run. The time that a drive needs to turn, its end stops
+  and the flexing are left out.
+
+## Two threads import Basilisk at the same moment (2026-12-28)
+
+- **K44-18 (the package before its parts):** every place that can make the
+  first import of Basilisk has `import Basilisk` before
+  `from Basilisk.utilities import …`. Python takes a lock for each module.
+  `import Basilisk` takes the package's lock, then those of its parts. The
+  other form takes the part's lock, then the package's.
+- With one of each in two threads, Python ended one of them with a deadlock
+  error. One test of 261 failed that way on Linux after the merge of PR
+  626. With the package first in both, the second thread waits.
+- Not done: a lock of our own around each import. The window's thread
+  cannot wait for it, and a forgotten place would fail again.
+- `tests/test_basilisk_first_import.py` makes the two imports meet, and
+  checks the order in the source. Functions that only run inside a
+  simulation are on its list, because Basilisk is loaded by then.
+
+## Contact studies (MB-19 to MB-24, 2026-12-28)
+
+The fourth step of multi-body simulation: bodies that touch.
+
+- **MB-19 (a study beside the run, not a contact in the run):** the list
+  `contact_studies` holds short simulations of their own, with their own
+  start. **Why:** contact needs Basilisk's `MJScene`, a second dynamics
+  engine. The wheels, thrusters, panels, propellant and environment of the
+  app are effectors of the spacecraft of the first engine and do not work
+  on the bodies of the second one. A run that quietly lost them would be
+  wrong. The page, the command and the guide name what a study leaves out.
+- **MB-20 (the start is given at the ports):** the distance, the offsets,
+  the speeds, the tilt and the rate are those of port 2 as seen from port
+  1. **Why:** the requirements of a docking are written like that. Two
+  states of the bodies would hide the numbers that count.
+- **MB-21 (stiffness and restitution, and no gains):** the user gives the
+  stiffness of the two bodies in N/m and the part of the speed that comes
+  back. The app computes MuJoCo's two contact parameters from them, with
+  the formula of Schwager and Pöschel (2007). **Why:** MuJoCo's own
+  parameters are accelerations and depend on the mass. The impedance is
+  0.999: with 0.95, four points of contact gave 2 % less speed back.
+- **MB-22 (a fixed step of RK4):** the step is 0.04 over the frequency of
+  the contact, and at most 2 ms. **Why:** an integrator that chooses its
+  step stepped over a short touch in a trial, and the bounce gained energy
+  (0.14 J to 6 J).
+- **MB-23 (the latch is a second scene without contact):** when the ports
+  are in reach, the state goes to a scene that holds the ports and has no
+  contact, as in Basilisk's `scenarioSimpleDocking.py`. **Why:** with both
+  on, they worked against each other and added energy (0.14 J to 3.4 J).
+  A soft latch then swings through the shapes, and a note tells it.
+- **MB-24 (convex hulls of the parts of the 3D model):** each part that
+  can touch is its convex hull, and the user can name the parts. **Why:**
+  MuJoCo collides convex shapes only. A flat part gets a thickness of 1 mm,
+  because a hull needs a volume. The hull fills a hollow part, which the
+  page says.
+
+## The project's own tests need no program from Microsoft (WIN-10, 2026-12-28)
+
+- **Decision WIN-10: on a Windows CI runner, each pytest process starts
+  `tests/crash_debugger.py`, a debugger of about 200 lines of Python. At an
+  unhandled exception or a fail-fast it writes the exception and the stack
+  of every thread to `<worker>-<pid>.native.log`.** It replaces
+  Sysinternals ProcDump, `cdb` and Microsoft's symbol server (decision
+  K44-6). The owner wants nothing proprietary from a big company. The
+  stacks are walked with `dbghelp.dll`, which is a part of Windows itself.
+- **Why not GDB:** it is free software, but it writes no crash dump on
+  Windows. It also has no debug information to use here, because the
+  libraries of the Windows version are stripped. Its stacks would name the
+  same exported functions.
+- **What is lost:** the dump file, and the names of functions inside
+  Windows' own libraries that are not exported.
+- A deliberate fail-fast still checks the evidence before the tests, and
+  the job fails when the stack is missing. Two tests now crash a worker on
+  Windows and look for its stack in the log.
+
+## Deployment during a run (MB-9 to MB-12, 2026-12-28)
+
+The second step of multi-body simulation: arrays and booms that open.
+
+- **MB-9 (a spring hinge is a joint of an arm):** a folded array is a chain
+  of the segments of MB-1, with `drive` "spring". The joint is locked with
+  Basilisk's `motorLockInMsg` until its move, and then its spring and
+  damper pull it to the target. **Why:** one way to describe what moves.
+  The flexible solar arrays stay as they are, for arrays that are open
+  from the start.
+- **MB-10 (the latch is a stiff spring, not a lock):** at its target the
+  joint gets the spring and damper of the latch, at the angle that it has
+  then. **Why:** Basilisk's lock sets the joint's rate to zero and gives
+  the body nothing for it, so the angular momentum of the joint would be
+  lost. With a lock that waits for rest, a joint in a controlled run
+  latched about 300 s after it had opened, because the body's own motion
+  kept it moving. The stiff spring keeps the momentum, and shows the shock
+  and the swing that an engineer looks for. The user gives a frequency,
+  which a structure's analysis or test has.
+- **MB-11 (solar cells):** the cells of a segment are Basilisk's
+  `simpleSolarPanel` on the segment's own state, with the efficiency of
+  the power system, as for flexible arrays. **Why:** the power then
+  follows the angle of the joint.
+- **MB-12 (covered cells):** cells that a neighbour covers make no power
+  before the segment's first move, with `cells_covered_until_move`.
+  **Why:** the app does not compute shade between segments, and the time
+  on battery before the array opens is a thing to design for.
+
+## Detailed satellites for the templates (SM-1 to SM-11, 2026-12-28)
+
+The owner found the 3D models too simple in shape and in content
+(2026-12-27). On 2026-12-28 the owner saw one new model with its changed
+results and chose "Yes, build the rest like this". Every template, each
+new spacecraft and the spacecraft presets now have a detailed satellite.
+These decisions replace MDL-1 and the part of MDL-2 about the hidden
+"internal equipment" block.
+
+- **SM-1 (what a satellite is made of):** the project's own modular bus of
+  sandwich panels on shelves and corner posts. On it are solar wings with
+  yoke and hinges, blankets, radiators, heat pipes, a separation ring and
+  the harness. Each unit has its own size, place and mass. No block stands
+  for units that are not modelled. The bus panels weigh 10 to 30 % of the
+  dry mass. Four small trim masses put the centre of mass where the
+  template needs it.
+- **SM-1, sources:** the designs are the project's own and copy no real
+  satellite. `kit.PUBLISHED` has the size and the mass that a manufacturer
+  or an agency publishes for each kind of unit, with the page.
+  `docs/sources.md` lists the pages. The code calls a size without a
+  source an estimate.
+- **SM-2 (the list and the model agree):** some templates have an
+  equipment list. There, the parts of the 3D model weigh what the list
+  says, item by item. The list then counts no mass a second time
+  (`mass_in_model`). Template 23's list held its own mass before.
+- **SM-3 (which parts act in a run):** only the bus, the panels of the
+  wings and the large payload parts are in the surface model. Drag and
+  sunlight act on those. The small parts are drawn and have mass, but add
+  no facet, so a run is not slower. No scenario field and no shape is new.
+- **SM-4 (no Earth hardware far from the Earth):** satellites in
+  geostationary orbit, at Mars, at Eros and at L2 carry no torque rods.
+  Those at Mars, Eros and L2 have no GNSS receiver either.
+- **SM-5 (a drawn cover does not shade):** a blanket, the cells of a panel
+  or the tape of a radiator is the face under it. Such a
+  cover is not in the surface model, and lies within 25 mm over a face
+  that is. It no longer blocks the light of that face,
+  nor a view. A part beside a face still shades.
+- **SM-6 (Generate on a detailed model):** a model of up to 40 parts with
+  mass gets one thermal node per part, as before. In a larger model, each
+  part of the surface model gets a node, and each group of the other parts
+  gets one. That gives 5 to 20 nodes instead of hundreds. These are the
+  proposals of the Generate dialog. Every choice can be changed.
+- **SM-7 (the mass properties of a shape are kept):** the checks after each
+  edit work out the mass properties of every part again. With 200 parts
+  that took 40 ms per spacecraft. The app now keeps the result for a shape
+  with the same size and mass, so it takes 14 ms. The numbers are the
+  same.
+- **SM-8 (what Customize offers for a detailed model):** the dialog showed
+  every number of each part. With 240 parts that is about 5000 numbers,
+  and the dialog took 11 s to open. Now it leaves out the parts of a model
+  with more than 40 parts. The page of the spacecraft tells how many parts
+  there are, and that the 3D model editor changes them. All other settings
+  stay in the dialog.
+- **SM-9 (the temperature map shows the face under a cover):** the blankets
+  and the cells of a detailed satellite hid most colours of the map.
+  The map, the preview of Generate and the temperatures in Results › 3D
+  View now leave out the parts that SM-5 calls covers. The thermal model
+  and its results stay the same.
+- **SM-10 (one round of checks builds each model once):** the detailed
+  satellites made the checks after an edit slow. They took up to 205 ms
+  (template 32), and about 10 ms before. They placed all parts again for each mounted item,
+  and built the model once more for the thermal checks. Now each is done
+  once for a round. The key of the kept results is made without a copy of
+  every value. The checks take 16 to 48 ms, and every finding, position and
+  mass is the same to the last bit.
+- **SM-11 (solar array drive mechanisms):** the wings of template 51 hang
+  on drives that are parts of the model. wing-1 has a one-axis drive with
+  a slip ring. It stands on four legs and turns a yoke. wing-2 has two
+  small drives. The first turns a boom, and the second sits in the root of
+  the wing and tips it.
+
+  The sizes and masses of the drives are published
+  (`docs/sources.md`). The stand, the yoke, the boom and the split of a
+  drive's mass over its parts are estimates.
+
+  Rationale: the owner asked for a satellite with a dedicated drive
+  mechanism on 2026-12-28. Template 51 already has arrays that follow the
+  Sun. The drives stand outside the bus, so they can be seen, and the tank
+  keeps its place inside. The roots of the wings move out by 0.45 m for
+  them, which changes the results (`docs/changes.md`). The mass of the
+  drives, the yoke and the boom stays with the body. The run takes it at
+  the drive's angle 0.
+
+  Two joints name each array, one along the drive's axis and one along the
+  hinge line. For a two-axis drive, the parts that only the first one
+  carries turn in the view and do not tip. An array with one joint moves
+  as before. The glTF export for STK takes the panels of the inner joint.
+- **K44-17 (garbage collection in the window tests):** the fixture that
+  collects garbage on the GUI thread only now covers a whole test file.
+  Rationale: pytest makes a file's shared window before the fixtures of its
+  first test. The workers of that window could still free a widget of an
+  earlier test. The app is not affected, because it does this from its
+  start.
+
+## Docking and separation (MB-13 to MB-18, 2026-12-28)
+
+The third step of multi-body simulation: spacecraft that are joined for a
+part of the run.
+
+- **MB-13 (a docking belongs to the scenario):** the list `dockings` of the
+  scenario names two spacecraft and the port of each, with its own page
+  under **Scenario**. **Why:** a docking is about two spacecraft, as a
+  link is. In the form of one of them, the other half would be hidden.
+- **MB-14 (Basilisk's constraint effector, not a merged spacecraft):** the
+  joined ports are held by Basilisk's `constraintDynamicEffector`, with
+  both spacecraft in one integration. **Why:** it is the method that
+  Basilisk's developers published for docked spacecraft. Each spacecraft
+  keeps its own devices, propellant and flight software, and a separation
+  only switches the effector off. A new, merged body would need all of
+  them a second time.
+- **MB-15 (the user gives a frequency):** `frequency_hz` is the lowest
+  frequency of the joined pair, and the app computes the four gains from
+  the masses, the inertias and the places of the ports. **Why:** the
+  gains of the effector have no meaning for an engineer and depend on the
+  masses. A frequency comes from the analysis or the test of a latch.
+  A step that is too long for it is refused, with the rule of MB-5.
+- **MB-16 (spacecraft 2 gets its place from spacecraft 1):** in a docking
+  that starts joined, the orbit, attitude and rate of spacecraft 2 do not
+  count. **Why:** two states typed by hand never fit to a millimetre, and
+  the springs of the port would pull them together with a jerk.
+- **MB-17 (the push is one step of a second effector):** the separation
+  acts for one dynamics step with a force on both ports, computed from the
+  speed that the user gives. **Why:** a change of the speeds from outside
+  would need the exact masses with propellant and could lose momentum. A
+  force on both sides cannot. One step makes the speed independent of a
+  stroke that the user often does not know.
+- **MB-18 (what cannot be combined):** a scenario with a docking needs
+  attitude dynamics and `rkf45` or `rkf78`. It has no mission sequence and
+  runs 100 days at most. **Why:** a burn of the sequence changes the speed
+  of one spacecraft at once and would tear the pair apart. A longer run
+  is split into parts, and the time of the separation counts from the
+  start of the run. A fixed-step integrator went unstable with stiff ports
+  in the first trials.
+
+## MAP-1: the ground map does not keep a failed read of the Earth picture (2026-12-28)
+
+The map's worker kept every read of `earth_day_2k.jpg` and
+`earth_day_4k.jpg` in its cache, a failed read too. It also kept the
+base image made without the picture. One failed read thus left the map
+without the Earth until the app restarted. ICON-1 fixed the same pattern
+in the app icon.
+
+- `_texture` reads with `QImageReader`. On a failure it logs the path and
+  `errorString()`, and it keeps nothing.
+- `render_map` keeps a base image only when the picture is on it. The
+  next paint then reads the picture again.
+- A missing image plugin (QAPP-1) still fails every read; the log line
+  then names it. Not seen in the app: this is a fix by code reading.
+
+## GT-1: a ground track has another colour than the orbit (2026-12-28)
+
+The owner asked for it: the orbit and its ground track had the same
+colour, and on the globe they cross on the screen.
+
+- `palettes.GROUND_TRACKS` holds one light colour for each of the eight
+  spacecraft colours. One colour for all tracks was not taken: the tracks
+  of several spacecraft must stay apart.
+- The globe (the C++ view and the web page) and the 2D map take the same
+  list, in every theme.
+- The colours were searched by CIEDE2000 difference. A track differs from
+  its own orbit by 19.6 or more, and by 14.4 or more with a simulated
+  colour-vision deficiency. With such a deficiency, a track can still look
+  like the orbit of **another** spacecraft (5.8 at the least, sky blue and
+  violet). The orbit is in space and the track is on the ground, and the
+  labels and the legend name the spacecraft.
+- The marker on the map and the dot of a label keep the orbit's colour.
+  The map's legend draws the marker on the track's line, on a dark ground,
+  because the light lines do not show on a white panel.
+- The orbit design and radiation belt maps draw no orbit line. They stay
+  as they are.
+
+## Guided approach to a port (MB-25 to MB-29, 2026-12-28)
+
+The fifth step of multi-body simulation: a spacecraft that flies to the
+port of another one.
+
+- **MB-25 (the approach belongs to the docking):** `approach` is an
+  optional part of a docking, and spacecraft 2 flies. **Why:** the ports,
+  their axes and the capture are already there. An approach on the page of
+  the spacecraft would have to name them a second time.
+- **MB-26 (Basilisk's control around our path):** the force comes from
+  Basilisk's `inertialCartFeedback` and the attitude error from its
+  `attTrackingError`. The app adds the path, the limit of the force and
+  the change of the guidance. **Why:** the laws are the work of Basilisk's
+  developers and tested there. The path depends on the ports, which
+  Basilisk does not know.
+- **MB-27 (an ideal force at the center of mass):** the force has any
+  direction and any size up to a limit. The propellant is computed, but it
+  does not leave the spacecraft. **Why:** few users have the places and
+  directions of all thrusters at this stage, and a set that cannot push in
+  every direction would fail for reasons that have nothing to do with the
+  approach. A real set of thrusters is the next step of detail, and the
+  page says that it is left out.
+- **MB-28 (what flies against it is refused):** the spacecraft that flies
+  needs an attitude mode that can point. It cannot have an orbit control
+  such as station keeping. **Why:** two controls of one orbit
+  work against each other, and the result would look like a fault of the
+  approach.
+- **MB-29 (both let go when joined):** at the capture the force ends and
+  the attitude control of spacecraft 2 gets no error, so spacecraft 1
+  holds the pair. After a separation its own mode comes back, and the
+  approach does not start again. **Why:** two controls on one joined body
+  work against each other through the port (`docking.two_controls`).
+
+## The loads in the joints (MB-34 to MB-36, 2026-12-28)
+
+The last engine step of multi-body simulation: what the bearing and the
+structure of each joint carry.
+
+- **MB-34 (from the motion):** the loads come from the motion of the
+  segments that Basilisk computes, summed from the end of the arm inward.
+  **Why:** Basilisk's equations have no loads between the segments, and
+  Basilisk itself must not change. The sum needs no second model of the
+  arm, and the torque about the axis must equal that of the motor, which a
+  test compares.
+- **MB-35 (always there, without a switch):** each joint of an arm or a
+  boom records its loads. **Why:** the module reads the segments only at
+  the steps that end at a record, so it costs little. A switch would be one
+  more field to know about.
+- **MB-36 (the mean of one step):** a value is the mean over the dynamics
+  step before its record. **Why:** the mean follows exactly from the
+  speeds at both ends. An instant value would need the acceleration, which
+  Basilisk does not give.
+
+## Arms and booms in the 3D View (MB-37 to MB-39, 2026-12-28)
+
+What Results › 3D View and a live run draw of the segments of schema 39.
+
+- **MB-37 (the name joins them):** a joint of the 3D model with the name of
+  a segment says which parts the segment carries. The view moves them as the
+  run recorded the joints. A part that several of these joints carry goes
+  with the outermost segment. **Why:** the model already has joints that
+  carry parts, and solar arrays use them in the same way. A new field in the
+  scenario file would say the same thing twice.
+- **MB-38 (a box when there is no part):** a segment that no joint of the
+  model names is drawn as the box of even density that has its mass and
+  inertia, and a note says so. **Why:** you see the arm move before anyone
+  has drawn it. The box also shows a wrong inertia at a glance. A box from
+  the joints alone would need lengths that the scenario does not have.
+- **MB-39 (places, not angles, go to the view):** the C++ view gets a turn
+  and a shift for each segment and frame. **Why:** hinges and sliders in a
+  chain of any length then need the same few lines there, and the rule
+  where a segment goes stays in one place, `engine.arms`. The files of a
+  view get a few numbers more for each frame.
+
+## Pictures in the guides (PIC-1 to PIC-3, 2026-12-28)
+
+The owner asked for a better repository for newcomers (2026-12-27), to do
+once more when the detailed satellites are in.
+
+- **PIC-1 (a picture where a guide first shows a page):** a guide that
+  starts with a page of the app shows that page. One picture per guide is
+  enough. `scripts/capture_screenshots.py` makes each of them, so a new
+  release can make them again.
+- **PIC-2 (the 3D View is the first picture of the two READMEs):** it
+  tells a newcomer faster than a form what the app is for. The arrows and
+  the fields of view are off in it, which is a setting of the view. The
+  satellite, the orbit and the light are the run's.
+- **PIC-3 (the depth planes follow the camera):** Plotly's near plane
+  is at 0.01 and its far plane at 1000, in units of the model's size. A
+  blanket 3 mm over a panel then has the same depth as the panel. The page
+  sets the near plane to a tenth of the distance from the camera to the
+  centre of the view. The far plane is at four times that distance, or at
+  20 if that is more. Plotly has no option for
+  this, so the page sets its two properties. If a later Plotly has them no
+  more, the view works as before.
+
+## QAPP-1: a test that makes a picture has the application object first (2026-12-28)
+
+The Earth test of `tests/gui/test_icons.py` failed in three of six runs
+of the Windows shard 5/5 on 2026-12-28: twice on `develop` at `d9cc93e`
+and once in the release run of 2.35.0 (run 52245320236). Qt's reason was
+"Unsupported image format".
+
+Cause: Qt fills its list of image plugins once in a process, at the first
+picture. The Qt of the Windows package finds its plugins through
+`bin/qt.conf`, and Qt reads that file only when an application object
+exists. `test_png_keeps_its_image_and_carries_the_record` in
+`tests/test_output_provenance.py` read a PNG without one. From then on the
+process had no JPEG reader. The Earth test failed when it ran later in
+the same worker. PySide6 from PyPI finds its plugins without `qt.conf`, so
+Linux never showed this.
+
+Reproduced on Windows: a JPEG is read when the application object is made
+first, and is not read when a PNG was read before it (run 52252753249).
+The Earth test passes alone and fails after the PNG test in one process
+(run 52253618816).
+
+- The PNG test now asks for `qapp`. `tests/test_pictures_have_the_app.py`
+  refuses a test outside `tests/gui` that makes a picture without `qapp`
+  or `qtbot`. `tests/gui/conftest.py` makes the application object for
+  each test there.
+- The app needs no change. `gui/app.py` makes its `QApplication` before
+  the first picture. Started on Windows with and without a scenario, it
+  has its JPEG reader and draws the Earth (run 52252753249).
+- This corrects the reason that ICON-1 gives. No other process held the
+  file. ICON-1's second read stays, but it cannot help where the plugin
+  is missing. Its log line showed the cause.
+
+## A port on an arm (MB-30 to MB-33, 2026-12-28)
+
+The sixth step of multi-body simulation: an arm that catches a spacecraft,
+moves it and lets it go.
+
+- **MB-30 (the port names its segment):** `port_1_segment` names a segment
+  of spacecraft 1, and the port is given with every joint at zero.
+  **Why:** the segments are given in the same way (MB-2), so one drawing
+  gives both. A port in a frame of the segment would need a second frame
+  that the user cannot see.
+- **MB-31 (what the frequency means):** `frequency_hz` is the lowest
+  frequency of the pair with the joints held. The longest step comes from
+  the pair with its joints on their motors, at the start and at the last
+  targets. **Why:** the frequency describes the latch, not the arm. The
+  step must hold for the motion that the run really has.
+- **MB-32 (an arm lets go without a push):** a separation speed is refused
+  with a port on a segment. **Why:** the push acts between the centers of
+  mass of two rigid spacecraft. On an arm it would first turn the joints,
+  and the set speed would not come out.
+- **MB-33 (the motors keep their gains, and a finding warns):** the app
+  does not change the gains of an arm that carries a spacecraft.
+  `docking.soft_arm` warns when its frequency falls below half. **Why:** a
+  real controller does not know its load by itself, and gains that change
+  in a run would hide the effect that the user needs to see.
+
+## KRN-1: test_multipleInterfaces counts the kernels loaded before it (2026-12-28)
+
+The Docs Deployment job on `develop` failed 3 times in 22 runs, on
+Basilisk's `test_multipleInterfaces.py` with `assert 4 == 0`. Its first step
+assumed that no SPICE kernel was loaded in the pytest worker.
+
+Cause, reproduced with the job's own build in one process:
+
+- `tests/test_scenarioStationKeepingMultiSat.py::...[3-True]` can leave 4
+  kernels loaded. They belong to objects that only the garbage collector
+  frees: `gc.collect()` brings the count back to 0 (probe run 52306236169).
+- The `[3-False]` case frees them when it runs after `[3-True]`. The random
+  test order decides which runs last, hence 3 failures in 22 runs.
+- `[3-True]` and then the original test: `assert 4 == 0` (probe runs
+  52292996497 and 52302576831). The changed test passes after it and alone.
+
+What changed:
+
+- The test calls `gc.collect()` first. That alone frees the leftover. It
+  then counts the kernels loaded, and at its end the count must be back to
+  that number.
+- Only this one upstream test file changes. Its comment and
+  `docs/developer/upstream-sync.md` name the difference, so the next sync
+  keeps it.
+
+## Templates 53 and 54: moving parts, docking and separation (MB-40 and MB-41, 2026-12-28)
+
+- **MB-40 (two missions, not one per feature):** template 53 shows the
+  arm, the boom, the guided approach, the capture on an arm and the loads
+  in the joints. Template 54 shows the separation, the spring hinges, the
+  latches, the cells of a folded array and a contact study. They have a
+  category of their own on Home. **Why:** these features work together in a
+  real mission, and one file for each would show less. Both use the
+  satellite kit of the other templates: 330 kg and 150 kg. The sizes and
+  the masses of the arm, the boom and the hinges are estimates, and so is
+  the stiffness of the ports and the latches. They are not those of a
+  product.
+- **MB-41 (the approach ends at the capture):** the distance from the path
+  is 0 from the time when the ports join. **Why:** the path ends there. The
+  series went on to grow after a release, which looked like a fault of the
+  approach.
+- **MB-42 (no flight software export with an approach):** the export and
+  the software in the loop refuse a spacecraft that flies a guided
+  approach, as they refuse a detumble. **Why:** a Python module gives its
+  attitude guidance, and the C code cannot have it.
+
+## Meshed parts of a moved group (MG-1, 2026-12-28)
+
+- **MG-1 (one placement for model and mesh):** the thermal mesh
+  places a part with `model3d.placements`, as the 3D model, the surfaces
+  and the drawings do. Before, `thermal/mesh.py` used only the part's own
+  position and rotation. It left out its groups and its joints.
+  **Why:** the mesh must lie on the part that the user sees.
+  **Found:** by reading the code while the detailed satellites were made.
+  None of the 52 templates puts a meshed part in a moved group, so no
+  golden file changes.
+
+## The Windows version moves to Basilisk 2.13.0 (2026-12-28)
+
+- **WIN-11 (a second archive):** the Windows version starts from the
+  prerelease `windows-stack-2`. It holds Basilisk 2.13.0 and MuJoCo
+  3.17.0, compiled with GCC from their source releases, without a change
+  to Basilisk. Python, Qt and the other libraries are those of
+  `windows-stack-1`, except Pillow, which is 13.0.0.
+- Basilisk 2.13.0 puts most of its modules into four libraries. The
+  script that gives this build the official package's file list knows
+  that the library of the camera modules is a part of `bsk-opnav`.
+- Checked on Windows before the archive was published: NumPy's and part
+  of pandas' own tests, the archive alone on a path with a space, the
+  bundle of the setup program with its licence check, and the app's own
+  tests (11,911 passed).
+
+## The tests of the C++ pages run on three runners, and template 51 on Windows (CI-12, 2026-12-29)
+
+- **Decision CI-12: the step "The C++ pages in today's window" runs as
+  three jobs of its own.** In the Linux C++ job it came after six other
+  steps and took 29 to 52 minutes. On 2026-12-28 the job took 74 minutes
+  on develop, and on PR 633 it passed its 75-minute limit.
+- That was no hang. The last 8 % of the tests took 25 to 43 minutes in
+  each run. The longest tests of the field forms came last there. In the
+  Python suite they take up to 4 minutes each.
+- Each of the three jobs builds the libraries again (about 2 minutes).
+  It runs its share of the same tests, shared out by their measured
+  time, the longest first (`pytest --shard K/3`, decision CI-5).
+- A test that runs for over 10 minutes prints the stacks of its
+  threads, so a real hang shows where it is. Each share also lists its
+  15 slowest tests.
+- The Linux C++ job without the step has a limit of 50 minutes, and
+  each new job 40.
+- **The rod command of template 51 is held to 1 % on Windows.** On
+  develop d2e76b73 it moved by 7.47e-4 of its scale on one Windows
+  runner, where the template is held to 5e-4. On another runner the same
+  tree gave 0. On Linux a start changed by 3e-14 of itself moved it by
+  1.86e-3 (PR 632). Its rods solve an ill-conditioned field-rod system,
+  as in templates 33 and 34. A step that does not converge comes at
+  another time, and the command differs for that step.
+- Only the rod command gets the wider tolerance, about ten times the
+  measured move and at most 1 % (`CROSS_LIBRARY_SERIES` in
+  `tests/golden_capture.py`). The template's other outputs keep 5e-4,
+  and Linux keeps 1e-5. The spread in the log still shows the full move.
+- **No other template with rods needed it.** We read 9 Windows runs of
+  2026-12-28 and 2026-12-29. Templates 13, 21, 23, 26, 27, 34 to 36, 48
+  and 52 had a spread of 0 there. Template 33 had 5.17e-5, against its
+  limit of 1e-3.
+
+## No Python in time-critical features (NP-1 and NP-2, 2026-12-29)
+
+- **NP-1 The rule: SMS must not use Python for any time-critical feature.**
+  The owner's instruction of 2026-12-27. It is a hard rule of `CLAUDE.md`,
+  with the definition in `docs/developer/architecture.md` ("Design rules").
+  - **What is time-critical.** A feature is time-critical when its result
+    or its correct function depends on the time at which code runs.
+    Examples: real-time pacing, an exchange with an external program in
+    each step, a step deadline, a time stamp that goes into a timing result
+    (round trip, jitter, late steps), a heartbeat, and a link to a program
+    that runs on its own clock.
+  - **What is not.** Setup before a run, file generation, analysis after a
+    run, reports and the GUI. The GUI has its own rule ("Never freeze").
+  - **What to use.** C++ or C: a Basilisk module, a Basilisk extension, a
+    library with a C interface, or generated C. Python can start, configure
+    and read such a part. Python must not be in its timed path.
+  - **New code.** From now on, no change may add Python to a time-critical
+    path. This applies to all work, also to work that is in progress now.
+  - **Existing code.** It stays as it is until the owner approves its
+    migration. The rule gives no order to migrate.
+  - **Results stay the same.** A later move from Python to C++ or C must
+    not change a computed result.
+- **NP-2 The time-critical paths that are Python today.** Found by reading
+  the code of `develop` at `363684ac`. Nothing was measured, changed or
+  moved. A later task makes the measured audit and the migration proposal.
+  Paths are in `spacemissionstudio/`.
+
+  | Path | What makes it time-critical |
+  |---|---|
+  | `sil/bridge.py` (`Bridge.UpdateState`, `_exchange`) | A Python module in the Basilisk task. In each step it exchanges the inputs and the outputs with the program, and keeps the times for the timing result |
+  | `sil/session.py` (`SimulationSide.step`, `command`, `_await_reply`, `_receive`) | The step deadline, the step time limit, the round trip and the count of late answers |
+  | `sil/contract.py` (`encode_frame`, `encode_payloads`, `decode_header`, `check_crc`) | It codes the frames of each step, most of it inside the measured round trip |
+  | `sil/transport.py` (`SocketTransport`, `PipeTransport` with its two threads) | It sends and waits for the bytes of each step, with time limits |
+  | `sil/commands.py` (`CommandPlan.send`) | It sends each due command before its step and waits for the answer of the program |
+  | `sil/pacing.py` (`Pacer.wait`) | Real-time pacing with `time.sleep`, and the count of late steps and the largest lag |
+  | `sil/telemetry_link.py` (`PacketTap.step`) and `fsw_export/packets.py` (`Packet.encode`) | A live link to ground software that runs on its own clock. It codes and sends the packets in the step |
+  | `fil/device_bridge.py` (`DeviceLink.step`) | The exchange with a firmware program in each device step, over `sil/session.py` |
+  | `fil/closed_loop.py` (`WheelFirmware.UpdateState`, `_Run.step`) | A Python module in the Basilisk task. It makes one exchange for each firmware wheel in each step, with a step time limit |
+  | `fil/bench.py`, `fil/mtb_bench.py`, `fil/sensor_bench.py`, `fil/thr_bench.py` (their step loops) | An exchange in each device step, the step deadline (dropped steps) and the round trip in the results |
+  | `engine/live_view.py` (`LiveFeed.pace`, from `LiveProbe.UpdateState`) | It holds a run to real time, or to a factor of it, for the 3D View, with `time.sleep` |
+  | In doubt: `sil/trace.py`, `sil/guidance.py`, `sil/faults.py` and `sil/report.py` (`Comparator.add`) | They work in the step, outside the measured round trip. No result of theirs depends on the clock, but they can make the next step late in a paced run |
+  | In doubt: `fil/plants/` (the motor drive, the coils, the valves) | The same: models in simulated time, inside the step loops of `fil/` |
+  | In doubt: `fil/guard.py` and `sil/process.py` | Threads and time limits that stop a program that hangs or writes too much. They do not take part in a step |
+  | In doubt: `fsw_export/templates/sms_sil.py` | The export's starter for flight software that the user writes in Python. It answers each step and measures its own step time. It runs in the user's program, and Python is the purpose of it |
+  | In doubt: `engine/watch_probe.py` (`DebugProbe.UpdateState`) | It measures its own cost in each step of a debug run, for the information of the user |
+
+  The owner's candidates were the first five files of `sil/` without
+  `contract.py` and `commands.py`, `sil/telemetry_link.py`,
+  `fil/closed_loop.py`, `fil/bench.py` and `fil/device_bridge.py`. The code
+  confirms each one. The other rows are additions.
+- **Looked at, and not time-critical:** the Python modules in the Basilisk
+  task that work in simulated time only (for example
+  `engine/mode_manager.py`), `engine_host.py` (it passes on progress and
+  results between parts of a run), the handshake with a program before a
+  run, the time limits of the compiler search in `fil/compilers.py`, and
+  the durations that a report or the log shows.

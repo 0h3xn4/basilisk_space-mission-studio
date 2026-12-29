@@ -6399,3 +6399,394 @@ fix the log said nothing and the failure was kept.
 `test_the_earth_shows_land_not_only_ocean` now also fails when an earlier
 read of the Earth picture failed in the same process, and names the
 reader's reason. A retry that hides the first failure would otherwise pass.
+
+## 3D view at the picked time (2026-12-28)
+
+New test, no old test changed:
+`tests/gui/test_mission_view.py::test_a_time_picked_before_the_view_is_built_is_shown_first`.
+It fails without the fix: the view stands at the start of the run.
+
+## Orbit and attitude values in the 3D view (2026-12-28)
+
+New (VAL-1 to VAL-5):
+
+- `cpp/tests/test_view3d.cpp`: the elements against orbits made from known
+  elements, the quaternion, the Euler angles, the orbit frames, the text of
+  the sheets and their place in small views.
+- `cpp/tests/test_view3d.cpp` also: a live run says when its body rate comes.
+- `cpp/tests/test_native_view3d.py`: the sheets of a real run (template 07)
+  against its recorded elements and MRPs, a live run, the drawing and the
+  copy.
+- `tests/test_scene3d.py`: frames at recorded times, the GM, the axes of
+  body-equator elements against SPICE. `tests/test_live_view.py`: the GM of
+  a live run.
+- `tests/gui/test_mission_view.py`: the entries of **Show**, the choice of
+  the spacecraft and the copied text.
+
+Changed: `test_following_a_spacecraft_shows_it_at_true_size_with_its_axes`
+switches the orbit values off first. The panel's line with the altitude and
+the speed now shows only without them. No check is weakened.
+
+## Arms and booms (2026-12-28)
+
+- New: `tests/test_arms.py` (the checks of the settings, the motor and
+  the plan by hand, the reaction on the body, the momentum, a run and its
+  script) and `tests/gui/test_arms_editor.py` (the two tables).
+- `tests/gui/test_field_editability.py`: the page `spacecraft_27` also
+  gets an arm and a boom, and claims their fields. The cells with a
+  format of their own (attached to, inertia, moves) are typed in
+  `tests/gui/test_arms_editor.py` instead.
+- `cpp/tests/test_native_pages.py`: the two new tables are compared with
+  the Python ones, with texts for moves and an inertia.
+- `tests/data/scenario_hashes.json` and the scenarios in
+  `tests/data/simple_satellites/`: `schema_version` 39, and no other line
+  of them changed.
+
+## Solar array drives on eight more templates (2026-12-28)
+
+New tests in `tests/test_scene3d.py` (decision SAD-13):
+
+- The wings face the Sun in a run without attitude.
+- A live view shows the same as the finished run.
+- Only a satellite with wings on drives is drawn like this.
+
+New tests of the fix for joints that name a solar array. One is in
+`tests/test_operations_geometry.py`, one in
+`tests/gui/test_spacecraft_editor.py`. Both fail without the fix.
+
+Changed on purpose (decision SM-12), with the new results of the owner's
+decision "All of them":
+
+- `tests/test_satellite_models.py`: the equipment lists of 03 and 26 have
+  the drives, and the mass of the wings counts as part of the dry mass.
+- `tests/test_control_margins.py`, `tests/test_cli_control_margins.py` and
+  `tests/test_control_gains_response.py` take template 06 as a rigid body
+  of 1 kg·m². Its wings turn and flex now, so the tests take them off
+  first. What they check is unchanged.
+- `tests/test_operations_attitude_resources.py` has new tests of the power
+  of solar arrays in a plan (decision SAD-14). One compares it with a run.
+  `test_energy_follows_the_power_budget_s_equation` counts the wings and
+  the drives of template 26.
+- `tests/test_template_claims.py` has the new numbers of the descriptions
+  of 03, 26, 35, 36, 48 and 52.
+- `tests/test_energy_balance.py` and `tests/gui/test_power_workspace.py`:
+  the drives need 4 W, so template 26's power budget and the loads that
+  the tests set against it are higher. The panel on its bus is 0.09 m².
+  What they check is unchanged.
+- `tests/test_link_tables.py`: one test takes template 26 with its own
+  integrator, because rk2 is refused for wings that flex. That test does
+  not run the template, only a scenario of its own.
+- `tests/golden_capture.py`: the wheel speeds of template 26 may differ
+  by 1e-5 of their scale, not 1e-6, as those of 23, 27, 33 and 51. Its
+  wings flex now, which makes last-digit differences larger. One wheel
+  speed moved by 2.39e-6 with OpenBLAS's kernels for a processor without
+  AVX-512.
+- `tests/golden_capture.py` also has two floors for numbers that are close
+  to zero. The hinge rate of template 48's wing may move by 5e-8 rad/s.
+  At rest it moved by 5.6e-9 rad/s between the two kernels. A number of a
+  thermal analysis may move by 2e-9. One heat flow moved by 1.6e-10 W.
+  A new test in `tests/test_golden_outputs.py` checks both floors. The
+  other templates of this change pass with both kernels.
+- `tests/golden_capture.py`: template 48 has the limit of template 51 on
+  another C++ library, 5e-4 of the scale. One commanded dipole moved by
+  4.1e-5 of its scale on Windows.
+- `tests/test_stock_models.py` takes the centre of mass of the body and
+  its solar arrays together. The body of template 48 balances its single
+  wing, so its own centre is 39 mm to the other side.
+- New test `test_a_slow_recording_warns_unless_every_array_follows_the_sun`
+  in `tests/test_scenario_explainer.py`.
+- New test `test_a_model_in_use_stays_when_other_models_fill_the_cache` in
+  `tests/test_satellite_models.py`. Without the fix,
+  `test_one_round_of_checks_derives_and_places_each_model_once` failed
+  after certain other tests.
+
+## First import of Basilisk in two threads (2026-12-28)
+
+New file `tests/test_basilisk_first_import.py`, no old test changed. Both
+tests fail without the fix, the first one with the deadlock error that CI
+showed.
+
+## Contact studies (2026-12-28)
+
+- `tests/test_contact.py` (new): the checks of the values, the start at
+  the ports, a central touch, a fall and a slide against hand
+  calculations, the momentum of a touch to the side, the latch, the notes,
+  two detailed satellites, and the command `contact`.
+- `tests/gui/test_contact_editor.py` (new): the page **Contact**, a study
+  that follows a new name of its docking or spacecraft, a run with its
+  drawing and files, and a study that cannot run.
+- `cpp/tests/test_native_pages.py`: the page in C++ against the one in
+  Python. `tests/gui/test_field_editability.py` and
+  `tests/gui/test_dialogs_fit_the_screen.py` have the page too.
+- `tests/field_probe.py`: a field that ends in `_n_m` is in N/m, and one
+  name in a line of names counts as an edit of a list.
+- `tests/data/scenario_hashes.json` and the scenarios in
+  `tests/data/simple_satellites/`: `schema_version` 42, and no other line
+  of them changed.
+
+## Native stacks of crashed test processes on Windows (WIN-10, 2026-12-28)
+
+- `tests/test_crash_evidence.py`: a worker that ends by a fail-fast or by a
+  write to memory that is not there leaves its native stack in the log. An
+  exception that the process handles itself leaves none. The test of a Qt
+  fatal error looks for that stack too.
+- The test of ProcDump's log file is gone with ProcDump.
+
+## Deployment during a run (2026-12-28)
+
+- `tests/test_arms.py`: the checks of the new values, the step limit with
+  a latch, the momentum of an array that opens
+  and latches, the swing after a latch against a hand calculation, the
+  power of the cells and the script of the run. The sum of the momentum is
+  now a function that two tests use.
+- `tests/gui/test_arms_editor.py`: the new columns, and that the words of
+  the table cover every drive.
+- `tests/data/scenario_hashes.json` and the scenarios in
+  `tests/data/simple_satellites/`: `schema_version` 40, and no other line
+  of them changed.
+
+## Detailed satellites for the templates (SM-1 to SM-6, 2026-12-28)
+
+**New:** `tests/test_satellite_models.py` checks each model. The bus has
+a plausible share of the mass, no unit is inside another, and the list
+of equipment matches the parts. Nothing that needs the Earth flies far
+from it. Each published size is on the page of sources. The stowed wings
+do not touch the bus. It also checks what counts as a cover.
+
+More new tests: the Customize dialog leaves out the parts of a
+detailed model and says so (SM-8). The 3D model editor checks a model of
+many parts in the background, and shows the same picture as before. A
+third new test: the temperature map leaves out the covers (SM-9).
+
+**Rewritten for the new models:** `tests/test_stock_models.py`.
+
+**New expected numbers, the same checks:** the claims of the templates in
+`tests/test_template_claims.py`, `tests/test_cli_control_margins.py`,
+`tests/test_control_margins.py`, `tests/test_control_design.py` and
+`tests/test_wheel_jitter.py`. The numbers follow the new inertia and
+wings (`docs/changes.md`). In `tests/test_template_claims.py`, template
+43 is compared with textbook formulas for each part now.
+`tests/test_facet_shadowing.py` uses the new names of the panels.
+
+**The simple satellites stay for the tests.** Some tests compare with
+calculations by hand, such as the design checks and the thermal solver.
+Others need few parts or the old part names. They now load templates 28,
+32 and 33 as they were, from `tests/data/simple_satellites/`. These are
+the tests of:
+
+- the groups, the equipment list and the options of Generate;
+- the pages of the design checks, the model analyses and the re-entry
+  estimate, and the values that their cells explain;
+- the thermal pages, the mesh of a node and the banded map;
+- renaming a part with a stowed pose. The detailed satellites fold with
+  joints.
+
+**Changed checks:**
+
+- `tests/test_budgets_mass_and_findings.py`: template 23 had a mass
+  budget of kind "equipment list". Its parts hold the mass now
+  (SM-2). So the test asks for the parts in every template. Their sum
+  must be the dry mass of the run without the flexible arrays.
+- `tests/test_albedo.py`: a cell of the albedo map can lie on the edge of
+  a sensor's field of view. The rounding of the angle then decides if it
+  counts. In that case the test asks for a reading between the integrals
+  for a field of view 0.1° smaller and 0.1° larger. At most three samples
+  may use this, and the others keep their tolerance.
+- `tests/gui/test_thermal_viewer.py`: the avionics and the battery of
+  template 33 are several units each now, which do not touch. A mesh
+  needs parts that touch. So the test meshes the nodes of one part only.
+- `tests/gui/test_thermal_mesh_tab.py`: Generate leaves a group of units
+  without a mesh (SM-6). The test asks for triangles in every mesh.
+- `tests/gui/test_spacecraft_editor.py` and
+  `tests/gui/test_attitude_control_tools.py`: the suggested gains and the
+  delay margin follow the new inertia. So do the gains in
+  `tests/gui/test_gain_design.py` and `tests/gui/test_value_sheets.py`.
+- `tests/gui/test_copy_as_script.py`: the test of the re-entry script
+  gives the parts five materials in turn, not one for each name.
+- `tests/test_facet_shadowing.py`, `tests/test_scene3d.py` and
+  `tests/test_thruster_pulse_integrator.py`: the new part names, hinge
+  fittings and mass.
+- `tests/test_thermal_mesh.py`: the test that Generate meshes every node
+  uses the simple satellite of template 32. For the detailed one, only a
+  node of several parts may stay without a mesh (SM-6).
+- `tests/test_thermal_studies.py`: the nodes of template 33 have a new
+  order.
+- `tests/test_json_refactor.py`: the first mounts of template 32 are on
+  the body, so the test takes the first mount on the outer panel.
+- `tests/test_series_categories.py` and
+  `tests/gui/test_plot_workspace.py`: the shading of the outer solar
+  arrays has two series now, one for each array. The plots call them
+  "Cells shaded, +y outer array" and "Cells shaded, -y outer array".
+- `tests/test_scenario_templates.py`: the equipment list of template 23
+  has 17 items, because the trim masses are one.
+- `tests/data/scenario_hashes.json`: the descriptions of templates 28 and
+  43 are shorter.
+- `tests/gui/conftest.py`: garbage is collected on the GUI thread only for
+  a whole test file, not for each test (K44-17). Before, a file's shared
+  window started its workers with the automatic collection on. On Windows
+  such a worker ended the test process. A new test in
+  `tests/gui/test_collection_on_the_gui_thread.py` checks it, and fails
+  without the change.
+- `tests/test_scene3d.py`: the wings of template 51 have drives now
+  (SM-11). The roots of the wings are at 1.2 m, not at 0.75 m. The two-axis
+  wing gives two groups of parts that turn: the wing, and the boom that
+  does not tip. Without a joint, only the panel turns. The two hinge
+  fittings of that test do not exist any more.
+- `tests/gui/test_mission_view.py`: the page and a live run turn this boom
+  as a third group of template 51.
+- `tests/golden_capture.py`: on Windows, the outputs of template 33 may
+  differ by 0.1 %, as those of template 34 may. Both have magnetic rods
+  for which Basilisk's `svdcmp` does not converge in some steps (B213-11).
+  Measured on Windows: 0.005 % of a wheel speed's scale. On Linux, a
+  change of the orbit by 1e-14 of itself moves a wheel speed by 0.012 %.
+  On Linux nothing changes.
+- `.github/workflows/spacemissionstudio-cpp.yml`: the tests of the C++
+  pages share their work between the processes until the end
+  (`--dist worksteal`), as the other tests do. The job reached its time
+  limit, because some tests of the spacecraft form take minutes.
+
+## The page list with Docking and Contact (2026-12-28)
+
+- `tests/gui/test_workspace.py`: the list of the Scenario pages has Docking
+  and Contact after Links. Why: PR 632 adds the two pages. The Windows tests
+  of the PR found it.
+
+## Docking and separation (2026-12-28)
+
+- `tests/test_docking.py` (new): the checks of the values, the stiffness
+  of the port against a hand calculation, a pair that starts joined, a
+  capture and a miss, the separation, a stack of three, the findings, and
+  the script of a run.
+- `tests/gui/test_docking_editor.py` (new): the page **Docking**, its
+  fields, and a spacecraft that gets a new name.
+- `cpp/tests/test_native_pages.py`: the page in C++ against the one in
+  Python. `tests/gui/test_field_editability.py` and
+  `tests/gui/test_dialogs_fit_the_screen.py` have the page too.
+- `tests/data/scenario_hashes.json` and the scenarios in
+  `tests/data/simple_satellites/`: `schema_version` 41, and no other line
+  of them changed.
+
+## The ground map reads its picture again after a failure (2026-12-28)
+
+`tests/gui/test_ground_map.py::test_a_failed_read_of_the_earth_picture_is_logged_and_tried_again`
+is new (MAP-1). It paints the map once with a missing picture, then with
+the real one. It checks the log line, the cache and that the second image
+has the Earth. It failed before the change. No test is weakened.
+
+## A ground track's own colour (2026-12-28)
+
+- New: `tests/gui/test_theme.py::test_a_ground_track_never_has_the_colour_of_an_orbit`
+  and `tests/gui/test_ground_map.py::test_the_map_draws_the_track_in_its_own_colour_and_the_legend_shows_both`.
+- `tests/gui/test_ground_map.py::test_the_ground_track_is_on_by_default_flown_solid_and_to_come_dashed`
+  also checks the two colours the view reports (`trackColour`, `colour`).
+  Nothing is weakened.
+
+## Guided approach to a port (2026-12-28)
+
+- `tests/test_approach.py` (new): the checks of the values, the path, the
+  frame of a turning port, the propellant, a flight to the port, the force
+  at the wait point after Clohessy and Wiltshire, a separation after it,
+  the findings, and the script of a run.
+- `tests/gui/test_docking_editor.py` and `cpp/tests/test_native_pages.py`:
+  the group **Guided approach** of the page **Docking**.
+- `tests/gui/test_field_editability.py`: the docking of the page has an
+  approach, and each of its fields changes.
+- `tests/data/scenario_hashes.json` and the scenarios in
+  `tests/data/simple_satellites/`: `schema_version` 43, and no other line
+  of them changed.
+
+## The loads in the joints (2026-12-28)
+
+- `tests/test_joint_loads.py` (new): the loads by hand, the centripetal
+  force, the torque and the force of the motors, a spacecraft on the arm,
+  its release, and the series of a run.
+- `tests/test_arms.py`: a run with segments has the module of the loads and
+  its two series for each joint, and the script builds it.
+
+## Arms and booms in the 3D View (2026-12-28)
+
+- `tests/test_scene_segments.py` (new): which parts a segment moves and
+  where they go, the box of a segment without parts, the notes, the data
+  for the view, and the frames and samples of a live run.
+- `cpp/tests/test_view3d.cpp`: a segment goes where its pose puts it.
+- `cpp/tests/test_native_view3d.py`: an arm and a boom are seen to move.
+
+## Pictures in the guides (2026-12-28)
+
+Three new tests, no old test changed.
+`tests/gui/test_mission_sequence_editor.py::test_the_form_beside_the_list_has_room_for_three_numbers`
+checks the width of a step's form.
+`tests/gui/test_model_view_picking.py::test_the_depth_planes_of_the_page_follow_the_camera`
+is for PIC-3. It needs WebGL, as the other tests of the drawn view do. It is
+skipped where the C++ view draws.
+`tests/gui/test_app_shell.py::test_a_thermal_solve_goes_from_the_status_bar_with_its_scenario`
+checks that the status bar forgets a solve with its scenario.
+
+## Pictures in tests need the application object (2026-12-28)
+
+`tests/test_output_provenance.py::test_png_keeps_its_image_and_carries_the_record`
+asks for `qapp`; its checks are the same. `tests/test_pictures_have_the_app.py`
+is new (QAPP-1): it refuses a test outside `tests/gui` that makes a picture
+without the application object. It failed before the change. No test is
+weakened.
+
+## A port on an arm (2026-12-28)
+
+- `tests/test_arm_docking.py` (new): the checks of the values, a renamed
+  segment, the place of the port, the frequency with a load, the momentum
+  of an arm that moves a spacecraft, the same port on the body, a boom that
+  catches and lets go, a guided approach to an arm, and the scripts.
+- `tests/test_arms.py`: the sum of the momentum is in two helper functions,
+  so the new tests can use it. Its checks are the same.
+- `tests/gui/test_docking_editor.py` and `cpp/tests/test_native_pages.py`:
+  the choice **Port 1 is on** of the page **Docking**.
+- `tests/gui/test_field_editability.py`: the first spacecraft of the
+  docking has an arm, so that the choice has a segment.
+- `tests/data/scenario_hashes.json` and the scenarios in
+  `tests/data/simple_satellites/`: `schema_version` 44, and no other line
+  of them changed.
+
+## test_multipleInterfaces counts from the kernels already loaded (2026-12-28)
+
+`src/simulation/environment/spiceInterface/_UnitTest/test_multipleInterfaces.py`
+no longer asserts that no kernel is loaded at its start (KRN-1). It counts the
+kernels loaded then and checks that the count is back to that number at its
+end. Steps 2 and 3 are unchanged. It failed before the change after
+`test_scenarioStationKeepingMultiSat.py` in one process.
+
+## Templates 53 and 54 (2026-12-28)
+
+- `tests/test_template_claims.py`: six tests run the two templates and
+  check each number of their descriptions, with the "Try changing" lines.
+  The test of 53 also checks that the approach error is 0 from the capture.
+- `tests/golden/`: a file for each. `tests/data/scenario_hashes.json`: a
+  row for each.
+- `tests/gui/test_home.py`, `tests/test_monte_carlo_statistics.py`: 54
+  templates, not 52. Why: two new templates.
+- `tests/test_stock_models.py`, `tests/test_budgets_mass_and_findings.py`:
+  the segments of arms and booms are not in the mass of the 3D model, as
+  the flexible arrays. Why: they have masses of their own.
+- `tests/test_fsw_export.py`: the export refuses template 53's client.
+- `tests/test_series_names.py`: a series name with spaces is read whole.
+- `tests/test_schema_fields.py`: a dry mass is used by 53 templates, not 51.
+- `tests/golden_capture.py`: some series of 53 and 54 have a tolerance of
+  their own on every platform (at most 1 %), and the torque in the ports
+  of 54 a floor of 2.5e-6 N*m. Why: the joint of two spacecraft makes a
+  small force of the last bit of their positions, which differs between
+  processors. A change of the start by 1e-14 of itself gives the same
+  differences on one machine (14 runs). The orbits keep 1e-6.
+- `tests/golden_capture.py`: the rod command of template 51 is held to
+  1 % on another standard library, not 0.05 % (decision CI-12). Its
+  other outputs keep 0.05 %. Why: Windows CI measured 0.075 % where
+  Basilisk's svdcmp did not converge near the end of the run. A change of
+  the start by 3e-14 of itself gives 0.19 % on Linux. On Linux its
+  tolerance is as before.
+- `tests/test_scenario_checks.py`: template 53 shows one warning on
+  purpose, on the slow arm with a satellite on it. The test asks that the
+  guide text of the template explains it.
+
+## Meshed parts of a moved group (2026-12-28)
+
+New test, no old test changed:
+`tests/test_thermal_mesh.py::test_a_part_in_a_moved_group_is_meshed_where_it_sits`
+(MG-1). It fails without the fix: the elements lie at the body's origin.

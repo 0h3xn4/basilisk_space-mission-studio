@@ -12,6 +12,329 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.36.0 (2026-12-29)
+
+SpaceMissionStudio 2.36.0 simulates spacecraft with moving parts. Robotic
+arms and booms move on their joints. Solar arrays open on springs during a
+run. Two spacecraft can dock, stay joined and separate, one can fly to the
+port of the other by itself, and an arm can catch it. You see all of it
+move in the 3D view.
+
+Each example mission now has a detailed satellite of its own, with solar
+wings, blankets, antennas, wheels and tanks. On nine of them, the solar
+panels turn to the Sun on drives. The 3D view shows the orbit and the
+attitude in numbers, also while a run goes on. The body rates appear once
+the run has finished. The ground track has a colour of its own.
+
+**Some results change**, also in your own scenarios. The app now runs on
+Basilisk 2.13.0, which corrects several of its models:
+
+- Solar pressure on a spacecraft with facets is 0.5 % smaller.
+- Thrusters use up to 0.6 % more propellant, and the first momentum dump
+  comes one flight software step earlier.
+- The noise of gyros and magnetometers has other random values, with the
+  same statistics.
+
+A meshed thermal part in a moved or turned group had wrong temperatures.
+They are right now. The planned battery of **Run › Plan** counts the power
+of the solar arrays. The example missions with an attitude give other
+numbers, because their satellites are new. A blanket or the cells of a panel
+close over a face no longer shade that face. `docs/changes.md` lists every
+change with its size and its cause.
+
+A scenario saved with 2.36.0 uses schema version 44 (2.35.0 used
+version 38). **2.35.0 and earlier cannot open it.** Every older file
+still opens.
+
+The app comes without warranty. It is not intended for flight or
+operational use without independent verification. **Help › Disclaimer and
+sources...** has the full text, and names the engine, the data and the
+methods that come from others.
+
+### Added
+
+- **The 3D view shows the orbit and the attitude in numbers** (VAL-1 to VAL-6), while a run goes on and in playback. One sheet has the altitude, the speed and the osculating elements. The other has the quaternion and the 3-2-1 Euler angles, from EME2000, RTN or LVLH, and, once the run has finished, the body rate from EME2000 in body axes. Each sheet names its frame. **Show** sets each one on or off, selects the spacecraft and copies the values; `V` hides both. The C++ view computes the numbers, so a run does not wait for them.
+- **Arms and booms that move during a run** (decisions MB-1 to MB-8,
+  schema 39). A spacecraft can carry chains of hinged or sliding
+  segments. You plan the moves of each joint, and the body turns and
+  shifts with them. The motion comes from Basilisk's own multi-body
+  parts. The spacecraft's **Mass and drag** page has the two tables, and
+  **Results** shows each joint's position, rate and motor torque or
+  force. The model page "Arms and booms" has the
+  method, its sources and its limits. No existing result changes.
+- **Solar panels that turn on eight more satellites** (decisions SM-12 and
+  SAD-13). The satellites of templates 03, 06, 26, 35, 36, 48 and 52 and
+  the relay of template 49 have solar array drive mechanisms. You can see
+  the drives in the 3D model, and Results › 3D View turns the panels to
+  the Sun. Satellites that point their body at the Sun keep fixed panels.
+- **Contact studies** (decisions MB-19 to MB-24, schema 42). A study shows
+  how two spacecraft touch at the ports of a docking, or how one touches
+  flat ground: the force, the rebound, and whether the ports join. The new
+  page **Scenario › Contact** sets it, runs it and draws it, and the
+  command `contact` does the same without the window. The contact is that of
+  Basilisk's `MJScene` with the MuJoCo library. A study is beside the run
+  and leaves out all devices, the propellant, the moving parts, the flight
+  software and the orbit; the page and the guide say so. No existing result
+  changes.
+- **Solar arrays and booms that open during a run** (decisions MB-9 to
+  MB-12, schema 40). A joint can open on a released spring hinge or a
+  motor, and latch. The body feels the release and the latch-up shock,
+  and the open array then swings. Segments can carry solar cells, so the
+  power starts when the array opens. **Results** shows when each joint is
+  released and latches, and the power of its cells. The model page "Arms
+  and booms" has the method, its sources and its limits. No existing
+  result changes.
+- **Sources of the satellites' units** (decision SM-1). The page of
+  sources has a table of the published sizes and masses that the
+  satellites of the templates follow, with a link for each.
+- **Solar array drives that you can see** (decision SM-11). The satellite
+  of template 51 now has its drive mechanisms in the 3D model. One wing
+  turns on a drive with a slip ring and a yoke. The other one has two
+  small drives, one for each axis. Results › 3D View turns the shaft, the
+  yoke and the boom with the wing, in the results and in a live run. The
+  wings sit 0.45 m further out for this, so the results of template 51
+  change a little.
+- **Docking and separation of two spacecraft** (decisions MB-13 to MB-18,
+  schema 41). Two spacecraft can start the run joined at their ports, or
+  join when they meet, and separate again with a push. More than one
+  docking makes a stack. The new page **Scenario › Docking** sets the
+  ports, the capture, the separation and the stiffness of the port.
+  **Results** shows when the ports are joined, the gap, and the force and
+  the torque that the port carries. The model page "Docking and
+  separation" has the method, its sources and its limits. No existing
+  result changes.
+- **Guided approach to a port** (decisions MB-25 to MB-29, schema 43). A
+  spacecraft can fly to the port of another one by itself. It goes to a
+  standoff point, waits, closes in along the axis of the port and joins.
+  **Scenario › Docking** has the new group **Guided approach** with the
+  distances, the speeds and the largest force. **Results** shows the
+  distance from the path, the force, the velocity change and the
+  propellant. The force is ideal and the navigation exact. The model page
+  "Docking and separation" has the method, its sources and its limits. No
+  existing result changes.
+- **The loads in each joint of an arm or a boom** (decisions MB-34 to
+  MB-36). **Results** shows the force and the torque that each joint
+  carries, a spacecraft on the arm included. The model page "Arms and
+  booms" has the method, its source and its limits. No existing result
+  changes.
+- **Arms and booms move in the 3D View** (decisions MB-37 to MB-39), also
+  while a run goes on. Give a joint of the 3D model the name of the segment,
+  and its parts move with it. A segment without parts is drawn as a box with
+  its mass and inertia.
+- **An arm that catches a spacecraft** (decisions MB-30 to MB-33, schema
+  44). The port of a docking can be on a segment of an arm or a boom. The
+  arm then catches the other spacecraft, holds it, moves it and lets it go.
+  **Scenario › Docking** has the new choice **Port 1 is on**. A check warns
+  when the motors of the arm are weak for the load. The model page "Docking
+  and separation" has the method and its limits. No existing result
+  changes.
+- **Template 53, a robotic arm catches a satellite** (decision MB-40): a
+  150 kg satellite flies to the arm of a 330 kg platform by itself. The arm
+  catches it, moves it and lets it go. A telescopic boom takes a camera out.
+- **Template 54, separation and solar array deployment** (decision MB-40): a
+  carrier pushes a microsatellite away. Its two folded wings open on
+  springs, latch and charge the battery. A contact study shows a touch at
+  the port.
+- A category "Robotic arms, booms and docking" on Home.
+
+### Changed
+
+- **The app now runs on Basilisk 2.13.0** (from 2.12.0). Some results
+  change a little. Solar pressure on a spacecraft with facets is 0.5 %
+  smaller, and thrusters use up to 0.6 % more propellant. The first
+  momentum dump comes one flight software step earlier. Gyro and
+  magnetometer noise gives other random values. `docs/changes.md` lists
+  every change with its cause.
+- **Exported flight software needs a C11 compiler** (it was C99), because
+  Basilisk's C code does. GCC, Clang and Visual Studio 2019
+  (16.8) or later have it.
+- **The frames of the 3D view are at recorded times** (VAL-3). Before, a frame between two samples showed a point on the straight line between them, which is inside the orbit. The results of a run do not change.
+- **The results of templates 06, 26, 35, 36, 48 and 52 change** (decision
+  SM-12). Their panels follow the Sun now, so they make more power, and
+  they flex a little. `docs/changes.md` has the numbers. Your own
+  scenarios do not change.
+- **A satellite without attitude faces the Earth in the 3D view when its
+  panels are on drives** (decision SAD-13). Templates 03 and 49 are drawn
+  like this. Their runs give the same results. The power budget of 03
+  has 10 W more for the drives.
+- **Explain warns less about flexing solar arrays** (decision SM-12). When
+  all arrays follow the Sun, a recording too slow to show the flexing is
+  a plain note now. Arrays without such a drive keep the warning.
+- **Detailed satellites in every template** (decisions SM-1 to SM-4).
+  Each satellite now has its own shape and payload. It has solar wings
+  with hinges, blankets, radiators, antennas, wheels, tanks and
+  electronics, each with its size, place and mass. A new spacecraft and the spacecraft
+  presets have one too.
+
+  The mass properties and the surfaces of the
+  templates come from these models, so **the results of the templates with
+  an attitude change**. `docs/changes.md` has the numbers. Your own
+  scenarios do not change.
+- **Drawn covers do not shade any more** (decision SM-5). A blanket
+  or the cells of a panel lie within 25 mm over a face of the surface
+  model. They no longer count as a shadow on that face, or as an obstacle
+  in front of a sensor on it.
+- **The temperature map shows the faces under blankets and solar cells**
+  (decision SM-9). It leaves out the parts that only cover an outer face.
+- **Generate a thermal model from a detailed 3D model** (decision SM-6).
+  The model has more than 40 parts: the dialog then proposes a node for
+  each part of the surface model. The other parts get one node per group.
+- **Customize leaves the parts of a detailed satellite to the 3D model
+  editor** (decision SM-8). The page of the spacecraft says so. All other
+  settings are in the dialog as before.
+- **The ground track has a colour of its own.** On the globe and on the 2D
+  map of **Results › 3D View**, each spacecraft's ground track is now
+  lighter than its orbit and in another colour: a purple orbit has a sky
+  blue track. Before, both had the same colour. The legend of the map
+  shows both colours for each spacecraft.
+
+### Fixed
+
+- **Meshed thermal parts sit where their group sits** (decision MG-1).
+  The thermal mesh left out the place and the turn of a part's group, and
+  the angle of a joint. A meshed part of such a group was solved at a
+  wrong place, so its sunlight and its view to other parts were wrong.
+  **Temperatures change** in a scenario with a meshed part in a moved or
+  turned group. No template has one. Parts without a mesh were right.
+- **Run › Plan counts the power of the solar arrays** (decision SAD-14).
+  It took only the panel of the power budget, so the planned battery was
+  too low for a satellite with solar arrays. Such a plan can change. The
+  load of the array drives counts too. A satellite without solar arrays
+  gets the same plan as before.
+- **`reproduce` compares the orbit's angles the shorter way round.** 0° and
+  360° are the same direction. A perigee that stays at 0° no longer counts
+  as an infinite difference.
+- **The test bench for thruster firmware gives each pulse its full
+  impulse.** Some pulses lost up to 0.6 %, by a fault of Basilisk that the
+  bench now avoids.
+- **The 3D view opens at the time you picked.** You click an event in the
+  Timeline, then you open **Results › 3D View** for the first time. The
+  view now shows that moment. Before, it showed the start of the run.
+- **The guides give the right size of the first download:** about 5 MB,
+  not about 30 MB.
+- **Run › Plan works for a satellite whose panels are on drives.** It
+  stopped with "is not a solar array of the spacecraft", when a joint of
+  the 3D model held a solar array. The spacecraft form refused such a
+  satellite in an orbit-only scenario with the same message.
+- **The checks after an edit stay fast when many models are open.** The
+  design checks keep 16 models that they have built. The oldest one went
+  first, even while you edited it. Now the one used longest ago goes first.
+- **A rare error right after the start.** The app loads the simulation
+  engine in the background. If you started a run or changed an orbit at
+  the same moment, it could stop with a "deadlock detected" message. Now
+  the second one waits for the first.
+- **The stowed checks use the angles of the joints.** The field of view
+  and the launcher envelope were checked with the deployed shape when a
+  model folds with joints and has no stowed poses. Now the angle for
+  launch of each joint counts.
+- **The checks stay quick with detailed 3D models** (decisions SM-7 and
+  SM-10). The app keeps the mass properties of each shape instead of
+  working them out after every edit. One round of checks builds each model
+  once. It takes at most 0.05 s, with the same findings.
+- **The re-entry estimate of a detailed satellite takes seconds.** Like
+  parts now fall once, and each fall is computed three times faster. The
+  numbers are the same.
+- **The 3D model editor answers quickly with many parts.** Without the C++
+  view, the app now writes the picture without a step that took most of the
+  time. The checks of a model with more than 40 parts run in the background.
+- **The temperature map of a large mesh appears faster.** The app sends
+  the outlines of the elements to the 3D view as arrays now.
+- **A clearer message when a meshed thermal case has no solution.** It
+  now also names the usual reason: a meshed node whose parts do not
+  touch.
+- **The ground map shows the Earth again after one failed read of its picture** (MAP-1). Before, the map stayed without the Earth until the app restarted. The log now names the picture and Qt's reason.
+- **No stripes in the 3D model editor.** Where a thin blanket lies over a
+  panel, the view of an installation from source showed stripes of the
+  panel through the blanket. The view now tells depths apart about ten
+  times better. The installers draw with another view, which never had the
+  stripes.
+- **The form of a mission-sequence step has room.** Beside the list of
+  steps, the form was so narrow that the Delta-V numbers of a burn were
+  cut off. It now has half of the width.
+- **Home's blue button shows its icon.** The icon of "Open the starter
+  mission" and "Continue" was dark on blue. It is white now.
+- **The status bar forgets the old thermal solve.** After you open another
+  scenario, it no longer shows the thermal solve of the one before.
+
+### Security
+
+- **The installers contain pillow 13.0.0** instead of 12.2.0. This closes
+  55 of the 56 published advisories that Basilisk 2.12.0 made us accept.
+
+### Documentation
+
+- **New pictures.** Every picture of the app shows this version and the
+  detailed satellites.
+- **Pictures in more guides.** Eight guides had none and now have one.
+  They are about the first run, the Customize dialog, your own scenario
+  and the 3D View. The others are about the mission sequence, Monte Carlo,
+  the design checks and the operations plan.
+
+### Who should update
+
+- **Everyone who meshes thermal parts:** a meshed part in a moved or turned
+  group, or on a joint, was solved at a wrong place. Update, and solve such
+  a model again.
+- **Everyone with thrusters, facets or magnetometers in a scenario:** the
+  results move a little with Basilisk 2.13.0. Compare a new run with a new
+  run, not with an old one.
+- **Everyone who plans arms, deployment or docking:** templates 53 and 54
+  show each of them.
+- **Everyone who shares scenario files:** the scenario file goes from
+  schema version 38 to 44. **A file saved with 2.36.0 does not open in
+  2.35.0 or earlier.** Every file saved with an earlier version opens. A
+  team updates together.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.36.0_amd64.deb` replaces 2.35.0. On Windows, the
+  setup program does the same. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Arms, booms and docking are first models.** The segments are rigid.
+  Drag, solar pressure and shadows do not see them. Spacecraft that miss
+  the port go through each other in a run; a contact study shows the
+  touch, beside the run. The control gains do not change when two
+  spacecraft join. The model pages list every limit.
+- **A guided approach has an ideal force and exact navigation.** It uses no
+  thrusters and no propellant of a tank, and it has no abort.
+- **The body rate shows in the 3D view after the run**, not while it goes
+  on.
+- **An install from source has no C++ parts.** It shows the web pages and
+  uses the Python calculations, as before. The results are the same. Its 3D
+  view has no sheets with the orbit and the attitude.
+- **The 3D views need OpenGL 3.3** in the installed app. Without it, for
+  example in some virtual machines, the view says so in place of the
+  picture.
+- **NumPy's developers call its build with GCC on Windows experimental.**
+  The project runs NumPy's own tests on each build, and compares every
+  template of the installed app with its recorded results.
+- **The Windows app cannot read STEP files.** Import STL, OBJ or glTF. On
+  Linux, STEP import needs the optional reader, which the installers do not
+  carry.
+- **The command of magnetic torque rods can differ a little between
+  computers.** In a few steps, Basilisk's solver does not converge, and the
+  last digits decide the result (decision CI-12).
+- **The orbit tools are first estimates.** Orbit knowledge comes from
+  noise and geometry, not from an orbit determination. Coverage has no
+  clouds and no terrain. Each page names what it leaves out.
+- **A SIL run does not run the Mission Sequence.** A flight software export
+  and SIL refuse a spacecraft with a detumble or a guided approach.
+- **Firmware in the loop runs on your computer, not on your board.** It
+  shows errors in the code's logic. It does not show the timing, the
+  registers or the drivers of the target processor.
+- **A run has no relativity and no tides.**
+  `docs/reference/limitations.md` estimates what that leaves out.
+- **Meshed thermal models still take the longest** of all analyses.
+- **A Monte Carlo batch has no signature.** The app cannot tell if
+  someone changed the numbers in the summary of a batch that you
+  received.
+- **The coarse sun sensors and the thermal sensor read the eclipse a
+  little behind their own time.** The delay is half a step with rkf78 and
+  dp87, and a whole step with the other integrators. Their output differs only in
+  the one step at a shadow entry or exit (decisions SIM6-1, AR-8).
+
 ## 2.35.0 (2026-12-28)
 
 SpaceMissionStudio 2.35.0 makes the app faster, on Linux and on Windows.
