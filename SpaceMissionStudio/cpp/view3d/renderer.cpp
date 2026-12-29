@@ -423,7 +423,7 @@ Renderer::target(QSize size, int samples)
         gl.glRenderbufferStorageMultisample(GL_RENDERBUFFER, smooth, format, size.width(), size.height());
     };
     buffer(drawnColour_, GL_RGBA8, samples);
-    buffer(drawnDepth_, GL_DEPTH_COMPONENT24, samples);
+    buffer(drawnDepth_, GL_DEPTH24_STENCIL8, samples);
     buffer(readColour_, GL_RGBA8, 0);
     gl.glGenFramebuffers(1, &read_);
     gl.glBindFramebuffer(GL_FRAMEBUFFER, read_);
@@ -431,7 +431,7 @@ Renderer::target(QSize size, int samples)
     gl.glGenFramebuffers(1, &drawn_);
     gl.glBindFramebuffer(GL_FRAMEBUFFER, drawn_);
     gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, drawnColour_);
-    gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, drawnDepth_);
+    gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, drawnDepth_);
     size_ = size;
     samples_ = samples;
     return gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
@@ -544,6 +544,12 @@ Renderer::drawItem(const Item& item, const Scene& scene, const Turn& view, const
     (clear ? gl.glEnable : gl.glDisable)(GL_BLEND);
     gl.glBlendFunc(GL_SRC_ALPHA, adds ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
 
+    (item.layer > 0 ? gl.glEnable : gl.glDisable)(GL_STENCIL_TEST);
+    if (item.layer > 0) { // where this layer has been drawn already, nothing more
+        gl.glStencilFunc(GL_NOTEQUAL, item.layer, 0xFF);
+        gl.glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+    }
+
     if (shape == nullptr) {
         gl.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         return;
@@ -582,7 +588,7 @@ Renderer::draw(const Scene& scene)
     gl.glDepthMask(GL_TRUE);
     gl.glClearColor(static_cast<float>(scene.background.redF()), static_cast<float>(scene.background.greenF()),
                     static_cast<float>(scene.background.blueF()), 1.0F);
-    gl.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    gl.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     const Turn view = scene.camera.axes().back();
     Vec3 eye = scene.origin + scene.camera.position;
     if (scene.camera.parallel) { // from so far that nothing is behind it

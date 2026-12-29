@@ -10704,6 +10704,27 @@
         "mass_properties": null,
         "apply_mass_properties": true,
         "apply_facets": true,
+        "equipment": [
+          {
+            "name": "imager",
+            "kind": "camera",
+            "mount": {
+              "part": "",
+              "position_m": [
+                -0.728,
+                0.0,
+                0.0
+              ],
+              "boresight": [
+                -1.0,
+                0.0,
+                0.0
+              ],
+              "field_of_view_deg": 15.0
+            },
+            "mass_kg": 0.0
+          }
+        ],
         "face_properties": [
           {
             "part": "wing-1",
@@ -22065,6 +22086,27 @@
         "mass_properties": null,
         "apply_mass_properties": true,
         "apply_facets": true,
+        "equipment": [
+          {
+            "name": "imager",
+            "kind": "camera",
+            "mount": {
+              "part": "",
+              "position_m": [
+                -0.728,
+                0.0,
+                0.0
+              ],
+              "boresight": [
+                -1.0,
+                0.0,
+                0.0
+              ],
+              "field_of_view_deg": 15.0
+            },
+            "mass_kg": 0.0
+          }
+        ],
         "face_properties": [
           {
             "part": "wing-1",
@@ -33426,6 +33468,27 @@
         "mass_properties": null,
         "apply_mass_properties": true,
         "apply_facets": true,
+        "equipment": [
+          {
+            "name": "imager",
+            "kind": "camera",
+            "mount": {
+              "part": "",
+              "position_m": [
+                -0.728,
+                0.0,
+                0.0
+              ],
+              "boresight": [
+                -1.0,
+                0.0,
+                0.0
+              ],
+              "field_of_view_deg": 15.0
+            },
+            "mass_kg": 0.0
+          }
+        ],
         "face_properties": [
           {
             "part": "wing-1",

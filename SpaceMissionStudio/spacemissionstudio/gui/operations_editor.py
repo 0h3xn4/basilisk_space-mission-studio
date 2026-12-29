@@ -52,6 +52,7 @@ import shiboken6
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
+from ..operations.new_target import unique_name
 from ..schema import fields as schema_fields
 from ..schema import operations as schema
 from .data_table import DataTable, Row
@@ -106,17 +107,6 @@ def _scroll_page() -> tuple[QScrollArea, QVBoxLayout]:
     scroll.setFrameShape(QScrollArea.Shape.NoFrame)
     scroll.setWidget(holder)
     return scroll, layout
-
-
-def _unique(name: str, taken) -> str:
-    taken = set(taken)
-    if name not in taken:
-        return name
-    base = re.sub(r"-\d+$", "", name)
-    number = 2
-    while f"{base}-{number}" in taken:
-        number += 1
-    return f"{base}-{number}"
 
 
 def rename_references(section, group: str, old: str, new: str) -> int:
@@ -558,14 +548,14 @@ class _ListPage(_Page):
         taken = [self.item_name(row) for row in range(len(self.items))]
         group = self.kind.group
         if group == "activity_types":
-            return schema.ActivityTypeConfig(name=_unique("activity", taken), kind="user", pointing="sun")
+            return schema.ActivityTypeConfig(name=unique_name("activity", taken), kind="user", pointing="sun")
         if group == "targets":
             acquisitions = names("activity:acquisition")
-            return schema.TargetConfig(name=_unique("target", taken), priority=1,
+            return schema.TargetConfig(name=unique_name("target", taken), priority=1,
                                        activity=acquisitions[0] if acquisitions else "", max_off_nadir_deg=None)
         if group == "requests":
             activities, planned = names("activity:request"), names("planned")
-            return schema.RequestConfig(name=_unique("request", taken), activity=activities[0] if activities else "",
+            return schema.RequestConfig(name=unique_name("request", taken), activity=activities[0] if activities else "",
                                         spacecraft=planned[0] if planned else "", priority=1)
         if group == "stations":
             return schema.StationPlanningConfig(station=self._free_keys()[0])
@@ -597,7 +587,7 @@ class _ListPage(_Page):
             return
         item = copy.deepcopy(self.items[self.row])
         if self.kind.key == "name":
-            item.name = _unique(item.name, [self.item_name(row) for row in range(len(self.items))])
+            item.name = unique_name(item.name, [self.item_name(row) for row in range(len(self.items))])
         elif self.kind.key in ("station", "spacecraft"):
             free = self._free_keys()
             if not free:

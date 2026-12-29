@@ -93,6 +93,13 @@ def _body_shape(scene) -> dict | None:
     return {"p": _rows(vertices.ravel(), 5), "n": _rows(normals.ravel(), 4), "t": triangles.ravel().tolist()}
 
 
+def _fixed(scene, window: slice) -> list | None:
+    """The Earth-fixed frame ``[FN]`` of the frames in ``window``, for the ground under the cameras; None without one."""
+    if scene.body_dcm_FN is None or not any(craft.looks for craft in scene.crafts):
+        return None
+    return _rows(scene.body_dcm_FN[window].reshape(-1, 9), 10)
+
+
 def scene_payload(scene: scene3d.Scene) -> dict:
     """``scene`` as the page's ``MV.load`` takes it: kilometres, seconds,
     plain lists. Colours are not in it (``MV.setStyle``), except each 3D
@@ -123,6 +130,8 @@ def scene_payload(scene: scene3d.Scene) -> dict:
             "equipment": [{"name": item["name"], "kind": item["kind"], "p": _rows(item["position_km"], 8),
                            "b": _rows(item["boresight"], 6), "fov": item["fov_deg"], "plume": item["plume_half_deg"]}
                           for item in craft.equipment],
+            "looks": [{"name": look.name, "axis": _rows(look.axis_b, 9), "loop": _rows(look.directions_b, 9),
+                       "horizon": look.horizon_deg} for look in craft.looks],
             "turns": turns_payload(craft), "sunlight": None if craft.sunlight is None else _rows(craft.sunlight, 4)})
     radius_km = scene.body_radius_km or _small_body_radius_km(scene.body)
     flattening = ellipsoid_for(scene.body, scene.body_radius_km * 1000.0).flattening if scene.body_radius_km else 0.0
@@ -132,6 +141,7 @@ def scene_payload(scene: scene3d.Scene) -> dict:
         "body": {"name": scene.body.title(), "radius": radius_km, "flattening": flattening, "mu": scene.mu_km3_s2,
                  "earth": scene.body == "earth", "rotation": None if scene.body_rotation_rad is None
                  else _rows(scene.body_rotation_rad, 7),
+                 "fixed": _fixed(scene, slice(None)),
                  "picture": _PICTURES.get(scene.body), "shape": _body_shape(scene),
                  "dcm": None if scene.body_dcm_PN is None else _rows(scene.body_dcm_PN.reshape(-1, 9), 7)},
         "sun": None if scene.sun_direction_N is None else _rows(scene.sun_direction_N, 6),
@@ -167,6 +177,7 @@ def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
               for craft in scene.crafts]
     return {"times": _rows(scene.times_s[window], 3), "crafts": crafts,
             "rotation": None if scene.body_rotation_rad is None else _rows(scene.body_rotation_rad[window], 7),
+            "body_fixed": _fixed(scene, window),
             "body_dcm": None if scene.body_dcm_PN is None else _rows(scene.body_dcm_PN[window].reshape(-1, 9), 7),
             "sun": None if scene.sun_direction_N is None else _rows(scene.sun_direction_N[window], 6),
             "moon": None if scene.moon_position_km is None else _rows(scene.moon_position_km[window], 1),
