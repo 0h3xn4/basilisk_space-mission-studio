@@ -115,7 +115,7 @@ Every other feature has a template.
 | Power: panels, battery, eclipses | Power | 07, 19, 20, 23, 26-28, 32-36, 54 |
 | Radio link margin | Communications | 19, 23, 26, 35, 36 |
 | Instruments, memory and downlink | Data handling | 26, 35, 36 |
-| Payloads: a camera, a thermal infrared camera and an imaging radar, from their design and along the run | Scenario › Payloads | 55 |
+| Payloads: a camera, a thermal infrared camera, an imaging radar and a receiver for ships, from their design and along the run | Scenario › Payloads | 55 |
 | Operations planning (targets, passes, scheduler, flying the plan) | Run › Plan | 35, 36 |
 | Equipment list and power budget | Spacecraft model › Equipment list, Power › Power budget | 23, 26, 38 |
 

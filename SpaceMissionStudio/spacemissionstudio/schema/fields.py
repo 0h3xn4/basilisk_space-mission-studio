@@ -127,6 +127,7 @@ LIST_ITEMS = {
     ("PayloadsConfig", "items"): "PayloadConfig",
     ("OpticalConfig", "bands"): "OpticalBandConfig",
     ("InfraredConfig", "bands"): "InfraredBandConfig",
+    ("ReceiverConfig", "regions"): "TrafficRegionConfig",
     ("OperationsConfig", "activity_types"): "ActivityTypeConfig",
     ("OperationsConfig", "requests"): "RequestConfig",
     ("OperationsConfig", "stations"): "StationPlanningConfig",

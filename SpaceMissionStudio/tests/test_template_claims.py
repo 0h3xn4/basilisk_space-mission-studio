@@ -1808,3 +1808,22 @@ def test_55_the_infrared_camera_gives_what_the_description_says():
     warm, worse = infrared(90.0)
     assert warm.value("Cooler power") / case.value("Cooler power") == pytest.approx(2.0 / 3.0, abs=0.04)
     assert worse["thermal 1"] / noise["thermal 1"] == pytest.approx(6.0, abs=0.5)
+
+
+@pytest.mark.slow
+def test_55_the_receiver_gives_what_the_description_says():
+    """Template 55 (decisions PAY-15 to PAY-17): the ships in reach, and those of the North Sea that are noticed."""
+    from spacemissionstudio.payloads import design, over_run
+
+    scenario = _template("55")
+    case = design.design_case(scenario, "ships")
+    assert (round(case.value("Transmitters in reach")), round(case.value("Messages read"))) == (406, 29) and not case.notes
+    result = _run(scenario)
+
+    def north_sea():
+        table = over_run.payload_over_run(result, scenario, "ships", "imager").table
+        return round(dict(zip(table.names, (row[2] for row in table.rows)))["North Sea"])
+
+    assert north_sea() == 54
+    scenario.payloads.payload("ships").receiver.separable = 2
+    assert north_sea() == 96

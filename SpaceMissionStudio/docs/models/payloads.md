@@ -3,7 +3,7 @@
 A payload is an instrument that a mission is flown for. A scenario can hold
 some in its `payloads` section. This page tells what all kinds of payload
 share: the design case, the way along a run, and how the values go to a
-run. Code: `payloads/` and `schema/payloads.py`. Decisions: PAY-1 to PAY-14.
+run. Code: `payloads/` and `schema/payloads.py`. Decisions: PAY-1 to PAY-17.
 Template 55 shows it.
 
 | Kind | Page |
@@ -11,6 +11,7 @@ Template 55 shows it.
 | Camera for reflected sunlight | [Payload: camera for reflected sunlight](payload-camera.md) |
 | Thermal infrared camera | [Payload: thermal infrared camera](payload-infrared.md) |
 | Imaging radar (SAR) | [Payload: imaging radar (SAR)](payload-radar.md) |
+| Signal receiver (AIS, ADS-B, IoT) | [Payload: signal receiver](payload-receiver.md) |
 
 A payload is beside the run. By itself it changes nothing in a run: no
 mass, no power, no data and no attitude.
@@ -48,6 +49,9 @@ altitude of the orbit of the first spacecraft that carries the payload.
 The swath is the arc on the sphere between the two ends of the line of
 pixels, or of the beam. Past the horizon there is no ground, and the page
 says so.
+
+A payload that makes no images has no swath and no resolution. The page of
+its kind tells what it gives in their place.
 
 ## Along a run
 

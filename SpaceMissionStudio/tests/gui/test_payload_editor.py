@@ -93,12 +93,13 @@ def test_a_camera_is_added_edited_and_removed(editor):
 def test_a_radar_is_added_from_the_menu_and_its_rows_follow_the_mode(editor, qtbot):
     """Each kind is in Add's menu and opens its own form, which has numbers from the start (decision PAY-10)."""
     pytest.importorskip("Basilisk")
-    from spacemissionstudio.gui.payload_specs import KIND_LABELS
+    from spacemissionstudio.gui.payload_specs import add_entries
 
-    page = editor.payloads_group.list
-    assert [action.data() for action in page.add_menu.actions()] == [kind for kind, _label in KIND_LABELS]
+    page, kinds = editor.payloads_group.list, [entry[0] for entry in add_entries()]
+    assert [action.text() for action in page.add_menu.actions()] == [entry[1] for entry in add_entries()]
+    assert set(kinds) == set(payloads.PAYLOAD_KINDS)
     page.add("optical")
-    next(action for action in page.add_menu.actions() if action.data() == "radar").trigger()
+    page.add_menu.actions()[kinds.index("radar")].trigger()
     item = editor.to_scenario().payloads.items[1]
     assert (item.name, item.kind, item.optical, item.radar) == ("radar-1", "radar", None, payloads.RadarConfig())
     section = _computed(editor, qtbot)
@@ -117,16 +118,46 @@ def test_a_radar_is_added_from_the_menu_and_its_rows_follow_the_mode(editor, qtb
     assert page.inline.form.lists
 
 
-@pytest.mark.parametrize("kind", payloads.PAYLOAD_KINDS)
-def test_a_new_payload_of_each_kind_has_numbers_and_no_note(editor, qtbot, kind):
-    """What Add makes is a design that works: numbers in each row, and nothing to correct."""
+@pytest.mark.parametrize("entry", ["Camera (sunlight)", "Thermal infrared camera", "Imaging radar (SAR)",
+                                   "Receiver for ships (AIS)", "Receiver for aircraft (ADS-B)",
+                                   "Receiver for devices on the ground (IoT)"])
+def test_a_new_payload_of_each_entry_has_numbers_and_no_note(editor, qtbot, entry):
+    """What Add makes is a design that works: numbers in each row, nothing to correct, and a change is applied."""
     pytest.importorskip("Basilisk")
-    editor.payloads_group.list.add(kind)
+    from spacemissionstudio.gui.payload_specs import add_entries
+
+    assert len(add_entries()) == 6  # the number of the cases above
+    kind = next(kind for kind, label, *_rest in add_entries() if label == entry)
+    next(action for action in editor.payloads_group.list.add_menu.actions() if action.text() == entry).trigger()
     editor.to_scenario().validate()
     section = _computed(editor, qtbot)
     assert section.case is not None and section.case.kind == kind
     assert all(np.isfinite(value.value) for value in section.case.values)
     assert not section.case.notes
+    page = editor.payloads_group.list
+    page.inline.form.forms[0].inputs["power_w"].boxes[0].setValue(321.0)
+    page.flush()
+    assert editor.to_scenario().payloads.items[0].power_w == 321.0
+
+
+def test_a_receiver_shows_its_regions_after_a_run(editor, qtbot):
+    """A region is a row of the form's table, and of the numbers along the run (decision PAY-17)."""
+    pytest.importorskip("Basilisk")
+    page = editor.payloads_group.list
+    page.add("receiver")
+    page.inline.form.lists[0].add_button.click()
+    page.flush()
+    scenario = editor.to_scenario()
+    assert [region.transmitters for region in scenario.payloads.items[0].receiver.regions] == [500.0]
+    scenario.sim_settings.duration_days = 0.01
+    section = editor.payloads_group.result
+    section.set_run(scenario, api.run(scenario))
+    section = _computed(editor, qtbot, scenario)
+    assert section.run_table.row_count() == 1 and section.run_table.header_text(0) == "Region"
+    labels = [section.channel_combo.itemText(index) for index in range(section.channel_combo.count())]
+    assert "Transmitters in reach" in labels and "Swath [km]" not in labels
+    section.channel_combo.setCurrentIndex(labels.index("Transmitters in reach"))
+    assert np.max(section.chart.course()[1]) > 100.0
 
 
 def test_a_wrong_cell_of_a_band_is_not_applied_and_is_named(editor):

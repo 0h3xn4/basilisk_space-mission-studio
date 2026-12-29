@@ -103,9 +103,8 @@ class PayloadResultSection(QGroupBox):
         self.spacecraft_combo.setToolTip("The spacecraft that carries the payload.")
         self.spacecraft_combo.currentIndexChanged.connect(self._request)
         self.channel_combo = ComboBox()
-        for name, label, unit in over_run.CHANNELS:
-            self.channel_combo.addItem(_head(label, unit), userData=name)
         self.channel_combo.setToolTip("The quantity of the drawing.")
+        self.channel_combo.setSizeAdjustPolicy(ComboBox.SizeAdjustPolicy.AdjustToContents)  # each kind has its own
         self.channel_combo.currentIndexChanged.connect(self._draw)
         self.csv_button = QPushButton("Save CSV...")
         self.csv_button.setToolTip("Write every quantity at every time of the run as CSV.")
@@ -118,6 +117,8 @@ class PayloadResultSection(QGroupBox):
         column.addLayout(picks)
         self.run_sheet = ValueSheet()
         column.addWidget(self.run_sheet)
+        self.run_table = DataTable("No region.")
+        column.addWidget(self.run_table)
         self.chart = CourseChart()
         column.addWidget(self.chart)
         self.run_notes = NoteList("warning")
@@ -196,25 +197,42 @@ class PayloadResultSection(QGroupBox):
         self._show_values(self.sheet, self.case.values)
         self.notes.set_notes(self.case.notes)
         table = self.case.table
-        self.table.setVisible(table is not None)
-        if table is not None:
-            self.table.set_table(["Band", *(_head(label, unit) for label, unit, _help in table.heads)],
-                                 [Row((name, *(design.number_text(value) for value in row)))
-                                  for name, row in zip(table.names, table.rows)], numeric=range(1, len(table.heads) + 1), stretch=-1)
-            self.table.set_header_marks(tooltips={index: text for index, (_label, _unit, text)
-                                                  in enumerate(table.heads, start=1)})
-            self.table.fit_rows()
-            view = self.table.view  # with room for its scroll bar, where the columns are wider than the page
-            view.setFixedHeight(view.height() + view.horizontalScrollBar().sizeHint().height())
+        self._show_table(self.table, table)
         self.run_label.setText(why)
         self.run_label.setVisible(bool(why))
         self.run_body.setVisible(self.along is not None)
         copy_as_script.turn(self.copy_script_button, True)
         if self.along is not None:
             self._show_values(self.run_sheet, over_run.summary(self.along))
+            self._show_table(self.run_table, self.along.table)
+            self._offer_channels([_head(label, unit) for label, unit, _data in self.along.channels])
             self.run_notes.set_notes(self.along.notes)
             self._draw()
         self.shown.emit(scenario, self.case)
+
+    def _offer_channels(self, labels: list) -> None:
+        """The combo box with ``labels``; the chosen one stays when it is among them."""
+        if labels == [self.channel_combo.itemText(index) for index in range(self.channel_combo.count())]:
+            return
+        chosen = self.channel_combo.currentText()
+        self.channel_combo.blockSignals(True)
+        self.channel_combo.clear()
+        self.channel_combo.addItems(labels)
+        self.channel_combo.setCurrentIndex(max(self.channel_combo.findText(chosen), 0))
+        self.channel_combo.blockSignals(False)
+
+    @staticmethod
+    def _show_table(widget: DataTable, table) -> None:
+        widget.setVisible(table is not None)
+        if table is None:
+            return
+        widget.set_table([table.of, *(_head(label, unit) for label, unit, _help in table.heads)],
+                         [Row((name, *(design.number_text(value) for value in row)))
+                          for name, row in zip(table.names, table.rows)], numeric=range(1, len(table.heads) + 1), stretch=-1)
+        widget.set_header_marks(tooltips={index: text for index, (_label, _unit, text) in enumerate(table.heads, start=1)})
+        widget.fit_rows()
+        view = widget.view  # with room for its scroll bar, where the columns are wider than the page
+        view.setFixedHeight(view.height() + view.horizontalScrollBar().sizeHint().height())
 
     @staticmethod
     def _show_values(sheet: ValueSheet, values: list) -> None:
@@ -222,9 +240,10 @@ class PayloadResultSection(QGroupBox):
                        tips=[value.help for value in values])
 
     def _draw(self, *_args) -> None:
-        if self.along is not None:
+        chosen = self.channel_combo.currentIndex()
+        if self.along is not None and chosen >= 0:
             self.chart.set_course(self.channel_combo.currentText(), self.along.time_s,
-                                  np.asarray(getattr(self.along, self.channel_combo.currentData())))
+                                  np.asarray(self.along.channels[chosen][2]))
 
     def wait(self) -> None:
         """Until the numbers asked for are computed (tests); they still arrive through the event loop."""

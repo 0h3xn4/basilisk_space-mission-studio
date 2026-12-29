@@ -32,12 +32,13 @@ from dataclasses import dataclass, field
 
 from .base import _is_direction_vector, _is_finite_number, _require, _StructureError, name_error
 
-PAYLOADS_VERSION = 3
+PAYLOADS_VERSION = 4
 SCAN_MODES = ("line", "frame")
 RADAR_MODES = ("strip", "spotlight")
 INFRARED_DETECTORS = ("photon", "bolometer")
 MAX_PAYLOADS = 100
 MAX_BANDS = 50
+MAX_REGIONS = 50
 
 
 def _in(record, where: str, name: str, low: float, high: float, unit: str, *, above: bool = False,
@@ -286,13 +287,88 @@ class InfraredConfig:
         _bands(self.bands, InfraredBandConfig, f"{where}.bands")
 
 
+@dataclass
+class TrafficRegionConfig:
+    """A circle on the ground with many transmitters, over the even spread
+    of :class:`ReceiverConfig`."""
+
+    name: str
+    latitude_deg: float = 0.0  # [deg] of its middle
+    longitude_deg: float = 0.0  # [deg]
+    radius_km: float = 300.0  # [km] along the ground
+    transmitters: float = 500.0  # [-] in it
+
+    def validate(self, where: str) -> None:
+        problem = name_error("region", self.name)
+        _require(problem is None, f"{where}: {problem}")
+        where = f"{where}[{self.name}]"
+        _in(self, where, "latitude_deg", -90.0, 90.0, "deg")
+        _in(self, where, "longitude_deg", -180.0, 360.0, "deg")
+        _in(self, where, "radius_km", 0.0, 10000.0, "km")
+        _in(self, where, "transmitters", 0.0, 1.0e9, "-")
+
+
+@dataclass
+class ReceiverConfig:
+    """A receiver for short messages from many transmitters: ships (AIS),
+    aircraft (ADS-B) or devices on the ground. The defaults are those of
+    ships (Report ITU-R M.2084)."""
+
+    frequency_mhz: float = 162.0  # [MHz]
+    tx_power_w: float = 12.5  # [W] of a transmitter
+    tx_gain_dbi: float = 0.0  # [dBi] of its antenna, towards the spacecraft
+    message_ms: float = 26.7  # [ms] a message takes
+    message_bits: int = 256  # [-]
+    interval_s: float = 7.0  # [s] between two messages of one transmitter
+    channels: int = 2  # [-] frequencies that the transmitters share
+    overlap: float = 1.6  # [-] 1: messages in common slots; 2: at any time (ALOHA)
+    rx_gain_dbi: float = 2.0  # [dBi] of the receiver's antenna, in its beam
+    beam_deg: float = 180.0  # [deg] the full width of the beam; 178 or more: everything below
+    min_elevation_deg: float = 0.0  # [deg] of the spacecraft above the horizon of the transmitter
+    noise_k: float = 500.0  # [K] the system noise temperature
+    bandwidth_khz: float = 25.0  # [kHz] of the receiver
+    snr_db: float = 9.6  # [dB] that a message needs
+    losses_db: float = 3.0  # [dB] polarisation, air, cables
+    separable: int = 1  # [-] messages at the same time that the receiver can tell apart
+    density_per_mkm2: float = 50.0  # [-] transmitters for each million km^2, spread evenly
+    regions: list = field(default_factory=list)  # list[TrafficRegionConfig]
+
+    def validate(self, where: str) -> None:
+        _in(self, where, "frequency_mhz", 1.0, 1.0e5, "MHz")
+        _in(self, where, "tx_power_w", 0.0, 1.0e6, "W", above=True)
+        _in(self, where, "tx_gain_dbi", -50.0, 80.0, "dBi")
+        _in(self, where, "message_ms", 0.0, 1.0e6, "ms", above=True)
+        _count(self, where, "message_bits", 1, 10000000)
+        _in(self, where, "interval_s", 0.0, 1.0e7, "s", above=True)
+        _require(self.message_ms * 1e-3 <= self.interval_s, f"{where}.interval_s must not be less than message_ms")
+        _count(self, where, "channels", 1, 100000)
+        _in(self, where, "overlap", 1.0, 2.0, "-")
+        _in(self, where, "rx_gain_dbi", -50.0, 80.0, "dBi")
+        _in(self, where, "beam_deg", 0.1, 180.0, "deg")
+        _in(self, where, "min_elevation_deg", 0.0, 89.0, "deg")
+        _in(self, where, "noise_k", 1.0, 1.0e6, "K")
+        _in(self, where, "bandwidth_khz", 0.0, 1.0e6, "kHz", above=True)
+        _in(self, where, "snr_db", -50.0, 50.0, "dB")
+        _in(self, where, "losses_db", 0.0, 50.0, "dB")
+        _count(self, where, "separable", 1, 100)
+        _in(self, where, "density_per_mkm2", 0.0, 1.0e9, "-")
+        _require(isinstance(self.regions, list) and len(self.regions) <= MAX_REGIONS,
+                 f"{where}.regions must hold at most {MAX_REGIONS} regions")
+        for region in self.regions:
+            _require(isinstance(region, TrafficRegionConfig), f"{where}.regions: each region must be an object")
+            region.validate(f"{where}.regions")
+        names = [region.name.casefold() for region in self.regions]
+        _require(len(set(names)) == len(names), f"{where}.regions: the names must be unique, also without their case")
+
+
 #: The kinds of payload, each with the record of its own values.
-KIND_RECORDS = {"optical": OpticalConfig, "radar": RadarConfig, "infrared": InfraredConfig}
+KIND_RECORDS = {"optical": OpticalConfig, "radar": RadarConfig, "infrared": InfraredConfig, "receiver": ReceiverConfig}
 #: The version of the section that brought each kind: a file has the lowest one that its payloads need.
-_KIND_SINCE = {"optical": 1, "radar": 2, "infrared": 3}
+_KIND_SINCE = {"optical": 1, "radar": 2, "infrared": 3, "receiver": 4}
 PAYLOAD_KINDS = tuple(KIND_RECORDS)
 #: The records of a kind that are lists: (kind, field, the record of an item).
-_KIND_LISTS = (("optical", "bands", OpticalBandConfig), ("infrared", "bands", InfraredBandConfig))
+_KIND_LISTS = (("optical", "bands", OpticalBandConfig), ("infrared", "bands", InfraredBandConfig),
+               ("receiver", "regions", TrafficRegionConfig))
 
 
 @dataclass
@@ -321,6 +397,7 @@ class PayloadConfig:
     optical: OpticalConfig | None = None  # of kind "optical"
     radar: RadarConfig | None = None  # of kind "radar"
     infrared: InfraredConfig | None = None  # of kind "infrared"
+    receiver: ReceiverConfig | None = None  # of kind "receiver"
 
     @property
     def design(self):

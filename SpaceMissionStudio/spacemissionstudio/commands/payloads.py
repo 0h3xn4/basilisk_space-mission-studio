@@ -62,6 +62,7 @@ def cmd_payloads(args: argparse.Namespace) -> int:
                 return result
             found = over_run.payload_over_run(result, scenario, payload.name, args.spacecraft or carriers[0])
             _print_values(f"{found.payload} on {found.spacecraft} along the run", over_run.summary(found))
+            _print_numbers(found.payload, found.table)
             for note in found.notes:
                 print(f"NOTE: {note}")
             if args.csv is not None:
@@ -99,15 +100,20 @@ def _print_values(title: str, values: list) -> None:
     print()
 
 
-def _print_case(case) -> None:
+def _print_numbers(title: str, table) -> None:
+    """The ``design.Table`` of a payload, if it has one."""
     from ..payloads.design import number_text
 
-    _print_values(f"{case.payload}, design case", case.values)
-    if case.table is not None:
-        heads = [f"{label} [{unit}]" if unit else label for label, unit, _help in case.table.heads]
-        _print_table((case.payload, *heads), [(name, *(number_text(value) for value in row))
-                                              for name, row in zip(case.table.names, case.table.rows)])
+    if table is not None:
+        heads = [f"{label} [{unit}]" if unit else label for label, unit, _help in table.heads]
+        _print_table((title, *heads), [(name, *(number_text(value) for value in row))
+                                       for name, row in zip(table.names, table.rows)])
         print()
+
+
+def _print_case(case) -> None:
+    _print_values(f"{case.payload}, design case", case.values)
+    _print_numbers(case.payload, case.table)
     for note in case.notes:
         print(f"NOTE: {note}")
 

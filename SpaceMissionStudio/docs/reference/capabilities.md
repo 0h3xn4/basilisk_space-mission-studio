@@ -223,6 +223,11 @@ to the parts that a run and a plan count with. See
   mode. The image: resolution, strip, noise (NESZ) and false images. The
   operation: pulse repetition, data, area in a day, power and heat. See
   [Payload: imaging radar (SAR)](../models/payload-radar.md).
+- **Signal receiver:** for ships (AIS), aircraft (ADS-B) or devices on the
+  ground (IoT). The radio link, the area in reach, the messages lost in
+  collisions, and the transmitters noticed in a pass. Along a run, the same
+  for each region that you type. See
+  [Payload: signal receiver](../models/payload-receiver.md).
 
 ### 3D spacecraft models
 

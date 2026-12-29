@@ -1254,6 +1254,7 @@ One payload and who carries it.
 | `optical` | OpticalConfig / None | `None` | of kind "optical" |
 | `radar` | RadarConfig / None | `None` | of kind "radar" |
 | `infrared` | InfraredConfig / None | `None` | of kind "infrared" |
+| `receiver` | ReceiverConfig / None | `None` | of kind "receiver" |
 
 ## PayloadsConfig
 
@@ -1261,7 +1262,7 @@ The section: its version and the payloads.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `3` |  |
+| `version` | int | `4` |  |
 | `items` | list | `[]` | list[PayloadConfig] |
 
 ## PhasingKeepingConfig
@@ -1468,6 +1469,31 @@ A radar that makes images (SAR) with one beam to the side. ``mode`` "strip": the
 | `compression` | float | `2.0` | [-] the data before over the data after |
 | `steering_deg` | float | `0.75` | [deg] spotlight: the turn of the beam to each side along the flight |
 | `scene_length_km` | float | `10.0` | [km] spotlight: along the flight |
+
+## ReceiverConfig
+
+A receiver for short messages from many transmitters: ships (AIS), aircraft (ADS-B) or devices on the ground. The defaults are those of ships (Report ITU-R M.2084).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `frequency_mhz` | float | `162.0` | [MHz] |
+| `tx_power_w` | float | `12.5` | [W] of a transmitter |
+| `tx_gain_dbi` | float | `0.0` | [dBi] of its antenna, towards the spacecraft |
+| `message_ms` | float | `26.7` | [ms] a message takes |
+| `message_bits` | int | `256` | [-] |
+| `interval_s` | float | `7.0` | [s] between two messages of one transmitter |
+| `channels` | int | `2` | [-] frequencies that the transmitters share |
+| `overlap` | float | `1.6` | [-] 1: messages in common slots; 2: at any time (ALOHA) |
+| `rx_gain_dbi` | float | `2.0` | [dBi] of the receiver's antenna, in its beam |
+| `beam_deg` | float | `180.0` | [deg] the full width of the beam; 178 or more: everything below |
+| `min_elevation_deg` | float | `0.0` | [deg] of the spacecraft above the horizon of the transmitter |
+| `noise_k` | float | `500.0` | [K] the system noise temperature |
+| `bandwidth_khz` | float | `25.0` | [kHz] of the receiver |
+| `snr_db` | float | `9.6` | [dB] that a message needs |
+| `losses_db` | float | `3.0` | [dB] polarisation, air, cables |
+| `separable` | int | `1` | [-] messages at the same time that the receiver can tell apart |
+| `density_per_mkm2` | float | `50.0` | [-] transmitters for each million km^2, spread evenly |
+| `regions` | list | `[]` | list[TrafficRegionConfig] |
 
 ## RoeFormationConfig
 
@@ -2184,6 +2210,18 @@ How the network is solved (T-07): the time step, independent of the run's record
 | `tolerance_k` | float | `0.01` | [K] |
 | `max_orbits` | int | `50` |  |
 | `initial_c` | float / None | `None` | [degC] |
+
+## TrafficRegionConfig
+
+A circle on the ground with many transmitters, over the even spread of :class:`ReceiverConfig`.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `latitude_deg` | float | `0.0` | [deg] of its middle |
+| `longitude_deg` | float | `0.0` | [deg] |
+| `radius_km` | float | `300.0` | [km] along the ground |
+| `transmitters` | float | `500.0` | [-] in it |
 
 ## ValueMark
 

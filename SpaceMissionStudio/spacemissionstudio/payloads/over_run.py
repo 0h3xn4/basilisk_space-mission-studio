@@ -39,7 +39,7 @@ from ..engine import geodesy
 from ..engine.attitude import mrp_to_dcm
 from ..operations import geometry as earth_geometry
 from . import outline
-from .design import KINDS, Value, design_case, half_angles_deg
+from .design import KINDS, AlongRun, Table, Value, design_case, half_angles_deg
 from .geometry import SECONDS_PER_DAY, PayloadError
 
 _COARSE_STEP_S = 60.0  # [s] between samples: over it, the speed over the ground is a rough one
@@ -67,6 +67,19 @@ class OverRun:
     duty_cycle: float
     rate_bps: float
     notes: list = field(default_factory=list)
+    images: bool = True  # it makes images of a strip
+    own: AlongRun = field(default_factory=AlongRun)  # what its kind adds
+
+    @property
+    def channels(self) -> list:
+        """(label, unit, value at each time) of what it has: the columns of the CSV file and of the page's drawing."""
+        return [*((label, unit, getattr(self, name)) for name, label, unit in CHANNELS
+                  if self.images or name not in _OF_IMAGES), *self.own.channels]
+
+    @property
+    def table(self) -> Table | None:
+        """The numbers of each region or target, for a kind that has them."""
+        return self.own.table
 
     @property
     def usable_part(self) -> float:
@@ -83,7 +96,7 @@ class OverRun:
         return next(value.value for value in summary(self) if value.label == label)
 
 
-#: The columns of the CSV file and of the page's drawing: (attribute, label, unit).
+#: What every payload has along a run: (attribute, label, unit).
 CHANNELS = (
     ("off_nadir_deg", "Angle off nadir", "deg"), ("incidence_deg", "Incidence", "deg"),
     ("slant_range_km", "Slant range", "km"), ("resolution_along_m", "Ground resolution along the flight", "m"),
@@ -91,6 +104,20 @@ CHANNELS = (
     ("area_rate_km2_s", "Area rate", "km²/s"), ("sun_elevation_deg", "Sun elevation at the place", "deg"),
     ("latitude_deg", "Latitude", "deg"), ("longitude_deg", "Longitude", "deg"),
 )
+#: and which of them only a payload that makes images has.
+_OF_IMAGES = ("resolution_along_m", "resolution_across_m", "swath_km", "area_rate_km2_s", "sun_elevation_deg")
+
+
+@dataclass(frozen=True)
+class RunView:
+    """What a kind can use for its own numbers along a run (``design.Kind.along``): at each time, in the body's own axes
+    and from its centre."""
+
+    time_s: np.ndarray  # (n,)
+    spacecraft_m: np.ndarray  # (n, 3)
+    look: np.ndarray  # (n, 3) unit vectors
+    place_m: np.ndarray  # (n, 3) where the look direction meets the ground; NaN: nowhere
+    radius_m: float  # [m] of the body at its equator
 
 
 def _time_part(t: np.ndarray, mask: np.ndarray) -> float:
@@ -203,7 +230,8 @@ def payload_over_run(result, scenario, name: str, spacecraft_name: str) -> OverR
     kind = KINDS[payload.kind]
     orbit_speed = np.linalg.norm(v, axis=1)  # and that of a place which stays at the same angle from the spacecraft:
     ground_speed = orbit_speed * np.einsum("ni,ni->n", place, origin) / np.einsum("ni,ni->n", origin, origin)
-    along, across = kind.resolution_m(payload.design, distance, incidence, ground_speed, orbit_speed)
+    along, across = (kind.resolution_m(payload.design, distance, incidence, ground_speed, orbit_speed)
+                     if kind.resolution_m is not None else (np.nan, np.full(t.shape, np.nan)))
     sun_n = _sun_from_centre(result, scenario, body, t)
     elevation = np.full(len(t), np.nan)
     if sun_n is not None:
@@ -217,7 +245,12 @@ def payload_over_run(result, scenario, name: str, spacecraft_name: str) -> OverR
             notes.append("The run did not record the Sun: day and night count alike.")
         else:
             usable &= np.nan_to_num(elevation, nan=-90.0) >= lowest
-    if not np.isfinite(swath).any():
+    own = (kind.along(payload, RunView(t, origin, look_f, place, ellipsoid.semi_major_axis_m))
+           if kind.along is not None else AlongRun())
+    notes += own.notes
+    if own.usable is not None:
+        usable = np.asarray(own.usable, dtype=bool)
+    elif not np.isfinite(swath).any():
         notes.append("It never sees the ground with its whole width: check its look direction, and the pointing of "
                      "the spacecraft in the run.")
     elif not usable.any():
@@ -228,7 +261,8 @@ def payload_over_run(result, scenario, name: str, spacecraft_name: str) -> OverR
         np.degrees(np.arctan2(place[:, 1], place[:, 0])),
         off_nadir, incidence, distance / 1e3,
         np.broadcast_to(along, t.shape).astype(float), across, swath / 1e3,
-        swath * speed / 1e6 * kind.area_part(payload.design, distance), elevation, usable, payload.duty_cycle, case.rate_bps, notes)
+        swath * speed / 1e6 * kind.area_part(payload.design, distance), elevation, usable, payload.duty_cycle,
+        case.rate_bps if own.rate_bps is None else own.rate_bps, notes, kind.images, own)
 
 
 def summary(found: OverRun) -> list[Value]:
@@ -239,13 +273,16 @@ def summary(found: OverRun) -> list[Value]:
               Value("Works", 100.0 * found.work_part, "%", "Its duty cycle, or less when it cannot work so long.")]
     if not found.usable.any():
         return values
-    rate = found.area_rate_km2_s[found.usable]
-    rate = rate[np.isfinite(rate)]
-    mean_rate = float(rate.mean()) if len(rate) else 0.0
-    values += [
-        Value("Area in a day", mean_rate * found.work_part * SECONDS_PER_DAY, "km²/day", "Places seen twice count twice."),
-        Value("Data in a day", found.rate_bps * found.work_part * SECONDS_PER_DAY / 1e9, "Gbit", "After the compression.")]
-    for name, label, unit in CHANNELS[:6]:
+    if found.images:
+        rate = found.area_rate_km2_s[found.usable]
+        rate = rate[np.isfinite(rate)]
+        mean_rate = float(rate.mean()) if len(rate) else 0.0
+        values.append(Value("Area in a day", mean_rate * found.work_part * SECONDS_PER_DAY, "km²/day",
+                            "Places seen twice count twice."))
+    values.append(Value("Data in a day", found.rate_bps * found.work_part * SECONDS_PER_DAY / 1e9, "Gbit",
+                        "After the compression."))
+    values += found.own.values
+    for name, label, unit in CHANNELS[:6] if found.images else ():
         numbers = getattr(found, name)[found.usable]
         values += [Value(f"{label}, least", float(np.min(numbers)), unit), Value(f"{label}, most", float(np.max(numbers)), unit)]
     return values
@@ -255,8 +292,8 @@ def csv_text(found: OverRun) -> str:
     """The values at every time as CSV, with the units in the heads."""
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
-    writer.writerow(["time [s]", *(f"{label} [{unit}]" for _name, label, unit in CHANNELS), "can work"])
-    columns = [found.time_s, *(getattr(found, name) for name, _label, _unit in CHANNELS)]
+    writer.writerow(["time [s]", *(f"{label} [{unit}]" if unit else label for label, unit, _data in found.channels), "can work"])
+    columns = [found.time_s, *(np.asarray(data) for _label, _unit, data in found.channels)]
     for index, usable in enumerate(found.usable):
         writer.writerow([*("" if np.isnan(column[index]) else f"{float(column[index]):.10g}" for column in columns),
                          "yes" if usable else "no"])

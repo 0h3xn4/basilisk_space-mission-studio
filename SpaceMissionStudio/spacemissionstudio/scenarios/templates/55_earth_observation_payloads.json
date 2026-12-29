@@ -11099,10 +11099,10 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "What the payloads of a satellite give, from the design and along the run. The satellite is that of template 26. Its instruments have values of this example's own. 3.4 hours, pointing at nadir. The run does not count with them.\n\nWhat to look at in Scenario \u203a Payloads:\n- camera: 1.5 m panchromatic and 6.2 m colour pixels, in a strip 12 km wide. The signal-to-noise ratios are 188 to 309.\n- camera, data: 136 Mbit/s after a compression of 4 to 1, and 588 Gbit a day at a duty cycle of 5 %.\n- camera, along the last run, after Run: it can work 47 % of the time, on the day side.\n- radar: 2.4 m along the flight and 3.1 to 3.3 m across, in a strip 30 km wide, by day and night. It is as noisy as ground of -21 dB.\n- infrared: temperature differences of 0.05 to 0.07 K in a strip 73 km wide. The cooler needs 36 W all the time.\n\nTry changing:\n- camera, angle off nadir 30 deg: the strip is 17 km wide, but the panchromatic pixels grow to 1.8 x 2.1 m.\n- camera, stages of the panchromatic band 24: the light fills 140 % of the full well.\n- radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.\n- radar, angle off nadir 35 deg: no pulse repetition has clear echoes, and the page says so.\n- infrared, detector temperature 90 K: the cooler needs a third less, and thermal 1 is six times as noisy.",
+  "description": "What the payloads of a satellite give, from the design and along the run. The satellite is that of template 26. Its instruments have values of this example's own. 3.4 hours, pointing at nadir. The run does not count with them.\n\nWhat to look at in Scenario \u203a Payloads:\n- camera: 1.5 m panchromatic and 6.2 m colour pixels, in a strip 12 km wide. The signal-to-noise ratios are 188 to 309.\n- camera, data: 136 Mbit/s, and 588 Gbit a day at a duty cycle of 5 %.\n- camera, after Run: it can work 47 % of the time, on the day side.\n- radar: 2.4 m along the flight and 3.1 to 3.3 m across, in a strip 30 km wide, by day and night. It is as noisy as ground of -21 dB.\n- infrared: temperature differences of 0.05 to 0.07 K in a strip 73 km wide. The cooler needs 36 W.\n- ships (AIS): 406 are in reach, and 29 % of the messages are read. After Run: 54 % of the North Sea are noticed.\n\nTry changing:\n- camera, angle off nadir 30 deg: panchromatic pixels of 1.8 x 2.1 m.\n- camera, stages of the panchromatic band 24: the light fills 140 % of the full well.\n- radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.\n- radar, angle off nadir 35 deg: no pulse repetition has clear echoes.\n- infrared, detector temperature 90 K: the cooler needs a third less, and thermal 1 is six times as noisy.\n- ships, messages at the same time 2: 96 % of the North Sea are noticed.",
   "schema_version": 45,
   "payloads": {
-    "version": 3,
+    "version": 4,
     "items": [
       {
         "name": "camera",
@@ -11293,6 +11293,68 @@
               "width_um": 1.0,
               "quantum_efficiency": 0.6,
               "reads": 1
+            }
+          ]
+        }
+      },
+      {
+        "name": "ships",
+        "kind": "receiver",
+        "spacecraft": [],
+        "equipment": "",
+        "boresight_b": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "along_b": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "off_nadir_deg": 0.0,
+        "power_w": 6.0,
+        "standby_power_w": 1.0,
+        "duty_cycle": 1.0,
+        "receiver": {
+          "frequency_mhz": 162.0,
+          "tx_power_w": 12.5,
+          "tx_gain_dbi": 0.0,
+          "message_ms": 26.7,
+          "message_bits": 256,
+          "interval_s": 7.0,
+          "channels": 2,
+          "overlap": 1.6,
+          "rx_gain_dbi": 2.0,
+          "beam_deg": 180.0,
+          "min_elevation_deg": 0.0,
+          "noise_k": 500.0,
+          "bandwidth_khz": 25.0,
+          "snr_db": 9.6,
+          "losses_db": 3.0,
+          "separable": 1,
+          "density_per_mkm2": 20.0,
+          "regions": [
+            {
+              "name": "North Sea",
+              "latitude_deg": 55.0,
+              "longitude_deg": 3.0,
+              "radius_km": 500.0,
+              "transmitters": 2000.0
+            },
+            {
+              "name": "Gulf of Guinea",
+              "latitude_deg": 2.0,
+              "longitude_deg": 3.0,
+              "radius_km": 600.0,
+              "transmitters": 300.0
+            },
+            {
+              "name": "South Atlantic",
+              "latitude_deg": -30.0,
+              "longitude_deg": -15.0,
+              "radius_km": 800.0,
+              "transmitters": 50.0
             }
           ]
         }

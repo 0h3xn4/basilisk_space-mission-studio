@@ -1017,16 +1017,18 @@ instruments have values of this example's own. 3.4 hours, pointing at nadir. The
 
 What to look at in Scenario › Payloads:
 - camera: 1.5 m panchromatic and 6.2 m colour pixels, in a strip 12 km wide. The signal-to-noise ratios are 188 to 309.
-- camera, data: 136 Mbit/s after a compression of 4 to 1, and 588 Gbit a day at a duty cycle of 5 %.
-- camera, along the last run, after Run: it can work 47 % of the time, on the day side.
+- camera, data: 136 Mbit/s, and 588 Gbit a day at a duty cycle of 5 %.
+- camera, after Run: it can work 47 % of the time, on the day side.
 - radar: 2.4 m along the flight and 3.1 to 3.3 m across, in a strip 30 km wide, by day and night. It is as noisy as \
 ground of -21 dB.
-- infrared: temperature differences of 0.05 to 0.07 K in a strip 73 km wide. The cooler needs 36 W all the time.
+- infrared: temperature differences of 0.05 to 0.07 K in a strip 73 km wide. The cooler needs 36 W.
+- ships (AIS): 406 are in reach, and 29 % of the messages are read. After Run: 54 % of the North Sea are noticed.
 
 Try changing:
-- camera, angle off nadir 30 deg: the strip is 17 km wide, but the panchromatic pixels grow to 1.8 x 2.1 m.
+- camera, angle off nadir 30 deg: panchromatic pixels of 1.8 x 2.1 m.
 - camera, stages of the panchromatic band 24: the light fills 140 % of the full well.
 - radar, Spotlight: 1.1 m along the flight, but only 32 % of the strip is in an image.
-- radar, angle off nadir 35 deg: no pulse repetition has clear echoes, and the page says so.
-- infrared, detector temperature 90 K: the cooler needs a third less, and thermal 1 is six times as noisy.""",
+- radar, angle off nadir 35 deg: no pulse repetition has clear echoes.
+- infrared, detector temperature 90 K: the cooler needs a third less, and thermal 1 is six times as noisy.
+- ships, messages at the same time 2: 96 % of the North Sea are noticed.""",
 }

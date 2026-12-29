@@ -38,7 +38,7 @@ from .feedback import show_toast
 from .field_paths import tag
 from .inline_form import InlineForm
 from .operations_inputs import RecordForm, help_of
-from .payload_specs import CARRIER, FORMS, KIND_LABELS, LISTS, NEW, NOUNS, ListSpec
+from .payload_specs import CARRIER, FORMS, KIND_LABELS, LISTS, NEW, ListSpec, add_entries
 from .theme import set_role
 from .widgets import EmptyStack, EmptyState
 
@@ -64,7 +64,7 @@ class ListTable(_TableEditor):
                               for value in values])
 
     def to_list(self) -> list:
-        """Raises ValueError naming the cell when a number doesn't parse, or the list is empty."""
+        """Raises ValueError naming the cell when a number doesn't parse, or a list that needs a row is empty."""
         noun = self.spec.noun
         items = []
         for row in range(self.table.rowCount()):
@@ -81,7 +81,7 @@ class ListTable(_TableEditor):
                     value = int(value)
                 values[column.field] = value
             items.append(self.spec.record(**values))
-        if not items:
+        if not items and self.spec.needed:
             raise ValueError(f"the payload needs a {noun}")
         return items
 
@@ -160,9 +160,9 @@ class PayloadListWidget(QWidget):
         self.add_button.setToolTip("Add a payload of the kind that you choose: its form opens below. Its kind stays.")
         self.remove_button = QPushButton("Remove")
         self.add_menu = QMenu(self)
-        for kind, label in KIND_LABELS:
-            self.add_menu.addAction(label).setData(kind)
-        self.add_menu.triggered.connect(lambda action: self.add(action.data()))
+        for index, (_kind, label, _noun, _values) in enumerate(add_entries()):
+            self.add_menu.addAction(label).setData(index)
+        self.add_menu.triggered.connect(lambda action: self._add_entry(*add_entries()[action.data()]))
         for button in (self.add_button, self.empty_state.button):
             button.setMenu(self.add_menu)
         self.remove_button.clicked.connect(self._on_remove)
@@ -212,14 +212,18 @@ class PayloadListWidget(QWidget):
         self._on_row()
 
     def add(self, kind: str) -> None:
-        """A payload of ``kind`` on every spacecraft; its form opens."""
+        """A payload of ``kind`` as the first entry of the menu for it makes one."""
+        self._add_entry(*next(entry for entry in add_entries() if entry[0] == kind))
+
+    def _add_entry(self, kind: str, _label: str, noun: str, values: dict) -> None:
+        """A payload of ``kind`` on every spacecraft, with ``values`` in its record; its form opens."""
         self.inline.flush()
-        noun = NOUNS[kind]
         names = {item.name for item in self._items}
-        number = 1 + sum(item.kind == kind for item in self._items)
+        number = 1
         while f"{noun}-{number}" in names:
             number += 1
-        item = schema.PayloadConfig(name=f"{noun}-{number}", kind=kind, **{kind: schema.KIND_RECORDS[kind]()}, **NEW.get(kind, {}))
+        item = schema.PayloadConfig(name=f"{noun}-{number}", kind=kind, **{kind: schema.KIND_RECORDS[kind](**values)},
+                                    **NEW.get(kind, {}))
         self._items.append(item)
         self._refresh_list()
         self.list_widget.setCurrentRow(len(self._items) - 1)

@@ -49,7 +49,8 @@ import pytest
 from spacemissionstudio.schema import firmware as firmware_schema
 from spacemissionstudio.schema.flight_software import (FlightSoftwareConfig, FswModeConfig, FswModuleConfig,
                                                       ModeTransitionConfig)
-from spacemissionstudio.schema.payloads import PAYLOAD_KINDS, InfraredConfig, PayloadConfig, PayloadsConfig, RadarConfig
+from spacemissionstudio.schema.payloads import (PAYLOAD_KINDS, InfraredConfig, PayloadConfig, PayloadsConfig, RadarConfig,
+                                                 ReceiverConfig, TrafficRegionConfig)
 from spacemissionstudio.schema.scenario import DispersionConfig, SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
@@ -699,6 +700,12 @@ def _an_infrared(detector: str, scan: str = "line"):
     return change
 
 
+def _a_receiver(scenario) -> None:
+    """A receiver with two regions, so Remove leaves one."""
+    scenario.payloads = PayloadsConfig(items=[PayloadConfig("receiver", "receiver", receiver=ReceiverConfig(
+        regions=[TrafficRegionConfig("north", 50.0), TrafficRegionConfig("south", -30.0)]))])
+
+
 def _no_pointing_budget(scenario) -> None:
     """The budgets section without its pointing budget, so Add pointing budget makes one."""
     scenario.spacecraft[0].budgets.pointing = None
@@ -758,6 +765,7 @@ PAGES: dict[str, tuple] = {
                                   if f.name not in ("netd_mk", "netd_f_number", "time_constant_ms", "pixels_along")))),
     "payloads, uncooled infrared": ("editor", "32", ("payloads",), _an_infrared("bolometer", "frame"),
          tuple(f"InfraredConfig.{name}" for name in ("netd_mk", "netd_f_number", "time_constant_ms", "pixels_along"))),
+    "payloads, receiver": ("editor", "32", ("payloads",), _a_receiver, ("ReceiverConfig", "TrafficRegionConfig")),
     "payloads, strip radar": ("editor", "32", ("payloads",), _a_radar("strip"),
          ("Scenario.payloads", *(f"RadarConfig.{f.name}" for f in dataclasses.fields(RadarConfig)
                                  if f.name not in ("steering_deg", "scene_length_km")))),

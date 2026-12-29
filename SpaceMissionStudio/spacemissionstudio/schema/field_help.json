@@ -746,6 +746,7 @@
   "optical": "of kind \"optical\"",
   "power_w": "[W] while it works",
   "radar": "of kind \"radar\"",
+  "receiver": "of kind \"receiver\"",
   "spacecraft": "the names of its carriers; empty: every spacecraft",
   "standby_power_w": "[W] while it does not"
  },
@@ -882,6 +883,26 @@
   "steering_deg": "[deg] spotlight: the turn of the beam to each side along the flight",
   "temperature_k": "[K] the noise temperature of what the antenna sees",
   "weighting": "[-] the first number of the Hamming window of the processing; 1: no window"
+ },
+ "ReceiverConfig": {
+  "bandwidth_khz": "[kHz] of the receiver",
+  "beam_deg": "[deg] the full width of the beam; 178 or more: everything below",
+  "channels": "[-] frequencies that the transmitters share",
+  "density_per_mkm2": "[-] transmitters for each million km^2, spread evenly",
+  "frequency_mhz": "[MHz]",
+  "interval_s": "[s] between two messages of one transmitter",
+  "losses_db": "[dB] polarisation, air, cables",
+  "message_bits": "[-]",
+  "message_ms": "[ms] a message takes",
+  "min_elevation_deg": "[deg] of the spacecraft above the horizon of the transmitter",
+  "noise_k": "[K] the system noise temperature",
+  "overlap": "[-] 1: messages in common slots; 2: at any time (ALOHA)",
+  "regions": "list[TrafficRegionConfig]",
+  "rx_gain_dbi": "[dBi] of the receiver's antenna, in its beam",
+  "separable": "[-] messages at the same time that the receiver can tell apart",
+  "snr_db": "[dB] that a message needs",
+  "tx_gain_dbi": "[dBi] of its antenna, towards the spacecraft",
+  "tx_power_w": "[W] of a transmitter"
  },
  "RequestConfig": {
   "at_utc": "a fixed time (maneuvers)",
@@ -1297,6 +1318,12 @@
   "initial_c": "[degC]",
   "time_step_s": "[s]",
   "tolerance_k": "[K]"
+ },
+ "TrafficRegionConfig": {
+  "latitude_deg": "[deg] of its middle",
+  "longitude_deg": "[deg]",
+  "radius_km": "[km] along the ground",
+  "transmitters": "[-] in it"
  },
  "ValueMark": {
   "reason": "why the scenario's value replaces it: required when overridden",

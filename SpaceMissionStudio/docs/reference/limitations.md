@@ -72,6 +72,9 @@ item was checked against Basilisk's own source.
     in a band near 4 µm.
   * The radar has one beam and an ideal antenna and processing. It has no
     wide mode with several beams, and the app does not make an image.
+  * The signal receiver has the same gain in its whole beam. Its
+    transmitters are all alike, and there are no other radio users. The app
+    has no map of ships or aircraft.
 * **Small bodies and landmark navigation (`engine.small_bodies`,
   `engine.polyhedron`, `engine.landmarks`, `engine.landmark_navigation`).**
   * 433 Eros only, and only as the central body. One run of at most 100

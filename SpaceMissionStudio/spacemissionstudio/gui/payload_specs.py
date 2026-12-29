@@ -26,14 +26,35 @@ from ..schema import payloads as schema
 from .operations_inputs import Spec
 
 #: The kinds in the order of the Add menu, and in the list.
-KIND_LABELS = (("optical", "Camera (sunlight)"), ("infrared", "Thermal infrared camera"), ("radar", "Imaging radar (SAR)"))
+KIND_LABELS = (("optical", "Camera (sunlight)"), ("infrared", "Thermal infrared camera"), ("radar", "Imaging radar (SAR)"),
+               ("receiver", "Signal receiver"))
 #: What a new payload of a kind is named after.
-NOUNS = {"optical": "camera", "infrared": "infrared", "radar": "radar"}
+NOUNS = {"optical": "camera", "infrared": "infrared", "radar": "radar", "receiver": "receiver"}
 #: The shared values of a new payload that are not the defaults of the record.
 NEW: dict[str, dict] = {
     "infrared": {"power_w": 60.0, "standby_power_w": 45.0, "duty_cycle": 0.5},
     "radar": {"off_nadir_deg": 30.0, "power_w": 1500.0, "standby_power_w": 100.0, "duty_cycle": 0.03},
+    "receiver": {"power_w": 8.0, "standby_power_w": 1.0, "duty_cycle": 1.0},
 }
+#: Several entries of the Add menu for one kind: (label, noun, the values of its record that are not the defaults).
+STARTS: dict[str, tuple] = {
+    "receiver": (
+        ("Receiver for ships (AIS)", "ships", {}),
+        ("Receiver for aircraft (ADS-B)", "aircraft", {
+            "frequency_mhz": 1090.0, "tx_power_w": 125.0, "message_ms": 0.12, "message_bits": 112, "interval_s": 0.16,
+            "channels": 1, "overlap": 2.0, "rx_gain_dbi": 11.0, "beam_deg": 33.0, "noise_k": 400.0, "bandwidth_khz": 2600.0,
+            "snr_db": 9.0, "losses_db": 0.5, "density_per_mkm2": 20.0}),
+        ("Receiver for devices on the ground (IoT)", "devices", {
+            "frequency_mhz": 868.0, "tx_power_w": 0.025, "message_ms": 682.0, "message_bits": 200, "interval_s": 3600.0,
+            "channels": 8, "overlap": 2.0, "rx_gain_dbi": 5.0, "beam_deg": 90.0, "noise_k": 400.0, "bandwidth_khz": 125.0,
+            "snr_db": -20.0, "losses_db": 3.0, "density_per_mkm2": 1000.0})),
+}
+
+
+def add_entries() -> list[tuple[str, str, str, dict]]:
+    """The entries of the Add menu: (kind, label, noun, the values of its record that are not the defaults)."""
+    return [(kind, *start) for kind, label in KIND_LABELS for start in STARTS.get(kind, ((label, NOUNS[kind], {}),))]
+
 
 SCAN_LABELS = (("line", "Line scan (the flight makes the image)"), ("frame", "Frames (one picture at a time)"))
 DETECTOR_LABELS = (("photon", "Cooled (counts photons)"), ("bolometer", "Uncooled (microbolometer)"))
@@ -223,8 +244,47 @@ RADAR = (
          low=1.0, high=1000.0, decimals=2, step=0.5),
 )
 
+RECEIVER = (
+    Spec("", "Signals", "title"),
+    Spec("receiver.frequency_mhz", "Frequency", "number", "162 MHz for ships, 1090 MHz for aircraft.", low=1.0, high=1.0e5,
+         decimals=3, step=1.0, suffix="MHz"),
+    Spec("receiver.tx_power_w", "Transmitter power [W]", "number", "Of one ship, aircraft or device.", low=0.0001,
+         high=1.0e6, decimals=4, step=1.0),
+    Spec("receiver.tx_gain_dbi", "Transmitter antenna gain", "number", "Towards the spacecraft.", low=-50.0, high=80.0,
+         decimals=2, step=0.5, suffix="dBi"),
+    Spec("receiver.message_ms", "Length of a message [ms]", "number", "The time that it takes.", low=0.0001, high=1.0e6,
+         decimals=4, step=1.0),
+    Spec("receiver.message_bits", "Bits of a message [-]", "int", "For the data rate.", low=1, high=10000000),
+    Spec("receiver.interval_s", "Time between messages [s]", "number", "Of one transmitter, in the mean.", low=0.0001,
+         high=1.0e7, decimals=4, step=1.0),
+    Spec("receiver.channels", "Channels [-]", "int", "The frequencies that the transmitters share. A message collides only "
+         "with those on its own.", low=1, high=100000),
+    Spec("receiver.overlap", "Overlap [-]", "number", "The time in which another message hits one, over the length of a "
+         "message: 1 for messages in common slots, 2 for messages at any time, 1.6 for ships seen from orbit.", low=1.0,
+         high=2.0, decimals=2, step=0.1),
+    Spec("receiver.density_per_mkm2", "Transmitters per million km² [-]", "number", "Spread evenly over the globe. Regions "
+         "with more follow in the table.", low=0.0, high=1.0e9, decimals=2, step=10.0),
+    Spec("", "Receiver", "title"),
+    Spec("receiver.rx_gain_dbi", "Antenna gain", "number", "In the whole beam.", low=-50.0, high=80.0, decimals=2, step=0.5,
+         suffix="dBi"),
+    Spec("receiver.beam_deg", "Beam width [deg]", "number", "From edge to edge. 180 deg sees everything below.", low=0.1,
+         high=180.0, decimals=2, step=5.0),
+    Spec("receiver.min_elevation_deg", "Lowest elevation [deg]", "number", "Of the spacecraft above the horizon of the "
+         "transmitter.", low=0.0, high=89.0, decimals=2, step=1.0),
+    Spec("receiver.noise_k", "Noise temperature [K]", "number", "Of the system: the antenna and the receiver.", low=1.0,
+         high=1.0e6, decimals=1, step=50.0),
+    Spec("receiver.bandwidth_khz", "Bandwidth", "number", "In which the noise counts.", low=0.001, high=1.0e6, decimals=3,
+         step=5.0, suffix="kHz"),
+    Spec("receiver.snr_db", "Signal over noise", "number", "That a message needs. It is below 0 for LoRa.", low=-50.0,
+         high=50.0, decimals=2, step=0.5, suffix="dB"),
+    Spec("receiver.losses_db", "Losses", "number", "Polarisation, air and cables.", low=0.0, high=50.0, decimals=2,
+         step=0.5, suffix="dB"),
+    Spec("receiver.separable", "Messages at the same time [-]", "int", "That the receiver can tell apart: 1 loses each "
+         "message that another one overlaps.", low=1, high=100),
+)
+
 #: The rows of each kind's own record.
-FORMS = {"optical": OPTICAL, "infrared": INFRARED, "radar": RADAR}
+FORMS = {"optical": OPTICAL, "infrared": INFRARED, "radar": RADAR, "receiver": RECEIVER}
 
 
 @dataclass(frozen=True)
@@ -239,7 +299,8 @@ class ListColumn:
 
 @dataclass(frozen=True)
 class ListSpec:
-    """A list in a kind's record, shown as a table. ``new`` is a new row without its name."""
+    """A list in a kind's record, shown as a table. ``new`` is a new row without its name. ``needed``: at
+    least one row must be there."""
 
     field: str
     title: str
@@ -247,6 +308,7 @@ class ListSpec:
     record: type
     columns: tuple
     new: tuple
+    needed: bool = False
 
 
 #: The lists of each kind's own record.
@@ -260,7 +322,7 @@ LISTS = {
         ListColumn("Quantum efficiency", "quantum_efficiency", "The electrons for each photon that reaches the pixel."),
         ListColumn("Pixel [µm]", "pixel_pitch_um", "The pixel pitch of this band. Empty: the camera's.", "optional"),
         ListColumn("Stages", "tdi_stages", "The lines that add up the light of one place (TDI): 1 is none.", "int"),
-    ), ("665", "30", "100", "0.7", "", "1")),),
+    ), ("665", "30", "100", "0.7", "", "1"), needed=True),),
     "infrared": (ListSpec("bands", "Bands", "band", schema.InfraredBandConfig, (
         ListColumn("Name", "name", "The band's name.", "text"),
         ListColumn("Middle [µm]", "center_um", "The wavelength in the middle of the band."),
@@ -268,5 +330,12 @@ LISTS = {
         ListColumn("Quantum efficiency", "quantum_efficiency", "The electrons for each photon that reaches the pixel. An "
                    "uncooled detector does not use it."),
         ListColumn("Reads", "reads", "The values of one place that are averaged: 1 is one.", "int"),
-    ), ("10.9", "0.6", "0.6", "1")),),
+    ), ("10.9", "0.6", "0.6", "1"), needed=True),),
+    "receiver": (ListSpec("regions", "Regions with more transmitters", "region", schema.TrafficRegionConfig, (
+        ListColumn("Name", "name", "The region's name.", "text"),
+        ListColumn("Latitude [deg]", "latitude_deg", "Of its middle, north positive."),
+        ListColumn("Longitude [deg]", "longitude_deg", "Of its middle, east positive."),
+        ListColumn("Radius [km]", "radius_km", "Along the ground. The transmitters are spread evenly in it."),
+        ListColumn("Transmitters", "transmitters", "In the region, over the even spread."),
+    ), ("0", "0", "300", "500")),),
 }

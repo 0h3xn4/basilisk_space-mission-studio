@@ -30,7 +30,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .. import constants
-from . import infrared, optical, radar
+from . import infrared, optical, radar, receiver
 from .geometry import SECONDS_PER_DAY, PayloadError, View
 
 __all__ = ["DesignCase", "PayloadError", "Table", "Value", "design_case", "half_angles_deg", "number_text", "view_of"]
@@ -56,11 +56,12 @@ def number_text(value: float) -> str:
 
 @dataclass(frozen=True)
 class Table:
-    """Numbers for each band or beam: ``heads`` are (label, unit, help)."""
+    """Numbers for each band, beam or region: ``heads`` are (label, unit, help)."""
 
     heads: list
     names: list
     rows: list  # list[list[float]], as heads
+    of: str = "Band"  # what a row is
 
 
 @dataclass
@@ -72,6 +73,18 @@ class Part:
     rate_bps: float = 0.0  # [bit/s] while it works, after its compression
     notes: list = field(default_factory=list)
     radiated_w: float = 0.0  # [W] that leaves through its antenna while it works, so it is no heat
+
+
+@dataclass
+class AlongRun:
+    """What a kind adds along a run (:mod:`.over_run`)."""
+
+    channels: list = field(default_factory=list)  # (label, unit, value at each time)
+    values: list = field(default_factory=list)  # list[Value]
+    table: Table | None = None
+    usable: object | None = None  # at each time, whether it can work; None: when it sees the ground with its whole width
+    rate_bps: float | None = None  # [bit/s] the mean while it works; None: that of the design case
+    notes: list = field(default_factory=list)
 
 
 @dataclass
@@ -163,6 +176,45 @@ def _infrared_part(payload, view: View) -> Part:
     return Part(values, Table(_INFRARED_HEADS, [b.name for b in bands], rows), infrared.rate_bps(design, view), notes)
 
 
+def _receiver_part(payload, view: View) -> Part:
+    design = payload.receiver
+    found = receiver.receiver_result(design, view)
+    values = [Value("Width in reach", found.width_km, "km", "Along the ground, across the flight direction."),
+              Value("Area in reach", found.area_km2 / 1e6, "million km²", "At one time."),
+              Value("Longest range", found.longest_range_km, "km", "At which a signal is just strong enough."),
+              Value("Margin at the edge", found.margin_db, "dB", "Of the signal over the weakest one that it can read, from "
+                    "the farthest place that the beam and the elevation allow."),
+              Value("Sensitivity", receiver.sensitivity_dbm(design), "dBm", "The weakest signal that it can read."),
+              Value("Largest Doppler shift", found.doppler_khz, "kHz", "Up and down, that the receiver must follow."),
+              Value("Transmitters in reach", found.in_view, "", "At one time, spread evenly over the globe."),
+              Value("Messages read", 100.0 * found.message_part, "%", "The others are lost in collisions."),
+              Value("Time in reach", found.pass_s, "s", "Of a place under the flight."),
+              Value("Noticed in a pass", 100.0 * found.noticed_part, "%", "The transmitters from which one message or more "
+                    "arrives."),
+              Value("Most in reach for 90 % noticed", found.most, "", "With more transmitters, more go unnoticed in a pass. "
+                    "0: too few messages in a pass.")]
+    return Part(values, None, found.rate_bps, list(found.notes))
+
+
+def _receiver_along(payload, run) -> AlongRun:
+    design = payload.receiver
+    found = receiver.along_run(design, run.time_s, run.spacecraft_m, run.look, run.radius_m, payload.duty_cycle)
+    rate = found.in_view * found.message_part * design.message_bits / design.interval_s
+    heads = [("Transmitters", "", "In the region, as typed."), ("In reach", "min/day", "Of one transmitter, in the mean."),
+             ("Noticed", "%", "The transmitters from which one message or more arrived in the run."),
+             ("Longest gap", "h", "Between two times at which the middle of the region is in reach.")]
+    table = Table(heads, [region.name for region in found.regions],
+                  [[region.transmitters, region.minutes_per_day, 100.0 * region.noticed_part, region.longest_gap_h]
+                   for region in found.regions], "Region")
+    return AlongRun(
+        [("Transmitters in reach", "", found.in_view), ("Messages read", "%", 100.0 * found.message_part)],
+        [Value("Transmitters in reach, most", float(found.in_view.max()), "", "At one time."),
+         Value("Transmitters in reach, mean", float(found.in_view.mean()), "", ""),
+         Value("Messages read, least", 100.0 * float(found.message_part.min()), "%", "Where most transmitters are."),
+         Value("Messages read, mean", 100.0 * float(found.message_part.mean()), "%", "")],
+        table if found.regions else None, found.in_view >= 0.0, float(rate.mean()))
+
+
 def _radar_part(payload, view: View) -> Part:
     design = payload.radar
     found = radar.radar_result(design, view)
@@ -198,7 +250,7 @@ class Kind:
     half_angles_deg: Callable
     #: ``resolution_m(design, slant range [m], incidence [deg], ground speed [m/s], orbit speed [m/s])``: along and
     #: across the flight direction [m]
-    resolution_m: Callable
+    resolution_m: Callable | None = None
     #: ``min_sun_elevation_deg(design)``: of the Sun at the place, for a payload that needs daylight; else None
     min_sun_elevation_deg: Callable = lambda _design: None
     #: ``detector(design)``: pixel pitch [um] and focal length [mm], for the planner; None: it takes no pictures
@@ -207,6 +259,10 @@ class Kind:
     least_off_nadir_deg: Callable = lambda _design: 0.0
     #: ``area_part(design, slant range [m])``: of the strip under the flight, for a payload that leaves gaps in it
     area_part: Callable = lambda _design, _slant_range_m: 1.0
+    #: whether it makes images of a strip: a resolution, an area for each second
+    images: bool = True
+    #: ``along(payload, run)``: an :class:`AlongRun` of its own, from an ``over_run.RunView``
+    along: Callable | None = None
 
 
 KINDS = {
@@ -217,6 +273,8 @@ KINDS = {
                      infrared.resolution_m, detector=lambda d: (d.pixel_pitch_um, d.focal_length_mm)),
     "radar": Kind(_radar_part, lambda d: (radar.half_elevation_deg(d), radar.half_azimuth_deg(d)), radar.resolution_m,
                   least_off_nadir_deg=radar.half_elevation_deg, area_part=radar.area_part),
+    "receiver": Kind(_receiver_part, lambda d: (receiver.half_angle_deg(d), receiver.half_angle_deg(d)), images=False,
+                     along=_receiver_along),
 }
 
 
@@ -248,6 +306,19 @@ def view_of(scenario, payload) -> tuple[View, str]:
     return View(altitude_m, payload.off_nadir_deg, radius_m, mu), carriers[0].name
 
 
+def _strip_values(payload, view: View, part: Part) -> list[Value]:
+    """What a payload that makes images of a strip has around the values of its own."""
+    swath_m = view.swath_m(half_angles_deg(payload)[0])
+    area_km2_s = swath_m * view.ground_speed_m_s / 1e6 * KINDS[payload.kind].area_part(payload.design, view.slant_range_m)
+    return [
+        Value("Swath", swath_m / 1e3, "km", "The width of the strip on the ground."),
+        *part.values,
+        Value("Area rate", area_km2_s, "km²/s", "While it works."),
+        Value("Area in a day", area_km2_s * payload.duty_cycle * SECONDS_PER_DAY, "km²/day", "With the duty cycle."),
+        Value("Data of a square scene", part.rate_bps * swath_m ** 2 / 1e6 / area_km2_s / 1e9, "Gbit",
+              "As long as the swath is wide.")]
+
+
 def design_case(scenario, name: str) -> DesignCase:
     """What the payload ``name`` of ``scenario`` gives in its design case.
     Raises :class:`PayloadError` with the reason when it gives nothing."""
@@ -257,31 +328,25 @@ def design_case(scenario, name: str) -> DesignCase:
     if payload is None:
         raise PayloadError(f"the scenario has no payload {name!r}")
     view, carrier = view_of(scenario, payload)
-    part = KINDS[payload.kind].part(payload, view)
+    kind = KINDS[payload.kind]
+    part = kind.part(payload, view)
     across, _along = half_angles_deg(payload)
-    swath_m = view.swath_m(across)
-    area_km2_s = swath_m * view.ground_speed_m_s / 1e6 * KINDS[payload.kind].area_part(payload.design, view.slant_range_m)
     work_s = payload.duty_cycle * view.period_s  # [s] in an orbit
     mean_power = payload.duty_cycle * payload.power_w + (1.0 - payload.duty_cycle) * payload.standby_power_w
-    scene_bits = part.rate_bps * swath_m ** 2 / 1e6 / area_km2_s
     values = [
         Value("Altitude", view.altitude_m / 1e3, "km", f"Above the equator's radius{f': the mean one of {carrier}' if carrier else ''}."),
         Value("Slant range", view.slant_range_m / 1e3, "km", "To the middle of what it sees."),
         Value("Incidence", view.incidence_deg, "deg", "Between the line of sight and the vertical at the place."),
         Value("Ground speed", view.ground_speed_m_s / 1e3, "km/s", "Of the place seen, without the body's rotation."),
-        Value("Swath", swath_m / 1e3, "km", "The width of the strip on the ground."),
-        *part.values,
-        Value("Area rate", area_km2_s, "km²/s", "While it works."),
-        Value("Area in a day", area_km2_s * payload.duty_cycle * SECONDS_PER_DAY, "km²/day", "With the duty cycle."),
+        *(_strip_values(payload, view, part) if kind.images else part.values),
         Value("Data rate", part.rate_bps / 1e6, "Mbit/s", "While it works, after the compression."),
-        Value("Data of a square scene", scene_bits / 1e9, "Gbit", "As long as the swath is wide."),
         Value("Data in an orbit", part.rate_bps * work_s / 1e9, "Gbit", "With the duty cycle."),
         Value("Data in a day", part.rate_bps * payload.duty_cycle * SECONDS_PER_DAY / 1e9, "Gbit", "With the duty cycle."),
         Value("Mean power", mean_power, "W", "Over an orbit, with the duty cycle and the standby power."),
         Value("Energy in an orbit", mean_power * view.period_s / 3600.0, "Wh", ""),
     ]
     notes = list(part.notes)
-    if view.past_horizon(across):
+    if kind.images and view.past_horizon(across):
         notes.append("A part of what it sees is past the horizon.")
     return DesignCase(payload.name, payload.kind, carrier, view, values, part.table, part.rate_bps, mean_power, notes,
                       mean_power - payload.duty_cycle * part.radiated_w)
