@@ -2,46 +2,21 @@
 
 The camera is a kind of payload of the scenario's `payloads` section. This
 page tells how the app computes its ground resolution, its strip on the
-ground, its signal, its sharpness and its data. It also tells how the app
-looks at a payload along a run. Code: `payloads/` and
-`schema/payloads.py`. Decisions: PAY-1 to PAY-6. Template 55 has a camera.
+ground, its signal, its sharpness and its data. Code: `payloads/optical.py`.
+Decisions: PAY-1 to PAY-6. Template 55 has a camera.
 
-A payload is beside the run. It changes nothing in a run: no mass, no
-power, no data and no attitude.
+[Payloads](payloads.md) has what all kinds of payload share, for example
+the design case and the way along a run. The symbols `θ`, `d` and `v` are
+from there.
 
 ## Contents
 
-- [The design case](#the-design-case)
 - [One band of the camera](#one-band-of-the-camera)
 - [The whole camera](#the-whole-camera)
-- [Along a run](#along-a-run)
 - [How it was checked](#how-it-was-checked)
 - [Assumptions and limits](#assumptions-and-limits)
 - [Sources](#sources)
 - [Disclaimer](#disclaimer)
-
-## The design case
-
-The design case needs no run. The payload is at one altitude `h` over a
-sphere with the equatorial radius `R` of the central body, on a circular
-orbit. It looks to one side by the angle `η` from straight down
-(`off_nadir_deg`). The altitude is the one that you type, or the mean
-altitude of the orbit of the first spacecraft that carries the payload.
-
-    sin θ = (R + h) / R · sin η
-    β = θ - η
-    d = R sin β / sin η      (d = h for η = 0)
-    v = √(μ / (R + h)³) · R cos β
-
-| Symbol | Unit | Meaning |
-|---|---|---|
-| `θ` | deg | The incidence: between the line of sight and the vertical at the place. |
-| `β` | deg | The angle at the center of the body. |
-| `d` | m | The slant range. |
-| `v` | m/s | The speed of the place over the ground, without the rotation of the body. |
-
-The swath is the arc on the sphere between the two ends of the line of
-pixels. Past the horizon there is no ground, and the page says so.
 
 ## One band of the camera
 
@@ -57,9 +32,12 @@ in the band of the width `Δλ` around `λ`:
 
     S = L Δλ π T (1 - ε²) / (4 N² + 1) · p² t n · QE · λ / (h c)
 
-`T` is the transmission of the optics with the filter, `QE` the quantum
-efficiency, `t` the integration time of one stage and `n` the number of
-stages. Without an integration time, `t` is the line time.
+| Symbol | Unit | Meaning |
+|---|---|---|
+| `T` | - | The transmission of the optics with the filter. |
+| `QE` | - | The quantum efficiency of the detector. |
+| `t` | s | The integration time of one stage. When you give none, it is the line time. |
+| `n` | - | The number of stages. |
 
 **Noise.** In electrons:
 
@@ -75,8 +53,8 @@ of three parts:
   (O'Neill);
 - the width of the pixel, `sinc(1/2) = 0.64`;
 - the motion while the pixel takes light, `sinc(m / 2)`. `m` is the motion
-  in pixels: `t` over the line time along the flight, and the rate error of
-  the pointing over all stages in both directions.
+  in pixels. Along the flight, it is `t` over the line time. The rate error
+  of the pointing adds a motion over all stages, in both directions.
 
 The page also shows `Q = λ N / p`. When `Q` is less than 2, the pixels
 limit the resolution, not the telescope.
@@ -98,28 +76,11 @@ A camera that takes frames also has the length of a picture, its data, and
 the time between two pictures that touch each other. The app takes its data
 rate as pictures that touch each other.
 
-The page gives a note when the light fills more than the full well, when
-the integration time is longer than the line time, and when the image moves
-too far while the camera takes light.
+The page gives a note in these cases:
 
-## Along a run
-
-After a run, the app follows the payload at each recorded time:
-
-1. It takes the recorded position and attitude. In a run without attitude,
-   the payload looks straight down, turned to the right of the flight by
-   `off_nadir_deg`.
-2. It finds where the look direction and the two ends of the line of pixels
-   meet the ground. The ground is the WGS-84 ellipsoid of the Earth, and a
-   sphere for another body.
-3. It computes the slant range, the incidence, the resolution, the swath
-   and the area rate there. The area rate is the swath times the part of
-   the ground speed that is across the strip.
-4. It computes the elevation of the Sun at the place. Under
-   `min_sun_elevation_deg`, the camera cannot work.
-
-The payload works for its duty cycle, or less when it cannot work so long.
-The area in a day counts a place twice when the payload sees it twice.
+- The light fills more than the full well.
+- The integration time is longer than the line time.
+- The image moves too far while the camera takes light.
 
 ## How it was checked
 
@@ -141,9 +102,8 @@ good in the model, although the test assumes a lower quantum efficiency for
 it. The published pages do not give the values of the detector, so the
 reason is open. Use the values of your own detector.
 
-Other tests check the geometry against the sine rule, the MTF of the
-telescope against an overlap of two rings that is counted on a grid, and a
-run against the design case.
+Another test checks the MTF of the telescope against an overlap of two
+rings that is counted on a grid.
 
 ## Assumptions and limits
 
@@ -160,10 +120,6 @@ run against the design case.
 - **No clouds, no air and no terrain.**
 - **The compression is a number.** The app does not say what it does to the
   image.
-- **A payload uses no resources of a run.** The battery, the memory and the
-  thermal model of a run do not see it.
-- **The rates of a run are between its samples.** With more than 60 s
-  between them, the page says that the area is a rough one.
 
 ## Sources
 

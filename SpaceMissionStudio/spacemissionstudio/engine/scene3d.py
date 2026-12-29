@@ -802,7 +802,7 @@ def empty_scene(scenario, crafts: list[tuple[object, bool]], *, base_dir=None) -
             ground_track_deg=np.zeros((0, 2)) if earth else None, equipment=equipment(sc), part_names=part_names,
             part_of_triangle=part_of_triangle, path_times_s=np.zeros(0), turns=turns,
             segments=segments,
-            element_dcm_EN=element_dcm, element_frame=element_frame, looks=footprint.ground_looks(sc)))
+            element_dcm_EN=element_dcm, element_frame=element_frame, looks=footprint.ground_looks(sc, scenario)))
         notes += craft_notes
 
     stations, ups, minimum = [], [], []

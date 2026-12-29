@@ -62,6 +62,30 @@ item was checked against Basilisk's own source.
   * The guided approach has an ideal force and exact navigation, and no
     abort.
   * The control gains do not change when two spacecraft join.
+* **Payloads (`payloads`).** [Payloads](../models/payloads.md) and the page
+  of each kind list every limit. The important ones:
+  * A payload is beside the run. A run counts with its data, power and heat
+    only after you pass them on, as the mean of an orbit.
+  * The camera has perfect optics, a clear sky and the radiance that you
+    type. A real camera is less sharp.
+  * The infrared camera has a clear sky and a black ground, and no sunlight
+    in a band near 4 µm.
+  * The radar has one beam and an ideal antenna and processing. It has no
+    wide mode with several beams, and the app does not make an image.
+  * The signal receiver has the same gain in its whole beam. Its
+    transmitters are all alike, and there are no other radio users. The app
+    has no map of ships or aircraft.
+  * The weather profiles use the nominal slots of the navigation satellites.
+    The number and the spread of the profiles are right, but the time and the
+    place of a single one are an example.
+  * The altimeter has no delay-Doppler (SAR) mode. Its repeat has only J2,
+    without drag, and you give the errors of the orbit and the corrections.
+  * The camera for other satellites and debris takes each target as a sphere
+    without shine. The app has no catalogue of satellites. It is not for
+    collision warnings.
+  * The beams of the broadband antenna are fixed to it, and all send at the
+    same time. Rain is only a margin. The limits of the radio rules are not
+    checked.
 * **Small bodies and landmark navigation (`engine.small_bodies`,
   `engine.polyhedron`, `engine.landmarks`, `engine.landmark_navigation`).**
   * 433 Eros only, and only as the central body. One run of at most 100

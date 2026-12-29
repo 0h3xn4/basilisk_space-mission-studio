@@ -29,6 +29,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..output_provenance import scenario_sha256_except_payloads
@@ -36,8 +37,11 @@ from ..payloads import design, over_run
 from . import copy_as_script, units
 from .course_chart import CourseChart
 from .data_table import DataTable, Row
+from .beam_pattern import BeamPattern
 from .feedback import report
 from .model_worker import SerialWorker
+from .payload_pass_on import offer
+from .places_map import PlacesMap
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ComboBox
@@ -57,6 +61,8 @@ def _figures(figure, values: list) -> list:
 
 class PayloadResultSection(QGroupBox):
     """The numbers of the payload shown (:meth:`show_payload`)."""
+
+    shown = Signal(object, object)  # the scenario and the design case shown; None and None: no numbers
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("What it gives", parent)
@@ -80,6 +86,8 @@ class PayloadResultSection(QGroupBox):
         body.addWidget(self.sheet)
         self.table = DataTable("No band.")
         body.addWidget(self.table)
+        self.pattern = BeamPattern()
+        body.addWidget(self.pattern)
         self.notes = NoteList("warning")
         body.addWidget(self.notes)
         self._build_run(body)
@@ -99,12 +107,12 @@ class PayloadResultSection(QGroupBox):
         self.spacecraft_combo.setToolTip("The spacecraft that carries the payload.")
         self.spacecraft_combo.currentIndexChanged.connect(self._request)
         self.channel_combo = ComboBox()
-        for name, label, unit in over_run.CHANNELS:
-            self.channel_combo.addItem(_head(label, unit), userData=name)
         self.channel_combo.setToolTip("The quantity of the drawing.")
+        self.channel_combo.setSizeAdjustPolicy(ComboBox.SizeAdjustPolicy.AdjustToContents)  # each kind has its own
         self.channel_combo.currentIndexChanged.connect(self._draw)
         self.csv_button = QPushButton("Save CSV...")
-        self.csv_button.setToolTip("Write every quantity at every time of the run as CSV.")
+        self.csv_button.setToolTip("Write every quantity at every time of the run as CSV. For a kind that measures now and then, it is one row for each "
+                                   "measurement.")
         self.csv_button.clicked.connect(self._save_clicked)
         for label, combo in (("Spacecraft", self.spacecraft_combo), ("Show", self.channel_combo)):
             picks.addWidget(QLabel(label))
@@ -114,6 +122,10 @@ class PayloadResultSection(QGroupBox):
         column.addLayout(picks)
         self.run_sheet = ValueSheet()
         column.addWidget(self.run_sheet)
+        self.run_table = DataTable("No region.")
+        column.addWidget(self.run_table)
+        self.map = PlacesMap()
+        column.addWidget(self.map)
         self.chart = CourseChart()
         column.addWidget(self.chart)
         self.run_notes = NoteList("warning")
@@ -134,6 +146,8 @@ class PayloadResultSection(QGroupBox):
 
     def show_payload(self, name: str) -> None:
         """The payload selected in the list; empty: none, and the section is hidden."""
+        if name != self._name:  # until the numbers of the other one are there
+            self.shown.emit(None, None)
         self._name = name
         self.setVisible(bool(name))
         self._request()
@@ -158,27 +172,19 @@ class PayloadResultSection(QGroupBox):
             return
         problem = self._run_problem()
         carriers = [sc.name for sc in payload.carriers(self._scenario)]
-        self._offer(carriers)
+        offer(self.spacecraft_combo, carriers)
         scenario, name, result, carrier = self._scenario, self._name, self._run[1], self.spacecraft_combo.currentText()
 
         def compute():
             case = design.design_case(scenario, name)
             if problem or not carrier:
-                return case, None, problem or "No spacecraft carries it."
+                return scenario, case, None, problem or "No spacecraft carries it."
             try:
-                return case, over_run.payload_over_run(result, scenario, name, carrier), ""
+                return scenario, case, over_run.payload_over_run(result, scenario, name, carrier), ""
             except design.PayloadError as exc:
-                return case, None, f"Nothing along the run: {exc}"
+                return scenario, case, None, f"Nothing along the run: {exc}"
 
         self.worker.request(compute)
-
-    def _offer(self, carriers: list[str]) -> None:
-        combo, current = self.spacecraft_combo, self.spacecraft_combo.currentText()
-        blocked = combo.blockSignals(True)
-        combo.clear()
-        combo.addItems(carriers)
-        combo.setCurrentIndex(max(combo.findText(current), 0))
-        combo.blockSignals(blocked)
 
     def _show_problem(self, text: str) -> None:
         self.case = self.along = None
@@ -186,35 +192,60 @@ class PayloadResultSection(QGroupBox):
         self.status_label.setText(text)
         self.status_label.show()
         self.body.hide()
+        self.shown.emit(None, None)
 
     def _on_computed(self, found, error: str) -> None:
         if error:
             self._show_problem(f"No numbers: {error}")
             return
-        self.case, self.along, why = found
+        scenario, self.case, self.along, why = found
         self.status_label.hide()
         self.body.show()
         self._show_values(self.sheet, self.case.values)
         self.notes.set_notes(self.case.notes)
         table = self.case.table
-        self.table.setVisible(table is not None)
-        if table is not None:
-            self.table.set_table(["Band", *(_head(label, unit) for label, unit, _help in table.heads)],
-                                 [Row((name, *(design.number_text(value) for value in row)))
-                                  for name, row in zip(table.names, table.rows)], numeric=range(1, len(table.heads) + 1), stretch=-1)
-            self.table.set_header_marks(tooltips={index: text for index, (_label, _unit, text)
-                                                  in enumerate(table.heads, start=1)})
-            self.table.fit_rows()
-            view = self.table.view  # with room for its scroll bar, where the columns are wider than the page
-            view.setFixedHeight(view.height() + view.horizontalScrollBar().sizeHint().height())
+        self._show_table(self.table, table)
+        self.pattern.setVisible(self.case.pattern is not None)
+        if self.case.pattern is not None:
+            self.pattern.set_pattern(self.case.pattern)
         self.run_label.setText(why)
         self.run_label.setVisible(bool(why))
         self.run_body.setVisible(self.along is not None)
         copy_as_script.turn(self.copy_script_button, True)
         if self.along is not None:
             self._show_values(self.run_sheet, over_run.summary(self.along))
+            self._show_table(self.run_table, self.along.table)
+            self.map.setVisible(self.along.own.places is not None)
+            if self.along.own.places is not None:
+                self.map.set_places(self.along.own.places)
+            self._offer_channels([_head(label, unit) for label, unit, _data in self.along.channels])
             self.run_notes.set_notes(self.along.notes)
             self._draw()
+        self.shown.emit(scenario, self.case)
+
+    def _offer_channels(self, labels: list) -> None:
+        """The combo box with ``labels``; the chosen one stays when it is among them."""
+        if labels == [self.channel_combo.itemText(index) for index in range(self.channel_combo.count())]:
+            return
+        chosen = self.channel_combo.currentText()
+        self.channel_combo.blockSignals(True)
+        self.channel_combo.clear()
+        self.channel_combo.addItems(labels)
+        self.channel_combo.setCurrentIndex(max(self.channel_combo.findText(chosen), 0))
+        self.channel_combo.blockSignals(False)
+
+    @staticmethod
+    def _show_table(widget: DataTable, table) -> None:
+        widget.setVisible(table is not None)
+        if table is None:
+            return
+        widget.set_table([table.of, *(_head(label, unit) for label, unit, _help in table.heads)],
+                         [Row((name, *(design.number_text(value) for value in row)))
+                          for name, row in zip(table.names, table.rows)], numeric=range(1, len(table.heads) + 1), stretch=-1)
+        widget.set_header_marks(tooltips={index: text for index, (_label, _unit, text) in enumerate(table.heads, start=1)})
+        widget.fit_rows()
+        view = widget.view  # with room for its scroll bar, where the columns are wider than the page
+        view.setFixedHeight(view.height() + view.horizontalScrollBar().sizeHint().height())
 
     @staticmethod
     def _show_values(sheet: ValueSheet, values: list) -> None:
@@ -222,9 +253,10 @@ class PayloadResultSection(QGroupBox):
                        tips=[value.help for value in values])
 
     def _draw(self, *_args) -> None:
-        if self.along is not None:
+        chosen = self.channel_combo.currentIndex()
+        if self.along is not None and chosen >= 0:
             self.chart.set_course(self.channel_combo.currentText(), self.along.time_s,
-                                  np.asarray(getattr(self.along, self.channel_combo.currentData())))
+                                  np.asarray(self.along.channels[chosen][2]))
 
     def wait(self) -> None:
         """Until the numbers asked for are computed (tests); they still arrive through the event loop."""

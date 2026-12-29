@@ -2361,9 +2361,17 @@ of the kind **camera** and give it a position, a boresight and a field of
 view. The field of view is the full angle of the cone. Templates 35, 36
 and 43 have such a camera.
 
+**A payload** of [Scenario › Payloads](#payloads) shows in the same way: a
+camera, a radar, an altimeter or a broadband antenna. It has the form of
+its own field of view, and takes the place of the mounted camera whose
+look direction it uses. The view draws a line of pixels or a laser spot at
+least 0.2° wide. Receivers are not drawn, because they reach to the
+horizon. Template 55 has several payloads.
+
 **When there is nothing to see:**
 
-* the spacecraft has no camera with a boresight and a field of view;
+* the spacecraft has no camera with a boresight and a field of view, and
+  no payload that looks at the ground;
 * the run has no attitude. The view then draws the spacecraft facing the
   Earth, but this is not where the camera points;
 * the camera looks away from the ground, for example during a slew;
@@ -4463,39 +4471,120 @@ Templates 35 and 36 show it. See
 
 A payload is the instrument that a mission is flown for. The **Payloads**
 page of the **Scenario** area tells what it gives, before you run
-anything. The first kind of payload is a camera for reflected sunlight.
+anything. There are these kinds:
 
-A payload changes nothing in a run. It uses no power, memory or mass of
-the spacecraft.
+- **Camera (sunlight):** a line scanner or a frame camera, with one band or
+  more.
+- **Thermal infrared camera:** it sees the heat of the ground and of fires,
+  by day and night. Its detector is cooled or uncooled.
+- **Imaging radar (SAR):** it makes images with its own radio pulses, also
+  at night and through clouds.
+- **Signal receiver:** it listens to ships (AIS), aircraft (ADS-B) or
+  devices on the ground (IoT). **Add** has an entry for each of the three.
+- **Weather profiles from GNSS (radio occultation):** it hears navigation
+  satellites rise and set, and measures the air in between.
+- **Altimeter:** it measures the height of the sea with radar, or that of
+  ice and land with a laser. **Add** has an entry for each.
+- **Camera for other satellites and debris:** it watches them in sunlight,
+  against the dark sky.
+- **Broadband antenna with several beams:** it sends data to many users on
+  the ground.
 
-1. Select **Add**. The new camera has values that you can start from.
+A payload changes nothing in a run by itself. It uses no power, memory or
+mass of the spacecraft until you pass its values on.
+
+1. Select **Add** and the kind. The new payload has values that you can
+   start from. A payload keeps its kind.
 2. Under **Carried by**, tick the spacecraft that carry it. With none
    ticked, all spacecraft carry it.
-3. Type the look direction, or choose a camera of the 3D model under
-   **Mounted equipment**. **Flight direction** says which body axis lies
-   along the flight. The line of pixels is across it.
-4. Type the values of the camera, and one row for each band. **Stages** is
-   the number of lines that add up the light of one place (TDI).
+3. Type the look direction, or choose a camera or an antenna of the 3D
+   model under **Mounted equipment**. **Flight direction** says which body
+   axis lies along the flight. The line of pixels or the strip is across it.
+4. Type the values of the instrument. A camera has one row for each band.
+   **Stages** is the number of lines that add up the light of one place
+   (TDI).
 5. Read **What it gives**. It follows each edit.
 
 **In its design case** has the ground resolution, the width of the strip,
 the area, the data and the mean power. The payload looks down from the
-**Altitude**, turned to the side by **Angle off nadir**. The table has a
-row for each band. A note tells when a pixel gets too much light, or when
-the image moves too far.
+**Altitude**, turned to the side by **Angle off nadir**. A note tells when
+something does not fit.
+
+- **For a camera**, the table has a row for each band. A note tells when a
+  pixel gets too much light, or when the image moves too far.
+- **For an infrared camera**, **NEdT** is the smallest temperature
+  difference that it sees. **Cooler power** is what the cooler draws all
+  the time, so count it at work and in standby.
+- **For a radar**, **Noise-equivalent backscatter** says how dark the
+  ground can be before it is lost in the noise. The two **ambiguities** say
+  how strong false images are. Lower numbers are better. A note tells when
+  the echoes arrive while the radar sends.
+- **For a receiver**, **Messages read** is the part that no other message
+  hits. **Noticed in a pass** is the part of the transmitters from which one
+  message or more arrives. Seas with many ships go into the table **Regions
+  with more transmitters**.
+- **For weather profiles**, **Profiles in a day** counts each rising and
+  setting that the antennas can hear. The table has a row for each
+  navigation system.
+- **For an altimeter**, **Turns of the repeat** is the number of days after
+  which the ground track is the same again. **Distance between tracks** and
+  **Change of the altitude** follow from it.
+- **For a camera for other satellites**, **Faintest target** is a magnitude:
+  a larger number is fainter. **Smallest target** is the size that belongs
+  to it. Give your own targets in the table **Targets along a run**.
+- **For a broadband antenna**, **Capacity** is the data of all beams
+  together. **Colours** is the number of parts into which the band is cut,
+  so that neighbouring beams do not disturb each other. The drawing shows
+  the beams on the ground. Give your places in the table **Places along a
+  run**.
+
+A radar must look to the side by more than half its beam. Its **Spotlight**
+mode follows one scene at a time, for a finer image.
 
 **Along the last run** shows the same payload with the position and the
 attitude of the run. It draws where the payload looks, the distance, the
-width of the strip and the elevation of the Sun.
+width of the strip and the elevation of the Sun. For a receiver, it draws
+the transmitters in reach, and a table has a row for each region. For
+weather profiles, a map has a dot for each profile. For an altimeter, the
+map has the ground track. For a camera for other satellites, a table tells
+which targets it detected.
+
+For a broadband antenna, a table tells how long each place has a link, and a
+map shows the places.
 
 **Can work** is the part of the time in which
-it sees the ground in enough sunlight. You can change the payload after
+it sees the ground, in enough sunlight when it needs it. You can change the payload after
 the run. Another edit of the scenario needs a new run. **Save CSV...**
 writes each value at each time.
 
-The numbers are for a clear sky and perfect optics, so a real camera is
-less sharp. The method, its check against real cameras and its limits are
-in [Payload: camera for reflected sunlight](docs/models/payload-camera.md).
+**Pass on to the run** gives the values of the payload to a spacecraft, so
+that the next run counts with them. Tick what you want and select **Pass
+on**:
+
+- **Data and power:** an instrument in the memory of the spacecraft, with
+  its power on the battery. It gets the mean of an orbit.
+- **Heat:** a heat source in the node of the thermal model that you choose.
+  For a radar, it is the power less the radiated part.
+- **Detector:** the pixel, the focal length and the field of view for the
+  operations plan.
+
+**Undo** takes it back. When you edit the payload later, the row shows the
+two values, and a warning in **Problems** says that they differ. Select
+**Pass on** again. The rules are in [Payloads](docs/models/payloads.md).
+
+The numbers are those of an ideal instrument, so a real one is worse. The
+method, its check against real instruments and its limits are in these
+pages:
+
+- [Payload: camera for reflected sunlight](docs/models/payload-camera.md)
+- [Payload: thermal infrared camera](docs/models/payload-infrared.md)
+- [Payload: imaging radar (SAR)](docs/models/payload-radar.md)
+- [Payload: signal receiver](docs/models/payload-receiver.md)
+- [Payload: weather profiles from GNSS](docs/models/payload-occultation.md)
+- [Payload: radar or laser altimeter](docs/models/payload-altimeter.md)
+- [Payload: camera for other satellites and debris](docs/models/payload-surveillance.md)
+- [Payload: broadband antenna with several beams](docs/models/payload-broadband.md)
+
 The command `payloads` gives the same numbers without the window. Template
 55 shows it.
 
