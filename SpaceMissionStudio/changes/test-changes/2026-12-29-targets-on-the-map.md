@@ -11,5 +11,8 @@
   event kind too.
 - `tests/data/scenario_hashes.json`: the recorded hashes of templates 35 and
   36, which have a camera now. The other templates keep theirs.
+- `tests/gui/test_live_run_3d.py`: the live run goes at 100× real time until
+  its checks are done, and then as fast as possible. At 1000× it lasted 8.6 s,
+  so on a slow machine it was over before the checks.
 
 No test was removed or made weaker.
