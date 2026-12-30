@@ -149,7 +149,7 @@ cmake --build C:/b/cpp
 python cpp/tests/windows_dlls.py C:/b/cpp/bin/sms-run-window.exe   # lists every file it loads
 ```
 
-`packaging/build_core.sh` builds the five libraries and the two extensions for the setup program. The 3D views need OpenGL 3.3. On a
+`packaging/build_core.sh` builds the five libraries and the three extensions for the setup program. The 3D views need OpenGL 3.3. On a
 computer without a graphics card, `cpp/tests/mesa_for_tests.py` gives the tests one that draws in the processor.
 
 The workflow `.github/workflows/spacemissionstudio-cpp.yml` does both on each change.
