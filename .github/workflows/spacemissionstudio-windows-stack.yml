@@ -223,7 +223,7 @@ jobs:
           key: itu-p676-13-part1-9c38d278-${{ runner.os }}
       - name: Tests, shard ${{ matrix.shard }} of 5
         run: |
-          python -m pytest tests -q -n auto --dist worksteal -p no:cacheprovider -o faulthandler_timeout=600 `
+          python -m pytest tests -q -n auto --dist worksteal --durations=25 -p no:cacheprovider -o faulthandler_timeout=600 `
             --shard ${{ matrix.shard }}/5 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py
       - name: 3D View tests (software WebGL, own process)
         if: matrix.shard == 1 && (success() || failure())
