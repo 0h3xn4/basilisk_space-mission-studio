@@ -106,6 +106,7 @@ from .attitude_timeline_editor import AttitudeTimelineEditor
 from .data_handling_editor import GainTableWidget, InstrumentTableWidget
 from .roe_formation_editor import RoeTargetTableWidget
 from .facet_editor import FacetTableWidget
+from .controller_choice import ControllerGroup
 from .gain_design import GainDesignGroup
 from .arms_editor import HingedSegmentTableWidget, SlidingSegmentTableWidget
 from .slosh_editor import SloshTableWidget
@@ -183,9 +184,9 @@ _FIELD_WIDGETS = {"name": "name_edit", "libration_station_keeping.maneuver_inter
                   "hinged_segments": "hinged_segment_table", "sliding_segments": "sliding_segment_table",
                   "actuators": "actuator_list", "model": "open_model_button", "fsw_params": "fsw_param_form",
                   "control_params": "control_param_form",
-                  # Edited in Software › Modules and modes, which is off while the scenario does not validate: a
-                  # problem of the section leads to the pointing mode that it builds on.
-                  "flight_software": "fsw_mode_combo",
+                  # Its further modes are edited in Software › Modules and modes, which is off while the scenario does
+                  # not validate: a problem of the section leads to the choice of the controller.
+                  "flight_software": "controller_combo",
                   "power.panel_normal_b": "panel_normal_x", "rf_link.frequency_hz": "frequency_ghz",
                   "rf_link.data_rate_bps": "data_rate_mbps", "rf_link.tx_power_w": "tx_power_w",
                   "rf_link.tx_antenna_gain_dbi": "tx_antenna_gain_dbi",
@@ -396,6 +397,7 @@ _FIELD_PATHS = {
     "det_hold_s": "detumble.hold_s",
     "det_gain_n_m_s": "detumble.gain_n_m_s",
     "navigation_error_group": "navigation_error",
+    "controller_combo": "flight_software.chain",
     "control_design_group": "control_design",
     "gd_natural_frequency_hz": "control_design.natural_frequency_hz",
     "gd_damping_ratio": "control_design.damping_ratio",
@@ -518,7 +520,8 @@ class SpacecraftEditorDialog(QDialog):
         self._budgets = copy.deepcopy(config.budgets) if config is not None else None
         # The same for its packets and commands: edited in Scenario › Ground link.
         self._ground_link = copy.deepcopy(config.ground_link) if config is not None else None
-        # The flight software chain and the pointing modes: edited in Software › Modules and modes (slice SW-22).
+        # The flight software chain and the pointing modes: the controller is chosen here (controller_group), the rest
+        # is edited in Software › Modules and modes (slice SW-22).
         self._flight_software = copy.deepcopy(config.flight_software) if config is not None else None
         self._full_inertia = list(config.inertia_kg_m2) if config is not None else list(
             self._fresh["inertia_kg_m2"])
@@ -947,6 +950,7 @@ class SpacecraftEditorDialog(QDialog):
         layout.addWidget(self.timeline_editor)
 
         self._new_control_groups()
+        layout.addWidget(self.controller_group)
         layout.addWidget(self.control_design_group)
         layout.addWidget(self.control_group)
 
@@ -1181,6 +1185,28 @@ class SpacecraftEditorDialog(QDialog):
         self.gd_inertia_axis_combo = self.control_design_group.axis_combo
         for box in (self.ixx, self.iyy, self.izz):
             box.valueChanged.connect(self.control_design_group.inertia_changed)
+        self._new_controller_group()
+
+    def _new_controller_group(self) -> None:
+        """The choice of the controller (decision CTL-1), above the gains, which show while they control."""
+        self.controller_group = ControllerGroup(
+            self._flight_software, self._inertia_from_form, lambda: self.control_param_form.params(),
+            lambda: self.fsw_step_provider() if self.fsw_step_provider is not None else None)
+        self.controller_combo = self.controller_group.combo
+        self.controller_group.changed.connect(self._show_control_groups)
+        self.fsw_mode_combo.currentIndexChanged.connect(self._show_control_groups)
+        for box in (self.ixx, self.iyy, self.izz):
+            box.valueChanged.connect(self.controller_group.inertia_changed)
+        self._show_control_groups()
+
+    def _show_control_groups(self, *_args) -> None:
+        """The control gains and their design only while they control the
+        spacecraft; hidden, they stay in the file."""
+        mode = self.fsw_mode_combo.currentData()
+        self.controller_group.set_mode(mode)
+        shown = mode is None or self.controller_group.uses_control_gains()
+        self.control_design_group.setVisible(shown)
+        self.control_group.setVisible(shown)
 
     def _new_wheel_speed_biases(self, mmm0) -> None:
         # One labelled box per reaction wheel (real user feedback: the old
@@ -2588,7 +2614,7 @@ class SpacecraftEditorDialog(QDialog):
             fsw_mode=fsw_mode,
             fsw_params=fsw_params,
             attitude_timeline=attitude_timeline,
-            flight_software=copy.deepcopy(self._flight_software) if fsw_mode is not None else None,
+            flight_software=self.controller_group.section() if fsw_mode is not None else None,
             control_params=self.control_param_form.params(),
             control_design=self.control_design_group.to_config(),
             power=power,
@@ -2659,6 +2685,8 @@ class SpacecraftEditorDialog(QDialog):
         self.fsw_step_provider = provider
         if "gain_response_table" in self.__dict__:
             self._show_gain_response()
+        if "controller_group" in self.__dict__:
+            self.controller_group.show_response()
 
     def _show_gain_response(self) -> None:
         """The natural frequency, damping, settling time and overshoot that

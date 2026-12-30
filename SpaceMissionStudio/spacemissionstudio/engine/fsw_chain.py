@@ -32,6 +32,7 @@ from __future__ import annotations
 from importlib import import_module
 from typing import Any
 
+from ..schema.attitude_controllers import uses_control_gains
 from ..schema.flight_software import CHAIN_MODULES, CONTROL, REFERENCE, chain_labels
 from . import build_journal, control_gains
 
@@ -99,8 +100,7 @@ def has_control(section) -> bool:
 def needs_app_controller(section) -> bool:
     """Whether ``mrpFeedback`` still controls: the chain writes no torque, or
     its first control module reads one."""
-    stage = _stage(section, CONTROL)
-    return not stage or "CmdTorqueBodyMsg" in CHAIN_MODULES[stage[0][2].module].inputs
+    return uses_control_gains(section)
 
 
 def build_control(scSim, task_name: str, tag: str, section, guid: tuple[Any, str], veh_config_msg, step_s: float,

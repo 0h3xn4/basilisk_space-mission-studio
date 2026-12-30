@@ -1136,6 +1136,7 @@ class _SpacecraftHandle:
     # The gain and delay between the attitude controller and the actuators (engine.loop_margin), when the
     # control margins analysis asked for them.
     loop_margin: object | None = None
+    guidance_recorder: object | None = None  # the attitude error the controller reads, with record_guidance
     num_rw: int = 0
     thruster_on_time_recorder: object | None = None
     num_thrusters: int = 0
@@ -1324,7 +1325,8 @@ class SimulationService:
     def __init__(self, scenario: Scenario, simulation_class: type | None = None,
                  model_base_dir: str | None = None, record_orientation: bool = False, plan=None,
                  density_scale: bool = False, wheel_torque_bias: tuple = (), journal: bool = False,
-                 loop_margin: dict | None = None, wheel_plants: dict | None = None):
+                 loop_margin: dict | None = None, wheel_plants: dict | None = None,
+                 record_guidance: tuple = ()):
         self.scenario = scenario
         # {spacecraft name: factory}: a model put between that spacecraft's wheel torque command and its wheels,
         # such as the firmware of firmware in the loop (fil.closed_loop, slice FIL-19). The factory is called as
@@ -1334,6 +1336,9 @@ class SimulationService:
         # {spacecraft name: (gain, delay in steps)}: a gain and a delay between that spacecraft's attitude
         # controller and its actuators (engine.loop_margin), for the control margins analysis (I42-03).
         self.loop_margin_requested = dict(loop_margin or {})
+        # The spacecraft whose attitude error the run records at each step of the flight software, with Basilisk's
+        # recorder (analyses.controller_test, decision CTL-4).
+        self.record_guidance = tuple(record_guidance)
         # The build journal (engine.build_journal, decision TR-88): each attribute that build() sets, with its
         # value and source. Only with journal=True; else build_journal.OFF, which keeps nothing.
         self.journal = build_journal.BuildJournal() if journal else build_journal.OFF
@@ -3692,6 +3697,9 @@ class SimulationService:
         names (``loop_margin``), an ``engine.loop_margin.LoopMargin`` with its
         gain and delay put after it (added to the task here, so between the
         controller and the actuators)."""
+        if name in self.record_guidance:
+            handle.guidance_recorder = guid_msg.recorder()
+            self.scSim.AddModelToTask(task_name, handle.guidance_recorder)
         request = self.loop_margin_requested.get(name)
         if request is None:
             return mrp
