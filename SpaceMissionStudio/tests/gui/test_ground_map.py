@@ -592,6 +592,29 @@ def test_a_station_has_a_glyph_and_a_visibility_ring_stronger_in_contact(qtbot):
     assert _state(qtbot, view)["stations"][0]["glyph"] is False
 
 
+@pytest.mark.parametrize("latitude_deg", [0.0, 35.0, -60.0])
+def test_a_station_is_seen_from_close_above_and_not_from_behind_the_earth(qtbot, latitude_deg):
+    """LBL-1: away from the equator the ground is up to 21 km below a sphere of the equator's radius. A camera
+    600 km above the station sees it all the same; one beyond its horizon does not."""
+    view = _view(qtbot, "globe")
+    scenario, result = _run()
+    scenario.ground_stations[0].latitude_deg = latitude_deg
+    view.set_run(scenario, result)
+    _drawn(qtbot, view)
+    turned, latitude = _state(qtbot, view)["rotation"], math.radians(latitude_deg)  # [rad]
+    away = math.acos(_EARTH_KM / 7000.0) + math.radians(3.0)  # [rad] a little beyond the horizon at 7000 km
+
+    def glyph(east: float) -> bool:  # [rad] the camera so far east of the station, on its great circle
+        up = np.array([math.cos(latitude) * math.cos(turned), math.cos(latitude) * math.sin(turned), math.sin(latitude)])
+        side = np.array([-math.sin(turned), math.cos(turned), 0.0])
+        set_camera(qtbot, view, 7000.0 * (math.cos(east) * up + math.sin(east) * side))
+        wait_until_drawn(qtbot, view)
+        return _state(qtbot, view)["stations"][0]["glyph"]
+
+    assert glyph(0.0) is True and glyph(math.radians(3.0)) is True
+    assert glyph(away) is False and glyph(math.pi) is False
+
+
 def _try_js(qtbot, view, code: str) -> str:
     """Run a test's own JavaScript: "ok", or its error's text."""
     return _js(qtbot, view, "(function () { try { " + code + " return 'ok'; } "

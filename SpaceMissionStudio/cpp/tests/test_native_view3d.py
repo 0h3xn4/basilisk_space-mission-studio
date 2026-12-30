@@ -455,6 +455,26 @@ def test_the_ground_covered_grows_with_the_time_and_goes_with_its_switch(qtbot):
     assert (np.abs(_frame(view, 60) - with_it).max(axis=2) > 8).sum() > 200
 
 
+def test_a_target_is_seen_from_a_low_orbit(qtbot):
+    """LBL-1: 31 degrees from the equator the ground is 6 km below a sphere of the equator's radius, and the view
+    hid the target from a camera above it. From beyond the horizon it is still hidden."""
+    view = _open(qtbot, _run())
+    latitude = math.radians(31.0)
+    place = np.array([math.cos(latitude), 0.0, math.sin(latitude)])
+    view.native.do("setTargets", json.dumps({"targets": [{"name": "delta", "p": (6372.5 * place).tolist()}]}))
+    turned = state(qtbot, view)["rotation"]  # [rad]
+    turn = np.array([[math.cos(turned), -math.sin(turned), 0.0], [math.sin(turned), math.cos(turned), 0.0],
+                     [0.0, 0.0, 1.0]])
+
+    def seen(position_km) -> bool:
+        set_camera(qtbot, view, turn @ position_km)
+        wait_until_drawn(qtbot, view)
+        return state(qtbot, view)["targets"][0]["glyph"]
+
+    assert seen(6920.0 * place) is True
+    assert seen(6920.0 * np.array([1.0, 0.0, 0.0])) is False and seen(-6920.0 * place) is False
+
+
 def test_where_a_camera_looks_is_not_drawn_from_an_attitude_that_is_not_the_run_s(qtbot):
     """FOV-5: no outline without a recorded attitude."""
     scenario, result = _run("03_geo_station_keeping")

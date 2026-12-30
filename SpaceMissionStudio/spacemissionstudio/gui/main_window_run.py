@@ -924,7 +924,7 @@ class RunMixin:
         # changed. Also correct for a non-live run: set_live_result()
         # still rebuilds normally whenever the series set differs from
         # whatever was shown before.
-        self._show_run_end([lambda: self.results_widget.set_live_result(result, self._last_run_epoch_utc), views,
+        self._show_run_end([lambda: self.results_widget.set_live_result(result, self._last_run_epoch_utc, final=True), views,
                             lambda: (command_summary is not None
                                      and self.mission_output_widget.set_command_summary(command_summary, result)),
                             shown], failed)
@@ -982,7 +982,7 @@ class RunMixin:
             self._keep_run(partial_result, cancelled=True)
 
         self._show_run_end([
-            lambda: self.results_widget.set_live_result(partial_result, self._last_run_epoch_utc), views,
+            lambda: self.results_widget.set_live_result(partial_result, self._last_run_epoch_utc, final=True), views,
             lambda: (command_summary is not None
                      and self.mission_output_widget.set_command_summary(command_summary, partial_result)),
             lambda: self.show_view(self.mission_view_widget if stay_in_3d

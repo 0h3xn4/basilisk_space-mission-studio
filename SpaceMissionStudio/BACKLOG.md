@@ -4,7 +4,7 @@
 
 Nothing waits here. Transparency R1a to R6, Monte Carlo phase C and the
 firmware section's form are done (in "Done"), and so are the items of
-release 2.36.0, which was prepared on 2026-12-29.
+release 2.37.0, which was prepared on 2026-12-29.
 
 ## Later
 
@@ -123,9 +123,9 @@ features, is in "Done". These two follow, in this order.
   to a ground tool, takes commands from it and repeats a run with them
   (`docs/models/ground-link.md`, decisions GL-1 to GL-64). Its C++ code for
   packets and transport must also fit the link to cFS below.
-  - Before the release that has it: a person who does not know Yamcs does the
+  - After the 2.37.0 release: a person who does not know Yamcs does the
     how-to `docs/user-manual/ground-link.md` once. Write down the steps that
-    were not clear and the time (GL-17).
+    were not clear and the time (GL-17, GL-68).
   - Later: a ground tool on another computer (GL-14), commands for the
     pointing mode (GL-19), a pace for a run without the 3D view.
   - Left out: OpenC3 COSMOS, because its licence is not an open-source one

@@ -708,6 +708,27 @@ def test_set_live_result_throttles_rapid_webview_redraws(widget, monkeypatch):
     assert len(widget.figure.data[0].x) == 25  # but self.figure is still fully current
 
 
+def test_the_end_of_a_run_is_drawn_right_after_a_live_chunk(widget, monkeypatch):
+    """LIVE-1: the run's end came within 300 ms of the last chunk that was drawn. The plots skipped it, and
+    showed 22 of template 22's 24 hours until something else drew them again."""
+    widget.set_live_result(_sample_result_set(n=5))
+
+    class _FrozenClock:  # no time passes since the last chunk drawn
+        def elapsed(self):
+            return 0
+
+        def restart(self):
+            return 0
+
+    monkeypatch.setattr(widget, "_live_redraw_elapsed", _FrozenClock())
+    pushed = []
+    monkeypatch.setattr(widget, "_push_figure_to_webview", lambda: pushed.append(len(widget.figure.data[0].x)))
+    widget.set_live_result(_sample_result_set(n=20))
+    assert pushed == []
+    widget.set_live_result(_sample_result_set(n=25), final=True)
+    assert pushed == [25]
+
+
 def test_set_live_result_eventually_pushes_after_the_throttle_window(widget, qtbot, monkeypatch):
     """A live update after the 300 ms redraw interval redraws the page once."""
     widget.set_live_result(_sample_result_set(n=5))
