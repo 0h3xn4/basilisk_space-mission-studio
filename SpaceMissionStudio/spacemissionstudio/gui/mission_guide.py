@@ -66,8 +66,8 @@ _STEPS: tuple[tuple[str, str, str], ...] = (
      "dense the upper atmosphere is."),
     (ENVIRONMENT, "2. Environment", "Central body, gravity field, third bodies, drag and space weather, the "
      "integrator and the duration. The defaults: one day around Earth."),
-    (SPACECRAFT, "3. Spacecraft", "At least one: its orbit, mass and drag area. Add builds one, New from "
-     "template... starts from a 100-500 kg preset."),
+    (SPACECRAFT, "3. Spacecraft", "At least one: its orbit, mass and drag area. Choose a satellite... shows "
+     "all satellites of the examples, Add starts with a small one."),
     (GROUND_STATIONS, "4. Ground stations", "Optional: where passes and contacts are computed."),
     ("run", "5. Run", "Run in the top bar (Ctrl+R). Results, the Timeline and Explain then show what happened."),
     ("trace", "6. Trace", "Select a number or plot point and press Ctrl+Shift+I: the Trace panel shows how it "

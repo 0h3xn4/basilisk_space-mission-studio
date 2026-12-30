@@ -1,17 +1,17 @@
 {
- "date": "2026-12-29",
+ "date": "2026-12-30",
  "size": {
-  "sloc_total": 231318,
+  "sloc_total": 232184,
   "sloc_by_package": {
-   "(top level)": 8596,
+   "(top level)": 8607,
    "analyses": 6625,
    "commands": 3677,
    "config": 1745,
-   "engine": 55931,
+   "engine": 56431,
    "fil": 10057,
    "fsw_export": 3004,
    "ground_link": 1706,
-   "gui": 99141,
+   "gui": 99496,
    "idm": 1477,
    "model3d": 6133,
    "operations": 3861,
@@ -21,11 +21,11 @@
    "sil": 3545,
    "thermal": 7942
   },
-  "test_sloc": 142898
+  "test_sloc": 143124
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 14444,
+  "functions": 14504,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -207,10 +207,6 @@
     16
    ],
    [
-    "spacemissionstudio/gui/main_window_document.py::DocumentMixin._save_to",
-    16
-   ],
-   [
     "spacemissionstudio/gui/mission_sequence_editor.py::_CommandEditorDialog._collect_params",
     16
    ],
@@ -225,7 +221,7 @@
   ]
  },
  "tests": {
-  "test_functions": 7390,
+  "test_functions": 7405,
   "requirement_tagged_tests": 140
  },
  "fault_density": {

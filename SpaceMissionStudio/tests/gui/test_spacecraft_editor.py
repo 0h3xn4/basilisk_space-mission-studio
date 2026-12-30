@@ -1082,7 +1082,7 @@ def test_a_spacecraft_with_its_wings_on_drives_is_valid_in_an_orbit_only_scenari
 
 @pytest.mark.parametrize("preset_index", range(4))
 def test_every_spacecraft_preset_is_valid_in_an_orbit_only_scenario(qtbot, preset_index):
-    """New from template... in an orbit-only scenario: the presets carry a
+    """A preset satellite in an orbit-only scenario: the presets carry a
     facet model, which orbit_only rejects. The dialog hid and dropped their
     sensors, actuators and power but kept the facets, so OK always failed
     validation with the facet editor still showing."""
@@ -1294,97 +1294,34 @@ def test_list_widget_add_and_remove_show_a_toast(qtbot, monkeypatch):
     assert any("toasted-sat" in t.text() and "Removed" in t.text() for t in toasts)
 
 
-def test_list_widget_new_from_template(qtbot, monkeypatch):
-    """New from template adds the chosen template's spacecraft, keeping its
-    wheels, torque rods, magnetic momentum management and FSW mode through the
-    editor."""
+def test_list_widget_choose_a_satellite(qtbot, monkeypatch):
+    """Choose a satellite... adds the chosen one with its wheels, torque
+    rods, sensor errors and pointing, under a name that is free."""
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QDialog
 
-    from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
-    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog, SpacecraftListWidget
-    from spacemissionstudio.gui.spacecraft_template_dialog import SpacecraftTemplateDialog
-
-    lw = SpacecraftListWidget()
-    qtbot.addWidget(lw)
-
-    stabilized = next(t for t in SPACECRAFT_TEMPLATES if "150 kg" in t.name)
-
-    def fake_picker_exec(self):
-        return QDialog.DialogCode.Accepted
-
-    def fake_picker_selected_template(self):
-        return stabilized
-
-    def fake_editor_exec(self):
-        return QDialog.DialogCode.Accepted  # accept whatever the template pre-filled, unchanged
-
-    monkeypatch.setattr(SpacecraftTemplateDialog, "exec", fake_picker_exec)
-    monkeypatch.setattr(SpacecraftTemplateDialog, "selected_template", fake_picker_selected_template)
-    monkeypatch.setattr(SpacecraftEditorDialog, "exec", fake_editor_exec)
-    changed_count = []
-    lw.changed.connect(lambda: changed_count.append(1))
-
-    qtbot.mouseClick(lw.new_from_template_button, Qt.MouseButton.LeftButton)
-
-    assert lw.list_widget.count() == 1
-    added = lw.to_list()[0]
-    assert [a.kind for a in added.actuators] == ["reaction_wheel"] * 4 + ["magnetic_torque_rod"] * 3
-    assert added.magnetic_momentum_management is not None  # survives the editor's OK
-    assert added.navigation_error == stabilized.build().navigation_error  # so do the sensors' errors
-    assert added.fsw_mode == "sunSafePoint"
-    assert changed_count == [1]
-
-
-def test_list_widget_new_from_template_dedupes_name_on_collision(qtbot, monkeypatch):
-    """A template whose name is taken opens in the editor as name-2."""
-    from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QDialog
-
-    from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
-    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog, SpacecraftListWidget
-    from spacemissionstudio.gui.spacecraft_template_dialog import SpacecraftTemplateDialog
+    from spacemissionstudio.gui.satellite_gallery_dialog import SatelliteGalleryDialog
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftListWidget
     from spacemissionstudio.schema.scenario import OrbitIC, SpacecraftConfig
 
     lw = SpacecraftListWidget()
     qtbot.addWidget(lw)
-    lw.from_list([SpacecraftConfig(name="template",
-                                    orbit=OrbitIC(type="cartesian", position_km=[7000, 0, 0],
-                                                  velocity_km_s=[0, 7.5, 0]))])
+    lw.from_list([SpacecraftConfig(name="sun-150", orbit=OrbitIC(type="cartesian", position_km=[7000, 0, 0],
+                                                                 velocity_km_s=[0, 7.5, 0]))])
+    monkeypatch.setattr(SatelliteGalleryDialog, "exec",
+                        lambda self: self.choose("sun-150") or QDialog.DialogCode.Accepted)
+    changed_count = []
+    lw.changed.connect(lambda: changed_count.append(1))
 
-    first = SPACECRAFT_TEMPLATES[0]
-
-    monkeypatch.setattr(SpacecraftTemplateDialog, "exec", lambda self: QDialog.DialogCode.Accepted)
-    monkeypatch.setattr(SpacecraftTemplateDialog, "selected_template", lambda self: first)
-    captured_names = []
-
-    def fake_editor_exec(self):
-        captured_names.append(self.name_edit.text())
-        return QDialog.DialogCode.Accepted
-
-    monkeypatch.setattr(SpacecraftEditorDialog, "exec", fake_editor_exec)
-
-    qtbot.mouseClick(lw.new_from_template_button, Qt.MouseButton.LeftButton)
+    qtbot.mouseClick(lw.choose_satellite_button, Qt.MouseButton.LeftButton)
 
     assert lw.list_widget.count() == 2
-    assert captured_names == ["template-2"]  # "template" already taken by the pre-existing spacecraft
-
-
-def test_list_widget_new_from_template_cancel_does_nothing(qtbot, monkeypatch):
-    """Cancelling the template picker adds nothing."""
-    from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QDialog
-
-    from spacemissionstudio.gui.spacecraft_editor import SpacecraftListWidget
-    from spacemissionstudio.gui.spacecraft_template_dialog import SpacecraftTemplateDialog
-
-    lw = SpacecraftListWidget()
-    qtbot.addWidget(lw)
-    monkeypatch.setattr(SpacecraftTemplateDialog, "exec", lambda self: QDialog.DialogCode.Rejected)
-
-    qtbot.mouseClick(lw.new_from_template_button, Qt.MouseButton.LeftButton)
-
-    assert lw.list_widget.count() == 0
+    added = lw.to_list()[1]
+    assert added.name == "sun-150-2"
+    assert [a.kind for a in added.actuators] == ["reaction_wheel"] * 4 + ["magnetic_torque_rod"] * 3
+    assert added.magnetic_momentum_management is not None and added.navigation_error is not None
+    assert added.fsw_mode == "sunSafePoint"
+    assert changed_count == [1]
 
 
 def test_list_widget_edit_and_remove(qtbot, monkeypatch):

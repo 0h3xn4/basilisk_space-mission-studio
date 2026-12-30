@@ -918,9 +918,10 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
     _SCENARIO_BUTTON_COMMANDS = (
         ("scenario.add_spacecraft", "Add spacecraft", "spacecraft_list.add_button",
          "Add a spacecraft built from scratch (Scenario › Spacecraft › Add)."),
-        ("scenario.spacecraft_from_template", "New spacecraft from template...",
-         "spacecraft_list.new_from_template_button",
-         "Add a spacecraft from a ready-made one: a CubeSat, a smallsat, an Earth observation satellite, ..."),
+        ("scenario.spacecraft_from_template", "New spacecraft from the satellite gallery...",
+         "spacecraft_list.choose_satellite_button",
+         "Add a spacecraft from a picture gallery of all satellites of the examples: Earth observation, radar, "
+         "communications, telescopes, probes, ..."),
         ("scenario.generate_constellation", "Generate Walker constellation...",
          "spacecraft_list.generate_constellation_button",
          "Add a Walker delta or star constellation of copies of a spacecraft."),

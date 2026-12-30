@@ -469,25 +469,23 @@ class DocumentMixin:
         scenario.scenario_id = scenario_id
         # Into another folder, the scenario's own files go with it (decision SAF-1).
         files_from = self._current_path.parent if self._current_path is not None else self._customized_from
-        plan = scenario_files.plan_copy(scenario, files_from, path.parent) if files_from is not None else None
+        plan = scenario_files.plan_copy(scenario, files_from or path.parent, path.parent)
         overwrite = False
-        if plan is not None and plan.conflicts:
+        if plan.conflicts:
             answer = self.ask_file_conflicts(plan)
             if answer == "cancel":
                 show_status(self, f"Not saved: {path.name}")
                 return
             overwrite = answer == "overwrite"
-        copied = []
-        if plan is not None:
-            try:
-                copied = scenario_files.copy_files(plan, overwrite=overwrite)
-            except OSError as exc:
-                report(self, f"Could not copy the scenario's files to {path.parent}: {exc}\n"
-                             "The scenario was not saved.")
-                return
-            if plan.moved:  # a template's files are under their new place: the saved file names them there
-                scenario = Scenario.from_dict(scenario.to_dict())
-                scenario_files.retarget(scenario, plan)
+        try:
+            copied = scenario_files.copy_files(plan, overwrite=overwrite)
+        except OSError as exc:
+            report(self, f"Could not copy the scenario's files to {path.parent}: {exc}\n"
+                         "The scenario was not saved.")
+            return
+        if plan.moved:  # a template's files are under their new place: the saved file names them there
+            scenario = Scenario.from_dict(scenario.to_dict())
+            scenario_files.retarget(scenario, plan)
         try:  # and record what changed in its change history (Phase 7, spacemissionstudio.history)
             _entries, history_problem = history.save(scenario, path, author=history.current_author(),
                                                      reason="; ".join(getattr(self, "_pending_save_reasons", [])),
@@ -509,7 +507,7 @@ class DocumentMixin:
         self._runs_path = path
         self._current_path = path
         self._customized_from = None
-        if plan is not None and plan.moved:
+        if plan.moved:
             self.scenario_editor.spacecraft_list.close_model_editors()  # they hold the paths before the save
             self.scenario_editor.from_scenario(scenario)
             self._reset_history()
@@ -528,7 +526,7 @@ class DocumentMixin:
             names = "\n".join(str(item.target) for item in copied)
             show_status(self, f"Saved {path.name}; copied {len(copied)} of its files with it",
                         tooltip=f"Copied into {path.parent}:\n{names}")
-        if plan is not None and plan.refused:
+        if plan.refused:
             report(self, f"Saved {path.name}, but {len(plan.refused)} of its files could not go with it.\n"
                    + "\n".join(plan.problems()), kind="warning")
         show_toast(self, f"Saved {path.name}")
