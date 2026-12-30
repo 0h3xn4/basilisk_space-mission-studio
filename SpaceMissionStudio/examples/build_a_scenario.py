@@ -105,7 +105,7 @@ def build_scenario(altitude_km: float = 550.0, duration_days: float = 1.0, hardw
 
 
 def _preset_satellite(orbit: OrbitIC) -> SpacecraftConfig:
-    """The "Microsatellite (150 kg)" preset, as **New from template...**
+    """The "Microsatellite (150 kg)" preset, as **Choose a satellite...**
     gives it, on ``orbit``: its 3D model, sensors with datasheet values, four
     wheels unloaded by torque rods, navigation errors, power, Sun-safe
     pointing."""

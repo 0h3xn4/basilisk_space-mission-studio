@@ -399,7 +399,7 @@ Make it your own (Save As first):
 
 Try changing:
 - Altitude 400 km and 30 days: drag lowers the mean semi-major axis ~1.8 km (at 550 km only ~0.1 km).
-- Scenario › Spacecraft, New from template..., for a satellite with hardware (see 23).""",
+- Scenario › Spacecraft, Choose a satellite..., for one with hardware (see 23).""",
 
     "23": """\
 A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset in Sun-safe \

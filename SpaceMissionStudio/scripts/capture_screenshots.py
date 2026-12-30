@@ -35,7 +35,8 @@ propellant budget, opens template 33's Generate dialog, runs template 33
 and solves its meshed thermal model, and saves each view at 1600 x 900
 pixels. It also opens a part of template 35's run in the 3D View, the steps of
 template 08, the design checks of template 32, the plan of template 35 and
-the 3D model editor with the satellite of template 28. The thermal solve
+the 3D model editor with the satellite of template 28, and the satellite
+gallery. The thermal solve
 and the batch take the longest (a few minutes each).
 
 On the offscreen platform, the script gives Qt a screen of at least
@@ -241,6 +242,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     editor.close()
 
     capture_idm_import(out, spin)
+    capture_satellite_gallery(out, spin)
 
     name = "22_starter_first_leo_satellite.json"
     wizard = TemplateCustomizeWizard(load_scenario(TEMPLATES_DIR / name), get_wizard_spec(name))
@@ -270,6 +272,21 @@ def _above_the_craft(view) -> None:
     else:
         view.web_view.page().runJavaScript(f"MV.camera.position.fromArray({json.dumps(camera.tolist())}); "
                                            "MV.controls.update(); MV.dirty = true;")
+
+
+def capture_satellite_gallery(out: Path, spin) -> None:
+    """``satellite_gallery.png``: the gallery for a new spacecraft in a
+    blank scenario, with a satellite whose wings turn to the Sun."""
+    from spacemissionstudio.engine.satellite_gallery import Setup
+    from spacemissionstudio.gui.satellite_gallery_dialog import SatelliteGalleryDialog
+
+    dialog = SatelliteGalleryDialog(Setup(orbit_only=True))
+    dialog.show()
+    dialog.choose("earth-observation-150")
+    spin(0.5)  # [s]
+    dialog.grab().save(str(out / "satellite_gallery.png"))
+    print(f"wrote {out / 'satellite_gallery.png'}")
+    dialog.close()
 
 
 def capture_mission_view(window, out: Path, spin, wait) -> None:

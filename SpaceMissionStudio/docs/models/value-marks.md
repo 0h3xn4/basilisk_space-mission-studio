@@ -170,9 +170,9 @@ scenario without marks has no `value_marks`.
 
 ## Spacecraft made from a preset
 
-**New from template...** (on the **Spacecraft** page, or **Tools ›
-Scenario › New spacecraft from template...**) records the preset one time
-per spacecraft, in the `presets` of the scenario (`PresetRecord`). The
+**Choose a satellite...** (on the **Spacecraft** page, or **Tools ›
+Scenario › New spacecraft from the satellite gallery...**) records the
+satellite, here called the preset, one time per spacecraft, in the `presets` of the scenario (`PresetRecord`). The
 record holds:
 
 - the spacecraft, the name of the preset, and when;
