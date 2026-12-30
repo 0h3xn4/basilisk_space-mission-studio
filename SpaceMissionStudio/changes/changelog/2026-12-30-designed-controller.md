@@ -5,9 +5,9 @@
   design**. Give gains for each axis, a gain matrix (from an LQR design, for
   example) or a state space. Add low-pass, notch and lead-lag filters, a
   deadband and torque limits. The form shows the margins, the settling time
-  and the overshoot while you type. An unstable design is named before the
-  run. The app flies the law as compiled C. The
-  flight software export has the same C file.
+  and the overshoot while you type.
+- **Your design flies as compiled C.** The flight software export has the
+  same C file. A check before the run names a design that is not stable.
 - **Frequency response of the attitude loop.** **Attitude › Control margins**
   draws the gain and the phase about each body axis, for each controller.
   **Calculate the spread** gives the smallest margins when the inertia is
