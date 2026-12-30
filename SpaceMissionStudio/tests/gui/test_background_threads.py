@@ -385,3 +385,42 @@ def test_qt_draws_a_form_without_asking_the_python_style(app_look, qtbot):
     finally:
         sys.setprofile(None)
     assert calls == []
+
+
+_CLASSES_MADE = """
+import os, sys
+from PySide6.QtCore import QCoreApplication
+import PySide6.QtCore, PySide6.QtGui, PySide6.QtSvg
+from spacemissionstudio.gui import background_threads
+
+def left():
+    return sorted(f"{module.__name__}.{name}" for module in (PySide6.QtCore, PySide6.QtGui, PySide6.QtSvg)
+                  for name in dir(module) if name.startswith("Q") and name not in vars(module))
+
+app = QCoreApplication(sys.argv)
+before = left()
+background_threads.install(app)
+print("BEFORE", len(before), "QtGui.QPolygon" in " ".join(before))
+print("AFTER", " ".join(left()) or "-")
+sys.stdout.flush()
+os._exit(0)  # no teardown in the child: only its answer counts
+"""
+
+
+def test_install_makes_every_qt_class_the_workers_use_on_the_gui_thread():
+    """PySide6 makes a class at its first use, and two threads that make the
+    same one at once can crash the process (a segmentation fault in a GUI
+    test, the window's thread and the ground map's worker in their first
+    ``drawPolygon``). ``install()`` makes the classes of the modules the
+    workers use, on the GUI thread, before any worker starts. A new process
+    is needed: in this one, earlier tests made them already."""
+    import os
+    import subprocess
+    import sys
+
+    done = subprocess.run([sys.executable, "-c", _CLASSES_MADE], capture_output=True, text=True, timeout=120,  # noqa: S603
+                          env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    assert done.returncode == 0, done.stderr
+    lines = dict(line.split(" ", 1) for line in done.stdout.splitlines() if line.startswith(("BEFORE", "AFTER")))
+    assert lines["BEFORE"].endswith("True"), done.stdout  # the test means something: QPolygon was not made yet
+    assert lines["AFTER"] == "-", done.stdout
