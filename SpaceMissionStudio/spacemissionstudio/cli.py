@@ -1922,6 +1922,12 @@ def _add_analysis_commands(subparsers) -> None:
     p_test.add_argument("--controllers", metavar="LIST", default=None,
                         help="the others to compare with, comma separated: mrpFeedback, mrpPD, mrpSteering, "
                              "prvSteering, or none (default: all)")
+    p_test.add_argument("--programs", metavar="LIST", default=None,
+                        help="your own programs to test too, comma separated: the ids of firmware projects that are the "
+                             "spacecraft's control law in C or its attitude flight software. Each is built and run on "
+                             "your computer with your rights")
+    p_test.add_argument("--run-build-commands", action="store_true",
+                        help="run the build commands that a program's project has of its own")
     p_test.add_argument("--out", type=Path, metavar="FILE.json", default=None,
                         help="also write the record: every figure, the error over time, the provenance")
     p_test.set_defaults(func=cmd_controller_test)

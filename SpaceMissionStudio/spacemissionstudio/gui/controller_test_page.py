@@ -21,7 +21,9 @@ with its own controller and with others of the list, on the full simulation
 **Run the test** flies each controller in a worker, with progress and
 Cancel. The chart shows the attitude error over time, the table what was
 measured. **Use this controller** puts the controller of the row picked into
-the spacecraft (one Undo step). A test made for another version of the
+the spacecraft (one Undo step). **Your programs** are the firmware projects
+that fly this spacecraft's attitude; **Control law in C...** makes one
+(decision CTL-10): the test builds each and flies it. A test made for another version of the
 scenario reads "not current" until it is run again (HF-02)."""
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ from ..schema import attitude_controllers as controllers
 from . import copy_as_script, units
 from .analysis_staleness import scenario_key
 from .background_threads import start_detached
+from .build_commands_dialog import may_build
 from .data_table import DataTable, Row
 from .field_rows import labelled
 from .log_time_chart import LogTimeChart
@@ -58,6 +61,7 @@ _INTRO = ("Turns the spacecraft away from its target by an angle and shows how e
           "actuators, the sensors and the disturbances of the scenario. Each controller flies a run of its own; the "
           "scenario does not change.")
 _NOT_PICKED = "Off: pick another controller than the spacecraft's own in the table."
+_A_PROGRAM = "Off: a program flies the mission in a SIL run. Choose SIL beside Run, then pick it on Run › Run."
 
 
 def _degrees(power: int) -> str:
@@ -93,6 +97,7 @@ class ControllerTestPage(QWidget):
     """The Controller test page of the Attitude area."""
 
     section_changed = Signal(str, object)  # (spacecraft, its new flight_software): Use this controller
+    law_requested = Signal(str)  # (spacecraft): Control law in C...
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -101,6 +106,7 @@ class ControllerTestPage(QWidget):
         self._computed_key = None
         self._tested: tuple | None = None  # (scenario, spacecraft, options) of the last test
         self._message = ""  # why the last test gave nothing
+        self._path_provider = None  # gives the scenario's file, from which the programs' folders count
         self.result: ct.ControllerTest | None = None
         layout = QVBoxLayout(self)
         layout.setSpacing(SPACE["sm"])
@@ -169,6 +175,15 @@ class ControllerTestPage(QWidget):
             check.toggled.connect(lambda _on: self._show_result())
             self.compare_checks[controller.code] = check
         body.addWidget(flow_row(QLabel("Compare with"), *self.compare_checks.values()))
+        self.program_checks: dict[str, QCheckBox] = {}  # by the firmware project's id
+        self._programs_ticked: set[str] = set()
+        self.programs_row = flow_row(QLabel("Your programs"))
+        self.law_button = QPushButton("Control law in C...")
+        self.law_button.setToolTip("Write the law yourself: the app gives you a C file with a law that works, and you "
+                                   "change it. The app keeps the pointing and the commands to the actuators.")
+        self.law_button.clicked.connect(lambda: self.law_requested.emit(self._name()))
+        self.programs_row.layout().addWidget(self.law_button)
+        body.addWidget(self.programs_row)
         self.run_button = set_role(QPushButton("Run the test"), variant="primary")
         self.run_button.setToolTip("Fly the turn with each controller (some seconds for each)")
         self.run_button.clicked.connect(self._run_clicked)
@@ -209,13 +224,53 @@ class ControllerTestPage(QWidget):
             found = {c.code: c for c in ct.candidates(self._scenario, name)}
             for code, check in self.compare_checks.items():  # its own flies in any case
                 check.setVisible(code in found and not found[code].current)
+        self._show_programs(ct.programs_of(self._scenario, name) if name else [])
         self._show_result()
+
+    def set_path_provider(self, provider) -> None:
+        """``provider()`` gives the scenario's file, or None before it is saved."""
+        self._path_provider = provider
+
+    def _path(self) -> Path | None:
+        found = self._path_provider() if self._path_provider is not None else None
+        return Path(found) if found else None
+
+    def _show_programs(self, projects: list) -> None:
+        """A tick box for each of ``projects``, before the button."""
+        row = self.programs_row.layout()
+        for check in self.program_checks.values():
+            row.removeWidget(check)
+            check.hide()
+            check.deleteLater()
+        self.program_checks = {}
+        row.removeWidget(self.law_button)
+        for project in projects:
+            check = QCheckBox(project.name)
+            check.setChecked(project.id in self._programs_ticked)
+            check.setToolTip(f"The firmware project {project.id}: the test builds it and flies it in its own process")
+            check.toggled.connect(lambda on, code=project.id: self.tick_program(code, on))
+            self.program_checks[project.id] = check
+            row.addWidget(check)
+        row.addWidget(self.law_button)
+
+    def tick_program(self, project_id: str, on: bool = True) -> None:
+        """Fly the firmware project ``project_id`` in the next test, or not."""
+        (self._programs_ticked.add if on else self._programs_ticked.discard)(project_id)
+        check = self.program_checks.get(project_id)
+        if check is not None and check.isChecked() != on:
+            check.setChecked(on)
 
     def options(self) -> dict:
         """The choices of the page, as ``controller_test`` takes them."""
         return {"turn_deg": self.turn_spin.value(), "axis": self.axis_combo.currentData(),
                 "band_deg": self.band_spin.value(), "duration_s": self.length_spin.value() or None,
-                "codes": [code for code, check in self.compare_checks.items() if check.isChecked()]}
+                "codes": [code for code, check in self.compare_checks.items() if check.isChecked()]} | self._programs()
+
+    def _programs(self) -> dict:
+        ticked = [code for code, check in self.program_checks.items() if check.isChecked()]
+        path = self._path()
+        return {"programs": ticked, "scenario_path": str(path) if path else None,
+                "run_build_commands": True} if ticked else {}
 
     # -- the result --------------------------------------------------------------------------------------------
 
@@ -274,13 +329,12 @@ class ControllerTestPage(QWidget):
         row = self.table.chosen_row()
         if self.result is None or row is None or self._stale() or self._worker is not None:
             return None
-        run = self.result.runs[row]
-        return None if run.current else run
+        return self.result.runs[row]
 
     def use_picked(self) -> None:
         """Hand on the controller of the row picked (``section_changed``)."""
         run = self._picked()
-        if run is None:
+        if run is None or run.current or run.program:
             return
         name = self._name()
         section = next(c.section for c in ct.candidates(self._scenario, name) if c.code == run.code and not c.current)
@@ -290,9 +344,11 @@ class ControllerTestPage(QWidget):
         running = self._worker is not None
         self.run_button.setText("Cancel" if running else "Run the test")
         self.save_button.setEnabled(self.result is not None and not running and not self._stale())
-        set_off_reason(self.use_button, self._picked() is not None, _NOT_PICKED)
+        picked = self._picked()
+        set_off_reason(self.use_button, picked is not None and not picked.current and not picked.program,
+                       _A_PROGRAM if picked is not None and picked.program else _NOT_PICKED)
         for widget in (self.spacecraft_combo, self.turn_spin, self.axis_combo, self.band_spin, self.length_spin,
-                       *self.compare_checks.values()):
+                       *self.compare_checks.values(), *self.program_checks.values(), self.law_button):
             widget.setEnabled(not running)
 
     # -- the test ----------------------------------------------------------------------------------------------
@@ -308,9 +364,13 @@ class ControllerTestPage(QWidget):
         """Start the test of the spacecraft picked."""
         if self._worker is not None or not self._name():
             return
-        self._message = ""
+        options = self.options()
+        self._message = self._refusal(options.get("programs", []))
+        if self._message:
+            self.status_label.setText(self._message)
+            return
         self._computed_key = scenario_key(self._scenario)
-        self._tested = (self._scenario, self._name(), self.options())
+        self._tested = (self._scenario, self._name(), options)
         copy_as_script.turn(self.copy_script_button, False)
         self._worker = _TestWorker(*self._tested)  # no parent (K-44)
         connect_while_alive(self._worker.finished_ok, self._done)
@@ -320,6 +380,19 @@ class ControllerTestPage(QWidget):
         self.status_label.setText("Starting...")
         self._update_enabled()
         start_detached(self._worker)
+
+    def _refusal(self, programs: list) -> str:
+        """Why the programs ticked cannot be built; "" when they can."""
+        from ..schema.firmware import source_folder
+
+        for project in ct.programs_of(self._scenario, self._name()):
+            if project.id not in programs:
+                continue
+            if self._path() is None and not Path(project.source.folder).is_absolute():
+                return f"Save the scenario first: the folder of {project.name} counts from its file."
+            if not may_build(project, source_folder(project, self._path()), self):
+                return f"Not tested: the build commands of {project.name} were not agreed to."
+        return ""
 
     def script_text(self) -> str | None:
         """The test shown as a Python program (Copy as script)."""

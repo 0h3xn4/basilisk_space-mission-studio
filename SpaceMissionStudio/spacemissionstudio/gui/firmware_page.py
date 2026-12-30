@@ -76,8 +76,8 @@ _MARKS = {
 }
 _EMPTY = ("No firmware project in this scenario. New Firmware Test... names your C folder and what it serves: a "
           "wheel, the torque rods, the thrusters' valves, or the attitude flight software.")
-_ATTITUDE_TESTS = ("The attitude flight software is tested in a closed loop, which comes with a later slice. Build "
-                   "it here, then fly it: choose SIL beside Run and pick its program on Run › Run.")
+_ATTITUDE_TESTS = ("Attitude › Controller test flies a turn with this program, next to other controllers. To fly the "
+                   "whole mission, build it here, choose SIL beside Run and pick its program on Run › Run.")
 
 
 def project_rows(projects, statuses: dict[str, str]) -> list[Row]:
@@ -85,8 +85,9 @@ def project_rows(projects, statuses: dict[str, str]) -> list[Row]:
     rows = []
     for project in projects:
         status = statuses.get(project.id, "Not built")
-        interface = "Attitude flight software" if project.is_attitude() else (
-            f"{project.interface.kind.replace('_', ' ').capitalize()}, version {project.interface.version}")
+        interface = f"{project.interface.kind.replace('_', ' ').capitalize()}, version {project.interface.version}"
+        if project.is_attitude():
+            interface = "Control law in C" if project.is_control_law() else "Attitude flight software"
         devices = ", ".join(project.devices) or ("the spacecraft" if project.is_attitude() else
                                                  f"all {project.group().unit}s" if project.group() else "each wheel")
         mark = {"Built": "passed", "Passed": "passed", "Build failed": "failed", "Failed": "failed"}.get(status)

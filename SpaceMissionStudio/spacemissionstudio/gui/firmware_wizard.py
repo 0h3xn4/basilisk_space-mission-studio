@@ -100,7 +100,8 @@ class FirmwareWizard(QDialog):
     :attr:`section` is the scenario's firmware section with the new
     project, :attr:`project` the project."""
 
-    def __init__(self, scenario, scenario_path, parent: QWidget | None = None) -> None:
+    def __init__(self, scenario, scenario_path, parent: QWidget | None = None, pick: tuple | None = None) -> None:
+        """``pick``: the (spacecraft, interface kind) to start with; its step is then done."""
         from ..fil.starter import choices
 
         super().__init__(parent)
@@ -134,7 +135,12 @@ class FirmwareWizard(QDialog):
             buttons.addWidget(button)
         layout.addLayout(buttons)
         self.resize(720, 520)
-        self.go(0)
+        first = next((k for k, c in enumerate(self.choices) if (c.spacecraft, c.kind) == pick), None)
+        if first is not None:
+            self.choice_list.setCurrentRow(first)
+            if self.scenario_path is not None:
+                self.folder_edit.setText(self.choices[first].kind)
+        self.go(0 if first is None else 1)
 
     # ------------------------------------------------------------------ steps
 

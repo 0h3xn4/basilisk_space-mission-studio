@@ -354,7 +354,9 @@ def cmd_controller_test(args: argparse.Namespace) -> int:
     try:
         result = ct.controller_test(
             scenario, name, turn_deg=args.turn, axis=args.axis, band_deg=args.band, duration_s=args.duration, codes=codes,
-            progress=lambda text, done, runs: print(f"  run {done + 1} of {runs}: {text}", flush=True))
+            progress=lambda text, done, runs: print(f"  run {done + 1} of {runs}: {text}", flush=True),
+            programs=[each.strip() for each in (args.programs or "").split(",") if each.strip()],
+            scenario_path=str(args.scenario), run_build_commands=args.run_build_commands)
     except ct.ControllerTestError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

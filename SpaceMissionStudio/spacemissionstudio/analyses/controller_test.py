@@ -294,7 +294,8 @@ def _fly(scenario, name: str, run: Callable | None):
             np.asarray(recorder.times(), dtype=float) * 1.0e-9, results, failure)
 
 
-def _fly_program(scenario, name: str, project, scenario_path, should_cancel: Callable[[], bool] | None):
+def _fly_program(scenario, name: str, project, scenario_path, run_build_commands: bool,
+                 should_cancel: Callable[[], bool] | None):
     """As :func:`_fly`, with the program of ``project`` in the place of the
     flight software; the last value also has the largest torque [N*m], or
     None where the simulation does not have it."""
@@ -314,7 +315,7 @@ def _fly_program(scenario, name: str, project, scenario_path, should_cancel: Cal
         capture = attitude.ports(scenario, name)
         built = attitude.build_attitude(scenario, project, scenario_path, finding.selected, capture=capture,
                                         root=builds_root(project, scenario_path).with_name("controller-test"),
-                                        cancelled=should_cancel, run_commands=True)
+                                        cancelled=should_cancel, run_commands=run_build_commands)
     except BuildCancelled:
         raise Cancelled() from None
     except (ProjectError, BuildError, OSError) as exc:
@@ -418,11 +419,13 @@ def controller_test(scenario, name: str, turn_deg: float = DEFAULT_TURN_DEG, axi
                     band_deg: float = DEFAULT_BAND_DEG, duration_s: float | None = None,
                     codes: list[str] | None = None, progress: Callable[[str, int, int], None] | None = None,
                     cancelled: Callable[[], bool] | None = None, run: Callable | None = None,
-                    programs: list[str] | tuple = (), scenario_path=None) -> ControllerTest:
+                    programs: list[str] | tuple = (), scenario_path=None,
+                    run_build_commands: bool = False) -> ControllerTest:
     """:class:`ControllerTest` of spacecraft ``name``: its own controller and
     those of ``codes`` (None: all of the list, []: only its own), then the
     firmware projects whose ids ``programs`` has (``scenario_path``: the
-    scenario's file, from which their source folders count).
+    scenario's file, from which their source folders count;
+    ``run_build_commands``: the user agreed to a project's own build commands).
     ``progress(text, runs done, runs)`` before each run; ``cancelled()``
     before each, raising ``Cancelled`` when it returns True. ``run(service)``
     replaces ``service.run()`` (tests)."""
@@ -456,7 +459,7 @@ def controller_test(scenario, name: str, turn_deg: float = DEFAULT_TURN_DEG, axi
         torque: float | None = math.nan  # [N*m] NaN: the results have it
         if done.program:
             sigma, times, results, done.failure, torque = _fly_program(flown, name, candidate.project, scenario_path,
-                                                                       cancelled)
+                                                                       run_build_commands, cancelled)
         else:
             sigma, _omega, times, results, done.failure = _fly(flown, name, run)
         measure(done, sigma, times, band_deg)

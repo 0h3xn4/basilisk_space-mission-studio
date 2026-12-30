@@ -132,7 +132,8 @@ class ControllerGroup(QGroupBox):
             "What this controller gives", ["Axis", "Frequency [Hz]", "Damping", "Settling [s]", "Overshoot [%]"],
             numeric=(1, 2, 3, 4),
             note="Small turns about each body axis, settling to 2 % of the first error. The largest rate, the filter, "
-                 "the actuator limits and the flight software step are left out. Attitude › Controller test runs them.")
+                 "the actuator limits and the flight software step are left out. "
+                 "Attitude › Controller test runs them, and also a law that you write in C.")
         self.response_table.note_label.setWordWrap(True)
         column.addWidget(self.response_table)
         self.notes = NoteList("warning")

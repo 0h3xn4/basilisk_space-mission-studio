@@ -758,6 +758,10 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.attitude_workspace.calculation_requested.connect(self.show_calculation)
         self.attitude_workspace.attitude_requested.connect(self._open_attitude_control)
         self.attitude_workspace.controller_test_page.section_changed.connect(self.scenario_editor.set_flight_software)
+        self.attitude_workspace.controller_test_page.law_requested.connect(self.on_new_control_law)
+        owner = weakref.ref(self)
+        self.attitude_workspace.controller_test_page.set_path_provider(
+            lambda: owner()._current_path if owner() else None)
         yield
         # The pointing budget's errors over the Monte Carlo batch shown (PEB-D, decision PE-43).
         self.monte_carlo_results_widget.batch_shown.connect(self.attitude_workspace.pointing_page.set_batch)
@@ -2147,14 +2151,30 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
 
         self.finish_building()
         self._show_page(self.firmware_page)
-        wizard = FirmwareWizard(self.scenario_editor.draft_scenario(), self._current_path, self)
+        return self._run_firmware_wizard(
+            FirmwareWizard(self.scenario_editor.draft_scenario(), self._current_path, self)) is not None
+
+    def _run_firmware_wizard(self, wizard):
+        """The wizard's new project once it is in the scenario, else None."""
         accepted = self.exec_firmware_wizard(wizard)
         wizard.wait()
         if not accepted or wizard.section is None:
-            return False
+            return None
         self.scenario_editor.set_firmware(wizard.section)
         self.firmware_page.show_project_id(wizard.project.id)
-        return True
+        return wizard.project
+
+    def on_new_control_law(self, spacecraft: str) -> None:
+        """Control law in C... (Attitude › Controller test, decision CTL-10):
+        the wizard on the spacecraft's control law; the new project is then
+        ticked for the next test."""
+        from ..schema.firmware import CONTROL_LAW
+        from .firmware_wizard import FirmwareWizard
+
+        project = self._run_firmware_wizard(FirmwareWizard(self.scenario_editor.draft_scenario(), self._current_path,
+                                                           self, (spacecraft, CONTROL_LAW)))
+        if project is not None:
+            self.attitude_workspace.controller_test_page.tick_program(project.id)
 
     def exec_firmware_wizard(self, wizard) -> bool:
         """Runs the wizard (a test replaces this)."""
