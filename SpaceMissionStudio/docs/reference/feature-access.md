@@ -577,6 +577,9 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
   [Scenario fields without a form](#scenario-fields-without-a-form)
   gives its reason, never both. A reason names a backlog item or a test
   that exists.
+- A page with too many edits for one test is probed in parts, which the
+  test workers share out (`PARTS`, decision CI-16). Between them the
+  parts change each widget once and prove each claim of the page.
 - `tests/gui/test_cli_features_gui.py`: the paths of `compare --out`,
   `spaceweather-resolve`, `link-budget` and `reproduce` work end to end,
   with the command line's numbers.
