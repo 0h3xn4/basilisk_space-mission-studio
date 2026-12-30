@@ -20,6 +20,9 @@
 #include <QHash>
 #include <QJsonObject>
 
+class QLabel;
+class QPushButton;
+
 namespace sms {
 
 class ChoiceField;
@@ -48,12 +51,9 @@ class ModeParams : public ValueEditor
     QJsonObject m_modes;
     ChoiceField* m_mode;
     QString m_shown; ///< the mode whose parameters are shown
-    struct Left
-    {
-        QJsonObject params;
-        QString othersText;
-    };
-    QHash<QString, Left> m_left; ///< by the mode
+    QHash<QString, QJsonObject> m_left; ///< the parameters as they were when a mode was left
+    QLabel* m_legend;                   ///< and m_reset: for a mode that has parameters
+    QPushButton* m_reset;
     ParamEditor* m_params;
 };
 
