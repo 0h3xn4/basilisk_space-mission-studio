@@ -338,7 +338,7 @@ SpaceMissionStudio has nine more workflows of its own:
 | `spacemissionstudio-licences.yml` | A change to the files that feed the wheel | The licence gate of the wheel ([`packaging/legal/README.md`](../../packaging/legal/README.md)) |
 | `spacemissionstudio-signoff.yml` | A pull request from a fork | Checks the `Signed-off-by:` line of each commit (`scripts/check_signoff.py`) |
 | `spacemissionstudio-cpp.yml` | A change to `cpp/`, `engine_host.py` or its file | Builds and tests the C++ part with GCC on Linux and Windows ([`cpp/README.md`](../../cpp/README.md)) |
-| `spacemissionstudio-sil-stress.yml` | By hand, or a change to its file | The SIL link test, many times, on Windows |
+| `spacemissionstudio-sil-stress.yml` | By hand, or a change to its file | The SIL link test, many times, and the whole suite several times, each run split over two runners, on Windows |
 
 Basilisk's own workflows (in `.github/workflows/`, from upstream) also
 run. They build and test Basilisk itself, on Linux and Windows only.

@@ -23,11 +23,10 @@ parameterized by which item class and which kind whitelist to use.
 
 ``params`` is edited through :class:`gui.param_form.ParamForm`: one
 labelled row per parameter known to _KIND_PARAM_SPECS (unit in the field,
-full description in the tooltip, a checkbox on each optional parameter),
-plus a collapsed "Advanced" JSON box for any other key. The schema keeps
-``params`` an open dict (see ``schema.scenario.SensorConfig``'s
-docstring), so that JSON box is what keeps a key this module doesn't
-know yet editable. Real user feedback replaced the earlier layout (a
+full description in the tooltip, a checkbox on each optional parameter).
+The schema keeps ``params`` an open dict (see
+``schema.scenario.SensorConfig``'s docstring): any other key stays as it
+is, and the form names it (decision NJ-1). Real user feedback replaced the earlier layout (a
 cramped bullet-list reference over a JSON box, and the device information
 as raw text) with this form and a device card.
 
@@ -84,7 +83,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -253,6 +251,9 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
                     "listed values (Honeywell_HR12: 12, 25 or 50); rw_type='custom' derives Js from it as "
                     "maxMomentum / Omega_max, so set it OR Js, never both"),
         _ParamSpec("Omega", False, 0.0, "wheel speed at the start [RPM] – 0 (default) starts the wheel at rest"),
+        # Until 2.37 only the JSON box took it (decision NJ-3).
+        _ParamSpec("rWB_B", False, [0.0, 0.0, 0.0], "wheel location, body frame [m] – for the jitter of its "
+                    "imbalance; unset: the body origin", normalizable=False),
         # Wheel imbalance (review I42-06, decision WJ-1): engine.fsw sets them on the wheel after
         # rwFactory.create(); a named rw_type gives its own when they are unset. The pointing budget's Add Wheel
         # Jitter turns them into jitter; the run uses them only with RWModel JitterSimple.
@@ -316,7 +317,11 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
                     "e.g. 'MOOG_Monarc_1' – 'Blank_Thruster' means no type-specific defaults, use the "
                     "params here as-is"),
         _ParamSpec("steadyIsp", False, 220.0, "fuel efficiency [s]"),
-        _ParamSpec("MinOnTime", False, 0.020, "minimum on time [s]"),
+        _ParamSpec("MinOnTime", False, 0.020, "minimum on time [s] – the run applies it only with 'Apply the minimum "
+                    "on-time' below"),
+        # thrusterFactory.create() puts MinOnTime back to 0 without this switch (decision NJ-3).
+        _ParamSpec("useMinPulseTime", False, False, "the run applies the minimum on-time: the one above, or else the "
+                    "one of the thruster model – off by default, as in Basilisk"),
         # Device-interface realism: a real simIncludeThruster.thrusterFactory()
         # kwarg, already passed straight through by this app's own
         # engine.fsw._coerce_thruster_kwargs() -- already wired, just not
@@ -429,6 +434,7 @@ _PARAM_LABELS: dict[tuple[str, str], str] = {
     ("reaction_wheel", "Js"): "Rotor inertia (spin axis)",
     ("reaction_wheel", "maxMomentum"): "Momentum capacity",
     ("reaction_wheel", "Omega"): "Start wheel speed",
+    ("reaction_wheel", "rWB_B"): "Location",
     ("reaction_wheel", "U_s"): "Static imbalance",
     ("reaction_wheel", "U_d"): "Dynamic imbalance",
     ("reaction_wheel", "radial_mode_hz"): "Rotor radial mode",
@@ -452,6 +458,7 @@ _PARAM_LABELS: dict[tuple[str, str], str] = {
     ("thruster", "thruster_type"): "Thruster model",
     ("thruster", "steadyIsp"): "Specific impulse",
     ("thruster", "MinOnTime"): "Minimum on-time",
+    ("thruster", "useMinPulseTime"): "Apply the minimum on-time",
     ("thruster", "thrusterMagDisp"): "Thrust dispersion",
     ("magnetic_torque_rod", "gtHat_B"): "Dipole axis",
     ("magnetic_torque_rod", "max_dipole_a_m2"): "Max dipole",
@@ -582,7 +589,7 @@ class _ItemEditorDialog(QDialog):
     one labelled field per parameter of the kind -- units in the field,
     the full description in its tooltip, and a checkbox on each OPTIONAL
     parameter (unchecked = Basilisk's own default). Parameters the form
-    doesn't know are kept in a collapsed "Advanced" JSON box.
+    doesn't know are kept, and named under the fields (decision NJ-1).
 
     Real user feedback drove this layout: the old dialog crammed a
     bullet-list parameter reference into a small scroll box, dumped the
@@ -687,10 +694,11 @@ class _ItemEditorDialog(QDialog):
         self.reset_template_button.clicked.connect(self._on_reset_template)
         params_header.addWidget(self.reset_template_button)
         params_column.addLayout(params_header)
-        legend = QLabel("Optional parameters use Basilisk's default unless ticked. Hover a name for details.")
-        legend.setWordWrap(True)
-        set_role(legend, tone="secondary")
-        params_column.addWidget(legend)
+        self.params_legend = QLabel("Optional parameters use Basilisk's default unless ticked. Hover a name for "
+                                    "details.")
+        self.params_legend.setWordWrap(True)
+        set_role(self.params_legend, tone="secondary")
+        params_column.addWidget(self.params_legend)
         self.param_form = ParamForm(path="params")
         tag(self.kind_combo, "kind")
         tag(self.name_edit, "name")
@@ -755,19 +763,17 @@ class _ItemEditorDialog(QDialog):
                 if spec.required or spec.key in starter}
 
     @property
-    def params_edit(self) -> QPlainTextEdit:
-        """The collapsed "Advanced" JSON box (keys the form doesn't cover)."""
-        return self.param_form.params_edit
-
-    @property
     def _vector_boxes(self) -> dict:
         return self.param_form.vector_boxes
 
     def _build_form(self, kind: str, params: dict) -> None:
         # Only the models Basilisk's factories build: any other name made them exit() (audit H2).
         options = {"rw_type": (list(RW_TYPES), False), "thruster_type": (list(THRUSTER_TYPES), False)}
-        self.param_form.set_specs(_KIND_PARAM_SPECS.get(kind, []), params, options=options,
-                                  empty_text="This kind has no parameters.")
+        specs = _KIND_PARAM_SPECS.get(kind, [])
+        self.param_form.set_specs(specs, params, options=options, empty_text="This kind has no parameters.")
+        # A kind of a newer version: its template would only drop what the file has.
+        for widget in (self.params_legend, self.reset_template_button):
+            widget.setHidden(not specs)
 
     def _update_hint(self, kind: str) -> None:
         text = _hint_text(kind)
@@ -775,10 +781,7 @@ class _ItemEditorDialog(QDialog):
         self.hint_label.setVisible(bool(text))
 
     def _on_kind_changed(self, kind: str) -> None:
-        try:
-            self._kind_params[self._current_kind] = self.param_form.params()
-        except ValueError:
-            pass  # unparseable advanced JSON: just don't snapshot it
+        self._kind_params[self._current_kind] = self.param_form.params()
         self._current_kind = kind
         self._build_form(kind, self._kind_params.get(kind, self._default_params(kind)))
         self._rebuild_catalog_row(kind)

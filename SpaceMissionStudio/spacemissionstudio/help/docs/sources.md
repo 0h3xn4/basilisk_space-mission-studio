@@ -111,7 +111,8 @@ this project. They are not copies of real satellites or products. Their
 units have the sizes and the masses that these pages publish for units of
 the same kind. A size without a source on this page is an estimate of
 this project. The app contains no drawings or 3D models of these
-companies.
+companies. The pictures of the satellite gallery are drawn by this app
+from these designs.
 
 | Unit | What is published | Source |
 |---|---|---|

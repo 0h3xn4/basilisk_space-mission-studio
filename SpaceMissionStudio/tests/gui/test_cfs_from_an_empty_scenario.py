@@ -20,10 +20,9 @@ forms of the app only (the owner, 2026-12-30: each feature and setting of an
 example must be recreatable by the user from scratch in a new scenario).
 
 The test clicks and types in the window as a user does: File › New scenario,
-then page by page. No JSON is typed. What it does not make again is the 3D
-model: 154 parts, each with the same form, which
-``tests/gui/test_field_editability.py`` proves. The mass, the inertia and
-the facets come from that model.
+then page by page. No JSON is typed. The body, with a 3D model of 154
+parts, its mass, its inertia and its facets, is taken from the satellite
+gallery.
 """
 
 from __future__ import annotations
@@ -40,11 +39,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from field_probe import diff  # noqa: E402 -- the folder is on the path only now
 
 from spacemissionstudio import api  # noqa: E402
+from spacemissionstudio.engine.satellite_gallery import BY_KEY  # noqa: E402
 
 pytestmark = pytest.mark.requires_gui
-
-_OF_THE_MODEL = ("model", "dry_mass_kg", "inertia_kg_m2", "center_of_mass_b_m", "facets")
-
 
 def _type(box, value) -> None:
     """The number typed into a spin box, whole: what its decimals would cut shows as a difference."""
@@ -192,6 +189,20 @@ def _modes(page, want) -> None:
     assert page.apply(), page.bar.message.text()
 
 
+def _body(form, monkeypatch) -> None:
+    """3D model › Choose another satellite...: the body only, so what was typed stays."""
+    from spacemissionstudio.gui.satellite_gallery_dialog import SatelliteGalleryDialog
+
+    def accept(dialog) -> int:
+        satellite = BY_KEY["body-cells-150"]
+        dialog.choose(satellite.key, next(k for k, variant in enumerate(satellite.variants) if variant.source == "56"))
+        dialog.accept()
+        return dialog.result()
+
+    monkeypatch.setattr(SatelliteGalleryDialog, "exec", accept)
+    form.choose_satellite_button.click()
+
+
 def _messages(page, want, qtbot) -> None:
     """The messages are chosen from the list that the app offers: no name has to be known."""
     page.list_button.click()
@@ -204,8 +215,8 @@ def _messages(page, want, qtbot) -> None:
     assert page.apply(), page.bar.message.text()
 
 
-def test_template_56_is_made_again_from_an_empty_scenario(window, qtbot):
-    """Each value of the template outside its 3D model is there again, bit for bit."""
+def test_template_56_is_made_again_from_an_empty_scenario(window, qtbot, monkeypatch):
+    """Each value of the template is there again, bit for bit."""
     want = api.load(api.template("56_flight_software_modes_with_cfs"))
     editor, craft = window.scenario_editor, want.spacecraft[0]
     modes, bus = window.software_workspace.modules_page.body, editor.cfs_editor.body
@@ -225,12 +236,13 @@ def test_template_56_is_made_again_from_an_empty_scenario(window, qtbot):
     form.build_sections()
     _spacecraft(form, craft)
     editor.flush_forms()
+    _body(form, monkeypatch)
+    qtbot.waitUntil(lambda: editor.spacecraft_list.to_list()[0].dry_mass_kg == craft.dry_mass_kg, timeout=5000)
     window._show_page(window.software_workspace)
     _modes(window.software_workspace.modules_page, craft.flight_software)
     _show(editor, editor.cfs_item)
     assert modes.waits.isHidden() and bus.waits.isHidden()
     _messages(editor.cfs_editor, craft.cfs, qtbot)
     made = editor.to_scenario()
-    left = [(path, old, new) for _record, _field, path, old, new in diff(made, want)
-            if path != "scenario_id" and not path.startswith(tuple(f"spacecraft[0].{name}" for name in _OF_THE_MODEL))]
+    left = [(path, old, new) for _record, _field, path, old, new in diff(made, want) if path not in ("scenario_id", "presets")]  # what the app notes on its own
     assert left == []

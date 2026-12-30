@@ -431,7 +431,7 @@ def import_records(scenario) -> list[dict]:
 @dataclass
 class PresetRecord:
     """A spacecraft made from one of SpaceMissionStudio's presets
-    (**New from template...**, engine.spacecraft_templates; the
+    (**Choose a satellite...**, engine.satellite_gallery; the
     transparency plan, Phase 5b): the preset's name and every number it
     gave the spacecraft as added (:func:`number_fields`, its name and orbit
     left out: the orbit is set after), so a value still as the preset gave

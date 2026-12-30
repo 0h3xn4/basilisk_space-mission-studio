@@ -26,7 +26,6 @@ from __future__ import annotations
 import copy
 import dataclasses
 import functools
-import json
 from types import SimpleNamespace
 
 from PySide6.QtCore import QObject, Signal
@@ -79,9 +78,9 @@ class _Devices:
         page.edited.connect(self._told)
         parts = {name: widget.findChild(QWidget, name) for name in (
             "device_form", "kind_combo", "name_edit", "hint_label", "catalog_combo", "apply_catalog_button",
-            "reset_template_button", "params_edit", "advanced_toggle", "problem_label")}
+            "reset_template_button", "elsewhere_label", "problem_label")}
         self._form = SimpleNamespace(
-            **parts, param_form=SimpleNamespace(extra_params=lambda: json.loads(parts["params_edit"].toPlainText())),
+            **parts, param_form=SimpleNamespace(extra_params=self._extra_params),
             isVisible=parts["device_form"].isVisible)
         self._names = widget.findChild(QWidget, "list_widget")
 
@@ -89,6 +88,12 @@ class _Devices:
     def form(self) -> SimpleNamespace | None:
         """The parts of the form of the selected device, as :class:`inline_form.InlineForm` has them."""
         return self._form if self._names.currentRow() >= 0 else None
+
+    def _extra_params(self) -> dict:
+        """The parameters of the selected device that have no row."""
+        item = self.to_list()[self._names.currentRow()]
+        known = {spec.key for spec in _rows(item.kind)}
+        return {key: value for key, value in item.params.items() if key not in known}
 
     def flush(self) -> None:
         """Nothing waits: an edit is applied at once."""
@@ -103,25 +108,19 @@ class _Devices:
         """The devices of ``entries``; one that was there before keeps what
         the list does not show."""
         named = {item.name: item for item in self._items}
-        selected, typed = self._names.currentRow(), {}  # what the user typed there: 1.0 is not 1 in the file
-        try:
-            typed = self._form.param_form.extra_params()
-        except ValueError:
-            pass
         items = []
         for row, entry in enumerate(entries):
             before = named.get(entry["name"])
             if before is None and len(entries) == len(self._items):
                 before = self._items[row]  # renamed
-            known = typed if row == selected else {}
             if before is None:
                 items.append(self._kind(kind=entry["kind"], name=entry["name"],
-                                        params=as_file(_rows(entry["kind"]), entry["params"], known)))
+                                        params=as_file(_rows(entry["kind"]), entry["params"], {})))
             elif self._entry(before) == entry:
                 items.append(before)
             else:
                 items.append(dataclasses.replace(before, kind=entry["kind"], name=entry["name"],
-                                                 params=as_file(_rows(entry["kind"]), entry["params"], before.params | known)))
+                                                 params=as_file(_rows(entry["kind"]), entry["params"], before.params)))
         return items
 
     @staticmethod

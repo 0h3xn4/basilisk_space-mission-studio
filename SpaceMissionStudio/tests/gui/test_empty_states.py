@@ -216,7 +216,7 @@ def test_the_spacecraft_list_has_an_empty_state_with_add(app_look, qtbot, monkey
     widget.empty_state.button.click()
     assert added == [True] and not widget.edit_button.isEnabled()
     assert all(button.isHidden() for button in (widget.add_button, widget.edit_button, widget.remove_button))
-    assert not widget.new_from_template_button.isHidden()  # not what the empty state's Add stands in for
+    assert not widget.choose_satellite_button.isHidden()  # not what the empty state's Add stands in for
     widget.from_list(_template("01").spacecraft)
     assert not widget.list_stack.showing_empty() and widget.list_stack.height() < 200
     assert not any(button.isHidden() for button in (widget.add_button, widget.edit_button, widget.remove_button))

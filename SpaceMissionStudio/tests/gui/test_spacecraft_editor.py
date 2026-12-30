@@ -241,8 +241,10 @@ def test_dialog_fsw_hint_updates_with_mode(qtbot):
 def test_attitude_tab_is_a_form_not_bullets_over_json(qtbot):
     """Real user feedback on the Attitude control tab ("another bad UI/UX
     example"): a bullet list of keys above two raw JSON boxes. Each
-    parameter and gain is now a labelled row; the JSON boxes are only a
-    collapsed "Advanced" area for keys the form doesn't cover."""
+    parameter and gain is now a labelled row, and there is no JSON box
+    (decision NJ-1)."""
+    from PySide6.QtWidgets import QPlainTextEdit, QToolButton
+
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
 
     dialog = SpacecraftEditorDialog(ground_station_names=["berlin", "kiruna"])
@@ -250,7 +252,9 @@ def test_attitude_tab_is_a_form_not_bullets_over_json(qtbot):
     dialog.name_edit.setText("sat-1")
     dialog.fsw_mode_combo.setCurrentIndex(dialog.fsw_mode_combo.findData("locationPointing"))
     assert "•" not in dialog.fsw_hint_label.text()
-    assert dialog.fsw_params_edit.isHidden() and dialog.control_params_edit.isHidden()
+    for group in (dialog.fsw_params_group, dialog.control_group):
+        assert group.findChildren(QPlainTextEdit) == [] and group.findChildren(QToolButton) == []
+    assert dialog.fsw_param_form.elsewhere_label.isHidden() and dialog.control_param_form.elsewhere_label.isHidden()
 
     # The ground-station row lists the scenario's stations.
     station = dialog.fsw_param_form.widget("target_ground_station")
@@ -270,7 +274,8 @@ def test_attitude_tab_is_a_form_not_bullets_over_json(qtbot):
 
 def test_attitude_tab_round_trips_existing_params_and_extras(qtbot):
     """Opening and OK'ing a spacecraft keeps its fsw/control params,
-    including keys the form doesn't know (kept in the Advanced box)."""
+    including keys the form doesn't know, which it names; so does an edit
+    of another parameter (decision NJ-1)."""
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
     from spacemissionstudio.schema.scenario import OrbitIC, SpacecraftConfig
 
@@ -281,10 +286,43 @@ def test_attitude_tab_round_trips_existing_params_and_extras(qtbot):
                               control_params={"P": 12.0, "extra_gain": 1.5})
     dialog = SpacecraftEditorDialog(config)
     qtbot.addWidget(dialog)
-    assert not dialog.fsw_params_edit.isHidden()  # extras present -> Advanced expanded
+    for form, key in ((dialog.fsw_param_form, "custom_key"), (dialog.control_param_form, "extra_gain")):
+        assert not form.elsewhere_label.isHidden()
+        assert form.elsewhere_label.text() == (f"Also set in the scenario file: {key}. Change this under JSON, at the top "
+                                               "of the Scenario page.")
     sc = dialog.to_dataclass()
     assert sc.fsw_params == config.fsw_params
     assert sc.control_params == config.control_params
+    dialog.fsw_param_form.set_value("min_unit_mag", 0.25)
+    dialog.control_param_form.set_value("K", 0.5)
+    sc = dialog.to_dataclass()
+    assert sc.fsw_params == {**config.fsw_params, "min_unit_mag": 0.25}
+    assert sc.control_params == {**config.control_params, "K": 0.5}
+    dialog.fsw_mode_combo.setCurrentIndex(dialog.fsw_mode_combo.findData("inertial3D"))
+    assert "custom_key" not in dialog.to_dataclass().fsw_params and dialog.fsw_param_form.elsewhere_label.isHidden()
+    dialog.fsw_mode_combo.setCurrentIndex(dialog.fsw_mode_combo.findData("sunSafePoint"))
+    assert dialog.to_dataclass().fsw_params == {**config.fsw_params, "min_unit_mag": 0.25}
+
+
+def test_a_mode_without_parameters_shows_no_parameter_controls(qtbot):
+    """Orbit-frame pointing has no parameters: its group only says so, with
+    no legend about ticks and no Reset to template (the owner,
+    2026-12-29; decision NJ-2)."""
+    from PySide6.QtWidgets import QLabel
+
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+
+    dialog = SpacecraftEditorDialog()
+    qtbot.addWidget(dialog)
+    group = dialog.fsw_params_group
+    legend = next(label for label in group.findChildren(QLabel) if label.text().startswith("Unticked parameters"))
+    for mode, has_parameters in (("sunSafePoint", True), ("hillPoint", False), ("velocityPoint", False),
+                                 ("inertial3D", True)):
+        dialog.fsw_mode_combo.setCurrentIndex(dialog.fsw_mode_combo.findData(mode))
+        assert legend.isHidden() == dialog.fsw_reset_template_button.isHidden() == (not has_parameters), mode
+        said = [label for label in group.findChildren(QLabel)
+                if label.text() == "This mode has no parameters." and label.isVisibleTo(group)]
+        assert bool(said) == (not has_parameters), mode
 
 
 def test_switching_fsw_mode_away_and_back_keeps_edits(qtbot):
@@ -1044,7 +1082,7 @@ def test_a_spacecraft_with_its_wings_on_drives_is_valid_in_an_orbit_only_scenari
 
 @pytest.mark.parametrize("preset_index", range(4))
 def test_every_spacecraft_preset_is_valid_in_an_orbit_only_scenario(qtbot, preset_index):
-    """New from template... in an orbit-only scenario: the presets carry a
+    """A preset satellite in an orbit-only scenario: the presets carry a
     facet model, which orbit_only rejects. The dialog hid and dropped their
     sensors, actuators and power but kept the facets, so OK always failed
     validation with the facet editor still showing."""
@@ -1105,17 +1143,6 @@ def test_dialog_round_trips_phasing_keeping(qtbot):
 
     got = dialog.to_dataclass()
     assert got.phasing_keeping == existing.phasing_keeping
-
-
-def test_dialog_rejects_invalid_fsw_params_json(qtbot):
-    """FSW parameters that are not JSON are refused when the dialog is read."""
-    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
-
-    dialog = SpacecraftEditorDialog()
-    qtbot.addWidget(dialog)
-    dialog.fsw_params_edit.setPlainText("{not valid json")
-    with pytest.raises(ValueError, match="not valid JSON"):
-        dialog.to_dataclass()
 
 
 def test_dialog_rejects_empty_name(qtbot):
@@ -1267,97 +1294,34 @@ def test_list_widget_add_and_remove_show_a_toast(qtbot, monkeypatch):
     assert any("toasted-sat" in t.text() and "Removed" in t.text() for t in toasts)
 
 
-def test_list_widget_new_from_template(qtbot, monkeypatch):
-    """New from template adds the chosen template's spacecraft, keeping its
-    wheels, torque rods, magnetic momentum management and FSW mode through the
-    editor."""
+def test_list_widget_choose_a_satellite(qtbot, monkeypatch):
+    """Choose a satellite... adds the chosen one with its wheels, torque
+    rods, sensor errors and pointing, under a name that is free."""
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QDialog
 
-    from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
-    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog, SpacecraftListWidget
-    from spacemissionstudio.gui.spacecraft_template_dialog import SpacecraftTemplateDialog
-
-    lw = SpacecraftListWidget()
-    qtbot.addWidget(lw)
-
-    stabilized = next(t for t in SPACECRAFT_TEMPLATES if "150 kg" in t.name)
-
-    def fake_picker_exec(self):
-        return QDialog.DialogCode.Accepted
-
-    def fake_picker_selected_template(self):
-        return stabilized
-
-    def fake_editor_exec(self):
-        return QDialog.DialogCode.Accepted  # accept whatever the template pre-filled, unchanged
-
-    monkeypatch.setattr(SpacecraftTemplateDialog, "exec", fake_picker_exec)
-    monkeypatch.setattr(SpacecraftTemplateDialog, "selected_template", fake_picker_selected_template)
-    monkeypatch.setattr(SpacecraftEditorDialog, "exec", fake_editor_exec)
-    changed_count = []
-    lw.changed.connect(lambda: changed_count.append(1))
-
-    qtbot.mouseClick(lw.new_from_template_button, Qt.MouseButton.LeftButton)
-
-    assert lw.list_widget.count() == 1
-    added = lw.to_list()[0]
-    assert [a.kind for a in added.actuators] == ["reaction_wheel"] * 4 + ["magnetic_torque_rod"] * 3
-    assert added.magnetic_momentum_management is not None  # survives the editor's OK
-    assert added.navigation_error == stabilized.build().navigation_error  # so do the sensors' errors
-    assert added.fsw_mode == "sunSafePoint"
-    assert changed_count == [1]
-
-
-def test_list_widget_new_from_template_dedupes_name_on_collision(qtbot, monkeypatch):
-    """A template whose name is taken opens in the editor as name-2."""
-    from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QDialog
-
-    from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
-    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog, SpacecraftListWidget
-    from spacemissionstudio.gui.spacecraft_template_dialog import SpacecraftTemplateDialog
+    from spacemissionstudio.gui.satellite_gallery_dialog import SatelliteGalleryDialog
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftListWidget
     from spacemissionstudio.schema.scenario import OrbitIC, SpacecraftConfig
 
     lw = SpacecraftListWidget()
     qtbot.addWidget(lw)
-    lw.from_list([SpacecraftConfig(name="template",
-                                    orbit=OrbitIC(type="cartesian", position_km=[7000, 0, 0],
-                                                  velocity_km_s=[0, 7.5, 0]))])
+    lw.from_list([SpacecraftConfig(name="sun-150", orbit=OrbitIC(type="cartesian", position_km=[7000, 0, 0],
+                                                                 velocity_km_s=[0, 7.5, 0]))])
+    monkeypatch.setattr(SatelliteGalleryDialog, "exec",
+                        lambda self: self.choose("sun-150") or QDialog.DialogCode.Accepted)
+    changed_count = []
+    lw.changed.connect(lambda: changed_count.append(1))
 
-    first = SPACECRAFT_TEMPLATES[0]
-
-    monkeypatch.setattr(SpacecraftTemplateDialog, "exec", lambda self: QDialog.DialogCode.Accepted)
-    monkeypatch.setattr(SpacecraftTemplateDialog, "selected_template", lambda self: first)
-    captured_names = []
-
-    def fake_editor_exec(self):
-        captured_names.append(self.name_edit.text())
-        return QDialog.DialogCode.Accepted
-
-    monkeypatch.setattr(SpacecraftEditorDialog, "exec", fake_editor_exec)
-
-    qtbot.mouseClick(lw.new_from_template_button, Qt.MouseButton.LeftButton)
+    qtbot.mouseClick(lw.choose_satellite_button, Qt.MouseButton.LeftButton)
 
     assert lw.list_widget.count() == 2
-    assert captured_names == ["template-2"]  # "template" already taken by the pre-existing spacecraft
-
-
-def test_list_widget_new_from_template_cancel_does_nothing(qtbot, monkeypatch):
-    """Cancelling the template picker adds nothing."""
-    from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QDialog
-
-    from spacemissionstudio.gui.spacecraft_editor import SpacecraftListWidget
-    from spacemissionstudio.gui.spacecraft_template_dialog import SpacecraftTemplateDialog
-
-    lw = SpacecraftListWidget()
-    qtbot.addWidget(lw)
-    monkeypatch.setattr(SpacecraftTemplateDialog, "exec", lambda self: QDialog.DialogCode.Rejected)
-
-    qtbot.mouseClick(lw.new_from_template_button, Qt.MouseButton.LeftButton)
-
-    assert lw.list_widget.count() == 0
+    added = lw.to_list()[1]
+    assert added.name == "sun-150-2"
+    assert [a.kind for a in added.actuators] == ["reaction_wheel"] * 4 + ["magnetic_torque_rod"] * 3
+    assert added.magnetic_momentum_management is not None and added.navigation_error is not None
+    assert added.fsw_mode == "sunSafePoint"
+    assert changed_count == [1]
 
 
 def test_list_widget_edit_and_remove(qtbot, monkeypatch):

@@ -1030,8 +1030,8 @@ NOT_IN_A_FORM: dict[tuple, str] = {
                     "test_an_edited_value_can_be_given_a_reason)"
        for record, f in [("Scenario", "value_marks")] + [("ValueMark", f) for f in (
            "path", "state", "value", "source", "reason", "author", "time_utc")]},
-    **{(record, f): f"{_RECORD}: New from template... (tests/gui/test_value_mark_views.py::"
-                    "test_new_from_template_records_the_preset)"
+    **{(record, f): f"{_RECORD}: Choose a satellite... (tests/gui/test_value_mark_views.py::"
+                    "test_a_satellite_of_the_gallery_is_recorded_as_a_preset)"
        for record, f in [("Scenario", "presets")] + [("PresetRecord", f) for f in (
            "spacecraft", "preset", "values", "time_utc")]},
     **{(record, f): f"{_RECORD}: an import from a CCSDS or IDM-CIC file (tests/gui/test_ccsds_gui.py::"

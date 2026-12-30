@@ -24,6 +24,7 @@ import ast
 import math
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -978,6 +979,7 @@ for script in sys.argv[2:]:
 # Runs each template with the app, as 'spacemissionstudio run' does, with the duration given.
 _RUN_APP = """
 import sys
+import time
 from pathlib import Path
 from spacemissionstudio import api
 from spacemissionstudio.schema import load_scenario
@@ -990,10 +992,56 @@ for name in sys.argv[3:]:
 """
 
 
+def _side_by_side(tmp_path, commands: dict[str, list[str]], timeout: float = 3600.0) -> None:
+    """Run the commands at the same time, each writing its output to a file
+    of its own (so that no full pipe holds one back), and fail with the end
+    of the output of each one that ended with an error or ran past
+    ``timeout`` seconds. Run one after the other, template 05's two runs of
+    90 days took 18 to 33 min on a Windows runner (2026-12-29)."""
+    started = {}
+    for name, command in commands.items():
+        output = open(tmp_path / f"{name}.out", "w+", encoding="utf-8")
+        started[name] = (subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT, text=True,
+                                          cwd=tmp_path), output)
+    end = time.monotonic() + timeout
+    failed = []
+    try:
+        for name, (process, output) in started.items():
+            try:
+                code = process.wait(timeout=max(1.0, end - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                code = f"still running after {timeout:.0f} s"
+            if code != 0:
+                output.flush()
+                output.seek(0)
+                failed.append(f"{name}: {code}\n{output.read()[-3000:]}")
+    finally:
+        for process, output in started.values():
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=60)
+            output.close()
+    assert not failed, "\n".join(failed)
+
+
+def test_side_by_side_runs_the_commands_at_once_and_names_the_one_that_failed(tmp_path):
+    """The two runs overlap, a run that fails is named with the end of its
+    output, and one past the time limit is stopped and named."""
+    sleep = [sys.executable, "-c", "import time; time.sleep(2)"]
+    started = time.monotonic()
+    _side_by_side(tmp_path, {"one": sleep, "two": sleep})
+    assert time.monotonic() - started < 3.9  # one after the other: over 4 s
+    with pytest.raises(AssertionError, match=r"(?s)two: 3\n.*broken"):
+        _side_by_side(tmp_path, {"one": sleep, "two": [sys.executable, "-c",
+                                                       "import sys; print('broken'); sys.exit(3)"]})
+    with pytest.raises(AssertionError, match="one: still running after 1 s"):
+        _side_by_side(tmp_path, {"one": [sys.executable, "-c", "import time; time.sleep(60)"]}, timeout=1.0)
+
+
 def _same_series_as_the_app(tmp_path, names: list[str], days: float = 0.0) -> None:
     """Export each template (with its duration cut to ``days`` when it is
     above 0), run the scripts in one new process and the app in another,
-    and compare each series within 1e-6 of its scale (TR-3)."""
+    side by side, and compare each series within 1e-6 of its scale (TR-3)."""
     from spacemissionstudio import reproduction
 
     scripts = []
@@ -1005,12 +1053,10 @@ def _same_series_as_the_app(tmp_path, names: list[str], days: float = 0.0) -> No
         script = tmp_path / f"{name}.py"
         script.write_text(se.export(scenario, path.parent, path.name), encoding="utf-8")
         scripts.append(str(script))
-    done = subprocess.run([sys.executable, "-c", _RUN_SCRIPTS, str(tmp_path / "script"), *scripts],
-                          capture_output=True, text=True, timeout=3600, cwd=tmp_path)
-    assert done.returncode == 0, done.stderr[-3000:]
-    done = subprocess.run([sys.executable, "-c", _RUN_APP, str(tmp_path / "app"), str(days), *names],
-                          capture_output=True, text=True, timeout=3600, cwd=tmp_path)
-    assert done.returncode == 0, done.stderr[-3000:]
+    _side_by_side(tmp_path, {
+        "script": [sys.executable, "-c", _RUN_SCRIPTS, str(tmp_path / "script"), *scripts],
+        "app": [sys.executable, "-c", _RUN_APP, str(tmp_path / "app"), str(days), *names],
+    })
     differences = []
     for name in names:
         written = sorted(p.name for p in (tmp_path / "script" / name).glob("*.csv"))

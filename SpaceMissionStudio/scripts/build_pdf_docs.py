@@ -210,7 +210,7 @@ DOCUMENTS = {
         toc_depth=2,
         chapters=(Chapter("docs/user-manual/README.md", "Find your task", numbered=False),)
         + tuple(Chapter(f"docs/user-manual/{name}.md") for name in (
-            "run-a-template", "customize-a-template", "build-your-own-scenario", "read-the-results", "trace-a-number",
+            "run-a-template", "customize-a-template", "build-your-own-scenario", "satellite-gallery", "read-the-results", "trace-a-number",
             "see-the-pipeline", "step-and-inspect",
             "command-line", "scripts", "project-configuration", "change-history", "project-file", "plugins", "overrides",
             "mission-sequence",

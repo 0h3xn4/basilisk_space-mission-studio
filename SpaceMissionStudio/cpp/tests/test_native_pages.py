@@ -477,12 +477,19 @@ def _device_outcome(devices) -> list:
             for item in devices.to_list()]
 
 
+def _elsewhere(label: QLabel) -> str:
+    """What a form says of the parameters without a row; "" when there are none."""
+    return "" if label.isHidden() else label.text()
+
+
 @pytest.mark.parametrize("name", ["sensor_list", "actuator_list"])
 def test_a_device_list_does_what_the_python_one_does(editor, qtbot, name):
     """The same clicks and typing in both forms give the same devices, rows and hints: add, remove, another kind, a taken
     or an empty name, a product's values, the template, an optional parameter and one that no row shows."""
     choose = random.Random(7)
     spacecraft = load_scenario(next(path for path in _TEMPLATES if path.name.startswith("07"))).spacecraft[0]
+    for device in (*spacecraft.sensors, *spacecraft.actuators):
+        device.params = {"other": 1.0, **device.params, "n": [2, 3.0]}
     lists = [getattr(editor(native, spacecraft), name) for native in (False, True)]
     assert _device_outcome(lists[0]) == _device_outcome(lists[1]) != []
 
@@ -510,11 +517,8 @@ def test_a_device_list_does_what_the_python_one_does(editor, qtbot, name):
             everywhere(lambda devices: devices.inline.form.catalog_combo.setCurrentIndex(
                 min(1 + int(number * 3), devices.inline.form.catalog_combo.count() - 1)))
             everywhere(lambda devices: devices.inline.form.apply_catalog_button.click())
-        elif action < 0.93:
-            everywhere(lambda devices: devices.inline.form.reset_template_button.click())
         else:
-            text = choose.choice(['{"other": 1.0, "n": 2}', "{}", "{", "[1]"])
-            everywhere(lambda devices: devices.inline.form.params_edit.setPlainText(text))
+            everywhere(lambda devices: devices.inline.form.reset_template_button.click())
         python, native = lists
         assert _device_outcome(python) == _device_outcome(native)
         assert [python.list_widget.item(row).text() for row in range(python.list_widget.count())] == [
@@ -524,6 +528,8 @@ def test_a_device_list_does_what_the_python_one_does(editor, qtbot, name):
             forms = python.inline.form, native.inline.form
             assert forms[0].kind_combo.currentData() == forms[1].kind_combo.currentData()
             assert forms[0].hint_label.text() == forms[1].hint_label.text()
+            assert forms[0].reset_template_button.isHidden() == forms[1].reset_template_button.isHidden()
+            assert _elsewhere(forms[0].param_form.elsewhere_label) == _elsewhere(forms[1].elsewhere_label)
             assert [forms[0].catalog_combo.itemText(at) for at in range(forms[0].catalog_combo.count())] == [
                 forms[1].catalog_combo.itemText(at) for at in range(forms[1].catalog_combo.count())]
 
@@ -647,7 +653,7 @@ def test_the_gains_do_what_the_python_ones_do(editor):
 
 
 def test_the_modes_keep_their_parameters_as_the_python_ones_do(editor):
-    """Changing the pointing mode to and fro, its parameters and the text for the others: the same in both forms."""
+    """Changing the pointing mode to and fro, its parameters and what is said of the others: the same in both forms."""
     choose = random.Random(8)
     spacecraft = load_scenario(_TEMPLATES[6]).spacecraft[0]
     spacecraft.fsw_params = {**spacecraft.fsw_params, "of_a_plugin": [1, 2.0], "whole": 3.0}
@@ -661,22 +667,16 @@ def test_the_modes_keep_their_parameters_as_the_python_ones_do(editor):
                 form.fsw_mode_combo.setCurrentIndex(int(number * form.fsw_mode_combo.count()))
             elif action < 0.35:
                 form.fsw_reset_template_button.click()
-            elif action < 0.4:
-                params.params_edit.setPlainText(["{}", '{"other": 1.0}', "{"][int(3 * number)])
             elif keys and action < 0.7:
                 params.include_box(keys[int(name * len(keys))]).click()
             elif keys and isinstance(params.widget(keys[int(name * len(keys))]), QAbstractSpinBox):
                 params.widget(keys[int(name * len(keys))]).setValue(round(100.0 * number, 1))
         python, native = forms
-        try:
-            wanted = python.fsw_param_form.params()
-        except ValueError:
-            with pytest.raises(ValueError, match="not valid JSON"):
-                native.fsw_param_form.params()
-        else:
-            assert (wanted, list(wanted), [type(value) for value in wanted.values()]) == (
-                native.fsw_param_form.params(), list(native.fsw_param_form.params()),
-                [type(value) for value in native.fsw_param_form.params().values()]), step
+        wanted, given = python.fsw_param_form.params(), native.fsw_param_form.params()
+        assert (wanted, list(wanted), [type(value) for value in wanted.values()]) == (
+            given, list(given), [type(value) for value in given.values()]), step
+        assert _elsewhere(python.fsw_param_form.elsewhere_label) == _elsewhere(native.fsw_param_form.elsewhere_label)
+        assert python.fsw_reset_template_button.isHidden() == native.fsw_reset_template_button.isHidden()
         assert list(python.fsw_param_form.fields) == list(native.fsw_param_form.fields)
         assert python.fsw_hint_label.text() == native.fsw_hint_label.text()
         assert python.fsw_params_group.isHidden() == native.fsw_params_group.isHidden()

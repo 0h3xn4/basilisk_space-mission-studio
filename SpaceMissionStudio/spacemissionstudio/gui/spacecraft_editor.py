@@ -65,7 +65,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -475,6 +474,7 @@ class SpacecraftEditorDialog(QDialog):
     # The Thermal model section's "Switch to Full attitude" in orbit-only mode (thermal review TH-03): a
     # spacecraft's page sets the scenario's mode; a dialog has no such button.
     attitude_mode_requested = Signal()
+    satellite_requested = Signal()  # Choose another satellite... (the page's own form is then built again)
 
     def __init__(self, config: SpacecraftConfig | None = None, parent: QWidget | None = None,
                  other_spacecraft_names: list[str] | None = None, simulation_mode: str = "full_attitude",
@@ -1118,12 +1118,12 @@ class SpacecraftEditorDialog(QDialog):
         self.fsw_params_group = QGroupBox("Pointing parameters")
         fsw_params_layout = QVBoxLayout(self.fsw_params_group)
         fsw_params_header = QHBoxLayout()
-        fsw_params_legend = QLabel("Unticked parameters use the default. Hover a name for details.")
-        set_role(fsw_params_legend, tone="secondary")
+        self.fsw_params_legend = QLabel("Unticked parameters use the default. Hover a name for details.")
+        set_role(self.fsw_params_legend, tone="secondary")
         # It wraps: on one line beside the button it held the Attitude page wider than the room left
         # by the Inspector at 1280 x 720, and the page scrolled sideways (Windows fonts, audit 2026-12 VC-01).
-        fsw_params_legend.setWordWrap(True)
-        fsw_params_header.addWidget(fsw_params_legend, 1)
+        self.fsw_params_legend.setWordWrap(True)
+        fsw_params_header.addWidget(self.fsw_params_legend, 1)
         self.fsw_reset_template_button = QPushButton("Reset to template")
         self.fsw_reset_template_button.setToolTip("Put this mode's parameters back to a working example.")
         self.fsw_reset_template_button.clicked.connect(self._on_fsw_reset_template)
@@ -2189,7 +2189,7 @@ class SpacecraftEditorDialog(QDialog):
     # from the hidden Attitude section to Communications (W0-1). Solar array
     # flexing moves the attitude, which orbit_only does not simulate;
     # facets follow the attitude too (Scenario.validate() rejects them),
-    # and a spacecraft preset (New from template...) brings a facet model
+    # and a satellite of the gallery (Choose a satellite...) brings a facet model
     # along. Navigation errors perturb only attitude flight software, so
     # they are hidden in Navigation as they were in the hidden attitude
     # section; the presets bring them along since the template detail wave
@@ -2298,7 +2298,7 @@ class SpacecraftEditorDialog(QDialog):
         # Real UX bug this used to have: an empty/duplicate name wasn't
         # checked HERE at all -- to_dataclass() doesn't care, so accept()
         # always succeeded, the dialog closed, and only THEN did the
-        # caller (_on_add/_on_edit/_on_new_from_template) notice the
+        # caller (_on_add/_on_edit) notice the
         # duplicate and show a QMessageBox -- by which point the dialog
         # was already gone and every edit the user just made was silently
         # discarded. Checking it here, before accept(), keeps the dialog
@@ -2453,16 +2453,6 @@ class SpacecraftEditorDialog(QDialog):
         if focus:
             bring_into_view(widget)
 
-    @property
-    def fsw_params_edit(self) -> QPlainTextEdit:
-        """The Pointing parameters' collapsed "Advanced" JSON box."""
-        return self.fsw_param_form.params_edit
-
-    @property
-    def control_params_edit(self) -> QPlainTextEdit:
-        """The Control gains' collapsed "Advanced" JSON box."""
-        return self.control_param_form.params_edit
-
     def _fsw_default_params(self, fsw_mode) -> dict:
         params = pointing_modes.template_params(fsw_mode)
         if "target_ground_station" in params and self._ground_station_names:
@@ -2478,6 +2468,8 @@ class SpacecraftEditorDialog(QDialog):
         }
         empty = "This mode has no parameters." if fsw_mode is not None else "No attitude control selected."
         self.fsw_param_form.set_specs(specs, params, options=options, empty_text=empty)
+        for widget in (self.fsw_params_legend, self.fsw_reset_template_button):  # nothing to tick or to put back
+            widget.setHidden(not specs)
         station_box = self.fsw_param_form.include_box("target_ground_station")
         body_box = self.fsw_param_form.include_box("target_body")
         if station_box is not None and body_box is not None:
@@ -2487,10 +2479,7 @@ class SpacecraftEditorDialog(QDialog):
 
     def _on_fsw_mode_changed(self, _index: int) -> None:
         mode = self.fsw_mode_combo.currentData()
-        try:
-            self._fsw_mode_params[self._current_fsw_mode] = self.fsw_param_form.params()
-        except ValueError:
-            pass  # unparseable advanced JSON: just don't snapshot it
+        self._fsw_mode_params[self._current_fsw_mode] = self.fsw_param_form.params()
         self._current_fsw_mode = mode
         self._build_fsw_form(mode, self._fsw_mode_params.get(mode, self._fsw_default_params(mode)))
         if mode == "attitudeTimeline":
@@ -2528,13 +2517,6 @@ class SpacecraftEditorDialog(QDialog):
         for box in (self.cp_sun_axis_x, self.cp_sun_axis_y, self.cp_sun_axis_z):
             set_off_reason(box, not checked, "Off: the solar-panel normal is the Sun axis. Untick Sun axis: use the "
                                              "solar-panel normal to give another axis.")
-
-    @staticmethod
-    def _form_params(form: ParamForm, field_label: str) -> dict:
-        try:
-            return form.params()
-        except ValueError as exc:
-            raise ValueError(f"{field_label}: {exc}") from exc
 
     def show_preset(self, record=None, status=None) -> None:
         """The preset this spacecraft was made from (``schema.scenario.
@@ -2575,7 +2557,7 @@ class SpacecraftEditorDialog(QDialog):
             attitude_timeline = []
         else:
             fsw_mode = self.fsw_mode_combo.currentData()
-            fsw_params = self._form_params(self.fsw_param_form, "Pointing parameters")
+            fsw_params = self.fsw_param_form.params()
             missing = pointing_modes.missing_required_keys(fsw_mode, fsw_params)
             if missing:
                 raise ValueError(
@@ -2608,7 +2590,7 @@ class SpacecraftEditorDialog(QDialog):
             fsw_params=fsw_params,
             attitude_timeline=attitude_timeline,
             flight_software=copy.deepcopy(self._flight_software) if fsw_mode is not None else None,
-            control_params=self._form_params(self.control_param_form, "Control gains"),
+            control_params=self.control_param_form.params(),
             control_design=self.control_design_group.to_config(),
             power=power,
             comms_pointing=comms_pointing,
@@ -2688,11 +2670,7 @@ class SpacecraftEditorDialog(QDialog):
         if self._tell_gains is not None:
             self._tell_gains()
             return
-        try:
-            params = self.control_param_form.params()
-        except ValueError:  # extras that do not parse yet: keep the last read-out
-            return
-        responses = control_gains.gain_response(params, self._inertia_from_form())
+        responses = control_gains.gain_response(self.control_param_form.params(), self._inertia_from_form())
         self.gain_response_table.set_rows(control_gains.response_rows(responses))
         self.gain_response_table.setVisible(bool(responses))
         step = self.fsw_step_provider() if self.fsw_step_provider is not None else None
@@ -2726,7 +2704,6 @@ class SpacecraftEditorDialog(QDialog):
         layout.addWidget(intro)
         self.model_summary = ModelSummary()
         layout.addWidget(self.model_summary)
-        row = QHBoxLayout()
         self.open_model_button = QPushButton("Open 3D model editor...")
         self.open_model_button.clicked.connect(self._on_open_model_editor)
         self.apply_model_button = QPushButton("Apply the model")
@@ -2735,10 +2712,14 @@ class SpacecraftEditorDialog(QDialog):
         self.remove_model_button = QPushButton("Remove the model")
         self.remove_model_button.setToolTip("Keeps the values it gave; they become editable again.")
         self.remove_model_button.clicked.connect(self._on_remove_model)
-        for button in (self.open_model_button, self.apply_model_button, self.remove_model_button):
-            row.addWidget(button)
-        row.addStretch(1)
-        layout.addLayout(row)
+        self.choose_satellite_button = QPushButton("Choose another satellite...")
+        self.choose_satellite_button.setToolTip("Swap this satellite for one of the gallery. It shows what changes "
+                                                "first, and Undo takes it back.")
+        self.choose_satellite_button.clicked.connect(self.satellite_requested)
+        if not self._embedded:  # a dialog's own edits are not in the scenario yet
+            self.choose_satellite_button.hide()  # never shown here: without a parent it would be a window
+        layout.addWidget(flow_row(self.open_model_button, self.choose_satellite_button, self.apply_model_button,
+                                  self.remove_model_button))  # four do not fit side by side on a narrow page
         from .model_analyses_editor import ModelAnalysesGroup
 
         config = self._init_config
@@ -3818,8 +3799,9 @@ class SpacecraftListWidget(QWidget):
         # The empty state, in the list's place while there is no spacecraft:
         # what to do first, not a blank box over the buttons. The list is
         # as tall as its rows (UI audit UI-05).
-        self.empty_state = EmptyState("No spacecraft", "A run needs one. Add builds one from scratch; New from "
-                                      "template... starts from a 100-500 kg preset.", "Add spacecraft", compact=True)
+        self.empty_state = EmptyState("No spacecraft", "A run needs one. Choose a satellite... shows every "
+                                      "satellite of the examples; Add starts with a small one.", "Add spacecraft",
+                                      compact=True)
         self.empty_state.button.clicked.connect(lambda: self._on_add())
         self.empty_label = self.empty_state  # the name the guide's tests know it by
         self.list_stack = EmptyStack(self.list_widget, self.empty_state, fit_rows=True)
@@ -3836,8 +3818,10 @@ class SpacecraftListWidget(QWidget):
         self.add_button = QPushButton("Add")
         self.edit_button = QPushButton("Edit")  # opens its page (U-01), not a dialog
         self.remove_button = QPushButton("Remove")
-        self.new_from_template_button = QPushButton("New from template...")
-        layout.addWidget(flow_row(self.add_button, self.new_from_template_button, self.edit_button,
+        self.choose_satellite_button = QPushButton("Choose a satellite...")
+        self.choose_satellite_button.setToolTip("A new spacecraft from the gallery: all satellites of the examples, "
+                                                "with pictures.")
+        layout.addWidget(flow_row(self.add_button, self.choose_satellite_button, self.edit_button,
                                   self.remove_button))
 
         self.generate_constellation_button = QPushButton("Generate Walker constellation...")
@@ -3853,7 +3837,7 @@ class SpacecraftListWidget(QWidget):
         layout.addStretch(1)  # a short list leaves the room below the buttons
 
         self.add_button.clicked.connect(self._on_add)
-        self.new_from_template_button.clicked.connect(self._on_new_from_template)
+        self.choose_satellite_button.clicked.connect(self._on_choose_satellite)
         self.edit_button.clicked.connect(self._on_edit)
         self.remove_button.clicked.connect(self._on_remove)
         self.generate_constellation_button.clicked.connect(self._on_generate_constellation)
@@ -3861,7 +3845,7 @@ class SpacecraftListWidget(QWidget):
         self.generate_roe_formation_button.clicked.connect(self._on_generate_roe_formation)
         self.list_widget.itemDoubleClicked.connect(lambda _item: self._on_edit())
         self.list_widget.currentRowChanged.connect(lambda _row: self._update_list_state())
-        # One Add while the list is empty: the empty state's (New from template... and the generators stay).
+        # One Add while the list is empty: the empty state's (Choose a satellite... and the generators stay).
         self.list_stack.hide_while_empty(self.add_button, self.edit_button, self.remove_button)
         self._update_list_state()
 
@@ -3992,56 +3976,74 @@ class SpacecraftListWidget(QWidget):
         self._edit_handler(len(self._configs) - 1)
         return True
 
-    def _on_new_from_template(self) -> None:
-        from .spacecraft_template_dialog import SpacecraftTemplateDialog
+    def set_scenario_setup(self, provider, setter, problem_of) -> None:
+        """What the satellite gallery needs of the scenario: ``provider()``
+        its settings (``satellite_gallery.Setup``), ``setter(setup)`` puts
+        changed ones into it, and ``problem_of(row, spacecraft, setup)``
+        says what would not fit with ``spacecraft`` in ``row`` (None: a new
+        one), "" when nothing."""
+        self._setup_provider, self._setup_setter, self._setup_problem = provider, setter, problem_of
 
-        picker = SpacecraftTemplateDialog(parent=self)
-        if picker.exec() != QDialog.DialogCode.Accepted:
+    def _choose_satellite(self, row: int | None):
+        """The gallery, for ``row`` or a new spacecraft: the dialog when it
+        was accepted, else None. The scenario then has the settings that
+        were ticked there."""
+        from ..engine.satellite_gallery import Setup
+        from .satellite_gallery_dialog import SatelliteGalleryDialog
+
+        problem_of = getattr(self, "_setup_problem", None)
+        provider = getattr(self, "_setup_provider", None)
+        setup = provider() if provider else Setup(orbit_only=self._simulation_mode() == "orbit_only")
+        dialog = SatelliteGalleryDialog(
+            setup, None if row is None else self._configs[row], {c.name for c in self._configs}, parent=self,
+            problem_of=(lambda spacecraft, wanted: problem_of(row, spacecraft, wanted)) if problem_of else None)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.result_spacecraft is None:
+            return None
+        if provider and dialog.result_setup() != setup:
+            self._setup_setter(dialog.result_setup())
+        return dialog
+
+    def _record_preset(self, title: str, config, before=None) -> None:
+        """The satellite and the values it gave, as added (Phase 5b); of a
+        swap, those that differ from ``before``."""
+        from datetime import UTC, datetime
+
+        from ..schema.scenario import PresetRecord, preset_values
+
+        values, old = preset_values(config), {} if before is None else preset_values(before)
+        values = {name: value for name, value in values.items() if name not in old or old[name] != value}
+        self.preset_used.emit(PresetRecord(config.name, title, values,
+                                           datetime.now(UTC).isoformat(timespec="seconds")))
+
+    def _on_choose_satellite(self) -> None:
+        gallery = self._choose_satellite(None)
+        if gallery is None:
             return
-        template = picker.selected_template()
-        if template is None:
+        config, title = gallery.result_spacecraft, gallery.satellite().title
+        self._configs.append(config)
+        self._refresh_list()
+        self.list_widget.setCurrentRow(len(self._configs) - 1)
+        self._record_preset(title, config)
+        show_toast(self.window(), f"Added spacecraft {config.name!r}")
+        self.changed.emit()
+        if getattr(self, "_edit_handler", None) is not None:
+            self._edit_handler(len(self._configs) - 1)
+
+    def swap_satellite(self, row: int) -> None:
+        """Choose another satellite for the spacecraft in ``row``: the
+        gallery shows what changes first, and Undo takes it back."""
+        name = self._configs[row].name
+        if name in self._model_editors:
+            self._model_editors[name].show_window()
+            report(self, f"The 3D model editor of {name!r} is open. Close it first: its OK would bring the old "
+                         "satellite's model back.", kind="warning")
             return
-
-        existing_names = {c.name for c in self._configs}
-        prefilled = template.build()
-        # default name must be unique so QListWidget entries stay distinguishable
-        base_name = prefilled.name
-        candidate, n = base_name, 1
-        while candidate in existing_names:
-            n += 1
-            candidate = f"{base_name}-{n}"
-        prefilled.name = candidate
-
-        dialog = SpacecraftEditorDialog(config=prefilled, parent=self, other_spacecraft_names=sorted(existing_names),
-                                         simulation_mode=self._simulation_mode(),
-                                         ground_station_names=self._ground_station_names(),
-                                         epoch_provider=self._epoch_provider, epoch_setter=self._epoch_setter,
-                                         central_body_provider=self._central_body_provider,
-                                         base_dir_provider=self._base_dir_provider,
-                                         imports_provider=self._imports_provider)
-        def record(config) -> None:  # the preset and the values it gave, as added (Phase 5b)
-            from datetime import UTC, datetime
-
-            from ..schema.scenario import PresetRecord, preset_values
-
-            self.preset_used.emit(PresetRecord(config.name, template.name, preset_values(config),
-                                               datetime.now(UTC).isoformat(timespec="seconds")))
-
-        if self._add_inline(dialog, "Added spacecraft {!r} from template", before_changed=record):
+        gallery = self._choose_satellite(row)
+        if gallery is None:
             return
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            config = dialog.to_dataclass()
-            for record in dialog.pending_imports():
-                self.import_recorded.emit(record)
-            if config.name in existing_names:
-                report(self, f"Not added: a spacecraft named {config.name!r} already exists", kind="warning")
-                return
-            self._configs.append(config)
-            self._refresh_list()
-            self.list_widget.setCurrentRow(len(self._configs) - 1)
-            show_toast(self.window(), f"Added spacecraft {config.name!r} from template")
-            record(config)
-            self.changed.emit()
+        self._record_preset(gallery.satellite().title, gallery.result_spacecraft, before=self._configs[row])
+        self.replace_config(row, gallery.result_spacecraft)
+        show_toast(self.window(), f"{name!r} is now: {gallery.satellite().name}. Undo brings the old one back.")
 
     def set_edit_handler(self, handler) -> None:
         """``handler(row)`` replaces the editor dialog that Edit and a

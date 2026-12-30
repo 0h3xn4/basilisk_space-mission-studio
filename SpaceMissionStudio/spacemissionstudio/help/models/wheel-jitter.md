@@ -13,7 +13,8 @@ pointing error budget. Code: `engine/wheel_jitter.py` and
 | Static imbalance `U_s` | kg·m | The wheel's **Static imbalance** (params `U_s`). If it is not set, the value of the Basilisk wheel model (`rw_type`). A `custom` wheel has none. |
 | Dynamic imbalance `U_d` | kg·m² | The wheel's **Dynamic imbalance** (params `U_d`), with the same fallback. |
 | Speed | rpm | The bias speed of the magnetic momentum management, if it is set and not zero. If not, the start speed of the wheel (`Omega`). If not, the speed is TBD. |
-| Harmonics | ratio, kg·m, kg·m² | Optional, params `U_harmonics`: a list of `[h, U_s, U_d]`, a torque of the same form at `h` times the speed. `h` is more than 0 and not 1. |
+| Location `rWB_B` | m | The wheel's **Location** in the body frame. If it is not set, the wheel is at the body origin. |
+| Harmonics | ratio, kg·m, kg·m² | Optional, params `U_harmonics`, set on the JSON page of the scenario: a list of `[h, U_s, U_d]`, a torque of the same form at `h` times the speed. `h` is more than 0 and not 1. |
 | Rotor modes | Hz, - | Optional, see [Rotor modes](#rotor-modes): params `radial_mode_hz` with `radial_damping`, and `rocking_mode_hz` with `rocking_damping` and `rotor_inertia_ratio`. |
 
 The Basilisk wheel models give these values:
@@ -196,7 +197,8 @@ names the wheel.
 ## Not covered
 
 - The jitter in a mission run. A run's step is far too long for a wheel
-  at 50 Hz. Set `RWModel` to 1 (`JitterSimple`) only with a short step.
+  at 50 Hz. Set `RWModel` to 1 (`JitterSimple`) only with a short step. It
+  has no field: set it on the JSON page, in the `params` of the wheel.
 - Wheel speeds that change during the mission. Give the speed for the
   case of interest with `--speed`, or edit the period in the budget.
 - Microvibration isolators, and structural modes other than the solar

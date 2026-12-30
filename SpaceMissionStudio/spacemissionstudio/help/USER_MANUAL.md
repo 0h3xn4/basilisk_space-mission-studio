@@ -1026,12 +1026,13 @@ The quickest way to a mission of your own is a starter template (22 or
 6. Tick **Sun** and **Moon** in **Third-body perturbers**.
 7. Start with a **Duration [days]** of 1. Keep the atmosphere on the
    bundled, real space-weather data.
-8. On **Spacecraft**, click **Add**, or **New from template...** for a
-   preset of 100 to 500 kg.
+8. On **Spacecraft**, click **Add** for a small satellite, or **Choose a
+   satellite...** for the gallery of all satellites of the examples
+   ([The satellite gallery](docs/user-manual/satellite-gallery.md)).
    The spacecraft gets its own node in the tree. In *Orbit only* mode,
-   a preset keeps its mass, inertia and drag areas, and leaves out its
-   hardware. The page of a spacecraft made from a preset tells how many
-   values of the preset it still has. Hold the pointer on the note to
+   a satellite keeps its mass, inertia and drag areas, and leaves out its
+   hardware. The gallery can switch the mode for you. The page of a
+   spacecraft from the gallery tells how many of its values it still has. Hold the pointer on the note to
    see the changed values.
 9. On its **Orbit** page, set the semi-major axis.
    It is the radius of Earth (6378 km) plus the altitude: 6928 km for
@@ -1132,6 +1133,11 @@ saved, as text that you can edit. The text replaces the tree.
 - When you go back to **Form**, the app applies an edit that waits. It
   refuses while the text is not valid. Fix the text, or press
   **Discard** to put the text of the scenario back.
+
+Some rare parameters of a device or of the attitude control have no field
+on a page, for example the harmonics of a reaction wheel. This page is the
+place to set them. When the file has such a parameter, the page of the
+spacecraft names it under the fields, and an edit there does not change it.
 
 The colour of the text shows what each part is: keys, text values,
 numbers, `true`, `false` and `null`. The text has line numbers. The line
@@ -3489,8 +3495,11 @@ In the list:
 * **Edit** (or a double-click) goes to the node of the spacecraft.
 * **Add** adds a spacecraft with the default values and opens its
   node. **Remove** or **Undo** cancel it.
-* **New from template...** adds a complete spacecraft from a preset
-  of 100 to 500 kg, not a blank one, and opens its node.
+* **Choose a satellite...** opens a gallery with a picture of every
+  satellite of the examples, and adds the one that you choose with all it
+  has on board. **Choose another satellite...** on the **3D model** page
+  of a spacecraft swaps it for another one
+  ([The satellite gallery](docs/user-manual/satellite-gallery.md)).
 * **Generate Walker constellation...** and **Generate phasing
   formation...** make a set of satellites in one step. A Walker
   constellation can hold its spacing (**Hold each plane's spacing**).
@@ -5063,7 +5072,8 @@ number has a source or reads **TBD**. The app guesses no number.
   note says how much.
 - Harmonics of a wheel (params `U_harmonics`, a list of
   `[ratio, U_s, U_d]`) each add a contributor of their own, for example
-  "rw-1 imbalance jitter at 2x speed".
+  "rw-1 imbalance jitter at 2x speed". They have no field: set them on
+  the JSON page, in the `params` of the wheel.
 - A wheel's **Rotor radial mode** and **Rotor rocking mode** raise the
   jitter near them. Each needs its damping, and the rocking mode also the
   **Rotor inertia ratio**. They act only when the speed is known, and a

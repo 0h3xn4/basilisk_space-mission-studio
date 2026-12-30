@@ -230,7 +230,7 @@ def test_finish_refuses_units_that_leave_no_mass_for_the_bus():
 
 
 def test_spacecraft_presets_have_applied_models():
-    """Each 'New from template...' preset comes with its 3D model, applied:
+    """Each spacecraft preset comes with its 3D model, applied:
     the mass is the preset's, the stored inertia and facets are the
     model's."""
     from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES

@@ -52,6 +52,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..engine import satellite_gallery
 from ..engine.findings import explanation_lines
 from ..engine.value_consequences import consequences
 from ..engine.scenario_checks import plausibility_warnings
@@ -589,6 +590,7 @@ class ScenarioEditorWidget(QWidget):
         self.spacecraft_list.set_ground_station_names_provider(
             lambda: [gs.name for gs in self.ground_station_list.to_list()]
         )
+        self.spacecraft_list.set_scenario_setup(self._scenario_setup, self._set_up_scenario, self._problem_with)
         self.spacecraft_list.set_epoch_provider(lambda: self.epoch_edit.text().strip())
         self.spacecraft_list.set_epoch_setter(self.epoch_edit.setText)
         self._base_dir_provider = None  # set_base_dir_provider
@@ -974,6 +976,7 @@ class ScenarioEditorWidget(QWidget):
                                         self._on_value_computed(node, path, value, source))
             form.reason_requested.connect(lambda path, node=node: self._on_reason_requested(node, path))
             form.attitude_mode_requested.connect(self._on_attitude_mode_requested)
+            form.satellite_requested.connect(lambda node=node: self._on_satellite_requested(node))
             self._show_value_marks(self._draft_scenario())
         if out_of_range_boxes(form):  # a value from the file outside its box's range: say so now
             self.revalidate()
@@ -1388,6 +1391,48 @@ class ScenarioEditorWidget(QWidget):
         Full attitude (thermal review TH-03). After the click: the new mode
         rebuilds the spacecraft's node and its form, the button's own."""
         QTimer.singleShot(0, self, self._switch_to_full_attitude)
+
+    def _on_satellite_requested(self, node: _FormNode) -> None:
+        """Choose another satellite... on a spacecraft's 3D model page. After
+        the click: the swap builds the page again, the button's own."""
+        def swap() -> None:
+            self.flush_forms()  # an edit still waiting goes in first
+            if node in self._spacecraft_nodes and id(node) not in self._form_errors:
+                self.spacecraft_list.swap_satellite(self._spacecraft_nodes.index(node))
+        QTimer.singleShot(0, self, swap)
+
+    def _scenario_setup(self) -> satellite_gallery.Setup:
+        """The settings that the satellite gallery compares with what a satellite needs."""
+        self.flush_forms()
+        return satellite_gallery.Setup(self.simulation_mode_combo.currentData() == "orbit_only", self._gravity,
+                                       self._sim_settings)
+
+    def _set_up_scenario(self, setup: satellite_gallery.Setup) -> None:
+        """What was ticked in the gallery, before its satellite comes: one undo step with it."""
+        if (setup.gravity, setup.sim_settings) != (self._gravity, self._sim_settings):
+            self._gravity, self._sim_settings = setup.gravity, setup.sim_settings
+            self._rebuild_environment_form()
+        if not setup.orbit_only:
+            self.simulation_mode_combo.setCurrentIndex(self.simulation_mode_combo.findData("full_attitude"))
+
+    def _problem_with(self, row: int | None, spacecraft, setup: satellite_gallery.Setup) -> str:
+        """What would be wrong in the scenario with ``spacecraft`` in
+        ``row`` (None: added) and the settings ``setup``, and is not now."""
+        def problem(scenario) -> str:
+            try:
+                scenario.validate()
+            except ScenarioValidationError as exc:
+                return self.problem_display(str(exc))
+            return ""
+
+        now = self._draft_scenario()
+        others = list(now.spacecraft)
+        then = copy.copy(now)
+        then.spacecraft = [*others, spacecraft] if row is None else [*others[:row], spacecraft, *others[row + 1:]]
+        then.gravity, then.sim_settings = setup.gravity, setup.sim_settings
+        then.simulation_mode = "orbit_only" if setup.orbit_only else "full_attitude"
+        found = problem(then)
+        return "" if found == problem(now) else found
 
     def _switch_to_full_attitude(self) -> None:
         combo = self.simulation_mode_combo

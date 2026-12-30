@@ -86,7 +86,7 @@ SRS_TO_COMPONENTS = {
                  "gui/spacecraft_editor", "gui/orbit_ic_widget", "gui/sensor_actuator_editor", "gui/facet_editor",
                  "gui/ground_station_editor", "gui/propagation_setup_dialog", "gui/monte_carlo_editor",
                  "gui/budget_widget", "gui/lifetime_widget", "gui/constellation_dialog",
-                 "gui/phasing_formation_dialog", "gui/spacecraft_template_dialog", "gui/app",
+                 "gui/phasing_formation_dialog", "gui/satellite_gallery_dialog", "gui/app",
                  "gui/webengine_setup", "gui/json_view", "gui/code_editor", "gui/json_positions",
                  "gui/json_assist", "schema/fields", "gui/json_refactor", "gui/breakout"],
     "SRS-F-16": ["engine/scene3d", "engine/live_view", "gui/mission_view_widget", "gui/breakout", "gui/live_scene",

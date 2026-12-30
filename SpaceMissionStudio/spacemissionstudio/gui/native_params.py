@@ -21,7 +21,6 @@ this app's Python code: :class:`NativeParams` offers what
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 
 from PySide6.QtWidgets import QCheckBox, QWidget
@@ -62,13 +61,7 @@ class NativeParams:
     def __init__(self, page: native_pages.NativePage, path: str, specs: Callable[[], list], before: dict) -> None:
         self._page, self._path, self._specs, self._before = page, path, specs, before
         self.editor = page.field(path)
-        self.params_edit = self.editor.findChild(QWidget, "params_edit")
-        known = {spec.key for spec in specs()}
-        others = {key: value for key, value in before.items() if key not in known}
-        if others:  # as the file has them: C++ would write 3.0 as 3
-            page.blockSignals(True)
-            self.params_edit.setPlainText(json.dumps(others, indent=2))
-            page.blockSignals(False)
+        self.elsewhere_label = self.editor.findChild(QWidget, "elsewhere_label")
         self._held: list[QWidget] = []  # what C++ made is gone from Python once nothing here holds it
 
     @property
@@ -102,20 +95,12 @@ class NativeParams:
         self._page.changed.emit()
 
     def extra_params(self) -> dict:
-        return json.loads(self.params_edit.toPlainText().strip() or "{}")
+        """Those without a row, which stay as the file has them."""
+        known = {spec.key for spec in self._specs()}
+        return {key: value for key, value in self.params().items() if key not in known}
 
     def params(self) -> dict:
-        """Raises ValueError where the text for those without a row does not read."""
-        return as_file(self._specs(), self._page.record()[self._path], self._before | self._typed())
-
-    def _typed(self) -> dict:
-        try:
-            typed = self.extra_params()
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"the advanced params are not valid JSON: {exc}") from exc
-        if not isinstance(typed, dict):
-            raise ValueError("the advanced params must be a JSON object (e.g. {\"noise_std\": 0.01})")
-        return typed
+        return as_file(self._specs(), self._page.record()[self._path], self._before)
 
     def form_params(self) -> dict:
         """Those with a row."""
