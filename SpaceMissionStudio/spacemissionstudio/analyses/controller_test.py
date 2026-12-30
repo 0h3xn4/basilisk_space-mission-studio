@@ -45,6 +45,11 @@ controller reads at each of its steps:
 Basilisk's own recorders keep these; no Python code runs in a step. The runs
 of a comparison have the same length and start. No GUI. Basilisk is needed
 for :func:`controller_test` only.
+
+``programs`` names firmware projects of the scenario that are the
+spacecraft's attitude flight software or its control law in C (decision
+CTL-10). Each is built for the test's own scenario and flies the same turn
+in its own process (``sil.runner``).
 """
 
 from __future__ import annotations
@@ -87,6 +92,7 @@ class Candidate:
     code: str
     section: FlightSoftwareConfig | None
     current: bool = False  # the spacecraft's own
+    project: object | None = None  # schema.firmware.FirmwareProject: the user's program, which flies in its place
 
 
 @dataclass
@@ -97,6 +103,7 @@ class ControllerRun:
     label: str
     code: str
     current: bool
+    program: bool = False  # the user's program flew
     time_s: np.ndarray = field(default_factory=lambda: np.zeros(0))  # [s]
     error_deg: np.ndarray = field(default_factory=lambda: np.zeros(0))  # [deg] at time_s
     start_deg: float | None = None
@@ -153,7 +160,7 @@ def _run_record(run: ControllerRun) -> dict:
     stride = max(1, math.ceil(len(run.time_s) / MAX_RECORD_POINTS))
     finite = np.isfinite(run.error_deg[::stride])
     return {"controller": run.code, "title": run.label, "current": run.current, "outcome": run.outcome,
-            "start_deg": run.start_deg, "settling_s": run.settling_s, "overshoot": run.overshoot,
+            "program": run.program, "start_deg": run.start_deg, "settling_s": run.settling_s, "overshoot": run.overshoot,
             "final_deg": run.final_deg, "peak_torque_n_m": run.peak_torque_n_m,
             "peak_rate_deg_s": run.peak_rate_deg_s, "peak_wheel_rpm": run.peak_wheel_rpm,
             "predicted_delay_margin_s": run.predicted_delay_margin_s, "failure": run.failure,
@@ -186,6 +193,23 @@ def candidates(scenario, name: str, codes: list[str] | None = None) -> list[Cand
         found.append(Candidate(controller.short, controller.code,
                                controllers.with_controller(sc.flight_software, new)))
     return found
+
+
+def programs_of(scenario, name: str) -> list:
+    """The firmware projects that can fly spacecraft ``name``'s attitude:
+    its flight software, or its control law in C."""
+    section = getattr(scenario, "firmware", None)
+    return [p for p in (section.projects if section is not None else []) if p.is_attitude() and p.spacecraft == name]
+
+
+def _program_candidates(scenario, name: str, programs) -> list[Candidate]:
+    known = {project.id: project for project in programs_of(scenario, name)}
+    unknown = [each for each in programs if each not in known]
+    if unknown:
+        raise ControllerTestError(f"no firmware project {unknown[0]!r} flies the attitude of {name}: it has "
+                                  f"{', '.join(known) or 'none'}")
+    section = _spacecraft(scenario, name).flight_software
+    return [Candidate(known[each].name, each, section, project=known[each]) for each in programs]
 
 
 def _spacecraft(scenario, name: str):
@@ -270,6 +294,67 @@ def _fly(scenario, name: str, run: Callable | None):
             np.asarray(recorder.times(), dtype=float) * 1.0e-9, results, failure)
 
 
+def _fly_program(scenario, name: str, project, scenario_path, should_cancel: Callable[[], bool] | None):
+    """As :func:`_fly`, with the program of ``project`` in the place of the
+    flight software; the last value also has the largest torque [N*m], or
+    None where the simulation does not have it."""
+    from ..fil import attitude
+    from ..fil.build import BuildError
+    from ..fil.compilers import Cancelled as BuildCancelled
+    from ..fil.compilers import find_compilers
+    from ..fil.project import ProjectError, builds_root
+    from ..sil.contract import SilError
+    from ..sil.runner import SilCancelled, SilLoop, SilOptions
+
+    none = (np.zeros((0, 3)), np.zeros(0))
+    finding = find_compilers()
+    if finding.selected is None:
+        return *none, None, f"{finding.summary} See Settings › Firmware.", None
+    try:
+        capture = attitude.ports(scenario, name)
+        built = attitude.build_attitude(scenario, project, scenario_path, finding.selected, capture=capture,
+                                        root=builds_root(project, scenario_path).with_name("controller-test"),
+                                        cancelled=should_cancel, run_commands=True)
+    except BuildCancelled:
+        raise Cancelled() from None
+    except (ProjectError, BuildError, OSError) as exc:
+        return *none, None, f"it was not built: {exc}", None
+    if not built.succeeded:
+        return *none, None, f"it did not build: {built.error}", None
+    failure, results, recorder, handle = "", None, None, None
+    try:
+        loop = SilLoop(scenario, name, SilOptions(str(built.programs[attitude.program_of(project)])))
+        service = loop.service(record_guidance=(name,))
+        service.build_summary_level = 10  # logging.DEBUG, as in _fly
+        service.build(initialize=False)
+        handle = service.spacecraft_handles[name]
+        recorder = handle.guidance_recorder
+        loop.built(service)
+        results, _report = loop.fly(service, should_cancel=should_cancel)
+    except SilCancelled:
+        raise Cancelled() from None
+    except SilError as exc:
+        failure = f"the run stopped: {exc}"
+    if recorder is None:
+        return *none, results, failure, None
+    commanded = any(port.message_type == "CmdTorqueBody" for port in capture.outputs)
+    peak = None if commanded or results is None else _wheel_torque_peak(scenario, name, handle)
+    return (np.asarray(recorder.sigma_BR, dtype=float).reshape(-1, 3),
+            np.asarray(recorder.times(), dtype=float) * 1.0e-9, results, failure, math.nan if commanded else peak)
+
+
+def _wheel_torque_peak(scenario, name: str, handle) -> float | None:
+    """[N*m] The largest torque on the body that the wheels' commands ask for."""
+    recorder = handle.wheel_command_recorder
+    wheels = [a for a in _spacecraft(scenario, name).actuators if a.kind == "reaction_wheel"]
+    if recorder is None or not wheels:
+        return None
+    axes = np.array([np.asarray(w.params["gsHat_B"], dtype=float) for w in wheels])
+    axes /= np.linalg.norm(axes, axis=1)[:, None]
+    torque = np.asarray(recorder.motorTorque, dtype=float)[:, :len(wheels)] @ axes
+    return float(np.linalg.norm(torque, axis=1).max()) if len(torque) and np.all(np.isfinite(torque)) else None
+
+
 def start_state(sigma_bn, sigma_br, omega_rn_b, turn_deg: float, axis: str) -> tuple[list, list]:
     """``(sigma_BN, omega_BN_B [rad/s])`` of a body turned by ``turn_deg``
     about its ``axis`` from the reference that a body at ``sigma_bn`` sees at
@@ -332,14 +417,17 @@ def _peaks(run: ControllerRun, results, name: str) -> None:
 def controller_test(scenario, name: str, turn_deg: float = DEFAULT_TURN_DEG, axis: str = "all",
                     band_deg: float = DEFAULT_BAND_DEG, duration_s: float | None = None,
                     codes: list[str] | None = None, progress: Callable[[str, int, int], None] | None = None,
-                    cancelled: Callable[[], bool] | None = None, run: Callable | None = None) -> ControllerTest:
+                    cancelled: Callable[[], bool] | None = None, run: Callable | None = None,
+                    programs: list[str] | tuple = (), scenario_path=None) -> ControllerTest:
     """:class:`ControllerTest` of spacecraft ``name``: its own controller and
-    those of ``codes`` (None: all of the list, []: only its own).
+    those of ``codes`` (None: all of the list, []: only its own), then the
+    firmware projects whose ids ``programs`` has (``scenario_path``: the
+    scenario's file, from which their source folders count).
     ``progress(text, runs done, runs)`` before each run; ``cancelled()``
     before each, raising ``Cancelled`` when it returns True. ``run(service)``
     replaces ``service.run()`` (tests)."""
     _check(turn_deg, axis, band_deg, duration_s, codes)
-    tested = candidates(scenario, name, codes)
+    tested = candidates(scenario, name, codes) + _program_candidates(scenario, name, programs)
     length = automatic_duration_s(scenario, name, tested, turn_deg) if duration_s is None else float(duration_s)
     step = scenario.sim_settings.fsw_rate_s()  # [s]
     result = ControllerTest(name, float(turn_deg), axis, float(band_deg), length, step)
@@ -364,12 +452,19 @@ def controller_test(scenario, name: str, turn_deg: float = DEFAULT_TURN_DEG, axi
         flown = _test_scenario(scenario, name, candidate, length)
         craft = next(s for s in flown.spacecraft if s.name == name)
         craft.sigma_bn_init, craft.omega_bn_b_init_rad_s = start, rate
-        done = ControllerRun(candidate.label, candidate.code, candidate.current)
-        sigma, _omega, times, results, done.failure = _fly(flown, name, run)
+        done = ControllerRun(candidate.label, candidate.code, candidate.current, candidate.project is not None)
+        torque: float | None = math.nan  # [N*m] NaN: the results have it
+        if done.program:
+            sigma, times, results, done.failure, torque = _fly_program(flown, name, candidate.project, scenario_path,
+                                                                       cancelled)
+        else:
+            sigma, _omega, times, results, done.failure = _fly(flown, name, run)
         measure(done, sigma, times, band_deg)
         if results is not None and not done.failure:
             _peaks(done, results, name)
-        loop = prepared(scenario, name, candidate)
+            if torque is None or not math.isnan(torque):
+                done.peak_torque_n_m = torque
+        loop = prepared(scenario, name, candidate) if not done.program else None
         done.predicted_delay_margin_s = loop.predicted_delay_margin_s if loop is not None else None
         result.runs.append(done)
     result.notes = _notes(result)
@@ -403,7 +498,9 @@ def _notes(result: ControllerTest) -> list[str]:
         notes.append(f"Not within {result.band_deg:g} deg at the end of {result.duration_s:.4g} s: {who}. "
                      "Give a longer run or a wider band (the sensors' errors count too), or look at the gains and at "
                      "the actuators' limits.")
-    if len(result.runs) > 1:
+    if any(run.program for run in result.runs):
+        notes.append("A program of yours has no calculated delay margin, because the app does not know its law.")
+    if any(not run.program and not run.current for run in result.runs):
         notes.append("The controllers beside your own have their default values, so this shows how they behave, not "
                      "which one is best. Tune one before you compare.")
     return notes

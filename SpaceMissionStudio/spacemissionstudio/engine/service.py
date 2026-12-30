@@ -1137,6 +1137,7 @@ class _SpacecraftHandle:
     # control margins analysis asked for them.
     loop_margin: object | None = None
     guidance_recorder: object | None = None  # the attitude error the controller reads, with record_guidance
+    wheel_command_recorder: object | None = None  # the torques the wheels get, with record_guidance
     num_rw: int = 0
     thruster_on_time_recorder: object | None = None
     num_thrusters: int = 0
@@ -3605,6 +3606,9 @@ class SimulationService:
                 handle.wheel_torque_bias = wheel_torque_bias.attach(
                     self.scSim, dyn_task_name, sc_config.name, len(rw_actuators), command_msg,
                     rw_state_effector)
+            if sc_config.name in self.record_guidance:
+                handle.wheel_command_recorder = command_module.rwMotorTorqueOutMsg.recorder()
+                self.scSim.AddModelToTask(fsw_task_name, handle.wheel_command_recorder)
             self._attach_wheel_plant(dyn_task_name, sc_config.name, handle, rw_actuators, guid_msg, command_module)
         else:
             thruster_actuators = [a for a in sc_config.actuators if a.kind == "thruster"]
