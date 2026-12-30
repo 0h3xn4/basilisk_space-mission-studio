@@ -31,6 +31,10 @@ The window is in no installer yet.
 `ground_link/` is an extension of Basilisk: the modules in C++ that make the packets of the ground link in a run
 (`spacemissionstudio/ground_link/extension.py`, decision GL-28). `SMS_GROUND_LINK_LIBRARY` names the folder of your
 own build. There is no version of it in Python (decision NP-1), so an install from source has no ground link.
+The modules of `cfs/` are in the same extension: they put a run on the Software Bus of NASA cFS
+(`spacemissionstudio/cfs/session.py`, decision CFS-20). `sil/` is there too: the exchange with a flight software
+program, step by step (`spacemissionstudio/sil/native.py`, decision CFS-45). An install without it uses the Python
+exchange (`sil/bridge.py`), with the same results.
 
 `step_modules/` is an extension of Basilisk too: the app's own modules that work in each step of a run
 (`spacemissionstudio/engine/step_modules.py`, decision STEP-1). `SMS_STEP_MODULES_LIBRARY` names the folder of your
@@ -50,6 +54,8 @@ own build. An install without it uses the Python modules, which give the same nu
 | `link/` | The packets of a link to another program, without Basilisk and without a socket | Standard C++20 |
 | `ground_link/` | The ground link, with a build of its own | Basilisk's `bsk-sdk`, SWIG, NumPy, Python 3.14 |
 | `step_modules/` | The app's modules that work in each step of a run, with a build of its own | The same |
+| `cfs/` | The link to NASA cFS: `cfs_message.h` and `adapter.c` in C99 without Basilisk, and the modules of a run | C99; for the modules the same as `ground_link/` |
+| `sil/` | The exchange with a flight software program: the socket or pipes, the frames, the faults, the residuals, the traces and the pace | C++20; for the module the same as `ground_link/` |
 | `app/` | `sms-run-window`: opens a scenario, runs it, draws the results while it runs | Qt Widgets |
 | `tests/` | The tests of all of these | Qt Test, a Python with SpaceMissionStudio and Basilisk |
 
@@ -94,7 +100,17 @@ grep -E "^(bsk-sdk|numpy|swig)==" packaging/constraints-extension-hashes.txt > /
 python -m pip install --require-hashes --only-binary :all: --no-deps --target /tmp/tools -r /tmp/tools.txt
 PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/ground_link -B /tmp/link -DPython3_EXECUTABLE="$(command -v python)"
 PYTHONPATH=/tmp/tools cmake --build /tmp/link
-SMS_GROUND_LINK_LIBRARY=/tmp/link/ground_link python -m pytest cpp/tests/test_native_ground_link.py
+SMS_GROUND_LINK_LIBRARY=/tmp/link/ground_link python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_cfs_run.py \
+  cpp/tests/test_sil_exchange.py
+```
+
+The tests with the real cFS need a built one. The script clones it from its own project (a few minutes):
+
+```bash
+cpp/tests/build_cfs.sh /tmp/cFS
+sudo sysctl -w fs.mqueue.msg_max=1000
+SMS_GROUND_LINK_LIBRARY=/tmp/link/ground_link SMS_CFS=/tmp/cFS/build-native_std/exe/cpu1 \
+  python -m pytest cpp/tests/test_cfs_real.py
 ```
 
 The modules of each step, with the same tools:
@@ -138,6 +154,8 @@ The workflow `.github/workflows/spacemissionstudio-cpp.yml` does both on each ch
   `products.hpp` has the products in NumPy's order: use them, or the last digits of a result move.
 - A change to a header of `ground_link/` alone does not run SWIG again. Touch `sms_ground_link.i` too.
 - Take a C++ object into Python with `native_widgets.adopt`, never with `wrapInstance` alone.
+- The packages promise glibc 2.34. With a newer GCC, `std::strtoll` and its family, `std::hypot` and `std::fmod`
+  ask for a later one. For numbers use `std::from_chars`. `packaging/build_core.sh` stops when a library needs more.
 - Use only Qt modules under the LGPL: Core, Gui, Widgets, Svg. Qt Graphs and Qt Quick 3D are GPL only
   (decision CPP-6). Nothing uses web views.
 - Format the code with the repository's `.clang-format` (`pre-commit` does it).

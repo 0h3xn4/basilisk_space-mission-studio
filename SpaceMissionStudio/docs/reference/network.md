@@ -52,7 +52,9 @@ UDP port** (off by default), it also sends its messages to ground
 software on 127.0.0.1. A run with the
 [ground link](../models/ground-link.md) (off by default) opens a port on
 127.0.0.1 for a ground tool. For a ground tool on another computer, use a
-relay of your own.
+relay of your own. A run with [cFS](../models/cfs.md) (off by default) sends
+to 127.0.0.1 and has a port there. The cFS itself, which you start, listens
+on each network of the computer.
 
 ## Offline mode
 
@@ -121,8 +123,9 @@ without a download writes no line.
 
 - **Code that is not Python.** The guard sees only Python code. The
   Basilisk C++ modules that the app uses make no network calls in a run.
-  The [ground link](../models/ground-link.md) is C++ too. It has no way to
-  use another address than 127.0.0.1, and a test checks that.
+  The [ground link](../models/ground-link.md) and the link to
+  [cFS](../models/cfs.md) are C++ too. They have no way to use another address
+  than 127.0.0.1, and tests check that.
   The interceptor and the flags above control Chromium, not the guard.
 - **Your own scripts.** A script that imports the package (the
   [Python API](../api.md)) has no guard, except when it calls

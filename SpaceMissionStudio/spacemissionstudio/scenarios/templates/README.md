@@ -1,7 +1,7 @@
 # Template missions
 
 Ready-to-run scenario files. Use them to learn the app and orbital
-mechanics, and as start points for your own missions. There are 55
+mechanics, and as start points for your own missions. There are 56
 templates in ten categories.
 
 **New here?** Run 22, then 01. Then continue down the catalog. For your
@@ -87,6 +87,7 @@ Pointing, sensors and actuators, disturbance torques and wheel momentum.
 | 06 | `06_attitude_pointing_basic.json` | Nadir pointing with an ideal control torque: the pointing concept without hardware. |
 | 07 | `07_attitude_pointing_with_adcs_hardware.json` | Template 06 with real hardware from the device catalog: star tracker, gyro, six sun sensors, magnetometer, four reaction wheels, body cells and battery, and the navigation errors they leave. |
 | 41 | `41_velocity_pointing_with_navigation_errors.json` | Velocity pointing with a star tracker, a gyro, a magnetometer and navigation errors. |
+| 56 | `56_flight_software_modes_with_cfs.json` | Flight software that changes its pointing mode by itself: to the Sun when the battery is low, back to nadir when it is charged. Made for a run with NASA cFS. |
 | 15 | `15_celestial_body_pointing.json` | Pointing at a celestial body: the +Z axis stays on the Moon. |
 | 10 | `10_gravity_gradient_torque.json` | Gravity gradient torque on an elongated spacecraft with no attitude control. |
 | 11 | `11_thruster_attitude_control.json` | Attitude control with eight 1 N thrusters, not reaction wheels. |

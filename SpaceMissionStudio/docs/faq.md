@@ -139,7 +139,8 @@ Yes, through standard files:
 | Attitude flight software | A C project with an interface control document (Markdown, JSON and XTCE), and starters in C, C++ and Python | [Flight software and SIL](user-manual/flight-software-and-sil.md) |
 
 A run can also send its telemetry to a ground tool, such as Yamcs, and take
-its commands ([See a run in a ground tool](user-manual/ground-link.md)). There
+its commands ([See a run in a ground tool](user-manual/ground-link.md)). Its
+flight software can work with NASA cFS ([Connect a run to NASA cFS](user-manual/cfs.md)). There
 is no other direct link. [Tips](tips.md#files-the-app-reads-and-writes)
 lists each file that the app reads and writes.
 

@@ -87,6 +87,7 @@ the navigation rail, or press `F1`.
 | Add flight-software modules, or change the pointing mode during a run | [Choose the modules and pointing modes](flight-software-and-sil.md#choose-the-modules-and-pointing-modes) |
 | Export the flight software, or fly your own in C, C++ or Python in the loop | [Flight software and SIL](flight-software-and-sil.md) |
 | See the telemetry of a run in Yamcs, AIT-Core or another ground tool, and send commands to the run | [See a run in a ground tool](ground-link.md) |
+| Put the flight software of a run on the Software Bus of NASA cFS, and command it from there | [Connect a run to NASA cFS](cfs.md) |
 | Send the messages of a run to ground software | [Watch the run in ground software](flight-software-and-sil.md#watch-the-run-in-ground-software) |
 | Test your own device firmware, such as a wheel's, the torque rods', the thruster valves', a Sun sensor's, magnetometer's, IMU's or star tracker's, the battery charger's, the heaters' or the data store's | [Test your own firmware](firmware-in-the-loop.md) |
 | Build that firmware with your own Makefile or CMake project | [Your own build](firmware-in-the-loop.md#build-with-your-own-makefile-or-cmake-project) |

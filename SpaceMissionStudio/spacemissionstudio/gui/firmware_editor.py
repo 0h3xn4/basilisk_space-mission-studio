@@ -95,6 +95,27 @@ def _note(text: str) -> QLabel:
     return label
 
 
+class WaitingBody(QWidget):
+    """What a page shows for a scenario, below the line that says what the
+    page waits for while there is none to show. The line stays readable:
+    only the body is off."""
+
+    def __init__(self, page: QWidget) -> None:
+        super().__init__(page)
+        self.waits = _note("")
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(SPACE["md"])
+        layout.addWidget(self.waits)
+        layout.addWidget(self, 1)
+
+    def set_on(self, on: bool, waits_for: str = "This page waits for a scenario without errors. A new scenario needs a "
+               "spacecraft first: Scenario › Spacecraft, Add. The Problems panel lists what is missing.") -> None:
+        self.setEnabled(on)
+        self.waits.setText(waits_for)
+        self.waits.setVisible(not on)
+
+
 class RecordList(QWidget):
     """A heading, a :class:`.record_table.RecordTable` and its Add and
     Remove buttons. ``new_record()`` gives the row Add adds."""

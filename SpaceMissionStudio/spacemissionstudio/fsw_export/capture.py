@@ -261,10 +261,18 @@ def _check_fsw_task(service, tasks: dict, fsw_task_name: str, fsw_models: list, 
                            f"the flight software's rate: {', '.join(elsewhere)}")
 
 
-def read_graph(service, spacecraft_name: str) -> FswGraph:
+def execution_tags(service) -> list[str]:
+    """The ``ModelTag`` of every model of a built run, in the order of a step."""
+    tasks = {t.Name: t for t in service.scSim.TaskList}
+    fsw_task_name = getattr(service, "fsw_task_name", service.dyn_task_name)
+    return [str(getattr(model, "ModelTag", "")) for model in _tasks_in_order(service, tasks, fsw_task_name)]
+
+
+def read_graph(service, spacecraft_name: str, in_place: bool = False) -> FswGraph:
     """Reads the flight software out of ``service``, built with
     ``initialize=False``. Raises :class:`CaptureError` when it cannot run
-    outside the simulation with the same values (module docstring)."""
+    outside the simulation with the same values (module docstring);
+    ``in_place``: it stays in the simulation, so this is not checked."""
     from Basilisk.architecture import messaging
 
     prefix = f"{spacecraft_name}_"
@@ -278,7 +286,8 @@ def read_graph(service, spacecraft_name: str) -> FswGraph:
                   and str(getattr(m, "ModelTag", "")).startswith(prefix)]
     sil_models = [m for m in ordered if str(getattr(m, "ModelTag", "")).startswith("silBridge")]
     if not fsw_models:
-        raise CaptureError(f"{spacecraft_name}: no Basilisk flight-software modules were built")
+        raise CaptureError(f"{spacecraft_name} has no flight software. It needs the simulation mode Full attitude (Scenario › "
+                           "General) and an FSW mode (the Attitude section of the spacecraft)")
     _check_fsw_task(service, tasks, fsw_task_name, fsw_models, spacecraft_name)
     unknown = sorted({type(m).__module__.rsplit(".", 1)[1] for m in fsw_models} - set(MODULES))
     if unknown:
@@ -420,7 +429,7 @@ def read_graph(service, spacecraft_name: str) -> FswGraph:
         consumers = [next(x for x in fsw_models if names[id(x)] == c.split(".")[0]) for c in port.consumers]
         if any(position[id(c)] < position[id(producer)] < last for c in consumers):
             problems.append(f"{port.producer} is written between the flight-software modules that read it")
-    if problems:
+    if problems and not in_place:
         raise CaptureError("the flight software would see different values outside the simulation: "
                            + "; ".join(problems))
     del first

@@ -29,7 +29,7 @@ for people who change the app or examine its records.
 |---|---|
 | [How-to guides](user-manual/README.md) | Do one task: one short page for each task and each feature |
 | [User Manual](../USER_MANUAL.md) | Learn the full app. It is also in the app (**Help**, `F1`). |
-| [Template catalog](../spacemissionstudio/scenarios/templates/README.md) | Select a template: 55 missions in ten categories, from simple to advanced |
+| [Template catalog](../spacemissionstudio/scenarios/templates/README.md) | Select a template: 56 missions in ten categories, from simple to advanced |
 | [Tips](tips.md) | Learn the shortcuts and good habits; see each file that the app reads and writes |
 | [Python examples](../examples/README.md) | Use the engine from Python: five scripts |
 | [PDF editions](pdf/README.md) | Read or print the documents as 22 PDF files. They match the last release. |
@@ -74,7 +74,7 @@ The design of each large feature:
 | Feature | Documents |
 |---|---|
 | Analyses on the 3D model | [Design](developer/model-analyses-design.md), [decisions](developer/model-analyses-decisions.md), [progress](developer/model-analyses-progress.md), [sources](developer/model-analyses-sources.md) |
-| cFS interface (approved, not yet in the app) | [Brief](cfs/CFS_BRIEF.md), [plan](cfs/CFS_PLAN.md), [trial with NASA cFS](developer/cfs-trial/README.md) |
+| cFS interface | [How-to](user-manual/cfs.md), [the messages and commands](models/cfs.md), [brief](cfs/CFS_BRIEF.md), [plan](cfs/CFS_PLAN.md), [trial with NASA cFS](developer/cfs-trial/README.md) |
 | Firmware in the loop | [Design](developer/firmware-in-the-loop-design.md), [trial in Renode](developer/renode-trial/README.md) |
 | Ground link | [How-to](user-manual/ground-link.md), [the packets](models/ground-link.md), [brief](ground-link/GROUND_LINK_BRIEF.md), [plan](ground-link/GROUND_LINK_PLAN.md), [trial with Yamcs and AIT](developer/ground-link-trial/README.md) |
 | IDM-CIC import | [Design](developer/idm-cic-integration.md) |

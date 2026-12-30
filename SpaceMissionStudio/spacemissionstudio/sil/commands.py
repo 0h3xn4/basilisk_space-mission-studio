@@ -76,10 +76,14 @@ class CommandPlan:
     def send_one(self, session, time_ns: int, name: str, arguments: list[float]) -> bool:
         """Sends one command now and keeps it for the report; whether the program takes it."""
         accepted, text = session.command(time_ns, name, arguments)
+        self.note(time_ns, name, arguments, accepted, text)
+        return accepted
+
+    def note(self, time_ns: int, name: str, arguments: list[float], accepted: bool, text: str) -> None:
+        """Keeps one command that was sent, for the report."""
         self.rows.append({"time_s": time_ns / 1e9, "name": name, "arguments": arguments, "accepted": accepted,
                           "text": text})
         self.lines.append(" ".join([str(time_ns), name, str(len(arguments)), *(f"{a:.17g}" for a in arguments)]))
-        return accepted
 
     def write(self, folder: Path | None) -> None:
         """``commands.txt`` in a recorded run's folder, when any was sent."""

@@ -89,6 +89,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
+from ..cfs.errors import CfsError
 from ..ground_link.model import GroundLinkError
 from ..schema.command import runs_sequence
 from .background_threads import FIRST_IMPORTS, import_pandas
@@ -137,6 +138,16 @@ class DebugRequests(QObject):
         return number
 
 
+def _so_far(fraction: float, total_days: float) -> str:
+    """``"day 0.40 of 1"``; a run shorter than 0.1 day in minutes or seconds: ``"3.8 of 15 min"``."""
+    if total_days >= 0.1:
+        decimals = 1 if total_days >= 10.0 else 2  # a 1-day run moves in hundredths of a day
+        return f"day {fraction * total_days:.{decimals}f} of {total_days:g}"
+    seconds = total_days * 86400.0  # [s]
+    size, unit = (60.0, "min") if seconds >= 120.0 else (1.0, "s")
+    return f"{fraction * seconds / size:.1f} of {seconds / size:.4g} {unit}"
+
+
 class RunWorker(QThread):
     finished_ok = Signal(object, object)  # engine.results.ResultSet, Optional[engine.results.CommandSummary]
     failed = Signal(str)
@@ -155,16 +166,24 @@ class RunWorker(QThread):
     debug_stopped = Signal(object)  # engine.run_control.Stop
     debug_resumed = Signal()
     link_started = Signal(object)  # the ground_link.session.GroundLinkSession of this run: it may be read from now on
+    # A run with cFS, in a process of its own (.run_process): what it has for cFS, then what the link does, four times a second.
+    cfs_started = Signal(object)  # cfs.flight_software.FlightSoftware
+    cfs_seen = Signal(object, str)  # cfs.report.CfsReport, and the last octets of the message chosen, as hexadecimal digits
 
     def __init__(self, scenario: Scenario, model_base_dir: str | None = None, live: bool = False,
                  parent=None, allow_scripts: bool = False, sil: tuple | None = None, live_feed=None,
                  case: tuple | None = None, service_settings: dict | None = None,
-                 debug=None, ground_link=None):
+                 debug=None, ground_link=None, cfs=None, in_own_process: bool = False):
         super().__init__(parent)
         self.scenario = scenario
         # A ground_link.session.LinkSettings: the run sends its telemetry to a ground tool and takes its commands.
         self.ground_link = ground_link
         self._session = None  # the GroundLinkSession, while the run goes on
+        # A cfs.session.CfsLink: the flight software of a spacecraft is on the Software Bus of a cFS.
+        self.cfs = cfs
+        self.cfs_message: int | None = None  # the message ID whose values the window shows
+        self.cfs_session = None  # the CfsSession, in the process of the run
+        self._in_own_process = in_own_process
         # A sweep point's settings of the run's service (engine.sweep_values.SERVICE_VALUES: the density
         # scale), built in as a sweep builds them (engine.sweep.fly); {} for every other run.
         self.service_settings = dict(service_settings or {})
@@ -208,15 +227,37 @@ class RunWorker(QThread):
         forced kill was never an option here).
         """
         self._cancel_requested.set()
+        if self.cfs_session is not None:
+            self.cfs_session.hurry()  # the steps to the next checkpoint do not wait for real time
         if self.debug is not None:
             self.debug.cancel()  # a paused debug run goes on to its end at once (TR-R5-04)
 
     def _should_cancel(self) -> bool:
         return self._cancel_requested.is_set() or (self.debug is not None and self.debug.should_cancel())
 
+    def is_cancelled(self) -> bool:
+        """Whether Cancel was asked for."""
+        return self._cancel_requested.is_set()
+
+    def own_process_arguments(self) -> dict:
+        """What the worker in the process of the run gets, beside the scenario."""
+        return {"model_base_dir": self.model_base_dir, "live": self.live, "allow_scripts": self.allow_scripts, "sil": self.sil,
+                "cfs": self.cfs}
+
     def run(self) -> None:
+        if self.cfs is not None and not self._in_own_process:
+            from .run_process import fly
+
+            try:
+                fly(self)
+            except Exception as exc:  # noqa: BLE001 -- a process error is reported, never raised into Qt
+                _logger.exception("The process of the run failed")
+                self.failed.emit(failure_text(exc))
+            return
         try:
-            if self.ground_link is None:
+            if self.cfs is not None:
+                self._run_with_cfs()
+            elif self.ground_link is None:
                 self._run()
             else:
                 self._run_with_link()
@@ -238,6 +279,19 @@ class RunWorker(QThread):
             return
         self.link_started.emit(self._session)
         with self._session:
+            self._run()
+
+    def _run_with_cfs(self) -> None:
+        self.phase.emit("Connecting to cFS")
+        try:
+            with FIRST_IMPORTS:
+                from ..cfs.session import CfsSession
+            session = CfsSession(self.cfs, self.scenario)
+        except (CfsError, ImportError) as exc:
+            self.failed.emit(str(exc))
+            return
+        with session:
+            self.cfs_session = session
             self._run()
 
     def _end_link(self, result) -> None:
@@ -286,6 +340,7 @@ class RunWorker(QThread):
                 service.journal = build_journal.BuildJournal()
                 service.live_feed = self.live_feed
                 service.ground_link = self._session
+                service.cfs = self.cfs_session
                 service.debug = self.debug  # None: a normal run, with no debug part (TR-4)
                 if scale is not None:  # a sweep point of the density scale (engine.sweep.fly)
                     service.build(initialize=False)
@@ -315,7 +370,7 @@ class RunWorker(QThread):
                     self._end_link(exc.partial_result)
                     self.cancelled.emit(self._marked(exc.partial_result, case_record), None)
                     return
-        except GroundLinkError as exc:  # no ground tool came, or a port is in use: said, and no fault of the app
+        except (GroundLinkError, CfsError) as exc:  # no ground tool came, or a port is in use: said, and no fault of the app
             self.failed.emit(str(exc))
             return
         except (Exception, SystemExit) as exc:  # noqa: BLE001 -- surface ANY failure (Basilisk's exit() too) to the GUI, never end the worker silently
@@ -342,8 +397,7 @@ class RunWorker(QThread):
     def _report(self, fraction: float, doing: str) -> None:
         """Send the phase ("Propagating: day 0.4 of 1") and the fraction."""
         total_days = float(self.scenario.sim_settings.duration_days)  # [day]
-        decimals = 1 if total_days >= 10.0 else 2  # a 1-day run moves in hundredths of a day
-        self.phase.emit(f"{doing}: day {fraction * total_days:.{decimals}f} of {total_days:g}")
+        self.phase.emit(f"{doing}: {_so_far(fraction, total_days)}")
         self.fraction.emit(float(fraction))
 
     def _on_step(self, number: int, total: int, command) -> None:
@@ -364,6 +418,8 @@ class RunWorker(QThread):
         name, options = self.sil
         if self._session is not None:
             options = replace(options, ground_link=self._session)
+        if self.cfs_session is not None:
+            options = replace(options, cfs=self.cfs_session)
         doing = [f"Propagating with {name}'s flight software in the loop"]
 
         def on_started(pid: int, hint: str) -> None:

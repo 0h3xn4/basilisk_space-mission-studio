@@ -119,6 +119,7 @@ class SavedRun:
     # run saved before this was kept (2.25.0 and earlier; audit HF-06).
     scenario_path: str | None = None
     ground_link: list = field(default_factory=list)  # what its ground link did, as in run.json
+    cfs: dict | None = None  # what its link to cFS did, as in run.json
 
     @property
     def scenario_name(self) -> str:
@@ -198,6 +199,8 @@ def save(root: str | Path, number: int, scenario: dict, result: ResultSet, epoch
         "warnings": list(result.warnings),
         # What the run's ground link did (ground_link.report.LinkReport), for each spacecraft; absent without one.
         **({"ground_link": [report.to_dict() for report in result.ground_link]} if result.ground_link else {}),
+        # What the run's link to cFS did (cfs.report.CfsReport); absent without one.
+        **({"cfs": result.cfs.to_dict()} if result.cfs is not None else {}),
         # Each warning's rule (engine.findings), or null: the text above is
         # what an older version reads.
         "warning_rules": [_rule_record(w) for w in result.warnings],
@@ -265,7 +268,7 @@ def _saved_run(run_id: str, record: dict, size_bytes: int) -> SavedRun:
                         _warnings(record.get("warnings", []), record.get("warning_rules")),
                         size_bytes, record.get("pinned") is True,
                         str(record["scenario_path"]) if isinstance(record.get("scenario_path"), str) else None,
-                        list(record.get("ground_link") or []))
+                        list(record.get("ground_link") or []), record.get("cfs"))
     except (KeyError, TypeError, ValueError) as exc:
         raise RunStoreError(f"{run_id}: {exc}") from exc
 
@@ -328,6 +331,7 @@ def load_result(root: str | Path, saved: SavedRun) -> ResultSet:
     except (OSError, ValueError, KeyError, TypeError) as exc:
         logger.warning("The traces of %s do not read back: %s", saved.run_id, exc)
     result.ground_link = _link_reports(saved)
+    result.cfs = _cfs_report(saved)
     return result
 
 
@@ -339,6 +343,18 @@ def _link_reports(saved: SavedRun) -> list:
     except (TypeError, ValueError, KeyError, AttributeError) as exc:
         logger.warning("The ground link of %s does not read back: %s", saved.run_id, exc)
         return []
+
+
+def _cfs_report(saved: SavedRun):
+    from ..cfs.report import CfsReport
+
+    if saved.cfs is None:
+        return None
+    try:
+        return CfsReport.from_dict(saved.cfs)
+    except (TypeError, ValueError, KeyError, AttributeError) as exc:
+        logger.warning("The link to cFS of %s does not read back: %s", saved.run_id, exc)
+        return None
 
 
 def set_pinned(root: str | Path, run_id: str, pinned: bool) -> SavedRun:

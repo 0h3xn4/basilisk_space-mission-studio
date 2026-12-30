@@ -897,6 +897,7 @@ BUILDERS = {
     "53": {"servicer": servicing_platform, "client": visiting_microsat},
     "54": {"carrier": carrier_satellite, "sat-1": deployed_microsat},
     "55": {"*": eo_satellite},
+    "56": {"*": lambda sc: sun_microsat(sc, drag_coeff=_FACET_CD)},
 }
 
 # Templates whose run must keep the spacecraft's own flat-plate (cannonball)

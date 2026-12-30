@@ -17,9 +17,16 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/model3d/raycast.py"
       - "SpaceMissionStudio/spacemissionstudio/thermal/**"
       - "SpaceMissionStudio/spacemissionstudio/ground_link/**"
+      - "SpaceMissionStudio/spacemissionstudio/cfs/**"
+      - "SpaceMissionStudio/spacemissionstudio/sil/**"
+      - "SpaceMissionStudio/spacemissionstudio/commands/cfs.py"
+      - "SpaceMissionStudio/spacemissionstudio/fsw_export/capture.py"
       - "SpaceMissionStudio/spacemissionstudio/fsw_export/packets.py"
       - "SpaceMissionStudio/spacemissionstudio/fsw_export/xtce.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/ground_link_*.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/cfs_*.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/main_window_cfs.py"
+      - "SpaceMissionStudio/spacemissionstudio/gui/run_process.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/main_window_ground_link.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/native_*.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/mission_view_*.py"
@@ -115,8 +122,10 @@ jobs:
           python -m pip install -c packaging/constraints-dev.txt space-packet-parser
           export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/ground_link"
           python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_second_reader.py \
-            cpp/tests/test_ground_link_run.py cpp/tests/test_ground_commands.py -q -n auto -p no:cacheprovider
-          python -m pytest tests/gui/test_ground_link_window.py -q -p no:cacheprovider
+            cpp/tests/test_ground_link_run.py cpp/tests/test_ground_commands.py cpp/tests/test_cfs_run.py \
+            cpp/tests/test_sil_exchange.py tests/test_sil.py tests/test_sil_commands.py tests/test_sil_trace.py \
+            tests/test_fsw_starters.py -q -n auto -p no:cacheprovider
+          python -m pytest tests/gui/test_ground_link_window.py tests/gui/test_cfs_window.py -q -p no:cacheprovider
       # Two ground tools with the files that the app writes for them (decision GL-48). They are downloaded for this
       # test and are in no package. AIT-Core needs an older Python than the app.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
@@ -325,16 +334,16 @@ jobs:
         env:
           SMS_GROUND_LINK_LIBRARY: C:/sms-native/spacemissionstudio/_native/ground_link
         run: |
-          python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_ground_link_run.py cpp/tests/test_ground_commands.py -q -p no:cacheprovider
+          python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_ground_link_run.py cpp/tests/test_ground_commands.py cpp/tests/test_cfs_run.py cpp/tests/test_sil_exchange.py tests/test_sil.py tests/test_sil_commands.py -q -p no:cacheprovider
           exit $LASTEXITCODE
       # A process of its own: a run of the window and a ground tool, in the window's own thread.
-      - name: The ground link in the window
+      - name: The ground link and cFS in the window
         if: ${{ !cancelled() && steps.native.outcome == 'success' }}
         shell: pwsh
         env:
           SMS_GROUND_LINK_LIBRARY: C:/sms-native/spacemissionstudio/_native/ground_link
         run: |
-          python -m pytest tests/gui/test_ground_link_window.py -q -p no:cacheprovider
+          python -m pytest tests/gui/test_ground_link_window.py tests/gui/test_cfs_window.py -q -p no:cacheprovider
           exit $LASTEXITCODE
       # The makers of Yamcs give no package for Windows, so the page has its own first step there (GL-66).
       - name: The steps for Windows of the how-to "See a run in a ground tool"

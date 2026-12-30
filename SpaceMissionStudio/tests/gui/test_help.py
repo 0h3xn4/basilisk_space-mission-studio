@@ -48,10 +48,10 @@ def test_the_bundled_model_pages_are_the_current_pages():
 
 
 def test_the_other_bundled_pages_are_the_current_pages():
-    """The same for the two pages of Help › Disclaimer and Sources (CRD-6) and the how-to that Run › Run opens."""
+    """The same for the two pages of Help › Disclaimer and Sources (CRD-6) and the how-tos that Run › Run opens."""
     from spacemissionstudio.gui.help_dialog import HELP_DIR
 
-    for name in ("docs/disclaimer.md", "docs/sources.md", "docs/user-manual/ground-link.md"):
+    for name in ("docs/disclaimer.md", "docs/sources.md", "docs/user-manual/ground-link.md", "docs/user-manual/cfs.md"):
         assert (HELP_DIR / name).read_bytes() == (_TOOL / name).read_bytes(), name
 
 

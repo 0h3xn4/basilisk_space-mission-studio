@@ -528,6 +528,27 @@ C++ in `cpp/ground_link`). It uses CCSDS space packets over TCP or UDP and an XT
 - Each command is recorded, and a repeat of the run with the record gives the
   same bits. See [The ground link](../models/ground-link.md).
 
+### NASA cFS
+
+A run can put the flight software of a spacecraft on the Software Bus of a
+NASA cFS (`spacemissionstudio.cfs`, C++ in `cpp/cfs`). It runs on the same
+computer.
+The user builds and starts the cFS.
+
+- The apps of cFS get the messages of the flight software at real time.
+- cFS commands the flight software: reset, on and off, parameters, modes, the
+  wheels and the instruments.
+- The clock of cFS shows the time of the scenario.
+- The app SC of cFS flies the commands of an operations plan.
+- The app LC of cFS decides the mode changes, when the scenario says so.
+- A run writes its messages to a file. A repeat from this file needs no cFS,
+  and gives the same bits.
+- The window shows the messages with their values, the commands and the
+  events while the run goes on. It writes C headers, tables and an XTCE file
+  for the scenario.
+- See [Connect a run to NASA cFS](../user-manual/cfs.md) and
+  [cFS on the Software Bus](../models/cfs.md).
+
 ### Software in the loop
 
 The run mode **SIL (flight software in the loop)** (or
@@ -769,7 +790,7 @@ The playback uses the shared time cursor. The view can show:
 
 - Four spacecraft "bus" templates: 100 kg ESPA-class, 150 kg
   microsatellite, 300 kg and 500 kg small satellites.
-- Fifty-five complete example scenarios. Most show one concept each,
+- Fifty-six complete example scenarios. Most show one concept each,
   several show a whole system, and four are starting points for your own
   mission. See the
   [template catalog](../../spacemissionstudio/scenarios/templates/README.md).
@@ -911,7 +932,7 @@ validation runs against GMAT, IERS and SOFA, and the compliance matrix.
   `tests/test_template_claims.py` runs templates 03, 07, 08, 10-14, 16,
   17, 19-24 and 26-47 in Basilisk. It checks the headline numbers that
   their descriptions quote. Template 25 runs in `tests/test_examples.py`.
-  `tests/test_golden_outputs.py` checks that all 55 templates still give
+  `tests/test_golden_outputs.py` checks that all 56 templates still give
   the outputs recorded in `tests/golden/`.
 - **The thermal model** is verified against closed forms, hand
   calculations and Basilisk's own `sensorThermal` module

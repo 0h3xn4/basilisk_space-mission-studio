@@ -644,10 +644,10 @@ def _licences_tool():
 
 
 def ground_tool_gate(dest: Path) -> None:
-    """Stops the build when the bundle has code of a ground tool (``check_no_ground_tool.py``)."""
+    """Stops the build when the bundle has code of a ground tool or of cFS (``check_no_ground_tool.py``)."""
     found = _tool(_PACKAGING / "check_no_ground_tool.py").findings(dest)
     if found:
-        raise SystemExit("code of a ground tool or a build tool in the bundle: " + "; ".join(found[:40]))
+        raise SystemExit("code of a ground tool, a build tool or NASA cFS in the bundle: " + "; ".join(found[:40]))
 
 
 #: The C++ libraries of the app (build_core.sh), and the check that the bundled Python can use each of them.
