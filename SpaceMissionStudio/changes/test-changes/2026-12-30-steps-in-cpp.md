@@ -1,0 +1,10 @@
+## The modules of each step in C++ (2026-12-30)
+
+- New `cpp/tests/test_native_step_modules.py`: each module in C++ against its
+  Python version, on random states. It also compares two whole runs with and
+  without the extension, and checks that no step calls Python. It
+  needs a build of `cpp/step_modules`, which the workflow "SpaceMissionStudio
+  C++" makes on Linux and on Windows.
+- `tests/test_windows_stack.py`, `tests/test_licences_tool.py`: the tests of
+  the ground link's folder in the setup run for each extension of Basilisk.
+  New: an extension that the bundled app cannot use stops the build.

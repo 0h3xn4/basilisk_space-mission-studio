@@ -38,6 +38,8 @@ these messages. The module runs at the task's default priority, after the
 
 from __future__ import annotations
 
+from typing import Any
+
 import math
 
 import numpy as np
@@ -74,7 +76,10 @@ class _PythonAccess(sysModel.SysModel):
             out.write(access, CurrentSimNanos, self.moduleID)
 
 
-class GeodeticAccess(step_modules.base("GeodeticAccess", _PythonAccess)):
+_GeodeticAccess: Any = step_modules.base("GeodeticAccess", _PythonAccess)
+
+
+class GeodeticAccess(_GeodeticAccess):
     """One station's access to every spacecraft, from the geodetic elevation."""
 
     latitudes = (0.0, 0.0)  # [rad] the station's geocentric and geodetic one

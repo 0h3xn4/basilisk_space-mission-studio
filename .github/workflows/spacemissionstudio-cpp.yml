@@ -9,6 +9,10 @@ on:
     paths: &paths
       - "SpaceMissionStudio/cpp/**"
       - "SpaceMissionStudio/spacemissionstudio/engine_host.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/step_modules.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/planet_rotation.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/mid_step.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/geodetic_*.py"
       - "SpaceMissionStudio/spacemissionstudio/native.py"
       - "SpaceMissionStudio/spacemissionstudio/model3d/raycast.py"
       - "SpaceMissionStudio/spacemissionstudio/thermal/**"
@@ -96,6 +100,12 @@ jobs:
           export SMS_CORE_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/libsms_core.so"
           python -m pytest cpp/tests/test_same_results.py tests/test_thermal_*.py tests/test_model_raycast.py \
             -q -n auto -p no:cacheprovider
+      # The modules in C++ and in Python side by side, then the tests of their runs with the C++ ones (decision STEP-1).
+      - name: The modules of each step give the results of the Python ones
+        run: |
+          export SMS_STEP_MODULES_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/step_modules"
+          python -m pytest cpp/tests/test_native_step_modules.py tests/test_planet_rotation.py tests/test_prince_dormand.py \
+            tests/test_build_journal.py tests/test_pipeline.py -q -n auto -p no:cacheprovider
       # The extension of Basilisk makes the packets that the description gives, and a reader that is not ours reads
       # them with the XTCE file of every template (decision GL-28). The reader is in no package.
       - name: The ground link's packets, and an independent reader of them
@@ -298,6 +308,17 @@ jobs:
       - name: No Microsoft runtime file in the ground link
         env: *msys
         run: python cpp/tests/windows_dlls.py C:/sms-native/spacemissionstudio/_native/ground_link/_sms_ground_link.pyd
+      - name: No Microsoft runtime file in the modules of each step
+        env: *msys
+        run: python cpp/tests/windows_dlls.py C:/sms-native/spacemissionstudio/_native/step_modules/_sms_step_modules.pyd
+      - name: The modules of each step in Basilisk
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        shell: pwsh
+        env:
+          SMS_STEP_MODULES_LIBRARY: C:/sms-native/spacemissionstudio/_native/step_modules
+        run: |
+          python -m pytest cpp/tests/test_native_step_modules.py tests/test_planet_rotation.py -q -p no:cacheprovider
+          exit $LASTEXITCODE
       - name: The ground link's packets in Basilisk
         if: ${{ !cancelled() && steps.native.outcome == 'success' }}
         shell: pwsh

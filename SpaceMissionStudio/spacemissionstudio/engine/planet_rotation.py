@@ -56,6 +56,8 @@ Moon's and Mercury's (:func:`engine.gravity_field.frame_turns`).
 
 from __future__ import annotations
 
+from typing import Any
+
 import math
 
 import numpy as np
@@ -133,7 +135,10 @@ class _PythonPlanetOrientation(sysModel.SysModel):
         self.planetOutMsg.write(payload, CurrentSimNanos, self.moduleID)
 
 
-class MidStepPlanetOrientation(step_modules.base("MidStepPlanetOrientation", _PythonPlanetOrientation)):
+_MidStepPlanetOrientation: Any = step_modules.base("MidStepPlanetOrientation", _PythonPlanetOrientation)
+
+
+class MidStepPlanetOrientation(_MidStepPlanetOrientation):
     """Copies a ``SpicePlanetStateMsg`` with ``J20002Pfix`` moved to the
     middle of the integration step and ``J20002Pfix_dot`` set to zero.
     ``exact`` turns the orientation by its rate (:func:`rotated`) instead
@@ -174,7 +179,10 @@ class _PythonRenamedPlanet(sysModel.SysModel):
         self.planetOutMsg.write(payload, CurrentSimNanos, self.moduleID)
 
 
-class RenamedPlanetState(step_modules.base("RenamedPlanetState", _PythonRenamedPlanet)):
+_RenamedPlanetState: Any = step_modules.base("RenamedPlanetState", _PythonRenamedPlanet)
+
+
+class RenamedPlanetState(_RenamedPlanetState):
     """Copies a ``SpicePlanetStateMsg`` under another ``PlanetName``.
     Basilisk's ``eclipse`` knows the planets' radii by name and takes any
     other body only as ``"custom"`` with its ``rEqCustom``."""

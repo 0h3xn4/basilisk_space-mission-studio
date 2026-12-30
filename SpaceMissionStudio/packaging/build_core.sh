@@ -22,6 +22,8 @@
 #   sms_pages   the scenario's forms (cpp/controls, cpp/pages, decision CPP-12)
 #   ground_link the ground link, an extension of Basilisk (cpp/ground_link,
 #               decision GL-28), as a folder of one library and two .py files
+#   step_modules  the modules of a run that work in each step, an extension
+#               of Basilisk too (cpp/step_modules, decision STEP-1)
 #
 # Usage:
 #   ./build_core.sh FOLDER
@@ -81,11 +83,11 @@ install_library() {  # FILE FOLDER: checks FILE and puts it into FOLDER, without
 for name in libsms_core libsms_plots libsms_view3d libsms_style libsms_pages; do
     install_library "$build/cpp/bin/$name.$library" "$package/_native"
 done
-# The extension has a build of its own: it needs Basilisk's bsk-sdk, SWIG, NumPy and Python, and no Qt.
-build_ground_link() {
+# The extensions have a build of their own: they need Basilisk's bsk-sdk, SWIG, NumPy and Python, and no Qt.
+extension_tools() {
     local python="${SMS_PYTHON:-python3}"
     "$python" -c "import sys; sys.exit(sys.version_info[:2] != (3, 14))" \
-        || { echo "the ground link needs Python 3.14, $python is $("$python" --version)" >&2; exit 1; }
+        || { echo "an extension of Basilisk needs Python 3.14, $python is $("$python" --version)" >&2; exit 1; }
     local tools="$build/tools" name
     local install=("$python" -m pip install --quiet --disable-pip-version-check)
     "$python" -m pip --version >/dev/null 2>&1 || install=(uv pip install --quiet --python "$python")  # as build_wheel.sh
@@ -94,14 +96,20 @@ build_ground_link() {
     [ -n "$windows" ] || wanted+=(numpy swig)
     for name in "${wanted[@]}"; do grep "^$name==" "$script_dir/constraints-extension-hashes.txt"; done > "$build/tools.txt"
     "${install[@]}" --require-hashes --only-binary :all: --no-deps --target "$tools" -r "$build/tools.txt"
+}
+# build_extension FOLDER MODULE: the module of cpp/FOLDER, into the package's _native/FOLDER.
+build_extension() {
+    local python="${SMS_PYTHON:-python3}" tools="$build/tools" folder="$1" module="$2"
+    [ -d "$tools" ] || extension_tools
     [ -z "$windows" ] || tools=$(cygpath -m "$tools")
     export PYTHONPATH="$tools"
-    cmake ${windows:+-G Ninja} -S "$cpp/ground_link" -B "$build/link" \
+    cmake ${windows:+-G Ninja} -S "$cpp/$folder" -B "$build/$folder" \
         -DPython3_EXECUTABLE="$("$python" -c "import pathlib, sys; print(pathlib.Path(sys.executable).as_posix())")" >/dev/null
-    cmake --build "$build/link" --parallel
+    cmake --build "$build/$folder" --parallel
     unset PYTHONPATH
-    install_library "$build/link/ground_link/_sms_ground_link.$extension" "$package/_native/ground_link"
-    install -m 644 "$build/link/ground_link/sms_ground_link.py" "$build/link/ground_link/_bsk_compatibility.py" \
-        "$package/_native/ground_link/"
+    install_library "$build/$folder/$folder/_$module.$extension" "$package/_native/$folder"
+    install -m 644 "$build/$folder/$folder/$module.py" "$build/$folder/$folder/_bsk_compatibility.py" \
+        "$package/_native/$folder/"
 }
-if [ -d "$cpp/ground_link" ]; then build_ground_link; else echo "no ground link in this release's C++ code"; fi
+if [ -d "$cpp/ground_link" ]; then build_extension ground_link sms_ground_link; else echo "no ground link in this release's C++ code"; fi
+if [ -d "$cpp/step_modules" ]; then build_extension step_modules sms_step_modules; fi

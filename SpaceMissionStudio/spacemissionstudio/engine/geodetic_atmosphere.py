@@ -38,6 +38,8 @@ that yet (decision B213-6).
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
@@ -77,7 +79,10 @@ class _PythonProxy(sysModel.SysModel):
         self.scStateOutMsg.write(payload, CurrentSimNanos, self.moduleID)
 
 
-class GeodeticProxy(step_modules.base("GeodeticProxy", _PythonProxy)):
+_GeodeticProxy: Any = step_modules.base("GeodeticProxy", _PythonProxy)
+
+
+class GeodeticProxy(_GeodeticProxy):
     """Writes a copy of a spacecraft state message whose position is
     :func:`geodesy.atmosphere_proxy_position` of the real one."""
 

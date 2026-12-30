@@ -28,13 +28,13 @@ fails when they are different.
 | `check_ground_link.py` | After an install, runs one minute of template 07 with the ground link and receives its packets: all must arrive, and the results must be those of a run without the link (decision GL-67) |
 | `check_no_ground_tool.py` | Fails when a wheel or the bundled Python has code of a ground tool, such as Yamcs or AIT-Core, or a tool that builds the ground link. `bundle_python.py` runs it for both installers, and the licence workflow for the wheel (decision GL-63) |
 | `build_deb.sh` | Builds the Linux `.deb` |
-| `build_core.sh` | Builds the C++ calculations, plots, 3D views, look and forms of the two installers (decisions CPP-7 to CPP-12), and the ground link (decision GL-28). On Linux it needs GCC, CMake, Python 3.14 and `libgl-dev`, on Windows the packages of `windows/gcc/packages.lock` (decision WIN-9) |
+| `build_core.sh` | Builds the C++ calculations, plots, 3D views, look and forms of the two installers (decisions CPP-7 to CPP-12), the ground link (decision GL-28) and the modules of each step (decision STEP-1). On Linux it needs GCC, CMake, Python 3.14 and `libgl-dev`, on Windows the packages of `windows/gcc/packages.lock` (decision WIN-9) |
 | `qt_for_cpp.sh` | Downloads Qt with its headers, in the version of the pinned PySide6, for `build_core.sh` |
 | `windows/spacemissionstudio.iss` | The Inno Setup script of the Windows setup program |
 | `windows/spacemissionstudio.ico` | The icon of the setup program and its shortcuts. `make_ico.py` makes it from `gui/icons.py`. |
 | `build_wheel.sh`, `build_wheel.ps1` | Build the wheel and the sdist (`python -m build`) with the pinned build tools, in a private environment |
 | `constraints-build.txt`, `constraints-build-hashes.txt` | The build tools (`build`, `setuptools` and what they need) with the SHA-256 of their files (`hash_constraints.py --build-tools`) |
-| `constraints-extension.txt`, `constraints-extension-hashes.txt` | The tools that build the ground link for `build_core.sh` (Basilisk's `bsk-sdk`, SWIG, NumPy) with the SHA-256 of their files (`hash_constraints.py --extension-tools`). They are in no package |
+| `constraints-extension.txt`, `constraints-extension-hashes.txt` | The tools that build the extensions of Basilisk for `build_core.sh` (Basilisk's `bsk-sdk`, SWIG, NumPy) with the SHA-256 of their files (`hash_constraints.py --extension-tools`). They are in no package |
 | `install.sh`, `install.ps1` | Install from a clone into a private folder, with a launcher |
 | `spacemissionstudio.desktop.in` | The desktop entry template of `install.sh` |
 | `linux/io.github._0h3xn4.SpaceMissionStudio.metainfo.xml.in`, `metainfo.py` | The AppStream metadata of the `.deb` |

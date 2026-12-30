@@ -43,6 +43,8 @@ eclipse edge by well under a second.
 
 from __future__ import annotations
 
+from typing import Any
+
 import math
 
 import numpy as np
@@ -128,7 +130,10 @@ class _PythonMidStep(sysModel.SysModel):
         self.scStateOutMsg.write(payload, CurrentSimNanos, self.moduleID)
 
 
-class MidStepState(step_modules.base("MidStepState", _PythonMidStep)):
+_MidStepState: Any = step_modules.base("MidStepState", _PythonMidStep)
+
+
+class MidStepState(_MidStepState):
     """Copies an ``SCStatesMsg`` with the position and velocity moved half a
     dynamics step forward on the Kepler orbit about the central body (the
     state relative to it: ``r_BN_N`` is central-body-centred, as
