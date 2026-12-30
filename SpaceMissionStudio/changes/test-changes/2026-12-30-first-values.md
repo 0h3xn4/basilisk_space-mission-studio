@@ -2,7 +2,8 @@
 
 - `cpp/tests/test_view3d.cpp`: the body rate has a total row now, and the
   closed orbit of the test run has the inclination too. The sheets are taller,
-  so `theSheetsKeepInsideTheView` uses other heights. The numbers that these
+  so `theSheetsKeepInsideTheView` takes its
+  heights from the boxes, which depend on the fonts of the machine. The numbers that these
   tests compare are the same.
 - New: `theFirstValuesAreThoseTheScenarioIsAbout` checks the six lowest ranks,
   the pointing error for each aim, the partner's distance and a missing
