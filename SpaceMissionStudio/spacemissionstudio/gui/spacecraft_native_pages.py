@@ -233,6 +233,7 @@ def _fill_attitude(form, page) -> None:
     form._refresh_fsw_hint()
     form._new_controller_group()
     page.put("controller group", form.controller_group)
+    form._show_control_groups()
 
 
 def _fill_navigation(form, page) -> None:

@@ -117,10 +117,12 @@ def needs_app_controller(section) -> bool:
 
 
 def build_control(scSim, task_name: str, tag: str, section, guid: tuple[Any, str], veh_config_msg, step_s: float,
-                  inertia_kg_m2, sc_index: int, app_controller=None, rw_config_msg=None, rw_speed_msg=None):
+                  inertia_kg_m2, sc_index: int, app_controller=None, rw_config_msg=None, rw_speed_msg=None,
+                  inertia_paths: str = ""):
     """Adds the chain's control modules. ``guid`` is the guidance message and
     its name; ``app_controller`` the ``mrpFeedback`` when
-    :func:`needs_app_controller`. Returns the module that writes the torque
+    :func:`needs_app_controller`; ``inertia_paths`` the fields that the
+    inertia comes from. Returns the module that writes the torque
     command."""
     newest = {"AttGuidMsg": guid}
     last = app_controller
@@ -138,7 +140,8 @@ def build_control(scSim, task_name: str, tag: str, section, guid: tuple[Any, str
             if build_journal.enabled():
                 build_journal.record(module, "h", step_s, build_journal.FIELD,
                                      "sim_settings (the flight software's step)", unit="s")
-        _connect_vehicle(module, config.module, tag, veh_config_msg, rw_config_msg, rw_speed_msg)
+        _connect_vehicle(module, config.module, tag, veh_config_msg, rw_config_msg, rw_speed_msg, inertia_kg_m2,
+                         inertia_paths or f"spacecraft[{sc_index}].inertia_kg_m2")
         scSim.AddModelToTask(task_name, module)
         newest[spec.output] = (getattr(module, _OUTPUTS[spec.output]), f"{module.ModelTag}.{_OUTPUTS[spec.output]}")
         if spec.output == "CmdTorqueBodyMsg":
@@ -146,7 +149,8 @@ def build_control(scSim, task_name: str, tag: str, section, guid: tuple[Any, str
     return last
 
 
-def _connect_vehicle(module, kind: str, tag: str, veh_config_msg, rw_config_msg, rw_speed_msg) -> None:
+def _connect_vehicle(module, kind: str, tag: str, veh_config_msg, rw_config_msg, rw_speed_msg, inertia_kg_m2,
+                     inertia_paths: str) -> None:
     """The inertia and the wheels, for the modules that read them."""
     from . import fsw
 
@@ -156,6 +160,10 @@ def _connect_vehicle(module, kind: str, tag: str, veh_config_msg, rw_config_msg,
         if record is not None:
             record(module, "vehConfigInMsg", fsw.VEHICLE_CONFIG_LINK, build_journal.ENGINE_DEFAULT,
                    "engine.fsw: the inertia of the flight software")
+            if inertia_kg_m2 is not None:  # the values of that message, which an exported script writes
+                record(module, "vehConfigInMsg.ISCPntB_B", [float(v) for v in inertia_kg_m2], build_journal.FIELD,
+                       f"{inertia_paths} (the hub's inertia and the undeflected arrays', "
+                       "engine.solar_arrays.fsw_inertia_kg_m2)", unit="kg*m^2")
     if kind in _READS_WHEELS and rw_config_msg is not None:
         module.rwParamsInMsg.subscribeTo(rw_config_msg)
         module.rwSpeedsInMsg.subscribeTo(rw_speed_msg)
