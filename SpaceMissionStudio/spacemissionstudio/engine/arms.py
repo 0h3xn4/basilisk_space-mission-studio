@@ -92,6 +92,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -459,147 +460,157 @@ def _column(vector) -> list:
 
 
 class _Plan:
-    """The moves of one chain: at the start of each it writes the
-    joint's next target to its profiler and sets how long the profiler
-    speeds up for it. A joint that a spring opens has no profiler: the
-    target is its spring's own reference. It holds the joints that wait
-    for their one move, latches those that latch, and tells the cells
-    of each segment when they are uncovered."""
+    """``MovePlan`` of ``cpp/step_modules``, for an install without it
+    (decision STEP-1). At the start of each move it writes the joint's next
+    target to its profiler. A joint that a spring opens has no profiler:
+    the target is its spring's own reference. It holds the joints that wait
+    for their one move, latches those that latch, and tells the cells of
+    each segment when they are uncovered."""
 
-    # What the Basilisk module (:func:`_plan_class`) sets.
     moduleID: int
-    moves: list
-    springs: list
-    latches: list
-    coversCells: list
-    targetOutMsgs: list
-    latchOutMsgs: list
-    jointInMsgs: list
-    cellsOutMsgs: list
-    lockOutMsg: Any
-    latchedOutMsg: Any
-    _segments: list
-    _starts: list
-    _profilers: list
-    _effector: Any
-    _hinged: bool
-    _payloads: dict  # the classes of its messages' contents
+    _messaging: Any  # Basilisk's messages
+    _name: str  # the message with a joint's position
+    _field: str  # the position in it
 
-    def _clear(self) -> None:
-        self._next = [0] * len(self._segments)  # each joint's next move
-        self._held = [segment.held_first for segment in self._segments]
-        self._latched = [False] * len(self._segments)
+    def __init__(self):
+        super().__init__()
+        self.lockOutMsg = self._messaging.ArrayEffectorLockMsg()  # the joints held for their move
+        self.latchedOutMsg = self._messaging.ArrayEffectorLockMsg()  # the joints that have latched
+        self.targetOutMsgs, self.latchOutMsgs, self.jointInMsgs, self.cellsOutMsgs = [], [], [], []
+        self._joints: list = []
+
+    def addJoint(self, starts, targets, start):
+        self._joints.append(SimpleNamespace(starts=starts, targets=targets, start=start, next=0, held=False, latched=False))
+        self.targetOutMsgs.append(getattr(self._messaging, self._name)())
+        self.latchOutMsgs.append(getattr(self._messaging, self._name)())  # where the joint latched, its latch's reference
+        self.jointInMsgs.append(getattr(self._messaging, f"{self._name}Reader")())  # linked where the joint latches
+        self.cellsOutMsgs.append(self._messaging.DeviceStatusMsg())
+
+    def setJoint(self, joint, held, covers, latches, way, reach):
+        one = self._joints[joint]
+        one.held_first, one.held, one.covers, one.latches, one.way, one.reach = held, held, covers, latches, way, reach
 
     def _write(self, message, position: float, now: int) -> None:
         """``position`` in [rad] or [m]."""
-        payload = self._payloads["position"]()
-        setattr(payload, "theta" if self._hinged else "rho", position)
+        payload = getattr(self._messaging, f"{self._name}Payload")()
+        setattr(payload, self._field, position)
         message.write(payload, now, self.moduleID)
-
-    def _si(self, position: float) -> float:
-        return math.radians(position) if self._hinged else float(position)
 
     def _write_flags(self, now: int) -> None:
         """What is held, what has latched, and whose cells are lit."""
-        for flags, message in ((self._held, self.lockOutMsg), (self._latched, self.latchedOutMsg)):
-            payload = self._payloads["flags"]()
+        for flags, message in (([joint.held for joint in self._joints], self.lockOutMsg),
+                               ([joint.latched for joint in self._joints], self.latchedOutMsg)):
+            payload = self._messaging.ArrayEffectorLockMsgPayload()
             payload.effectorLockFlag = [int(flag) for flag in flags]
             message.write(payload, now, self.moduleID)
-        for index, message in enumerate(self.cellsOutMsgs):
-            status = self._payloads["status"]()
-            status.deviceStatus = int(not self.coversCells[index] or self._next[index] > 0)
+        for joint, message in zip(self._joints, self.cellsOutMsgs):
+            status = self._messaging.DeviceStatusMsgPayload()
+            status.deviceStatus = int(not joint.covers or joint.next > 0)
             message.write(status, now, self.moduleID)
 
     def Reset(self, CurrentSimNanos):
-        self._clear()
-        for index, segment in enumerate(self._segments):
+        for index, joint in enumerate(self._joints):
+            joint.next, joint.held, joint.latched = 0, joint.held_first, False
             for message in (self.targetOutMsgs[index], self.latchOutMsgs[index]):
-                self._write(message, self._si(segment.start), CurrentSimNanos)
+                self._write(message, joint.start, CurrentSimNanos)
         self._write_flags(CurrentSimNanos)
 
     def UpdateState(self, CurrentSimNanos):
-        for index in range(len(self._segments)):
-            number = self._next[index]
-            if number < len(self.moves[index]) and CurrentSimNanos >= self._starts[index][number]:
-                self._start_move(index, number, CurrentSimNanos)
-            elif number and self.latches[index] is not None and not self._latched[index]:
-                self._latch_when_there(index, CurrentSimNanos)
+        for index, joint in enumerate(self._joints):
+            if joint.next < len(joint.starts) and CurrentSimNanos >= joint.starts[joint.next]:
+                self.prepare(index, joint.next)
+                self._write(self.targetOutMsgs[index], joint.targets[joint.next], CurrentSimNanos)
+                joint.next, joint.held = joint.next + 1, False
+            elif joint.next and joint.latches and not joint.latched:
+                position = getattr(self.jointInMsgs[index](), self._field)  # [rad] or [m]
+                if (joint.targets[0] - position) * joint.way > joint.reach:
+                    continue
+                self._write(self.latchOutMsgs[index], position, CurrentSimNanos)
+                self.hold(index)
+                joint.latched = True
         self._write_flags(CurrentSimNanos)
 
-    def _start_move(self, index: int, number: int, now: int) -> None:
-        target = self.moves[index][number][1]
-        before = self.moves[index][number - 1][1] if number else self._segments[index].start
-        if not self.springs[index]:
-            self._profilers[index].setCoastOptionBangDuration(bang_duration(self._segments[index], target - before))
-        self._write(self.targetOutMsgs[index], self._si(target), now)
-        self._next[index] = number + 1
-        self._held[index] = False
+    def prepare(self, joint: int, move: int) -> None:
+        """At the start of a move of a joint."""
 
-    def _latch_when_there(self, index: int, now: int) -> None:
-        """Latch the joint when it is at its target or past it: it is
-        held where it is, so that the latch adds no energy."""
-        segment, state = self._segments[index], self.jointInMsgs[index]()
-        position = state.theta if self._hinged else state.rho  # [rad] or [m]
-        target = self.moves[index][0][1]
-        reach = self._si(LATCH_REACH["hinged" if self._hinged else "sliding"])
-        way = math.copysign(1.0, target - segment.start)
-        if (self._si(target) - position) * way > reach:
-            return
-        body = getattr(self._effector, _NAMES["hinged" if self._hinged else "sliding"]["body"])(index)
-        body.setK(self.latches[index][0])
-        body.setC(self.latches[index][1])
-        self._write(self.latchOutMsgs[index], position, now)
-        reference = _NAMES["hinged" if self._hinged else "sliding"]["reference"]
-        getattr(self._effector, reference)[index].subscribeTo(self.latchOutMsgs[index])
-        self._latched[index] = True
+    def hold(self, joint: int) -> None:
+        """Once a joint has latched."""
 
 
-def _plan_class():
+def _plan_class(hinged: bool):
     import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import messaging, sysModel
     from Basilisk.utilities import macros
 
-    class MovePlanModule(_Plan, sysModel.SysModel):
-        """The Basilisk module of :class:`_Plan`."""
+    from . import step_modules
+
+    name, message, value = (("HingedMovePlan", "HingedRigidBodyMsg", "theta") if hinged else
+                            ("SlidingMovePlan", "LinearTranslationRigidBodyMsg", "rho"))
+    names = _NAMES["hinged" if hinged else "sliding"]
+    base: Any = step_modules.base(name, type(name, (_Plan, sysModel.SysModel),
+                                             {"_messaging": messaging, "_name": message, "_field": value}))
+
+    def si(position: float) -> float:
+        return math.radians(position) if hinged else float(position)
+
+    class MovePlanModule(base):
+        """The moves of one chain. Only the start of a move and a latch run
+        Python, for what they change in other modules of Basilisk."""
+
+        moves: list = []
+        springs: list = []
+        latches: list = []  # each joint's spring and damper once it has latched, None when it does not latch
+        coversCells: list = []
+        _segments: list = []
+        _profilers: list = []
+        _effector: Any = None
 
         def __init__(self, name: str, segments: list, profilers: list, effector):
             super().__init__()
             self.ModelTag = name
-            self._segments = list(segments)
+            self._segments, self._profilers, self._effector = list(segments), list(profilers), effector
             self.moves = [[[float(v) for v in move] for move in segment.moves] for segment in segments]
-            self._starts = [[macros.sec2nano(start_s) for start_s, _target in moves] for moves in self.moves]  # [ns]
             self.springs = [segment.drive == "spring" for segment in segments]
-            #: Each joint's spring and damper once it has latched, None when it does not latch.
             self.latches = [list(spring_damper(segments, index, latched=True)) if segment.latches else None
                             for index, segment in enumerate(segments)]
             self.coversCells = [bool(segment.cells_covered_until_move) for segment in segments]
-            self._profilers, self._effector = list(profilers), effector
-            self._hinged = is_hinged(segments[0])
-            message, reader = ((messaging.HingedRigidBodyMsg, messaging.HingedRigidBodyMsgReader) if self._hinged else
-                               (messaging.LinearTranslationRigidBodyMsg, messaging.LinearTranslationRigidBodyMsgReader))
-            self._payloads = {"position": (messaging.HingedRigidBodyMsgPayload if self._hinged
-                                           else messaging.LinearTranslationRigidBodyMsgPayload),
-                              "flags": messaging.ArrayEffectorLockMsgPayload, "status": messaging.DeviceStatusMsgPayload}
-            self.targetOutMsgs = [message() for _segment in segments]
-            self.latchOutMsgs = [message() for _segment in segments]  # where each joint latched, its latch's reference
-            self.jointInMsgs = [reader() for _segment in segments]  # linked where a joint latches
-            self.lockOutMsg = messaging.ArrayEffectorLockMsg()  # the joints held for their move
-            self.latchedOutMsg = messaging.ArrayEffectorLockMsg()  # the joints that have latched
-            self.cellsOutMsgs = [messaging.DeviceStatusMsg() for _segment in segments]
-            self._clear()
+            for index, segment in enumerate(segments):
+                moves = self.moves[index]
+                self.addJoint([macros.sec2nano(start_s) for start_s, _target in moves],
+                              [si(target) for _start_s, target in moves], si(segment.start))
+                # Past its target from the start's side, or nearer than the reach: so the latch finds it.
+                way = math.copysign(1.0, moves[0][1] - segment.start) if moves else 1.0
+                self.setJoint(index, bool(segment.held_first), self.coversCells[index], self.latches[index] is not None,
+                              way, si(LATCH_REACH["hinged" if hinged else "sliding"]))
+
+        def prepare(self, joint: int, move: int) -> None:
+            """How long the joint's profiler speeds up for the move."""
+            if self.springs[joint]:
+                return
+            before = self.moves[joint][move - 1][1] if move else self._segments[joint].start
+            distance = self.moves[joint][move][1] - before
+            self._profilers[joint].setCoastOptionBangDuration(bang_duration(self._segments[joint], distance))
+
+        def hold(self, joint: int) -> None:
+            """The latch: a stiff spring where the joint is, so it adds no
+            energy."""
+            body = getattr(self._effector, names["body"])(joint)
+            body.setK(self.latches[joint][0])
+            body.setC(self.latches[joint][1])
+            getattr(self._effector, names["reference"])[joint].subscribeTo(self.latchOutMsgs[joint])
 
     return MovePlanModule
 
 
-_PLAN = None
+_PLANS: dict = {}  # the classes, for hinged and for sliding joints
 
 
 def MovePlan(name: str, segments: list, profilers: list, effector):  # noqa: N802 -- a Basilisk module
     """A :class:`MovePlanModule` (built on first use: Basilisk)."""
-    global _PLAN
-    if _PLAN is None:
-        _PLAN = _plan_class()
-    return _PLAN(name, segments, profilers, effector)
+    hinged = is_hinged(segments[0])
+    if hinged not in _PLANS:
+        _PLANS[hinged] = _plan_class(hinged)
+    return _PLANS[hinged](name, segments, profilers, effector)
 
 
 def make_effector(tag: str, segments: list):
@@ -739,9 +750,9 @@ def build_chain(scSim, task_name: str, tag: str, sc_config, sc_object, field_nam
     chain = Chain(dict(KINDS)[field_name], segments, effector, plan, profilers)
     if any(segment.held_first for segment in segments):
         effector.motorLockInMsg.subscribeTo(plan.lockOutMsg)
-        for index, joint_in_msg in enumerate(plan.jointInMsgs):
-            if segments[index].latches:
-                joint_in_msg.subscribeTo(chain.state_message(index))
+        for index, segment in enumerate(segments):
+            if segment.latches:
+                plan.jointInMsgs[index].subscribeTo(chain.state_message(index))
     for index, profiler in enumerate(profilers):
         if profiler is not None:
             scSim.AddModelToTask(task_name, profiler, PROFILER_PRIORITY)

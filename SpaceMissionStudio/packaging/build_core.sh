@@ -22,6 +22,8 @@
 #   sms_pages   the scenario's forms (cpp/controls, cpp/pages, decision CPP-12)
 #   ground_link the ground link, an extension of Basilisk (cpp/ground_link,
 #               decision GL-28), as a folder of one library and two .py files
+#   step_modules  the modules of a run that work in each step, an extension
+#               of Basilisk too (cpp/step_modules, decision STEP-1)
 #   controller  the user's own controller, an extension of Basilisk too
 #               (cpp/controller, decision CTL-7), as such a folder
 #
@@ -112,4 +114,5 @@ build_extension() {
         "$package/_native/$folder/"
 }
 if [ -d "$cpp/ground_link" ]; then build_extension ground_link sms_ground_link; else echo "no ground link in this release's C++ code"; fi
+if [ -d "$cpp/step_modules" ]; then build_extension step_modules sms_step_modules; fi
 if [ -d "$cpp/controller" ]; then build_extension controller designedController; fi

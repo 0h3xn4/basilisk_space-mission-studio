@@ -670,6 +670,12 @@ from spacemissionstudio.ground_link.extension import extension
 if extension() is None:
     raise SystemExit("the bundled app cannot use the ground link's extension of Basilisk")
 """
+#: And for the modules of each step (decision STEP-1): without them the app would only be slower.
+_STEP_CHECK = """
+from spacemissionstudio.engine.step_modules import extension
+if extension() is None:
+    raise SystemExit("the bundled app cannot use its C++ modules of a run's steps")
+"""
 
 
 #: And for the user's own controller (decision CTL-7): extension() raises where it cannot be used.
@@ -692,6 +698,11 @@ def add_native_libraries(python: Path, dest: Path, folder: Path) -> list[str]:
         shutil.copytree(folder / "ground_link", target, dirs_exist_ok=True)
         added.append(target.relative_to(dest).as_posix())
         run_python(python, _EXTENSION_CHECK)
+    if (folder / "step_modules").is_dir():
+        target = package / "_native" / "step_modules"
+        shutil.copytree(folder / "step_modules", target, dirs_exist_ok=True)
+        added.append(target.relative_to(dest).as_posix())
+        run_python(python, _STEP_CHECK)
     if (folder / "controller").is_dir():
         target = package / "_native" / "controller"
         shutil.copytree(folder / "controller", target, dirs_exist_ok=True)

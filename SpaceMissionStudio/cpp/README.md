@@ -36,6 +36,11 @@ The modules of `cfs/` are in the same extension: they put a run on the Software 
 program, step by step (`spacemissionstudio/sil/native.py`, decision CFS-45). An install without it uses the Python
 exchange (`sil/bridge.py`), with the same results.
 
+`step_modules/` is an extension of Basilisk too: the app's own modules that work in each step of a run
+(`spacemissionstudio/engine/step_modules.py`, decision STEP-1). `SMS_STEP_MODULES_LIBRARY` names the folder of your
+own build. An install without it uses the Python modules, which give the same numbers and need more time.
+`SMS_STEP_MODULES_LIBRARY=none` does the same, to compare.
+
 `controller/` is an extension of Basilisk too: a user's own attitude controller, a module in C
 (`spacemissionstudio/engine/controller_extension.py`, decision CTL-7). Its source is in the Python package,
 `spacemissionstudio/fsw_export/app_modules`, because the flight software export writes it into its projects.
@@ -54,6 +59,7 @@ controller until you build it.
 | `pages/` | The app's pages, each a `Form`, and `sms_pages`: the same for today's PySide6 window | Qt Widgets |
 | `link/` | The packets of a link to another program, without Basilisk and without a socket | Standard C++20 |
 | `ground_link/` | The ground link, with a build of its own | Basilisk's `bsk-sdk`, SWIG, NumPy, Python 3.14 |
+| `step_modules/` | The app's modules that work in each step of a run, with a build of its own | The same |
 | `controller/` | A user's own attitude controller, with a build of its own | The same |
 | `cfs/` | The link to NASA cFS: `cfs_message.h` and `adapter.c` in C99 without Basilisk, and the modules of a run | C99; for the modules the same as `ground_link/` |
 | `sil/` | The exchange with a flight software program: the socket or pipes, the frames, the faults, the residuals, the traces and the pace | C++20; for the module the same as `ground_link/` |
@@ -114,6 +120,14 @@ SMS_GROUND_LINK_LIBRARY=/tmp/link/ground_link SMS_CFS=/tmp/cFS/build-native_std/
   python -m pytest cpp/tests/test_cfs_real.py
 ```
 
+The modules of each step, with the same tools:
+
+```bash
+PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/step_modules -B /tmp/steps -DPython3_EXECUTABLE="$(command -v python)"
+PYTHONPATH=/tmp/tools cmake --build /tmp/steps
+SMS_STEP_MODULES_LIBRARY=/tmp/steps/step_modules python -m pytest cpp/tests/test_native_step_modules.py
+```
+
 The user's own controller is built in the same way, with the same tools:
 
 ```bash
@@ -135,7 +149,7 @@ cmake --build C:/b/cpp
 python cpp/tests/windows_dlls.py C:/b/cpp/bin/sms-run-window.exe   # lists every file it loads
 ```
 
-`packaging/build_core.sh` builds the five libraries and the ground link for the setup program. The 3D views need OpenGL 3.3. On a
+`packaging/build_core.sh` builds the five libraries and the three extensions for the setup program. The 3D views need OpenGL 3.3. On a
 computer without a graphics card, `cpp/tests/mesa_for_tests.py` gives the tests one that draws in the processor.
 
 The workflow `.github/workflows/spacemissionstudio-cpp.yml` does both on each change.
@@ -149,8 +163,10 @@ The workflow `.github/workflows/spacemissionstudio-cpp.yml` does both on each ch
   Teach it there, and compare the picture with Qt's.
 - Change a page in both languages while its Python section exists. `test_native_pages.py` compares every label, unit,
   range, tip and value of the two.
-- A new version of Basilisk needs the `bsk-sdk` of the same version (`packaging/constraints-extension.txt`). The
-  ground link says no to another Basilisk than the one it was built for.
+- A new version of Basilisk needs the `bsk-sdk` of the same version (`packaging/constraints-extension.txt`). Each
+  extension says no to another Basilisk than the one it was built for.
+- Change a module of `step_modules/` in both languages. `test_native_step_modules.py` compares the numbers.
+  `products.hpp` has the products in NumPy's order: use them, or the last digits of a result move.
 - A change to a header of `ground_link/` alone does not run SWIG again. Touch `sms_ground_link.i` too.
 - Take a C++ object into Python with `native_widgets.adopt`, never with `wrapInstance` alone.
 - The packages promise glibc 2.34. With a newer GCC, `std::strtoll` and its family, `std::hypot` and `std::fmod`

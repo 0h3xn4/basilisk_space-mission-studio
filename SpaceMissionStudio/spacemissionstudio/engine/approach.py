@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -130,8 +131,10 @@ def seen_from_port(docking, r_1, v_1, dcm_1, omega_1, r_2, v_2) -> tuple[np.ndar
     """Where port 2 is [m] and how fast it moves [m/s], as seen from port 1
     in its frame, when spacecraft 2 has its joined attitude and turns with
     spacecraft 1. ``dcm_1``: from the inertial to the body frame."""
-    axes = _port_axes(docking.axis_1_b, docking.up_1_b)
-    offset = _offset(docking)
+    return _seen(_port_axes(docking.axis_1_b, docking.up_1_b), _offset(docking), r_1, v_1, dcm_1, omega_1, r_2, v_2)
+
+
+def _seen(axes, offset, r_1, v_1, dcm_1, omega_1, r_2, v_2) -> tuple[np.ndarray, np.ndarray]:
     way = dcm_1 @ (np.asarray(r_2) - np.asarray(r_1))
     speed = dcm_1 @ (np.asarray(v_2) - np.asarray(v_1)) - np.cross(omega_1, way)
     return axes.T @ (way - offset), axes.T @ speed
@@ -146,8 +149,12 @@ def _offset(docking) -> np.ndarray:
 def reference(docking, place, speed, acceleration, r_1, v_1, a_1, dcm_1, omega_1):
     """The inertial position, velocity and acceleration of spacecraft 2 for
     a point of the path. ``a_1``: the acceleration of spacecraft 1."""
-    axes = _port_axes(docking.axis_1_b, docking.up_1_b)
-    way, along, change = _offset(docking) + axes @ place, axes @ speed, axes @ acceleration
+    return _reference(_port_axes(docking.axis_1_b, docking.up_1_b), _offset(docking), place, speed, acceleration,
+                      r_1, v_1, a_1, dcm_1, omega_1)
+
+
+def _reference(axes, offset, place, speed, acceleration, r_1, v_1, a_1, dcm_1, omega_1):
+    way, along, change = offset + axes @ place, axes @ speed, axes @ acceleration
     omega = np.asarray(omega_1, dtype=float)
     return (np.asarray(r_1) + dcm_1.T @ way,
             np.asarray(v_1) + dcm_1.T @ (along + np.cross(omega, way)),
@@ -171,26 +178,41 @@ def propellant_kg(mass_kg: float, delta_v_m_s, isp_s: float):
 
 
 class _Guidance:
-    """Writes the references of the approach, and what Basilisk's laws read
-    with them: the state and the mass of the spacecraft."""
+    """``ApproachGuidance`` of ``cpp/step_modules``, for an install without
+    it (decision STEP-1): writes the references of the approach, and what
+    Basilisk's laws read with them, the state and the mass of the
+    spacecraft."""
 
-    # What the Basilisk module (:func:`_classes`) sets.
     moduleID: int
-    startNs: int  # [ns]
-    mu: float  # [m^3/s^2]
-    targetInMsg: Any
-    ownInMsg: Any
-    massInMsg: Any
-    navOutMsg: Any
-    refOutMsg: Any
-    attRefOutMsg: Any
-    configOutMsg: Any
-    _docking: Any
-    _messaging: Any
-    logInterval: float  # [s]
-    tLog: list  # [s]
-    errorLog: list  # [m]
-    _path: Path | None = None
+    _messaging: Any  # Basilisk's messages
+
+    def __init__(self):
+        super().__init__()
+        messaging = self._messaging
+        self.targetInMsg, self.ownInMsg = messaging.SCStatesMsgReader(), messaging.SCStatesMsgReader()
+        self.massInMsg = messaging.SCMassPropsMsgReader()
+        self.navOutMsg, self.refOutMsg = messaging.NavTransMsg(), messaging.TransRefMsg()
+        self.attRefOutMsg, self.configOutMsg = messaging.AttRefMsg(), messaging.VehicleConfigMsg()
+        self.startNs, self.mu, self.logInterval = 0, 0.0, 0.0  # [ns], [m^3/s^2], [s]
+        self._ports: Any = None
+        self._approach: Any = None
+        self._path: Path | None = None
+        self._times: list = []  # [s]
+        self._errors: list = []  # [m]
+
+    def setPort(self, axes, offset, joined):
+        self._ports = np.array(axes), np.array(offset), np.array(joined)
+
+    def setApproach(self, standoff, transfer_speed, hold, closing_speed, frequency, max_force):
+        self._approach = SimpleNamespace(
+            standoff_m=standoff, transfer_speed_m_s=transfer_speed, hold_s=hold, closing_speed_m_s=closing_speed,
+            frequency_hz=frequency, max_force_n=max_force)
+
+    def recordTimes(self):
+        return self._times
+
+    def errors(self):
+        return self._errors
 
     def _mass(self, now: int) -> float:
         mass = float(self.massInMsg().massSC) if self.massInMsg.isWritten() else 0.0
@@ -201,14 +223,14 @@ class _Guidance:
 
     def Reset(self, CurrentSimNanos):
         self._path = None
-        self.tLog, self.errorLog = [], []
+        self._times, self._errors = [], []
         self._mass(CurrentSimNanos)
 
     def UpdateState(self, CurrentSimNanos):
         import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
         from Basilisk.utilities import RigidBodyKinematics
 
-        approach, mass = self._docking.approach, self._mass(CurrentSimNanos)
+        mass, (axes, offset, joined) = self._mass(CurrentSimNanos), self._ports
         target, own = self.targetInMsg(), self.ownInMsg()
         r_1, v_1, omega_1 = (np.array(x) for x in (target.r_BN_N, target.v_BN_N, target.omega_BN_B))
         r_2, v_2 = np.array(own.r_BN_N), np.array(own.v_BN_N)
@@ -217,56 +239,65 @@ class _Guidance:
         nav.r_BN_N, nav.v_BN_N = r_2.tolist(), v_2.tolist()
         self.navOutMsg.write(nav, CurrentSimNanos, self.moduleID)
         attitude = self._messaging.AttRefMsgPayload()
-        attitude.sigma_RN = [float(v) for v in RigidBodyKinematics.C2MRP(joined_attitude(self._docking) @ dcm_1)]
+        attitude.sigma_RN = [float(v) for v in RigidBodyKinematics.C2MRP(joined @ dcm_1)]
         attitude.omega_RN_N = (dcm_1.T @ omega_1).tolist()
         self.attRefOutMsg.write(attitude, CurrentSimNanos, self.moduleID)
         since = (CurrentSimNanos - self.startNs) * 1.0e-9  # [s]
         ref, error = self._messaging.TransRefMsgPayload(), 0.0
         if since >= 0.0:
             if self._path is None:
-                place, speed = seen_from_port(self._docking, r_1, v_1, dcm_1, omega_1, r_2, v_2)
-                self._path = Path(approach, place, speed, approach.max_force_n / mass)
+                place, speed = _seen(axes, offset, r_1, v_1, dcm_1, omega_1, r_2, v_2)
+                self._path = Path(self._approach, place, speed, self._approach.max_force_n / mass)
             a_1 = -self.mu * r_1 / np.linalg.norm(r_1) ** 3
-            r, v, a = reference(self._docking, *self._path.at(since), r_1, v_1, a_1, dcm_1, omega_1)
+            r, v, a = _reference(axes, offset, *self._path.at(since), r_1, v_1, a_1, dcm_1, omega_1)
             ref.r_RN_N, ref.v_RN_N, ref.a_RN_N = r.tolist(), v.tolist(), a.tolist()
             error = float(np.linalg.norm(r_2 - r))
         now_s = CurrentSimNanos * 1.0e-9
-        if not self.tLog or now_s - self.tLog[-1] >= self.logInterval - 1.0e-6:
-            self.tLog.append(now_s)
-            self.errorLog.append(error)
+        if not self._times or now_s - self._times[-1] >= self.logInterval - 1.0e-6:
+            self._times.append(now_s)
+            self._errors.append(error)
         self.refOutMsg.write(ref, CurrentSimNanos, self.moduleID)
 
 
 class _Thrust:
-    """Limits the force of the position control and lets it act only in the
-    approach, and says which attitude guidance is in force."""
+    """``ApproachThrust`` of ``cpp/step_modules``, for an install without it
+    (decision STEP-1): limits the force of the position control and lets it
+    act only in the approach, and says which attitude guidance is in
+    force."""
 
-    # What the Basilisk module (:func:`_classes`) sets.
     moduleID: int
-    startNs: int  # [ns]
-    maxForce: float  # [N]
-    logInterval: float  # [s]
-    ownInMsg: Any
-    massInMsg: Any
-    forceInMsg: Any
-    joinedInMsg: Any
-    ownGuidInMsg: Any
-    dockGuidInMsg: Any
-    forceOutMsg: Any
-    torqueOutMsg: Any
-    attGuidOutMsg: Any
-    _messaging: Any
-    _was_joined = False
-    _delta_v = 0.0  # [m/s]
-    _held = 0.0  # [m/s^2] the acceleration that the last command gives
-    tLog: list  # [s]
-    forceLog: list  # [N]
-    deltaVLog: list  # [m/s]
-    _last: int | None = None  # [ns]
+    _messaging: Any  # Basilisk's messages
+
+    def __init__(self):
+        super().__init__()
+        messaging = self._messaging
+        self.ownInMsg, self.massInMsg = messaging.SCStatesMsgReader(), messaging.SCMassPropsMsgReader()
+        self.forceInMsg, self.joinedInMsg = messaging.CmdForceInertialMsgReader(), messaging.DeviceStatusMsgReader()
+        self.ownGuidInMsg, self.dockGuidInMsg = messaging.AttGuidMsgReader(), messaging.AttGuidMsgReader()
+        self.forceOutMsg, self.torqueOutMsg = messaging.CmdForceInertialMsg(), messaging.CmdTorqueBodyMsg()
+        self.attGuidOutMsg = messaging.AttGuidMsg()
+        self.startNs, self.maxForce, self.logInterval = 0, 0.0, 0.0  # [ns], [N], [s]
+        self._forget()
+
+    def _forget(self) -> None:
+        self._was_joined, self._delta_v = False, 0.0  # [m/s]
+        self._held = 0.0  # [m/s^2] the acceleration that the last command gives
+        self._last: int | None = None  # [ns]
+        self._times: list = []  # [s]
+        self._forces: list = []  # [N]
+        self._delta_vs: list = []  # [m/s]
+
+    def recordTimes(self):
+        return self._times
+
+    def forces(self):
+        return self._forces
+
+    def deltaVs(self):
+        return self._delta_vs
 
     def Reset(self, CurrentSimNanos):
-        self._was_joined, self._delta_v, self._held, self._last = False, 0.0, 0.0, None
-        self.tLog, self.forceLog, self.deltaVLog = [], [], []
+        self._forget()
         self.forceOutMsg.write(self._messaging.CmdForceInertialMsgPayload(), CurrentSimNanos, self.moduleID)
         self.torqueOutMsg.write(self._messaging.CmdTorqueBodyMsgPayload(), CurrentSimNanos, self.moduleID)
         self.attGuidOutMsg.write(self._messaging.AttGuidMsgPayload(), CurrentSimNanos, self.moduleID)
@@ -304,10 +335,10 @@ class _Thrust:
     def _keep(self, now: int, size: float, mass: float) -> None:
         """The force and the velocity change so far, at the record interval."""
         self._delta_v += self._held * (now - (self._last if self._last is not None else now)) * 1.0e-9
-        if not self.tLog or now * 1.0e-9 - self.tLog[-1] >= self.logInterval - 1.0e-6:
-            self.tLog.append(now * 1.0e-9)
-            self.forceLog.append(size)
-            self.deltaVLog.append(self._delta_v)
+        if not self._times or now * 1.0e-9 - self._times[-1] >= self.logInterval - 1.0e-6:
+            self._times.append(now * 1.0e-9)
+            self._forces.append(size)
+            self._delta_vs.append(self._delta_v)
         self._held, self._last = size / mass, now
 
 
@@ -315,39 +346,36 @@ def _classes():
     import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import messaging, sysModel
 
-    class ApproachGuidanceModule(_Guidance, sysModel.SysModel):
-        """The Basilisk module of :class:`_Guidance`."""
+    from . import step_modules
+
+    def base(name: str, in_python: type) -> Any:
+        return step_modules.base(name, type(name, (in_python, sysModel.SysModel), {"_messaging": messaging}))
+
+    guidance: Any = base("ApproachGuidance", _Guidance)
+    thrust: Any = base("ApproachThrust", _Thrust)
+
+    class ApproachGuidanceModule(guidance):
+        """Writes the references of the approach."""
 
         def __init__(self, name: str, docking, config_1, mu: float, record_interval_s: float | None):
             super().__init__()
             self.ModelTag = name
             self.logInterval = float(record_interval_s or 0.0)
-            self.tLog: list = []  # [s]
-            self.errorLog: list = []  # [m]
-            self.startNs, self.mu = round(docking.approach.start_s * 1.0e9), float(mu)
-            self._docking, self._messaging = in_state(docking, config_1), messaging
-            self.targetInMsg, self.ownInMsg = messaging.SCStatesMsgReader(), messaging.SCStatesMsgReader()
-            self.massInMsg = messaging.SCMassPropsMsgReader()
-            self.navOutMsg, self.refOutMsg = messaging.NavTransMsg(), messaging.TransRefMsg()
-            self.attRefOutMsg, self.configOutMsg = messaging.AttRefMsg(), messaging.VehicleConfigMsg()
+            way, held = docking.approach, in_state(docking, config_1)
+            self.startNs, self.mu = round(way.start_s * 1.0e9), float(mu)
+            self.setPort(_port_axes(held.axis_1_b, held.up_1_b).tolist(), _offset(held).tolist(),
+                         joined_attitude(held).tolist())
+            self.setApproach(float(way.standoff_m), float(way.transfer_speed_m_s), float(way.hold_s),
+                             float(way.closing_speed_m_s), float(way.frequency_hz), float(way.max_force_n))
 
-    class ApproachThrustModule(_Thrust, sysModel.SysModel):
-        """The Basilisk module of :class:`_Thrust`."""
+    class ApproachThrustModule(thrust):
+        """Limits the force of the approach and switches the attitude guidance."""
 
         def __init__(self, name: str, docking, record_interval_s: float | None):
             super().__init__()
             self.ModelTag = name
             self.startNs = round(docking.approach.start_s * 1.0e9)
             self.maxForce, self.logInterval = float(docking.approach.max_force_n), float(record_interval_s or 0.0)
-            self._messaging = messaging
-            self.tLog: list = []  # [s]
-            self.forceLog: list = []  # [N]
-            self.deltaVLog: list = []  # [m/s]
-            self.ownInMsg, self.massInMsg = messaging.SCStatesMsgReader(), messaging.SCMassPropsMsgReader()
-            self.forceInMsg, self.joinedInMsg = messaging.CmdForceInertialMsgReader(), messaging.DeviceStatusMsgReader()
-            self.ownGuidInMsg, self.dockGuidInMsg = messaging.AttGuidMsgReader(), messaging.AttGuidMsgReader()
-            self.forceOutMsg, self.torqueOutMsg = messaging.CmdForceInertialMsg(), messaging.CmdTorqueBodyMsg()
-            self.attGuidOutMsg = messaging.AttGuidMsg()
 
     return ApproachGuidanceModule, ApproachThrustModule
 
@@ -393,13 +421,14 @@ class Flight:
         from .results import TimeSeries
 
         log, path = self.thrust, self.guidance
-        error = np.where(np.asarray(path.tLog, dtype=float) < joined_at_s, np.asarray(path.errorLog, dtype=float), 0.0)
-        used = propellant_kg(self.mass_kg, np.asarray(log.deltaVLog, dtype=float), self.docking.approach.isp_s)
+        error = np.where(np.asarray(path.recordTimes()) < joined_at_s, np.asarray(path.errors(), dtype=float), 0.0)
+        times, delta_v = log.recordTimes(), np.asarray(log.deltaVs(), dtype=float)  # [s], [m/s]
+        used = propellant_kg(self.mass_kg, delta_v, self.docking.approach.isp_s)
         return [TimeSeries(f"{prefix}.{leaf}", np.asarray(times, dtype=float), (leaf,),
                            np.asarray(values, dtype=float).reshape(-1, 1), units=unit)
                 for leaf, times, values, unit in (
-                    ("approach_error", path.tLog, error, "m"), ("approach_force", log.tLog, log.forceLog, "N"),
-                    ("approach_delta_v", log.tLog, log.deltaVLog, "m/s"), ("approach_propellant", log.tLog, used, "kg"))]
+                    ("approach_error", path.recordTimes(), error, "m"), ("approach_force", times, log.forces(), "N"),
+                    ("approach_delta_v", times, delta_v, "m/s"), ("approach_propellant", times, used, "kg"))]
 
 
 def module_tag(docking, part: str) -> str:

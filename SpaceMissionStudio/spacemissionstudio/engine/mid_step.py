@@ -43,11 +43,15 @@ eclipse edge by well under a second.
 
 from __future__ import annotations
 
+from typing import Any
+
 import math
 
 import numpy as np
 import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
+
+from . import step_modules
 
 PRIORITY = 452  # after the SPICE interface (500), before the planet orientation copies (450) and the proxies
 
@@ -98,35 +102,16 @@ def kepler_shift(r_m: np.ndarray, v_m_s: np.ndarray, mu_m3_s2: float, dt_s: floa
     return r_new, v_new
 
 
-class MidStepState(sysModel.SysModel):
-    """Copies an ``SCStatesMsg`` with the position and velocity moved half a
-    dynamics step forward on the Kepler orbit about the central body (the
-    state relative to it: ``r_BN_N`` is central-body-centred, as
-    ``spice_object.zeroBase`` makes it). Attitude and the rest are copied
-    unchanged. At t = 0 the state is copied as it is: no step integrates
-    with what the models read then, and the series recorded then (the
-    sunlight, the density) keep the initial state's time (decision MSE-2)."""
+class _PythonMidStep(sysModel.SysModel):
+    """``MidStepState`` of ``cpp/step_modules``, for an install without it."""
 
-    def __init__(self, name: str, step_s: float, mu_m3_s2: float, shift_at_start: bool = False):
+    def __init__(self):
         super().__init__()
-        self.ModelTag = name
         self.scStateInMsg = messaging.SCStatesMsgReader()
         self.scStateOutMsg = messaging.SCStatesMsg()
-        self.shift_s = 0.5 * step_s  # [s] from the start of the step to its middle
-        self.mu_m3_s2 = mu_m3_s2  # [m^3/s^2]
-        # In an environment task of its own (decision TRATE-2) the value read
-        # at t = 0 is held over the first steps, so it is moved too.
-        self.shift_at_start = shift_at_start
-
-    @property
-    def RNGSeed(self):
-        """None: this model draws no random numbers, so it has no seed to
-        give (decision MSE-3). Basilisk's Monte Carlo Controller draws one
-        seed for every model that has ``RNGSeed`` before it draws the
-        dispersions, from the same generator; a seed for this model would
-        move every dispersion drawn after it. ``engine.seeds`` skips it too,
-        so the provenance lists no seed for it."""
-        raise AttributeError("MidStepState draws no random numbers")
+        self.shift_s = 0.0  # [s] from the start of the step to its middle
+        self.mu_m3_s2 = 0.0  # [m^3/s^2]
+        self.shift_at_start = False
 
     def Reset(self, CurrentSimNanos):
         if self.scStateInMsg.isWritten():
@@ -143,6 +128,38 @@ class MidStepState(sysModel.SysModel):
         payload.r_BN_N = r_m.tolist()
         payload.v_BN_N = v_m_s.tolist()
         self.scStateOutMsg.write(payload, CurrentSimNanos, self.moduleID)
+
+
+_MidStepState: Any = step_modules.base("MidStepState", _PythonMidStep)
+
+
+class MidStepState(_MidStepState):
+    """Copies an ``SCStatesMsg`` with the position and velocity moved half a
+    dynamics step forward on the Kepler orbit about the central body (the
+    state relative to it: ``r_BN_N`` is central-body-centred, as
+    ``spice_object.zeroBase`` makes it). Attitude and the rest are copied
+    unchanged. At t = 0 the state is copied as it is: no step integrates
+    with what the models read then, and the series recorded then (the
+    sunlight, the density) keep the initial state's time (decision MSE-2)."""
+
+    def __init__(self, name: str, step_s: float, mu_m3_s2: float, shift_at_start: bool = False):
+        super().__init__()
+        self.ModelTag = name
+        self.shift_s = 0.5 * step_s  # [s] from the start of the step to its middle
+        self.mu_m3_s2 = mu_m3_s2  # [m^3/s^2]
+        # In an environment task of its own (decision TRATE-2) the value read
+        # at t = 0 is held over the first steps, so it is moved too.
+        self.shift_at_start = shift_at_start
+
+    @property
+    def RNGSeed(self):
+        """None: this model draws no random numbers, so it has no seed to
+        give (decision MSE-3). Basilisk's Monte Carlo Controller draws one
+        seed for every model that has ``RNGSeed`` before it draws the
+        dispersions, from the same generator; a seed for this model would
+        move every dispersion drawn after it. ``engine.seeds`` skips it too,
+        so the provenance lists no seed for it."""
+        raise AttributeError("MidStepState draws no random numbers")
 
 
 def attach(sim, task_name: str, name: str, sc_state_out_msg, step_s: float, mu_m3_s2: float,

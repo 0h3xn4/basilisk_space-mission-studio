@@ -56,7 +56,7 @@ from ground_link_runs import (  # noqa: E402
 
 from spacemissionstudio import api, cli  # noqa: E402
 from spacemissionstudio.config.registry import Configuration  # noqa: E402
-from spacemissionstudio.engine import events, long_run  # noqa: E402
+from spacemissionstudio.engine import events, long_run, step_modules  # noqa: E402
 from spacemissionstudio.engine.service import SimulationService  # noqa: E402
 from spacemissionstudio.fsw_export.capture import capture  # noqa: E402
 from spacemissionstudio.fsw_export.packets import SCALARS, Packet, PacketField  # noqa: E402
@@ -433,19 +433,22 @@ def test_a_step_is_short(port):
 
 @pytest.mark.parametrize("number, commands", [("07", True), ("48", False), ("48", True)])
 def test_the_link_runs_no_python_in_a_step(number, commands, port):
-    """Decision NP-1. The app's own models in Python run as before. With commands, its model of the stored data reads
-    one more message for each instrument that a command can switch, as it does for a plan."""
+    """Decision NP-1. The app's own modules in Python, where an install has no cpp/step_modules, run as before. With
+    commands, their data ledger reads one more message for each instrument that a command can switch, as it does for
+    a plan."""
+    in_python = step_modules.extension() is None
     flown = scenario(number, 200)
     without = python_in_the_steps(lambda: fly(flown), 200)
-    assert ("data_handling.py", "_DataLedger.UpdateState") in without or number == "07"
-    assert sum(without.values()) > 100 * 200  # the count sees Basilisk's thread
+    if in_python:
+        assert ("data_handling.py", "_PythonLedger.UpdateState") in without or number == "07"
+        assert sum(without.values()) > 100 * 200  # the count sees Basilisk's thread
     GroundTool(port)
     with GroundLinkSession(LinkSettings(port, interval_s=0.0, commands=commands)) as session:
         linked = python_in_the_steps(lambda: fly(flown, session), 200)
     more = {function: count - without.get(function, 0) for function, count in linked.items()
             if count != without.get(function, 0)}
     assert without.keys() == linked.keys()
-    if number == "48" and commands:
+    if number == "48" and commands and in_python:
         assert {name for name, _ in more} == {"DataNodeUsageMsgPayload.py", "swig_common_model.py"}
     else:
         assert more == {}

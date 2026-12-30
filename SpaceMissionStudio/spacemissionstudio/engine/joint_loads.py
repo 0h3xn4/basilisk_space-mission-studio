@@ -100,29 +100,55 @@ def joint_loads(before: _State, after: _State, masses: np.ndarray, points: np.nd
 
 
 class _Loads:
-    """Reads the parts of one chain at the ends of the dynamics steps that
-    end at a record time, and keeps the loads of its joints
-    (:func:`joint_loads`). The first record has those of the first step."""
+    """``JointLoads`` of ``cpp/step_modules``, for an install without it
+    (decision STEP-1): reads the parts of one chain at the ends of the
+    dynamics steps that end at a record time, and keeps the loads of its
+    joints (:func:`joint_loads`). The first record has those of the first
+    step."""
 
     # What the Basilisk module (:func:`_module_class`) sets.
     logInterval: float  # [s]
-    grippers: list  # the segment that has each port
     scInMsg: Any
     segmentInMsgs: list
     gripInMsgs: list
     joinedInMsgs: list
-    tLog: list  # [s]
-    forceLog: list  # [N] each joint, in the axes of its segment
-    torqueLog: list  # [N*m]
-    _masses: np.ndarray
-    _inertias: list
-    _points: np.ndarray
-    _origins: np.ndarray
-    _before: _State | None = None
-    _last: int | None = None  # [ns] the tick before
+    _messaging: Any
+
+    def __init__(self):
+        super().__init__()
+        self.logInterval = 0.0
+        self.scInMsg = self._messaging.SCStatesMsgReader()
+        self.segmentInMsgs, self.gripInMsgs, self.joinedInMsgs = [], [], []
+        self._masses, self._inertias, self._points, self._origins, self._ports = [], [], [], [], []
+        self._times: list = []  # [s]
+        self._forces: list = []  # [N]
+        self._torques: list = []  # [N*m]
+        self._before: _State | None = None
+        self._last: int | None = None  # [ns] the tick before
+
+    def addSegment(self, mass, inertia, point, origin):
+        self._masses.append(mass)
+        self._inertias.append(np.array(inertia))
+        self._points.append(point)
+        self._origins.append(origin)
+        self.segmentInMsgs.append(self._messaging.SCStatesMsgReader())
+
+    def addPort(self, segment):
+        self._ports.append(segment)
+        self.gripInMsgs.append(self._messaging.ConstDynEffectorMsgReader())
+        self.joinedInMsgs.append(self._messaging.DeviceStatusMsgReader())
+
+    def recordTimes(self):
+        return self._times
+
+    def forces(self):
+        return np.ravel(self._forces)
+
+    def torques(self):
+        return np.ravel(self._torques)
 
     def Reset(self, CurrentSimNanos):
-        self.tLog, self.forceLog, self.torqueLog = [], [], []
+        self._times, self._forces, self._torques = [], [], []
         self._before, self._last = None, None
 
     def _grip(self, port, joined, turn) -> tuple[np.ndarray, np.ndarray]:
@@ -145,58 +171,61 @@ class _Loads:
             np.array([turn.T @ (inertia @ np.array(part.omega_BN_B))
                       for turn, inertia, part in zip(turns, self._inertias, parts)]),
             [(segment, *self._grip(port, joined, turns[segment]))
-             for segment, port, joined in zip(self.grippers, self.gripInMsgs, self.joinedInMsgs)])
+             for segment, port, joined in zip(self._ports, self.gripInMsgs, self.joinedInMsgs)])
 
     def UpdateState(self, CurrentSimNanos):
         step = CurrentSimNanos - self._last if self._last is not None else 0  # [ns]
         self._last = CurrentSimNanos
-        if self._before is not None and (not self.tLog or CurrentSimNanos >= self._due()):
+        if self._before is not None and (not self._times or CurrentSimNanos >= self._due()):
             state = self._read(CurrentSimNanos)
-            forces, torques = joint_loads(self._before, state, self._masses, self._points, self._origins)
-            if not self.tLog:
+            forces, torques = joint_loads(self._before, state, np.array(self._masses), np.array(self._points),
+                                          np.array(self._origins))
+            if not self._times:
                 self._keep(self._before.now, forces, torques)
             if CurrentSimNanos >= self._due():
                 self._keep(CurrentSimNanos, forces, torques)
             self._before = state
-        if not self.tLog or CurrentSimNanos + step >= self._due():  # the next step ends at a record time
+        if not self._times or CurrentSimNanos + step >= self._due():  # the next step ends at a record time
             if self._before is None or self._before.now != CurrentSimNanos:
                 self._before = self._read(CurrentSimNanos)
 
     def _due(self) -> float:
         """[ns] The next record, by the last one."""
-        return (self.tLog[-1] + self.logInterval - 1.0e-6) * 1.0e9
+        return (self._times[-1] + self.logInterval - 1.0e-6) * 1.0e9
 
     def _keep(self, now: int, forces: np.ndarray, torques: np.ndarray) -> None:
-        self.tLog.append(now * 1.0e-9)
-        self.forceLog.append(forces)
-        self.torqueLog.append(torques)
+        self._times.append(now * 1.0e-9)
+        self._forces.append(forces)
+        self._torques.append(torques)
 
 
 def _module_class():
     import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import messaging, sysModel
 
-    class JointLoadsModule(_Loads, sysModel.SysModel):
-        """The Basilisk module of :class:`_Loads`."""
+    from . import step_modules
+
+    in_python = type("JointLoads", (_Loads, sysModel.SysModel), {"_messaging": messaging})
+    module: Any = step_modules.base("JointLoads", in_python)
+
+    class JointLoadsModule(module):
+        """The loads in the joints of one chain, at the record times."""
+
+        grippers: list = []  # the segment that has each port
 
         def __init__(self, name: str, segments: list, grippers: list, record_interval_s: float | None):
             super().__init__()
             self.ModelTag = name
             self.logInterval, self.grippers = float(record_interval_s or 0.0), list(grippers)
-            self.tLog: list = []
-            self.forceLog: list = []
-            self.torqueLog: list = []
-            self._masses = np.array([float(segment.mass_kg) for segment in segments])
-            self._inertias = [np.asarray(segment.inertia_kg_m2, dtype=float).reshape(3, 3) for segment in segments]
-            centers = [np.asarray(segment.center_of_mass_b_m, dtype=float) for segment in segments]
-            self._origins = np.array([(np.asarray(segment.joint_position_b_m, dtype=float) if arms.is_hinged(segment)
-                                       else np.zeros(3)) - center for segment, center in zip(segments, centers)])
-            self._points = np.array([origin if arms.is_hinged(segment) else np.zeros(3)
-                                     for segment, origin in zip(segments, self._origins)])
-            self.scInMsg = messaging.SCStatesMsgReader()
-            self.segmentInMsgs = [messaging.SCStatesMsgReader() for _segment in segments]
-            self.gripInMsgs = [messaging.ConstDynEffectorMsgReader() for _segment in grippers]
-            self.joinedInMsgs = [messaging.DeviceStatusMsgReader() for _segment in grippers]
+            for segment in segments:
+                center = np.asarray(segment.center_of_mass_b_m, dtype=float)
+                hinged = arms.is_hinged(segment)
+                origin = (np.asarray(segment.joint_position_b_m, dtype=float) if hinged else np.zeros(3)) - center
+                self.addSegment(float(segment.mass_kg),
+                                np.asarray(segment.inertia_kg_m2, dtype=float).reshape(3, 3).tolist(),
+                                origin.tolist() if hinged else [0.0, 0.0, 0.0], origin.tolist())
+            for segment in grippers:
+                self.addPort(int(segment))
 
     return JointLoadsModule
 
@@ -218,8 +247,8 @@ def build_loads(scSim, task_name: str, tag: str, chain, sc_object, grippers: lis
         _CLASS = _module_class()
     module = _CLASS(loads_tag(tag, chain.segments), chain.segments, grippers, record_interval_s)
     module.scInMsg.subscribeTo(sc_object.scStateOutMsg)
-    for index, reader in enumerate(module.segmentInMsgs):
-        reader.subscribeTo(getattr(chain.effector, chain.names["config"])[index])
+    for index in range(len(chain.segments)):
+        module.segmentInMsgs[index].subscribeTo(getattr(chain.effector, chain.names["config"])[index])
     scSim.AddModelToTask(task_name, module, LOADS_PRIORITY)
     return module
 
@@ -262,9 +291,9 @@ def series(module, name: str, chain) -> list:
     """The load of every joint of ``chain`` on the spacecraft ``name``."""
     from .results import TimeSeries
 
-    t = np.asarray(module.tLog, dtype=float)
+    t = np.asarray(module.recordTimes(), dtype=float)
     out = []
-    for leaf, log, unit in (("joint_force", module.forceLog, "N"), ("joint_torque", module.torqueLog, "N*m")):
+    for leaf, log, unit in (("joint_force", module.forces(), "N"), ("joint_torque", module.torques(), "N*m")):
         values = np.asarray(log, dtype=float).reshape(len(t), len(chain.segments), 3)
         out += [TimeSeries(f"{name}.{chain.kind}.{segment.name}.{leaf}", t, ("x", "y", "z"), values[:, index], units=unit)
                 for index, segment in enumerate(chain.segments)]

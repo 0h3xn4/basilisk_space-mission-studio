@@ -17,6 +17,39 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-30: the modules of each step in C++ (decisions STEP-1 to STEP-7)
+
+**On a processor with AVX-512, only the last digit of three outputs changes.**
+On another processor, 13 templates change by rounding. NumPy multiplies there in another order, and
+the C++ code has one order for every processor. The changes are as large as
+the difference between two computers was before.
+
+- **Affected without AVX-512:** templates 21, 23, 26, 27, 32, 33, 34, 35, 36,
+  48, 53, 54 and 55. They have magnetic rods, flexible arrays, an arm or drag
+  on the attitude, where a rounding error grows. The other 41 of the 54
+  templates that were run stay the same, bit for bit.
+- **The largest changes in 0.2 days**, as a part of the largest value of the
+  same output:
+
+| Template | Output | Change |
+|---|---|---|
+| 48 | `eo-thermal.sensor.imu-1.accel` | 1.1e-3 (4.5e-10 m/s^2) |
+| 48 | `eo-thermal.solar_array.wing.deflection_rate` | 7.9e-4 |
+| 36 | `eo-c.mtb_dipole_commanded` | 6.6e-4 (0.010 A m^2) |
+| 34 | `microsat-2.mtb_dipole_commanded` | 2.6e-4 (0.0038 A m^2) |
+| 26, 33, 35, 55 | the accelerometer | up to 3.9e-5 |
+| 53 | `servicer.sliding.boom stage 1.joint_torque` | 4.5e-6 (6.1e-9 N m) |
+| 21, 23, 27, 32, 54 | any | below 1e-10 |
+
+- **On every processor:** `comms_pointing.pointing_error_deg` (template 19),
+  `antenna_off_boresight` and `link_margin_db` (templates 26, 35, 36 and 48)
+  can change in their last digit, by at most 4e-15 dB and 2e-14 degrees.
+  NumPy and the C library round a logarithm and an arc cosine in another way.
+- An install from source without the C++ modules gives the numbers of before.
+- Checked with two runs of each template, before and after, on both kinds of
+  OpenBLAS routines (`OPENBLAS_CORETYPE`), and with
+  `cpp/tests/test_native_step_modules.py`. The golden files do not change.
+
 ## 2026-12-30: schema version 49, a control law in C (decision CTL-9)
 
 **No existing number changes.** The scenario file moves to version 49 for

@@ -38,27 +38,28 @@ that yet (decision B213-6).
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 
+from . import step_modules
 from .geodesy import atmosphere_proxy_position as proxy_position
 
 #: Task priority: before the atmosphere models (390), which read the proxy.
 PRIORITY = 395
 
 
-class GeodeticProxy(sysModel.SysModel):
-    """Writes a copy of a spacecraft state message whose position is
-    :func:`geodesy.atmosphere_proxy_position` of the real one."""
+class _PythonProxy(sysModel.SysModel):
+    """``GeodeticProxy`` of ``cpp/step_modules``, for an install without it."""
 
-    def __init__(self, name: str, sphere_radius_m: float):
+    def __init__(self):
         super().__init__()
-        self.ModelTag = name
         self.scStateInMsg = messaging.SCStatesMsgReader()
         self.planetInMsg = messaging.SpicePlanetStateMsgReader()
         self.scStateOutMsg = messaging.SCStatesMsg()
-        self.sphere_radius_m = sphere_radius_m  # [m]
+        self.sphere_radius_m = 0.0  # [m]
 
     def Reset(self, CurrentSimNanos):
         if self.scStateInMsg.isWritten() and self.planetInMsg.isWritten():
@@ -76,6 +77,19 @@ class GeodeticProxy(sysModel.SysModel):
         payload.v_BN_N = list(state.v_BN_N)
         payload.sigma_BN = list(state.sigma_BN)
         self.scStateOutMsg.write(payload, CurrentSimNanos, self.moduleID)
+
+
+_GeodeticProxy: Any = step_modules.base("GeodeticProxy", _PythonProxy)
+
+
+class GeodeticProxy(_GeodeticProxy):
+    """Writes a copy of a spacecraft state message whose position is
+    :func:`geodesy.atmosphere_proxy_position` of the real one."""
+
+    def __init__(self, name: str, sphere_radius_m: float):
+        super().__init__()
+        self.ModelTag = name
+        self.sphere_radius_m = sphere_radius_m  # [m]
 
 
 def attach(sim, task_name: str, name: str, sc_state_out_msg, planet_state_out_msg, sphere_radius_m: float):

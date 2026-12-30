@@ -231,9 +231,10 @@ def test_the_bundle_takes_every_cpp_library_and_tries_it(bundle, tmp_path, monke
 
 
 @pytest.mark.parametrize("name, module, check", [("ground_link", "sms_ground_link", "_EXTENSION_CHECK"),
+                                                 ("step_modules", "sms_step_modules", "_STEP_CHECK"),
                                                  ("controller", "designedController", "_CONTROLLER_CHECK")])
 def test_the_bundle_takes_an_extension_of_basilisk_and_tries_it(bundle, tmp_path, monkeypatch, name, module, check):
-    """An extension of Basilisk is a folder; a release before it has none (GL-28, CTL-7)."""
+    """An extension of Basilisk is a folder; a release before it has none (GL-28, STEP-1, CTL-7)."""
     folder, target = tmp_path / "built", _bundled_app(tmp_path / "py")
     (folder / name).mkdir(parents=True)
     for library in bundle.NATIVE_LIBRARIES:
@@ -259,6 +260,16 @@ def test_a_ground_link_that_the_app_cannot_use_stops_the_bundle(bundle, tmp_path
     monkeypatch.setattr(extension, "extension", extension.extension.__wrapped__)
     with pytest.raises(SystemExit, match="ground link"):
         exec(bundle._EXTENSION_CHECK, {})  # noqa: S102 -- this checkout's own code
+
+
+def test_step_modules_that_the_app_cannot_use_stop_the_bundle(bundle, tmp_path, monkeypatch):
+    """The app would run its Python modules, and be slower without a word."""
+    from spacemissionstudio.engine import step_modules
+
+    monkeypatch.setenv("SMS_STEP_MODULES_LIBRARY", str(tmp_path))
+    monkeypatch.setattr(step_modules, "extension", step_modules.extension.__wrapped__)
+    with pytest.raises(SystemExit, match="C\\+\\+ modules of a run's steps"):
+        exec(bundle._STEP_CHECK, {})  # noqa: S102 -- this checkout's own code
 
 
 def test_a_controller_that_the_app_cannot_use_stops_the_bundle(bundle, tmp_path, monkeypatch):

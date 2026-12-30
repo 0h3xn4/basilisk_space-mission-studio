@@ -303,9 +303,13 @@ def separation(docking, r_1, dcm_1, r_2, dcm_2) -> tuple[np.ndarray, float]:
     """The way [m] from port 1 to port 2, inertial, and the angle [rad]
     between the attitude of spacecraft 2 and the joined one. ``dcm``: from
     the inertial to the body frame."""
-    gap = (np.asarray(r_2) + dcm_2.T @ np.asarray(docking.port_2_b_m, dtype=float)
-           - np.asarray(r_1) - dcm_1.T @ np.asarray(docking.port_1_b_m, dtype=float))
-    error = dcm_2 @ dcm_1.T @ joined_attitude(docking).T
+    return _apart(np.asarray(docking.port_1_b_m, dtype=float), np.asarray(docking.port_2_b_m, dtype=float),
+                  joined_attitude(docking), r_1, dcm_1, r_2, dcm_2)
+
+
+def _apart(port_1, port_2, joined, r_1, dcm_1, r_2, dcm_2) -> tuple[np.ndarray, float]:
+    gap = np.asarray(r_2) + dcm_2.T @ port_2 - np.asarray(r_1) - dcm_1.T @ port_1
+    error = dcm_2 @ dcm_1.T @ joined.T
     sine = np.linalg.norm([error[1, 2] - error[2, 1], error[2, 0] - error[0, 2], error[0, 1] - error[1, 0]]) / 2.0
     return gap, math.atan2(sine, (float(np.trace(error)) - 1.0) / 2.0)
 
@@ -327,54 +331,32 @@ def body_of(sc_config) -> Body:
 
 
 class _Control:
-    """Switches a docking: joined from the start or from the capture on,
-    until the release; then the push, for one step. With ``startsDocked``
-    its reset, which comes after the spacecraft's, puts spacecraft 2 on
-    the port of spacecraft 1."""
+    """``DockingControl`` of ``cpp/step_modules``, for an install without it
+    (decision STEP-1). It switches a docking: joined from the start or from
+    the capture on, until the release; then the push, for one step."""
 
-    # What the Basilisk module (:func:`_control_class`) sets.
     moduleID: int
-    startsDocked: bool
-    captureDistance: float  # [m]
-    captureAngle: float  # [rad]
-    releaseNs: int  # [ns]; -1: never
-    separationSpeed: float  # [m/s]
-    pushStep: float  # [s]
-    firstInMsg: Any
-    secondInMsg: Any
-    firstMassInMsg: Any
-    secondMassInMsg: Any
-    joinedOutMsg: Any
-    pushOutMsg: Any
-    _docking: Any  # port 1 from the point that firstInMsg gives (in_state)
-    _start: Any  # port 1 from the body origin of spacecraft 1, at the start (at_start)
-    _first: Any
-    _second: Any
-    _push: Any
-    _status: Any  # the class of its messages' contents
-    _joined = False
-    _done = False
+    _messaging: Any  # Basilisk's messages
+
+    def __init__(self):
+        super().__init__()
+        messaging = self._messaging
+        self.firstInMsg, self.secondInMsg = messaging.SCStatesMsgReader(), messaging.SCStatesMsgReader()
+        self.joinedOutMsg, self.pushOutMsg = messaging.DeviceStatusMsg(), messaging.DeviceStatusMsg()
+        self.startsDocked = False
+        self.captureDistance, self.captureAngle = 0.0, 0.0  # [m], [rad]
+        self.releaseNs = -1  # [ns]; -1: never
+        self.separationSpeed = 0.0  # [m/s]
+        self._ports: Any = None
+        self._joined = self._done = False
+
+    def setPorts(self, port_1, port_2, joined):
+        self._ports = np.array(port_1), np.array(port_2), np.array(joined)
 
     def _switch(self, message, on: bool, now: int) -> None:
-        payload = self._status()
+        payload = self._messaging.DeviceStatusMsgPayload()
         payload.deviceStatus = int(on)
         message.write(payload, now, self.moduleID)
-
-    def _place(self, now: int) -> None:
-        """Spacecraft 2 at :func:`joined_state`, and its message with it."""
-        import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
-        from Basilisk.utilities import RigidBodyKinematics
-
-        def states(craft):
-            hub = craft.hub
-            return [craft.dynManager.getStateObject(name)
-                    for name in (hub.nameOfHubPosition, hub.nameOfHubVelocity, hub.nameOfHubSigma, hub.nameOfHubOmega)]
-
-        r, v, sigma, omega = (np.array(state.getState()).ravel() for state in states(self._first))
-        r_2, v_2, dcm_2, omega_2 = joined_state(self._start, r, v, RigidBodyKinematics.MRP2C(sigma), omega)
-        for state, value in zip(states(self._second), (r_2, v_2, RigidBodyKinematics.C2MRP(dcm_2), omega_2)):
-            state.setState([[float(x)] for x in value])
-        self._second.writeOutputStateMessages(now)
 
     def _together(self) -> bool:
         """Whether the ports are close enough to join."""
@@ -382,14 +364,15 @@ class _Control:
         from Basilisk.utilities import RigidBodyKinematics
 
         one, two = self.firstInMsg(), self.secondInMsg()
-        gap, angle = separation(self._docking, one.r_BN_N, RigidBodyKinematics.MRP2C(one.sigma_BN), two.r_BN_N,
-                                RigidBodyKinematics.MRP2C(two.sigma_BN))
+        port_1, port_2, joined = self._ports
+        gap, angle = _apart(port_1, port_2, joined, one.r_BN_N, RigidBodyKinematics.MRP2C(one.sigma_BN), two.r_BN_N,
+                            RigidBodyKinematics.MRP2C(two.sigma_BN))
         return float(np.linalg.norm(gap)) <= self.captureDistance and angle <= self.captureAngle
 
     def Reset(self, CurrentSimNanos):
         self._joined, self._done = self.startsDocked, False
         if self.startsDocked:
-            self._place(CurrentSimNanos)
+            self.place(CurrentSimNanos)
         self._switch(self.joinedOutMsg, self._joined, CurrentSimNanos)
         self._switch(self.pushOutMsg, False, CurrentSimNanos)
 
@@ -399,22 +382,43 @@ class _Control:
             push = self._joined and self.separationSpeed > 0.0
             self._joined, self._done = False, True
             if push:
-                force = push_force(self._docking, self.firstMassInMsg().massSC, self.secondMassInMsg().massSC,
-                                   self.pushStep)
-                self._push.setK_d(force / PUSH_REACH)
+                self.prepare()
         elif not self._done and not self._joined:
             self._joined = self._together()
         self._switch(self.joinedOutMsg, self._joined, CurrentSimNanos)
         self._switch(self.pushOutMsg, push, CurrentSimNanos)
 
+    def place(self, CurrentSimNanos) -> None:
+        """At a reset, when spacecraft 2 starts on the port."""
+
+    def prepare(self) -> None:
+        """At the release, when a push follows."""
+
 
 def _control_class():
     import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
     from Basilisk.architecture import messaging, sysModel
-    from Basilisk.utilities import macros
+    from Basilisk.utilities import RigidBodyKinematics, macros
 
-    class DockingControlModule(_Control, sysModel.SysModel):
-        """The Basilisk module of :class:`_Control`."""
+    from . import step_modules
+
+    module: Any = step_modules.base("DockingControl", type("DockingControl", (_Control, sysModel.SysModel),
+                                                           {"_messaging": messaging}))
+
+    class DockingControlModule(module):
+        """Switches a docking. With ``startsDocked`` its reset, which comes
+        after the spacecraft's, puts spacecraft 2 on the port of spacecraft
+        1. Only the reset and the release run Python, for what they change
+        in other modules of Basilisk."""
+
+        pushStep = 0.0  # [s]
+        firstMassInMsg: Any = None
+        secondMassInMsg: Any = None
+        _docking: Any = None  # port 1 from the point that firstInMsg gives (in_state)
+        _start: Any = None  # port 1 from the body origin of spacecraft 1, at the start (at_start)
+        _first: Any = None
+        _second: Any = None
+        _push: Any = None
 
         def __init__(self, name: str, docking, config_1, first, second, push, step_s: float):
             super().__init__()
@@ -426,12 +430,29 @@ def _control_class():
             self.separationSpeed = float(docking.separation_speed_m_s)
             self.pushStep = float(step_s)
             self._docking, self._start = in_state(docking, config_1), at_start(docking, config_1)
+            self.setPorts([float(v) for v in self._docking.port_1_b_m], [float(v) for v in self._docking.port_2_b_m],
+                          joined_attitude(self._docking).tolist())
             self._first, self._second, self._push = first, second, push
-            self._status = messaging.DeviceStatusMsgPayload
-            self.firstInMsg, self.secondInMsg = messaging.SCStatesMsgReader(), messaging.SCStatesMsgReader()
             self.firstMassInMsg = messaging.SCMassPropsMsgReader()
             self.secondMassInMsg = messaging.SCMassPropsMsgReader()
-            self.joinedOutMsg, self.pushOutMsg = messaging.DeviceStatusMsg(), messaging.DeviceStatusMsg()
+
+        def place(self, CurrentSimNanos) -> None:
+            """Spacecraft 2 at :func:`joined_state`, and its message with it."""
+            def states(craft):
+                hub = craft.hub
+                return [craft.dynManager.getStateObject(name) for name in
+                        (hub.nameOfHubPosition, hub.nameOfHubVelocity, hub.nameOfHubSigma, hub.nameOfHubOmega)]
+
+            r, v, sigma, omega = (np.array(state.getState()).ravel() for state in states(self._first))
+            r_2, v_2, dcm_2, omega_2 = joined_state(self._start, r, v, RigidBodyKinematics.MRP2C(sigma), omega)
+            for state, value in zip(states(self._second), (r_2, v_2, RigidBodyKinematics.C2MRP(dcm_2), omega_2)):
+                state.setState([[float(x)] for x in value])
+            self._second.writeOutputStateMessages(CurrentSimNanos)
+
+        def prepare(self) -> None:
+            """The force of the push, from the masses at the release."""
+            force = push_force(self._docking, self.firstMassInMsg().massSC, self.secondMassInMsg().massSC, self.pushStep)
+            self._push.setK_d(force / PUSH_REACH)
 
     return DockingControlModule
 

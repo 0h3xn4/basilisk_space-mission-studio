@@ -1,5 +1,5 @@
-# The tools that build the ground link's extension of Basilisk
-# (cpp/ground_link, decision GL-28): Basilisk's own bsk-sdk, in the version
+# The tools that build the app's extensions of Basilisk (cpp/ground_link,
+# decision GL-28; cpp/step_modules, decision STEP-1): Basilisk's own bsk-sdk, in the version
 # of the pinned Basilisk; the SWIG that bsk-sdk asks for; and NumPy, for its
 # headers, in the version of constraints.txt. build_core.sh installs them
 # hash-checked, from constraints-extension-hashes.txt, into its build folder.

@@ -155,6 +155,7 @@ names of the input messages.
 from __future__ import annotations
 
 import math
+from typing import Any
 from pathlib import Path
 
 import numpy as np
@@ -201,7 +202,7 @@ from Basilisk.utilities import macros, simIncludeRW, simIncludeThruster
 
 from ..config import registry
 from ..schema.scenario import MAGNETIC_FIELDS, SUPPORTED_FSW_MODES
-from . import build_journal, control_gains, environment_models, geodesy
+from . import build_journal, control_gains, environment_models, geodesy, step_modules
 from . import sensor_models as sms_sensors
 from .orbit_maintenance import LogThinner
 
@@ -716,7 +717,62 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
     raise FswError(f"fsw_mode {fsw_mode!r} is schema-valid but has no engine.fsw builder")  # unreachable
 
 
-class _CommsPointingArbitrator(sysModel.SysModel):
+class _PythonCommsPointing(sysModel.SysModel):
+    """``CommsPointing`` of ``cpp/step_modules``, for an install without it
+    (decision STEP-1)."""
+
+    transmit: Any  # of _CommsPointingArbitrator
+
+    def __init__(self):
+        super().__init__()
+        self.accessInMsg = messaging.AccessMsgReader()
+        self.sunGuidInMsg = messaging.AttGuidMsgReader()
+        self.commsGuidInMsg = messaging.AttGuidMsgReader()
+        self.attGuidOutMsg = messaging.AttGuidMsg()
+        self.activeComms = self.drivesPower = False
+        self.logInterval = 0.0  # [s]
+        self._thinner: Any = None
+        self._times: list = []
+        self._modes: list = []
+        self._errors: list = []
+
+    def recordTimes(self):
+        return self._times
+
+    def modes(self):
+        return self._modes
+
+    def errors(self):
+        return self._errors
+
+    def Reset(self, CurrentSimNanos):
+        if self.drivesPower:
+            self.transmit(False)
+
+    def UpdateState(self, CurrentSimNanos):
+        t = CurrentSimNanos * macros.NANO2SEC  # [s]
+        self.activeComms = bool(self.accessInMsg().hasAccess)
+        guid = self.commsGuidInMsg() if self.activeComms else self.sunGuidInMsg()
+        self.attGuidOutMsg.write(guid, CurrentSimNanos, self.moduleID)
+        if self.drivesPower:
+            self.transmit(self.activeComms)
+
+        # theta = 4*atan(|sigma_BR|) is the exact MRP-to-principal-rotation
+        # -angle relation (sigma = tan(theta/4)*e_hat) -- the ACTIVE
+        # chain's own already-computed tracking error, not a geometry
+        # this module recomputes by hand.
+        theta_deg = float(np.degrees(4.0 * np.arctan(float(np.linalg.norm(guid.sigma_BR)))))
+        self._thinner = self._thinner or LogThinner(self.logInterval)
+        if self._thinner.due(t):
+            self._times.append(t)
+            self._modes.append(1 if self.activeComms else 0)
+            self._errors.append(theta_deg)
+
+
+_CommsPointing: Any = step_modules.base("CommsPointing", _PythonCommsPointing)
+
+
+class _CommsPointingArbitrator(_CommsPointing):
     """``schema.scenario.CommsPointingConfig``'s mode switch: forwards
     whichever of two already-built ``AttGuidMsg`` guidance chains
     (Sun-pointing, ground-station-pointing) is currently "active" onto
@@ -753,59 +809,50 @@ class _CommsPointingArbitrator(sysModel.SysModel):
     function wires every input/output message this needs.
     """
 
+    # Wired externally (see build_comms_pointing): the comms
+    # transmitter's power-draw sink, driven live by this arbitrator
+    # exactly like a thruster's extForce_N is driven by
+    # StationKeepingController -- None is a valid, deliberate
+    # choice (schema.scenario.CommsPointingConfig.comms_power_w == 0.0
+    # means "model the attitude switch only, no extra power draw").
+    _sink: Any = None
+    commsPowerW = 0.0  # [W]
+
     def __init__(self, name: str, comms_power_w: float):
         super().__init__()
         self.ModelTag = name
-
-        self.accessInMsg = messaging.AccessMsgReader()
-        self.sunGuidInMsg = messaging.AttGuidMsgReader()
-        self.commsGuidInMsg = messaging.AttGuidMsgReader()
-        self.attGuidOutMsg = messaging.AttGuidMsg()
-
-        # Wired externally (see build_comms_pointing): the comms
-        # transmitter's power-draw sink, driven live by this arbitrator
-        # exactly like a thruster's extForce_N is driven by
-        # StationKeepingController above -- None is a valid, deliberate
-        # choice (schema.scenario.CommsPointingConfig.comms_power_w == 0.0
-        # means "model the attitude switch only, no extra power draw").
-        self.commsPowerSink = None
         self.commsPowerW = comms_power_w  # [W]
-        self.activeComms = False  # whether the station is tracked now (engine.power_modes reads it)
 
-        # Python-side telemetry -- same convention as
-        # engine.orbit_maintenance's controllers (see class docstring).
-        self.logThinner = LogThinner()  # see sim_settings.record_interval_s
-        self.tLog: list = []
-        self.modeLog: list = []  # 0 = Sun-pointing, 1 = ground-station-pointing
-        self.pointingErrorDegLog: list = []  # [deg] the ACTIVE chain's own achieved tracking error
+    def transmit(self, on) -> None:
+        """The transmitter's power, called when it changes."""
+        self._sink.nodePowerOut = -self.commsPowerW if on else 0.0
 
-    def Reset(self, CurrentSimNanos):
-        if self.commsPowerSink is not None:
-            self.commsPowerSink.nodePowerOut = 0.0
+    @property
+    def commsPowerSink(self) -> Any:
+        return self._sink
 
-    def UpdateState(self, CurrentSimNanos):
-        t = CurrentSimNanos * macros.NANO2SEC  # [s]
-        access_payload = self.accessInMsg()
-        active_comms = bool(access_payload.hasAccess)
-        self.activeComms = active_comms
+    @commsPowerSink.setter
+    def commsPowerSink(self, sink) -> None:
+        self._sink, self.drivesPower = sink, sink is not None
 
-        guid = self.commsGuidInMsg() if active_comms else self.sunGuidInMsg()
-        self.attGuidOutMsg.write(guid, CurrentSimNanos, self.moduleID)
+    @property
+    def logThinner(self) -> step_modules.LogInterval:
+        """See sim_settings.record_interval_s."""
+        return step_modules.LogInterval(self)
 
-        if self.commsPowerSink is not None:
-            self.commsPowerSink.nodePowerOut = -self.commsPowerW if active_comms else 0.0
+    @property
+    def tLog(self):
+        return self.recordTimes()
 
-        # theta = 4*atan(|sigma_BR|) is the exact MRP-to-principal-rotation
-        # -angle relation (sigma = tan(theta/4)*e_hat) -- the ACTIVE
-        # chain's own already-computed tracking error, not a geometry
-        # this module recomputes by hand.
-        sigma_br_norm = float(np.linalg.norm(guid.sigma_BR))
-        theta_deg = float(np.degrees(4.0 * np.arctan(sigma_br_norm)))
+    @property
+    def modeLog(self):
+        """0 = Sun-pointing, 1 = ground-station-pointing."""
+        return self.modes()
 
-        if self.logThinner.due(t):
-            self.tLog.append(t)
-            self.modeLog.append(1 if active_comms else 0)
-            self.pointingErrorDegLog.append(theta_deg)
+    @property
+    def pointingErrorDegLog(self):
+        """[deg] the ACTIVE chain's own achieved tracking error."""
+        return self.errors()
 
 
 def build_comms_pointing(scSim, task_name: str, tag: str, comms_config, sun_guid_msg, comms_guid_msg,
