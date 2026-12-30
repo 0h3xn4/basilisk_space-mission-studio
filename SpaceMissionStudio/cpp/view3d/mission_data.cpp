@@ -17,7 +17,10 @@
 
 #include "footprint.h"
 
+#include <QHash>
 #include <QJsonArray>
+
+#include <limits>
 
 namespace sms {
 
@@ -71,6 +74,43 @@ readDrive(const QJsonObject& spec)
     return drive;
 }
 
+ResultRow
+readResultRow(const QJsonValue& spec)
+{
+    ResultRow row{spec[u"section"].toString(), spec[u"name"].toString(), spec[u"unit"].toString(), {},
+                  spec[u"digits"].toInt(), spec[u"brief"].toInt(), spec[u"rank"].toDouble(-1.0), {}};
+    for (const QJsonValue value : spec[u"v"].toArray()) {
+        row.values.values.push_back(value.toDouble(std::numeric_limits<double>::quiet_NaN()));
+    }
+    for (const QJsonValue word : spec[u"words"].toArray()) {
+        row.words.push_back(word.toString());
+    }
+    return row;
+}
+
+ValueHints
+readHints(const QJsonValue& spec)
+{
+    static const QHash<QString, Aim> kAims{{QStringLiteral("orbit"), Aim::Orbit},
+                                           {QStringLiteral("velocity"), Aim::Velocity},
+                                           {QStringLiteral("inertial"), Aim::Inertial},
+                                           {QStringLiteral("sun"), Aim::Sun}};
+    ValueHints hints;
+    hints.partner = spec[u"partner"].toInt(-1);
+    hints.aim = kAims.value(spec[u"aim"].toString(), Aim::Unknown);
+    hints.aimName = spec[u"aim_name"].toString();
+    hints.sunAxis = unit(readVector(spec[u"axis"]), {0.0, 0.0, 1.0});
+    const std::vector<double> asked = readNumbers(spec[u"asked"]);
+    if (asked.size() == hints.asked.m.size()) {
+        std::copy(asked.begin(), asked.end(), hints.asked.m.begin());
+    }
+    hints.alongOrbit = spec[u"along_orbit"].toBool();
+    hints.controlled = spec[u"controlled"].toBool();
+    hints.burns = spec[u"burns"].toBool();
+    hints.needsSun = spec[u"needs_sun"].toBool();
+    return hints;
+}
+
 CraftData
 readCraft(const QJsonObject& spec)
 {
@@ -115,6 +155,11 @@ readCraft(const QJsonObject& spec)
     }
     for (const QJsonValue drive : spec[u"turns"].toArray()) {
         craft.drives.push_back(readDrive(drive.toObject()));
+    }
+    const QJsonValue values = spec[u"values"];
+    craft.hints = readHints(values);
+    for (const QJsonValue row : values[u"rows"].toArray()) {
+        craft.results.push_back(readResultRow(row));
     }
     return craft;
 }

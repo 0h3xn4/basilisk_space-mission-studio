@@ -23,6 +23,8 @@
 #include "scene_widget.h"
 
 #include <deque>
+#include <functional>
+#include <optional>
 
 namespace sms {
 
@@ -40,7 +42,11 @@ class MissionView : public SceneWidget
     void setView(const ViewChoice& view);
     void resetView();
     void setCamera(const Vec3& position);
+    /// `orbitValues`, `attitudeValues` and `systemsValues` show the sections of values, `orbitDetails`,
+    /// `attitudeDetails` and `systemsDetails` open them; the other names are the scene's.
     bool setToggle(const QString& name, bool on);
+    /// Called when a click opened or closed a section: its switch.
+    std::function<void(const QString& name, bool on)> onDetails;
     /// Which spacecraft the values are of, until another one is followed, and what its attitude is measured from
     /// (referenceNamed()).
     void setValues(int craft, const QString& reference);
@@ -53,11 +59,13 @@ class MissionView : public SceneWidget
     QJsonObject state() const;
 
   protected:
+    bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
+    void leaveEvent(QEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
     bool ready() const override { return styled_ && scene_.loaded(); }
     Scene build() override;
@@ -75,11 +83,13 @@ class MissionView : public SceneWidget
         std::size_t valuesOf = 0; ///< the spacecraft the sheets are about
         std::vector<ValueSheet> sheets;
     };
-    /// A sheet's place in the view and its columns.
+    /// A section's place in the view and its columns.
     struct SheetPlace
     {
         QRectF box;
         double names = 0.0, values = 0.0;
+        bool open = false;  ///< closed all the same where the view has no room for all of it
+        bool under = false; ///< the section before, on the same card
     };
     struct Look
     {
@@ -88,23 +98,31 @@ class MissionView : public SceneWidget
         int small = 12, caption = 11, gap = 4, corner = 6, cornerSmall = 4;
     };
 
-    void paintTime(QPainter& painter, const QString& text) const;
-    void paintSheet(QPainter& painter, const ValueSheet& sheet, const SheetPlace& place) const;
+    /// `atLeast`: the width of the card below, so that both have one edge.
+    void paintTime(QPainter& painter, const QString& text, double atLeast) const;
+    void paintSheets(QPainter& painter, const std::vector<SheetPlace>& at) const;
+    void paintSheet(QPainter& painter, const ValueSheet& sheet, const SheetPlace& place, bool lit) const;
+    double sheetHeight(const ValueSheet& sheet, bool open, bool first) const;
+    /// The section at `at` that a click opens or closes; -1 for none.
+    int sheetAt(const QPointF& at) const;
+    void light(int sheet);
     void paintLabel(QPainter& painter, const Label& label) const;
     void paintPanel(QPainter& painter, const QRectF& box, int corner) const;
     QString timeText() const;
     QString craftText() const;
     std::vector<ValueSheet> valueSheets() const;
     std::size_t valuesCraft() const;
-    /// Where the sheets go: under the time, the second beside the first where the view is too low for both. The ones
-    /// that have no room at all are left out.
+    /// Where the sections go: under the time, on one card; beside it where the view is too low for all of them.
+    /// One that has no room open is closed, and one that has no room at all is left out.
     std::vector<SheetPlace> places(const Overlay& over) const;
     /// The time, and the followed spacecraft's altitude and speed where no sheet has them.
     QString hud(const Overlay& over, bool orbitShown) const;
     QFont words(int weight) const;
     QFont digits() const;
+    /// The room at the left of the words, for the dot and the chevrons.
+    double gutter() const { return 4.0 * look_.gap; }
     double lineHeight() const { return look_.small + 2.0 * look_.gap; }
-    double rowHeight() const { return look_.small + look_.gap; }
+    double rowHeight() const { return look_.small + 1.5 * look_.gap; }
 
     MissionScene scene_;
     Look look_;
@@ -117,6 +135,12 @@ class MissionView : public SceneWidget
     bool live_ = false;
     bool orbitValues_ = false;
     bool attitudeValues_ = false;
+    bool systemsValues_ = false;
+    bool orbitDetails_ = false;
+    bool attitudeDetails_ = false;
+    bool systemsDetails_ = false;
+    int lit_ = -1; ///< the section under the pointer
+    std::optional<QPointF> pressed_; ///< on a section, and not moved since
     std::size_t valuesOf_ = 0;
     Reference reference_ = Reference::Inertial;
     QPointF pointer_;

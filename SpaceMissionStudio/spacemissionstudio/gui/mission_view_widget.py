@@ -103,7 +103,7 @@ from . import native_view3d
 from .ground_map_widget import GroundMapWidget
 from .mission_view_payload import (_ORBIT_CRAFT_FRACTION, _linear, _rows, frames_payload,  # noqa: F401 -- public names
                                    live_frames, live_scene, scene_payload)
-from .mission_view_values import ValuesMenu, copy as copy_values
+from .mission_view_values import VALUE_TOGGLES, ValuesMenu, copy as copy_values
 from .map_targets import MapTargets
 from .live_scene import LIVE_BATCH, LIVE_BATCH_STATES, LIVE_TICK_MS, LiveScene, live_batch  # noqa: F401 -- public names
 from .theme import SPACE, TOKENS, current_theme, icon, mono_font, on_change, set_role
@@ -136,7 +136,8 @@ TOGGLES = (("paths", "Paths"), ("trails", "Trails"), ("axes", "Body axes"),
            ("footprints", "What the cameras see on the ground"), ("strips", "Ground the cameras have covered"),
            ("targets", "Targets (Scenario › Operations)"),
            ("orbitValues", "Orbit values (altitude, speed, elements)"),
-           ("attitudeValues", "Attitude values (quaternion, Euler angles)"))
+           ("attitudeValues", "Attitude values (pointing, Euler angles, quaternion)"),
+           ("systemsValues", "System values (ground contact, battery, data, burns)"))
 #: Off until the user turns them on: the wide cones of the Sun sensors, which hide the spacecraft (decision VAL-8).
 _TOGGLES_OFF = ("sunSensors",)
 #: Globe, Map or both side by side: key, text, the key in the 3D View.
@@ -620,10 +621,17 @@ class MissionViewWidget(QWidget):
             action.toggled.connect(lambda on, key=key: self._on_toggle(key, on))
             self.toggle_actions[key] = action
         self.show_menu.setToolTipsVisible(True)
+        # Before VAL-10 the reference was stored with every choice of a spacecraft too: EME2000 there is no choice.
+        reference = str(settings.value(f"{_SETTINGS_GROUP}/attitude_reference", "")).replace("eme2000", "")
         self.values_menu = ValuesMenu(self.show_menu, self.toggle_actions,
-                                      str(settings.value(f"{_SETTINGS_GROUP}/attitude_reference", "")), self)
+                                      str(settings.value(f"{_SETTINGS_GROUP}/attitude_axes", reference)), self)
         self.values_menu.switch_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.values_menu.details_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self.addAction(self.values_menu.switch_action)
+        self.addAction(self.values_menu.details_action)
+        for key in self.values_menu.details:
+            self.values_menu.set_details(key, _as_bool(settings.value(f"{_SETTINGS_GROUP}/{key}", False)))
+        self.values_menu.details_changed.connect(self._on_details)
         self.values_menu.changed.connect(self._on_values)
         self.values_menu.copy_requested.connect(self.copy_values)
         self.show_menu.addSeparator()
@@ -1055,6 +1063,7 @@ class MissionViewWidget(QWidget):
             self.native = native_view3d.NativeMissionView(ASSETS, self)
             self.globe = self.native.widget
             self.native.reduced.connect(self._on_reduced)
+            self.native.details.connect(self._keep_details)
             self.stack.addWidget(self.globe)
             self._on_loaded(True)
             state = self.native.state()
@@ -1103,6 +1112,9 @@ class MissionViewWidget(QWidget):
         self._do("configure", json.dumps({"reduce_above_ms": _REDUCE_ABOVE_MS}))
         for key, action in self.toggle_actions.items():
             self._do("setToggle", json.dumps(key), json.dumps(action.isChecked()))
+        if self.native is not None:
+            for key, on in self.values_menu.details.items():
+                self._do("setToggle", json.dumps(key), json.dumps(on))
         if _settings().contains(f"{_SETTINGS_GROUP}/reduced"):  # the user's own choice, over the page's
             self._send_quality(self.quality_action.isChecked())
         self._send_scene()
@@ -1157,6 +1169,8 @@ class MissionViewWidget(QWidget):
         _settings().setValue(f"{_SETTINGS_GROUP}/{key}", bool(on))
         if self._page_ready:
             self._do("setToggle", json.dumps(key), json.dumps(bool(on)))
+            if key in VALUE_TOGGLES:
+                self._tick_details()
 
     def _on_quality(self, reduced: bool) -> None:
         _settings().setValue(f"{_SETTINGS_GROUP}/reduced", bool(reduced))
@@ -1252,13 +1266,32 @@ class MissionViewWidget(QWidget):
         self._call("setView", json.dumps(spec))
         self._send_values()
 
+    def _on_details(self, key: str, on: bool) -> None:
+        """The menu opens or closes the section ``key`` of the values."""
+        self._keep_details(key, on)
+        if self.native is not None and self._page_ready:
+            self._do("setToggle", json.dumps(key), json.dumps(on))
+
+    def _keep_details(self, key: str, on: bool) -> None:
+        """The section ``key`` was opened or closed: remembered for the next view."""
+        _settings().setValue(f"{_SETTINGS_GROUP}/{key}", on)
+        self.values_menu.set_details(key, on)
+        self._tick_details()
+
+    def _tick_details(self) -> None:
+        """The menu's Every value, for the sections that the card has in this run."""
+        values = self.native.state()["values"] if self.native is not None else None
+        if values:  # none before the first scene
+            self.values_menu.tick_details([sheet["details"] for sheet in values["sheets"]])
+
     def _send_values(self) -> None:
         """Whose values the C++ view shows, and what their attitude is measured from."""
         if self.native is not None:
             self._call("setValues", self.values_menu.choice())
+            self._tick_details()
 
     def _on_values(self) -> None:
-        _settings().setValue(f"{_SETTINGS_GROUP}/attitude_reference", self.values_menu.reference())
+        _settings().setValue(f"{_SETTINGS_GROUP}/attitude_axes", self.values_menu.reference())
         self._send_values()
 
     def copy_values(self) -> None:

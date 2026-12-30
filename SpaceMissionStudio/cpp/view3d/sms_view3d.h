@@ -42,8 +42,10 @@ extern "C"
 
     /// A new sms::MissionView in `parent` (a QWidget*), which owns it. `pictures_utf8`: the folder of the Earth's and
     /// the stars' pictures. `reduced` is called when the view chose reduced quality by itself: 1 because the processor
-    /// draws, 0 because frames took too long.
-    SMS_VIEW3D_C_API void* sms_mission_view_new(void* parent, const char* pictures_utf8, void (*reduced)(int software));
+    /// draws, 0 because frames took too long. `details` is called when a click opened (1) or closed (0) a section of the
+    /// values, with the name that "setToggle" has for it.
+    SMS_VIEW3D_C_API void* sms_mission_view_new(void* parent, const char* pictures_utf8, void (*reduced)(int software),
+                                                void (*details)(const char* name_utf8, int on));
     /// Does `what_utf8` ("load", "append", "setStyle", "setFrame", ...: c_api.cpp has them all) with the list of values
     /// `json_utf8`. 0; 1 when the JSON cannot be read; 2 when there is no such thing to do.
     SMS_VIEW3D_C_API int sms_mission_view_do(void* view, const char* what_utf8, const char* json_utf8);

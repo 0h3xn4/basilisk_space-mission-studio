@@ -100,6 +100,14 @@ def _fixed(scene, window: slice) -> list | None:
     return _rows(scene.body_dcm_FN[window].reshape(-1, 9), 10)
 
 
+def _values(scene, craft) -> dict:
+    """What the card of values takes besides the frames: ``engine.scene_values``."""
+    names = [other.name for other in scene.crafts]
+    hints = {**craft.value_hints, "rows": [row.payload() for row in craft.value_rows]}
+    hints["partner"] = names.index(hints["partner"]) if hints.get("partner") in names else -1
+    return hints
+
+
 def scene_payload(scene: scene3d.Scene) -> dict:
     """``scene`` as the page's ``MV.load`` takes it: kilometres, seconds,
     plain lists. Colours are not in it (``MV.setStyle``), except each 3D
@@ -132,7 +140,7 @@ def scene_payload(scene: scene3d.Scene) -> dict:
                           for item in craft.equipment],
             "looks": [{"name": look.name, "axis": _rows(look.axis_b, 9), "loop": _rows(look.directions_b, 9),
                        "horizon": look.horizon_deg} for look in craft.looks],
-            "turns": turns_payload(craft), "sunlight": None if craft.sunlight is None else _rows(craft.sunlight, 4)})
+            "turns": turns_payload(craft), "values": _values(scene, craft), "sunlight": None if craft.sunlight is None else _rows(craft.sunlight, 4)})
     radius_km = scene.body_radius_km or _small_body_radius_km(scene.body)
     flattening = ellipsoid_for(scene.body, scene.body_radius_km * 1000.0).flattening if scene.body_radius_km else 0.0
     return {

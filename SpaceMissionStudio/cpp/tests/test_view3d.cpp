@@ -377,17 +377,19 @@ class TestView3d : public QObject
     {
         QJsonObject run = runOf(QJsonArray{0.0}), craft = run["crafts"][0].toObject();
         const auto rows = [&](Reference from) { return sms::attitudeSheet(MissionData::read(run), 0, 1, from).rows; };
-        QCOMPARE(rows(Reference::Inertial).size(), std::size_t{9}); // a run that did not record it: no such rows
+        QCOMPARE(rows(Reference::Inertial).size(), std::size_t{7}); // a run that did not record it: no such rows
         craft["rate"] = QJsonArray{QJsonArray{0, 0, 0}, QJsonArray{kDeg, -0.5 * kDeg, 0}, QJsonArray{0, 0, 0}};
         run["crafts"] = QJsonArray{craft};
         for (const Reference from : {Reference::Inertial, Reference::Rtn, Reference::Lvlh}) {
             const auto seen = rows(from);
-            QCOMPARE(seen.size(), std::size_t{13});
-            QCOMPARE(seen[9].name, QStringLiteral("Body rate from EME2000, in body axes"));
-            QCOMPARE(seen[10].value, QStringLiteral("1.000000"));
-            QCOMPARE(seen[11].value, QStringLiteral("-0.500000"));
-            QCOMPARE(seen[12].value, QStringLiteral("0.000000"));
-            QCOMPARE(seen[12].unit, QStringLiteral("deg/s"));
+            QCOMPARE(seen.size(), std::size_t{11});
+            QCOMPARE(seen[7].group, QStringLiteral("Body rate"));
+            QCOMPARE(seen[7].note, QStringLiteral("from EME2000"));
+            QCOMPARE(seen[7].value, QStringLiteral("1.000000"));
+            QCOMPARE(seen[8].value, QStringLiteral("-0.500000"));
+            QCOMPARE(seen[9].value, QStringLiteral("0.000000"));
+            QCOMPARE(seen[9].unit, QStringLiteral("deg/s"));
+            QCOMPARE(seen[10].value, QStringLiteral("1.118034")); // the size of all three
         }
     }
 
@@ -396,9 +398,9 @@ class TestView3d : public QObject
         QJsonObject run = runOf(QJsonArray{0.0});
         run["live"] = true;
         const auto rows = sms::attitudeSheet(MissionData::read(run), 0, 0, Reference::Inertial).rows;
-        QCOMPARE(rows.size(), std::size_t{10}); // the attitude itself, then the note
-        QCOMPARE(rows[9].name, QStringLiteral("Body rate: once the run has finished"));
-        QVERIFY(rows[9].value.isEmpty() && rows[9].unit.isEmpty());
+        QCOMPARE(rows.size(), std::size_t{8}); // the attitude itself, then the note
+        QCOMPARE(rows[7].name, QStringLiteral("Body rate: once the run has finished"));
+        QVERIFY(rows[7].value.isEmpty() && rows[7].unit.isEmpty());
     }
 
     void theSunSensorsHaveASwitchOfTheirOwn()
@@ -439,17 +441,151 @@ class TestView3d : public QObject
         view.setToggle(QStringLiteral("orbitValues"), true);
         view.setToggle(QStringLiteral("attitudeValues"), true);
         const auto box = [&](int which) { return view.state()[u"values"][u"sheets"][which][u"box"]; };
-        view.resize(900, 700); // one under the other
+        // The heights are those of the boxes: how large the letters are depends on the machine's fonts.
+        const auto low = [&](int which) { return static_cast<int>(box(which)[1].toDouble() + box(which)[3].toDouble()); };
+        view.resize(3000, 1500); // one under the other
         QCOMPARE(box(1)[0].toDouble(), box(0)[0].toDouble());
         QVERIFY(box(1)[1].toDouble() >= box(0)[1].toDouble() + box(0)[3].toDouble());
-        view.resize(900, 330); // too low for that: side by side
+        const int bothClosed = low(1);
+        view.setToggle(QStringLiteral("orbitDetails"), true);
+        const int orbitOpen = low(0), bothOpen = low(1);
+        QVERIFY(bothClosed < orbitOpen); // closed, both are small
+        view.resize(3000, bothOpen - 4); // too low for that: side by side
         QCOMPARE(box(1)[1].toDouble(), box(0)[1].toDouble());
         QVERIFY(box(1)[0].toDouble() >= box(0)[0].toDouble() + box(0)[2].toDouble());
-        QVERIFY(box(1)[1].toDouble() + box(1)[3].toDouble() <= 330.0);
-        view.resize(300, 330); // and too narrow: the orbit's only
+        QVERIFY(low(0) <= bothOpen - 4 && low(1) <= bothOpen - 4);
+        QVERIFY(view.state()[u"values"][u"sheets"][0][u"open"].toBool());
+        view.resize(3000, orbitOpen - 4); // no room for the open orbit: closed, however it was left
+        QVERIFY(!view.state()[u"values"][u"sheets"][0][u"open"].toBool() && box(0).isArray());
+        view.resize(static_cast<int>(box(0)[0].toDouble() + 1.5 * box(0)[2].toDouble()), bothClosed - 4); // and too narrow: the orbit's only
         QVERIFY(box(0).isArray() && box(1).isNull());
-        view.resize(200, 100);
+        view.resize(40, 40);
         QVERIFY(box(0).isNull() && box(1).isNull());
+    }
+
+    void aClickOpensASectionAndADragTurnsTheView()
+    {
+        QJsonObject run = runOf(QJsonArray{0.0}), body = run["body"].toObject();
+        body["mu"] = kMu;
+        run["body"] = body;
+        MissionView view(QStringLiteral(SMS_SOURCE_DIR "/spacemissionstudio/gui/assets/mission_view"));
+        view.resize(700, 600);
+        view.setStyle({{"mode", "dark"}, {"space", "#000000"}, {"panel", QJsonObject{{"back", "#202020"}}}});
+        view.load(MissionData::read(run), false);
+        view.setToggle(QStringLiteral("orbitValues"), true);
+        view.setToggle(QStringLiteral("attitudeValues"), true);
+        const auto names = [&](int which) {
+            QStringList out;
+            for (const QJsonValue row : view.state()[u"values"][u"sheets"][which][u"drawn"].toArray()) {
+                out << row[0].toString() + u' ' + row[1].toString();
+            }
+            return out;
+        };
+        const QStringList orbit{QStringLiteral("Altitude 622.0"), QStringLiteral("Speed 7.500"),
+                                QStringLiteral("Inclination 0.00")};
+        const QStringList attitude{QStringLiteral("Yaw 0.0"), QStringLiteral("Pitch 0.0"), QStringLiteral("Roll 0.0")};
+        QCOMPARE(names(0), orbit);
+        QCOMPARE(names(1), attitude);
+        view.setReduced(true);
+        view.show();
+        if (!view.state()[u"why"].toString().isEmpty()) {
+            QSKIP("no picture without OpenGL 3.3, and a click is on what the picture shows");
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(!view.state()[u"waiting"].toBool() && view.state()[u"drawn"].toInt() > 0, 20000);
+        QStringList told;
+        view.onDetails = [&](const QString& name, bool on) { told << name + (on ? u" on" : u" off"); };
+        const auto middle = [&](int which) {
+            const QJsonValue box = view.state()[u"values"][u"sheets"][which][u"box"];
+            return QPoint(qRound(box[0].toDouble() + box[2].toDouble() / 2), qRound(box[1].toDouble() + box[3].toDouble() - 12));
+        };
+        QTest::mouseClick(&view, Qt::LeftButton, {}, middle(1));
+        QCOMPARE(names(0), orbit); // only the one that was clicked
+        QCOMPARE(names(1).size(), 7);
+        QCOMPARE(names(1).last(), QStringLiteral("q4 (scalar) 1.000000"));
+        QTest::mouseClick(&view, Qt::LeftButton, {}, middle(0));
+        QCOMPARE(names(0).size(), 10);
+        QCOMPARE(names(0).first(), QStringLiteral("Altitude 622.000"));
+        const QJsonValue camera = view.state()[u"camera"];
+        QTest::mousePress(&view, Qt::LeftButton, {}, middle(0));
+        QTest::mouseMove(&view, middle(0) + QPoint(60, 0));
+        QTest::mouseRelease(&view, Qt::LeftButton, {}, middle(0) + QPoint(60, 0));
+        QCOMPARE(names(0).size(), 10);
+        QVERIFY(view.state()[u"camera"] != camera);
+        QCOMPARE(told, (QStringList{QStringLiteral("attitudeDetails on"), QStringLiteral("orbitDetails on")}));
+    }
+
+    void theFirstValuesAreThoseTheScenarioIsAbout()
+    {
+        QJsonObject run = runOf(QJsonArray{0.0}), body = run["body"].toObject();
+        body["mu"] = kMu;
+        run["body"] = body;
+        QJsonObject first = run["crafts"][0].toObject(), second = first;
+        const auto row = [](const char* section, const char* name, double value, double rank) {
+            return QJsonObject{{"section", section}, {"name", name}, {"unit", "x"}, {"v", QJsonArray{value, value, value}},
+                               {"digits", 3}, {"brief", 0}, {"rank", rank}, {"words", QJsonArray{}}};
+        };
+        const auto shown = [&](const QJsonObject& values, const char* reference = "scenario") {
+            first["values"] = values;
+            run["crafts"] = QJsonArray{first, second};
+            MissionView view(QStringLiteral("."));
+            view.resize(900, 900);
+            view.load(MissionData::read(run), false);
+            for (const char* name : {"orbitValues", "attitudeValues", "systemsValues"}) {
+                view.setToggle(QLatin1String(name), true);
+            }
+            view.setValues(0, QLatin1String(reference));
+            view.setFrame(1);
+            QStringList out;
+            for (const QJsonValue sheet : view.state()[u"values"][u"sheets"].toArray()) {
+                for (const QJsonValue line : sheet[u"drawn"].toArray()) {
+                    out << line[0].toString() + u' ' + line[1].toString();
+                }
+            }
+            return out;
+        };
+        const QString altitude = QStringLiteral("Altitude 622.0"), speed = QStringLiteral("Speed 7.500");
+        // An attitude that follows the orbit is measured from it; the frame is a quarter round.
+        QVERIFY(shown({{"along_orbit", true}}).contains(QStringLiteral("Yaw -90.0")));
+        QVERIFY(shown({{"along_orbit", true}}, "eme2000").contains(QStringLiteral("Yaw 0.0")));
+        // With an aim, the error stands for the three angles.
+        QCOMPARE(shown({{"aim", "orbit"}, {"controlled", true}}),
+                 (QStringList{altitude, speed, QStringLiteral("Inclination 0.00"), QStringLiteral("Pointing error 90.000")}));
+        QVERIFY(shown({{"aim", "inertial"}, {"asked", QJsonArray{1, 0, 0, 0, 1, 0, 0, 0, 1}}}).contains(QStringLiteral("Pointing error 0.000")));
+        QVERIFY(shown({{"aim", "velocity"}}).contains(QStringLiteral("Pointing error 90.000")));
+        // Six at most, the lowest ranks; a row of the results stands for the view's own error.
+        const QJsonArray rows{row("systems", "Battery", 88.4, 5.0), row("systems", "Data", 2.0, 6.0), row("systems", "Wheel", 9.0, 10.0),
+                              row("systems", "Energy", 7.0, -1.0), row("attitude", "Pointing error", 4.0, 2.0),
+                              row("systems", "Mode", 1.0, 2.5)};
+        QCOMPARE(shown({{"aim", "orbit"}, {"burns", true}, {"rows", rows}}),
+                 (QStringList{altitude, speed, QStringLiteral("Pointing error 4"), QStringLiteral("Battery 88"),
+                              QStringLiteral("Data 2"), QStringLiteral("Mode 1")}));
+        // Words, and no number at a frame.
+        QJsonObject mode = row("systems", "Mode", 1.0, 2.0), gap = row("systems", "Gap", 1.0, 2.0);
+        mode["words"] = QJsonArray{"sun", "station"};
+        gap["v"] = QJsonArray{1.0, QJsonValue(), 1.0};
+        const QStringList said = shown({{"rows", QJsonArray{mode, gap}}});
+        QVERIFY(said.contains(QStringLiteral("Mode station")) && said.contains(QStringLiteral("Gap \u2014")));
+        // The one it flies with: 3 km further out, and in metres.
+        second["name"] = "other";
+        second["pos"] = QJsonArray{QJsonArray{7003, 0, 0}, QJsonArray{0, 7003, 0}, QJsonArray{0, 7003, 0}};
+        const QStringList pair = shown({{"partner", 1}});
+        QVERIFY(pair.contains(QStringLiteral("Distance to other 3000.0")) && pair.contains(QStringLiteral("Range rate 0.00")));
+    }
+
+    void aStationInViewIsNamed()
+    {
+        QJsonObject run = runOf(QJsonArray{0.0});
+        const auto station = [](const char* name, int first, int then) {
+            return QJsonObject{{"name", name}, {"p", QJsonArray{6378, 0, 0}}, {"min_el", 5}, {"visible", QJsonArray{QJsonArray{first, then, 0}}}};
+        };
+        run["stations"] = QJsonArray{station("north", 0, 1), station("south", 1, 1)};
+        const MissionData data = MissionData::read(run);
+        const auto contact = [&](std::size_t frame) { return sms::systemsSheet(data, 0, frame).rows.front(); };
+        QCOMPARE(contact(0).brief, QStringLiteral("south"));
+        QCOMPARE(contact(1).value, QStringLiteral("north, south"));
+        QCOMPARE(contact(1).brief, QStringLiteral("2 stations"));
+        QCOMPARE(contact(2).brief, QStringLiteral("none"));
+        QVERIFY(sms::systemsSheet(MissionData::read(runOf(QJsonArray{0.0})), 0, 0).rows.empty());
     }
 
     void anotherFrameForTheElements()
@@ -466,7 +602,11 @@ class TestView3d : public QObject
         QCOMPARE(sheet.frame, QStringLiteral("Earth, equator of epoch"));
         QCOMPARE(sheet.rows[0].name, QStringLiteral("Distance from centre"));
         QCOMPARE(sheet.rows[0].value, QStringLiteral("7000.000"));
-        QCOMPARE(sheet.rows[4].value, QStringLiteral("90.000")); // the equator of EME2000 is upright in it
+        const auto inclination = std::find_if(sheet.rows.begin(), sheet.rows.end(), [](const sms::ValueRow& row) {
+            return row.name == QStringLiteral("Inclination");
+        });
+        QVERIFY(inclination != sheet.rows.end());
+        QCOMPARE(inclination->value, QStringLiteral("90.000")); // the equator of EME2000 is upright in it
     }
 
     void aDrivenArrayTurnsWithTheFrame()
