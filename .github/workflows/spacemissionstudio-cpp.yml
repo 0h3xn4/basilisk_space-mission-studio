@@ -9,10 +9,13 @@ on:
     paths: &paths
       - "SpaceMissionStudio/cpp/**"
       - "SpaceMissionStudio/spacemissionstudio/engine_host.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/designed_controller.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/controller_extension.py"
       - "SpaceMissionStudio/spacemissionstudio/native.py"
       - "SpaceMissionStudio/spacemissionstudio/model3d/raycast.py"
       - "SpaceMissionStudio/spacemissionstudio/thermal/**"
       - "SpaceMissionStudio/spacemissionstudio/ground_link/**"
+      - "SpaceMissionStudio/spacemissionstudio/fsw_export/app_modules/**"
       - "SpaceMissionStudio/spacemissionstudio/fsw_export/packets.py"
       - "SpaceMissionStudio/spacemissionstudio/fsw_export/xtce.py"
       - "SpaceMissionStudio/spacemissionstudio/gui/ground_link_*.py"
@@ -107,6 +110,10 @@ jobs:
           python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_second_reader.py \
             cpp/tests/test_ground_link_run.py cpp/tests/test_ground_commands.py -q -n auto -p no:cacheprovider
           python -m pytest tests/gui/test_ground_link_window.py -q -p no:cacheprovider
+      - name: A user's own controller in Basilisk
+        run: |
+          export SMS_CONTROLLER_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/controller"
+          python -m pytest cpp/tests/test_designed_controller.py -q -n auto -p no:cacheprovider
       # Two ground tools with the files that the app writes for them (decision GL-48). They are downloaded for this
       # test and are in no package. AIT-Core needs an older Python than the app.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
@@ -298,6 +305,17 @@ jobs:
       - name: No Microsoft runtime file in the ground link
         env: *msys
         run: python cpp/tests/windows_dlls.py C:/sms-native/spacemissionstudio/_native/ground_link/_sms_ground_link.pyd
+      - name: No Microsoft runtime file in the user's own controller
+        env: *msys
+        run: python cpp/tests/windows_dlls.py C:/sms-native/spacemissionstudio/_native/controller/_designedController.pyd
+      - name: A user's own controller in Basilisk
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        shell: pwsh
+        env:
+          SMS_CONTROLLER_LIBRARY: C:/sms-native/spacemissionstudio/_native/controller
+        run: |
+          python -m pytest cpp/tests/test_designed_controller.py -q -p no:cacheprovider
+          exit $LASTEXITCODE
       - name: The ground link's packets in Basilisk
         if: ${{ !cancelled() && steps.native.outcome == 'success' }}
         shell: pwsh

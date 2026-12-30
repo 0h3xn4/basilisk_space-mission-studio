@@ -205,7 +205,8 @@ void Update_designedController(designedControllerConfig* configData, uint64_t ca
             error[i] = 0.0;
             error[3 + i] = 0.0;
         }
-        if (!configData->atLimit[i]) { /* an axis at its limit does not wind up its integral */
+        /* an axis at its limit does not wind up its integral, but lets it go back */
+        if (!configData->atLimit[i] || error[i] * configData->integral[i] < 0.0) {
             configData->integral[i] =
               limited(configData->integral[i] + error[i] * configData->stepTime, configData->integralLimit[i]);
         }
