@@ -170,6 +170,30 @@
   "runs": "[-] runs of a dispersed case",
   "seed": "the dispersed runs' seed; None draws one at the run"
  },
+ "CfsConfig": {
+  "command_base": "the message ID of the commands to the flight software",
+  "interval_s": "[s] of the simulation between two messages of a port; 0: one in each step",
+  "limits": "the mode changes as limits of cFS",
+  "messages": "CfsMessageConfig: the ports that differ",
+  "mission": "how the user's cFS counts its time",
+  "telemetry_base": "the first message ID of the telemetry; the ports start 0x10 after it"
+ },
+ "CfsLimitsConfig": {
+  "decided_by": "app: the run decides the mode changes; cfs: the app LC of cFS does, so a run needs a cFS",
+  "sample_s": "[s] of the simulation between two looks of LC at the limits",
+  "sequences": "how many relative sequences the user's cFS has (SC_NUMBER_OF_RTS)"
+ },
+ "CfsMessageConfig": {
+  "id": "its message ID in cFS, such as 0x0A13; None: the next free one",
+  "interval_s": "[s] of the simulation between two of them; 0: one in each step; None: as the others",
+  "message": "the port's name, such as reactionWheels_rwSpeedOutMsg",
+  "sent": "False: it does not go to cFS"
+ },
+ "CfsMissionConfig": {
+  "epoch": "the date and time at which its seconds are 0",
+  "leap_seconds": "[s] TAI - UTC in its configuration; not used with UTC",
+  "time_scale": "TAI or UTC: whether its seconds have the leap seconds in them"
+ },
  "CoilParameters": {
   "coil_resistance_ohm": "[ohm] at 20 degC",
   "current_lag_s": "[s] the current loop's lag (drive mode 2)",
@@ -550,6 +574,12 @@
   "min_delta_v_m_s": "[m/s] smaller planned burns are skipped",
   "propellant_kg": "[kg] initial propellant, on top of dry_mass_kg",
   "thrust_n": "[N]"
+ },
+ "Limit": {
+  "count": "LC decides when it has seen the signal past the value in so many looks, one after the other",
+  "from_mode": "the number of the mode in which it applies",
+  "number": "of the actionpoint, from 0; that of its sequence is one more",
+  "transition": "its place in flight_software.transitions"
  },
  "LinkConfig": {
   "data_rate_bps": "[bit/s] data rate while the link closes",
@@ -1185,6 +1215,7 @@
   "attitude_timeline": "With fsw_mode \"attitudeTimeline\": the pointing entries, in force from their start time or event (list[AttitudeEntryConfig]; schema 13, decision AT-1). Written only when set.",
   "budgets": "equipment list, system modes, power budget (schema/budgets.py, SRS-F-31)",
   "center_of_mass_b_m": "[m] The center of mass from body point B, in body axes (Basilisk's hub.r_BcB_B); inertia_kg_m2 is about this point. Facet locations, thruster and sensor positions stay measured from B, so an offset here gives drag, SRP and thrust their torque about the center of mass.",
+  "cfs": "Its message IDs, intervals and time on the Software Bus of NASA cFS (schema.cfs.CfsConfig, schema 47). Written only when set.",
   "control_design": "The bandwidth and damping that K and P above were worked out from (ControlDesignConfig; schema 15, decision GD-1). Written only when set.",
   "control_params": "{\"K\": ..., \"P\": ...} MRP feedback control gains; see engine.fsw.DEFAULT_MRP_GAINS for the defaults used when a key is absent.",
   "detumble": "B-dot detumble with the torque rods, then attitude control (schema 37); written only when set",

@@ -1027,6 +1027,22 @@ Try changing:
 - Mass and drag › Arms and booms: clear the moves of both wing -z hinges. This wing stays folded: half the power, and \
 the satellite turns by 1.2 deg while the other wing opens, not 0.04 deg.
 - The drive frequency of the four hinges to 0.04 Hz: the wings open in half the time, with four times the torque.""",
+    "56": """\
+A satellite points its camera at the ground until its battery is at 50 %. Then its flight software turns the \
+solar cells to the Sun, and goes back at 52 %. 15 minutes, in sunlight. Made for a run with NASA cFS, which takes \
+as long as its simulated time. It also runs without cFS.
+
+What to look at:
+- sat-1.pointing_modes.mode: 0 for nadir, 1 for charge. It changes at 78 s, 463 s and 687 s.
+- sat-1.battery_charge: 74.2 to 78.4 W*h of 150 W*h.
+- sat-1.rw_speeds: up to 562 RPM in the turns between the two directions.
+- sat-1.data_handling.data_downlinked: Tokyo receives 0.81 Gbit from 417 s to 806 s.
+- The command "cfs describe" with this scenario: its messages and commands on the Software Bus of cFS.
+
+Try changing:
+- Software › Modules and modes, Changes of mode: the second value to 0.55 gives only one change back, at 837 s.
+- Power › Panel area 0.4 m^2: four mode changes, the first change back at 302 s.
+- Data handling › remove the camera: the battery reaches 50 % at 160 s, not 78 s.""",
     "55": """\
 What the payloads of a satellite give, from the design and along the run. The satellite is that of template 26. Its \
 instruments have values of this example's own. 3.4 hours, pointing at nadir. The run does not count with them.

@@ -18,16 +18,22 @@
 
 """The Basilisk side of a SIL run (:mod:`.runner`): the bridge, a SysModel
 right after a spacecraft's last flight-software module, and the reset tap,
-last in the task."""
+last in the task.
+
+The bridge is in C++ (:mod:`.native`). The one here is for an installation
+from source without the extension: a run gives the same results, and its
+timing has the time of Python in it (decision NP-2)."""
 
 from __future__ import annotations
 
 import ctypes
 from functools import partial
 
+from . import native
 from .commands import CommandPlan
-from .contract import PortSpec, SilError
+from .contract import PortSpec
 from .session import SimulationSide
+from .report import over_the_limit
 from .trace import NoRecorder
 
 
@@ -75,13 +81,9 @@ def _exchange(bridge, time_ns: int) -> None:
     if bridge.pacer is not None:
         bridge.pacer.wait(time_ns)
     bridge.commands.send(bridge.session, time_ns)
-    if bridge.ground is not None:  # what a ground tool sends to the program (ground_link.commands)
-        bridge.ground.send(bridge.session, time_ns, bridge.commands)
     bridge.steps_sent += 1
     bridge.last_sent = ("step", bridge.steps_sent, time_ns, inputs)
     reply = bridge.session.step(time_ns, inputs)
-    if bridge.ground is not None:
-        bridge.ground.report(bridge.session)
     reference = [bytes_at(a, s) for a, s in bridge.reference]
     bridge.recorder.step(time_ns, inputs, reply, reference)
     if reply is None:
@@ -111,15 +113,25 @@ def _simulation_class(base: type, bridges: dict) -> type:
             if bridge is not None and bridge.pending:
                 bridge.pending = False
                 priority = ModelData if isinstance(ModelData, int) else ModelPriority
-                super().AddModelToTask(TaskName, bridge, priority)
+                super().AddModelToTask(TaskName, bridge.model, priority)
 
     return BridgeSimulation
 
 
 def make_classes():
-    """The Basilisk-side classes, defined only once Basilisk is imported."""
-    from Basilisk.architecture import messaging, sysModel
+    """The Basilisk-side classes, defined only once Basilisk is imported:
+    the bridge, the reset tap and the simulation."""
     from Basilisk.utilities import SimulationBaseClass
+
+    simulation = partial(_simulation_class, SimulationBaseClass.SimBaseClass)
+    if native.there():
+        return native.NativeBridge, native.NativeResetTap, simulation
+    return *_classes_in_python(), simulation
+
+
+def _classes_in_python() -> tuple[type, type]:
+    """The bridge and the reset tap of an installation without the C++ part (decision CFS-46)."""
+    from Basilisk.architecture import messaging, sysModel
 
     class Unseeded(sysModel.SysModel):
         """A module without a random seed of its own. Basilisk's Monte Carlo
@@ -142,10 +154,20 @@ def make_classes():
             self.faults = None
             self.commands = CommandPlan()
             self.declared: list = []  # the commands the program takes
-            self.ground = None  # ground_link.commands.ProgramCommands of a run with a ground link
+
+        @property
+        def model(self):
+            """The module of the task."""
+            return self
+
+        def collect(self) -> None:
+            """Each step has already put its values where the report reads them."""
+
+        def close(self) -> None:
+            """There is nothing to end."""
 
         def configure(self, graph, session, comparator, reset_tap, report, stop_above=None, recorder=None,
-                      hold_steps: int = 1, faults=None, pacer=None, commands=None):
+                      hold_steps: int = 1, faults=None, pacer=None, commands=None, expected_steps: int = 0):
             self.session, self.comparator, self.reset_tap, self.report = session, comparator, reset_tap, report
             self.faults = faults  # sil.faults.FaultSchedule, or None (slice SW-14)
             self.commands = commands or CommandPlan()  # sil.commands (slice SW-19)
@@ -184,12 +206,17 @@ def make_classes():
         def _step(self, time_ns: int) -> None:
             _exchange(self, time_ns)
 
-    class ResetTap(Unseeded):
+    return Bridge, _reset_tap_class(Unseeded)
+
+
+def _reset_tap_class(base: type) -> type:
+    class ResetTap(base):
         """Last in the task: the inputs once every model has reset."""
 
         def __init__(self, graph):
             super().__init__()
             self.ModelTag = "silBridgeResetTap"
+            self.model = self  # the module of the task
             self.graph = graph
             self.payloads: list[bytes | None] = []
             self.time_ns = 0
@@ -205,12 +232,11 @@ def make_classes():
                 written = bool(container.headerPointer.isWritten)
                 self.payloads.append(bytes_at(address, size) if written else None)
 
-    return Bridge, ResetTap, partial(_simulation_class, SimulationBaseClass.SimBaseClass)
+    return ResetTap
 
 
 def _stop_if_over(limit: float | None, step_worst: tuple[float, str]) -> None:
     """Raises :class:`SilError` when the step's largest |residual| is over
     the "stop above" ``limit`` (review FSW-UX-15, slice SW-15)."""
-    value, name = step_worst
-    if limit is not None and value > limit:
-        raise SilError(f"stopped at the first residual over {limit:g}: {name} differs by {value:.6g}")
+    if limit is not None and step_worst[0] > limit:
+        raise over_the_limit(limit, step_worst)

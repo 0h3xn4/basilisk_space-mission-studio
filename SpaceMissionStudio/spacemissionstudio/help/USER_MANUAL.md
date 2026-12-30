@@ -410,7 +410,7 @@ category, or choose the template that you need:
 | Getting started | 22, 23, 01, 02 | A realistic satellite with drag and a ground station; a complete small satellite with hardware, a radio link and a Mission Sequence; an ideal orbit; what Earth's shape, the Sun and the Moon do to it |
 | Orbits and orbit keeping | 39, 42, 45, 18, 03, 40, 04, 05, 24, 29 | An orbit from a TLE or a state vector; drag from a tabular atmosphere and the lifetime; the Sun at the 95th percentile over a run past 104 days; station keeping against drag (low orbit) and drift (geostationary); continuous low thrust; a Walker constellation; a formation held by two different control laws; a passively safe formation in relative orbital elements |
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
-| Attitude and control | 06, 07, 57, 41, 15, 10, 11, 17, 12, 13, 52, 14, 47, 21 | Attitude control, ideal and with real hardware; a controller that limits the turn rate; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; a microsatellite detumbled by its torque rods after separation; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
+| Attitude and control | 06, 07, 57, 41, 56, 15, 10, 11, 17, 12, 13, 52, 14, 47, 21 | Attitude control, ideal and with real hardware; a controller that limits the turn rate; velocity pointing with a magnetometer and navigation errors; pointing modes that change with the battery, for a run with NASA cFS; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; a microsatellite detumbled by its torque rods after separation; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
 | Robotic arms, booms and docking | 53, 54 | A robotic arm that catches a satellite, moves it and lets it go; a telescopic boom that latches; a guided approach to the gripper; the loads in the joints; a satellite that leaves its carrier and opens its folded solar arrays; a contact study |
 | Power, communications and data | 19, 26, 55, 49 | Power and a radio link working together; data from instrument to ground; what a camera payload gives; links through a relay, with Doppler |
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 51, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; wings on Sun-tracking drives, one with two axes and end stops; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
@@ -526,6 +526,7 @@ The **Results** area shows the results of a run
 | **Relative Motion** | After the **3D View** and the **Sky View**, when the run has two spacecraft or more: one spacecraft seen from another ([Relative motion and proximity operations](#relative-motion-and-proximity-operations)) |
 | **Compare** | Your saved runs side by side. These are the runs of the open scenario, from this session and from earlier sessions. It shows a summary with the differences, the inputs that are different, the events and the plots on top of each other |
 | **Ground Link** | When the run had a [ground link](#the-ground-link): what it sent, each command that came, and the button to repeat the run with them |
+| **cFS** | When the run had a [NASA cFS](#nasa-cfs): the messages, commands and events |
 | **Monte Carlo** | Last, when the scenario has Monte Carlo on or a batch is open ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 
 ### The Spacecraft model area
@@ -5718,6 +5719,33 @@ file that describes them.
 [See a run in a ground tool](docs/user-manual/ground-link.md) has the steps.
 [The ground link](docs/models/ground-link.md) describes the packets, the
 commands and the limits.
+
+### NASA cFS
+
+A run can put the flight software of a spacecraft on the Software Bus of a
+NASA cFS (core Flight System). You build and start the cFS on this computer.
+Its apps get the messages of the flight software, and they can command it.
+
+| Where | What it holds |
+|---|---|
+| **Run › Run**, **NASA cFS** | The link of the next runs: the ports of cFS, a test of the connection, and the files for the cFS. It is off each time the app starts |
+| **Run › Run**, **cFS in this run** | While the run goes on: the state, each message with its values, each command with its result, the events of cFS, and **Send a command...** |
+| **Results › cFS** | After the run: the same tables, the folder with its messages, and **Repeat without cFS** |
+| **Scenario › NASA cFS** | How often each message goes, with which message ID, and how your cFS counts its time |
+
+- **A run with cFS takes as long as its simulated time.** Use a short
+  scenario, for example the template 56.
+- The results are the same with cFS and without it, until a command changes
+  them.
+- **Repeat without cFS** runs again with the recorded messages, and gives the
+  same results.
+- **The cFS of the sample mission has no password and listens on each network
+  of the computer.** Close its port in the firewall.
+- The app has no code of cFS. cFS runs on Linux.
+
+[Connect a run to NASA cFS](docs/user-manual/cfs.md) has the steps.
+[cFS on the Software Bus](docs/models/cfs.md) describes the messages, the
+commands, the time and the limits.
 
 ### Contact studies
 

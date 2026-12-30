@@ -1298,7 +1298,7 @@ def _payload_fields(writer: _Writer, owner: str | None, link: str, attribute: st
 # The methods that add a spacecraft to a shared module, by the input they fill.
 _ADD_METHODS = {"scStateInMsgs": "addSpacecraftToModel", "positionInMsgs": "addSpacecraftToModel"}
 # The inputs in a list of fixed length that a subscription fills, by index (``name[k].subscribeTo``).
-_INDEXED_INPUTS = ("spinningBodyRefInMsgs",)
+_INDEXED_INPUTS = ("spinningBodyRefInMsgs", "guidInMsgs")
 
 # The modules that read a spacecraft's environment state (at mid-step with dp87 and rkf78).
 _ENVIRONMENT_READERS = ("Eclipse", "ZeroWindModel")
@@ -1380,6 +1380,30 @@ def _approach(writer: _Writer, model: Model, task: Task) -> None:
                 "scenario.sim_settings.record_interval_s)",
                 f"dockings[{place[1]}].approach")
     writer.show_all(model.tag, skip=tuple(attribute for attribute, entry in entries.items() if _is_link(entry)))
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
+
+
+def _mode_manager(writer: _Writer, model: Model, task: Task) -> None:
+    """``mode_manager.ModeManager``: the switch between a spacecraft's
+    pointing modes; its messages come in the messages part."""
+    entries = writer.by_module.get(model.tag, {})
+    index = _spacecraft_index({"names": entries["names"]}) if "names" in entries else None
+    if index not in writer.spacecraft_by_index:
+        return
+    name = identifier(model.tag, writer.taken)
+    writer.modules[model.tag] = name
+    writer.needs_scenario = True
+    writer.imports.add("from spacemissionstudio.engine import mode_manager")
+    section = f"scenario.spacecraft[{index}].flight_software"
+    writer.body.append("")
+    writer.emit(f"{name} = mode_manager.ModeManager({_text(model.tag)}, {section}.mode_names(), {section}.transitions,",
+                f"spacecraft[{index}].flight_software: SpaceMissionStudio's switch between the pointing modes")
+    writer.emit("    float(scenario.sim_settings.record_interval_s or 0.0))")
+    for attribute in ("battery_capacity_ws", "wheel_limits_rad_s"):
+        if attribute in entries:
+            writer.assign(name, entries[attribute])
+    writer.show_all(model.tag, unread=("transitions",),
+                    skip=tuple(attribute for attribute, entry in entries.items() if _is_link(entry)))
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
 
@@ -2408,6 +2432,7 @@ _MODULE_WRITERS = {
     **{name: _sms_helper for name in _SMS_HELPERS},
     "SolarArrayDriveModule": _array_drive,
     "DetumbleController": _detumble,
+    "ModeManager": _mode_manager,
     "ApproachGuidanceModule": _approach,
     "ApproachThrustModule": _approach,
     "RenamedPlanetState": _shadow_copy,
@@ -2600,7 +2625,7 @@ def _payload(payload, depth: int = 0) -> dict:
 
 
 # Inputs that are fixed C arrays, not vectors that an add method fills: their connections are compared.
-_FIXED_INPUT_ARRAYS = frozenset({"swDataInMsgs"})
+_FIXED_INPUT_ARRAYS = frozenset({"swDataInMsgs", "guidInMsgs"})
 
 
 def _compare_connections(service, built: Built, report: CheckReport) -> None:

@@ -15,5 +15,5 @@
 
 ### Changed
 
-- **The scenario file moves to version 47**, for the table of your own
+- **The scenario file moves to version 48**, for the table of your own
   controller. Older files open as before, and their results do not change.

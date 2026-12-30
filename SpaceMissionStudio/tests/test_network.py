@@ -45,6 +45,8 @@ REVIEWED = {
     "network.py": {"urllib.request"},  # open_url: the purposes' https URLs, under a permit
     "_offline.py": {"socket"},  # a closed port on 127.0.0.1 for Basilisk's import-time request
     "engine/kernels.py": {"pooch"},  # pooch.file_hash only; Basilisk's fetch runs under permit("support_data")
+    "cfs/control.py": {"socket"},  # whether a port of this computer is in use; the link itself is C++, to 127.0.0.1 only
+    "sil/native.py": {"socket"},  # names of socket options: it takes over the channel of sil/transport.py
     "sil/telemetry_link.py": {"socket"},  # packets out to ground software, to 127.0.0.1 only (slice SW-21)
     "fsw_export/templates/sms_sil.py": {"socket"},  # an export's copy of the other end of sil/transport.py
     "sil/transport.py": {"socket"},  # the SIL program's channel: a Unix socket or 127.0.0.1

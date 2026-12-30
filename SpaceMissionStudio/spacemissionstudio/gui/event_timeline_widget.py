@@ -70,14 +70,16 @@ MODEL_ANALYSES_BOX = "model analyses"  # one box for every kind of event_model.M
 THERMAL_BOX = "thermal"  # one box for every kind of event_model.THERMAL_KINDS
 PLAN_BOX = "plan"  # one box for every kind of event_model.PLAN_KINDS
 TARGETS_BOX = "targets"  # one box for every kind of event_model.TARGET_KINDS
+CFS_BOX = "cfs"  # one box for every kind of event_model.CFS_KINDS
 _KINDS_OF_BOX = {MODEL_ANALYSES_BOX: event_model.MODEL_KINDS, THERMAL_BOX: event_model.THERMAL_KINDS,
-                 PLAN_BOX: event_model.PLAN_KINDS, TARGETS_BOX: event_model.TARGET_KINDS}
+                 PLAN_BOX: event_model.PLAN_KINDS, TARGETS_BOX: event_model.TARGET_KINDS,
+                 CFS_BOX: event_model.CFS_KINDS}
 
 
 def kind_colour(kind: str) -> str:
     """The colour of an event kind in the theme in use: its categorical
     slot, or the neutral ``chart.event`` for the model analyses', the
-    thermal limits', the plan's and the targets' kinds (each on its own named row). Never
+    thermal limits', the plan's, the targets' and cFS's kinds (each on its own named row). Never
     the accent, which is for the primary action, selection and focus
     (SRelD K-46)."""
     return SERIES_COLORS[KIND_SLOTS[kind]] if kind in KIND_SLOTS else TOKENS["chart.event"]
@@ -550,6 +552,14 @@ class EventTimelineWidget(QWidget):
         box.setVisible(False)
         controls.addWidget(box)
         self.kind_boxes[TARGETS_BOX] = box
+        # What came from the NASA cFS of the run (Results › cFS).
+        box = QCheckBox("cFS")
+        box.setChecked(True)
+        box.setToolTip("The commands for the flight software and the events of the apps, from the cFS of the run")
+        box.toggled.connect(self._apply_filter)
+        box.setVisible(False)
+        controls.addWidget(box)
+        self.kind_boxes[CFS_BOX] = box
         controls.addStretch(1)
         self.fit_button = QPushButton("Fit")
         self.fit_button.setToolTip("Show the whole run (0). The wheel or +/- zooms the timeline; Shift+wheel, the "

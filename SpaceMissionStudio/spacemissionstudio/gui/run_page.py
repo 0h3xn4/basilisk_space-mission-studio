@@ -30,6 +30,8 @@ chosen, on one page instead of menus and dialogs.
   breakpoints at a stop (transparency R5).
 - Single and SIL: the ground link of the run (:mod:`.ground_link_section`),
   and while such a run goes on, what the link does (:mod:`.ground_link_view`).
+- Single: a run with NASA cFS (:mod:`.cfs_section`), and what its link does
+  (:mod:`.cfs_view`).
 
 The mode is chosen beside the top bar's Run, the one place to choose it
 (audit 2026-12 UX-12); the page names it. The main window owns the run;
@@ -47,6 +49,9 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QWidget)
 
 from ..engine.live_view import PACING
+from .cfs_section import MODES as CFS_MODES
+from .cfs_section import CfsSection
+from .cfs_view import CfsLive
 from .ground_link_section import MODES as LINK_MODES
 from .ground_link_section import GroundLinkSection
 from .ground_link_view import GroundLinkLive
@@ -98,6 +103,10 @@ class RunPage(QWidget):
         layout.addWidget(self.ground_link)
         self.ground_live = GroundLinkLive()
         layout.addWidget(self.ground_live)
+        self.cfs = CfsSection()
+        layout.addWidget(self.cfs)
+        self.cfs_live = CfsLive()
+        layout.addWidget(self.cfs_live)
         layout.addStretch(1)
         self.pages = {}
         self._build_single()
@@ -114,6 +123,7 @@ class RunPage(QWidget):
 
     # -- the pages ----------------------------------------------------------------------------
     def _build_single(self) -> None:
+        self._live_view_off = False
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -166,7 +176,12 @@ class RunPage(QWidget):
 
     def live_view(self) -> bool:
         """Show in 3D View while running."""
-        return self.live_view_check.isChecked()
+        return self.live_view_check.isChecked() and not self._live_view_off
+
+    def set_live_view_off(self, reason: str) -> None:
+        """The next runs cannot be shown while they go: ``reason``. "": they can."""
+        self._live_view_off = bool(reason)
+        set_off_reason(self.live_view_check, not reason, reason)
 
     def pacing(self) -> float:
         """The pace: simulated seconds per real second (0: as fast as possible)."""
@@ -390,6 +405,8 @@ class RunPage(QWidget):
         self.stack.adjustSize()
         self.ground_link.setVisible(mode in LINK_MODES)
         self.ground_link.refresh()
+        self.cfs.setVisible(mode in CFS_MODES)
+        self.cfs.refresh()
         doing = {
             "single": "Run builds the scenario in Basilisk and runs it once.",
             "monte_carlo": "Run runs the scenario's Monte Carlo batch.",

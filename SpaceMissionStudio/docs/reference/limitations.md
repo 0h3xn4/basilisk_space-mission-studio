@@ -758,14 +758,28 @@ Out of scope:
 * **Changes to Basilisk.** The planner uses Basilisk as it is and adds
   its own `SysModel`s. It does not change the framework.
 * **The network.** The planner works offline. It downloads nothing.
-* **Real commanding**: no binary telecommands, telemetry, XTCE, SCOS or
-  YAMCS databases. The command schedule uses the terms of the Packet
-  Utilization Standard, but it is a planning product.
+* **Real commanding**: no telecommands to a real spacecraft, and no SCOS
+  databases. The command schedule uses the terms of the Packet
+  Utilization Standard, but it is a planning product. NASA cFS can fly the
+  plan in a simulation ([How](../user-manual/cfs.md#fly-a-plan-from-cfs)).
 * **Weather and clouds** at targets or stations.
 * **Conjunction assessment** and collision avoidance.
 * **Exact optimal scheduling** (integer programming, constraint solvers).
 * **The costs and booking of ground networks**: the availability of a
   station is only its outages and capacity.
+
+## Links to ground tools and to cFS
+
+* **This computer only.** The [ground link](../models/ground-link.md) and
+  the link to [NASA cFS](../models/cfs.md) use 127.0.0.1. They have no
+  password.
+* **One of them in a run.** A run with cFS can send a copy of its messages
+  to a ground tool.
+* **One spacecraft with cFS.** A run with cFS takes as long as its
+  simulated time.
+* **Windows.** cFS has no version for Windows. We did not test it in WSL.
+
+[The limits of the link to cFS](../models/cfs.md#limits) has the rest.
 
 ## Thermal analysis
 

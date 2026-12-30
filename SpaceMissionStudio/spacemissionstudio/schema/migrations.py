@@ -555,21 +555,31 @@ def _migrate_45_to_46(data: dict) -> dict:
 
 
 def _migrate_46_to_47(data: dict) -> dict:
-    """v46 -> v47: a module of ``flight_software.chain`` can be the user's
-    own controller, with its table in ``design`` (decision CTL-7). It is
-    written only when set, so a version 46 file has none: the step only sets
-    the version. Version 47 marks the files that the versions before it
-    cannot read."""
+    """v46 -> v47: a spacecraft can have a block ``cfs`` (decision CFS-19):
+    the message IDs, the intervals and the time of the NASA cFS that its
+    flight software speaks to. It is written only when set, so a version 46
+    file has none: the step only sets the version. Version 47 marks the
+    files that the versions before it cannot read."""
     data["schema_version"] = 47
     return data
 
 
 def _migrate_47_to_48(data: dict) -> dict:
-    """v47 -> v48: a firmware project can be a spacecraft's control law in C,
-    with the interface ``control_law`` (decision CTL-9). A version 47 file has
-    none: the step only sets the version. Version 48 marks the files that the
-    versions before it cannot read."""
+    """v47 -> v48: a module of ``flight_software.chain`` can be the user's
+    own controller, with its table in ``design`` (decision CTL-7). It is
+    written only when set, so a version 47 file has none: the step only sets
+    the version. Version 48 marks the files that the versions before it
+    cannot read."""
     data["schema_version"] = 48
+    return data
+
+
+def _migrate_48_to_49(data: dict) -> dict:
+    """v48 -> v49: a firmware project can be a spacecraft's control law in C,
+    with the interface ``control_law`` (decision CTL-9). A version 48 file has
+    none: the step only sets the version. Version 49 marks the files that the
+    versions before it cannot read."""
+    data["schema_version"] = 49
     return data
 
 
@@ -655,6 +665,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     45: _migrate_45_to_46,
     46: _migrate_46_to_47,
     47: _migrate_47_to_48,
+    48: _migrate_48_to_49,
 }
 
 

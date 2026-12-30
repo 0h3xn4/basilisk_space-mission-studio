@@ -55,6 +55,7 @@ import numpy as np
 
 from .. import output_provenance
 from ..hashing import file_sha256  # sil.runner.file_sha256, as callers import it
+from . import native
 from .bridge import make_classes, port_specs
 from .commands import CommandPlan, event_rows
 from .contract import CONTRACT_VERSION, UNKNOWN_DIGEST, SilError
@@ -114,6 +115,8 @@ class SilOptions:
     telemetry: TelemetryLink | None = None
     # The run's ground link (ground_link.session.GroundLinkSession); its packets hold what the programs wrote. None: none.
     ground_link: object | None = None
+    # The run's link to NASA cFS (cfs.session.CfsSession), which also keeps the pace. None: none.
+    cfs: object | None = None
     # The programs of more spacecraft, flown in the same run (slice SW-25). They take these options too,
     # without the wrapper, the log path, the pacing and the test files, which are the first program's.
     others: tuple[OtherProgram, ...] = ()
@@ -231,7 +234,7 @@ class _Flight:
         self.expected_steps = int(duration_s * 1e9 // rate_ns) + 1
         self.comparator = Comparator(self.expected.outputs, self.expected.telemetry, self.layouts,
                                      self.expected_steps)
-        service.scSim.AddModelToTask(getattr(service, "fsw_task_name", service.dyn_task_name), reset_tap, -10**6)
+        service.scSim.AddModelToTask(getattr(service, "fsw_task_name", service.dyn_task_name), reset_tap.model, -10**6)
 
     def start(self, on_started) -> None:
         """The link opened and the program started."""
@@ -241,6 +244,9 @@ class _Flight:
         except OSError as exc:  # no socket could be opened: a SilError like the rest, not a raw OSError (L23)
             raise SilError(f"could not open the link for the flight software ({transport}): {exc}") from exc
         self.report.address_kind = self.listener.kind
+        if native.there():
+            of = native.NativeTransport
+            self.listener.transport_of = of.of_pipes if self.listener.kind == PipeLink.kind else of.of_socket
         self.token = secrets.token_hex(16)
         # Again, right before the start: building the simulation above takes seconds, and a program swapped in
         # meanwhile must not run (security analysis S-15).
@@ -284,7 +290,7 @@ class _Flight:
         options = self.options
         self.bridge.configure(self.graph, self.session, self.comparator, self.reset_tap, report, options.stop_above,
                               self.record, self.hold, self.faults, Pacer(options.pace) if options.pace else None,
-                              commands)
+                              commands, self.expected_steps)
 
     def cancelled(self) -> None:
         _finish(self.report, self.bridge, self.comparator)
@@ -342,6 +348,8 @@ class _Flight:
             self.program.close(keep_log=False)
         if self.record is not None:
             self.record.close(self.report)
+        if self.program is not None:
+            self.bridge.close()
 
 
 def _flights(spacecraft_name: str, options: SilOptions) -> list[_Flight]:
@@ -373,6 +381,8 @@ class SilLoop:
     def __init__(self, scenario, spacecraft_name: str, options: SilOptions, flown=None, hold_steps: int = 1):
         """``flown``: the scenario the reports are of, when ``scenario`` is
         a run copy of it (:class:`WheelLoop`)."""
+        if options.cfs is not None and options.pace is not None:
+            raise SilError("a run with cFS is at real time by itself: leave out the pace")
         self.options = options
         self.flights = _flights(spacecraft_name, options)
         for flight in self.flights:
@@ -448,12 +458,16 @@ class SilLoop:
             try:
                 for flight in flights:
                     flight.connect(cancel)
-                service.ground_link, service.sil_bridges = self.options.ground_link, self.bridges
+                service.ground_link, service.cfs, service.sil_bridges = self.options.ground_link, self.options.cfs, self.bridges
                 _initialize(service)
-                progress = _with_live(on_progress, on_live, main.spacecraft, main.comparator, main.report,
+                progress = _with_live(on_progress, on_live, main.bridge, main.spacecraft, main.comparator, main.report,
                                       main.expected_steps, self.options.stop_above)
                 try:
-                    result = service.run_live(progress, should_cancel=should_cancel)
+                    try:
+                        result = service.run_live(progress, should_cancel=should_cancel)
+                    finally:
+                        for each in flights:
+                            each.bridge.collect()
                 except SimulationCancelled as exc:
                     for flight in flights:
                         flight.cancelled()
@@ -474,12 +488,13 @@ class SilLoop:
 
 
 def _initialize(service) -> None:
-    """The run made ready; a ground link that cannot open ends it like a program that does not connect."""
+    """The run made ready; a link that cannot open ends it like a program that does not connect."""
+    from ..cfs.errors import CfsError
     from ..ground_link.model import GroundLinkError
 
     try:
         service.initialize()
-    except GroundLinkError as exc:
+    except (GroundLinkError, CfsError) as exc:
         raise SilError(str(exc)) from None
 
 
@@ -561,11 +576,12 @@ def _start(binary: Path, listener, token: str, options: SilOptions,
     return program
 
 
-def _with_live(on_progress, on_live, spacecraft: str, comparator: Comparator, report: SilReport,
+def _with_live(on_progress, on_live, bridge, spacecraft: str, comparator: Comparator, report: SilReport,
                expected_steps: int, stop_above: float | None):
     """``on_progress`` for ``run_live``, telling ``on_live`` the state first."""
     def progress(partial, fraction):
         if on_live is not None:
+            bridge.collect()
             worst, name, at, unit = comparator.worst
             on_live(LiveState(spacecraft, comparator.steps, expected_steps, comparator.last_time_s, worst, name,
                               at, unit, report.dropped_steps, stop_above, comparator.live_result(spacecraft)))
@@ -657,6 +673,9 @@ def _finish(report: SilReport, bridge, comparator: Comparator) -> None:
     bridge.commands.write(bridge.recorder.folder)
     if bridge.session is not None:
         report.events, report.events_left_out = event_rows(bridge.session.events), bridge.session.events_left_out
+    if getattr(bridge, "resets_again", 0) and bridge.recorder.folder is not None:
+        report.warnings.append(f"cFS reset the program {bridge.resets_again} time(s) during the run. The recorded inputs do not have "
+                               "this, so a test with them alone gives other results from there on")
     report.steps = comparator.steps + report.dropped_steps
     report.late_replies = bridge.session.late_replies if bridge.session is not None else 0
     report.round_trip = timing_summary(getattr(bridge, "round_trips", []))

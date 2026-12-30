@@ -5,7 +5,7 @@ design, program. The approval covers the optional addition to the scenario
 file.
 
 - **CTL-9: the user writes the law only, and the app's flight software calls
-  it.** A firmware project can have the interface `control_law` (schema 48).
+  it.** A firmware project can have the interface `control_law` (schema 49).
   The app generates the spacecraft's flight software as the export does. The
   module `userController` takes the place of the control modules and calls
   `control_law_init` and `control_law_step`. The other way was a new link

@@ -49,7 +49,7 @@ reason.
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 46, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 49, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -131,7 +131,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 46, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 49, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```
@@ -376,6 +376,33 @@ a run without the link.
 The link needs its part in C++. The installers for Linux and Windows have
 it. An installation from source needs a build
 ([cpp/README.md](../../cpp/README.md)).
+
+## A run on the Software Bus of cFS
+
+A run can have its flight software on the Software Bus of a
+[NASA cFS](https://github.com/nasa/cFS) that you built and started on this
+computer. [cFS on the Software Bus](../models/cfs.md) describes the messages,
+the commands and what the cFS needs.
+
+| Command | What it does |
+|---|---|
+| `cfs status` | Tells whether the cFS answers, its version, its count of apps, and how quick it is |
+| `cfs describe scenario.json` | Lists what a run of the scenario has for cFS: the message IDs, the commands, and the numbers of the parameters, modes, wheels and devices. `--spacecraft NAME` picks one spacecraft. `--sil PROGRAM` also asks a flight software program for its commands |
+| `cfs files scenario.json --out for_cfs` | Writes the files that the cFS and a ground tool need for this scenario, with the steps in `README.txt`. `--plan PLAN.json` adds the commands of a plan. `--spacecraft NAME` and `--sil PROGRAM` as above |
+| `run scenario.json --out-dir out --cfs 127.0.0.1:1234:2234` | Runs the scenario at real time with the cFS. The numbers are the ports of CI_LAB and TO_LAB. **The run takes as long as its simulated time.** `--cfs-spacecraft NAME` picks the spacecraft. `--cfs-copy PORT` sends a copy of each message to a ground tool |
+| `run scenario.json --out-dir out --cfs 127.0.0.1:1234:2234 --cfs-lockstep 0x0A12` | The same, but not at real time: each step waits until cFS has sent the message with this ID |
+| `run scenario.json --out-dir out --cfs 127.0.0.1:1234:2234 --cfs-plan` | The app SC of cFS also loads the commands of the plan and starts them with the run |
+| `cfs start-plan` | Does this during a run. SC leaves out the commands whose time is past |
+| `run scenario.json --out-dir out2 --repeat-commands out/cfs_messages.txt` | Repeats a run with cFS from the file that it wrote, without cFS and faster than real time. The results are the same, bit for bit |
+| `sil scenario.json --spacecraft sat-1 --binary prog --cfs 127.0.0.1:1234:2234` | The same with a flight software program of your own in the loop. Not together with `--pace` |
+| `cfs send SET_WHEEL_AVAILABLE 1 0` | Sends a command through cFS to the run that is connected: here, wheel 1 is not available. `cfs describe` lists the commands. `cfs send 32 0.002` sends the first command of a flight software program. `cfs send 0x1808:0` sends function code 0 to an app of cFS. `--command-base ID` is for a scenario with another ID for its commands |
+
+At its end the run prints how many messages went to cFS and came back. It also
+prints how many commands it accepted and refused, and how late its steps
+were. Without a command, the results are
+the same as those of a run without cFS.
+
+The link needs its part in C++, as the ground link does.
 
 ## Orbit files (CCSDS)
 

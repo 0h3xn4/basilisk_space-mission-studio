@@ -98,6 +98,7 @@ from .commands.coverage import add_coverage_command
 from .commands.contact import add_contact_command
 from .commands.ground_link import add_ground_link_command, add_link_arguments, session_of
 from .commands.payloads import add_payloads_command
+from .commands.cfs import add_cfs_arguments, add_cfs_command, cfs_session_of
 from .commands.sun_outages import add_sun_outages_command
 from .commands.tle_from_run import add_make_tle_command
 from .commands.planning import cmd_plan
@@ -221,7 +222,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # With the build journal: trace.json's lineage takes configured_by from it (TR-99).
     service = SimulationService(scenario, model_base_dir=str(args.scenario.resolve().parent), journal=True)
     try:
-        with session_of(args, scenario, args.out_dir) as service.ground_link:
+        with cfs_session_of(args, scenario, args.out_dir) as service.cfs, session_of(args, scenario, args.out_dir) as service.ground_link:
             result, command_summary = _run_service(scenario, service, args.allow_scripts)
     except Exception as exc:  # noqa: BLE001 -- report ANY run failure with a specific message, not a bare traceback
         print(f"ERROR: run failed: {exc}", file=sys.stderr)
@@ -1266,6 +1267,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
     """Run a spacecraft's flight software as an external program, in the loop."""
     import shlex
 
+    from .cfs.errors import CfsError
     from .ground_link.session import GroundLinkError
     from .sil.contract import SilError
     from .sil.runner import OtherProgram, SilOptions, SilRunError, run_sil
@@ -1305,8 +1307,8 @@ def cmd_sil(args: argparse.Namespace) -> int:
         # handler, not SIG_IGN, so the wrapper itself starts with the default action.
         previous_sigint = signal.signal(signal.SIGINT, lambda signum, frame: None)
     try:
-        with session_of(args, scenario, args.trace_dir) as session:
-            options.ground_link = session
+        with cfs_session_of(args, scenario, args.trace_dir, args.spacecraft) as options.cfs, \
+                session_of(args, scenario, args.trace_dir) as options.ground_link:
             result, report = _sil_runner(args, scenario, run_sil)(scenario, args.spacecraft, options,
                                                                   on_started=started)
     except SilRunError as exc:
@@ -1323,7 +1325,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
             _write_sil_outputs(args, exc.report, partial=True)  # the reason is the JSON's first warning
             _sil_failed_run(args, exc.report, str(exc))
         return 1
-    except (SilError, GroundLinkError) as exc:
+    except (SilError, GroundLinkError, CfsError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         if args.report or args.residuals_csv:
             print("  no report written: the run did not start", file=sys.stderr)
@@ -1524,6 +1526,7 @@ def _add_run_commands(subparsers) -> None:
     p_run.add_argument("--store", type=Path, default=None,
                        help="the run store's folder (default: ~/.spacemissionstudio/runs, the app's)")
     add_link_arguments(p_run, "the folder of --out-dir")
+    add_cfs_arguments(p_run, "the folder of --out-dir")
     p_run.set_defaults(func=cmd_run)
 
     p_pipeline = subparsers.add_parser(
@@ -2221,6 +2224,7 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--summary-md", type=Path, default=None, metavar="PATH",
                        help="write the checks as a Markdown table (for a CI job summary)")
     add_link_arguments(p_sil, "the folder of --trace-dir")
+    add_cfs_arguments(p_sil, "the folder of --trace-dir")
     p_sil.set_defaults(func=cmd_sil)
 
 
@@ -2389,6 +2393,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_sun_outages_command(subparsers)
     add_contact_command(subparsers)
     add_ground_link_command(subparsers, _spacecraft_program_arg)
+    add_cfs_command(subparsers)
     add_make_tle_command(subparsers)
     add_coverage_command(subparsers)
     add_payloads_command(subparsers)

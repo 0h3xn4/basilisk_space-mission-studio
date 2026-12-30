@@ -33,6 +33,8 @@ on:
       - "SpaceMissionStudio/cpp/controller/**"  # so is this one
       - "SpaceMissionStudio/spacemissionstudio/fsw_export/app_modules/**"
       - "SpaceMissionStudio/cpp/link/**"
+      - "SpaceMissionStudio/cpp/cfs/**"
+      - "SpaceMissionStudio/cpp/sil/**"
       - ".github/actions/sms-windows-cpp/**"
       - "SpaceMissionStudio/packaging/constraints-build-hashes.txt"
       - "SpaceMissionStudio/packaging/constraints-extension-hashes.txt"

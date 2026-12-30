@@ -189,28 +189,3 @@ def connect(service, spacecraft: str, module, task: str, with_wheels: bool) -> l
 
 def _instrument_index(service, spacecraft: str, name: str) -> int:
     return service.spacecraft_handles[spacecraft].data_handling.instrument_names.index(name)
-
-
-class ProgramCommands:
-    """The commands for a flight software program and its events, between the
-    link and the bridge of a SIL run (``sil.bridge``). The step and the
-    record of a command are fixed in C++ before Python sees it (decision
-    GL-11: the one exception to NP-1)."""
-
-    def __init__(self, module, link):
-        self._module, self._link, self._seen = module, link, 0
-
-    def send(self, session, time_ns: int, plan) -> None:
-        """The commands of this step to the program, before the step."""
-        while line := self._module.nextForProgram():
-            _, name, _, *numbers = line.split()
-            self._module.answerProgram(plan.send_one(session, time_ns, name, [float(number) for number in numbers]))
-
-    def report(self, session) -> None:
-        """The events of the program since the last step to the ground tool."""
-        from .events import SEVERITIES
-
-        for event in session.events[self._seen:]:
-            self._link.addProgramEvent(SEVERITIES.index(event.severity), f"{event.name}: {event.text}" if event.text
-                                       else event.name)
-        self._seen = len(session.events)

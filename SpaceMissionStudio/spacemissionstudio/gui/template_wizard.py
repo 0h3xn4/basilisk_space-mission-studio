@@ -944,6 +944,30 @@ _SPECS: dict[str, TemplateWizardSpec] = {
             ),
         ],
     ),
+    "56_flight_software_modes_with_cfs.json": TemplateWizardSpec(
+        template_filename="56_flight_software_modes_with_cfs.json",
+        pages=[
+            WizardPageSpec(
+                title="Mode changes",
+                intro="The battery decides when the flight software turns the solar cells to the Sun.",
+                fields=[
+                    WizardField(
+                        "Charge below", "Battery charge at which the satellite turns its cells to the Sun.",
+                        lambda s: _sc(s).flight_software.transitions[0].value * 100.0,
+                        lambda s, v: setattr(_sc(s).flight_software.transitions[0], "value", v / 100.0),
+                        1.0, 99.0, decimals=1, step=1.0, suffix=" %", hint="It starts at 51 %",
+                    ),
+                    WizardField(
+                        "Back to nadir above", "Battery charge at which it turns its camera back to the ground.",
+                        lambda s: _sc(s).flight_software.transitions[1].value * 100.0,
+                        lambda s, v: setattr(_sc(s).flight_software.transitions[1], "value", v / 100.0),
+                        1.0, 99.0, decimals=1, step=1.0, suffix=" %", hint="Higher: fewer changes",
+                    ),
+                ],
+            ),
+            _short_duration_page("A run with cFS takes as long as its simulated time."),
+        ],
+    ),
     "57_rate_limited_turn_with_a_steering_law.json": TemplateWizardSpec(
         template_filename="57_rate_limited_turn_with_a_steering_law.json",
         pages=[

@@ -64,6 +64,11 @@ Without Basilisk, these functions work: `template`, `load`, `validate`,
 | `record(scenario, analysis, spacecraft=None, result=None)` | `dict` | A lifetime's, budget's, sweep's, trade's, design report's, model analyses' or re-entry estimate's JSON record, as `--out` writes it; `result` is the run the analysis took its inputs from |
 | `ground_link_description(scenario, base_dir=None, programs=None)` | list of `Description` | The packets that a run sends over the [ground link](models/ground-link.md), for each spacecraft: `packets`, their `values`, units and limits, and `commands`. `programs` (`{spacecraft: program}`) adds the commands that a flight software program takes |
 | `ground_link_files(scenario, folder, ground_link=None, base_dir=None, programs=None, tool=None)` | list of `Path` | Writes the files that a ground tool needs: for each spacecraft an XTCE 1.2 file and a page of text. `tool` (`"yamcs"`, `"ait"` or that of a plugin) adds the files of that tool |
+| `cfs_status(cfs=None)` | `CfsStatus` | Whether the cFS on this computer answers, its version, its count of apps, and the time that an answer takes |
+| `cfs_description(scenario, spacecraft=None, base_dir=None)` | `FlightSoftware` | What a run has for [cFS](models/cfs.md): `ports`, `parameters`, `modes`, `wheels` and `devices`, with their numbers |
+| `cfs_files(scenario, folder, spacecraft=None, base_dir=None)` | `list[Path]` | Writes the [files for a cFS](models/cfs.md#files-for-the-cfs): message IDs and structures in C, an entry for its schedule, XTCE, the commands and the parameters |
+| `cfs_send(command, *arguments, cfs=None)` | `None` | Sends one command to cFS, for example `cfs_send("SET_WHEEL_AVAILABLE", 1, 0)` |
+| `cfs_start_plan(cfs=None)` | `None` | During a run, cFS loads and starts the [stored commands of its plan](models/cfs.md#a-plan-as-stored-commands) |
 | `write(path, data)` | `Path` | Writes a record as JSON |
 
 ## Load, check and run
@@ -97,6 +102,12 @@ ground tool (`wait_s`). When none connects, it raises `GroundLinkError`.
 `record` of each `LinkReport` in `result.ground_link` has those that acted,
 and `LinkSettings(port=None, repeat=((spacecraft, record),))` gives the same
 run again.
+
+`api.run(scenario, cfs=CfsLink())` flies with a NASA cFS that you started on
+this computer ([cFS on the Software Bus](models/cfs.md)). `CfsLink` comes from
+`spacemissionstudio.cfs.session`. The run goes at real time. With `pace=False`
+and `wait_for=0x0A12`, each step waits for this message of cFS instead.
+`result.cfs` then has the report of the link.
 
 `result.lineage` tells what made each series: `{series name:
 SeriesLineage}` (`engine/lineage.py`). A lineage names its producer:

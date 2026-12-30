@@ -21,9 +21,11 @@ socket, short runs of templates, and the comparison of two results."""
 
 from __future__ import annotations
 
+import collections
 import copy
 import socket
 import struct
+import sys
 import threading
 import time
 from pathlib import Path
@@ -50,12 +52,12 @@ def free_port() -> int:
 
 
 class GroundTool:
-    """Connects to a run and keeps what it gets; ``then(socket)`` is called once connected. With ``reads`` False it
-    reads nothing, and leaves after ``stays_s`` or when ``leave`` is set."""
+    """Connects to a run and keeps what it gets; ``then(socket)`` is called once connected. One that does not read
+    stays connected until ``leave`` is set, however long the computer takes for the run."""
 
     def __init__(self, port: int, then=None, reads: bool = True, stays_s: float = 3.0):
         self.data, self.error, self._reads, self._then = b"", None, reads, then
-        self.leave, self._stays_s = threading.Event(), stays_s
+        self.leave = threading.Event()
         self._thread = threading.Thread(target=self._work, args=(port,), daemon=True)
         self._thread.start()
 
@@ -77,7 +79,7 @@ class GroundTool:
                 while self._reads and (block := connection.recv(65536)):
                     self.data += block
                 if not self._reads:
-                    self.leave.wait(self._stays_s)  # connected, and deaf
+                    self.leave.wait(600.0)  # connected, and deaf
             except OSError as error:
                 self.error = error
 
@@ -152,3 +154,25 @@ def differences(a, b) -> list[str]:
     assert a.series.keys() == b.series.keys()
     return [name for name in a.series if a.series[name].time_s.tobytes() != b.series[name].time_s.tobytes()
             or a.series[name].data.tobytes() != b.series[name].data.tobytes()]
+
+
+def python_in_the_steps(run, at_least: int, leave_out: tuple[str, ...] = ()) -> dict[tuple[str, str], int]:
+    """How often each Python function runs while ``run()`` goes on, of those that run ``at_least`` so many times, outside the
+    test's own threads and the files whose path has a text of ``leave_out``. Basilisk steps in a thread of its own:
+    ``sys.setprofile`` does not see it, ``sys.monitoring`` does."""
+    watch, tool, called = sys.monitoring, 3, collections.Counter()
+    own = {thread.ident for thread in threading.enumerate()}
+
+    def start(code, _offset) -> None:
+        if threading.get_ident() not in own and not any(text in code.co_filename for text in leave_out):
+            called[Path(code.co_filename).name, code.co_qualname] += 1
+
+    watch.use_tool_id(tool, "Python in the steps")
+    try:
+        watch.register_callback(tool, watch.events.PY_START, start)
+        watch.set_events(tool, watch.events.PY_START)
+        run()
+    finally:
+        watch.set_events(tool, 0)
+        watch.free_tool_id(tool)
+    return {function: count for function, count in called.items() if count >= at_least}

@@ -13,6 +13,7 @@
 //  are listed in THIRD_PARTY_NOTICES.
 //
 
+#include "fine_timer.hpp"
 #include "transport.hpp"
 
 #include <algorithm>
@@ -25,6 +26,8 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <windows.h>
+#include <timeapi.h>
 #else
 #include <cerrno>
 #include <fcntl.h>
@@ -44,6 +47,7 @@ using std::chrono::milliseconds;
 constexpr int kLook = 50;                      // [ms] the thread looks this often whether the run has ended
 constexpr auto kFarewell = milliseconds(2000);  // for the ground tool to read the last packets and close
 constexpr std::size_t kMostWaiting = 4096;      // packets; more stay in the socket, which holds the sender back
+constexpr int kReceiveOctets = 4 << 20;         // for the datagrams that come while the thread does not run
 constexpr std::size_t kLengthField = 4, kPrimaryHeader = 6;
 
 #ifdef _WIN32
@@ -66,7 +70,7 @@ struct Library {
     {
         WSADATA data;
         if (::WSAStartup(MAKEWORD(2, 2), &data) != 0) {
-            throw std::runtime_error("ground link: Windows gives no sockets");
+            throw std::runtime_error("link: Windows gives no sockets");
         }
     }
 };
@@ -104,6 +108,11 @@ bool ready(Handle s, short events, int limit_ms)
 
 }  // namespace
 
+std::int64_t monotonic_ns()
+{
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count();
+}
+
 Transport::Transport(const TransportSettings& settings) : settings_(settings)
 {
     sockets_ready();
@@ -112,8 +121,11 @@ Transport::Transport(const TransportSettings& settings) : settings_(settings)
     } else {
         if (settings_.command_port > 0) {
             receiver_ = open(false, settings_.command_port);
+            ::setsockopt(static_cast<Handle>(receiver_), SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&kReceiveOctets),
+                         sizeof kReceiveOctets);
         }
         sender_ = static_cast<Socket>(::socket(AF_INET, SOCK_DGRAM, 0));
+        do_not_block(static_cast<Handle>(sender_));
     }
     if (settings_.tcp || receiver_ != kNone) {
         thread_ = std::thread([this] { receive(); });
@@ -163,10 +175,10 @@ Transport::Socket Transport::open(bool stream, int port) const
         const char* kind = stream ? "TCP" : "UDP";
         std::array<char, 120> text{};  // std::string's own + would need the libstdc++ of GCC 13
         if (in_use(error)) {
-            std::snprintf(text.data(), text.size(), "ground link: the %s port %d is in use by another program", kind, port);
+            std::snprintf(text.data(), text.size(), "%s: the %s port %d is in use by another program", settings_.name, kind, port);
         } else {
-            std::snprintf(text.data(), text.size(), "ground link: the %s port %d cannot be opened (error %d)", kind, port,
-                          error);
+            std::snprintf(text.data(), text.size(), "%s: the %s port %d cannot be opened (error %d)", settings_.name, kind,
+                          port, error);
         }
         throw std::runtime_error(text.data());
     }
@@ -187,17 +199,26 @@ std::size_t Transport::send(const Bytes& data, const std::vector<std::size_t>& e
     if (settings_.tcp) {
         return send_stream(data, ends);
     }
-    const sockaddr_in to = local_address(settings_.port);
     std::size_t sent = 0, start = 0;
     for (const std::size_t end : ends) {
-        const auto done = ::sendto(static_cast<Handle>(sender_), reinterpret_cast<const char*>(data.data() + start),
-                                   static_cast<Length>(end - start), 0, reinterpret_cast<const sockaddr*>(&to), sizeof to);
-        if (done >= 0 && static_cast<std::size_t>(done) == end - start) {
+        if (settings_.copy_port > 0) {
+            datagram(settings_.copy_port, data.data() + start, end - start);
+        }
+        if (datagram(settings_.port, data.data() + start, end - start)) {
             ++sent;
         }
         start = end;
     }
     return sent;
+}
+
+/// Whether the computer took it; nobody can know whether a program did.
+bool Transport::datagram(int port, const std::uint8_t* data, std::size_t octets) const
+{
+    const sockaddr_in to = local_address(port);
+    const auto done = ::sendto(static_cast<Handle>(sender_), reinterpret_cast<const char*>(data), static_cast<Length>(octets), 0,
+                               reinterpret_cast<const sockaddr*>(&to), sizeof to);
+    return done >= 0 && static_cast<std::size_t>(done) == octets;
 }
 
 std::size_t Transport::send_stream(const Bytes& data, const std::vector<std::size_t>& ends)
@@ -230,10 +251,20 @@ std::size_t Transport::send_stream(const Bytes& data, const std::vector<std::siz
     return static_cast<std::size_t>(std::upper_bound(ends.begin(), ends.end(), done) - ends.begin());
 }
 
-std::deque<Bytes> Transport::take()
+std::deque<Arrival> Transport::take()
 {
     const std::scoped_lock lock(arriving_);
     return std::exchange(arrived_, {});
+}
+
+bool Transport::wait_for_packet(std::int64_t deadline_ns)
+{
+    const Clock::time_point until{std::chrono::duration_cast<Clock::duration>(std::chrono::nanoseconds(deadline_ns))};
+    std::unique_lock lock(arriving_);
+    if (arrived_.empty()) {
+        settings_.around_wait([&] { changed_.wait_until(lock, until, [this] { return !arrived_.empty(); }); });
+    }
+    return !arrived_.empty();
 }
 
 void Transport::receive()
@@ -258,7 +289,11 @@ void Transport::receive()
         }
         const auto n = ::recv(s, reinterpret_cast<char*>(block.data()), static_cast<Length>(block.size()), 0);
         if (n > 0 && !settings_.tcp) {
-            store(Bytes(block.begin(), block.begin() + n));
+            const std::int64_t now = monotonic_ns();
+            if (settings_.copy_port > 0) {
+                datagram(settings_.copy_port, block.data(), static_cast<std::size_t>(n));
+            }
+            store(Bytes(block.begin(), block.begin() + n), now);
         } else if (n > 0) {
             stream.insert(stream.end(), block.begin(), block.begin() + n);
             if (!cut_packets(stream)) {
@@ -317,17 +352,21 @@ bool Transport::cut_packets(Bytes& stream)
         if (stream.size() - at < octets) {
             break;
         }
-        store(Bytes(stream.begin() + static_cast<std::ptrdiff_t>(at), stream.begin() + static_cast<std::ptrdiff_t>(at + octets)));
+        store(Bytes(stream.begin() + static_cast<std::ptrdiff_t>(at), stream.begin() + static_cast<std::ptrdiff_t>(at + octets)),
+              monotonic_ns());
         at += octets;
     }
     stream.erase(stream.begin(), stream.begin() + static_cast<std::ptrdiff_t>(at));
     return true;
 }
 
-void Transport::store(Bytes packet)
+void Transport::store(Bytes packet, std::int64_t at_ns)
 {
-    const std::scoped_lock lock(arriving_);
-    arrived_.push_back(std::move(packet));
+    {
+        const std::scoped_lock lock(arriving_);
+        arrived_.push_back({std::move(packet), at_ns});
+    }
+    changed_.notify_all();
 }
 
 bool Transport::full()
@@ -335,5 +374,20 @@ bool Transport::full()
     const std::scoped_lock lock(arriving_);
     return arrived_.size() >= kMostWaiting;
 }
+
+// -- fine_timer.hpp ----------------------------------------------------------------------------------------------
+
+#ifdef _WIN32
+FineTimer::FineTimer() : granted_(timeBeginPeriod(1) == TIMERR_NOERROR) {}
+FineTimer::~FineTimer()
+{
+    if (granted_) {
+        timeEndPeriod(1);
+    }
+}
+#else
+FineTimer::FineTimer() = default;
+FineTimer::~FineTimer() = default;
+#endif
 
 }  // namespace sms::link

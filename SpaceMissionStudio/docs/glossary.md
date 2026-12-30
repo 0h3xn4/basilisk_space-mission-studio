@@ -108,6 +108,10 @@ publishes the standard file formats that space agencies exchange.
 SpaceMissionStudio reads and writes three of its orbit messages:
 [OPM, OMM and OEM](#o).
 
+**cFS (core Flight System):** the free flight software framework of NASA. Its
+apps exchange messages on a [Software Bus](#s)
+([Connect a run to NASA cFS](user-manual/cfs.md)).
+
 **Cd (drag coefficient):** a number for the drag of the upper atmosphere
 on a spacecraft, for its size. ESA's [AD10](#a) uses 3.0 for
 operations, a conservative value, and 2.2 for the end of life.
@@ -665,6 +669,9 @@ file shows.
 program against the simulated spacecraft, step by step. The simulation
 sends it the sensor values. The commands of the flight software fly the
 simulated spacecraft.
+
+**Software Bus:** the part of [cFS](#c) that carries each message to the apps
+that asked for it.
 
 **South Atlantic Anomaly:** the region over South America and the South
 Atlantic where the magnetic field is weak. The inner

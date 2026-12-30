@@ -6,7 +6,7 @@ file.
 
 - **CTL-7: the user's own controller is a module in C, filled from a
   table.** The table is `design` of the chain module `designedController`
-  (schema 47). One law serves gains per axis, a gain matrix and a state
+  (schema 48). One law serves gains per axis, a gain matrix and a state
   space, with filters, a deadband and limits. A formula or a block diagram
   would need an interpreter in each step, and no Python may run there
   (decision NP-1).

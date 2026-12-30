@@ -37,7 +37,7 @@ from PySide6.QtWidgets import QFormLayout, QPushButton, QVBoxLayout, QWidget
 
 from ..schema.ground_link import CommandArgumentConfig, GroundLinkConfig, LinkPacketConfig, ProgramCommandConfig
 from .background_threads import start_detached
-from .firmware_editor import RecordList, _ApplyBar, _note
+from .firmware_editor import RecordList, WaitingBody, _ApplyBar, _note
 from .ground_link_process import LinkWorker, packets_child
 from .theme import SPACE
 from .widgets import ComboBox, NumberField, connect_while_alive, finish_form
@@ -88,7 +88,8 @@ class GroundLinkEditor(QWidget):
         self._shown = ""
         self._names: dict[str, list] = {}  # spacecraft -> (APID, name, text) of its packets, once listed
         self._worker: LinkWorker | None = None
-        column = QVBoxLayout(self)
+        self.body = WaitingBody(self)
+        column = QVBoxLayout(self.body)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(SPACE["md"])
         column.addWidget(_note("What a run sends to a ground tool, such as Yamcs or AIT, and what the numbers of a "
@@ -196,7 +197,7 @@ class GroundLinkEditor(QWidget):
         """The scenario as edited (None while it does not validate). The
         same values again keep the edits not applied."""
         self._scenario = scenario
-        self.setEnabled(scenario is not None)
+        self.body.set_on(scenario is not None)
         if scenario is None:
             return
         loaded = {sc.name: copy.deepcopy(sc.ground_link) for sc in scenario.spacecraft}

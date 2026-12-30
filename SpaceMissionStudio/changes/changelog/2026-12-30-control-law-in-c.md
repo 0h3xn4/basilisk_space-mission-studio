@@ -12,5 +12,5 @@
 
 ### Changed
 
-- **The scenario file moves to version 48**, for firmware projects that are a
+- **The scenario file moves to version 49**, for firmware projects that are a
   control law. Older files open as before, and their results do not change.

@@ -202,14 +202,15 @@ def test_the_spacecraft_editor_ok_shows_a_problem_at_the_field(qtbot, monkeypatc
 def test_every_spacecraft_field_has_a_place(qtbot):
     """Each top-level spacecraft field leads somewhere in the editor, so a
     problem about it never opens the dialog without showing where. The
-    ground link has a page of its own (test_ground_link_editor.py)."""
+    ground link and NASA cFS have pages of their own
+    (test_ground_link_editor.py, test_cfs_editor.py)."""
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
     from spacemissionstudio.schema.scenario import SpacecraftConfig
 
     dialog = SpacecraftEditorDialog(simulation_mode="full_attitude")
     qtbot.addWidget(dialog)
     assert [f.name for f in dataclasses.fields(SpacecraftConfig) if dialog.field_widget(f.name) is None] == [
-        "ground_link"]
+        "ground_link", "cfs"]
     # The flight software section's entries: the controller, which names Software › Modules and modes for the rest.
     assert {dialog.field_widget(f"flight_software{part}") for part in (
         "", ".chain", ".chain[0].module", ".modes[1].name", ".modes[0].fsw_params", ".transitions[0].value",

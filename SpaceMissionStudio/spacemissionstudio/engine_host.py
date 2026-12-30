@@ -32,8 +32,11 @@ often none). The window sends these heads (``op``):
 
 - ``run``: ``id``, ``path`` (a scenario file) or ``scenario`` (its
   dictionary) with ``base_dir`` (where its relative files are), ``live``
-  (the names of the series to send as they grow; none by default) and
-  ``allow_scripts`` (the user agreed to the scenario's script blocks);
+  (the names of the series to send as they grow; none by default),
+  ``allow_scripts`` (the user agreed to the scenario's script blocks) and
+  ``cfs`` (the fields of ``cfs.session.CfsLink``: the run is on the
+  Software Bus of a NASA cFS. It has this process of its own, so nothing
+  that the window computes can hold it up);
 - ``cancel``: ends the run at its next checkpoint, as in the app;
 - ``exit``: ends the process, as does the end of the input. A run still
   going then is dropped: a host never outlives its window.
@@ -44,8 +47,9 @@ The host answers with these heads (``event``), a run's with its ``id``:
 - ``phase``: ``text``, what the run is doing;
 - ``progress``: ``fraction`` in [0, 1], and in the body the new samples of
   the ``live`` series;
-- ``finished``: ``cancelled``, ``warnings``, and in the body every series
-  in full;
+- ``finished``: ``cancelled``, ``warnings``, ``cfs`` (what the link to cFS
+  did, ``cfs.report.CfsReport``; absent without one), and in the body every
+  series in full;
 - ``failed``: ``message``.
 
 ``series`` in a head lists what the body holds, in order: ``name``,
@@ -192,6 +196,8 @@ class Host:
             listed, parts = series_parts(result)
             head = {"event": "finished", "id": run_id, "cancelled": cancelled,
                     "warnings": [str(w) for w in result.warnings], "series": listed}
+            if result.cfs is not None:
+                head["cfs"] = result.cfs.to_dict()
         except (Exception, SystemExit) as exc:  # noqa: BLE001 -- any failure is the window's to show, never the host's end
             import traceback
 
@@ -203,10 +209,8 @@ class Host:
     def _fly(self, request: dict) -> tuple[object, bool]:
         """Fly the requested scenario: its results, and whether it was
         cancelled (the results up to there)."""
-        from .engine.mission_engine import MissionEngine, MissionEngineCancelled
-        from .engine.service import SimulationCancelled, SimulationService
+        from .engine.service import SimulationService
         from .schema import load_scenario
-        from .schema.command import runs_sequence
         from .schema.scenario import Scenario
 
         run_id = request.get("id")
@@ -233,6 +237,14 @@ class Host:
 
         self._send({"event": "phase", "id": run_id, "text": "Building the simulation in Basilisk"})
         service = SimulationService(scenario, model_base_dir=base_dir)
+        with _cfs_session(request.get("cfs"), scenario) as service.cfs:
+            return self._results(service, scenario, request, on_progress, on_step)
+
+    def _results(self, service, scenario, request: dict, on_progress, on_step) -> tuple[object, bool]:
+        from .engine.mission_engine import MissionEngine, MissionEngineCancelled
+        from .engine.service import SimulationCancelled
+        from .schema.command import runs_sequence
+
         try:
             if runs_sequence(scenario.mission_sequence):
                 result, _summary = MissionEngine(scenario, service=service, should_cancel=self._cancel.is_set,
@@ -243,6 +255,17 @@ class Host:
         except (SimulationCancelled, MissionEngineCancelled) as exc:
             return exc.partial_result, True
         return result, False
+
+
+def _cfs_session(settings: dict | None, scenario):
+    """The run's link to cFS, or None."""
+    import contextlib
+
+    if settings is None:
+        return contextlib.nullcontext()
+    from .cfs.session import CfsLink, CfsSession
+
+    return CfsSession(CfsLink(**settings), scenario)
 
 
 def main() -> int:

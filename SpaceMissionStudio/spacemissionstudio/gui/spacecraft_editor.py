@@ -519,8 +519,8 @@ class SpacecraftEditorDialog(QDialog):
         # The budgets section (equipment list, system modes): no form edits it
         # here, so a re-edit keeps it as it was.
         self._budgets = copy.deepcopy(config.budgets) if config is not None else None
-        # The same for its packets and commands: edited in Scenario › Ground link.
-        self._ground_link = copy.deepcopy(config.ground_link) if config is not None else None
+        # The sections with a page of their own (Scenario › Ground link, NASA cFS), kept as they are.
+        self._other_pages = {name: copy.deepcopy(getattr(config, name, None)) for name in ("ground_link", "cfs")}
         # The flight software chain and the pointing modes: the controller is chosen here (controller_group), the rest
         # is edited in Software › Modules and modes (slice SW-22).
         self._flight_software = copy.deepcopy(config.flight_software) if config is not None else None
@@ -2639,7 +2639,7 @@ class SpacecraftEditorDialog(QDialog):
             model_analyses=None if self._orbit_only else self.model_analyses_group.to_config(),
             thermal=None if self._orbit_only else self.thermal_group.to_config(),
             budgets=copy.deepcopy(self._budgets),
-            ground_link=copy.deepcopy(self._ground_link),
+            **copy.deepcopy(self._other_pages),
             enable_drag=self.enable_drag_check.isChecked(),
             drag_coeff=self.drag_coeff.value(),
             drag_area_m2=self.drag_area_m2.value(),

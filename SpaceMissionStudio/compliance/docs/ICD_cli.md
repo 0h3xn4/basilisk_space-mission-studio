@@ -35,8 +35,13 @@ run a scenario headlessly and export results to CSV
 | `--store` | the run store's folder (default: ~/.spacemissionstudio/runs, the app's) |
 | `--ground-link` | send the run's telemetry to a ground tool on this computer as CCSDS packets ('ground-link files' writes their description). tcp: the tool connects to PORT; udp: the packets go to PORT. Each other spacecraft has the next port |
 | `--ground-commands` | the ground tool may send commands. Each one is recorded in ground_commands_<spacecraft>.txt in the folder of --out-dir (over udp, '--ground-link udp:PORT:PORT' gives the port for them) |
-| `--repeat-commands` | repeat the commands of a record at their steps: the run is then the same as the recorded one. Repeat the option for each spacecraft with a record |
+| `--repeat-commands` | repeat the commands of a record at their steps: the run is then the same as the recorded one. The cfs_messages.txt of a run with cFS is such a record too, and needs no cFS. Repeat the option for each spacecraft with a record |
 | `--ground-link-wait` | how long the run waits before its first step for the ground tool to connect (tcp; default 60; 0: start at once) |
+| `--cfs` | the run is on the Software Bus of the NASA cFS that you have started on this computer: the ports of CI_LAB and TO_LAB. The run then takes as long as its simulated time. It writes its messages into cfs_messages.txt in the folder of --out-dir, and --repeat-commands repeats the run with them, without cFS |
+| `--cfs-spacecraft` | whose flight software is on the bus (default: the only spacecraft) |
+| `--cfs-copy` | send a copy of each message of cFS and of the run to this port, for a ground tool |
+| `--cfs-lockstep` | do not run at real time: each step waits until cFS has sent the message with this ID, such as 0x0A12, for at most 0.5 s ('cfs describe' lists them) |
+| `--cfs-plan` | the app SC of cFS loads the stored commands of the plan, which 'cfs files --plan' wrote and the build of cFS has, and starts them with the run |
 
 ## `pipeline`
 
@@ -319,6 +324,8 @@ a turn that settles, flown with a spacecraft's own attitude controller and with 
 | `--band` | settled when the error stays below this [deg] (default: 1) |
 | `--duration` | the length of each run [s] (default: long enough for the slowest to settle) |
 | `--controllers` | the others to compare with, comma separated: mrpFeedback, mrpPD, mrpSteering, prvSteering, or none (default: all) |
+| `--programs` | your own programs to test too, comma separated: the ids of firmware projects that are the spacecraft's control law in C or its attitude flight software. Each is built and run on your computer with your rights |
+| `--run-build-commands` | run the build commands that a program's project has of its own |
 | `--out` | also write the record: every figure, the error over time, the provenance |
 
 ## `radiation-belts`
@@ -572,8 +579,13 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--summary-md` | write the checks as a Markdown table (for a CI job summary) |
 | `--ground-link` | send the run's telemetry to a ground tool on this computer as CCSDS packets ('ground-link files' writes their description). tcp: the tool connects to PORT; udp: the packets go to PORT. Each other spacecraft has the next port |
 | `--ground-commands` | the ground tool may send commands. Each one is recorded in ground_commands_<spacecraft>.txt in the folder of --trace-dir (over udp, '--ground-link udp:PORT:PORT' gives the port for them) |
-| `--repeat-commands` | repeat the commands of a record at their steps: the run is then the same as the recorded one. Repeat the option for each spacecraft with a record |
+| `--repeat-commands` | repeat the commands of a record at their steps: the run is then the same as the recorded one. The cfs_messages.txt of a run with cFS is such a record too, and needs no cFS. Repeat the option for each spacecraft with a record |
 | `--ground-link-wait` | how long the run waits before its first step for the ground tool to connect (tcp; default 60; 0: start at once) |
+| `--cfs` | the run is on the Software Bus of the NASA cFS that you have started on this computer: the ports of CI_LAB and TO_LAB. The run then takes as long as its simulated time. It writes its messages into cfs_messages.txt in the folder of --trace-dir, and --repeat-commands repeats the run with them, without cFS |
+| `--cfs-spacecraft` | whose flight software is on the bus (default: the only spacecraft) |
+| `--cfs-copy` | send a copy of each message of cFS and of the run to this port, for a ground tool |
+| `--cfs-lockstep` | do not run at real time: each step waits until cFS has sent the message with this ID, such as 0x0A12, for at most 0.5 s ('cfs describe' lists them) |
+| `--cfs-plan` | the app SC of cFS loads the stored commands of the plan, which 'cfs files --plan' wrote and the build of cFS has, and starts them with the run |
 
 ## `fil`
 
@@ -651,6 +663,14 @@ the telemetry packets of a run for a ground tool: list them, or write their XTCE
 | Argument | Help |
 |---|---|
 | `action {describe,files}` |  |
+
+## `cfs`
+
+NASA cFS, the open flight software framework: test the connection, list the messages and commands of a run, write its files, or send a command ('run --cfs' connects)
+
+| Argument | Help |
+|---|---|
+| `action {status,describe,files,send,start-plan}` |  |
 
 ## `make-tle`
 
