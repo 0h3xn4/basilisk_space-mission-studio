@@ -26389,3 +26389,30 @@ to date. The pictures and the PDF editions are new.
 
 The space weather is not refreshed: no package carries it since #440, and
 the app fetches it on its first start.
+
+## Release 2.38.0 published (2026-12-30)
+
+2.38.0 is published for Linux and Windows:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.38.0>.
+
+- The release pull request #666 was merged at 16:49:38 UTC as `5d2b203`,
+  with a merge commit and the tree of its head `bbeba9d`. On that head,
+  the pull request's run of "SpaceMissionStudio" (run 52781515408) passed.
+- CI on `5d2b203` (run 52795621487) passed at 17:55 UTC.
+- The tag workflow (run 52807576699) passed the release check and
+  tagged `spacemissionstudio-v2.38.0` on `5d2b203` at 17:57:47 UTC. The
+  tag is annotated and not signed (tag object `276766e`).
+- The release workflow (run 52807787424) passed.
+  It attached the 11 files and published the release at 18:58:50 UTC.
+  It was never public without its files.
+
+The release was checked after the publication: all 11 files were
+downloaded into an empty folder, their sizes and SHA-256 equal GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux`, `SHA256SUMS-windows`
+and `SHA256SUMS-sources`. Both installers hold the five C++ libraries
+and the three extensions.
+
+The records: SRelD issue 100 ("How 2.38.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md`, the front-page `README.md` and the examples in the issue
+forms (2.38.0).

@@ -1501,6 +1501,15 @@ change by rounding only, but for a formation with the continuous control law
 `packaging/releases_without_windows.txt` lists no version. The tries of the
 cFS how-to by a person, and of cFS in WSL, come after the release (CFS-77).
 
+2.38.0 was published on 2026-12-30 for Linux and Windows. Its release pull
+request #666 was merged at 16:49:38 UTC as `5d2b203`. CI on that commit
+([run 52795621487](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52795621487)) passed at 17:55. The tag
+workflow ([run 52807576699](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52807576699)) passed the release check and tagged
+`5d2b203` at 17:57:47. The release workflow
+([run 52807787424](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52807787424)) passed, attached the 11 files and
+published the release at 18:58:50. The record of the publication sets the
+front-page `README.md` to 2.38.0.
+
 <!-- check-writing: on -->
 
 ---

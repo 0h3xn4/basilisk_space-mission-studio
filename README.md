@@ -5,7 +5,7 @@
 # SpaceMissionStudio
 
 [![CI](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml/badge.svg?branch=develop)](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml)
-[![Version 2.37.0](https://img.shields.io/badge/version-2.37.0-blue)](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.37.0)
+[![Version 2.38.0](https://img.shields.io/badge/version-2.38.0-blue)](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.38.0)
 ![Basilisk 2.13.0](https://img.shields.io/badge/Basilisk-2.13.0-informational)
 ![Licence EUPL-1.2](https://img.shields.io/badge/licence-EUPL--1.2-green)
 
@@ -30,8 +30,8 @@ You work in forms, not in code. It answers questions such as these:
 
 | System | Download | Then |
 |---|---|---|
-| **Windows** 10 or 11 | [Setup program, version 2.37.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/spacemissionstudio-v2.37.0/spacemissionstudio-2.37.0-setup.exe) (562 MB) | Double-click it. Windows warns about an unknown publisher: click **More info**, then **Run anyway**. |
-| **Linux** x86_64 (Ubuntu 22.04, Debian 12 or newer) | [`.deb` package, version 2.37.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/spacemissionstudio-v2.37.0/spacemissionstudio_2.37.0_amd64.deb) (602 MB) | Type `sudo apt install ./spacemissionstudio_2.37.0_amd64.deb` |
+| **Windows** 10 or 11 | [Setup program, version 2.38.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/spacemissionstudio-v2.38.0/spacemissionstudio-2.38.0-setup.exe) (567 MB) | Double-click it. Windows warns about an unknown publisher: click **More info**, then **Run anyway**. |
+| **Linux** x86_64 (Ubuntu 22.04, Debian 12 or newer) | [`.deb` package, version 2.38.0](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/download/spacemissionstudio-v2.38.0/spacemissionstudio_2.38.0_amd64.deb) (608 MB) | Type `sudo apt install ./spacemissionstudio_2.38.0_amd64.deb` |
 | Other systems, or Python | The source code | [Install from source](SpaceMissionStudio/docs/getting-started.md#5-path-c-from-source-step-by-step) |
 
 You need no Python and no other program. On the first start, the app asks
@@ -100,7 +100,7 @@ are Basilisk's, and you do not need them to use the app.
 
 ## Status and licence
 
-- **Version:** 2.37.0 ([release](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.37.0), [changelog](SpaceMissionStudio/CHANGELOG.md)).
+- **Version:** 2.38.0 ([release](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.38.0), [changelog](SpaceMissionStudio/CHANGELOG.md)).
 - **Platforms:** the Linux `.deb`, the Windows setup program and the wheel. The release workflow builds, installs and runs them ([packaging](SpaceMissionStudio/packaging/README.md)). CI runs the tests on Linux and Windows. macOS is not supported.
 - **Licence:** [EUPL-1.2](SpaceMissionStudio/LICENSE) ([German](SpaceMissionStudio/LICENSE.de)) from the release after 2.6.0. Releases 1.0.0 to 2.6.0 stay under the ISC licence.
 - **Basilisk** keeps its ISC licence and its copyright holders. The EUPL covers only the work in `SpaceMissionStudio/`. The root [`LICENSE`](LICENSE) is Basilisk's. [`THIRD_PARTY_NOTICES`](SpaceMissionStudio/THIRD_PARTY_NOTICES) lists each bundled component with its licence.
