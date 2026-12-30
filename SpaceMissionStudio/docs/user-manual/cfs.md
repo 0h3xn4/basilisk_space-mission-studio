@@ -113,6 +113,7 @@ run are the same as without cFS, bit for bit, until a command changes them.
 ## Command the flight software
 
 1. During the run, click **Commands**, then **Send a command...**.
+   The button is off until cFS is connected and the run has started.
 2. Set **Command** to `SET_MODE` and **Mode** to `charge`. The window shows
    the octets that go to cFS.
 3. Click **Send**.
