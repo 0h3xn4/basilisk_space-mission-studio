@@ -187,6 +187,61 @@ def test_the_page_tests_shows_saves_and_hands_on_a_controller(qtbot, monkeypatch
     assert not page.compare_checks["mrpSteering"].isVisibleTo(page)  # it is now the spacecraft's own
 
 
+def _with_program(scenario, folder: Path):
+    """``scenario`` with a firmware project for sat-1's control law, in ``folder``."""
+    from spacemissionstudio.fil import starter
+
+    choice = next(c for c in starter.choices(scenario) if c.is_control_law)
+    scenario.firmware, project = starter.new_project(scenario, None, choice, folder, name="My law")
+    return project
+
+
+def test_a_program_of_the_user_is_ticked_flown_and_not_put_into_the_spacecraft(qtbot, monkeypatch, tmp_path):
+    """A firmware project for the control law has a tick box; ticked, the
+    test gets its id and the scenario's file. Its row cannot be used as a
+    controller, and the reason names the SIL run. A folder that counts
+    from the file needs a saved scenario."""
+    from spacemissionstudio.analyses import controller_test as ct
+    from spacemissionstudio.gui.controller_test_page import ControllerTestPage
+
+    scenario = load_scenario(_TEMPLATE)
+    page = ControllerTestPage()
+    qtbot.addWidget(page)
+    page.set_scenario(scenario)
+    assert page.program_checks == {} and page.law_button.isVisibleTo(page)
+    asked = []
+    page.law_requested.connect(asked.append)
+    page.law_button.click()
+    assert asked == ["sat-1"]
+    project = _with_program(scenario, tmp_path / "law")
+    project.source.folder = "law"
+    page.set_scenario(scenario)
+    assert [check.text() for check in page.program_checks.values()] == ["My law"]
+    assert "programs" not in page.options()
+    page.tick_program(project.id)
+    page.run_test()
+    assert page._worker is None
+    assert page.status_label.text() == "Save the scenario first: the folder of My law counts from its file."
+
+    given = []
+
+    def flown(scenario, name, progress=None, cancelled=None, programs=(), **options):
+        given.append((programs, options["scenario_path"]))
+        time_s = np.arange(0.0, 100.0)
+        runs = [ct.ControllerRun("My law", project.id, False, time_s, 30.0 * np.exp(-time_s / 10.0), 30.0, program=True)]
+        return ct.ControllerTest(name, 30.0, "all", 1.0, 100.0, 1.0, runs)
+
+    monkeypatch.setattr(ct, "controller_test", flown)
+    page.set_path_provider(lambda: tmp_path / "s.json")
+    page.run_test()
+    qtbot.waitUntil(lambda: page._worker is None, timeout=10000)
+    assert given == [([project.id], str(tmp_path / "s.json"))]
+    page.table.view.selectRow(0)
+    assert not page.use_button.isEnabled() and "SIL run" in page.use_button.toolTip()
+    page.set_scenario(scenario)
+    assert page.program_checks[project.id].isChecked()  # kept while the project is there
+
+
 def test_a_test_that_fails_says_why_and_cancel_ends_it(qtbot, monkeypatch):
     """The reason is the status; Cancel gives "Test cancelled."."""
     from spacemissionstudio.analyses import controller_test as ct

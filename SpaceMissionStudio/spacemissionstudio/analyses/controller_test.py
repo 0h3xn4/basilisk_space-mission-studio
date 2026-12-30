@@ -103,7 +103,6 @@ class ControllerRun:
     label: str
     code: str
     current: bool
-    program: bool = False  # the user's program flew
     time_s: np.ndarray = field(default_factory=lambda: np.zeros(0))  # [s]
     error_deg: np.ndarray = field(default_factory=lambda: np.zeros(0))  # [deg] at time_s
     start_deg: float | None = None
@@ -115,6 +114,7 @@ class ControllerRun:
     peak_wheel_rpm: float | None = None
     predicted_delay_margin_s: float | None = None
     failure: str = ""
+    program: bool = False  # the user's program flew
 
     @property
     def outcome(self) -> str:
@@ -455,7 +455,7 @@ def controller_test(scenario, name: str, turn_deg: float = DEFAULT_TURN_DEG, axi
         flown = _test_scenario(scenario, name, candidate, length)
         craft = next(s for s in flown.spacecraft if s.name == name)
         craft.sigma_bn_init, craft.omega_bn_b_init_rad_s = start, rate
-        done = ControllerRun(candidate.label, candidate.code, candidate.current, candidate.project is not None)
+        done = ControllerRun(candidate.label, candidate.code, candidate.current, program=candidate.project is not None)
         torque: float | None = math.nan  # [N*m] NaN: the results have it
         if done.program:
             sigma, times, results, done.failure, torque = _fly_program(flown, name, candidate.project, scenario_path,

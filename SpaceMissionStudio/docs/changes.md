@@ -17,6 +17,16 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-30: schema version 48, a control law in C (decision CTL-9)
+
+**No existing number changes.** The scenario file moves to version 48 for
+firmware projects with the interface `control_law`.
+
+- **Affected:** no result. Each template's saved text changes in its
+  `schema_version` line only, so its hash changes.
+- Checked with `tests/test_own_law.py`, `tests/test_scenario_hashes.py` and
+  the golden files, which do not change.
+
 ## 2026-12-30: schema version 47, a controller of your own (decision CTL-7)
 
 **No existing number changes.** The scenario file moves to version 47 for

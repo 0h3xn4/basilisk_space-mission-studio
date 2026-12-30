@@ -564,6 +564,15 @@ def _migrate_46_to_47(data: dict) -> dict:
     return data
 
 
+def _migrate_47_to_48(data: dict) -> dict:
+    """v47 -> v48: a firmware project can be a spacecraft's control law in C,
+    with the interface ``control_law`` (decision CTL-9). A version 47 file has
+    none: the step only sets the version. Version 48 marks the files that the
+    versions before it cannot read."""
+    data["schema_version"] = 48
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -645,6 +654,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     44: _migrate_44_to_45,
     45: _migrate_45_to_46,
     46: _migrate_46_to_47,
+    47: _migrate_47_to_48,
 }
 
 
