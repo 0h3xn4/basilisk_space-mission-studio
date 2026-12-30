@@ -17,6 +17,25 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-30: the remaining modules of a step in C++ (decisions STEP-11 to STEP-14)
+
+**Two examples change, in the twelfth digit of a number.** 53 of the 55
+examples stay the same over 0.2 days, bit for bit, on a processor with
+AVX-512.
+
+| Template | Output | Largest change in 0.2 days |
+|---|---|---|
+| 31 | `landmark_navigation.position_error` | 2.2e-11 m |
+| 31 | `landmark_navigation.velocity_error` | 1.0e-14 m/s |
+| 56 | `pointing_modes.pointing_error_deg` | 1.4e-14 degrees |
+
+- **On a processor without AVX-512**, templates 30, 31, 51 and 52 change by
+  rounding too. The largest is the argument of perigee of template 52, by
+  2.3e-4 rad: the orbit is nearly a circle, so this angle is very sensitive.
+- Checked with `cpp/tests/test_native_modules.py`, which compares each module
+  with its Python version, and with runs of each template, before and after.
+  The golden files do not change.
+
 ## 2026-12-30: the orbit controllers in C++ (decisions STEP-8 to STEP-10)
 
 **The formation examples and the geostationary one change by rounding.** The

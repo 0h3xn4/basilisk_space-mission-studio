@@ -119,7 +119,7 @@ The modules of each step, with the same tools:
 PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/step_modules -B /tmp/steps -DPython3_EXECUTABLE="$(command -v python)"
 PYTHONPATH=/tmp/tools cmake --build /tmp/steps
 SMS_STEP_MODULES_LIBRARY=/tmp/steps/step_modules python -m pytest cpp/tests/test_native_step_modules.py \
-  cpp/tests/test_native_orbit_control.py
+  cpp/tests/test_native_orbit_control.py cpp/tests/test_native_modules.py
 ```
 
 ## Build and test on Windows
@@ -151,8 +151,10 @@ The workflow `.github/workflows/spacemissionstudio-cpp.yml` does both on each ch
   range, tip and value of the two.
 - A new version of Basilisk needs the `bsk-sdk` of the same version (`packaging/constraints-extension.txt`). Each
   extension says no to another Basilisk than the one it was built for.
-- Change a module of `step_modules/` in both languages. `test_native_step_modules.py` and
-  `test_native_orbit_control.py` compare the numbers.
+- Change a module of `step_modules/` in both languages. `test_native_step_modules.py`,
+  `test_native_orbit_control.py` and `test_native_modules.py` compare the numbers.
+- A new module that works in each step of a run goes into `step_modules/`, not into Python (decision STEP-13).
+  Give its Python twin a class in `spacemissionstudio/engine/native_modules.py`, so that value overrides act on it.
   `products.hpp` has the products in NumPy's order: use them, or the last digits of a result move.
 - A change to a header of `ground_link/` alone does not run SWIG again. Touch `sms_ground_link.i` too.
 - Take a C++ object into Python with `native_widgets.adopt`, never with `wrapInstance` alone.

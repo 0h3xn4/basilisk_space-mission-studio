@@ -20,6 +20,27 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/engine/fsw.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/joint_loads.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/native_orbit_control.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/array_drive.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/attitude_*.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/blinded_navigation.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/density_scale.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/detumble.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/disturbance_recorder.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/earth_radiation_pressure.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/facet_shadowing.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/jacchia_roberts.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/landmark_navigation.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/loop_margin.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/mode_manager.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/native_modules.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/optical_navigation.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/overrides.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/power_modes.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/sensor_models.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/shadows.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/slosh.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/wheel_torque_bias.py"
+      - "SpaceMissionStudio/spacemissionstudio/operations/execution.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/orbit_maintenance.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/*formation*.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/*_station_keeping.py"
@@ -125,6 +146,12 @@ jobs:
           python -m pytest cpp/tests/test_native_step_modules.py tests/test_planet_rotation.py tests/test_prince_dormand.py \
             tests/test_build_journal.py tests/test_pipeline.py tests/test_arms.py tests/test_docking.py \
             tests/test_approach.py tests/test_joint_loads.py tests/test_arm_docking.py \
+            cpp/tests/test_native_modules.py tests/test_array_drive.py tests/test_attitude_modes.py \
+            tests/test_attitude_timeline.py tests/test_detumble.py tests/test_disturbance_torques.py \
+            tests/test_earth_radiation_pressure.py tests/test_facet_shadowing.py tests/test_jacchia_roberts.py \
+            tests/test_landmark_navigation_run.py tests/test_loop_margin.py tests/test_operations_flight.py \
+            tests/test_optical_navigation_run.py tests/test_overrides.py tests/test_power_modes.py \
+            tests/test_sensor_models.py tests/test_shadows.py tests/test_slosh.py \
             cpp/tests/test_native_orbit_control.py tests/test_orbit_maintenance*.py tests/test_formation*.py \
             tests/test_roe*.py tests/test_*station_keeping.py tests/test_finite_burn.py \
             tests/test_propellant_bookkeeping.py \
@@ -342,7 +369,8 @@ jobs:
         env:
           SMS_STEP_MODULES_LIBRARY: C:/sms-native/spacemissionstudio/_native/step_modules
         run: |
-          python -m pytest cpp/tests/test_native_step_modules.py cpp/tests/test_native_orbit_control.py tests/test_planet_rotation.py -q -p no:cacheprovider
+          python -m pytest cpp/tests/test_native_step_modules.py cpp/tests/test_native_modules.py cpp/tests/test_native_orbit_control.py `
+            tests/test_planet_rotation.py -q -p no:cacheprovider
           exit $LASTEXITCODE
       - name: The ground link's packets in Basilisk
         if: ${{ !cancelled() && steps.native.outcome == 'success' }}

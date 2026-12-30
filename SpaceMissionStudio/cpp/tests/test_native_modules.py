@@ -272,7 +272,7 @@ def _modes() -> Case:
 class _Schedule(execution.Schedule):
     """A plan with every pointing, an overlap of loads, and devices."""
 
-    def __init__(self):  # noqa: super-init-not-called -- without a scenario
+    def __init__(self):  # not the base's, which needs a scenario
         rng = np.random.default_rng(11)
         self.default_mode = "nadir"
         self.activities = [SimpleNamespace(kind=kind, priority=priority) for kind, priority in

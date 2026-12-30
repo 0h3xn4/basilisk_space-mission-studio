@@ -406,7 +406,8 @@ class PlanWriter(_Twin, _module("PlanTimeline")):  # type: ignore[misc]
                             _numbers([] if sigma is None else sigma))
         for start, end, power, _index in schedule.loads:
             self.addLoad(float(start), float(end), float(power))
-        self._devices = {name: step_modules.extension().PlanDevice() for name in schedule.switched}
+        extension: Any = step_modules.extension()
+        self._devices = {name: extension.PlanDevice() for name in schedule.switched}
         for name, device in self._devices.items():
             self.addDevice(device)
             for start, end, index in schedule.devices[name]:
