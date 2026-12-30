@@ -29,6 +29,11 @@ AVX-512.
 | 31 | `landmark_navigation.velocity_error` | 1.0e-14 m/s |
 | 56 | `pointing_modes.pointing_error_deg` | 1.4e-14 degrees |
 
+- **Over their whole length**, eleven longer examples ran in C++ and in
+  Python. These are 02, 20, 21, 26, 30, 31, 35, 36, 38, 42 and 49.
+  Template 31 differs by up to 1.4e-9 m in the position error after two days.
+  Templates 26, 35 and 36 differ in the last digit of the outputs that the entry
+  of STEP-1 to STEP-7 names.
 - **On a processor without AVX-512**, templates 30, 31, 51 and 52 change by
   rounding too. The largest is the argument of perigee of template 52, by
   2.3e-4 rad: the orbit is nearly a circle, so this angle is very sensitive.
