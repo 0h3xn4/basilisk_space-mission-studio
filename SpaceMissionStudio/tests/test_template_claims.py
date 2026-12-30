@@ -1882,3 +1882,35 @@ def test_55_the_broadband_antenna_gives_what_the_description_says():
     assert served["Athens"] == pytest.approx(40.0, abs=1.0) and served["Berlin"] == 0.0
     scenario.payloads.payload("broadband").broadband.colours = 1
     assert round(design.design_case(scenario, "broadband").value("Capacity")) == 18
+
+
+def _changes_of_mode_s(result) -> list[float]:
+    """The times at which another pointing mode of sat-1 comes into force."""
+    series = result.series["sat-1.pointing_modes.mode"]
+    return [round(float(series.time_s[i + 1])) for i in np.nonzero(np.diff(series.data[:, 0]))[0]]
+
+
+def test_56_the_battery_changes_the_pointing_mode():
+    """Template 56 (decision CFS-34): the three changes, the battery, the wheels, and sunlight all the time."""
+    result = _run(_template("56"))
+    assert _changes_of_mode_s(result) == pytest.approx([78, 463, 687], abs=2)
+    charge = result.series["sat-1.battery_charge"].data[:, 0]
+    assert (charge.min(), charge.max()) == pytest.approx((74.2, 78.4), abs=0.1)
+    assert np.abs(result.series["sat-1.rw_speeds"].data).max() * 60.0 / (2.0 * np.pi) == pytest.approx(562.0, abs=5.0)
+    assert result.series["sat-1.eclipse.illumination_factor"].data.min() == 1.0
+    downlinked = result.series["sat-1.data_handling.data_downlinked"]  # [bit]
+    sending_s = downlinked.time_s[1:][np.diff(downlinked.data[:, 0]) > 0.0]
+    assert (sending_s[0], sending_s[-1]) == pytest.approx((417, 806), abs=2)
+    assert downlinked.data[-1, 0] == pytest.approx(0.81e9, abs=0.01e9)
+
+
+@pytest.mark.parametrize("change, times_s", [
+    (lambda sat: setattr(sat.flight_software.transitions[1], "value", 0.55), [78, 837]),
+    (lambda sat: setattr(sat.power, "panel_area_m2", 0.4), [78, 302, 550, 772]),
+    (lambda sat: setattr(sat, "data_handling", None), [160, 359, 833]),
+], ids=["second value 0.55", "panel area", "no camera"])
+def test_56_try_changing(change, times_s):
+    """Template 56's "Try changing" lines."""
+    scenario = _template("56")
+    change(scenario.spacecraft[0])
+    assert _changes_of_mode_s(_run(scenario)) == pytest.approx(times_s, abs=3)

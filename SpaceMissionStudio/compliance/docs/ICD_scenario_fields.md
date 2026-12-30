@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `46` |  |
+| `schema_version` | int | `47` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -281,6 +281,50 @@ One test case (design section 9.1).
 | `seed` | int / None | `None` | the dispersed runs' seed; None draws one at the run |
 | `between_runs` | str | `'new_process'` | one of BETWEEN_RUNS (design section 9.6) |
 | `faults` | list | `[]` | list[BenchFault]; bench cases (slice FIL-42) |
+
+## CfsConfig
+
+A spacecraft on the Software Bus of cFS (module docstring).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `interval_s` | float | `1.0` | [s] of the simulation between two messages of a port; 0: one in each step |
+| `telemetry_base` | str | `'0x0A00'` | the first message ID of the telemetry; the ports start 0x10 after it |
+| `command_base` | str | `'0x1A00'` | the message ID of the commands to the flight software |
+| `mission` | CfsMissionConfig | `CfsMissionConfig(epoch='1980-01-01T00:00:00', time_scale='TA` | how the user's cFS counts its time |
+| `messages` | list | `[]` | CfsMessageConfig: the ports that differ |
+| `limits` | CfsLimitsConfig | `CfsLimitsConfig(decided_by='app', sample_s=1.0, sequences=4)` | the mode changes as limits of cFS |
+
+## CfsLimitsConfig
+
+The mode changes (``flight_software.transitions``) as limits of cFS.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `decided_by` | str | `'app'` | app: the run decides the mode changes; cfs: the app LC of cFS does, so a run needs a cFS |
+| `sample_s` | float | `1.0` | [s] of the simulation between two looks of LC at the limits |
+| `sequences` | int | `4` | how many relative sequences the user's cFS has (SC_NUMBER_OF_RTS) |
+
+## CfsMessageConfig
+
+One port of the flight software on the bus, when not as the others.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `message` | str | `required` | the port's name, such as reactionWheels_rwSpeedOutMsg |
+| `id` | str / None | `None` | its message ID in cFS, such as 0x0A13; None: the next free one |
+| `interval_s` | float / None | `None` | [s] of the simulation between two of them; 0: one in each step; None: as the others |
+| `sent` | bool | `True` | False: it does not go to cFS |
+
+## CfsMissionConfig
+
+How the user's cFS counts its time.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `epoch` | str | `'1980-01-01T00:00:00'` | the date and time at which its seconds are 0 |
+| `time_scale` | str | `'TAI'` | TAI or UTC: whether its seconds have the leap seconds in them |
+| `leap_seconds` | int | `37` | [s] TAI - UTC in its configuration; not used with UTC |
 
 ## CoilParameters
 
@@ -915,6 +959,18 @@ Station keeping on a libration-point orbit (``engine.libration_station_keeping``
 | `propellant_kg` | float | `required` | [kg] initial propellant, on top of dry_mass_kg |
 | `min_delta_v_m_s` | float | `0.0` | [m/s] smaller planned burns are skipped |
 | `maneuver_interval_days` | float / None | `None` |  |
+
+## Limit
+
+One mode change from one mode, as cFS has it: an actionpoint of LC and a relative sequence of SC.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `number` | int | `required` | of the actionpoint, from 0; that of its sequence is one more |
+| `transition` | int | `required` | its place in flight_software.transitions |
+| `from_mode` | int | `required` | the number of the mode in which it applies |
+| `to_mode` | int | `required` |  |
+| `count` | int | `required` | LC decides when it has seen the signal past the value in so many looks, one after the other |
 
 ## LinkPacketConfig
 
@@ -1928,6 +1984,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `attitude_timeline` | list | `[]` |  |
 | `flight_software` | flight_software_schema.FlightSoftwareConfig / None | `None` |  |
 | `ground_link` | ground_link_schema.GroundLinkConfig / None | `None` |  |
+| `cfs` | cfs_schema.CfsConfig / None | `None` |  |
 | `power` | PowerConfig / None | `None` |  |
 | `rf_link` | RFLinkConfig / None | `None` |  |
 | `comms_pointing` | CommsPointingConfig / None | `None` |  |

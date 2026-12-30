@@ -34,7 +34,7 @@ Every other feature has a template.
 | Solar activity at the 95th or 5th percentile, or a local space-weather file | Scenario › Environment | 45 (the 95th percentile; the 5th and a local file in its "Try changing") |
 | Solar radiation pressure | Mass and drag | 03-05, 07, 08, 21-24, 26-29, 32-36, 43, 44 |
 | Sunlight that Earth reflects onto the sun sensors (albedo) | Scenario › Environment | 07, 23, 26; 14 in its "Try changing" |
-| Ground stations and passes | Ground stations | 04, 19, 22, 23, 26, 35, 36 |
+| Ground stations and passes | Ground stations | 04, 19, 22, 23, 26, 35, 36, 56 |
 | Random seed of the noise | Scenario › Environment | 41 (navigation error seed), 47 (seed 47: the magnetometer's spikes); the other templates with sensors use the default |
 | Long runs chained past Basilisk's 104 days | Scenario › Environment, Duration | 45 (110 days: 90 and 20) |
 
@@ -79,13 +79,13 @@ Every other feature has a template.
 | Sun pointing that turns to a ground station in a pass | Communications, Comms pointing | 19 |
 | Control gains set by hand | Attitude | 35, 36 |
 | Navigation error | Navigation | 07, 23, 26, 35, 36, 41 |
-| Star tracker | Sensors and actuators | 07, 20, 23, 26-28, 32-36, 41 |
+| Star tracker | Sensors and actuators | 07, 20, 23, 26-28, 32-36, 41, 56 |
 | IMU | Sensors and actuators | 07, 20, 23, 26-28, 32-36, 41 |
 | Coarse sun sensors, and the Sun heading estimated from them | Sensors and actuators | 07, 14, 20, 21, 23, 26-28, 32-36, 47 (the sensors) |
 | Magnetometer | Sensors and actuators | 07, 23, 26, 27, 35, 36, 41, 47 |
 | Thermal sensor | Sensors and actuators | 20, 47 |
 | Sensor faults | Sensors and actuators | 47 (a sun sensor stuck at its largest output, a spiking magnetometer axis, a thermal reading stuck at a value) |
-| Reaction wheels | Sensors and actuators | 07, 12-14, 20, 21, 23, 26-28, 32-36, 41, 44, 47, 53, 54 |
+| Reaction wheels | Sensors and actuators | 07, 12-14, 20, 21, 23, 26-28, 32-36, 41, 44, 47, 53, 54, 56 |
 | Wheel motor temperature | Sensors and actuators | 20 |
 | Magnetic torque rods and momentum management | Sensors and actuators; Attitude (momentum management) | 13, 21, 23, 26, 27, 33-36 |
 | Momentum dumping with thrusters | Attitude | 12 |
@@ -112,9 +112,9 @@ Every other feature has a template.
 
 | Feature | Where | Templates |
 |---|---|---|
-| Power: panels, battery, eclipses | Power | 07, 19, 20, 23, 26-28, 32-36, 54 |
-| Radio link margin | Communications | 19, 23, 26, 35, 36 |
-| Instruments, memory and downlink | Data handling | 26, 35, 36 |
+| Power: panels, battery, eclipses | Power | 07, 19, 20, 23, 26-28, 32-36, 54, 56 |
+| Radio link margin | Communications | 19, 23, 26, 35, 36, 56 |
+| Instruments, memory and downlink | Data handling | 26, 35, 36, 56 |
 | Payloads: a camera, a thermal infrared camera, an imaging radar, a receiver for ships, one for weather profiles, an altimeter, a camera for debris and a broadband antenna, from their design and along the run | Scenario › Payloads | 55 |
 | Operations planning (targets, passes, scheduler, flying the plan) | Run › Plan | 35, 36 |
 | Equipment list and power budget | Spacecraft model › Equipment list, Power › Power budget | 23, 26, 38 |
@@ -160,6 +160,8 @@ Every other feature has a template.
 | Lifetime with the tabular atmosphere | Orbit › Lifetime and disposal | 42 |
 | Re-entry casualty estimate | Orbit › Lifetime and disposal | 28, 32-34 (any template with a 3D model) |
 | Propellant budget (ESA AD10) | Orbit › Delta-V and propellant, `budget` | 18 (the User Manual's example), 38 (a tank and a specific impulse) |
+| Pointing modes that change during the run | Software › Modules and modes | 56 |
+| Messages for NASA cFS, other ones than the default | `cfs describe`, `cfs files`; the block `cfs` of the scenario file | 56 |
 | Flight-software export and software in the loop | Software › Projects and SIL runs, `export-fsw`, `sil` | any template with an attitude mode |
 | Assumptions: named parameters and a project configuration | Scenario › Assumptions | 44 ("Try changing" only). No template carries a configuration file: it is named relative to the scenario's folder, so a template saved elsewhere or customized would lose it and no longer validate. Shown by [Change a parameter](../user-manual/project-configuration.md) and its tests (decision TPL-B6) |
 | Plugins | Scenario › Assumptions, `plugins` | No template: a plugin is a Python package installed next to the app, which a scenario file cannot carry. [Add your own models and rules](../user-manual/plugins.md) has a complete example that `tests/test_plugins.py` runs (decision TPL-B6) |

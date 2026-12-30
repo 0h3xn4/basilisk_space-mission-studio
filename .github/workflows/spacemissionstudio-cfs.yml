@@ -1,0 +1,80 @@
+# Runs of the app on the Software Bus of the real NASA cFS (decision
+# CFS-21, SpaceMissionStudio/docs/cfs/CFS_PLAN.md section 14). cFS is cloned
+# from its own project at one commit, built here and kept in the Actions
+# cache; it is in no package of the app. The tests with a stand-in, which
+# also run on Windows, are in "SpaceMissionStudio C++".
+name: "SpaceMissionStudio cFS"
+
+on:
+  push:
+    branches: [develop]
+    paths: &paths
+      - "SpaceMissionStudio/cpp/cfs/**"
+      - "SpaceMissionStudio/cpp/sil/**"
+      - "SpaceMissionStudio/cpp/link/**"
+      - "SpaceMissionStudio/cpp/ground_link/**"
+      - "SpaceMissionStudio/cpp/tests/build_cfs.sh"
+      - "SpaceMissionStudio/cpp/tests/test_cfs_real.py"
+      - "SpaceMissionStudio/cpp/tests/test_cfs_how_to.py"
+      - "SpaceMissionStudio/docs/user-manual/cfs.md"
+      - "SpaceMissionStudio/docs/developer/cfs-trial/cfs_tables.py"
+      - "SpaceMissionStudio/spacemissionstudio/cfs/**"
+      - "SpaceMissionStudio/spacemissionstudio/fsw_export/capture.py"
+      - ".github/workflows/spacemissionstudio-cfs.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cfs:
+    name: Linux, with NASA cFS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: SpaceMissionStudio
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: "3.14"
+      - name: Install the tool and Basilisk
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt "bsk[all]==2.13.0" -e ".[dev]"
+      - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
+        uses: ./.github/actions/sms-reference-data
+      - name: Build the extension of Basilisk
+        run: |
+          sudo apt-get install -y --no-install-recommends ninja-build
+          for name in bsk-sdk numpy swig; do grep "^$name==" packaging/constraints-extension-hashes.txt; done > "$RUNNER_TEMP/tools.txt"
+          python -m pip install --require-hashes --only-binary :all: --no-deps --target "$RUNNER_TEMP/tools" -r "$RUNNER_TEMP/tools.txt"
+          export PYTHONPATH="$RUNNER_TEMP/tools"
+          cmake -G Ninja -S cpp/ground_link -B "$RUNNER_TEMP/link" -DPython3_EXECUTABLE="$(which python)"
+          cmake --build "$RUNNER_TEMP/link"
+      - name: cFS of an earlier job
+        id: cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25  # v5
+        with:
+          path: ${{ runner.temp }}/cFS/build-native_std/exe/cpu1
+          key: sms-cfs-${{ runner.os }}-${{ hashFiles('SpaceMissionStudio/cpp/tests/build_cfs.sh', 'SpaceMissionStudio/docs/developer/cfs-trial/cfs_tables.py') }}
+      - name: Build cFS
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash cpp/tests/build_cfs.sh "$RUNNER_TEMP/cFS"
+      # This job has no Qt, so also no pytest-qt and none of its options. The tests here need no window.
+      - name: Runs with cFS
+        run: |
+          sudo sysctl -w fs.mqueue.msg_max=1000  # the queues of cFS are longer than Linux allows a user
+          export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/link/ground_link" SMS_CFS="$RUNNER_TEMP/cFS/build-native_std/exe/cpu1"
+          python -m pytest cpp/tests/test_cfs_real.py -q -s -p no:cacheprovider -p no:pytest-qt -o addopts=""
+      - name: The how-to, as a user does it (it builds cFS with the commands of the page)
+        run: |
+          export SMS_GROUND_LINK_LIBRARY="$RUNNER_TEMP/link/ground_link" SMS_HOW_TO=1
+          python -m pytest cpp/tests/test_cfs_how_to.py -q -p no:cacheprovider -p no:pytest-qt -o addopts=""

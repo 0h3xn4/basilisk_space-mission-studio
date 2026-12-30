@@ -217,8 +217,8 @@ def plan(scenario_as_run, provenance, series, t_s: float) -> _Plan:
             "values were set by hand while this debug run was paused: a run again from the scenario would not "
             "have them")
     if _provenance_value(provenance, "ground_commands", []):
-        raise DeepTraceError("commands of a ground tool took part in this run: a run again from the scenario would not "
-                             "have them")
+        raise DeepTraceError("commands of a ground tool or of cFS took part in this run: a run again from the scenario "
+                             "would not have them")
     if runs_sequence(getattr(scenario_as_run, "mission_sequence", None)):
         raise DeepTraceError("a Mission Sequence run is not traced deep: its commands change the simulation "
                              "while it runs")

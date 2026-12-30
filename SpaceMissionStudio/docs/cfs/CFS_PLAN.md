@@ -339,7 +339,13 @@ layer is the same.
 4. The first step starts at the moment when cFS shows the start time.
 
 **The bound:** within 0.2 ms after the correction, for 18 s, on one computer.
-Phase 2 measures an hour, and proposes the final number. The run repeats the
+Phase 2 measured an hour: within 0.2 ms, but for two jumps of two ticks (20 ms) while the
+computer did other heavy work. The OSAL of cFS on Linux counts in ticks.
+It loses a tick that comes while another waits: it uses `sigwait` and does
+not count the overruns. So the number is 1 ms for a cFS that loses no tick, and the report
+tells when it did.
+
+The run repeats the
 measurement each 10 s, shows it and records it. It does not correct the time
 during a run, because a jump of the time can skip a stored command.
 
@@ -649,6 +655,13 @@ port changed, it refuses. If only a value changed, it runs and says: "cFS did
 not see this change." The ground link proved the exact replay with 20 runs and
 240 commands. The cFS link uses the same code.
 
+**What M6 built in another way**
+(`changes/decisions/2026-12-29-cfs-record.md`, CFS-64 to CFS-68):
+
+- The replay reads `cfs_messages.txt`, not the commands. So the same code
+  acts on the same octets, and the events and the clock are there again.
+- `cfs_commands.txt` also has the refused commands with their reasons.
+
 ## 12. Network, build and licences
 
 ### 12.1 This computer
@@ -786,6 +799,25 @@ links must use `sys.monitoring`.
   software that the user writes in Python.
 - Until then the four paths stay as they are.
 
+**Steps A and B are built** (milestone M4, decisions CFS-45 to CFS-53). The
+exchange, the faults, the comparison, the traces and the pace are in one C++
+module, `cpp/sil`. The results, the reports, the traces and the packets are
+the same, bit for bit. Without the C++ part, the exchange in Python does the
+work. The table has 5,000 steps of template 07 (300 beside a thread). The
+own step of the program, in C, takes 0.004 ms:
+
+| A round trip: median, 99 % | In Python | In C++ |
+|---|---|---|
+| Unix socket | 0.18 ms, 0.35 ms | 0.14 ms, 0.33 ms |
+| Pipes | 0.40 ms, 0.71 ms | 0.11 ms, 0.27 ms |
+| Unix socket, beside a Python thread that computes | 15.9 ms, 31.4 ms | 0.31 ms, 0.53 ms |
+| Pipes, beside a Python thread that computes | 16.3 ms, 27.6 ms | 0.25 ms, 0.56 ms |
+
+**The pace beside a Python thread stays a limit.** In a run of 20 s at real
+time, the largest delay went from 6.0 s to 1.7 s. The rest comes from the
+app's own Python models (13.2), which wait for that thread. In the window,
+only a run with cFS has a process of its own (CFS-36).
+
 ### 13.4 The check
 
 A new test, `tests/test_no_python_in_timed_paths.py`, in the manner of
@@ -814,7 +846,7 @@ computer with nothing else to do.
 | Message fidelity | Each port comes back from cFS | 301 of 301, 0 different octets | 0 different |
 | The XTCE file | A second reader reads each field | Not in the trial | 0 different |
 | Commands | CI_LAB, then the adapter, then a mode change | A wheel switched off through SC | Counter, event and Timeline agree |
-| Time after the start | The difference over an hour | Within 0.2 ms in 18 s | 1 ms, to confirm |
+| Time after the start | The difference over an hour | Within 0.2 ms in 18 s. In an hour the same, but for two jumps of 20 ms on a busy computer | 1 ms, when cFS loses no tick |
 | Send time | Step after its due time, in its own process | 0.17 ms median, 0.83 ms largest | 1 ms for 99 % |
 | Round trip | One schedule entry | 9.78 ms median, 11.6 ms largest | 15 ms for 99 % |
 | Time of the link in a step | 6 messages | 0.06 ms median, 0.08 ms for 99 % | 0.1 ms median |
@@ -903,6 +935,31 @@ They follow the brief or the simplest way. The record is
 - **CFS-8:** SMS sends the sample command of LC, after each monitor message.
 - **CFS-9:** The switch, the address and the ports belong to the run.
 - **CFS-10:** SMS writes table source files, and no compiled tables.
+
+**What M1 built in another way** (`changes/decisions/2026-12-29-cfs-link.md`,
+CFS-20 to CFS-28):
+
+- The link is in the extension of the ground link, not in one of its own
+  (sections 3.1 and 4).
+- The message layer is C99, so that an export can use it too.
+- The app waits for the 1 Hz signal of cFS before it sets the time (section
+  6.2).
+- A port that is too large stays out of the bus. It does not stop the run
+  (section 5.3).
+
+**What M5 built in another way**
+(`changes/decisions/2026-12-29-cfs-stored-commands.md`, CFS-55 to CFS-63):
+
+- The run starts 0.05 s before the wake-up of SC, so SC has no phase of its own
+  any more (section 8.1). A command came 0.1 s after its time, not up to 1 s.
+- A sequence holds 800 commands, not 1000: the buffer of SC is full before
+  (section 8.1).
+- The loads of a plan get no command. They belong to an activity, not to a
+  device (section 8.1).
+- A change from any mode needs one relative sequence for each mode that it
+  can start from (section 8.2).
+- The second table of a long plan has the name of an example of the sample
+  mission, `sc_ats2_test`, because its build already has this file.
 
 **Authorisations of the brief's section 4.** Phase 1 used one: `bsk-sdk` as a
 build tool, in the trial only. It cloned cFS to a temporary folder.

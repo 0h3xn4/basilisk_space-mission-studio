@@ -75,17 +75,14 @@ QUATERNIONS = ("qInrtl2Case",)
 
 def description_of(scenario, spacecraft: str, model_base_dir: str | None = None) -> Description:
     """The packets of ``spacecraft`` in a run of ``scenario``."""
-    return describe(_built(scenario, model_base_dir), spacecraft).description
+    return describe(built(scenario, model_base_dir), spacecraft).description
 
 
 def descriptions_of(scenario, model_base_dir: str | None = None, programs: dict[str, str] | None = None) -> list[Description]:
     """The packets of each spacecraft in a run of ``scenario``. ``programs``
     has the flight software program of a spacecraft in a SIL run: it is
     started, asked which commands it takes, and ended."""
-    if programs:
-        service = _built_with(scenario, model_base_dir, programs)
-    else:
-        service = _built(scenario, model_base_dir)
+    service = built(scenario, model_base_dir, programs)
     bridges = service.sil_bridges
     return [describe(service, spacecraft, bridges[spacecraft].declared if spacecraft in bridges else None).description
             for spacecraft in service.spacecraft_handles]
@@ -104,8 +101,12 @@ def _built_with(scenario, model_base_dir: str | None, programs: dict[str, str]):
     return service
 
 
-def _built(scenario, model_base_dir: str | None):
+def built(scenario, model_base_dir: str | None = None, programs: dict[str, str] | None = None):
+    """The service of a run of ``scenario``, built and not initialised; ``programs`` as in :func:`descriptions_of`."""
     from ..engine.service import SimulationService
+
+    if programs:
+        return _built_with(scenario, model_base_dir, programs)
 
     service = SimulationService(copy.deepcopy(scenario), model_base_dir=model_base_dir)
     service.build(initialize=False)

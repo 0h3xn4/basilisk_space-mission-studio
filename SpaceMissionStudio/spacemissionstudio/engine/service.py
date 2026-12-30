@@ -84,6 +84,7 @@ from Basilisk.simulation import MtbEffector, spacecraft, svIntegrators
 from Basilisk.utilities import SimulationBaseClass, macros, orbitalMotion, simHelpers, simIncludeGravBody
 from Basilisk.utilities.supportDataTools.dataFetcher import DataFile
 
+from ..schema import cfs as schema_cfs
 from ..schema.arms import all_segments
 from ..schema.command import finite_burn_spacecraft, runs_sequence
 from ..schema.epochs import parse_epoch_utc
@@ -1372,6 +1373,8 @@ class SimulationService:
         # A ground_link.session.GroundLinkSession: the run sends its telemetry to a ground tool. Its modules are
         # added by initialize(), only then.
         self.ground_link = None
+        # A cfs.session.CfsSession: the run is on the Software Bus of a cFS. Its modules are added by initialize().
+        self.cfs = None
         self.sil_bridges: dict = {}  # spacecraft -> the bridge to its program, in a SIL run (sil.runner)
         # An engine.run_control.DebugSession: a debug run (decision TR-4, slice TR-R5-01). Its parts (the
         # watch probe, the Cancel event) are added by initialize(), only then; a normal run builds none.
@@ -3220,13 +3223,21 @@ class SimulationService:
         return lambda message, module: fsw_chain.build_references(
             self.scSim, ctx.fsw_task_name, craft.sc_config.name, section, message, module, craft.sc_index)
 
+    def _mode_manager_class(self):
+        """The mode manager, or the same in C++ for a run with cFS, where a command can set the mode."""
+        if self.cfs is None:
+            return mode_manager.ModeManager
+        from ..cfs import mode_switch
+
+        return mode_switch.make
+
     def _build_mode_manager(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav, guid_msg):
         """The spacecraft's further pointing modes and the switch between them and ``guid_msg``, the
         guidance of its own ``fsw_mode`` (engine.mode_manager). Returns the guidance message in force."""
         sc_config, handle, index = craft.sc_config, craft.handle, craft.sc_index
         section = sc_config.flight_software
-        manager = mode_manager.ModeManager(f"{sc_config.name}_modeManager", section.mode_names(), section.transitions,
-                                           float(ctx.scenario.sim_settings.record_interval_s or 0.0))
+        manager = self._mode_manager_class()(f"{sc_config.name}_modeManager", section.mode_names(), section.transitions,
+                                             float(ctx.scenario.sim_settings.record_interval_s or 0.0))
         messages = [guid_msg]
         for number, mode in enumerate(section.modes):
             at = f"spacecraft[{index}].flight_software.modes[{number}].fsw_params"
@@ -3249,12 +3260,34 @@ class SimulationService:
         self._sim().AddModelToTask(ctx.fsw_task_name, manager)
         handle.mode_manager = manager
         if craft.fsw_links is not None:
-            craft.fsw_links["guid"] = f"{manager.ModelTag}.attGuidOutMsg"
-            build_journal.record(manager, "names", manager.names, build_journal.FIELD,
-                                 f"spacecraft[{index}].fsw_mode and flight_software.modes")
-            build_journal.record(manager, "transitions", [f"{t.from_mode} to {t.to_mode}" for t in section.transitions],
-                                 build_journal.FIELD, f"spacecraft[{index}].flight_software.transitions")
+            self._journal_mode_manager(craft, manager, signals, nav)
         return manager.attGuidOutMsg
+
+    @staticmethod
+    def _journal_mode_manager(craft: _SpacecraftBuild, manager, signals: set[str], nav) -> None:
+        """Record in the build journal what the mode manager has and reads."""
+        record, links, at = build_journal.record, craft.fsw_links, f"spacecraft[{craft.sc_index}]"
+        section = craft.sc_config.flight_software
+        record(manager, "names", manager.names, build_journal.FIELD, f"{at}.fsw_mode, {at}.flight_software.modes")
+        record(manager, "transitions", [f"{t.from_mode} to {t.to_mode}" for t in section.transitions],
+               build_journal.FIELD, f"{at}.flight_software.transitions")
+        sources = [links.get("guid", "")] + [fsw.guidance_link(f"{craft.sc_config.name}_mode{number}", mode.fsw_mode)
+                                             for number, mode in enumerate(section.modes, 1)]
+        for number, source in enumerate(sources):
+            record(manager, f"guidInMsgs[{number}]", source, build_journal.ENGINE_DEFAULT,
+                   f"engine.service: the guidance of the mode {manager.names[number]!r}")
+        record(manager, "navInMsg", f"{nav.ModelTag}.attOutMsg", build_journal.ENGINE_DEFAULT,
+               "engine.service: the navigation's attitude")
+        if "battery_fraction" in signals:
+            battery: Any = craft.handle.battery_module
+            record(manager, "batteryInMsg", f"{battery.ModelTag}.batPowerOutMsg", build_journal.ENGINE_DEFAULT,
+                   "engine.service: the charge of the battery")
+            record(manager, "battery_capacity_ws", manager.battery_capacity_ws, build_journal.FIELD,
+                   f"{at}.power.battery_capacity_wh (W*h to W*s)", unit="W*s")
+        if "sunlight_fraction" in signals:
+            record(manager, "eclipseInMsg", craft.eclipse_link, build_journal.ENGINE_DEFAULT,
+                   "engine.service: the spacecraft's shadow")
+        links["guid"] = f"{manager.ModelTag}.attGuidOutMsg"
 
     @staticmethod
     def _give_wheel_speeds(craft: _SpacecraftBuild, wheels) -> None:
@@ -3267,6 +3300,11 @@ class SimulationService:
         if min(manager.wheel_limits_rad_s) <= 0.0:
             raise SimulationServiceError(f"{craft.sc_config.name}: flight_software: wheel_speed_fraction needs the "
                                          "largest speed (Omega_max) of each wheel")
+        if craft.fsw_links is not None:
+            build_journal.record(manager, "rwSpeedsInMsg", f"{craft.sc_config.name}_reactionWheels.rwSpeedOutMsg",
+                                 build_journal.ENGINE_DEFAULT, "engine.service: the speeds of the wheels")
+            build_journal.record(manager, "wheel_limits_rad_s", manager.wheel_limits_rad_s, build_journal.ENGINE_DEFAULT,
+                                 "engine.service: the largest speed of each wheel", unit="rad/s")
 
     def _build_controller(self, craft: _SpacecraftBuild, task_name: str, guid_msg, veh_config_msg, step_s: float,
                           rw_config_msg=None, rw_speed_msg=None):
@@ -4096,6 +4134,10 @@ class SimulationService:
             self._live_probe = live_view.attach(self, self.live_feed)
         if self.ground_link is not None:  # after the seeds, as the probe: it has none and changes no result
             self.ground_link.attach(self)
+        if self.cfs is not None:  # after the seeds and the ground link: it has none and changes no result
+            self.cfs.attach(self)
+        else:
+            schema_cfs.require_cfs(self.scenario)
         if self.debug is not None:  # after the seeds and the live probe: last in the task, not in the provenance
             self.debug.attach(self)
         try:
@@ -4595,8 +4637,9 @@ class SimulationService:
         # The modules, tasks and connections of this run, for pipeline.json (slice TR-R2-12).
         result.pipeline = pipeline_export.build(self.pipeline_snapshot(), self.scenario, self.journal)
         result.decisions = self._debug_decisions()
-        if self.ground_link is not None:
-            self.ground_link.note(result)
+        outside: list = [self.ground_link, self.cfs]
+        for session in filter(None, outside):
+            session.note(result)
         return result
 
     def _debug_decisions(self) -> list[dict]:

@@ -49,7 +49,7 @@ def _attitude_templates():
         scenario = load_scenario(path)
         for sc in scenario.spacecraft:
             if (scenario.simulation_mode != "orbit_only" and sc.fsw_mode is not None and sc.comms_pointing is None
-                    and sc.detumble is None
+                    and sc.detumble is None and not (sc.flight_software is not None and sc.flight_software.modes)
                     and not any(d.approach is not None and d.spacecraft_2 == sc.name for d in scenario.dockings)):
                 cases.append((path.name, sc.name))
     return cases

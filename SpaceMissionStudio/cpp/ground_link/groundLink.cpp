@@ -13,7 +13,7 @@
 //  are listed in THIRD_PARTY_NOTICES.
 //
 
-#include <Python.h>  // before each other header: its own rule
+#include "without_python.hpp"  // Python.h goes before each other header
 
 #include "groundLink.h"
 
@@ -22,25 +22,7 @@
 #include "architecture/utilities/bskLogging.h"
 
 #include <cstddef>
-#include <functional>
 #include <stdexcept>
-
-namespace {
-
-/// A step runs with Python's lock, because Basilisk was called from Python. While it waits for a ground tool, the other
-/// threads of Python go on: the window stays quick.
-void withoutPython(const std::function<void()>& wait)
-{
-    if (PyGILState_Check() == 0) {
-        wait();
-        return;
-    }
-    PyThreadState* const state = PyEval_SaveThread();
-    wait();
-    PyEval_RestoreThread(state);
-}
-
-}  // namespace
 
 GroundLink::GroundLink() : counters_(CounterCount)
 {
@@ -54,7 +36,7 @@ void GroundLink::open(bool tcp, int port, int commandPort, double sendLimitS)
     close();
     try {
         auto opened = std::make_unique<sms::link::Transport>(
-            sms::link::TransportSettings{.tcp = tcp, .port = port, .command_port = commandPort, .send_limit_s = sendLimitS, .around_wait = withoutPython});
+            sms::link::TransportSettings{.tcp = tcp, .port = port, .command_port = commandPort, .send_limit_s = sendLimitS, .around_wait = sms::link::without_python});
         const std::lock_guard held(shown_);
         transport_ = std::move(opened);
     } catch (const std::runtime_error& error) {
@@ -158,7 +140,13 @@ std::uint64_t GroundLink::closedInvalid() const
 
 std::deque<std::vector<std::uint8_t>> GroundLink::take()
 {
-    return transport_ ? transport_->take() : std::deque<std::vector<std::uint8_t>>();
+    std::deque<std::vector<std::uint8_t>> packets;
+    if (transport_) {
+        for (sms::link::Arrival& arrival : transport_->take()) {
+            packets.push_back(std::move(arrival.data));
+        }
+    }
+    return packets;
 }
 
 void GroundLink::send(const std::vector<std::uint8_t>& data, const std::vector<std::size_t>& ends)

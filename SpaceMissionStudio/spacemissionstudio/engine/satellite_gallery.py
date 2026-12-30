@@ -213,7 +213,8 @@ SATELLITES: tuple[Satellite, ...] = (
     Satellite("body-cells-150", "Sun observatory without wings", "Sun observation",
               "Two telescopes between body-mounted cells on the side that faces the Sun.",
               (Variant("07", label="Six Sun sensors, four wheels"), Variant("14", label="Eight Sun sensors, three wheels"),
-               Variant("20", label="With a temperature sensor"))),
+               Variant("20", label="With a temperature sensor"),
+               Variant("56", label="With a camera, a radio link and two pointing modes"))),
     Satellite("sun-thermal-150", "Sun observatory with insulation", "Sun observation",
               "A bus under insulation with a radiator behind it, heaters on the battery, and a thermal model.",
               (Variant("33", label="Rigid arrays"), Variant("34", label="Flexible arrays"))),
@@ -278,7 +279,7 @@ ON_BOARD = (("actuators", "momentum_dumping", "magnetic_momentum_management", "d
 # What belongs to the mission: a new spacecraft has none of it.
 _MISSION = ("orbit", "sigma_bn_init", "omega_bn_b_init_rad_s", "station_keeping", "geo_station_keeping",
             "libration_station_keeping", "phasing_keeping", "roe_formation", "optical_navigation",
-            "landmark_navigation", "constant_thrust", "comms_pointing", "propellant_budget", "ground_link")
+            "landmark_navigation", "constant_thrust", "comms_pointing", "propellant_budget", "ground_link", "cfs")
 _NEEDS_ATTITUDE = ("fsw_mode", "fsw_params", "control_params", "control_design", "attitude_timeline",
                    "flight_software", "sensors", "navigation_error", "power", "data_handling", "model_analyses",
                    "thermal", "facets", "facet_shadowing", "solar_arrays", "slosh", "hinged_segments", "sliding_segments",

@@ -93,7 +93,7 @@ def add_link_arguments(parser: argparse.ArgumentParser, records: str) -> None:
                              f"in {records} (over udp, '--ground-link udp:PORT:PORT' gives the port for them)")
     parser.add_argument("--repeat-commands", action="append", metavar="[SPACECRAFT=]FILE", default=[],
                         help="repeat the commands of a record at their steps: the run is then the same as the recorded one. "
-                             "Repeat the option for each spacecraft with a record")
+                             "The cfs_messages.txt of a run with cFS is such a record too, and needs no cFS. Repeat the option for each spacecraft with a record")
     parser.add_argument("--ground-link-wait", type=_wait_arg, metavar="SECONDS", default=60.0,
                         help="how long the run waits before its first step for the ground tool to connect (tcp; default "
                              "60; 0: start at once)")
@@ -128,9 +128,12 @@ def _settings(args: argparse.Namespace, scenario, record_dir):
         raise GroundLinkError("--ground-commands needs --ground-link")
     if args.ground_commands and record_dir is None:
         raise GroundLinkError("--ground-commands needs --trace-dir, the folder for the record of the commands")
-    if args.ground_link is None and not args.repeat_commands:
+    from .cfs import cfs_records
+
+    own = [text for text in args.repeat_commands if not cfs_records([text])]
+    if args.ground_link is None and not own:
         return None
-    repeat = tuple(_record(text, scenario) for text in args.repeat_commands)
+    repeat = tuple(_record(text, scenario) for text in own)
     if record_dir is not None:
         Path(record_dir).mkdir(parents=True, exist_ok=True)
     try:

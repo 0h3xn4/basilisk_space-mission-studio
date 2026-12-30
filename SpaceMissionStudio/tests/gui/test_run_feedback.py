@@ -209,6 +209,15 @@ def test_the_worker_reports_phase_and_fraction_without_live_plot(qtbot, monkeypa
     assert phases == ["Propagating: day 0.25 of 1"] and fractions == [0.25]
 
 
+@pytest.mark.parametrize("days, said", [
+    (20.0, "day 5.0 of 20"), (0.1, "day 0.03 of 0.1"), (900.0 / 86400.0, "3.8 of 15 min"), (100.0 / 86400.0, "25.0 of 100 s")])
+def test_the_phase_of_a_short_run_is_in_minutes_or_seconds(days, said):
+    """A run with cFS is short and slow: "day 0.00 of 0.0104" would not move."""
+    from spacemissionstudio.gui.run_worker import _so_far
+
+    assert _so_far(0.25, days) == said
+
+
 def test_a_mission_sequence_reports_its_steps(qtbot, monkeypatch):
     """Each Mission Sequence step is a phase: "Step 2 of 5: ...", and the
     fraction counts the steps done."""

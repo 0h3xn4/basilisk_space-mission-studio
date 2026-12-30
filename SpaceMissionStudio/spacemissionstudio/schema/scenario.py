@@ -78,6 +78,7 @@ from .base import (CURRENT_SCHEMA_VERSION, MAX_NAME_CHARS, ScenarioValidationErr
 from .attitude_names import SCHEMA_18_FSW_MODES, SUPPORTED_FSW_MODES
 from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
+from . import cfs as cfs_schema
 from . import firmware as firmware_schema
 from . import flight_software as flight_software_schema
 from . import ground_link as ground_link_schema
@@ -2301,6 +2302,9 @@ class SpacecraftConfig:
     # program's commands (schema.ground_link.GroundLinkConfig, schema 46).
     # Written only when set.
     ground_link: ground_link_schema.GroundLinkConfig | None = None
+    # Its message IDs, intervals and time on the Software Bus of NASA cFS
+    # (schema.cfs.CfsConfig, schema 47). Written only when set.
+    cfs: cfs_schema.CfsConfig | None = None
 
     power: PowerConfig | None = None
     rf_link: RFLinkConfig | None = None
@@ -2491,6 +2495,7 @@ class SpacecraftConfig:
         _require(not timeline_errors, timeline_errors[0] if timeline_errors else "")
         flight_software_schema.validate_spacecraft(self)
         ground_link_schema.validate_spacecraft(self)
+        cfs_schema.validate_spacecraft(self)
         if self.fsw_mode == "sunSafePoint" and self.fsw_params.get("use_css_estimation"):
             _require(any(s.kind == "coarse_sun_sensor" for s in self.sensors),
                       f"{self.name}: fsw_params['use_css_estimation'] is set but this spacecraft has no "
@@ -4406,6 +4411,7 @@ class Scenario:
                 sc.pop("flight_software", None), f"{where}.flight_software", _record, _records, _fields_of)
             sc["ground_link"] = ground_link_schema.from_dict(
                 sc.pop("ground_link", None), f"{where}.ground_link", _record, _records, _fields_of)
+            sc["cfs"] = cfs_schema.from_dict(sc.pop("cfs", None), f"{where}.cfs", _record, _records, _fields_of)
             for name in ("sensors", "actuators"):
                 for k, item in enumerate(sc[name]):
                     if item.mount is not None:
@@ -4649,6 +4655,9 @@ def _compact_spacecraft(sc: dict) -> None:
     link = ground_link_schema.compact(sc.pop("ground_link", None) or {})
     if link:  # written only when set (schema 46)
         sc["ground_link"] = link
+    bus = cfs_schema.compact(sc.pop("cfs", None) or {})
+    if bus:  # written only when set (schema 47)
+        sc["cfs"] = bus
     if not sc.get("slosh"):  # written only when set (schema 20)
         sc.pop("slosh", None)
     arms_schema.compact(sc)

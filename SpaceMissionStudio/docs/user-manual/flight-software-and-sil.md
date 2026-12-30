@@ -240,6 +240,11 @@ a run with `--trace-dir DIR`.
 - One rate group: the dynamics step, or **Flight software every [s]** of
   **Scenario › Environment**.
 - The payloads are in the byte order of the host.
+- A run at real time (**Pace**) can be late while the window computes. The
+  report counts the late steps. From the command line, nothing else
+  computes in the process of the run.
+- A run can also be on the Software Bus of
+  [NASA cFS](cfs.md#command-a-program-of-your-own).
 - The link is a Unix-domain socket on Linux, and TCP on 127.0.0.1 on
   Windows.
 
