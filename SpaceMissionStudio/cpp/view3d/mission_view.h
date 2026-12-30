@@ -42,8 +42,8 @@ class MissionView : public SceneWidget
     void setView(const ViewChoice& view);
     void resetView();
     void setCamera(const Vec3& position);
-    /// `orbitValues` and `attitudeValues` show the two sections of values, `orbitDetails` and `attitudeDetails` open
-    /// them; the other names are the scene's.
+    /// `orbitValues`, `attitudeValues` and `systemsValues` show the sections of values, `orbitDetails`,
+    /// `attitudeDetails` and `systemsDetails` open them; the other names are the scene's.
     bool setToggle(const QString& name, bool on);
     /// Called when a click opened or closed a section: its switch.
     std::function<void(const QString& name, bool on)> onDetails;
@@ -112,8 +112,8 @@ class MissionView : public SceneWidget
     QString craftText() const;
     std::vector<ValueSheet> valueSheets() const;
     std::size_t valuesCraft() const;
-    /// Where the sections go: under the time, on one card; the second beside the first where the view is too low for
-    /// both. One that has no room open is closed, and one that has no room at all is left out.
+    /// Where the sections go: under the time, on one card; beside it where the view is too low for all of them.
+    /// One that has no room open is closed, and one that has no room at all is left out.
     std::vector<SheetPlace> places(const Overlay& over) const;
     /// The time, and the followed spacecraft's altitude and speed where no sheet has them.
     QString hud(const Overlay& over, bool orbitShown) const;
@@ -135,8 +135,10 @@ class MissionView : public SceneWidget
     bool live_ = false;
     bool orbitValues_ = false;
     bool attitudeValues_ = false;
+    bool systemsValues_ = false;
     bool orbitDetails_ = false;
     bool attitudeDetails_ = false;
+    bool systemsDetails_ = false;
     int lit_ = -1; ///< the section under the pointer
     std::optional<QPointF> pressed_; ///< on a section, and not moved since
     std::size_t valuesOf_ = 0;

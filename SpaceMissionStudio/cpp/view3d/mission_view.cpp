@@ -30,6 +30,7 @@ namespace sms {
 namespace {
 
 constexpr double kWheelStep = 120.0;  // Qt's angle of one step of a mouse wheel
+constexpr std::size_t kFirstValues = 6; // the values of the closed card (decision VAL-10)
 constexpr double kGlyphBox = 14.0;    // the box the station's sign is drawn in
 
 /// A station's sign: a triangle on a mast, on a foot.
@@ -76,11 +77,11 @@ elapsed(double seconds)
            u':' + two(rest % 60);
 }
 
-/// Whether a section that is `open` or not has `row`.
-bool
-drawn(const ValueRow& row, bool open)
+/// What stands at the left of `row`: under a heading of its own group, a shorter name does.
+const QString&
+nameOf(const ValueRow& row, bool open)
 {
-    return open || !row.brief.isEmpty();
+    return open && !row.label.isEmpty() ? row.label : row.name;
 }
 
 /// The rows that the section `sheet` has, `open` or not: a remark in place of values is always one of them.
@@ -89,7 +90,7 @@ drawnRows(const ValueSheet& sheet, bool open)
 {
     std::vector<const ValueRow*> rows;
     for (const ValueRow& row : sheet.rows) {
-        if (drawn(row, open || !sheet.more())) {
+        if (open || sheet.remark || !row.brief.isEmpty()) {
             rows.push_back(&row);
         }
     }
@@ -106,13 +107,14 @@ described(const ValueSheet& sheet, const QRectF& box, bool open)
         rows.append(QJsonArray{row.name, row.value, row.unit});
     }
     for (const ValueRow* row : drawnRows(sheet, open)) {
-        seen.append(QJsonArray{row->label.isEmpty() ? row->name : row->label, open ? row->value : row->brief, row->unit});
+        seen.append(QJsonArray{nameOf(*row, open), open ? row->value : row->brief, row->unit});
     }
     const QJsonArray place{box.x(), box.y(), box.width(), box.height()};
     return {{QStringLiteral("title"), sheet.title},
             {QStringLiteral("frame"), sheet.frame},
             {QStringLiteral("rows"), rows},
             {QStringLiteral("open"), open},
+            {QStringLiteral("details"), sheet.key},
             {QStringLiteral("drawn"), seen},
             {QStringLiteral("box"), box.isEmpty() ? QJsonValue() : QJsonValue(place)}};
 }
@@ -207,10 +209,14 @@ MissionView::setToggle(const QString& name, bool on)
         orbitValues_ = on;
     } else if (name == u"attitudeValues") {
         attitudeValues_ = on;
+    } else if (name == u"systemsValues") {
+        systemsValues_ = on;
     } else if (name == u"orbitDetails") {
         orbitDetails_ = on;
     } else if (name == u"attitudeDetails") {
         attitudeDetails_ = on;
+    } else if (name == u"systemsDetails") {
+        systemsDetails_ = on;
     } else {
         known = scene_.setToggle(name, on);
     }
@@ -378,15 +384,28 @@ MissionView::valuesCraft() const
 std::vector<ValueSheet>
 MissionView::valueSheets() const
 {
+    const MissionData& data = scene_.data();
+    const std::size_t craft = valuesCraft(), frame = scene_.frame();
     std::vector<ValueSheet> sheets;
     if (orbitValues_) {
-        sheets.push_back(orbitSheet(scene_.data(), valuesCraft(), scene_.frame()));
+        sheets.push_back(orbitSheet(data, craft, frame));
         sheets.back().open = orbitDetails_;
     }
     if (attitudeValues_) {
-        sheets.push_back(attitudeSheet(scene_.data(), valuesCraft(), scene_.frame(), reference_));
-        sheets.back().open = attitudeDetails_;
+        ValueSheet sheet = attitudeSheet(data, craft, frame, reference_);
+        sheet.open = attitudeDetails_;
+        if (sheets.empty() || !sheet.remark) { // a run without attitude: only for one who asks for nothing else
+            sheets.push_back(std::move(sheet));
+        }
     }
+    if (systemsValues_) {
+        ValueSheet sheet = systemsSheet(data, craft, frame);
+        sheet.open = systemsDetails_;
+        if (!sheet.rows.empty()) {
+            sheets.push_back(std::move(sheet));
+        }
+    }
+    firstValues(sheets, kFirstValues);
     return sheets;
 }
 
@@ -421,7 +440,7 @@ MissionView::sheetHeight(const ValueSheet& sheet, bool open, bool first) const
         high += rowHeight() + 2.0 * look_.gap;
     }
     for (const ValueRow* row : drawnRows(sheet, open)) {
-        high += rowHeight() + (row->group.isEmpty() ? 0.0 : rowHeight() + 2.0 * look_.gap);
+        high += rowHeight() + (!open || row->group.isEmpty() ? 0.0 : rowHeight() + 2.0 * look_.gap);
     }
     return high;
 }
@@ -448,13 +467,17 @@ MissionView::places(const Overlay& over) const
     for (const ValueSheet& sheet : over.sheets) {
         wide = std::max(wide, strong.horizontalAdvance(sheet.heading) + between + plain.horizontalAdvance(sheet.note));
         for (const ValueRow& row : sheet.rows) {
-            const double name = plain.horizontalAdvance(row.label.isEmpty() ? row.name : row.label);
+            const double name = std::max(plain.horizontalAdvance(nameOf(row, true)),
+                                         row.rank < 0.0 ? 0.0 : plain.horizontalAdvance(row.name));
             wide = std::max(wide, plain.horizontalAdvance(row.group) + between + plain.horizontalAdvance(row.note));
             if (row.value.isEmpty()) {
                 wide = std::max(wide, name);
                 continue;
             }
             columns.names = std::max(columns.names, name);
+            if (row.words) { // over the numbers and their units
+                continue;
+            }
             columns.values = std::max(columns.values, mono.horizontalAdvance(row.value));
         }
     }
@@ -538,14 +561,18 @@ MissionView::paintSheet(QPainter& painter, const ValueSheet& sheet, const SheetP
     const double numbers = left + place.names + 4.0 * look_.gap;
     const double units = numbers + place.values + 2.0 * look_.gap;
     for (const ValueRow* row : drawnRows(sheet, place.open)) {
-        if (!row->group.isEmpty()) {
+        if (place.open && !row->group.isEmpty()) {
             top += 2.0 * look_.gap;
             put(left, right, Qt::AlignLeft, plain, look_.text, row->group);
             put(left, right, Qt::AlignRight, plain, look_.muted, row->note);
             top += rowHeight();
         }
-        put(left, right, Qt::AlignLeft, plain, look_.muted, row->label.isEmpty() ? row->name : row->label);
-        if (!row->value.isEmpty()) {
+        put(left, right, Qt::AlignLeft, plain, look_.muted, nameOf(*row, place.open));
+        if (row->words) {
+            const QString text = place.open ? row->value : row->brief;
+            put(numbers, right, Qt::AlignRight, plain, look_.text,
+                QFontMetricsF(plain).elidedText(text, Qt::ElideRight, right - numbers));
+        } else if (!row->value.isEmpty()) {
             put(numbers, numbers + place.values, Qt::AlignRight, mono, look_.text, place.open ? row->value : row->brief);
             put(units, place.box.right(), Qt::AlignLeft, plain, look_.muted, row->unit);
         }
@@ -755,7 +782,7 @@ MissionView::mouseReleaseEvent(QMouseEvent* event)
     pressed_.reset();
     if (event->button() == Qt::LeftButton && sheet >= 0) {
         const QString key = shown_.sheets[static_cast<std::size_t>(sheet)].key;
-        const bool open = key == u"orbitDetails" ? !orbitDetails_ : !attitudeDetails_;
+        const bool open = !shown_.sheets[static_cast<std::size_t>(sheet)].open;
         setToggle(key, open);
         if (onDetails) {
             onDetails(key, open);

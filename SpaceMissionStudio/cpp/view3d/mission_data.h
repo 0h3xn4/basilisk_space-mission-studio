@@ -22,6 +22,7 @@
 
 #include <QJsonObject>
 #include <QString>
+#include <QStringList>
 
 #include <cstdint>
 #include <optional>
@@ -82,6 +83,43 @@ struct ArrayDrive
     Table poses{{}, 12}; ///< a segment's turn, row by row, and shift [km]; one row: it does not move; none: a drive
 };
 
+/// A row of the card of values that only the results of the run have (spacemissionstudio/engine/scene_values.py).
+struct ResultRow
+{
+    QString section; ///< `orbit`, `attitude` or `systems`
+    QString name;
+    QString unit;
+    Table values;        ///< one per frame; not a number: none there
+    int digits = 0;      ///< decimals of the open section
+    int brief = 0;       ///< and of the closed one
+    double rank = -1.0;  ///< how soon the closed card has it, the lowest first; negative: never
+    QStringList words;   ///< the text that each value stands for; none: numbers
+};
+
+/// What an attitude is held to all through the run.
+enum class Aim
+{
+    Unknown, ///< or nothing
+    Orbit,   ///< the axes of Reference::Rtn (Basilisk's hillPoint)
+    Velocity, ///< y along the velocity, z along the orbit normal (velocityPoint)
+    Inertial, ///< `asked`
+    Sun,      ///< `sunAxis` at the Sun
+};
+
+/// What the scenario says about a spacecraft, for the choice of its first values (decision VAL-10).
+struct ValueHints
+{
+    int partner = -1;        ///< the spacecraft it flies with
+    Aim aim = Aim::Unknown;
+    QString aimName;
+    Vec3 sunAxis{0.0, 0.0, 1.0};
+    Turn asked;              ///< [RN]
+    bool alongOrbit = false; ///< its attitude is easiest to read from the orbit's axes
+    bool controlled = false;
+    bool burns = false;    ///< it changes its orbit
+    bool needsSun = false; ///< it lives from the Sun, or points at it
+};
+
 struct CraftData
 {
     QString name;
@@ -97,6 +135,8 @@ struct CraftData
     std::vector<Equipment> equipment;
     std::vector<ArrayDrive> drives;
     std::vector<GroundLook> looks;
+    ValueHints hints;
+    std::vector<ResultRow> results; ///< none while a run goes on
 };
 
 struct StationData

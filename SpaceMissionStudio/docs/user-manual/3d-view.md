@@ -57,7 +57,7 @@ nothing and sends nothing.
 | Each target of **Scenario › Operations** | A ring: empty, green with a cross while a camera sees it, with a dot when a camera has seen it. Also on the 2D map, where you can click a place to get its picture times and to make it a target ([Targets on the map](../../USER_MANUAL.md#targets-on-the-map)) |
 | Each camera | The outline of the ground that it sees now, with a faint cone from the spacecraft, and the ground that it has covered so far. Also on the 2D map. The camera is an item of the kind **camera** on the [3D model](3d-model.md), and the run needs an attitude. How it is worked out, and its limits: [What the cameras see](../../USER_MANUAL.md#what-the-cameras-see) |
 | The panel | The UTC time and the speed |
-| Orbit values, Attitude values | The numbers of one spacecraft: see [Read the orbit and the attitude](#read-the-orbit-and-the-attitude) |
+| Orbit values, Attitude values, System values | The numbers of one spacecraft: see [Read the orbit and the attitude](#read-the-orbit-and-the-attitude) |
 
 **Reduced quality** comes on by itself without a graphics card, or when
 the frames are slow. The Earth is then about half as sharp, and uses a
@@ -68,19 +68,21 @@ choice.
 
 1. Follow a spacecraft in the camera list, or choose one in **Show ›
    Values of**.
-   You should see a card at the top left with the altitude, the speed,
-   yaw, pitch and roll. The numbers change with the frame, also in a live
-   run.
+   You should see a card at the top left with six values at most. They
+   are the ones that fit your scenario, such as the altitude, the pointing
+   error or the battery. The numbers change with the frame.
 2. To see the osculating elements, click **Orbit** on the card. To see
-   the quaternion and the body rate, click **Attitude**. The open section
-   shows all digits. The body rate appears once the run has finished.
-3. To open or close both sections, press `Shift+V`.
-4. To measure the attitude from the orbit, choose **RTN** or **LVLH** in
-   **Show › Attitude relative to**.
+   the quaternion and the body rate, click **Attitude**. To see the
+   battery, the data and the burns, click **Systems**. The open section
+   shows all digits.
+3. To open or close all sections, press `Shift+V`.
+4. To measure the attitude from other axes, choose them in **Show ›
+   Attitude relative to**.
 5. To take all numbers of the frame along, click **Show › Copy values**.
 6. To hide or show the card, press `V`.
 
-The card names the frames. The quaternion has its scalar part last, as
+Some values appear only once the run has finished. The card names the
+frames. The quaternion has its scalar part last, as
 q4. The definitions and the sources are in
 [Orbit and attitude values](../../USER_MANUAL.md#orbit-and-attitude-values).
 

@@ -15,7 +15,8 @@
 //
 // The numbers of one spacecraft at one frame, for the sheets over the picture: its orbit as osculating elements, and
 // its attitude as a quaternion and as 3-2-1 Euler angles, with the body rate. All from the positions, velocities,
-// attitudes and rates of the run (decision VAL-1): nothing here reaches back into it.
+// attitudes and rates of the run (decision VAL-1): nothing here reaches back into it. What its equipment does comes as
+// rows that the app read from the results (decision VAL-10).
 
 #pragma once
 
@@ -63,9 +64,12 @@ enum class Reference
     Inertial, ///< EME2000
     Rtn,      ///< x radial outwards, y along the track, z along the orbit normal
     Lvlh,     ///< x along the track, y against the orbit normal, z to the body's centre
+    Scenario, ///< the one that suits the spacecraft: see fitting()
 };
-/// `inertial`, `rtn` or `lvlh`; any other name: EME2000.
+/// `scenario`, `rtn` or `lvlh`; any other name: EME2000.
 Reference referenceNamed(const QString& name);
+/// `reference`, and for Reference::Scenario the orbit's axes where the attitude of `craft` follows them, else EME2000.
+Reference fitting(Reference reference, const CraftData& craft);
 
 /// The matrix from EME2000 to `reference` at the state `r`, `v`; none where the state spans no orbit plane.
 std::optional<Turn> referenceAxes(Reference reference, const Vec3& r, const Vec3& v);
@@ -77,12 +81,14 @@ struct ValueRow
     QString value;
     QString unit;
     QString brief{}; ///< the value with fewer digits, for the closed section; empty: only the open one has this row
+    double rank = -1.0; ///< how soon the closed card has it, the lowest first; negative: never (firstValues)
     QString group{}; ///< drawn above the row: the first one of a group
     QString note{};  ///< at the right of `group`: what its numbers are measured from
-    QString label{}; ///< drawn in place of the name, under a `group` that says the rest
+    QString label{}; ///< drawn in place of the name, under a `group` that says the rest: in the open section
+    bool words = false; ///< the value is a text
 };
 
-/// The values of a spacecraft's orbit or of its attitude: a section of the card in the view, closed with the few rows
+/// The values of a spacecraft's orbit, its attitude or its systems: a section of the card in the view, closed with the few rows
 /// that have a `brief`, or open with all of them (decision VAL-9).
 struct ValueSheet
 {
@@ -94,6 +100,7 @@ struct ValueSheet
     QString note{};    ///< at the right of the heading
     QString help{};    ///< the tooltip
     bool open = false;
+    bool remark = false; ///< it only says that there is nothing to show
 
     /// Whether there is more to see than the closed section shows.
     bool more() const;
@@ -101,5 +108,11 @@ struct ValueSheet
 
 ValueSheet orbitSheet(const MissionData& data, std::size_t craft, std::size_t frame);
 ValueSheet attitudeSheet(const MissionData& data, std::size_t craft, std::size_t frame, Reference reference);
+/// What the spacecraft's equipment does: ground contact, battery, data, burns and more, as the run has it.
+ValueSheet systemsSheet(const MissionData& data, std::size_t craft, std::size_t frame);
+
+/// Leaves a `brief` to the `most` rows with the lowest ranks in all `sheets`, so that the closed card stays short
+/// (decision VAL-10). Yaw, pitch and roll stay or go together.
+void firstValues(std::vector<ValueSheet>& sheets, std::size_t most);
 
 } // namespace sms

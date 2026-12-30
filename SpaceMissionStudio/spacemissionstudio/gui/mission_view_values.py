@@ -14,13 +14,13 @@
 #
 #
 #
-"""The 3D View's orbit and attitude values (decisions VAL-1 to VAL-9).
+"""The 3D View's orbit and attitude values (decisions VAL-1 to VAL-10).
 
 The C++ view works the numbers out of the run's positions, velocities and
 attitudes for the frame it draws, and draws them itself
 (``cpp/view3d/craft_values.cpp``). This is the part of the Show menu that
 goes with them: whose values they are, what the attitude is measured from,
-and Copy values. The two switches are in ``mission_view_widget.TOGGLES``.
+and Copy values. The switches are in ``mission_view_widget.TOGGLES``.
 
 The web page that a source installation without the C++ libraries shows
 has no values: the entries are then disabled and say so."""
@@ -37,11 +37,13 @@ from .. import output_provenance
 from . import native_view3d
 
 #: The switches of the values, keys of ``mission_view_widget.TOGGLES``.
-VALUE_TOGGLES = ("orbitValues", "attitudeValues")
+VALUE_TOGGLES = ("orbitValues", "attitudeValues", "systemsValues")
 #: What opens each section with all its values and digits; a click on the section does too (decision VAL-9).
-DETAIL_TOGGLES = ("orbitDetails", "attitudeDetails")
+DETAIL_TOGGLES = ("orbitDetails", "attitudeDetails", "systemsDetails")
 #: What the attitude is measured from: key in the C++ view, menu text, tooltip.
 REFERENCES = (
+    ("scenario", "What suits the scenario",
+     "The orbit frame (RTN) when the attitude follows the orbit, else EME2000. The card names it."),
     ("eme2000", "EME2000 (inertial)", "The body's axes from the inertial axes, as Results shows them"),
     ("rtn", "RTN (orbit frame)", "x radial outwards, y along the track, z along the orbit normal"),
     ("lvlh", "LVLH (nadir)", "x along the track, y against the orbit normal, z to the body's centre"),
@@ -63,7 +65,7 @@ def values_text(values: dict, time_text: str, scenario=None) -> str:
 
 
 class ValuesMenu(QObject):
-    """The entries under the two switches, in ``menu``."""
+    """The entries under the switches, in ``menu``."""
 
     details_changed = Signal(str, bool)  #: a section to open or close: its key in ``DETAIL_TOGGLES``
     changed = Signal()  #: another spacecraft or reference: send :meth:`choice` to the view
@@ -73,15 +75,15 @@ class ValuesMenu(QObject):
         super().__init__(parent)
         self._toggles = [toggles[key] for key in VALUE_TOGGLES]
         for action in self._toggles:
-            action.setToolTip("At the top left of the view, for the frame it shows (V: both)")
+            action.setToolTip("At the top left of the view, for the frame it shows (V: all)")
         toggles["attitudeValues"].setToolTip(
-            "At the top left of the view, for the frame it shows (V: both).\nThe quaternion is as Markley and "
+            "At the top left of the view, for the frame it shows (V: all).\nThe quaternion is as Markley and "
             "Crassidis write it: the vector part q1, q2, q3, then the scalar part q4.")
         self.details = dict.fromkeys(DETAIL_TOGGLES, False)
-        self.details_action = menu.addAction("Every value (elements, quaternion, body rate)")
+        self.details_action = menu.addAction("Every value (elements, quaternion, body rate and more)")
         self.details_action.setCheckable(True)
-        self.details_action.setToolTip("Opens both sections, with all digits. A click on Orbit or Attitude in the view "
-                                       "opens or closes that one.")
+        self.details_action.setToolTip("Opens all sections, with all digits. A click on a section in the view opens or "
+                                       "closes that one.")
         self.details_action.setShortcut(QKeySequence("Shift+V"))
         self.details_action.triggered.connect(self._open_all)
         self.craft_menu = menu.addMenu("Values of")
@@ -101,7 +103,7 @@ class ValuesMenu(QObject):
         self.copy_action = menu.addAction("Copy values")
         self.copy_action.setToolTip("The values of the frame shown, as tab-separated text")
         self.copy_action.triggered.connect(self.copy_requested)
-        self.switch_action = QAction("Orbit and attitude values", self)
+        self.switch_action = QAction("Orbit, attitude and system values", self)
         self.switch_action.setShortcut(QKeySequence("V"))
         self.switch_action.triggered.connect(self.switch)
         self.reference_group.triggered.connect(lambda _action: self.changed.emit())
@@ -152,11 +154,15 @@ class ValuesMenu(QObject):
     def set_details(self, key: str, on: bool) -> None:
         """The section ``key`` is open now, or closed."""
         self.details[key] = on
-        self.details_action.setChecked(all(self.details.values()))
+        self.tick_details()
+
+    def tick_details(self, shown=()) -> None:
+        """Every value is ticked while all sections of the card are open;
+        ``shown``: their keys, none for not known yet."""
+        self.details_action.setChecked(all(self.details[key] for key in shown or DETAIL_TOGGLES))
 
     def _open_all(self, on: bool) -> None:
         for key in DETAIL_TOGGLES:
-            self.set_details(key, on)
             self.details_changed.emit(key, on)
 
     # -- what can be used ----------------------------------------------------------------
@@ -174,7 +180,7 @@ class ValuesMenu(QObject):
         self.copy_action.setEnabled(native and shown and count > 0)
 
     def switch(self) -> None:
-        """V: both sheets off if one is on, else both on."""
+        """V: all sections off if one is on, else all on."""
         if native_view3d.library() is None:
             return
         on = not any(action.isChecked() for action in self._toggles)

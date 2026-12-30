@@ -342,12 +342,16 @@ def test_the_values_are_the_run_s_own_elements_and_attitude(qtbot):
 
 def test_a_run_without_attitude_has_none_in_its_values(qtbot):
     """The view draws such a spacecraft facing the Earth (template 03);
-    that attitude is not the run's, so the sheet does not show it."""
+    that attitude is not the run's, so the card has no such section, and
+    says why where nothing else is asked for."""
     scenario, result = _run("03_geo_station_keeping")
     del result.series[f"{scenario.spacecraft[0].name}.attitude_sigma_BN"]
     view = _open(qtbot, (scenario, result))
     assert view.scene.crafts[0].nominal_axes is not None and view.scene.crafts[0].dcm_BN is not None
-    assert [row[0] for row in view.native.state()["values"]["sheets"][1]["rows"]] == ["No attitude in this run"]
+    assert "Attitude" not in [sheet["title"] for sheet in view.native.state()["values"]["sheets"]]
+    for key in ("orbitValues", "systemsValues"):
+        view.toggle_actions[key].setChecked(False)
+    assert [row[0] for row in view.native.state()["values"]["sheets"][0]["rows"]] == ["No attitude in this run"]
 
 
 def test_the_values_go_on_with_a_live_run(qtbot):
@@ -381,7 +385,7 @@ def test_the_values_go_on_with_a_live_run(qtbot):
         shown = _values(view)
         assert shown["Semi-major axis"] == "7000.000" and shown["Yaw"] == turned
         assert "Body rate: once the run has finished" in shown and "Rate y" not in shown
-    view.values_menu.reference_group.actions()[1].trigger()
+    view.values_menu.reference_group.actions()[2].trigger()
     assert _values(view)["Yaw"] == "0.000" and _values(view)["q4 (scalar)"] == "1.000000"
 
 
@@ -417,7 +421,7 @@ def test_a_section_opens_with_a_click_and_stays_open_in_the_next_view(qtbot):
     def drawn(which: int) -> list:
         return [row[0] for row in view.native.state()["values"]["sheets"][which]["drawn"]]
 
-    assert (drawn(0), drawn(1)) == (["Altitude", "Speed"], ["Yaw", "Pitch", "Roll"])
+    assert (drawn(0), drawn(1)) == (["Altitude", "Speed", "Inclination"], ["Yaw", "Pitch", "Roll"])
     for which, count in ((1, 7), (0, 8)):
         x, y, wide, high = view.native.state()["values"]["sheets"][which]["box"]
         assert not view.values_menu.details_action.isChecked()

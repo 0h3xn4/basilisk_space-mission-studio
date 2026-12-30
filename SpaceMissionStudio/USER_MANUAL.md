@@ -2471,39 +2471,64 @@ its page.
 
 The view shows a card with the numbers of one spacecraft, for the frame
 on the screen. They change as the run plays, and while a run goes on
-([While it runs](#while-it-runs)). The card has two sections, **Orbit**
-and **Attitude**. Each section shows a few values with few digits until
-you open it.
+([While it runs](#while-it-runs)). The card has the sections **Orbit**,
+**Attitude** and **Systems**. A section without data in the run is left
+out.
 
-| Section | Closed | Open |
-|---|---|---|
-| **Orbit** | Altitude and speed | Also the osculating elements |
-| **Attitude** | Yaw, pitch and roll | Also the quaternion and the body rate |
+* To open or close a section, click it. An open section shows all its
+  values with all digits.
+* To open or close all sections, press `Shift+V` or use **Show › Every
+  value**.
+* To hide or show the card, press `V`. **Show › Orbit values**, **Show ›
+  Attitude values** and **Show › System values** set each section.
 
-* To open or close a section, click it.
-* To open or close both, press `Shift+V` or use **Show › Every value**.
-* To hide or show the card, press `V`. **Show › Orbit values** and
-  **Show › Attitude values** set each section.
+The app keeps what you opened. If the view is too low for all sections,
+the next one is beside the first. A section that has no room when open
+shows its few values.
 
-The app keeps what you opened. An open section shows all digits. If the
-view is too low for both sections, the second one is beside the first. A
-section that has no room when open shows its few values.
+**The first values.** The closed card shows six values at most. The app
+chooses them from what the scenario contains, so a scenario that you
+build from scratch gets them in the same way:
+
+| The scenario has | The card shows first |
+|---|---|
+| Any orbit | Altitude, and speed or inclination while there is room |
+| An eccentric orbit, or burns | Speed, periapsis altitude and apoapsis altitude. With burns, also the delta-V used |
+| A geostationary orbit | Longitude and inclination |
+| A formation, a docking or a link between spacecraft | Distance to the other spacecraft and range rate |
+| An orbit around a libration point | Distance from the point |
+| Attitude control | Pointing error, and the attitude mode if it can change |
+| An attitude without control, or a detumble | Total body rate, then yaw, pitch and roll |
+| Ground stations, a power system or a data system | Ground contact, battery and stored data |
+| Navigation by camera | Navigation error |
+
+**All values.** An open section has these, if the run has the data:
 
 | Section | Values |
 |---|---|
-| **Orbit** | Altitude [km] above the ellipsoid of the Earth, or above the equatorial radius of another body. Speed [km/s] in the inertial frame. Semi-major axis [km], eccentricity, inclination, right ascension of the ascending node (RAAN), argument of periapsis and true anomaly [deg] |
-| **Attitude** | The [quaternion](docs/glossary.md#q): the vector part q1, q2, q3, then the scalar part q4, which is never negative. The Euler angles [deg] in the sequence 3-2-1: yaw about z, then pitch about y, then roll about x. The body rate [deg/s] of the spacecraft relative to EME2000, along its body axes x, y and z |
+| **Orbit** | Altitude [km] above the ellipsoid of the Earth, or above the equatorial radius of another body. Speed [km/s] in the inertial frame. Sunlight [%], the part of the Sun that no body hides. Semi-major axis [km], eccentricity, inclination, right ascension of the ascending node (RAAN), argument of periapsis and true anomaly [deg]. Periapsis and apoapsis altitude [km] above the equatorial radius |
+| **Attitude** | The pointing error [deg]. The Euler angles [deg] in the sequence 3-2-1: yaw about z, then pitch about y, then roll about x. The [quaternion](docs/glossary.md#q): the vector part q1, q2, q3, then the scalar part q4, which is never negative. The body rate [deg/s] of the spacecraft relative to EME2000, along its body axes x, y and z, and its total |
+| **Systems** | The ground stations that have the spacecraft above their lowest elevation. The attitude mode. The battery [%] of its capacity and its energy [W h]. Stored data [Gbit]. Delta-V used [m/s], of impulses and of controllers. Propellant left [kg]. The speed of the fastest reaction wheel [rpm]. The navigation error [m or km] and the attitude knowledge error [deg] |
 
+* **The pointing error** is the angle between the attitude and the one
+  that the flight software holds. It is the recorded error where the run
+  has one. Else the view calculates it for the orbit frame, the velocity
+  frame, an inertial attitude and the Sun. Other pointing modes have no
+  such row.
+* **While a run goes on**, the card has the orbit, the ground contact and
+  the calculated pointing error. The other values appear once the run has
+  finished.
 * **Whose values.** The card names the spacecraft. It is the one that the
   view follows. In the other views, **Show › Values of** selects it.
 * **The frame of the orbit.** The open section names the central body and
   the frame. This is EME2000, or the equator of the body at the epoch when
   the scenario gives its elements in that frame.
 * **What the attitude is measured from.** **Show › Attitude relative to**
-  has three choices. The app keeps yours.
+  has four choices. The app keeps yours.
 
 | Reference | Axes |
 |---|---|
+| **What suits the scenario** | RTN when the attitude follows the orbit, else EME2000. The card names it. This is the choice at first |
 | **EME2000 (inertial)** | The inertial axes of the run, as in the plots |
 | **RTN (orbit frame)** | x radial outwards, y along the track, z along the orbit normal |
 | **LVLH (nadir)** | x along the track, y against the orbit normal, z to the centre of the body |

@@ -378,10 +378,10 @@ def test_the_values_entries_follow_the_switches_and_the_view(shown, monkeypatch)
     assert not any(a.isChecked() for a in switches) and not menu.copy_action.isEnabled()
     menu.switch_action.trigger()
     assert all(a.isChecked() for a in switches)
-    assert menu.reference() == "eme2000"
-    menu.reference_group.actions()[1].trigger()
+    assert menu.reference() == "scenario"
+    menu.reference_group.actions()[2].trigger()
     menu.details_action.trigger()
-    assert menu.details == {"orbitDetails": True, "attitudeDetails": True}
+    assert menu.details == {"orbitDetails": True, "attitudeDetails": True, "systemsDetails": True}
     again = MissionViewWidget().values_menu
     assert again.reference() == "rtn" and again.details_action.isChecked()
 
@@ -395,7 +395,7 @@ def test_the_values_are_of_the_followed_spacecraft_or_the_chosen_one(shown):
     assert menu.craft() == 0
     menu.follow(2)
     menu.follow(None)  # Whole orbit: the last one
-    assert menu.craft() == 2 and json.loads(menu.choice()) == {"craft": 2, "reference": "eme2000"}
+    assert menu.craft() == 2 and json.loads(menu.choice()) == {"craft": 2, "reference": "scenario"}
     menu.craft_group.actions()[1].trigger()
     menu.set_crafts(["b", "c"])
     assert menu.craft() == 0 and menu.craft_group.checkedAction().text() == "b"
