@@ -94,6 +94,28 @@ Number get(const std::uint8_t* from)
     return number;
 }
 
+inline std::string hex(const std::uint8_t* data, std::size_t octets)
+{
+    constexpr char digits[] = "0123456789abcdef";
+    std::string found;
+    found.reserve(2 * octets);
+    for (std::size_t i = 0; i < octets; ++i) {
+        found.push_back(digits[data[i] >> 4]);
+        found.push_back(digits[data[i] & 15]);
+    }
+    return found;
+}
+
+inline Bytes octets_of_hex(const std::string& text)
+{
+    const auto digit = [](char c) { return static_cast<std::uint8_t>(c <= '9' ? c - '0' : c - 'a' + 10); };
+    Bytes found(text.size() / 2);
+    for (std::size_t i = 0; i < found.size(); ++i) {
+        found[i] = static_cast<std::uint8_t>(digit(text[2 * i]) << 4 | digit(text[2 * i + 1]));
+    }
+    return found;
+}
+
 struct Header {
     Type type;
     std::uint32_t sequence, octets;  // of the payload

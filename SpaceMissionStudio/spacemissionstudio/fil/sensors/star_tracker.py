@@ -58,6 +58,7 @@ def positive(q) -> list[float]:
 
 
 class StarTrackerKit:
+    open_loop = True
     fault_arrays = ("q_case", "frame_time_ns", "frame_count")
 
     def __init__(self, sensors, parameters, seed: int):
@@ -104,6 +105,7 @@ class StarTrackerKit:
     def inputs(self, time_ns: int, truth) -> dict:
         frame = self.tracker.sensorOutMsg.read()
         self.frames = (self.frames + 1) & 0xFFFFFFFF
+        self.estimate = list(self.reference.stAttOutMsg.read().MRP_BdyInrtl)
         return {"time_ns": time_ns, "frame_time_ns": int(frame.timeTag),
                 "q_case": [truth.q_sign * float(v) for v in frame.qInrtl2Case], "frame_count": self.frames,
                 "st_status": 0}
@@ -112,7 +114,7 @@ class StarTrackerKit:
         from Basilisk.utilities import RigidBodyKinematics as rbk
 
         q_true = positive(rbk.C2EP(truth.dcm_BN))
-        q_ref = rbk.MRP2EP(list(self.reference.stAttOutMsg.read().MRP_BdyInrtl))
+        q_ref = rbk.MRP2EP(self.estimate)
         error = angle_arcsec(outputs.get("q_BN", [0.0, 0.0, 0.0, 0.0]), q_true)
         ref_error = angle_arcsec(q_ref, q_true)
         return {"q_true_BN": q_true, "attitude_error_arcsec": error, "ref_error_arcsec": ref_error,

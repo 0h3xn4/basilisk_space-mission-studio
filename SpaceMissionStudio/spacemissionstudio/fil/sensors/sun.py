@@ -43,6 +43,7 @@ REFERENCE_THRESHOLD = 0.02  # [-] of full Sun: below it cssWlsEst leaves a cell 
 
 
 class SunKit:
+    open_loop = True
     fault_arrays = ("cell_current_A",)
 
     def __init__(self, sensors, parameters, seed: int):
@@ -92,11 +93,12 @@ class SunKit:
     def inputs(self, time_ns: int, truth) -> dict:
         cosines = list(self.constellation.constellationOutMsg.read().CosValue)[:len(self.cells)]
         currents = [max(float(c), 0.0) * self.parameters.full_sun_current_A for c in cosines]
+        self.estimate = np.asarray(self.estimator.navStateOutMsg.read().vehSunPntBdy, dtype=float)
         return {"time_ns": time_ns, "cell_current_A": currents + [0.0] * (CELLS_MAX - len(currents))}
 
     def record(self, truth, outputs: dict) -> dict:
         sun_B = truth.sun_B
-        wls = np.asarray(self.estimator.navStateOutMsg.read().vehSunPntBdy, dtype=float)
+        wls = self.estimate
         found = outputs.get("sun_vector_B", [0.0, 0.0, 0.0])
         error = angle_deg(found, sun_B) if outputs.get("valid") else 180.0
         wls_error = angle_deg(wls, sun_B)

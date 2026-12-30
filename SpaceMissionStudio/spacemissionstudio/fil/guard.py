@@ -166,6 +166,10 @@ def new_run_dir(parent: Path | None = None) -> Path:
     return Path(tempfile.mkdtemp(prefix="run-", dir=root))
 
 
+class DeviceError(RuntimeError):
+    """A device's firmware failed; the text says how, and why it ended (:mod:`.device_bridge`)."""
+
+
 class GuardError(OSError):
     """The program could not be started under the guard."""
 

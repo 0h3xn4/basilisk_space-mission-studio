@@ -22,7 +22,9 @@ A kit has ``fault_arrays`` (the inputs that hold the sensor's reading),
 ``build(sim, task, links)``, ``config(rate_ns)``, ``inputs(time_ns,
 truth)`` and ``record(truth, outputs)``. A kit may also have
 ``prepare(truth, time_ns, first)``, called before the modules run (and
-once more before the simulation starts, with ``first`` true). The power
+once more before the simulation starts, with ``first`` true). With
+``open_loop``, nothing that the firmware does acts on what it reads, and
+``record`` needs only the kit as ``inputs`` left it, not a message. The power
 bench's kit (slice FIL-33) lives with its plant in
 :mod:`..plants.power_bus`, the heater bench's (slice FIL-34) in
 :mod:`..plants.thermal_bench` and the data store's (slice FIL-35) in

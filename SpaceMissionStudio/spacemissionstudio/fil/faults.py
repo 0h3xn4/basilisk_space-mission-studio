@@ -62,9 +62,11 @@ import struct
 from copy import copy
 from collections.abc import Callable, Sequence
 
-_INTEGER_INPUTS = ("cmd_mode", "cmd_seq", "encoder_count", "valve_state", "sample_count", "imu_status", "frame_count",
+import numpy as np
+
+INTEGER_INPUTS = ("cmd_mode", "cmd_seq", "encoder_count", "valve_state", "sample_count", "imu_status", "frame_count",
                    "st_status", "sections_on", "packets_in", "link_access", "lost_packets")
-_SIGNED_INPUTS = ("field_counts", "rate_counts", "accel_counts")  # int32_t
+SIGNED_INPUTS = ("field_counts", "rate_counts", "accel_counts")  # int32_t
 
 
 def flip_bit(name: str, value, bit: int):
@@ -72,13 +74,21 @@ def flip_bit(name: str, value, bit: int):
     form: an unsigned or signed integer, or a float (``float`` in the
     interface)."""
     base = name.split("[")[0]
-    if base in _INTEGER_INPUTS:
+    if base in INTEGER_INPUTS:
         return (int(value) ^ (1 << bit)) & 0xFFFFFFFF
-    if base in _SIGNED_INPUTS:
+    if base in SIGNED_INPUTS:
         word = (int(value) & 0xFFFFFFFF) ^ (1 << bit)
         return word - (1 << 32) if word & 0x80000000 else word
     word = struct.unpack("<I", struct.pack("<f", float(value)))[0] ^ (1 << bit)
     return struct.unpack("<f", struct.pack("<I", word))[0]
+
+
+def acting_steps(fault, steps: int, period_ns: int) -> np.ndarray:
+    """For each step of a bench, whether ``fault`` acts in it."""
+    times = np.arange(steps, dtype=np.int64) * int(period_ns) * 1e-9  # [s]
+    if fault.kind == "bit_flip":
+        return (times >= fault.start_s) & (times < fault.start_s + int(period_ns) * 1e-9)
+    return (times >= fault.start_s) & (times < (math.inf if fault.end_s is None else fault.end_s))
 
 
 class BenchFaults:
@@ -117,6 +127,22 @@ class BenchFaults:
                 out["encoder_count"] = held["encoder_count"]
                 out["speed_meas_rad_s"] = 0.0 if fault.kind == "encoder_off" else held["speed_meas_rad_s"]
         return out
+
+    def schedule(self, steps: int, period_ns: int) -> list[np.ndarray]:
+        """For each fault, whether it acts in each step (for the bench in
+        C++). In a seized wheel, no friction acts."""
+        found = [acting_steps(fault, steps, period_ns) for fault in self.faults]
+        for fault, acts in zip(self.faults, found, strict=True):
+            if fault.kind == "friction":
+                for other, seized in zip(self.faults, found, strict=True):
+                    acts &= ~seized if other.kind == "seized" else True
+        return found
+
+    def count(self, active: list[np.ndarray], begun: int, done: int) -> None:
+        """After a run in C++: the steps in which each fault acted. The
+        faults of the wheel act once the firmware has answered."""
+        self.steps_active = [int(np.count_nonzero(acts[:done if fault.kind in ("friction", "seized") else begun]))
+                             for fault, acts in zip(self.faults, active, strict=True)]
 
     def seized(self, t: float) -> bool:
         """A ``seized`` fault acts at ``t`` [s]: the bench holds the wheel."""
@@ -168,7 +194,7 @@ class RodFaults:
         self._held: dict[int, list] = {}  # a magnetometer fault's field at its start, by fault index
         self.steps_active = [0] * len(self.faults)
 
-    def _rods_of(self, fault) -> range | tuple[int, ...]:
+    def rods_of(self, fault) -> range | tuple[int, ...]:
         return range(self.rods) if fault.unit is None else (fault.unit,)
 
     def inputs(self, t: float, values: dict, period_s: float) -> dict:
@@ -185,7 +211,7 @@ class RodFaults:
                 self._held.pop(index, None)
                 continue
             if fault.kind == "current_bias":
-                for rod in self._rods_of(fault):
+                for rod in self.rods_of(fault):
                     out["coil_current_meas_A"][rod] += fault.value
             elif fault.kind in ("magnetometer_off", "magnetometer_stuck"):
                 held = self._held.setdefault(index, list(out["field_meas_T"]))
@@ -195,13 +221,19 @@ class RodFaults:
             self.steps_active[index] += 1
         return out
 
+    def count(self, active: list[np.ndarray], begun: int, done: int) -> None:
+        """After a run in C++: the steps in which each fault acted. An open
+        coil acts once the firmware has answered."""
+        self.steps_active = [int(np.count_nonzero(acts[:done if fault.kind == "coil_open" else begun]))
+                             for fault, acts in zip(self.faults, active, strict=True)]
+
     def open_rods(self, t: float) -> set[int]:
         """The rods whose coil is open at ``t`` [s]."""
         found: set[int] = set()
         for index, fault in enumerate(self.faults):
             if fault.kind == "coil_open" and fault.active(t):
                 self.steps_active[index] += 1
-                found.update(self._rods_of(fault))
+                found.update(self.rods_of(fault))
         return found
 
     def rows(self) -> list[dict]:
@@ -230,6 +262,10 @@ class ValveFaults:
                 _flip(out, fault.signal, fault.bit)
                 self.steps_active[index] += 1
         return out
+
+    def count(self, active: list[np.ndarray], begun: int) -> None:
+        """After a run in C++: the steps in which each fault acted."""
+        self.steps_active = [int(np.count_nonzero(acts[:begun])) for acts in active]
 
     def stuck(self, t: float) -> dict[int, str]:
         """{thruster: "closed" or "open"} of the valves stuck in the step
@@ -279,6 +315,10 @@ class SensorFaults:
                 out[name] = self._reading(fault, out[name], held[name])
             self.steps_active[index] += 1
         return out
+
+    def count(self, active: list[np.ndarray], begun: int) -> None:
+        """After a run in C++: the steps in which each fault acted."""
+        self.steps_active = [int(np.count_nonzero(acts[:begun])) for acts in active]
 
     @staticmethod
     def _reading(fault, value, held):

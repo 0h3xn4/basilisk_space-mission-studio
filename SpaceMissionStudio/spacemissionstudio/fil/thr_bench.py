@@ -44,6 +44,10 @@ on-times at full thrust), the valve's open time and its cycles, and
 the force and torque on the hub (averages over the step). A failure of
 the firmware shuts every valve and ends the run with
 :attr:`ThrBenchResult.error`; it never raises.
+
+The valves and the exchange are in C++ (``ValveBench`` of
+``cpp/firmware``, see :mod:`.native`). The ones here are for an
+installation without it, with the same results.
 """
 
 from __future__ import annotations
@@ -56,8 +60,9 @@ import numpy as np
 
 from ..schema.firmware import ValveParameters
 from .bench import HUB_INERTIA_KG_M2, HUB_MASS_KG, _close, _start, _timeouts
+from . import native
 from .device_bridge import DeviceError, DeviceLink
-from .faults import ValveFaults
+from .faults import ValveFaults, acting_steps
 from .guard import Limits
 from .interfaces.thruster_valve import NEVER, THRUSTERS_MAX
 from .plants.valve import ValveDrive, schedule
@@ -158,7 +163,8 @@ _SHUT = {"open_at_ns": [NEVER] * THRUSTERS_MAX, "close_at_ns": [NEVER] * THRUSTE
 class _Basilisk:
     """The hub and ``thrusterDynamicEffector``, stepped one tick at a time."""
 
-    def __init__(self, thrusters: Thrusters, valve: ValveParameters, tick_ns: int):
+    def __init__(self, thrusters: Thrusters, valve: ValveParameters, tick_ns: int, complete: bool = True):
+        """``complete``: no other model comes into the task."""
         from Basilisk.architecture import messaging
         from Basilisk.simulation import spacecraft, thrusterDynamicEffector
         from Basilisk.utilities import SimulationBaseClass, simIncludeThruster
@@ -184,7 +190,8 @@ class _Basilisk:
         self.effector.cmdsInMsg.subscribeTo(self.message)
         self.outputs = [self.effector.thrusterOutMsgs[k] for k in range(thrusters.count)]
         self.slots = len(self.payload.OnTimeRequest)
-        self.sim.InitializeSimulation()
+        if complete:
+            self.sim.InitializeSimulation()
 
     def command(self, on_times_s: list[float], time_ns: int) -> None:
         self.payload.OnTimeRequest = list(on_times_s) + [0.0] * (self.slots - len(on_times_s))
@@ -279,7 +286,7 @@ def run_thr_bench(setup: ThrBenchSetup) -> ThrBenchResult:
                                   f"({tick_ns} ns)", setup.thrusters, 0, 0, 0)
     ticks = period_ns // tick_ns
     steps = int(round(setup.duration_s * 1e9 / period_ns))
-    basilisk = _Basilisk(setup.thrusters, setup.valve, tick_ns)
+    basilisk = _Basilisk(setup.thrusters, setup.valve, tick_ns, complete=not native.there())
     owned = setup.link is None
     link = setup.link if not owned else DeviceLink(setup.program, setup.interface, setup.device, period_ns,
                                                    setup.limits, setup.run_dir, _timeouts(setup))
@@ -287,6 +294,10 @@ def run_thr_bench(setup: ThrBenchSetup) -> ThrBenchResult:
     faults = ValveFaults(setup.faults, setup.thrusters.count)
     recorder = _Recorder(steps)
     error = _start(link) if owned else None
+    if native.there():
+        if error is None:
+            error = _run_in_cpp(setup, link, basilisk, plant, faults, steps, recorder)
+        return _finish(link, owned, error, recorder, setup.thrusters, faults)
     held = dict(_SHUT)
     asked = [0.0] * setup.thrusters.count  # [N*s] the impulse the commands asked so far
     for k in range(steps if error is None else 0):
@@ -307,12 +318,61 @@ def run_thr_bench(setup: ThrBenchSetup) -> ThrBenchResult:
         commanded = [f * c for f, c in zip(setup.thrusters.thrust_max_N, values["on_time_cmd_s"])]
         asked = [a + c for a, c in zip(asked, commanded)]
         recorder.add(time_ns, seen, held, reply, {**done, "impulse_cmd_Ns": commanded, "impulse_cmd_total_Ns": asked})
+    return _finish(link, owned, error, recorder, setup.thrusters, faults)
+
+
+def _finish(link: DeviceLink, owned: bool, error: str | None, recorder: _Recorder, thrusters: Thrusters,
+            faults: ValveFaults) -> ThrBenchResult:
     output = link.output_tail()
     measures = list(link.guarded.measures) if link.guarded is not None else []
     if owned:
         error = _close(link, error)
-    return ThrBenchResult(recorder.series(), error, setup.thrusters, recorder.count, recorder.dropped,
-                          recorder.unwritten, output, measures, faults.rows())
+    return ThrBenchResult(recorder.series(), error, thrusters, recorder.count, recorder.dropped, recorder.unwritten, output,
+                          measures, faults.rows())
+
+
+#: What the model in C++ adds to each step's record for each thruster.
+_VALVE_SIGNALS = ("impulse_Ns", "open_ticks", "valve_cycles")
+
+
+def _run_in_cpp(setup: ThrBenchSetup, link: DeviceLink, basilisk: _Basilisk, plant: _Plant, faults: ValveFaults, steps: int,
+                recorder: _Recorder) -> str | None:
+    """The run with the valves and the exchange in C++: what stopped it, or None."""
+    period_ns, count = int(setup.rate_ns), setup.thrusters.count
+    signals = [f"{name}[{i}]" for i in range(count) for name in _VALVE_SIGNALS]
+    flight = native.Flight(link, _config(setup, period_ns, plant.tick_ns), held=_SHUT, plant=signals)
+    planned = native.table([native.flat(setup.interface, "inputs", plant.inputs(k * period_ns)) for k in range(steps)])
+
+    bench = native.module("ValveBench", "filThrBenchValves")
+    bench.setLink(flight.link)
+    for thrust, output in zip(setup.thrusters.thrust_max_N, basilisk.outputs, strict=True):
+        bench.addThruster(float(thrust), native.message_address(output, "thrustFactor"))
+    bench.setValves(plant.valves[0].open_delay, plant.valves[0].close_delay, float(setup.valve.pull_in_voltage_V))
+    bench.setInputs(native.address(planned), steps, plant.tick_ns, plant.ticks)
+    bench.setPlaces(native.places(flight.inputs, ("valve_state", "bus_voltage_V")),
+                    native.places(flight.outputs, ("open_at_ns", "close_at_ns")))
+    active = [acting_steps(fault, steps, period_ns) for fault in faults.faults]
+    for fault, acts in zip(faults.faults, active, strict=True):
+        if fault.kind == "bit_flip":
+            flight.flip(fault.signal, fault.bit, acts)
+            continue
+        for valve in range(count) if fault.unit is None else (fault.unit,):
+            for first, end in native.spans(acts):
+                bench.addStuckValve(valve, fault.kind == "valve_stuck_open", first, end)
+    end = native.module("ValveBenchEnd", "filThrBenchEnd")
+    end.setBench(bench)
+    basilisk.effector.cmdsInMsg.subscribeTo(bench.onTimeOutMsg)
+    basilisk.sim.AddModelToTask("filThrBenchTask", bench, 40)  # before the hub, so that a command acts from its tick
+    basilisk.sim.AddModelToTask("filThrBenchTask", end, 5)
+    error = native.fly(basilisk.sim, flight, steps * plant.ticks - 1, plant.tick_ns)
+    faults.count(active, flight.count("Begun"))
+    recorder.load(flight, setup, plant, planned)
+    return error
+
+
+def _each_step(fractions: np.ndarray, effect: np.ndarray) -> np.ndarray:
+    """``effect`` of all thrusters in each step, one step at a time: a product of the whole arrays rounds in another way."""
+    return np.array([fraction @ effect for fraction in fractions]).reshape(len(fractions), 3)
 
 
 class _Recorder:
@@ -348,6 +408,23 @@ class _Recorder:
         for name, value in row.items():
             self._put(k, name, value)
         self.count += 1
+
+    def load(self, flight: native.Flight, setup: ThrBenchSetup, plant: _Plant, planned: np.ndarray) -> None:
+        """The record of a run in C++, with the sums and the forces that :meth:`_Plant.run_step` and the loop make."""
+        self.count, self.dropped, self.unwritten = flight.steps, flight.count("Dropped"), flight.count("Unwritten")
+        record, units = flight.record(), range(setup.thrusters.count)
+        tick_s, thrust = plant.tick_ns * 1e-9, np.asarray(setup.thrusters.thrust_max_N)
+        impulse, open_ticks, cycles = (np.stack([record[f"{name}[{i}]"] for i in units], axis=1) for name in _VALVE_SIGNALS)
+        fraction = impulse / (thrust * (plant.ticks * tick_s))
+        first = flight.inputs.index("on_time_cmd_s[0]")
+        asked = thrust * planned[:self.count, first:first + len(units)]
+        made = {}
+        for name, values in (("impulse_Ns", impulse), ("impulse_total_Ns", np.cumsum(impulse, axis=0)),
+                             ("valve_open_s", open_ticks * tick_s), ("valve_cycles", cycles),
+                             ("force_N", _each_step(fraction, plant.force)), ("torque_Nm", _each_step(fraction, plant.torque)),
+                             ("impulse_cmd_Ns", asked), ("impulse_cmd_total_Ns", np.cumsum(asked, axis=0))):
+            made.update({f"{name}[{i}]": values[:, i].copy() for i in range(values.shape[1])})
+        self.data = flight.series(record, int(setup.rate_ns), [n for n in flight.inputs if n != "time_ns"] + flight.outputs, made)
 
     def series(self) -> dict[str, np.ndarray]:
         return {name: values[:self.count].copy() for name, values in self.data.items()}

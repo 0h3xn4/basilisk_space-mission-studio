@@ -818,6 +818,10 @@ time, the largest delay went from 6.0 s to 1.7 s. The rest comes from the
 app's own Python models (13.2), which wait for that thread. In the window,
 only a run with cFS has a process of its own (CFS-36).
 
+**Step C is built** (part of milestone M8, decision CFS-80, with the timing
+before and after). The plants of the power bus, the heaters and the data store
+stay in Python.
+
 **Step D is built** (part of milestone M8, decision CFS-79, with the timing
 before and after).
 

@@ -44,6 +44,9 @@ the pointing error (from the guidance message) and each wheel's signals.
 A firmware failure stops the run: the model raises, the run ends, and
 :class:`ClosedLoopResult` has the error. A run without firmware is built
 as before: the service adds the model only when asked (``wheel_plants``).
+
+:class:`WheelFirmware` is in C++ (``cpp/firmware``, see :mod:`.native`).
+The one here is for an installation without it, with the same results.
 """
 
 from __future__ import annotations
@@ -58,7 +61,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .bench import DRIVE_LIMIT_CODES, WheelLimits
+from . import native
+from .bench import DRIVE_LIMIT_CODES, PLANT_SIGNALS, WheelLimits, drive_numbers
 from .device_bridge import DeviceError, DeviceLink
 from .guard import Limits, new_run_dir
 from .plants.wheel_drive import DriveParameters, MotorDrive, encoder_count
@@ -360,6 +364,59 @@ class _Run:
                 "encoder_counts_per_rev": int(p.encoder_counts_per_rev), "wheel_index": int(k)}
 
 
+class _NativeRun(_Run):
+    """The same with the model in C++: what it needs, and its record."""
+
+    def __init__(self, setup: ClosedLoopSetup, copy_: RunCopy, wheels: list, made: list):
+        super().__init__(setup, copy_, wheels, made)
+        self.flights: dict[int, native.Flight] = {}
+        self.model = None
+
+    def make_model(self, tag: str, links: dict, guid_msg):
+        """The model with the started ``links``."""
+        model = self.model = native.module("WheelFirmware", tag)
+        model.setRun(len(self.wheels), self.copy.period_ns, self.copy.hold_steps)
+        steps = self.copy.steps + 2
+        for k, link in links.items():
+            flight = self.flights[k] = native.Flight(link, self._config(k), held={}, plant=PLANT_SIGNALS,
+                                                     keep=WHEEL_SIGNALS)
+            p = self.setup.drive
+            inputs = native.flat(self.setup.interface, "inputs", {
+                "cmd_mode": CMD_TORQUE, "bus_voltage_V": p.bus_voltage_V, "temperature_degC": p.temperature_degC})
+            noise = self.rngs[k].standard_normal(steps)
+            model.addFirmware(k, flight.link, drive_numbers(p), inputs, native.address(noise), steps)
+            model.setPlaces(native.places(flight.inputs, ("time_ns", "cmd_seq", "cmd_torque_Nm", "speed_meas_rad_s",
+                                                          "encoder_count", "current_meas_A", "bus_voltage_V")),
+                            native.places(flight.outputs, ("drive_mode", "current_cmd_A", "voltage_cmd_V")))
+        if guid_msg is not None:
+            model.setAttitudeError(native.message_address(guid_msg, "sigma_BR"))
+        return model
+
+    def failure(self) -> str | None:
+        """Why a program stopped the run, or None."""
+        for flight in self.flights.values():
+            problem = flight.problem()
+            if problem is not None:
+                return str(problem)
+        return None
+
+    def load(self) -> None:
+        """The record of the run into :attr:`series` and the counters."""
+        if self.model is None:
+            return
+        steps = int(self.model.steps())
+        error = np.empty(steps)
+        if steps:
+            self.model.copyPointingError(native.address(error))
+        self.series.count = steps
+        self.series.data = {"time_s": native.times(steps, self.copy.period_ns), "pointing_error_deg": error}
+        for k in self.firmware_indices():
+            flight = self.flights[k]
+            self.dropped += flight.count("Dropped")
+            self.unwritten += flight.count("Unwritten")
+            self.series.data.update({f"{name}.{self.wheels[k].name}": values for name, values in flight.record().items()})
+
+
 def _wheels_of(scenario, name: str) -> list:
     craft = next((sc for sc in scenario.spacecraft if sc.name == name), None)
     if craft is None:
@@ -409,7 +466,7 @@ class _Plant:
 
         setup = self.setup
         made = [rw_state_effector.ReactionWheelData[k] for k in range(len(rw_configs))]
-        self.run = _Run(setup, self.copy, list(rw_configs), made)
+        self.run = (_NativeRun if native.there() else _Run)(setup, self.copy, list(rw_configs), made)
         for k in self.run.firmware_indices():
             item = next(f for f in setup.firmware if f.wheel == rw_configs[k].name)
             self.links[k] = DeviceLink(item.program, setup.interface, item.wheel, self.copy.period_ns, setup.limits,
@@ -421,11 +478,14 @@ class _Plant:
         sensor.numRW = len(rw_configs)
         sensor.rwSpeedInMsg.subscribeTo(rw_state_effector.rwSpeedOutMsg)
         sim.AddModelToTask(task_name, sensor, ENCODER_PRIORITY)
-        model = _make_model_class()(f"{tag}_wheelFirmware", [w.name for w in rw_configs], self.links, self.run)
-        model.cmdInMsg.subscribeTo(command_msg)
-        # Read, not subscribed: a subscription would make the guidance a flight-software output in the SIL's
+        # The guidance is read, not subscribed: a subscription would make it a flight-software output in the SIL's
         # graph of ports, which the program does not have.
-        model.guid_msg = guid_msg
+        if isinstance(self.run, _NativeRun):
+            model = self.run.make_model(f"{tag}_wheelFirmware", self.links, guid_msg)
+        else:
+            model = _make_model_class()(f"{tag}_wheelFirmware", [w.name for w in rw_configs], self.links, self.run)
+            model.guid_msg = guid_msg
+        model.cmdInMsg.subscribeTo(command_msg)
         model.speedInMsg.subscribeTo(rw_state_effector.rwSpeedOutMsg)
         model.measInMsg.subscribeTo(sensor.rwSpeedOutMsg)
         sim.AddModelToTask(task_name, model, PRIORITY)
@@ -434,6 +494,8 @@ class _Plant:
         return model
 
     def failure(self) -> str | None:
+        if isinstance(self.run, _NativeRun):
+            return self.run.failure()
         return self.model.failure if self.model is not None else None
 
     def close(self, error: str | None) -> tuple[dict[str, str], str | None]:
@@ -449,6 +511,8 @@ class _Plant:
 
     def result(self, result, error: str | None, outputs: dict, started: float) -> ClosedLoopResult:
         run = self.run
+        if isinstance(run, _NativeRun):
+            run.load()
         provenance = _provenance(self.setup, self.copy)
         provenance["firmware"]["isolation"] = sorted({m for link in self.links.values() if link.guarded is not None
                                                       for m in link.guarded.measures})

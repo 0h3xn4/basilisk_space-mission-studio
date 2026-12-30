@@ -34,7 +34,8 @@ own build. There is no version of it in Python (decision NP-1), so an install fr
 The modules of `cfs/` are in the same extension: they put a run on the Software Bus of NASA cFS
 (`spacemissionstudio/cfs/session.py`, decision CFS-20). `sil/` is there too: the exchange with a flight software
 program, step by step (`spacemissionstudio/sil/native.py`, decision CFS-45). An install without it uses the Python
-exchange (`sil/bridge.py`), with the same results.
+exchange (`sil/bridge.py`), with the same results. `firmware/` is there too: the exchange with a device's firmware,
+its benches and the wheels of the closed loop (`spacemissionstudio/fil/native.py`, decision CFS-80).
 
 `step_modules/` is an extension of Basilisk too: the app's own modules that work in each step of a run
 (`spacemissionstudio/engine/step_modules.py`, decision STEP-1). `SMS_STEP_MODULES_LIBRARY` names the folder of your
@@ -63,6 +64,7 @@ controller until you build it.
 | `controller/` | A user's own attitude controller, with a build of its own | The same |
 | `cfs/` | The link to NASA cFS: `cfs_message.h` and `adapter.c` in C99 without Basilisk, and the modules of a run | C99; for the modules the same as `ground_link/` |
 | `sil/` | The exchange with a flight software program: the socket or pipes, the frames, the faults, the residuals, the traces and the pace | C++20; for the module the same as `ground_link/` |
+| `firmware/` | The loops with the firmware of a device: the exchange, the faults, the motor, the coils, the valves and the record | The same |
 | `app/` | `sms-run-window`: opens a scenario, runs it, draws the results while it runs | Qt Widgets |
 | `tests/` | The tests of all of these | Qt Test, a Python with SpaceMissionStudio and Basilisk |
 
@@ -108,7 +110,7 @@ python -m pip install --require-hashes --only-binary :all: --no-deps --target /t
 PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/ground_link -B /tmp/link -DPython3_EXECUTABLE="$(command -v python)"
 PYTHONPATH=/tmp/tools cmake --build /tmp/link
 SMS_GROUND_LINK_LIBRARY=/tmp/link/ground_link python -m pytest cpp/tests/test_native_ground_link.py cpp/tests/test_cfs_run.py \
-  cpp/tests/test_sil_exchange.py
+  cpp/tests/test_sil_exchange.py cpp/tests/test_native_firmware.py
 ```
 
 The tests with the real cFS need a built one. The script clones it from its own project (a few minutes):
@@ -168,6 +170,8 @@ The workflow `.github/workflows/spacemissionstudio-cpp.yml` does both on each ch
   extension says no to another Basilisk than the one it was built for.
 - Change a module of `step_modules/` in both languages. `test_native_step_modules.py`,
   `test_native_orbit_control.py` and `test_native_modules.py` compare the numbers.
+- Change a plant of `firmware/` in both languages: `fil/plants/` has the other. `test_native_firmware.py` compares
+  every library case of each device.
 - A new module that works in each step of a run goes into `step_modules/`, not into Python (decision STEP-13).
   Give its Python twin a class in `spacemissionstudio/engine/native_modules.py`, so that value overrides act on it.
   `products.hpp` has the products in NumPy's order: use them, or the last digits of a result move.

@@ -46,6 +46,7 @@ def _counts(values, step: float, top: int) -> list[int]:
 
 
 class ImuKit:
+    open_loop = True
     fault_arrays = ("rate_counts", "accel_counts", "sample_count")
 
     def __init__(self, sensors, parameters, seed: int):

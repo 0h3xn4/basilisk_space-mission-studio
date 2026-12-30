@@ -36,6 +36,10 @@ Thus the firmware sees the state at the start of its step, and its
 outputs act over the step that follows, as on the real wheel. Every
 step's signals are recorded (:class:`BenchResult`). A failure of the
 firmware ends the run with :attr:`BenchResult.error`; it never raises.
+
+The device model is in C++ (``WheelBench`` of ``cpp/firmware``, see
+:mod:`.native`). The one here is for an installation without it, with the
+same results.
 """
 
 from __future__ import annotations
@@ -49,6 +53,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import native
 from .device_bridge import DeviceError, DeviceLink
 from .faults import BenchFaults
 from .guard import Limits
@@ -168,10 +173,16 @@ def run_bench(setup: BenchSetup) -> BenchResult:
     link = setup.link if not owned else DeviceLink(setup.program, setup.interface, setup.device, period_ns,
                                                    setup.limits, setup.run_dir, _timeouts(setup))
     recorder = _Recorder(steps + 1)
-    drive = MotorDrive(setup.drive)
     faults = BenchFaults(setup.faults)
-    hold = partial(_hold_wheel, hub, wheels)  # a seized wheel (slice FIL-42)
     rng = np.random.default_rng(derived_seed(int(setup.seed), f"filBench_{setup.device}_current"))
+    if native.there():
+        error = _start(link) if owned else None
+        if error is None:
+            plant = (hub, wheels, sensor, torque_msg)
+            error = _run_in_cpp(setup, link, sim, plant, limits, faults, rng.standard_normal(steps + 1), recorder)
+        return _finish(link, owned, error, recorder, limits, faults)
+    drive = MotorDrive(setup.drive)
+    hold = partial(_hold_wheel, hub, wheels)  # a seized wheel (slice FIL-42)
 
     class Device(sysModel.SysModel):
         def __init__(self):
@@ -197,16 +208,11 @@ def run_bench(setup: BenchSetup) -> BenchResult:
 
         def _inputs(self, time_ns: int) -> dict:
             t = time_ns * 1e-9
-            wanted = dict(setup.commands(t))
+            values, self.seq = _commanded(setup, t, self.seq)
             speed = float(wheels.rwSpeedOutMsg.read().wheelSpeeds[0])
             self.angle += 0.5 * (self.last_speed + speed) * period_s if time_ns > 0 else 0.0
             self.last_speed = speed
-            values = {"cmd_mode": 0, "cmd_torque_Nm": 0.0, "cmd_speed_rad_s": 0.0,
-                      "bus_voltage_V": setup.drive.bus_voltage_V, "temperature_degC": setup.drive.temperature_degC}
-            values.update({k: wanted[k] for k in COMMANDED if k in wanted})
-            if time_ns > 0 and not wanted.get(FREEZE_SEQ):  # a new command each step, as from flight software
-                self.seq = (self.seq + 1) % 2 ** 32
-            values.update(time_ns=time_ns, cmd_seq=self.seq,
+            values.update(time_ns=time_ns,
                           speed_meas_rad_s=float(sensor.rwSpeedOutMsg.read().wheelSpeeds[0]),
                           encoder_count=encoder_count(self.angle, setup.drive.encoder_counts_per_rev),
                           current_meas_A=self.current_meas)
@@ -240,12 +246,86 @@ def run_bench(setup: BenchSetup) -> BenchResult:
             if device.failure is not None:
                 break
         error = device.failure
+    return _finish(link, owned, error, recorder, limits, faults)
+
+
+def _finish(link: DeviceLink, owned: bool, error: str | None, recorder: _Recorder, limits: WheelLimits, faults: BenchFaults) -> BenchResult:
     output = link.output_tail()
     measures = list(link.guarded.measures) if link.guarded is not None else []
     if owned:
         error = _close(link, error)
     return BenchResult(recorder.series(), error, limits, recorder.count, recorder.dropped, recorder.unwritten, output, measures,
                        faults.rows())
+
+
+def _commanded(setup: BenchSetup, t: float, seq: int) -> tuple[dict, int]:
+    """The profile's inputs at ``t`` [s] and the count of the commands, which was ``seq`` a step before."""
+    wanted = dict(setup.commands(t))
+    if t > 0.0 and not wanted.get(FREEZE_SEQ):  # a new command each step, as from flight software
+        seq = (seq + 1) % 2 ** 32
+    values = {"cmd_mode": 0, "cmd_torque_Nm": 0.0, "cmd_speed_rad_s": 0.0, "bus_voltage_V": setup.drive.bus_voltage_V,
+              "temperature_degC": setup.drive.temperature_degC, "cmd_seq": seq}
+    values.update({k: wanted[k] for k in COMMANDED if k in wanted})
+    return values, seq
+
+
+def drive_numbers(p: DriveParameters) -> list[float]:
+    """The motor drive for C++ (``WheelBench::setMotor``)."""
+    return [float(v) for v in (p.kt_Nm_per_A, p.ke_V_s_per_rad, p.winding_resistance_ohm, p.winding_inductance_H, p.current_max_A,
+                               p.duty_max, p.current_lag_s, p.current_noise_A, p.current_step_A, p.encoder_counts_per_rev)]
+
+
+def _run_in_cpp(setup: BenchSetup, link: DeviceLink, sim, plant, limits: WheelLimits, faults: BenchFaults, noise: np.ndarray,
+                recorder: _Recorder) -> str | None:
+    """The run with the device model in C++: what stopped it, or None."""
+    hub, wheels, sensor, torque_msg = plant
+    period_ns, steps = int(setup.rate_ns), len(noise)
+    flight = native.Flight(link, _config(setup, limits, period_ns), held={}, plant=PLANT_SIGNALS)
+    rows, seq = [], 0
+    for k in range(steps):
+        values, seq = _commanded(setup, k * period_ns * 1e-9, seq)
+        rows.append(native.flat(setup.interface, "inputs", {**values, "time_ns": k * period_ns}))
+    planned = native.table(rows)
+
+    device = native.module("WheelBench", "filBenchDevice")
+    device.setLink(flight.link)
+    device.setMotor(drive_numbers(setup.drive))
+    device.setWheel(limits.inertia_kg_m2, float(setup.initial_speed_rad_s))
+    device.setInputs(native.address(planned), steps, period_ns)
+    device.setNoise(native.address(noise), steps)
+    device.setPlaces(native.places(flight.inputs, ("speed_meas_rad_s", "encoder_count", "current_meas_A", "bus_voltage_V")),
+                     native.places(flight.outputs, ("drive_mode", "current_cmd_A", "voltage_cmd_V")))
+    device.setHub(hub, wheels.nameOfReactionWheelOmegasState)
+    active = _set_faults(faults, flight, device, steps, period_ns)
+    device.speedInMsg.subscribeTo(wheels.rwSpeedOutMsg)
+    device.measuredInMsg.subscribeTo(sensor.rwSpeedOutMsg)
+    torque_msg = device.torqueOutMsg
+    wheels.rwMotorCmdInMsg.subscribeTo(torque_msg)
+    sim.AddModelToTask("filBenchTask", device, 5)
+    error = native.fly(sim, flight, steps - 1, period_ns)
+    faults.count(active, flight.count("Begun"), flight.count("Recorded"))
+    recorder.load(flight, period_ns)
+    return error
+
+
+def _set_faults(faults: BenchFaults, flight: native.Flight, device, steps: int, period_ns: int) -> list[np.ndarray]:
+    """The faults for C++; for each, the steps in which it acts."""
+    active = faults.schedule(steps, period_ns)
+    for fault, acts in zip(faults.faults, active, strict=True):
+        if fault.kind == "bit_flip":
+            flight.flip(fault.signal, fault.bit, acts)
+        elif fault.kind == "current_bias":
+            flight.fault("Bias", "current_meas_A", fault.value, acts)
+        elif fault.kind in ("encoder_off", "encoder_stuck"):
+            flight.fault("Stuck", "encoder_count", 0.0, acts)
+            flight.fault("Off" if fault.kind == "encoder_off" else "Stuck", "speed_meas_rad_s", 0.0, acts)
+        else:
+            for first, end in native.spans(acts):
+                if fault.kind == "friction":
+                    device.addFriction(float(fault.value), first, end)
+                else:
+                    device.addSeizure(first, end)
+    return active
 
 
 def _hold_wheel(hub, wheels) -> None:
@@ -285,6 +365,11 @@ def _config(setup: BenchSetup, limits: WheelLimits, period_ns: int) -> dict:
             "current_max_A": p.current_max_A, "wheel_inertia_kg_m2": limits.inertia_kg_m2,
             "speed_max_rad_s": min(limits.speed_max_rad_s, big), "torque_max_Nm": min(limits.torque_max_Nm, big),
             "encoder_counts_per_rev": int(p.encoder_counts_per_rev), "wheel_index": int(setup.wheel_index)}
+
+
+#: What the model in C++ adds to each step's record.
+PLANT_SIGNALS = ("wheel_speed_rad_s", "motor_current_A", "motor_current_mean_A", "motor_torque_Nm", "motor_voltage_V",
+                 "electric_power_W", "bus_current_A", "drive_limits")
 
 
 class _Recorder:
@@ -335,6 +420,17 @@ class _Recorder:
                         self.telemetry[key] = np.full(self.capacity, np.nan)
                     self.telemetry[key][k] = item
         self.count += 1
+
+    def load(self, flight: native.Flight, period_ns: int) -> None:
+        """The record of a run in C++."""
+        self.count = self.capacity = flight.steps
+        self.dropped, self.unwritten = flight.count("Dropped"), flight.count("Unwritten")
+        record = flight.record()
+        limited = (record["drive_limits"].astype(int) & DRIVE_LIMIT_CODES["current"]) > 0
+        record.update(time_s=native.times(self.count, period_ns), current_limited=limited.astype(float))
+        self.data = {name: record[name] for name in self._NAMES}
+        if flight.count("WithTelemetry"):
+            self.telemetry = {name: record[name] for name in flight.telemetry}
 
     def series(self) -> dict[str, np.ndarray]:
         out = {name: values[:self.count].copy() for name, values in self.data.items()}
