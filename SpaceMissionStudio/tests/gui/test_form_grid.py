@@ -26,6 +26,7 @@
 - UI-18: the Scenario tree shows its longest node whole;
 - UI-26: on each Scenario page and Orbit › Lifetime and disposal the fields start at
   one x, and no drop-down list or number field is wider than its limit;
+  on every page they stay there while nobody touches the window;
 - UI-42: a disabled input on the main pages says why in its tooltip;
 - UI-52: the Scenario area's first form is "General", and its content
   starts at the inset from the tree;
@@ -320,7 +321,8 @@ def _too_wide(page):
 
 
 @pytest.mark.parametrize("name", ["07_attitude_pointing_with_adcs_hardware.json", "23_starter_complete_small_satellite.json",
-                                  "33_microsat_thermal.json"], ids=["07", "23", "33"])
+                                  "33_microsat_thermal.json", "51_sun_tracking_solar_arrays.json"],
+                         ids=["07", "23", "33", "51"])
 def test_the_fields_of_a_page_start_at_one_x(window, qtbot, name):
     """On each page of the Scenario tree the fields of every form start at
     one x, whatever group or section holds them; a drop-down list is at
@@ -338,6 +340,57 @@ def test_the_fields_of_a_page_start_at_one_x(window, qtbot, name):
             problems.append(f"{path}: fields at {sorted(columns.items())}")
         problems += [f"{path}: {what}" for what in _too_wide(body)]
     assert problems == []
+
+
+def _turn_every_group_on(page, qtbot) -> bool:
+    """Ticks each optional group that ``page`` shows, those inside another
+    one too: whether there was any."""
+    from PySide6.QtWidgets import QGroupBox
+
+    any_on = False
+    while groups := [group for group in page.findChildren(QGroupBox)
+                     if group.isCheckable() and not group.isChecked() and group.isEnabled() and group.isVisible()]:
+        for group in groups:
+            group.setChecked(True)
+        any_on = True
+        _settle(qtbot, ms=1)
+    return any_on
+
+
+def _shown_again(window, path):
+    """The page of the Scenario tree at ``path``, shown (an edit can make the tree's nodes again)."""
+    tree = window.scenario_editor.page_tree
+    window._show_tree_item(dict(tree.paths())[path])
+    return tree.stack.currentWidget()
+
+
+@pytest.mark.parametrize("width", [1280, 1700])  # [px] fields under their labels, and beside them
+def test_no_page_keeps_moving(window, qtbot, width):
+    """The fields of a form stay where they are while nobody touches the
+    window: on every page of the Scenario tree, as the file has it and with
+    each optional group on, and on every page of the other areas. In 2.35.0
+    and 2.36.0 the C++ pages Attitude (with magnetic momentum management)
+    and Orbit control and propulsion (with phasing or formation keeping)
+    counted the labels inside a field for the page's label column, so the
+    fields went to the right in steps, for ever; the wheels of template 51
+    give that list its rows."""
+    from layout_checks import never_still
+
+    window.resize(width, 720)  # [px]
+    try:
+        _open(window, qtbot, "51_sun_tracking_solar_arrays.json")
+        problems, switched_on = [], []
+        for path in [path for path, _item in window.scenario_editor.page_tree.paths()]:
+            page = _shown_again(window, path)
+            problems += [f"{path}: {what}" for what in never_still(page)[:3]]
+            if _turn_every_group_on(page, qtbot):
+                switched_on.append(path.split(" > ")[-1])
+                problems += [f"{path}, every group on: {what}" for what in never_still(_shown_again(window, path))[:3]]
+        problems += [f"{name}: {what}" for name, page in _area_pages(window, qtbot) for what in never_still(page)[:3]]
+        assert {"Attitude", "Orbit control and propulsion", "Communications"} <= set(switched_on)
+        assert problems == [], "\n".join(problems)
+    finally:
+        window.resize(1280, 720)  # [px] as the module's other tests expect it
 
 
 def test_the_end_of_life_fields_start_at_one_x_and_are_number_fields(window, qtbot):

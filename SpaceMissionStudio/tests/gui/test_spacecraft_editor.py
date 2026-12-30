@@ -2077,3 +2077,38 @@ def test_the_pointing_parameters_legend_wraps_rather_than_widen_the_page(app_loo
     legend = next(label for label in group.findChildren(QLabel) if label.text().startswith("Unticked parameters"))
     one_line = legend.fontMetrics().horizontalAdvance(legend.text())  # [px]
     assert group.minimumSizeHint().width() < one_line + dialog.fsw_reset_template_button.sizeHint().width()
+
+
+# -- what the form has no field for (decision FORM-1) ---------------------------------
+
+def test_an_edit_in_the_form_keeps_the_ground_link_settings(qtbot):
+    """A new mass in the form: the packets that Scenario › Ground link set stay. The form dropped them, and the next
+    save wrote the file without them."""
+    from spacemissionstudio import api
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+    from spacemissionstudio.scenarios.catalog import TEMPLATES_DIR
+    from spacemissionstudio.schema.ground_link import GroundLinkConfig, LinkPacketConfig
+
+    config = api.load(next(TEMPLATES_DIR.glob("07_*.json"))).spacecraft[0]
+    config.ground_link = GroundLinkConfig(interval_s=5.0, packets=[LinkPacketConfig("SUN", sent=False)])
+    dialog = SpacecraftEditorDialog(config)
+    qtbot.addWidget(dialog)
+    dialog.dry_mass_kg.setValue(config.dry_mass_kg + 1.0)  # [kg]
+    edited = dialog.to_dataclass()
+    assert edited.dry_mass_kg == config.dry_mass_kg + 1.0 and edited.ground_link == config.ground_link
+
+
+def test_the_form_hands_on_every_field_of_a_spacecraft(qtbot, monkeypatch):
+    """A field of the schema that the form does not name would go back to its default with the first edit."""
+    from dataclasses import fields
+
+    from spacemissionstudio.gui import spacecraft_editor
+
+    handed_on = {}
+    complete = spacecraft_editor.SpacecraftConfig
+    dialog = spacecraft_editor.SpacecraftEditorDialog()  # built first: the Python pages read the class's defaults
+    qtbot.addWidget(dialog)
+    monkeypatch.setattr(spacecraft_editor, "SpacecraftConfig",
+                        lambda **values: handed_on.update(values) or complete(**values))
+    dialog.to_dataclass()
+    assert {field.name for field in fields(complete)} == set(handed_on)

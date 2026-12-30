@@ -331,3 +331,42 @@ def test_gui_smoke_names_its_arguments(capsys):
     with its usage."""
     assert gui_smoke.main([]) == 2
     assert "usage: gui_smoke.py INSTALLED_PYTHON VERSION" in capsys.readouterr().err
+
+
+# -- packaging/check_ground_link.py: a run's telemetry from the installed app (decision GL-67) -------------------
+
+def test_both_installed_apps_deliver_a_run_s_telemetry():
+    """Linux: offline but for this computer itself, whose loopback device the step brings up. Windows: in the
+    release workflow and in the workflow that tests the setup program."""
+    linux = _step("linux", "Run the installed tool with no network")["run"]
+    assert '"$python" -I "$RUNNER_TEMP/check_ground_link.py"' in linux
+    assert "sudo unshare --net sh -c 'ip link set lo up && exec \"$@\"' sh" in linux
+    for workflow in (WORKFLOW, WINDOWS_WORKFLOW):
+        assert 'SpaceMissionStudio\\packaging\\check_ground_link.py")' in workflow.read_text(encoding="utf-8")
+
+
+def test_the_ground_link_check_counts_whole_packets_only():
+    """Bytes that end inside a packet are an error, not a packet less."""
+    check = _load("check_ground_link")
+    packet = bytes([0x0A, 0, 0xC0, 0, 0, 3]) + b"abcd"  # the length field: 4 bytes of data, less one
+    assert check.count_packets(packet * 3) == 3 and check.count_packets(b"") == 0
+    for cut in (packet[:-1], packet + packet[:4]):
+        with pytest.raises(ValueError):
+            check.count_packets(cut)
+
+
+def test_the_ground_link_check_asks_for_no_file_that_the_packages_leave_out(monkeypatch):
+    """The gravity field, the albedo map and the space weather are in no package (Q-02): the check's run is built
+    without them."""
+    from spacemissionstudio import api
+    from spacemissionstudio.engine import kernels, spaceweather
+    from spacemissionstudio.engine.service import SimulationService
+    from spacemissionstudio.scenarios.catalog import TEMPLATES_DIR
+
+    asked, cached_path = [], kernels.cached_path
+    monkeypatch.setattr(kernels, "cached_path", lambda file: asked.append(file.value) or cached_path(file))
+    monkeypatch.setattr(spaceweather, "resolve_for", lambda *args, **kwargs: pytest.fail("the space weather"))
+    scenario = api.load(next(TEMPLATES_DIR.glob("07_*.json")))
+    _load("check_ground_link").use_packaged_data_only(scenario)
+    SimulationService(scenario).build()
+    assert asked and not {"GGM03S.txt", "Earth_ALB_2018_CERES_All_5x5.csv"} & set(asked)

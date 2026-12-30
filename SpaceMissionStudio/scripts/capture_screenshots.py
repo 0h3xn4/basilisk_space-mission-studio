@@ -33,7 +33,7 @@ Monte Carlo batch into a temporary folder, estimates template 22's
 lifetime and sweeps it over four altitudes, estimates template 18's
 propellant budget, opens template 33's Generate dialog, runs template 33
 and solves its meshed thermal model, and saves each view at 1600 x 900
-pixels. It also opens template 23's run in the 3D View, the steps of
+pixels. It also opens a part of template 35's run in the 3D View, the steps of
 template 08, the design checks of template 32, the plan of template 35 and
 the 3D model editor with the satellite of template 28, and the satellite
 gallery. The thermal solve
@@ -213,7 +213,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     open_template("19_sun_pointing_comms_link.json")
     capture_sun_outages(window, out, spin, wait)
     capture_thermal(window, out, spin, wait, open_template)
-    open_template("23_starter_complete_small_satellite.json")
+    open_template("35_eo_operations_week.json")
     capture_mission_view(window, out, spin, wait)
     open_template("08_mission_sequence_orbit_raise.json")
     capture_mission_sequence(window, out, spin)
@@ -249,14 +249,19 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     return 0
 
 
-def _beside_the_craft(view) -> None:
-    """The camera of ``mission_view.png``: behind, beside and above the
-    spacecraft, at about its own size. The C++ view or the page draws."""
+PICTURE_DAYS = 0.1  # [day] the part of template 35's week that mission_view.png needs
+PICTURE_TIME_S = 8110.0  # [s] its camera has the Nile delta in view, in daylight
+
+
+def _above_the_craft(view) -> None:
+    """The camera of ``mission_view.png``: above the spacecraft and a little
+    behind it, so that the ground that its own camera sees is beside it.
+    The C++ view or the page draws."""
     import numpy as np
 
     craft, frame = view.scene.crafts[0], view.slider.value()
     up, along = (track[frame] / np.linalg.norm(track[frame]) for track in (craft.position_km, craft.velocity_km_s))
-    camera = craft.size_km * (-0.95 * along - 0.9 * np.cross(up, along) + 0.6 * up)  # [km]
+    camera = craft.size_km * (-0.3 * along - 0.3 * np.cross(up, along) + 1.7 * up)  # [km]
     if view.native is not None:
         view.native.do("setCamera", json.dumps(camera.tolist()))
     else:
@@ -280,9 +285,15 @@ def capture_satellite_gallery(out: Path, spin) -> None:
 
 
 def capture_mission_view(window, out: Path, spin, wait) -> None:
-    """``mission_view.png``: the open template's spacecraft in Results ›
-    3D View, close up over the day side. The arrows, fields of view and
-    on-board estimates are off for the picture, and as they were after."""
+    """``mission_view.png``: the satellite of the open template 35 in
+    Results › 3D View over Egypt, with the ground that its camera sees and
+    the target that it has in view. The arrows, on-board estimates and
+    lines of the orbit are off for the picture, and as they were after."""
+    import numpy as np
+
+    scenario = window.scenario_editor.to_scenario()
+    scenario.sim_settings.duration_days = PICTURE_DAYS
+    window.scenario_editor.from_scenario(scenario)
     runs_before = len(window.run_history.runs)
     window.on_run()
     wait(lambda: len(window.run_history.runs) > runs_before and not window._run_worker.isRunning(), 300.0,
@@ -291,16 +302,16 @@ def capture_mission_view(window, out: Path, spin, wait) -> None:
     view = window.mission_view_widget
     window.show_view(view)
     spin(6.0)  # [s] the globe's textures load
-    hidden = [view.toggle_actions[key] for key in ("axes", "headings", "cones", "sunSensors", "estimates", "paths", "trails", "groundTrack")
+    hidden = [view.toggle_actions[key] for key in ("axes", "headings", "sunSensors", "estimates", "paths", "trails")
               if view.toggle_actions[key].isChecked()]
     for action in hidden:
         action.setChecked(False)
     view.quality_action.setChecked(False)  # a computer without a graphics card draws slowly, but at full quality
     view.view_combo.setCurrentIndex(1)  # Follow
-    view.slider.setValue(int(0.05 * view.slider.maximum()))
+    view.slider.setValue(int(np.argmin(np.abs(np.asarray(view.scene.times_s) - PICTURE_TIME_S))))
     spin(1.0)  # [s]
-    _beside_the_craft(view)
-    spin(3.0)  # [s]
+    _above_the_craft(view)
+    spin(5.0)  # [s] the Earth's squares load
     window.grab().save(str(out / "mission_view.png"))
     print(f"wrote {out / 'mission_view.png'}")
     for action in hidden:
