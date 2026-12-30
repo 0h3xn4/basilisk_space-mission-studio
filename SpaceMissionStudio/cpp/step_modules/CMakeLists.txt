@@ -64,7 +64,8 @@ set_source_files_properties(${sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra
 if(WIN32)
   target_link_options(sms_step_modules PRIVATE -static)  # as sms_core: no DLL of GCC beside it
 else()
-  target_sources(sms_step_modules PRIVATE older_libstdcxx.cpp)
+  target_sources(sms_step_modules PRIVATE older_libstdcxx.cpp older_glibc.cpp)
+  target_link_options(sms_step_modules PRIVATE -Wl,--wrap=hypot)
 endif()
 # The app asks this file whether Basilisk fits before it loads the extension.
 bsk_add_extension_compatibility_guard(EXTENSION_NAME SpaceMissionStudio-step-modules OUTPUT_DIR "${folder}")
