@@ -20,7 +20,7 @@ the gain and delay margins of its loop (42 review I42-02 and I42-03,
 ``analyses.control_margins``).
 
 The read-out (natural frequency, damping, settling time, the predicted
-margins) comes at once, without a run. **Run the test** runs the scenario
+margins, the frequency response) comes at once, without a run. **Run the test** runs the scenario
 again many times, shortened, with a gain and a delay in the loop, in a
 worker with its progress and Cancel; the margins and every run are shown
 when it ends. A test made for another version of the scenario reads "not
@@ -28,19 +28,23 @@ current" until it is run again (HF-02)."""
 
 from __future__ import annotations
 
+import copy
 import math
 from pathlib import Path
 
+import numpy as np
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .analysis_staleness import scenario_key
 from .background_threads import start_detached
 from .data_table import DataTable, Row
+from .field_rows import labelled
+from .frequency_chart import FrequencyChart
 from .theme import set_role
 from . import copy_as_script, units
 from .value_sheet import NoteList, ValueSheet, ValueTable
-from .widgets import ComboBox, DoubleSpinBox, EmptyState, connect_while_alive
+from .widgets import ComboBox, DoubleSpinBox, EmptyState, connect_while_alive, flow_row
 
 _RUN_HEADERS = ("Run", "Gain [dB]", "Delay [s]", "Result", "First window [deg]", "Last window [deg]", "Why")
 _RUN_NUMERIC = (1, 2, 4, 5)
@@ -74,6 +78,23 @@ class _MarginsWorker(QThread):
             self.failed.emit("cancelled" if self._cancelled else str(exc))
 
 
+class _SpreadWorker(QThread):
+    """``engine.designed_controller.spread`` of the loop shown."""
+
+    found = Signal(object)  # rows of (label, value, unit)
+
+    def __init__(self, sc, inertia_kg_m2, step_s: float, part: float) -> None:
+        super().__init__()
+        self._inputs = (copy.deepcopy(sc), list(inertia_kg_m2), step_s, part)
+
+    def run(self) -> None:
+        from ..engine import designed_controller
+
+        sc, inertia, step, part = self._inputs
+        config = designed_controller.of_spacecraft(sc) or designed_controller.like(sc, inertia)
+        self.found.emit(designed_controller.spread_rows(designed_controller.spread(config, inertia, step, part), part))
+
+
 class ControlMarginsPage(QWidget):
     """The Control margins page of the Attitude area (decision AW-6)."""
 
@@ -82,6 +103,7 @@ class ControlMarginsPage(QWidget):
         self._scenario = None
         self._worker: _MarginsWorker | None = None
         self._computed_key = None
+        self._to_calculate = None  # the loop to calculate when the page is shown
         self.result = None  # the last ControlMargins
         layout = QVBoxLayout(self)
         self.empty_state = EmptyState(
@@ -132,11 +154,12 @@ class ControlMarginsPage(QWidget):
             numeric=(1, 2, 3, 4))
         body.addWidget(self.response_table)
         self.prediction_table = ValueTable(
-            "Predicted margins (small-angle continuous loop)",
+            "Predicted margins (small-angle loop)",
             ["Axis", "Crossover [rad/s]", "Phase margin [deg]", "Delay margin [s]"], numeric=(1, 2, 3))
         body.addWidget(self.prediction_table)
         self.readout_notes = NoteList("warning")
         body.addWidget(self.readout_notes)
+        body.addWidget(self._build_calculated())
         self.margins_sheet = ValueSheet("Measured margins")
         body.addWidget(self.margins_sheet)
         self.runs_table = DataTable()
@@ -146,6 +169,89 @@ class ControlMarginsPage(QWidget):
         layout.addWidget(self.body)
         layout.addStretch(1)
         self._show_readout()
+
+    def _build_calculated(self) -> QWidget:
+        """The calculated frequency response of the sampled loop, and how its margins spread (decision CTL-8)."""
+        self.calculated = QWidget()
+        column = QVBoxLayout(self.calculated)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addWidget(set_role(QLabel("Calculated frequency response of the open loop"), role="heading"))
+        self.gain_chart = FrequencyChart("Gain [dB]", 0.0, 20.0)
+        self.phase_chart = FrequencyChart("Phase [°]", -180.0, 45.0)
+        column.addWidget(self.gain_chart)
+        column.addWidget(self.phase_chart)
+        self.spread_spin = DoubleSpinBox()
+        self.spread_spin.setRange(1.0, 90.0)
+        self.spread_spin.setDecimals(0)
+        self.spread_spin.setValue(20.0)
+        self.spread_spin.setSuffix(" %")
+        self.spread_spin.setToolTip("How far each principal moment of inertia can be from its value in the scenario")
+        self.spread_spin.valueChanged.connect(lambda _value: self._forget_spread())
+        self.spread_button = QPushButton("Calculate the spread")
+        self.spread_button.setToolTip("Calculate the margins for 100 inertias within this range (some seconds; no runs)")
+        self.spread_button.clicked.connect(self._spread_clicked)
+        column.addWidget(flow_row(labelled("Inertia uncertain by", self.spread_spin), self.spread_button))
+        self.spread_sheet = ValueSheet("Margins over the uncertain inertia")
+        self.spread_sheet.setVisible(False)
+        column.addWidget(self.spread_sheet)
+        self._spread_worker: _SpreadWorker | None = None
+        return self.calculated
+
+    def _show_calculated(self, prepared) -> None:
+        """The charts of the loop that the spacecraft has now."""
+        from ..engine import designed_controller
+
+        self._forget_spread()
+        self.calculated.setVisible(prepared is not None)
+        self._to_calculate = None
+        if prepared is None:
+            return
+        if not self.isVisible():  # nobody sees it: when the page is shown
+            self._to_calculate = prepared
+            return
+        sc, inertia, step = self._loop_inputs()
+        loop = prepared.loop or designed_controller.loop_of(sc, inertia, step)
+        gains, phases = designed_controller.ranges(loop)
+        first = max(min(int(np.argmax(a.gain_db < gains[1])) for a in loop.axes) - 1, 0)  # from where a line is in the chart
+        drawn = designed_controller.lines(loop)
+        for chart, name, range_ in ((self.gain_chart, "gain_db", gains), (self.phase_chart, "phase_deg", phases)):
+            chart.set_lines(loop.frequency_hz[first:],
+                            [(f"Body {', '.join(names)}", getattr(a, name)[first:]) for names, a in drawn], range_)
+
+    def showEvent(self, event) -> None:  # noqa: N802 -- Qt's name
+        super().showEvent(event)
+        if self._to_calculate is not None:
+            self._show_calculated(self._to_calculate)
+
+    def _loop_inputs(self) -> tuple:
+        """``(spacecraft, inertia [kg*m^2], flight software step [s])`` of the loop shown."""
+        from ..engine.solar_arrays import fsw_inertia_kg_m2
+
+        sc = next(s for s in self._scenario.spacecraft if s.name == self._name())
+        return sc, fsw_inertia_kg_m2(sc), self._scenario.sim_settings.fsw_rate_s()
+
+    def _forget_spread(self) -> None:
+        self.spread_sheet.set_rows([])
+        self.spread_sheet.setVisible(False)
+
+    def _spread_clicked(self) -> None:
+        if self._spread_worker is not None or not self._name():
+            return
+        self._spread_worker = _SpreadWorker(*self._loop_inputs(), self.spread_spin.value() / 100.0)  # no parent (K-44)
+        self._spread_key = (scenario_key(self._scenario), self._name(), self.spread_spin.value())
+        connect_while_alive(self._spread_worker.found, self._spread_found)
+        connect_while_alive(self._spread_worker.finished, self._spread_done)
+        self.spread_button.setEnabled(False)
+        start_detached(self._spread_worker)
+
+    def _spread_found(self, rows) -> None:
+        if self._spread_key == (scenario_key(self._scenario), self._name(), self.spread_spin.value()):
+            self.spread_sheet.set_rows(units.display_rows(rows))
+            self.spread_sheet.setVisible(True)
+
+    def _spread_done(self) -> None:
+        self._spread_worker = None
+        self.spread_button.setEnabled(True)
 
     @staticmethod
     def _gain_spin(low: float, high: float, value: float, tip: str) -> DoubleSpinBox:
@@ -193,6 +299,7 @@ class ControlMarginsPage(QWidget):
                                          f"{p.delay_margin_s:.4g}"] for p in prepared.predictions]
                                        if prepared else [])
         self.readout_notes.set_notes(prepared.notes if prepared else [])
+        self._show_calculated(prepared)
         self.design_sheet.set_rows(units.display_rows(prepared.design_rows) if prepared else [])
         self.design_sheet.setVisible(bool(prepared and prepared.design_rows))
         self._update_enabled()
@@ -281,8 +388,9 @@ class ControlMarginsPage(QWidget):
 
     def wait_for_worker(self, timeout_ms: int = 600000) -> None:
         """Blocks until a running test ends (tests, shutdown)."""
-        if self._worker is not None:
-            self._worker.wait(timeout_ms)
+        for worker in (self._worker, self._spread_worker):
+            if worker is not None:
+                worker.wait(timeout_ms)
 
     def cancel(self) -> None:
         if self._worker is not None:

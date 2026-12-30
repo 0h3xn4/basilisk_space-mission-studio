@@ -231,6 +231,9 @@ def _fill_attitude(form, page) -> None:
     form.mmm_wheel_speed_biases = page.list("magnetic_momentum_management.wheel_speed_biases_rad_s")
     form._follow_wheels(_of(form, "magnetic_momentum_management"))
     form._refresh_fsw_hint()
+    form._new_controller_group()
+    page.put("controller group", form.controller_group)
+    form._show_control_groups()
 
 
 def _fill_navigation(form, page) -> None:

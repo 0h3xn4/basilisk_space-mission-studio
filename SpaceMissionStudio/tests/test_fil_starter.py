@@ -54,8 +54,9 @@ def test_the_choices_are_the_attitude_flight_software_and_each_wheel():
     wheels = [a.name for a in scenario.spacecraft[0].actuators if a.kind == "reaction_wheel"]
     found = choices(scenario)
     assert found[0].is_attitude and found[0].spacecraft == "sat-1" and found[0].devices == ()
-    assert found[1].label == f"sat-1: Reaction wheel, version 1, all {len(wheels)} wheels"
-    assert [c.devices for c in found[2:] if c.kind == "reaction_wheel"] == [(name,) for name in wheels]
+    assert found[1].is_control_law and found[1].label == "sat-1: control law in C"
+    assert found[2].label == f"sat-1: Reaction wheel, version 1, all {len(wheels)} wheels"
+    assert [c.devices for c in found[3:] if c.kind == "reaction_wheel"] == [(name,) for name in wheels]
     assert choices(_template("01")) == []
 
 

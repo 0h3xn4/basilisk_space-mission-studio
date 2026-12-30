@@ -85,6 +85,8 @@ Other checks have no threshold. Each has its rule:
     flight software chain has a controller: `attitude.gains_unused`;
   - a steering law that is too fast for its rate servo, so the attitude
     does not settle: `attitude.steering_too_fast`;
+  - a controller of your own whose calculated loop is not stable, or that
+    does not fit the flight software's step: `attitude.own_design`;
   - the design checks: `design.fov_obstructed`,
     `design.plume_impingement`, `design.mass_over_limit`,
     `design.envelope_protrusion`, `design.launcher_limit`

@@ -613,8 +613,9 @@ def _control_design_warnings(scenario) -> list[str]:
     """A spacecraft whose attitude gains K and P no longer match the
     bandwidth and damping they were worked out from (``control_design``,
     decision GD-1): its inertia changed, or a gain was typed over. The run
-    applies the stored gains. Nothing for a spacecraft without a design."""
-    from . import control_gains
+    applies the stored gains. Also a chain whose controller cannot work."""
+    from ..schema import flight_software as fs
+    from . import control_gains, designed_controller
 
     warnings: list[str] = []
     for sc in scenario.spacecraft:
@@ -633,6 +634,10 @@ def _control_design_warnings(scenario) -> list[str]:
             warnings.append(Finding(
                 f"{sc.name}: the steering law is too fast for the rate servo, so the attitude does not settle: make "
                 "the steering law's K1 smaller or the rate servo's P larger", "attitude.steering_too_fast"))
+        if fs.DESIGNED in own and sc.inertia_kg_m2:
+            reason = designed_controller.problem(sc, sc.inertia_kg_m2, scenario.sim_settings.fsw_rate_s())
+            if reason:
+                warnings.append(Finding(f"{sc.name}: your own controller: {reason}", "attitude.own_design"))
     return warnings
 
 

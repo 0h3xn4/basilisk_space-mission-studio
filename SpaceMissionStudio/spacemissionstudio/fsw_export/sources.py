@@ -34,6 +34,7 @@ from functools import lru_cache, cache
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
+APP_MODULES = "app_modules"  # the folder of the app's own C modules, here and in an export
 ARCHIVE = _HERE / "basilisk_fsw_sources.zip"
 MANIFEST = _HERE / "basilisk_fsw_sources.json"
 
@@ -55,7 +56,10 @@ def manifest() -> dict:
 @cache
 def read(path: str) -> bytes:
     """The vendored file at ``path`` (relative to Basilisk's ``src/``, or
-    ``LICENSE``), after checking it against the manifest."""
+    ``LICENSE``), after checking it against the manifest; or a file of the
+    app's own modules, in :data:`APP_MODULES`."""
+    if path in app_paths():
+        return (_HERE / path).read_bytes()
     expected = manifest()["files"].get(path)
     if expected is None:
         raise VendoredSourceError(f"{path} is not among the vendored Basilisk sources")
@@ -77,6 +81,17 @@ def read_text(path: str) -> str:
 
 def paths() -> list[str]:
     return sorted(manifest()["files"])
+
+
+@cache
+def app_paths() -> tuple[str, ...]:
+    """The files of the app's own C modules (``schema.flight_software.DESIGNED``)."""
+    return tuple(sorted(f"{APP_MODULES}/{file.name}" for file in (_HERE / APP_MODULES).glob("*.[ch]")))
+
+
+def exported(path: str) -> str:
+    """Where an export has the file of ``path``."""
+    return path if path in app_paths() else f"basilisk/{path}"
 
 
 def verify_all() -> dict[str, str]:

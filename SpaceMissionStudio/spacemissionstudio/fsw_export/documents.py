@@ -30,6 +30,7 @@ from __future__ import annotations
 
 
 from . import cdecl, sources
+from ..schema.flight_software import DESIGNED
 from .catalog import MODULES
 from .model import FswCapture, Port
 
@@ -137,7 +138,7 @@ def icd_markdown(cap: FswCapture) -> str:
              f"One rate group at {_rate_text(cap.rate_ns)}, in this order (the order Basilisk ran them):", "",
              "| Order | Module | Basilisk module | Source |", "|---|---|---|---|"]
     for i, m in enumerate(cap.modules, 1):
-        lines.append(f"| {i} | `{m.name}` | `{m.python_name}` | `basilisk/{MODULES[m.python_name].source}` |")
+        lines.append(f"| {i} | `{m.name}` | `{m.python_name}` | `{sources.exported(MODULES[m.python_name].source)}` |")
     lines.append("")
     lines += _flow_diagram(cap)
     lines += ["## 5 Interfaces", "", "### 5.1 Inputs", ""]
@@ -196,7 +197,7 @@ def traceability_markdown(cap: FswCapture, config_lines: dict[str, int]) -> str:
              "| GUI | Scenario | Config symbol | fsw_config.c line | Value | Source file |",
              "|---|---|---|---|---|---|"]
     for m in cap.modules:
-        source = f"`basilisk/{MODULES[m.python_name].source}`"
+        source = f"`{sources.exported(MODULES[m.python_name].source)}`"
         for p in m.params:
             value = p.value if not isinstance(p.value, dict) else f"{p.value.get('message_type')} struct"
             text = str(value)
@@ -250,6 +251,8 @@ def readme_markdown(cap: FswCapture) -> str:
         "| Path | What |", "|---|---|",
         f"| `basilisk/` | Basilisk {cap.basilisk_version} sources (revision `{cap.basilisk_revision[:9]}`), unchanged, "
         "and Basilisk's licence |",
+        *(["| `app_modules/` | Your own controller: its law, from SpaceMissionStudio. Its table is in "
+           "`generated/fsw_config.c` |"] if any(m.python_name == DESIGNED for m in cap.modules) else []),
         "| `generated/cMsgCInterface/` | Basilisk's C message interface, generated from its templates (C functions only) |",
         "| `generated/fsw_config.[ch]` | Module instances, every parameter, the configuration messages, the connections |",
         "| `generated/fsw_scheduler.c` | `fsw_init`, `fsw_reset`, `fsw_step` |",
@@ -270,5 +273,5 @@ def readme_markdown(cap: FswCapture) -> str:
         "## Provenance and licence", "",
         f"Configuration digest `{cap.config_digest}`. SpaceMissionStudio marks this export stale when the scenario's "
         "flight-software settings change.", "",
-        "The Basilisk files are under Basilisk's ISC licence (`basilisk/LICENSE`); the generated files carry the "
-        "same ISC licence.", ""])
+        "The Basilisk files are under Basilisk's ISC licence (`basilisk/LICENSE`); the generated files "
+        "and those of SpaceMissionStudio carry the same ISC licence.", ""])

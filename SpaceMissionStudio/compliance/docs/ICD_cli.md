@@ -311,6 +311,23 @@ the attitude loop of a spacecraft: natural frequency, damping and settling time 
 | `--min-gain` | the smallest loop gain to try, between 0 and 1 (default: 0.25, that is -12 dB) |
 | `--out` | also write the record: the read-out, every run, the margins, the provenance |
 
+## `controller-test`
+
+a turn that settles, flown with a spacecraft's own attitude controller and with others: settling time, overshoot, final error, peak torque and wheel speed of each
+
+| Argument | Help |
+|---|---|
+| `scenario` |  |
+| `--spacecraft` | spacecraft name (default: the first with an attitude controller) |
+| `--turn` | how far from its target the spacecraft starts [deg] (default: 30) |
+| `--axis {all,x,y,z}` | the body axis of the turn (default: all three) |
+| `--band` | settled when the error stays below this [deg] (default: 1) |
+| `--duration` | the length of each run [s] (default: long enough for the slowest to settle) |
+| `--controllers` | the others to compare with, comma separated: mrpFeedback, mrpPD, mrpSteering, prvSteering, or none (default: all) |
+| `--programs` | your own programs to test too, comma separated: the ids of firmware projects that are the spacecraft's control law in C or its attitude flight software. Each is built and run on your computer with your rights |
+| `--run-build-commands` | run the build commands that a program's project has of its own |
+| `--out` | also write the record: every figure, the error over time, the provenance |
+
 ## `radiation-belts`
 
 the trapped protons and electrons (NASA AP8 and AE8) along a spacecraft's orbit: mean and peak flux and fluence per energy

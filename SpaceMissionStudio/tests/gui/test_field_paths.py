@@ -268,6 +268,46 @@ def mismatches(found: list) -> list:
     return bad
 
 
+class ControllerPage(fe.EditorPage):
+    """The group "Controller" of the spacecraft form (decision CTL-1)."""
+
+    volatile = True  # another controller builds the rows again
+
+    def root(self) -> list:
+        from spacemissionstudio.gui.controller_choice import ControllerGroup
+
+        return [group for r in super().root() for group in r.findChildren(ControllerGroup)]
+
+
+@pytest.mark.requires_gui
+@pytest.mark.parametrize("name", ["mrpSteering", "axes", "states"])
+def test_every_field_of_the_controller_has_its_path(name, qapp, monkeypatch):
+    """Each widget of a steering law and of a design of the user's own (gains
+    with filters, state-space matrices) changes the field that its path
+    names; the design's fields are all reached."""
+    from test_designed_controller import _DESIGNS
+
+    from spacemissionstudio.schema import attitude_controllers as controllers
+    from spacemissionstudio.schema import flight_software as fs
+
+    def choose(scenario) -> None:
+        fe._without_the_model(scenario)
+        section = (fs.FlightSoftwareConfig([fs.FswModuleConfig(fs.DESIGNED, design=_DESIGNS[name])])
+                   if name in _DESIGNS else controllers.with_controller(None, controllers.new(name)))
+        scenario.spacecraft[0].flight_software = section
+
+    fe._answer_dialogs(monkeypatch)
+    found = probe(ControllerPage(name, fe._scenario(fe._template("23"), choose), ("spacecraft 0",)), qapp)
+    assert mismatches(found) == []
+    reached = {path.split(".params.")[-1].split(".design.")[-1].partition("[")[0]
+               for result, path, _ in found if leaves(result.changes)}
+    assert reached >= {"mrpSteering": {"K1", "K3", "omega_max", "P", "Ki", "integralLimit"},
+                       "axes": {"kp", "kd", "ki", "filters", "deadband_deg", "deadband_rate_deg_s", "max_torque_n_m",
+                                "known_torque_n_m", "gyroscopic", "reference_acceleration"},
+                       # The probe's text for B has the wrong size, which the form refuses.
+                       "states": {"states.a", "states.c", "states.d", "states.sample_time_s"}}[name]
+
+
 # The pages whose forms are tagged later, with the backlog slice: none since TR-R1a-19b.
 LATER: dict[str, str] = {}
 

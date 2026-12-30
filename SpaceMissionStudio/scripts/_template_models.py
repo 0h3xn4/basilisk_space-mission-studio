@@ -856,6 +856,7 @@ BUILDERS = {
     "05": {"*": formation},
     "06": {"*": nadir_imager},
     "07": {"*": lambda sc: sun_microsat(sc, drag_coeff=_FACET_CD)},
+    "57": {"*": lambda sc: sun_microsat(sc, drag_coeff=_FACET_CD)},
     "08": {"*": transfer_satellite},
     "09": {"*": radar_satellite},
     "10": {"*": geodesy_satellite},

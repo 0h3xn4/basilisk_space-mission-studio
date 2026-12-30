@@ -51,6 +51,8 @@ def module_help(kind: str) -> str:
         default = ("from the inertia" if p.from_inertia else "you give it" if p.default is None else
                    " ".join(f"{v:g}" for v in (p.default if isinstance(p.default, tuple) else (p.default,))))
         values.append(f"{p.name} [{p.unit}], {p.description} (default: {default})")
+    if kind == fs.DESIGNED:
+        return f"{spec.title}: choose Your own design as the controller there."
     return f"{spec.title}. Values: {'; '.join(values)}."
 
 
@@ -180,6 +182,11 @@ class FlightSoftwareEditor(QWidget):
         read = [[table.record_of(texts, f"{name}[{k}]") for k, texts in enumerate(table.rows_texts())]
                 for table, name in zip(self._tables, ("chain", "modes", "transitions"))]
         section = fs.FlightSoftwareConfig(*read)
+        kept = self._loaded.get(self._shown)  # the table of the user's own controller is edited in Attitude
+        design = next((m.design for m in kept.chain if m.design is not None), None) if kept is not None else None
+        for module in section.chain:
+            if module.module == fs.DESIGNED:
+                module.design = copy.deepcopy(design)
         return None if section.empty else section
 
     def apply(self) -> bool:

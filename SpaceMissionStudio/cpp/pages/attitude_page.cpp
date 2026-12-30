@@ -60,6 +60,8 @@ attitudePage(Form& form, const PageContext& context)
     form.hint("The entry that started last is in force; one must start at 0 s. Each points its primary axis at its "
               "target and turns the secondary axis toward its own.");
     form.edit("attitude_timeline", {}, new RecordList(attitudeTimeline(context.groundStations, context.otherSpacecraft)));
+    form.plain();
+    form.slot("controller group"); // the choice of the controller, a part of the app's own (gui/controller_choice.py)
     controlGains(form, context.offers[u"gains"].toObject());
 
     // The mode says which of these groups counts.

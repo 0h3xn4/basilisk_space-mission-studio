@@ -334,6 +334,49 @@ def cmd_control_margins(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_controller_test(args: argparse.Namespace) -> int:
+    """A turn that settles, flown with the spacecraft's own attitude
+    controller and with others (analyses.controller_test)."""
+    loaded = _load_hashed(args.scenario)
+    if isinstance(loaded, int):
+        return loaded
+    scenario, file_record = loaded
+    from ..analyses import controller_test as ct
+
+    names = ct.testable_spacecraft(scenario)
+    name = args.spacecraft or (names[0] if names else None)
+    if name is None:
+        print("ERROR: no spacecraft has an attitude controller to test (a pointing mode, in a full-attitude scenario)",
+              file=sys.stderr)
+        return 1
+    codes = None if args.controllers is None else [code.strip() for code in args.controllers.split(",")
+                                                   if code.strip() not in ("", "none")]
+    try:
+        result = ct.controller_test(
+            scenario, name, turn_deg=args.turn, axis=args.axis, band_deg=args.band, duration_s=args.duration, codes=codes,
+            progress=lambda text, done, runs: print(f"  run {done + 1} of {runs}: {text}", flush=True),
+            programs=[each.strip() for each in (args.programs or "").split(",") if each.strip()],
+            scenario_path=str(args.scenario), run_build_commands=args.run_build_commands)
+    except ct.ControllerTestError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    except ImportError as exc:  # pragma: no cover - depends on the install
+        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
+        return 2
+    print(f"{name}: a turn of {result.turn_deg:g} deg (axis: {result.axis}), settled within {result.band_deg:g} deg, "
+          f"{result.duration_s:.4g} s for each run")
+    for run in result.runs:
+        print(f"  {run.label}: {run.outcome}")
+        for header, cell in list(zip(ct.HEADERS, run.row(), strict=True))[2:]:
+            if cell:
+                print(f"    {header}: {cell}")
+    for note in result.notes:
+        print(f"NOTE: {note}")
+    if args.out is not None:
+        return _write_record(args, ct.record(result, scenario), file_record)
+    return 0
+
+
 def _run_or_saved(args: argparse.Namespace, scenario):
     """The run to use: saved run ``--run``, else the scenario run now; or
     the exit status, the reason printed."""

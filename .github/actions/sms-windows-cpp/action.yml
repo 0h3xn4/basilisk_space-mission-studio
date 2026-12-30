@@ -17,7 +17,7 @@ inputs:
 
 outputs:
   folder:
-    description: The folder with the libraries and the ground link's folder
+    description: The folder with the libraries and the folders of the extensions of Basilisk
     value: ${{ steps.build.outputs.folder }}
 
 runs:

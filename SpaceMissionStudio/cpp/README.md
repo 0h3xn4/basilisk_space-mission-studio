@@ -36,6 +36,12 @@ The modules of `cfs/` are in the same extension: they put a run on the Software 
 program, step by step (`spacemissionstudio/sil/native.py`, decision CFS-45). An install without it uses the Python
 exchange (`sil/bridge.py`), with the same results.
 
+`controller/` is an extension of Basilisk too: a user's own attitude controller, a module in C
+(`spacemissionstudio/engine/controller_extension.py`, decision CTL-7). Its source is in the Python package,
+`spacemissionstudio/fsw_export/app_modules`, because the flight software export writes it into its projects.
+`SMS_CONTROLLER_LIBRARY` names the folder of your own build. An install from source refuses a run with such a
+controller until you build it.
+
 | Folder | What it holds | Needs |
 |---|---|---|
 | `core/` | The calculations, and `sms_core`: the same as a library with a C interface, which today's Python app can call | Standard C++20 |
@@ -48,6 +54,7 @@ exchange (`sil/bridge.py`), with the same results.
 | `pages/` | The app's pages, each a `Form`, and `sms_pages`: the same for today's PySide6 window | Qt Widgets |
 | `link/` | The packets of a link to another program, without Basilisk and without a socket | Standard C++20 |
 | `ground_link/` | The ground link, with a build of its own | Basilisk's `bsk-sdk`, SWIG, NumPy, Python 3.14 |
+| `controller/` | A user's own attitude controller, with a build of its own | The same |
 | `cfs/` | The link to NASA cFS: `cfs_message.h` and `adapter.c` in C99 without Basilisk, and the modules of a run | C99; for the modules the same as `ground_link/` |
 | `sil/` | The exchange with a flight software program: the socket or pipes, the frames, the faults, the residuals, the traces and the pace | C++20; for the module the same as `ground_link/` |
 | `app/` | `sms-run-window`: opens a scenario, runs it, draws the results while it runs | Qt Widgets |
@@ -84,7 +91,8 @@ SMS_PAGES_LIBRARY=/tmp/sms-cpp/bin/libsms_pages.so python -m pytest cpp/tests/te
 ```
 
 For the calculations alone, without Qt, add `-DSMS_WINDOW=OFF`. `packaging/build_core.sh` builds the
-five libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads, and the ground link.
+five libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads, and the two
+extensions of Basilisk.
 
 The ground link alone, without Qt. The Python is the one that runs the app:
 
@@ -104,6 +112,14 @@ cpp/tests/build_cfs.sh /tmp/cFS
 sudo sysctl -w fs.mqueue.msg_max=1000
 SMS_GROUND_LINK_LIBRARY=/tmp/link/ground_link SMS_CFS=/tmp/cFS/build-native_std/exe/cpu1 \
   python -m pytest cpp/tests/test_cfs_real.py
+```
+
+The user's own controller is built in the same way, with the same tools:
+
+```bash
+PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/controller -B /tmp/controller -DPython3_EXECUTABLE="$(command -v python)"
+PYTHONPATH=/tmp/tools cmake --build /tmp/controller
+SMS_CONTROLLER_LIBRARY=/tmp/controller/controller python -m pytest cpp/tests/test_native_designed_controller.py
 ```
 
 ## Build and test on Windows

@@ -177,7 +177,7 @@ def vendored_header(struct_name: str) -> str | None:
         path = f"{PAYLOAD_HEADER_DIR}/{struct_name}.h"
     else:
         path = next((m.header for m in catalog.MODULES.values() if m.config_struct == struct_name), None)
-    return path if path in sources.manifest()["files"] else None
+    return path if path in sources.manifest()["files"] or path in sources.app_paths() else None
 
 
 @lru_cache(maxsize=None)

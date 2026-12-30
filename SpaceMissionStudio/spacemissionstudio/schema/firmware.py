@@ -47,6 +47,9 @@ FIRMWARE_VERSION = 1
 #: The attitude flight software's own "interface": the SIL contract of the
 #: exports (fsw_export), not a device interface; closed-loop cases only.
 ATTITUDE_FSW = "attitude_fsw"
+#: The spacecraft's flight software as the app makes it, with the control law from the user's ``control_law.c``
+#: (decision CTL-9). It runs as :data:`ATTITUDE_FSW` does: on the spacecraft, in a SIL run.
+CONTROL_LAW = "control_law"
 ATTITUDE_FSW_RATE_HZ = (0.1, 1000.0)  # [Hz] the flight software's step rate
 #: The magnetorquer interface (slice FIL-30): one firmware drives all the
 #: spacecraft's torque rods, as the one device of this name.
@@ -1081,7 +1084,11 @@ class FirmwareProject:
     bus: BusConfig | None = None  # the inputs arrive as frames of this bus (slice FIL-43); None: as a struct
 
     def is_attitude(self) -> bool:
-        return self.interface.kind == ATTITUDE_FSW
+        """Attitude flight software, the whole of it or its control law."""
+        return self.interface.kind in (ATTITUDE_FSW, CONTROL_LAW)
+
+    def is_control_law(self) -> bool:
+        return self.interface.kind == CONTROL_LAW
 
     def interface_facts(self) -> InterfaceFacts | None:
         """The device interface's :class:`InterfaceFacts`, or None for the
@@ -1172,7 +1179,7 @@ class FirmwareProject:
 
     def _check_interface(self, where: str):
         if self.is_attitude():
-            _require(self.interface.version == 1, f"{where}: attitude_fsw has version 1 only")
+            _require(self.interface.version == 1, f"{where}: {self.interface.kind} has version 1 only")
             return None
         facts = self.interface_facts()
         if facts is None:

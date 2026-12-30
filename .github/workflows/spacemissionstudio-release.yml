@@ -202,6 +202,7 @@ jobs:
           "$python" -I -c "from spacemissionstudio.gui import native_view3d as v; assert v.library(), 'the C++ 3D view does not load'"
           "$python" -I -c "from spacemissionstudio.gui.theme import native_style as s; assert s.library(), 'the C++ look does not load'"
           "$python" -I -c "from spacemissionstudio.gui import native_pages as p; assert p.library(), 'the C++ pages do not load'"
+          "$python" -I -c "from spacemissionstudio.engine.controller_extension import extension; extension()"  # CTL-7
           # The package's own C compiler builds the reference wheel firmware and passes two bench cases (FIL-22).
           "$python" -I "$RUNNER_TEMP/check_bundled_compiler.py" "$RUNNER_TEMP/rw_firmware.c"
           # A run sends its telemetry to a socket of this computer, and every packet arrives (GL-67).

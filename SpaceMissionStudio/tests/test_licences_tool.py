@@ -218,16 +218,17 @@ def test_a_windows_library_without_an_entry_fails_the_gate(licences, tmp_path):
     assert not [p for p in problems if "zlib" in p or "STACK.json" in p]
 
 
-def test_the_ground_links_extension_has_an_owner_in_the_windows_setup(licences, tmp_path):
+@pytest.mark.parametrize("folder_name, module", [("ground_link", "sms_ground_link"), ("controller", "designedController")])
+def test_each_extension_of_basilisk_has_an_owner_in_the_windows_setup(licences, tmp_path, folder_name, module):
     """The setup's bundle has the extension before the gate looks: each of its files belongs to one entry, whose
-    licences are allowed (ground link, milestone 1)."""
-    folder = tmp_path / "lib/python3.14/site-packages/spacemissionstudio/_native/ground_link"
+    licences are allowed (GL-28, CTL-7)."""
+    folder = tmp_path / "lib/python3.14/site-packages/spacemissionstudio/_native" / folder_name
     folder.mkdir(parents=True)
-    for name in ("_sms_ground_link.pyd", "sms_ground_link.py", "_bsk_compatibility.py"):
+    for name in (f"_{module}.pyd", f"{module}.py", "_bsk_compatibility.py"):
         (folder / name).write_bytes(b"MZ")
     (tmp_path / "STACK.json").write_text(json.dumps({"packages": [], "python": []}), encoding="utf-8")
     problems = licences.check(licences.build_sbom(tmp_path, "t"), tmp_path, None)
-    assert not [problem for problem in problems if "round" in problem]
+    assert not [problem for problem in problems if module in problem or "_bsk_" in problem]
 
 
 def test_the_sources_to_offer_are_those_of_the_lgpl_libraries(licences, tmp_path):

@@ -30,6 +30,8 @@ on:
       - "SpaceMissionStudio/packaging/build_wheel.ps1"
       - "SpaceMissionStudio/packaging/build_core.sh"
       - "SpaceMissionStudio/cpp/ground_link/**"  # the extension of Basilisk is built and bundled here
+      - "SpaceMissionStudio/cpp/controller/**"  # so is this one
+      - "SpaceMissionStudio/spacemissionstudio/fsw_export/app_modules/**"
       - "SpaceMissionStudio/cpp/link/**"
       - "SpaceMissionStudio/cpp/cfs/**"
       - "SpaceMissionStudio/cpp/sil/**"
@@ -120,6 +122,7 @@ jobs:
           sparse-checkout: |
             SpaceMissionStudio/cpp
             SpaceMissionStudio/tests/golden
+            SpaceMissionStudio/spacemissionstudio/fsw_export/app_modules
             SpaceMissionStudio/spacemissionstudio/data/spaceweather
       - name: The app's C++ libraries (decision WIN-9)
         id: cpp
