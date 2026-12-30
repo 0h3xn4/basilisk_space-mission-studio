@@ -37,7 +37,11 @@
   clock times the factor, and stops waiting as soon as the run is
   cancelled. A run slower than the factor is not made to catch up.
 
-This module is Basilisk-free except :func:`attach`.
+The probe, the samples and the pace are in C++ (``cpp/step_modules/liveView.h``,
+decision NP-1): no step of a run runs Python for the view. An installation
+without the extension has them in Python, with the same samples.
+
+This module is Basilisk-free except :func:`attach` and :func:`start`.
 """
 
 from __future__ import annotations
@@ -48,6 +52,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -60,6 +65,7 @@ SAMPLES_PER_ORBIT = 200  # [-] the probe samples about this often per orbit
 PACED_SAMPLE_RATE_HZ = 20.0  # [Hz] with pacing, at least this many samples per real second where the step allows
 MAX_SAMPLES = 20000  # [-] the probe samples a run's Duration at most this many times
 MAX_PACED_SAMPLES = 100000  # [-] the same, for a run held to real time (watched, so sampled finer)
+MOST_AT_ONCE = 1 << 62  # [-] samples that the view takes at once: all
 SLEEP_SLICE_S = 0.05  # [s] the longest the probe sleeps before it looks at Cancel again
 CATCH_UP_LIMIT_S = 1.0  # [s] a run this far behind its pace starts its pace again from where it is
 
@@ -124,6 +130,8 @@ class LiveFeed:
         self.mu_m3_s2 = 0.0  # [m^3/s^2] the central body's GM the run uses, for the orbit's elements; 0: not known
         self.count = 0  # samples pushed
         self.slept_s = 0.0  # [s] time spent waiting for the pace
+        self._hurried = False
+        self._native: Any = None  # the LiveSamples of the extension, from the start of a run that has it
 
     # -- the probe's side (the worker thread) ---------------------------------------
     def start(self, names: list[str], attitude: list[bool], extent_m: float,
@@ -143,7 +151,17 @@ class LiveFeed:
             self.count += 1
 
     def cancelled(self) -> bool:
-        return self.should_cancel is not None and bool(self.should_cancel())
+        return self._hurried or self.should_cancel is not None and bool(self.should_cancel())
+
+    def native(self, extension) -> Any:
+        """The samples in C++, from now on in place of those here: one for all segments of a run."""
+        with self._lock:
+            if self._native is None:
+                self._native = extension.LiveSamples()
+                self._native.setPacing(self._pacing)
+                if self._hurried:
+                    self._native.hurry()
+            return self._native
 
     def pace(self, t_s: float) -> None:
         """Wait while simulated time ``t_s`` is ahead of the pace."""
@@ -176,14 +194,25 @@ class LiveFeed:
         with self._lock:
             self._pacing = max(0.0, float(pacing))
             self._reference = None
+            if self._native is not None:
+                self._native.setPacing(self._pacing)
+
+    def hurry(self) -> None:
+        """The run was cancelled: nothing waits for the pace any more."""
+        with self._lock:
+            self._hurried = True
+            if self._native is not None:
+                self._native.hurry()
 
     def pending(self) -> int:
         with self._lock:
-            return len(self._samples)
+            return len(self._samples) if self._native is None else self._native.pending()
 
     def drain(self, limit: int | None = None) -> LiveSamples | None:
         """The samples pushed since the last drain (at most ``limit``, the
         oldest first), or None."""
+        if self._native is not None:
+            return self._drain_native(limit)
         with self._lock:
             if not self._samples:
                 return None
@@ -197,6 +226,21 @@ class LiveFeed:
                            drive_rad=np.array([s[4] for s in taken], dtype=float).reshape(len(taken), -1, 2),
                            sunlight=np.array([s[5] for s in taken], dtype=float).reshape(-1, count),
                            joints=np.array([s[6] for s in taken], dtype=float).reshape(len(taken), -1))
+
+    def _drain_native(self, limit: int | None) -> LiveSamples | None:
+        """The same from C++, where a sample is one row of numbers: :func:`_sources` has their order."""
+        numbers = np.array(self._native.take(MOST_AT_ONCE if limit is None else max(0, limit)), dtype=float)
+        self.count, self.slept_s = self._native.count(), self._native.waitedS()
+        if not numbers.size:
+            return None
+        craft, drives = len(self.names), len(self.drives)
+        rows = numbers.reshape(-1, 1 + 10 * craft + 2 * drives + len(self.joints))
+        count = len(rows)
+        times, position, velocity, sigma, drive, sunlight, joints = np.split(
+            rows, np.cumsum([1, 3 * craft, 3 * craft, 3 * craft, 2 * drives, craft]), axis=1)
+        return LiveSamples(times_s=times[:, 0], position_m=position.reshape(count, craft, 3), velocity_m_s=velocity.reshape(count, craft, 3),
+                           sigma_BN=sigma.reshape(count, craft, 3), drive_rad=drive.reshape(count, drives, 2), sunlight=sunlight,
+                           joints=joints)
 
 
 def _orbit(mu: float | None, r_m: np.ndarray, v_m_s: np.ndarray) -> tuple[float | None, float]:
@@ -214,11 +258,22 @@ def _orbit(mu: float | None, r_m: np.ndarray, v_m_s: np.ndarray) -> tuple[float 
     return 2.0 * math.pi * math.sqrt(a ** 3 / mu), a * (1.0 + e)
 
 
+def _first_look(feed: LiveFeed, states, mu: float | None, duration_s: float, step_s: float) -> float:
+    """How often to sample [s], from the orbits at the start; the feed gets it, and the largest distance."""
+    orbits = [_orbit(mu, np.array(m.read().r_BN_N, dtype=float), np.array(m.read().v_BN_N, dtype=float)) for m in states]
+    periods = [p for p, _ in orbits if p is not None]
+    interval = feed.interval_s or feed.interval_used_s or sample_interval_s(
+        min(periods) if periods else None, feed.duration_s or duration_s, step_s, feed.pacing)
+    feed.interval_used_s = interval
+    feed.start([], [], max((r for _, r in orbits), default=0.0))
+    return interval
+
+
 _PROBE_CLASS = None
 
 
 def _probe_class():
-    """The probe's class, made on first use (it needs Basilisk)."""
+    """The class of the probe in Python, for an installation without the extension; made on first use (it needs Basilisk)."""
     global _PROBE_CLASS
     if _PROBE_CLASS is not None:
         return _PROBE_CLASS
@@ -245,16 +300,8 @@ def _probe_class():
 
         def Reset(self, CurrentSimNanos):  # noqa: N802,N803 -- Basilisk's names
             try:
-                orbits = [_orbit(self.mu, np.array(m.read().r_BN_N, dtype=float), np.array(m.read().v_BN_N, dtype=float))
-                          for m in self.states]
-                periods = [p for p, _ in orbits if p is not None]
-                interval = self.feed.interval_s or self.feed.interval_used_s or sample_interval_s(
-                    min(periods) if periods else None, self.feed.duration_s or self.durationS, self.stepS,
-                    self.feed.pacing)
-                self.feed.interval_used_s = interval
-                self.intervalNs = max(1, macros.sec2nano(interval))
+                self.intervalNs = max(1, macros.sec2nano(_first_look(self.feed, self.states, self.mu, self.durationS, self.stepS)))
                 self.nextNs = int(CurrentSimNanos)
-                self.feed.start([], [], max((r for _, r in orbits), default=0.0))
             except Exception:  # noqa: BLE001 -- the view must never break the run
                 _logger.exception("The live 3D View's probe could not start; the run goes on without it")
                 self.failed = True
@@ -286,6 +333,60 @@ def _probe_class():
 
     _PROBE_CLASS = LiveProbe
     return LiveProbe
+
+
+class NativeProbe:
+    """The probe in C++. ``module`` is the one in the task: Python sets it up, and :meth:`start` tells it when to sample."""
+
+    def __init__(self, extension, feed: LiveFeed, states, attitudes, drives, joints, eclipses, mu, step_s: float, duration_s: float):
+        from Basilisk.architecture import sysModel
+
+        self.feed, self.states, self.mu, self.step_s, self.duration_s = feed, states, mu, step_s, duration_s
+        self.sources = _sources(states, attitudes, drives, joints, eclipses)  # keeps the messages too
+        self.samples = feed.native(extension)
+        self.module = extension.LiveProbe()
+        self.module.ModelTag = "liveViewProbe"
+        self.module.moduleID = sysModel.SysModel().moduleID  # Basilisk's own count (decision STEP-4)
+        self.module.setSamples(self.samples)
+        for message, field, element, instead in self.sources:
+            self.module.addNumber(0 if message is None else _address(message, field, element), instead)
+
+    def start(self) -> None:
+        """Once every module has reset, so that the messages have the first state."""
+        from Basilisk.utilities import macros
+
+        try:
+            interval = _first_look(self.feed, self.states, self.mu, self.duration_s, self.step_s)
+        except Exception:  # noqa: BLE001 -- the view must never break the run
+            _logger.exception("The live 3D View's probe could not start; the run goes on without it")
+            return
+        self.module.setTimes(0, max(1, macros.sec2nano(interval)), float(self.feed.offset_s))
+
+
+def _sources(states, attitudes, drives, joints, eclipses) -> list[tuple[object | None, str, int, float]]:
+    """Each number of a sample in its order: message, field, element, and the number of a run without the message."""
+    found: list[tuple[object | None, str, int, float]] = []
+    for name in ("r_BN_N", "v_BN_N"):
+        found += [(message, name, i, math.nan) for message in states for i in range(3)]
+    for state, (message, from_state) in zip(states, attitudes, strict=True):
+        found += [(state if from_state else message, "sigma_BN", i, math.nan) for i in range(3)]
+    for angle, tip in drives:
+        found += [(angle, "theta", 0, 0.0), (tip, "theta", 0, 0.0)]
+    found += [(message, "illuminationFactor", 0, math.nan) for message in eclipses]
+    return found + [(message, leaf, 0, math.nan) for message, leaf in joints]
+
+
+def _address(message, field: str, element: int) -> int:
+    """Where a double of a message is. The probe reads it there: a subscription would be a connection of the run."""
+    from Basilisk.architecture import messaging
+
+    fields = getattr(messaging, f"{type(message).__name__.removesuffix('_C')}Payload").__dtype__.fields
+    if field == "illuminationFactor" and field not in fields:
+        field = "shadowFactor"  # see orbit_maintenance._eclipse_illumination_fraction
+    kind, offset = fields[field][:2]
+    if kind.base.str != "<f8":
+        raise TypeError(f"{field} is {kind.base.str}, not a double")
+    return int(message.getPayloadAddress()) + int(offset) + 8 * element
 
 
 def attitude_source(service, handle) -> tuple[object | None, bool]:
@@ -325,6 +426,8 @@ def attach(service, feed: LiveFeed):
     """Add the probe to ``service``'s dynamics task, last in it
     (``SimulationService.initialize`` calls this after the seeds are
     assigned and before ``InitializeSimulation``). Returns the probe."""
+    from . import step_modules
+
     handles = list(service.spacecraft_handles.items())
     attitudes = [attitude_source(service, handle) for _name, handle in handles]
     drives = {(name, array): messages for name, handle in handles for array, messages in drive_sources(handle).items()}
@@ -332,9 +435,17 @@ def attach(service, feed: LiveFeed):
     feed.start([name for name, _handle in handles], [msg is not None for msg, _ in attitudes], 0.0, list(drives),
                list(joints))
     feed.mu_m3_s2 = float(service.mu or 0.0)
-    probe = _probe_class()(feed, [handle.sc_object.scStateOutMsg for _name, handle in handles], attitudes,
-                           list(drives.values()), list(joints.values()), [handle.eclipse_out_msg for _name, handle in handles], service.mu,
-                           service.scenario.sim_settings.dynamics_task_rate_s,
-                           service.scenario.sim_settings.duration_days * 86400.0)
-    service.scSim.AddModelToTask(service.dyn_task_name, probe)  # default priority: after every other model
+    settings = (feed, [handle.sc_object.scStateOutMsg for _name, handle in handles], attitudes, list(drives.values()),
+                list(joints.values()), [handle.eclipse_out_msg for _name, handle in handles], service.mu,
+                service.scenario.sim_settings.dynamics_task_rate_s, service.scenario.sim_settings.duration_days * 86400.0)
+    extension = step_modules.extension()
+    probe = _probe_class()(*settings) if extension is None else NativeProbe(extension, *settings)
+    # default priority: after every other model
+    service.scSim.AddModelToTask(service.dyn_task_name, probe if extension is None else probe.module)
     return probe
+
+
+def start(probe) -> None:
+    """After ``InitializeSimulation``: the probe in C++ gets its times. The one in Python did this in its reset."""
+    if isinstance(probe, NativeProbe):
+        probe.start()

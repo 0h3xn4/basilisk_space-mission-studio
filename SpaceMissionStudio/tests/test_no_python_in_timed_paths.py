@@ -36,14 +36,13 @@ PACKAGE = Path(__file__).resolve().parents[1] / "spacemissionstudio"
 SHOWN = "a duration that a report, a log or a page shows"
 BEFORE = "waits before a run, outside its steps"
 FILES = "tries again when another program holds a file"
-SOURCE_INSTALL = "NP-2: only in an installation without the C++ extension, whose module does this work (CFS-45)"
-MOVES_D = "NP-2: moves to C++ with the 3D view (step D)"
+SOURCE_INSTALL = "NP-2: only in an installation without the C++ extension, whose module does this work (CFS-45, CFS-79)"
 
 #: Module: why it looks at a clock, sleeps or has a socket.
 ALLOWED = {
     "_offline": "refuses sockets while the app is offline",
     "cfs.control": BEFORE,
-    "engine.live_view": MOVES_D,
+    "engine.live_view": SOURCE_INSTALL,
     "engine.run_control": SHOWN,
     "engine.run_store": FILES,
     "engine.solve": SHOWN,

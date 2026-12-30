@@ -818,6 +818,9 @@ time, the largest delay went from 6.0 s to 1.7 s. The rest comes from the
 app's own Python models (13.2), which wait for that thread. In the window,
 only a run with cFS has a process of its own (CFS-36).
 
+**Step D is built** (part of milestone M8, decision CFS-79, with the timing
+before and after).
+
 ### 13.4 The check
 
 A new test, `tests/test_no_python_in_timed_paths.py`, in the manner of
