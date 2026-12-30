@@ -210,10 +210,11 @@ void SpinStabilised::UpdateState(uint64_t CurrentSimNanos)
 }
 
 void MomentumBias::setBody(const std::vector<double>& inertia, const std::vector<double>& wheel,
-                           const std::vector<double>& nadir)
+                           const std::vector<double>& pitch, const std::vector<double>& nadir)
 {
     inertia_ = matrixFromPython(inertia);
     wheel_ = fromPython(wheel);
+    pitch_ = fromPython(pitch);
     nadir_ = fromPython(nadir);
 }
 
@@ -228,8 +229,7 @@ void MomentumBias::Reset(uint64_t CurrentSimNanos)
 
 Vector MomentumBias::rollYawTorque(const Vector& theta, const Vector& rate, double excess) const
 {
-    const double sign = biasSpeed >= 0.0 ? 1.0 : -1.0;
-    const Vector g = unit(times(wheel_, sign));
+    const Vector g = unit(pitch_);
     const double inertia = across(inertia_, about(inertia_, g));
     const Vector acrossRate = minus(rate, times(g, dot(rate, g)));
     // The momentum points along g; a tilt theta moves it by theta x g, so it is pushed back.
@@ -242,8 +242,6 @@ void MomentumBias::UpdateState(uint64_t CurrentSimNanos)
 {
     const NavAttMsgPayload att = navAttInMsg();
     const NavTransMsgPayload trans = navTransInMsg();
-    const double sign = biasSpeed >= 0.0 ? 1.0 : -1.0;
-    const Vector pitch = times(wheel_, sign); // the direction of the wheel's momentum
     const Matrix bodyFromInertial = mrpToMatrix(vector(att.sigma_BN));
     const Vector r = vector(trans.r_BN_N), v = vector(trans.v_BN_N);
 
@@ -251,7 +249,7 @@ void MomentumBias::UpdateState(uint64_t CurrentSimNanos)
     const Vector momentum = cross(r, v), normal = unit(momentum);
     const Vector down = times(unit(r), -1.0), against = times(normal, -1.0);
     const Matrix inInertial{ down, cross(against, down), against };
-    const Vector g = unit(pitch), ahead = unit(minus(nadir_, times(g, dot(nadir_, g))));
+    const Vector g = unit(pitch_), ahead = unit(minus(nadir_, times(g, dot(nadir_, g))));
     const Matrix inBody{ ahead, cross(g, ahead), g };
     const Matrix reference = product(transposed(inBody), inInertial);
     const Matrix error = product(bodyFromInertial, transposed(reference));
@@ -261,14 +259,14 @@ void MomentumBias::UpdateState(uint64_t CurrentSimNanos)
 
     const double w = 1.0 / pitchTimeS;
     const double axial = about(inertia_, g);
-    const double torque = sign * (axial * w * w * dot(theta, g) + 2.0 * damping * axial * w * dot(rate, g)); // [N*m]
+    const double torque = wheelSign * (axial * w * w * dot(theta, g) + 2.0 * damping * axial * w * dot(rate, g)); // [N*m]
     ArrayMotorTorqueMsgPayload wheel{};
     wheel.motorTorque[0] = torque;
     send(rwMotorTorqueOutMsg, wheel, CurrentSimNanos);
     Vector onBody = times(wheel_, -torque);
     if (!rods.empty() && magInMsg.isLinked()) {
         const double speed = rwSpeedsInMsg.isLinked() ? rwSpeedsInMsg().wheelSpeeds[0] : biasSpeed;
-        const Vector wanted = rollYawTorque(theta, rate, wheelInertia * (speed - biasSpeed) * sign);
+        const Vector wanted = rollYawTorque(theta, rate, wheelInertia * (speed - biasSpeed) * wheelSign);
         const Vector field = product(bodyFromInertial, vector(magInMsg().magField_N));
         const double square = dot(field, field);
         const std::vector<double> dipoles = square <= 0.0 ? std::vector<double>(rods.size(), 0.0)
@@ -279,10 +277,10 @@ void MomentumBias::UpdateState(uint64_t CurrentSimNanos)
     send(attGuidOutMsg, guidance(matrixToMrp(error), rate, turning), CurrentSimNanos);
     send(cmdTorqueOutMsg, command(onBody), CurrentSimNanos);
     if (const double t = seconds(CurrentSimNanos); due(t)) {
-        const double along = dot(theta, pitch);
+        const double along = dot(theta, pitch_);
         record("tLog", t);
         record("pitchLog", along);
-        record("rollYawLog", norm(minus(theta, times(pitch, along))));
+        record("rollYawLog", norm(minus(theta, times(pitch_, along))));
     }
 }
 

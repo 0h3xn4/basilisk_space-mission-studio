@@ -108,9 +108,10 @@ class MomentumBias : public LoggedModule {
 
     /// @param inertia [kg*m^2] row by row
     /// @param wheel the wheel's axis in the body frame
+    /// @param pitch the axis of the wheel's momentum
     /// @param nadir the axis that points down
     void setBody(const std::vector<double>& inertia, const std::vector<double>& wheel,
-                 const std::vector<double>& nadir);
+                 const std::vector<double>& pitch, const std::vector<double>& nadir);
 
     /// @brief No torque and no error, and empty logs.
     /// @param CurrentSimNanos the time in ns
@@ -126,6 +127,7 @@ class MomentumBias : public LoggedModule {
     ReadFunctor<MagneticFieldMsgPayload> magInMsg;          //!< the field, if there are rods
     Message<AttGuidMsgPayload> attGuidOutMsg;               //!< the error
     Message<CmdTorqueBodyMsgPayload> cmdTorqueOutMsg;       //!< the torque on the body
+    double wheelSign = 1.0;                                 //!< of the wheel's momentum along its axis
     Message<ArrayMotorTorqueMsgPayload> rwMotorTorqueOutMsg; //!< the wheel's
     Message<MTBCmdMsgPayload> mtbCmdOutMsg;                 //!< the rods' dipoles
     TorqueRods rods;                                        //!< none unless set
@@ -144,7 +146,7 @@ class MomentumBias : public LoggedModule {
     Vector rollYawTorque(const Vector& theta, const Vector& rate, double excess) const;
 
     sms::steps::Matrix inertia_{};
-    Vector wheel_{}, nadir_{};
+    Vector wheel_{}, pitch_{}, nadir_{};
 #endif
 };
 

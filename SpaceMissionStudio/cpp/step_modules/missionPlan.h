@@ -85,6 +85,9 @@ class PlanTimeline : public SysModel, public ModeSource {
     /// @param dropped whether a full memory drops it
     void addActivity(bool dropped) { dropped_.push_back(dropped); }
 
+    /// @brief Takes all activities away.
+    void clearActivities() { dropped_.clear(); }
+
     /// @brief One more power that an activity needs.
     /// @param from the start in s
     /// @param to the end in s

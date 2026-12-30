@@ -27,6 +27,8 @@ Linux and on Windows, and names it in SMS_STEP_MODULES_LIBRARY."""
 
 from __future__ import annotations
 
+import copy
+import dataclasses
 import os
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -59,6 +61,7 @@ from spacemissionstudio.engine import (  # noqa: E402
     landmarks,
     native_modules,
     optical_navigation,
+    overrides,
     polyhedron,
     power_modes,
     sensor_models,
@@ -69,6 +72,7 @@ from spacemissionstudio.engine import (  # noqa: E402
 )
 from spacemissionstudio.operations import execution  # noqa: E402
 from spacemissionstudio.schema.flight_software import ANY_MODE  # noqa: E402
+from spacemissionstudio.schema.overrides import OverrideConfig  # noqa: E402
 from spacemissionstudio.schema.scenario import LandmarkNavigationConfig, OpticalNavigationConfig, SloshConfig  # noqa: E402
 
 _STEP_NS = 500_000_000  # [ns]
@@ -471,19 +475,18 @@ def _same(ours, theirs, tolerance: float, name: str) -> None:
     np.testing.assert_allclose(ours, theirs, rtol=0.0, atol=tolerance * largest, err_msg=name)
 
 
-@pytest.mark.parametrize("name", _CASES)
-def test_a_module_gives_the_numbers_of_the_python_version(name):
-    """Every output of every step, and the logs."""
-    case, rng = _CASES[name], np.random.default_rng(7)
+def _both(case: Case) -> tuple[Any, Any]:
+    """The module in C++ and in Python; each has its own arguments, for an override changes them."""
     python = case.module()
-    both = native_modules.of(python)(*case.arguments), python(*case.arguments)
-    assert type(both[0]).__name__ == python.__name__ and not isinstance(both[0], python)
+    return tuple(cls(*copy.deepcopy(case.arguments)) for cls in (native_modules.of(python), python))
+
+
+def _run(case: Case, both, steps: int) -> dict[str, tuple[list, list]]:
+    """The outputs of each step in C++ and in Python."""
+    rng = np.random.default_rng(7)
     messages = {reader: getattr(messaging, f"{make(rng, 0).__class__.__name__.removesuffix('Payload')}")()
                 for reader, make in case.inputs.items()}
     for module in both:
-        for key, value in case.settings.items():
-            setattr(module, key, value)
-        case.then(module)
         for reader, message in messages.items():
             _link(module, reader, message)
     for reader, make in case.inputs.items():
@@ -491,7 +494,7 @@ def test_a_module_gives_the_numbers_of_the_python_version(name):
     for module in both:
         module.Reset(0)
     found: dict[str, tuple[list, list]] = {}
-    for step in range(case.steps):
+    for step in range(steps):
         for reader, make in case.inputs.items():
             messages[reader].write(make(rng, step), step * _STEP_NS)
         for side, module in enumerate(both):
@@ -503,13 +506,73 @@ def test_a_module_gives_the_numbers_of_the_python_version(name):
                 written = _part(module, message).read()
                 for one in fields:
                     found.setdefault(f"{message}.{one}", ([], []))[side].append(getattr(written, one))
-    for one, (ours, theirs) in found.items():
+    return found
+
+
+def _prepare(case: Case, both) -> None:
+    for module in both:
+        for key, value in case.settings.items():
+            setattr(module, key, value)
+        case.then(module)
+
+
+@pytest.mark.parametrize("name", _CASES)
+def test_a_module_gives_the_numbers_of_the_python_version(name):
+    """Every output of every step, and the logs."""
+    case = _CASES[name]
+    both = _both(case)
+    assert type(both[0]).__name__ == type(both[1]).__name__ and not isinstance(both[0], type(both[1]))
+    _prepare(case, both)
+    for one, (ours, theirs) in _run(case, both, case.steps).items():
         if name not in _QUIET or one not in _QUIET[name]:
             assert np.any(np.asarray(theirs)), f"{one} is 0 in every step"
         _same(ours, theirs, case.tolerance, one)
     for log in case.logs:
         assert len(getattr(both[0], log)), log
         _same(getattr(both[0], log), getattr(both[1], log), case.tolerance, log)
+
+
+def _numbers_of(thing, prefix: str = "") -> list[str]:
+    """The attribute paths of the numbers of a module in Python, and of the objects that it holds."""
+    paths = []
+    for name, value in vars(thing).items():
+        if name.startswith("_") or name in ("this", "thisown", "moduleID", "RNGSeed", "CallCounts", "ModelTag", "logThinner"):
+            continue
+        first = value[0] if isinstance(value, (list, tuple, np.ndarray)) and len(value) else None
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            paths.append(prefix + name)
+        elif isinstance(first, float) and isinstance(value, (list, np.ndarray)):
+            paths.append(f"{prefix}{name}[0]")
+        elif not prefix and type(value).__module__.startswith(("types", "spacemissionstudio")) and hasattr(value, "__dict__"):
+            paths += _numbers_of(value, f"{name}.")
+        elif not prefix and isinstance(first, SimpleNamespace):
+            paths += _numbers_of(first, f"{name}[0].")
+    return paths
+
+
+@pytest.mark.parametrize("name", _CASES)
+def test_an_override_of_a_number_acts_as_on_the_python_version(name):
+    """Every number that an override of the scenario can set (``overrides.apply_value``): refused by both, or with the
+    same outputs and logs afterwards."""
+    case = _CASES[name]
+    for path in _numbers_of(_both(case)[1]):
+        both, refused = _both(case), []
+        _prepare(case, both)
+        before = overrides._member(both[1], path)
+        for module in both:
+            value = before + 1 if isinstance(before, int) else 1.25 * before + 0.01
+            override = OverrideConfig("value", f"module.{path}", "a test", value)
+            try:
+                overrides.apply_value({"module": (module, None)}, 0, override)
+            except (overrides.OverrideError, dataclasses.FrozenInstanceError) as error:
+                refused.append(type(error))
+        assert len(refused) in (0, 2), f"{path}: {refused}"
+        if refused:
+            continue
+        for one, (ours, theirs) in _run(case, both, 100).items():
+            _same(ours, theirs, 10 * case.tolerance, f"{one} with another {path}")
+        for log in case.logs:
+            _same(getattr(both[0], log), getattr(both[1], log), 10 * case.tolerance, f"{log} with another {path}")
 
 
 @pytest.mark.parametrize("name", _CASES)

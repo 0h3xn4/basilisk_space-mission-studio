@@ -58,6 +58,9 @@ class ModeSwitch : public SysModel {
     /// @param holdS for how long [s]
     void addTransition(int from, int to, int signal, bool above, double value, double holdS);
 
+    /// @brief Takes all transitions away.
+    void clearTransitions() { transitions_.clear(); }
+
     /// @brief Starts in the first mode.
     /// @param currentSimNanos the time in ns
     void Reset(std::uint64_t currentSimNanos) override;

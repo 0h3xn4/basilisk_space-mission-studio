@@ -67,7 +67,7 @@ def _of_the_twin(cls: type, *names: str) -> None:
         setattr(cls, name, property(operator.attrgetter(f"_python.{name}")))
 
 
-class _Controller:
+class _Controller(step_modules.Twin):
     """What every controller here has: its settings from a Python controller
     made with the same arguments, its thruster, its spacecraft and its logs."""
 
@@ -82,7 +82,6 @@ class _Controller:
 
     _PYTHON: Any = None  # the Python controller's class, from orbit_controller
     _SETTINGS: tuple[str, ...] = ()  # the attributes that both have
-    _python: Any = None  # the one made with the same arguments
     _effector: Any = None
     _spacecraft: Any = None
     _decisions: Any = None
@@ -94,6 +93,7 @@ class _Controller:
         self.ModelTag = self._python.ModelTag
         for name in self._SETTINGS:
             setattr(self, name, getattr(self._python, name))
+        self._set_numbers(self._python)
 
     @property
     def extForceEffector(self) -> Any:  # noqa: N802
@@ -123,11 +123,6 @@ class _Controller:
     def decisionLog(self, log) -> None:  # noqa: N802
         self._decisions, self.debugRun = log, log is not None
 
-    @property
-    def logThinner(self) -> step_modules.LogInterval:  # noqa: N802
-        """See sim_settings.record_interval_s."""
-        return step_modules.LogInterval(self)
-
     def _warn(self, text: str) -> None:
         """A warning in Basilisk's log; an extension's module has no ``bskLogger``."""
         bskLogging.BSKLogger().warning(text)
@@ -150,10 +145,9 @@ class StationKeepingController(_Controller, _module("StationKeeping")):  # type:
                  "smoothingWindowS")
     _reference: Any = None
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        for name in ("minOnTimeS", "eccentricityNeutral", "gateFactor", "skipFraction"):
-            setattr(self.thruster, name, getattr(self._python.thruster, name))
+    def _set_numbers(self, python) -> None:
+        for name in ("minOnTimeS", "eccentricityNeutral", "gateFactor", "skipFraction", "pulseLeftS"):
+            setattr(self.thruster, name, getattr(python.thruster, name))
 
     @property
     def formationReference(self) -> Any:  # noqa: N802
@@ -187,6 +181,8 @@ class StationKeepingController(_Controller, _module("StationKeeping")):  # type:
 class _Follower(_Controller):
     """A controller that uses the thruster and the propellant of its
     spacecraft's own station keeping."""
+
+    _INNER = {"thruster": "altitudeControllerB"}
 
     eclipseInMsg: Any
     setStation: Any
@@ -240,8 +236,7 @@ class PhasingKeepingController(_Follower, _module("PhasingKeeping")):  # type: i
                  "correctionWindowS", "maxDriftS", "maxDeltaA", "relativeSmaTrimM", "smoothingWindowS",
                  "maxNonConvergentCycles")
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def _set_numbers(self, python) -> None:
         self.setSchedule(self.separationSchedule.targetsRad, self.separationSchedule.intervalS)
 
     @property
@@ -269,8 +264,7 @@ class FormationControlBridge(_Follower, _module("FormationBridge")):  # type: ig
     lawModule: Any = None
     _navs: Any = None
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def _set_numbers(self, python) -> None:
         self.setSchedule(self.separationSchedule.targetsRad, self.separationSchedule.intervalS)
 
     @property
@@ -309,9 +303,8 @@ class RoeFormationController(_Follower, _module("RoeFormation")):  # type: ignor
     lawModule: Any = None
     _navs: Any = None
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        config, schedule = self._python.config, self._python.schedule
+    def _set_numbers(self, python) -> None:
+        config, schedule = python.config, python.schedule
         self.impulsive = self.controlLaw == "impulsive"
         self.dragWindowS = config.drag_estimate_window_days * 86400.0  # [s]
         self.targetRefreshS = config.target_refresh_s
@@ -362,8 +355,7 @@ _of_the_twin(RoeFormationController, "glideOrbits", "directDlFactor", "dragMinOr
 class ConstantFrameThrustController(_Controller, _module("ConstantThrust")):  # type: ignore[misc]
     _SETTINGS = (*_BURNING, "propellant")
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def _set_numbers(self, python) -> None:
         self.alongVelocity = self.frame == "VNB"
         self.setDirection([float(x) for x in self.direction])
 
@@ -375,8 +367,7 @@ class GeoStationKeepingController(_Controller, _module("GeoStationKeeping")):  #
     _SETTINGS = (*_BURNING, "propellant", "mu", "rEquator", "targetLon", "deadband", "inclinationMax", "maxHalfArc",
                  "inclinationResetFraction", "fitIntervalS", "driftStopFraction", "nsCompletionFraction")
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def _set_numbers(self, python) -> None:
         self.setEarth(constants.EARTH_ROTATION_RAD_S, constants.EARTH_J22, math.radians(constants.EARTH_LAMBDA22_DEG))
 
     def eastWestPlanned(self, t, error, rate, delta_v) -> None:  # noqa: N802
@@ -436,8 +427,7 @@ class FiniteBurnController(_Controller, _module("FiniteBurn")):  # type: ignore[
     _SETTINGS = ("mu",)
     _FRAMES = {"inertial": 0, "vnb": 1, "rtn": 2}
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def _set_numbers(self, python) -> None:
         self.g0 = finite_burn.G0_M_S2
 
     @property

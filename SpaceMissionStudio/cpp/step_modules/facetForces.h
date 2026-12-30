@@ -40,6 +40,8 @@ class BodyForce : public LoggedModule {
     BodyForce() = default;
     ~BodyForce() override = default;
 
+    /// @brief Takes all facets away.
+    void clearFacets() { facets_.clear(); }
     /// @brief Adds a facet.
     /// @param area [m^2]
     /// @param normal a unit vector in the body frame

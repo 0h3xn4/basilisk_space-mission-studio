@@ -62,7 +62,7 @@ def _of_the_twin(cls: type, *names: str) -> None:
         setattr(cls, name, property(operator.attrgetter(f"_python.{name}")))
 
 
-class _Twin:
+class _Twin(step_modules.Twin):
     """What every class here has: a Python module made with the same
     arguments, its settings and its logs."""
 
@@ -70,7 +70,6 @@ class _Twin:
     logInterval: Any
 
     _PYTHON: Any = None  # the Python module's class, from of()
-    _python: Any = None  # the one made with the same arguments
 
     def __init__(self, *args, **kwargs):
         super().__init__()
@@ -79,14 +78,10 @@ class _Twin:
         if hasattr(self._python, "logThinner"):
             self.logInterval = float(self._python.logThinner.intervalS or 0.0)
         self._set_up(self._python)
+        self._set_numbers(self._python)
 
     def _set_up(self, python) -> None:
-        """Give the C++ module the settings of ``python``."""
-
-    @property
-    def logThinner(self) -> step_modules.LogInterval:  # noqa: N802
-        """See sim_settings.record_interval_s."""
-        return step_modules.LogInterval(self)
+        """What only the start of the C++ module needs."""
 
     tLog = _log("tLog")
 
@@ -99,7 +94,7 @@ def _set_rods(rods, axes, largest) -> None:
 
 
 class SpinController(_Twin, _module("SpinStabilised")):  # type: ignore[misc]
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         self.setBody(_numbers(python.inertia), _numbers(python.axis), _numbers(python.targetN))
         self.spinRateRadS, self.useSun = python.spinRateRadS, python.useSun
         settings = python.settings
@@ -117,9 +112,11 @@ _of_the_twin(SpinController, "axis", "inertia", "settings", "targetN")
 
 
 class MomentumBiasController(_Twin, _module("MomentumBias")):  # type: ignore[misc]
-    def _set_up(self, python) -> None:
-        self.setBody(_numbers(python.inertia), _numbers(python.wheelAxis), _numbers(python.nadirAxis))
+    def _set_numbers(self, python) -> None:
+        self.setBody(_numbers(python.inertia), _numbers(python.wheelAxis), _numbers(python.pitchAxis),
+                     _numbers(python.nadirAxis))
         self.wheelInertia, self.biasSpeed, self.damping = python.wheelInertia, python.biasSpeed, python.damping
+        self.wheelSign = python.wheelSign
         settings = python.settings
         self.pitchTimeS = settings["pitch_time_constant_s"]
         self.rollYawTimeS = settings["roll_yaw_time_constant_s"]
@@ -136,7 +133,7 @@ _of_the_twin(MomentumBiasController, "inertia", "maxDipoles", "nadirAxis", "pitc
 
 
 class DetumbleController(_Twin, _module("DetumbleLaw")):  # type: ignore[misc]
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         self.gain, self.untilRate, self.holdS = python.state.gain, python.state.untilRate, python.state.holdS
         _set_rods(self.rods, python.rodAxes, python.maxDipoles)
 
@@ -187,13 +184,17 @@ class AttitudeTimelineReference(_Twin, _module("AttitudeTimeline")):  # type: ig
 
     def _set_up(self, python) -> None:
         targets, passes = python.named(), python.passes()
-        self.mu = python.mu
-        self.rateStep, self.parallelLimit, self.eclipseBelow = python.limits
         self.setInputs(len(targets["body"]), len(targets["spacecraft"]), len(targets["ground_station"]), len(passes))
         self.bodyInMsgs = _ByName(self.bodyLinks, targets["body"])
         self.spacecraftInMsgs = _ByName(self.spacecraftLinks, targets["spacecraft"])
         self.accessInMsgs = _ByName(self.accessLinks, passes)
         self.stations = _Stations(self, targets["ground_station"])
+
+    def _set_numbers(self, python) -> None:
+        targets, passes = python.named(), python.passes()
+        self.mu = python.mu
+        self.rateStep, self.parallelLimit, self.eclipseBelow = python.limits
+        self.clearEntries()
         for entry in python.entries:
             of_a_pass = entry.start in ("pass_start", "pass_end")
             self.addEntry(entry.start, float(entry.time_s or 0.0) if entry.start == "time" else 0.0,
@@ -216,12 +217,14 @@ class _BodyForce(_Twin):
     """A force that a module gives to Basilisk's ``ExtForceTorque`` in messages."""
 
     addFacet: Any  # of the C++ module
+    clearFacets: Any
     setTable: Any
     forceOutMsg: Any
     torqueOutMsg: Any
     _effector: Any = None
 
     def _set_facets(self, facets, table) -> None:
+        self.clearFacets()
         for k, area in enumerate(facets.areas):
             self.addFacet(float(area), _numbers(facets.normals[k]), _numbers(facets.locations[k]),
                           [float(facets.drag[k]), float(facets.specular[k]), float(facets.diffuse[k])])
@@ -246,7 +249,7 @@ _of_the_twin(_BodyForce, "facets", "table")
 
 
 class ShadowedFacetForce(_BodyForce, _module("ShadowedFacets")):  # type: ignore[misc]
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         self.solar = python.kind == "srp"
         self.solarFlux, self.speedOfLight, self.astronomicalUnit = python.sunlight
         self._set_facets(python.facets, python.table)
@@ -260,7 +263,7 @@ _of_the_twin(ShadowedFacetForce, "kind")
 class EarthRadiationForce(_BodyForce, _module("EarthRadiationPush")):  # type: ignore[misc]
     srpEffector: Any = None  # as of the Python module
 
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         self.speedOfLight, self.radiusM, self.shading = python.lightSpeed, python.radiusM, python.table is not None
         if python.facets is not None:
             self._set_facets(python.facets, python.table)
@@ -299,7 +302,7 @@ class DensityScale(_Twin, _module("DensityFactor")):  # type: ignore[misc]
 
 
 class LoopMargin(_Twin, _module("LoopStage")):  # type: ignore[misc]
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         python.Reset(0)  # it refuses a gain or a delay that is none
         self.gain, self.delay_steps = python.gain, python.delay_steps
 
@@ -310,6 +313,16 @@ class LoopMargin(_Twin, _module("LoopStage")):  # type: ignore[misc]
 class WheelTorqueBias(_Twin, _module("WheelBiases")):  # type: ignore[misc]
     def _set_up(self, python) -> None:
         self.wheels.resize(len(python.wheels))
+
+    def python_settings(self) -> Any:
+        python = super().python_settings()
+        for theirs, ours in zip(python.wheels, self.wheels):
+            theirs.torque = ours.torque
+        return python
+
+    def _set_numbers(self, python) -> None:
+        for number, theirs in enumerate(python.wheels):
+            self.wheels[number].torque = theirs.torque
 
 
 class CombinedEclipse(_Twin, _module("EclipseProduct")):  # type: ignore[misc]
@@ -341,7 +354,7 @@ _of_the_twin(SloshLogger, "modes")
 
 
 class DisturbanceRecorderModule(_Twin, _module("DisturbanceTorques")):  # type: ignore[misc]
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         self.mu = python.mu
         self.setBody(_numbers(python.inertia), _numbers(python.rC), _numbers(python.dipole))
         self.stateInMsg.subscribeTo(python.stateMsg)
@@ -385,7 +398,7 @@ class PlanWriter(_Twin, _module("PlanTimeline")):  # type: ignore[misc]
     _devices: Any = ()
 
     def _set_up(self, python) -> None:
-        schedule, modes, rules = python.schedule, python.modes, python.contingency
+        schedule, modes = python.schedule, python.modes
         self.setModes(*(modes.index(mode) for mode in ("target", "station", "inertial", "sun")))
         self.defaultMode = self.modeNumber = modes.index(schedule.default_mode)
         for start, end, mode, site, sigma, index, _activity in schedule.segments:
@@ -393,14 +406,18 @@ class PlanWriter(_Twin, _module("PlanTimeline")):  # type: ignore[misc]
                             _numbers([] if sigma is None else sigma))
         for start, end, power, _index in schedule.loads:
             self.addLoad(float(start), float(end), float(power))
-        for activity in schedule.activities:
-            self.addActivity(python.droppable(activity))
         self._devices = {name: step_modules.extension().PlanDevice() for name in schedule.switched}
         for name, device in self._devices.items():
             self.addDevice(device)
             for start, end, index in schedule.devices[name]:
                 device.addInterval(float(start), float(end), index)
         self.deviceOutMsgs = {name: (each.commandOutMsg, each.statusOutMsg) for name, each in self._devices.items()}
+
+    def _set_numbers(self, python) -> None:
+        rules = python.contingency
+        self.clearActivities()
+        for activity in python.schedule.activities:
+            self.addActivity(python.droppable(activity))
         if rules is not None:
             self.usesBattery, self.usesMemory = rules.safe_mode_soc is not None, rules.memory_fraction is not None
             self.safeModeSoc, self.memoryFraction = float(rules.safe_mode_soc or 0.0), float(rules.memory_fraction or 0.0)
@@ -458,7 +475,7 @@ class _Noisy(_Twin):
 
 
 class GnssReceiverModule(_Noisy, _module("GnssReceiver")):  # type: ignore[misc]
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         settings = python.settings
         self.positionNoise, self.velocityNoise = settings["position_noise_m"], settings["velocity_noise_m_s"]
         self.interval, self.earthRadius = settings["update_interval_s"], python.earthRadius
@@ -476,7 +493,7 @@ _of_the_twin(GnssReceiverModule, "settings")
 
 
 class FineSunSensorModule(_Noisy, _module("FineSunSensor")):  # type: ignore[misc]
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         settings = python.settings
         self.setAxes(_numbers(settings["axes"]))
         self.halfFieldOfView, self.noise = settings["half_fov_rad"], settings["noise_rad"]
@@ -490,7 +507,7 @@ _of_the_twin(FineSunSensorModule, "settings")
 
 
 class BlindedNavigationModule(_Noisy, _module("BlindedNavigation")):  # type: ignore[misc]
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         self.driftRadS, self.centralRadiusM = python.driftRadS, python.centralRadiusM
         self.sunRadius, self.moonRadius, self.umbra = python.limits
         self.clearTrackers()
@@ -508,9 +525,9 @@ _of_the_twin(BlindedNavigationModule, "trackers", "transOutMsg")
 
 class OpNavCamera(_Noisy, _module("DiskCamera")):  # type: ignore[misc]
     def _generator(self) -> np.random.Generator:
-        return np.random.default_rng(self._python.config.seed)
+        return self._python.rng
 
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         config = python.config
         self.idealPointing, self.bodyId, self.bodyRadiusM = python.idealPointing, python.bodyId, python.bodyRadiusM
         self.fovRad, self.maxPhaseRad = python.fovRad, python.maxPhaseRad
@@ -531,7 +548,7 @@ _of_the_twin(OpNavCamera, "config", "resolution", "sigmaCB")
 
 
 class LandmarkCameraInputs(_Twin, _module("CameraStates")):  # type: ignore[misc]
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         self.idealPointing = python.idealPointing
         self.setMount(_numbers(python.dcmCB))
 
@@ -543,7 +560,7 @@ class LandmarkNavigationFilter(_Noisy, _module("LandmarkKalman")):  # type: igno
     def _generator(self) -> np.random.Generator:
         return self._python.rng
 
-    def _set_up(self, python) -> None:
+    def _set_numbers(self, python) -> None:
         kalman = python.filter
         shape = kalman.shape
         starts, ends, dyads = shape._edge_data()

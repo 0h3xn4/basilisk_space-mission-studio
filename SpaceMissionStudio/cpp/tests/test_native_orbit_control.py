@@ -90,6 +90,16 @@ _CASES = {
     "finite-burns": (_THRUST, 0.1, {0: {"constant_thrust": None}}, [
         _COAST, {"kind": "maneuver", "label": "one", "params": _BURN}, _COAST,
         {"kind": "maneuver", "label": "two", "params": {**_BURN, "steering": "frame"}}, _COAST], 1e-9),
+    "overridden-law": (_LAW, 0.05, {}, None, 1e-9),
+    "overridden-roe": (_ROE, 0.05, {}, None, 1e-5),
+}
+# Value overrides of numbers that the C++ controllers keep under another name or in another module.
+_OVERRIDES = {
+    "overridden-law": {"follower-1FormationControl.thruster.pulseLeftS": 60.0,
+                       "follower-1FormationControl.separationSchedule.targetsRad": [0.0073],
+                       "follower-1FormationControl.altitudeControllerB.thrustN": 0.08},
+    "overridden-roe": {"follower-1RoeFormation.config.target_refresh_s": 300.0, "follower-1RoeFormation.dryMass": 120.0,
+                       "follower-1RoeFormation.config.tolerance_m": [1.0, 5.0, 2.0, 2.0]},
 }
 
 _RUN = """
@@ -121,6 +131,8 @@ def _scenario(folder: Path, name: str) -> Path:
             data["spacecraft"][number][section] = None if values is None else {**before, **values}
     if sequence is not None:
         data["mission_sequence"] = sequence
+    data["overrides"] = [{"kind": "value", "target": target, "reason": "a test", "value": value}
+                         for target, value in _OVERRIDES.get(name, {}).items()]
     path = folder / "scenario.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     return path

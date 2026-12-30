@@ -23,8 +23,10 @@ for a run without one. A command can set the mode only in this one."""
 from __future__ import annotations
 
 import sys
+from types import SimpleNamespace
 from typing import Any
 
+from ..engine import step_modules
 from ..ground_link.extension import extension
 from ..schema.flight_software import ANY_MODE, MODE_SIGNAL_NAMES  # the order of ``ModeSwitch::Signal``
 
@@ -44,12 +46,18 @@ class _LogInterval:
         self._switch.record_interval_s = float(value)
 
 
-class Switch:
+class Switch(step_modules.Twin):
     """What the service and the results read of ``ModeManager``, of a module ``ModeSwitch``."""
 
     # Basilisk lets a module have only the attributes that its class has.
-    names = transitions = guidance = guidInMsgs = ()
-    logThinner = None
+    names: Any = ()
+    transitions = guidance = guidInMsgs = ()
+    logThinner: Any = None
+    addMode: Any  # of the C++ module
+    addTransition: Any
+    clearTransitions: Any
+    AnyMode: Any
+    switchLog: Any
 
     def __init__(self, name: str, names: list[str], transitions: list, record_interval_s: float = 0.0) -> None:
         super().__init__()
@@ -62,8 +70,14 @@ class Switch:
         self.guidInMsgs = [guidance.guidInMsg for guidance in self.guidance]
         for guidance in self.guidance:
             self.addMode(guidance)
-        for each in transitions:
-            start = ext.ModeSwitch.AnyMode if each.from_mode == ANY_MODE else names.index(each.from_mode)
+        self._python = SimpleNamespace(transitions=self.transitions)  # what an override can change
+        self._set_numbers(self._python)
+
+    def _set_numbers(self, python) -> None:
+        names = self.names
+        self.clearTransitions()
+        for each in python.transitions:
+            start = self.AnyMode if each.from_mode == ANY_MODE else names.index(each.from_mode)
             self.addTransition(start, names.index(each.to_mode), MODE_SIGNAL_NAMES.index(each.signal), each.test == "above",
                                float(each.value), float(each.hold_s))
 

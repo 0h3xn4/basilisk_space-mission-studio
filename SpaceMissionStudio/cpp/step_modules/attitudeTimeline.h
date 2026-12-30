@@ -44,6 +44,8 @@ class AttitudeTimeline : public LoggedModule {
     void setInputs(int bodies, int spacecraft, int stations, int passes);
     /// @brief The position [m] of a station in the central body's frame.
     void setStation(int station, const std::vector<double>& position);
+    /// @brief Takes all entries away.
+    void clearEntries() { entries_.clear(); }
     /// @brief Adds an entry of the list. Its first target and then its second one must follow.
     /// @param start what puts it in force: `time`, or an event
     /// @param time [s] of the start `time`
