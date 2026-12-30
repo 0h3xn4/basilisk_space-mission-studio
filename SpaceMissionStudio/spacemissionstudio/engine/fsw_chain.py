@@ -17,8 +17,9 @@
 #
 """Builds the modules of a spacecraft's own flight software chain
 (``schema.flight_software``, FSW review slice SW-22). Each is an unchanged
-Basilisk module, set up through its Python interface; the messages connect
-by their type (the newest one before the module).
+Basilisk module, set up through its Python interface, or the user's own
+controller (``engine.designed_controller``); the messages connect by their
+type (the newest one before the module).
 
 * :func:`build_references`: between the guidance's reference attitude and
   ``attTrackingError``.
@@ -33,16 +34,16 @@ from importlib import import_module
 from typing import Any
 
 from ..schema.attitude_controllers import uses_control_gains
-from ..schema.flight_software import CHAIN_MODULES, CONTROL, REFERENCE, chain_labels
-from . import build_journal, control_gains
+from ..schema.flight_software import CHAIN_MODULES, CONTROL, DESIGNED, REFERENCE, chain_labels
+from . import build_journal, control_gains, designed_controller
 
 #: Message type -> the attribute that writes it, in every module of the catalogue.
 _OUTPUTS = {"AttRefMsg": "attRefOutMsg", "RateCmdMsg": "rateCmdOutMsg", "CmdTorqueBodyMsg": "cmdTorqueOutMsg"}
 #: Message type -> the attribute that reads it.
 _INPUTS = {"AttRefMsg": "attRefInMsg", "AttGuidMsg": "guidInMsg", "RateCmdMsg": "rateSteeringInMsg",
            "CmdTorqueBodyMsg": "cmdTorqueInMsg"}
-_READS_VEHICLE = ("mrpPD", "rateServoFullNonlinear")
-_READS_WHEELS = ("rateServoFullNonlinear",)
+_READS_VEHICLE = ("mrpPD", "rateServoFullNonlinear", DESIGNED)
+_READS_WHEELS = ("rateServoFullNonlinear", DESIGNED)
 
 
 def _stage(section, stage: str) -> list[tuple[int, str, Any]]:
@@ -69,6 +70,18 @@ def _new(tag: str, label: str, config, inertia_kg_m2, at: str):
                                  f"{at}.params.{spec.name}" if given else (
                                      "engine.control_gains: the default gain for the inertia" if spec.from_inertia
                                      else "schema.flight_software: the catalogue's default"), unit=spec.unit)
+    return module
+
+
+def _designed(tag: str, label: str, config, step_s: float, at: str):
+    """The user's own controller, with its table and where each part of it is from recorded."""
+    module = designed_controller.module(config.design, step_s)
+    module.ModelTag = f"{tag}_{label}"
+    if build_journal.enabled():
+        for name in designed_controller.used_fields(config.design):
+            build_journal.record(module, name, getattr(config.design, name), build_journal.FIELD, f"{at}.design.{name}")
+        build_journal.record(module, "step", step_s, build_journal.FIELD, "sim_settings (the flight software's step)",
+                             unit="s")
     return module
 
 
@@ -115,8 +128,9 @@ def build_control(scSim, task_name: str, tag: str, section, guid: tuple[Any, str
         newest["CmdTorqueBodyMsg"] = (app_controller.cmdTorqueOutMsg, f"{app_controller.ModelTag}.cmdTorqueOutMsg")
     for place, label, config in _stage(section, CONTROL):
         spec = CHAIN_MODULES[config.module]
-        module = _new(tag, label, config, inertia_kg_m2,
-                      f"spacecraft[{sc_index}].flight_software.chain[{place}]")
+        at = f"spacecraft[{sc_index}].flight_software.chain[{place}]"
+        module = (_designed(tag, label, config, step_s, at) if config.module == DESIGNED
+                  else _new(tag, label, config, inertia_kg_m2, at))
         for message_type in spec.inputs:
             _connect(module, message_type, newest[message_type])
         if config.module == "lowPassFilterTorqueCommand":

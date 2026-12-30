@@ -31,6 +31,9 @@ from Basilisk.architecture.swig_common_model import *
 %include "std_string.i"
 %include "std_vector.i"
 %include "stdint.i"
+namespace std {
+%template(DoubleVector) vector<double>;
+}
 %include "swig_conly_data.i"
 %include "sys_model.i"
 %include "architecture/msgPayloadDefC/AttGuidMsgPayload.h"
