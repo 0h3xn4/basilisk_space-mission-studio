@@ -15,9 +15,10 @@
 
 */
 /* The modules of a run that work in each step, for Python: it sets them up.
-   A docking and an arm call Python at an event that changes another module of
-   Basilisk, such as a release (a SWIG director). Every other step of theirs,
-   and every step of the other modules, runs in C++ only. */
+   Some call Python at an event that changes another module of Basilisk, such
+   as the release of a docking or a transmitter that starts, and for a decision
+   of a debug run (a SWIG director). Every other step of theirs, and every step
+   of the other modules, runs in C++ only. */
 %module(directors="1", threads="1") sms_step_modules
 
 %include "architecture/utilities/bskException.swg"
@@ -25,7 +26,9 @@
 
 %{
 #include "approach.h"
+#include "commsPointing.h"
 #include "dockingControl.h"
+#include "downlink.h"
 #include "geodeticAccess.h"
 #include "jointLoads.h"
 #include "movePlan.h"
@@ -49,7 +52,9 @@ from Basilisk.architecture.swig_common_model import *
 %include "architecture/msgPayloadDefC/CmdForceInertialMsgPayload.h"
 %include "architecture/msgPayloadDefC/CmdTorqueBodyMsgPayload.h"
 %include "architecture/msgPayloadDefC/ConstDynEffectorMsgPayload.h"
+%include "architecture/msgPayloadDefC/DataNodeUsageMsgPayload.h"
 %include "architecture/msgPayloadDefC/DeviceStatusMsgPayload.h"
+%include "architecture/msgPayloadDefC/GroundStateMsgPayload.h"
 %include "architecture/msgPayloadDefC/HingedRigidBodyMsgPayload.h"
 %include "architecture/msgPayloadDefC/LinearTranslationRigidBodyMsgPayload.h"
 %include "architecture/msgPayloadDefC/NavTransMsgPayload.h"
@@ -58,6 +63,7 @@ from Basilisk.architecture.swig_common_model import *
 %include "architecture/msgPayloadDefC/SpicePlanetStateMsgPayload.h"
 %include "architecture/msgPayloadDefC/TransRefMsgPayload.h"
 %include "architecture/msgPayloadDefC/VehicleConfigMsgPayload.h"
+%include "architecture/msgPayloadDefCpp/DataStorageStatusMsgPayload.h"
 struct AccessMsg_C;
 struct ArrayEffectorLockMsg_C;
 struct AttGuidMsg_C;
@@ -65,7 +71,9 @@ struct AttRefMsg_C;
 struct CmdForceInertialMsg_C;
 struct CmdTorqueBodyMsg_C;
 struct ConstDynEffectorMsg_C;
+struct DataNodeUsageMsg_C;
 struct DeviceStatusMsg_C;
+struct GroundStateMsg_C;
 struct HingedRigidBodyMsg_C;
 struct LinearTranslationRigidBodyMsg_C;
 struct NavTransMsg_C;
@@ -82,6 +90,21 @@ struct VehicleConfigMsg_C;
         throw Swig::DirectorMethodException();
     }
 }
+%feature("director") CommsPointing;
+%feature("nodirector") CommsPointing::SelfInit;
+%feature("nodirector") CommsPointing::IntegratedInit;
+%feature("nodirector") CommsPointing::Reset;
+%feature("nodirector") CommsPointing::UpdateState;
+%feature("director") DataLedger;
+%feature("nodirector") DataLedger::SelfInit;
+%feature("nodirector") DataLedger::IntegratedInit;
+%feature("nodirector") DataLedger::Reset;
+%feature("nodirector") DataLedger::UpdateState;
+%feature("director") LinkGate;
+%feature("nodirector") LinkGate::SelfInit;
+%feature("nodirector") LinkGate::IntegratedInit;
+%feature("nodirector") LinkGate::Reset;
+%feature("nodirector") LinkGate::UpdateState;
 %feature("director") DockingControl;
 %feature("nodirector") DockingControl::SelfInit;
 %feature("nodirector") DockingControl::IntegratedInit;
@@ -96,7 +119,9 @@ struct VehicleConfigMsg_C;
 %feature("nodirector") MovePlan::UpdateState;
 
 %include "approach.h"
+%include "commsPointing.h"
 %include "dockingControl.h"
+%include "downlink.h"
 %include "geodeticAccess.h"
 %include "jointLoads.h"
 %include "movePlan.h"

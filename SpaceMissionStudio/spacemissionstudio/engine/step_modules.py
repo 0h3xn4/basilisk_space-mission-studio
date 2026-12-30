@@ -80,3 +80,19 @@ def base(name: str, in_python: type) -> type:
         self.moduleID = sysModel.SysModel().moduleID
 
     return type(name, (native,), {"__init__": start, "__doc__": native.__doc__})
+
+
+class LogInterval:
+    """``logThinner`` of a module that keeps its own log: the interval [s]
+    between its records, under the name of ``orbit_maintenance.LogThinner``."""
+
+    def __init__(self, module):
+        self._module = module
+
+    @property
+    def intervalS(self) -> float:  # noqa: N802
+        return self._module.logInterval
+
+    @intervalS.setter
+    def intervalS(self, value) -> None:  # noqa: N802
+        self._module.logInterval = float(value or 0.0)

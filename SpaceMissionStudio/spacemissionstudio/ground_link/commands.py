@@ -155,7 +155,6 @@ def connect(service, spacecraft: str, module, task: str, with_wheels: bool) -> l
     """The messages of ``module`` (``GroundCommands``) into the modules that
     a command acts on. Returns what must live as long as the run."""
     import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
-    from Basilisk.architecture import messaging
     from Basilisk.simulation import simplePowerSink
 
     from ..engine.data_handling import PRIORITY_SINKS
@@ -171,9 +170,8 @@ def connect(service, spacecraft: str, module, task: str, with_wheels: bool) -> l
         node.nodeStatusInMsg.subscribeTo(switch.cmdOutMsg)
         kept.append(switch)
         if name != "transmitter":  # the ledger then reads the rate instead of assuming it
-            reader = messaging.DataNodeUsageMsgReader()
-            reader.subscribeTo(node.nodeDataOutMsg)
-            handle.data_handling.ledger.switchedInMsgs[_instrument_index(service, spacecraft, name)] = reader
+            index_of = _instrument_index(service, spacecraft, name)
+            handle.data_handling.ledger.switchedInMsgs[index_of].subscribeTo(node.nodeDataOutMsg)
         if power_w > 0.0 and handle.battery_module is not None:
             # The instruments' load is one sink with their sum. This one gives the power back while the device is
             # off, and adds exactly 0 while it is on: a run without a command has the same bits.

@@ -32,7 +32,8 @@ wires it:
   there is access, in packets of ``data_handling.packet_size_bits``
   (1 Mbit, the example's size, unless a project configuration sets it).
 
-Two Python modules of this tool sit around it:
+Two modules of this tool sit around it (in C++, ``cpp/step_modules``,
+where the installation has them):
 
 * :class:`_DownlinkGate` re-publishes each ground station's real
   ``groundLocation`` access message to the transmitter, with ``hasAccess``
@@ -81,7 +82,7 @@ from Basilisk.utilities import macros
 
 from ..config import registry
 from ..schema.scenario import DataHandlingConfig, GroundStationConfig, RFLinkConfig
-from . import build_journal, link_budget
+from . import build_journal, gaseous_attenuation, link_budget, step_modules
 from .orbit_maintenance import LogThinner
 
 BITS_PER_GBIT = 1.0e9  # [bit/Gbit]
@@ -105,54 +106,71 @@ def antenna_boresight_b(sc_config) -> np.ndarray | None:
     return vector / np.linalg.norm(vector)
 
 
-class _DownlinkGate(sysModel.SysModel):
-    """One spacecraft's link to every ground station; see the module docstring."""
+class _PythonGate(sysModel.SysModel):
+    """``LinkGate`` of ``cpp/step_modules``, for an install without it
+    (decision STEP-1). The losses come from ``engine.link_budget`` itself."""
 
-    def __init__(self, rf_link: RFLinkConfig, stations: list[GroundStationConfig],
-                 boresight_b: np.ndarray | None, record_interval_s: float, scenario=None,
-                 station_latitudes: list | None = None):
+    pointing_loss_db: Any  # of _GateSettings
+    path_loss_db: Any
+    decided: Any
+
+    def __init__(self):
         super().__init__()
-        self.rfLink = rf_link
-        self.scenario = scenario  # its project configuration's link parameters, if any
-        self.stations = stations
-        self.boresightB = boresight_b  # None: perfect pointing assumed, as engine.link_budget always did
         self.scStateInMsg = messaging.SCStatesMsgReader()
-        self.accessInMsgs = [messaging.AccessMsgReader() for _ in stations]
-        self.groundStateInMsgs = [messaging.GroundStateMsgReader() for _ in stations]
-        self.accessOutMsgs = [messaging.AccessMsg() for _ in stations]
-        self.marginAtOneMetreDb = [link_budget.margin_at_one_metre_db(rf_link, station)
-                                   for station in stations]  # [dB]
-        self.requiredMarginDb = link_budget.rule("required_margin_db", scenario)  # [dB]
-        # The atmosphere's loss at an elevation (link.atmospheric_loss), set up once (ITU-R P.676's zenith
-        # terms, or a plugin's model), and the chosen attenuation table's (budgets.link_tables). None: neither.
-        self.atmosphericLoss = link_budget.elevation_loss_function(rf_link, scenario)
-        self.stationLatitudes = station_latitudes or [None] * len(stations)  # [rad] (geocentric, geodetic)
-        self.logThinner = LogThinner(record_interval_s)
-        self.decisionLog: Any = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
-        self._closed: list[bool] = [False] * len(stations)  # for the decision log: the link closed last step
-        self.tLog: list = []
-        self.marginDbLog: list[list] = [[] for _ in stations]  # [dB] NaN outside access
-        self.offBoresightDegLog: list[list] = [[] for _ in stations]  # [deg] NaN outside access
-        self.linkClosedLog: list[list] = [[] for _ in stations]  # 1 while the link closes
+        self.accessInMsgs: list = []
+        self.groundStateInMsgs: list = []
+        self.accessOutMsgs: list = []
+        self.requiredMargin, self.logInterval = 0.0, 0.0  # [dB], [s]
+        self.tellsDecisions = self.lossByPlugin = False
+        self._margins_at_one_metre: list = []  # [dB]
+        self._boresight: Any = None
+        self._closed: list = []
+        self._thinner: Any = None
+        self._times: list = []
+        self._logs: list = []  # of each station: margins, angles, closings
 
-    def off_boresight_deg(self, sc_state, ground_state) -> float:
-        if self.boresightB is None:
+    def addStation(self, margin):
+        self._margins_at_one_metre.append(margin)
+        self.accessInMsgs.append(messaging.AccessMsgReader())
+        self.groundStateInMsgs.append(messaging.GroundStateMsgReader())
+        self.accessOutMsgs.append(messaging.AccessMsg())
+        self._closed.append(False)
+        self._logs.append(([], [], []))
+
+    def setBoresight(self, boresight):
+        self._boresight = np.array(boresight)
+
+    def recordTimes(self):
+        return self._times
+
+    def margins(self, station):
+        return self._logs[station][0]
+
+    def angles(self, station):
+        return self._logs[station][1]
+
+    def closings(self, station):
+        return self._logs[station][2]
+
+    def offBoresight(self, position, attitude, station_position) -> float:
+        if self._boresight is None:
             return 0.0
-        line_of_sight_n = np.asarray(ground_state.r_LN_N) - np.asarray(sc_state.r_BN_N)  # [m]
-        dcm_bn = np.asarray(rbk.MRP2C(np.asarray(sc_state.sigma_BN)))
+        line_of_sight_n = np.asarray(station_position) - np.asarray(position)  # [m]
+        dcm_bn = np.asarray(rbk.MRP2C(np.asarray(attitude)))
         line_of_sight_b = dcm_bn @ line_of_sight_n
-        cos_angle = float(self.boresightB @ line_of_sight_b) / float(np.linalg.norm(line_of_sight_b))
+        cos_angle = float(self._boresight @ line_of_sight_b) / float(np.linalg.norm(line_of_sight_b))
         return float(np.degrees(np.arccos(np.clip(cos_angle, -1.0, 1.0))))
 
     def UpdateState(self, CurrentSimNanos):
         # Runs every step: the attitude and the link budget are only
         # evaluated in access (both are logged as NaN outside it).
         t = CurrentSimNanos * macros.NANO2SEC  # [s]
-        due = self.logThinner.due(t)
+        self._thinner = self._thinner or LogThinner(self.logInterval)
+        due = self._thinner.due(t)
         if due:
-            self.tLog.append(t)
+            self._times.append(t)
         sc_state = None
-        for index in range(len(self.stations)):
+        for index in range(len(self.accessInMsgs)):
             access = self.accessInMsgs[index]()
             angle_deg = float("nan")
             margin_db = float("nan")
@@ -160,25 +178,16 @@ class _DownlinkGate(sysModel.SysModel):
             if access.hasAccess:
                 if sc_state is None:
                     sc_state = self.scStateInMsg()
-                angle_deg = self.off_boresight_deg(sc_state, self.groundStateInMsgs[index]())
-                margin_db = (self.marginAtOneMetreDb[index] - 20.0 * math.log10(float(access.slantRange))
-                             - link_budget.pointing_loss_db(self.rfLink, angle_deg, self.scenario))  # [dB]
-                if self.atmosphericLoss is not None:
-                    margin_db -= self.atmosphericLoss(
-                        link_budget.access_elevation_deg(access, self.stationLatitudes[index]))  # [dB]
-                closed = link_budget.link_closes(margin_db, required_margin_db=self.requiredMarginDb)
-            if self.decisionLog is not None and closed != self._closed[index]:  # a debug run only (TR-4)
-                name = self.stations[index].name
-                if closed:
-                    rule = "the station is in access and the link margin reaches the required margin"
-                elif access.hasAccess:
-                    rule = "the link margin fell below the required margin"
-                else:
-                    rule = "the station is out of access"
-                self.decisionLog.record(t, rule, f"link {'closes' if closed else 'opens'} to {name}",
-                                        ("link margin", margin_db, "dB"),
-                                        ("required margin", self.requiredMarginDb, "dB"),
-                                        ("off boresight", angle_deg, "deg"))
+                angle_deg = self.offBoresight(sc_state.r_BN_N, sc_state.sigma_BN,
+                                              self.groundStateInMsgs[index]().r_LN_N)
+                margin_db = (self._margins_at_one_metre[index] - 20.0 * math.log10(float(access.slantRange))
+                             - self.pointing_loss_db(angle_deg))  # [dB]
+                loss_db = self.path_loss_db(index, access)
+                if loss_db is not None:
+                    margin_db -= loss_db  # [dB]
+                closed = link_budget.link_closes(margin_db, required_margin_db=self.requiredMargin)
+            if self.tellsDecisions and closed != self._closed[index]:  # a debug run only (TR-4)
+                self.decided(t, index, closed, bool(access.hasAccess), margin_db, angle_deg)
             self._closed[index] = closed
             out = messaging.AccessMsgPayload()
             out.hasAccess = 1 if closed else 0
@@ -187,91 +196,316 @@ class _DownlinkGate(sysModel.SysModel):
             out.azimuth = access.azimuth
             self.accessOutMsgs[index].write(out, CurrentSimNanos, self.moduleID)
             if due:
-                self.marginDbLog[index].append(margin_db)
-                self.offBoresightDegLog[index].append(angle_deg)
-                self.linkClosedLog[index].append(1.0 if closed else 0.0)
+                for log, value in zip(self._logs[index], (margin_db, angle_deg, 1.0 if closed else 0.0)):
+                    log.append(value)
 
 
-class _DataLedger(sysModel.SysModel):
-    """Generated, lost and downlinked bits of one storage unit; see the module docstring."""
+class _GateSettings:
+    """What a link gate gets from the scenario, and what it calls Python
+    for: a plugin's loss, and the decisions of a debug run."""
 
-    def __init__(self, config: DataHandlingConfig, capacity_bits: int, initial_bits: int,
-                 transmitter_sink, transmitter_power_w: float, record_interval_s: float, switched=()):
+    ModelTag: str
+    addStation: Any  # of the module, in C++ or in Python
+    setBoresight: Any
+    offBoresight: Any
+    margins: Any
+    angles: Any
+    closings: Any
+    recordTimes: Any
+    rfLink: Any = None
+    scenario: Any = None  # its project configuration's link parameters, if any
+    stations: list = []
+    boresightB: Any = None  # None: perfect pointing assumed, as engine.link_budget always did
+    marginAtOneMetreDb: list = []  # [dB]
+    requiredMarginDb = 0.0  # [dB]
+    # The atmosphere's loss at an elevation (link.atmospheric_loss), set up once (ITU-R P.676's zenith
+    # terms, or a plugin's model), and the chosen attenuation table's (budgets.link_tables). None: neither.
+    atmosphericLoss: Any = None
+    stationLatitudes: list = []  # [rad] (geocentric, geodetic)
+    pluginModel: Any = None  # of a gate in C++, where a plugin gives the atmosphere's loss
+    _log: Any = None
+
+    def __init__(self, rf_link: RFLinkConfig, stations: list[GroundStationConfig],
+                 boresight_b: np.ndarray | None, record_interval_s: float, scenario=None,
+                 station_latitudes: list | None = None):
         super().__init__()
-        self.rates = [instrument.data_rate_bps for instrument in config.instruments]  # [bit/s]
-        # Instruments a plan switches (operations.execution): their node's
-        # data rate this step (0 when off) is read instead of assumed.
-        self.switchedInMsgs = {index: messaging.DataNodeUsageMsgReader() for index, instrument
-                               in enumerate(config.instruments) if instrument.name in switched}
-        self.capacityBits = capacity_bits  # [bit]
+        self.rfLink, self.scenario, self.stations, self.boresightB = rf_link, scenario, stations, boresight_b
+        self.marginAtOneMetreDb = [link_budget.margin_at_one_metre_db(rf_link, station) for station in stations]
+        self.requiredMarginDb = self.requiredMargin = float(link_budget.rule("required_margin_db", scenario))  # [dB]
+        self.atmosphericLoss = link_budget.elevation_loss_function(rf_link, scenario)
+        self.stationLatitudes = station_latitudes or [None] * len(stations)
+        self.logInterval = float(record_interval_s or 0.0)  # [s]
+        for margin_db in self.marginAtOneMetreDb:
+            self.addStation(float(margin_db))
+        if boresight_b is not None:
+            self.setBoresight([float(v) for v in boresight_b])
+
+    def pointing_loss_db(self, off_boresight_deg: float) -> float:
+        return link_budget.pointing_loss_db(self.rfLink, off_boresight_deg, self.scenario)
+
+    def path_loss_db(self, index: int, access) -> float | None:
+        if self.atmosphericLoss is None:
+            return None
+        return self.atmosphericLoss(link_budget.access_elevation_deg(access, self.stationLatitudes[index]))
+
+    def pluginLoss(self, elevation_deg: float) -> float:
+        """A plugin's model of the atmosphere, asked in access only."""
+        return float(self.pluginModel(elevation_deg))
+
+    def decided(self, t, station, closed, access, margin_db, angle_deg) -> None:
+        """Log why a link closes or opens, in a debug run only (TR-4)."""
+        if closed:
+            rule = "the station is in access and the link margin reaches the required margin"
+        elif access:
+            rule = "the link margin fell below the required margin"
+        else:
+            rule = "the station is out of access"
+        self._log.record(t, rule, f"link {'closes' if closed else 'opens'} to {self.stations[station].name}",
+                         ("link margin", margin_db, "dB"), ("required margin", self.requiredMarginDb, "dB"),
+                         ("off boresight", angle_deg, "deg"))
+
+    @property
+    def decisionLog(self) -> Any:
+        """A debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise."""
+        return self._log
+
+    @decisionLog.setter
+    def decisionLog(self, log) -> None:
+        self._log, self.tellsDecisions = log, log is not None
+
+    def off_boresight_deg(self, sc_state, ground_state) -> float:
+        return self.offBoresight(list(sc_state.r_BN_N), list(sc_state.sigma_BN), list(ground_state.r_LN_N))
+
+    @property
+    def logThinner(self) -> step_modules.LogInterval:
+        return step_modules.LogInterval(self)
+
+    @property
+    def tLog(self):
+        return self.recordTimes()
+
+    @property
+    def marginDbLog(self) -> list:
+        """[dB] of each station, NaN outside access."""
+        return [self.margins(index) for index in range(len(self.stations))]
+
+    @property
+    def offBoresightDegLog(self) -> list:
+        """[deg] of each station, NaN outside access."""
+        return [self.angles(index) for index in range(len(self.stations))]
+
+    @property
+    def linkClosedLog(self) -> list:
+        """1 while the link of each station closes."""
+        return [self.closings(index) for index in range(len(self.stations))]
+
+
+def _set_losses(gate) -> None:
+    """The losses of a gate in C++, from the functions of
+    ``engine.link_budget`` that the Python one calls."""
+    link, scenario = gate.rfLink, gate.scenario
+    if link.antenna_pattern == "cosine":
+        peak = float(link_budget.peak_gain_dbi(link))
+        gate.setCosinePattern(peak, float(link_budget.cosine_exponent(peak)),
+                              float(peak - link.antenna_front_to_back_db))
+    elif link.antenna_pattern == "table":
+        gate.setTablePattern(*([float(row[k]) for row in link.antenna_gain_table] for k in (0, 1)))
+    elif link.antenna_beamwidth_deg is not None:
+        gate.setBeam(float(link.antenna_beamwidth_deg), float(link_budget.rule("pointing_loss_coeff_db", scenario)),
+                     float(link_budget.rule("max_pointing_loss_db", scenario)))
+    for index, latitudes in enumerate(gate.stationLatitudes):
+        if latitudes is not None:
+            gate.setLatitudes(index, *(float(v) for v in latitudes))
+    zenith = link_budget.atmospheric_zenith(link, scenario)
+    if zenith is not None:
+        gate.setGases(float(zenith.total_db), float(gaseous_attenuation.MIN_ELEVATION_DEG))
+    if link_budget.atmospheric_model(scenario) not in ("none", "itu_r_p676"):
+        gate.pluginModel, gate.lossByPlugin = link_budget.atmospheric_loss_function(link, scenario), True
+    table = getattr(link, "path_table", None)
+    if table is not None:
+        gate.setPathTable(*([float(row[k]) for row in table.rows] for k in (0, 1)),
+                          link_budget.MIN_TABLE_ELEVATION_DEG)
+
+
+_LinkGate: Any = step_modules.base("LinkGate", _PythonGate)
+
+
+class _DownlinkGate(_GateSettings, _LinkGate):
+    """One spacecraft's link to every ground station; see the module docstring."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not isinstance(self, _PythonGate):
+            _set_losses(self)
+
+
+class _PythonLedger(sysModel.SysModel):
+    """``DataLedger`` of ``cpp/step_modules``, for an install without it."""
+
+    transmit: Any  # of _LedgerSettings
+    filled: Any
+    transmitted: Any
+
+    def __init__(self):
+        super().__init__()
         self.storageInMsg = messaging.DataStorageStatusMsgReader()
         self.transmitterInMsg = messaging.DataNodeUsageMsgReader()
-        self.transmitterSink = transmitter_sink
-        self.transmitterPowerW = transmitter_power_w  # [W]
-        self.previousT: float | None = None  # [s]
-        self.previousLevel = float(initial_bits)  # [bit]
-        self.generated = 0.0  # [bit] everything the instruments produced
-        self.lost = 0.0  # [bit] refused by a full memory
-        self.downlinked = 0.0  # [bit]
-        self.logThinner = LogThinner(record_interval_s)
-        self.decisionLog: Any = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
-        self._losing = False  # for the decision log: the memory refused data last step
-        self._transmitting = False
-        self.tLog: list = []
-        self.downlinkRateLog: list = []  # [bit/s] over the last step
-        self.downlinkedLog: list = []  # [bit] cumulative
-        self.lostLog: list = []  # [bit] cumulative
-        self.generatedLog: list = []  # [bit] cumulative
+        self.switchedInMsgs: list = []
+        self.capacity, self.level = 0.0, 0.0  # [bit]
+        self.drivesPower = self.tellsDecisions = False
+        self.logInterval = 0.0  # [s]
+        self._rates: list = []  # [bit/s]
+        self._previous: float | None = None  # [s]
+        self._generated = self._lost = self._downlinked = 0.0  # [bit]
+        self._losing = self._transmitting = False
+        self._thinner: Any = None
+        self._logs: tuple[list, ...] = ([], [], [], [], [])
+
+    def addInstrument(self, rate):
+        self._rates.append(rate)
+        self.switchedInMsgs.append(messaging.DataNodeUsageMsgReader())
+
+    def recordTimes(self):
+        return self._logs[0]
+
+    def downlinkRates(self):
+        return self._logs[1]
+
+    def downlinkedBits(self):
+        return self._logs[2]
+
+    def lostBits(self):
+        return self._logs[3]
+
+    def generatedBits(self):
+        return self._logs[4]
 
     def Reset(self, CurrentSimNanos):
-        if self.transmitterSink is not None:
-            self.transmitterSink.nodePowerOut = 0.0
+        if self.drivesPower:
+            self.transmit(False)
 
     def UpdateState(self, CurrentSimNanos):
         t = CurrentSimNanos * macros.NANO2SEC  # [s]
         level = float(self.storageInMsg().storageLevel)  # [bit]
         downlink_rate = 0.0  # [bit/s]
-        if self.previousT is not None and t > self.previousT:
-            dt = t - self.previousT  # [s]
-            total = self.previousLevel  # [bit]
-            lost_before = self.lost  # [bit]
-            for index, rate in enumerate(self.rates):
-                reader = self.switchedInMsgs.get(index)
-                if reader is not None:
+        if self._previous is not None and t > self._previous:
+            dt = t - self._previous  # [s]
+            total = self.level  # [bit]
+            lost_before = self._lost  # [bit]
+            for rate, reader in zip(self._rates, self.switchedInMsgs):
+                if reader.isLinked():
                     rate = float(reader().baudRate)  # [bit/s] 0 while the plan has it off
                 delta = float(np.round(rate * dt))  # [bit] DataStorageUnitBase::computeDataDelta
-                self.generated += delta
-                if total + delta <= self.capacityBits:
+                self._generated += delta
+                if total + delta <= self.capacity:
                     total += delta
                 else:
-                    self.lost += delta
-            losing = self.lost > lost_before
-            if self.decisionLog is not None and losing != self._losing:  # a debug run only (TR-4)
-                self.decisionLog.record(t, "the memory is full: what the instruments make does not fit"
-                                        if losing else "the memory has room again",
-                                        "data lost" if losing else "no more data lost",
-                                        ("stored", level, "bit"), ("capacity", self.capacityBits, "bit"))
+                    self._lost += delta
+            losing = self._lost > lost_before
+            if self.tellsDecisions and losing != self._losing:  # a debug run only (TR-4)
+                self.filled(t, losing, level)
             self._losing = losing
             removed = max(0.0, total - level)  # [bit]
-            self.downlinked += removed
+            self._downlinked += removed
             downlink_rate = removed / dt
-        self.previousT = t
-        self.previousLevel = level
-        if self.transmitterSink is not None:  # only built together with a transmitter
+        self._previous = t
+        self.level = level
+        if self.drivesPower:  # only built together with a transmitter
             transmitting = float(self.transmitterInMsg().baudRate) < 0.0
-            if self.decisionLog is not None and transmitting != self._transmitting:
-                self.decisionLog.record(t, "the transmitter's data rate is negative (it downlinks)" if transmitting
-                                        else "the transmitter stopped downlinking",
-                                        "transmitter on" if transmitting else "transmitter off",
-                                        ("stored", level, "bit"))
+            if self.tellsDecisions and transmitting != self._transmitting:
+                self.transmitted(t, transmitting, level)
             self._transmitting = transmitting
-            self.transmitterSink.nodePowerOut = -self.transmitterPowerW if transmitting else 0.0
-        if self.logThinner.due(t):
-            self.tLog.append(t)
-            self.downlinkRateLog.append(downlink_rate)
-            self.downlinkedLog.append(self.downlinked)
-            self.lostLog.append(self.lost)
-            self.generatedLog.append(self.generated)
+            self.transmit(transmitting)
+        self._thinner = self._thinner or LogThinner(self.logInterval)
+        if self._thinner.due(t):
+            for log, value in zip(self._logs, (t, downlink_rate, self._downlinked, self._lost, self._generated)):
+                log.append(value)
+
+
+class _LedgerSettings:
+    """What a data ledger gets from the scenario, and what it calls Python
+    for: the transmitter's power, and the decisions of a debug run."""
+
+    ModelTag: str
+    addInstrument: Any  # of the module, in C++ or in Python
+    recordTimes: Any
+    downlinkRates: Any
+    downlinkedBits: Any
+    lostBits: Any
+    generatedBits: Any
+    rates: list = []  # [bit/s]
+    capacityBits = 0  # [bit]
+    transmitterSink: Any = None
+    transmitterPowerW = 0.0  # [W]
+    _log: Any = None
+
+    def __init__(self, config: DataHandlingConfig, capacity_bits: int, initial_bits: int,
+                 transmitter_sink, transmitter_power_w: float, record_interval_s: float):
+        super().__init__()
+        self.rates = [instrument.data_rate_bps for instrument in config.instruments]
+        self.capacityBits, self.capacity, self.level = capacity_bits, float(capacity_bits), float(initial_bits)
+        self.transmitterSink, self.transmitterPowerW = transmitter_sink, transmitter_power_w
+        self.drivesPower = transmitter_sink is not None
+        self.logInterval = float(record_interval_s or 0.0)  # [s]
+        for rate in self.rates:
+            self.addInstrument(float(rate))
+
+    def transmit(self, on) -> None:
+        self.transmitterSink.nodePowerOut = -self.transmitterPowerW if on else 0.0
+
+    def filled(self, t, losing, level) -> None:
+        self._log.record(t, "the memory is full: what the instruments make does not fit"
+                         if losing else "the memory has room again", "data lost" if losing else "no more data lost",
+                         ("stored", level, "bit"), ("capacity", self.capacityBits, "bit"))
+
+    def transmitted(self, t, on, level) -> None:
+        self._log.record(t, "the transmitter's data rate is negative (it downlinks)" if on
+                         else "the transmitter stopped downlinking", "transmitter on" if on else "transmitter off",
+                         ("stored", level, "bit"))
+
+    @property
+    def decisionLog(self) -> Any:
+        """A debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise."""
+        return self._log
+
+    @decisionLog.setter
+    def decisionLog(self, log) -> None:
+        self._log, self.tellsDecisions = log, log is not None
+
+    @property
+    def logThinner(self) -> step_modules.LogInterval:
+        return step_modules.LogInterval(self)
+
+    @property
+    def tLog(self):
+        return self.recordTimes()
+
+    @property
+    def downlinkRateLog(self):
+        """[bit/s] over the last step."""
+        return self.downlinkRates()
+
+    @property
+    def downlinkedLog(self):
+        """[bit] cumulative."""
+        return self.downlinkedBits()
+
+    @property
+    def lostLog(self):
+        """[bit] cumulative, refused by a full memory."""
+        return self.lostBits()
+
+    @property
+    def generatedLog(self):
+        """[bit] cumulative, everything the instruments produced."""
+        return self.generatedBits()
+
+
+_Ledger: Any = step_modules.base("DataLedger", _PythonLedger)
+
+
+class _DataLedger(_LedgerSettings, _Ledger):
+    """Generated, lost and downlinked bits of one storage unit; see the module docstring."""
 
 
 @dataclass
@@ -400,10 +634,11 @@ def build_data_handling(scSim, task_name: str, tag: str, config: DataHandlingCon
             handle.keep_alive.append(transmitter_sink)
 
     ledger = _DataLedger(config, capacity_bits, sum(initial), transmitter_sink, config.transmitter_power_w,
-                         record_interval_s, switched=set(device_status))
+                         record_interval_s)
     ledger.ModelTag = f"{tag}DataLedger"
-    for index, reader in ledger.switchedInMsgs.items():
-        reader.subscribeTo(nodes[config.instruments[index].name].nodeDataOutMsg)
+    for index, instrument in enumerate(config.instruments):
+        if instrument.name in device_status:  # a plan switches it: its rate this step, 0 when off
+            ledger.switchedInMsgs[index].subscribeTo(nodes[instrument.name].nodeDataOutMsg)
     ledger.storageInMsg.subscribeTo(storage.storageUnitDataOutMsg)
     if transmitter is not None:
         ledger.transmitterInMsg.subscribeTo(transmitter.nodeDataOutMsg)
