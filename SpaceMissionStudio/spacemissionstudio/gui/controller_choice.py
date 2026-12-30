@@ -35,9 +35,10 @@ from types import SimpleNamespace
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QCheckBox, QFormLayout, QGroupBox, QLabel, QVBoxLayout, QWidget
 
-from ..engine import control_gains
+from ..engine import control_gains, controller_extension, designed_controller
 from ..schema import attitude_controllers as controllers
-from ..schema.flight_software import CHAIN_MODULES, FlightSoftwareConfig, FswModuleConfig, ModuleParameter
+from ..schema.flight_software import CHAIN_MODULES, DESIGNED, FlightSoftwareConfig, FswModuleConfig, ModuleParameter
+from .controller_design import DesignForm
 from .display_units import RAD_TO_DEG, file_value, set_file_value
 from .field_paths import scope, tag
 from .param_form import ParamForm
@@ -92,6 +93,7 @@ class ControllerGroup(QGroupBox):
         self._chosen = controllers.chosen(section)
         self._left: dict[str, list] = {}  # code: the controller's modules when another one was chosen
         self.param_forms: dict[str, ParamForm] = {}  # by the module
+        self.design_form: DesignForm | None = None  # of the user's own design
         column = QVBoxLayout(self)
         column.setSpacing(FORM_SPACING["row"])
         form = QFormLayout()
@@ -150,12 +152,18 @@ class ControllerGroup(QGroupBox):
     def controller(self) -> controllers.ChosenController:
         """The controller that the group shows."""
         code = self.combo.currentData()
-        modules = [FswModuleConfig(m.module, self._values(m)) for m in self._chosen.modules]
+        modules = self._shown_modules()
         filter_ = None
         if self.filter_check.isChecked():
             before = self._chosen.filter.params if self._chosen.filter is not None else {}
             filter_ = FswModuleConfig(controllers.FILTER, before | {"wc": file_value(self.filter_spin, _HZ_PER_RAD_S)})
         return controllers.ChosenController(code, modules, filter_)
+
+    def _shown_modules(self) -> list[FswModuleConfig]:
+        """The controller's modules with the values shown."""
+        return [FswModuleConfig(m.module, self._values(m),
+                                self.design_form.config() if m.design is not None and self.design_form is not None
+                                else copy.deepcopy(m.design)) for m in self._chosen.modules]
 
     def _values(self, module: FswModuleConfig) -> dict:
         if module.module not in self.param_forms:  # an own chain is not edited here
@@ -182,10 +190,15 @@ class ControllerGroup(QGroupBox):
         set_off_reason(self, not off, _NO_MODE if fsw_mode is None else _OWN_LAW)
 
     def _on_chosen(self, _index: int) -> None:
-        self._left[self._chosen.code] = [FswModuleConfig(m.module, self._values(m)) for m in self._chosen.modules]
+        self._left[self._chosen.code] = self._shown_modules()
         filter_ = self.controller().filter
+        before = SimpleNamespace(control_params=self._control_params(),
+                                 flight_software=controllers.with_controller(
+                                     self._section, controllers.ChosenController(self._chosen.code, self._shown_modules())))
         code = self.combo.currentData()
         modules = self._left.get(code)
+        if modules is None and code == DESIGNED:  # it starts as the controller before it
+            modules = [FswModuleConfig(DESIGNED, design=designed_controller.like(before, self._inertia()))]
         self._chosen = controllers.new(code) if modules is None else controllers.ChosenController(code, modules)
         self._chosen.filter = filter_
         self._show_rows()
@@ -216,8 +229,11 @@ class ControllerGroup(QGroupBox):
             widget = self._rows.takeAt(0).widget()
             widget.hide()
             widget.deleteLater()
-        self.param_forms = {}
+        self.param_forms, self.design_form = {}, None
         code = self._chosen.code
+        in_table = code == DESIGNED and self._chosen.filter is None  # the user's own design has its filters in its table
+        self.filter_check.setVisible(not in_table)
+        self.filter_spin.setVisible(not in_table)
         own = code == controllers.OWN
         self.summary.setText(
             f"{', '.join(m.module for m in self._chosen.modules)}. Its values are in Software › Modules and modes."
@@ -225,6 +241,12 @@ class ControllerGroup(QGroupBox):
         before = len(self._section.modules("reference")) if self._section is not None else 0
         gains = self._default_gains()
         for index, module in enumerate(self._chosen.modules if not own else []):
+            if module.design is not None:
+                self.design_form = DesignForm(module.design, self._inertia, self._step,
+                                              f"flight_software.chain[{before + index}].design")
+                self.design_form.changed.connect(self._on_edited)
+                self._rows.addWidget(self.design_form)
+                continue
             if len(self._chosen.modules) > 1:
                 self._rows.addWidget(set_role(QLabel(_HEADINGS[module.module]), role="heading", tone="secondary"))
             rows = ParamForm()
@@ -259,6 +281,12 @@ class ControllerGroup(QGroupBox):
     def show_response(self) -> None:
         """What the controller gives about each body axis, and what is wrong
         with it. The standard one has this under its gains."""
+        if self.design_form is not None:  # it has a read-out of its own, with its margins
+            self.design_form.show_response()
+            self.notes.set_notes([] if controller_extension.installed() else [controller_extension.MISSING])
+            self.notes.setVisible(not controller_extension.installed())
+            self.response_table.setVisible(False)
+            return
         if self.uses_control_gains():
             self.response_table.setVisible(False)
             self.notes.set_notes([])

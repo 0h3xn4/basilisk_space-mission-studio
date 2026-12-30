@@ -193,6 +193,13 @@ def like(sc, inertia_kg_m2) -> DesignedControllerConfig:
     return DesignedControllerConfig(kp=kp, kd=kd)
 
 
+def loop_of(sc, inertia_kg_m2, step_s: float) -> Loop:
+    """The calculated loop of the controller that ``sc`` has. For one of the
+    standard controllers it is that of its gains near zero error
+    (:func:`like`), without an integral term and without a filter of the chain."""
+    return linear(of_spacecraft(sc) or like(sc, inertia_kg_m2), inertia_kg_m2, step_s)
+
+
 def used_fields(config: DesignedControllerConfig) -> list[str]:
     """The fields of ``config`` that its law uses."""
     gains = {"axes": ["kp", "kd", "ki"], "matrix": ["matrix"], "states": ["states"]}[config.law]
@@ -317,6 +324,16 @@ def linear(config: DesignedControllerConfig, inertia_kg_m2, step_s: float, extra
     return Loop(stable, slowest, frequency, axes)
 
 
+def ranges(loop: Loop) -> tuple[tuple[float, float], tuple[float, float]]:
+    """``((lowest, highest) gain [dB], phase [deg])`` that a chart of the
+    loop shows: around the crossovers, not to the ends of the frequencies."""
+    gains = np.concatenate([a.gain_db for a in loop.axes])
+    phases = np.concatenate([a.phase_deg[a.gain_db > -60.0] for a in loop.axes] or [np.zeros(1)])
+    low, high = (float(phases.min()), float(phases.max())) if len(phases) else (-180.0, -90.0)
+    return ((-60.0, float(min(80.0, max(20.0, 20.0 * math.ceil(gains.max() / 20.0))))),
+            (float(max(-450.0, 45.0 * math.floor(low / 45.0))), float(min(180.0, 45.0 * math.ceil(high / 45.0 + 0.01)))))
+
+
 def _crossings(values: np.ndarray, x: np.ndarray) -> list[float]:
     """Where ``values`` passes through zero, in ``x`` (between the points on a line)."""
     at = np.flatnonzero(np.sign(values[:-1]) * np.sign(values[1:]) < 0.0)
@@ -358,6 +375,44 @@ def _step_responses(closed: np.ndarray, step_s: float, slowest_s: float, axes: l
         found.overshoot = max(0.0, float(-angle.min()))
 
 
+#: The margins below which :func:`loop_warnings` speaks: the usual rules of thumb.
+SMALL_PHASE_MARGIN_DEG, SMALL_GAIN_MARGIN_DB = 30.0, 6.0
+
+
+def response_rows(loop: Loop) -> list[list[str]]:
+    """``loop`` as rows of a table: axis, crossover [Hz], phase margin
+    [deg], gain margin [dB], delay margin [s], settling [s], overshoot [%].
+    Empty for a loop that is not stable."""
+    def text(value: float | None, factor: float = 1.0) -> str:
+        return "none" if value is None else f"{factor * value:.3g}"
+
+    return [[a.axis, text(a.crossover_hz), text(a.phase_margin_deg), text(a.gain_margin_db), text(a.delay_margin_s),
+             text(a.settling_s), text(a.overshoot, 100.0)] for a in loop.axes] if loop.stable else []
+
+
+def loop_warnings(loop: Loop | None, step_s: float | None) -> list[str]:
+    """What is wrong with ``loop``, one sentence each."""
+    if loop is None:
+        return []
+    if not loop.stable:
+        idle = [a.axis for a in loop.axes if a.crossover_hz is None]
+        return ["The calculated loop is not stable"
+                + (f": the gains about {', '.join(idle)} do not hold the axis." if idle else
+                   ". Lower the gains, raise the rate gains, or move the filters to higher frequencies.")]
+    notes = []
+    for name, limit, unit, what in (("phase_margin_deg", SMALL_PHASE_MARGIN_DEG, "°", "phase margin"),
+                                    ("gain_margin_db", SMALL_GAIN_MARGIN_DB, " dB", "gain margin")):
+        weak = [a for a in loop.axes if getattr(a, name) is not None and getattr(a, name) < limit]
+        if weak:
+            notes.append(f"The {what} about {', '.join(a.axis for a in weak)} is below {limit:g}{unit}: a small error in "
+                         "the inertia, or a small delay, can make the loop ring or go unstable.")
+    fast = [a.axis for a in loop.axes if step_s and a.crossover_hz and a.crossover_hz * step_s > 0.1]
+    if fast:
+        notes.append(f"The crossover about {', '.join(fast)} is above a tenth of the flight software's rate "
+                     f"({1.0 / step_s:.3g} Hz). Lower the gains, or shorten the flight software's step.")
+    return notes
+
+
 @dataclass
 class Spread:
     """The worst of the loops of :func:`spread`."""
@@ -367,6 +422,18 @@ class Spread:
     phase_margin_deg: float | None
     gain_margin_db: float | None
     delay_margin_s: float | None
+
+
+def spread_rows(found: Spread, part: float) -> list[tuple[str, str, str]]:
+    """``found`` as rows of (label, value, unit)."""
+    def text(value: float | None) -> str:
+        return "none" if value is None else f"{value:.3g}"
+
+    return [("Inertias tried", f"{found.samples}", ""), ("Each moment off by up to", f"{100.0 * part:g}", "%"),
+            ("Loops that are not stable", f"{found.unstable}", ""),
+            ("Smallest phase margin", text(found.phase_margin_deg), "deg"),
+            ("Smallest gain margin", text(found.gain_margin_db), "dB"),
+            ("Smallest delay margin", text(found.delay_margin_s), "s")]
 
 
 def spread(config: DesignedControllerConfig, inertia_kg_m2, step_s: float, part: float = 0.2, samples: int = 100,
