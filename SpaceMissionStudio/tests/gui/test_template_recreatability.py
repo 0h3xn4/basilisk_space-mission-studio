@@ -24,9 +24,8 @@ recreatable by the user"; audit TR, decision TR-1).
 file once, on the page of one template. A free-key field (a device's
 ``params``, ``fsw_params``, ``control_params``) passes there when any of
 its keys is edited, so a key that a template sets and the form has no
-row for went unnoticed: it showed only in the "Advanced: other parameters
-(JSON)" box. Here each template's own keys are opened in their form, and
-the JSON box must stay empty.
+row for went unnoticed. Here each template's own keys are opened in their
+form, and none may be left without a row.
 """
 
 from __future__ import annotations
@@ -47,7 +46,7 @@ def _templates() -> list:
 def test_no_template_key_is_left_to_the_json_box(template, qtbot):
     """Each sensor's and actuator's parameters, and the attitude guidance
     and control parameters of each spacecraft of ``template``, open in
-    rows of their forms: none is left to the Advanced JSON box, which a
+    rows of their forms: none is left to the scenario's JSON, which a
     user making the template from a blank scenario would have to know to
     type into."""
     from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget

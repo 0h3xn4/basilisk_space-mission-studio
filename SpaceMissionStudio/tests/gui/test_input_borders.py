@@ -87,7 +87,7 @@ def _expand_everything(dialog, qapp):
             group.setChecked(True)
     for button in dialog.findChildren(QToolButton):
         if button.isCheckable():
-            button.setChecked(True)  # e.g. the "Advanced (JSON)" disclosures
+            button.setChecked(True)  # what is folded away
     qapp.processEvents()
     return dialog.findChildren(QTabWidget)
 

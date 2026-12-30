@@ -67,6 +67,9 @@ during each pass, do not choose an FSW mode. Tick
    You should see the numbers of that device in the form. You can also
    type your own numbers.
 
+The run uses the **Minimum on-time** of a thruster only when you also tick
+**Apply the minimum on-time**.
+
 Without actuators, the controller's torque is applied directly (an ideal
 actuator).
 

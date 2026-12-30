@@ -21,6 +21,7 @@ import html
 import json
 
 import math
+from pathlib import Path
 
 import pytest
 from controls import press_ok  # OK through its button (audit CQ-10)
@@ -115,18 +116,83 @@ def test_rejects_duplicate_name_on_add(qtbot, monkeypatch, reported):
     assert [kind for _message, kind in reported if kind != "success"] == []  # no warning, no box (the Add's own toast aside)
 
 
-def test_item_editor_dialog_rejects_invalid_json(qtbot):
-    """Device parameters that are not JSON are refused when the dialog is
-    read."""
-    from spacemissionstudio.gui.sensor_actuator_editor import _ItemEditorDialog
-    from spacemissionstudio.schema.scenario import SUPPORTED_SENSOR_KINDS, SensorConfig
+@pytest.mark.requires_gui
+def test_a_parameter_without_a_row_stays_through_the_form_and_the_json_page(qtbot):
+    """What a file sets and no row shows (a wheel's harmonics) stays when
+    another field is edited. The form names it and has no JSON box; the
+    JSON page changes it (the owner, 2026-12-29; decision NJ-1)."""
+    from PySide6.QtWidgets import QPlainTextEdit
 
-    dialog = _ItemEditorDialog(SensorConfig, SUPPORTED_SENSOR_KINDS)
+    from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
+    from spacemissionstudio.schema.scenario import load_scenario
+
+    scenario = load_scenario(Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+                             / "12_reaction_wheel_momentum_dumping.json")
+    wheels = [each for each in scenario.spacecraft[0].actuators if each.kind == "reaction_wheel"]
+    wheels[0].params["U_harmonics"] = [[2.0, 1.0e-6, 3]]
+    editor = ScenarioEditorWidget()
+    qtbot.addWidget(editor)
+    editor.from_scenario(scenario)
+
+    def shown_form():
+        editor.show_spacecraft(0)
+        form = editor._spacecraft_nodes[0].form
+        form.build_sections()
+        form.actuator_list.list_widget.setCurrentRow(scenario.spacecraft[0].actuators.index(wheels[0]))
+        return form.actuator_list
+
+    def wheel():
+        return next(each for each in editor.to_scenario().spacecraft[0].actuators if each.kind == "reaction_wheel")
+
+    devices = shown_form()
+    label = getattr(devices.inline.form, "elsewhere_label", None) or devices.inline.form.param_form.elsewhere_label
+    assert "U_harmonics" in label.text() and not label.isHidden()
+    assert devices.findChildren(QPlainTextEdit) == []
+    devices.inline.form.name_edit.setText("renamed")
+    devices.inline.flush()
+    assert (wheel().name, wheel().params) == ("renamed", wheels[0].params)
+    assert repr(wheel().params["U_harmonics"]) == "[[2.0, 1e-06, 3]]"  # as the file has it: 2.0 is not 2
+
+    editor.set_json_mode(True)
+    data = json.loads(editor.json_page.edit.toPlainText())
+    next(each for each in data["spacecraft"][0]["actuators"] if each["name"] == "renamed")["params"]["U_harmonics"][0][0] = 3.0
+    editor.json_page.edit.setPlainText(json.dumps(data, indent=2))
+    editor.json_page.flush()
+    editor.set_json_mode(False)
+    assert wheel().params["U_harmonics"] == [[3.0, 1.0e-6, 3]]
+    shown_form()
+    assert wheel().params["U_harmonics"] == [[3.0, 1.0e-6, 3]]
+
+
+@pytest.mark.parametrize("kind,key,value", [("reaction_wheel", "rWB_B", [0.1, 0.0, -0.2]),
+                                            ("thruster", "useMinPulseTime", True)])
+def test_what_only_the_json_box_could_set_has_a_row(qtbot, kind, key, value):
+    """A wheel's location and the switch without which Basilisk leaves a
+    thruster's minimum on-time out have a row (decision NJ-3)."""
+    from spacemissionstudio.gui.sensor_actuator_editor import _ItemEditorDialog
+    from spacemissionstudio.schema.scenario import SUPPORTED_ACTUATOR_KINDS, ActuatorConfig
+
+    dialog = _ItemEditorDialog(ActuatorConfig, SUPPORTED_ACTUATOR_KINDS)
     qtbot.addWidget(dialog)
-    dialog.name_edit.setText("s1")
-    dialog.params_edit.setPlainText("not json")
-    with pytest.raises(ValueError, match="not valid JSON"):
-        dialog.to_dataclass()
+    dialog.kind_combo.setCurrentIndex(dialog.kind_combo.findData(kind))
+    dialog.name_edit.setText("a-1")
+    assert key not in dialog.to_dataclass().params
+    dialog.param_form.set_value(key, value)
+    assert dialog.to_dataclass().params[key] == value
+
+
+def test_a_kind_this_version_does_not_know_keeps_its_parameters(qtbot):
+    """No row, no legend and no Reset to template, which would only drop
+    what the file has (decision NJ-2)."""
+    from spacemissionstudio.gui.sensor_actuator_editor import _ItemEditorDialog
+    from spacemissionstudio.schema.scenario import SensorConfig
+
+    dialog = _ItemEditorDialog(SensorConfig, ("star_tracker", "lidar"),
+                               item=SensorConfig(kind="lidar", name="l-1", params={"range_m": 5.0}))
+    qtbot.addWidget(dialog)
+    assert dialog.reset_template_button.isHidden() and dialog.params_legend.isHidden()
+    assert "range_m" in dialog.param_form.elsewhere_label.text()
+    assert dialog.to_dataclass().params == {"range_m": 5.0}
 
 
 def test_item_editor_dialog_rejects_empty_name(qtbot):
@@ -213,17 +279,18 @@ def test_new_item_dialog_prefills_params_with_kind_template(qtbot):
 
 def test_switching_kind_does_not_clobber_params_until_reset_clicked(qtbot):
     """Switching Kind must not silently overwrite whatever the user has
-    already typed into params (or set in the vector spin boxes) -- only
+    already typed into params (or set in the vector spin boxes), nor drop
+    what the file has and no row shows -- only
     the explicit 'Reset to template' button does that (see this dialog's
     module docstring).
     """
     from spacemissionstudio.gui.sensor_actuator_editor import _ItemEditorDialog
     from spacemissionstudio.schema.scenario import SUPPORTED_SENSOR_KINDS, SensorConfig
 
-    dialog = _ItemEditorDialog(SensorConfig, SUPPORTED_SENSOR_KINDS)
+    dialog = _ItemEditorDialog(SensorConfig, SUPPORTED_SENSOR_KINDS,
+                               item=SensorConfig(kind="star_tracker", name="st-1", params={"hand_typed": True}))
     qtbot.addWidget(dialog)
     dialog.param_form.set_value("noise_arcsec", 7.5)
-    dialog.params_edit.setPlainText('{"hand_typed": true}')
 
     dialog.kind_combo.setCurrentIndex(dialog.kind_combo.findData("coarse_sun_sensor"))
     dialog.kind_combo.setCurrentIndex(dialog.kind_combo.findData("star_tracker"))
@@ -297,7 +364,7 @@ def test_reset_to_template_button_overwrites_params(qtbot):
     dialog = _ItemEditorDialog(ActuatorConfig, SUPPORTED_ACTUATOR_KINDS,
                                 item=ActuatorConfig(kind="reaction_wheel", name="rw-1", params={"stale": True}))
     qtbot.addWidget(dialog)
-    assert dialog.params_edit.toPlainText() == json.dumps({"stale": True}, indent=2)
+    assert dialog.param_form.extra_params() == {"stale": True}
 
     dialog.reset_template_button.click()
     config = dialog.to_dataclass()
