@@ -268,11 +268,9 @@ def _in_use(made: Table) -> bool:
     return bool(np.any(made.gain[:, 6:]))
 
 
-def linear(config: DesignedControllerConfig, inertia_kg_m2, step_s: float, extra_delay_steps: int = 0) -> Loop:
-    """:class:`Loop` of ``config`` on a rigid body of the row-major 3x3
-    ``inertia_kg_m2``. ``extra_delay_steps`` whole steps come between the law
-    and the torque."""
-    made = table(config, step_s)
+def _closed_loop(made: Table, inertia_kg_m2, extra_delay_steps: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The loop from one step to the next, and the rigid body's own (A, B)."""
+    step_s = made.step_s
     ac, bc, cc, dc = _controller(made)
     if not _in_use(made):
         ac, bc, cc = ac[3:, 3:], bc[3:], cc[:, 3:]
@@ -286,7 +284,15 @@ def linear(config: DesignedControllerConfig, inertia_kg_m2, step_s: float, extra
     open_a = np.block([[ap, np.zeros((6, len(ac)))], [bc, ac]])
     open_b = np.vstack([bp, np.zeros((len(ac), 3))])
     out = np.hstack([dc, cc])  # the torque from [plant, law]
-    closed = open_a + open_b @ out
+    return open_a + open_b @ out, ap, bp
+
+
+def linear(config: DesignedControllerConfig, inertia_kg_m2, step_s: float, extra_delay_steps: int = 0) -> Loop:
+    """:class:`Loop` of ``config`` on a rigid body of the row-major 3x3
+    ``inertia_kg_m2``. ``extra_delay_steps`` whole steps come between the law
+    and the torque."""
+    made = table(config, step_s)
+    closed, ap, bp = _closed_loop(made, inertia_kg_m2, extra_delay_steps)
     poles = np.abs(np.linalg.eigvals(closed))
     stable = bool(poles.max() < 1.0 - 1e-9)
     slowest = -step_s / math.log(poles.max()) if stable and poles.max() > 0.0 else None
@@ -305,6 +311,22 @@ def linear(config: DesignedControllerConfig, inertia_kg_m2, step_s: float, extra
     if stable:
         _step_responses(closed, step_s, slowest or step_s, axes)
     return Loop(stable, slowest, frequency, axes)
+
+
+def problem(sc, inertia_kg_m2, step_s: float) -> str:
+    """Why the user's own design of ``sc`` cannot fly: it does not fit the
+    step, or an error near zero grows. Empty: neither, or no such design. An
+    axis that the law leaves alone is no problem: in Sun pointing there is
+    one. Without the frequency response, for the checks while the user types."""
+    config = of_spacecraft(sc)
+    if config is None:
+        return ""
+    try:
+        closed = _closed_loop(table(config, step_s), inertia_kg_m2, 0)[0]
+    except (ValueError, np.linalg.LinAlgError) as error:
+        return str(error)
+    grows = np.abs(np.linalg.eigvals(closed)).max() > 1.0 + 1.0e-6
+    return "the calculated loop is not stable: a small attitude error grows" if grows else ""
 
 
 def lines(loop: Loop) -> list[tuple[list[str], AxisMargins]]:

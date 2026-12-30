@@ -263,6 +263,29 @@ def test_an_axis_without_gains_is_said_and_a_slow_step_is_warned_about():
     assert engine.loop_warnings(engine.linear(_pd(), _SPHERE, 0.1), 0.1) == []
 
 
+def test_the_checks_before_a_run_name_a_design_that_cannot_work():
+    """An unstable loop and a filter too fast for the step are warned about;
+    a stable design is not, and neither is one that leaves an axis alone, as
+    in Sun pointing."""
+    from spacemissionstudio.engine import scenario_checks
+
+    def found(design) -> list[str]:
+        return [str(f) for f in scenario_checks.plausibility_warnings(_scenario(design))
+                if getattr(f, "rule_id", "") == "attitude.own_design"]
+
+    sc = load_scenario(_TEMPLATE).spacecraft[0]
+    good = engine.like(sc, sc.inertia_kg_m2)
+    assert found(good) == []
+    alone = copy.deepcopy(good)
+    alone.kp[2] = 0.0
+    assert found(alone) == []
+    unstable, fast = copy.deepcopy(good), copy.deepcopy(good)
+    unstable.ki = [1.0] * 3
+    fast.filters = [TorqueFilterConfig("low_pass", 10.0)]
+    assert "a small attitude error grows" in found(unstable)[0]
+    assert "needs a step shorter than" in found(fast)[0]
+
+
 def test_the_spread_is_that_of_loops_with_other_inertias():
     """The same draw each time, no better than the design's own margins by
     much, and unstable loops are counted."""
