@@ -266,7 +266,10 @@ def test_a_run_is_repeated_without_cfs(window, qtbot, bus):
     before = window.run_history.next_number
     window.run_action.trigger()
     live = window.run_page.cfs_live
-    qtbot.waitUntil(lambda: live.send_button.isEnabled() and live.view.report is not None, timeout=_LONG_MS)
+    # cFS is connected once the report has its version: a command sent before is lost (the adapter's messages are not
+    # subscribed yet).
+    qtbot.waitUntil(lambda: live.send_button.isEnabled() and live.view.report is not None
+                    and live.view.report.version != "", timeout=_LONG_MS)
     live.send("SET_WHEEL_AVAILABLE", [1, 0])
     qtbot.waitUntil(lambda: live.view.report.accepted == 1, timeout=_LONG_MS)
     _end(window, qtbot, before)
