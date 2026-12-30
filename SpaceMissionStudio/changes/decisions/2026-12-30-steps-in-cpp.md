@@ -22,7 +22,8 @@ with its own Python interface.
 
   NumPy has its own logarithm, arc cosine and arc tangent on such a processor,
   and the C++ code has those of the C library. So the last digit of two angles
-  and of the link margin can move (templates 19 and 26). No other output does.
+  and of the link margin can move (templates 19, 26, 35, 36 and 48). No other
+  output does.
 - **STEP-4. The number of each module comes from Basilisk's own count.** An
   extension counts its modules from 1 again. Two modules of a run would then
   have one number, and a message names its author by that number.

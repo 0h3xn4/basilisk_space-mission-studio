@@ -42,9 +42,9 @@ the difference between two computers was before.
 | 21, 23, 27, 32, 54 | any | below 1e-10 |
 
 - **On every processor:** `comms_pointing.pointing_error_deg` (template 19),
-  `antenna_off_boresight` and `link_margin_db` (template 26) can change in
-  their last digit, by 2e-16 of the largest value. NumPy and the C library
-  round a logarithm and an arc cosine in another way.
+  `antenna_off_boresight` and `link_margin_db` (templates 26, 35, 36 and 48)
+  can change in their last digit, by at most 4e-15 dB and 2e-14 degrees.
+  NumPy and the C library round a logarithm and an arc cosine in another way.
 - An install from source without the C++ modules gives the numbers of before.
 - Checked with two runs of each template, before and after, on both kinds of
   OpenBLAS routines (`OPENBLAS_CORETYPE`), and with
