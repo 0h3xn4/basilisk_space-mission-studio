@@ -50,6 +50,7 @@ _EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 _ELSEWHERE = {
     "flight_software": "Software › Modules and modes",
     "ground_link": "Scenario › Ground link",
+    "cfs": "Scenario › NASA cFS",
     "budgets": "Spacecraft model › Equipment list, Attitude › Pointing budget, Power › Power modes and "
                "Comms › Eb/N0 and attenuation",
 }
@@ -205,7 +206,7 @@ def test_a_new_spacecraft_offers_every_section_a_template_gives(mode, qtbot):
     """A spacecraft added to a blank scenario in ``mode`` has a field, or a
     tick that adds the section, for each part of a spacecraft that a
     template or an example in that mode gives (its power, thermal model,
-    arms, station keeping ...). The three sections that have pages of their
+    arms, station keeping ...). The sections that have pages of their
     own are in ``_ELSEWHERE``."""
     from PySide6.QtWidgets import QWidget
 

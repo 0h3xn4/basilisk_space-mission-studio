@@ -7,7 +7,7 @@
   - `test_a_new_spacecraft_offers_every_section_a_template_gives`, in orbit
     only and in full attitude: a spacecraft that Add puts into a blank scenario
     has a field, or a tick, for each section that a template or an example
-    gives a spacecraft in that mode. Three sections have pages of their own and
+    gives a spacecraft in that mode. Four sections have pages of their own and
     are named with their page.
   - `test_add_offers_every_kind_a_template_uses`: the Add menus of a blank
     scenario offer every kind of sensor, actuator, 3D part, payload and
