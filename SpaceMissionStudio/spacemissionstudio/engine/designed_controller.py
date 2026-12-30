@@ -36,7 +36,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..schema.designed_controller import AXES, DesignedControllerConfig, TorqueFilterConfig
+from ..schema.designed_controller import (AXES, MAX_FILTERS, MAX_STATES, DesignedControllerConfig,
+                                          TorqueFilterConfig)
 
 FREQUENCY_POINTS = 600  # [-] of the frequency response
 RESPONSE_STEPS = 4000  # [-] at most, of the step response
@@ -45,7 +46,7 @@ SETTLING_BAND = 0.02  # [-] of the first error
 
 @dataclass
 class Table:
-    """What the law in C reads (``cpp/controller/controllerLaw.h``)."""
+    """What the law in C reads (``fsw_export/app_modules/designedController.h``)."""
 
     gain: np.ndarray  # (3, 9) on the angle, the rate and the integral
     a: np.ndarray  # (n, n), discrete
@@ -120,18 +121,36 @@ def module(config: DesignedControllerConfig, step_s: float):
     """Basilisk's module of ``config``, without its messages."""
     from .controller_extension import extension
 
-    made = table(config, step_s)
-    law = extension().DesignedController()
-    law.setGain(made.gain.ravel().tolist())
-    if len(made.a):
-        law.setStates(made.a.ravel().tolist(), made.b.ravel().tolist(), made.c.ravel().tolist())
-    for axes, coefficients in made.filters:
-        law.addFilter(axes, list(coefficients))
-    law.setLimits(np.radians(config.integral_limit_deg_s).tolist(), [float(v) for v in config.max_torque_n_m])
-    law.setDeadband(np.radians(config.deadband_deg).tolist(), np.radians(config.deadband_rate_deg_s).tolist())
-    law.setFeedforward(config.gyroscopic, config.reference_acceleration, [float(v) for v in config.known_torque_n_m])
-    law.setStep(step_s)
+    law = extension().designedController()
+    for name, value in module_values(config, step_s).items():
+        setattr(law, name, value)
     return law
+
+
+def module_values(config: DesignedControllerConfig, step_s: float) -> dict:
+    """What the module in C has in each of its fields
+    (``fsw_export/app_modules/designedController.h``)."""
+    made = table(config, step_s)
+    count = len(made.a)
+
+    def padded(values: np.ndarray, rows: int, columns: int) -> list:
+        full = np.zeros((rows, columns))
+        full[:values.shape[0], :values.shape[1]] = values
+        return full.tolist()
+
+    filters = np.array([values for _axes, values in made.filters]).reshape(-1, 5)
+    return {
+        "gain": made.gain.tolist(), "stepTime": step_s,
+        "integralLimit": np.radians(config.integral_limit_deg_s).tolist(),
+        "deadbandAngle": np.radians(config.deadband_deg).tolist(),
+        "deadbandRate": np.radians(config.deadband_rate_deg_s).tolist(),
+        "maxTorque": [float(v) for v in config.max_torque_n_m],
+        "knownTorque": [float(v) for v in config.known_torque_n_m],
+        "gyroscopic": int(config.gyroscopic), "referenceAcceleration": int(config.reference_acceleration),
+        "filterCount": len(filters), "filterAxes": ([axes for axes, _values in made.filters] + [0] * MAX_FILTERS)[:MAX_FILTERS],
+        "filterValues": padded(filters, MAX_FILTERS, 5),
+        "stateCount": count, "stateA": padded(made.a, MAX_STATES, MAX_STATES),
+        "stateB": padded(made.b, MAX_STATES, 6), "stateC": padded(made.c, 3, MAX_STATES)}
 
 
 def used_fields(config: DesignedControllerConfig) -> list[str]:

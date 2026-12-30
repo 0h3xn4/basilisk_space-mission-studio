@@ -25,17 +25,9 @@
 #include "designedController.h"
 %}
 
-%pythoncode %{
-from Basilisk.architecture.swig_common_model import *
-%}
-%include "std_string.i"
-%include "std_vector.i"
-%include "stdint.i"
-namespace std {
-%template(DoubleVector) vector<double>;
-}
-%include "swig_conly_data.i"
-%include "sys_model.i"
+%include "swig_c_wrap.i"
+%c_wrap(designedController);
+
 %include "architecture/msgPayloadDefC/AttGuidMsgPayload.h"
 struct AttGuidMsg_C;
 %include "architecture/msgPayloadDefC/CmdTorqueBodyMsgPayload.h"
@@ -46,7 +38,6 @@ struct RWArrayConfigMsg_C;
 struct RWSpeedMsg_C;
 %include "architecture/msgPayloadDefC/VehicleConfigMsgPayload.h"
 struct VehicleConfigMsg_C;
-%include "designedController.h"
 
 %pythoncode %{
 import sys

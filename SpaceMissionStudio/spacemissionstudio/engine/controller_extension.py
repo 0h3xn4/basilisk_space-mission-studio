@@ -16,7 +16,7 @@
 #
 
 """The controller's extension of Basilisk (``cpp/controller``, decision
-CTL-7): the module in C++ that runs a user's own table each step.
+CTL-7): the module in C that runs a user's own table each step.
 
 It comes with the installers, in the package's folder
 ``_native/controller``; ``SMS_CONTROLLER_LIBRARY`` names another folder (a

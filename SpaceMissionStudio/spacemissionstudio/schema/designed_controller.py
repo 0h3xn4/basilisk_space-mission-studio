@@ -26,7 +26,7 @@ error [rad/s] and q the integral of e [rad s], the law is
 then the filters, the feedforward and the limit about each axis. ``law`` says
 which of the gains the user gives: per axis (``axes``), as a matrix from a
 design tool such as an LQR (``matrix``), or as a state space (``states``).
-``cpp/controller/controllerLaw.c`` runs it; ``engine.designed_controller``
+``fsw_export/app_modules/designedController.c`` runs it; ``engine.designed_controller``
 makes its table and its frequency response.
 
 Pure data, no Basilisk import.

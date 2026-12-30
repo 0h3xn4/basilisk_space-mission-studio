@@ -48,13 +48,15 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" -c
                 OUTPUT_VARIABLE bsk-sdk_DIR COMMAND_ERROR_IS_FATAL ANY)
 find_package(bsk-sdk CONFIG REQUIRED)
 
-set(sources controllerLaw.c designedController.cpp)
+# The module's C is a part of the Python package: the flight software export writes it into its projects too.
+set(module "${CMAKE_CURRENT_SOURCE_DIR}/../../spacemissionstudio/fsw_export/app_modules")
+set(sources "${module}/designedController.c")
 set(folder "${CMAKE_BINARY_DIR}/controller")
 bsk_add_swig_module(
   TARGET sms_controller
   INTERFACE sms_controller.i
   SOURCES ${sources}
-  INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
+  INCLUDE_DIRS "${module}"
   OUTPUT_DIR "${folder}")
 set_source_files_properties(${sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror")
 if(WIN32)
