@@ -151,6 +151,11 @@ class CfsReport:
     not_reached: int = 0  # messages of the record after the end of this run
 
     @property
+    def has_started(self) -> bool:
+        """Whether the first step is done: it sends SMS_HK. In a run with cFS, commands arrive from then on."""
+        return any(each.name == "SMS_HK" for each in self.sent)
+
+    @property
     def notes(self) -> list[str]:
         """What went another way than the user may expect, a sentence each."""
         found = [f"{port} do not go to cFS." if port.endswith("ports") else f"No message to cFS for {port}." for port in self.left_out]

@@ -52,6 +52,10 @@ _CHANGE_HEADERS = ["Mode change", "The app [s]", "LC of cFS [s]", "Command [s]"]
 _EVENT_HEADERS = ["Time [s]", "App", "Kind", "Text"]
 _VALUE_HEADERS = ["Value", "Now", "Unit", "What it is"]
 _NO_ANSWER_MS = 5000  # [ms] for a command to go through cFS and come back
+#: Why the live view sends nothing now.
+_NOT_YET = "Commands can go out when cFS is connected and the run has started."
+_NOT_CONNECTED = "cFS is not connected in this run, so no command can come from it."
+_REPEATS = "This run repeats the messages of a record, so no command can come from cFS."
 _ALL_APPS = "All apps"
 
 
@@ -261,11 +265,8 @@ class CfsLive(QWidget):
         row = QHBoxLayout(self.view.command_row)
         row.setContentsMargins(0, 0, 0, 0)
         self.send_button = QPushButton("Send a command...")
-        self.send_button.setToolTip("Choose a command of the flight software and send it through cFS, as an app of cFS does.")
         self.send_button.clicked.connect(self._choose)
         self.plan_button = QPushButton("Start the plan")
-        self.plan_button.setToolTip("The app SC of cFS loads the commands of the plan and starts them now. It leaves out those whose "
-                                    "time is past. Your cFS must have the files for the plan.")
         self.plan_button.clicked.connect(self.start_plan)
         self.send_label = set_role(QLabel(), tone="secondary")
         self.send_label.setWordWrap(True)
@@ -273,6 +274,9 @@ class CfsLive(QWidget):
         row.addWidget(self.plan_button)
         row.addWidget(self.send_label, 1)
         self._waiting: tuple[str, int] | None = None  # the command sent, and how many had acted or not before it
+        self._dialog = None  # where the user chooses a command
+        self._off = ""  # why no command can go out; "" when it can
+        self._set_off(_NOT_YET)
         self._no_answer = QTimer(self)
         self._no_answer.setSingleShot(True)
         self._no_answer.setInterval(_NO_ANSWER_MS)
@@ -283,20 +287,28 @@ class CfsLive(QWidget):
         """A run with ``link`` starts."""
         self.link, self.software, self._waiting = link, None, None
         self.view.clear("The simulation is being built.")
-        self.send_label.setText("")
-        self.send_button.setEnabled(False)
-        self.plan_button.setEnabled(False)
+        self._set_off(_NOT_YET if link.repeat is None else _REPEATS)
         self.setVisible(True)
 
     def set_software(self, software) -> None:
         self.software = software
-        if self.link.repeat is None:
-            self.send_button.setEnabled(True)
-            self.plan_button.setEnabled(True)
+
+    def _set_off(self, why: str) -> None:
+        """Both buttons are off because of ``why``, which stands beside them; "": they are on. A command that goes out
+        before cFS sends on what the run needs is lost."""
+        self._off = why
+        self.send_button.setEnabled(not why)
+        self.plan_button.setEnabled(not why)
+        self.send_button.setToolTip(why or "Choose a command of the flight software and send it through cFS, as an app of cFS does.")
+        self.plan_button.setToolTip(why or "The app SC of cFS loads the commands of the plan and starts them now. It leaves out those "
+                                           "whose time is past. Your cFS must have the files for the plan.")
+        self.send_label.setText(why)
 
     def show_seen(self, report: CfsReport, octets: str) -> None:
         """What the link has done by now."""
         self.view.show_report(report)
+        if self._off == _NOT_YET and report.has_started:
+            self._set_off(_NOT_CONNECTED if report.problem else "")
         if self.software is not None:
             self.view.show_values(self.software, octets)
         if self._waiting is not None and report.accepted + report.refused > self._waiting[1]:
@@ -308,6 +320,8 @@ class CfsLive(QWidget):
     def stop(self) -> None:
         """The run has ended: Results › cFS has the tables from now on."""
         self._no_answer.stop()
+        if self._dialog is not None:
+            self._dialog.reject()  # nothing can take its command any more
         self.software = self._waiting = None
         self.setVisible(False)
 
@@ -317,8 +331,10 @@ class CfsLive(QWidget):
 
         if self.software is None:
             return
-        dialog = CfsCommandDialog(self.software, self)
-        if dialog.exec():
+        self._dialog = dialog = CfsCommandDialog(self.software, self)
+        chosen = dialog.exec()
+        self._dialog = None
+        if chosen:
             self.send(*dialog.choice())
 
     def send(self, command: str, arguments: list) -> None:
@@ -344,7 +360,7 @@ class CfsLive(QWidget):
         start_detached(starter)
 
     def _on_plan_started(self, problem: str) -> None:
-        self.plan_button.setEnabled(self.software is not None)
+        self.plan_button.setEnabled(not self._off)
         self.send_label.setText(f"Not started: {problem}" if problem else "The plan is sent. The events of SC say whether it started.")
 
     def _on_sent(self, problem: str) -> None:
