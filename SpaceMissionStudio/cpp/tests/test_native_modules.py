@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, Callable
 
@@ -47,6 +48,7 @@ from spacemissionstudio.engine import (  # noqa: E402
     detumble,
     earth_radiation_pressure,
     facet_shadowing,
+    jacchia_roberts,
     native_modules,
     step_modules,
 )
@@ -250,6 +252,46 @@ def _link(module, reader: str, message) -> None:
         getattr(module, name)[key] = link
     else:
         getattr(module, name).subscribeTo(message)
+
+
+_WEATHER = {date(2026, 3, 1) + timedelta(days=k): ((2 * k, 7.0, 45.0, 0.0, 400.0, 132.0, 12.5, 21.0), 90.0 + 9 * k, 120.0 + k)
+            for k in range(6)}
+
+
+@pytest.mark.parametrize("sun", [True, False])
+def test_the_jacchia_roberts_atmosphere_is_that_of_the_python_version(sun, monkeypatch):
+    """Every branch of the height from the ground to above 2500 km, at random places and times, with the Sun's
+    ephemeris and without it."""
+    rng, found = np.random.default_rng(5), []
+    arguments = (datetime(2026, 3, 3, 4, 5, 6, 789), jacchia_roberts.SpaceWeather(_WEATHER), 6378137.0)
+    ours = jacchia_roberts.make_module(*arguments)
+    with monkeypatch.context() as patch:
+        patch.setattr(native_modules, "of", lambda python: python)
+        theirs = jacchia_roberts.make_module(*arguments)
+    assert type(ours).__mro__[1].__module__ == native_modules.__name__
+    states, earth, sun_msg = [messaging.SCStatesMsg() for _ in range(2)], *(messaging.SpicePlanetStateMsg() for _ in "ab")
+    for module in (ours, theirs):
+        for state in states:
+            module.addSpacecraftToModel(state)
+        module.planetPosInMsg.subscribeTo(earth)
+        if sun:
+            module.sunPosInMsg.subscribeTo(sun_msg)
+    for height_km in (50.0, 90.0, 93.0, 100.0, 110.0, 125.0, 160.0, 250.0, 500.0, 800.0, 2400.0, 2600.0, *rng.uniform(90, 1000, 60)):
+        nanos = int(rng.integers(3 * 86400 * 10 ** 9))
+        planet = _planet(rng, 0)
+        earth.write(planet, nanos)
+        sun_msg.write(_payload("SpicePlanetState", PositionVector=rng.normal(size=3) * 1e11), nanos)
+        for state in states:
+            r = rng.normal(size=3)
+            r *= (6378137.0 + 1e3 * height_km) / np.linalg.norm(r)
+            state.write(_payload("SCStates", r_BN_N=np.array(planet.PositionVector) + r), nanos)
+        for module in (ours, theirs):
+            module.UpdateState(nanos)
+        found.append([[(one.neutralDensity, one.localTemp) for one in (out.read() for out in module.envOutMsgs)]
+                      for module in (ours, theirs)])
+    ours, theirs = np.moveaxis(np.array(found), 1, 0)
+    assert np.count_nonzero(theirs[..., 0]) == 142
+    np.testing.assert_allclose(ours, theirs, rtol=1e-9)
 
 
 def _same(ours, theirs, tolerance: float, name: str) -> None:

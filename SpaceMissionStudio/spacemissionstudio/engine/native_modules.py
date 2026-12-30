@@ -29,6 +29,7 @@ which then does nothing more in the run.
 from __future__ import annotations
 
 import operator
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -270,6 +271,21 @@ class EarthRadiationForce(_BodyForce, _module("EarthRadiationPush")):  # type: i
 
     fluxLog = _log("fluxLog", 2)  # [W/m^2] (albedo, infrared)
     forceLog = _log("forceLog", 3)  # [N]
+
+
+class JacchiaRobertsAtmosphere(_Twin, _module("JacchiaRoberts")):  # type: ignore[misc]
+    def _set_up(self, python) -> None:
+        self.planetRadius, self.gravity = python.planetRadius, python.gravity
+        self.setStart((python.start_utc - datetime.min) // timedelta(microseconds=1))
+        for day, (ap, f107, mean) in python.weather.days.items():
+            self.addDay(day.toordinal() - 1, list(ap), f107, mean)
+
+    def addSpacecraftToModel(self, state_msg) -> None:  # noqa: N802 -- Basilisk's name
+        self.addSpacecraft()
+        self.scStateInMsgs[len(self.scStateInMsgs) - 1].subscribeTo(state_msg)
+
+
+_of_the_twin(JacchiaRobertsAtmosphere, "start_utc", "weather")
 
 
 def of(python_class: type) -> Any:

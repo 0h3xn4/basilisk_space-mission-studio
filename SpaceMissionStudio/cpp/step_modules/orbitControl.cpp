@@ -162,19 +162,6 @@ void OrbitController::runDry(double t)
 
 namespace sms::steps {
 
-double modulo(double a, double b)
-{
-    // std::fmod by std::remainder: the first one ties the library to a new version of the C library.
-    double rest = std::remainder(std::abs(a), b); // exact
-    if (rest < 0.0) {
-        rest += b; // exact, as the remainder of a division is
-    }
-    if (a < 0.0 && rest != 0.0) {
-        rest = b - rest;
-    }
-    return rest;
-}
-
 double floorDivided(double a, double b)
 {
     const double quotient = (a - modulo(a, b)) / b;

@@ -153,8 +153,6 @@ class OrbitController : public SysModel {
 #ifndef SWIG
 namespace sms::steps {
 
-/// @brief The remainder with the divisor's sign, as Python's `%`.
-double modulo(double a, double b);
 /// @brief Python's `//`.
 double floorDivided(double a, double b);
 /// @brief An angle [rad] between -pi and pi.

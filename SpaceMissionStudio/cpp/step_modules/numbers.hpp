@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -63,6 +64,20 @@ inline double pairwiseSum(const double* values, std::size_t count)
         sum += values[i];
     }
     return sum;
+}
+
+/// @brief The remainder with the divisor's sign, as Python's `%`.
+inline double modulo(double a, double b)
+{
+    // std::fmod by std::remainder: the first one ties the library to a new version of the C library.
+    double rest = std::remainder(std::abs(a), b); // exact
+    if (rest < 0.0) {
+        rest += b; // exact, as the remainder of a division is
+    }
+    if (a < 0.0 && rest != 0.0) {
+        rest = b - rest;
+    }
+    return rest;
 }
 
 } // namespace sms::steps

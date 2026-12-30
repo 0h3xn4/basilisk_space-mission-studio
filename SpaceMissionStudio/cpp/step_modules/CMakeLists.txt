@@ -49,9 +49,9 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" -c
 find_package(bsk-sdk CONFIG REQUIRED)
 
 set(sources approach.cpp arrayDrive.cpp attitudeModes.cpp attitudeTimeline.cpp commsPointing.cpp dockingControl.cpp
-            downlink.cpp facetForces.cpp formationControl.cpp geodeticAccess.cpp jointLoads.cpp
-            movePlan.cpp orbitBurns.cpp orbitControl.cpp planetOrientation.cpp spacecraftCopies.cpp
-            stationKeeping.cpp)
+            downlink.cpp facetForces.cpp formationControl.cpp geodeticAccess.cpp jacchiaRoberts.cpp
+            jointLoads.cpp movePlan.cpp orbitBurns.cpp orbitControl.cpp planetOrientation.cpp
+            spacecraftCopies.cpp stationKeeping.cpp)
 set(folder "${CMAKE_BINARY_DIR}/step_modules")
 bsk_add_swig_module(
   TARGET sms_step_modules
