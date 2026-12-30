@@ -71,7 +71,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import build_journal
+from . import build_journal, step_modules
 
 #: The payload line: the first line of the file.
 PAYLOAD_LINE = re.compile(r"^#\s*payload\s*:\s*([A-Za-z_][A-Za-z0-9_]*)\s*$")
@@ -608,8 +608,12 @@ def _is_number(value) -> bool:
 def apply_value(modules: dict, index: int, override) -> dict:
     """Set one value override; returns its record."""
     module, _ = _module_of(modules, index, override)
+    holder, member = step_modules.owner_of(module, override.member)
+    twin = holder if isinstance(holder, step_modules.Twin) else None
+    if twin is not None and hasattr(twin._python, re.split(r"[.\[]", member)[0]):
+        holder = twin.python_settings()
     try:
-        owner, name, item = resolve(module, override.member)
+        owner, name, item = resolve(holder, member)
     except (AttributeError, IndexError) as error:
         first = override.member.split(".")[0].split("[")[0]
         raise OverrideError(f"{_where(index, override)}: {type(module).__name__} has no attribute "
@@ -641,6 +645,8 @@ def apply_value(modules: dict, index: int, override) -> dict:
     else:
         setattr(owner, name, new)
         after = getattr(owner, name)
+    if twin is not None and holder is not twin:
+        twin.take_settings()
     after = _plain_copy(after) if isinstance(after, (list, tuple)) else after
     if _flatten(after if isinstance(after, list) else [after]) != _flatten(new if isinstance(new, list) else [new]):
         raise OverrideError(f"{_where(index, override)}: the attribute reads back {after!r} after it was set to "

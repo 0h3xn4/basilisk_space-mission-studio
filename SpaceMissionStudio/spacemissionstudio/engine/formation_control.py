@@ -95,7 +95,7 @@ from Basilisk.utilities import macros, orbitalMotion
 from .. import constants
 from ..schema.scenario import PhasingKeepingConfig
 from .constellation import SeparationSchedule
-from . import build_journal
+from . import build_journal, native_orbit_control
 from .orbit_maintenance import (
     MU_DETAIL,
     LogThinner,
@@ -341,7 +341,7 @@ def build_formation_control(scSim, task_name: str, tag: str, mu: float, chief_sc
                                   interval_days=config.reconfiguration_interval_days,
                                   semi_major_axis_m=nominal_a_m)
     station_keeping = follower_station_keeping_controller
-    bridge = FormationControlBridge(
+    bridge = native_orbit_control.orbit_controller(FormationControlBridge)(
         name=f"{tag}FormationControl", control_law=config.control_law, mu=mu, nominal_a_m=nominal_a_m,
         separation_schedule=schedule, thrust_n=station_keeping.thrustN, isp_s=station_keeping.ispS,
         dry_mass_kg=station_keeping.dryMass, eclipse_sunlit_threshold=station_keeping.sunlitThreshold)

@@ -51,7 +51,7 @@ from Basilisk.utilities import macros
 
 from ..config import registry
 from ..schema.scenario import LandmarkNavigationConfig
-from . import landmarks
+from . import landmarks, native_modules
 from .polyhedron import Polyhedron
 from .results import TimeSeries
 from .small_bodies import SmallBody
@@ -134,6 +134,12 @@ class LandmarkNavigationFilter(sysModel.SysModel):
         self.seenLog: list[int] = []
         self.residualLog: list[float] = []
 
+    def addLandmark(self, message) -> None:  # noqa: N802 -- Basilisk's style
+        """Read what the camera sees of one more landmark."""
+        reader = messaging.LandmarkMsgReader()
+        reader.subscribeTo(message)
+        self.landmarkInMsgs.append(reader)
+
     def Reset(self, CurrentSimNanos):
         self.lastNanos = None
 
@@ -191,7 +197,7 @@ def build_landmark_navigation(scSim, process, tag: str, sc_object, sun_state_msg
     task_name = f"{tag}LandmarkNavTask"
     process.addTask(scSim.CreateNewTask(task_name, macros.sec2nano(config.measurement_interval_s)), _TASK_PRIORITY)
 
-    inputs = LandmarkCameraInputs(f"{tag}LandmarkCameraInputs", config, ideal_pointing)
+    inputs = native_modules.of(LandmarkCameraInputs)(f"{tag}LandmarkCameraInputs", config, ideal_pointing)
     inputs.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
     inputs.sunStateInMsg.subscribeTo(sun_state_msg)
     inputs.bodyStateInMsg.subscribeTo(body_state_msg)
@@ -207,14 +213,13 @@ def build_landmark_navigation(scSim, process, tag: str, sc_object, sun_state_msg
     camera.scStateInMsg.subscribeTo(inputs.scStateOutMsg)
     scSim.AddModelToTask(task_name, camera, 20)
 
-    nav_filter = LandmarkNavigationFilter(f"{tag}LandmarkNavFilter", config, body, shape, landmarks_P,
-                                          sc_object.hub.r_CN_NInit, sc_object.hub.v_CN_NInit, scenario=scenario)
+    nav_filter = native_modules.of(LandmarkNavigationFilter)(
+        f"{tag}LandmarkNavFilter", config, body, shape, landmarks_P, sc_object.hub.r_CN_NInit,
+        sc_object.hub.v_CN_NInit, scenario=scenario)
     nav_filter.attitudeInMsg.subscribeTo(inputs.scStateOutMsg)
     nav_filter.bodyStateInMsg.subscribeTo(body_state_msg)
     for message in camera.landmarkOutMsgs:
-        reader = messaging.LandmarkMsgReader()
-        reader.subscribeTo(message)
-        nav_filter.landmarkInMsgs.append(reader)
+        nav_filter.addLandmark(message)
     scSim.AddModelToTask(task_name, nav_filter, 10)
     chain = LandmarkNavigation(inputs, camera, nav_filter, landmarks_P, normals_P)
     chain.taskName = task_name

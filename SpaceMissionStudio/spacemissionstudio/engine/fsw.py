@@ -835,6 +835,13 @@ class _CommsPointingArbitrator(_CommsPointing):
     def commsPowerSink(self, sink) -> None:
         self._sink, self.drivesPower = sink, sink is not None
 
+    attitudeModes = ("sun", "station")
+
+    @property
+    def attitudeMode(self) -> str:
+        """The attitude mode now, for the bus load (``engine.power_modes``)."""
+        return self.attitudeModes[1 if self.activeComms else 0]
+
     @property
     def logThinner(self) -> step_modules.LogInterval:
         """See sim_settings.record_interval_s."""

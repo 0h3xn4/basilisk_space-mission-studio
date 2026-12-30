@@ -228,7 +228,9 @@ def DetumbleController(name: str, gain: float, until_rate_rad_s: float, hold_s: 
     """A detumble controller (built on first use: Basilisk)."""
     global _CONTROLLER
     if _CONTROLLER is None:
-        _CONTROLLER = _make_controller()
+        from . import native_modules
+
+        _CONTROLLER = native_modules.of(_make_controller())
     return _CONTROLLER(name, gain, until_rate_rad_s, hold_s, rod_axes_b, max_dipoles, record_interval_s)
 
 

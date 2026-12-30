@@ -121,6 +121,9 @@ def _make_module():
         """Writes the Earth radiation pressure of one spacecraft into its
         ``extForceTorque`` effector, once per step (module docstring)."""
 
+        nearest = facet_shadowing.NEAREST
+        lightSpeed = SPEED_LIGHT  # [m/s]
+
         def __init__(self, name: str, facets, table, record_interval_s: float):
             super().__init__()
             self.ModelTag = name
@@ -202,7 +205,9 @@ def attach(sim, task_name: str, sc_object, earth_msg, sun_msg, *, facets=None, t
 
     global _MODULE
     if _MODULE is None:
-        _MODULE = _make_module()
+        from . import native_modules
+
+        _MODULE = native_modules.of(_make_module())
     name = sc_object.ModelTag
     model = earthRadiationModel.EarthRadiationModel()
     model.ModelTag = f"{name}EarthRadiation"
@@ -217,7 +222,7 @@ def attach(sim, task_name: str, sc_object, earth_msg, sun_msg, *, facets=None, t
     effector = extForceTorque.ExtForceTorque()
     effector.ModelTag = f"{module.ModelTag}Force"
     sc_object.addDynamicEffector(effector)
-    sim.AddModelToTask(task_name, effector, PRIORITY)
+    sim.AddModelToTask(task_name, effector, facet_shadowing.EFFECTOR_PRIORITY)
     module.effector = effector
     module.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
     module.planetInMsg.subscribeTo(earth_msg)

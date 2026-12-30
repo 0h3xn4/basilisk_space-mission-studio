@@ -119,6 +119,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import math
+from typing import Any
 
 import numpy as np
 
@@ -131,7 +132,7 @@ from Basilisk.utilities import macros, orbitalMotion
 from .. import constants
 from ..config import registry
 from ..schema.scenario import OrbitIC, RoeFormationConfig, RoeTargetConfig, ScenarioValidationError, SpacecraftConfig
-from . import build_journal, roe
+from . import build_journal, native_orbit_control, roe
 from .orbit_maintenance import (
     MU_DETAIL,
     RADIUS_DETAIL,
@@ -340,7 +341,7 @@ class RoeFormationController(sysModel.SysModel):
         self.scObjectB = None
         self.altitudeControllerB: StationKeepingController | None = None
         self.thruster = None  # the follower's shared ThrusterOnTimeModel
-        self.lawModule = None  # "continuous": the meanOEFeedback module
+        self.lawModule: Any = None  # "continuous": the meanOEFeedback module
 
         self.mu, self.req, self.j2 = mu, req, j2  # [m^3/s^2], [m], [-]
         self.thrustN = thrust_n  # [N]
@@ -659,11 +660,14 @@ class RoeFormationController(sysModel.SysModel):
         return thrust
 
     # -- the continuous law -----------------------------------------------
+    def _refresh_target(self, chief, target) -> None:
+        self.lawModule.targetDiffOeMean = equinoctial_target(chief, target)
+
     def _continuous(self, t: float, dt: float, chief, target, rB, vB, u: float, n: float, mass_kg: float,
                     in_sun: bool, target_changed: bool) -> float:
         if self.lawModule is not None and (target_changed or self._lastRefreshT is None
                                            or t - self._lastRefreshT >= self.config.target_refresh_s):
-            self.lawModule.targetDiffOeMean = equinoctial_target(chief, target)
+            self._refresh_target(chief, target)
             self._lastRefreshT = t
         request = np.array(self.forceInMsg().forceRequestInertial) if self.forceInMsg.isLinked() else np.zeros(3)
         request_n = float(np.linalg.norm(request)) if np.all(np.isfinite(request)) else 0.0  # [N]
@@ -761,7 +765,7 @@ def build_roe_formation(scSim, task_name: str, tag: str, mu: float, chief_sc_obj
     build journal only."""
     station_keeping = follower_station_keeping_controller
     law, navs = None, []
-    controller = RoeFormationController(
+    controller = native_orbit_control.orbit_controller(RoeFormationController)(
         name=f"{tag}RoeFormation", config=config, mu=mu, req=central_radius_m, j2=j2,
         thrust_n=station_keeping.thrustN, isp_s=station_keeping.ispS, dry_mass_kg=station_keeping.dryMass,
         eclipse_sunlit_threshold=station_keeping.sunlitThreshold, scenario=scenario)

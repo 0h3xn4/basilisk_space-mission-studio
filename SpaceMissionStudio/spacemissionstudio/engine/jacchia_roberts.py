@@ -478,7 +478,11 @@ def make_module(start_utc: datetime, weather: SpaceWeather, planet_radius_m: flo
     import numpy as np
     from Basilisk.architecture import messaging, sysModel
 
+    from . import native_modules
+
     class JacchiaRobertsAtmosphere(sysModel.SysModel):
+        gravity = G_ZERO  # [m/s^2]
+
         def __init__(self):
             super().__init__()
             self.ModelTag = MODEL_TAG
@@ -530,4 +534,4 @@ def make_module(start_utc: datetime, weather: SpaceWeather, planet_radius_m: flo
                 payload.localTemp = found.temperature_k
                 out.write(payload, CurrentSimNanos, self.moduleID)
 
-    return JacchiaRobertsAtmosphere()
+    return native_modules.of(JacchiaRobertsAtmosphere)()

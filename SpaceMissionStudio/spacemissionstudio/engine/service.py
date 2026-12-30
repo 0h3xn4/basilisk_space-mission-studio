@@ -71,7 +71,6 @@ import math
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, UTC
-from functools import partial
 from pathlib import Path
 from collections.abc import Callable
 from typing import Any
@@ -96,7 +95,7 @@ from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAG
 from . import (approach, arms, atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, docking, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, finite_burn_controller, formation_control, frames, fsw, fsw_chain,
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, joint_loads, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                magnetic_dipole,
-               mid_step, mode_manager,
+               mid_step, mode_manager, native_modules,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                ephemerides, shadows, slosh, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .attitude_timeline import AttitudeTimelineReference
@@ -756,11 +755,6 @@ def _journal_disturbance_recorder(recorder, index: int, sc_config) -> None:
            build_journal.ENGINE_DEFAULT, "engine.service: the spacecraft's drag and radiation-pressure effectors")
     record(recorder, "logThinner.intervalS", recorder.logThinner.intervalS, build_journal.FIELD,
            "sim_settings.record_interval_s (0: every step)", unit="s")
-
-
-def _comms_attitude_mode(arbitrator) -> str:
-    """The attitude mode comms pointing holds now: "station" or "sun"."""
-    return "station" if arbitrator.activeComms else "sun"
 
 
 def _journal_power(panel, bus_sink, battery, index: int, power_config, sc_object, sun_link: str,
@@ -2645,13 +2639,13 @@ class SimulationService:
         except power_modes.PowerModeError as exc:
             raise SimulationServiceError(f"{sc_config.name}: budgets.run: {exc}") from exc
 
-    def _drive_bus_load(self, dyn_task_name: str, name: str, handle, attitude_mode: Callable[[], str]) -> None:
-        """Let the bus load follow the attitude mode ``attitude_mode()``
-        gives, in a run that changes it. Without hold powers there is
+    def _drive_bus_load(self, dyn_task_name: str, name: str, handle, source) -> None:
+        """Let the bus load follow the attitude mode of the module
+        ``source``, in a run that changes it. Without hold powers there is
         nothing to follow, and no module is added."""
         if handle.run_power is None or not handle.run_power.loads.holds:
             return
-        handle.bus_load_driver = power_modes.make_driver(f"{name}BusLoadDriver", handle.run_power, attitude_mode)
+        handle.bus_load_driver = power_modes.make_driver(f"{name}BusLoadDriver", handle.run_power, source)
         sim: Any = self.scSim  # built by now
         sim.AddModelToTask(dyn_task_name, handle.bus_load_driver, power_modes.DRIVER_PRIORITY)
 
@@ -3158,8 +3152,7 @@ class SimulationService:
             handle.plan_executor = execution.build(self, dyn_task_name, sc_config, nav, mu, self.plan,
                                                    handle.battery_module)
             guid_msg = handle.plan_executor.arbitrator.attGuidOutMsg
-            writer = handle.plan_executor.writer
-            self._drive_bus_load(dyn_task_name, sc_config.name, handle, lambda: writer.mode)
+            self._drive_bus_load(dyn_task_name, sc_config.name, handle, handle.plan_executor.writer)
             if fsw_links is not None:
                 fsw_links["guid"] = f"{handle.plan_executor.arbitrator.ModelTag}.attGuidOutMsg"
 
@@ -3232,7 +3225,7 @@ class SimulationService:
     def _mode_manager_class(self):
         """The mode manager, or the same in C++ for a run with cFS, where a command can set the mode."""
         if self.cfs is None:
-            return mode_manager.ModeManager
+            return native_modules.of(mode_manager.ModeManager)
         from ..cfs import mode_switch
 
         return mode_switch.make
@@ -4026,7 +4019,7 @@ class SimulationService:
                 sc_index=sc_index, links=fsw_links,
             )
             handle.comms_pointing_arbitrator = arbitrator
-            self._drive_bus_load(dyn_task_name, sc_config.name, handle, partial(_comms_attitude_mode, arbitrator))
+            self._drive_bus_load(dyn_task_name, sc_config.name, handle, arbitrator)
 
             mrp = fsw.build_mrp_feedback(
                 self.scSim, ctx.fsw_task_name, sc_config.name, arbitrator.attGuidOutMsg, handle.comms_veh_config_msg,

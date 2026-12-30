@@ -17,6 +17,54 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-30: the remaining modules of a step in C++ (decisions STEP-11 to STEP-14)
+
+**Two examples change, in the twelfth digit of a number.** 53 of the 55
+examples stay the same over 0.2 days, bit for bit, on a processor with
+AVX-512.
+
+| Template | Output | Largest change in 0.2 days |
+|---|---|---|
+| 31 | `landmark_navigation.position_error` | 2.2e-11 m |
+| 31 | `landmark_navigation.velocity_error` | 1.0e-14 m/s |
+| 56 | `pointing_modes.pointing_error_deg` | 1.4e-14 degrees |
+
+- **Over their whole length**, eleven longer examples ran in C++ and in
+  Python. These are 02, 20, 21, 26, 30, 31, 35, 36, 38, 42 and 49.
+  Template 31 differs by up to 1.4e-9 m in the position error after two days.
+  Templates 26, 35 and 36 differ in the last digit of the outputs that the entry
+  of STEP-1 to STEP-7 names.
+- **On a processor without AVX-512**, templates 30, 31, 51 and 52 change by
+  rounding too. The largest is the argument of perigee of template 52, by
+  2.3e-4 rad: the orbit is nearly a circle, so this angle is very sensitive.
+- Checked with `cpp/tests/test_native_modules.py`, which compares each module
+  with its Python version, and with runs of each template, before and after.
+  The golden files do not change.
+
+## 2026-12-30: the orbit controllers in C++ (decisions STEP-8 to STEP-10)
+
+**The formation examples and the geostationary one change by rounding.** The
+controllers of station keeping, formations, thrust and finite burns are in
+C++ now. NumPy rounds an arc tangent in another way than the C library.
+
+| Template | Largest change in 40 days, or its whole length |
+|---|---|
+| 03 | 8.1e-8 rad (true anomaly and argument of perigee) |
+| 05 | 2.8e-15 degrees (`phasing_keeping.separation_error`) |
+| 24 | 2.1e-15 degrees (the same) |
+| 29 | 3.3e-6 m (`roe_formation.roe`), 7.7e-8 m/day (`drag_da_rate`) |
+
+- **Not affected:** each other template, bit for bit.
+- **A formation of your own with the continuous control law** can change more.
+  Basilisk's law answers the last digit with a jump of millimetres. One run of
+  three days had a new target after the first. The old and the new controller
+  differed by up to 99 m on the way to it, and by 0.15 m at the end. The old
+  controller alone differed by up to 110 m between two processors.
+- **The impulsive control law** changes by less than 0.1 micrometres in three
+  days without the estimate of drag.
+- Checked with `cpp/tests/test_native_orbit_control.py` and with runs of each
+  template, before and after. The golden files do not change.
+
 ## 2026-12-30: the modules of each step in C++ (decisions STEP-1 to STEP-7)
 
 **On a processor with AVX-512, only the last digit of three outputs changes.**

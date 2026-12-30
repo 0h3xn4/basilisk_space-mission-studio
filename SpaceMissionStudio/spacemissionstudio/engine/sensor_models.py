@@ -197,6 +197,8 @@ def _make_modules():
     class GnssReceiverModule(_SensorModule):
         """A GNSS receiver (module docstring)."""
 
+        earthRadius, unit = EARTH_RADIUS_M, staticmethod(unit)  # for the module in C++
+
         def __init__(self, name: str, params: dict, record_interval_s: float):
             super().__init__(name, record_interval_s)
             self.settings = gnss_settings(params)
@@ -234,6 +236,8 @@ def _make_modules():
 
     class FineSunSensorModule(_SensorModule):
         """A fine sun sensor (module docstring)."""
+
+        umbra = UMBRA  # for the module in C++
 
         def __init__(self, name: str, params: dict, record_interval_s: float):
             super().__init__(name, record_interval_s)
@@ -278,6 +282,8 @@ def build(kind: str, name: str, params: dict, record_interval_s: float = 0.0):
     Basilisk)."""
     global _MODULES
     if _MODULES is None:
-        _MODULES = _make_modules()
+        from . import native_modules
+
+        _MODULES = tuple(native_modules.of(each) for each in _make_modules())
     gnss, fss = _MODULES
     return (gnss if kind == "gnss_receiver" else fss)(name, params, record_interval_s)

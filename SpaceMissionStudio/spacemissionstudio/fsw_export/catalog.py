@@ -122,14 +122,14 @@ LICENSE_FILE = "LICENSE"  # at the top of the Basilisk tree
 # and so is not exported (listed in the ICD). Keyed by the Python class or
 # module that implements it.
 NOT_EXPORTED = {
-    "ModeManager": "pointing mode switch (Python, engine.mode_manager)",
-    "_CommsPointingArbitrator": "comms-pointing mode switch (Python, engine.fsw)",
-    "StationKeepingController": "station keeping (Python, engine.orbit_maintenance)",
-    "PhasingKeepingController": "phasing keeping (Python, engine.orbit_maintenance)",
-    "ConstantFrameThrustController": "constant thrust (Python, engine.orbit_maintenance)",
-    "GeoStationKeepingController": "GEO station keeping (Python, engine.geo_station_keeping)",
-    "LibrationStationKeepingController": "libration station keeping (Python, engine.libration_station_keeping)",
-    "FormationControlBridge": "formation control bridge (Python, engine.formation_control)",
-    "_DownlinkGate": "downlink link gate (Python, engine.data_handling)",
-    "_DataLedger": "data ledger (Python, engine.data_handling)",
+    "ModeManager": "pointing mode switch (engine.mode_manager)",
+    "_CommsPointingArbitrator": "comms-pointing mode switch (engine.fsw)",
+    "StationKeepingController": "station keeping (engine.orbit_maintenance)",
+    "PhasingKeepingController": "phasing keeping (engine.orbit_maintenance)",
+    "ConstantFrameThrustController": "constant thrust (engine.orbit_maintenance)",
+    "GeoStationKeepingController": "GEO station keeping (engine.geo_station_keeping)",
+    "LibrationStationKeepingController": "libration station keeping (engine.libration_station_keeping)",
+    "FormationControlBridge": "formation control bridge (engine.formation_control)",
+    "_DownlinkGate": "downlink link gate (engine.data_handling)",
+    "_DataLedger": "data ledger (engine.data_handling)",
 }

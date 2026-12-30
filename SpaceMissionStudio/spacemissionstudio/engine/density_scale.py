@@ -45,6 +45,8 @@ import math
 import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 
+from . import native_modules
+
 #: Task priority: after the atmosphere models (390), before the drag effectors (100).
 PRIORITY = 385
 
@@ -90,6 +92,6 @@ class DensityScale(sysModel.SysModel):
 def attach(sim, task_name: str) -> DensityScale:
     """Add a :class:`DensityScale` to ``task_name``; the caller adds each
     spacecraft's atmosphere message with :meth:`DensityScale.add`."""
-    module = DensityScale()
+    module = native_modules.of(DensityScale)()
     sim.AddModelToTask(task_name, module, PRIORITY)
     return module

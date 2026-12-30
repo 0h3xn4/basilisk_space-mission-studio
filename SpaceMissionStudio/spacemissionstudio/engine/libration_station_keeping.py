@@ -57,7 +57,7 @@ from Basilisk.utilities import macros
 from .. import constants
 from ..config import registry
 from ..schema.scenario import LibrationStationKeepingConfig
-from . import build_journal, libration
+from . import build_journal, libration, native_orbit_control
 from .orbit_maintenance import G0_NOTE, LogThinner
 from .propellant_bookkeeping import apply_propellant_burn
 
@@ -293,7 +293,7 @@ def build_libration_station_keeping(scSim, task_name: str, tag: str, sc_object, 
     """One spacecraft's controller, its own ``extForceTorque`` effector, and their wiring. ``orbit_ic`` is the
     libration-point orbit to hold; ``epoch_utc`` the run's (or segment's) start, for the ephemeris. The caller
     has already added ``config.propellant_kg`` to the hub mass. ``sc_index`` is for the build journal only."""
-    controller = LibrationStationKeepingController(
+    controller = native_orbit_control.orbit_controller(LibrationStationKeepingController)(
         f"{tag}LibrationStationKeeping", str(orbit_ic.libration_system), libration.orbit_of(orbit_ic), config,
         dry_mass_kg, epoch_utc, scenario)
     effector = extForceTorque.ExtForceTorque()
@@ -304,7 +304,7 @@ def build_libration_station_keeping(scSim, task_name: str, tag: str, sc_object, 
     controller.scObject = sc_object
     if build_journal.enabled():
         _journal(controller, sc_object, sc_index)
-    scSim.AddModelToTask(task_name, effector)
+    scSim.AddModelToTask(task_name, effector, native_orbit_control.ORBIT_FORCE_PRIORITY)
     scSim.AddModelToTask(task_name, controller)
     return controller
 

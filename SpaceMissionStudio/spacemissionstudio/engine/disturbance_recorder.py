@@ -126,7 +126,9 @@ def DisturbanceRecorder(name, sc_object, mu, planet_state_msg, drag_effector, sr
     """A :class:`DisturbanceRecorderModule` (built on first use: Basilisk)."""
     global _MODULE
     if _MODULE is None:
-        _MODULE = _make_module()
+        from . import native_modules
+
+        _MODULE = native_modules.of(_make_module())
     return _MODULE(name, sc_object, mu, planet_state_msg, drag_effector, srp_effector, field_msg, dipole_a_m2,
                    record_interval_s)
 

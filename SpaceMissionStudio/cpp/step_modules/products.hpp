@@ -98,4 +98,24 @@ inline double hypot(double x, double y)
     return root + (((a - square) + b) + (aRest + bRest - squareRest)) / (2.0 * root);
 }
 
+/// @brief The length of a vector, correctly rounded as Python's `math.hypot` is: the squares and their sum with their
+/// rounding errors, the square root and one correction.
+inline double hypot(const Vector& v)
+{
+    double high = 0.0, low = 0.0; // the sum of the squares, and what its roundings left out
+    for (const double x : v) {
+        const double square = x * x;
+        const double next = high + square;
+        const double part = next - high;
+        low += (high - (next - part)) + (square - part) + std::fma(x, x, -square);
+        high = next;
+    }
+    const double root = std::sqrt(high + low);
+    if (root == 0.0 || !std::isfinite(root)) {
+        return root;
+    }
+    const double square = root * root;
+    return root + ((high - square) + (low - std::fma(root, root, -square))) / (2.0 * root);
+}
+
 } // namespace sms::steps

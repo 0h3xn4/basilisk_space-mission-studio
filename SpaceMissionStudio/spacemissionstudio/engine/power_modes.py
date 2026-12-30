@@ -261,24 +261,31 @@ class RunPower:
         return index[np.clip(at, 0, len(index) - 1)]
 
 
-def make_driver(name: str, run_power: RunPower, attitude_mode):
+def make_driver(name: str, run_power: RunPower, source):
     """The module that keeps ``run_power``'s sink at the hold power of the
     attitude mode the spacecraft is in, for a run that changes it (comms
-    pointing, an operations plan). ``attitude_mode`` returns that mode."""
+    pointing, an operations plan). ``source`` is the module that chooses
+    the mode: its ``attitudeMode``, one of its ``attitudeModes``."""
     from Basilisk.architecture import sysModel
+
+    from . import native_modules
 
     class BusLoadDriver(sysModel.SysModel):
         def __init__(self):
             super().__init__()
             self.ModelTag = name
+            self.runPower, self.source, self.names = run_power, source, list(source.attitudeModes)
+
+        def follow(self, mode: str) -> None:
+            """The bus load of the attitude mode ``mode``."""
+            if mode != self.runPower.attitude_mode:
+                self.runPower.attitude_mode = mode
+                self.runPower.apply()
 
         def Reset(self, CurrentSimNanos):
             self.UpdateState(CurrentSimNanos)
 
         def UpdateState(self, CurrentSimNanos):
-            mode = attitude_mode()
-            if mode != run_power.attitude_mode:
-                run_power.attitude_mode = mode
-                run_power.apply()
+            self.follow(self.source.attitudeMode)
 
-    return BusLoadDriver()
+    return native_modules.of(BusLoadDriver)()

@@ -10,7 +10,7 @@ packaging/legal/licences.py from the package's contents; do not edit it by hand.
   Source: https://github.com/AVSLab/basilisk
   Licence text: LICENSE inside spacemissionstudio/fsw_export/basilisk_fsw_sources.zip
 
-* GMAT Jacchia-Roberts atmosphere (ported to Python) GMAT R2026a, 0h3xn4/GMAT_forked cecc225
+* GMAT Jacchia-Roberts atmosphere (ported to Python and C++) GMAT R2026a, 0h3xn4/GMAT_forked cecc225
   Licence: Apache-2.0
   Copyright: 2002-2026 United States Government as represented by the Administrator of the National Aeronautics and Space Administration
   Source: https://github.com/0h3xn4/GMAT_forked/blob/cecc225/src/base/solarsys/JacchiaRobertsAtmosphere.cpp
@@ -137,7 +137,7 @@ ISC License
  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 
---- spacemissionstudio/engine/GMAT_LICENSE.txt (GMAT Jacchia-Roberts atmosphere (ported to Python), Gravity fields GRGM900C (Moon) and MGNP180U (Venus), from GMAT) [14906b9901e3] ---
+--- spacemissionstudio/engine/GMAT_LICENSE.txt (GMAT Jacchia-Roberts atmosphere (ported to Python and C++), Gravity fields GRGM900C (Moon) and MGNP180U (Venus), from GMAT) [14906b9901e3] ---
 
 Apache License
                                     Version 2.0, January 2004
