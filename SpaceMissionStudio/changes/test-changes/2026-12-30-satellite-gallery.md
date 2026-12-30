@@ -15,3 +15,4 @@
   is now `test_a_satellite_of_the_gallery_is_recorded_as_a_preset`.
 - `tests/data/scenario_hashes.json`: template 22, for its description.
 - `tests/test_scenario_files.py`: a mesh of the app is copied at a save.
+- `tests/gui/test_mission_guide.py`: the empty Spacecraft page's new words.

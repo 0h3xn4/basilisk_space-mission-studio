@@ -2724,7 +2724,6 @@ class SpacecraftEditorDialog(QDialog):
         layout.addWidget(intro)
         self.model_summary = ModelSummary()
         layout.addWidget(self.model_summary)
-        row = QHBoxLayout()
         self.open_model_button = QPushButton("Open 3D model editor...")
         self.open_model_button.clicked.connect(self._on_open_model_editor)
         self.apply_model_button = QPushButton("Apply the model")
@@ -2738,11 +2737,8 @@ class SpacecraftEditorDialog(QDialog):
                                                 "first, and Undo takes it back.")
         self.choose_satellite_button.clicked.connect(self.satellite_requested)
         self.choose_satellite_button.setVisible(self._embedded)  # a dialog's own edits are not in the scenario yet
-        for button in (self.open_model_button, self.choose_satellite_button, self.apply_model_button,
-                       self.remove_model_button):
-            row.addWidget(button)
-        row.addStretch(1)
-        layout.addLayout(row)
+        layout.addWidget(flow_row(self.open_model_button, self.choose_satellite_button, self.apply_model_button,
+                                  self.remove_model_button))  # four do not fit side by side on a narrow page
         from .model_analyses_editor import ModelAnalysesGroup
 
         config = self._init_config
