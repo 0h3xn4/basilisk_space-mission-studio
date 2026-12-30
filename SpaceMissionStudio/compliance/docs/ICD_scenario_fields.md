@@ -1497,7 +1497,7 @@ The battery, the array's sections and the firmware's limits on the power bench (
 
 ## PresetRecord
 
-A spacecraft made from one of SpaceMissionStudio's presets (**New from template...**, engine.spacecraft_templates; the transparency plan, Phase 5b): the preset's name and every number it gave the spacecraft as added (:func:`number_fields`, its name and orbit left out: the orbit is set after), so a value still as the preset gave it can be told from one changed since, whatever later versions do to the preset.
+A spacecraft made from one of SpaceMissionStudio's presets (**Choose a satellite...**, engine.satellite_gallery; the transparency plan, Phase 5b): the preset's name and every number it gave the spacecraft as added (:func:`number_fields`, its name and orbit left out: the orbit is set after), so a value still as the preset gave it can be told from one changed since, whatever later versions do to the preset.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|

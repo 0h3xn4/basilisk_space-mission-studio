@@ -29,7 +29,9 @@ relative to the scenario's folder into the new folder, at the same
 relative path, so the saved scenario finds them (:func:`plan_copy`,
 :func:`copy_files`). The rules:
 
-- an absolute path stays as it is, and nothing is copied for it;
+- an absolute path stays as it is, and nothing is copied for it, but for a
+  file of the app itself (a satellite of the gallery with a mesh): a save,
+  also in the same folder, copies it, since the app may move or change;
 - a file already in the new folder with the same SHA-256 is not copied
   again;
 - a different file at that place is not overwritten unless the caller
@@ -168,22 +170,34 @@ def _own_root(old_dir: Path) -> Path | None:
     return TEMPLATES_DIR.parent if _same_folder(old_dir, TEMPLATES_DIR) else None
 
 
+def _app_file(given: str) -> PurePath | None:
+    """Where ``given``, the absolute path of a file of the app's
+    ``scenarios`` folder, is in it; None for any other path."""
+    from .scenarios.catalog import TEMPLATES_DIR
+
+    path = Path(given).expanduser()
+    if not path.is_absolute() or not _inside(path, TEMPLATES_DIR.parent):
+        return None
+    return PurePath(path.resolve().relative_to(TEMPLATES_DIR.parent.resolve()))
+
+
 def plan_copy(scenario, old_dir, new_dir) -> CopyPlan:
     """The copy of ``scenario``'s own files (those named relative to its
-    folder) from ``old_dir`` into ``new_dir``. Nothing is copied: see
-    :func:`copy_files`. An empty plan when both are the same folder."""
+    folder) from ``old_dir`` into ``new_dir``, and of the app's files that
+    it names. Nothing is copied: see :func:`copy_files`. When both are the
+    same folder, only the app's files are in the plan."""
     old_dir, new_dir = Path(old_dir), Path(new_dir)
     plan = CopyPlan(old_dir, new_dir)
-    if _same_folder(old_dir, new_dir):
-        return plan
+    stays = _same_folder(old_dir, new_dir)
     own_root = _own_root(old_dir)
     seen = set()
     for role, _owner, _attribute, given, from_scenario in references(scenario):
-        if not from_scenario or Path(given).expanduser().is_absolute():
+        of_app = _app_file(given) if from_scenario else None
+        if of_app is None and (stays or not from_scenario or Path(given).expanduser().is_absolute()):
             continue
         source = resolve(given, old_dir)
-        relative = PurePath(os.path.normpath(Path(given).expanduser()))
-        saved = given
+        relative = of_app or PurePath(os.path.normpath(Path(given).expanduser()))
+        saved = given if of_app is None else of_app.as_posix()
         if relative.parts and relative.parts[0] == "..":
             if own_root is None or not _inside(source, own_root):
                 plan.files.append(OwnFile(role, given, source, None, given, OUTSIDE))

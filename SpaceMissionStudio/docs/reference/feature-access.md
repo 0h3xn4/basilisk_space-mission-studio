@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 289 |
+| OK | 290 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 308 |
+| All | 309 |
 
 The audit fixed these items:
 
@@ -149,7 +149,8 @@ targets from a CSV or GeoJSON file.
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
 | Add a spacecraft | Tools › Scenario › Add spacecraft (`scenario.add_spacecraft`); **Scenario › Spacecraft** › Add | [§5](../../USER_MANUAL.md#building-your-own-scenario-step-by-step) | `tests/gui/test_feature_access_gui.py::test_the_scenario_commands_click_the_pages_buttons` | Fixed (FA-3) |
-| A spacecraft from a ready-made one | Tools › Scenario › New spacecraft from template... (`scenario.spacecraft_from_template`) | [§5](../../USER_MANUAL.md#building-your-own-scenario-step-by-step) | `tests/gui/test_spacecraft_template_dialog.py` | Fixed (FA-3) |
+| A spacecraft from a ready-made one | Tools › Scenario › New spacecraft from the satellite gallery... (`scenario.spacecraft_from_template`); **Scenario › Spacecraft** › Choose a satellite... | [The satellite gallery](../user-manual/satellite-gallery.md) | `tests/gui/test_satellite_gallery_dialog.py` | Fixed (FA-3) |
+| Swap a spacecraft's satellite for another | **Scenario › Spacecraft › (name) › 3D model** › Choose another satellite... | [The satellite gallery](../user-manual/satellite-gallery.md#put-another-satellite-in-place-of-yours) | `tests/gui/test_satellite_gallery_dialog.py` | OK |
 | Walker constellation | Tools › Scenario › Generate Walker constellation... (`scenario.generate_constellation`) | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_constellation_dialog.py` | Fixed (FA-3) |
 | Phasing formation | Tools › Scenario › Generate phasing formation... (`scenario.generate_phasing_formation`) | [§13](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_phasing_formation_dialog.py` | Fixed (FA-3) |
 | ROE formation | Tools › Scenario › Generate ROE formation... (`scenario.generate_roe_formation`) | [§13](../../USER_MANUAL.md#formations-in-relative-orbital-elements) | `tests/gui/test_roe_formation_dialog.py` | Fixed (FA-3) |
@@ -510,7 +511,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `config_file` | Scenario › Assumptions picks the file in a file dialog | OK |
 | `fsw_exports[]` (`spacecraft`, `path`, `config_digest`, `exported_utc`, `basilisk_revision`, `parts`) | Written by Software › Projects › Export...; a record, not an input | OK |
 | `value_marks[]` (7 fields) | Written by a form's compute buttons and Give a reason... | OK |
-| `presets[]` (4 fields) | Written by New from template... | OK |
+| `presets[]` (4 fields) | Written by Choose a satellite... | OK |
 | `imports[]` (9 fields) | Written by an import from a CCSDS or IDM-CIC file | OK |
 | `meshes[]` of a 3D model (4 fields), a part's `mesh_index` and `mesh_group` | Set by Import mesh... and the units and axis it asks for; a mesh goes with its last part | OK |
 | `source_id` of a part, an equipment item and a budget item | The item's ID in an imported IDM-CIC model | OK |

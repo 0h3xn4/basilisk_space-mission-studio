@@ -232,36 +232,26 @@ def test_the_note_says_what_an_edit_changes(editor, qtbot):
     assert note.status == "computed" and not note.consequence_label.isVisibleTo(orbit)
 
 
-def test_new_from_template_records_the_preset(qtbot, monkeypatch):
-    """New from template... adds the spacecraft and records its preset;
+def test_a_satellite_of_the_gallery_is_recorded_as_a_preset(qtbot, monkeypatch):
+    """Choose a satellite... adds the spacecraft and records its preset;
     the spacecraft's page says how many values are as the preset gave
     them, and a change shows."""
     from PySide6.QtWidgets import QDialog
 
-    from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
-    from spacemissionstudio.gui import spacecraft_template_dialog
+    from spacemissionstudio.gui.satellite_gallery_dialog import SatelliteGalleryDialog
     from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
     from spacemissionstudio.schema import load_scenario
 
-    class _Picker:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def exec(self):
-            return QDialog.DialogCode.Accepted
-
-        def selected_template(self):
-            return SPACECRAFT_TEMPLATES[1]
-
-    monkeypatch.setattr(spacecraft_template_dialog, "SpacecraftTemplateDialog", _Picker)
+    monkeypatch.setattr(SatelliteGalleryDialog, "exec",
+                        lambda self: self.choose("sun-150") or QDialog.DialogCode.Accepted)
     editor = ScenarioEditorWidget()
     qtbot.addWidget(editor)
     editor.from_scenario(load_scenario(next(_TEMPLATES.glob("19_*.json"))))
-    editor.spacecraft_list.new_from_template_button.click()
+    editor.spacecraft_list.choose_satellite_button.click()
     qtbot.waitUntil(lambda: editor._spacecraft_nodes[-1].form is not None)
     editor.revalidate()
     (record,) = editor.draft_scenario().presets
-    assert record.preset == SPACECRAFT_TEMPLATES[1].name and record.spacecraft == editor._spacecraft_nodes[-1].config.name
+    assert record.preset == "Sun observatory, 150 kg" and record.spacecraft == editor._spacecraft_nodes[-1].config.name
     form = editor._spacecraft_nodes[-1].form
     assert form.preset_label.isVisibleTo(form)
     assert form.preset_label.text() == (f"From preset {record.preset}: {len(record.values)} of {len(record.values)} "
