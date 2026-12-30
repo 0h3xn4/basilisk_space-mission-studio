@@ -271,7 +271,7 @@ def test_the_scenario_commands_click_the_pages_buttons(window, qapp, quiet_dialo
         window.commands.action(command_id).trigger()
         qapp.processEvents()
     assert opened == ["WalkerConstellationDialog", "PhasingFormationDialog", "RoeFormationDialog",
-                      "SpacecraftTemplateDialog"]
+                      "SatelliteGalleryDialog"]
 
 
 def test_the_run_exports_are_in_the_file_menu_while_a_run_is_shown(window, qapp, monkeypatch):

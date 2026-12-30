@@ -209,6 +209,16 @@ def _script_import(tmp_path):
 
 
 # Every QDialog class of the GUI: "module.Class" -> a factory taking tmp_path.
+def _satellite_gallery(_path):
+    from spacemissionstudio.engine import satellite_gallery as gallery
+    from spacemissionstudio.gui.satellite_gallery_dialog import SatelliteGalleryDialog
+
+    own = gallery.new_spacecraft(gallery.SATELLITES[0].variants[0], "sat-1")
+    dialog = SatelliteGalleryDialog(gallery.Setup(), own)  # a swap: the fuller of its two forms
+    dialog.choose("earth-observation-150", everything=True)
+    return dialog
+
+
 _FACTORIES = {
     "help_dialog.ManualDialog": _simple("help_dialog", "ManualDialog"),
     "help_dialog.ImageViewer": _image_viewer,
@@ -254,8 +264,7 @@ _FACTORIES = {
     "startup_fetch_dialog.StartupFetchDialog": _simple("startup_fetch_dialog", "StartupFetchDialog"),
     "sensor_actuator_editor._ItemEditorDialog": _sensor_dialog,
     "facet_editor.BoxFacetDialog": _simple("facet_editor", "BoxFacetDialog"),
-    "spacecraft_template_dialog.SpacecraftTemplateDialog": _simple("spacecraft_template_dialog",
-                                                                   "SpacecraftTemplateDialog"),
+    "satellite_gallery_dialog.SatelliteGalleryDialog": _satellite_gallery,
     "roe_formation_dialog.RoeFormationDialog": _formation("roe_formation_dialog", "RoeFormationDialog"),
     "template_wizard.TemplateCustomizeWizard": _wizard("33"),
     "firmware_wizard.FirmwareWizard": _firmware_wizard,

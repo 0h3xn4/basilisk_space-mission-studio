@@ -75,8 +75,9 @@ actuators. They follow any pointing mode with the same controller as
 reaction wheels. They need a short **Dynamics step**: the run, and
 **Scenario checks**, tell you the largest step that they accept.
 
-**New from template...** under the **Spacecraft** list gives a complete
-150, 300 or 500 kg spacecraft, with sensors, wheels and torque rods.
+**Choose a satellite...** under the **Spacecraft** list gives a complete
+satellite of 100 to 500 kg, most of them with sensors, wheels and torque
+rods ([The satellite gallery](satellite-gallery.md)).
 
 A spacecraft from IDM-CIC brings its own devices. The import finds the
 star trackers, gyros, sun sensors, magnetometers, reaction wheels and

@@ -37,8 +37,9 @@ from an empty scenario.
    - set **Duration [days]** to 1.
 5. Keep the atmosphere on the bundled, real space-weather data.
 6. Click **Spacecraft** in the scenario tree, then **Add**.
-   To start from a 150, 300 or 500 kg preset, click
-   **New from template...** instead.
+   To pick any satellite of the examples by its picture, click
+   **Choose a satellite...** instead
+   ([The satellite gallery](satellite-gallery.md)).
 7. On the spacecraft's **Orbit** page, set the orbit. Use one of
    these:
 

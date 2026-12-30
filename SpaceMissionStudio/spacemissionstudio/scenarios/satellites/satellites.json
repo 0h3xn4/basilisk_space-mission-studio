@@ -1,0 +1,679 @@
+{
+ "satellites": {
+  "survey-100": {
+   "mass_kg": 100.0,
+   "size_m": [
+    1.63,
+    3.08,
+    1.03
+   ],
+   "bus_m": [
+    0.775,
+    0.775,
+    0.775
+   ],
+   "parts": 181,
+   "model_sha256": "0d3760fa7415632f45d675edc12c3d5021def29e8a6a1da955ae77f810d125ef"
+  },
+  "budget-imager-110": {
+   "mass_kg": 110.3,
+   "size_m": [
+    1.1,
+    3.59,
+    1.34
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 159,
+   "model_sha256": "31bd8146ea68bb3775d022cbae9a813d99e388ce84f4419533b0750a3ceadebc"
+  },
+  "earth-observation-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.41,
+    1.41,
+    3.22
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 222,
+   "model_sha256": "1cae6ebfd2ac27242068dfcb54ca75abddf6804fec385204bc0ba59efc51f902"
+  },
+  "earth-observation-thermal-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.45,
+    0.91,
+    2.5
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 177,
+   "model_sha256": "c97f99f1d2e648a678d9093d795b44ead373d6c3894d5fac3e05fca1ab06c47c"
+  },
+  "imager-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.66,
+    3.35,
+    1.32
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 193,
+   "model_sha256": "b295c115719bceeac68642fc007e24bcce9d14ff3295418dbd019b29e40a26a6"
+  },
+  "relay-imager-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.84,
+    3.35,
+    1.32
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 224,
+   "model_sha256": "3382c1266f7272ed3aaf7cc7c9ebfab5ee46ec46d45abc36d8fadc959bec479d"
+  },
+  "turning-imager-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.34,
+    1.44,
+    3.64
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 195,
+   "model_sha256": "e2924fd9f553f66488dd47f79a15f9e805a07d778d0b86a58df1285cef126ab8"
+  },
+  "ship-tracker-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.66,
+    3.35,
+    1.44
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 201,
+   "model_sha256": "55ede6d3d0ba481477cbfe752ebdab89425427ae86be1d4bb2fddb96c001072f"
+  },
+  "radar-pair-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    2.27,
+    3.37,
+    1.66
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 168,
+   "model_sha256": "ae8440cc5f81afa368d5d6a4ebb49b5ab074f8511fec8e46598b9d594531b330"
+  },
+  "imager-300": {
+   "mass_kg": 300.0,
+   "size_m": [
+    1.86,
+    1.83,
+    7.2
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 223,
+   "model_sha256": "003dd54c7f9e802039d701f14f6d085d23d2659799aab9b1445f48b50de27237"
+  },
+  "radar-500": {
+   "mass_kg": 500.0,
+   "size_m": [
+    3.56,
+    5.71,
+    1.88
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.6
+   ],
+   "parts": 225,
+   "model_sha256": "e58864d3d8ed4832b151df1b81702286651af3e2f567ff0331c6505e6909b8fb"
+  },
+  "array-antenna-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.12,
+    1.43,
+    1.11
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 159,
+   "model_sha256": "787604895591423fcb8b2167d5d762c5cad3e92fce1c2951c9421d7e81a6d1af"
+  },
+  "constellation-180": {
+   "mass_kg": 180.0,
+   "size_m": [
+    1.41,
+    4.07,
+    1.1
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 136,
+   "model_sha256": "0f331276c137a49531e5dad0cee5d54d70a9cc0b1f836c0d86177647d1f4daa2"
+  },
+  "geostationary-500": {
+   "mass_kg": 500.0,
+   "size_m": [
+    3.58,
+    8.66,
+    2.49
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.6
+   ],
+   "parts": 329,
+   "model_sha256": "432647feb5f219aad01da681a2237ff42b3fb0f426426129854eea5985ddca06"
+  },
+  "orbit-raiser-500": {
+   "mass_kg": 500.0,
+   "size_m": [
+    1.48,
+    6.83,
+    2.37
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.6
+   ],
+   "parts": 244,
+   "model_sha256": "e43f62f47c839704fb333f6b90c2a7e057a753bffc7cda34fa2c1f315471b72c"
+  },
+  "electric-120": {
+   "mass_kg": 120.0,
+   "size_m": [
+    1.5,
+    3.83,
+    1.2
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 174,
+   "model_sha256": "3f52b28de26269b8264c35a50ea58be3a6af8115e8345e2072f7937ef3f67f59"
+  },
+  "electric-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.5,
+    3.91,
+    1.2
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 177,
+   "model_sha256": "c8235454dd2f4f1008b8a4438efe0c758f1319687d4085f7a4d3a79443348f90"
+  },
+  "atmosphere-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    0.95,
+    3.35,
+    1.7
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 200,
+   "model_sha256": "ce27d423588f01c528f0cb71cb341f7e07252258b481bf50a78e4d1cc5b80b4c"
+  },
+  "air-density-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    0.86,
+    1.53,
+    1.34
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 145,
+   "model_sha256": "a13574115b39f5928f4527e664d122499e18459fac6cd785df55b0f392df0fd4"
+  },
+  "star-photometer-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.8,
+    3.35,
+    1.06
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 169,
+   "model_sha256": "13c11d0b88ba54115841b07a2faf8dcd4c7990612d89d93cd29bdd9a186ba520"
+  },
+  "cylinder-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    2.25,
+    0.92,
+    1.64
+   ],
+   "bus_m": [
+    0.9,
+    0.9,
+    1.0
+   ],
+   "parts": 157,
+   "model_sha256": "de2f557318d8f6ff57324a2a7bab6c38ac9a881125e3fbaaee35da234a24e9bf"
+  },
+  "star-telescope-300": {
+   "mass_kg": 300.0,
+   "size_m": [
+    2.48,
+    5.31,
+    1.56
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 203,
+   "model_sha256": "ff5d1850177f10dcc343db6c91449ab0171e44e2b01a69c99a47a8cca75e9bbd"
+  },
+  "star-telescope-500": {
+   "mass_kg": 500.0,
+   "size_m": [
+    2.48,
+    5.31,
+    1.66
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.6
+   ],
+   "parts": 205,
+   "model_sha256": "dba4bc76568f8e5504552e9a8e88dcec1663ddaf75f8f1e3ea1262aaf9011aa1"
+  },
+  "moon-telescope-300": {
+   "mass_kg": 300.0,
+   "size_m": [
+    1.83,
+    5.03,
+    2.5
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 190,
+   "model_sha256": "f82d85cd63cf8ee30ac46f41cd7c26d2d2d84d6f0dc9bd4ce70e3b9d9b5759e0"
+  },
+  "ranging-400": {
+   "mass_kg": 400.0,
+   "size_m": [
+    1.61,
+    5.31,
+    2.14
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 203,
+   "model_sha256": "a67fac4892acb387f97e10fa0eae6052b6735072fe93e834934adb0e5ea7532a"
+  },
+  "geodesy-500": {
+   "mass_kg": 500.0,
+   "size_m": [
+    1.06,
+    1.04,
+    2.36
+   ],
+   "bus_m": [
+    1.0,
+    1.0,
+    2.0
+   ],
+   "parts": 135,
+   "model_sha256": "2ef027162efa76dae6ef571c3a48bb7f084e5d6e39ee757a2ca7fda41a220782"
+  },
+  "radiation-belts-500": {
+   "mass_kg": 500.0,
+   "size_m": [
+    5.1,
+    5.71,
+    2.41
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.6
+   ],
+   "parts": 208,
+   "model_sha256": "74686900916f4496ad35d2f1da9929d77cbd30986d9604c0c09df1cc21656994"
+  },
+  "sun-100": {
+   "mass_kg": 100.0,
+   "size_m": [
+    1.71,
+    2.42,
+    1.32
+   ],
+   "bus_m": [
+    0.85,
+    0.85,
+    1.04
+   ],
+   "parts": 153,
+   "model_sha256": "0bf9fd36e0ca409d99f50f435ff94a6e74970cafc3e2d0d6cda38ce0cf379884"
+  },
+  "sun-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.66,
+    2.46,
+    1.37
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 154,
+   "model_sha256": "efa7e771b14697c7866ce64d72842f10d07683f01fc5a6c9223ef57444dc2e85"
+  },
+  "body-cells-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.08,
+    1.43,
+    1.46
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 154,
+   "model_sha256": "cc7520941d0f3f39994e0b613b3b3a41b6c9cd37ab66a02596089ff994cbb832"
+  },
+  "sun-thermal-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.66,
+    2.51,
+    1.36
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 141,
+   "model_sha256": "2707517c53472218a0bafc9a18263a50572668f855cec6260182459d0692bbc6"
+  },
+  "sun-300": {
+   "mass_kg": 300.0,
+   "size_m": [
+    2.06,
+    3.7,
+    1.96
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 155,
+   "model_sha256": "7eb8f96e0048eabab312b4d152e5f20d85577665cd03c70b2c08d3102dd13c47"
+  },
+  "boom-array-300": {
+   "mass_kg": 300.0,
+   "size_m": [
+    1.65,
+    3.49,
+    2.03
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 156,
+   "model_sha256": "408174d37649aa2a3a8b40a653a6088e82115aeec7acf0a8642673322ad69f39"
+  },
+  "flexible-wings-300": {
+   "mass_kg": 300.0,
+   "size_m": [
+    2.06,
+    6.0,
+    2.02
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 249,
+   "model_sha256": "3b0ab6758bcd019ee2445d5942dd71546d09819ffbd73566becb2864ac838265"
+  },
+  "octagonal-300": {
+   "mass_kg": 300.0,
+   "size_m": [
+    1.92,
+    5.55,
+    1.82
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.4
+   ],
+   "parts": 240,
+   "model_sha256": "e55c7d46bec3ed52bf2c6f9bbe178fb951e185ae41584544406c35b5be858740"
+  },
+  "design-check-300": {
+   "mass_kg": 300.0,
+   "size_m": [
+    1.63,
+    4.24,
+    1.95
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 205,
+   "model_sha256": "b88cf9ea7b5c8b51b0d0370e8fe0d514ac69182b6221ad0264c7080851704c57"
+  },
+  "sun-500": {
+   "mass_kg": 500.0,
+   "size_m": [
+    2.06,
+    5.08,
+    2.08
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.6
+   ],
+   "parts": 183,
+   "model_sha256": "456690730ad2e297709b0ec0477dfc6608e1e9e438ae8658a560d17772614bcb"
+  },
+  "planet-probe-300": {
+   "mass_kg": 300.0,
+   "size_m": [
+    2.12,
+    5.51,
+    2.27
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 216,
+   "model_sha256": "bb8f4bde05577023071a0ea10ce84e599af33888905bda38feb94aa8a1cebc0c"
+  },
+  "asteroid-probe-300": {
+   "mass_kg": 300.0,
+   "size_m": [
+    2.12,
+    5.51,
+    2.27
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 229,
+   "model_sha256": "1ac794afde95a0e24a93a3d16675dd69ee4b99e10d91c89cfa238dda3cb81501"
+  },
+  "sunshield-500": {
+   "mass_kg": 500.0,
+   "size_m": [
+    2.66,
+    3.4,
+    3.2
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.6
+   ],
+   "parts": 224,
+   "model_sha256": "368d45927e3c6d3290d3ada6464902860000ae22ad8041227c34b3bc3c31f196"
+  },
+  "arm-client-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.34,
+    1.44,
+    3.55
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 177,
+   "model_sha256": "2cdf7a2b42875138ec26169b16f7d7f56b349cff4c1ac2963c3daed1562a8a2b"
+  },
+  "opening-wings-150": {
+   "mass_kg": 150.0,
+   "size_m": [
+    1.12,
+    0.87,
+    3.55
+   ],
+   "bus_m": [
+    0.8,
+    0.8,
+    1.0
+   ],
+   "parts": 190,
+   "model_sha256": "e5992eaab12ab150da9c073865e884a39b7c185b2cf3b010651d8576ee7464bc"
+  },
+  "rendezvous-330": {
+   "mass_kg": 330.0,
+   "size_m": [
+    1.62,
+    5.31,
+    1.95
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 199,
+   "model_sha256": "234044c4508f9a89860ceb1a47d30e78d40d4be8aa5cd1a2a38296653634065f"
+  },
+  "servicer-330": {
+   "mass_kg": 330.0,
+   "size_m": [
+    3.91,
+    1.37,
+    5.61
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 196,
+   "model_sha256": "3640f693d4159ba51495a508f092f6dcb9c7af171fe778bbd24139fcf1beef16"
+  },
+  "carrier-330": {
+   "mass_kg": 330.0,
+   "size_m": [
+    1.66,
+    1.25,
+    5.61
+   ],
+   "bus_m": [
+    1.2,
+    1.2,
+    1.5
+   ],
+   "parts": 178,
+   "model_sha256": "6f2ed8e41b720aa875633890160b3ceccc1e55b501926365e5c39049def006ce"
+  }
+ }
+}

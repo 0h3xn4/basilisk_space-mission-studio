@@ -344,7 +344,8 @@ def capture(out: Path, theme: str) -> int:
     from spacemissionstudio.gui.firmware_wizard import FirmwareWizard
     from spacemissionstudio.gui.sil_dialog import SilRunDialog
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
-    from spacemissionstudio.gui.spacecraft_template_dialog import SpacecraftTemplateDialog
+    from spacemissionstudio.engine.satellite_gallery import Setup
+    from spacemissionstudio.gui.satellite_gallery_dialog import SatelliteGalleryDialog
     from spacemissionstudio.gui.startup_fetch_dialog import StartupFetchDialog
     from spacemissionstudio.gui.template_wizard import TemplateCustomizeWizard, get_wizard_spec
 
@@ -384,7 +385,7 @@ def capture(out: Path, theme: str) -> int:
                     "dialog_mission_sequence_step", size=(820, 640))
     dialog_shot(_DispersionEditorDialog(names, parent=window), "dialog_monte_carlo_dispersion", size=(760, 560))
     dialog_shot(ModelEditorDialog(sc.model, spacecraft_name=sc.name), "dialog_3d_model", settle_s=5.0)
-    dialog_shot(SpacecraftTemplateDialog(window), "dialog_spacecraft_preset", size=(820, 560))
+    dialog_shot(SatelliteGalleryDialog(Setup(), parent=window), "dialog_satellite_gallery", size=(1160, 780))
     dialog_shot(WalkerConstellationDialog([t for t in names], parent=window), "dialog_walker_constellation",
                 size=(820, 640))
     dialog_shot(PhasingFormationDialog(names, parent=window, spacecraft=scenario.spacecraft), "dialog_phasing_formation",
