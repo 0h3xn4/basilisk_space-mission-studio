@@ -156,7 +156,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 46 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 47 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -196,7 +196,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 46,
+  "schema_version": 47,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -218,7 +218,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 46.
+The scenario file's `schema_version` is currently 47.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -265,6 +265,7 @@ The scenario file's `schema_version` is currently 46.
 | 44 | A docking can have `port_1_segment`, the name of a segment of an arm or a boom of spacecraft 1 that carries its port. `port_1_b_m`, `axis_1_b` and `up_1_b` are then in the body frame with every joint at zero. `separation_speed_m_s` must then be 0. Written only when set (decisions MB-30 to MB-33) | 2.35.0 or earlier |
 | 45 | The optional `payloads`, the instruments that the mission is flown for: `version` (of the section: the lowest one that its kinds need, 1 for `optical`, 2 for `radar`, 3 for `infrared`, 4 for `receiver`, 5 for `occultation`, 6 for `altimeter`, 7 for `surveillance`, 8 for `broadband`) and `items`, each with `name`, `kind`, `spacecraft` (names; empty: all), `equipment` or `boresight_b`, `along_b`, `altitude_km` [km], `off_nadir_deg` [deg], `power_w` and `standby_power_w` [W], `duty_cycle`, and one record under the name of its kind (`optical`, a camera with its `bands`; `radar`, an imaging radar; `infrared`, a thermal infrared camera with its `bands`; `receiver`, a receiver for the signals of ships, aircraft or devices, with its `regions`; `occultation`, a receiver of weather profiles from navigation satellites; `altimeter`, a radar or laser altimeter; `surveillance`, a camera for other satellites and debris, with its `targets`; `broadband`, an antenna with several beams for users on the ground, with its `places`). A new kind steps the section's version. Written only when there is one (decisions PAY-1 to PAY-6 and PAY-10) | 2.36.0 or earlier |
 | 46 | A spacecraft can have a `ground_link`: `interval_s`, the time between two telemetry packets of a kind; `packets` with a `packet`, its own `interval_s` and `sent`; `commands` with a `command` of the flight software program and its `arguments` (`name`, `unit`, `minimum`, `maximum`). Written only when set. It changes no result (decision GL-18) | 2.36.0 or earlier |
+| 47 | The module `designedController` in a spacecraft's `flight_software.chain`, a controller of the user's own, with its table `design`: `law` (`axes`, `matrix` or `states`), the gains `kp` [N*m/rad], `kd` [N*m*s/rad] and `ki` [N*m/(rad*s)] about each axis with `integral_limit_deg_s` [deg*s], the gain `matrix`, the `states` (`a`, `b`, `c`, `d`, `sample_time_s` [s]), the `filters` (`kind`, `frequency_hz` [Hz], `axes`, `damping`, `depth`, `pole_hz` [Hz]), `deadband_deg` [deg], `deadband_rate_deg_s` [deg/s], `max_torque_n_m` and `known_torque_n_m` [N*m], `gyroscopic` and `reference_acceleration`. Written only when set (decision CTL-7) | 2.37.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 4.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1, 2 or 3

@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..schema.designed_controller import (AXES, MAX_FILTERS, MAX_STATES, DesignedControllerConfig,
-                                          TorqueFilterConfig)
+                                          StateSpaceConfig, TorqueFilterConfig)
 from ..schema.flight_software import CONTROL, DESIGNED
 from . import control_gains
 
@@ -71,7 +71,7 @@ def filter_coefficients(config: TorqueFilterConfig, step_s: float) -> tuple[floa
         wide = 2.0 * config.damping * w
         top, bottom = (1.0, config.depth * wide, w * w), (1.0, wide, w * w)
     else:
-        pole = 2.0 * math.pi * config.pole_hz  # [rad/s]
+        pole = 2.0 * math.pi * float(config.pole_hz or 0.0)  # [rad/s]; the checks ask for one
         top, bottom, middle = (0.0, 1.0 / w, 1.0), (0.0, 1.0 / pole, 1.0), math.sqrt(w * pole)
     if middle * step_s >= math.pi:
         raise ValueError(f"the filter at {middle / (2.0 * math.pi):.4g} Hz needs a step shorter than "
@@ -87,9 +87,8 @@ def filter_coefficients(config: TorqueFilterConfig, step_s: float) -> tuple[floa
     return tuple(float(v) for v in (*over / under[0], *under[1:] / under[0]))
 
 
-def _states(config: DesignedControllerConfig, step_s: float) -> tuple[np.ndarray, ...]:
+def _states(given: StateSpaceConfig, step_s: float) -> tuple[np.ndarray, ...]:
     """``(A, B, C, D)`` at ``step_s``."""
-    given = config.states
     a, b, c = (np.array(m, dtype=float) for m in (given.a, given.b, given.c))
     d = np.array(given.d, dtype=float) if given.d else np.zeros((3, 6))
     if given.sample_time_s > 0.0:
@@ -113,8 +112,8 @@ def table(config: DesignedControllerConfig, step_s: float) -> Table:
     elif config.law == "matrix":
         given = np.array(config.matrix, dtype=float)
         gain[:, :given.shape[1]] = given
-    else:
-        a, b, c, gain[:, :6] = _states(config, step_s)
+    elif config.states is not None:
+        a, b, c, gain[:, :6] = _states(config.states, step_s)
     filters = [(sum(1 << AXES.index(axis) for axis in f.axes), filter_coefficients(f, step_s)) for f in config.filters]
     return Table(gain, a, b, c, filters, step_s)
 
@@ -159,22 +158,6 @@ def of_spacecraft(sc) -> DesignedControllerConfig | None:
     """The table that controls ``sc``, or None: it has another controller."""
     section = getattr(sc, "flight_software", None)
     return next((m.design for m in section.modules(CONTROL) if m.module == DESIGNED), None) if section else None
-
-
-def static_gains(config: DesignedControllerConfig) -> tuple[list[float], list[float]]:
-    """``(kp, kd)`` about each axis [N*m/rad, N*m*s/rad]: the law's slow
-    answer to an angle and to a rate about the same axis. For the read-outs
-    of a standard controller; :func:`linear` has the whole law."""
-    if config.law == "axes":
-        return [float(v) for v in config.kp], [float(v) for v in config.kd]
-    if config.law == "matrix":
-        gain = np.array(config.matrix, dtype=float)
-    else:
-        given = config.states
-        a, b, c = (np.array(m, dtype=float) for m in (given.a, given.b, given.c))
-        rest = np.eye(len(a)) - a if given.sample_time_s > 0.0 else -a
-        gain = c @ np.linalg.lstsq(rest, b, rcond=None)[0] + (np.array(given.d, dtype=float) if given.d else 0.0)
-    return [float(gain[k, k]) for k in range(3)], [float(gain[k, 3 + k]) for k in range(3)]
 
 
 def like(sc, inertia_kg_m2) -> DesignedControllerConfig:
@@ -324,6 +307,20 @@ def linear(config: DesignedControllerConfig, inertia_kg_m2, step_s: float, extra
     return Loop(stable, slowest, frequency, axes)
 
 
+def lines(loop: Loop) -> list[tuple[list[str], AxisMargins]]:
+    """The axes whose responses a chart cannot tell apart (within 0.5 dB and
+    0.5 deg), and the response of the first of them."""
+    found: list[tuple[list[str], AxisMargins]] = []
+    for axis in loop.axes:
+        same = next((names for names, first in found if np.allclose(axis.gain_db, first.gain_db, rtol=0.0, atol=0.5)
+                     and np.allclose(axis.phase_deg, first.phase_deg, rtol=0.0, atol=0.5)), None)
+        if same is None:
+            found.append(([axis.axis], axis))
+        else:
+            same.append(axis.axis)
+    return found
+
+
 def ranges(loop: Loop) -> tuple[tuple[float, float], tuple[float, float]]:
     """``((lowest, highest) gain [dB], phase [deg])`` that a chart of the
     loop shows: around the crossovers, not to the ends of the frequencies."""
@@ -407,7 +404,7 @@ def loop_warnings(loop: Loop | None, step_s: float | None) -> list[str]:
             notes.append(f"The {what} about {', '.join(a.axis for a in weak)} is below {limit:g}{unit}: a small error in "
                          "the inertia, or a small delay, can make the loop ring or go unstable.")
     fast = [a.axis for a in loop.axes if step_s and a.crossover_hz and a.crossover_hz * step_s > 0.1]
-    if fast:
+    if fast and step_s:
         notes.append(f"The crossover about {', '.join(fast)} is above a tenth of the flight software's rate "
                      f"({1.0 / step_s:.3g} Hz). Lower the gains, or shorten the flight software's step.")
     return notes
@@ -458,8 +455,8 @@ def equivalent(axis: AxisMargins, moment_kg_m2: float) -> dict[str, float]:
     ``moment_kg_m2`` whose loop has the crossover and the phase margin of
     ``axis``: with ``w`` the crossover, ``P = I w sin(pm)`` and
     ``K / 4 = I w^2 cos(pm)``. A phase margin near 90 deg or more has K near 0."""
-    w = 2.0 * math.pi * axis.crossover_hz  # [rad/s]
-    phase = math.radians(min(axis.phase_margin_deg, 89.0))
+    w = 2.0 * math.pi * (axis.crossover_hz or 0.0)  # [rad/s]
+    phase = math.radians(min(axis.phase_margin_deg or 0.0, 89.0))
     return {"K": 4.0 * moment_kg_m2 * w * w * math.cos(phase), "P": moment_kg_m2 * w * math.sin(phase)}
 
 

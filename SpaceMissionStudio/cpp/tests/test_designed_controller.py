@@ -235,3 +235,12 @@ def test_the_exported_software_replays_the_run(tmp_path):
     _builds_and_reproduces(tmp_path, scenario, scenario.spacecraft[0].name)
     table = (tmp_path / "fsw" / "TRACEABILITY.md").read_text(encoding="utf-8")
     assert "flight_software.chain[module=designedController].design" in table
+
+
+def test_the_pipeline_reads_the_module_with_its_units():
+    """Software › Pipeline shows each value of the module with the unit and
+    the meaning that its C header gives."""
+    from spacemissionstudio.engine import pipeline
+
+    law = engine.module(_LAWS["axes"], _STEP)
+    assert pipeline._struct_name(type(law)) == "designedControllerConfig"

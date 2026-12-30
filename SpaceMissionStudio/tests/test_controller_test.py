@@ -109,7 +109,7 @@ def test_the_spacecrafts_own_controller_comes_first_and_the_others_have_their_de
     scenario itself does not change."""
     scenario = load_scenario(next(_TEMPLATES.glob("07_*.json")))
     found = ct.candidates(scenario, "sat-1")
-    assert [c.code for c in found] == [c.code for c in controllers.CONTROLLERS]
+    assert [c.code for c in found] == [c.code for c in controllers.COMPARED]
     assert [c.current for c in found] == [True, False, False, False] and "yours" in found[0].label
     sc = scenario.spacecraft[0]
     assert found[1].section.chain[0].params == {k: v for k, v in sc.control_params.items() if k in ("K", "P")}

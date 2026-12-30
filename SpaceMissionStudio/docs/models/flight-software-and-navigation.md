@@ -125,7 +125,7 @@ the delay margin of a spacecraft's attitude loop. The command
 `analyses.control_margins`). The method is the classic one: make the loop
 worse until it goes unstable.
 
-`engine.loop_margin` puts a gain and a delay between `mrpFeedback` and
+`engine.loop_margin` puts a gain and a delay between the controller and
 the modules that read its torque (`rwMotorTorque`, `thrForceMapping` or
 `extForceTorque`). The delay is whole flight software steps. With gain 1
 and no delay the run is identical to the run without it. The stage is
@@ -229,6 +229,90 @@ doi:10.2514/4.105210. Basilisk's modules implement them. The test is a
 simulation: it does not qualify a controller for flight
 ([disclaimer](../disclaimer.md)).
 
+## A controller of your own
+
+**Your own design** in the **Controller** group is a law whose numbers
+you give, without code (decision CTL-7). The table is `design` of the
+module `designedController`
+(`schema.designed_controller`, `engine.designed_controller`).
+
+The law reads three errors, all in the body frame. They are e, the
+rotation vector from the target to the body (rad), w, the rate error
+(rad/s), and q, the integral of e (rad·s). The law is
+
+v = -(Kp e + Kd w + Ki q + C x + D [e, w]), and x becomes A x + B [e, w]
+
+- **Gains for each axis** give Kp, Kd and Ki about x, y and z.
+- **Gain matrix** gives [Kp, Kd] or [Kp, Kd, Ki] as full matrices.
+- **State space** gives A, B, C and D, with x at zero at the start.
+
+Then, in this order:
+
+1. The filters, each about the axes that it names.
+2. The feedforward: the gyroscopic torque `omega x (I omega + h_wheels)`
+   and the torque of the target's own motion, as `mrpFeedback` has them.
+   Each can be switched off. The known outside torque is taken out.
+3. The largest torque about each axis.
+
+An axis rests while its angle and its rate are both inside the deadband.
+At its largest torque, an axis does not add to its integral, but lets it
+go back. `mrpFeedback` uses the MRP of the error, which is the angle / 4
+for small turns. So its K / 4 and P are Kp and Kd here. The two laws
+differ in large turns.
+
+The law runs once in each flight software step. The app changes filters
+and continuous matrices to that step with the bilinear transform. A
+filter is exact at its own frequency. A filter at or above half the rate
+of the flight software is refused, and so are matrices for another step.
+
+The law is a module in C, in the form of Basilisk's own
+(`fsw_export/app_modules/designedController.c`). Basilisk itself is
+unchanged. The [flight software export](../user-manual/flight-software-and-sil.md) has
+the same file, and its replay gives the outputs of the run bit for bit.
+Without the compiled module, a run is refused: there is no slower version
+(decision NP-1).
+
+### The calculated loop
+
+The form, **Control margins** and its spread use a linear loop
+(decision CTL-8):
+
+- a rigid body with the full inertia matrix, whose torque is held for a
+  step;
+- the law with its filters, but without the limits, the deadband, the
+  sensor errors and the large angles;
+- each margin with the loop open about one axis and closed about the
+  others.
+
+The poles of the sampled loop decide if it is stable. The margins come
+from 200 frequencies up to half the rate of the flight software. The
+settling time (2 %) and the overshoot are those of a release at rest. The
+spread draws each principal moment of inertia evenly within the
+percentage, 100 times, always with the same draws.
+
+For a standard controller the chart shows the loop of its gains near zero
+error. An integral term and a filter of the chain are not in it.
+
+Checks:
+
+- With gains for 0.5 rad/s and a damping of 0.7, the crossover, the phase
+  margin and the overshoot are those of the second-order loop
+  (`tests/test_designed_controller.py`).
+- The gain and delay margins are where the poles leave the unit circle.
+- The compiled law gives the torque of the same law written out in the
+  test, to 9 figures (`cpp/tests/test_designed_controller.py`).
+- On template 07, a delay 10 % below the calculated margin of the
+  smallest axis is stable in the whole simulation. One 10 % above it
+  makes the spacecraft tumble.
+
+Sources: Wie, Weiss and Arapostathis, *Quaternion feedback regulator for
+spacecraft eigenaxis rotations*, JGCD 12(3), 1989 (feedback with the
+gyroscopic torque taken out); Franklin, Powell and Workman, *Digital
+Control of Dynamic Systems*, 3rd ed., 1998 (sampled loops, the bilinear
+transform); Åström and Murray, *Feedback Systems*, 2nd ed., 2021
+(margins, integral windup). A good margin here does not qualify a
+controller for flight ([disclaimer](../disclaimer.md)).
+
 ## A spacecraft's own modules and pointing modes
 
 **Software › Modules and modes** sets the optional `flight_software`
@@ -241,7 +325,8 @@ section flies exactly as before.
 
 ### The modules
 
-Each module is Basilisk's own, unchanged. The app connects the messages
+Each module is Basilisk's own, unchanged, but for `designedController`,
+which is the app's. The app connects the messages
 by their type: a module reads the newest message of the type that it
 needs, from the modules before it. Thus the order in the list is the
 whole wiring.
@@ -265,6 +350,7 @@ whole wiring.
 | `mrpSteering` | Steering law: a rate command from the attitude error (MRP) | `K1`: gain on the error (rad/s, 0.05); `K3`: gain on the cube of the error (rad/s, 0.75); `omega_max`: largest rate the law asks for about an axis (rad/s, 0.0174533) |
 | `prvSteering` | Steering law: a rate command along the shortest turn | `K1`: gain on the angle (1/s, 0.0125); `K3`: gain on the cube of the angle (1/s, 0.0117); `omega_max`: largest rate the law asks for about an axis (rad/s, 0.0174533) |
 | `rateServoFullNonlinear` | Rate servo: a torque that follows the rate command | `P`: rate gain (N·m·s, from the inertia); `Ki`: integral gain (0 or less: off) (N·m, -1); `integralLimit`: largest integral of the rate error (rad, 0); `knownTorquePntB_B`: known outside torque in the body frame (N·m, 0 0 0) |
+| `designedController` | Your own controller: a table of gains, matrices and filters | Its own form in **Attitude**, not in this list ([A controller of your own](#a-controller-of-your-own)) |
 | `lowPassFilterTorqueCommand` | Low-pass filter on the torque command | `wc`: cut-off frequency (rad/s, you give it) |
 
 "From the inertia" is the same scaling as the

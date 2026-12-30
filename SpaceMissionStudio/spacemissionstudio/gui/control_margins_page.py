@@ -213,9 +213,10 @@ class ControlMarginsPage(QWidget):
         loop = prepared.loop or designed_controller.loop_of(sc, inertia, step)
         gains, phases = designed_controller.ranges(loop)
         first = max(min(int(np.argmax(a.gain_db < gains[1])) for a in loop.axes) - 1, 0)  # from where a line is in the chart
+        drawn = designed_controller.lines(loop)
         for chart, name, range_ in ((self.gain_chart, "gain_db", gains), (self.phase_chart, "phase_deg", phases)):
             chart.set_lines(loop.frequency_hz[first:],
-                            [(f"Body {a.axis}", getattr(a, name)[first:]) for a in loop.axes], range_)
+                            [(f"Body {', '.join(names)}", getattr(a, name)[first:]) for names, a in drawn], range_)
 
     def showEvent(self, event) -> None:  # noqa: N802 -- Qt's name
         super().showEvent(event)

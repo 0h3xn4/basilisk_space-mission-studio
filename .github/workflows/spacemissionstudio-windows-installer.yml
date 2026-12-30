@@ -120,6 +120,7 @@ jobs:
           sparse-checkout: |
             SpaceMissionStudio/cpp
             SpaceMissionStudio/tests/golden
+            SpaceMissionStudio/spacemissionstudio/fsw_export/app_modules
             SpaceMissionStudio/spacemissionstudio/data/spaceweather
       - name: The app's C++ libraries (decision WIN-9)
         id: cpp

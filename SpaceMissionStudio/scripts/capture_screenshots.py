@@ -211,6 +211,8 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     capture_firmware(window, out, spin, wait)
     open_template("57_rate_limited_turn_with_a_steering_law.json")
     capture_controller_test(window, out, spin, wait)
+    open_template("07_attitude_pointing_with_adcs_hardware.json")
+    capture_controller_design(window, out, spin, wait)
     open_template("19_sun_pointing_comms_link.json")
     capture_sun_outages(window, out, spin, wait)
     capture_thermal(window, out, spin, wait, open_template)
@@ -524,6 +526,52 @@ def capture_controller_test(window, out: Path, spin, wait) -> None:
     spin(1.5)  # [s]
     window.grab().save(str(out / "controller_test.png"))
     print(f"wrote {out / 'controller_test.png'}")
+
+
+def capture_controller_design(window, out: Path, spin, wait) -> None:
+    """``controller_design.png`` and ``control_margins.png``: template 07
+    with a controller of the user's own (the how-to's gains and notch, and a
+    low-pass filter), then its frequency response and its spread."""
+    from PySide6.QtWidgets import QScrollArea
+
+    from spacemissionstudio.gui.controller_choice import ControllerGroup
+
+    window.show_view(window.attitude_workspace.attitude_page)
+    spin(1.0)  # [s]
+    group = next(g for g in window.findChildren(ControllerGroup) if g.isVisible())
+    group.combo.setCurrentIndex(group.combo.findData("designedController"))
+    form = group.design_form
+    form.frequency.setValue(0.005)  # [Hz]
+    form.damping.setValue(0.7)
+    form.fill_button.click()
+    for row, cells in enumerate((("notch", "0.1"), ("low_pass", "0.2"))):  # [Hz]
+        form.filters.add_button.click()
+        for name, text in zip(("kind", "frequency_hz"), cells):
+            form.filters.table.set_cell(row, form.filters.table.column(name), text)
+    spin(0.5)  # [s]
+    scroll = group.parentWidget()
+    while not isinstance(scroll, QScrollArea):
+        scroll = scroll.parentWidget()
+    height = window.height()  # [px]
+    window.resize(window.width(), 1240)  # the whole group
+    spin(0.5)  # [s]
+    scroll.verticalScrollBar().setValue(group.mapTo(scroll.widget(), group.rect().topLeft()).y())
+    spin(TOAST_S)
+    window.grab().save(str(out / "controller_design.png"))
+    print(f"wrote {out / 'controller_design.png'}")
+    window.resize(window.width(), height)
+    page = window.attitude_workspace.control_margins_page
+    window.show_view(page)
+    page.spread_button.click()
+    wait(lambda: not page.spread_sheet.isHidden(), 60.0, "the spread of the margins")  # [s]
+    scroll = page.parentWidget()
+    while scroll is not None and not isinstance(scroll, QScrollArea):
+        scroll = scroll.parentWidget()
+    if scroll is not None:
+        scroll.ensureWidgetVisible(page.spread_sheet, 0, 0)
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "control_margins.png"))
+    print(f"wrote {out / 'control_margins.png'}")
 
 
 def capture_lifetime_sweep(window, out: Path, spin, wait) -> None:

@@ -92,6 +92,7 @@ def test_a_pasted_matrix_is_read_and_a_wrong_one_says_what_is_missing(qtbot):
     form, _sc = _form(qtbot, _own(_DESIGN))
     page = form.controller_group.design_form
     page.law_combo.setCurrentIndex(page.law_combo.findData("matrix"))
+    assert [code for code, shown in page.pages.items() if not shown.isHidden()] == ["matrix"]
     page.matrix.text.setPlainText("[0.02 0 0 0.7 0 0; 0 0.02 0 0 0.7 0]")
     assert "matrix must have 3 rows" in " ".join(page.notes.notes)
     assert page.response_table.isHidden()
@@ -192,13 +193,13 @@ def test_control_margins_draws_the_loop_and_its_spread(qtbot):
     page.resize(900, 900)
     page.set_scenario(scenario)
     page.show()
-    lines = {title: values for title, values in page.gain_chart.lines}
-    assert list(lines) == ["Body x", "Body y", "Body z"]
+    lines = dict(page.gain_chart.lines)
+    assert list(lines) == ["Body x, y", "Body z"]  # the moments about x and y differ by 0.2 %
     scenario = copy.deepcopy(scenario)
     scenario.spacecraft[0].flight_software = _own(_DESIGN)
     page.set_scenario(scenario)
     after = dict(page.gain_chart.lines)
-    assert not np.allclose(after["Body x"][-20:], lines["Body x"][-20:])
+    assert not np.allclose(after["Body x, y"][-20:], lines["Body x, y"][-20:])
     assert not page.phase_chart.grab().isNull()
     page.spread_button.click()
     qtbot.waitUntil(lambda: not page.spread_sheet.isHidden(), timeout=60000)

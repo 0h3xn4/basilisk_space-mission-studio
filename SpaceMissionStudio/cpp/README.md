@@ -32,6 +32,12 @@ The window is in no installer yet.
 (`spacemissionstudio/ground_link/extension.py`, decision GL-28). `SMS_GROUND_LINK_LIBRARY` names the folder of your
 own build. There is no version of it in Python (decision NP-1), so an install from source has no ground link.
 
+`controller/` is an extension of Basilisk too: a user's own attitude controller, a module in C
+(`spacemissionstudio/engine/controller_extension.py`, decision CTL-7). Its source is in the Python package,
+`spacemissionstudio/fsw_export/app_modules`, because the flight software export writes it into its projects.
+`SMS_CONTROLLER_LIBRARY` names the folder of your own build. An install from source refuses a run with such a
+controller until you build it.
+
 | Folder | What it holds | Needs |
 |---|---|---|
 | `core/` | The calculations, and `sms_core`: the same as a library with a C interface, which today's Python app can call | Standard C++20 |
@@ -44,6 +50,7 @@ own build. There is no version of it in Python (decision NP-1), so an install fr
 | `pages/` | The app's pages, each a `Form`, and `sms_pages`: the same for today's PySide6 window | Qt Widgets |
 | `link/` | The packets of a link to another program, without Basilisk and without a socket | Standard C++20 |
 | `ground_link/` | The ground link, with a build of its own | Basilisk's `bsk-sdk`, SWIG, NumPy, Python 3.14 |
+| `controller/` | A user's own attitude controller, with a build of its own | The same |
 | `app/` | `sms-run-window`: opens a scenario, runs it, draws the results while it runs | Qt Widgets |
 | `tests/` | The tests of all of these | Qt Test, a Python with SpaceMissionStudio and Basilisk |
 
@@ -78,7 +85,8 @@ SMS_PAGES_LIBRARY=/tmp/sms-cpp/bin/libsms_pages.so python -m pytest cpp/tests/te
 ```
 
 For the calculations alone, without Qt, add `-DSMS_WINDOW=OFF`. `packaging/build_core.sh` builds the
-five libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads, and the ground link.
+five libraries for the Linux package, with the Qt that `packaging/qt_for_cpp.sh` downloads, and the two
+extensions of Basilisk.
 
 The ground link alone, without Qt. The Python is the one that runs the app:
 
@@ -88,6 +96,14 @@ python -m pip install --require-hashes --only-binary :all: --no-deps --target /t
 PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/ground_link -B /tmp/link -DPython3_EXECUTABLE="$(command -v python)"
 PYTHONPATH=/tmp/tools cmake --build /tmp/link
 SMS_GROUND_LINK_LIBRARY=/tmp/link/ground_link python -m pytest cpp/tests/test_native_ground_link.py
+```
+
+The user's own controller is built in the same way, with the same tools:
+
+```bash
+PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/controller -B /tmp/controller -DPython3_EXECUTABLE="$(command -v python)"
+PYTHONPATH=/tmp/tools cmake --build /tmp/controller
+SMS_CONTROLLER_LIBRARY=/tmp/controller/controller python -m pytest cpp/tests/test_designed_controller.py
 ```
 
 ## Build and test on Windows

@@ -137,7 +137,7 @@ class DesignedControllerConfig:
             _matrix(where, "matrix", self.matrix, 3, (6, 9))
         if self.law == "states":
             if self.states is None:
-                _refuse(where, "the law 'states' needs the matrices in states")
+                raise ScenarioValidationError(f"{where}: the law 'states' needs the matrices in states")
             self.states.validate(f"{where}.states")
         if len(self.filters) > MAX_FILTERS:
             _refuse(where, f"filters has more than {MAX_FILTERS} entries")

@@ -167,6 +167,24 @@ its row and click **Use this controller**.
 The other controllers have their default values. Tune one before you
 decide between two. Template **57** has this controller.
 
+## Design a controller of your own
+
+As an example, damp a flexible part and see what it costs:
+
+1. In the group **Controller**, pick **Your own design**. The gains start
+   as those of the controller before it.
+2. Set **Frequency** to `0.005` Hz and **Damping** to `0.7`. Click **Calculate
+   the gains**.
+3. Click **Add filter**. In the new row, pick `notch` and type the
+   frequency of the flexible part, for example `0.1` Hz.
+4. Read **What your design gives**. You should see a phase margin above
+   30 deg about each axis, and no warning.
+5. Go to **Attitude › Controller test** and click **Run the test**.
+
+You can also paste a gain matrix or a state space from MATLAB or Python:
+pick it as the **Law**. The Controller test flies your law in the whole
+simulation. The numbers in the form are only for small turns.
+
 ## Templates to learn from
 
 | Template | What it shows |
@@ -182,7 +200,8 @@ decide between two. Template **57** has this controller.
 
 **More detail:** User Manual chapter 12,
 [Navigation error](../../USER_MANUAL.md#navigation-error),
-[Choosing and testing a controller](../../USER_MANUAL.md#choosing-and-testing-a-controller) and
+[Choosing and testing a controller](../../USER_MANUAL.md#choosing-and-testing-a-controller),
+[Designing your own controller](../../USER_MANUAL.md#designing-your-own-controller) and
 [Flexible solar arrays](../../USER_MANUAL.md#flexible-solar-arrays).
 
 ---

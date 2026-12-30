@@ -31,6 +31,7 @@ from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.base import ScenarioValidationError
 from spacemissionstudio.schema.flight_software import (
     CHAIN_MODULES,
+    DESIGNED,
     FlightSoftwareConfig,
     FswModeConfig,
     FswModuleConfig,
@@ -129,12 +130,15 @@ def test_the_section_is_saved_only_when_set_and_reads_back(tmp_path):
 
 
 def test_the_catalogue_names_basilisks_own_attributes():
-    """Each parameter and message of the catalogue exists on its module."""
+    """Each parameter and message of the catalogue exists on its module. The
+    user's own controller is the app's: cpp/tests/test_designed_controller.py."""
     from importlib import import_module
 
     from spacemissionstudio.engine import fsw_chain
 
     for kind, spec in CHAIN_MODULES.items():
+        if kind == DESIGNED:
+            continue
         module = getattr(import_module(f"Basilisk.fswAlgorithms.{kind}"), kind)()
         for parameter in spec.parameters:
             value = getattr(module, parameter.name)

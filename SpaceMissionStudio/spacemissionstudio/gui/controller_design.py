@@ -32,7 +32,7 @@ from collections.abc import Callable
 from dataclasses import fields
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import (QCheckBox, QFormLayout, QLabel, QPlainTextEdit, QPushButton, QStackedWidget, QVBoxLayout,
+from PySide6.QtWidgets import (QCheckBox, QFormLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout,
                                QWidget)
 
 from ..engine import designed_controller
@@ -148,16 +148,6 @@ def _column(*widgets) -> QWidget:
     return page
 
 
-class _Pages(QStackedWidget):
-    """As tall as the page it shows."""
-
-    def sizeHint(self):  # noqa: N802 -- Qt API name
-        return self.currentWidget().sizeHint()
-
-    def minimumSizeHint(self):  # noqa: N802 -- Qt API name
-        return self.currentWidget().minimumSizeHint()
-
-
 class DesignForm(QWidget):
     """The form (module docstring). ``inertia`` gives the row-major 3x3
     inertia of the form, ``step`` the flight software's step [s] or None."""
@@ -182,10 +172,19 @@ class DesignForm(QWidget):
         tag(self.law_combo, "law")
         form.addRow("Law", self.law_combo)
         column.addLayout(form)
-        self.pages = _Pages()
-        for page in (self._gains_page(), self._matrix_page(), self._states_page()):
-            self.pages.addWidget(page)
-        column.addWidget(self.pages)
+        # Hidden pages take no height. A QStackedWidget would be as tall as its tallest page.
+        self.pages = {"axes": self._gains_page(), "matrix": self._matrix_page(), "states": self._states_page()}
+        for page in self.pages.values():
+            column.addWidget(page)
+        self.response_table = ValueTable(
+            "What your design gives", ["Axis", "Crossover [Hz]", "Phase margin [deg]", "Gain margin [dB]", "Delay margin [s]",
+                                       "Settling [s]", "Overshoot [%]"], numeric=range(1, 7),
+            note="Calculated for small turns of a rigid body at the flight software's step, with the filters. The limits, the "
+                 "deadband and the sensor errors are left out. Attitude › Controller test runs them.")
+        self.response_table.note_label.setWordWrap(True)
+        column.addWidget(self.response_table)
+        self.notes = NoteList("warning")
+        column.addWidget(self.notes)
         self.filters = RecordList("Filters on the torque, in the order they run", TorqueFilterConfig, FILTER_COLUMNS,
                                   self._new_filter, "filter", section="filters")
         self.filters.choices("kind", lambda: FILTER_KINDS)
@@ -203,15 +202,6 @@ class DesignForm(QWidget):
         for name, box in (("gyroscopic", self.gyroscopic), ("reference_acceleration", self.reference_acceleration)):
             tag(box, name)
             column.addWidget(box)
-        self.response_table = ValueTable(
-            "What your design gives", ["Axis", "Crossover [Hz]", "Phase margin [deg]", "Gain margin [dB]", "Delay margin [s]",
-                                       "Settling [s]", "Overshoot [%]"], numeric=range(1, 7),
-            note="Calculated for small turns of a rigid body at the flight software's step, with the filters. The limits, the "
-                 "deadband and the sensor errors are left out. Attitude › Controller test runs them.")
-        self.response_table.note_label.setWordWrap(True)
-        column.addWidget(self.response_table)
-        self.notes = NoteList("warning")
-        column.addWidget(self.notes)
         scope(self, path)
         self._show_law()
         self.law_combo.currentIndexChanged.connect(self._on_law)
@@ -245,7 +235,7 @@ class DesignForm(QWidget):
         self.integral_time.setSpecialValueText("None")
         self.integral_time.setToolTip("How slowly the integral term acts: Ki is Kp over this time. Take ten times 1 over "
                                       "the natural frequency in rad/s, or more. None: no integral term.")
-        self.fill_button = QPushButton("Fill in the gains")
+        self.fill_button = QPushButton("Calculate the gains")
         self.fill_button.setToolTip("Work out Kp, Kd and Ki of each axis from its moment of inertia.")
         self.fill_button.clicked.connect(self._fill_gains)
         self.gains = self._rows(GAIN_ROWS)
@@ -317,8 +307,8 @@ class DesignForm(QWidget):
         self._on_edited()
 
     def _show_law(self) -> None:
-        self.pages.setCurrentIndex([code for code, _title in LAWS].index(self.law_combo.currentData()))
-        self.pages.updateGeometry()
+        for code, page in self.pages.items():
+            page.setVisible(code == self.law_combo.currentData())
 
     def _fill_gains(self) -> None:
         gains = designed_controller.gains_for(self._inertia(), self.frequency.value(), self.damping.value(),

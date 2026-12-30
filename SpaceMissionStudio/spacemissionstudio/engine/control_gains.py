@@ -155,10 +155,26 @@ def loop_gains(sc, inertia_kg_m2: list[float] | None, moment_kg_m2: float | None
     return gains, notes
 
 
+def static_gains(config) -> tuple[list[float], list[float]]:
+    """``(kp, kd)`` of the user's own table ``config`` about each axis [N*m/rad, N*m*s/rad]: the law's slow
+    answer to an angle and to a rate about the same axis. For the read-outs
+    of a standard controller; :func:`.designed_controller.linear` has the whole law."""
+    import numpy as np
+
+    if config.law == "axes":
+        return [float(v) for v in config.kp], [float(v) for v in config.kd]
+    if config.law == "matrix":
+        gain = np.array(config.matrix, dtype=float)
+    else:
+        given = config.states
+        a, b, c = (np.array(m, dtype=float) for m in (given.a, given.b, given.c))
+        rest = np.eye(len(a)) - a if given.sample_time_s > 0.0 else -a
+        gain = c @ np.linalg.lstsq(rest, b, rcond=None)[0] + (np.array(given.d, dtype=float) if given.d else 0.0)
+    return [float(gain[k, k]) for k in range(3)], [float(gain[k, 3 + k]) for k in range(3)]
+
+
 def _designed_gains(design) -> list[dict[str, float]]:
     """K and P about each axis of a user's own table near zero error."""
-    from .designed_controller import static_gains
-
     return [{"K": 4.0 * kp, "P": kd} for kp, kd in zip(*static_gains(design))]
 
 

@@ -6181,6 +6181,7 @@ how it gets there: it turns the attitude error into a torque. The
 | **MRP feedback without an integral term** | For a comparison with a simple law |
 | **Steering law (MRP) with a rate servo** | When the turn rate has a limit, for example for a star tracker |
 | **Steering law (shortest turn) with a rate servo** | The same, along the shortest turn to the target |
+| **Your own design** | For gains, filters and matrices of your own ([Designing your own controller](#designing-your-own-controller)) |
 
 To choose one:
 
@@ -6214,6 +6215,48 @@ the spacecraft, with its default values. **Undo** takes it back. **Save...**
 writes the record. The command `controller-test` does the same. Template
 **57** has a steering law
 ([the method and its limits](docs/models/flight-software-and-navigation.md#the-controller-test)).
+
+### Designing your own controller
+
+You can design the law yourself, without code. The app runs it in the
+simulation as compiled C, and the flight software export has the same C
+file. The installers bring what it needs. An install from source must
+build it first (`cpp/README.md`).
+
+1. On the **Attitude** page, pick **Your own design** as the
+   **Controller**. It starts with gains that act as the controller did
+   before.
+2. Pick the **Law**:
+   - **Gains for each axis**: an angle gain, a rate gain and an integral
+     gain about x, y and z. **Calculate the gains** works them out from a
+     frequency, a damping and an integral time.
+   - **Gain matrix**: 3 rows of 6 numbers, or of 9 with the integrals.
+     This is what an LQR design gives. Paste it from MATLAB, Python or a
+     spreadsheet.
+   - **State space**: the matrices A, B, C and D of a controller with
+     states, for example an H-infinity design.
+3. Optionally, click **Add filter**. The kinds are a low-pass filter of
+   first or second order, a notch and a lead-lag. A notch takes out the
+   frequency of a flexible part.
+4. Optionally, set the **Limits**: the largest torque, a deadband, and a
+   known outside torque that the law takes out.
+
+![The Controller group with Your own design: gains for each axis, a low-pass filter, the limits, and the crossover, the margins, the settling time and the overshoot about each axis](docs/images/controller_design.png)
+
+**What your design gives** shows the margins, the settling time and the
+overshoot at once, while you type. A warning shows when the loop is not
+stable or a margin is small. It also shows when a filter is too fast for
+the flight software's step.
+
+The torque is minus the gains times the errors, in the body frame. The
+errors are the rotation vector from the target to the body, in rad, and
+the rate error, in rad/s. So a stable design has positive gains.
+
+Then test it. **Controller test** flies a turn with it, and compares it
+with the other controllers. **Control margins** draws its frequency
+response. If the torque becomes something that is not a number, the run
+stops and says so
+([the law and its limits](docs/models/flight-software-and-navigation.md#a-controller-of-your-own)).
 
 ### Control margins
 
@@ -6271,6 +6314,18 @@ The page shows the measured margins, the predicted delay margin and each
 run. **Save...** writes the record. When you change the scenario, the
 margins read "not current". The command `control-margins` does the same
 ([Flight software and navigation](docs/models/flight-software-and-navigation.md#control-margins-gain-and-delay)).
+
+The page also draws the **Calculated frequency response of the open
+loop**: the gain and the phase about each body axis, over the frequency.
+It is there for each controller. A line that crosses 0 dB well before its
+phase reaches -180° has a good margin.
+
+To see what an uncertain inertia does to the margins, give the
+percentage in **Inertia uncertain by** and click **Calculate the
+spread**. The app calculates the loop for 100 inertias within that range
+and shows the smallest margins. It makes no runs.
+
+![Attitude › Control margins: the gain and the phase of the open loop about each body axis over the frequency, and the smallest margins over 100 inertias](docs/images/control_margins.png)
 
 The disturbance torques also size the actuators, in **Results › Model
 Analyses** › **Actuator sizing**. The secular torque and the cyclic

@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from spacemissionstudio.engine import controller_extension
+from spacemissionstudio.engine import control_gains, controller_extension
 from spacemissionstudio.engine import designed_controller as engine
 from spacemissionstudio.schema import CURRENT_SCHEMA_VERSION, ScenarioValidationError, load_scenario
 from spacemissionstudio.schema import flight_software as fs
@@ -201,8 +201,8 @@ def test_a_state_space_is_the_same_law_as_the_filter_it_describes():
         # The two transforms differ by the frequency each is exact at: small at 100 Hz.
         assert b.phase_margin_deg == pytest.approx(a.phase_margin_deg, abs=0.05)
         assert b.delay_margin_s == pytest.approx(a.delay_margin_s, rel=1e-2)
-    assert engine.static_gains(states)[0] == pytest.approx(design.kp)
-    assert engine.static_gains(states)[1] == pytest.approx(design.kd)
+    assert control_gains.static_gains(states)[0] == pytest.approx(design.kp)
+    assert control_gains.static_gains(states)[1] == pytest.approx(design.kd)
 
 
 # -- the calculated loop -----------------------------------------------------------------------------------------------
@@ -281,8 +281,6 @@ def test_the_spread_is_that_of_loops_with_other_inertias():
 def test_the_first_table_flies_as_the_controller_before_it():
     """Choosing your own design starts from the gains of the controller there
     was: K / 4 on the angle, P on the rate."""
-    from spacemissionstudio.engine import control_gains
-
     sc = load_scenario(_TEMPLATE).spacecraft[0]
     gains = control_gains.applied_gains(sc.control_params, sc.inertia_kg_m2)
     design = engine.like(sc, sc.inertia_kg_m2)
