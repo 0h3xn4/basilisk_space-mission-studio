@@ -1,11 +1,11 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 99, 2026-12-30. Remediation R14.
+Document: SMS-SRelD, issue 100, 2026-12-30. Remediation R14.
 
-**Status:** release **2.38.0**, prepared 2026-12-30, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.38.0 is a minor release: it adds features.
+**Status:** release **2.38.0**, published 2026-12-30 (18:58 UTC) for Linux
+and Windows, tag `spacemissionstudio-v2.38.0` on `5d2b203`. 2.38.0 is a
+minor release: it adds features.
 
 A run can be on the Software Bus of NASA cFS. The user chooses, designs or
 programs the attitude controller. A gallery has every satellite of the
@@ -27,7 +27,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.38.0 | Not yet (prepared 2026-12-30) |
+| 2.38.0 | 2026-12-30 (18:58 UTC) |
 | 2.37.0 | 2026-12-30 (04:25 UTC) |
 | 2.36.0 | 2026-12-29 (08:36 UTC) |
 | 2.35.0 | 2026-12-28 (08:38 UTC) |
@@ -105,7 +105,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.38.0 release pull request: the changes since the 2.37.0 tag, #647, #655 to #658 and #660 to #665 (the test runs that share out their work (#647), the link to NASA cFS with template 56 (#655), the forms without JSON boxes (#656), the gallery of satellites (#657), the check that each template can be made from a blank scenario (#658), the attitude controllers with template 57 (#660), the record of the 2.37.0 publication (#661), the steps of a run in C++ in two parts (#662, #663), the faster test of the slow form pages (#664) and the ground tools of the link tests (#665)), and the release's records. To be tagged `spacemissionstudio-v2.38.0` with the tag workflow. |
+| Baseline | `develop` after the 2.38.0 release pull request #666: the changes since the 2.37.0 tag, #647, #655 to #658 and #660 to #665 (the test runs that share out their work (#647), the link to NASA cFS with template 56 (#655), the forms without JSON boxes (#656), the gallery of satellites (#657), the check that each template can be made from a blank scenario (#658), the attitude controllers with template 57 (#660), the record of the 2.37.0 publication (#661), the steps of a run in C++ in two parts (#662, #663), the faster test of the slow form pages (#664) and the ground tools of the link tests (#665)), and the release's records. Tagged `spacemissionstudio-v2.38.0` on `5d2b203` (`5d2b203459b3d903883d105f7214e80236118284`) with the tag workflow. |
 |  | 2.37.0's baseline was `develop` after the 2.37.0 release pull request #654: the changes since the 2.36.0 tag, #637, #640 to #646 and #648 to #653 (the design of the ground link (#637), the record of the 2.36.0 publication (#640), quaternions with the scalar part last (#641), eight kinds of payload and template 55 (#643, #649) with the ground that the cameras see (#642), the ground link (#644) and its test that no Python runs in a step (#652) and its how-to for Windows (#653), a test of Basilisk's logger (#645), Home without a full check of each template (#646), the search for thermal contacts (#648), the sharper Earth and thicker lines (#650) and the design of a link to NASA's cFS (#651), a document only), and the release's records. Tagged `spacemissionstudio-v2.37.0` on `50bf473` (`50bf473a0a855af54b888bea0d101ec24dbdecff`) with the tag workflow. |
 |  | 2.36.0's baseline was `develop` after the 2.36.0 release pull request #638: the changes since the 2.35.0 tag, #613 and #623 to #636 (the move to Basilisk 2.13.0 (#613), the record of the 2.35.0 publication (#623), the ground map's picture (#624), a crash debugger of the project's own for the Windows tests (#625), a detailed satellite in every template and new pictures (#626), a test of Basilisk's (#627), meshed thermal parts in a moved group (#628), the 3D view at the picked time and the first import of Basilisk (#629), arms and booms (#630), solar array drives on eight more satellites (#631), deployment, docking, contact studies, the guided approach, an arm that catches a spacecraft, the joint loads and templates 53 and 54 (#632), the colour of the ground track (#633), the orbit and attitude values in the 3D view (#634), the C++ page tests on three runners (#635) and the rule on time-critical features (#636)), and the release's records. Tagged `spacemissionstudio-v2.36.0` on `7823428` (`7823428d7433c78c10fa9d7157fa03995a2b0757`) with the tag workflow. |
 |  | 2.35.0's baseline was `develop` after the 2.35.0 release pull request #620 and #622: the changes since the 2.34.0 tag, #596 to #612, #614 to #619 and #622 (a test of the **Results** area, the record of the 2.34.0 publication, the C++ part with the calculations, the plots, the 3D views, the look and the forms, the repository for beginners, the original Basilisk's new commits in the fork, the issue forms, the drag check around other bodies, the wheel rotor modes, the orbit tools GM-01 to GM-08, the pulsed thrusters on rkf45, the sources and disclaimer pages, the B-dot detumble with template 52, the Windows version built with GCC and its C++ parts, two backlog entries, the firmware evidence of a test with dropped steps, and the Earth picture of the app icon), and the release's records. Tagged `spacemissionstudio-v2.35.0` on `1bf506f` (`1bf506fa97be187a5a7a3742d7ee601dbb65e713`) with the tag workflow. |
@@ -755,7 +755,8 @@ The record of each release, newest first: what it holds, and how it was tagged a
 
 ### Release 2.38.0
 
-Prepared 2026-12-30. 2.38.0 is a minor release: it adds features. It
+Published 2026-12-30 (18:58 UTC), tagged 2026-12-30 (17:57 UTC).
+2.38.0 is a minor release: it adds features. It
 holds the work merged into `develop` since the 2.37.0 tag. Section 4
 lists the pull requests:
 - **NASA cFS** (#655): the flight software of a run is on the Software Bus of
@@ -784,6 +785,43 @@ version 4, the thermal section at 12 and the firmware section at 1.
 
 The app contains no part of cFS. The user gets it from NASA, with its own
 licence. NEPTUNE stays parked and is not in this release.
+
+#### How 2.38.0 was tagged and published
+
+- The release pull request #666 was merged at 16:49:38 UTC on 2026-12-30
+  as `5d2b203`, with a merge commit. Its head was `bbeba9d`. There,
+  "SpaceMissionStudio" ([run 52781515408](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52781515408)), "SpaceMissionStudio
+  C++" ([run 52781515373](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52781515373)), the licences, the install scripts and
+  the release guard passed. The tree of `5d2b203` is the tree of
+  `bbeba9d`.
+- The `.deb` was also built in a cloud container from the same code,
+  installed, and checked with the script of the release workflow.
+- The Linux and Windows shards of the pull request were the full suite.
+  No second full suite ran in a cloud container.
+- Nobody has tried the how-to of cFS or cFS in WSL. The owner decided not to
+  wait for it (CFS-77). Both stay in `BACKLOG.md`, with the try of the ground
+  link's how-to (GL-68).
+- CI ("SpaceMissionStudio") on `develop`'s head `5d2b203`
+  ([run 52795621487](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52795621487)) passed at 17:55 UTC.
+- The tag workflow ([run 52807576699](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52807576699)) ran from 17:56:36 to
+  17:57:55 UTC. It ran the release check on `5d2b203` and passed.
+  Nothing else was merged into `develop` before the tag.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.38.0`
+  (annotated, not signed, D-13; tag object `276766e`,
+  `276766e6f435449aeac2c22528fb7997a7f3538e`) on commit `5d2b203`
+  (`5d2b203459b3d903883d105f7214e80236118284`) at 17:57:47 UTC on
+  2026-12-30, the day of the CHANGELOG heading.
+- The release workflow ([run 52807787424](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52807787424)) passed. The
+  Windows tests took 28 to 53 minutes in five shards, and the Linux
+  tests 31 to 51 minutes in four. It attached the 11 files and
+  published the release at 18:58:50 UTC. It was never public
+  without its files.
+- After the publication, all 11 files were downloaded into an empty
+  folder. The size and SHA-256 of each equal GitHub's. `sha256sum -c`
+  passed for `SHA256SUMS-linux` (4 files), `SHA256SUMS-windows`
+  (2) and `SHA256SUMS-sources` (2). The `.deb` holds the five
+  C++ libraries and the three extensions. The build log shows them
+  packed into the setup program.
 
 ### Release 2.37.0
 

@@ -1,6 +1,6 @@
-## 2026-12-30: cFS, commands before the connection (CFS-77)
+## 2026-12-30: cFS, commands before the connection (CFS-78)
 
-- **CFS-77. The first SMS_HK of a run turns the command buttons on.** The
+- **CFS-78. The first SMS_HK of a run turns the command buttons on.** The
   window got its first report when the simulation was built, before cFS was
   asked to send the commands to the run. A command in this gap was lost. A
   test on Windows found it. The version of cFE in the report is not enough:
