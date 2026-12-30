@@ -7300,5 +7300,5 @@
   "mission_sequence": [],
   "fsw_exports": [],
   "description": "A spacecraft whose controller you choose. The satellite of template 07 starts 110 deg away from the Sun and turns to it with a steering law: no body axis turns faster than 0.3 deg/s, so that a star tracker keeps its stars.\n\nWhat to look at:\n- Scenario \u203a sat-1 \u203a Attitude \u203a Controller: Steering law (MRP) with a rate servo, and its largest rate.\n- sat-1.body_rate_omega_BN_B: up to 0.28 deg/s about an axis, and more than 0.25 deg/s from 67 s to 275 s.\n- sat-1.sun_heading_body: +Z within 2 deg of the Sun after 9 min.\n- Attitude \u203a Controller test: the same turn with this controller and with others, side by side.\n\nTry changing:\n- Controller MRP feedback (standard): the Sun is reached in 5 min, but the body turns at 1.8 deg/s and the wheels spin up to 460 RPM instead of 92.\n- Largest rate 0.15 deg/s: the turn takes 14 min.\n- Controller Steering law (shortest turn): the same limit on the rate, with the wheels up to 72 RPM.",
-  "schema_version": 46
+  "schema_version": 47
 }
