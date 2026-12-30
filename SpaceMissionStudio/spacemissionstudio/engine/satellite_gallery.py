@@ -616,4 +616,3 @@ def changes(before: SpacecraftConfig, after: SpacecraftConfig) -> list[Change]:
             if getattr(before, name) != getattr(after, name):
                 listed.append(Change(label, "", "yours", "the new satellite's"))
     return listed
-
