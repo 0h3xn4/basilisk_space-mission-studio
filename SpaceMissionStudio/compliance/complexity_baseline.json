@@ -12,7 +12,7 @@
   "spacemissionstudio/engine/ccsds_adm.py::read": 26,
   "spacemissionstudio/engine/ccsds_odm.py::_check_oem": 22,
   "spacemissionstudio/engine/ccsds_odm.py::read": 27,
-  "spacemissionstudio/engine/data_handling.py::build_data_handling": 17,
+  "spacemissionstudio/engine/data_handling.py::build_data_handling": 16,
   "spacemissionstudio/engine/fsw.py::attach_sensors": 38,
   "spacemissionstudio/engine/geo_station_keeping.py::GeoStationKeepingController.UpdateState": 20,
   "spacemissionstudio/engine/monte_carlo.py::_build_dispersion": 23,

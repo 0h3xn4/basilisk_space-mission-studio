@@ -8,3 +8,6 @@
 - `tests/test_windows_stack.py`, `tests/test_licences_tool.py`: the tests of
   the ground link's folder in the setup run for each extension of Basilisk.
   New: an extension that the bundled app cannot use stops the build.
+- `tests/test_build_journal.py`: the Python versions of three modules hold a
+  setting twice, once under the name of the C++ one. The test looks for one
+  journal entry for both.

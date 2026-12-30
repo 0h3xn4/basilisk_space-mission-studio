@@ -548,6 +548,14 @@ def build_link_gate(scSim, task_name: str, tag: str, sc_config, sc_object, stati
     return gate
 
 
+def _read_switched_instruments(ledger, config: DataHandlingConfig, nodes: dict, device_status: dict) -> None:
+    """The ``ledger`` reads the rate in each step, 0 when off, of the
+    instruments that a plan switches."""
+    for index, instrument in enumerate(config.instruments):
+        if instrument.name in device_status:
+            ledger.switchedInMsgs[index].subscribeTo(nodes[instrument.name].nodeDataOutMsg)
+
+
 def build_data_handling(scSim, task_name: str, tag: str, config: DataHandlingConfig,
                         gate: _DownlinkGate | None, downlink_rate_bps: float, battery,
                         record, record_interval_s: float, scenario=None,
@@ -636,9 +644,7 @@ def build_data_handling(scSim, task_name: str, tag: str, config: DataHandlingCon
     ledger = _DataLedger(config, capacity_bits, sum(initial), transmitter_sink, config.transmitter_power_w,
                          record_interval_s)
     ledger.ModelTag = f"{tag}DataLedger"
-    for index, instrument in enumerate(config.instruments):
-        if instrument.name in device_status:  # a plan switches it: its rate this step, 0 when off
-            ledger.switchedInMsgs[index].subscribeTo(nodes[instrument.name].nodeDataOutMsg)
+    _read_switched_instruments(ledger, config, nodes, device_status)
     ledger.storageInMsg.subscribeTo(storage.storageUnitDataOutMsg)
     if transmitter is not None:
         ledger.transmitterInMsg.subscribeTo(transmitter.nodeDataOutMsg)
