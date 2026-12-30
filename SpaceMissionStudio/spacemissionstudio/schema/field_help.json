@@ -274,6 +274,22 @@
   "low_fill_fraction": "[-]",
   "packet_size_bits": "[bit] 1 KiB"
  },
+ "DesignedControllerConfig": {
+  "deadband_deg": "[deg] no torque below this angle and",
+  "deadband_rate_deg_s": "[deg/s] below this rate",
+  "filters": "list[TorqueFilterConfig], in the order they run",
+  "gyroscopic": "takes out the gyroscopic torque of the body and its wheels",
+  "integral_limit_deg_s": "[deg*s] the largest integral",
+  "kd": "[N*m*s/rad] gain on the rate",
+  "ki": "[N*m/(rad*s)] gain on the integral of the angle",
+  "known_torque_n_m": "[N*m] an outside torque to take out",
+  "kp": "[N*m/rad] gain on the angle",
+  "law": "axes (gains per axis), matrix (a gain matrix) or states (a state space)",
+  "matrix": "3 rows of 6 gains (3 angles, 3 rates) or 9 (3 integrals too)",
+  "max_torque_n_m": "[N*m] the largest torque; 0: no limit",
+  "reference_acceleration": "adds the torque that the reference's own motion needs",
+  "states": "the matrices of a controller with states"
+ },
  "DetectorConfig": {
   "field_of_view_deg": "[deg] full cone, for polygon coverage",
   "focal_length_mm": "[mm]",
@@ -384,7 +400,8 @@
   "name": "the mode's name, for the changes of mode"
  },
  "FswModuleConfig": {
-  "module": "the Basilisk module (CHAIN_MODULES)",
+  "design": "the table of a designedController",
+  "module": "the module (CHAIN_MODULES)",
   "params": "its values by name; one left out has its default"
  },
  "FuelTankConfig": {
@@ -1258,6 +1275,13 @@
   "noise_scale": "[-]",
   "norm_tolerance": "[-] the largest |norm - 1| of a frame's quaternion"
  },
+ "StateSpaceConfig": {
+  "a": "n rows of n numbers",
+  "b": "n rows of 6 numbers",
+  "c": "3 rows of n numbers",
+  "d": "3 rows of 6 numbers; empty: zero",
+  "sample_time_s": "[s] the step that the matrices are for; 0: they are continuous"
+ },
  "StationKeepingConfig": {
   "deadband_km": "[km] how far below target_altitude_km before a reboost burn starts",
   "eccentricity_neutral_burns": "Gate firings so a multi-orbit, eclipse-interrupted burn doesn't accumulate an eccentricity change (it waits for the balancing side of the orbit instead).",
@@ -1474,6 +1498,14 @@
   "initial_c": "[degC]",
   "time_step_s": "[s]",
   "tolerance_k": "[K]"
+ },
+ "TorqueFilterConfig": {
+  "axes": "the body axes that it filters",
+  "damping": "[-] of a second-order low-pass filter; half the width of a notch over its frequency",
+  "depth": "[-] the gain at the middle of a notch",
+  "frequency_hz": "[Hz] its frequency",
+  "kind": "low_pass (first order), low_pass_2 (second order), notch or lead_lag",
+  "pole_hz": "[Hz] the pole of a lead-lag filter: above its zero it leads, below it lags"
  },
  "TrafficRegionConfig": {
   "latitude_deg": "[deg] of its middle",

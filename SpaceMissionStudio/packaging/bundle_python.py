@@ -678,6 +678,10 @@ if extension() is None:
 """
 
 
+#: And for the user's own controller (decision CTL-7): extension() raises where it cannot be used.
+_CONTROLLER_CHECK = "from spacemissionstudio.engine.controller_extension import extension; extension()"
+
+
 def add_native_libraries(python: Path, dest: Path, folder: Path) -> list[str]:
     """Copy the app's C++ libraries for Windows from ``folder`` into the bundled app, and load each one
     there (decision WIN-9): the app would only log one that does not fit, and be slow. Returns their paths."""
@@ -699,6 +703,11 @@ def add_native_libraries(python: Path, dest: Path, folder: Path) -> list[str]:
         shutil.copytree(folder / "step_modules", target, dirs_exist_ok=True)
         added.append(target.relative_to(dest).as_posix())
         run_python(python, _STEP_CHECK)
+    if (folder / "controller").is_dir():
+        target = package / "_native" / "controller"
+        shutil.copytree(folder / "controller", target, dirs_exist_ok=True)
+        added.append(target.relative_to(dest).as_posix())
+        run_python(python, _CONTROLLER_CHECK)
     return added
 
 

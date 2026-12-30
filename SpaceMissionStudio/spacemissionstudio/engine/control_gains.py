@@ -147,9 +147,43 @@ def loop_gains(sc, inertia_kg_m2: list[float] | None, moment_kg_m2: float | None
             rate_gain = float(values["P"])
             gains = {"K": 4.0 * (rate_gain * steering - moment * steering**2), "P": rate_gain}
             notes.append("K and P are those of the steering law and the rate servo near zero error")
+        elif module.design is not None:
+            gains = _of_axis(_designed_gains(module.design), inertia_kg_m2, moment_kg_m2)
+            notes.append("K and P are the slow answer of your own design; its filters and limits are not in them")
         else:
             notes.append(f"{module.module} is not in the predicted values; the runs have it")
     return gains, notes
+
+
+def static_gains(config) -> tuple[list[float], list[float]]:
+    """``(kp, kd)`` of the user's own table ``config`` about each axis [N*m/rad, N*m*s/rad]: the law's slow
+    answer to an angle and to a rate about the same axis. For the read-outs
+    of a standard controller; :func:`.designed_controller.linear` has the whole law."""
+    import numpy as np
+
+    if config.law == "axes":
+        return [float(v) for v in config.kp], [float(v) for v in config.kd]
+    if config.law == "matrix":
+        gain = np.array(config.matrix, dtype=float)
+    else:
+        given = config.states
+        a, b, c = (np.array(m, dtype=float) for m in (given.a, given.b, given.c))
+        rest = np.eye(len(a)) - a if given.sample_time_s > 0.0 else -a
+        gain = c @ np.linalg.lstsq(rest, b, rcond=None)[0] + (np.array(given.d, dtype=float) if given.d else 0.0)
+    return [float(gain[k, k]) for k in range(3)], [float(gain[k, 3 + k]) for k in range(3)]
+
+
+def _designed_gains(design) -> list[dict[str, float]]:
+    """K and P about each axis of a user's own table near zero error."""
+    return [{"K": 4.0 * kp, "P": kd} for kp, kd in zip(*static_gains(design))]
+
+
+def _of_axis(gains: list[dict[str, float]], inertia_kg_m2, moment_kg_m2: float | None) -> dict[str, float]:
+    """The gains about the axis with the moment nearest to ``moment_kg_m2``;
+    None: their means."""
+    if moment_kg_m2 is None or not inertia_kg_m2:
+        return {key: sum(axis[key] for axis in gains) / 3.0 for key in ("K", "P")}
+    return min(zip(gains, (0, 4, 8)), key=lambda pair: abs(float(inertia_kg_m2[pair[1]]) - moment_kg_m2))[0]
 
 
 def chain_rate_limit_rad_s(sc) -> float | None:

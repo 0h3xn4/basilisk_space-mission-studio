@@ -538,6 +538,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         owner = weakref.ref(self)
         self.firmware_page.set_path_provider(lambda: owner()._current_path if owner() else None)
         self.firmware_page.new_requested.connect(self.on_new_firmware_test)
+        self.firmware_page.fly_requested.connect(self._fly_firmware)
         # Setup's and SIL criteria's Apply: the section as edited, one Undo step (decision FE-1).
         self.firmware_page.section_changed.connect(self.scenario_editor.set_firmware)
         self.software_workspace.sil_criteria_page.section_changed.connect(self.scenario_editor.set_firmware)
@@ -759,6 +760,11 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.attitude_workspace.budgets_edited.connect(self._on_budgets_edited)
         self.attitude_workspace.calculation_requested.connect(self.show_calculation)
         self.attitude_workspace.attitude_requested.connect(self._open_attitude_control)
+        self.attitude_workspace.controller_test_page.section_changed.connect(self.scenario_editor.set_flight_software)
+        self.attitude_workspace.controller_test_page.law_requested.connect(self.on_new_control_law)
+        owner = weakref.ref(self)
+        self.attitude_workspace.controller_test_page.set_path_provider(
+            lambda: owner()._current_path if owner() else None)
         yield
         # The pointing budget's errors over the Monte Carlo batch shown (PEB-D, decision PE-43).
         self.monte_carlo_results_widget.batch_shown.connect(self.attitude_workspace.pointing_page.set_batch)
@@ -2149,14 +2155,30 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
 
         self.finish_building()
         self._show_page(self.firmware_page)
-        wizard = FirmwareWizard(self.scenario_editor.draft_scenario(), self._current_path, self)
+        return self._run_firmware_wizard(
+            FirmwareWizard(self.scenario_editor.draft_scenario(), self._current_path, self)) is not None
+
+    def _run_firmware_wizard(self, wizard):
+        """The wizard's new project once it is in the scenario, else None."""
         accepted = self.exec_firmware_wizard(wizard)
         wizard.wait()
         if not accepted or wizard.section is None:
-            return False
+            return None
         self.scenario_editor.set_firmware(wizard.section)
         self.firmware_page.show_project_id(wizard.project.id)
-        return True
+        return wizard.project
+
+    def on_new_control_law(self, spacecraft: str) -> None:
+        """Control law in C... (Attitude › Controller test, decision CTL-10):
+        the wizard on the spacecraft's control law; the new project is then
+        ticked for the next test."""
+        from ..schema.firmware import CONTROL_LAW
+        from .firmware_wizard import FirmwareWizard
+
+        project = self._run_firmware_wizard(FirmwareWizard(self.scenario_editor.draft_scenario(), self._current_path,
+                                                           self, (spacecraft, CONTROL_LAW)))
+        if project is not None:
+            self.attitude_workspace.controller_test_page.tick_program(project.id)
 
     def exec_firmware_wizard(self, wizard) -> bool:
         """Runs the wizard (a test replaces this)."""
@@ -2657,6 +2679,12 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.set_run_mode("sil")
         self.show_view(self.run_page)
 
+    def _fly_firmware(self, spacecraft: str, program: str) -> None:
+        """Software › Firmware › Fly in SIL Mode...: Run › Run with the project's program in the form."""
+        self._prepare_sil_run()
+        if not self.run_page.pick_sil_program(spacecraft, program):
+            show_toast(self, f"{spacecraft} cannot fly in SIL mode now. Run › Run says why.")
+
     def open_thermal_model(self, name: str = "") -> None:
         """Spacecraft ``name``'s thermal model: Thermal › Model (thermal
         coherence review TC-07: it left for the Scenario area, where
@@ -3095,8 +3123,9 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             self.thermal_widget.wait_for_worker()
             self.plan_widget.wait_for_worker()
             self.flight_software_widget.wait_for_worker()
-            self.attitude_workspace.control_margins_page.cancel()  # ends after the run under way
-            self.attitude_workspace.control_margins_page.wait_for_worker()
+            for page in (self.attitude_workspace.control_margins_page, self.attitude_workspace.controller_test_page):
+                page.cancel()  # ends after the run under way
+                page.wait_for_worker()
             self.scenario_editor.contact_result.cancel()
             self.scenario_editor.contact_result.wait_for_worker()
             self.settings_page.stop_compiler_search()  # a compiler search: cancelled, ends after its step

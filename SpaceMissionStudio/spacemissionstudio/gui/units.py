@@ -41,6 +41,7 @@ _DISPLAY = {
     "s": "s", "ms": "ms", "min": "min", "h": "h", "hr": "h", "day": "days", "days": "days", "y": "years",
     "kg": "kg", "g": "g", "kg m^2": "kg·m²", "kg*m^2": "kg·m²", "kg/s": "kg/s", "kg*m": "kg·m",
     "N": "N", "mN": "mN", "N*m": "N·m", "N m": "N·m", "N*m*s": "N·m·s", "N m s": "N·m·s",
+    "N*m/rad": "N·m/rad", "N*m*s/rad": "N·m·s/rad", "N*m/(rad*s)": "N·m/(rad·s)", "deg*s": "°·s",
     "W": "W", "W/m^2": "W/m²", "W*hr": "Wh", "W*h": "Wh", "Wh": "Wh", "V": "V", "A": "A", "A*m^2": "A·m²", "A m^2": "A·m²",
     "T": "T", "nT": "nT", "K": "K", "degC": "°C", "deg C": "°C",
     "1/(N*m*s^2)": "1/(N·m·s²)",

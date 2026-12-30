@@ -106,7 +106,7 @@ The analysis pages have a **Copy as script** button: the lifetime, the
 propellant budget with its launch delays and altitude trade, the link
 budget, the design checks, the re-entry estimate, the power, mass and
 pointing budgets, Lifetime against altitude, the thermal analysis, the
-model analyses, the control margins and the plan.
+model analyses, the control margins, the controller test and the plan.
 
 1. Compute the analysis on its page.
 2. Click **Copy as script**.

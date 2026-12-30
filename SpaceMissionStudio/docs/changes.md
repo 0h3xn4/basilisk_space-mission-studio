@@ -98,6 +98,28 @@ the difference between two computers was before.
   OpenBLAS routines (`OPENBLAS_CORETYPE`), and with
   `cpp/tests/test_native_step_modules.py`. The golden files do not change.
 
+## 2026-12-30: schema version 49, a control law in C (decision CTL-9)
+
+**No existing number changes.** The scenario file moves to version 49 for
+firmware projects with the interface `control_law`.
+
+- **Affected:** no result. Each template's saved text changes in its
+  `schema_version` line only, so its hash changes.
+- Checked with `tests/test_own_law.py`, `tests/test_scenario_hashes.py` and
+  the golden files, which do not change.
+
+## 2026-12-30: schema version 48, a controller of your own (decision CTL-7)
+
+**No existing number changes.** The scenario file moves to version 48 for
+the optional module `designedController` in a spacecraft's flight
+software, with its table `design`.
+
+- **Affected:** no result. Each template's saved text changes in its
+  `schema_version` line only, so its hash changes.
+- Checked with `tests/test_designed_controller.py`,
+  `tests/test_scenario_hashes.py` and the golden files, which do not
+  change.
+
 ## 2026-12-29: schema version 47, a spacecraft on the bus of NASA cFS (decision CFS-19)
 
 **No existing number changes.** The scenario file moves to version 47. A

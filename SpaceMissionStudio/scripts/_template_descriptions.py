@@ -156,6 +156,22 @@ Try changing:
 - Remove one wheel: the other three still control all three axes.
 - Pointing mode locationPointing at a ground station (add a station first).""",
 
+    "57": """\
+A spacecraft whose controller you choose. The satellite of template 07 starts 110 deg away from the Sun and turns \
+to it with a steering law: no body axis turns faster than 0.3 deg/s, so that a star tracker keeps its stars.
+
+What to look at:
+- Scenario › sat-1 › Attitude › Controller: Steering law (MRP) with a rate servo, and its largest rate.
+- sat-1.body_rate_omega_BN_B: up to 0.28 deg/s about an axis, and more than 0.25 deg/s from 67 s to 275 s.
+- sat-1.sun_heading_body: +Z within 2 deg of the Sun after 9 min.
+- Attitude › Controller test: the same turn with this controller and with others, side by side.
+
+Try changing:
+- Controller MRP feedback (standard): the Sun is reached in 5 min, but the body turns at 1.8 deg/s and the wheels \
+spin up to 460 RPM instead of 92.
+- Largest rate 0.15 deg/s: the turn takes 14 min.
+- Controller Steering law (shortest turn): the same limit on the rate, with the wheels up to 72 RPM.""",
+
     "08": """\
 Introduces the Mission Sequence: coast, take a snapshot, burn +50 m/s prograde, coast, take another \
 snapshot -- instead of one plain propagation.

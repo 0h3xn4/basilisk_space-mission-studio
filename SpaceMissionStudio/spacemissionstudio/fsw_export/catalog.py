@@ -40,7 +40,7 @@ BASILISK_REVISION = "c6470606cb74641eeec80c9bd4dae344cdaa9fd6"  # the v2.13.0 ta
 
 @dataclass(frozen=True)
 class CModule:
-    """One exportable Basilisk C module."""
+    """One exportable C module."""
 
     python_name: str  # Basilisk.fswAlgorithms.<python_name>
     source_dir: str  # relative to the Basilisk tree's src/
@@ -96,6 +96,11 @@ _MODULES = (
             "rateServoFullNonlinearConfig", "rateServoFullNonlinear"),
     CModule("lowPassFilterTorqueCommand", "fswAlgorithms/attControl/lowPassFilterTorqueCommand",
             "lowPassFilterTorqueCommand", "lowPassFilterTorqueCommandConfig", "lowPassFilterTorqueCommand"),
+    # The user's own controller: the app's module, in the form of Basilisk's (decision CTL-7).
+    CModule("designedController", "app_modules", "designedController", "designedControllerConfig",
+            "designedController"),
+    # The place of a control law that the user writes in C (:mod:`.own_law`, decision CTL-9). No chain has it.
+    CModule("userController", "app_modules", "userController", "userControllerConfig", "userController"),
 )
 
 MODULES: dict[str, CModule] = {m.python_name: m for m in _MODULES}

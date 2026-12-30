@@ -187,7 +187,7 @@ def _wrap(text: str, indent: str = "    ", width: int = 116) -> str:
 
 
 def source_closure(module_names: list[str]) -> tuple[list[str], list[str]]:
-    vendored = set(sources.paths())
+    vendored = {*sources.paths(), *sources.app_paths()}
     wanted, types = set(), set()
     todo = []
     for name in module_names:
@@ -454,6 +454,9 @@ def _generate_ports(ctx: _Context, types: list[str]) -> None:
               f"    {port.message_type}MsgPayload value;", "    memcpy(&value, payload, sizeof value);",
               f"    {port.message_type}Msg_C_write(&value, &fsw_inputs.{port.name}, 0, timeNs);", "}", ""]
     for port in cap.outputs + cap.telemetry:
+        if not port.producer:  # the module that wrote it is not in this flight software (own_law)
+            p += [f"static int read_{port.name}(void *payload)", "{", "    (void)payload;", "    return 0;", "}", ""]
+            continue
         p += [f"static int read_{port.name}(void *payload)", "{",
               f"    memcpy(payload, FSW_OUTPUT_PAYLOAD({_output_container(port)}), sizeof({port.message_type}MsgPayload));",
               "    return 1;", "}", ""]
@@ -726,10 +729,11 @@ def _generate_traces(ctx: _Context) -> None:
 def _generate_cmake(ctx: _Context, basilisk_sources: list[str], types: list[str], tests: list[str]) -> None:
     cap = ctx.capture
     project = re.sub(r"[^A-Za-z0-9_]", "_", f"fsw_{cap.spacecraft}")
-    lib = ["    " + f"basilisk/{p}" for p in basilisk_sources if p.endswith(".c")]
+    lib = ["    " + sources.exported(p) for p in basilisk_sources if p.endswith(".c")]
     lib += [f"    generated/cMsgCInterface/{t}Msg_C.c" for t in types]
     lib += [f"    generated/{name}" for name in ("fsw_config.c", "fsw_scheduler.c", "fsw_ports.c", "fsw_layout_check.c",
                                                    "fsw_log.c")]
+    own = " ${CMAKE_CURRENT_SOURCE_DIR}" if any(p in sources.app_paths() for p in basilisk_sources) else ""
     cm = [f"# Flight software of {_comment(cap.spacecraft)}, exported by SpaceMissionStudio (see README.md).",
           "cmake_minimum_required(VERSION 3.16)", f"project({project} C)", "",
           "# Basilisk's C code needs C11, and M_PI from the compiler's extensions (gnu11 for GCC and Clang).",
@@ -737,7 +741,7 @@ def _generate_cmake(ctx: _Context, basilisk_sources: list[str], types: list[str]
           "# Comparing payloads, trace files and the SIL link: shared by the exported flight software and the adapter.",
           "add_library(fsw_support STATIC generated/fsw_compare.c generated/fsw_trace.c generated/fsw_leaves.c",
           "    generated/fsw_transport_socket.c generated/fsw_transport_pipe.c)",
-          "target_include_directories(fsw_support PUBLIC basilisk generated)",
+          f"target_include_directories(fsw_support PUBLIC basilisk generated{own})",
           "if(MSVC)", "    target_compile_definitions(fsw_support PUBLIC _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)",
           "else()", "    target_link_libraries(fsw_support PUBLIC m)", "endif()",
           "if(WIN32)", "    target_link_libraries(fsw_support PUBLIC ws2_32)", "endif()", "",
@@ -876,6 +880,45 @@ def adapter_part(capture: FswCapture) -> dict[str, str]:
     return {path: data.decode() for path, data in sorted(ctx.files.items())}
 
 
+def _generate_flight_software(ctx: _Context) -> tuple[list[str], list[str]]:
+    """The modules with their configuration, scheduler, ports and host in
+    ``ctx``: what runs, without the documents, tests and adapter. The
+    vendored files and the message types."""
+    capture = ctx.capture
+    module_names = sorted({m.python_name for m in capture.modules})
+    basilisk_files, types = source_closure(module_names)
+    # A port can outlive the module that read or wrote it (own_law): its type is needed all the same.
+    more = sorted(set(port_types(capture)) - set(types))
+    basilisk_files = sorted({*basilisk_files, *(payload_headers(more) if more else ())})
+    types = sorted({*types, *more})
+    missing = [t for t in types if t not in capture.message_types]
+    if missing:
+        raise ExportError(f"the capture has no layout for {missing}")
+    for path in basilisk_files:
+        ctx.write(sources.exported(path), sources.read(path))
+    ctx.write("basilisk/LICENSE", sources.read("LICENSE"))
+    for t in types:
+        header, source = _message_interface(t)
+        ctx.write(f"generated/cMsgCInterface/{t}Msg_C.h", header)
+        ctx.write(f"generated/cMsgCInterface/{t}Msg_C.c", source)
+    for name in _STATIC_GENERATED:
+        ctx.write(f"generated/{name}", (_TEMPLATES / name).read_text())
+    ctx.write("host/fsw_host.c", (_TEMPLATES / "fsw_host.c").read_text())
+    _generate_config(ctx, [MODULES[n].header for n in module_names] + [f"cMsgCInterface/{t}Msg_C.h" for t in more])
+    _generate_scheduler(ctx)
+    _generate_ports(ctx, types)
+    _generate_layout_check(ctx, types)
+    return basilisk_files, types
+
+
+def flight_software_part(capture: FswCapture) -> dict[str, str]:
+    """The flight software of ``capture`` and its host, as text by
+    export-relative path: each ``.c`` file is one of the program's sources."""
+    ctx = _Context(capture, Path())
+    _generate_flight_software(ctx)
+    return {path: data.decode() for path, data in sorted(ctx.files.items())}
+
+
 def generate(capture: FswCapture, out_dir, overwrite: bool = False) -> ExportResult:
     """Writes the C project into ``out_dir`` (created; an earlier export
     there is replaced only with ``overwrite``)."""
@@ -887,27 +930,9 @@ def generate(capture: FswCapture, out_dir, overwrite: bool = False) -> ExportRes
     # only once the new one is ready to write (audit L22).
     _remove_previous(out, overwrite, check_only=True)
     ctx = _Context(capture, out)
-    module_names = sorted({m.python_name for m in capture.modules})
-    basilisk_files, types = source_closure(module_names)
-    missing = [t for t in types if t not in capture.message_types]
-    if missing:
-        raise ExportError(f"the capture has no layout for {missing}")
-    for path in basilisk_files:
-        ctx.write(f"basilisk/{path}", sources.read(path))
-    ctx.write("basilisk/LICENSE", sources.read("LICENSE"))
-    for t in types:
-        header, source = _message_interface(t)
-        ctx.write(f"generated/cMsgCInterface/{t}Msg_C.h", header)
-        ctx.write(f"generated/cMsgCInterface/{t}Msg_C.c", source)
-    for name in _STATIC_GENERATED:
-        ctx.write(f"generated/{name}", (_TEMPLATES / name).read_text())
-    ctx.write("host/fsw_host.c", (_TEMPLATES / "fsw_host.c").read_text())
+    basilisk_files, types = _generate_flight_software(ctx)
     for name in _STATIC_DOCUMENTS:
         ctx.write(name, (_TEMPLATES / name).read_text())
-    _generate_config(ctx, [MODULES[n].header for n in module_names])
-    _generate_scheduler(ctx)
-    _generate_ports(ctx, types)
-    _generate_layout_check(ctx, types)
     _generate_adapter(ctx)
     for path, text in starters.starter_files(capture, _isc_c()).items():
         ctx.write(path, text)

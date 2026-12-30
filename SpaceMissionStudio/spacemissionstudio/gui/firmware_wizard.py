@@ -100,7 +100,8 @@ class FirmwareWizard(QDialog):
     :attr:`section` is the scenario's firmware section with the new
     project, :attr:`project` the project."""
 
-    def __init__(self, scenario, scenario_path, parent: QWidget | None = None) -> None:
+    def __init__(self, scenario, scenario_path, parent: QWidget | None = None, pick: tuple | None = None) -> None:
+        """``pick``: the (spacecraft, interface kind) to start with; its step is then done."""
         from ..fil.starter import choices
 
         super().__init__(parent)
@@ -134,7 +135,12 @@ class FirmwareWizard(QDialog):
             buttons.addWidget(button)
         layout.addLayout(buttons)
         self.resize(720, 520)
-        self.go(0)
+        first = next((k for k, c in enumerate(self.choices) if (c.spacecraft, c.kind) == pick), None)
+        if first is not None:
+            self.choice_list.setCurrentRow(first)
+            if self.scenario_path is not None:
+                self.folder_edit.setText(self.choices[first].kind)
+        self.go(0 if first is None else 1)
 
     # ------------------------------------------------------------------ steps
 
@@ -306,7 +312,7 @@ class FirmwareWizard(QDialog):
             self.starter_note.setText(f"No starter files: {capture}")
             return
         try:
-            written, kept = write_starter(self.folder(), starter_files(self.choice(), capture))
+            written, kept = write_starter(self.folder(), starter_files(self.choice(), capture, self.scenario))
         except OSError as exc:
             self.starter_note.setText(f"No starter files: {exc}")
             return
@@ -324,12 +330,15 @@ class FirmwareWizard(QDialog):
         for edit, which in zip(self.entry_edits, ("init", "reset", "step"), strict=True):
             edit.setEnabled(not attitude)
             if attitude:
-                edit.setPlaceholderText(f"fsw_{which}")
+                law = {"init": "control_law_init", "reset": "", "step": "control_law_step"}
+                edit.setPlaceholderText(law[which] if choice.is_control_law else f"fsw_{which}")
             else:
                 from ..fil.interfaces import get
 
                 edit.setPlaceholderText(get(choice.kind, choice.version).entry(which))
-        self.entry_note.setText("The attitude flight software defines fsw_init, fsw_reset and fsw_step itself, as "
+        self.entry_note.setText("The control law defines control_law_init and control_law_step itself, as control_law.h "
+                                "says." if choice is not None and choice.is_control_law else
+                                "The attitude flight software defines fsw_init, fsw_reset and fsw_step itself, as "
                                 "the export's fsw_adapter.c does." if attitude else
                                 "Empty: the interface's own names. Name your own functions to have the glue call "
                                 "them.")

@@ -111,6 +111,40 @@ def test_07_battery_charges_in_sunlight_and_drains_in_eclipse():
     assert sun.data[-1, 2] > 0.99  # +Z settled on the Sun
 
 
+def test_57_the_steering_law_keeps_the_rate_and_the_standard_controller_does_not():
+    """Template 57 (decision CTL-5): the figures of the description, for its
+    own controller and for the three "Try changing" lines."""
+    from spacemissionstudio.schema import attitude_controllers as controllers
+
+    def turn(change=lambda sc: None):
+        scenario = _template("57")
+        change(scenario.spacecraft[0])
+        result = _run(scenario, duration_days=0.02)  # [day] 29 min: the turn is over
+        rate = np.degrees(np.abs(result.series["sat-1.body_rate_omega_BN_B"].data)).max(axis=1)  # [deg/s]
+        sun = result.series["sat-1.sun_heading_body"]
+        angle = np.degrees(np.arccos(np.clip(sun.data[:, 2] / np.linalg.norm(sun.data, axis=1), -1.0, 1.0)))
+        reached = sun.time_s[np.flatnonzero(angle > 2.0)[-1]] / 60.0  # [min] within 2 deg from here on
+        wheels = np.abs(result.series["sat-1.rw_speeds"].data).max() * 60.0 / (2.0 * np.pi)  # [RPM]
+        return angle[0], rate, reached, wheels, sun.time_s
+
+    start, rate, reached, wheels, time_s = turn()
+    fast = time_s[rate > 0.25]
+    assert (round(start), round(rate.max(), 2), round(reached), round(wheels)) == (110, 0.28, 9, 92)
+    assert (fast[0], fast[-1]) == pytest.approx((67.0, 275.0), abs=2.0)  # [s]
+    _start, rate, reached, wheels, _t = turn(lambda sc: setattr(sc, "flight_software", None))
+    assert (round(rate.max(), 1), round(reached)) == (1.8, 5) and wheels == pytest.approx(460.0, abs=5.0)
+    _start, rate, reached, _w, _t = turn(lambda sc: sc.flight_software.chain[0].params.update(omega_max=np.radians(0.15)))
+    assert rate.max() < 0.15 and round(reached) == 14
+
+    def shortest(sc):
+        limit = sc.flight_software.chain[0].params["omega_max"]
+        sc.flight_software = controllers.with_controller(sc.flight_software, controllers.new("prvSteering"))
+        sc.flight_software.chain[0].params["omega_max"] = limit
+
+    _start, rate, _reached, wheels, _t = turn(shortest)
+    assert rate.max() < 0.3 and round(wheels) == 72
+
+
 @pytest.mark.slow
 def test_03_geo_slot_is_held_in_longitude_and_inclination():
     """A real 45-day run: east-west burns at days 12.5, 21.4, 31.1, 36.9, north-

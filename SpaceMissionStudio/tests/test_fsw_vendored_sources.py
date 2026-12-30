@@ -75,10 +75,10 @@ def test_the_parser_finds_every_field_of_every_struct():
 
 
 def test_every_module_and_include_is_present():
-    """Every catalogued module's header and source are vendored, and every
-    quoted include in the vendored C resolves inside them (or is a
+    """Every catalogued module's header and source are vendored (or the
+    app's own, ``sources.APP_MODULES``), and every quoted include in the vendored C resolves inside them (or is a
     standard header, or the generated message interface)."""
-    vendored = set(sources.paths())
+    vendored = {*sources.paths(), *sources.app_paths()}
     for module in catalog.MODULES.values():
         assert {module.header, module.source} <= vendored, module.python_name
     for path in vendored:
