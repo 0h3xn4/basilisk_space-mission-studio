@@ -229,6 +229,8 @@ class RunWorker(QThread):
         self._cancel_requested.set()
         if self.cfs_session is not None:
             self.cfs_session.hurry()  # the steps to the next checkpoint do not wait for real time
+        if self.live_feed is not None:
+            self.live_feed.hurry()
         if self.debug is not None:
             self.debug.cancel()  # a paused debug run goes on to its end at once (TR-R5-04)
 
