@@ -86,6 +86,7 @@ Pointing, sensors and actuators, disturbance torques and wheel momentum.
 |---|------|---------|
 | 06 | `06_attitude_pointing_basic.json` | Nadir pointing with an ideal control torque: the pointing concept without hardware. |
 | 07 | `07_attitude_pointing_with_adcs_hardware.json` | Template 06 with real hardware from the device catalog: star tracker, gyro, six sun sensors, magnetometer, four reaction wheels, body cells and battery, and the navigation errors they leave. |
+| 57 | `57_rate_limited_turn_with_a_steering_law.json` | A controller that you choose: a steering law that turns the satellite of template 07 to the Sun at 0.3 deg/s or less. |
 | 41 | `41_velocity_pointing_with_navigation_errors.json` | Velocity pointing with a star tracker, a gyro, a magnetometer and navigation errors. |
 | 15 | `15_celestial_body_pointing.json` | Pointing at a celestial body: the +Z axis stays on the Moon. |
 | 10 | `10_gravity_gradient_torque.json` | Gravity gradient torque on an elongated spacecraft with no attitude control. |

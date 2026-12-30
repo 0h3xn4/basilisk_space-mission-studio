@@ -53,7 +53,8 @@ after 27. 52 (a microsatellite detumble after separation, decision BD-8) in
 "Attitude and control", after 13. 53 (a robotic arm that catches a satellite)
 and 54 (separation and solar arrays that open), decision MB-40, in
 "Robotic arms, booms and docking". 55 (what payloads give, decision PAY-6) in
-"Power, communications and data", after 26.
+"Power, communications and data", after 26. 57 (a controller chosen for a
+rate limit, decision CTL-5) in "Attitude and control", after 07.
 """
 
 from __future__ import annotations
@@ -105,6 +106,7 @@ CATEGORIES: tuple[Category, ...] = (
              "Pointing, sensors and actuators, disturbance torques and wheel momentum.",
              ("06_attitude_pointing_basic.json",
               "07_attitude_pointing_with_adcs_hardware.json",
+              "57_rate_limited_turn_with_a_steering_law.json",
               "41_velocity_pointing_with_navigation_errors.json",
               "15_celestial_body_pointing.json",
               "10_gravity_gradient_torque.json",

@@ -476,7 +476,7 @@ top to bottom:
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
 | **Model** | The spacecraft model: the 3D model, the mass and drag, the equipment list, the mass budget and the design checks ([The Spacecraft model area](#the-spacecraft-model-area)) | `Ctrl+5` |
 | **Orbit** | Each spacecraft's orbit, orbit control and propellant, its lifetime and disposal, and the orbit results ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+Shift+2` |
-| **Attitude** | Each spacecraft's attitude: its sections of the spacecraft form, the pointing budget, the control margins, the actuator sizing and the attitude results ([The pointing error budget](#the-pointing-error-budget), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
+| **Attitude** | Each spacecraft's attitude: its sections of the spacecraft form, the pointing budget, the control margins, the controller test, the actuator sizing and the attitude results ([The pointing error budget](#the-pointing-error-budget), [Choosing and testing a controller](#choosing-and-testing-a-controller), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
 | **Power** | Each spacecraft's power system, power modes and power budget, the energy balance of the run and the power results ([Equipment list and power budget](docs/user-manual/budgets.md)) | `Ctrl+Shift+4` |
 | **Comms** | Communications: the radio of each spacecraft, the ground stations, the links, the link budget and the margin of each link in the run ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
@@ -5021,7 +5021,9 @@ spacecraft's guidance mode, actuators, sensors and pointing budget status. **Ope
 opens the budget of the spacecraft that you pick. **Edit attitude
 control** opens its **Attitude** page in the area. **Control
 margins** shows what the attitude gains give and the gain and delay
-margins of the loop ([Control margins](#control-margins)).
+margins of the loop ([Control margins](#control-margins)). **Controller
+test** flies a turn with one controller or several
+([Choosing and testing a controller](#choosing-and-testing-a-controller)).
 
 The pages **Attitude**, **Sensors and actuators** and **Navigation** are
 the pages of the spacecraft form of the same names. An edit there is an
@@ -5549,6 +5551,11 @@ To add modules:
 A module reads the newest message that it needs from the modules before
 it. If a module has no such message, Apply says which module to add. For
 example, `mrpSteering` needs `rateServoFullNonlinear` after it.
+
+To choose only the controller, use the **Controller** group on the
+**Attitude** page: it has a field for each value
+([Choosing and testing a controller](#choosing-and-testing-a-controller)).
+Both pages edit the same modules.
 
 To change the pointing mode during the run:
 
@@ -6162,6 +6169,52 @@ The limits:
   software every [s]** when you set it ([Environment](#environment)).
 - The payloads are in the byte order of the host.
 
+### Choosing and testing a controller
+
+The pointing mode says where the spacecraft points. The controller says
+how it gets there: it turns the attitude error into a torque. The
+**Controller** group on the spacecraft's **Attitude** page offers these:
+
+| Controller | Use it |
+|---|---|
+| **MRP feedback (standard)** | For most spacecraft. Its gains are below the group |
+| **MRP feedback without an integral term** | For a comparison with a simple law |
+| **Steering law (MRP) with a rate servo** | When the turn rate has a limit, for example for a star tracker |
+| **Steering law (shortest turn) with a rate servo** | The same, along the shortest turn to the target |
+
+To choose one:
+
+1. Give the spacecraft an **FSW mode**. The modes for spin and for
+   momentum bias have a controller of their own.
+2. Pick the **Controller**. The group shows its values. A value without a
+   tick has its default; a gain then follows the inertia.
+3. Tick a value to type your own. The table under the values shows the
+   natural frequency, the damping, the settling time and the overshoot.
+4. Optionally, tick **Low-pass filter on the torque** and give its cut-off
+   frequency. A filter takes out sensor noise and slows the loop.
+
+To test it:
+
+1. Go to **Attitude › Controller test** (`Ctrl+Shift+3`).
+2. Give the **Turn**: how far from its target the spacecraft starts. The
+   error is settled when it stays below **Settled within**.
+3. Tick the controllers to compare yours with.
+4. Click **Run the test**. **Cancel** stops after the run under way.
+
+![Attitude › Controller test for template 57: the attitude error of the steering law and of the standard controller over time, and a row for each with its settling time, overshoot, final error, largest torque, rate and wheel speed](docs/images/controller_test.png)
+
+Each controller flies a run of its own, with the actuators, the sensors
+and the disturbances of the scenario. The chart shows the attitude error
+over time. The table has the settling time, the overshoot, the final error
+and the largest torque, body rate and wheel speed. "Not settled" means
+that the error was above the limit in the last tenth of the run.
+
+**Use this controller** puts the controller of the row that you pick into
+the spacecraft, with its default values. **Undo** takes it back. **Save...**
+writes the record. The command `controller-test` does the same. Template
+**57** has a steering law
+([the method and its limits](docs/models/flight-software-and-navigation.md#the-controller-test)).
+
 ### Control margins
 
 K and P do not say how fast or how damped the attitude loop is. The
@@ -6335,7 +6388,7 @@ document works in this way:
 
 | To do this | Read |
 |---|---|
-| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 55 templates teaches |
+| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 56 templates teaches |
 | Use the app from Python | [The Python API](docs/api.md) (`spacemissionstudio.api`) loads, checks and runs a scenario, and computes lifetimes, budgets and comparisons from a script. [`examples/`](examples/README.md) builds a scenario in code, runs templates, writes a Mission Sequence, sweeps a parameter and reads the summary of a Monte Carlo batch |
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |

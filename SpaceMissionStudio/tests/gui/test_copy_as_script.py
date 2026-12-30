@@ -363,6 +363,30 @@ def test_the_copied_control_margins_script_gives_the_pages_margins(qtbot, tmp_pa
     assert printed["Delay margin [steps]"] == repr(page.result.delay_margin_steps)
 
 
+@pytest.mark.slow
+def test_the_copied_controller_test_script_gives_the_pages_figures(qtbot, tmp_path):
+    """The controller test page's script, with the turn changed, prints the
+    final error of each controller that the page shows."""
+    from spacemissionstudio.gui.controller_test_page import ControllerTestPage
+    from spacemissionstudio.schema import load_scenario
+
+    page = ControllerTestPage()
+    qtbot.addWidget(page)
+    page.set_scenario(load_scenario(_TEMPLATES / "07_attitude_pointing_with_adcs_hardware.json"))
+    page.turn_spin.setValue(20.0)
+    page.length_spin.setValue(120.0)
+    page.run_test()
+    page.wait_for_worker()
+    qtbot.waitUntil(lambda: page._worker is None, timeout=60000)
+    assert page.result is not None and len(page.result.runs) == 2
+    text = _copied(qtbot, page.copy_script_button)
+    assert "turn_deg=20.0" in text
+    printed = _printed(text, tmp_path)
+    for run in page.result.runs:
+        assert printed[f"{run.label}, final error [deg]"] == repr(run.final_deg)
+        assert printed[f"{run.label}, settling time [s]"] == repr(run.settling_s)
+
+
 def test_the_copied_plan_script_gives_the_pages_plan(qtbot, tmp_path):
     """The plan page's script prints the number of activities planned and
     of requests not placed that the page shows; after an edit of the plan
@@ -394,6 +418,7 @@ def _pages_with_the_button():
     from spacemissionstudio.gui.budget_widget import BudgetWidget
     from spacemissionstudio.gui.compare_widget import CompareWidget
     from spacemissionstudio.gui.control_margins_page import ControlMarginsPage
+    from spacemissionstudio.gui.controller_test_page import ControllerTestPage
     from spacemissionstudio.gui.design_checks_widget import DesignChecksWidget
     from spacemissionstudio.gui.lifetime_widget import LifetimeWidget
     from spacemissionstudio.gui.link_budget_window import LinkBudgetPage
@@ -407,7 +432,8 @@ def _pages_with_the_button():
     return [("lifetime", lifetime), ("lifetime_sweep", lifetime.sweep_section), ("budget", BudgetWidget()),
             ("link budget", LinkBudgetPage()), ("design checks", DesignChecksWidget()),
             ("reentry", ReentrySection()), ("thermal", ThermalWidget()), ("model analyses", ModelAnalysesWidget()),
-            ("control margins", ControlMarginsPage()), ("plan", PlanWidget()), ("compare", CompareWidget()),
+            ("control margins", ControlMarginsPage()),
+            ("controller test", ControllerTestPage()), ("plan", PlanWidget()), ("compare", CompareWidget()),
             ("monte carlo", MonteCarloResultsWidget())]
 
 

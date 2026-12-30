@@ -174,6 +174,61 @@ the Sun, and the loop controls no angle about that axis. So the
 prediction to compare is that of the x and y axes, 24.6 s. The 19.0 s of
 the z axis, the smallest of the three, is on the safe side.
 
+## The controller test
+
+**Attitude › Controller test** turns the spacecraft away from its target
+and measures how each controller brings it back. The command
+`controller-test` does the same (`analyses.controller_test`).
+
+The list of controllers is that of the **Controller** group on the
+**Attitude** page (`schema.attitude_controllers`). The choice is kept in
+the [modules](#the-modules) of the spacecraft. The standard controller
+keeps none, so a scenario that has not chosen one is unchanged.
+
+The test flies the scenario again, shortened, once for each controller:
+
+1. A first run of two steps gives the reference attitude at the start.
+2. Each run starts turned from that reference by the angle, about the body
+   axis or all three equally, at the reference's own rate.
+3. The runs have the same length. The automatic length is the turn at the
+   steering law's largest rate plus 1.5 settling times of the slowest
+   axis, from the gains.
+
+The mission sequence, further pointing modes and the later entries of an
+attitude timeline are left out: they would change the target. Everything
+else is as in the scenario.
+
+What the table shows, from the error that the controller reads at each
+step (`4 atan |sigma_BR|`, the shorter way round):
+
+- **Settling:** the last time that the error is above the limit. It is
+  given only when the error stays below the limit in the last tenth of
+  the run.
+- **Overshoot:** how far the error passes through zero along its first
+  direction, as a part of the first error.
+- **Final error:** the largest error in the last tenth of the run. The
+  sensors' errors are in it.
+- **Peak torque, peak rate, wheel speed:** the largest of the run.
+- **Delay margin:** the
+  [prediction](#control-margins-gain-and-delay) from the gains alone.
+
+A controller beside your own has its default values. So the comparison
+shows how the laws behave, not which one is best. A mode that points one
+axis, such as Sun pointing, does not see a turn about that axis.
+
+`tests/test_controller_test.py` compares a fast loop (0.5 rad/s, damping
+0.7) with the second-order response: the overshoot agrees within 0.01 of
+the turn, and the settling time within 0.3 s. A run with the test's
+recorder gives the same results as one without it, bit for bit.
+
+Source of the steering laws: Schaub and Piggott, *Speed-constrained
+three-axes attitude control using kinematic steering*, Acta Astronautica
+147, 2018, doi:10.1016/j.actaastro.2018.03.022. Source of the feedback
+laws: Schaub and Junkins, *Analytical Mechanics of Space Systems*,
+doi:10.2514/4.105210. Basilisk's modules implement them. The test is a
+simulation: it does not qualify a controller for flight
+([disclaimer](../disclaimer.md)).
+
 ## A spacecraft's own modules and pointing modes
 
 **Software › Modules and modes** sets the optional `flight_software`

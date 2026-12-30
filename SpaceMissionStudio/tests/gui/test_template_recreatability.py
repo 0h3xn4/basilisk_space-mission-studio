@@ -98,3 +98,31 @@ def test_help_template_files_opens_the_folder_of_the_templates_and_meshes(qtbot,
              for spacecraft in json.loads((_TEMPLATES / name).read_text(encoding="utf-8"))["spacecraft"]
              for mesh in (spacecraft.get("model") or {}).get("meshes", [])]
     assert named and all(path.is_file() and folder.resolve() in path.parents for path in named)
+
+
+@pytest.mark.requires_gui
+@pytest.mark.parametrize("template", _templates())
+def test_each_templates_controller_can_be_set_with_the_fields_of_the_attitude_page(template, qtbot):
+    """A controller that a template has (``flight_software``) is set again on
+    a spacecraft without one: picked in the list, its values typed in their
+    fields. The section is then the template's."""
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+    from spacemissionstudio.schema import attitude_controllers as controllers
+    from spacemissionstudio.schema.scenario import load_scenario
+
+    for spacecraft in load_scenario(_TEMPLATES / template).spacecraft:
+        wanted = controllers.chosen(spacecraft.flight_software)
+        if wanted.code == controllers.STANDARD and wanted.filter is None:
+            continue
+        spacecraft.flight_software = None
+        form = SpacecraftEditorDialog(config=spacecraft)
+        qtbot.addWidget(form)
+        group = form.controller_group
+        group.combo.setCurrentIndex(group.combo.findData(wanted.code))
+        for module in wanted.modules:
+            for key, value in module.params.items():
+                group.param_forms[module.module].set_value(key, value)
+        if wanted.filter is not None:
+            group.filter_check.setChecked(True)
+            group.filter_spin.setValue(wanted.filter.params["wc"] / (2.0 * 3.141592653589793))
+        assert group.controller() == wanted

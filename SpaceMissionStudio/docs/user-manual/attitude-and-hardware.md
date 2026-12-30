@@ -146,6 +146,27 @@ By default, the flight software gets the true state.
 Template **41** shows how far the errors turn the spacecraft. A rate
 error turns it more than an attitude error of the same size.
 
+## Choose a controller and test it
+
+The pointing mode says where to point. The controller says how to get
+there. As an example, limit the turn rate of a spacecraft:
+
+1. Open template **07**, or a scenario of your own with an **FSW mode**
+   and reaction wheels.
+2. Go to **Attitude › Attitude**. In the group **Controller**, pick
+   **Steering law (MRP) with a rate servo**.
+3. Under **Steering law**, tick **Largest rate** and type `0.3` deg/s.
+4. Go to **Attitude › Controller test** and set **Turn** to `110` deg.
+5. **MRP feedback** is ticked, to compare with. Click **Run the test**.
+
+The chart shows the attitude error of both. The table shows the price of
+the limit: the steering law turns more slowly and settles later, and it
+asks the wheels for less torque. To take a controller from the table, pick
+its row and click **Use this controller**.
+
+The other controllers have their default values. Tune one before you
+decide between two. Template **57** has this controller.
+
 ## Templates to learn from
 
 | Template | What it shows |
@@ -155,11 +176,13 @@ error turns it more than an attitude error of the same size.
 | 11 | Thrusters |
 | 14 | The Sun direction from sun sensors |
 | 15 | Pointing at the Moon |
+| 57 | A steering law that limits the turn rate |
 | 41 | Velocity pointing, a magnetometer and navigation errors |
 | 47 | Sensor faults |
 
 **More detail:** User Manual chapter 12,
-[Navigation error](../../USER_MANUAL.md#navigation-error) and
+[Navigation error](../../USER_MANUAL.md#navigation-error),
+[Choosing and testing a controller](../../USER_MANUAL.md#choosing-and-testing-a-controller) and
 [Flexible solar arrays](../../USER_MANUAL.md#flexible-solar-arrays).
 
 ---

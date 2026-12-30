@@ -44,6 +44,7 @@ the navigation rail, or press `F1`.
 | Task | Page |
 |---|---|
 | Point the spacecraft, with real sensors and actuators | [Attitude and hardware](attitude-and-hardware.md) |
+| Choose the attitude controller, and compare it with others | [Choose a controller and test it](attitude-and-hardware.md#choose-a-controller-and-test-it) |
 | Navigate from camera images of a planet | [Optical navigation](optical-navigation.md) |
 | Fly around an asteroid and navigate from its landmarks | [Small bodies and landmark navigation](small-body-navigation.md) |
 

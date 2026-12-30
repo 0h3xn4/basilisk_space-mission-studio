@@ -218,5 +218,9 @@
  "55_earth_observation_payloads": {
   "saved_text_sha256": "b47450e38a4ea527607fab85074810ceb3d7937ab11e9f69bd5a8957a6fb499d",
   "scenario_sha256": "b5dd41d736178e45252d73899fe0db419775cefad6f75bc2dff943cf9b0f54ab"
+ },
+ "57_rate_limited_turn_with_a_steering_law": {
+  "saved_text_sha256": "adb78dcacf5f57cc81b40487c6f39d4b3f95b9bb3fa702ae14f80946840b128f",
+  "scenario_sha256": "345e85198595b424d761fc5766a67fdea24470fdd791545f6201e17d5ab39009"
  }
 }

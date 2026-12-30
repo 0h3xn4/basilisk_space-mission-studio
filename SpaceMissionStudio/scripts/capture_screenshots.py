@@ -209,6 +209,8 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     save("flight_software_tab.png")
     capture_modules_and_modes(window, out, spin)
     capture_firmware(window, out, spin, wait)
+    open_template("57_rate_limited_turn_with_a_steering_law.json")
+    capture_controller_test(window, out, spin, wait)
     open_template("19_sun_pointing_comms_link.json")
     capture_sun_outages(window, out, spin, wait)
     capture_thermal(window, out, spin, wait, open_template)
@@ -506,6 +508,22 @@ def capture_modules_and_modes(window, out: Path, spin) -> None:
     spin(TOAST_S)
     window.grab().save(str(out / "modules_and_modes.png"))
     print(f"wrote {out / 'modules_and_modes.png'}")
+
+
+def capture_controller_test(window, out: Path, spin, wait) -> None:
+    """``controller_test.png``: Attitude › Controller test for template 57:
+    a turn of 110 deg with its steering law and with the standard
+    controller."""
+    page = window.attitude_workspace.controller_test_page
+    window.show_view(page)
+    page.turn_spin.setValue(110.0)  # [deg]
+    page.band_spin.setValue(2.0)  # [deg]
+    page.run_test()
+    wait(lambda: page._worker is None and page.result is not None, 300.0, "the controller test of template 57")  # [s]
+    page.table.view.selectRow(1)
+    spin(1.5)  # [s]
+    window.grab().save(str(out / "controller_test.png"))
+    print(f"wrote {out / 'controller_test.png'}")
 
 
 def capture_lifetime_sweep(window, out: Path, spin, wait) -> None:
