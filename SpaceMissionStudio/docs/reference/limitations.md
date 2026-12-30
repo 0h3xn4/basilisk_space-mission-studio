@@ -62,6 +62,14 @@ item was checked against Basilisk's own source.
   * The guided approach has an ideal force and exact navigation, and no
     abort.
   * The control gains do not change when two spacecraft join.
+* **Ground link (`ground_link`).** [The ground link](../models/ground-link.md)
+  lists every limit. The important ones:
+  * It uses only this computer (127.0.0.1), because it has no password and
+    no encryption. It is for a simulation, not for a real spacecraft.
+  * A ground tool cannot change the pointing mode. AIT-Core cannot send
+    commands.
+  * Over UDP the run cannot see whether a packet arrived.
+  * An installation from source does not have it.
 * **Payloads (`payloads`).** [Payloads](../models/payloads.md) and the page
   of each kind list every limit. The important ones:
   * A payload is beside the run. A run counts with its data, power and heat

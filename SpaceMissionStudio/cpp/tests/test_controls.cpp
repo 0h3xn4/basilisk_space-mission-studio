@@ -13,7 +13,9 @@
 //  are listed in THIRD_PARTY_NOTICES.
 //
 #include "field_error.h"
+#include "form.h"
 #include "number_field.h"
+#include "number_list.h"
 #include "units.h"
 
 #include <QFormLayout>
@@ -295,6 +297,28 @@ class TestControls : public QObject
         QApplication::sendEvent(form.length, &wheel);
         QCOMPARE(form.length->value(), 0.03);
         QVERIFY(!wheel.isAccepted());
+    }
+
+    // The labels in a field ("rw-1" beside its number) start where the fields do: a label column that counts them moves
+    // the fields to the right for ever, as in 2.35.0 and 2.36.0.
+    void theFieldsStayWhereTheyAreBesideAListWithLabelsOfItsOwn()
+    {
+        sms::Form form;
+        NumberField* first = form.number("first", "A label of some length [m]", { 0, 10 });
+        auto* wheels = new sms::NumberList({ .unit = u"rad/s"_s });
+        wheels->setNames({ u"rw-1"_s, u"rw-2"_s });
+        form.edit("wheels", "Wheels", wheels);
+        form.resize(1000, 400);
+        form.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&form));
+        QTest::qWait(50);
+        const int x = first->mapTo(&form, QPoint()).x();
+        QCOMPARE(wheels->mapTo(&form, QPoint()).x(), x);
+        QVERIFY2(x < 400, qPrintable(QString::number(x)));
+        for (int turn = 0; turn < 20; ++turn) {
+            QTest::qWait(1);
+            QCOMPARE(first->mapTo(&form, QPoint()).x(), x);
+        }
     }
 };
 

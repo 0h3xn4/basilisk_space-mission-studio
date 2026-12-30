@@ -19,7 +19,7 @@ You work in forms, not in code. It answers questions such as these:
 
 [**Download**](#install) · [**Start here**](SpaceMissionStudio/docs/start-here.md) (new to the app) · [**Space basics**](SpaceMissionStudio/docs/space-basics.md) (new to satellites) · [**All documents**](SpaceMissionStudio/docs/README.md)
 
-![The 3D View: a small satellite over the day side of the Earth, with its orbit and its attitude in numbers](SpaceMissionStudio/docs/images/mission_view.png)
+![The 3D View: a satellite over Egypt with its orbit and its attitude in numbers, the ground that its camera sees, and the target in it](SpaceMissionStudio/docs/images/mission_view.png)
 
 | | |
 |---|---|
@@ -57,10 +57,10 @@ tells what to try next.
 | Subject | Examples |
 |---|---|
 | **Orbits** | Perturbations, station keeping, burns and transfers, formations, constellations, orbital lifetime |
-| **Spacecraft** | 3D model, sensors and actuators, pointing, power, radio links, thermal analysis, mass and power budgets |
+| **Spacecraft** | 3D model, sensors and actuators, payloads, pointing, power, radio links, thermal analysis, mass and power budgets |
 | **Operations** | Ground-station passes, plans of images and downlinks, onboard data |
 | **Uncertainty** | Monte Carlo batches, sweeps of a value, requirements with a confidence bound |
-| **Software** | Tests of your own flight software and device firmware against the simulation |
+| **Software** | Tests of your own flight software and device firmware against the simulation, and the telemetry of a run in a ground tool |
 | **Data exchange** | CSV, CCSDS orbit files, TLEs, a command line and a Python API |
 
 The [full list](SpaceMissionStudio/README.md#what-you-can-do) has a guide

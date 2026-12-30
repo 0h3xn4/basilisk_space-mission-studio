@@ -25,6 +25,7 @@ fails when they are different.
 | `windows_stack.py`, `windows/gcc/`, `check_windows_stack.py` | Build, collect and check Python, Qt and Basilisk for Windows with GCC, without Microsoft's runtime files ([the guide](windows/gcc/README.md)) |
 | `bundle_zig.py` | Builds the C compiler of the two installers: zig from its pinned PyPI wheel, cut to the host, with its licence texts (firmware in the loop, slice FIL-22) |
 | `check_bundled_compiler.py` | After an install, builds the reference wheel firmware with the installer's own compiler and runs two bench cases |
+| `check_ground_link.py` | After an install, runs one minute of template 07 with the ground link and receives its packets: all must arrive, and the results must be those of a run without the link (decision GL-67) |
 | `check_no_ground_tool.py` | Fails when a wheel or the bundled Python has code of a ground tool, such as Yamcs or AIT-Core, a tool that builds the ground link, or NASA cFS. `bundle_python.py` runs it for both installers, and the licence workflow for the wheel (decisions GL-63 and CFS-69) |
 | `build_deb.sh` | Builds the Linux `.deb` |
 | `build_core.sh` | Builds the C++ calculations, plots, 3D views, look and forms of the two installers (decisions CPP-7 to CPP-12), and the ground link (decision GL-28). On Linux it needs GCC, CMake, Python 3.14 and `libgl-dev`, on Windows the packages of `windows/gcc/packages.lock` (decision WIN-9) |

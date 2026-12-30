@@ -183,7 +183,6 @@ def test_the_how_to_opens_in_the_app(window, qtbot):
 
 def test_a_tool_that_leaves_is_named_while_the_run_goes_on(window, qtbot):
     """A ground tool that closes the connection leaves a note with the time, and the run ends as usual."""
-    tool = GroundTool(window.run_page.ground_link.port_spin.value(), then=lambda connection: connection.recv(1000), reads=False)
-    tool.leave.set()  # once it has read this much
+    GroundTool(window.run_page.ground_link.port_spin.value(), then=lambda connection: connection.recv(1000), reads=False)
     _run(window, qtbot)
     assert window.ground_link_results.view.report.packets_sent > 0

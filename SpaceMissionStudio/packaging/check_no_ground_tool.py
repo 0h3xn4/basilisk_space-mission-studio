@@ -56,6 +56,7 @@ ALLOWED = (
     ("name", "*/spacemissionstudio/ground_link/writers/yamcs.py", "the app's own writer of files for Yamcs"),
     ("name", "*/spacemissionstudio/ground_link/writers/ait.py", "the app's own writer of files for AIT-Core"),
     ("class", "*/spacemissionstudio/ground_link/writers/yamcs.py", "Yamcs reads its class names in its configuration"),
+    ("class", "*/spacemissionstudio/help/docs/user-manual/ground-link.md", "the address of a file that the user downloads"),
 )
 
 _JAVA = (".jar", ".war", ".ear", ".jmod", ".class")

@@ -52,12 +52,12 @@ def free_port() -> int:
 
 
 class GroundTool:
-    """Connects to a run and keeps what it gets; ``then(socket)`` is called once connected. One that does not read
-    stays connected until ``leave`` is set, however long the computer takes for the run."""
+    """Connects to a run and keeps what it gets; ``then(socket)`` is called once connected. With ``reads`` False it
+    reads nothing, and leaves after ``stays_s`` or when ``leave`` is set."""
 
-    def __init__(self, port: int, then=None, reads: bool = True):
+    def __init__(self, port: int, then=None, reads: bool = True, stays_s: float = 3.0):
         self.data, self.error, self._reads, self._then = b"", None, reads, then
-        self.leave = threading.Event()
+        self.leave, self._stays_s = threading.Event(), stays_s
         self._thread = threading.Thread(target=self._work, args=(port,), daemon=True)
         self._thread.start()
 
@@ -79,7 +79,7 @@ class GroundTool:
                 while self._reads and (block := connection.recv(65536)):
                     self.data += block
                 if not self._reads:
-                    self.leave.wait(600.0)  # connected, and deaf
+                    self.leave.wait(self._stays_s)  # connected, and deaf
             except OSError as error:
                 self.error = error
 

@@ -1,7 +1,7 @@
 # SpaceMissionStudio
 
 [![CI](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml/badge.svg?branch=develop)](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml)
-![Version 2.36.0](https://img.shields.io/badge/version-2.36.0-blue)
+![Version 2.37.0](https://img.shields.io/badge/version-2.37.0-blue)
 ![Basilisk 2.13.0](https://img.shields.io/badge/Basilisk-2.13.0-informational)
 ![Licence EUPL-1.2](https://img.shields.io/badge/licence-EUPL--1.2-green)
 
@@ -15,7 +15,7 @@ the plots, the checks and the analyses.
 **New here?** Read [Start here](docs/start-here.md). New to satellites
 too? Read [Space basics](docs/space-basics.md) first.
 
-![The 3D View of template 23: a small satellite over the day side of the Earth](docs/images/mission_view.png)
+![The 3D View of template 35: a satellite over Egypt, the ground that its camera sees, and the target in it](docs/images/mission_view.png)
 
 ## Install
 
@@ -74,12 +74,14 @@ The next steps are in [Run a template](docs/user-manual/run-a-template.md).
 | 3D model | The spacecraft from shapes, `.obj` meshes or an IDM-CIC model, with its mass properties and equipment | [3D model](docs/user-manual/3d-model.md), [IDM-CIC](docs/user-manual/idm-cic.md) |
 | Design checks | Fields of view, thrusters, mass budget, launcher fit; disturbance torques, blinding, shading, re-entry | [Model analyses](docs/user-manual/model-analyses.md) |
 | Thermal | A thermal model on the 3D model: hot, cold and nominal cases, ray-traced radiation with arrays that turn, sweeps, a thermal Monte Carlo | [Thermal analysis](docs/user-manual/thermal.md) |
+| Payloads | What a camera, a radar, an altimeter, a signal receiver or a broadband antenna delivers, with its data, power and heat; the ground that it sees | [Payloads](docs/models/payloads.md) |
 | Operations | Plans of images, calibrations and passes within the battery, the memory and the slews | [Operations planning](docs/user-manual/operations.md) |
 | Monte Carlo | Many runs with dispersed inputs, statistics, requirements with a confidence bound | [Monte Carlo](docs/user-manual/monte-carlo.md) |
 | Results | Plots, the Timeline, the 3D View, run comparison, CSV, PNG and SVG; provenance on every output | [Read the results](docs/user-manual/read-the-results.md) |
 | Transparency | **Show calculation** beside a number, parameters in a project file, a change history, plugins | [Change a parameter](docs/user-manual/project-configuration.md) |
 | Exchange | CCSDS OPM, OMM and OEM files, TLEs, IDM-CIC models (read only) | [Orbit files](docs/user-manual/orbit-files.md) |
 | Flight software | Export as a C project, with starters for your own software in C, C++ and Python. Software-in-the-loop tests with one or more spacecraft and in Monte Carlo batches | [Flight software and SIL](docs/user-manual/flight-software-and-sil.md) |
+| Ground link | The telemetry of a run in a ground tool on the same computer, for example Yamcs, and commands from it to the run (from the installers only) | [Ground link](docs/user-manual/ground-link.md) |
 | Firmware | Tests of your own device firmware against the simulation, built by the app or by your own Makefile or CMake project | [Firmware in the loop](docs/user-manual/firmware-in-the-loop.md) |
 | Automation | A command line for every analysis, and a Python API | [Command line](docs/user-manual/command-line.md), [Python API](docs/api.md) |
 | Offline | Nothing downloads without your consent. The app sends no data about its use. | [Reference data](docs/user-manual/reference-data.md) |
@@ -134,7 +136,7 @@ installers and the install scripts are in [`packaging/`](packaging/README.md).
 
 ## Status and licence
 
-- **Version:** 2.36.0 ([release](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.36.0), [changelog](CHANGELOG.md)). The scenario format is version 44. Version 2.35.0 and older cannot open it. A spacecraft's budgets section is at its own version 4, which 2.33.0 and older cannot open. A thermal model has its own section version, 1 to 12, set by the options that it uses. The [ICD](compliance/docs/ICD.md) says what each version adds and which release opens it.
+- **Version:** 2.37.0 ([release](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.37.0), [changelog](CHANGELOG.md)). The scenario format is version 46. Version 2.36.0 and older cannot open it. A spacecraft's budgets section is at its own version 4, which 2.33.0 and older cannot open. A thermal model has its own section version, 1 to 12, set by the options that it uses. The [ICD](compliance/docs/ICD.md) says what each version adds and which release opens it.
 - **Platforms:** the Linux `.deb`, the Windows setup program and the wheel. The release workflow builds, installs and runs the two installers offline ([`packaging/README.md`](packaging/README.md)). CI runs the tests on Linux and Windows. macOS is not supported.
 - **Licence:** the European Union Public Licence v. 1.2 (EUPL-1.2, [`LICENSE`](LICENSE), German text [`LICENSE.de`](LICENSE.de)), from the release after 2.6.0. Releases 1.0.0 to 2.6.0 stay under the ISC licence.
 - **Basilisk** keeps its ISC licence and its copyright holders. The EUPL covers only the work in `SpaceMissionStudio/`. [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES) lists each bundled component with its licence.

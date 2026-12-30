@@ -1360,7 +1360,9 @@ MissionScene::placeLabels(double aspect)
         const Vec3 way = at - eye, seen = view * way;
         const double away = length(way), radius = data_.bodyRadius;
         const double b = dot(eye, unit(way)), c = dot(eye, eye) - radius * radius, under = b * b - c;
-        if (radius > 0.0 && under > 0.0) { // hidden behind the body?
+        if (station || target) { // a place on the ground: hidden from below its horizon (decision LBL-1)
+            show = show && !(radius > 0.0 && dot(at, way) > 0.0);
+        } else if (radius > 0.0 && under > 0.0) { // hidden behind the body?
             const double first = -b - std::sqrt(under);
             show = show && !(first > 0.0 && first < away * 0.999);
         }
