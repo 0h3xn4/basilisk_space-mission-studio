@@ -30,6 +30,7 @@ from __future__ import annotations
 
 
 from . import cdecl, sources
+from ..schema.flight_software import DESIGNED
 from .catalog import MODULES
 from .model import FswCapture, Port
 
@@ -250,6 +251,8 @@ def readme_markdown(cap: FswCapture) -> str:
         "| Path | What |", "|---|---|",
         f"| `basilisk/` | Basilisk {cap.basilisk_version} sources (revision `{cap.basilisk_revision[:9]}`), unchanged, "
         "and Basilisk's licence |",
+        *(["| `app_modules/` | Your own controller: its law, from SpaceMissionStudio. Its table is in "
+           "`generated/fsw_config.c` |"] if any(m.python_name == DESIGNED for m in cap.modules) else []),
         "| `generated/cMsgCInterface/` | Basilisk's C message interface, generated from its templates (C functions only) |",
         "| `generated/fsw_config.[ch]` | Module instances, every parameter, the configuration messages, the connections |",
         "| `generated/fsw_scheduler.c` | `fsw_init`, `fsw_reset`, `fsw_step` |",
@@ -270,5 +273,5 @@ def readme_markdown(cap: FswCapture) -> str:
         "## Provenance and licence", "",
         f"Configuration digest `{cap.config_digest}`. SpaceMissionStudio marks this export stale when the scenario's "
         "flight-software settings change.", "",
-        "The Basilisk files are under Basilisk's ISC licence (`basilisk/LICENSE`); the generated files carry the "
-        "same ISC licence.", ""])
+        "The Basilisk files are under Basilisk's ISC licence (`basilisk/LICENSE`); the generated files "
+        "and those of SpaceMissionStudio carry the same ISC licence.", ""])

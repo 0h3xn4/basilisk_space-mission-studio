@@ -38,6 +38,8 @@ import numpy as np
 
 from ..schema.designed_controller import (AXES, MAX_FILTERS, MAX_STATES, DesignedControllerConfig,
                                           TorqueFilterConfig)
+from ..schema.flight_software import CONTROL, DESIGNED
+from . import control_gains
 
 FREQUENCY_POINTS = 600  # [-] of the frequency response
 RESPONSE_STEPS = 4000  # [-] at most, of the step response
@@ -151,6 +153,44 @@ def module_values(config: DesignedControllerConfig, step_s: float) -> dict:
         "filterValues": padded(filters, MAX_FILTERS, 5),
         "stateCount": count, "stateA": padded(made.a, MAX_STATES, MAX_STATES),
         "stateB": padded(made.b, MAX_STATES, 6), "stateC": padded(made.c, 3, MAX_STATES)}
+
+
+def of_spacecraft(sc) -> DesignedControllerConfig | None:
+    """The table that controls ``sc``, or None: it has another controller."""
+    section = getattr(sc, "flight_software", None)
+    return next((m.design for m in section.modules(CONTROL) if m.module == DESIGNED), None) if section else None
+
+
+def static_gains(config: DesignedControllerConfig) -> tuple[list[float], list[float]]:
+    """``(kp, kd)`` about each axis [N*m/rad, N*m*s/rad]: the law's slow
+    answer to an angle and to a rate about the same axis. For the read-outs
+    of a standard controller; :func:`linear` has the whole law."""
+    if config.law == "axes":
+        return [float(v) for v in config.kp], [float(v) for v in config.kd]
+    if config.law == "matrix":
+        gain = np.array(config.matrix, dtype=float)
+    else:
+        given = config.states
+        a, b, c = (np.array(m, dtype=float) for m in (given.a, given.b, given.c))
+        rest = np.eye(len(a)) - a if given.sample_time_s > 0.0 else -a
+        gain = c @ np.linalg.lstsq(rest, b, rcond=None)[0] + (np.array(given.d, dtype=float) if given.d else 0.0)
+    return [float(gain[k, k]) for k in range(3)], [float(gain[k, 3 + k]) for k in range(3)]
+
+
+def like(sc, inertia_kg_m2) -> DesignedControllerConfig:
+    """A table with gains per axis that flies small turns as the controller
+    of ``sc`` does now, without its integral term; to four figures."""
+    now = of_spacecraft(sc)
+    if now is not None and now.law == "axes":
+        return now
+    standard = control_gains.default_mrp_gains_for_inertia(inertia_kg_m2)
+    kp, kd = [], []
+    for k in (0, 4, 8):
+        gains = control_gains.loop_gains(sc, inertia_kg_m2, float(inertia_kg_m2[k]))[0]
+        gains = gains if gains["K"] > 0.0 and gains["P"] > 0.0 else standard
+        kp.append(float(f"{gains['K'] / 4.0:.4g}"))
+        kd.append(float(f"{gains['P']:.4g}"))
+    return DesignedControllerConfig(kp=kp, kd=kd)
 
 
 def used_fields(config: DesignedControllerConfig) -> list[str]:
@@ -328,6 +368,16 @@ def spread(config: DesignedControllerConfig, inertia_kg_m2, step_s: float, part:
 
     return Spread(samples, sum(not loop.stable for loop in loops), worst("phase_margin_deg"), worst("gain_margin_db"),
                   worst("delay_margin_s"))
+
+
+def equivalent(axis: AxisMargins, moment_kg_m2: float) -> dict[str, float]:
+    """K [N*m] and P [N*m*s] of a standard controller about an axis of
+    ``moment_kg_m2`` whose loop has the crossover and the phase margin of
+    ``axis``: with ``w`` the crossover, ``P = I w sin(pm)`` and
+    ``K / 4 = I w^2 cos(pm)``. A phase margin near 90 deg or more has K near 0."""
+    w = 2.0 * math.pi * axis.crossover_hz  # [rad/s]
+    phase = math.radians(min(axis.phase_margin_deg, 89.0))
+    return {"K": 4.0 * moment_kg_m2 * w * w * math.cos(phase), "P": moment_kg_m2 * w * math.sin(phase)}
 
 
 def gains_for(inertia_kg_m2, frequency_hz: float, damping: float, integral_time_s: float = 0.0) -> dict[str, list]:

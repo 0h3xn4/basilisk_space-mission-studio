@@ -23,6 +23,7 @@ kept in the section ``flight_software.chain`` that the file has already.
   ``control_params``. No control module in the chain.
 * ``mrpPD``, ``mrpSteering`` and ``prvSteering``: Basilisk's modules of
   those names; a steering law has its rate servo after it.
+* :data:`DESIGNED`: the user's own table (``schema.designed_controller``).
 
 Each can have a low-pass filter on its torque command. A chain with other
 control modules is :data:`OWN`: it is edited in Software › Modules and
@@ -37,7 +38,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 
-from .flight_software import CHAIN_MODULES, CONTROL, FlightSoftwareConfig, FswModuleConfig
+from .flight_software import CHAIN_MODULES, CONTROL, DESIGNED, FlightSoftwareConfig, FswModuleConfig
 
 STANDARD = "mrpFeedback"
 OWN = "own"
@@ -72,8 +73,13 @@ CONTROLLERS = (
     Controller("prvSteering", "Steering law (shortest turn) with a rate servo", "Steering, shortest turn",
                ("prvSteering", "rateServoFullNonlinear"),
                "As the steering law above, but the rate is along the shortest turn to the target attitude."),
+    Controller(DESIGNED, "Your own design", "Your design", (DESIGNED,),
+               "Your own gains for each axis, a gain matrix or a state space, with filters and limits. It starts with "
+               "the gains of the controller before it."),
 )
 BY_CODE = {controller.code: controller for controller in CONTROLLERS}
+#: Those that a test compares with the spacecraft's own: they have values without a table from the user.
+COMPARED = tuple(controller for controller in CONTROLLERS if controller.code != DESIGNED)
 
 
 @dataclass
@@ -106,7 +112,8 @@ def chosen(section: FlightSoftwareConfig | None) -> ChosenController:
 
 
 def new(code: str) -> ChosenController:
-    """The controller ``code`` with the catalogue's values."""
+    """The controller ``code`` with the catalogue's values. The user's own
+    design has none: its table comes from ``engine.designed_controller.like``."""
     return ChosenController(code, [FswModuleConfig(kind) for kind in BY_CODE[code].modules])
 
 

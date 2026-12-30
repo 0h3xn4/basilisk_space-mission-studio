@@ -162,7 +162,7 @@ class ControllerTestPage(QWidget):
                                 labelled("About", self.axis_combo), labelled("Settled within", self.band_spin),
                                 labelled("Length of a run", self.length_spin)))
         self.compare_checks: dict[str, QCheckBox] = {}
-        for controller in controllers.CONTROLLERS:
+        for controller in controllers.COMPARED:
             check = QCheckBox(controller.short)
             check.setChecked(controller.code in _AT_FIRST)
             check.setToolTip(f"{controller.title}. {controller.summary}")

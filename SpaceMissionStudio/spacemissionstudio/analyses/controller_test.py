@@ -176,7 +176,7 @@ def candidates(scenario, name: str, codes: list[str] | None = None) -> list[Cand
     found = [Candidate(f"{now.short} (yours)", now.code, sc.flight_software, True)]
     if sc.fsw_mode is None:  # comms pointing alone: a chain needs a pointing mode
         return found
-    for controller in controllers.CONTROLLERS:
+    for controller in controllers.COMPARED:
         if controller.code == now.code or (codes is not None and controller.code not in codes):
             continue
         new = controllers.new(controller.code)
@@ -385,9 +385,10 @@ def _check(turn_deg: float, axis: str, band_deg: float, duration_s: float | None
         raise ControllerTestError("the settled band must be more than 0 deg and less than the turn")
     if duration_s is not None and not (math.isfinite(duration_s) and duration_s > 0.0):
         raise ControllerTestError("the length of a run must be more than 0 s")
-    unknown = [code for code in codes or [] if code not in controllers.BY_CODE]
+    known = [controller.code for controller in controllers.COMPARED]
+    unknown = [code for code in codes or [] if code not in known]
     if unknown:
-        raise ControllerTestError(f"no controller {unknown[0]!r}: it must be one of {', '.join(controllers.BY_CODE)}")
+        raise ControllerTestError(f"no controller {unknown[0]!r}: it must be one of {', '.join(known)}")
 
 
 def _notes(result: ControllerTest) -> list[str]:
