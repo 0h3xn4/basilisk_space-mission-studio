@@ -953,6 +953,7 @@ class SpacecraftEditorDialog(QDialog):
         layout.addWidget(self.controller_group)
         layout.addWidget(self.control_design_group)
         layout.addWidget(self.control_group)
+        self._show_control_groups()  # once they are in the page: a group without a parent shows as a window
 
         attitude_group = QGroupBox("Initial attitude / body rate")
         attitude_group.setToolTip(
@@ -1197,7 +1198,6 @@ class SpacecraftEditorDialog(QDialog):
         self.fsw_mode_combo.currentIndexChanged.connect(self._show_control_groups)
         for box in (self.ixx, self.iyy, self.izz):
             box.valueChanged.connect(self.controller_group.inertia_changed)
-        self._show_control_groups()
 
     def _show_control_groups(self, *_args) -> None:
         """The control gains and their design only while they control the
