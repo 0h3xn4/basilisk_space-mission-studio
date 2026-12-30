@@ -47,6 +47,11 @@ from .value_sheet import NoteList
 from .widgets import ComboBox, EmptyState, NumberField, connect_while_alive, flow_row, set_off_reason
 
 _NUMERIC = tuple(range(2, len(ct.HEADERS)))
+_TIPS = {2: "The last time the error was above the band", 3: "How far the error passes through zero, as a part of the "
+         "first error", 4: "The largest error in the last tenth of the run", 7: "The largest of a reaction wheel, either "
+         "way round", 8: "The delay that would make the loop unstable, from its gains alone (no run). Control margins "
+         "finds it from runs."}
+_AT_FIRST = (controllers.STANDARD, "mrpSteering")  # ticked: the two that differ most
 _AXES = (("all", "All three axes"), ("x", "Body x"), ("y", "Body y"), ("z", "Body z"))
 MAX_DECADES = 4  # [-] the chart shows, down from the highest
 _INTRO = ("Turns the spacecraft away from its target by an angle and shows how each controller brings it back, with the "
@@ -56,7 +61,8 @@ _NOT_PICKED = "Off: pick another controller than the spacecraft's own in the tab
 
 
 def _degrees(power: int) -> str:
-    return units.plot_unit("deg").join((f"{10.0 ** power:g} ", ""))
+    """A power of ten of the chart's axis, as an angle."""
+    return f"{10.0 ** power:g}°"
 
 
 class _TestWorker(QThread):
@@ -113,12 +119,12 @@ class ControllerTestPage(QWidget):
         self.status_label = set_role(QLabel(""), tone="secondary")
         self.status_label.setWordWrap(True)
         body.addWidget(self.status_label)
-        self.chart = LogTimeChart(controller_test_style, _degrees, widest="0.0001 °")
+        self.chart = LogTimeChart(controller_test_style, _degrees, widest="0.0001°")
         self.chart.setMinimumHeight(220)  # [px]
         self.chart.setAccessibleName("The attitude error of each controller over time")
         body.addWidget(self.chart)
         self.table = DataTable("Run the test to compare the controllers.")
-        self.table.set_single_pick(True)
+        self.table.set_single_pick()
         self.table.row_chosen.connect(lambda _row: self._update_enabled())
         body.addWidget(self.table)
         self.use_button = QPushButton("Use this controller")
@@ -131,6 +137,7 @@ class ControllerTestPage(QWidget):
         body.addLayout(buttons)
         self.notes = NoteList("note")
         body.addWidget(self.notes)
+        body.addStretch(1)
         layout.addWidget(self.body)
         layout.addStretch(1)
         self._show_spacecraft()
@@ -156,9 +163,9 @@ class ControllerTestPage(QWidget):
                                 labelled("Length of a run", self.length_spin)))
         self.compare_checks: dict[str, QCheckBox] = {}
         for controller in controllers.CONTROLLERS:
-            check = QCheckBox(controller.title)
-            check.setChecked(True)
-            check.setToolTip(controller.summary)
+            check = QCheckBox(controller.short)
+            check.setChecked(controller.code in _AT_FIRST)
+            check.setToolTip(f"{controller.title}. {controller.summary}")
             check.toggled.connect(lambda _on: self._show_result())
             self.compare_checks[controller.code] = check
         body.addWidget(flow_row(QLabel("Compare with"), *self.compare_checks.values()))
@@ -226,9 +233,11 @@ class ControllerTestPage(QWidget):
             rows = [run.row() for run in result.runs]
             if stale:  # a test of another version of the scenario says nothing of this one (HF-02)
                 rows = [[row[0], "not current", *[""] * (len(row) - 2)] for row in rows]
-            self.table.set_table([units.header(text) for text in ct.HEADERS], [Row(tuple(row)) for row in rows],
+            self.table.set_table([units.label(text) for text in ct.HEADERS], [Row(tuple(row)) for row in rows],
                                  numeric=_NUMERIC, stretch=0)
+            self.table.set_header_marks((), _TIPS)
             self.table.fit_rows()
+            self.table.setFixedHeight(self.table.view.height())  # not its empty text's
             self._show_chart([] if stale else result.runs)
             self.chart.setVisible(not stale)
             self.notes.set_notes([] if stale else list(result.notes))
@@ -256,13 +265,14 @@ class ControllerTestPage(QWidget):
         top = math.ceil(math.log10(max(float(run.error_deg.max()) for run in flown)))
         lowest = min(float(run.error_deg[run.error_deg > 0.0].min(initial=10.0 ** top)) for run in flown)
         bottom = max(top - MAX_DECADES, min(math.floor(math.log10(lowest)), top - 1))
-        self.chart.set_lines(flown[0].time_s, [(run.label, run.error_deg) for run in flown], (bottom, top),
-                             "Attitude error [°]")
+        band = np.full(len(flown[0].time_s), self.result.band_deg)
+        self.chart.set_lines(flown[0].time_s, [*((run.label, run.error_deg) for run in flown), (f"Settled below {self.result.band_deg:g}°", band)],
+                             (bottom, top), "Attitude error [°]")
 
     def _picked(self):
         """The run of the row picked when it can be used, else None."""
-        row = self.table.current_row()
-        if self.result is None or self._stale() or self._worker is not None or not 0 <= row < len(self.result.runs):
+        row = self.table.chosen_row()
+        if self.result is None or row is None or self._stale() or self._worker is not None:
             return None
         run = self.result.runs[row]
         return None if run.current else run

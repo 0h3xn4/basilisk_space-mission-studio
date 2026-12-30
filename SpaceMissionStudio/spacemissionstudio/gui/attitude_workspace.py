@@ -31,6 +31,9 @@ attitude and pointing work in one place, built from the workspace kit
   gain and delay margins of its loop
   (:class:`.control_margins_page.ControlMarginsPage`, 42 review I42-02,
   I42-03), moved here from Software (decision AW-6).
+* **Controller test**: a turn that settles, flown with the spacecraft's own
+  controller and with others (:class:`.controller_test_page.
+  ControllerTestPage`, decision CTL-3).
 * **Attitude**, **Sensors and actuators** and **Navigation** (slice A-2):
   the spacecraft form's sections of those names, borrowed
   (:class:`.workspace_kit.SectionBorrower`). In orbit-only mode the first
@@ -82,11 +85,12 @@ SENSORS_PAGE = "Sensors and actuators"
 NAVIGATION_PAGE = "Navigation"
 POINTING_PAGE = "Pointing budget"
 CONTROL_MARGINS_PAGE = "Control margins"
+CONTROLLER_TEST_PAGE = "Controller test"
 SIZING_PAGE = "Actuator sizing"  # was part of Results › Model Analyses
 RESULTS_PAGE = "Results"
 #: The page titles in the list's order: the order of the work.
 PAGES = (OVERVIEW_PAGE, ATTITUDE_PAGE, SENSORS_PAGE, NAVIGATION_PAGE, POINTING_PAGE, CONTROL_MARGINS_PAGE,
-         SIZING_PAGE, RESULTS_PAGE)
+         CONTROLLER_TEST_PAGE, SIZING_PAGE, RESULTS_PAGE)
 #: The Results page's plot groups and event kinds, and its model analyses table.
 RESULT_GROUPS = ("Attitude", "Sensors")
 RESULT_KINDS = ("mode", "blinding")
@@ -358,6 +362,7 @@ class AttitudeWorkspace(Workspace):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("Attitude", parent)
         from .control_margins_page import ControlMarginsPage
+        from .controller_test_page import ControllerTestPage
         from .model_analyses_widget import ModelAnalysesWidget
 
         self._scenario = None
@@ -373,6 +378,7 @@ class AttitudeWorkspace(Workspace):
         self.pointing_budget_page = PointingBudgetPage()
         self.pointing_page = self.pointing_budget_page.page
         self.control_margins_page = ControlMarginsPage()
+        self.controller_test_page = ControllerTestPage()
         # The run's disturbance torques, momentum and actuator sizing (A-3), filled while shown.
         self.sizing_view = ModelAnalysesWidget(tables=("disturbance_torques",), sizing=True, lazy=True)
         self.sizing_page = _scrolled(self.sizing_view)
@@ -387,6 +393,7 @@ class AttitudeWorkspace(Workspace):
         self.navigation_item = self.add_page(NAVIGATION_PAGE, self.borrower.add(self.navigation_page))
         self.pointing_item = self.add_page(POINTING_PAGE, self.pointing_budget_page)
         self.control_margins_item = self.add_page(CONTROL_MARGINS_PAGE, self.control_margins_page)
+        self.controller_test_item = self.add_page(CONTROLLER_TEST_PAGE, _scrolled(self.controller_test_page))
         self.sizing_item = self.add_page(SIZING_PAGE, self.sizing_page)
         self.results_item = self.add_tabs_page(RESULTS_PAGE, self.results_page, self.results_page.tabs,
                                                keys=self.results_page.keys())
@@ -431,6 +438,7 @@ class AttitudeWorkspace(Workspace):
         self.set_names([sc.name for sc in shown.spacecraft] if shown is not None else [], orbit_only(shown))
         self.pointing_budget_page.set_scenario(scenario, draft)
         self.control_margins_page.set_scenario(scenario)  # its read-out: cheap, no run
+        self.controller_test_page.set_scenario(scenario)
         if self.overview_page.isVisibleTo(self.window()):
             self._fill_overview()
         else:

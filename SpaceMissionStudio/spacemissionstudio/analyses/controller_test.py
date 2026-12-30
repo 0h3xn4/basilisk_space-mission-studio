@@ -126,7 +126,7 @@ class ControllerRun:
 
 
 HEADERS = ("Controller", "Result", "Settling [s]", "Overshoot [%]", "Final error [deg]", "Peak torque [N*m]",
-           "Peak rate [deg/s]", "Peak wheel speed [rpm]", "Predicted delay margin [s]")
+           "Peak rate [deg/s]", "Wheel speed [rpm]", "Delay margin [s]")
 
 
 @dataclass
@@ -173,7 +173,7 @@ def candidates(scenario, name: str, codes: list[str] | None = None) -> list[Cand
     filter. ``mrpPD`` has the spacecraft's own K and P."""
     sc = _spacecraft(scenario, name)
     now = controllers.chosen(sc.flight_software)
-    found = [Candidate(f"{now.title}, as set", now.code, sc.flight_software, True)]
+    found = [Candidate(f"{now.short} (yours)", now.code, sc.flight_software, True)]
     if sc.fsw_mode is None:  # comms pointing alone: a chain needs a pointing mode
         return found
     for controller in controllers.CONTROLLERS:
@@ -183,7 +183,7 @@ def candidates(scenario, name: str, codes: list[str] | None = None) -> list[Cand
         if controller.code == "mrpPD":
             gains = {key: sc.control_params[key] for key in ("K", "P") if key in sc.control_params}
             new.modules = [FswModuleConfig("mrpPD", gains)]
-        found.append(Candidate(controller.title, controller.code,
+        found.append(Candidate(controller.short, controller.code,
                                controllers.with_controller(sc.flight_software, new)))
     return found
 
@@ -398,7 +398,8 @@ def _notes(result: ControllerTest) -> list[str]:
                      "mode leaves a turn about its own axis free. Test the turn about another axis.")
     late = [run.label for run in flown if run.settling_s is None and not run.failure]
     if late:
-        notes.append(f"Not within {result.band_deg:g} deg at the end of {result.duration_s:.4g} s: {'; '.join(late)}. "
+        who = "no controller" if len(late) == len(flown) else "; ".join(late)
+        notes.append(f"Not within {result.band_deg:g} deg at the end of {result.duration_s:.4g} s: {who}. "
                      "Give a longer run or a wider band (the sensors' errors count too), or look at the gains and at "
                      "the actuators' limits.")
     if len(result.runs) > 1:

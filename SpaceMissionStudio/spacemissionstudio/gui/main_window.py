@@ -757,6 +757,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.attitude_workspace.budgets_edited.connect(self._on_budgets_edited)
         self.attitude_workspace.calculation_requested.connect(self.show_calculation)
         self.attitude_workspace.attitude_requested.connect(self._open_attitude_control)
+        self.attitude_workspace.controller_test_page.section_changed.connect(self.scenario_editor.set_flight_software)
         yield
         # The pointing budget's errors over the Monte Carlo batch shown (PEB-D, decision PE-43).
         self.monte_carlo_results_widget.batch_shown.connect(self.attitude_workspace.pointing_page.set_batch)
@@ -3090,8 +3091,9 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             self.thermal_widget.wait_for_worker()
             self.plan_widget.wait_for_worker()
             self.flight_software_widget.wait_for_worker()
-            self.attitude_workspace.control_margins_page.cancel()  # ends after the run under way
-            self.attitude_workspace.control_margins_page.wait_for_worker()
+            for page in (self.attitude_workspace.control_margins_page, self.attitude_workspace.controller_test_page):
+                page.cancel()  # ends after the run under way
+                page.wait_for_worker()
             self.scenario_editor.contact_result.cancel()
             self.scenario_editor.contact_result.wait_for_worker()
             self.settings_page.stop_compiler_search()  # a compiler search: cancelled, ends after its step

@@ -79,7 +79,7 @@ def test_the_attitude_area_is_on_the_rail_with_its_pages(window, qtbot):
     assert window.commands.action("go.attitude").text() == "Go to Attitude and pointing"
     assert "go.attitude" in [a.objectName() for a in window.menus["Go"].actions()]
     assert _titles(workspace) == ["Overview", "Attitude", "Sensors and actuators", "Navigation", "Pointing budget",
-                                  "Control margins", "Actuator sizing", "Results"]  # wave 3: A-2 to A-4
+                                  "Control margins", "Controller test", "Actuator sizing", "Results"]
     assert all(command.area == "attitude" for command in window.commands if command.id.startswith("budgets.pointing."))
 
     window.resize(1400, 900)  # [px]

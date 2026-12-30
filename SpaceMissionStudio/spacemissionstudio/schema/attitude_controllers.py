@@ -49,24 +49,27 @@ MODES_WITH_OWN_CONTROLLER = ("spinStabilised", "momentumBias")
 @dataclass(frozen=True)
 class Controller:
     """One controller of the list: ``code`` names it (its first module),
-    ``modules`` are its control modules in order."""
+    ``modules`` are its control modules in order, ``short`` its title in a
+    table or a legend."""
 
     code: str
     title: str
+    short: str
     modules: tuple[str, ...]
     summary: str
 
 
 CONTROLLERS = (
-    Controller(STANDARD, "MRP feedback (standard)", (),
+    Controller(STANDARD, "MRP feedback (standard)", "MRP feedback", (),
                "A torque from the attitude error and the rate error, with an integral term if you turn it on. It "
                "suits most spacecraft. Its gains are below."),
-    Controller("mrpPD", "MRP feedback without an integral term", ("mrpPD",),
+    Controller("mrpPD", "MRP feedback without an integral term", "No integral term", ("mrpPD",),
                "The standard law without its integral term. It takes no account of the wheels' spin."),
-    Controller("mrpSteering", "Steering law (MRP) with a rate servo", ("mrpSteering", "rateServoFullNonlinear"),
+    Controller("mrpSteering", "Steering law (MRP) with a rate servo", "Steering law",
+               ("mrpSteering", "rateServoFullNonlinear"),
                "The steering law turns the attitude error into a rate, never above the largest rate that you give for an axis. The "
                "rate servo makes the body follow that rate. Use it where the turn rate has a limit."),
-    Controller("prvSteering", "Steering law (shortest turn) with a rate servo",
+    Controller("prvSteering", "Steering law (shortest turn) with a rate servo", "Steering, shortest turn",
                ("prvSteering", "rateServoFullNonlinear"),
                "As the steering law above, but the rate is along the shortest turn to the target attitude."),
 )
@@ -87,6 +90,10 @@ class ChosenController:
         if self.code in BY_CODE:
             return BY_CODE[self.code].title
         return "Own chain: " + ", ".join(m.module for m in self.modules)
+
+    @property
+    def short(self) -> str:
+        return BY_CODE[self.code].short if self.code in BY_CODE else "Own chain"
 
 
 def chosen(section: FlightSoftwareConfig | None) -> ChosenController:
