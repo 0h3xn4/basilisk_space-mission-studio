@@ -48,8 +48,9 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" -c
                 OUTPUT_VARIABLE bsk-sdk_DIR COMMAND_ERROR_IS_FATAL ANY)
 find_package(bsk-sdk CONFIG REQUIRED)
 
-set(sources approach.cpp commsPointing.cpp dockingControl.cpp downlink.cpp geodeticAccess.cpp jointLoads.cpp
-            movePlan.cpp planetOrientation.cpp spacecraftCopies.cpp)
+set(sources approach.cpp commsPointing.cpp dockingControl.cpp downlink.cpp formationControl.cpp geodeticAccess.cpp
+            jointLoads.cpp movePlan.cpp orbitBurns.cpp orbitControl.cpp planetOrientation.cpp spacecraftCopies.cpp
+            stationKeeping.cpp)
 set(folder "${CMAKE_BINARY_DIR}/step_modules")
 bsk_add_swig_module(
   TARGET sms_step_modules

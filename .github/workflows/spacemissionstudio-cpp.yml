@@ -19,6 +19,11 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/engine/docking.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/fsw.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/joint_loads.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/native_orbit_control.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/orbit_maintenance.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/*formation*.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/*_station_keeping.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/finite_burn_controller.py"
       - "SpaceMissionStudio/spacemissionstudio/native.py"
       - "SpaceMissionStudio/spacemissionstudio/model3d/raycast.py"
       - "SpaceMissionStudio/spacemissionstudio/thermal/**"
@@ -120,6 +125,9 @@ jobs:
           python -m pytest cpp/tests/test_native_step_modules.py tests/test_planet_rotation.py tests/test_prince_dormand.py \
             tests/test_build_journal.py tests/test_pipeline.py tests/test_arms.py tests/test_docking.py \
             tests/test_approach.py tests/test_joint_loads.py tests/test_arm_docking.py \
+            cpp/tests/test_native_orbit_control.py tests/test_orbit_maintenance*.py tests/test_formation*.py \
+            tests/test_roe*.py tests/test_*station_keeping.py tests/test_finite_burn.py \
+            tests/test_propellant_bookkeeping.py \
             tests/test_data_handling.py tests/test_comms_pointing.py tests/test_run_control.py -q -n auto -p no:cacheprovider
       # The extension of Basilisk makes the packets that the description gives, and a reader that is not ours reads
       # them with the XTCE file of every template (decision GL-28). The reader is in no package.
@@ -334,7 +342,7 @@ jobs:
         env:
           SMS_STEP_MODULES_LIBRARY: C:/sms-native/spacemissionstudio/_native/step_modules
         run: |
-          python -m pytest cpp/tests/test_native_step_modules.py tests/test_planet_rotation.py -q -p no:cacheprovider
+          python -m pytest cpp/tests/test_native_step_modules.py cpp/tests/test_native_orbit_control.py tests/test_planet_rotation.py -q -p no:cacheprovider
           exit $LASTEXITCODE
       - name: The ground link's packets in Basilisk
         if: ${{ !cancelled() && steps.native.outcome == 'success' }}

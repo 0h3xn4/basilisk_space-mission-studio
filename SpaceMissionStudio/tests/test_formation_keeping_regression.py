@@ -215,7 +215,7 @@ def test_a_correction_burn_delivers_exactly_its_planned_delta_v(thrust_n, min_on
     planned_dv = abs(run.phasing._plannedDeltaA) / _SMA_M * np.sqrt(3.986004418e14 / _SMA_M) / 2.0  # [m/s]
     assert planned_dv > 0.0
     assert used_dv == pytest.approx(planned_dv, rel=0.05)
-    assert planned_dv >= run.phasing.thruster.minimum_impulse_dv(thrust_n, 105.0) * (1.0 - 1e-3)  # [m/s]
+    assert planned_dv >= thrust_n * run.phasing.thruster.minOnTimeS / 105.0 * (1.0 - 1e-3)  # [m/s]
     assert sum(run.follower_sk.burnLog) == 0
     assert run.follower_sk._cumulativeDv == 0.0
 

@@ -1,6 +1,6 @@
 {
  "note": "mypy 2.4.1 errors in schema/ and engine/ per file and error code when the type check began (audit CQ-14); written by compliance/tools/type_check.py --write-baseline. The counts only go down: the check fails for a new error and for a fixed one until the baseline is written again.",
- "total": 420,
+ "total": 415,
  "errors": {
   "spacemissionstudio/engine/analysis_records.py [index]": 2,
   "spacemissionstudio/engine/ccsds_adm.py [arg-type]": 1,
@@ -23,7 +23,6 @@
   "spacemissionstudio/engine/events.py [misc]": 1,
   "spacemissionstudio/engine/formation.py [arg-type]": 5,
   "spacemissionstudio/engine/formation.py [operator]": 1,
-  "spacemissionstudio/engine/formation_control.py [assignment]": 1,
   "spacemissionstudio/engine/fsw.py [arg-type]": 1,
   "spacemissionstudio/engine/fsw.py [assignment]": 1,
   "spacemissionstudio/engine/fsw.py [attr-defined]": 1,
@@ -72,7 +71,6 @@
   "spacemissionstudio/engine/optical_navigation.py [attr-defined]": 1,
   "spacemissionstudio/engine/orbit_conversion.py [arg-type]": 8,
   "spacemissionstudio/engine/orbit_conversion.py [operator]": 2,
-  "spacemissionstudio/engine/orbit_maintenance.py [assignment]": 1,
   "spacemissionstudio/engine/pipeline.py [var-annotated]": 1,
   "spacemissionstudio/engine/point_trace.py [arg-type]": 1,
   "spacemissionstudio/engine/pointing_budget.py [arg-type]": 2,
@@ -86,7 +84,6 @@
   "spacemissionstudio/engine/roe.py [operator]": 2,
   "spacemissionstudio/engine/roe.py [union-attr]": 1,
   "spacemissionstudio/engine/roe_formation.py [arg-type]": 6,
-  "spacemissionstudio/engine/roe_formation.py [assignment]": 1,
   "spacemissionstudio/engine/roe_formation.py [attr-defined]": 3,
   "spacemissionstudio/engine/roe_formation.py [operator]": 1,
   "spacemissionstudio/engine/roe_formation.py [union-attr]": 2,

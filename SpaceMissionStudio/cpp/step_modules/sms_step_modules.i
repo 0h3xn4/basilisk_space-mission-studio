@@ -29,9 +29,11 @@
 #include "commsPointing.h"
 #include "dockingControl.h"
 #include "downlink.h"
+#include "formationControl.h"
 #include "geodeticAccess.h"
 #include "jointLoads.h"
 #include "movePlan.h"
+#include "orbitBurns.h"
 #include "planetOrientation.h"
 #include "spacecraftCopies.h"
 %}
@@ -54,6 +56,7 @@ from Basilisk.architecture.swig_common_model import *
 %include "architecture/msgPayloadDefC/ConstDynEffectorMsgPayload.h"
 %include "architecture/msgPayloadDefC/DataNodeUsageMsgPayload.h"
 %include "architecture/msgPayloadDefC/DeviceStatusMsgPayload.h"
+%include "architecture/msgPayloadDefC/EclipseMsgPayload.h"
 %include "architecture/msgPayloadDefC/GroundStateMsgPayload.h"
 %include "architecture/msgPayloadDefC/HingedRigidBodyMsgPayload.h"
 %include "architecture/msgPayloadDefC/LinearTranslationRigidBodyMsgPayload.h"
@@ -73,6 +76,7 @@ struct CmdTorqueBodyMsg_C;
 struct ConstDynEffectorMsg_C;
 struct DataNodeUsageMsg_C;
 struct DeviceStatusMsg_C;
+struct EclipseMsg_C;
 struct GroundStateMsg_C;
 struct HingedRigidBodyMsg_C;
 struct LinearTranslationRigidBodyMsg_C;
@@ -84,6 +88,7 @@ struct TransRefMsg_C;
 struct VehicleConfigMsg_C;
 
 %template() std::vector<double>;
+%template() std::vector<int>;
 
 %feature("director:except") {
     if ($error != nullptr) {
@@ -118,6 +123,49 @@ struct VehicleConfigMsg_C;
 %feature("nodirector") MovePlan::Reset;
 %feature("nodirector") MovePlan::UpdateState;
 
+%feature("director") ConstantThrust;
+%feature("nodirector") ConstantThrust::SelfInit;
+%feature("nodirector") ConstantThrust::IntegratedInit;
+%feature("nodirector") ConstantThrust::Reset;
+%feature("nodirector") ConstantThrust::UpdateState;
+%feature("director") FiniteBurn;
+%feature("nodirector") FiniteBurn::SelfInit;
+%feature("nodirector") FiniteBurn::IntegratedInit;
+%feature("nodirector") FiniteBurn::Reset;
+%feature("nodirector") FiniteBurn::UpdateState;
+%feature("director") FormationBridge;
+%feature("nodirector") FormationBridge::SelfInit;
+%feature("nodirector") FormationBridge::IntegratedInit;
+%feature("nodirector") FormationBridge::Reset;
+%feature("nodirector") FormationBridge::UpdateState;
+%feature("director") GeoStationKeeping;
+%feature("nodirector") GeoStationKeeping::SelfInit;
+%feature("nodirector") GeoStationKeeping::IntegratedInit;
+%feature("nodirector") GeoStationKeeping::Reset;
+%feature("nodirector") GeoStationKeeping::UpdateState;
+%feature("director") LibrationStationKeeping;
+%feature("nodirector") LibrationStationKeeping::SelfInit;
+%feature("nodirector") LibrationStationKeeping::IntegratedInit;
+%feature("nodirector") LibrationStationKeeping::Reset;
+%feature("nodirector") LibrationStationKeeping::UpdateState;
+%feature("director") PhasingKeeping;
+%feature("nodirector") PhasingKeeping::SelfInit;
+%feature("nodirector") PhasingKeeping::IntegratedInit;
+%feature("nodirector") PhasingKeeping::Reset;
+%feature("nodirector") PhasingKeeping::UpdateState;
+%feature("director") RoeFormation;
+%feature("nodirector") RoeFormation::SelfInit;
+%feature("nodirector") RoeFormation::IntegratedInit;
+%feature("nodirector") RoeFormation::Reset;
+%feature("nodirector") RoeFormation::UpdateState;
+%feature("director") StationKeeping;
+%feature("nodirector") StationKeeping::SelfInit;
+%feature("nodirector") StationKeeping::IntegratedInit;
+%feature("nodirector") StationKeeping::Reset;
+%feature("nodirector") StationKeeping::UpdateState;
+class DynamicObject;
+class HubEffector;
+
 %include "approach.h"
 %include "commsPointing.h"
 %include "dockingControl.h"
@@ -125,6 +173,10 @@ struct VehicleConfigMsg_C;
 %include "geodeticAccess.h"
 %include "jointLoads.h"
 %include "movePlan.h"
+%include "orbitControl.h"
+%include "stationKeeping.h"
+%include "formationControl.h"
+%include "orbitBurns.h"
 %include "planetOrientation.h"
 %include "spacecraftCopies.h"
 %template(HingedMovePlan) MovePlan<HingedRigidBodyMsgPayload>;
