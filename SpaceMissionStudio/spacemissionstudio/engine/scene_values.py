@@ -67,8 +67,8 @@ class Row:
 
     def payload(self) -> dict:
         """The row as the C++ view reads it (``mission_data.cpp``)."""
-        kept = np.where(np.isfinite(self.values), np.round(self.values, self.decimals + 2), None)
-        return {"section": self.section, "name": self.name, "unit": self.unit, "v": kept.tolist(),
+        kept = [round(value, self.decimals + 2) if np.isfinite(value) else None for value in self.values.tolist()]
+        return {"section": self.section, "name": self.name, "unit": self.unit, "v": kept,
                 "digits": self.decimals, "brief": self.brief, "rank": -1.0 if self.rank is None else self.rank,
                 "words": self.words}
 
@@ -161,9 +161,8 @@ class _Reader:
 
     def vectors(self, leaf: str) -> np.ndarray | None:
         """The three first columns (n, 3), linearly between samples."""
-        if self._found(leaf) is None:
-            return None
-        return np.column_stack([self.between(leaf, column) for column in range(3)])
+        columns = [found for found in (self.between(leaf, column) for column in range(3)) if found is not None]
+        return np.column_stack(columns) if columns else None
 
     def impulses(self) -> np.ndarray | None:
         """[m/s] the size of all impulsive burns up to each frame."""
@@ -245,8 +244,9 @@ def _supply_rows(read: _Reader, sc) -> list[Row]:
     left_kg = read.total(suffix[1:] for suffix in PROPELLANT_SUFFIXES)
     if left_kg is not None:
         rows.append(Row("systems", "Propellant left", "kg", left_kg, 4, 2, 8.0))
-    wheels = [read.between("rw_speeds", column) for column in range(sum(a.kind == "reaction_wheel" for a in sc.actuators))]
-    if wheels and wheels[0] is not None:
+    count = sum(actuator.kind == "reaction_wheel" for actuator in sc.actuators)
+    wheels = [found for found in (read.between("rw_speeds", column) for column in range(count)) if found is not None]
+    if wheels:
         rows.append(Row("systems", "Fastest wheel", "rpm", np.max(np.abs(wheels), axis=0) * _RPM, 1, 0, 10.0))
     return rows
 

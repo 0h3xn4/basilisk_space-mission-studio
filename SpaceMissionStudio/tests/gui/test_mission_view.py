@@ -351,6 +351,18 @@ def test_a_driven_solar_array_turns_with_its_recorded_drive(qtbot):
     assert np.abs(expected[wing] - built[wing]).max() > 1e-4  # [km] the wing has turned
 
 
+@pytest.mark.parametrize("kept, reference", [("eme2000", "scenario"), ("rtn", "rtn"), ("lvlh", "lvlh")])
+def test_the_attitudes_reference_of_an_earlier_version_is_kept(qtbot, kept, reference):
+    """An orbit frame chosen in an earlier version stays; EME2000 was only
+    the first choice then, so it becomes what suits the scenario (VAL-10)."""
+    from spacemissionstudio.gui.mission_view_widget import MissionViewWidget, _settings
+
+    _settings().setValue("mission_view/attitude_reference", kept)
+    view = MissionViewWidget()
+    qtbot.addWidget(view)
+    assert view.values_menu.reference() == reference
+
+
 def test_the_values_entries_follow_the_switches_and_the_view(shown, monkeypatch):
     """Show › Values of, Attitude relative to and Copy values work in the
     app's own view with a switch on; V turns both switches off, and on
