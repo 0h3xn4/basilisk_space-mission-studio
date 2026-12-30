@@ -12,6 +12,316 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.38.0 (2026-12-30)
+
+SpaceMissionStudio 2.38.0 connects a run to NASA's core Flight System
+(cFS), and lets you choose, design or program the attitude controller of a
+spacecraft.
+
+**NASA cFS.** The flight software of a run is on the Software Bus of a cFS
+that you built and started on your computer. The apps of cFS get its
+messages and command it. They can decide its mode changes and fly a plan.
+**Attitude control.** Choose a controller, design your own without code, or
+write the law in C. A test shows how each one brings the spacecraft back.
+**Satellites.** A gallery with a picture of every satellite of the example
+missions gives you a new spacecraft, or another body for the one you have.
+**Speed.** All steps of a run are in C++. Long runs with station keeping or
+formations take about a quarter of the time.
+
+**Results change by rounding only, with one exception.** The exception is a
+formation of your own with the continuous control law. On the way to a new
+target, a test run differed by up to 99 m from the version before. Two days
+later the difference was 0.15 m. No example uses this law. `docs/changes.md` lists
+every change.
+
+**Not tested: cFS on Windows.** cFS needs WSL there, and we did not test
+that. No person has tried the cFS guide yet; only automatic tests ran its
+steps, on Linux.
+
+A scenario saved with 2.38.0 uses schema version 49 (2.37.0 used
+version 46). **2.37.0 and earlier cannot open it.** Every older file
+still opens.
+
+The app comes without warranty. It is not intended for flight or
+operational use without independent verification. **Help › Disclaimer and
+sources...** has the full text, and names the engine, the data and the
+methods that come from others. SpaceMissionStudio does not contain cFS. You
+get it from NASA, with its own licence. NASA does not endorse this app.
+
+### Added
+
+- **A run on the Software Bus of NASA cFS.**
+  `run --cfs 127.0.0.1:1234:2234` puts the flight software of a spacecraft on
+  the Software Bus of a cFS that you built and started on this computer. The
+  apps of cFS get its messages at real time, and the clock of cFS shows the
+  time of the scenario. They can reset the flight software, switch it off,
+  change its parameters and its mode, and switch wheels and instruments.
+  Without a command, the results are the same as those of a run without cFS.
+- **NASA cFS in the window.** **Run › Run**
+  connects the next runs to a cFS, tests the connection and writes the files
+  for the cFS. While the run goes on, it shows each message with its values,
+  the commands and the events of cFS. **Send a command...** sends a command by
+  its name. **Results › cFS** keeps the tables, and **Scenario › NASA cFS**
+  has the settings of the scenario file.
+- **The how-to "Connect a run to NASA cFS"**
+  (`docs/user-manual/cfs.md`), from `git clone` to a command. A test does its
+  steps with the real cFS.
+- **Make a scenario of your own for NASA cFS.** The how-to has new steps for
+  it, from an empty scenario to a run. All of template 56 can be made in the forms,
+  without the JSON view.
+- **Template 56, Flight software modes for NASA cFS.** The
+  satellite turns its cells to the Sun when its battery is low. When it is
+  charged, it goes back to nadir. The template also runs without cFS.
+- **Files for NASA cFS.** `cfs files` and
+  `api.cfs_files` write what a cFS needs for a scenario. C headers have the
+  message IDs and the structures. A ground tool gets the messages in XTCE
+  1.2. There are also the change of the schedule table, and lists of the
+  commands and parameters.
+  `README.txt` has each step from `git clone` to the run.
+- **The settings of cFS in the scenario file** (schema version 47). The
+  optional block `cfs` of a spacecraft sets how often each message goes to
+  cFS, the message IDs, and the epoch of the mission. An older file opens
+  and gives the same results.
+- **Commands and API for cFS.** `cfs status` tests the connection, `cfs describe` lists the messages and
+  commands of a scenario, and `cfs send` sends a command. The API has
+  `api.run(..., cfs=...)`, `api.cfs_status`, `api.cfs_description` and
+  `api.cfs_send`. The page is `docs/models/cfs.md`.
+- **NASA cFS flies a plan.** The
+  files for cFS can have the command schedule of an operations plan, as a
+  table for the app SC (Stored Command). `cfs files --plan` and **With the
+  commands of the plan** on **Run › Run** write it.
+  `run --cfs-plan`, or a tick in the window, starts it with the run. The
+  button **Start the plan** and `cfs start-plan` start it later.
+- **NASA cFS decides the mode changes.**
+  **Scenario › NASA cFS** › **Decided by** gives them to the app LC (Limit
+  Checker). The files for cFS have the tables. **Results › cFS** shows the
+  time of the app, of LC and of the command side by side.
+- **Your own flight software program with NASA cFS.** `sil --cfs`, `api` and the mode SIL of **Run › Run** put the
+  program on the Software Bus. cFS sends the commands that the program
+  declares, and gets its answers and its events. `cfs describe --sil` and
+  `cfs files --sil` list its commands.
+- **A run with NASA cFS can be repeated without cFS.** Each run writes its messages to `cfs_messages.txt`. **Repeat
+  without cFS** on **Results › cFS**, or `run --repeat-commands
+  cfs_messages.txt`, runs again with them. The results are the same, bit for
+  bit, and the run does not wait for real time.
+- **The Timeline shows cFS.** Each command for the flight software and each
+  event of the apps of cFS has a row.
+- The files for cFS have entries for its apps HK (Housekeeping) and DS (Data
+  Storage).
+- **Choose the attitude controller of a spacecraft.** The new group
+  **Controller** on the **Attitude** page has the standard MRP feedback, and
+  the same without its integral term. Two steering laws keep the turn rate
+  below a limit. Each has fields for its values, with units. A low-pass
+  filter on the torque is there too. Until now, this took typing on
+  **Software › Modules and modes**.
+- **Design your own attitude controller, without code.** The group
+  **Controller** on the **Attitude** page has the new choice **Your own
+  design**. Give gains for each axis, a gain matrix (from an LQR design, for
+  example) or a state space. Add low-pass, notch and lead-lag filters, a
+  deadband and torque limits. The form shows the margins, the settling time
+  and the overshoot while you type.
+- **Your design flies as compiled C.** The flight software export has the
+  same C file. A check before the run names a design that is not stable.
+- **Write your own attitude control law in C.** **Attitude › Controller
+  test › Control law in C...** writes a C file with a law that works, with
+  the gains of your spacecraft's controller. You change that file only. The
+  app keeps the pointing mode, the sensors and the commands to the actuators.
+- **Controller test.** The new page **Attitude › Controller test** turns the
+  spacecraft away from its target and shows how each controller brings it
+  back. It gives the settling time, the overshoot, the final error, and the
+  largest torque, rate and wheel speed. **Use this controller** takes the one
+  that you pick. The command `controller-test` does the same.
+- **Test your law beside the other controllers.** The controller test builds
+  your law and flies it in its own process, with the same turn. The command
+  `controller-test` has the new option `--programs`.
+- **Fly in SIL Mode...** on **Software › Firmware** puts the program of an
+  attitude project into **Run › Run**, for the whole mission.
+- **Frequency response of the attitude loop.** **Attitude › Control margins**
+  draws the gain and the phase about each body axis, for each controller.
+  **Calculate the spread** gives the smallest margins when the inertia is
+  uncertain.
+- **Template 57:** a satellite that turns to the Sun with a steering law, at
+  0.3 deg/s or less.
+- **A gallery of all satellites.** **Choose a satellite...** on the
+  **Spacecraft** page shows every satellite of the example missions with a
+  picture: 45 satellites in 57 versions, with a filter by name, instrument,
+  mass and kind. The chosen one becomes a new spacecraft with its 3D model,
+  mass, surfaces and everything it has on board. It takes the place of
+  **New from template...**, which had four satellites.
+- **Swap a spacecraft's satellite.** **Choose another satellite...** on the
+  **3D model** page puts another satellite in place of the one there: only
+  its body, or everything on board too. It lists each value that changes
+  before it does, and one **Undo** takes it back.
+- **A satellite works in a blank scenario.** The gallery compares the
+  scenario with the satellite and offers to set what is missing: the
+  simulated attitude, the Sun in the gravity model, and the dynamics step of
+  its mission.
+- **Fields for two parameters that only the JSON box could set.** A
+  reaction wheel has a **Location**, which its jitter uses. A thruster has
+  **Apply the minimum on-time**. Without it, a run does not use the
+  **Minimum on-time**, as before.
+- Transparency: the script and the calls of a scenario show the switch
+  between pointing modes, with each value and message that it reads.
+
+### Changed
+
+- **Runs take less time: all their steps are in C++.** The app's own modules that work in each step of a run are in C++
+  now, for example the controllers, the sensors, the shadows and the arms. Together, 40 days of six examples with
+  station keeping, formations or thrust take 70 s instead of 289 s. The robotic arm example takes 10 s instead of 35 s.
+  Both installers have the new modules. An install from source uses the Python ones.
+- **The results change by rounding only, with one exception.** On a processor with AVX-512, most examples stay the
+  same, bit for bit. On another processor, the new modules round differently: a magnetic rod's command moves by up to
+  0.07 % of its peak, and an accelerometer's reading by 0.1 %. **The exception** is a formation of your own with the
+  continuous control law. In a test run it differed by up to 99 m on the way to a new target, and by 0.15 m two days
+  later. The version in Python alone differed by up to 110 m between two processors. No example uses this law.
+  `docs/changes.md` lists the change of each output.
+- **Python still works in a step in five cases.** These are your own plugins, overrides from a file, the live view, a
+  debug run and solar cells that age.
+- **The scenario file moves from version 46 to 49.** Version 47 adds the settings of NASA cFS, 48 the table of your own
+  controller, and 49 the firmware projects that are a control law. Older files open as before, and these steps change
+  no result.
+- **The installers stop at code of NASA cFS.**
+  The check that no package has code of a ground tool now looks for it too.
+- **Sources and credits** names NASA cFS, Yamcs and AIT-Core, the programs
+  that a run can work with. The known limitations have the limits of both
+  links.
+- **A flight software program in the loop answers sooner, with the same
+  results.** The exchange of each step is now in C++. The median of a
+  round trip went from 0.18 ms to 0.14 ms with a socket, and from 0.40 ms to
+  0.11 ms with pipes.
+  While Python computes in the same process, it is 0.3 ms, not 16 ms as before.
+  The Python exchange stays for an installation from source.
+- The progress of a run shorter than 0.1 day is in minutes or seconds, for
+  example "Propagating: 3.8 of 15 min". Before, it was "day 0.00 of
+  0.0104167".
+- **Control gains that act on nothing are hidden.** They showed also when
+  the spacecraft had another controller. They stay in the file. The scenario
+  files and the results do not change.
+- **NASA cFS**, **Ground link** and **Modules and modes** say what they wait
+  for when there is nothing to edit yet. They were grey without a reason.
+- A list of messages for a spacecraft without flight software names the two
+  settings that give it one.
+- The interface document of exported flight software lists the parts that stay
+  in the simulation without "Python" in their names.
+- **No more JSON boxes in the forms.** The box "Advanced: other parameters
+  (JSON)" is gone from the pointing parameters, the control gains, and each
+  sensor and actuator. A scenario that sets a parameter without a field
+  keeps it. The page names it, and you can change it with **JSON** at the
+  top of the Scenario page. The files and the results do not change.
+- **A pointing mode without parameters only says so.** The note about
+  unticked parameters and **Reset to template** do not show there.
+- **A save copies the app's own meshes.** A satellite of the gallery with an
+  imported mesh has it copied into `meshes/` beside the scenario.
+
+### Fixed
+
+- On Windows, the steps of a run at real time started up to 25 ms late. A
+  sleeping program wakes there each 15.6 ms only. During such a run the app
+  now asks Windows for timers of 1 ms.
+- **The reference said that the installers carry no zig.** They do; the text
+  of `fil size` says so now.
+- **An exported script of a spacecraft with a rate servo in its chain runs
+  again.** The script wrote no inertia for the servo, so its own check
+  stopped it. The runs in the app were right.
+
+### Who should update
+
+- **Everyone who works with NASA cFS:** a run can be on its Software Bus.
+  Start with `docs/user-manual/cfs.md` and template 56. Do it on Linux.
+- **Everyone who sets up attitude control:** the group **Controller** on
+  the **Attitude** page, and **Attitude › Controller test**. Template 57 has
+  a steering law.
+- **Everyone who starts a new scenario:** **Choose a satellite...** on the
+  **Spacecraft** page.
+- **Everyone who has long runs:** they take less time in the installed app.
+- **Everyone who flies a formation with the continuous control law:** run it
+  again, and read `docs/changes.md` first.
+- **Everyone who shares scenario files:** the scenario file goes from
+  schema version 46 to 49. **A file saved with 2.38.0 does not open in
+  2.37.0 or earlier.** Every file saved with an earlier version opens. A
+  team updates together.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.38.0_amd64.deb` replaces 2.37.0. On Windows, the
+  setup program does the same. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **cFS on Windows is not tested.** cFS has no version for Windows. It needs
+  WSL there, and we did not test that. On Windows, only a test program in
+  place of cFS was connected to a run.
+- **No person has tried the cFS guide yet.** Automatic tests ran its steps on
+  Linux with the real cFS. Tell us which step is not clear.
+- **The link to cFS is for one computer and one spacecraft.** It has no
+  password. A run with cFS takes as long as its simulated time. Runs longer
+  than one hour with the real cFS are not tested. The link is for
+  simulation. It is not flight software.
+- **A controller test does not qualify a controller for flight.** It flies
+  your scenario from one attitude. The margins of your own design come from
+  a linear model of the loop.
+- **An install from source needs a build for your own design of a
+  controller.** The installers have it. `cpp/README.md` says how to build it.
+- **The satellites of the gallery are generic designs** of this app. They
+  are not copies of real satellites. After a swap of the body only, set the
+  attitude gains again.
+- **The ground link stays on one computer too.** It uses only the address
+  127.0.0.1, because it has no password and no encryption. It is for a
+  simulation, not for a real spacecraft. AIT-Core gets the telemetry, but
+  cannot send commands. The app contains no ground tool: get it from its
+  makers.
+- **Nobody who is new to Yamcs has tried its how-to yet.** Tests on Linux
+  ran its commands with the real Yamcs. Its steps for Windows were tried on
+  Windows Server, not on Windows 10 or 11.
+- **A payload is beside the run.** Its data, power and heat count in a run
+  only after you select **Pass on**. The numbers are first estimates. The
+  page of each kind lists what it leaves out.
+- **The view of a camera on the ground has no clouds and no terrain.** It
+  starts at the centre of the spacecraft.
+- **An install from source has no C++ parts.** It has no ground link and no
+  link to cFS, and its Earth keeps 10 km for each pixel. It shows the web
+  pages and uses the Python calculations, as before. They need more time,
+  and the results differ by rounding only.
+- **Arms, booms and docking are first models.** The segments are rigid.
+  Drag, solar pressure and shadows do not see them. Spacecraft that miss
+  the port go through each other in a run; a contact study shows the
+  touch, beside the run. The control gains do not change when two
+  spacecraft join. The model pages list every limit.
+- **A guided approach has an ideal force and exact navigation.** It uses no
+  thrusters and no propellant of a tank, and it has no abort.
+- **The body rate shows in the 3D view after the run**, not while it goes
+  on.
+- **The 3D views need OpenGL 3.3** in the installed app. Without it, for
+  example in some virtual machines, the view says so in place of the
+  picture.
+- **NumPy's developers call its build with GCC on Windows experimental.**
+  The project runs NumPy's own tests on each build, and compares every
+  template of the installed app with its recorded results.
+- **The Windows app cannot read STEP files.** Import STL, OBJ or glTF. On
+  Linux, STEP import needs the optional reader, which the installers do not
+  carry.
+- **The command of magnetic torque rods can differ a little between
+  computers.** In a few steps, Basilisk's solver does not converge, and the
+  last digits decide the result (decision CI-12).
+- **The orbit tools are first estimates.** Orbit knowledge comes from
+  noise and geometry, not from an orbit determination. Coverage has no
+  clouds and no terrain. Each page names what it leaves out.
+- **A SIL run does not run the Mission Sequence.** A flight software export
+  and SIL refuse a spacecraft with a detumble or a guided approach.
+- **Firmware in the loop runs on your computer, not on your board.** It
+  shows errors in the code's logic. It does not show the timing, the
+  registers or the drivers of the target processor.
+- **A run has no relativity and no tides.**
+  `docs/reference/limitations.md` estimates what that leaves out.
+- **Meshed thermal models still take the longest** of all analyses.
+- **A Monte Carlo batch has no signature.** The app cannot tell if
+  someone changed the numbers in the summary of a batch that you
+  received.
+- **The coarse sun sensors and the thermal sensor read the eclipse a
+  little behind their own time.** The delay is half a step with rkf78 and
+  dp87, and a whole step with the other integrators. Their output differs only in
+  the one step at a shadow entry or exit (decisions SIM6-1, AR-8).
+
 ## 2.37.0 (2026-12-30)
 
 SpaceMissionStudio 2.37.0 connects a run to a ground tool, and tells what

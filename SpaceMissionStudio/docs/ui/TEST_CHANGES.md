@@ -7027,3 +7027,311 @@ No test was removed or made weaker.
   so on a slow machine it was over before the checks.
 
 No test was removed or made weaker.
+
+## 2026-12-29: the files for cFS and template 56
+
+- `tests/gui/test_home.py` and `tests/test_monte_carlo_statistics.py`: 56
+  templates, not 55.
+- `tests/test_schema_fields.py`: 55 templates have a mass, not 54.
+- `tests/data/scenario_hashes.json`: schema version 47. Each template has a
+  new hash, because its text has the version.
+- `tests/gui/test_field_errors.py`, `test_field_text.py` and
+  `test_field_editability.py`: the block `cfs` has no form yet. The window
+  gets its page with milestone M3.
+- `tests/test_feature_access.py`: five fields of the block `cfs` are on the list
+  of fields without a form, until milestone M3.
+- `docs/reference/feature-access.md`: the summary that
+  `tests/test_feature_access.py` checks has one more row with the status
+  "Backlog", `cfs files`.
+
+No test was removed.
+
+## 2026-12-29: the link to cFS
+
+- `docs/reference/feature-access.md`: the summary that
+  `tests/test_feature_access.py` checks has three rows with the status
+  "Backlog", the commands `cfs status`, `cfs describe` and `cfs send`. The
+  window gets its page for cFS with milestone M3.
+
+No test was changed or removed.
+
+## 2026-12-29: cFS in the check of the packages
+
+- `tests/test_no_ground_tool.py`: three more planted files, each with code of
+  NASA cFS.
+- `tests/gui/test_display_units.py`: "Relative sequences of SC" is a count, so
+  its field has no unit.
+- `tests/test_template_claims.py`, the recorded outputs and the hashes of template 56: the
+  template, new in this version, has a radio link and a ground station.
+- `cpp/tests/test_cfs_run.py`: `Ctrl+C` ends a run at real time.
+
+No test was changed in another way or removed.
+
+## 2026-12-29: the record of a run with cFS
+
+- `cpp/tests/test_cfs_run.py` and `cpp/tests/test_cfs_real.py`: some tests
+  also repeat their run from its record, and compare both.
+
+No test was changed in another way or removed.
+
+## 2026-12-29: the exchange with flight software programs in C++
+
+- `tests/test_no_python_in_timed_paths.py`: the modules `sil.session`,
+  `sil.pacing`, `sil.telemetry_link` and `sil.transport` have a new reason.
+  They do the steps only in an installation without the C++ part. New in the
+  list is `sil.native`, which sets one option of the socket before the first
+  step.
+- `cpp/tests/test_cfs_run.py`: a run with a flight software program is not
+  refused any more. Three new tests fly one.
+
+- `tests/gui/test_home_palette_run.py`: the test of the label **Spacecraft** in
+  SIL mode leaves out the section **NASA cFS**, which has such a label too.
+- `tests/gui/test_dialogs_fit_the_screen.py`: the dialog that sends a command
+  through cFS is in the list of the dialogs.
+- `tests/gui/test_forms.py`: new, the form of a spacecraft keeps the sections
+  that have a page of their own.
+
+No test was removed.
+
+## 2026-12-29: stored commands and limits in cFS
+
+- `tests/test_cfs_files.py`: the list of the files that are written has the
+  new file with entries for HK and DS.
+- `cpp/tests/test_cfs_run.py`: the list of the messages has one more,
+  `SMS_MONITOR`. `seconds_at` comes from another module.
+- `tests/gui/test_field_editability.py`: the settings of the limits are in the
+  list of the fields that the page **Scenario › NASA cFS** edits.
+- `tests/test_network.py`: two more modules that import `socket`, with the
+  reason of each. Neither reaches another computer.
+
+No test was removed.
+
+## 2026-12-29: cFS in the window
+
+- `tests/gui/test_field_errors.py`, `tests/gui/test_field_editability.py` and
+  `tests/test_feature_access.py`: the block `cfs` has its page in the app, so
+  the entries "no form yet" of milestone M2 are gone.
+- `tests/gui/test_workspace.py`: the page **NASA cFS** is in the tree of the
+  Scenario area.
+- `tests/gui/test_help.py`: one more bundled how-to, `cfs.md`.
+- `tests/test_fsw_export.py`: a spacecraft with further pointing modes is not
+  in the list of the exports to C, because the export refuses it. Template 56
+  is the first one.
+- `docs/reference/feature-access.md`: four more rows, and no row with the
+  status "Backlog".
+
+No test was removed.
+
+## SIL stress suites in halves, script export runs side by side (2026-12-29)
+
+- New `tests/test_workflow_sil_stress_halves.py`. Every pytest step of
+  the SIL stress suite job runs only its half (`--shard`). Before the
+  change it failed (decision CI-15).
+- `tests/test_script_export.py` runs the exported scripts and the app at
+  the same time, each with its output in a file of its own. The checks
+  are unchanged. A new test checks that the two runs overlap, and that a
+  run that fails or passes the time limit is named.
+
+## Every parallel suite run steals work (2026-12-29)
+
+- New `tests/test_workflow_worksteal.py`. Each SpaceMissionStudio
+  workflow's parallel run of the suite uses `--dist worksteal` and a
+  durations report. Before the change it failed on the crash-loop
+  workflow (decision CI-14).
+
+## Choosing and testing an attitude controller (2026-12-30)
+
+- New: `tests/test_attitude_controllers.py`: the controller of a section, and
+  another one in its place.
+- New: `tests/test_controller_test.py`: the figures, the start attitude, and
+  a fast loop against the second-order response. A run with the recorder
+  has the same results as one without it.
+- New: `tests/gui/test_controller_choice.py`: the group in the form, and the
+  page.
+- `tests/gui/test_template_recreatability.py`: the controller of each
+  template can be set with the fields of the Attitude page.
+- `tests/test_template_claims.py`: the figures of template 57.
+- `tests/gui/test_attitude_workspace.py`: the Attitude area has one page
+  more. `tests/gui/test_home.py`: 56 templates.
+- `tests/gui/test_copy_as_script.py`: the copied program of the controller
+  test gives the page's figures.
+
+## 2026-12-30: cFS, from an empty scenario
+
+- `tests/gui/test_cfs_from_an_empty_scenario.py`: new. It makes template 56
+  again with the forms of the window, and looks at the pages before there is
+  a spacecraft.
+
+No test was changed or removed.
+
+## A user's own control law in C (2026-12-30)
+
+- New: `tests/test_own_law.py`: the flight software around the law, and the
+  starter beside the controller that it took its gains from. It also covers a
+  law that gives no number or does not build, the warnings, the file and the
+  command line.
+- `tests/gui/test_controller_choice.py`: the tick of a program, what the test
+  gets, and why its row cannot be used as a controller.
+- `tests/gui/test_firmware_wizard.py`: from **Control law in C...** to a
+  project that is ticked, and **Fly in SIL Mode...**. The wizard lists the
+  control law after the attitude flight software.
+- `tests/gui/test_firmware_page.py`, `tests/test_fil_starter.py`: the new
+  text and the new entry of the list.
+- `tests/data/scenario_hashes.json`: the schema version of each template.
+
+## A user's own attitude controller, without code (2026-12-30)
+
+- New: `tests/test_designed_controller.py`: the table in the file, what is
+  refused, the filters, and the calculated loop against the textbook and
+  against its own poles.
+- New: `cpp/tests/test_native_designed_controller.py`: the compiled law against the
+  same law written out, against `mrpFeedback`, in runs, and in the exported C
+  project. The workflow "SpaceMissionStudio C++" runs it on Linux and
+  Windows.
+- New: `tests/gui/test_controller_design.py`: the form, from a new
+  spacecraft on, the charts of Control margins and the spread.
+- `tests/test_controller_test.py`: the test compares with the controllers of
+  the app, not with a design that is not there.
+- `tests/test_fsw_chain.py`: the catalogue has one module that is not
+  Basilisk's.
+- `tests/test_windows_stack.py`, `tests/test_licences_tool.py`,
+  `tests/test_release_workflow.py`: the second extension of Basilisk in the
+  setup program and its licence entry.
+- `tests/data/scenario_hashes.json`: the schema version of each template.
+
+## Form probes of templates 33 and 34 in parts (2026-12-30)
+
+- `tests/field_probe.py`: a surface may say which widgets the probe
+  changes (`keep`) and which rows of a table (`table_rows`). By default
+  the probe changes every widget, as before (decision CI-16).
+- `tests/gui/test_field_editability.py`: the cases `spacecraft_33` and
+  `spacecraft_34` are now one case per part, such as
+  `spacecraft_33-faces` and `spacecraft_33-thermal`. The claims checked
+  are unchanged. A part that proves none of the claims has no editability
+  case.
+- `tests/gui/test_field_paths.py` probes each part, so every widget's
+  path is still checked.
+- New test: a part probes only its widgets and its rows. It failed before
+  the change. Another new test checks that the parts prove each claim of
+  their page once.
+
+## Ground tools of the ground link tests (2026-12-30)
+
+- `cpp/tests/test_ground_link_run.py::test_the_link_changes_no_result_and_loses_no_packet[49]`
+  failed once in the Windows C++ job. The run's third port got no ground
+  tool in 60 s. The re-run passed, and the cause is not proven.
+- A run opens all its ports about 0.4 s after the tools start, here on
+  Linux. So the tools' 30 s limit was not the cause.
+- `free_port(count)` now checks as many ports as asked. The test asks for
+  one per spacecraft, so three for template 49. Before, it checked two.
+- One attempt to connect takes at most 5 s, so a hanging one cannot use
+  up the tool's whole 30 s.
+- A connection that comes back to itself is closed and tried again. That
+  happens when the system gives an attempt the port it tries to reach.
+- When no tool connects, the test now says what each tool did: its
+  tries, the ports of its connection and its error.
+- New tests: `free_port` finds three ports in a row, and a tool tries
+  again after a connection to itself. Both failed before the change.
+
+## The remaining modules of a step in C++ (2026-12-30)
+
+- New `cpp/tests/test_native_modules.py`: each of these modules in C++ against
+  its Python version, on random messages. A second test overrides every number
+  of each module and compares again.
+- `cpp/tests/test_native_orbit_control.py`: two more runs, with value overrides
+  of a formation's controller.
+- `tests/test_disturbance_torques.py`: the check with stand-in messages uses the
+  Python version of the recorder, because a C++ module reads real messages.
+- `tests/test_monte_carlo.py`: a negative factor of the air density is still
+  refused. The C++ module writes the reason to the log, so the test looks for
+  it there too.
+
+## No JSON boxes in the forms (2026-12-30)
+
+- `tests/gui/test_spacecraft_editor.py`: the test of the Attitude form checks
+  that no JSON box is there. The round trip of parameters without a field
+  also edits other fields and changes the mode to and fro. New: a mode
+  without parameters shows no note about ticks and no Reset to template.
+- `tests/gui/test_sensor_actuator_editor.py`: the tests that typed into the
+  box open a device that has such a parameter. New: a wheel's harmonics stay
+  through the form, and the JSON page changes them. Also new: the two new
+  fields, and a kind that this version does not know.
+- `cpp/tests/test_native_pages.py`: the devices and the mode start with
+  parameters without a field, instead of typing them. Both forms must name
+  the same ones and show or hide the same button.
+- Removed: `test_dialog_rejects_invalid_fsw_params_json` and
+  `test_item_editor_dialog_rejects_invalid_json`. The box that could hold
+  text that is not JSON is gone. `tests/gui/test_json_view.py` has the same
+  check for the JSON page.
+
+## The orbit controllers in C++ (2026-12-30)
+
+- New `cpp/tests/test_native_orbit_control.py`: 14 whole runs with each
+  controller in C++ and in Python, with short pulses, an empty tank, new
+  targets and each control law. Results and the decisions of a debug run are
+  compared. It also checks that no step calls Python.
+- `tests/test_formation_keeping_regression.py`: one check takes the smallest
+  impulse from the thruster's shortest pulse, because the C++ thruster has no
+  function for it.
+
+## The satellite gallery
+
+- Added `tests/test_satellite_gallery.py`: every mission's satellite is in
+  the gallery, each makes a valid new spacecraft in both modes, swaps change
+  what they say, the pictures are of today's models, and four with moving
+  parts fly in Basilisk.
+- Added `tests/gui/test_satellite_gallery_dialog.py`: the filter, the
+  versions, a new satellite in a blank scenario, the ticks, a swap and its
+  Undo.
+- `tests/gui/test_spacecraft_template_dialog.py` is gone with its dialog. The
+  three tests of **New from template...** in
+  `tests/gui/test_spacecraft_editor.py` are one of **Choose a satellite...**;
+  Cancel is in the new file.
+- `tests/gui/test_value_mark_views.py::test_new_from_template_records_the_preset`
+  is now `test_a_satellite_of_the_gallery_is_recorded_as_a_preset`.
+- `tests/data/scenario_hashes.json`: template 22, for its description.
+- `tests/test_scenario_files.py`: a mesh of the app is copied at a save.
+- `tests/gui/test_mission_guide.py`: the empty Spacecraft page's new words.
+
+## The modules of each step in C++ (2026-12-30)
+
+- New `cpp/tests/test_native_step_modules.py`: each module in C++ against its
+  Python version, on random states. It also compares four whole runs with and
+  without the extension, and checks that no step calls Python. It
+  needs a build of `cpp/step_modules`, which the workflow "SpaceMissionStudio
+  C++" makes on Linux and on Windows.
+- `tests/test_windows_stack.py`, `tests/test_licences_tool.py`: the tests of
+  the ground link's folder in the setup run for each extension of Basilisk.
+  New: an extension that the bundled app cannot use stops the build.
+- `tests/test_build_journal.py`: the Python versions of three modules hold a
+  setting twice, once under the name of the C++ one. The test looks for one
+  journal entry for both.
+- `cpp/tests/test_ground_link_run.py`, `cpp/tests/test_cfs_run.py`: the count
+  of Python calls expects the app's own modules in Python only where the run
+  has no `cpp/step_modules`.
+- The C++ workflow on Windows installs the OpenGL of the 3D tests after an
+  earlier failure too. Without it, one failed test made 21 others fail.
+
+## Templates and examples recreatable from a blank scenario (2026-12-30)
+
+- `tests/gui/test_template_recreatability.py`: brings in the scenarios that the
+  example scripts build (`build_a_scenario.py`, with and without `--hardware`,
+  and `hohmann_transfer.py --j2`) beside the 55 templates, and adds three
+  tests (decision TRC-2):
+  - `test_a_new_spacecraft_offers_every_section_a_template_gives`, in orbit
+    only and in full attitude: a spacecraft that Add puts into a blank scenario
+    has a field, or a tick, for each section that a template or an example
+    gives a spacecraft in that mode. Four sections have pages of their own and
+    are named with their page.
+  - `test_add_offers_every_kind_a_template_uses`: the Add menus of a blank
+    scenario offer every kind of sensor, actuator, 3D part, payload and
+    Mission Sequence step that a template or an example uses. It fails when
+    the Panel shape is taken out of the 3D model editor's Add menu.
+  - `test_every_parameter_a_template_gives_has_a_row`: each key of a device's
+    `params`, of `fsw_params` and of `control_params` is a row of its form,
+    whether or not the form keeps an Advanced JSON box.
+- `.github/workflows/spacemissionstudio-cpp.yml`: the job "Linux, the C++ pages
+  in today's window" runs this file too, so the tests hold with the forms
+  written in C++ as well as with the Python ones.
+
+No test was removed or made weaker.
