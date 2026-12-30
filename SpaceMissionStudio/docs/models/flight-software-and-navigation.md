@@ -313,6 +313,57 @@ transform); Åström and Murray, *Feedback Systems*, 2nd ed., 2021
 (margins, integral windup). A good margin here does not qualify a
 controller for flight ([disclaimer](../disclaimer.md)).
 
+
+## A control law in C
+
+A firmware project with the interface `control_law` is a law that you
+write (decision CTL-9). The app makes the flight software of the
+spacecraft as its [export](../user-manual/flight-software-and-sil.md)
+does. In the place of the controller it puts the module `userController`,
+which calls your two functions. The guidance before it, a low-pass filter
+after it, and the mapping to the wheels or thrusters do not change.
+
+Your law gets, in the body frame:
+
+| Value | Unit | What it is |
+|---|---|---|
+| `error_rad` | rad | The rotation vector from the target attitude to the body, the shorter way |
+| `rate_error_rad_s` | rad/s | The body's rate minus the target's |
+| `body_rate_rad_s`, `target_rate_rad_s` | rad/s | The two rates in the inertial frame |
+| `target_acceleration_rad_s2` | rad/s² | The acceleration that keeps the body at a moving target |
+| `wheel_speed_rad_s` | rad/s | Each wheel, relative to the body |
+| `time_s`, `step_s` | s | The time of the run, and the step |
+
+The inertia, and the axis, the inertia and the largest torque of each
+wheel come once, at the start. The wheels are there when the
+spacecraft's own flight software reads their speeds. Else `wheel_count`
+is 0.
+
+The starter is the standard law on the rotation vector, with the gyroscopic
+torque and the torque for a moving target. Its gains are those of the
+spacecraft's controller near zero error. So a small turn is the same, and
+a large turn differs a little.
+
+The program runs in its own process and exchanges its data with the simulation
+in each step. The [SIL contract](../user-manual/flight-software-and-sil.md)
+describes the exchange. The controller test builds the program for its own start
+attitude and flies it as it flies the other controllers. The largest
+torque in its table is that of the wheel commands. For thrusters it is
+left out.
+
+Limits:
+
+- The app does not know your law. So it has no calculated margins, and
+  **Control margins** still reads the controller of the scenario.
+- The modes for spin and for momentum bias have no place for a law. A
+  spacecraft with further pointing modes, comms pointing, a detumble or a
+  guided approach cannot be exported, and so cannot fly a law either.
+- The test is a simulation. It does not qualify a law for flight
+  ([disclaimer](../disclaimer.md)).
+
+Check: `tests/test_own_law.py` flies the starter beside the controller
+that it took its gains from.
+
 ## A spacecraft's own modules and pointing modes
 
 **Software › Modules and modes** sets the optional `flight_software`

@@ -140,7 +140,8 @@ constant.
   gyros (Basilisk's VSCMG with its velocity steering law).
 - **Controllers:** MRP feedback, two steering laws with a rate limit, or a
   design of your own without code. Your design has gains for each axis, a
-  gain matrix or a state space, with filters and limits. The controller test flies a turn
+  gain matrix or a state space, with filters and limits. You can also write the
+  law in C and fly it in its own process. The controller test flies a turn
   with each. Control margins draws the frequency response of the loop.
 - **Sensors:** star tracker, IMU, coarse sun sensor, magnetometer, GNSS
   receiver, fine sun sensor and accelerometer. The magnetometer and the

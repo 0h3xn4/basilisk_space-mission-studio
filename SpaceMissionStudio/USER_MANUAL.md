@@ -6183,6 +6183,9 @@ how it gets there: it turns the attitude error into a torque. The
 | **Steering law (shortest turn) with a rate servo** | The same, along the shortest turn to the target |
 | **Your own design** | For gains, filters and matrices of your own ([Designing your own controller](#designing-your-own-controller)) |
 
+You can also write the law yourself, in C ([Writing your own control law
+in C](#writing-your-own-control-law-in-c)).
+
 To choose one:
 
 1. Give the spacecraft an **FSW mode**. The modes for spin and for
@@ -6257,6 +6260,45 @@ with the other controllers. **Control margins** draws its frequency
 response. If the torque becomes something that is not a number, the run
 stops and says so
 ([the law and its limits](docs/models/flight-software-and-navigation.md#a-controller-of-your-own)).
+
+### Writing your own control law in C
+
+You can write any law you like as one C file. The app keeps the pointing
+mode, the sensors and the commands to the wheels or thrusters. You need a
+C compiler: **Settings › Firmware** shows the one that the app found.
+
+1. Save the scenario. Go to **Attitude › Controller test** and click
+   **Control law in C...**.
+2. Click **Create Starter Files**, then **Next** until the review. Read it
+   and click **Create**. The folder `control_law` beside your scenario now
+   has `control_law.c`, `control_law.h` and a read-me file.
+3. On **Controller test**, the new law has a tick under **Your programs**.
+   Click **Run the test**. The first test should look like your own
+   controller, because the starter has its gains.
+4. Change `control_law.c` in your editor and save it. Click **Run the
+   test** again. The app builds the file each time.
+
+![Attitude › Controller test with a control law in C: its attitude error over time beside the spacecraft's own controller and a steering law, and a row for each with the measured values](docs/images/controller_test_own_law.png)
+
+You write two functions. `control_law_init` gets the step, the inertia
+and the wheels. `control_law_step` gets the attitude error, the rates, the
+wheel speeds and the time, and gives the torque on the body in N·m. The
+file `control_law.h` explains each value with its unit.
+
+A mistake shows in the table of the test. A file that does not build
+gives the line and the reason. A torque that is not a number stops the
+run.
+
+To fly the whole mission, open **Software › Firmware** and click **Build
+Firmware**. Then click **Fly in SIL Mode...**, tick your agreement and
+click **Run**. The normal **Run** still uses the controller of the
+**Attitude** page. The pointing mode and its settings go into the program
+when you build it, so build again after you change them.
+
+Your code runs in its own process on your computer, with your rights.
+Build only code that you trust. The starter file is yours to use without
+conditions and without any warranty
+([how it fits in](docs/models/flight-software-and-navigation.md#a-control-law-in-c)).
 
 ### Control margins
 
@@ -6349,8 +6391,8 @@ simulation, and judges it with test cases.
 
 1. Open **Software › Firmware** (`Ctrl+9`, then **Firmware**).
 2. Click **New Firmware Test...**.
-3. Choose what to test: one wheel, all wheels, or the attitude flight
-   software.
+3. Choose what to test: one wheel, all wheels, the attitude flight
+   software, or only its control law.
 4. Choose your folder, or click **Create Starter Files**.
    The starter files build as they are. A file that is there is kept.
 5. Name your entry functions, then click **Next**.

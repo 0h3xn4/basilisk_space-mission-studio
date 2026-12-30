@@ -458,6 +458,14 @@ class RunPage(QWidget):
         self._show_batch_sil()
         finish_form(self.pages["sil"])  # the spacecraft and the program's form on one label column, fields at width
 
+    def pick_sil_program(self, spacecraft: str, program: str) -> bool:
+        """The SIL form with ``program`` for ``spacecraft``; its consent stays with the user."""
+        if spacecraft not in self._sil_names:
+            return False
+        self.sil_combo.setCurrentText(spacecraft)
+        self.sil_form.path_edit.setText(program)
+        return True
+
     def showEvent(self, event):  # noqa: N802 -- Qt API name
         """Shown: the SIL form looks for a new build or a rebuild (review
         FSW-UX-03: a build made while another page was shown)."""

@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 294 |
+| OK | 295 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 313 |
+| All | 314 |
 
 The audit fixed these items:
 
@@ -162,6 +162,7 @@ targets from a CSV or GeoJSON file.
 | Attitude control and the flight software mode | **Attitude** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_spacecraft_editor.py` | OK |
 | The attitude controller of a spacecraft, its values and a low-pass filter on the torque | **Attitude** › Controller | [Choosing and testing a controller](../../USER_MANUAL.md#choosing-and-testing-a-controller) | `tests/gui/test_controller_choice.py` | OK |
 | A controller of your own: gains, a gain matrix or a state space, filters, limits | **Attitude** › Controller › Your own design | [Designing your own controller](../../USER_MANUAL.md#designing-your-own-controller) | `tests/gui/test_controller_design.py` | OK |
+| A control law of your own in C: starter files, build, test beside other controllers, whole mission | **Attitude › Controller test** › Control law in C..., Your programs; **Software › Firmware** › Fly in SIL Mode... | [Writing your own control law in C](../../USER_MANUAL.md#writing-your-own-control-law-in-c) | `tests/gui/test_firmware_wizard.py` | OK |
 | The frequency response of the attitude loop, and its margins over an uncertain inertia | **Attitude › Control margins**: the two charts; Inertia uncertain by, Calculate the spread | [Control margins](../../USER_MANUAL.md#control-margins) | `tests/gui/test_controller_design.py` | OK |
 | A turn that settles, flown with one controller or several | **Attitude › Controller test**: Turn, About, Settled within, Length of a run, Compare with, Run the test, Use this controller, Save... | [Choosing and testing a controller](../../USER_MANUAL.md#choosing-and-testing-a-controller) | `tests/gui/test_controller_choice.py` | OK |
 | Attitude gains from bandwidth and damping | **Attitude** › Gains from bandwidth and damping: Bandwidth, Damping ratio, Design on, Apply design | [Control margins](../../USER_MANUAL.md#gains-from-bandwidth-and-damping) | `tests/gui/test_gain_design.py` | OK |
@@ -444,7 +445,7 @@ result in another way. No command is CLI only (FA-15).
 | `radiation-belts` | `--spacecraft` `--run` `--store` `--solar` `--field` `--out` | **Orbit › Radiation belts**: Spacecraft, Solar activity, Magnetic field, Save... (the last run, or the run opened) | `tests/test_trapped_radiation.py` | OK |
 | `radiation-dose` | `--spacecraft` `--run` `--store` `--solar` `--field` `--material` `--shape` `--shield` `--years` `--out` | **Orbit › Radiation belts › Dose**: Dose in, Shield shape, Aluminium, Mission, Save dose... The choices above the tabs select the belts | `tests/test_radiation_dose.py` | OK |
 | `control-margins` | `--spacecraft` `--gains-only` `--max-gain` `--min-gain` `--out` | **Attitude › Control margins**: Spacecraft, Gains from ... to ..., Run the test, Save...; the read-out shows without a run (`--gains-only`) | `tests/gui/test_attitude_control_tools.py` | OK |
-| `controller-test` | `--spacecraft` `--turn` `--axis` `--band` `--duration` `--controllers` `--out` | **Attitude › Controller test**: Spacecraft, Turn, About, Settled within, Length of a run, Compare with, Run the test, Save... | `tests/gui/test_controller_choice.py` | OK |
+| `controller-test` | `--spacecraft` `--turn` `--axis` `--band` `--duration` `--controllers` `--programs` `--run-build-commands` `--out` | **Attitude › Controller test**: Spacecraft, Turn, About, Settled within, Length of a run, Compare with, Your programs, Run the test, Save... | `tests/gui/test_controller_choice.py` | OK |
 | `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | Comms › Link budget, also Tools › Link budget at a geometry... (Results › Dashboard › What if...): Spacecraft, Ground station, Range or the orbit's slant range, Elevation, Pointing error; Show calculation (`--explain`). `--out` (JSON) is for scripts | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | `network` | `--offline` | **Settings › Network** › Work offline | `tests/test_network.py` | OK |
 | `kernels-status` | none | Tools › Check reference data; Tools › Reference Data... › Download... | `tests/test_cli.py` | OK |

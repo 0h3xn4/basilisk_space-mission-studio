@@ -185,6 +185,17 @@ You can also paste a gain matrix or a state space from MATLAB or Python:
 pick it as the **Law**. The Controller test flies your law in the whole
 simulation. The numbers in the form are only for small turns.
 
+## Write a control law in C
+
+1. Save the scenario. On **Attitude › Controller test**, click **Control
+   law in C...**.
+2. Click **Create Starter Files**, go on to the review, and click
+   **Create**.
+3. Click **Run the test**. The starter flies about as your controller does.
+4. Open `control_law/control_law.c`, make each value of `KD` twice as
+   large, and save the file.
+5. Click **Run the test** again. You should see less overshoot.
+
 ## Templates to learn from
 
 | Template | What it shows |
@@ -201,7 +212,8 @@ simulation. The numbers in the form are only for small turns.
 **More detail:** User Manual chapter 12,
 [Navigation error](../../USER_MANUAL.md#navigation-error),
 [Choosing and testing a controller](../../USER_MANUAL.md#choosing-and-testing-a-controller),
-[Designing your own controller](../../USER_MANUAL.md#designing-your-own-controller) and
+[Designing your own controller](../../USER_MANUAL.md#designing-your-own-controller),
+[Writing your own control law in C](../../USER_MANUAL.md#writing-your-own-control-law-in-c) and
 [Flexible solar arrays](../../USER_MANUAL.md#flexible-solar-arrays).
 
 ---

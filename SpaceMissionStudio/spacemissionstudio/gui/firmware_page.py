@@ -58,6 +58,7 @@ from .data_table import DataTable, Row
 from .run_worker import failure_text
 from .theme import SPACE, set_role
 from .value_sheet import FoldSection, NoteList, ValueSheet
+from .widgets import set_off_reason
 
 SOURCE_TAB, SETUP_TAB, BUILD_TAB, TESTS_TAB, REPORT_TAB = "Source", "Setup", "Build", "Tests", "Report"
 _PROJECT_HEADERS = ("Project", "Interface", "Spacecraft", "Devices", "Status")
@@ -77,7 +78,7 @@ _MARKS = {
 _EMPTY = ("No firmware project in this scenario. New Firmware Test... names your C folder and what it serves: a "
           "wheel, the torque rods, the thrusters' valves, or the attitude flight software.")
 _ATTITUDE_TESTS = ("Attitude › Controller test flies a turn with this program, next to other controllers. To fly the "
-                   "whole mission, build it here, choose SIL beside Run and pick its program on Run › Run.")
+                   "whole mission, build it here and click Fly in SIL Mode...")
 
 
 def project_rows(projects, statuses: dict[str, str]) -> list[Row]:
@@ -262,10 +263,12 @@ class _SourceScan(QThread):
 class FirmwarePage(QWidget):
     """Software › Firmware (module docstring). ``new_requested``: New
     Firmware Test... (the window opens the wizard, slice FIL-10).
+    ``fly_requested``: Fly in SIL Mode, the spacecraft and its program.
     ``section_changed``: Setup's Apply, the firmware section with the
     project as edited (the window gives it to the Scenario editor)."""
 
     new_requested = Signal()
+    fly_requested = Signal(str, str)
     section_changed = Signal(object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -363,6 +366,11 @@ class FirmwarePage(QWidget):
                                      "again to cancel.")
         self.build_button.clicked.connect(lambda: self.start(tests=False))
         buttons.addWidget(self.build_button)
+        self.fly_button = QPushButton("Fly in SIL Mode...")
+        self.fly_button.setToolTip("Put this program into Run › Run, to fly the whole mission with it")
+        self.fly_button.clicked.connect(self._on_fly)
+        self.fly_button.hide()
+        buttons.addWidget(self.fly_button)
         column.addLayout(buttons)
         self.build_sheet = ValueSheet("Compiler and flags", empty="Build the project to see its compiler and flags.")
         column.addWidget(self.build_sheet)
@@ -698,6 +706,21 @@ class FirmwarePage(QWidget):
         self.build_button.setEnabled(can and (not busy or (mine and not self._job.tests)))
         attitude = self._project is not None and self._project.is_attitude()
         self.run_button.setEnabled(can and not attitude and (not busy or (mine and self._job.tests)))
+        self.fly_button.setVisible(attitude)
+        set_off_reason(self.fly_button, attitude and not busy and self._attitude_program() is not None,
+                       "Off: build the project first.")
+
+    def _attitude_program(self) -> Path | None:
+        """The program of the project shown, from its build in this session."""
+        from ..fil.attitude import program_of
+
+        built = self._builds.get(self._project.id)
+        return built.programs.get(program_of(self._project)) if built is not None and built.succeeded else None
+
+    def _on_fly(self) -> None:
+        program = self._attitude_program()
+        if program is not None:
+            self.fly_requested.emit(self._project.spacecraft, str(program))
 
     # ------------------------------------------------------------------ jobs
 

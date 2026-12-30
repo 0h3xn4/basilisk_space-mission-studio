@@ -209,6 +209,7 @@ def test_the_attitude_flight_software_has_no_bench_cases(qtbot, home, tmp_path):
     path, scenario = _scenario(tmp_path, attitude)
     page = _page(qtbot, scenario, path)
     assert page.build_button.isEnabled() and not page.run_button.isEnabled()
+    assert not page.fly_button.isHidden() and not page.fly_button.isEnabled()  # not built yet
     assert "Controller test" in page.tests_note.text() and page.cases.row_count() == 0
     assert page.source_sheet.value("Rate") == "-"
 

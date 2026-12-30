@@ -174,3 +174,15 @@ def test_control_law_in_c_makes_a_project_from_the_controller_test(qtbot, tmp_pa
     assert (tmp_path / "control_law" / "control_law.h").is_file()
     qtbot.waitUntil(lambda: project.id in page.program_checks, timeout=5000)
     assert page.program_checks[project.id].isChecked()
+    # Built, its program goes into the SIL form with one click; the consent stays with the user.
+    firmware = window.firmware_page
+    firmware.show_project_id(project.id)
+    program = tmp_path / "fsw_control_law_host"
+    program.write_bytes(b"\x7fELF")
+    program.chmod(0o755)
+    from types import SimpleNamespace
+
+    firmware._builds[project.id] = SimpleNamespace(succeeded=True, programs={"fsw_control_law_host": program})
+    firmware._update_buttons()
+    firmware.fly_button.click()
+    assert window.run_page.sil_form.path_edit.text() == str(program) and not window.run_page.sil_form.consented()

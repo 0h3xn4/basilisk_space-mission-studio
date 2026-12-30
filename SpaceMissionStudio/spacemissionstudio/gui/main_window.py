@@ -538,6 +538,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         owner = weakref.ref(self)
         self.firmware_page.set_path_provider(lambda: owner()._current_path if owner() else None)
         self.firmware_page.new_requested.connect(self.on_new_firmware_test)
+        self.firmware_page.fly_requested.connect(self._fly_firmware)
         # Setup's and SIL criteria's Apply: the section as edited, one Undo step (decision FE-1).
         self.firmware_page.section_changed.connect(self.scenario_editor.set_firmware)
         self.software_workspace.sil_criteria_page.section_changed.connect(self.scenario_editor.set_firmware)
@@ -2674,6 +2675,12 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         Run, where its program is picked (one Run, ux-audit U-18)."""
         self.set_run_mode("sil")
         self.show_view(self.run_page)
+
+    def _fly_firmware(self, spacecraft: str, program: str) -> None:
+        """Software › Firmware › Fly in SIL Mode...: Run › Run with the project's program in the form."""
+        self._prepare_sil_run()
+        if not self.run_page.pick_sil_program(spacecraft, program):
+            show_toast(self, f"{spacecraft} cannot fly in SIL mode now. Run › Run says why.")
 
     def open_thermal_model(self, name: str = "") -> None:
         """Spacecraft ``name``'s thermal model: Thermal › Model (thermal

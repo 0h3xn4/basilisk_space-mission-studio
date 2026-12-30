@@ -61,7 +61,7 @@ _INTRO = ("Turns the spacecraft away from its target by an angle and shows how e
           "actuators, the sensors and the disturbances of the scenario. Each controller flies a run of its own; the "
           "scenario does not change.")
 _NOT_PICKED = "Off: pick another controller than the spacecraft's own in the table."
-_A_PROGRAM = "Off: a program flies the mission in a SIL run. Choose SIL beside Run, then pick it on Run › Run."
+_A_PROGRAM = "Off: a program flies the mission in a SIL run. Go to Software › Firmware, then click Fly in SIL Mode..."
 
 
 def _degrees(power: int) -> str:
