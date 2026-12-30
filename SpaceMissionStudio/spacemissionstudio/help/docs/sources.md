@@ -51,7 +51,7 @@ ISC licence.
 
 | Source | What the app has from it | Licence |
 |---|---|---|
-| [GMAT](https://sourceforge.net/projects/gmat/), NASA's General Mission Analysis Tool, release R2026a ([the copy that the app uses](https://github.com/0h3xn4/GMAT_forked)) | The Jacchia-Roberts atmosphere, translated from C++ to Python (`engine/jacchia_roberts.py`) | Apache-2.0 |
+| [GMAT](https://sourceforge.net/projects/gmat/), NASA's General Mission Analysis Tool, release R2026a ([the copy that the app uses](https://github.com/0h3xn4/GMAT_forked)) | The Jacchia-Roberts atmosphere, translated to Python (`engine/jacchia_roberts.py`), and to a C++ module of Basilisk (`cpp/step_modules/jacchiaRoberts.cpp`) | Apache-2.0 |
 | Basilisk | The flight-software sources in the export, and patterns from its example scripts | ISC |
 | `missionAnalysis`, an earlier constellation study in this repository, removed in version 2.0.0 | The first versions of the station keeping, the phasing, the power budget and the link budget | Part of this repository |
 
