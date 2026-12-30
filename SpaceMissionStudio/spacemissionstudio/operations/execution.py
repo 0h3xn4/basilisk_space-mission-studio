@@ -42,13 +42,14 @@ from __future__ import annotations
 
 import bisect
 import math
+from typing import Any
 
 import numpy as np
 import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 from Basilisk.utilities import macros
 
-from ..engine import geodesy
+from ..engine import geodesy, native_modules
 from ..engine.orbit_maintenance import LogThinner
 from . import targets as target_files
 
@@ -115,6 +116,8 @@ class Schedule:
 class PlanWriter(sysModel.SysModel):
     """See the module docstring."""
 
+    modes = attitudeModes = MODES
+
     def __init__(self, name: str, schedule: Schedule, contingency=None, priorities: dict | None = None):
         super().__init__()
         self.ModelTag = name
@@ -142,6 +145,11 @@ class PlanWriter(sysModel.SysModel):
             msg.write(messaging.GroundStateMsgPayload())
         for command, status in self.deviceOutMsgs.values():
             self._write_device(command, status, False)
+
+    @property
+    def attitudeMode(self) -> str:  # noqa: N802 -- as of the comms pointing
+        """For the bus load (``engine.power_modes``)."""
+        return self.mode
 
     def Reset(self, CurrentSimNanos):
         if self.loadSink is not None:
@@ -193,9 +201,14 @@ class PlanWriter(sysModel.SysModel):
         if self.state == CONTINGENCY_SAFE:
             return True
         if self.state == CONTINGENCY_MEMORY:
-            activity = self.schedule.activities[index]
-            return activity.kind == "acquisition" and (activity.priority or 99) >= self.contingency.drop_priority
+            return self.droppable(self.schedule.activities[index])
         return False
+
+    def droppable(self, activity) -> bool:
+        """Whether a full memory drops ``activity``."""
+        return (self.contingency is not None and self.contingency.memory_fraction is not None
+                and activity.kind == "acquisition"
+                and (activity.priority or 99) >= self.contingency.drop_priority)
 
     def UpdateState(self, CurrentSimNanos):
         t = CurrentSimNanos * macros.NANO2SEC  # [s]
@@ -227,6 +240,8 @@ class PlanWriter(sysModel.SysModel):
 
 class PlanArbitrator(sysModel.SysModel):
     """See the module docstring."""
+
+    modes = MODES
 
     def __init__(self, name: str, writer: PlanWriter, record_interval_s: float = 0.0):
         super().__init__()
@@ -282,7 +297,7 @@ def build(service, task_name: str, sc_config, nav, mu: float, plan, battery=None
     schedule = Schedule(plan, scenario, sc_config.name)
     settings = section.planned(sc_config.name)
     priorities = {i: a.priority for i, a in enumerate(schedule.activities)}
-    writer = PlanWriter(f"{sc_config.name}_planWriter", schedule, settings.contingency, priorities)
+    writer: Any = native_modules.of(PlanWriter)(f"{sc_config.name}_planWriter", schedule, settings.contingency, priorities)
     writer.planetInMsg.subscribeTo(service._planet_state_out_msgs["earth"])
     service.scSim.AddModelToTask(task_name, writer, WRITER_PRIORITY)
     keep = [writer]
@@ -315,7 +330,7 @@ def build(service, task_name: str, sc_config, nav, mu: float, plan, battery=None
             axis = _boresight(section, sc_config, schedule, mode)
             chains[mode] = _location(service, task_name, tag, nav, axis,
                                      writer.targetStateOutMsg if mode == "target" else writer.stationStateOutMsg)
-    arbitrator = PlanArbitrator(f"{sc_config.name}_planArbitrator", writer,
+    arbitrator: Any = native_modules.of(PlanArbitrator)(f"{sc_config.name}_planArbitrator", writer,
                                 scenario.sim_settings.record_interval_s)
     for mode, msg in chains.items():
         arbitrator.guidInMsgs[mode].subscribeTo(msg)

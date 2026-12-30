@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "busLoad.h"
 #include "logs.hpp"
 
 #include "architecture/_GeneralModuleFiles/sys_model.h"
@@ -31,7 +32,7 @@
 /// @brief Repeats the guidance to the station while the station sees the
 /// spacecraft, and the one to the Sun otherwise. The transmitter's power is a
 /// call to Python (a SWIG director), when it changes.
-class CommsPointing : public SysModel {
+class CommsPointing : public SysModel, public ModeSource {
   public:
     CommsPointing() = default;
     ~CommsPointing() override = default;
@@ -61,6 +62,8 @@ class CommsPointing : public SysModel {
     double logInterval = 0.0;                      //!< [s] between two records
 
 #ifndef SWIG
+    int mode() const override { return activeComms ? 1 : 0; }
+
   private:
     std::optional<bool> powered_;
     sms::steps::LogThinner thinner_;

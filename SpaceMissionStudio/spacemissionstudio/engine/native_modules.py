@@ -37,6 +37,7 @@ import numpy as np
 import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 
 from . import step_modules
+from ..cfs import mode_switch
 
 
 def _module(name: str) -> Any:
@@ -286,6 +287,157 @@ class JacchiaRobertsAtmosphere(_Twin, _module("JacchiaRoberts")):  # type: ignor
 
 
 _of_the_twin(JacchiaRobertsAtmosphere, "start_utc", "weather")
+
+
+class DensityScale(_Twin, _module("DensityFactor")):  # type: ignore[misc]
+    def add(self, atmo_out_msg) -> Any:
+        """As ``density_scale.DensityScale.add``."""
+        self.addSpacecraft()
+        last = len(self.atmoInMsgs) - 1
+        self.atmoInMsgs[last].subscribeTo(atmo_out_msg)
+        return self.atmoOutMsgs[last]
+
+
+class LoopMargin(_Twin, _module("LoopStage")):  # type: ignore[misc]
+    def _set_up(self, python) -> None:
+        python.Reset(0)  # it refuses a gain or a delay that is none
+        self.gain, self.delay_steps = python.gain, python.delay_steps
+
+    time_s = _log("time_s")  # [s]
+    error_rad = _log("error_rad")  # [rad]
+
+
+class WheelTorqueBias(_Twin, _module("WheelBiases")):  # type: ignore[misc]
+    def _set_up(self, python) -> None:
+        self.wheels.resize(len(python.wheels))
+
+
+class CombinedEclipse(_Twin, _module("EclipseProduct")):  # type: ignore[misc]
+    def add(self, eclipse_out_msg) -> None:
+        """As ``shadows.CombinedEclipse``'s."""
+        self.eclipseInMsgs.resize(len(self.eclipseInMsgs) + 1)
+        self.eclipseInMsgs[len(self.eclipseInMsgs) - 1].subscribeTo(eclipse_out_msg)
+
+
+class ModeManager(mode_switch.Switch, _module("ModeSwitch")):  # type: ignore[misc]
+    pass
+
+
+class SloshLogger(_Twin, _module("StateRecorder")):  # type: ignore[misc]
+    def _set_up(self, python) -> None:
+        self.setSpacecraft(python.spacecraft)
+        for names in python.states.values():
+            for name in names:
+                self.addState(name)
+
+    @property
+    def values(self) -> dict:
+        """Each mode's states at the times ``tLog``."""
+        return {mode: np.column_stack([self.log(name) for name in names]) if len(names) > 1 else self.log(names[0])
+                for mode, names in self._python.states.items()}
+
+
+_of_the_twin(SloshLogger, "modes")
+
+
+class DisturbanceRecorderModule(_Twin, _module("DisturbanceTorques")):  # type: ignore[misc]
+    def _set_up(self, python) -> None:
+        self.mu = python.mu
+        self.setBody(_numbers(python.inertia), _numbers(python.rC), _numbers(python.dipole))
+        self.stateInMsg.subscribeTo(python.stateMsg)
+        if python.planetMsg is not None:
+            self.planetInMsg.subscribeTo(python.planetMsg)
+        if python.fieldMsg is not None:
+            self.fieldInMsg.subscribeTo(python.fieldMsg)
+        for effector, connect, force, torque in (
+                (python.effectors["aero"], self.setAir, self.airForceInMsg, self.airTorqueInMsg),
+                (python.effectors["srp"], self.setSunlight, self.sunlightForceInMsg, self.sunlightTorqueInMsg)):
+            if isinstance(effector, _BodyForce):
+                force.subscribeTo(effector.forceOutMsg)
+                torque.subscribeTo(effector.torqueOutMsg)
+            elif effector is not None:
+                connect(effector)
+
+    torqueLog = property(lambda self: {source: np.asarray(self.log(source)).reshape(-1, 3)  # [N*m]
+                                       for source in self._python.torqueLog})
+    forceLog = property(lambda self: {source: np.asarray(self.log(f"{source}Force")).reshape(-1, 3)  # [N]
+                                      for source in self._python.forceLog})
+    fieldLog = _log("fieldLog", 3)  # [T]
+
+
+_of_the_twin(DisturbanceRecorderModule, "dipole", "effectors", "fieldMsg", "inertia", "planetMsg", "rC", "stateMsg")
+
+
+class BusLoadDriver(_Twin, _module("BusLoad")):  # type: ignore[misc]
+    def _set_up(self, python) -> None:
+        start = python.runPower.attitude_mode
+        self.mode = python.names.index(start) if start in python.names else -1
+        self.setSource(python.source)
+
+    def changed(self, mode: int) -> None:
+        self._python.follow(self._python.names[mode])
+
+
+class PlanWriter(_Twin, _module("PlanTimeline")):  # type: ignore[misc]
+    deviceOutMsgs: Any = None  # as of the Python module, all four
+    inertialModule: Any = None
+    loadSink: Any = None
+    _devices: Any = ()
+
+    def _set_up(self, python) -> None:
+        schedule, modes, rules = python.schedule, python.modes, python.contingency
+        self.setModes(*(modes.index(mode) for mode in ("target", "station", "inertial", "sun")))
+        self.defaultMode = self.modeNumber = modes.index(schedule.default_mode)
+        for start, end, mode, site, sigma, index, _activity in schedule.segments:
+            self.addSegment(start, end, modes.index(mode), index, _numbers([] if site is None else site),
+                            _numbers([] if sigma is None else sigma))
+        for start, end, power, _index in schedule.loads:
+            self.addLoad(float(start), float(end), float(power))
+        for activity in schedule.activities:
+            self.addActivity(python.droppable(activity))
+        self._devices = {name: step_modules.extension().PlanDevice() for name in schedule.switched}
+        for name, device in self._devices.items():
+            self.addDevice(device)
+            for start, end, index in schedule.devices[name]:
+                device.addInterval(float(start), float(end), index)
+        self.deviceOutMsgs = {name: (each.commandOutMsg, each.statusOutMsg) for name, each in self._devices.items()}
+        if rules is not None:
+            self.usesBattery, self.usesMemory = rules.safe_mode_soc is not None, rules.memory_fraction is not None
+            self.safeModeSoc, self.memoryFraction = float(rules.safe_mode_soc or 0.0), float(rules.memory_fraction or 0.0)
+            self.recoverSoc = float(rules.recover_soc or 0.0)
+
+    def power(self, watts: float) -> None:
+        if self.loadSink is not None:
+            self.loadSink.nodePowerOut = -watts
+
+    def attitude(self, sigma) -> None:
+        if self.inertialModule is not None:
+            self.inertialModule.sigma_R0N = list(sigma)
+
+    mode = attitudeMode = property(lambda self: self._python.modes[self.modeNumber])
+    attitudeModes = property(lambda self: self._python.modes)
+    firings = property(lambda self: [(t, int(state)) for t, state in np.asarray(self.firingLog()).reshape(-1, 2).tolist()])
+    skipped = property(lambda self: set(self.dropped()))
+
+
+_of_the_twin(PlanWriter, "contingency", "priorities", "schedule")
+
+
+class PlanArbitrator(_Twin, _module("PlanGuidance")):  # type: ignore[misc]
+    guidInMsgs: Any = None
+
+    def _set_up(self, python) -> None:
+        modes = python.modes
+        self.setPlan(python.writer, len(modes))
+        self.guidInMsgs = {mode: self.guidLinks[number] for number, mode in enumerate(modes)}
+
+    modeLog = _log("modeLog")
+    activityLog = _log("activityLog")
+    pointingErrorDegLog = _log("pointingErrorDegLog")  # [deg]
+    contingencyLog = _log("contingencyLog")
+
+
+_of_the_twin(PlanArbitrator, "writer")
 
 
 def of(python_class: type) -> Any:

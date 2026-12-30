@@ -43,6 +43,8 @@ from types import SimpleNamespace
 import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 
+from . import native_modules
+
 #: Task priority: before the wheel effector (20), which reads the command it writes.
 PRIORITY = 21
 
@@ -81,7 +83,7 @@ class WheelTorqueBias(sysModel.SysModel):
 def attach(sim, task_name: str, tag: str, count: int, command_msg, rw_state_effector) -> WheelTorqueBias:
     """Put a :class:`WheelTorqueBias` of ``count`` wheels between
     ``command_msg`` and ``rw_state_effector.rwMotorCmdInMsg`` in ``task_name``."""
-    module = WheelTorqueBias(count, f"{tag}_wheelTorqueBias")
+    module = native_modules.of(WheelTorqueBias)(count, f"{tag}_wheelTorqueBias")
     module.cmdInMsg.subscribeTo(command_msg)
     rw_state_effector.rwMotorCmdInMsg.subscribeTo(module.cmdOutMsg)
     sim.AddModelToTask(task_name, module, PRIORITY)

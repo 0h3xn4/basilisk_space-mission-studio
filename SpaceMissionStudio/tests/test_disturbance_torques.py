@@ -53,13 +53,13 @@ class _Msg:
 
 def _recorder(r_b_n, sigma, inertia, r_c, drag=None, srp=None, field=None, dipole=(0.0, 0.0, 0.0)):
     pytest.importorskip("Basilisk")
-    from spacemissionstudio.engine.disturbance_recorder import DisturbanceRecorder
+    from spacemissionstudio.engine.disturbance_recorder import _make_module
 
     hub = SimpleNamespace(IHubPntBc_B=np.asarray(inertia).tolist(), r_BcB_B=[[v] for v in r_c])
     sc_object = SimpleNamespace(hub=hub, scStateOutMsg=_Msg(r_BN_N=list(r_b_n), sigma_BN=list(sigma)))
     field_msg = None if field is None else _Msg(magField_N=list(field))
-    module = DisturbanceRecorder("test", sc_object, MU, _Msg(PositionVector=[0.0, 0.0, 0.0]), drag, srp, field_msg,
-                                 list(dipole))
+    module = _make_module()("test", sc_object, MU, _Msg(PositionVector=[0.0, 0.0, 0.0]), drag, srp, field_msg,
+                            list(dipole), 0.0)  # the one in Python takes these stand-ins of the messages
     module.UpdateState(0)
     return module
 

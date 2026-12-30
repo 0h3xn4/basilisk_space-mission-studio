@@ -1283,9 +1283,10 @@ def test_a_negative_density_scale_fails_the_run_with_a_message(capfd):
     scenario = _density_scaled(duration_days=0.001)
     sim = monte_carlo._create_sim(scenario)
     sim.get_density_scale().scale = -0.5
-    with pytest.raises(RuntimeError, match="_SysModel.Reset"):  # Basilisk's SWIG director wraps the ValueError
+    with pytest.raises((RuntimeError, ValueError)) as failure:
         sim._spacemissionstudio_service.initialize()
-    assert "density scale must be a finite number >= 0, got -0.5" in capfd.readouterr().err  # its traceback
+    # Basilisk wraps the error of the module in Python, and prints it; that in C++ gives its own.
+    assert "density scale must be a finite number >= 0, got -0.5" in capfd.readouterr().err + str(failure.value)
     normal = monte_carlo._build_dispersion(
         DispersionConfig(spacecraft="", quantity="density_scale", kind="normal", mean=0.1, std_deviation=5.0),
         scenario)

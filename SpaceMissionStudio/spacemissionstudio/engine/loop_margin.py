@@ -47,6 +47,8 @@ from collections import deque
 import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 
+from . import native_modules
+
 
 class LoopMargin(sysModel.SysModel):
     """Writes ``gain`` times the torque command of ``delay_steps`` steps
@@ -95,7 +97,7 @@ def attach(sim, task_name: str, tag: str, controller, guid_msg, gain: float = 1.
     """A :class:`LoopMargin` that reads ``controller.cmdTorqueOutMsg`` and
     ``guid_msg``, added to ``task_name``. Hand it to the builders of the
     actuators in the controller's place."""
-    module = LoopMargin(f"{tag}_loopMargin", gain, delay_steps)
+    module = native_modules.of(LoopMargin)(f"{tag}_loopMargin", gain, delay_steps)
     module.cmdInMsg.subscribeTo(controller.cmdTorqueOutMsg)
     module.guidInMsg.subscribeTo(guid_msg)
     sim.AddModelToTask(task_name, module)

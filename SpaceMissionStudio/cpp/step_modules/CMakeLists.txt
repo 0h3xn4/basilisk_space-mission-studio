@@ -48,16 +48,17 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" -c
                 OUTPUT_VARIABLE bsk-sdk_DIR COMMAND_ERROR_IS_FATAL ANY)
 find_package(bsk-sdk CONFIG REQUIRED)
 
-set(sources approach.cpp arrayDrive.cpp attitudeModes.cpp attitudeTimeline.cpp commsPointing.cpp dockingControl.cpp
-            downlink.cpp facetForces.cpp formationControl.cpp geodeticAccess.cpp jacchiaRoberts.cpp
-            jointLoads.cpp movePlan.cpp orbitBurns.cpp orbitControl.cpp planetOrientation.cpp
+set(sources approach.cpp arrayDrive.cpp attitudeModes.cpp attitudeTimeline.cpp busLoad.cpp
+            commsPointing.cpp dockingControl.cpp downlink.cpp facetForces.cpp formationControl.cpp
+            geodeticAccess.cpp jacchiaRoberts.cpp jointLoads.cpp messageStages.cpp missionPlan.cpp
+            movePlan.cpp orbitBurns.cpp orbitControl.cpp planetOrientation.cpp recorders.cpp
             spacecraftCopies.cpp stationKeeping.cpp)
 set(folder "${CMAKE_BINARY_DIR}/step_modules")
 bsk_add_swig_module(
   TARGET sms_step_modules
   INTERFACE sms_step_modules.i
-  SOURCES ${sources}
-  INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
+  SOURCES ${sources} ../cfs/modeSwitch.cpp  # the switch of the pointing modes, as in a run with cFS
+  INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../cfs"
   OUTPUT_DIR "${folder}")
 set_source_files_properties(${sources} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-ffp-contract=off;-fno-builtin-pow")
 if(WIN32)

@@ -29,6 +29,7 @@
 #include "arrayDrive.h"
 #include "attitudeModes.h"
 #include "attitudeTimeline.h"
+#include "busLoad.h"
 #include "commsPointing.h"
 #include "dockingControl.h"
 #include "downlink.h"
@@ -37,9 +38,13 @@
 #include "geodeticAccess.h"
 #include "jacchiaRoberts.h"
 #include "jointLoads.h"
+#include "messageStages.h"
+#include "missionPlan.h"
+#include "modeSwitch.h"
 #include "movePlan.h"
 #include "orbitBurns.h"
 #include "planetOrientation.h"
+#include "recorders.h"
 #include "spacecraftCopies.h"
 %}
 
@@ -63,6 +68,7 @@ from Basilisk.architecture.swig_common_model import *
 %include "architecture/msgPayloadDefC/CmdTorqueBodyMsgPayload.h"
 %include "architecture/msgPayloadDefC/ConstDynEffectorMsgPayload.h"
 %include "architecture/msgPayloadDefC/DataNodeUsageMsgPayload.h"
+%include "architecture/msgPayloadDefC/DeviceCmdMsgPayload.h"
 %include "architecture/msgPayloadDefC/DeviceStatusMsgPayload.h"
 %include "architecture/msgPayloadDefC/EarthRadiationMsgPayload.h"
 %include "architecture/msgPayloadDefC/EclipseMsgPayload.h"
@@ -73,6 +79,7 @@ from Basilisk.architecture.swig_common_model import *
 %include "architecture/msgPayloadDefC/MagneticFieldMsgPayload.h"
 %include "architecture/msgPayloadDefC/NavAttMsgPayload.h"
 %include "architecture/msgPayloadDefC/NavTransMsgPayload.h"
+%include "architecture/msgPayloadDefC/PowerStorageStatusMsgPayload.h"
 %include "architecture/msgPayloadDefC/RWSpeedMsgPayload.h"
 %include "architecture/msgPayloadDefC/SCMassPropsMsgPayload.h"
 %include "architecture/msgPayloadDefC/SCStatesMsgPayload.h"
@@ -93,6 +100,7 @@ struct CmdForceInertialMsg_C;
 struct CmdTorqueBodyMsg_C;
 struct ConstDynEffectorMsg_C;
 struct DataNodeUsageMsg_C;
+struct DeviceCmdMsg_C;
 struct DeviceStatusMsg_C;
 struct EarthRadiationMsg_C;
 struct EclipseMsg_C;
@@ -103,6 +111,7 @@ struct MTBCmdMsg_C;
 struct MagneticFieldMsg_C;
 struct NavAttMsg_C;
 struct NavTransMsg_C;
+struct PowerStorageStatusMsg_C;
 struct RWSpeedMsg_C;
 struct SCMassPropsMsg_C;
 struct SCStatesMsg_C;
@@ -193,8 +202,22 @@ struct WindMsg_C;
 %feature("nodirector") EarthRadiationPush::IntegratedInit;
 %feature("nodirector") EarthRadiationPush::Reset;
 %feature("nodirector") EarthRadiationPush::UpdateState;
+class DynamicEffector;
+%feature("director") BusLoad;
+%feature("nodirector") BusLoad::SelfInit;
+%feature("nodirector") BusLoad::IntegratedInit;
+%feature("nodirector") BusLoad::Reset;
+%feature("nodirector") BusLoad::UpdateState;
+%feature("director") PlanTimeline;
+%feature("nodirector") PlanTimeline::SelfInit;
+%feature("nodirector") PlanTimeline::IntegratedInit;
+%feature("nodirector") PlanTimeline::Reset;
+%feature("nodirector") PlanTimeline::UpdateState;
 class DynamicObject;
 class HubEffector;
+%nodefaultctor ModeSource;
+%naturalvar ModeSwitch::wheel_limits_rad_s;  /* a list of Python for it */
+%include "busLoad.h"
 
 %include "approach.h"
 %include "arrayDrive.h"
@@ -203,6 +226,10 @@ class HubEffector;
 %include "attitudeTimeline.h"
 %include "facetForces.h"
 %include "jacchiaRoberts.h"
+%include "modeSwitch.h"
+%include "messageStages.h"
+%include "missionPlan.h"
+%include "recorders.h"
 %include "commsPointing.h"
 %include "dockingControl.h"
 %include "downlink.h"
@@ -215,6 +242,7 @@ class HubEffector;
 %include "orbitBurns.h"
 %include "planetOrientation.h"
 %include "spacecraftCopies.h"
+%template(WheelBiasVector) std::vector<WheelBias>;
 %template(HingedMovePlan) MovePlan<HingedRigidBodyMsgPayload>;
 %template(SlidingMovePlan) MovePlan<LinearTranslationRigidBodyMsgPayload>;
 
