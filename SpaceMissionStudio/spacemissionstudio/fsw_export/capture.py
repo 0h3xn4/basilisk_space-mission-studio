@@ -286,7 +286,8 @@ def read_graph(service, spacecraft_name: str, in_place: bool = False) -> FswGrap
                   and str(getattr(m, "ModelTag", "")).startswith(prefix)]
     sil_models = [m for m in ordered if str(getattr(m, "ModelTag", "")).startswith("silBridge")]
     if not fsw_models:
-        raise CaptureError(f"{spacecraft_name}: no Basilisk flight-software modules were built")
+        raise CaptureError(f"{spacecraft_name} has no flight software. It needs the simulation mode Full attitude (Scenario › "
+                           "General) and an FSW mode (the Attitude section of the spacecraft)")
     _check_fsw_task(service, tasks, fsw_task_name, fsw_models, spacecraft_name)
     unknown = sorted({type(m).__module__.rsplit(".", 1)[1] for m in fsw_models} - set(MODULES))
     if unknown:

@@ -11,6 +11,7 @@ your cFS then get its messages, and they can command it.
 - [Use the messages in an app of your own](#use-the-messages-in-an-app-of-your-own)
 - [See the messages in a ground tool](#see-the-messages-in-a-ground-tool)
 - [Change what goes to cFS](#change-what-goes-to-cfs)
+- [Make a scenario of your own for cFS](#make-a-scenario-of-your-own-for-cfs)
 - [Fly a plan from cFS](#fly-a-plan-from-cfs)
 - [Let cFS decide the mode changes](#let-cfs-decide-the-mode-changes)
 - [Repeat a run without cFS](#repeat-a-run-without-cfs)
@@ -210,6 +211,32 @@ The copy goes to this computer only, over UDP.
 Click **List the messages** to choose them by name. Click **Apply**, then
 write the files again. This changes no result of a run, except when cFS
 decides the mode changes ([below](#let-cfs-decide-the-mode-changes)).
+
+## Make a scenario of your own for cFS
+
+Template 56 has nothing that you cannot make in a new scenario. No value
+needs the JSON view.
+
+1. Click **File › New scenario**. On **Scenario › General**, set
+   **Simulation mode** to **Full attitude**.
+2. On **Scenario › Spacecraft**, click **Add**. The new spacecraft has a 3D
+   model, and its mass comes from there.
+3. Open the spacecraft. In **Sensors and actuators**, add its devices. In
+   **Attitude**, set **FSW mode**, for example to **Orbit-frame (nadir)
+   pointing**. This gives the spacecraft its flight software.
+4. For changes of mode, open **Software › Modules and modes**. Add the
+   further pointing modes, then the changes, and click **Apply**. A change
+   at a battery level needs a **Power budget** in the **Power** section of
+   the spacecraft, and **Sun** in **Third-body perturbers** on
+   **Scenario › Environment**.
+5. On **Scenario › NASA cFS**, click **List the messages**. The table then
+   offers each message of your flight software. Click **Apply**.
+6. On **Scenario › Environment**, set two values:
+   - **Duration**: a run with cFS takes as long as its simulated time. The
+     field takes a unit, so you can type `15 min`.
+   - **Dynamics task rate**: 0.1 s. A new scenario has 10 s, and a message
+     goes once in a step at most.
+7. Run it [as above](#run-a-scenario-with-it).
 
 ## Fly a plan from cFS
 

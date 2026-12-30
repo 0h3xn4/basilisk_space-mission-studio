@@ -39,7 +39,7 @@ from PySide6.QtWidgets import QFormLayout, QLineEdit, QPushButton, QVBoxLayout, 
 from ..schema.cfs import (MOST_SEQUENCES, TIME_SCALES, CfsConfig, CfsLimitsConfig, CfsMessageConfig, CfsMissionConfig,
                           limits_problem)
 from .background_threads import start_detached
-from .firmware_editor import RecordList, _ApplyBar, _heading, _note
+from .firmware_editor import RecordList, WaitingBody, _ApplyBar, _heading, _note
 from .ground_link_process import LinkWorker
 from .theme import SPACE
 from .widgets import ComboBox, NumberField, SpinBox, connect_while_alive, finish_form
@@ -84,7 +84,8 @@ class CfsEditor(QWidget):
         self._ports: dict[str, list] = {}  # spacecraft -> (message ID, name, text) of its ports, once listed
         self._listing = ""  # the spacecraft whose ports the child looks for
         self._worker: LinkWorker | None = None
-        column = QVBoxLayout(self)
+        self.body = WaitingBody(self)
+        column = QVBoxLayout(self.body)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(SPACE["md"])
         column.addWidget(_note("How the messages of the flight software go to the Software Bus of a cFS (core Flight System of "
@@ -118,6 +119,7 @@ class CfsEditor(QWidget):
         self.scale.currentIndexChanged.connect(lambda _index: self._show_scale())
         self.messages.table.selectionModel().currentRowChanged.connect(lambda *_: self._show_message())
         self.messages.table.model_.edited.connect(self._show_message)
+        self._show_spacecraft("")  # the defaults, until there is a scenario
         self.set_scenario(None)
 
     # -- its parts ----------------------------------------------------------------------------
@@ -200,6 +202,8 @@ class CfsEditor(QWidget):
         found = next((f"{name}, {number}: {text}" for number, name, text in listed if name == chosen), "")
         if not found and listed and chosen:
             found = f"This flight software has no message {chosen}."
+        elif not found and chosen:
+            found = "Click List the messages: the column Message then offers those of this flight software."
         self.message_note.setText(found or "A message that is not in this table goes at the interval above. An empty message ID "
                                            "is the next free one.")
 
@@ -244,7 +248,7 @@ class CfsEditor(QWidget):
         """The scenario as edited (None while it does not validate). The
         same values again keep the edits not applied."""
         self._scenario = scenario
-        self.setEnabled(scenario is not None)
+        self.body.set_on(scenario is not None)
         if scenario is None:
             return
         loaded = {sc.name: copy.deepcopy(sc.cfs) for sc in scenario.spacecraft}
