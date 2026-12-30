@@ -132,7 +132,7 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | Name | What it is |
 |---|---|
 | scenario | One mission set-up, saved as a JSON file (`.json`) |
-| template | A ready-made scenario that comes with the app (56, in ten categories) |
+| template | A ready-made scenario that comes with the app (57, in ten categories) |
 | run | One simulation of a scenario; its results |
 | Monte Carlo batch | Many runs of one scenario with drawn inputs |
 | reference data | The data files that runs need: SPICE kernels, gravity fields, the magnetic model, Earth orientation, space weather |

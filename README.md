@@ -23,7 +23,7 @@ You work in forms, not in code. It answers questions such as these:
 
 | | |
 |---|---|
-| ![Home: the template cards in groups, and the description of the selected template](SpaceMissionStudio/docs/images/load_scenario_tab.png) **1. Open** one of 56 ready-made missions | ![The Timeline: the ground-station passes and the eclipses of one day](SpaceMissionStudio/docs/images/events_tab.png) **2. Run it** and see each pass and eclipse |
+| ![Home: the template cards in groups, and the description of the selected template](SpaceMissionStudio/docs/images/load_scenario_tab.png) **1. Open** one of 57 ready-made missions | ![The Timeline: the ground-station passes and the eclipses of one day](SpaceMissionStudio/docs/images/events_tab.png) **2. Run it** and see each pass and eclipse |
 | ![The 3D model editor with a satellite that has blankets, solar arrays and a dish](SpaceMissionStudio/docs/images/model_editor.png) **3. Build** your own spacecraft in 3D | ![The temperatures of a satellite as colours on its 3D model](SpaceMissionStudio/docs/images/thermal_map.png) **4. Analyse** it, for example its temperatures |
 
 ## Install
