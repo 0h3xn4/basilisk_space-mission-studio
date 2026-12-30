@@ -288,10 +288,11 @@ def test_a_ground_tool_that_does_not_read_cannot_stop_the_run(port):
     """After the limit the connection counts as broken, and the results are the same."""
     flown = scenario("07", 6000)
     flown.configuration = Configuration(overrides={"ground_link.send_limit_s": 0.3})  # [s]
-    tool = GroundTool(port, then=lambda s: s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2048), reads=False)
+    # The tool stays longer than any run here: a tool that leaves is another case, with no slow connection.
+    deaf = GroundTool(port, then=lambda s: s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2048), reads=False, stays_s=600.0)
     with GroundLinkSession(LinkSettings(port, interval_s=0.0)) as session:
         result = fly(flown, session)
-    tool.leave.set()
+    deaf.leave.set()
     report = session.reports()[0]
     assert report.closed_slow == 1 and report.packets_not_sent > 0
     assert differences(fly(flown), result) == []

@@ -40,7 +40,7 @@ thermal model and equipment list. You can edit all of it.
 
 These things belong to a mission and not to a satellite, so they stay out:
 the orbit, the maneuvers, station keeping, formations, the ground station
-that it points at, and the flight software of the ground link.
+that it points at, and the settings of the ground link and of NASA cFS.
 
 Some missions simulate the orbit only. Their satellites have a 3D model
 and a mass, but no wheels, sensors or power. The gallery says so.

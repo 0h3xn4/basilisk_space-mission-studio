@@ -219,11 +219,13 @@ needs the JSON view.
 
 1. Click **File › New scenario**. On **Scenario › General**, set
    **Simulation mode** to **Full attitude**.
-2. On **Scenario › Spacecraft**, click **Add**. The new spacecraft has a 3D
-   model, and its mass comes from there.
-3. Open the spacecraft. In **Sensors and actuators**, add its devices. In
-   **Attitude**, set **FSW mode**, for example to **Orbit-frame (nadir)
-   pointing**. This gives the spacecraft its flight software.
+2. On **Scenario › Spacecraft**, click **Choose a satellite...** and take
+   one of the [gallery](satellite-gallery.md). That of template 56 is a
+   version of **Sun observatory without wings**. Or click **Add** and give
+   the spacecraft its devices yourself, in **Sensors and actuators**.
+3. Open the spacecraft. In **Attitude**, set **FSW mode**, for example to
+   **Orbit-frame (nadir) pointing**. This gives the spacecraft its flight
+   software.
 4. For changes of mode, open **Software › Modules and modes**. Add the
    further pointing modes, then the changes, and click **Apply**. A change
    at a battery level needs a **Power budget**, in the **Power** section of
