@@ -35,6 +35,7 @@ Pure data, no Basilisk import.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import asdict, dataclass, field
 
 from .base import ScenarioValidationError
@@ -142,6 +143,30 @@ class DesignedControllerConfig:
             _refuse(where, f"filters has more than {MAX_FILTERS} entries")
         for index, item in enumerate(self.filters):
             item.validate(f"{where}.filters[{index}]")
+
+
+def matrix_of_text(text: str) -> list[list[float]]:
+    """The matrix in ``text``, as people paste one: a row on each line, or
+    MATLAB's ``[1 2; 3 4]``, or Python's ``[[1, 2], [3, 4]]``.
+    ``ValueError`` names what is no number."""
+    rows = re.sub(r"\]\s*,?\s*\[", ";", text.strip())
+    rows = re.sub(r"\.\.\.\s*\n", " ", rows)  # MATLAB: the row goes on
+    found = []
+    for row in re.split(r"[;\n]", rows.replace("[", " ").replace("]", " ")):
+        numbers = [part for part in re.split(r"[,\s]+", row) if part]
+        for part in numbers:
+            try:
+                float(part)
+            except ValueError:
+                raise ValueError(f"{part!r} is not a number") from None
+        if numbers:
+            found.append([float(part) for part in numbers])
+    return found
+
+
+def text_of_matrix(rows: list) -> str:
+    """``rows`` with a line each, which :func:`matrix_of_text` reads back to the same numbers."""
+    return "\n".join("  ".join(repr(float(value)) for value in row) for row in rows)
 
 
 def from_dict(data, where: str, record, records, fields_of) -> DesignedControllerConfig | None:

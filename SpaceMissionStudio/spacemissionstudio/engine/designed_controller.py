@@ -41,7 +41,7 @@ from ..schema.designed_controller import (AXES, MAX_FILTERS, MAX_STATES, Designe
 from ..schema.flight_software import CONTROL, DESIGNED
 from . import control_gains
 
-FREQUENCY_POINTS = 600  # [-] of the frequency response
+FREQUENCY_POINTS = 200  # [-] of the frequency response
 RESPONSE_STEPS = 4000  # [-] at most, of the step response
 SETTLING_BAND = 0.02  # [-] of the first error
 
@@ -257,6 +257,22 @@ def _controller(made: Table) -> tuple[np.ndarray, ...]:
     return after[:, :size], after[:, size:], torque[:, :size], torque[:, size:]
 
 
+def _law_response(made: Table, z: np.ndarray) -> np.ndarray:
+    """The torque for [e, w] at each point ``z`` of the unit circle, (points, 3, 6)."""
+    summed = made.step_s * z / (z - 1.0)  # of the integral
+    answer = made.gain[:, :6] + 0.0j * z[:, None, None]
+    answer[:, :, :3] += made.gain[:, 6:] * summed[:, None, None]
+    if len(made.a):
+        inner = z[:, None, None] * np.eye(len(made.a)) - made.a
+        answer += made.c @ np.linalg.solve(inner, np.broadcast_to(made.b, (len(z), *made.b.shape)))
+    for axes, (b0, b1, b2, a1, a2) in made.filters:
+        through = (b0 + b1 / z + b2 / z**2) / (1.0 + a1 / z + a2 / z**2)
+        for axis in range(3):
+            if axes >> axis & 1:
+                answer[:, axis] *= through[:, None]
+    return -answer
+
+
 def _in_use(made: Table) -> bool:
     """Whether the integral acts: without gains it only adds a state that never dies away."""
     return bool(np.any(made.gain[:, 6:]))
@@ -287,13 +303,14 @@ def linear(config: DesignedControllerConfig, inertia_kg_m2, step_s: float, extra
     nyquist = 0.5 / step_s  # [Hz]
     frequency = np.geomspace(1.0e-5 * nyquist, 0.999 * nyquist, FREQUENCY_POINTS)
     z = np.exp(2j * math.pi * frequency * step_s)
+    lead = _law_response(made, z) @ np.linalg.solve(z[:, None, None] * np.eye(6) - ap, np.broadcast_to(bp, (len(z), 6, 3)))
+    lead = lead * z[:, None, None] ** -extra_delay_steps  # the torque that a torque about each axis brings back
     axes = []
     for index, axis in enumerate(AXES):
-        others = open_b.copy()
-        others[:, index] = 0.0
-        rest = open_a + others @ out  # the loops of the other two axes closed
-        answer = -np.linalg.solve(z[:, None, None] * np.eye(len(rest)) - rest,
-                                  np.broadcast_to(open_b[:, index:index + 1], (len(z), len(rest), 1)))[:, :, 0] @ out[index]
+        rest = [k for k in range(3) if k != index]  # their loops are closed
+        inner = np.eye(2) - lead[:, rest][:, :, rest]
+        through = np.linalg.solve(inner, lead[:, rest, index][:, :, None])[:, :, 0]
+        answer = -(lead[:, index, index] + np.sum(lead[:, index][:, rest] * through, axis=1))
         axes.append(_margins(axis, frequency, answer, step_s))
     if stable:
         _step_responses(closed, step_s, slowest or step_s, axes)
@@ -330,13 +347,12 @@ def _step_responses(closed: np.ndarray, step_s: float, slowest_s: float, axes: l
     """Fill the settling time and the overshoot: each axis released at rest
     from an angle of 1."""
     steps = int(min(RESPONSE_STEPS, max(50, math.ceil(8.0 * slowest_s / step_s))))
-    for index, found in enumerate(axes):
-        state = np.zeros(len(closed))
-        state[index] = 1.0
-        angle = np.empty(steps)
-        for k in range(steps):
-            angle[k] = state[index]
-            state = closed @ state
+    state = np.eye(len(closed))[:, :3]  # a column for each axis
+    angles = np.empty((steps, 3))
+    for k in range(steps):
+        angles[k] = state[range(3), range(3)]
+        state = closed @ state
+    for found, angle in zip(axes, angles.T):
         outside = np.flatnonzero(np.abs(angle) > SETTLING_BAND)
         found.settling_s = float((outside[-1] + 1) * step_s) if outside[-1] < steps - 1 else None
         found.overshoot = max(0.0, float(-angle.min()))
