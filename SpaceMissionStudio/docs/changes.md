@@ -17,17 +17,17 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-30: the modules of each step in C++ (decisions STEP-1 to STEP-6)
+## 2026-12-30: the modules of each step in C++ (decisions STEP-1 to STEP-7)
 
-**No number changes on a processor with AVX-512.** On another processor, 11
+**No number changes on a processor with AVX-512.** On another processor, 13
 templates change by rounding. NumPy multiplies there in another order, and
 the C++ code has one order for every processor. The changes are as large as
 the difference between two computers was before.
 
 - **Affected without AVX-512:** templates 21, 23, 26, 27, 32, 33, 34, 35, 36,
-  48 and 55. They have magnetic rods, flexible arrays or drag on the
-  attitude, where a rounding error grows. The other 43 of the 54 templates
-  that were run stay the same, bit for bit.
+  48, 53, 54 and 55. They have magnetic rods, flexible arrays, an arm or drag
+  on the attitude, where a rounding error grows. The other 41 of the 54
+  templates that were run stay the same, bit for bit.
 - **The largest changes in 0.2 days**, as a part of the largest value of the
   same output:
 
@@ -38,7 +38,8 @@ the difference between two computers was before.
 | 36 | `eo-c.mtb_dipole_commanded` | 6.6e-4 (0.010 A m^2) |
 | 34 | `microsat-2.mtb_dipole_commanded` | 2.6e-4 (0.0038 A m^2) |
 | 26, 33, 35, 55 | the accelerometer | up to 3.9e-5 |
-| 21, 23, 27, 32 | any | below 1e-10 |
+| 53 | `servicer.sliding.boom stage 1.joint_torque` | 4.5e-6 (6.1e-9 N m) |
+| 21, 23, 27, 32, 54 | any | below 1e-10 |
 
 - An install from source without the C++ modules gives the numbers of before.
 - Checked with two runs of each template, before and after, on both kinds of

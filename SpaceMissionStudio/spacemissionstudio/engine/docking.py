@@ -364,7 +364,8 @@ class _Control:
         from Basilisk.utilities import RigidBodyKinematics
 
         one, two = self.firstInMsg(), self.secondInMsg()
-        gap, angle = _apart(*self._ports, one.r_BN_N, RigidBodyKinematics.MRP2C(one.sigma_BN), two.r_BN_N,
+        port_1, port_2, joined = self._ports
+        gap, angle = _apart(port_1, port_2, joined, one.r_BN_N, RigidBodyKinematics.MRP2C(one.sigma_BN), two.r_BN_N,
                             RigidBodyKinematics.MRP2C(two.sigma_BN))
         return float(np.linalg.norm(gap)) <= self.captureDistance and angle <= self.captureAngle
 

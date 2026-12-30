@@ -23,12 +23,18 @@ with its own Python interface.
   extension counts its modules from 1 again. Two modules of a run would then
   have one number, and a message names its author by that number.
 - **STEP-5. One rounding on every processor.** The C++ modules give the same
-  digits everywhere. On a processor without AVX-512, 43 of the 54 examples
-  stay the same, bit for bit. The other 11 have magnetic rods, flexible
-  arrays or drag on the attitude, which make a rounding error grow. They move
+  digits everywhere. On a processor without AVX-512, 41 of the 54 examples
+  stay the same, bit for bit. The other 13 have magnetic rods, flexible
+  arrays, an arm or drag on the attitude, which make a rounding error grow. They move
   as much as they did between two computers (`docs/changes.md`).
 - **STEP-6. The first five modules are those that most runs have.** Two of them
   give the planets' orientation and the spacecraft's state in the middle of a
   step. The others are the position for the atmosphere, the access of a
   ground station, and the renamed planet of an eclipse. They took 72 % of
-  the time of all Python modules.
+  the time of all Python modules. The next six are those of an arm, a docking
+  and an approach, because their examples need the smallest steps.
+- **STEP-7. An event that changes another module stays in Python.** A docking
+  puts a spacecraft on the port, and a joint gets a new profile, by setting
+  values of Basilisk's own modules. The C++ module calls Python for that event
+  alone, with a SWIG director. Basilisk makes its own modules for Python in
+  the same way. No other step calls Python.

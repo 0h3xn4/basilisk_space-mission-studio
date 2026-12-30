@@ -1,7 +1,7 @@
 ## The modules of each step in C++ (2026-12-30)
 
 - New `cpp/tests/test_native_step_modules.py`: each module in C++ against its
-  Python version, on random states. It also compares two whole runs with and
+  Python version, on random states. It also compares four whole runs with and
   without the extension, and checks that no step calls Python. It
   needs a build of `cpp/step_modules`, which the workflow "SpaceMissionStudio
   C++" makes on Linux and on Windows.

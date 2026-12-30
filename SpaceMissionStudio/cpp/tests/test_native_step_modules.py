@@ -40,10 +40,15 @@ if not os.environ.get("SMS_STEP_MODULES_LIBRARY"):
     pytest.skip("SMS_STEP_MODULES_LIBRARY names no build of cpp/step_modules", allow_module_level=True)
 
 from Basilisk.architecture import messaging, sysModel  # noqa: E402
+from Basilisk.utilities import SimulationBaseClass  # noqa: E402
 
 from spacemissionstudio.engine import (  # noqa: E402
+    approach,
+    arms,
+    docking,
     geodetic_access,
     geodetic_atmosphere,
+    joint_loads,
     mid_step,
     planet_rotation,
     step_modules,
@@ -58,7 +63,11 @@ _MODULES = {
     "GeodeticAccess": geodetic_access._PythonAccess,
 }
 _PUBLIC = (planet_rotation.MidStepPlanetOrientation, planet_rotation.RenamedPlanetState, mid_step.MidStepState,
-           geodetic_atmosphere.GeodeticProxy, geodetic_access.GeodeticAccess)
+           geodetic_atmosphere.GeodeticProxy, geodetic_access.GeodeticAccess, joint_loads._module_class(),
+           *approach._classes())
+# These call Python for an event that changes another module (decision STEP-7), and for no step.
+_WITH_EVENTS = {"DockingControl": docking._control_class(), "HingedMovePlan": arms._plan_class(True),
+                "SlidingMovePlan": arms._plan_class(False)}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -174,10 +183,35 @@ def test_the_access_of_each_spacecraft_is_that_of_the_python_version(case):
 def test_no_step_runs_python(module):
     """The app's class takes ``UpdateState`` and ``Reset`` from the extension: SWIG calls the C++ code, and Basilisk's
     own process calls it without Python."""
-    native = getattr(step_modules.extension(), module.__name__)
+    native = getattr(step_modules.extension(), module.__name__.removesuffix("Module"))
     for name in ("UpdateState", "Reset"):
         assert getattr(module, name) is getattr(native, name)
     assert not hasattr(native, "__disown__"), "a class that Python can overrule in a step (a SWIG director)"
+
+
+@pytest.mark.parametrize("name", _WITH_EVENTS)
+def test_a_module_with_events_runs_no_python_in_a_step(name):
+    """Basilisk's process takes the step from the C++ code, even where a Python class has one of the same name."""
+    calls = []
+
+    class Overruled(getattr(step_modules.extension(), name)):
+        def UpdateState(self, CurrentSimNanos):
+            calls.append(CurrentSimNanos)
+
+        def Reset(self, CurrentSimNanos):
+            calls.append(CurrentSimNanos)
+
+    module = Overruled()
+    if name == "DockingControl":
+        module.startsDocked = True  # so it reads no spacecraft
+    simulation = SimulationBaseClass.SimBaseClass()
+    simulation.CreateNewProcess("process").addTask(simulation.CreateNewTask("task", 10))
+    simulation.AddModelToTask("task", module)
+    simulation.InitializeSimulation()
+    simulation.ConfigureStopTime(100)
+    simulation.ExecuteSimulation()
+    assert calls == []
+    assert "UpdateState" not in vars(_WITH_EVENTS[name])
 
 
 def test_every_module_of_a_run_has_a_number_of_its_own():
@@ -199,7 +233,7 @@ import pickle, sys
 from spacemissionstudio import api
 from spacemissionstudio.engine import step_modules
 scenario = api.load(api.template(sys.argv[1]))
-scenario.sim_settings.duration_days = 0.02
+scenario.sim_settings.duration_days = float(sys.argv[3])
 result = api.run(scenario)
 series = {name: (one.time_s, one.data) for name, one in result.series.items()}
 with open(sys.argv[2], "wb") as file:
@@ -207,13 +241,18 @@ with open(sys.argv[2], "wb") as file:
 """
 
 
-@pytest.mark.parametrize("template", ["05_formation_flying_phasing", "19_sun_pointing_comms_link"])
-def test_a_run_gives_the_same_results(template, tmp_path):
-    """A whole run with the modules and one without them, each in a process of its own."""
+@pytest.mark.parametrize("template, days, part", [
+    ("05_formation_flying_phasing", 0.02, 1e-9), ("19_sun_pointing_comms_link", 0.02, 1e-9),
+    # Its arm, the approach, the capture and the release: the springs of the joints make a rounding error grow.
+    ("53_robotic_arm_catches_a_satellite", 0.025, 1e-5),
+    ("54_separation_and_solar_array_deployment", 0.02, 1e-9)])
+def test_a_run_gives_the_same_results(template, days, part, tmp_path):
+    """A whole run with the modules and one without them, each in a process of its own: equal but for rounding, here
+    as a part of the largest value of an output."""
     found = []
     for name, library in (("cpp", os.environ["SMS_STEP_MODULES_LIBRARY"]), ("python", "none")):
         out = tmp_path / f"{name}.pickle"
-        subprocess.run([sys.executable, "-c", _RUN, template, str(out)], check=True, timeout=600,
+        subprocess.run([sys.executable, "-c", _RUN, template, str(out), str(days)], check=True, timeout=600,
                        env={**os.environ, "SMS_STEP_MODULES_LIBRARY": library})
         found.append(pickle.loads(Path(out).read_bytes()))
     (with_cpp, ours), (with_python, theirs) = found
@@ -223,6 +262,6 @@ def test_a_run_gives_the_same_results(template, tmp_path):
         np.testing.assert_array_equal(ours[name][0], time_s, err_msg=name)
         if np.asarray(data).dtype.kind == "f":
             largest = float(np.nanmax(np.abs(data), initial=0.0))
-            np.testing.assert_allclose(ours[name][1], data, rtol=0.0, atol=1e-9 * largest, err_msg=name)
+            np.testing.assert_allclose(ours[name][1], data, rtol=0.0, atol=part * largest, err_msg=name)
         else:
             np.testing.assert_array_equal(ours[name][1], data, err_msg=name)
