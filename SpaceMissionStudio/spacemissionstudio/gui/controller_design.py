@@ -190,7 +190,8 @@ class DesignForm(QWidget):
         self.filters.choices("kind", lambda: FILTER_KINDS)
         self.filters.table.setToolTip(FILTER_HELP)
         self.filters.table.set_records(self._config.filters)
-        tag(self.filters.table, "filters")
+        for widget in (self.filters.table, self.filters.add_button, self.filters.remove_button):
+            tag(widget, "filters")
         column.addWidget(self.filters)
         column.addWidget(set_role(QLabel("Limits"), role="heading", tone="secondary"))
         self.limits = self._rows(LIMIT_ROWS)
