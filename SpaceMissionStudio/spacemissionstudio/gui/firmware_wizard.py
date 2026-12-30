@@ -306,7 +306,7 @@ class FirmwareWizard(QDialog):
             self.starter_note.setText(f"No starter files: {capture}")
             return
         try:
-            written, kept = write_starter(self.folder(), starter_files(self.choice(), capture))
+            written, kept = write_starter(self.folder(), starter_files(self.choice(), capture, self.scenario))
         except OSError as exc:
             self.starter_note.setText(f"No starter files: {exc}")
             return
@@ -324,12 +324,15 @@ class FirmwareWizard(QDialog):
         for edit, which in zip(self.entry_edits, ("init", "reset", "step"), strict=True):
             edit.setEnabled(not attitude)
             if attitude:
-                edit.setPlaceholderText(f"fsw_{which}")
+                law = {"init": "control_law_init", "reset": "", "step": "control_law_step"}
+                edit.setPlaceholderText(law[which] if choice.is_control_law else f"fsw_{which}")
             else:
                 from ..fil.interfaces import get
 
                 edit.setPlaceholderText(get(choice.kind, choice.version).entry(which))
-        self.entry_note.setText("The attitude flight software defines fsw_init, fsw_reset and fsw_step itself, as "
+        self.entry_note.setText("The control law defines control_law_init and control_law_step itself, as control_law.h "
+                                "says." if choice is not None and choice.is_control_law else
+                                "The attitude flight software defines fsw_init, fsw_reset and fsw_step itself, as "
                                 "the export's fsw_adapter.c does." if attitude else
                                 "Empty: the interface's own names. Name your own functions to have the glue call "
                                 "them.")

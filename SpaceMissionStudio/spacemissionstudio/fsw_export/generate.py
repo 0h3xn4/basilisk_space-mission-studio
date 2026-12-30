@@ -454,6 +454,9 @@ def _generate_ports(ctx: _Context, types: list[str]) -> None:
               f"    {port.message_type}MsgPayload value;", "    memcpy(&value, payload, sizeof value);",
               f"    {port.message_type}Msg_C_write(&value, &fsw_inputs.{port.name}, 0, timeNs);", "}", ""]
     for port in cap.outputs + cap.telemetry:
+        if not port.producer:  # the module that wrote it is not in this flight software (own_law)
+            p += [f"static int read_{port.name}(void *payload)", "{", "    (void)payload;", "    return 0;", "}", ""]
+            continue
         p += [f"static int read_{port.name}(void *payload)", "{",
               f"    memcpy(payload, FSW_OUTPUT_PAYLOAD({_output_container(port)}), sizeof({port.message_type}MsgPayload));",
               "    return 1;", "}", ""]
@@ -877,19 +880,17 @@ def adapter_part(capture: FswCapture) -> dict[str, str]:
     return {path: data.decode() for path, data in sorted(ctx.files.items())}
 
 
-def generate(capture: FswCapture, out_dir, overwrite: bool = False) -> ExportResult:
-    """Writes the C project into ``out_dir`` (created; an earlier export
-    there is replaced only with ``overwrite``)."""
-    from .documents import icd_markdown, readme_markdown, traceability_markdown
-    from .machine_icd import icd_json, icd_xtce
-
-    out = Path(out_dir)
-    # Refused before anything is generated; the earlier export is removed
-    # only once the new one is ready to write (audit L22).
-    _remove_previous(out, overwrite, check_only=True)
-    ctx = _Context(capture, out)
+def _generate_flight_software(ctx: _Context) -> tuple[list[str], list[str]]:
+    """The modules with their configuration, scheduler, ports and host in
+    ``ctx``: what runs, without the documents, tests and adapter. The
+    vendored files and the message types."""
+    capture = ctx.capture
     module_names = sorted({m.python_name for m in capture.modules})
     basilisk_files, types = source_closure(module_names)
+    # A port can outlive the module that read or wrote it (own_law): its type is needed all the same.
+    more = sorted(set(port_types(capture)) - set(types))
+    basilisk_files = sorted({*basilisk_files, *(payload_headers(more) if more else ())})
+    types = sorted({*types, *more})
     missing = [t for t in types if t not in capture.message_types]
     if missing:
         raise ExportError(f"the capture has no layout for {missing}")
@@ -903,12 +904,35 @@ def generate(capture: FswCapture, out_dir, overwrite: bool = False) -> ExportRes
     for name in _STATIC_GENERATED:
         ctx.write(f"generated/{name}", (_TEMPLATES / name).read_text())
     ctx.write("host/fsw_host.c", (_TEMPLATES / "fsw_host.c").read_text())
-    for name in _STATIC_DOCUMENTS:
-        ctx.write(name, (_TEMPLATES / name).read_text())
-    _generate_config(ctx, [MODULES[n].header for n in module_names])
+    _generate_config(ctx, [MODULES[n].header for n in module_names] + [f"cMsgCInterface/{t}Msg_C.h" for t in more])
     _generate_scheduler(ctx)
     _generate_ports(ctx, types)
     _generate_layout_check(ctx, types)
+    return basilisk_files, types
+
+
+def flight_software_part(capture: FswCapture) -> dict[str, str]:
+    """The flight software of ``capture`` and its host, as text by
+    export-relative path: each ``.c`` file is one of the program's sources."""
+    ctx = _Context(capture, Path())
+    _generate_flight_software(ctx)
+    return {path: data.decode() for path, data in sorted(ctx.files.items())}
+
+
+def generate(capture: FswCapture, out_dir, overwrite: bool = False) -> ExportResult:
+    """Writes the C project into ``out_dir`` (created; an earlier export
+    there is replaced only with ``overwrite``)."""
+    from .documents import icd_markdown, readme_markdown, traceability_markdown
+    from .machine_icd import icd_json, icd_xtce
+
+    out = Path(out_dir)
+    # Refused before anything is generated; the earlier export is removed
+    # only once the new one is ready to write (audit L22).
+    _remove_previous(out, overwrite, check_only=True)
+    ctx = _Context(capture, out)
+    basilisk_files, types = _generate_flight_software(ctx)
+    for name in _STATIC_DOCUMENTS:
+        ctx.write(name, (_TEMPLATES / name).read_text())
     _generate_adapter(ctx)
     for path, text in starters.starter_files(capture, _isc_c()).items():
         ctx.write(path, text)

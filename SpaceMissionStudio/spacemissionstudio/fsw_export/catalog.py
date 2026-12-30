@@ -99,6 +99,8 @@ _MODULES = (
     # The user's own controller: the app's module, in the form of Basilisk's (decision CTL-7).
     CModule("designedController", "app_modules", "designedController", "designedControllerConfig",
             "designedController"),
+    # The place of a control law that the user writes in C (:mod:`.own_law`, decision CTL-9). No chain has it.
+    CModule("userController", "app_modules", "userController", "userControllerConfig", "userController"),
 )
 
 MODULES: dict[str, CModule] = {m.python_name: m for m in _MODULES}
