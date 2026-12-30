@@ -94,13 +94,62 @@ def port() -> int:
     return free_port()
 
 
+def test_free_port_finds_as_many_ports_in_a_row_as_asked():
+    """Each of the ports can be opened: a run with three spacecraft opens three."""
+    first = free_port(3)
+    sockets = [socket.socket() for _ in range(3)]
+    try:
+        for offset, opened in enumerate(sockets):
+            opened.bind((ADDRESS, first + offset))
+    finally:
+        for opened in sockets:
+            opened.close()
+
+
+def test_a_ground_tool_that_connects_to_itself_tries_again(monkeypatch):
+    """The system may give an attempt the port it tries to reach as its own port, while nobody listens there:
+    the attempt then connects to itself (TCP's simultaneous open). Such a connection is not the run's."""
+    import ground_link_runs
+
+    real = socket.create_connection
+    with socket.socket() as listener:
+        listener.bind((ADDRESS, 0))
+        listener.listen(1)
+        port = listener.getsockname()[1]
+        made = []
+
+        def connection(address, timeout):
+            assert timeout <= ground_link_runs.ATTEMPT_S  # one attempt that hangs does not use up the whole limit
+            if made:
+                return real(address, timeout=timeout)
+            itself = socket.socket()
+            itself.bind((ADDRESS, 0))
+            try:
+                itself.connect(itself.getsockname())
+            except OSError:
+                itself.close()
+                pytest.skip("this system does not connect a socket to itself")
+            made.append(itself)
+            return itself
+
+        monkeypatch.setattr(ground_link_runs.socket, "create_connection", connection)
+        notes = []
+        with ground_link_runs.connect(port, limit_s=5.0, notes=notes) as reached:
+            assert reached.getpeername()[1] == port != reached.getsockname()[1]
+        assert made and made[0].fileno() == -1 and "came back to itself" in notes[0]
+
+
 @pytest.mark.parametrize("number", ["07", "15", "20", "32", "49"])
-def test_the_link_changes_no_result_and_loses_no_packet(number, port):
+def test_the_link_changes_no_result_and_loses_no_packet(number):
     flown = scenario(number, 200)
     names = [spacecraft.name for spacecraft in flown.spacecraft]
+    port = free_port(len(names))  # one per spacecraft
     tools = [GroundTool(port + k) for k in range(len(names))]
     with GroundLinkSession(LinkSettings(port, interval_s=0.0)) as session:
-        result = fly(flown, session)
+        try:
+            result = fly(flown, session)
+        except GroundLinkError as error:  # which tool did not come, and why (it failed once on Windows, for template 49)
+            raise AssertionError(f"{error} The ground tools: {[tool.said() for tool in tools]}") from error
         assert all(session.connected().values())
     assert differences(fly(flown), result) == []
     for name, report, tool in zip(names, session.reports(), tools):

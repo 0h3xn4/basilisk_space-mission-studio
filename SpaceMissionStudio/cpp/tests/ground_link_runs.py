@@ -38,17 +38,56 @@ from spacemissionstudio.schema import load_scenario
 TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
 
 
-def free_port() -> int:
-    """The first of two ports that nobody uses."""
+# [s] How long a ground tool of the tests tries to connect. A run opens its ports within a second of its start.
+CONNECT_LIMIT_S = 30.0
+# [s] One attempt to connect, at most: one that hangs must not use up the whole limit.
+ATTEMPT_S = 5.0
+
+
+def free_port(count: int = 2) -> int:
+    """The first of ``count`` ports in a row that nobody uses (a run takes one per spacecraft)."""
     while True:
-        with socket.socket() as first, socket.socket() as second:
+        with socket.socket() as first:
             first.bind((ADDRESS, 0))
             found = first.getsockname()[1]
+            others = [socket.socket() for _ in range(count - 1)]
             try:
-                second.bind((ADDRESS, found + 1))
+                for offset, other in enumerate(others, start=1):
+                    other.bind((ADDRESS, found + offset))
             except (OSError, OverflowError):
                 continue
+            finally:
+                for other in others:
+                    other.close()
             return found
+
+
+def connect(port: int, limit_s: float = CONNECT_LIMIT_S, notes: list | None = None):
+    """A connection to the run on ``port``, tried until ``limit_s`` has passed; the last error after it. A
+    connection whose two ends are the same port is to itself, not to the run: the system gave the attempt
+    that port as its own while the run had not opened it yet (TCP's simultaneous open). It is closed and
+    tried again. ``notes`` gets what happened, for a test that fails."""
+    notes = [] if notes is None else notes
+    start_s = time.monotonic()
+    tries = 0
+    while True:
+        tries += 1
+        try:
+            connection = socket.create_connection((ADDRESS, port), timeout=ATTEMPT_S)
+            ends = (connection.getsockname()[1], connection.getpeername()[1])
+            if ends[0] != ends[1]:
+                connection.settimeout(30.0)
+                notes.append(f"connected at try {tries}, {time.monotonic() - start_s:.1f} s, ports {ends}")
+                return connection
+            connection.close()
+            error: OSError = OSError(f"the connection to port {port} came back to itself")
+            notes.append(f"try {tries} came back to itself, {time.monotonic() - start_s:.1f} s")
+        except OSError as failed:  # the run has not opened its port yet
+            error = failed
+        if time.monotonic() - start_s > limit_s:
+            notes.append(f"gave up after {tries} tries, {time.monotonic() - start_s:.1f} s: {error!r}")
+            raise error
+        time.sleep(0.01)
 
 
 class GroundTool:
@@ -57,21 +96,17 @@ class GroundTool:
 
     def __init__(self, port: int, then=None, reads: bool = True, stays_s: float = 3.0):
         self.data, self.error, self._reads, self._then = b"", None, reads, then
+        self.port, self.notes = port, []  # what happened, for a test that fails
         self.leave, self._stays_s = threading.Event(), stays_s
         self._thread = threading.Thread(target=self._work, args=(port,), daemon=True)
         self._thread.start()
 
     def _work(self, port: int) -> None:
-        end_s = time.monotonic() + 30.0
-        while True:
-            try:
-                connection = socket.create_connection((ADDRESS, port), timeout=30.0)
-                break
-            except OSError as error:  # the run has not opened its port yet
-                if time.monotonic() > end_s:
-                    self.error = error
-                    return
-                time.sleep(0.01)
+        try:
+            connection = connect(port, notes=self.notes)
+        except OSError as error:
+            self.error = error
+            return
         with connection:
             if self._then is not None:
                 self._then(connection)
@@ -82,6 +117,10 @@ class GroundTool:
                     self.leave.wait(self._stays_s)  # connected, and deaf
             except OSError as error:
                 self.error = error
+
+    def said(self) -> str:
+        """What happened to this tool, for a test that fails."""
+        return f"port {self.port}: {'; '.join(self.notes) or 'still trying'}; {len(self.data)} bytes; error {self.error!r}"
 
     def packets(self) -> list[bytes]:
         self._thread.join(30.0)
