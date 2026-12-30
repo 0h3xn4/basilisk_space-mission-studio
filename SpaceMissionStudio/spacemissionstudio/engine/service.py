@@ -3607,8 +3607,9 @@ class SimulationService:
                     self.scSim, dyn_task_name, sc_config.name, len(rw_actuators), command_msg,
                     rw_state_effector)
             if sc_config.name in self.record_guidance:
+                sim: Any = self.scSim
                 handle.wheel_command_recorder = command_module.rwMotorTorqueOutMsg.recorder()
-                self.scSim.AddModelToTask(fsw_task_name, handle.wheel_command_recorder)
+                sim.AddModelToTask(fsw_task_name, handle.wheel_command_recorder)
             self._attach_wheel_plant(dyn_task_name, sc_config.name, handle, rw_actuators, guid_msg, command_module)
         else:
             thruster_actuators = [a for a in sc_config.actuators if a.kind == "thruster"]
