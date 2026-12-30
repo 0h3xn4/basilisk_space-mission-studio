@@ -105,7 +105,18 @@ pointingError(const MissionData& data, const CraftData& craft, std::size_t frame
             return kNone;
         case Aim::Sun:
             return data.sun.empty() ? kNone
-                                    : between(craft.hints.sunAxis, body * (data.sun.vector(frame) * kSunDistance - r));
+                                    : between(craft.hints.axis, body * (data.sun.vector(frame) * kSunDistance - r));
+        case Aim::Centre:
+            return between(craft.hints.axis, body * -r);
+        case Aim::Station: {
+            const std::optional<Turn> fixed = data.fixedAxes(frame);
+            const auto station = std::find_if(data.stations.begin(), data.stations.end(), [&craft](const StationData& one) {
+                return one.name == craft.hints.aimName;
+            });
+            return !fixed || station == data.stations.end()
+                     ? kNone
+                     : between(craft.hints.axis, body * (fixed->back() * station->at - r));
+        }
         case Aim::Inertial:
             asked = craft.hints.asked;
             break;
@@ -483,7 +494,7 @@ systemsSheet(const MissionData& data, std::size_t craft, std::size_t frame)
         sheet.rows.push_back(std::move(contact));
     }
     addResults(sheet, shown, QStringLiteral("systems"), frame);
-    if (data.live && !sheet.rows.empty()) {
+    if (data.live && shown.hints.moreLater && !sheet.rows.empty()) {
         sheet.rows.push_back({QStringLiteral("The rest once the run has finished"), {}, {}});
     }
     return sheet;

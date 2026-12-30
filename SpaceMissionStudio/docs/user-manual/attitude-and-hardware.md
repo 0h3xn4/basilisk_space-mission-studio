@@ -27,6 +27,11 @@ actuators** are not shown.
 3. Set the settings of the mode under **Pointing parameters**.
 4. Set how the spacecraft starts under **Initial attitude / body rate**.
 
+With **Target pointing**, the run records the angle between the **Pointing
+axis** and the true direction to the target
+(`<name>.target_pointing.pointing_error_deg`). It is on **Results › Plots**
+and on the card of the 3D view.
+
 **Control gains (MRP feedback)** holds the gains of the controller. A
 gain that you do not tick shows the value that the controller uses. It
 is the Basilisk reference (K 3.5 and P 30, for a 900 kg·m² spacecraft),

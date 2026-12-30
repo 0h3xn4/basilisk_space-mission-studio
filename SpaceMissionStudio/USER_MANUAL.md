@@ -2513,11 +2513,17 @@ build from scratch gets them in the same way:
 * **The pointing error** is the angle between the attitude and the one
   that the flight software holds. It is the recorded error where the run
   has one. Else the view calculates it for the orbit frame, the velocity
-  frame, an inertial attitude and the Sun. Other pointing modes have no
-  such row.
-* **While a run goes on**, the card has the orbit, the ground contact and
-  the calculated pointing error. The other values appear once the run has
-  finished.
+  frame, an inertial attitude, the Sun, the central body and a ground
+  station. Other pointing modes have no such row.
+* **The error of Target pointing** is the angle between the **Pointing
+  axis** and the true direction to the target. Each run with this mode
+  records it as `<name>.target_pointing.pointing_error_deg`. You can plot
+  it on **Results › Plots**.
+* **While a run goes on**, the card also has the body rate, the battery,
+  the stored data, the delta-V used and the propellant left. It has the
+  pointing error if the view can calculate it. The attitude mode, the
+  wheels and the navigation errors appear once the run has finished. The
+  open section says so when the scenario has them.
 * **Whose values.** The card names the spacecraft. It is the one that the
   view follows. In the other views, **Show › Values of** selects it.
 * **The frame of the orbit.** The open section names the central body and
@@ -2534,9 +2540,7 @@ build from scratch gets them in the same way:
 | **LVLH (nadir)** | x along the track, y against the orbit normal, z to the centre of the body |
 
 * **The body rate** stays relative to EME2000 with each of these
-  references. It is the `body_rate_omega_BN_B` of the results. It
-  appears once the run has finished. While a run goes on, the open
-  section says so.
+  references. It is the `body_rate_omega_BN_B` of the results.
 * **Copy.** **Show › Copy values** puts the values of the frame on the
   clipboard, for a spreadsheet. The text has all values with all digits,
   also those of a closed section. It also names the scenario.

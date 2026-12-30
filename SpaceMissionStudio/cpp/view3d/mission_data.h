@@ -103,7 +103,9 @@ enum class Aim
     Orbit,   ///< the axes of Reference::Rtn (Basilisk's hillPoint)
     Velocity, ///< y along the velocity, z along the orbit normal (velocityPoint)
     Inertial, ///< `asked`
-    Sun,      ///< `sunAxis` at the Sun
+    Sun,      ///< `axis` at the Sun
+    Centre,   ///< `axis` at the centre of the central body
+    Station,  ///< `axis` at the ground station `aimName`
 };
 
 /// What the scenario says about a spacecraft, for the choice of its first values (decision VAL-10).
@@ -112,11 +114,12 @@ struct ValueHints
     int partner = -1;        ///< the spacecraft it flies with
     Aim aim = Aim::Unknown;
     QString aimName;
-    Vec3 sunAxis{0.0, 0.0, 1.0};
+    Vec3 axis{0.0, 0.0, 1.0}; ///< of the body, which looks at the Sun or the target
     Turn asked;              ///< [RN]
     bool alongOrbit = false; ///< its attitude is easiest to read from the orbit's axes
     bool controlled = false;
     bool burns = false;    ///< it changes its orbit
+    bool moreLater = false; ///< the finished run has more rows than the live one
     bool needsSun = false; ///< it lives from the Sun, or points at it
 };
 
