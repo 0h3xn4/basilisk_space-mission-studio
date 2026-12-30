@@ -119,7 +119,7 @@ The user's own controller is built in the same way, with the same tools:
 ```bash
 PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/controller -B /tmp/controller -DPython3_EXECUTABLE="$(command -v python)"
 PYTHONPATH=/tmp/tools cmake --build /tmp/controller
-SMS_CONTROLLER_LIBRARY=/tmp/controller/controller python -m pytest cpp/tests/test_designed_controller.py
+SMS_CONTROLLER_LIBRARY=/tmp/controller/controller python -m pytest cpp/tests/test_native_designed_controller.py
 ```
 
 ## Build and test on Windows

@@ -131,7 +131,7 @@ def test_the_section_is_saved_only_when_set_and_reads_back(tmp_path):
 
 def test_the_catalogue_names_basilisks_own_attributes():
     """Each parameter and message of the catalogue exists on its module. The
-    user's own controller is the app's: cpp/tests/test_designed_controller.py."""
+    user's own controller is the app's: cpp/tests/test_native_designed_controller.py."""
     from importlib import import_module
 
     from spacemissionstudio.engine import fsw_chain

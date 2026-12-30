@@ -3,7 +3,7 @@
 - New: `tests/test_designed_controller.py`: the table in the file, what is
   refused, the filters, and the calculated loop against the textbook and
   against its own poles.
-- New: `cpp/tests/test_designed_controller.py`: the compiled law against the
+- New: `cpp/tests/test_native_designed_controller.py`: the compiled law against the
   same law written out, against `mrpFeedback`, in runs, and in the exported C
   project. The workflow "SpaceMissionStudio C++" runs it on Linux and
   Windows.

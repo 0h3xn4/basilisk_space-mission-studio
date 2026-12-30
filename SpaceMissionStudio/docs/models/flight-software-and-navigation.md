@@ -300,7 +300,7 @@ Checks:
   (`tests/test_designed_controller.py`).
 - The gain and delay margins are where the poles leave the unit circle.
 - The compiled law gives the torque of the same law written out in the
-  test, to 9 figures (`cpp/tests/test_designed_controller.py`).
+  test, to 9 figures (`cpp/tests/test_native_designed_controller.py`).
 - On template 07, a delay 10 % below the calculated margin of the
   smallest axis is stable in the whole simulation. One 10 % above it
   makes the spacecraft tumble.

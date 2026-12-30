@@ -17,7 +17,7 @@
 """A user's own controller, designed in a table (``schema.designed_controller``,
 ``engine.designed_controller``, decisions CTL-7 and CTL-8): what the scenario
 file keeps, what the checks refuse, and the calculated loop against theory.
-The runs of the module itself are in cpp/tests/test_designed_controller.py."""
+The runs of the module itself are in cpp/tests/test_native_designed_controller.py."""
 
 import copy
 import json
