@@ -255,9 +255,9 @@ _ROWS = {
                                         _command(w, "tools.model_3d")),
     "`BoxFacetDialog`": lambda w: (_dialog("facet_editor", "BoxFacetDialog"),
                                   _tree(w, f"Spacecraft > {_spacecraft_list(w).to_list()[0].name}")),
-    "`SpacecraftTemplateDialog`": lambda w: (
-        _dialog("spacecraft_template_dialog", "SpacecraftTemplateDialog"),
-        _button(w, _spacecraft_list(w).new_from_template_button, "scenario", lambda: _tree(w, "Spacecraft"))),
+    "`SatelliteGalleryDialog`": lambda w: (
+        _dialog("satellite_gallery_dialog", "SatelliteGalleryDialog"),
+        _button(w, _spacecraft_list(w).choose_satellite_button, "scenario", lambda: _tree(w, "Spacecraft"))),
     "Walker, Phasing, ROE generators": lambda w: [
         _button(w, button, "scenario", lambda: _tree(w, "Spacecraft"))
         for button in (_spacecraft_list(w).generate_constellation_button,

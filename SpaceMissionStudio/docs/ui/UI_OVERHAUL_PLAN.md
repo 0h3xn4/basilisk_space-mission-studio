@@ -103,7 +103,7 @@ All 21 `QDialog` subclasses, plus the message boxes:
 | `PropagationSetupDialog` | Embedded as the Environment page | Editor |
 | `ModelEditorDialog` (+ `_ImportOptionsDialog`) | 3D model, Tools › 3D Model | Editor with a WebGL view |
 | `BoxFacetDialog` | Facet model › Box + array | Generator |
-| `SpacecraftTemplateDialog` | Add from preset | Picker |
+| `SatelliteGalleryDialog` | Spacecraft › Choose a satellite, 3D model › Choose another satellite | Picker |
 | `WalkerConstellationDialog`, `PhasingFormationDialog`, `RoeFormationDialog` | Spacecraft list generators | Generators |
 | `TemplateCustomizeWizard` | Templates › Customize… | Wizard |
 | `OrbitSwitchDialog` | Changing the orbit type | Confirmation with a choice |
@@ -655,7 +655,7 @@ what each finding is evidence of.
 | `ModelEditorDialog` | Scenario › *spacecraft* › 3D model page; 3D view lazy and opt-in |
 | `_ImportOptionsDialog` | Kept modal: one step of a file import |
 | `BoxFacetDialog` | Inline popover on the facet table |
-| `SpacecraftTemplateDialog` | Add spacecraft ▾ popover gallery |
+| `SatelliteGalleryDialog` | Add spacecraft ▾ popover gallery |
 | Walker, Phasing, ROE generators | Kept as wizards (multi-step, they replace spacecraft); restyled |
 | `TemplateCustomizeWizard` | Kept as a wizard, opened from a Home card's **Customize** |
 | `OrbitSwitchDialog` | Kept modal: it can overwrite orbit values |

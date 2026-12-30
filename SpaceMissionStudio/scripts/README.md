@@ -17,6 +17,7 @@ tells when to run each one.
 | [`build_config_defaults.py`](build_config_defaults.py) | The list of the parameters and their defaults |
 | [`build_pdf_docs.py`](build_pdf_docs.py) | The PDF editions (`pdf/` holds their style) |
 | [`build_app_icon_files.py`](build_app_icon_files.py) | The app icon for the documents |
+| [`build_satellite_gallery.py`](build_satellite_gallery.py) | The pictures and facts of the satellite gallery (`spacemissionstudio/scenarios/satellites/`) |
 | [`update_golden_outputs.py`](update_golden_outputs.py) | The stored outputs of the templates |
 | [`make_export_references.py`](make_export_references.py) | The stored exports of the GUI |
 | [`capture_screenshots.py`](capture_screenshots.py) | The pictures in `docs/images/` |

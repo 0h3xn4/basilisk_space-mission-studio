@@ -175,3 +175,22 @@ def test_the_command_line_out_copies_the_files_and_refuses_a_conflict(tmp_path, 
     assert "a different file is already there" in capsys.readouterr().err
     assert not other.exists()
     assert json.loads(path.read_text(encoding="utf-8"))["config_file"] == "project.yaml"
+
+
+@pytest.mark.parametrize("folder", ["", "new"])
+def test_a_mesh_of_the_app_is_copied_beside_the_saved_scenario(tmp_path, folder):
+    """A satellite of the gallery with a mesh names the app's own file: a
+    save, in the same folder too, takes a copy and names that."""
+    from spacemissionstudio.engine import satellite_gallery
+
+    scenario, path = _own_scenario(tmp_path)
+    scenario.spacecraft = [satellite_gallery.new_spacecraft(satellite_gallery.BY_KEY["cylinder-150"].variants[0],
+                                                            "cyl-sat")]
+    new = tmp_path / folder
+    plan, copied = sf.copy_for_save(scenario, path.parent, new)
+
+    assert [item.target for item in copied if item.role.endswith("meshes[0]")] == [
+        new / "meshes" / "43_synthetic_camera.obj"]
+    assert scenario.spacecraft[0].model.meshes[0].path == "meshes/43_synthetic_camera.obj"
+    assert (new / "meshes" / "43_synthetic_camera.obj").read_bytes() == MESH_43.read_bytes()
+    assert not plan.refused

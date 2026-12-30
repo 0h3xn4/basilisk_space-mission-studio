@@ -113,7 +113,7 @@ include = ["spacemissionstudio*"]
 # docs/legal/DATA_TERMS.md 15).
 [tool.setuptools.package-data]
 spacemissionstudio = ["scenarios/*.json", "scenarios/templates/*.json", "scenarios/templates/README.md",
-                      "scenarios/meshes/*.obj",
+                      "scenarios/meshes/*.obj", "scenarios/satellites/*.json", "scenarios/satellites/*.png",
                       "gui/assets/icons/lucide/*.svg", "gui/assets/icons/lucide/LICENSE",
                       "gui/assets/fonts/*/*.ttf", "gui/assets/fonts/*/OFL.txt",
                       "gui/assets/mission_view/*.html", "gui/assets/mission_view/*.js",
