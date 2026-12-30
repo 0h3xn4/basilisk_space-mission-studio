@@ -26323,3 +26323,30 @@ SRS, ICD (a change record row), CSD, SUM, `releasing.md` and both
 
 No result of a run changes. The space weather is not refreshed: no package
 carries it since #440, and the app fetches it on its first start.
+
+## Release 2.37.0 published (2026-12-30)
+
+2.37.0 is published for Linux and Windows:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.37.0>.
+
+- The release pull request #654 was merged at 01:20:59 UTC as `50bf473`,
+  with a merge commit and the tree of its head `0fe884c`. On that head,
+  the pull request's run of "SpaceMissionStudio" (run 52641873753) passed.
+- CI on `50bf473` (run 52653744733) passed at 02:34 UTC.
+- The tag workflow (run 52664024466) passed the release check and
+  tagged `spacemissionstudio-v2.37.0` on `50bf473` at 02:36:17 UTC. The
+  tag is annotated and not signed (tag object `7e6ef44`).
+- The release workflow (run 52664168007) passed.
+  It attached the 11 files and published the release at 04:25:48 UTC.
+  It was never public without its files.
+
+The release was checked after the publication: all 11 files were
+downloaded into an empty folder, their sizes and SHA-256 equal GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux`, `SHA256SUMS-windows`
+and `SHA256SUMS-sources`. Both installers hold the five C++ libraries
+and the ground link's extension.
+
+The records: SRelD issue 98 ("How 2.37.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md`, the front-page `README.md` and the examples in the issue
+forms (2.37.0).
