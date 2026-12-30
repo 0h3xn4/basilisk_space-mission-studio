@@ -38,6 +38,7 @@ nothing and sends nothing.
 |---|---|
 | **Globe** (`G`), **Map** (`M`), **Both** (`B`) | Shows the globe, the [2D map](#the-2d-map) or both side by side. Also **View › 3D View**. The app keeps your choice |
 | `V` | Shows or hides the orbit and attitude values |
+| `Shift+V` | Opens or closes both sections of the values |
 | **Show** | Shows or hides each item, and sets **Reduced quality**. The app keeps your choice |
 | The colours list | **Model colours**, or **Temperature:** and a case after **Run › Thermal** solved the run |
 | **Open in own window** (`Ctrl+Shift+D`) | Moves the view to a window of its own |
@@ -67,15 +68,19 @@ choice.
 
 1. Follow a spacecraft in the camera list, or choose one in **Show ›
    Values of**.
-   You should see two sheets at the top left. One has the altitude, the
-   speed and the osculating elements. The other has the quaternion, the
-   3-2-1 Euler angles and the body rates. The numbers change with the frame, also in a live run. The body rates appear once the run has finished.
-2. To measure the attitude from the orbit, choose **RTN** or **LVLH** in
+   You should see a card at the top left with the altitude, the speed,
+   yaw, pitch and roll. The numbers change with the frame, also in a live
+   run.
+2. To see the osculating elements, click **Orbit** on the card. To see
+   the quaternion and the body rate, click **Attitude**. The open section
+   shows all digits. The body rate appears once the run has finished.
+3. To open or close both sections, press `Shift+V`.
+4. To measure the attitude from the orbit, choose **RTN** or **LVLH** in
    **Show › Attitude relative to**.
-3. To take the numbers of the frame along, click **Show › Copy values**.
-4. To hide or show both sheets, press `V`.
+5. To take all numbers of the frame along, click **Show › Copy values**.
+6. To hide or show the card, press `V`.
 
-Each sheet names its frame. The quaternion has its scalar part last, as
+The card names the frames. The quaternion has its scalar part last, as
 q4. The definitions and the sources are in
 [Orbit and attitude values](../../USER_MANUAL.md#orbit-and-attitude-values).
 

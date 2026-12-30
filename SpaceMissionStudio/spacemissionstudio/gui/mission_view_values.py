@@ -14,7 +14,7 @@
 #
 #
 #
-"""The 3D View's orbit and attitude values (decisions VAL-1 to VAL-6).
+"""The 3D View's orbit and attitude values (decisions VAL-1 to VAL-9).
 
 The C++ view works the numbers out of the run's positions, velocities and
 attitudes for the frame it draws, and draws them itself
@@ -38,6 +38,8 @@ from . import native_view3d
 
 #: The switches of the values, keys of ``mission_view_widget.TOGGLES``.
 VALUE_TOGGLES = ("orbitValues", "attitudeValues")
+#: What opens each section with all its values and digits; a click on the section does too (decision VAL-9).
+DETAIL_TOGGLES = ("orbitDetails", "attitudeDetails")
 #: What the attitude is measured from: key in the C++ view, menu text, tooltip.
 REFERENCES = (
     ("eme2000", "EME2000 (inertial)", "The body's axes from the inertial axes, as Results shows them"),
@@ -63,6 +65,7 @@ def values_text(values: dict, time_text: str, scenario=None) -> str:
 class ValuesMenu(QObject):
     """The entries under the two switches, in ``menu``."""
 
+    details_changed = Signal(str, bool)  #: a section to open or close: its key in ``DETAIL_TOGGLES``
     changed = Signal()  #: another spacecraft or reference: send :meth:`choice` to the view
     copy_requested = Signal()
 
@@ -74,6 +77,13 @@ class ValuesMenu(QObject):
         toggles["attitudeValues"].setToolTip(
             "At the top left of the view, for the frame it shows (V: both).\nThe quaternion is as Markley and "
             "Crassidis write it: the vector part q1, q2, q3, then the scalar part q4.")
+        self.details = dict.fromkeys(DETAIL_TOGGLES, False)
+        self.details_action = menu.addAction("Every value (elements, quaternion, body rate)")
+        self.details_action.setCheckable(True)
+        self.details_action.setToolTip("Opens both sections, with all digits. A click on Orbit or Attitude in the view "
+                                       "opens or closes that one.")
+        self.details_action.setShortcut(QKeySequence("Shift+V"))
+        self.details_action.triggered.connect(self._open_all)
         self.craft_menu = menu.addMenu("Values of")
         self.craft_group = QActionGroup(self)
         self.reference_menu = menu.addMenu("Attitude relative to")
@@ -96,6 +106,8 @@ class ValuesMenu(QObject):
         self.switch_action.triggered.connect(self.switch)
         self.reference_group.triggered.connect(lambda _action: self.changed.emit())
         self.craft_group.triggered.connect(lambda _action: self.changed.emit())
+        for action in self._toggles:  # Shift+V works, or not, without the menu having been opened
+            action.toggled.connect(self.update_enabled)
         menu.aboutToShow.connect(self.update_enabled)
         self.set_crafts([])
 
@@ -136,8 +148,19 @@ class ValuesMenu(QObject):
         if craft is not None and craft < len(actions):
             actions[craft].setChecked(True)
 
+    # -- the sections --------------------------------------------------------------------
+    def set_details(self, key: str, on: bool) -> None:
+        """The section ``key`` is open now, or closed."""
+        self.details[key] = on
+        self.details_action.setChecked(all(self.details.values()))
+
+    def _open_all(self, on: bool) -> None:
+        for key in DETAIL_TOGGLES:
+            self.set_details(key, on)
+            self.details_changed.emit(key, on)
+
     # -- what can be used ----------------------------------------------------------------
-    def update_enabled(self) -> None:
+    def update_enabled(self, _on: bool = False) -> None:
         native = native_view3d.library() is not None
         shown = any(action.isChecked() for action in self._toggles)
         for action in self._toggles:
@@ -145,6 +168,7 @@ class ValuesMenu(QObject):
             if not native:
                 action.setToolTip(_NOT_HERE)
         count = len(self.craft_group.actions())
+        self.details_action.setEnabled(native and shown)
         self.craft_menu.setEnabled(native and shown and count > 1)
         self.reference_menu.setEnabled(native and self._toggles[1].isChecked())
         self.copy_action.setEnabled(native and shown and count > 0)

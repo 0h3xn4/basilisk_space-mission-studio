@@ -200,6 +200,12 @@ referenceAxes(Reference reference, const Vec3& r, const Vec3& v)
       .back();
 }
 
+bool
+ValueSheet::more() const
+{
+    return std::any_of(rows.begin(), rows.end(), [](const ValueRow& row) { return !row.value.isEmpty() && row.brief.isEmpty(); });
+}
+
 ValueSheet
 orbitSheet(const MissionData& data, std::size_t craft, std::size_t frame)
 {
@@ -211,18 +217,27 @@ orbitSheet(const MissionData& data, std::size_t craft, std::size_t frame)
     QString body = data.bodyName;
     body.remove(QStringLiteral(" Barycenter"));
     const bool above = !shown.altitudes.empty();
-    return {QStringLiteral("Osculating orbit"),
-            body + QStringLiteral(", ") +
-              (shown.elementFrame.isEmpty() ? referenceName(Reference::Inertial) : shown.elementFrame),
-            {{above ? QStringLiteral("Altitude") : QStringLiteral("Distance from centre"),
-              number(above ? shown.altitudes.number(frame) : length(r), 3), km},
-             {QStringLiteral("Speed"), number(length(v), 6), QStringLiteral("km/s")},
-             {QStringLiteral("Semi-major axis"), number(orbit.semiMajorAxis, 3), km},
-             {QStringLiteral("Eccentricity"), number(orbit.eccentricity, 6), {}},
-             {QStringLiteral("Inclination"), degrees(orbit.inclination, false), deg},
-             {QStringLiteral("RAAN"), degrees(orbit.raan, true), deg},
-             {QStringLiteral("Arg. of periapsis"), degrees(orbit.argPeriapsis, true), deg},
-             {QStringLiteral("True anomaly"), degrees(orbit.trueAnomaly, true), deg}}};
+    const double high = above ? shown.altitudes.number(frame) : length(r), speed = length(v);
+    ValueSheet sheet{QStringLiteral("Osculating orbit"),
+                     body + QStringLiteral(", ") +
+                       (shown.elementFrame.isEmpty() ? referenceName(Reference::Inertial) : shown.elementFrame),
+                     {}};
+    sheet.key = QStringLiteral("orbitDetails");
+    sheet.heading = QStringLiteral("Orbit");
+    sheet.help = QStringLiteral("Altitude above the ellipsoid of the Earth, or above the equatorial radius of another "
+                                "body. Speed in the inertial frame.\nClick for the osculating elements and all digits, "
+                                "and click again for less.");
+    sheet.rows = {{above ? QStringLiteral("Altitude") : QStringLiteral("Distance from centre"), number(high, 3), km,
+                   number(high, 1)},
+                  {QStringLiteral("Speed"), number(speed, 6), QStringLiteral("km/s"), number(speed, 3)},
+                  {QStringLiteral("Semi-major axis"), number(orbit.semiMajorAxis, 3), km, {},
+                   QStringLiteral("Osculating elements"), sheet.frame},
+                  {QStringLiteral("Eccentricity"), number(orbit.eccentricity, 6), {}},
+                  {QStringLiteral("Inclination"), degrees(orbit.inclination, false), deg},
+                  {QStringLiteral("RAAN"), degrees(orbit.raan, true), deg},
+                  {QStringLiteral("Arg. of periapsis"), degrees(orbit.argPeriapsis, true), deg},
+                  {QStringLiteral("True anomaly"), degrees(orbit.trueAnomaly, true), deg}};
+    return sheet;
 }
 
 ValueSheet
@@ -230,10 +245,16 @@ attitudeSheet(const MissionData& data, std::size_t craft, std::size_t frame, Ref
 {
     const CraftData& shown = data.crafts[craft];
     ValueSheet sheet{QStringLiteral("Attitude"), QStringLiteral("body from ") + referenceName(reference), {}};
+    sheet.key = QStringLiteral("attitudeDetails");
+    sheet.heading = sheet.title;
     if (shown.attitudes.empty() || shown.nominal) { // never the attitude the view made up to draw it
         sheet.rows.push_back({QStringLiteral("No attitude in this run"), {}, {}});
         return sheet;
     }
+    sheet.note = QStringLiteral("from ") + referenceName(reference);
+    sheet.help = QStringLiteral("Euler angles in the sequence 3-2-1: yaw about z, then pitch about y, then roll about x."
+                                "\nThe quaternion is as Markley and Crassidis write it, with the scalar part q4 last."
+                                "\nClick for the quaternion, the body rate and all digits, and click again for less.");
     const auto axes = referenceAxes(reference, shown.positions.vector(frame), shown.velocities.vector(frame));
     std::array<double, 4> q{kNone, kNone, kNone, kNone};
     EulerAngles angles{kNone, kNone, kNone};
@@ -242,25 +263,27 @@ attitudeSheet(const MissionData& data, std::size_t craft, std::size_t frame, Ref
         q = quaternion(dcm);
         angles = yawPitchRoll(dcm);
     }
-    const QString deg = QStringLiteral("deg");
-    sheet.rows = {{QStringLiteral("Quaternion (Markley and Crassidis)"), {}, {}},
-                  {QStringLiteral("q1"), number(q[0], 6), {}},
+    const auto angle = [](const QString& name, double value) {
+        return ValueRow{name, degrees(value, false), QStringLiteral("deg"), number(value * kDegrees, 1)};
+    };
+    sheet.rows = {angle(QStringLiteral("Yaw"), angles.yaw), angle(QStringLiteral("Pitch"), angles.pitch),
+                  angle(QStringLiteral("Roll"), angles.roll),
+                  {QStringLiteral("q1"), number(q[0], 6), {}, {}, QStringLiteral("Quaternion")},
                   {QStringLiteral("q2"), number(q[1], 6), {}},
                   {QStringLiteral("q3"), number(q[2], 6), {}},
-                  {QStringLiteral("q4 (scalar)"), number(q[3], 6), {}},
-                  {QStringLiteral("Euler angles, 3-2-1"), {}, {}},
-                  {QStringLiteral("Yaw"), degrees(angles.yaw, false), deg},
-                  {QStringLiteral("Pitch"), degrees(angles.pitch, false), deg},
-                  {QStringLiteral("Roll"), degrees(angles.roll, false), deg}};
-    if (!shown.rates.empty()) { // always these, whatever the attitude is measured from: the heading says so
+                  {QStringLiteral("q4 (scalar)"), number(q[3], 6), {}}};
+    const QString rates = QStringLiteral("Body rate");
+    if (!shown.rates.empty()) { // always these, whatever the attitude is measured from: the note says so
         const Vec3 rate = shown.rates.vector(frame) * kDegrees;
         const QString degPerSecond = QStringLiteral("deg/s");
-        sheet.rows.push_back({QStringLiteral("Body rate from EME2000, in body axes"), {}, {}});
-        sheet.rows.push_back({QStringLiteral("Rate x"), number(rate.x, 6), degPerSecond});
-        sheet.rows.push_back({QStringLiteral("Rate y"), number(rate.y, 6), degPerSecond});
-        sheet.rows.push_back({QStringLiteral("Rate z"), number(rate.z, 6), degPerSecond});
+        const QString inertial = QStringLiteral("from ") + referenceName(Reference::Inertial);
+        sheet.rows.push_back({QStringLiteral("Rate x"), number(rate.x, 6), degPerSecond, {}, rates, inertial,
+                              QStringLiteral("x")});
+        sheet.rows.push_back({QStringLiteral("Rate y"), number(rate.y, 6), degPerSecond, {}, {}, {}, QStringLiteral("y")});
+        sheet.rows.push_back({QStringLiteral("Rate z"), number(rate.z, 6), degPerSecond, {}, {}, {}, QStringLiteral("z")});
     } else if (data.live) {
-        sheet.rows.push_back({QStringLiteral("Body rate: once the run has finished"), {}, {}});
+        sheet.rows.push_back({QStringLiteral("Body rate: once the run has finished"), {}, {}, {}, rates, {},
+                              QStringLiteral("Once the run has finished")});
     }
     return sheet;
 }

@@ -2469,20 +2469,35 @@ its page.
 
 #### Orbit and attitude values
 
-The view shows two sheets with the numbers of one spacecraft, for the
-frame on the screen. They change as the run plays, and while a run goes
-on ([While it runs](#while-it-runs)). `V` hides or shows both. **Show ›
-Orbit values** and **Show › Attitude values** set each one.
+The view shows a card with the numbers of one spacecraft, for the frame
+on the screen. They change as the run plays, and while a run goes on
+([While it runs](#while-it-runs)). The card has two sections, **Orbit**
+and **Attitude**. Each section shows a few values with few digits until
+you open it.
 
-| Sheet | Values |
+| Section | Closed | Open |
+|---|---|---|
+| **Orbit** | Altitude and speed | Also the osculating elements |
+| **Attitude** | Yaw, pitch and roll | Also the quaternion and the body rate |
+
+* To open or close a section, click it.
+* To open or close both, press `Shift+V` or use **Show › Every value**.
+* To hide or show the card, press `V`. **Show › Orbit values** and
+  **Show › Attitude values** set each section.
+
+The app keeps what you opened. An open section shows all digits. If the
+view is too low for both sections, the second one is beside the first. A
+section that has no room when open shows its few values.
+
+| Section | Values |
 |---|---|
-| **Osculating orbit** | Altitude [km] above the ellipsoid of the Earth, or above the equatorial radius of another body. Speed [km/s] in the inertial frame. Semi-major axis [km], eccentricity, inclination, right ascension of the ascending node (RAAN), argument of periapsis and true anomaly [deg] |
+| **Orbit** | Altitude [km] above the ellipsoid of the Earth, or above the equatorial radius of another body. Speed [km/s] in the inertial frame. Semi-major axis [km], eccentricity, inclination, right ascension of the ascending node (RAAN), argument of periapsis and true anomaly [deg] |
 | **Attitude** | The [quaternion](docs/glossary.md#q): the vector part q1, q2, q3, then the scalar part q4, which is never negative. The Euler angles [deg] in the sequence 3-2-1: yaw about z, then pitch about y, then roll about x. The body rate [deg/s] of the spacecraft relative to EME2000, along its body axes x, y and z |
 
-* **Whose values.** The sheets are of the spacecraft that the view
-  follows. In the other views, **Show › Values of** selects it.
-* **The frame of the orbit.** The sheet names the central body and the
-  frame. This is EME2000, or the equator of the body at the epoch when
+* **Whose values.** The card names the spacecraft. It is the one that the
+  view follows. In the other views, **Show › Values of** selects it.
+* **The frame of the orbit.** The open section names the central body and
+  the frame. This is EME2000, or the equator of the body at the epoch when
   the scenario gives its elements in that frame.
 * **What the attitude is measured from.** **Show › Attitude relative to**
   has three choices. The app keeps yours.
@@ -2495,10 +2510,11 @@ Orbit values** and **Show › Attitude values** set each one.
 
 * **The body rate** stays relative to EME2000 with each of these
   references. It is the `body_rate_omega_BN_B` of the results. It
-  appears once the run has finished. While a run goes on, the sheet says
-  so.
+  appears once the run has finished. While a run goes on, the open
+  section says so.
 * **Copy.** **Show › Copy values** puts the values of the frame on the
-  clipboard, for a spreadsheet. The text also names the scenario.
+  clipboard, for a spreadsheet. The text has all values with all digits,
+  also those of a closed section. It also names the scenario.
 * **A dash** (—) is a value without a meaning. Examples are the
   semi-major axis of a parabola, and the elements when the run did not
   record the GM of its central body.
@@ -2506,7 +2522,7 @@ Orbit values** and **Show › Attitude values** set each one.
   of periapsis is 0. An equatorial orbit has no node, so the RAAN is 0.
   The next angle then takes up the difference, as in the plots.
 * **Pitch of ±90°.** Yaw and roll then turn about the same axis. The
-  sheet sets roll to 0 and gives the whole turn as yaw. Use the
+  view sets roll to 0 and gives the whole turn as yaw. Use the
   quaternion there.
 
 **The quaternion.** The app shows each quaternion as Markley and
@@ -2543,9 +2559,9 @@ Markley, *Attitude Representations for Kalman Filtering*, AAS 01-309,
 of S. W. Shepperd, *Quaternion from Rotation Matrix*, Journal of Guidance
 and Control 1(3), 1978.
 
-The sheets are for reading, not for operations. Use the results of the
+The card is for reading, not for operations. Use the results of the
 run for a design decision. An install from source without the C++
-libraries does not have the sheets.
+libraries does not have the card.
 
 **Sources of the 3D view.** The credits and the terms in full are in
 `THIRD_PARTY_NOTICES`.

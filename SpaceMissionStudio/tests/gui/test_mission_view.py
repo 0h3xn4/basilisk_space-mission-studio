@@ -354,23 +354,24 @@ def test_a_driven_solar_array_turns_with_its_recorded_drive(qtbot):
 def test_the_values_entries_follow_the_switches_and_the_view(shown, monkeypatch):
     """Show › Values of, Attitude relative to and Copy values work in the
     app's own view with a switch on; V turns both switches off, and on
-    again; the attitude's reference is remembered. The web page has no
-    values: all of it is off there, and says why."""
+    again; the attitude's reference and Every value are remembered. The web
+    page has no values: all of it is off there, and says why."""
     from spacemissionstudio.gui import native_view3d
     from spacemissionstudio.gui.mission_view_values import VALUE_TOGGLES
     from spacemissionstudio.gui.mission_view_widget import MissionViewWidget
 
     view, _cursor = shown
     menu, switches = view.values_menu, [view.toggle_actions[key] for key in VALUE_TOGGLES]
+    entries = (menu.reference_menu, menu.copy_action, menu.details_action)
     monkeypatch.setattr(native_view3d, "library", lambda: None)
     menu.update_enabled()
-    assert not any(a.isEnabled() for a in (*switches, menu.craft_menu, menu.reference_menu, menu.copy_action))
+    assert not any(a.isEnabled() for a in (*switches, menu.craft_menu, *entries))
     assert "web page" in switches[0].toolTip()
     menu.switch()
     assert all(a.isChecked() for a in switches)  # V does nothing there
     monkeypatch.setattr(native_view3d, "library", object)
     menu.update_enabled()
-    assert all(a.isEnabled() for a in (*switches, menu.reference_menu, menu.copy_action))
+    assert all(a.isEnabled() for a in (*switches, *entries))
     assert not menu.craft_menu.isEnabled()  # one spacecraft: nothing to choose
     menu.switch_action.trigger()
     menu.update_enabled()
@@ -379,7 +380,10 @@ def test_the_values_entries_follow_the_switches_and_the_view(shown, monkeypatch)
     assert all(a.isChecked() for a in switches)
     assert menu.reference() == "eme2000"
     menu.reference_group.actions()[1].trigger()
-    assert MissionViewWidget().values_menu.reference() == "rtn"
+    menu.details_action.trigger()
+    assert menu.details == {"orbitDetails": True, "attitudeDetails": True}
+    again = MissionViewWidget().values_menu
+    assert again.reference() == "rtn" and again.details_action.isChecked()
 
 
 def test_the_values_are_of_the_followed_spacecraft_or_the_chosen_one(shown):

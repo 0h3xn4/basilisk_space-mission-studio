@@ -623,7 +623,12 @@ class MissionViewWidget(QWidget):
         self.values_menu = ValuesMenu(self.show_menu, self.toggle_actions,
                                       str(settings.value(f"{_SETTINGS_GROUP}/attitude_reference", "")), self)
         self.values_menu.switch_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.values_menu.details_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self.addAction(self.values_menu.switch_action)
+        self.addAction(self.values_menu.details_action)
+        for key in self.values_menu.details:
+            self.values_menu.set_details(key, _as_bool(settings.value(f"{_SETTINGS_GROUP}/{key}", False)))
+        self.values_menu.details_changed.connect(self._on_details)
         self.values_menu.changed.connect(self._on_values)
         self.values_menu.copy_requested.connect(self.copy_values)
         self.show_menu.addSeparator()
@@ -1055,6 +1060,7 @@ class MissionViewWidget(QWidget):
             self.native = native_view3d.NativeMissionView(ASSETS, self)
             self.globe = self.native.widget
             self.native.reduced.connect(self._on_reduced)
+            self.native.details.connect(self._keep_details)
             self.stack.addWidget(self.globe)
             self._on_loaded(True)
             state = self.native.state()
@@ -1103,6 +1109,9 @@ class MissionViewWidget(QWidget):
         self._do("configure", json.dumps({"reduce_above_ms": _REDUCE_ABOVE_MS}))
         for key, action in self.toggle_actions.items():
             self._do("setToggle", json.dumps(key), json.dumps(action.isChecked()))
+        if self.native is not None:
+            for key, on in self.values_menu.details.items():
+                self._do("setToggle", json.dumps(key), json.dumps(on))
         if _settings().contains(f"{_SETTINGS_GROUP}/reduced"):  # the user's own choice, over the page's
             self._send_quality(self.quality_action.isChecked())
         self._send_scene()
@@ -1251,6 +1260,17 @@ class MissionViewWidget(QWidget):
         self.values_menu.follow(spec.get("craft"))
         self._call("setView", json.dumps(spec))
         self._send_values()
+
+    def _on_details(self, key: str, on: bool) -> None:
+        """The menu opens or closes the section ``key`` of the values."""
+        self._keep_details(key, on)
+        if self.native is not None and self._page_ready:
+            self._do("setToggle", json.dumps(key), json.dumps(on))
+
+    def _keep_details(self, key: str, on: bool) -> None:
+        """The section ``key`` was opened or closed: remembered for the next view."""
+        _settings().setValue(f"{_SETTINGS_GROUP}/{key}", on)
+        self.values_menu.set_details(key, on)
 
     def _send_values(self) -> None:
         """Whose values the C++ view shows, and what their attitude is measured from."""

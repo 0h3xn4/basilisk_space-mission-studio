@@ -70,19 +70,33 @@ Reference referenceNamed(const QString& name);
 /// The matrix from EME2000 to `reference` at the state `r`, `v`; none where the state spans no orbit plane.
 std::optional<Turn> referenceAxes(Reference reference, const Vec3& r, const Vec3& v);
 
-/// One line of a sheet; only a name: a heading.
+/// One line of a sheet; without a value: a remark.
 struct ValueRow
 {
     QString name;
     QString value;
     QString unit;
+    QString brief{}; ///< the value with fewer digits, for the closed section; empty: only the open one has this row
+    QString group{}; ///< drawn above the row: the first one of a group
+    QString note{};  ///< at the right of `group`: what its numbers are measured from
+    QString label{}; ///< drawn in place of the name, under a `group` that says the rest
 };
 
+/// The values of a spacecraft's orbit or of its attitude: a section of the card in the view, closed with the few rows
+/// that have a `brief`, or open with all of them (decision VAL-9).
 struct ValueSheet
 {
     QString title;
     QString frame; ///< what the numbers are measured from
     std::vector<ValueRow> rows;
+    QString key{};     ///< the switch that opens it (MissionView::setToggle)
+    QString heading{}; ///< the title as it is drawn
+    QString note{};    ///< at the right of the heading
+    QString help{};    ///< the tooltip
+    bool open = false;
+
+    /// Whether there is more to see than the closed section shows.
+    bool more() const;
 };
 
 ValueSheet orbitSheet(const MissionData& data, std::size_t craft, std::size_t frame);

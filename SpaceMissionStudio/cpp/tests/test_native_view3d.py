@@ -408,13 +408,37 @@ def test_the_values_are_drawn_and_leave_with_their_switches(qtbot):
     assert view.native.state()["values"]["sheets"] == [] and "altitude" in view.native.state()["hud"]
 
 
+def test_a_section_opens_with_a_click_and_stays_open_in_the_next_view(qtbot):
+    """Closed, a section shows its few values with few digits; a click on it
+    shows the rest, the menu follows, and the next view has it open too."""
+    view = _open(qtbot, _run())
+    wait_until_drawn(qtbot, view)
+
+    def drawn(which: int) -> list:
+        return [row[0] for row in view.native.state()["values"]["sheets"][which]["drawn"]]
+
+    assert (drawn(0), drawn(1)) == (["Altitude", "Speed"], ["Yaw", "Pitch", "Roll"])
+    for which, count in ((1, 7), (0, 8)):
+        x, y, wide, high = view.native.state()["values"]["sheets"][which]["box"]
+        assert not view.values_menu.details_action.isChecked()
+        qtbot.mouseClick(view.globe, Qt.MouseButton.LeftButton, pos=QPoint(int(x + wide / 2), int(y + high - 12)))
+        assert len(drawn(which)) >= count
+    assert view.values_menu.details_action.isChecked()
+    again = _open(qtbot, _run())
+    assert all(sheet["open"] for sheet in again.native.state()["values"]["sheets"])
+    again.values_menu.details_action.trigger()
+    assert not any(sheet["open"] for sheet in again.native.state()["values"]["sheets"])
+
+
 def test_the_copied_values_are_those_of_the_frame(qtbot):
-    """Show › Copy values: the frame's numbers, as text for a spreadsheet."""
+    """Show › Copy values: the frame's numbers, as text for a spreadsheet;
+    all of them with all digits, also those that the closed card leaves out."""
     view = _open(qtbot, _run())
     view.slider.setValue(30)
     view.values_menu.copy_action.trigger()
     text = QApplication.clipboard().text()
     assert f"True anomaly\t{_values(view)['True anomaly']}\tdeg" in text and "T+00:05:00" in text
+    assert all(f"\n{name}\t{value}" in text for name, value in _values(view).items() if value)
 
 
 @pytest.mark.parametrize("fov_deg, boresight", [(20.0, (-1.0, 0.0, 0.0)), (60.0, (-0.5, 0.2, 0.8)), (170.0, (-1.0, 0.0, 0.0))])
