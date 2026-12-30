@@ -44,28 +44,48 @@ import numpy as np
 import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 
-from . import geodesy
+from . import geodesy, step_modules
 
 
-class GeodeticAccess(sysModel.SysModel):
-    """One station's access to every spacecraft, from the geodetic elevation."""
+class _PythonAccess(sysModel.SysModel):
+    """``GeodeticAccess`` of ``cpp/step_modules``, for an install without it."""
 
-    def __init__(self, count: int, minimum_elevation_rad: float, geocentric_latitude_rad: float,
-                 geodetic_latitude_rad: float):
+    def __init__(self):
         super().__init__()
-        self.minimumElevation = float(minimum_elevation_rad)  # [rad] above the geodetic horizon
-        self.latitudes = (float(geocentric_latitude_rad), float(geodetic_latitude_rad))  # [rad]
+        self.minimumElevation = 0.0  # [rad] above the geodetic horizon
+        self._latitudes = (0.0, 0.0)  # [rad]
+        self.accessInMsgs = []
+        self.accessOutMsgs = []
+
+    def setCount(self, count):
         self.accessInMsgs = [messaging.AccessMsgReader() for _ in range(count)]
         self.accessOutMsgs = [messaging.AccessMsg() for _ in range(count)]
+
+    def setLatitudes(self, geocentric, geodetic):
+        self._latitudes = (geocentric, geodetic)
 
     def UpdateState(self, CurrentSimNanos):
         for reader, out in zip(self.accessInMsgs, self.accessOutMsgs):
             access = reader()
             elevation, _azimuth = geodesy.geodetic_elevation_azimuth(np.asarray(access.r_BL_L, dtype=float),
-                                                                     *self.latitudes)
+                                                                     *self._latitudes)
             seen = math.isfinite(float(elevation[0])) and float(elevation[0]) >= self.minimumElevation
             access.hasAccess = 1 if (seen and access.slantRange > 0.0) else 0
             out.write(access, CurrentSimNanos, self.moduleID)
+
+
+class GeodeticAccess(step_modules.base("GeodeticAccess", _PythonAccess)):
+    """One station's access to every spacecraft, from the geodetic elevation."""
+
+    latitudes = (0.0, 0.0)  # [rad] the station's geocentric and geodetic one
+
+    def __init__(self, count: int, minimum_elevation_rad: float, geocentric_latitude_rad: float,
+                 geodetic_latitude_rad: float):
+        super().__init__()
+        self.minimumElevation = float(minimum_elevation_rad)  # [rad] above the geodetic horizon
+        self.latitudes = (float(geocentric_latitude_rad), float(geodetic_latitude_rad))
+        self.setLatitudes(*self.latitudes)
+        self.setCount(count)
 
 
 def build(scSim, task_name: str, ground_location, count: int, minimum_elevation_deg: float,

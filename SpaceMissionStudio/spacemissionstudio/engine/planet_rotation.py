@@ -62,6 +62,8 @@ import numpy as np
 import Basilisk  # noqa: F401 -- the package before its parts (K44-18)
 from Basilisk.architecture import messaging, sysModel
 
+from . import step_modules
+
 #: Task priority: after the SPICE interface (500), before the spacecraft.
 PRIORITY = 450
 
@@ -96,24 +98,19 @@ def rotated(matrix: np.ndarray, rate: np.ndarray, shift_s: float) -> np.ndarray:
     return turn @ matrix
 
 
-class MidStepPlanetOrientation(sysModel.SysModel):
-    """Copies a ``SpicePlanetStateMsg`` with ``J20002Pfix`` moved to the
-    middle of the integration step and ``J20002Pfix_dot`` set to zero.
-    ``exact`` turns the orientation by its rate (:func:`rotated`) instead
-    of re-orthonormalising its linear extrapolation once; the dp87
-    integrator uses it, the others keep the one step, so their results do
-    not change (decision LRI-2). ``frame_turn``: a constant rotation from
-    SPICE's body-fixed frame to the gravity field's, or None (decision
-    GF-2)."""
+class _PythonPlanetOrientation(sysModel.SysModel):
+    """``MidStepPlanetOrientation`` of ``cpp/step_modules``, for an install without it."""
 
-    def __init__(self, name: str, step_s: float, exact: bool = False, frame_turn: list | None = None):
+    def __init__(self):
         super().__init__()
-        self.ModelTag = name
         self.planetInMsg = messaging.SpicePlanetStateMsgReader()
         self.planetOutMsg = messaging.SpicePlanetStateMsg()
-        self.shift_s = -0.5 * step_s  # [s] middle of the step that ends at the message time
-        self.exact = exact
-        self.frame_turn = frame_turn
+        self.shift_s = 0.0  # [s] from the message's time to the middle of the step
+        self.exact = False
+        self._turn = None
+
+    def setFrameTurn(self, matrix):
+        self._turn = np.array(matrix)
 
     def Reset(self, CurrentSimNanos):
         if self.planetInMsg.isWritten():
@@ -129,24 +126,43 @@ class MidStepPlanetOrientation(sysModel.SysModel):
         dcm_dot = np.array(source.J20002Pfix_dot)
         if dcm_dot.any():
             dcm = rotated(dcm, dcm_dot, self.shift_s) if self.exact else _nearest_rotation(dcm + dcm_dot * self.shift_s)
-        if self.frame_turn is not None:
-            dcm = np.array(self.frame_turn) @ dcm
+        if self._turn is not None:
+            dcm = self._turn @ dcm
         payload.J20002Pfix = dcm.tolist()
         payload.J20002Pfix_dot = np.zeros((3, 3)).tolist()
         self.planetOutMsg.write(payload, CurrentSimNanos, self.moduleID)
 
 
-class RenamedPlanetState(sysModel.SysModel):
-    """Copies a ``SpicePlanetStateMsg`` under another ``PlanetName``.
-    Basilisk's ``eclipse`` knows the planets' radii by name and takes any
-    other body only as ``"custom"`` with its ``rEqCustom``."""
+class MidStepPlanetOrientation(step_modules.base("MidStepPlanetOrientation", _PythonPlanetOrientation)):
+    """Copies a ``SpicePlanetStateMsg`` with ``J20002Pfix`` moved to the
+    middle of the integration step and ``J20002Pfix_dot`` set to zero.
+    ``exact`` turns the orientation by its rate (:func:`rotated`) instead
+    of re-orthonormalising its linear extrapolation once; the dp87
+    integrator uses it, the others keep the one step, so their results do
+    not change (decision LRI-2). ``frame_turn``: a constant rotation from
+    SPICE's body-fixed frame to the gravity field's, or None (decision
+    GF-2)."""
 
-    def __init__(self, name: str, planet_name: str):
+    frame_turn: list | None = None
+
+    def __init__(self, name: str, step_s: float, exact: bool = False, frame_turn: list | None = None):
         super().__init__()
         self.ModelTag = name
+        self.shift_s = -0.5 * step_s  # [s] middle of the step that ends at the message time
+        self.exact = exact
+        self.frame_turn = frame_turn
+        if frame_turn is not None:
+            self.setFrameTurn(np.asarray(frame_turn, dtype=float).tolist())
+
+
+class _PythonRenamedPlanet(sysModel.SysModel):
+    """``RenamedPlanetState`` of ``cpp/step_modules``, for an install without it."""
+
+    def __init__(self):
+        super().__init__()
         self.planetInMsg = messaging.SpicePlanetStateMsgReader()
         self.planetOutMsg = messaging.SpicePlanetStateMsg()
-        self.planetName = planet_name
+        self.planetName = ""
 
     def UpdateState(self, CurrentSimNanos):
         source = self.planetInMsg()
@@ -156,6 +172,17 @@ class RenamedPlanetState(sysModel.SysModel):
             setattr(payload, name, getattr(source, name))
         payload.PlanetName = self.planetName
         self.planetOutMsg.write(payload, CurrentSimNanos, self.moduleID)
+
+
+class RenamedPlanetState(step_modules.base("RenamedPlanetState", _PythonRenamedPlanet)):
+    """Copies a ``SpicePlanetStateMsg`` under another ``PlanetName``.
+    Basilisk's ``eclipse`` knows the planets' radii by name and takes any
+    other body only as ``"custom"`` with its ``rEqCustom``."""
+
+    def __init__(self, name: str, planet_name: str):
+        super().__init__()
+        self.ModelTag = name
+        self.planetName = planet_name
 
 
 def attach(sim, task_name: str, spice_object, grav_bodies: dict, body_names, step_s: float,
