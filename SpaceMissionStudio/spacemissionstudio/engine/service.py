@@ -3699,7 +3699,8 @@ class SimulationService:
         controller and the actuators)."""
         if name in self.record_guidance:
             handle.guidance_recorder = guid_msg.recorder()
-            self.scSim.AddModelToTask(task_name, handle.guidance_recorder)
+            sim: Any = self.scSim
+            sim.AddModelToTask(task_name, handle.guidance_recorder)
         request = self.loop_margin_requested.get(name)
         if request is None:
             return mrp

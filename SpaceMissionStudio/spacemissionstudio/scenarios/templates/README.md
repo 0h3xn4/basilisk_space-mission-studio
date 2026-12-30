@@ -1,7 +1,7 @@
 # Template missions
 
 Ready-to-run scenario files. Use them to learn the app and orbital
-mechanics, and as start points for your own missions. There are 55
+mechanics, and as start points for your own missions. There are 56
 templates in ten categories.
 
 **New here?** Run 22, then 01. Then continue down the catalog. For your

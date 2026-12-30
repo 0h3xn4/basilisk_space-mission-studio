@@ -1,9 +1,9 @@
 ### Added
 
 - **Choose the attitude controller of a spacecraft.** The new group
-  **Controller** on the **Attitude** page has the standard MRP feedback, the
-  same without its integral term, and two steering laws that keep the turn
-  rate below a limit. Each has fields for its values, with units. A low-pass
+  **Controller** on the **Attitude** page has the standard MRP feedback, and
+  the same without its integral term. Two steering laws keep the turn rate
+  below a limit. Each has fields for its values, with units. A low-pass
   filter on the torque is there too. Until now, this took typing on
   **Software › Modules and modes**.
 - **Controller test.** The new page **Attitude › Controller test** turns the

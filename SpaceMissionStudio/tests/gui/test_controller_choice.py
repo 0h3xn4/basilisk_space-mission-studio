@@ -138,14 +138,14 @@ def test_a_mode_with_its_own_controller_says_that_none_can_be_chosen(qtbot):
 
 
 def _stub(ct):
-    def test(scenario, name, progress=None, cancelled=None, codes=None, **options):
+    def flown(scenario, name, progress=None, cancelled=None, codes=None, **options):
         time_s = np.arange(0.0, 100.0)
         runs = [ct.ControllerRun(c.label, c.code, c.current, time_s, 30.0 * np.exp(-time_s / 10.0), 30.0, 34.0, 0.1,
                                  0.01, 0.2, 0.3, 400.0, 19.0) for c in ct.candidates(scenario, name, codes)]
         progress(runs[0].label, 1, len(runs) + 1)
         return ct.ControllerTest(name, options["turn_deg"], options["axis"], options["band_deg"], 100.0, 1.0, runs,
                                  ["a note"])
-    return test
+    return flown
 
 
 def test_the_page_tests_shows_saves_and_hands_on_a_controller(qtbot, monkeypatch, tmp_path):

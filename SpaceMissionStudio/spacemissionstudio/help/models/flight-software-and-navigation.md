@@ -188,11 +188,11 @@ keeps none, so a scenario that has not chosen one is unchanged.
 The test flies the scenario again, shortened, once for each controller:
 
 1. A first run of two steps gives the reference attitude at the start.
-2. Each run starts turned from that reference by the angle, about the body
-   axis or all three equally, at the reference's own rate.
+2. Each run starts turned from that reference by the angle. The turn is
+   about one body axis, or about all three equally. The start rate is the
+   reference's own.
 3. The runs have the same length. The automatic length is the turn at the
-   steering law's largest rate plus 1.5 settling times of the slowest
-   axis, from the gains.
+   largest rate, plus 1.5 settling times of the slowest axis.
 
 The mission sequence, further pointing modes and the later entries of an
 attitude timeline are left out: they would change the target. Everything
@@ -217,7 +217,7 @@ shows how the laws behave, not which one is best. A mode that points one
 axis, such as Sun pointing, does not see a turn about that axis.
 
 `tests/test_controller_test.py` compares a fast loop (0.5 rad/s, damping
-0.7) with the second-order response: the overshoot agrees within 0.01 of
+0.7) with the second-order response. The overshoot agrees within 0.01 of
 the turn, and the settling time within 0.3 s. A run with the test's
 recorder gives the same results as one without it, bit for bit.
 
