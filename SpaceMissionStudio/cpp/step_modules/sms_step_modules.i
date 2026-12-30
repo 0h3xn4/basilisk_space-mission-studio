@@ -26,6 +26,7 @@
 
 %{
 #include "approach.h"
+#include "arrayDrive.h"
 #include "commsPointing.h"
 #include "dockingControl.h"
 #include "downlink.h"
@@ -167,6 +168,7 @@ class DynamicObject;
 class HubEffector;
 
 %include "approach.h"
+%include "arrayDrive.h"
 %include "commsPointing.h"
 %include "dockingControl.h"
 %include "downlink.h"

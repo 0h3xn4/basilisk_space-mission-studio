@@ -1634,10 +1634,11 @@ def _set_attributes(module: dict, fresh: dict) -> list[str]:
 
 
 # Attributes that a method of the module fills, and the journal names the call: class -> path prefix -> method. The
-# modules of the data ledger, the link gate and the contact pointing also hold a setting under the name that their C++
+# modules of the data ledger, the link gate, the contact pointing and the arrays' drives also hold a setting under the name that their C++
 # version has (cpp/step_modules); the journal has it once, under the name of the setting.
 _FILLED_BY_METHOD = {"Albedo": {"planets[0].grid.": "addPlanetandAlbedoDataModel"},
                      "_DownlinkGate": {"logInterval": "logThinner.intervalS"},
+                     "SolarArrayDriveModule": {"logInterval": "logThinner.intervalS"},
                      "_DataLedger": {"logInterval": "logThinner.intervalS", "capacity": "capacityBits",
                                      "drivesPower": "transmitterPowerW"},
                      "_CommsPointingArbitrator": {"drivesPower": "commsPowerSink"}}

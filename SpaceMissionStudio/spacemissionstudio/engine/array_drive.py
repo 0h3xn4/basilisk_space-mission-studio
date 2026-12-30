@@ -90,6 +90,7 @@ Everything above :func:`_make_module` is Basilisk-free (tests, the GUI).
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 
@@ -234,6 +235,13 @@ def target_rate(previous_rad: float | None, target_rad: float | None, dt_s: floa
     return wrap(target_rad - previous_rad) / dt_s
 
 
+def panel_sun_angle(panel, sun_n) -> float:
+    """[rad] The angle between the cell normal of the ``panel`` (its state's
+    payload; the normal is its frame's s3) and the Sun."""
+    cosine = sun_in_body(panel.sigma_BN, sun_n)[2] / math.hypot(*sun_n)
+    return math.acos(min(1.0, max(-1.0, cosine)))
+
+
 def rate_damping(array) -> float:
     """``c1`` [N*m*s/rad] of the rate loop: the panel's inertia about the
     drive axis (a uniform thin plate about its long axis, ``m w^2 / 12``)
@@ -242,51 +250,58 @@ def rate_damping(array) -> float:
     return inertia * 2.0 * math.pi * RATE_LOOP_HZ
 
 
-def _make_module():
+def _log(number: int):
+    """A method that gives one of a module's logs."""
+    return lambda self: self._logs[number]
+
+
+def _python_version() -> type:
     from Basilisk.architecture import messaging, sysModel
     from Basilisk.utilities import macros
 
     from .orbit_maintenance import LogThinner
 
-    class SolarArrayDriveModule(sysModel.SysModel):
-        """One Sun-tracking array's drive electronics: every step, the rate
-        command (module docstring) to the effector's
-        ``spinningBodyRefInMsgs[0]``; logs the target and the panel's Sun
-        angle (between its cell normal, with the flexing, and the Sun) at
-        the record interval."""
+    class PythonDrive(sysModel.SysModel):
+        """``SolarArrayDrive`` of ``cpp/step_modules``, for an install without
+        it."""
 
-        def __init__(self, name: str, array, record_interval_s: float):
+        maxRateRadS = 0.0  # [rad/s]
+        twoAxis = False
+        elevationLimitRad = elevationInitRad = 0.0  # [rad]
+        logInterval = 0.0  # [s]
+
+        def __init__(self):
             super().__init__()
-            self.ModelTag = name
-            self.axisB, self.normalB = drive_axes(array)
-            self.maxRateRadS = math.radians(array.drive_max_rate_deg_s)  # [rad/s]
-            self.endStops = ((math.radians(array.drive_min_angle_deg), math.radians(array.drive_max_angle_deg))
-                             if array.has_end_stops else None)  # [rad] (SAD-8)
-            self.twoAxis = array.drive == "sun_tracking_two_axis"  # (SAD-9)
-            self.elevationLimitRad = math.radians(array.drive_elevation_limit_deg)  # [rad]
-            self.elevationInitRad = math.radians(array.drive_initial_elevation_deg)  # [rad]
+            self._stops: tuple[float, float] | None = None  # [rad]
             self.elevationRefOutMsg = messaging.HingedRigidBodyMsg()  # the tip's reference (body 2)
-            self.elevation = self.elevationInitRad  # [rad] the tip's reference angle
-            self.elevationRate = 0.0  # [rad/s]
+            self._elevation = self._elevationRate = 0.0  # [rad], [rad/s] the tip's reference
             self.scStateInMsg = messaging.SCStatesMsgReader()
             self.sunInMsg = messaging.SpicePlanetStateMsgReader()
             self.angleInMsg = messaging.HingedRigidBodyMsgReader()  # the drive's angle (body 1)
             self.panelStateInMsg = messaging.SCStatesMsgReader()  # the panel body's own state (body 2)
             self.refOutMsg = messaging.HingedRigidBodyMsg()
-            self.lastT: float | None = None
-            self.lastTarget: float | None = None
-            self.logThinner = LogThinner(record_interval_s)
-            self.tLog: list = []
-            self.targetLog: list = []  # [rad] theta*; NaN while the drive stops
-            self.commandLog: list = []  # [rad/s]
-            self.sunAngleLog: list = []  # [rad] between the panel's cell normal and the Sun
+            self._lastT: float | None = None
+            self._lastTarget: float | None = None
+            self._thinner = LogThinner()
+            self._logs: tuple[list, ...] = ([], [], [], [])
+
+        def setAxes(self, axis, normal):
+            self._axis, self._normal = np.array(axis), np.array(normal)
+
+        def setStops(self, low, high):
+            self._stops = (low, high)
+
+        def setRules(self, gain, along_axis):
+            """This module's constants, which the C++ version cannot read."""
+
+        recordTimes, targets, commands, sunAngles = map(_log, range(4))
 
         def Reset(self, CurrentSimNanos):
-            self.lastT = self.lastTarget = None
-            self.elevation, self.elevationRate = self.elevationInitRad, 0.0
+            self._lastT = self._lastTarget = None
+            self._elevation, self._elevationRate = self.elevationInitRad, 0.0
             self.refOutMsg.write(messaging.HingedRigidBodyMsgPayload(), CurrentSimNanos, self.moduleID)
             payload = messaging.HingedRigidBodyMsgPayload()
-            payload.theta = self.elevation
+            payload.theta = self._elevation
             self.elevationRefOutMsg.write(payload, CurrentSimNanos, self.moduleID)
 
         def UpdateState(self, CurrentSimNanos):
@@ -294,56 +309,103 @@ def _make_module():
             state = self.scStateInMsg()
             sun_n = [sun - own for sun, own in zip(self.sunInMsg().PositionVector, state.r_BN_N)]  # [m]
             sun_b = sun_in_body(state.sigma_BN, sun_n)
-            target = sun_angle_target(self.axisB, self.normalB, sun_b)
-            dt = 0.0 if self.lastT is None else t - self.lastT
+            target = sun_angle_target(self._axis, self._normal, sun_b)
+            dt = 0.0 if self._lastT is None else t - self._lastT
             angle = float(self.angleInMsg().theta)  # [rad]
-            if self.endStops is None:
-                command = rate_command(angle, target, target_rate(self.lastTarget, target, dt), self.maxRateRadS,
+            if self._stops is None:
+                command = rate_command(angle, target, target_rate(self._lastTarget, target, dt), self.maxRateRadS,
                                        dt)
                 goal = target
             else:
-                goal, reachable = stopped_target(target, angle, *self.endStops)
-                command = stopped_rate_command(angle, goal, reachable, target_rate(self.lastTarget, target, dt),
+                goal, reachable = stopped_target(target, angle, *self._stops)
+                command = stopped_rate_command(angle, goal, reachable, target_rate(self._lastTarget, target, dt),
                                                self.maxRateRadS, dt)
-            self.lastT, self.lastTarget = t, target
+            self._lastT, self._lastTarget = t, target
             payload = messaging.HingedRigidBodyMsgPayload()
             payload.theta = angle  # k1 = 0: the angle is not held, only the rate
             payload.thetaDot = command
             self.refOutMsg.write(payload, CurrentSimNanos, self.moduleID)
             if self.twoAxis:
                 self._tip(sun_b, angle if goal is None else goal, dt, CurrentSimNanos)
-            if self.logThinner.due(t):
-                panel = self.panelStateInMsg()
-                # the Sun along the panel frame's s3, the cell normal
-                cosine = sun_in_body(panel.sigma_BN, sun_n)[2] / math.hypot(*sun_n)
-                self.tLog.append(t)
-                self.targetLog.append(math.nan if target is None else target)
-                self.commandLog.append(command)
-                self.sunAngleLog.append(math.acos(min(1.0, max(-1.0, cosine))))
+            self._thinner.intervalS = self.logInterval
+            if self._thinner.due(t):
+                angles = math.nan if target is None else target, command, panel_sun_angle(self.panelStateInMsg(), sun_n)
+                for log, value in zip(self._logs, (t, *angles)):
+                    log.append(value)
 
         def _tip(self, sun_b, drive_rad: float, dt: float, CurrentSimNanos) -> None:
             """The second axis (SAD-9): the tip's reference moves on at its
             last rate, then takes the new rate command toward ``e*``, with
             no feed-forward (module docstring)."""
-            self.elevation += self.elevationRate * dt
-            tip_target = elevation_target(self.axisB, self.normalB, sun_b, drive_rad, self.elevationLimitRad)
+            self._elevation += self._elevationRate * dt
+            tip_target = elevation_target(self._axis, self._normal, sun_b, drive_rad, self.elevationLimitRad)
             # No feed-forward of the target's rate: it would pass the hub's own motion to the panel at every
             # frequency, near its bending mode too (decision SAD-9).
-            self.elevationRate = stopped_rate_command(self.elevation, tip_target, False, 0.0, self.maxRateRadS, dt)
+            self._elevationRate = stopped_rate_command(self._elevation, tip_target, False, 0.0, self.maxRateRadS, dt)
             payload = messaging.HingedRigidBodyMsgPayload()
-            payload.theta = self.elevation
-            payload.thetaDot = self.elevationRate
+            payload.theta = self._elevation
+            payload.thetaDot = self._elevationRate
             self.elevationRefOutMsg.write(payload, CurrentSimNanos, self.moduleID)
+
+    return PythonDrive
+
+
+def _make_module(python: type) -> type:
+    from . import step_modules
+
+    module: Any = step_modules.base("SolarArrayDrive", python)
+
+    class SolarArrayDriveModule(module):
+        """One Sun-tracking array's drive electronics: every step, the rate
+        command (module docstring) to the effector's
+        ``spinningBodyRefInMsgs[0]``; logs the target and the panel's Sun
+        angle (between its cell normal, with the flexing, and the Sun) at
+        the record interval."""
+
+        axisB = normalB = np.zeros(3)
+        endStops: tuple[float, float] | None = None  # [rad] (SAD-8)
+
+        def __init__(self, name: str, array, record_interval_s: float):
+            super().__init__()
+            self.ModelTag = name
+            self.axisB, self.normalB = drive_axes(array)
+            self.setAxes([float(v) for v in self.axisB], [float(v) for v in self.normalB])
+            self.maxRateRadS = math.radians(array.drive_max_rate_deg_s)  # [rad/s]
+            if array.has_end_stops:
+                self.endStops = math.radians(array.drive_min_angle_deg), math.radians(array.drive_max_angle_deg)
+                self.setStops(*self.endStops)
+            self.twoAxis = array.drive == "sun_tracking_two_axis"  # (SAD-9)
+            self.elevationLimitRad = math.radians(array.drive_elevation_limit_deg)  # [rad]
+            self.elevationInitRad = math.radians(array.drive_initial_elevation_deg)  # [rad]
+            self.setRules(ANGLE_GAIN_PER_S, ALONG_AXIS_RAD)
+            self.logInterval = float(record_interval_s or 0.0)  # [s]
+
+        tLog = property(lambda self: self.recordTimes())  # [s]
+        targetLog = property(lambda self: self.targets())  # [rad] theta*; NaN while the drive stops
+        commandLog = property(lambda self: self.commands())  # [rad/s]
+        sunAngleLog = property(lambda self: self.sunAngles())  # [rad] between the panel's cell normal and the Sun
+
+        @property
+        def logThinner(self) -> step_modules.LogInterval:
+            """See sim_settings.record_interval_s."""
+            return step_modules.LogInterval(self)
 
     return SolarArrayDriveModule
 
 
-_MODULE = None
+_CLASSES = None
+
+
+def _classes():
+    """The Python version of the drive's module and the one to use (built
+    on first use: Basilisk)."""
+    global _CLASSES
+    if _CLASSES is None:
+        python = _python_version()
+        _CLASSES = python, _make_module(python)
+    return _CLASSES
 
 
 def SolarArrayDrive(name: str, array, record_interval_s: float = 0.0):  # noqa: N802 -- a Basilisk module
-    """A :class:`SolarArrayDriveModule` (built on first use: Basilisk)."""
-    global _MODULE
-    if _MODULE is None:
-        _MODULE = _make_module()
-    return _MODULE(name, array, record_interval_s)
+    """A ``SolarArrayDriveModule``: one array's drive electronics."""
+    return _classes()[1](name, array, record_interval_s)

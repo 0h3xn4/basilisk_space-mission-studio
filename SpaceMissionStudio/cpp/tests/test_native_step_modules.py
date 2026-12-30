@@ -47,6 +47,7 @@ from spacemissionstudio import api  # noqa: E402
 from spacemissionstudio.engine import (  # noqa: E402
     approach,
     arms,
+    array_drive,
     data_handling,
     docking,
     fsw,
@@ -68,7 +69,7 @@ _MODULES = {
 }
 _PUBLIC = (planet_rotation.MidStepPlanetOrientation, planet_rotation.RenamedPlanetState, mid_step.MidStepState,
            geodetic_atmosphere.GeodeticProxy, geodetic_access.GeodeticAccess, joint_loads._module_class(),
-           *approach._classes())
+           *approach._classes(), array_drive._classes()[1])
 # These call Python for an event that changes another module (decision STEP-7), and for no step.
 _WITH_EVENTS = {"CommsPointing": fsw._CommsPointingArbitrator, "DataLedger": data_handling._DataLedger,
                 "LinkGate": data_handling._DownlinkGate, "DockingControl": docking._control_class(), "HingedMovePlan": arms._plan_class(True),
@@ -338,6 +339,52 @@ def test_the_contact_pointing_is_that_of_the_python_version():
         assert both[0].activeComms is both[1].activeComms
     assert list(both[0].modeLog) == in_python.modes()
     _close(both[0].pointingErrorDegLog, in_python.errors(), "error")
+
+
+@pytest.mark.parametrize("kind", ["one axis", "end stops", "two axes", "two axes and end stops"])
+def test_the_drive_of_an_array_is_that_of_the_python_version(kind):
+    """Steps of several lengths with the spacecraft in any attitude, the Sun along the axis once, and a panel that
+    flexes."""
+    rng = np.random.default_rng(len(kind))
+    axes = _turned(rng)
+    python = array_drive._classes()[0]
+    both = step_modules.extension().SolarArrayDrive(), python()
+    spacecraft, sun, angle, panel = (messaging.SCStatesMsg(), messaging.SpicePlanetStateMsg(),
+                                     messaging.HingedRigidBodyMsg(), messaging.SCStatesMsg())
+    for made in both:
+        made.setAxes(axes[0].tolist(), axes[1].tolist())
+        made.maxRateRadS, made.elevationLimitRad, made.elevationInitRad = 0.02, 0.6, 0.1
+        made.setRules(array_drive.ANGLE_GAIN_PER_S, array_drive.ALONG_AXIS_RAD)
+        made.twoAxis, made.logInterval = "two" in kind, 0.0
+        if "stops" in kind:
+            made.setStops(-1.0, 1.5)
+        for name, message in (("scStateInMsg", spacecraft), ("sunInMsg", sun), ("angleInMsg", angle),
+                              ("panelStateInMsg", panel)):
+            getattr(made, name).subscribeTo(message)
+        made.Reset(0)
+    now, theta = 0, 0.3  # [ns], [rad]
+    for step in range(300):
+        state, other = messaging.SCStatesMsgPayload(), messaging.SCStatesMsgPayload()
+        state.r_BN_N = (rng.normal(size=3) * 7e6).tolist()  # [m]
+        state.sigma_BN = [0.0, 0.0, 0.0] if step == 50 else rng.normal(size=3).tolist()
+        other.sigma_BN = rng.normal(size=3).tolist()
+        toward = axes[0] if step == 50 else rng.normal(size=3)
+        far = messaging.SpicePlanetStateMsgPayload()
+        far.PositionVector = (toward * 1.5e11).tolist()  # [m]
+        turned = messaging.HingedRigidBodyMsgPayload()
+        turned.theta = theta = theta + float(rng.normal()) * 2.0
+        for message, payload in ((spacecraft, state), (panel, other), (sun, far), (angle, turned)):
+            message.write(payload)
+        for made in both:
+            made.UpdateState(now)
+        for name in ("refOutMsg", "elevationRefOutMsg"):
+            ours, theirs = (getattr(made, name).read() for made in both)
+            assert ours.theta == pytest.approx(theirs.theta, abs=1e-14)  # [rad]
+            assert ours.thetaDot == pytest.approx(theirs.thetaDot, abs=1e-14)  # [rad/s]
+        now += int(rng.choice([1e8, 1e9, 1e10]))
+    assert np.flatnonzero(np.isnan(both[0].targets())).tolist() == [50]
+    for name in ("recordTimes", "targets", "commands", "sunAngles"):
+        _close(getattr(both[0], name)(), getattr(both[1], name)(), name)
 
 
 @pytest.mark.parametrize("module", _PUBLIC, ids=lambda module: module.__name__)
