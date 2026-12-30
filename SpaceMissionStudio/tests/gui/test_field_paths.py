@@ -318,7 +318,7 @@ def test_each_later_page_is_a_page_of_the_editability_test():
 
 
 @pytest.mark.requires_gui
-@pytest.mark.parametrize("name", sorted(name for name, page in fe.PAGES.items() if page[4] and name not in LATER))
+@pytest.mark.parametrize("name", [case for case in fe.cases(every_part=True) if fe.split_case(case)[0] not in LATER])
 def test_every_field_a_form_reaches_has_its_path(name, qapp, monkeypatch):
     """Each widget that ``test_field_editability.py`` finds changes a field
     has a tag; the tag is the full path of a field it changes, and the

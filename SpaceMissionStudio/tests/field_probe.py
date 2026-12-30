@@ -486,6 +486,16 @@ class Surface:
     def skip(self, widget: QWidget) -> bool:
         return False
 
+    def keep(self, kind: str, widget: QWidget) -> bool:
+        """Whether the probe changes ``widget`` (of kind ``kind``): all of them, unless the
+        surface is one part of a page that is probed in parts (decision CI-16)."""
+        return True
+
+    def table_rows(self, view) -> range | None:
+        """The rows of table ``view`` the probe changes: all it reaches (``None``), unless the
+        surface is one part of a page that is probed in parts (decision CI-16)."""
+        return None
+
     def settle_root(self) -> QWidget:
         """The widget whose forms' held-back edits :func:`settle` applies."""
         roots = _as_list(self.root())
@@ -528,6 +538,10 @@ class _Liveness:
 
     def ok(self, widget) -> bool:
         return widget is not None and id(widget) not in self.dead and shiboken6.isValid(widget)
+
+
+# The rows of a table the probe changes at most (2 of a ``QTableWidget``).
+TABLE_ROWS = 12
 
 
 class Prober:
@@ -578,7 +592,9 @@ class Prober:
         return self._widgets()
 
     def _widgets(self) -> list:
-        return self.live.track(editable_widgets(self.surface.root(), self.surface.skip))
+        keep = getattr(self.surface, "keep", lambda _kind, _widget: True)  # a part of a page (decision CI-16)
+        found = editable_widgets(self.surface.root(), self.surface.skip)
+        return self.live.track([(kind, widget) for kind, widget in found if keep(kind, widget)])
 
     def _record(self, kind, widget, expected, shown, label):
         record, error = self._read()
@@ -757,8 +773,9 @@ class Prober:
         self._resume = None
         step = 0
         model = view.model()
-        rows = min(model.rowCount(), 2 if isinstance(view, QTableWidget) else 12)
-        for row in range(rows):
+        rows = min(model.rowCount(), 2 if isinstance(view, QTableWidget) else TABLE_ROWS)
+        wanted = getattr(self.surface, "table_rows", lambda _view: None)(view)  # a part of a page (decision CI-16)
+        for row in (r for r in range(rows) if wanted is None or r in wanted):
             for column in range(_columns(model)):
                 if not self.live.ok(view) or not self.live.ok(model) or row >= model.rowCount():
                     return False

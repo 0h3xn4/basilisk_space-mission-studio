@@ -297,18 +297,21 @@ class BudgetsPage(EditorPage):
         self.editor.deleteLater()
 
 
-def make_page(name: str):
+def make_page(case: str):
+    """The page of test case ``case`` (:func:`cases`): one part of the page when it is probed in parts."""
+    name, part = split_case(case)
     kind, prefix, where, mutate, _claims = PAGES[name]
     scenario = _scenario(_template(prefix), mutate)
-    if kind == "model":
-        return ModelPage(name, scenario, where)
-    if kind == "budgets":
-        return BudgetsPage(name, scenario, where)
-    return EditorPage(name, scenario, where)
+    page = (ModelPage(case, scenario, where) if kind == "model" else BudgetsPage(case, scenario, where)
+            if kind == "budgets" else EditorPage(case, scenario, where))
+    if part:
+        chosen = _Chosen(name, part)
+        page.keep, page.table_rows = chosen.keep, chosen.table_rows
+    return page
 
 
 def probe_page(name: str, qapp) -> list:
-    """The probes' results on page ``name``."""
+    """The probes' results on page ``name`` (a test case of :func:`cases`)."""
     import field_probe as fp
     from PySide6.QtCore import QCoreApplication, QEvent
 
@@ -338,10 +341,10 @@ def claimed(claims) -> list:
 
 
 def failures(name: str, results: list) -> list:
-    """What does not pass of what page ``name`` claims: (record, field, why)."""
+    """What does not pass of what page ``name`` (a test case of :func:`cases`) claims: (record, field, why)."""
     import field_probe as fp
 
-    keys = claimed(PAGES[name][4])
+    keys = case_keys(name)
     verdicts = fp.evaluate(results, keys, set())
     gaps = fp.enum_gaps(verdicts, {})
     found = []
@@ -1182,6 +1185,130 @@ NOT_IN_A_FORM: dict[tuple, str] = {
 }
 
 
+# -- pages probed in parts ------------------------------------------------------------------------
+
+@dataclasses.dataclass(frozen=True)
+class Part:
+    """A part of a page that is probed in parts (:data:`PARTS`): the tables of the records ``tables``
+    (``RecordTable``), only their rows ``rows`` when given; else the widgets of the spacecraft form's
+    sections ``sections`` (tab titles). It proves the claims ``claims``."""
+
+    name: str
+    claims: tuple = ()
+    tables: tuple = ()
+    rows: range | None = None
+    sections: tuple = ()
+
+
+# Pages whose probe makes too many edits for one test are probed in parts, which the test workers share
+# out (decision CI-16). A table goes to each part that names it, each probing its own rows; another widget
+# goes to the first part whose sections hold it. The part "rest" probes each widget no part takes and
+# proves each claim of the page no part names. So the parts change each widget of the page once between
+# them and prove each of its claims.
+# Template 33's node tables: only a row from 3 on takes a new name (measured), so the name is part nodes_b's.
+_NODE_CLAIMS_33 = ("ThermalNodeConfig.capacitance_j_k", "ThermalNodeConfig.mass_kg", "ThermalNodeConfig.specific_heat_j_kg_k",
+                   "ThermalNodeConfig.material", "ThermalNodeConfig.operating_c", "ThermalNodeConfig.survival_c",
+                   "ThermalNodeConfig.initial_c", "ThermalNodeConfig.mesh", "ThermalMeshConfig.element_size_m",
+                   "ThermalMeshConfig.thickness_m", "ThermalMeshConfig.conductivity_w_m_k", "ThermalMeshConfig.element_type")
+
+
+def _claims_left(name: str, *taken: str) -> tuple:
+    """Page ``name``'s claims, field by field, without those of the claims ``taken``."""
+    gone = set(claimed(taken))
+    return tuple(f"{record}.{field}" for record, field in claimed(PAGES[name][4]) if (record, field) not in gone)
+
+
+PARTS: dict[str, tuple] = {
+    "spacecraft_33": (Part("faces", ("ThermalFaceConfig",), tables=("ThermalFaceConfig",)),
+                      Part("nodes_a", _NODE_CLAIMS_33, tables=("ThermalNodeConfig",), rows=range(0, 3)),
+                      Part("nodes_b", ("ThermalNodeConfig.name",), tables=("ThermalNodeConfig",), rows=range(3, 12)),
+                      Part("thermal", _claims_left("spacecraft_33", "ThermalFaceConfig", "ThermalNodeConfig.name",
+                                                   *_NODE_CLAIMS_33), sections=("Thermal model",))),
+    "spacecraft_34": (Part("faces_a", tables=("ThermalFaceConfig",), rows=range(0, 3)),
+                      Part("faces_b", tables=("ThermalFaceConfig",), rows=range(3, 12)),
+                      Part("conductors", ("ThermalConductorConfig.conductivity_table",),
+                           tables=("ThermalConductorConfig",)),
+                      Part("thermal", ("ThermalNodeConfig.specific_heat_table", "ThermalMonteCarloConfig",
+                                       "ThermalDispersionConfig"), sections=("Thermal model",))),
+}
+REST = "rest"
+
+
+def cases(every_part: bool = False) -> list:
+    """The test cases of the pages that claim fields: a page's name, or "name-part" for each of its
+    :data:`PARTS`. A part that proves none of the page's claims only with ``every_part``: the
+    editability test has nothing to check there, ``test_field_paths.py`` checks each widget's path."""
+    found = []
+    for name, page in PAGES.items():
+        if page[4] and name in PARTS:
+            found += [f"{name}-{part}" for part in part_names(name) if every_part or case_keys(f"{name}-{part}")]
+        elif page[4]:
+            found.append(name)
+    return sorted(found)
+
+
+def part_names(name: str) -> list:
+    """The parts page ``name`` is probed in: its :data:`PARTS` and the rest."""
+    return [part.name for part in PARTS[name]] + [REST]
+
+
+def split_case(case: str) -> tuple:
+    """(page, part) of test case ``case``; the part is "" for a page probed whole."""
+    name, _, part = case.partition("-")
+    return name, part
+
+
+def _section_of(widget) -> str:
+    """The title of the spacecraft form's section that holds ``widget``, or ""."""
+    node = widget
+    while node is not None:
+        for title, page in getattr(node, "_section_pages", {}).items():
+            if page is widget or page.isAncestorOf(widget):
+                return title
+        node = node.parentWidget()
+    return ""
+
+
+def owners(parts: tuple, widget) -> list:
+    """The names of the parts of :data:`PARTS` that probe ``widget``: each that names its table, else the
+    first whose sections hold it, else the rest."""
+    from spacemissionstudio.gui.record_table import RecordTable
+
+    record = widget.cls.__name__ if isinstance(widget, RecordTable) else ""
+    found = [part.name for part in parts if record and record in part.tables]
+    if not found:
+        section = _section_of(widget)
+        found = [part.name for part in parts if not part.tables and section and section in part.sections][:1]
+    return found or [REST]
+
+
+class _Chosen:
+    """Which widgets, and which rows of a table, part ``part`` of page ``name`` probes."""
+
+    def __init__(self, name: str, part: str) -> None:
+        self.parts, self.part = PARTS[name], part
+        self.rows = next((p.rows for p in self.parts if p.name == part), None)
+
+    def keep(self, _kind: str, widget) -> bool:
+        return self.part in owners(self.parts, widget)
+
+    def table_rows(self, _view) -> range | None:
+        return self.rows
+
+
+def case_keys(case: str) -> list:
+    """The (record, field) keys test case ``case`` proves: its page's, or its part's (:data:`PARTS`)."""
+    name, part = split_case(case)
+    keys = claimed(PAGES[name][4])
+    if not part:
+        return keys
+    parts = {p.name: claimed(p.claims) for p in PARTS[name]}
+    if part == REST:
+        taken = {key for other in parts.values() for key in other}
+        return [key for key in keys if key not in taken]
+    return parts[part]
+
+
 # -- the tests -------------------------------------------------------------------------------------
 
 def _named_tests() -> list:
@@ -1192,7 +1319,7 @@ def _named_tests() -> list:
 
 
 @pytest.mark.requires_gui
-@pytest.mark.parametrize("name", sorted(name for name, page in PAGES.items() if page[4]))
+@pytest.mark.parametrize("name", cases())
 def test_each_field_a_page_claims_is_changed_through_its_widget(name, qapp, monkeypatch):
     """Every field page ``name`` claims takes a new value through its widget
     as a user sets it (Add and Remove for a list, a tick for an optional
@@ -1200,6 +1327,90 @@ def test_each_field_a_page_claims_is_changed_through_its_widget(name, qapp, monk
     in the unit the form shows (module docstring)."""
     _answer_dialogs(monkeypatch)
     assert failures(name, probe_page(name, qapp)) == []
+
+
+@pytest.mark.requires_gui
+def test_a_part_of_a_page_probes_only_its_widgets_and_its_rows(qapp):
+    """A surface's ``keep`` says which widgets the probe changes and its
+    ``table_rows`` which rows of a table (decision CI-16); without them it
+    changes every widget and each row it reaches."""
+    import field_probe as fp
+    from PySide6.QtWidgets import QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+
+    @dataclasses.dataclass
+    class Record:
+        first: int
+        second: int
+        cells: list
+
+    class Form(fp.Surface):
+        name = "form"
+
+        def __init__(self) -> None:
+            self.widget = QWidget()
+            layout = QVBoxLayout(self.widget)
+            self.first, self.second, self.table = QSpinBox(), QSpinBox(), QTableWidget(2, 1)
+            for widget, name in ((self.first, "first"), (self.second, "second"), (self.table, "cells")):
+                widget.setObjectName(name)
+                layout.addWidget(widget)
+
+        def load(self) -> None:
+            self.first.setValue(1)
+            self.second.setValue(2)
+            for row, text in enumerate(("a", "b")):
+                self.table.setItem(row, 0, QTableWidgetItem(text))
+
+        def root(self):
+            return self.widget
+
+        def read(self):
+            return Record(self.first.value(), self.second.value(),
+                          [self.table.item(row, 0).text() for row in range(self.table.rowCount())])
+
+    def probed(form) -> set:
+        results = fp.Prober(form, qapp.processEvents).run()
+        return {(r.label.split(":")[2], r.label.partition("|")[2].split(" col")[0]) for r in results if r.changes}
+
+    whole = Form()
+    assert probed(whole) == {("first", ""), ("second", ""), ("cells", "row 0"), ("cells", "row 1")}
+    part = Form()
+    part.keep = lambda _kind, widget: widget is not part.second
+    part.table_rows = lambda _view: range(1, 2)
+    assert probed(part) == {("first", ""), ("cells", "row 1")}
+    for form in (whole, part):
+        form.widget.deleteLater()
+
+
+def test_the_parts_of_a_page_prove_each_of_its_claims_once():
+    """A page probed in parts (:data:`PARTS`) is a page that claims fields;
+    each part's claims are its page's, no claim is in two parts and the rest
+    proves the claims no part names, so the parts prove what the page
+    claims. Parts that probe the same table take rows that do not overlap
+    and together hold each row the probe reaches, and the cases name each
+    part that proves a claim."""
+    import field_probe as fp
+
+    from spacemissionstudio.gui.spacecraft_editor import TAB_TITLES
+
+    for name, parts in PARTS.items():
+        assert PAGES[name][4] and "-" not in name, name
+        page = claimed(PAGES[name][4])
+        proved = [key for part in part_names(name) for key in case_keys(f"{name}-{part}")]
+        assert sorted(proved) == sorted(page), name
+        names = [part.name for part in parts]
+        assert REST not in names and len(set(names)) == len(names), name
+        for i, part in enumerate(parts):
+            assert bool(part.tables) != bool(part.sections) and set(part.sections) <= set(TAB_TITLES), (name, part.name)
+            shared = [other.rows for other in parts if set(other.tables) & set(part.tables)]
+            assert part.rows is None or set().union(*shared) >= set(range(fp.TABLE_ROWS)), (name, part.name)
+            for other in parts[i + 1:]:
+                if set(part.tables) & set(other.tables):
+                    assert part.rows is not None and other.rows is not None and not set(part.rows) & set(other.rows), \
+                        (name, part.name, other.name)
+        assert {f"{name}-{part}" for part in part_names(name) if case_keys(f"{name}-{part}")} \
+            == {case for case in cases() if split_case(case)[0] == name}
+        assert {f"{name}-{part}" for part in part_names(name)} \
+            == {case for case in cases(every_part=True) if split_case(case)[0] == name}
 
 
 def test_every_field_has_a_page_or_a_reason():
