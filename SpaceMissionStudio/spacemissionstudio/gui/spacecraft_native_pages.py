@@ -208,6 +208,7 @@ def _fill_attitude(form, page) -> None:
     form.fsw_param_form = NativeParams(page, "fsw_params", lambda: pointing_modes.MODE_PARAMS.get(form.fsw_mode_combo.currentData(), []),
                                        _of(form, "fsw_params") or {})
     form.fsw_reset_template_button = page.field("fsw_params").findChild(QWidget, "reset_template_button")
+    form.fsw_params_legend = page.field("fsw_params").findChild(QWidget, "params_legend")
     form.timeline_editor = _timeline(page)
     form.control_param_form = NativeParams(page, "control_params", lambda: pointing_modes.GAIN_PARAMS,
                                            _of(form, "control_params") or {})

@@ -70,6 +70,8 @@ class DeviceForm : public QWidget
     ChoiceField* m_product;
     QPushButton* m_apply;
     QFrame* m_card = nullptr;
+    QPushButton* m_reset;
+    QLabel* m_legend; ///< and m_reset: for a kind that has parameters
     ParamEditor* m_params;
 };
 

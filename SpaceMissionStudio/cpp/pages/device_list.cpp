@@ -99,6 +99,9 @@ DeviceForm::DeviceForm(QJsonArray kinds, QWidget* parent)
     , m_catalog(new QWidget)
     , m_product(new ChoiceField)
     , m_apply(new QPushButton(u"Apply device values"_s))
+    , m_reset(new QPushButton(u"Reset to template"_s))
+    , m_legend(Form::quiet(
+          label(u"Optional parameters use Basilisk's default unless ticked. Hover a name for details."_s, "role", {})))
     , m_params(new ParamEditor)
 {
     const auto named = [](QWidget* widget, const QString& name, const QString& tip) {
@@ -146,15 +149,13 @@ DeviceForm::DeviceForm(QJsonArray kinds, QWidget* parent)
 
     auto* title = new QHBoxLayout;
     title->addWidget(label(u"Parameters"_s, "role", u"strong"_s), 1);
-    auto* reset = new QPushButton(u"Reset to template"_s);
-    named(reset,
+    named(m_reset,
           u"reset_template_button"_s,
           u"Required parameters back to a working example; optional ones back to their defaults."_s);
-    reset->setAutoDefault(false);
-    title->addWidget(reset);
+    m_reset->setAutoDefault(false);
+    title->addWidget(m_reset);
     all->addLayout(title);
-    all->addWidget(Form::quiet(
-        label(u"Optional parameters use Basilisk's default unless ticked. Hover a name for details."_s, "role", {})));
+    all->addWidget(m_legend);
     m_params->setProperty(kPath, u"params"_s);
     m_params->setProperty(kScope, true);
     all->addWidget(m_params);
@@ -162,10 +163,7 @@ DeviceForm::DeviceForm(QJsonArray kinds, QWidget* parent)
     connect(m_kind, &QComboBox::currentIndexChanged, this, [this] {
         if (m_loading)
             return;
-        QString problem;
-        const QJsonObject left = m_params->record(&problem);
-        if (problem.isEmpty())
-            m_edited[m_shown] = left;
+        m_edited[m_shown] = m_params->record();
         const QJsonObject now = kind();
         const auto before = m_edited.constFind(now[u"kind"].toString());
         showKind(before != m_edited.constEnd() ? *before : now[u"template"].toObject());
@@ -185,7 +183,7 @@ DeviceForm::DeviceForm(QJsonArray kinds, QWidget* parent)
         showParams(params);
         emit edited();
     });
-    connect(reset, &QPushButton::clicked, this, [this] {
+    connect(m_reset, &QPushButton::clicked, this, [this] {
         showParams(kind()[u"template"].toObject());
         emit edited();
     });
@@ -238,7 +236,10 @@ DeviceForm::showParams(const QJsonObject& params)
 {
     const QJsonObject now = kind();
     m_shown = now[u"kind"].toString();
-    m_params->show(now[u"params"].toArray(), u"This kind has no parameters."_s, params);
+    const QJsonArray rows = now[u"params"].toArray();
+    m_params->show(rows, u"This kind has no parameters."_s, params);
+    m_reset->setHidden(rows.isEmpty()); // of a newer version: its template would only drop what the file has
+    m_legend->setHidden(rows.isEmpty());
 }
 
 void
@@ -282,7 +283,7 @@ DeviceForm::device(QString* problem) const
     QJsonObject device = m_device;
     device[u"kind"] = m_kind->currentData().toString();
     device[u"name"] = name;
-    device[u"params"] = m_params->record(problem);
+    device[u"params"] = m_params->record();
     return device;
 }
 
