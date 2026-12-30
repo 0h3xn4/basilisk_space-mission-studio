@@ -211,10 +211,10 @@ def test_every_spacecraft_field_has_a_place(qtbot):
     qtbot.addWidget(dialog)
     assert [f.name for f in dataclasses.fields(SpacecraftConfig) if dialog.field_widget(f.name) is None] == [
         "ground_link", "cfs"]
-    # The flight software section's entries, edited in Software › Modules and modes.
+    # The flight software section's entries: the controller, which names Software › Modules and modes for the rest.
     assert {dialog.field_widget(f"flight_software{part}") for part in (
         "", ".chain", ".chain[0].module", ".modes[1].name", ".modes[0].fsw_params", ".transitions[0].value",
-    )} == {dialog.fsw_mode_combo}
+    )} == {dialog.controller_group.combo}
 
 
 def test_editing_a_marked_dialog_field_clears_its_error(qtbot):

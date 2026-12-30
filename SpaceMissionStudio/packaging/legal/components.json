@@ -1014,6 +1014,22 @@
       "platform": "windows"
     },
     {
+      "name": "SpaceMissionStudio user's own controller, an extension of Basilisk",
+      "version": "the app's own",
+      "licence": "EUPL-1.2 AND ISC AND MPL-2.0",
+      "copyright": "The parts from Basilisk: 2016 Autonomous Vehicle Systems Lab, University of Colorado at Boulder",
+      "holder": "SpaceMissionStudio; Autonomous Vehicle Systems Lab, University of Colorado at Boulder; The Eigen authors",
+      "url": "https://github.com/0h3xn4/basilisk_space-mission-studio",
+      "type": "library",
+      "licence_basis": "SpaceMissionStudio/cpp/controller (EUPL-1.2) and spacemissionstudio/fsw_export/app_modules (ISC), built by packaging/build_core.sh with GCC. Inside it are Basilisk's own sources from bsk-sdk 2.13.0 (ISC: License field of its METADATA and the notices in its files, read 2026-12-29) and its headers of Eigen 5.0.1 (MPL-2.0). SWIG 4.5.1 (GPL-3.0-or-later) is a build tool only: the code of its library that it puts into the interface may be passed on 'according to the terms of your choice' (LICENSE-SWIG of the swig 4.5.1 wheel, read 2026-12-29). GCC's own runtime inside is covered by the GCC Runtime Library Exception",
+      "redistribution": "MPL-2.0: the source of this version of Eigen is at https://gitlab.com/libeigen/eigen/-/tree/5.0.1",
+      "match": [
+        "*spacemissionstudio/_native/controller/*"
+      ],
+      "text_source": "LICENSE of the app, in the package's own dist-info; the ISC text of Basilisk and licenses/LICENSE.eigen.txt beside it",
+      "platform": "windows"
+    },
+    {
       "name": "GMAT Jacchia-Roberts atmosphere (ported to Python)",
       "version": "GMAT R2026a, 0h3xn4/GMAT_forked cecc225",
       "licence": "Apache-2.0",

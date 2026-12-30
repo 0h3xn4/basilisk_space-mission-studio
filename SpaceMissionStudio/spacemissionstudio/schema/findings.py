@@ -219,6 +219,10 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("attitude.steering_too_fast", "A steering law must be slower than the rate servo that follows it.",
          "Above K1 = 4 P / I (mrpSteering) or P / I (prvSteering) the attitude does not settle near zero error.",
          "In Software > Modules and modes, make the steering law's K1 smaller or the rate servo's P larger."),
+    Rule("attitude.own_design", "A controller of your own must give a stable loop at the flight software's step.",
+         "With an unstable loop the spacecraft tumbles. A filter or a matrix that does not fit the step stops the run.",
+         "In Attitude, under Controller, lower the gains, raise the rate gains, or move the filters to other "
+         "frequencies until the table shows margins."),
     Rule("design.fov_obstructed", "A sensor's, camera's or antenna's field of view is clear of the spacecraft's "
          "own parts.", "A part in the field of view blinds a sensor, hides a target or blocks a link in that "
          "direction.", "Move or turn the item or the part, narrow the field of view if the item allows, or accept "

@@ -48,6 +48,7 @@ import pytest
 
 from spacemissionstudio.schema import firmware as firmware_schema
 from spacemissionstudio.schema.cfs import CfsConfig, CfsLimitsConfig, CfsMessageConfig, CfsMissionConfig
+from spacemissionstudio.schema.designed_controller import DesignedControllerConfig, StateSpaceConfig, TorqueFilterConfig
 from spacemissionstudio.schema.flight_software import (FlightSoftwareConfig, FswModeConfig, FswModuleConfig,
                                                       ModeTransitionConfig)
 from spacemissionstudio.schema.ground_link import (CommandArgumentConfig, GroundLinkConfig, LinkPacketConfig,
@@ -1163,6 +1164,10 @@ NOT_IN_A_FORM: dict[tuple, str] = {
        for record, f in [("SpacecraftConfig", "flight_software")] + [
            (cls.__name__, f.name) for cls in (FlightSoftwareConfig, FswModuleConfig, FswModeConfig,
                                               ModeTransitionConfig) for f in dataclasses.fields(cls)]},
+    # A controller of the user's own (schema 48): the group "Controller" of the spacecraft form.
+    **{(cls.__name__, f.name): ("Attitude › Controller › Your own design (tests/gui/test_field_paths.py::"
+                                "test_every_field_of_the_controller_has_its_path)")
+       for cls in (DesignedControllerConfig, StateSpaceConfig, TorqueFilterConfig) for f in dataclasses.fields(cls)},
     # A spacecraft's ground link (schema 46): a page of the Scenario area, with tables and Apply.
     **{(record, f): ("Scenario › Ground link (tests/gui/test_ground_link_editor.py::"
                      "test_intervals_packets_and_commands_are_edited_and_applied)")

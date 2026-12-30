@@ -56,7 +56,7 @@ def test_the_steps_go_in_order_and_create_adds_a_wheel_project(qtbot, tmp_path):
     scenario = _template("07")
     wizard = _wizard(qtbot, scenario, tmp_path / "s.json")
     assert wizard.step_label.text() == "Step 1 of 4: What to test" and wizard.choice().is_attitude
-    wizard.choice_list.setCurrentRow(2)
+    wizard.choice_list.setCurrentRow(3)
     wizard.go(1)
     wizard.go(2)
     assert wizard.stack.currentIndex() == 1 and wizard.problem.text() == "Choose the folder of your C files."
@@ -73,7 +73,7 @@ def test_the_steps_go_in_order_and_create_adds_a_wheel_project(qtbot, tmp_path):
     assert wizard.review.value("Folder") == str(tmp_path / "fw") and wizard.review.value("C files") == "2"
     assert any(label.text() == TRUST_TEXT for label in wizard.findChildren(type(wizard.step_label)))
     assert wizard.create() and wizard.result() == wizard.DialogCode.Accepted
-    assert wizard.project.source.folder == "fw" and wizard.project.devices == [wizard.choices[2].devices[0]]
+    assert wizard.project.source.folder == "fw" and wizard.project.devices == [wizard.choices[3].devices[0]]
     assert wizard.project.source.defines == {"BOARD": "2", "USE_FLOAT": ""}
     assert [p.id for p in wizard.section.projects] == [wizard.project.id]
     wizard.wait()
@@ -137,3 +137,52 @@ def test_the_window_adds_the_project_and_undo_takes_it_back(qtbot, monkeypatch, 
     assert window.scenario_editor.firmware().projects[0].id == page.project().id
     window.on_undo()
     qtbot.waitUntil(lambda: window.scenario_editor.firmware() is None, timeout=5000)
+
+
+def test_control_law_in_c_makes_a_project_from_the_controller_test(qtbot, tmp_path, monkeypatch):
+    """In the window, a new scenario's way to a law of one's own: Control
+    law in C... opens the wizard on the spacecraft's law, with the folder
+    beside the scenario; Create Starter Files writes a law that works;
+    Create adds the project and ticks it for the next test."""
+    from PySide6.QtWidgets import QMessageBox
+
+    from spacemissionstudio.gui.main_window import MainWindow
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Discard))
+    path = tmp_path / "s.json"
+    path.write_text(next(_TEMPLATES.glob("07_*.json")).read_text(encoding="utf-8"), encoding="utf-8")
+    window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
+    qtbot.addWidget(window)
+    assert window.open_path(path)
+
+    def drive(wizard):
+        assert wizard.stack.currentIndex() == 1 and wizard.choice().is_control_law
+        wizard.create_starter()
+        wizard.wait()
+        qtbot.waitUntil(lambda: "control_law.c" in wizard.starter_note.text(), timeout=20000)
+        wizard.go(2)
+        assert wizard.entry_edits[2].placeholderText() == "control_law_step" and not wizard.entry_edits[2].isEnabled()
+        wizard.go(3)
+        assert wizard.review.value("C files") == "2"
+        return wizard.create()
+
+    window.exec_firmware_wizard = drive
+    page = window.attitude_workspace.controller_test_page
+    page.law_requested.emit("sat-1")
+    project, = window.scenario_editor.to_scenario().firmware.projects
+    assert project.is_control_law() and project.source.folder == "control_law"
+    assert (tmp_path / "control_law" / "control_law.h").is_file()
+    qtbot.waitUntil(lambda: project.id in page.program_checks, timeout=5000)
+    assert page.program_checks[project.id].isChecked()
+    # Built, its program goes into the SIL form with one click; the consent stays with the user.
+    firmware = window.firmware_page
+    firmware.show_project_id(project.id)
+    program = tmp_path / "fsw_control_law_host"
+    program.write_bytes(b"\x7fELF")
+    program.chmod(0o755)
+    from types import SimpleNamespace
+
+    firmware._builds[project.id] = SimpleNamespace(succeeded=True, programs={"fsw_control_law_host": program})
+    firmware._update_buttons()
+    firmware.fly_button.click()
+    assert window.run_page.sil_form.path_edit.text() == str(program) and not window.run_page.sil_form.consented()

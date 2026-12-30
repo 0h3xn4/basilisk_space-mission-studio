@@ -80,3 +80,13 @@ def radiation_dose_style(mode: str) -> dict:
 def orbit_knowledge_style(mode: str) -> dict:
     """The chart of Orbit › Orbit knowledge: the chart above with three lines, in the first categorical colours."""
     return {**radiation_belts_style(mode), "lines": categorical(mode)[:3]}
+
+
+def controller_test_style(mode: str) -> dict:
+    """The chart of Attitude › Controller test: the chart above with a line per controller, in the categorical colours."""
+    return {**radiation_belts_style(mode), "lines": categorical(mode)}
+
+
+def loop_response_style(mode: str) -> dict:
+    """The charts of Attitude › Control margins: the chart above with a line per body axis."""
+    return {**radiation_belts_style(mode), "lines": categorical(mode)[:3]}

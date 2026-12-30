@@ -86,8 +86,8 @@ from .schema.migrations import RETIRED_STEP
 from .schema.scenario import PHASING_CONTROL_LAWS, ROE_CONTROL_LAWS
 # The command groups (audit CQ-08); the parser below names their commands,
 # and tests and scripts reach them here.
-from .commands.analyses import (cmd_budget, cmd_control_margins, cmd_lifetime, cmd_link_budget, cmd_radiation_belts,
-                                cmd_radiation_dose, cmd_reentry)
+from .commands.analyses import (cmd_budget, cmd_control_margins, cmd_controller_test, cmd_lifetime, cmd_link_budget,
+                                cmd_radiation_belts, cmd_radiation_dose, cmd_reentry)
 from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model_analyses, cmd_thermal, cmd_wheel_jitter
 from .commands.firmware import add_fil_command
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
@@ -1908,6 +1908,32 @@ def _add_analysis_commands(subparsers) -> None:
     p_margins.add_argument("--out", type=Path, metavar="FILE.json", default=None,
                            help="also write the record: the read-out, every run, the margins, the provenance")
     p_margins.set_defaults(func=cmd_control_margins)
+
+    p_test = subparsers.add_parser("controller-test", help="a turn that settles, flown with a spacecraft's own "
+                                   "attitude controller and with others: settling time, overshoot, final error, peak "
+                                   "torque and wheel speed of each")
+    p_test.add_argument("scenario", type=Path)
+    p_test.add_argument("--spacecraft", help="spacecraft name (default: the first with an attitude controller)")
+    p_test.add_argument("--turn", type=_finite_float_arg, default=30.0,
+                        help="how far from its target the spacecraft starts [deg] (default: 30)")
+    p_test.add_argument("--axis", choices=("all", "x", "y", "z"), default="all",
+                        help="the body axis of the turn (default: all three)")
+    p_test.add_argument("--band", type=_finite_float_arg, default=1.0,
+                        help="settled when the error stays below this [deg] (default: 1)")
+    p_test.add_argument("--duration", type=_finite_float_arg, default=None,
+                        help="the length of each run [s] (default: long enough for the slowest to settle)")
+    p_test.add_argument("--controllers", metavar="LIST", default=None,
+                        help="the others to compare with, comma separated: mrpFeedback, mrpPD, mrpSteering, "
+                             "prvSteering, or none (default: all)")
+    p_test.add_argument("--programs", metavar="LIST", default=None,
+                        help="your own programs to test too, comma separated: the ids of firmware projects that are the "
+                             "spacecraft's control law in C or its attitude flight software. Each is built and run on "
+                             "your computer with your rights")
+    p_test.add_argument("--run-build-commands", action="store_true",
+                        help="run the build commands that a program's project has of its own")
+    p_test.add_argument("--out", type=Path, metavar="FILE.json", default=None,
+                        help="also write the record: every figure, the error over time, the provenance")
+    p_test.set_defaults(func=cmd_controller_test)
 
     p_belts = subparsers.add_parser("radiation-belts", help="the trapped protons and electrons (NASA AP8 and AE8) "
                                     "along a spacecraft's orbit: mean and peak flux and fluence per energy")

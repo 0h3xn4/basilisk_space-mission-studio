@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..schema.flight_software import CHAIN_MODULES
+from ..schema.flight_software import CHAIN_MODULES, DESIGNED
 
 _EDITOR = "Scenario > Spacecraft > (name)"  # the spacecraft's page, as the window names it
 _CHAIN = "Software > Modules and modes"
@@ -93,9 +93,24 @@ CONSTANT_MESSAGES: dict[str, Source] = {
 }
 
 
+#: The fields of the user's own controller that are from its table -> the table's field.
+_DESIGN_FIELDS = {
+    "gain": "kp, kd, ki, matrix or states.d", "integralLimit": "integral_limit_deg_s", "deadbandAngle": "deadband_deg",
+    "deadbandRate": "deadband_rate_deg_s", "maxTorque": "max_torque_n_m", "knownTorque": "known_torque_n_m",
+    "gyroscopic": "gyroscopic", "referenceAcceleration": "reference_acceleration", "filterCount": "filters",
+    "filterAxes": "filters", "filterValues": "filters", "stateCount": "states", "stateA": "states.a",
+    "stateB": "states.b", "stateC": "states.c"}
+_DESIGN = f"{_EDITOR} > Attitude > Controller > Your own design"
+
+
 def module_field_source(python_name: str, field: str) -> Source | None:
     spec = CHAIN_MODULES.get(python_name)
     if spec is not None and any(p.name == field for p in spec.parameters):  # a module of the user's chain (SW-22)
         return Source(f"flight_software.chain[module={python_name}].params.{field}", _CHAIN,
                       "when unset: the default of schema.flight_software")
+    if python_name == DESIGNED and field in _DESIGN_FIELDS:
+        return Source(f"flight_software.chain[module={DESIGNED}].design: {_DESIGN_FIELDS[field]}", _DESIGN,
+                      "made for the flight software's step (engine.designed_controller)")
+    if python_name == DESIGNED and field == "stepTime":
+        return Source("sim_settings (the flight software's step)", _DESIGN)
     return MODULE_FIELDS.get((python_name, field))

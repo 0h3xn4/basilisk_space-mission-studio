@@ -57,11 +57,11 @@ from __future__ import annotations
 import copy
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from ..engine import control_gains
+from ..engine import control_gains, designed_controller
 from ..schema.arms import all_segments
 
 #: The error must fall to this fraction of the first window's largest in the last window.
@@ -159,6 +159,7 @@ class ControlMargins:
     # The bandwidth and damping K and P were worked out from (control_design, decision GD-1), or None.
     design: object = None
     design_rows: list = field(default_factory=list)  # control_gains.design_rows: (label, value, unit)
+    loop: object = None  # designed_controller.Loop of the user's own table, or None
 
     @property
     def predicted_delay_margin_s(self) -> float | None:
@@ -254,6 +255,8 @@ def prepare(scenario, name: str) -> ControlMargins:
                                   "full-attitude scenario)")
     sc = next(s for s in scenario.spacecraft if s.name == name)
     inertia = fsw_inertia_kg_m2(sc)
+    if designed_controller.of_spacecraft(sc) is not None:
+        return _prepare_designed(sc, inertia, ControlMargins(name, scenario.sim_settings.fsw_rate_s(), 0.0, 0.0))
     gains, chain_notes = control_gains.loop_gains(sc, inertia)
     result = ControlMargins(name, scenario.sim_settings.fsw_rate_s(), gains["K"], gains["P"])  # TRATE-5
     result.responses = control_gains.loop_response(sc, inertia)
@@ -280,6 +283,33 @@ def prepare(scenario, name: str) -> ControlMargins:
         if sc.solar_arrays:
             result.notes.append("the design uses the hub's inertia; the solar arrays add to the inertia the flight "
                                 "software sees, so the read-out above, which includes them, is a little slower")
+    return result
+
+
+def _prepare_designed(sc, inertia, result: ControlMargins) -> ControlMargins:
+    """:func:`prepare` for the user's own table: the read-out is that of its
+    sampled linear loop (``engine.designed_controller.linear``)."""
+    config = designed_controller.of_spacecraft(sc)
+    try:
+        loop = designed_controller.linear(config, inertia, result.step_s)
+    except ValueError as error:
+        raise ControlMarginsError(f"{sc.name}: {error}") from error
+    if not loop.stable or any(axis.crossover_hz is None for axis in loop.axes):
+        raise ControlMarginsError(f"{sc.name}: the calculated loop of your own design is not stable about each axis, so it "
+                                  "has no margins")
+    result.loop = loop
+    for axis, k in zip(loop.axes, (0, 4, 8)):
+        moment = float(inertia[k])  # [kg*m^2]
+        gains = designed_controller.equivalent(axis, moment)
+        near = control_gains.axis_response(axis.axis, gains["K"], gains["P"], moment)
+        result.responses.append(replace(near, settling_time_s=axis.settling_s or near.settling_time_s,
+                                        overshoot=axis.overshoot))
+        result.predictions.append(AxisPrediction(axis.axis, 2.0 * math.pi * axis.crossover_hz, axis.phase_margin_deg,
+                                                 axis.delay_margin_s))
+        result.gain_k, result.gain_p = result.gain_k + gains["K"] / 3.0, result.gain_p + gains["P"] / 3.0
+    result.notes.append("K, P, frequency and damping are those of a standard controller with the crossover and the phase "
+                        "margin of your own design")
+    result.notes += control_gains.gain_warnings(result.responses, result.step_s)
     return result
 
 

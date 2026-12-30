@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `47` |  |
+| `schema_version` | int | `49` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -462,6 +462,27 @@ The packets and the firmware's fill limits on the data handling bench (slice FIL
 | `high_fill_fraction` | float | `0.9` | [-] |
 | `low_fill_fraction` | float | `0.8` | [-] |
 
+## DesignedControllerConfig
+
+The table (module docstring). Lists of three are per body axis.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `law` | str | `'axes'` | axes (gains per axis), matrix (a gain matrix) or states (a state space) |
+| `kp` | list | `[0.0, 0.0, 0.0]` | [N*m/rad] gain on the angle |
+| `kd` | list | `[0.0, 0.0, 0.0]` | [N*m*s/rad] gain on the rate |
+| `ki` | list | `[0.0, 0.0, 0.0]` | [N*m/(rad*s)] gain on the integral of the angle |
+| `integral_limit_deg_s` | list | `[10.0, 10.0, 10.0]` | [deg*s] the largest integral |
+| `matrix` | list | `[]` | 3 rows of 6 gains (3 angles, 3 rates) or 9 (3 integrals too) |
+| `states` | StateSpaceConfig / None | `None` | the matrices of a controller with states |
+| `filters` | list | `[]` | list[TorqueFilterConfig], in the order they run |
+| `deadband_deg` | list | `[0.0, 0.0, 0.0]` | [deg] no torque below this angle and |
+| `deadband_rate_deg_s` | list | `[0.0, 0.0, 0.0]` | [deg/s] below this rate |
+| `max_torque_n_m` | list | `[0.0, 0.0, 0.0]` | [N*m] the largest torque; 0: no limit |
+| `gyroscopic` | bool | `True` | takes out the gyroscopic torque of the body and its wheels |
+| `reference_acceleration` | bool | `True` | adds the torque that the reference's own motion needs |
+| `known_torque_n_m` | list | `[0.0, 0.0, 0.0]` | [N*m] an outside torque to take out |
+
 ## DetumbleConfig
 
 B-dot detumble with the spacecraft's ``"magnetic_torque_rod"`` actuators from the start of the run, then its own attitude control (``engine.detumble``; second-pass 42 review I42-32, decisions BD-1 to BD-8; schema 37).
@@ -677,8 +698,9 @@ One module of the chain; ``params`` holds the values that differ from the catalo
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `module` | str | `required` | the Basilisk module (CHAIN_MODULES) |
+| `module` | str | `required` | the module (CHAIN_MODULES) |
 | `params` | dict | `{}` | its values by name; one left out has its default |
+| `design` | designed_controller.DesignedControllerConfig / None | `None` | the table of a designedController |
 
 ## FuelTankConfig
 
@@ -2048,6 +2070,18 @@ The star tracker's mount and the firmware's checks on the sensor bench (slice FI
 | `max_jump_deg` | float | `1.0` | [deg] the largest turn between two frames |
 | `noise_scale` | float | `1.0` | [-] |
 
+## StateSpaceConfig
+
+The matrices of a controller with states, each a list of rows. The inputs are the three angles [rad], then the three rates [rad/s]; the torque is minus the output [N*m].
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `a` | list | `[]` | n rows of n numbers |
+| `b` | list | `[]` | n rows of 6 numbers |
+| `c` | list | `[]` | 3 rows of n numbers |
+| `d` | list | `[]` | 3 rows of 6 numbers; empty: zero |
+| `sample_time_s` | float | `0.0` | [s] the step that the matrices are for; 0: they are continuous |
+
 ## StationKeepingConfig
 
 Automated altitude/semi-major-axis station-keeping for one spacecraft, with delta-V and propellant bookkeeping (``engine.orbit_maintenance``, ported from ``../missionAnalysis``'s ``AltitudeKeepingController``): fires a continuous low-thrust reboost burn (prograde, along the inertial velocity direction) whenever a smoothed altitude estimate decays past ``deadband_km`` below ``target_altitude_km``, holding the burn until altitude is restored -- simple deadband/hysteresis control, gated off during eclipse (approximates a solar-electric bus that can't run the thruster off battery alone) and inhibited once propellant is depleted. Propellant use is tracked via the rocket equation and fed back into the spacecraft's simulated mass every tick, so thrust-to -mass stays physically consistent as propellant burns off -- see ``SpacecraftConfig.dry_mass_kg``'s docstring for how that interacts with ``propellant_kg`` below.
@@ -2442,6 +2476,19 @@ How the network is solved (T-07): the time step, independent of the run's record
 | `tolerance_k` | float | `0.01` | [K] |
 | `max_orbits` | int | `50` |  |
 | `initial_c` | float / None | `None` | [degC] |
+
+## TorqueFilterConfig
+
+One filter on the torque command. ``frequency_hz`` is the corner of a low-pass filter, the middle of a notch, and the zero of a lead-lag.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `kind` | str | `required` | low_pass (first order), low_pass_2 (second order), notch or lead_lag |
+| `frequency_hz` | float | `required` | [Hz] its frequency |
+| `axes` | str | `'xyz'` | the body axes that it filters |
+| `damping` | float | `0.7071` | [-] of a second-order low-pass filter; half the width of a notch over its frequency |
+| `depth` | float | `0.1` | [-] the gain at the middle of a notch |
+| `pole_hz` | float / None | `None` | [Hz] the pole of a lead-lag filter: above its zero it leads, below it lags |
 
 ## TrafficRegionConfig
 

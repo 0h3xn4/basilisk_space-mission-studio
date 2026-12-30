@@ -410,7 +410,7 @@ category, or choose the template that you need:
 | Getting started | 22, 23, 01, 02 | A realistic satellite with drag and a ground station; a complete small satellite with hardware, a radio link and a Mission Sequence; an ideal orbit; what Earth's shape, the Sun and the Moon do to it |
 | Orbits and orbit keeping | 39, 42, 45, 18, 03, 40, 04, 05, 24, 29 | An orbit from a TLE or a state vector; drag from a tabular atmosphere and the lifetime; the Sun at the 95th percentile over a run past 104 days; station keeping against drag (low orbit) and drift (geostationary); continuous low thrust; a Walker constellation; a formation held by two different control laws; a passively safe formation in relative orbital elements |
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
-| Attitude and control | 06, 07, 41, 56, 15, 10, 11, 17, 12, 13, 52, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing modes that change with the battery, for a run with NASA cFS; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; a microsatellite detumbled by its torque rods after separation; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
+| Attitude and control | 06, 07, 57, 41, 56, 15, 10, 11, 17, 12, 13, 52, 14, 47, 21 | Attitude control, ideal and with real hardware; a controller that limits the turn rate; velocity pointing with a magnetometer and navigation errors; pointing modes that change with the battery, for a run with NASA cFS; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; a microsatellite detumbled by its torque rods after separation; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
 | Robotic arms, booms and docking | 53, 54 | A robotic arm that catches a satellite, moves it and lets it go; a telescopic boom that latches; a guided approach to the gripper; the loads in the joints; a satellite that leaves its carrier and opens its folded solar arrays; a contact study |
 | Power, communications and data | 19, 26, 55, 49 | Power and a radio link working together; data from instrument to ground; what a camera payload gives; links through a relay, with Doppler |
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 51, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; wings on Sun-tracking drives, one with two axes and end stops; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
@@ -476,7 +476,7 @@ top to bottom:
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
 | **Model** | The spacecraft model: the 3D model, the mass and drag, the equipment list, the mass budget and the design checks ([The Spacecraft model area](#the-spacecraft-model-area)) | `Ctrl+5` |
 | **Orbit** | Each spacecraft's orbit, orbit control and propellant, its lifetime and disposal, and the orbit results ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+Shift+2` |
-| **Attitude** | Each spacecraft's attitude: its sections of the spacecraft form, the pointing budget, the control margins, the actuator sizing and the attitude results ([The pointing error budget](#the-pointing-error-budget), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
+| **Attitude** | Each spacecraft's attitude: its sections of the spacecraft form, the pointing budget, the control margins, the controller test, the actuator sizing and the attitude results ([The pointing error budget](#the-pointing-error-budget), [Choosing and testing a controller](#choosing-and-testing-a-controller), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
 | **Power** | Each spacecraft's power system, power modes and power budget, the energy balance of the run and the power results ([Equipment list and power budget](docs/user-manual/budgets.md)) | `Ctrl+Shift+4` |
 | **Comms** | Communications: the radio of each spacecraft, the ground stations, the links, the link budget and the margin of each link in the run ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
@@ -5026,7 +5026,9 @@ spacecraft's guidance mode, actuators, sensors and pointing budget status. **Ope
 opens the budget of the spacecraft that you pick. **Edit attitude
 control** opens its **Attitude** page in the area. **Control
 margins** shows what the attitude gains give and the gain and delay
-margins of the loop ([Control margins](#control-margins)).
+margins of the loop ([Control margins](#control-margins)). **Controller
+test** flies a turn with one controller or several
+([Choosing and testing a controller](#choosing-and-testing-a-controller)).
 
 The pages **Attitude**, **Sensors and actuators** and **Navigation** are
 the pages of the spacecraft form of the same names. An edit there is an
@@ -5554,6 +5556,11 @@ To add modules:
 A module reads the newest message that it needs from the modules before
 it. If a module has no such message, Apply says which module to add. For
 example, `mrpSteering` needs `rateServoFullNonlinear` after it.
+
+To choose only the controller, use the **Controller** group on the
+**Attitude** page: it has a field for each value
+([Choosing and testing a controller](#choosing-and-testing-a-controller)).
+Both pages edit the same modules.
 
 To change the pointing mode during the run:
 
@@ -6194,6 +6201,137 @@ The limits:
   software every [s]** when you set it ([Environment](#environment)).
 - The payloads are in the byte order of the host.
 
+### Choosing and testing a controller
+
+The pointing mode says where the spacecraft points. The controller says
+how it gets there: it turns the attitude error into a torque. The
+**Controller** group on the spacecraft's **Attitude** page offers these:
+
+| Controller | Use it |
+|---|---|
+| **MRP feedback (standard)** | For most spacecraft. Its gains are below the group |
+| **MRP feedback without an integral term** | For a comparison with a simple law |
+| **Steering law (MRP) with a rate servo** | When the turn rate has a limit, for example for a star tracker |
+| **Steering law (shortest turn) with a rate servo** | The same, along the shortest turn to the target |
+| **Your own design** | For gains, filters and matrices of your own ([Designing your own controller](#designing-your-own-controller)) |
+
+You can also write the law yourself, in C ([Writing your own control law
+in C](#writing-your-own-control-law-in-c)).
+
+To choose one:
+
+1. Give the spacecraft an **FSW mode**. The modes for spin and for
+   momentum bias have a controller of their own.
+2. Pick the **Controller**. The group shows its values. A value without a
+   tick has its default; a gain then follows the inertia.
+3. Tick a value to type your own. The table under the values shows the
+   natural frequency, the damping, the settling time and the overshoot.
+4. Optionally, tick **Low-pass filter on the torque** and give its cut-off
+   frequency. A filter takes out sensor noise and slows the loop.
+
+To test it:
+
+1. Go to **Attitude › Controller test** (`Ctrl+Shift+3`).
+2. Give the **Turn**: how far from its target the spacecraft starts. The
+   error is settled when it stays below **Settled within**.
+3. Tick the controllers to compare yours with.
+4. Click **Run the test**. **Cancel** stops after the run under way.
+
+![Attitude › Controller test for template 57: the attitude error of the steering law and of the standard controller over time, and a row for each with its settling time, overshoot, final error, largest torque, rate and wheel speed](docs/images/controller_test.png)
+
+Each controller flies a run of its own, with the actuators, the sensors
+and the disturbances of the scenario. The chart shows the attitude error
+over time. The table has the settling time, the overshoot, the final error
+and the largest torque, body rate and wheel speed. "Not settled" means
+that the error was above the limit in the last tenth of the run.
+
+**Use this controller** puts the controller of the row that you pick into
+the spacecraft, with its default values. **Undo** takes it back. **Save...**
+writes the record. The command `controller-test` does the same. Template
+**57** has a steering law
+([the method and its limits](docs/models/flight-software-and-navigation.md#the-controller-test)).
+
+### Designing your own controller
+
+You can design the law yourself, without code. The app runs it in the
+simulation as compiled C, and the flight software export has the same C
+file. The installers bring what it needs. An install from source must
+build it first (`cpp/README.md`).
+
+1. On the **Attitude** page, pick **Your own design** as the
+   **Controller**. It starts with gains that act as the controller did
+   before.
+2. Pick the **Law**:
+   - **Gains for each axis**: an angle gain, a rate gain and an integral
+     gain about x, y and z. **Calculate the gains** works them out from a
+     frequency, a damping and an integral time.
+   - **Gain matrix**: 3 rows of 6 numbers, or of 9 with the integrals.
+     This is what an LQR design gives. Paste it from MATLAB, Python or a
+     spreadsheet.
+   - **State space**: the matrices A, B, C and D of a controller with
+     states, for example an H-infinity design.
+3. Optionally, click **Add filter**. The kinds are a low-pass filter of
+   first or second order, a notch and a lead-lag. A notch takes out the
+   frequency of a flexible part.
+4. Optionally, set the **Limits**: the largest torque, a deadband, and a
+   known outside torque that the law takes out.
+
+![The Controller group with Your own design: gains for each axis, a low-pass filter, the limits, and the crossover, the margins, the settling time and the overshoot about each axis](docs/images/controller_design.png)
+
+**What your design gives** shows the margins, the settling time and the
+overshoot at once, while you type. A warning shows when the loop is not
+stable or a margin is small. It also shows when a filter is too fast for
+the flight software's step.
+
+The torque is minus the gains times the errors, in the body frame. The
+errors are the rotation vector from the target to the body, in rad, and
+the rate error, in rad/s. So a stable design has positive gains.
+
+Then test it. **Controller test** flies a turn with it, and compares it
+with the other controllers. **Control margins** draws its frequency
+response. If the torque becomes something that is not a number, the run
+stops and says so
+([the law and its limits](docs/models/flight-software-and-navigation.md#a-controller-of-your-own)).
+
+### Writing your own control law in C
+
+You can write any law you like as one C file. The app keeps the pointing
+mode, the sensors and the commands to the wheels or thrusters. You need a
+C compiler: **Settings › Firmware** shows the one that the app found.
+
+1. Save the scenario. Go to **Attitude › Controller test** and click
+   **Control law in C...**.
+2. Click **Create Starter Files**, then **Next** until the review. Read it
+   and click **Create**. The folder `control_law` beside your scenario now
+   has `control_law.c`, `control_law.h` and a read-me file.
+3. On **Controller test**, the new law has a tick under **Your programs**.
+   Click **Run the test**. The first test should look like your own
+   controller, because the starter has its gains.
+4. Change `control_law.c` in your editor and save it. Click **Run the
+   test** again. The app builds the file each time.
+
+![Attitude › Controller test with a control law in C: its attitude error over time beside the spacecraft's own controller and a steering law, and a row for each with the measured values](docs/images/controller_test_own_law.png)
+
+You write two functions. `control_law_init` gets the step, the inertia
+and the wheels. `control_law_step` gets the attitude error, the rates, the
+wheel speeds and the time, and gives the torque on the body in N·m. The
+file `control_law.h` explains each value with its unit.
+
+A mistake shows in the table of the test. A file that does not build
+gives the line and the reason. A torque that is not a number stops the
+run.
+
+To fly the whole mission, open **Software › Firmware** and click **Build
+Firmware**. Then click **Fly in SIL Mode...**, tick your agreement and
+click **Run**. The normal **Run** still uses the controller of the
+**Attitude** page. The pointing mode and its settings go into the program
+when you build it, so build again after you change them.
+
+Your code runs in its own process on your computer, with your rights.
+Build only code that you trust. The starter file is yours to use without
+conditions and without any warranty
+([how it fits in](docs/models/flight-software-and-navigation.md#a-control-law-in-c)).
+
 ### Control margins
 
 K and P do not say how fast or how damped the attitude loop is. The
@@ -6251,6 +6389,18 @@ run. **Save...** writes the record. When you change the scenario, the
 margins read "not current". The command `control-margins` does the same
 ([Flight software and navigation](docs/models/flight-software-and-navigation.md#control-margins-gain-and-delay)).
 
+The page also draws the **Calculated frequency response of the open
+loop**: the gain and the phase about each body axis, over the frequency.
+It is there for each controller. A line that crosses 0 dB well before its
+phase reaches -180° has a good margin.
+
+To see what an uncertain inertia does to the margins, give the
+percentage in **Inertia uncertain by** and click **Calculate the
+spread**. The app calculates the loop for 100 inertias within that range
+and shows the smallest margins. It makes no runs.
+
+![Attitude › Control margins: the gain and the phase of the open loop about each body axis over the frequency, and the smallest margins over 100 inertias](docs/images/control_margins.png)
+
 The disturbance torques also size the actuators, in **Results › Model
 Analyses** › **Actuator sizing**. The secular torque and the cyclic
 momentum give the wheel momentum that you need, with the margin that
@@ -6273,8 +6423,8 @@ simulation, and judges it with test cases.
 
 1. Open **Software › Firmware** (`Ctrl+9`, then **Firmware**).
 2. Click **New Firmware Test...**.
-3. Choose what to test: one wheel, all wheels, or the attitude flight
-   software.
+3. Choose what to test: one wheel, all wheels, the attitude flight
+   software, or only its control law.
 4. Choose your folder, or click **Create Starter Files**.
    The starter files build as they are. A file that is there is kept.
 5. Name your entry functions, then click **Next**.
@@ -6367,7 +6517,7 @@ document works in this way:
 
 | To do this | Read |
 |---|---|
-| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 56 templates teaches |
+| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 57 templates teaches |
 | Use the app from Python | [The Python API](docs/api.md) (`spacemissionstudio.api`) loads, checks and runs a scenario, and computes lifetimes, budgets and comparisons from a script. [`examples/`](examples/README.md) builds a scenario in code, runs templates, writes a Mission Sequence, sweeps a parameter and reads the summary of a Monte Carlo batch |
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |

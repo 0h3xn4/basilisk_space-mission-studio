@@ -122,6 +122,16 @@ def remembered_group(scenario_key: str, spacecraft_name: str) -> str:
     return f"sil_run/{digest[:32]}"
 
 
+def _of_a_project(path: Path) -> bool:
+    """``path`` is a program that the app built from a firmware project."""
+    from ..fil.compilers import data_dir
+
+    try:
+        return path.resolve().is_relative_to((data_dir() / "projects").resolve())
+    except OSError:
+        return False
+
+
 def program_kind(path: Path | None, export_folder: Path | None) -> str:
     """Which program ``path`` is (review FSW-UX-14: an engineer ran the
     export's ``fsw_host`` and took its zero residuals for their own
@@ -132,6 +142,9 @@ def program_kind(path: Path | None, export_folder: Path | None) -> str:
     if app_built(path, export_folder):
         return ("The export's own flight software (fsw_host), built in the app: it matches the simulation by design."
                 if stem == "fsw_host" else "Your adapter build (fsw_adapter_host) of this export, built in the app.")
+    if _of_a_project(path):
+        return ("Your control law in C, with the flight software around it, built in the app."
+                if stem == "fsw_control_law_host" else "Your own flight software project, built in the app.")
     inside = False
     if export_folder is not None:
         try:

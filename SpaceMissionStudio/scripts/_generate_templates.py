@@ -58,7 +58,7 @@ from spacemissionstudio.engine.orbit_design import (
     sun_synchronous_inclination_deg,
 )
 from spacemissionstudio.schema.cfs import CfsConfig, CfsMessageConfig
-from spacemissionstudio.schema.flight_software import FlightSoftwareConfig, FswModeConfig, ModeTransitionConfig
+from spacemissionstudio.schema.flight_software import FlightSoftwareConfig, FswModeConfig, FswModuleConfig, ModeTransitionConfig
 from spacemissionstudio.schema.payloads import (AltimeterConfig, BroadbandConfig, InfraredBandConfig, InfraredConfig,
                                                 OccultationConfig, OpticalBandConfig, OpticalConfig, PayloadConfig, PayloadsConfig,
                                                 RadarConfig, ReceiverConfig, SpaceTargetConfig, SurveillanceConfig,
@@ -3682,6 +3682,19 @@ def build_56_flight_software_modes_with_cfs() -> Scenario:
     )
 
 
+def build_57_rate_limited_turn_with_a_steering_law() -> Scenario:
+    # The satellite of 07, which turns 110 deg to the Sun. A steering law keeps each axis below 0.3 deg/s: a star
+    # tracker loses the stars in a faster turn. The standard controller would reach 1.8 deg/s.
+    scenario = build_07_attitude_pointing_with_adcs_hardware()
+    scenario.name, scenario.description = "57 - Rate-limited turn with a steering law", DESCRIPTIONS["57"]
+    spacecraft = scenario.spacecraft[0]
+    spacecraft.sigma_bn_init, spacecraft.omega_bn_b_init_rad_s = [-0.4, -0.4, 0.1], [0.0, 0.0, 0.0]  # [-], [rad/s]
+    spacecraft.flight_software = FlightSoftwareConfig(chain=[
+        FswModuleConfig("mrpSteering", {"omega_max": math.radians(0.3)}),  # [rad/s]
+        FswModuleConfig("rateServoFullNonlinear")])
+    return scenario
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _save(build_01_two_body_circular_orbit(), "01_two_body_circular_orbit.json")
@@ -3742,6 +3755,7 @@ def main() -> None:
     _save(build_54_separation_and_solar_array_deployment(), "54_separation_and_solar_array_deployment.json")
     _save(build_55_earth_observation_payloads(), "55_earth_observation_payloads.json")
     _save(build_56_flight_software_modes_with_cfs(), "56_flight_software_modes_with_cfs.json")
+    _save(build_57_rate_limited_turn_with_a_steering_law(), "57_rate_limited_turn_with_a_steering_law.json")
 
 
 if __name__ == "__main__":

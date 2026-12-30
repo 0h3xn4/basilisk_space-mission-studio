@@ -1,226 +1,230 @@
 {
- "01_two_body_circular_orbit": {
-  "saved_text_sha256": "ab74459abb8718290f41089b3f89bf3307feb7869056f82cc22c8aa1bd7c2d3e",
-  "scenario_sha256": "8577da2c53b7de02df415a5d71452410dd38cdbc22c0c26abe7c7e70d47b5798"
- },
- "02_elliptical_orbit_with_perturbations": {
-  "saved_text_sha256": "92f6a68df1fe634a819c25d47f865d89bcff5a0a1225ff971b36b4d5ab610546",
-  "scenario_sha256": "1a655c38f2b3ef8f364ef17337c8bd9f8e122b3e412b9570dbb06be95b3fedcf"
- },
- "03_geo_station_keeping": {
-  "saved_text_sha256": "e546d11ce996758157f0ba288f76d7c4c415ed13a3b3b35b398d52a00d0dbe8b",
-  "scenario_sha256": "56c3d0b888f83b97bbe1163962d4c27391f79b26ba2792b9c0e7d43a7534e83f"
- },
- "04_walker_constellation": {
-  "saved_text_sha256": "92a5053a1ee6a7a908fe82efc9edd8ec51afa61be05334b7d027b8f66f8c89f6",
-  "scenario_sha256": "07d4024249ebc13cbe58c1fd2d7212f8e77f8c4486a11ab25bf5416456630753"
- },
- "05_formation_flying_phasing": {
-  "saved_text_sha256": "074b1b3abd47e5a3dc8cb7c1337750827bd872fcf316227f8c904bd021679ad3",
-  "scenario_sha256": "829c8a1af41c4a7f6bc0f943256da64da66bc87ed73128147bb4e0091572a01f"
- },
- "06_attitude_pointing_basic": {
-  "saved_text_sha256": "0bfd03d84f8ca29f54e41248fa60cbc125ef5445103e2ba012a2d370e2b22996",
-  "scenario_sha256": "ec3794354d0fd07145ec6a81915f72139cdd2e8749ccfe1d79825cc63f191b05"
- },
- "07_attitude_pointing_with_adcs_hardware": {
-  "saved_text_sha256": "07500be67635233c7787966f79e7fc65d26b26692eaf41205ca77070def55bbf",
-  "scenario_sha256": "bbe84fe430521b00673ab48656dfa180775bb416f4571581e5279d4501d2eb53"
- },
- "08_mission_sequence_orbit_raise": {
-  "saved_text_sha256": "5ecc0f017adf0aa7b917134d2d4cfa60863e757cba5a14d1f99829e309b33793",
-  "scenario_sha256": "6358b2decf55dda1b80d1c25e5e6b4fd26fae094b0313a412fdd67ced2477214"
- },
- "09_monte_carlo_dispersion_analysis": {
-  "saved_text_sha256": "16b8c0662a6d174d378266e5ed72b5e0e9cc59b7e73da11b1bde0f2677530b10",
-  "scenario_sha256": "560cad174025a2b2d6821c447403a32ff09a44688e192cd632abccbcc83373be"
- },
- "10_gravity_gradient_torque": {
-  "saved_text_sha256": "85d68aa0649e861c405b699fedfb8bd7ce8da0f6ca97b504cf828c79a4fb20fa",
-  "scenario_sha256": "a4b359c77906284ec292389bff0057e2f947356610bf4def3696d5b1d3433e45"
- },
- "11_thruster_attitude_control": {
-  "saved_text_sha256": "782686816b54c02a8834239dd5971ddd87def1ca1c10d076ed19741114fb7377",
-  "scenario_sha256": "2ae3ebc63eed4a6ef55febcc6cf263ee33fde4d9eff0060dd3b96a9093b85483"
- },
- "12_reaction_wheel_momentum_dumping": {
-  "saved_text_sha256": "922e8196d698069bac6b2cbae9f35b03f5a5f064b7be55349d4dee1ef5e3715b",
-  "scenario_sha256": "d2a71d3b98eb5b27314405d81f8eeb48911229eec253baa49f36813867e019f7"
- },
- "13_magnetic_torque_rod_momentum_management": {
-  "saved_text_sha256": "37cfc70f4a5d1013941592ea1d3cabcf98e3027e244a6d49d1dc5532e7f3e21b",
-  "scenario_sha256": "8d2561abb2634c7f6e9fc9c25e8a8142a3a09a20d336d2083c30c4f45664e240"
- },
- "14_css_sun_heading_estimation": {
-  "saved_text_sha256": "0b3fc2dc617dd3e3411444ed44ab6e1237d38ac70376c4cfd874b9095c6c1014",
-  "scenario_sha256": "35551cdf091fbb9c94bdf7355672c2ca0ae1c7a5405b7648c5437bd7ce412e6d"
- },
- "15_celestial_body_pointing": {
-  "saved_text_sha256": "0ad36ca696efa450a20e3e6f992310a5e63539aded09e381ab56ed62719ab529",
-  "scenario_sha256": "a61b0fb1ead6dc9c874bfb602a36f83357c09d63a6cd2e8d8dee3c22d5717a31"
- },
- "16_lambert_transfer": {
-  "saved_text_sha256": "90e5f107237501de8546ae83d1468053666ba627cd122eff94de5eb42881af57",
-  "scenario_sha256": "d308011a419102bbcbe8ee9a17b52771a52e37f02add96f660acea5892002d59"
- },
- "17_fuel_tank_depletion": {
-  "saved_text_sha256": "edcadd970161d92a32a6e55868f1b196aa6e441c2b8051be73632d91d223734a",
-  "scenario_sha256": "8c6fd380963e9c8ffec0d0f36dafe125253d8870748079d259503bbf3550ec63"
- },
- "18_leo_station_keeping": {
-  "saved_text_sha256": "16b7370a6817d61b6baf84a43cb4af61f3da15a1476da178e82cc018474428f9",
-  "scenario_sha256": "e83ee0aca9149a12ec751487262a196a5837f47bf4a834bde61f1b105befec10"
- },
- "19_sun_pointing_comms_link": {
-  "saved_text_sha256": "07366b02172531e5f1e573ef89bad66d2747fdef44bc4b9d4e7f6a15bc2437be",
-  "scenario_sha256": "641db61f684756d31f6802f1c98f76206e78e96d2c55f041bba40aa3929776d9"
- },
- "20_thermal_simulation": {
-  "saved_text_sha256": "13621599447afd0986e66e192843f47c7d5dac25e1735beab211d352e9bde87f",
-  "scenario_sha256": "af10c1ccc986f3153847196ab0afc396f289e6d2cd0df4ec548f1159ce487e4c"
- },
- "21_disturbance_torques": {
-  "saved_text_sha256": "7550bf5a7a3776253a18bff67c53f9e05f8feaf42667e735c647611ae0c7c305",
-  "scenario_sha256": "a5433bc7f33fcd9434b85bd37588803403f03cf4a527591378b1790d078d7594"
- },
- "22_starter_first_leo_satellite": {
-  "saved_text_sha256": "d54e359297601478e5a2ba0b5c0368325901bd34ea4b1e9ae5fbb19096bf3350",
-  "scenario_sha256": "06e87782b752fb06409ab557e99a3a1c17a181ce15640d5d433d1fc8fea5c428"
- },
- "23_starter_complete_small_satellite": {
-  "saved_text_sha256": "ad093aca8f24870708dd8857db8cc0588a0c96e335dbdc621ce68d97952f8250",
-  "scenario_sha256": "2fb199466f17ef1523126deb387cc8eb194f3a30ac569d619bea9459f68eebd1"
- },
- "24_formation_mean_element_control": {
-  "saved_text_sha256": "f333daca442ae6918a71e4545e2975e54c1a4684a9213d2ce1d8dce2c7cda4ca",
-  "scenario_sha256": "9ec3db66b3832a185e5d89b2dc26a7ab36f5d4857da2940cb051519480969dec"
- },
- "25_monte_carlo_orbit_and_drag_dispersions": {
-  "saved_text_sha256": "cd29fe2cbd2b69e511c63581044b8574573904360ddc5895bf590fa6c70cdf6d",
-  "scenario_sha256": "eac3267768531cbc4f24291731e7e9b79103e515595f62dd9875842ff1cb8911"
- },
- "26_earth_observation_data_downlink": {
-  "saved_text_sha256": "822c7aea165001b3d681cda8943153cecb4ad32cc3bf75f92c09d338411441f1",
-  "scenario_sha256": "32e782b18ebac47b030e1410c949a8ba3301c1600b1abc9fe9147ff899461098"
- },
- "27_flexible_solar_arrays": {
-  "saved_text_sha256": "5be9da8128ef555e387f4fdfe8fbd51892ba36eecf413ad9d6bf082a9d975164",
-  "scenario_sha256": "a3718f750bc30f0fd76ec3ad874298cc82a901cc7fa00d9a0ed5033f0e2a8556"
- },
- "28_octagonal_bus_3d_model": {
-  "saved_text_sha256": "bf3023e9264fac9c2e18c918ffc1890920b52e92c1ac5312ae7ef9f23aa47068",
-  "scenario_sha256": "da8f507ad6cff7417ca5493a5b12830b68fc11da75c07989c1c1a33c09cd5a0d"
- },
- "29_roe_formation_helix": {
-  "saved_text_sha256": "fc4cdcd3122962ffe96c1747b311c29694b870118617c188e0b73d41b4ac1d62",
-  "scenario_sha256": "c8144729f06b0e8ec414bf7113803cb4d4802dc9ae9259ee1113c3de6b9de2d9"
- },
- "30_mars_optical_navigation": {
-  "saved_text_sha256": "c100d8c7b5b67601d29bd0b9ea7b22e9a9b283ce6cbe765f864bc4c6d118776c",
-  "scenario_sha256": "b3ec695a6d0c4eaaf1005f7cc6490c59c06fe27b471e72c009a4122665e24b4b"
- },
- "31_eros_landmark_navigation": {
-  "saved_text_sha256": "b1df52f2bc44a6431c1ec95fdd7bd23da94fafc49482bed0cb792a766767d927",
-  "scenario_sha256": "74a08469a66fa758cee3c4b773b71b8328f1696fbbf16eabbd21d529d1fb1871"
- },
- "32_smallsat_design_checks": {
-  "saved_text_sha256": "b5481232832ce8a68bc82df003c2ed9634ae62be815625c3b5446e90d509ee8d",
-  "scenario_sha256": "c22bd9b8848638d7881686739fffb4723b8f53c684689f3beda5fd073808dce6"
- },
- "33_microsat_thermal": {
-  "saved_text_sha256": "fe144dde7619e841ec82b0fe76556d1ad845b479080eb85e665b22542c904973",
-  "scenario_sha256": "a94f52d540b51c975e5afe6fa75df942b4accc4ba0af9f72ad28a7127b3f46ca"
- },
- "34_microsat_flexible_thermal": {
-  "saved_text_sha256": "dd060ba37c64352c8fcfe913295537523e5e18dd755070e8e6b053a47f6a9271",
-  "scenario_sha256": "2fb7817e624086607803141a495028b889577725b1dc3ea75be4d2164e6950ef"
- },
- "35_eo_operations_week": {
-  "saved_text_sha256": "aba8efefabda44d19799e8ff9a303f3cb1487b84c07f612a11803af6493fa9a6",
-  "scenario_sha256": "852f538c519a1d438b6425f990e91c87492413c57839dee6b6afb58f8f992b52"
- },
- "36_constellation_operations": {
-  "saved_text_sha256": "02c488fd58ad2a6cff4d5f49f1a98c122a885bf837e666471fbb0fcc43897643",
-  "scenario_sha256": "c98c70759a90eb9cd0599980de1cad3a3ef7b9f0af7e7deee521c720345cd060"
- },
- "37_monte_carlo_requirements_and_sensitivity": {
-  "saved_text_sha256": "b2013afd068dea9f79c20dc06d6e007cd7c680a9e3912d54b719a60cc4e900fc",
-  "scenario_sha256": "249338707566e2f0010be78b2c0aeb6b78f2e5ea45319a77caa032b8a7ef3993"
- },
- "38_budgets_equipment_power_mass_propellant": {
-  "saved_text_sha256": "60a4ede25b92e39cd6656e6bf4af92a496f7809cfcd2922e837bfc254a2814f9",
-  "scenario_sha256": "d9221906adac69e31a5f4285a2f9da3cb7154c126d24c52b03cf0e1bb874f343"
- },
- "39_orbit_inputs_tle_and_state_vector": {
-  "saved_text_sha256": "b400489b7d79369cfd9b87ad748f850752116c52c84163b1a159221d614ae000",
-  "scenario_sha256": "a5adf6fa4377e816b6405b5860e137df63792fe0f8edec159330cb27a974d79b"
- },
- "40_continuous_low_thrust": {
-  "saved_text_sha256": "c00e36bc3d6d5a42c54e1b29e2f377837cb5e841b349e0d41f1f5f5632bd11a2",
-  "scenario_sha256": "ed52ac58652d33f43bd60f31401106dd53fe158e7395eacbf09e9be749277a6e"
- },
- "41_velocity_pointing_with_navigation_errors": {
-  "saved_text_sha256": "3865aacd5fd663774dd5a5d945eebb5fb0737fa0385db8c45bbb6111543ec90b",
-  "scenario_sha256": "9a12d45d22498ec0a6105fda7c251dc464f9e2bc701725e582ff9e08db19c121"
- },
- "42_tabular_atmosphere_and_lifetime": {
-  "saved_text_sha256": "e6b9ae7bff612186b03412339305b294872a65308359eb941218eda6bd0a834f",
-  "scenario_sha256": "fdecf300c6ebd022b56940e14359976fcc0b2409795fa0e77cdb9ccb1ecf00de"
- },
- "43_3d_model_cylinders_spheres_and_mesh": {
-  "saved_text_sha256": "09483cb25dbd00ed32f7eb6b71aded27de7a8199f534bed47f96e220505872ec",
-  "scenario_sha256": "4b2a9e09ca52757109bda55a2ad65532290a7b3d2971a1d964e77e7dba05b4f5"
- },
- "44_monte_carlo_attitude_inertia_rate_srp_density": {
-  "saved_text_sha256": "aef16b59430914feb7c195b903cdb6eef029970b59f90db7e4e6b52d801dba59",
-  "scenario_sha256": "16963bd7d86bf6bda5ec84dcef96be9995b798a2a48b778489f7087e64ed1ae2"
- },
- "45_solar_activity_past_104_days": {
-  "saved_text_sha256": "db40eae19991a02b20f60276bae0dfe0fa6b0568aa27973fd750f56a11f6709f",
-  "scenario_sha256": "34ef47bfb7e1f9d841d94260e9a7e024cc13f39841bc051aa3b343771dabccfe"
- },
- "46_mission_sequence_control_flow": {
-  "saved_text_sha256": "b3369415f8bf07554ebe1e3bb8fbb4065358a5b6016ef88135fef35c05640734",
-  "scenario_sha256": "7012d9d7fb653f25efba5d6861a744a8525972430cc039c0d42b125abf6bec03"
- },
- "47_sensor_faults": {
-  "saved_text_sha256": "f6cd6a9c946c733651648945aaf82a6227adf4214bacee9b941e37184cc6e075",
-  "scenario_sha256": "aaefbbefe30e6b46b14636447c9aa057e7d8ed96f49bd74414636489337e6f4e"
- },
- "48_eo_detailed_thermal": {
-  "saved_text_sha256": "fa2b85f5329b8a74adb5956f89d905e23dc53d8e7c7d5b9c4db71a10eb5e41a5",
-  "scenario_sha256": "41e18e029b5a0112fb119d0452a48725ac45bbf7e3dd6fb6e7fd69c39449681d"
- },
- "49_relay_crosslinks_and_doppler": {
-  "saved_text_sha256": "bb91a88f8594d920715deae836faf46849f502bc4e94fb20212a147dc5bed6e2",
-  "scenario_sha256": "ce90145045f06a378461e8f2b252d8582e97bcc0c36b80a8c5093caf86719275"
- },
- "50_sun_earth_l2_halo_orbit": {
-  "saved_text_sha256": "e70e4cf42a5c06593aba2637215e9b106af8fd4e45a8c680df0913c81080379b",
-  "scenario_sha256": "48c21c07224257f62936b66aaae748f253846e06f7c162f35570815f91e3852a"
- },
- "51_sun_tracking_solar_arrays": {
-  "saved_text_sha256": "9fcf880a93af6b5ba2366ded9f1148d0a330a84d58e603f84a0acb31b180eca2",
-  "scenario_sha256": "442d457006f36f773029d9e4f1dc1c6eee88d994cc629718ccf0f4e155dea760"
- },
- "52_microsat_detumble_after_separation": {
-  "saved_text_sha256": "216eb3dc621db40b592c431b29a7c2d809c35b757fd295177729d733d2adaa0c",
-  "scenario_sha256": "3f1a60196a1709a7bc4424b4f59ac6533dbd2a928f35229e6c218fd0e15ce560"
- },
- "53_robotic_arm_catches_a_satellite": {
-  "saved_text_sha256": "1613f0588cc13d98c008e9381b0363370c6eec966ede77b8ae85446d2098b042",
-  "scenario_sha256": "1e5cb9d02c3adad8f87282dd0cc541c1ec7eca3aeb86dcf98d91ba33246d075f"
- },
- "54_separation_and_solar_array_deployment": {
-  "saved_text_sha256": "823b9805beb7e11f11825256e1ec41b4c24c553b90e615d4ea04785d9b7a331a",
-  "scenario_sha256": "0a14683a58a7f54e7e5826f1c54b9aa4710737a3640988118db28fbf31340373"
- },
- "55_earth_observation_payloads": {
-  "saved_text_sha256": "d4e33eb05e4d6b1924b5d8e6e3e1f7b32a09e803132f53df6a4730eb3bec0805",
-  "scenario_sha256": "6a6dbf17dba726ba03a9d46ea38a43531e19e27ea922eedc5443f72bba2a250e"
- },
- "56_flight_software_modes_with_cfs": {
-  "saved_text_sha256": "97e2b765cf2062938d027f3f323dc0bbb75ebd5353e466c6ebd6724a37f645c0",
-  "scenario_sha256": "7a32cdaf93142e2f2ad92728fd0c26608325188f8d4a340efa123908ef362697"
- }
+  "01_two_body_circular_orbit": {
+    "saved_text_sha256": "70424ef3b01339a886968d8d42bddebf9809658258f9f690088f1ed400a8c7b5",
+    "scenario_sha256": "e23ad5d03d5a3b3870a367649876ff659ef5bf957fd925df6e7ebb98950f751b"
+  },
+  "02_elliptical_orbit_with_perturbations": {
+    "saved_text_sha256": "2c9f0984bb02702f405566e47a9d93e7628b4fc43cff3e6ab70d31c55039d397",
+    "scenario_sha256": "fd9b9086b025e1748c3484ae18c01c119181fe5ec68f9a281c553399b3a61aa0"
+  },
+  "03_geo_station_keeping": {
+    "saved_text_sha256": "34f8bd6f013ce59fd2af122dfd7e2925d84960d7566ddefd3eea9484b3758953",
+    "scenario_sha256": "e498b9c041c0dbe7bd2f8a71e1455376d2b4dc9caf82c12dd760ad9d1c47fd06"
+  },
+  "04_walker_constellation": {
+    "saved_text_sha256": "5ca7645f364b5ee938822d58d6018eee7f689fc317ac6d563e8785a0839c9beb",
+    "scenario_sha256": "76bddb6c5e624bbdaa12e1f88ebb44640f944f70fcd9a3d3b737bf5492e1d233"
+  },
+  "05_formation_flying_phasing": {
+    "saved_text_sha256": "124d6bb4c5b74ae7f9f49551014bdb1215e85003989bf793c5d3933bdfd3d11f",
+    "scenario_sha256": "21bd882dc5b8d2ad6bf4b077623aa95ec716731b6cf86644957c339a4e141976"
+  },
+  "06_attitude_pointing_basic": {
+    "saved_text_sha256": "94007d36b869452fa7193fb21e314d68c5bb7e79d429d43a085432d1a7a6d45b",
+    "scenario_sha256": "d3473b3e02a78b6c663c3aac6be94033e6039024bec6a670a1f9f1492d59897a"
+  },
+  "07_attitude_pointing_with_adcs_hardware": {
+    "saved_text_sha256": "997f256180453a9bd63c4b1038fe2bae3243d49eb515d856b35f028731e41b58",
+    "scenario_sha256": "a59545d7768bd8a1aed35fdd04390c59abba692efa8d8fcc065e269b02140ceb"
+  },
+  "08_mission_sequence_orbit_raise": {
+    "saved_text_sha256": "5cbc953133f2f0dd97d5b614d06546475935c9773843a1e1bbae1cd36b667f09",
+    "scenario_sha256": "7b27cbbb18153de48fa616ad373fa89783c5c1450bc8506374c0e9221c2f52de"
+  },
+  "09_monte_carlo_dispersion_analysis": {
+    "saved_text_sha256": "5fd0f6243c7c58725aeb3789aa0bd7f5318d1ab6379d33d5766e875913336843",
+    "scenario_sha256": "a72eba3094a74cfd4ea8b56c7256f6b05283c82ed7fbc61ed97825d21e4b529e"
+  },
+  "10_gravity_gradient_torque": {
+    "saved_text_sha256": "ab75c989ba88ab850adb28dcee40a91854b073c29138aa57e4ab698b4fd542ac",
+    "scenario_sha256": "36596bb90bcb6f5a4de2624b52fd3774f611d32527717c281d39e57a0818f563"
+  },
+  "11_thruster_attitude_control": {
+    "saved_text_sha256": "1371c1969f51b3d0f7cc41967af9f6c6df39c6a91056444fd94fc3b32d948a59",
+    "scenario_sha256": "be62747d5c7d273b9e093ea0a671516c3649d467f45fdd6cc108c9fcb71f4bea"
+  },
+  "12_reaction_wheel_momentum_dumping": {
+    "saved_text_sha256": "631ebc5d898ce50611338f9613179d378c33cfb22ad5120fa50518c8a1e76d5d",
+    "scenario_sha256": "43617f661ee2a1caf4c88abe93c52c8a4f1797c39880f2a1f2f887189c0b2fe7"
+  },
+  "13_magnetic_torque_rod_momentum_management": {
+    "saved_text_sha256": "8348e738d26547c850e14cc05c929a4df77e8434562f57b614395b2d1bb71b38",
+    "scenario_sha256": "df3cb7ac4569c1aff0e66287483a0545c27b3f70db4fa3af4f3fa14ce3b9519d"
+  },
+  "14_css_sun_heading_estimation": {
+    "saved_text_sha256": "3746d1864d754501a467b736dfcb074ed22c05501b22b8ff0097a88f32cf78e8",
+    "scenario_sha256": "85793fde950c760d688906de628188a4c7ae0001cf5f7d9f9e2ca4a9908ec223"
+  },
+  "15_celestial_body_pointing": {
+    "saved_text_sha256": "6011f8bad8e96237b16f1a6527f6fed9b2fe5c4928c962b2101e137acc666d4b",
+    "scenario_sha256": "6164060f5446359d6edf9ef81c04fef3cc312ccf7afa54e7826dfdd665854e17"
+  },
+  "16_lambert_transfer": {
+    "saved_text_sha256": "909616b1d52886062825f69975cd031f226882ec4377e87a2e6e97386bf4fb3b",
+    "scenario_sha256": "980e59baf03287329af7165b63fcd8a7231e8ef51d430a200ac8dd44c0e9aa7a"
+  },
+  "17_fuel_tank_depletion": {
+    "saved_text_sha256": "8159a23b5722fce64bc234d963852ad97d8dcc0203782043b8bb7d4be93a3898",
+    "scenario_sha256": "6cb85e12ecb1dafa79aee3ade53021114c16b18b0a058dee73e6d4eed638a1ba"
+  },
+  "18_leo_station_keeping": {
+    "saved_text_sha256": "bcf67c93a8d1b9c18e1eecb3a635903be1d9b869490a78683ec5f290a6587dcf",
+    "scenario_sha256": "837f5744248c91293b6f13d6acd61c889489686bd53159f5e36844b4b2ad435c"
+  },
+  "19_sun_pointing_comms_link": {
+    "saved_text_sha256": "82c283528d537ee1ab0ad21f38d04dfc712c7cb5a1fc8b43ea13acce83a4ad6f",
+    "scenario_sha256": "7df324742a31e0f285e1dd8c3dacbff5bd00d05f632cff8465859c3342105948"
+  },
+  "20_thermal_simulation": {
+    "saved_text_sha256": "ca8cbe4d28a7f9c81191dff5337c91db4e84bb0b1ff668c69cce02cbf00e167a",
+    "scenario_sha256": "0eb189825d8fa37ec503afb81be1bf31e458f3d134004bc5283c9687c9112cb7"
+  },
+  "21_disturbance_torques": {
+    "saved_text_sha256": "93695158f3ed821570d7e553a6f8e514055ce710f83a0ab8d9d2f26018cb216d",
+    "scenario_sha256": "77e998072b2c52080cd7e7d30b557321fd780653be414c778601d1a682433c30"
+  },
+  "22_starter_first_leo_satellite": {
+    "saved_text_sha256": "8162cb3c0e4f21bc5fa292ed0798777f726ee97be87cefe0fb4bf2c349e0dfd4",
+    "scenario_sha256": "6b4db7139c4c8c9c731c48b7f2af2decb168fd43a77ee43e67d4235ef750bc7f"
+  },
+  "23_starter_complete_small_satellite": {
+    "saved_text_sha256": "bbf3f93afef253e2cf7741952a0d0ae2bf7695ed48b3eb1c85244077051df65b",
+    "scenario_sha256": "4cf9931086a91ac5b8d687f09ab918703531650ce5ae16c73ceefe68fc288a69"
+  },
+  "24_formation_mean_element_control": {
+    "saved_text_sha256": "e98eba5657a521e60898d1b9b7839e01a57bddbd3a2287f980addaae116758b1",
+    "scenario_sha256": "b7b60f8d91807932c3e2039f992ef4df624e7bf7c8413dbbc52453523870a04c"
+  },
+  "25_monte_carlo_orbit_and_drag_dispersions": {
+    "saved_text_sha256": "8376494eadeca6a003f35536219616370cc9432221b574978d8c74555daf2d8c",
+    "scenario_sha256": "d89be95157db7f29056a99bd6d8002d322a53f04132d1e6f00f83dc36b65f6d0"
+  },
+  "26_earth_observation_data_downlink": {
+    "saved_text_sha256": "ae9a31ffa3f7ec07f2cc9abc5cabf4c02f4911a95cbbd42f611c0794ad55b389",
+    "scenario_sha256": "93a5bb3451e5fc6857ccaa8213321288c22fddfdc2198ff0ad7eb57dbb9dbe11"
+  },
+  "27_flexible_solar_arrays": {
+    "saved_text_sha256": "eb26e4193513c355a06c52ff37c5340327d2ac462518e97828a9e3089a569377",
+    "scenario_sha256": "ba834b9ae11bff1832960a8bba467761e5065449313a066b598f8a86e68b0b87"
+  },
+  "28_octagonal_bus_3d_model": {
+    "saved_text_sha256": "07203c84749afaf9c17770af4427d6dbfbec09a7d4ea49465b52b9d3ed45282c",
+    "scenario_sha256": "ff4cdd59a78605fefc0b8146f21c8e6f1e3f133c0a12ea3ad698a7c3803bf54d"
+  },
+  "29_roe_formation_helix": {
+    "saved_text_sha256": "267c75c00b99e4843cc61317efdbc460411fe07e5fcb7e746431d35013e94f81",
+    "scenario_sha256": "d877f75b0b730b8275691d1fc42e9fed40ffa08ec0e64aa58623a9f93138d0ea"
+  },
+  "30_mars_optical_navigation": {
+    "saved_text_sha256": "dbaaa1f419d69a927a0b2821c6a962290e734bad3b290dd06e23cbb8011fd677",
+    "scenario_sha256": "0166eeb27e2de8a8d9851ae4834164cace5857e382ff96e779e1455e57dbd947"
+  },
+  "31_eros_landmark_navigation": {
+    "saved_text_sha256": "fe9a0803cc6e5aff911e8e1377da1e1b09ea3ee1628f811746fb542284efc658",
+    "scenario_sha256": "28cd49cb6c7f89c74c7fb9ab9cf4af842b751ffa577c86ea60f36f544aeb5df0"
+  },
+  "32_smallsat_design_checks": {
+    "saved_text_sha256": "330073211a56eeecc78b8410e72372f5eb5f94eb9c9e7b93f308bee6d505222c",
+    "scenario_sha256": "94a0f4d6a654a852674d5e25ad5d693bb86bf83fedd6f03904549bd88b79c088"
+  },
+  "33_microsat_thermal": {
+    "saved_text_sha256": "d080cc6201c74c9f57f3a33fb593c631a7ad70903460d2e38753476e31607820",
+    "scenario_sha256": "31c482cc2970a017649eda0b1816a93380d5204e821a713dd289eb7e49af226c"
+  },
+  "34_microsat_flexible_thermal": {
+    "saved_text_sha256": "230df2916fcf26c4df61380edbd8b825f8d2be8505cbbe239a22f91bccf414b1",
+    "scenario_sha256": "a2da9a29667937e501a7a5cf29ac19cca6d01dc0ca7c3348c4c2e1edd0526180"
+  },
+  "35_eo_operations_week": {
+    "saved_text_sha256": "7144773453bdd41d1b924cd6838dc56e7dc2010b3aca5c9a11a4ccce09b18cef",
+    "scenario_sha256": "f87357de55f5c6f7729f36e6936c16efe7bbd5e8d6669641c8d96067b9fce380"
+  },
+  "36_constellation_operations": {
+    "saved_text_sha256": "31f0e2402e28a1e2edf7cd1b8752a5b8295167dea07de71a5cb2fa4d1e5a2476",
+    "scenario_sha256": "2878c81084d3648bf982190a0bf2c9a2b26b934b4133aeca0c6123796c01236a"
+  },
+  "37_monte_carlo_requirements_and_sensitivity": {
+    "saved_text_sha256": "4aabb039ee32d423c39bdbaf3e23164a9bdef71ac8d0c508989fd53555020e71",
+    "scenario_sha256": "8bb986f76f2c7fedca790b51c86e08efe4685ed04d2a8802f0b23fb0c81f83b5"
+  },
+  "38_budgets_equipment_power_mass_propellant": {
+    "saved_text_sha256": "a6bc6c869854950b75c378de87584781ff66e5fddf7598ce4d1ffda206bbe814",
+    "scenario_sha256": "d098f9f75847fd790f57bcb4f55660762bf5c145845c624b9da6de2b835d74c7"
+  },
+  "39_orbit_inputs_tle_and_state_vector": {
+    "saved_text_sha256": "a07d292eeb3a56fc093281369e18b037e40e7035a0ad925b02a82373eb145639",
+    "scenario_sha256": "b6094fe1460ae1bb2b37c48e8104fccd29df5ba1db798a4c8c1c8fb1fc3473b8"
+  },
+  "40_continuous_low_thrust": {
+    "saved_text_sha256": "8d8ccbb4de1ae72235c14c5446192b994acc4efd5b5500566e9e132188967a00",
+    "scenario_sha256": "00933dd455b6300e31db1f9193f17a6fb5331e7352b8931b5ab9d66ca26220e6"
+  },
+  "41_velocity_pointing_with_navigation_errors": {
+    "saved_text_sha256": "33effad9f18d9e976ebc15b580a4369217a58805e5c45bf69f43afad74689c44",
+    "scenario_sha256": "3d4693b22aa4a20c04161c3dbd98ff8625098bb713fc912d0f0d5aa95d5468eb"
+  },
+  "42_tabular_atmosphere_and_lifetime": {
+    "saved_text_sha256": "cac3bf94bffd8bb9b7891e307cc22f62eb7c8d694bd9e9f21aced23c3bb3dfe0",
+    "scenario_sha256": "67276bd866c10e1bf9840a0f55bc19359b601ca988fcfd1486a1d563f810b424"
+  },
+  "43_3d_model_cylinders_spheres_and_mesh": {
+    "saved_text_sha256": "a4770e46725fc8b1f38a32b0c56d8b37105d10442d9d35f05e53eed2736d2565",
+    "scenario_sha256": "368760b88725b337891761d4363d575baf319c48f8dcba18d7de7240b0a559f5"
+  },
+  "44_monte_carlo_attitude_inertia_rate_srp_density": {
+    "saved_text_sha256": "7cc0e7010218880f0b76ab1e94be6bad3cd0acf8a745c795badf0c47cd18c9b5",
+    "scenario_sha256": "fa9e15d55e89449b115e30ce1b4ce8fa4014828c502938f8ed68a0e92f1fb298"
+  },
+  "45_solar_activity_past_104_days": {
+    "saved_text_sha256": "08b9e7262261dd98aac3f07516e23adc072a87db6258b61f158e2396a3b0265b",
+    "scenario_sha256": "dc153dc25592db9a6e25cbb7678d0cf342dc125c724d62b828c280dd96057c04"
+  },
+  "46_mission_sequence_control_flow": {
+    "saved_text_sha256": "29fb20ba1862d14b26a4dd5b50a311e7de0ce298d08c054a312c756e33a12e77",
+    "scenario_sha256": "aab1bab224994c0fa91d0ad110e4ec7048de1e7ec97044e06ec2a70907048fb9"
+  },
+  "47_sensor_faults": {
+    "saved_text_sha256": "30e3d59428eba6e1c8759b6a628b5eae32d55c7f42374b6cc44d6cfa6526071d",
+    "scenario_sha256": "361f00970cd21976b2ac75a1dd2754b539a0a05232f6feb3664656cccc80339f"
+  },
+  "48_eo_detailed_thermal": {
+    "saved_text_sha256": "b060a0932fa4de14676d54c17a8ff2c0ce7c8009682d3a70797ba324c3104c3d",
+    "scenario_sha256": "5f0a311a44e1f9db2dd3b23047f93a6b0b83a3ba5945aa3d36e876df8a1198b1"
+  },
+  "49_relay_crosslinks_and_doppler": {
+    "saved_text_sha256": "26456ae4ae36ddcc9039625f637959985182d05f31be1167dff108a9bdf32e8a",
+    "scenario_sha256": "7d3f20478c0d90e06aa6d1d83da955c1e12a2b1c5cfa60ff225e36fd99a6239b"
+  },
+  "50_sun_earth_l2_halo_orbit": {
+    "saved_text_sha256": "1e60975cea0995ab3d326e43c75ca0edb8e249d27437e6bca4b0aa4f0d719e10",
+    "scenario_sha256": "bce4b002afc42180eea4ece1c3f50efdf785bdc0c05809d2b144c5a777104b54"
+  },
+  "51_sun_tracking_solar_arrays": {
+    "saved_text_sha256": "4fa74be40298613e2edca949b9fc732b58c49fda2af15ea584d784f43c288a1a",
+    "scenario_sha256": "e85a4eb89294f4dbe8aa4dfbcfefc92055c7de293bd3f4ad5a6edf5d7d52c51e"
+  },
+  "52_microsat_detumble_after_separation": {
+    "saved_text_sha256": "b8703d8bce54f29af3b59d0b1c1a0459bf2c29d5dbc9e2719200a100b00e35cc",
+    "scenario_sha256": "a9042b7c12653fedbfd702f8834f6ac2f2941e9f831afc099df71381a0160342"
+  },
+  "53_robotic_arm_catches_a_satellite": {
+    "saved_text_sha256": "d89f639940edeb618ecd778db9f2895b01d57ff08df8c5475e1e62f3f7a971dc",
+    "scenario_sha256": "f75ddac6b894d99f9a9f6a80797f362429a46ff4f27af6107366c457935ba447"
+  },
+  "54_separation_and_solar_array_deployment": {
+    "saved_text_sha256": "5d356e4f5e124958c4a1ea20312cfe3c8dea758c0863cbb5b1c8ac3ed7591255",
+    "scenario_sha256": "3b7172d00fe194dccc6cafc0b87800937714525b5466f06854ce4c4dc5772e9c"
+  },
+  "55_earth_observation_payloads": {
+    "saved_text_sha256": "f38ccddd9eeb2590ff46459f2104688ab01f1d82720c208473cb3b825e0e6a0e",
+    "scenario_sha256": "ba097aaff98fcf8d0b5c3ba25ffbdd4eaaf58683cca31099527c252b4be3a90e"
+  },
+  "56_flight_software_modes_with_cfs": {
+    "saved_text_sha256": "493474626ed74cc5db50a2ecf55ae64fc7a36cc92636a08e0c5e3cd3837f0f44",
+    "scenario_sha256": "deee8aa8d1295fd665de0cb728af40837d1fe74bbb861688f8068dff44781dcb"
+  },
+  "57_rate_limited_turn_with_a_steering_law": {
+    "saved_text_sha256": "62b315169d92d8b354892483194c51f1b6acd90ae1627c8092768435bf4e96fa",
+    "scenario_sha256": "e8601a330300953b9b4107db5545d42259b61fa5f8fe7051e052582fd7700557"
+  }
 }

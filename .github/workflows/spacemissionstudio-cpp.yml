@@ -19,10 +19,13 @@ on:
       - "SpaceMissionStudio/spacemissionstudio/engine/docking.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/fsw.py"
       - "SpaceMissionStudio/spacemissionstudio/engine/joint_loads.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/designed_controller.py"
+      - "SpaceMissionStudio/spacemissionstudio/engine/controller_extension.py"
       - "SpaceMissionStudio/spacemissionstudio/native.py"
       - "SpaceMissionStudio/spacemissionstudio/model3d/raycast.py"
       - "SpaceMissionStudio/spacemissionstudio/thermal/**"
       - "SpaceMissionStudio/spacemissionstudio/ground_link/**"
+      - "SpaceMissionStudio/spacemissionstudio/fsw_export/app_modules/**"
       - "SpaceMissionStudio/spacemissionstudio/cfs/**"
       - "SpaceMissionStudio/spacemissionstudio/sil/**"
       - "SpaceMissionStudio/spacemissionstudio/commands/cfs.py"
@@ -134,6 +137,10 @@ jobs:
             cpp/tests/test_sil_exchange.py tests/test_sil.py tests/test_sil_commands.py tests/test_sil_trace.py \
             tests/test_fsw_starters.py -q -n auto -p no:cacheprovider
           python -m pytest tests/gui/test_ground_link_window.py tests/gui/test_cfs_window.py -q -p no:cacheprovider
+      - name: A user's own controller in Basilisk
+        run: |
+          export SMS_CONTROLLER_LIBRARY="$RUNNER_TEMP/site/spacemissionstudio/_native/controller"
+          python -m pytest cpp/tests/test_native_designed_controller.py -q -n auto -p no:cacheprovider
       # Two ground tools with the files that the app writes for them (decision GL-48). They are downloaded for this
       # test and are in no package. AIT-Core needs an older Python than the app.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
@@ -251,7 +258,8 @@ jobs:
           python -m pytest cpp/tests/test_native_pages.py tests/gui/test_spacecraft_editor.py \
             tests/gui/test_field_*.py tests/gui/test_form*.py tests/gui/test_typed_units.py \
             tests/gui/test_data_handling_editor.py tests/gui/test_budgets_kept.py tests/gui/test_model_editor.py \
-            tests/gui/test_model_face_optics.py tests/gui/test_dialogs_fit_the_screen.py -q -n auto --dist worksteal \
+            tests/gui/test_model_face_optics.py tests/gui/test_dialogs_fit_the_screen.py \
+            tests/gui/test_template_recreatability.py -q -n auto --dist worksteal \
             -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 --durations=15
 
   # MSYS2's UCRT64 environment: GCC and Qt without Visual Studio (decision
@@ -335,6 +343,17 @@ jobs:
           SMS_STEP_MODULES_LIBRARY: C:/sms-native/spacemissionstudio/_native/step_modules
         run: |
           python -m pytest cpp/tests/test_native_step_modules.py tests/test_planet_rotation.py -q -p no:cacheprovider
+          exit $LASTEXITCODE
+      - name: No Microsoft runtime file in the user's own controller
+        env: *msys
+        run: python cpp/tests/windows_dlls.py C:/sms-native/spacemissionstudio/_native/controller/_designedController.pyd
+      - name: A user's own controller in Basilisk
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        shell: pwsh
+        env:
+          SMS_CONTROLLER_LIBRARY: C:/sms-native/spacemissionstudio/_native/controller
+        run: |
+          python -m pytest cpp/tests/test_native_designed_controller.py -q -p no:cacheprovider
           exit $LASTEXITCODE
       - name: The ground link's packets in Basilisk
         if: ${{ !cancelled() && steps.native.outcome == 'success' }}

@@ -321,7 +321,7 @@ def _attitude(args: argparse.Namespace, scenario, project) -> int:
         scenario, project, args.scenario, compiler, expect=expect, run_commands=args.run_build_commands))
     if isinstance(result, int):
         return result
-    program = result.programs[attitude.PROGRAM]
+    program = result.programs[attitude.program_of(project)]
     print(f"{'reused' if result.reused else 'built'} {project.id} for {project.spacecraft}: build key {result.key}")
     print(f"program {program}")
     print(f"SHA-256 {file_sha256(program)}")

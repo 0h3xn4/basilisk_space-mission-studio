@@ -46,7 +46,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from spacemissionstudio.schema import (  # noqa: E402
-    arms, budgets, cfs, command, contact, docking, firmware, flight_software, formations, ground_link, links, model, operations, payloads,
+    arms, budgets, cfs, command, contact, designed_controller, docking, firmware, flight_software, formations, ground_link, links, model, operations, payloads,
     scenario, thermal)
 from spacemissionstudio.schema import records as records_schema  # noqa: E402
 
@@ -106,7 +106,7 @@ def _docstring_args(cls) -> dict[str, str]:
 def build() -> dict:
     """``{record class name: {field: comment}}``, sorted."""
     records = {name: cls for module in (scenario, arms, contact, docking, model, formations, links, records_schema, thermal, budgets,
-                                                   operations, payloads, firmware, flight_software, ground_link, cfs)
+                                                   operations, payloads, firmware, flight_software, designed_controller, ground_link, cfs)
                for name, cls in vars(module).items()
                if inspect.isclass(cls) and dataclasses.is_dataclass(cls) and cls.__module__ == module.__name__
                and (module is not flight_software or not cls.__dataclass_params__.frozen)}  # its catalogue is not in a file

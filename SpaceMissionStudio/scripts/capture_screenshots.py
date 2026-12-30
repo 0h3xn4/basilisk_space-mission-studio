@@ -210,6 +210,11 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     save("flight_software_tab.png")
     capture_modules_and_modes(window, out, spin)
     capture_firmware(window, out, spin, wait)
+    open_template("57_rate_limited_turn_with_a_steering_law.json")
+    capture_controller_test(window, out, spin, wait)
+    open_template("07_attitude_pointing_with_adcs_hardware.json")
+    capture_controller_design(window, out, spin, wait)
+    capture_own_control_law(window, out, spin, wait)
     open_template("19_sun_pointing_comms_link.json")
     capture_sun_outages(window, out, spin, wait)
     capture_thermal(window, out, spin, wait, open_template)
@@ -523,6 +528,111 @@ def capture_modules_and_modes(window, out: Path, spin) -> None:
     spin(TOAST_S)
     window.grab().save(str(out / "modules_and_modes.png"))
     print(f"wrote {out / 'modules_and_modes.png'}")
+
+
+def capture_controller_test(window, out: Path, spin, wait) -> None:
+    """``controller_test.png``: Attitude › Controller test for template 57:
+    a turn of 110 deg with its steering law and with the standard
+    controller."""
+    page = window.attitude_workspace.controller_test_page
+    window.show_view(page)
+    page.turn_spin.setValue(110.0)  # [deg]
+    page.band_spin.setValue(2.0)  # [deg]
+    page.run_test()
+    wait(lambda: page._worker is None and page.result is not None, 300.0, "the controller test of template 57")  # [s]
+    page.table.view.selectRow(1)
+    spin(1.5)  # [s]
+    window.grab().save(str(out / "controller_test.png"))
+    print(f"wrote {out / 'controller_test.png'}")
+
+
+def capture_controller_design(window, out: Path, spin, wait) -> None:
+    """``controller_design.png`` and ``control_margins.png``: template 07
+    with a controller of the user's own (the how-to's gains and notch, and a
+    low-pass filter), then its frequency response and its spread."""
+    from PySide6.QtWidgets import QScrollArea
+
+    from spacemissionstudio.gui.controller_choice import ControllerGroup
+
+    window.show_view(window.attitude_workspace.attitude_page)
+    spin(1.0)  # [s]
+    group = next(g for g in window.findChildren(ControllerGroup) if g.isVisible())
+    group.combo.setCurrentIndex(group.combo.findData("designedController"))
+    form = group.design_form
+    form.frequency.setValue(0.005)  # [Hz]
+    form.damping.setValue(0.7)
+    form.fill_button.click()
+    for row, cells in enumerate((("notch", "0.1"), ("low_pass", "0.2"))):  # [Hz]
+        form.filters.add_button.click()
+        for name, text in zip(("kind", "frequency_hz"), cells):
+            form.filters.table.set_cell(row, form.filters.table.column(name), text)
+    spin(0.5)  # [s]
+    scroll = group.parentWidget()
+    while not isinstance(scroll, QScrollArea):
+        scroll = scroll.parentWidget()
+    height = window.height()  # [px]
+    window.resize(window.width(), 1240)  # the whole group
+    spin(0.5)  # [s]
+    scroll.verticalScrollBar().setValue(group.mapTo(scroll.widget(), group.rect().topLeft()).y())
+    spin(TOAST_S)
+    window.grab().save(str(out / "controller_design.png"))
+    print(f"wrote {out / 'controller_design.png'}")
+    window.resize(window.width(), height)
+    page = window.attitude_workspace.control_margins_page
+    window.show_view(page)
+    page.spread_button.click()
+    wait(lambda: not page.spread_sheet.isHidden(), 60.0, "the spread of the margins")  # [s]
+    scroll = page.parentWidget()
+    while scroll is not None and not isinstance(scroll, QScrollArea):
+        scroll = scroll.parentWidget()
+    if scroll is not None:
+        scroll.ensureWidgetVisible(page.spread_sheet, 0, 0)
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "control_margins.png"))
+    print(f"wrote {out / 'control_margins.png'}")
+
+
+def capture_own_control_law(window, out: Path, spin, wait) -> None:
+    """``controller_test_own_law.png``: Attitude › Controller test for
+    template 07 with a control law in C beside the spacecraft's own
+    controller: the starter law with twice its rate gain."""
+    import re
+
+    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+
+    folder = Path(tempfile.mkdtemp(prefix="sms-shot-law-"))
+    data = json.loads((TEMPLATES_DIR / "07_attitude_pointing_with_adcs_hardware.json").read_text(encoding="utf-8"))
+    data["spacecraft"][0]["fsw_mode"] = "hillPoint"
+    path = folder / "scenario.json"
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    window.open_path(path)
+    spin(TOAST_S)
+
+    def drive(wizard) -> bool:
+        wizard.create_starter()
+        for job in wizard._jobs:
+            job.wait()
+        spin(1.0)  # [s]
+        return wizard.create()
+
+    page = window.attitude_workspace.controller_test_page
+    shown, window.exec_firmware_wizard = window.exec_firmware_wizard, drive
+    try:
+        window.show_view(page)
+        page.law_button.click()
+    finally:
+        window.exec_firmware_wizard = shown
+    spin(1.0)  # [s]
+    law = folder / "control_law" / "control_law.c"
+    law.write_text(re.sub(r"(KD\[3\] = \{)(.*?)\}", lambda m: m.group(1) + ", ".join(
+        f"{2 * float(gain):.4g}" for gain in m.group(2).split(",")) + "}", law.read_text(encoding="utf-8")),
+        encoding="utf-8")
+    page.run_button.click()
+    wait(lambda: page._worker is None and page.result is not None, 300.0, "the test of the control law in C")  # [s]
+    page.table.view.selectRow(len(page.result.runs) - 1)
+    spin(1.5)  # [s]
+    window.grab().save(str(out / "controller_test_own_law.png"))
+    print(f"wrote {out / 'controller_test_own_law.png'}")
 
 
 def capture_lifetime_sweep(window, out: Path, spin, wait) -> None:

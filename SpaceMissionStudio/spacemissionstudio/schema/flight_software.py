@@ -18,7 +18,8 @@
 """A spacecraft's own flight software chain and pointing modes
 (``SpacecraftConfig.flight_software``; FSW review slice SW-22).
 
-* ``chain``: modules of Basilisk's flight software library that the run
+* ``chain``: modules of Basilisk's flight software library, and the user's
+  own controller (:data:`DESIGNED`), that the run
   puts into the attitude chain of ``fsw_mode``, in this order. Each input
   reads the newest earlier message of its type, so the order is the whole
   wiring: the reference modules (:data:`REFERENCE`) change the reference
@@ -38,10 +39,12 @@ from __future__ import annotations
 import math
 from dataclasses import asdict, dataclass, field
 
+from . import designed_controller
 from .base import ScenarioValidationError
 
 REFERENCE, CONTROL = "reference", "control"
 NOMINAL = "nominal"
+DESIGNED = "designedController"  # the user's own table (schema.designed_controller), a module of the app
 ANY_MODE = "any"
 MAX_MODULES, MAX_MODES, MAX_TRANSITIONS = 12, 12, 50
 #: The pointing modes that write a reference attitude, which a reference module can change.
@@ -129,6 +132,7 @@ _CHAIN_MODULES = (
                  _KNOWN)),
     ChainModule("lowPassFilterTorqueCommand", CONTROL, "Low-pass filter on the torque command",
                 (_TORQUE,), _TORQUE, (ModuleParameter("wc", "rad/s", "cut-off frequency", above=0.0),)),
+    ChainModule(DESIGNED, CONTROL, "Your own controller, from the table in Attitude", (_GUID,), _TORQUE, ()),
 )
 CHAIN_MODULES: dict[str, ChainModule] = {m.kind: m for m in _CHAIN_MODULES}
 CHAIN_MODULE_KINDS = tuple(CHAIN_MODULES)
@@ -161,8 +165,9 @@ class FswModuleConfig:
     """One module of the chain; ``params`` holds the values that differ from
     the catalogue's defaults."""
 
-    module: str  # the Basilisk module (CHAIN_MODULES)
+    module: str  # the module (CHAIN_MODULES)
     params: dict = field(default_factory=dict)  # its values by name; one left out has its default
+    design: designed_controller.DesignedControllerConfig | None = None  # the table of a designedController
 
     def values(self, inertia_defaults: dict) -> dict:
         """Every parameter's value: the user's, else the default."""
@@ -185,6 +190,11 @@ class FswModuleConfig:
                    and p.name not in self.params]
         if missing:
             _refuse(where, f"{self.module} needs {missing[0]} [{known[missing[0]].unit}]")
+        if (self.design is not None) != (self.module == DESIGNED):
+            _refuse(where, f"{self.module} has no design" if self.design is not None else
+                    f"{DESIGNED} needs its table: choose Your own design as the controller in Attitude")
+        if self.design is not None:
+            self.design.validate(f"{where}.design")
 
 
 @dataclass
@@ -272,6 +282,8 @@ class FlightSoftwareConfig:
                 _refuse(where, f"{name} has more than {limit} entries")
         for index, module in enumerate(self.chain):
             module.validate(f"{where}.chain[{index}]")
+        if sum(module.module == DESIGNED for module in self.chain) > 1:
+            _refuse(f"{where}.chain", f"it has more than one {DESIGNED}")
         problem = chain_problem(self.chain, spacecraft.fsw_mode)
         if problem:
             _refuse(f"{where}.chain", problem)
@@ -400,6 +412,9 @@ def from_dict(data, where: str, record, records, fields_of) -> FlightSoftwareCon
     data = fields_of(data, where)
     for name, cls in (("chain", FswModuleConfig), ("modes", FswModeConfig), ("transitions", ModeTransitionConfig)):
         data[name] = records(cls, data.get(name, []), f"{where}.{name}")
+    for index, module in enumerate(data["chain"]):
+        module.design = designed_controller.from_dict(module.design, f"{where}.chain[{index}].design", record, records,
+                                                      fields_of)
     return record(FlightSoftwareConfig, data, where)
 
 
@@ -408,7 +423,8 @@ def compact(section: dict) -> dict:
     parameters only when set."""
     out = {name: section[name] for name in ("chain", "modes", "transitions") if section.get(name)}
     if "chain" in out:
-        out["chain"] = [{k: v for k, v in module.items() if k == "module" or v} for module in out["chain"]]
+        out["chain"] = [{k: designed_controller.compact(v) if k == "design" else v for k, v in module.items()
+                         if k == "module" or v} for module in out["chain"]]
     return out
 
 

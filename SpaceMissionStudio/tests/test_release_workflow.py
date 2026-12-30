@@ -340,6 +340,7 @@ def test_both_installed_apps_deliver_a_run_s_telemetry():
     release workflow and in the workflow that tests the setup program."""
     linux = _step("linux", "Run the installed tool with no network")["run"]
     assert '"$python" -I "$RUNNER_TEMP/check_ground_link.py"' in linux
+    assert "from spacemissionstudio.engine.controller_extension import extension; extension()" in linux  # CTL-7
     assert "sudo unshare --net sh -c 'ip link set lo up && exec \"$@\"' sh" in linux
     for workflow in (WORKFLOW, WINDOWS_WORKFLOW):
         assert 'SpaceMissionStudio\\packaging\\check_ground_link.py")' in workflow.read_text(encoding="utf-8")

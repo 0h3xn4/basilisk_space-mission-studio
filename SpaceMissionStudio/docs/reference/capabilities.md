@@ -138,6 +138,11 @@ constant.
   wheel, and torque rods steady roll and yaw.
 - **Actuation:** idealized, reaction wheels, thrusters or control moment
   gyros (Basilisk's VSCMG with its velocity steering law).
+- **Controllers:** MRP feedback, two steering laws with a rate limit, or a
+  design of your own without code. Your design has gains for each axis, a
+  gain matrix or a state space, with filters and limits. You can also write the
+  law in C and fly it in its own process. The controller test flies a turn
+  with each. Control margins draws the frequency response of the loop.
 - **Sensors:** star tracker, IMU, coarse sun sensor, magnetometer, GNSS
   receiver, fine sun sensor and accelerometer. The magnetometer and the
   GNSS receiver are for Earth only.
@@ -932,7 +937,7 @@ validation runs against GMAT, IERS and SOFA, and the compliance matrix.
   `tests/test_template_claims.py` runs templates 03, 07, 08, 10-14, 16,
   17, 19-24 and 26-47 in Basilisk. It checks the headline numbers that
   their descriptions quote. Template 25 runs in `tests/test_examples.py`.
-  `tests/test_golden_outputs.py` checks that all 56 templates still give
+  `tests/test_golden_outputs.py` checks that all 57 templates still give
   the outputs recorded in `tests/golden/`.
 - **The thermal model** is verified against closed forms, hand
   calculations and Basilisk's own `sensorThermal` module

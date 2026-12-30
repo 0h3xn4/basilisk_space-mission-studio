@@ -22,7 +22,7 @@ Every other feature has a template.
 | Feature | Where | Templates |
 |---|---|---|
 | Orbit only | Scenario › General | 01-05, 08, 09, 16, 18, 22, 24, 25, 29-31, 37, 39, 40, 42, 45, 46 |
-| Full attitude | Scenario › General | 06, 07, 10-15, 17, 19-21, 23, 26-28, 32-36, 41, 43, 44, 47, 53, 54 |
+| Full attitude | Scenario › General | 06, 07, 10-15, 17, 19-21, 23, 26-28, 32-36, 41, 43, 44, 47, 53, 54, 57 |
 | Earth as the central body | Scenario › Environment | all except 30 and 31 |
 | Mars as the central body | Scenario › Environment | 30 |
 | A small body (433 Eros) with polyhedral gravity | Scenario › Environment | 31 |
@@ -74,18 +74,19 @@ Every other feature has a template.
 | `inertial3D` pointing | Attitude | 11, 12, 13, 17 |
 | `hillPoint` pointing | Attitude | 06, 26, 35, 36, 53, 54 |
 | `velocityPoint` pointing | Attitude | 41 |
-| `sunSafePoint` pointing | Attitude | 07, 14, 20, 21, 23, 27, 28, 32-34, 44, 47 |
+| `sunSafePoint` pointing | Attitude | 07, 14, 20, 21, 23, 27, 28, 32-34, 44, 47, 57 |
 | `locationPointing` at a body | Attitude | 15 |
 | Sun pointing that turns to a ground station in a pass | Communications, Comms pointing | 19 |
 | Control gains set by hand | Attitude | 35, 36 |
-| Navigation error | Navigation | 07, 23, 26, 35, 36, 41 |
-| Star tracker | Sensors and actuators | 07, 20, 23, 26-28, 32-36, 41, 56 |
-| IMU | Sensors and actuators | 07, 20, 23, 26-28, 32-36, 41 |
-| Coarse sun sensors, and the Sun heading estimated from them | Sensors and actuators | 07, 14, 20, 21, 23, 26-28, 32-36, 47 (the sensors) |
-| Magnetometer | Sensors and actuators | 07, 23, 26, 27, 35, 36, 41, 47 |
+| A controller chosen for the spacecraft: a steering law with a rate limit | Attitude | 57 |
+| Navigation error | Navigation | 07, 23, 26, 35, 36, 41, 57 |
+| Star tracker | Sensors and actuators | 07, 20, 23, 26-28, 32-36, 41, 56, 57 |
+| IMU | Sensors and actuators | 07, 20, 23, 26-28, 32-36, 41, 57 |
+| Coarse sun sensors, and the Sun heading estimated from them | Sensors and actuators | 07, 14, 20, 21, 23, 26-28, 32-36, 47, 57 (the sensors) |
+| Magnetometer | Sensors and actuators | 07, 23, 26, 27, 35, 36, 41, 47, 57 |
 | Thermal sensor | Sensors and actuators | 20, 47 |
 | Sensor faults | Sensors and actuators | 47 (a sun sensor stuck at its largest output, a spiking magnetometer axis, a thermal reading stuck at a value) |
-| Reaction wheels | Sensors and actuators | 07, 12-14, 20, 21, 23, 26-28, 32-36, 41, 44, 47, 53, 54, 56 |
+| Reaction wheels | Sensors and actuators | 07, 12-14, 20, 21, 23, 26-28, 32-36, 41, 44, 47, 53, 54, 56, 57 |
 | Wheel motor temperature | Sensors and actuators | 20 |
 | Magnetic torque rods and momentum management | Sensors and actuators; Attitude (momentum management) | 13, 21, 23, 26, 27, 33-36 |
 | Momentum dumping with thrusters | Attitude | 12 |

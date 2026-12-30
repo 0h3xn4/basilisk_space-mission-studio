@@ -968,6 +968,35 @@ _SPECS: dict[str, TemplateWizardSpec] = {
             _short_duration_page("A run with cFS takes as long as its simulated time."),
         ],
     ),
+    "57_rate_limited_turn_with_a_steering_law.json": TemplateWizardSpec(
+        template_filename="57_rate_limited_turn_with_a_steering_law.json",
+        pages=[
+            WizardPageSpec(
+                title="Turn to the Sun",
+                intro="The steering law turns each body axis no faster than this.",
+                fields=[
+                    WizardField(
+                        "Largest rate", "The steering law's largest rate about each body axis.",
+                        lambda s: math.degrees(_sc(s).flight_software.chain[0].params["omega_max"]),
+                        lambda s, v: _sc(s).flight_software.chain[0].params.update(omega_max=math.radians(v)),
+                        0.01, 10.0, decimals=3, step=0.05, suffix=" deg/s", hint="Smaller: a slower turn",
+                    ),
+                ],
+            ),
+            WizardPageSpec(
+                title="Simulation length",
+                intro="How long to propagate.",
+                fields=[
+                    WizardField(
+                        "Duration", "Total simulated time.",
+                        lambda s: s.sim_settings.duration_days,
+                        lambda s, v: setattr(s.sim_settings, "duration_days", v),
+                        0.001, 365.0, decimals=4, step=0.01, suffix=" days",
+                    ),
+                ],
+            ),
+        ],
+    ),
     "01_two_body_circular_orbit.json": TemplateWizardSpec(
         template_filename="01_two_body_circular_orbit.json",
         pages=[

@@ -41,6 +41,12 @@ exchange (`sil/bridge.py`), with the same results.
 own build. An install without it uses the Python modules, which give the same numbers and need more time.
 `SMS_STEP_MODULES_LIBRARY=none` does the same, to compare.
 
+`controller/` is an extension of Basilisk too: a user's own attitude controller, a module in C
+(`spacemissionstudio/engine/controller_extension.py`, decision CTL-7). Its source is in the Python package,
+`spacemissionstudio/fsw_export/app_modules`, because the flight software export writes it into its projects.
+`SMS_CONTROLLER_LIBRARY` names the folder of your own build. An install from source refuses a run with such a
+controller until you build it.
+
 | Folder | What it holds | Needs |
 |---|---|---|
 | `core/` | The calculations, and `sms_core`: the same as a library with a C interface, which today's Python app can call | Standard C++20 |
@@ -54,6 +60,7 @@ own build. An install without it uses the Python modules, which give the same nu
 | `link/` | The packets of a link to another program, without Basilisk and without a socket | Standard C++20 |
 | `ground_link/` | The ground link, with a build of its own | Basilisk's `bsk-sdk`, SWIG, NumPy, Python 3.14 |
 | `step_modules/` | The app's modules that work in each step of a run, with a build of its own | The same |
+| `controller/` | A user's own attitude controller, with a build of its own | The same |
 | `cfs/` | The link to NASA cFS: `cfs_message.h` and `adapter.c` in C99 without Basilisk, and the modules of a run | C99; for the modules the same as `ground_link/` |
 | `sil/` | The exchange with a flight software program: the socket or pipes, the frames, the faults, the residuals, the traces and the pace | C++20; for the module the same as `ground_link/` |
 | `app/` | `sms-run-window`: opens a scenario, runs it, draws the results while it runs | Qt Widgets |
@@ -119,6 +126,14 @@ The modules of each step, with the same tools:
 PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/step_modules -B /tmp/steps -DPython3_EXECUTABLE="$(command -v python)"
 PYTHONPATH=/tmp/tools cmake --build /tmp/steps
 SMS_STEP_MODULES_LIBRARY=/tmp/steps/step_modules python -m pytest cpp/tests/test_native_step_modules.py
+```
+
+The user's own controller is built in the same way, with the same tools:
+
+```bash
+PYTHONPATH=/tmp/tools cmake -G Ninja -S cpp/controller -B /tmp/controller -DPython3_EXECUTABLE="$(command -v python)"
+PYTHONPATH=/tmp/tools cmake --build /tmp/controller
+SMS_CONTROLLER_LIBRARY=/tmp/controller/controller python -m pytest cpp/tests/test_native_designed_controller.py
 ```
 
 ## Build and test on Windows

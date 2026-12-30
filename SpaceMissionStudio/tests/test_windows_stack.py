@@ -231,9 +231,10 @@ def test_the_bundle_takes_every_cpp_library_and_tries_it(bundle, tmp_path, monke
 
 
 @pytest.mark.parametrize("name, module, check", [("ground_link", "sms_ground_link", "_EXTENSION_CHECK"),
-                                                 ("step_modules", "sms_step_modules", "_STEP_CHECK")])
+                                                 ("step_modules", "sms_step_modules", "_STEP_CHECK"),
+                                                 ("controller", "designedController", "_CONTROLLER_CHECK")])
 def test_the_bundle_takes_an_extension_of_basilisk_and_tries_it(bundle, tmp_path, monkeypatch, name, module, check):
-    """An extension of Basilisk is a folder; a release before it has none (GL-28, STEP-1)."""
+    """An extension of Basilisk is a folder; a release before it has none (GL-28, STEP-1, CTL-7)."""
     folder, target = tmp_path / "built", _bundled_app(tmp_path / "py")
     (folder / name).mkdir(parents=True)
     for library in bundle.NATIVE_LIBRARIES:
@@ -269,6 +270,16 @@ def test_step_modules_that_the_app_cannot_use_stop_the_bundle(bundle, tmp_path, 
     monkeypatch.setattr(step_modules, "extension", step_modules.extension.__wrapped__)
     with pytest.raises(SystemExit, match="C\\+\\+ modules of a run's steps"):
         exec(bundle._STEP_CHECK, {})  # noqa: S102 -- this checkout's own code
+
+
+def test_a_controller_that_the_app_cannot_use_stops_the_bundle(bundle, tmp_path, monkeypatch):
+    """A user would read it only when a run is refused."""
+    from spacemissionstudio.engine import controller_extension
+
+    monkeypatch.setenv("SMS_CONTROLLER_LIBRARY", str(tmp_path))
+    monkeypatch.setattr(controller_extension, "extension", controller_extension.extension.__wrapped__)
+    with pytest.raises(RuntimeError, match="needs the app's module"):
+        exec(bundle._CONTROLLER_CHECK, {})  # noqa: S102 -- this checkout's own code
 
 
 def test_a_cpp_library_that_the_app_cannot_use_stops_the_bundle(bundle, monkeypatch):

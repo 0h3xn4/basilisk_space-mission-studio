@@ -60,7 +60,7 @@ import sys
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -134,6 +134,9 @@ class BuildSpec:
     # The project's own build system (slice SW-20, fil.recipe) in place of the compile and link steps: its commands
     # make the first target's program. None: the app compiles and links.
     recipe: Recipe | None = None
+    # Path prefixes of the app's files that are Basilisk's modules or run with them: they compile with the flags of
+    # an export (:func:`_as_export`), and the user's warnings are for the user's files.
+    as_export: tuple[str, ...] = ()
 
 
 @dataclass
@@ -442,6 +445,11 @@ def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
     return result
 
 
+def _as_export(options: FlagOptions) -> FlagOptions:
+    """The flags of the export's own project (:mod:`.export_build`)."""
+    return replace(options, standard="gnu11", warnings="minimal", warnings_as_errors=False, defines=(), extra=())
+
+
 def _plan(spec: BuildSpec, compiler: Compiler, folder: Path):
     """The compile jobs (``{(source, defines and folders): command}``,
     shared between targets) and each target's objects."""
@@ -455,8 +463,9 @@ def _plan(spec: BuildSpec, compiler: Compiler, folder: Path):
             variant = target.defines + target.include_dirs
             obj = obj_dir / _object_name(source, variant, compiler.msvc_style)
             objects.append(obj)
+            options = _as_export(spec.options) if spec.as_export and source.startswith(spec.as_export) else spec.options
             jobs.setdefault((source, variant),
-                            compile_command(compiler, spec.options, source, obj, include_roots, target.defines))
+                            compile_command(compiler, options, source, obj, include_roots, target.defines))
         target_objects[target.program] = objects
     return jobs, target_objects
 

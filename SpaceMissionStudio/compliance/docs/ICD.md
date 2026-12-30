@@ -157,7 +157,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 47 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 49 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -198,7 +198,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 47,
+  "schema_version": 49,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -220,7 +220,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 47.
+The scenario file's `schema_version` is currently 49.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -268,6 +268,8 @@ The scenario file's `schema_version` is currently 47.
 | 45 | The optional `payloads`, the instruments that the mission is flown for: `version` (of the section: the lowest one that its kinds need, 1 for `optical`, 2 for `radar`, 3 for `infrared`, 4 for `receiver`, 5 for `occultation`, 6 for `altimeter`, 7 for `surveillance`, 8 for `broadband`) and `items`, each with `name`, `kind`, `spacecraft` (names; empty: all), `equipment` or `boresight_b`, `along_b`, `altitude_km` [km], `off_nadir_deg` [deg], `power_w` and `standby_power_w` [W], `duty_cycle`, and one record under the name of its kind (`optical`, a camera with its `bands`; `radar`, an imaging radar; `infrared`, a thermal infrared camera with its `bands`; `receiver`, a receiver for the signals of ships, aircraft or devices, with its `regions`; `occultation`, a receiver of weather profiles from navigation satellites; `altimeter`, a radar or laser altimeter; `surveillance`, a camera for other satellites and debris, with its `targets`; `broadband`, an antenna with several beams for users on the ground, with its `places`). A new kind steps the section's version. Written only when there is one (decisions PAY-1 to PAY-6 and PAY-10) | 2.36.0 or earlier |
 | 46 | A spacecraft can have a `ground_link`: `interval_s`, the time between two telemetry packets of a kind; `packets` with a `packet`, its own `interval_s` and `sent`; `commands` with a `command` of the flight software program and its `arguments` (`name`, `unit`, `minimum`, `maximum`). Written only when set. It changes no result (decision GL-18) | 2.36.0 or earlier |
 | 47 | A spacecraft can have the block `cfs`, how it is on the Software Bus of a NASA cFS: `interval_s` [s], the time between two messages of a port; `telemetry_base` and `command_base`, the first message IDs as text (`0x0A00`, `0x1A00`); `mission` with the `epoch`, `time_scale` (`TAI` or `UTC`) and `leap_seconds` [s] of this cFS; `messages` with a `message`, its own `id` and `interval_s`, and `sent`; `limits` with who decides the mode changes (`decided_by`, `app` or `cfs`), how often the app LC of cFS looks at them (`sample_s` [s]) and its relative `sequences`. Written only when set. It changes no result, except with `decided_by` `cfs`: then a run needs a cFS, whose commands make the mode changes (decisions CFS-19 and CFS-55) | 2.36.0 or earlier |
+| 48 | The module `designedController` in a spacecraft's `flight_software.chain`, a controller of the user's own, with its table `design`: `law` (`axes`, `matrix` or `states`), the gains `kp` [N*m/rad], `kd` [N*m*s/rad] and `ki` [N*m/(rad*s)] about each axis with `integral_limit_deg_s` [deg*s], the gain `matrix`, the `states` (`a`, `b`, `c`, `d`, `sample_time_s` [s]), the `filters` (`kind`, `frequency_hz` [Hz], `axes`, `damping`, `depth`, `pole_hz` [Hz]), `deadband_deg` [deg], `deadband_rate_deg_s` [deg/s], `max_torque_n_m` and `known_torque_n_m` [N*m], `gyroscopic` and `reference_acceleration`. Written only when set (decision CTL-7) | 2.37.0 or earlier |
+| 49 | A project of the `firmware` section can have the interface `control_law` 1: the `source` folder has the control law of the project's `spacecraft` in C (`control_law_init` and `control_law_step` of `control_law.h`), and the app makes the flight software around it. As `attitude_fsw`, it has no `devices`, no `plant` and no `bus`, and its `entry` is empty. The program follows the SIL contract (decision CTL-9) | 2.37.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 4.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1, 2 or 3
@@ -366,7 +368,7 @@ CLI's parser. The commands are:
 | Design | `orbit-design`, `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
 | Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `ephemeris`, `gaseous-attenuation`, `radiation-maps` (status, `--fetch`, `--import`), `spaceweather-download` |
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
-| Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins`, `ground-link`, `cfs` |
+| Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins`, `controller-test`, `ground-link`, `cfs` |
 | Network and plugins | `network`, `plugins` |
 | GUI | `gui`, `snapshot` |
 

@@ -1,0 +1,7 @@
+## Templates and examples recreatable from a blank scenario (2026-12-30)
+
+| ID | Decision | Rationale |
+|---|---|---|
+| TRC-1 | The rule of TR-1 holds for every feature as well as every setting, and for the example scripts as well as the templates: whatever a template or an example has, a user can make in a new scenario from File › New, with the app's forms, menus and dialogs | The owner, 2026-12-30: "any and every feature or setting that is available in any form in an example or template, must be recreateable by the user from scratch in a new custom scenario" |
+| TRC-2 | `tests/gui/test_template_recreatability.py` starts from a blank scenario: a new spacecraft's form must offer each section, and the Add menus each kind, that a template or an example uses; every parameter key must be a row. It runs in the main suite and with the C++ pages | `test_field_editability.py` proves each field once, on one template's page. A new template could use a section or kind that a blank scenario cannot add, and nothing failed |
+| TRC-3 | The detailed 3D models of the templates count as recreatable through the model editor, part by part; a gallery that offers them whole is the work of its own thread. A part from a mesh file comes from Import mesh... with Help › Template files (TR-3) | Each field of a part is edited in the model editor (the field test proves it), but nobody types 150 parts again |

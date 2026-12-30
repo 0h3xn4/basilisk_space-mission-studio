@@ -7359,5 +7359,5 @@
   "mission_sequence": [],
   "fsw_exports": [],
   "description": "A satellite points its camera at the ground until its battery is at 50 %. Then its flight software turns the solar cells to the Sun, and goes back at 52 %. 15 minutes, in sunlight. Made for a run with NASA cFS, which takes as long as its simulated time. It also runs without cFS.\n\nWhat to look at:\n- sat-1.pointing_modes.mode: 0 for nadir, 1 for charge. It changes at 78 s, 463 s and 687 s.\n- sat-1.battery_charge: 74.2 to 78.4 W*h of 150 W*h.\n- sat-1.rw_speeds: up to 562 RPM in the turns between the two directions.\n- sat-1.data_handling.data_downlinked: Tokyo receives 0.81 Gbit from 417 s to 806 s.\n- The command \"cfs describe\" with this scenario: its messages and commands on the Software Bus of cFS.\n\nTry changing:\n- Software \u203a Modules and modes, Changes of mode: the second value to 0.55 gives only one change back, at 837 s.\n- Power \u203a Panel area 0.4 m^2: four mode changes, the first change back at 302 s.\n- Data handling \u203a remove the camera: the battery reaches 50 % at 160 s, not 78 s.",
-  "schema_version": 47
+  "schema_version": 49
 }
