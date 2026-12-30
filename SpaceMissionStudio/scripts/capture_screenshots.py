@@ -213,6 +213,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     capture_controller_test(window, out, spin, wait)
     open_template("07_attitude_pointing_with_adcs_hardware.json")
     capture_controller_design(window, out, spin, wait)
+    capture_own_control_law(window, out, spin, wait)
     open_template("19_sun_pointing_comms_link.json")
     capture_sun_outages(window, out, spin, wait)
     capture_thermal(window, out, spin, wait, open_template)
@@ -572,6 +573,49 @@ def capture_controller_design(window, out: Path, spin, wait) -> None:
     spin(1.0)  # [s]
     window.grab().save(str(out / "control_margins.png"))
     print(f"wrote {out / 'control_margins.png'}")
+
+
+def capture_own_control_law(window, out: Path, spin, wait) -> None:
+    """``controller_test_own_law.png``: Attitude › Controller test for
+    template 07 with a control law in C beside the spacecraft's own
+    controller: the starter law with twice its rate gain."""
+    import re
+
+    from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR
+
+    folder = Path(tempfile.mkdtemp(prefix="sms-shot-law-"))
+    data = json.loads((TEMPLATES_DIR / "07_attitude_pointing_with_adcs_hardware.json").read_text(encoding="utf-8"))
+    data["spacecraft"][0]["fsw_mode"] = "hillPoint"
+    path = folder / "scenario.json"
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    window.open_path(path)
+    spin(TOAST_S)
+
+    def drive(wizard) -> bool:
+        wizard.create_starter()
+        for job in wizard._jobs:
+            job.wait()
+        spin(1.0)  # [s]
+        return wizard.create()
+
+    page = window.attitude_workspace.controller_test_page
+    shown, window.exec_firmware_wizard = window.exec_firmware_wizard, drive
+    try:
+        window.show_view(page)
+        page.law_button.click()
+    finally:
+        window.exec_firmware_wizard = shown
+    spin(1.0)  # [s]
+    law = folder / "control_law" / "control_law.c"
+    law.write_text(re.sub(r"(KD\[3\] = \{)(.*?)\}", lambda m: m.group(1) + ", ".join(
+        f"{2 * float(gain):.4g}" for gain in m.group(2).split(",")) + "}", law.read_text(encoding="utf-8")),
+        encoding="utf-8")
+    page.run_button.click()
+    wait(lambda: page._worker is None and page.result is not None, 300.0, "the test of the control law in C")  # [s]
+    page.table.view.selectRow(len(page.result.runs) - 1)
+    spin(1.5)  # [s]
+    window.grab().save(str(out / "controller_test_own_law.png"))
+    print(f"wrote {out / 'controller_test_own_law.png'}")
 
 
 def capture_lifetime_sweep(window, out: Path, spin, wait) -> None:
