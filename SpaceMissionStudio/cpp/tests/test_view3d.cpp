@@ -441,25 +441,25 @@ class TestView3d : public QObject
         view.setToggle(QStringLiteral("orbitValues"), true);
         view.setToggle(QStringLiteral("attitudeValues"), true);
         const auto box = [&](int which) { return view.state()[u"values"][u"sheets"][which][u"box"]; };
-        // The heights are those of the boxes: how high a line is depends on the machine's fonts.
+        // The heights are those of the boxes: how large the letters are depends on the machine's fonts.
         const auto low = [&](int which) { return static_cast<int>(box(which)[1].toDouble() + box(which)[3].toDouble()); };
-        view.resize(900, 900); // one under the other
+        view.resize(3000, 1500); // one under the other
         QCOMPARE(box(1)[0].toDouble(), box(0)[0].toDouble());
         QVERIFY(box(1)[1].toDouble() >= box(0)[1].toDouble() + box(0)[3].toDouble());
         const int bothClosed = low(1);
         view.setToggle(QStringLiteral("orbitDetails"), true);
         const int orbitOpen = low(0), bothOpen = low(1);
         QVERIFY(bothClosed < orbitOpen); // closed, both are small
-        view.resize(900, bothOpen - 4); // too low for that: side by side
+        view.resize(3000, bothOpen - 4); // too low for that: side by side
         QCOMPARE(box(1)[1].toDouble(), box(0)[1].toDouble());
         QVERIFY(box(1)[0].toDouble() >= box(0)[0].toDouble() + box(0)[2].toDouble());
         QVERIFY(low(0) <= bothOpen - 4 && low(1) <= bothOpen - 4);
         QVERIFY(view.state()[u"values"][u"sheets"][0][u"open"].toBool());
-        view.resize(900, orbitOpen - 4); // no room for the open orbit: closed, however it was left
+        view.resize(3000, orbitOpen - 4); // no room for the open orbit: closed, however it was left
         QVERIFY(!view.state()[u"values"][u"sheets"][0][u"open"].toBool() && box(0).isArray());
-        view.resize(300, bothClosed - 4); // and too narrow: the orbit's only
+        view.resize(static_cast<int>(box(0)[0].toDouble() + 1.5 * box(0)[2].toDouble()), bothClosed - 4); // and too narrow: the orbit's only
         QVERIFY(box(0).isArray() && box(1).isNull());
-        view.resize(200, 100);
+        view.resize(40, 40);
         QVERIFY(box(0).isNull() && box(1).isNull());
     }
 
