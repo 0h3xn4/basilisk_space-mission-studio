@@ -357,6 +357,19 @@ def test_every_dialog_fits_a_1280_by_720_screen(qtbot, tmp_path, screen_1280, na
         f"{name}: opens at {dialog.size().toTuple()} px, room {screen_1280.toTuple()} px")
 
 
+@pytest.mark.parametrize("name", sorted(_FACTORIES))
+def test_no_dialog_keeps_moving(qtbot, tmp_path, screen_1280, name):
+    """Once a dialog is laid out its widgets stay where they are while
+    nobody touches it (the C++ pages' fields moved to the right for ever in
+    2.35.0 and 2.36.0)."""
+    from layout_checks import never_still
+
+    dialog = _shown(qtbot, _FACTORIES[name](tmp_path))
+    if hasattr(dialog, "busy"):  # the IDM-CIC import: its file read and planned, its tables filled
+        qtbot.waitUntil(lambda: not dialog.busy(), timeout=30000)
+    assert never_still(dialog) == []
+
+
 @pytest.fixture
 def sheet_left_over_plain_fusion(restored_theme):
     """What an earlier test in the same process can leave: the theme's

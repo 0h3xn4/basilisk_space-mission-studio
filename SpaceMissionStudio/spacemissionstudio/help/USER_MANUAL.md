@@ -1132,6 +1132,11 @@ saved, as text that you can edit. The text replaces the tree.
   refuses while the text is not valid. Fix the text, or press
   **Discard** to put the text of the scenario back.
 
+Some rare parameters of a device or of the attitude control have no field
+on a page, for example the harmonics of a reaction wheel. This page is the
+place to set them. When the file has such a parameter, the page of the
+spacecraft names it under the fields, and an edit there does not change it.
+
 The colour of the text shows what each part is: keys, text values,
 numbers, `true`, `false` and `null`. The text has line numbers. The line
 of the cursor is shaded, and the bracket that matches the bracket at the
@@ -2254,7 +2259,7 @@ nothing, and the app sends nothing to other computers. It shows the run
 after it ends, or while it runs ([While it runs](#while-it-runs)). It
 draws the items below.
 
-![The 3D View of a run of template 23: the camera Follow beside the satellite, over the day side of the Earth](docs/images/mission_view.png)
+![The 3D View of a run of template 35: the camera Follow above the satellite, over Egypt, with the ground that the satellite's own camera sees and the target in it](docs/images/mission_view.png)
 
 * the Earth (NASA's Blue Marble), turning and lit by the Sun, with the
   thin blue edge of its atmosphere, under the star map of NASA. Also the
@@ -5062,7 +5067,8 @@ number has a source or reads **TBD**. The app guesses no number.
   note says how much.
 - Harmonics of a wheel (params `U_harmonics`, a list of
   `[ratio, U_s, U_d]`) each add a contributor of their own, for example
-  "rw-1 imbalance jitter at 2x speed".
+  "rw-1 imbalance jitter at 2x speed". They have no field: set them on
+  the JSON page, in the `params` of the wheel.
 - A wheel's **Rotor radial mode** and **Rotor rocking mode** raise the
   jitter near them. Each needs its damping, and the rocking mode also the
   **Rotor inertia ratio**. They act only when the speed is known, and a

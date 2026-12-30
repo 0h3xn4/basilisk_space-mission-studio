@@ -121,11 +121,7 @@ class GainDesignGroup(QGroupBox):
 
     def mismatch(self) -> str | None:
         """Why the form's K and P no longer match the design, or None."""
-        try:
-            params = self._gains.form_params()
-        except ValueError:
-            return None
-        return control_gains.design_mismatch(self.design(), params, self._inertia())
+        return control_gains.design_mismatch(self.design(), self._gains.form_params(), self._inertia())
 
     def apply(self) -> None:
         """Write the design's gains into K and P (ticked), and follow the
@@ -163,10 +159,7 @@ class GainDesignGroup(QGroupBox):
         self._seeded = True
         inertia = self._inertia()
         moment = control_gains.design_inertia(inertia, self.axis_combo.currentData())
-        try:
-            gains = control_gains.applied_gains(self._gains.form_params(), inertia)
-        except ValueError:
-            return
+        gains = control_gains.applied_gains(self._gains.form_params(), inertia)
         response = control_gains.axis_response("", gains["K"], gains["P"], moment) if moment else None
         if response is None:
             return

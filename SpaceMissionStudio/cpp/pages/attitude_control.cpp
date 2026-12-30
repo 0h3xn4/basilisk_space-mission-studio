@@ -36,25 +36,26 @@ ModeParams::ModeParams(QJsonObject modes, ChoiceField* mode, QWidget* parent)
     : ValueEditor(parent)
     , m_modes(std::move(modes))
     , m_mode(mode)
+    , m_legend(Form::quiet(new QLabel(u"Unticked parameters use the default. Hover a name for details."_s)))
+    , m_reset(new QPushButton(u"Reset to template"_s))
     , m_params(new ParamEditor)
 {
     setProperty(kScope, true);
     auto* all = new QVBoxLayout(this);
     all->setContentsMargins(0, 0, 0, 0);
     auto* top = new QHBoxLayout;
-    auto* legend = Form::quiet(new QLabel(u"Unticked parameters use the default. Hover a name for details."_s));
-    legend->setWordWrap(true);
-    top->addWidget(legend, 1);
-    auto* reset = new QPushButton(u"Reset to template"_s);
-    reset->setObjectName(u"reset_template_button"_s);
-    reset->setToolTip(u"Put this mode's parameters back to a working example."_s);
-    reset->setAutoDefault(false);
-    reset->setProperty(kPath, u""_s);
-    reset->setProperty(kTold, true);
-    top->addWidget(reset);
+    m_legend->setObjectName(u"params_legend"_s);
+    m_legend->setWordWrap(true);
+    top->addWidget(m_legend, 1);
+    m_reset->setObjectName(u"reset_template_button"_s);
+    m_reset->setToolTip(u"Put this mode's parameters back to a working example."_s);
+    m_reset->setAutoDefault(false);
+    m_reset->setProperty(kPath, u""_s);
+    m_reset->setProperty(kTold, true);
+    top->addWidget(m_reset);
     all->addLayout(top);
     all->addWidget(m_params);
-    connect(reset, &QPushButton::clicked, this, [this] {
+    connect(m_reset, &QPushButton::clicked, this, [this] {
         show(m_modes[m_shown][u"template"].toObject());
         emit edited();
     });
@@ -64,17 +65,10 @@ ModeParams::ModeParams(QJsonObject modes, ChoiceField* mode, QWidget* parent)
 void
 ModeParams::changeMode()
 {
-    QString problem;
-    const QJsonObject left = m_params->record(&problem);
-    if (problem.isEmpty())
-        m_left[m_shown] = { left, m_params->othersText() };
+    m_left[m_shown] = m_params->record();
     const QString now = m_mode->currentData().toString();
-    if (const auto before = m_left.constFind(now); before != m_left.constEnd()) {
-        show(before->params);
-        m_params->setOthersText(before->othersText);
-    } else {
-        show(m_modes[now][u"template"].toObject());
-    }
+    const auto before = m_left.constFind(now);
+    show(before != m_left.constEnd() ? *before : m_modes[now][u"template"].toObject());
     emit edited();
 }
 
@@ -82,7 +76,10 @@ void
 ModeParams::show(const QJsonObject& params)
 {
     m_shown = m_mode->currentData().toString();
-    m_params->show(m_modes[m_shown][u"params"].toArray(), u"This mode has no parameters."_s, params);
+    const QJsonArray rows = m_modes[m_shown][u"params"].toArray();
+    m_params->show(rows, u"This mode has no parameters."_s, params);
+    m_legend->setHidden(rows.isEmpty());
+    m_reset->setHidden(rows.isEmpty());
 }
 
 void
@@ -94,7 +91,7 @@ ModeParams::setValue(const QJsonValue& params)
 QJsonValue
 ModeParams::value(QString* problem) const
 {
-    return m_params->record(problem);
+    return m_params->value(problem);
 }
 
 namespace {

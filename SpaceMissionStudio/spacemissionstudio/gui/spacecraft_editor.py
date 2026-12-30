@@ -65,7 +65,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -517,6 +516,8 @@ class SpacecraftEditorDialog(QDialog):
         # The budgets section (equipment list, system modes): no form edits it
         # here, so a re-edit keeps it as it was.
         self._budgets = copy.deepcopy(config.budgets) if config is not None else None
+        # The same for its packets and commands: edited in Scenario › Ground link.
+        self._ground_link = copy.deepcopy(config.ground_link) if config is not None else None
         # The flight software chain and the pointing modes: edited in Software › Modules and modes (slice SW-22).
         self._flight_software = copy.deepcopy(config.flight_software) if config is not None else None
         self._full_inertia = list(config.inertia_kg_m2) if config is not None else list(
@@ -1116,12 +1117,12 @@ class SpacecraftEditorDialog(QDialog):
         self.fsw_params_group = QGroupBox("Pointing parameters")
         fsw_params_layout = QVBoxLayout(self.fsw_params_group)
         fsw_params_header = QHBoxLayout()
-        fsw_params_legend = QLabel("Unticked parameters use the default. Hover a name for details.")
-        set_role(fsw_params_legend, tone="secondary")
+        self.fsw_params_legend = QLabel("Unticked parameters use the default. Hover a name for details.")
+        set_role(self.fsw_params_legend, tone="secondary")
         # It wraps: on one line beside the button it held the Attitude page wider than the room left
         # by the Inspector at 1280 x 720, and the page scrolled sideways (Windows fonts, audit 2026-12 VC-01).
-        fsw_params_legend.setWordWrap(True)
-        fsw_params_header.addWidget(fsw_params_legend, 1)
+        self.fsw_params_legend.setWordWrap(True)
+        fsw_params_header.addWidget(self.fsw_params_legend, 1)
         self.fsw_reset_template_button = QPushButton("Reset to template")
         self.fsw_reset_template_button.setToolTip("Put this mode's parameters back to a working example.")
         self.fsw_reset_template_button.clicked.connect(self._on_fsw_reset_template)
@@ -2451,16 +2452,6 @@ class SpacecraftEditorDialog(QDialog):
         if focus:
             bring_into_view(widget)
 
-    @property
-    def fsw_params_edit(self) -> QPlainTextEdit:
-        """The Pointing parameters' collapsed "Advanced" JSON box."""
-        return self.fsw_param_form.params_edit
-
-    @property
-    def control_params_edit(self) -> QPlainTextEdit:
-        """The Control gains' collapsed "Advanced" JSON box."""
-        return self.control_param_form.params_edit
-
     def _fsw_default_params(self, fsw_mode) -> dict:
         params = pointing_modes.template_params(fsw_mode)
         if "target_ground_station" in params and self._ground_station_names:
@@ -2476,6 +2467,8 @@ class SpacecraftEditorDialog(QDialog):
         }
         empty = "This mode has no parameters." if fsw_mode is not None else "No attitude control selected."
         self.fsw_param_form.set_specs(specs, params, options=options, empty_text=empty)
+        for widget in (self.fsw_params_legend, self.fsw_reset_template_button):  # nothing to tick or to put back
+            widget.setHidden(not specs)
         station_box = self.fsw_param_form.include_box("target_ground_station")
         body_box = self.fsw_param_form.include_box("target_body")
         if station_box is not None and body_box is not None:
@@ -2485,10 +2478,7 @@ class SpacecraftEditorDialog(QDialog):
 
     def _on_fsw_mode_changed(self, _index: int) -> None:
         mode = self.fsw_mode_combo.currentData()
-        try:
-            self._fsw_mode_params[self._current_fsw_mode] = self.fsw_param_form.params()
-        except ValueError:
-            pass  # unparseable advanced JSON: just don't snapshot it
+        self._fsw_mode_params[self._current_fsw_mode] = self.fsw_param_form.params()
         self._current_fsw_mode = mode
         self._build_fsw_form(mode, self._fsw_mode_params.get(mode, self._fsw_default_params(mode)))
         if mode == "attitudeTimeline":
@@ -2526,13 +2516,6 @@ class SpacecraftEditorDialog(QDialog):
         for box in (self.cp_sun_axis_x, self.cp_sun_axis_y, self.cp_sun_axis_z):
             set_off_reason(box, not checked, "Off: the solar-panel normal is the Sun axis. Untick Sun axis: use the "
                                              "solar-panel normal to give another axis.")
-
-    @staticmethod
-    def _form_params(form: ParamForm, field_label: str) -> dict:
-        try:
-            return form.params()
-        except ValueError as exc:
-            raise ValueError(f"{field_label}: {exc}") from exc
 
     def show_preset(self, record=None, status=None) -> None:
         """The preset this spacecraft was made from (``schema.scenario.
@@ -2573,7 +2556,7 @@ class SpacecraftEditorDialog(QDialog):
             attitude_timeline = []
         else:
             fsw_mode = self.fsw_mode_combo.currentData()
-            fsw_params = self._form_params(self.fsw_param_form, "Pointing parameters")
+            fsw_params = self.fsw_param_form.params()
             missing = pointing_modes.missing_required_keys(fsw_mode, fsw_params)
             if missing:
                 raise ValueError(
@@ -2606,7 +2589,7 @@ class SpacecraftEditorDialog(QDialog):
             fsw_params=fsw_params,
             attitude_timeline=attitude_timeline,
             flight_software=copy.deepcopy(self._flight_software) if fsw_mode is not None else None,
-            control_params=self._form_params(self.control_param_form, "Control gains"),
+            control_params=self.control_param_form.params(),
             control_design=self.control_design_group.to_config(),
             power=power,
             comms_pointing=comms_pointing,
@@ -2629,6 +2612,7 @@ class SpacecraftEditorDialog(QDialog):
             model_analyses=None if self._orbit_only else self.model_analyses_group.to_config(),
             thermal=None if self._orbit_only else self.thermal_group.to_config(),
             budgets=copy.deepcopy(self._budgets),
+            ground_link=copy.deepcopy(self._ground_link),
             enable_drag=self.enable_drag_check.isChecked(),
             drag_coeff=self.drag_coeff.value(),
             drag_area_m2=self.drag_area_m2.value(),
@@ -2685,11 +2669,7 @@ class SpacecraftEditorDialog(QDialog):
         if self._tell_gains is not None:
             self._tell_gains()
             return
-        try:
-            params = self.control_param_form.params()
-        except ValueError:  # extras that do not parse yet: keep the last read-out
-            return
-        responses = control_gains.gain_response(params, self._inertia_from_form())
+        responses = control_gains.gain_response(self.control_param_form.params(), self._inertia_from_form())
         self.gain_response_table.set_rows(control_gains.response_rows(responses))
         self.gain_response_table.setVisible(bool(responses))
         step = self.fsw_step_provider() if self.fsw_step_provider is not None else None

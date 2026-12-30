@@ -241,8 +241,10 @@ def test_dialog_fsw_hint_updates_with_mode(qtbot):
 def test_attitude_tab_is_a_form_not_bullets_over_json(qtbot):
     """Real user feedback on the Attitude control tab ("another bad UI/UX
     example"): a bullet list of keys above two raw JSON boxes. Each
-    parameter and gain is now a labelled row; the JSON boxes are only a
-    collapsed "Advanced" area for keys the form doesn't cover."""
+    parameter and gain is now a labelled row, and there is no JSON box
+    (decision NJ-1)."""
+    from PySide6.QtWidgets import QPlainTextEdit, QToolButton
+
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
 
     dialog = SpacecraftEditorDialog(ground_station_names=["berlin", "kiruna"])
@@ -250,7 +252,9 @@ def test_attitude_tab_is_a_form_not_bullets_over_json(qtbot):
     dialog.name_edit.setText("sat-1")
     dialog.fsw_mode_combo.setCurrentIndex(dialog.fsw_mode_combo.findData("locationPointing"))
     assert "•" not in dialog.fsw_hint_label.text()
-    assert dialog.fsw_params_edit.isHidden() and dialog.control_params_edit.isHidden()
+    for group in (dialog.fsw_params_group, dialog.control_group):
+        assert group.findChildren(QPlainTextEdit) == [] and group.findChildren(QToolButton) == []
+    assert dialog.fsw_param_form.elsewhere_label.isHidden() and dialog.control_param_form.elsewhere_label.isHidden()
 
     # The ground-station row lists the scenario's stations.
     station = dialog.fsw_param_form.widget("target_ground_station")
@@ -270,7 +274,8 @@ def test_attitude_tab_is_a_form_not_bullets_over_json(qtbot):
 
 def test_attitude_tab_round_trips_existing_params_and_extras(qtbot):
     """Opening and OK'ing a spacecraft keeps its fsw/control params,
-    including keys the form doesn't know (kept in the Advanced box)."""
+    including keys the form doesn't know, which it names; so does an edit
+    of another parameter (decision NJ-1)."""
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
     from spacemissionstudio.schema.scenario import OrbitIC, SpacecraftConfig
 
@@ -281,10 +286,43 @@ def test_attitude_tab_round_trips_existing_params_and_extras(qtbot):
                               control_params={"P": 12.0, "extra_gain": 1.5})
     dialog = SpacecraftEditorDialog(config)
     qtbot.addWidget(dialog)
-    assert not dialog.fsw_params_edit.isHidden()  # extras present -> Advanced expanded
+    for form, key in ((dialog.fsw_param_form, "custom_key"), (dialog.control_param_form, "extra_gain")):
+        assert not form.elsewhere_label.isHidden()
+        assert form.elsewhere_label.text() == (f"Also set in the scenario file: {key}. Change this under JSON, at the top "
+                                               "of the Scenario page.")
     sc = dialog.to_dataclass()
     assert sc.fsw_params == config.fsw_params
     assert sc.control_params == config.control_params
+    dialog.fsw_param_form.set_value("min_unit_mag", 0.25)
+    dialog.control_param_form.set_value("K", 0.5)
+    sc = dialog.to_dataclass()
+    assert sc.fsw_params == {**config.fsw_params, "min_unit_mag": 0.25}
+    assert sc.control_params == {**config.control_params, "K": 0.5}
+    dialog.fsw_mode_combo.setCurrentIndex(dialog.fsw_mode_combo.findData("inertial3D"))
+    assert "custom_key" not in dialog.to_dataclass().fsw_params and dialog.fsw_param_form.elsewhere_label.isHidden()
+    dialog.fsw_mode_combo.setCurrentIndex(dialog.fsw_mode_combo.findData("sunSafePoint"))
+    assert dialog.to_dataclass().fsw_params == {**config.fsw_params, "min_unit_mag": 0.25}
+
+
+def test_a_mode_without_parameters_shows_no_parameter_controls(qtbot):
+    """Orbit-frame pointing has no parameters: its group only says so, with
+    no legend about ticks and no Reset to template (the owner,
+    2026-12-29; decision NJ-2)."""
+    from PySide6.QtWidgets import QLabel
+
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+
+    dialog = SpacecraftEditorDialog()
+    qtbot.addWidget(dialog)
+    group = dialog.fsw_params_group
+    legend = next(label for label in group.findChildren(QLabel) if label.text().startswith("Unticked parameters"))
+    for mode, has_parameters in (("sunSafePoint", True), ("hillPoint", False), ("velocityPoint", False),
+                                 ("inertial3D", True)):
+        dialog.fsw_mode_combo.setCurrentIndex(dialog.fsw_mode_combo.findData(mode))
+        assert legend.isHidden() == dialog.fsw_reset_template_button.isHidden() == (not has_parameters), mode
+        said = [label for label in group.findChildren(QLabel)
+                if label.text() == "This mode has no parameters." and label.isVisibleTo(group)]
+        assert bool(said) == (not has_parameters), mode
 
 
 def test_switching_fsw_mode_away_and_back_keeps_edits(qtbot):
@@ -1105,17 +1143,6 @@ def test_dialog_round_trips_phasing_keeping(qtbot):
 
     got = dialog.to_dataclass()
     assert got.phasing_keeping == existing.phasing_keeping
-
-
-def test_dialog_rejects_invalid_fsw_params_json(qtbot):
-    """FSW parameters that are not JSON are refused when the dialog is read."""
-    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
-
-    dialog = SpacecraftEditorDialog()
-    qtbot.addWidget(dialog)
-    dialog.fsw_params_edit.setPlainText("{not valid json")
-    with pytest.raises(ValueError, match="not valid JSON"):
-        dialog.to_dataclass()
 
 
 def test_dialog_rejects_empty_name(qtbot):
@@ -2140,3 +2167,38 @@ def test_the_pointing_parameters_legend_wraps_rather_than_widen_the_page(app_loo
     legend = next(label for label in group.findChildren(QLabel) if label.text().startswith("Unticked parameters"))
     one_line = legend.fontMetrics().horizontalAdvance(legend.text())  # [px]
     assert group.minimumSizeHint().width() < one_line + dialog.fsw_reset_template_button.sizeHint().width()
+
+
+# -- what the form has no field for (decision FORM-1) ---------------------------------
+
+def test_an_edit_in_the_form_keeps_the_ground_link_settings(qtbot):
+    """A new mass in the form: the packets that Scenario › Ground link set stay. The form dropped them, and the next
+    save wrote the file without them."""
+    from spacemissionstudio import api
+    from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
+    from spacemissionstudio.scenarios.catalog import TEMPLATES_DIR
+    from spacemissionstudio.schema.ground_link import GroundLinkConfig, LinkPacketConfig
+
+    config = api.load(next(TEMPLATES_DIR.glob("07_*.json"))).spacecraft[0]
+    config.ground_link = GroundLinkConfig(interval_s=5.0, packets=[LinkPacketConfig("SUN", sent=False)])
+    dialog = SpacecraftEditorDialog(config)
+    qtbot.addWidget(dialog)
+    dialog.dry_mass_kg.setValue(config.dry_mass_kg + 1.0)  # [kg]
+    edited = dialog.to_dataclass()
+    assert edited.dry_mass_kg == config.dry_mass_kg + 1.0 and edited.ground_link == config.ground_link
+
+
+def test_the_form_hands_on_every_field_of_a_spacecraft(qtbot, monkeypatch):
+    """A field of the schema that the form does not name would go back to its default with the first edit."""
+    from dataclasses import fields
+
+    from spacemissionstudio.gui import spacecraft_editor
+
+    handed_on = {}
+    complete = spacecraft_editor.SpacecraftConfig
+    dialog = spacecraft_editor.SpacecraftEditorDialog()  # built first: the Python pages read the class's defaults
+    qtbot.addWidget(dialog)
+    monkeypatch.setattr(spacecraft_editor, "SpacecraftConfig",
+                        lambda **values: handed_on.update(values) or complete(**values))
+    dialog.to_dataclass()
+    assert {field.name for field in fields(complete)} == set(handed_on)

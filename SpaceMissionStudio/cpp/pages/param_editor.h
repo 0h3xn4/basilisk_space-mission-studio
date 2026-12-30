@@ -11,7 +11,7 @@
 //  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
 //  of every package. Third-party components, each under its own licence,
 //  are listed in THIRD_PARTY_NOTICES.
-// The parameters of a device or a mode: a row for each that the app knows, and a text for the others.
+// The parameters of a device or a mode: a row for each that the app knows. The others of the file stay as they are.
 
 #pragma once
 
@@ -21,8 +21,7 @@
 #include <QJsonObject>
 #include <QStringList>
 
-class QPlainTextEdit;
-class QToolButton;
+class QLabel;
 
 namespace sms {
 
@@ -43,20 +42,17 @@ class ParamEditor : public ValueEditor
     QJsonValue
     value(QString* problem) const override
     {
-        return record(problem);
+        problem->clear();
+        return record();
     }
-    /// The parameters as they are shown; `problem` says why the text for the others does not read.
-    QJsonObject record(QString* problem) const;
-    /// The text for the parameters without a row, as the user typed it (1.0 is not 1 there).
-    QString othersText() const;
-    void setOthersText(const QString& text);
+    /// The parameters as they are shown, and those of the file that have no row.
+    QJsonObject record() const;
     /// What the rows that are not ticked show.
     void setDefaults(const QJsonObject& values);
     /// The rows `keys` cannot be edited; `why` says the reason, and is empty to let them go.
     void lock(const QStringList& keys, const QString& why);
 
   private:
-    QJsonObject others(QString* problem) const;
     void showDefaults();
     void showLock();
 
@@ -65,8 +61,8 @@ class ParamEditor : public ValueEditor
     QStringList m_locked;
     QString m_why;
     Form* m_rows = nullptr;
-    QToolButton* m_more;
-    QPlainTextEdit* m_others;
+    QJsonObject m_others; ///< the parameters without a row, as they came
+    QLabel* m_elsewhere;  ///< names them
     bool m_loading = false;
 };
 

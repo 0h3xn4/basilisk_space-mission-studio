@@ -1365,7 +1365,9 @@ MV.updateLabels = function () {
       ray.normalize();
       const oc = cam.position.clone().sub(centre), b = oc.dot(ray), c = oc.lengthSq() - radius * radius;
       const disc = b * b - c;
-      if (radius > 0 && disc > 0 && -b - Math.sqrt(disc) > 0 && -b - Math.sqrt(disc) < length * 0.999) show = false;
+      if (station) {  // a place on the ground: hidden from below its horizon (decision LBL-1)
+        if (radius > 0 && p.clone().sub(centre).dot(ray) > 0) show = false;
+      } else if (radius > 0 && disc > 0 && -b - Math.sqrt(disc) > 0 && -b - Math.sqrt(disc) < length * 0.999) show = false;
       p.project(cam);
       if (p.z > 1 || p.z < -1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05) show = false;
     }
