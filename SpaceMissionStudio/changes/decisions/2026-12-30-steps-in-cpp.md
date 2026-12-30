@@ -19,6 +19,10 @@ with its own Python interface.
   another processor NumPy takes other routines, so two
   computers already gave different digits. 53 of the 54 examples did so, most
   in the last digit only.
+
+  NumPy has its own logarithm, arc cosine and arc tangent on such a processor,
+  and the C++ code has those of the C library. So the last digit of two angles
+  and of the link margin can move (templates 19 and 26). No other output does.
 - **STEP-4. The number of each module comes from Basilisk's own count.** An
   extension counts its modules from 1 again. Two modules of a run would then
   have one number, and a message names its author by that number.
@@ -31,10 +35,16 @@ with its own Python interface.
   give the planets' orientation and the spacecraft's state in the middle of a
   step. The others are the position for the atmosphere, the access of a
   ground station, and the renamed planet of an eclipse. They took 72 % of
-  the time of all Python modules. The next six are those of an arm, a docking
-  and an approach, because their examples need the smallest steps.
+  the time of all Python modules.
+
+  The next six are those of an arm, a docking and an approach, because their
+  examples need the smallest steps. The last three belong to the downlink:
+  the link gate, the data ledger and the contact pointing.
 - **STEP-7. An event that changes another module stays in Python.** A docking
   puts a spacecraft on the port, and a joint gets a new profile, by setting
-  values of Basilisk's own modules. The C++ module calls Python for that event
-  alone, with a SWIG director. Basilisk makes its own modules for Python in
-  the same way. No other step calls Python.
+  values of Basilisk's own modules. A transmitter's power changes in the same
+  way. The C++ module calls Python for that event alone, with a SWIG
+  director, as Basilisk does for its own Python modules.
+
+  The decisions of a debug run and a plugin's own model of the atmosphere are
+  such calls too. No other step calls Python.

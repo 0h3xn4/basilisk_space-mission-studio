@@ -19,8 +19,8 @@ Newest first.
 
 ## 2026-12-30: the modules of each step in C++ (decisions STEP-1 to STEP-7)
 
-**No number changes on a processor with AVX-512.** On another processor, 13
-templates change by rounding. NumPy multiplies there in another order, and
+**On a processor with AVX-512, only the last digit of three outputs changes.**
+On another processor, 13 templates change by rounding. NumPy multiplies there in another order, and
 the C++ code has one order for every processor. The changes are as large as
 the difference between two computers was before.
 
@@ -41,6 +41,10 @@ the difference between two computers was before.
 | 53 | `servicer.sliding.boom stage 1.joint_torque` | 4.5e-6 (6.1e-9 N m) |
 | 21, 23, 27, 32, 54 | any | below 1e-10 |
 
+- **On every processor:** `comms_pointing.pointing_error_deg` (template 19),
+  `antenna_off_boresight` and `link_margin_db` (template 26) can change in
+  their last digit, by 2e-16 of the largest value. NumPy and the C library
+  round a logarithm and an arc cosine in another way.
 - An install from source without the C++ modules gives the numbers of before.
 - Checked with two runs of each template, before and after, on both kinds of
   OpenBLAS routines (`OPENBLAS_CORETYPE`), and with
