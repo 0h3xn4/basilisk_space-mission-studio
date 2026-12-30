@@ -226,9 +226,9 @@ needs the JSON view.
    pointing**. This gives the spacecraft its flight software.
 4. For changes of mode, open **Software › Modules and modes**. Add the
    further pointing modes, then the changes, and click **Apply**. A change
-   at a battery level needs a **Power budget** in the **Power** section of
-   the spacecraft, and **Sun** in **Third-body perturbers** on
-   **Scenario › Environment**.
+   at a battery level needs a **Power budget**, in the **Power** section of
+   the spacecraft. That needs the Sun: tick it in **Third-body perturbers**
+   on **Scenario › Environment**.
 5. On **Scenario › NASA cFS**, click **List the messages**. The table then
    offers each message of your flight software. Click **Apply**.
 6. On **Scenario › Environment**, set two values:
